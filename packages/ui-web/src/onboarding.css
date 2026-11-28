@@ -483,6 +483,16 @@
     display: block;
   }
 
+  /* The name keeps to one line on the end screen, so "is stretching" and its dots always show. */
+  .rk-picker-who {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: top;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .rk-picker-dots > span {
       animation: var(--duration-dots) steps(1, end) infinite;

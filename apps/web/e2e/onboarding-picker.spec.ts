@@ -172,8 +172,23 @@ test("with reduced motion the bot changes at once and the dots hold still", asyn
     await held;
     await route.continue();
   });
+  // A name too long for the poster title keeps to one line, so the end still reads.
+  const longName = "Mon assistant perso ".padEnd(64, "o");
+  await nameField(page).fill(longName);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(title(page)).toContainText(`${names[1]} is stretching`);
+  await expect(title(page)).toContainText(`${longName} is stretching`);
+  expect(
+    await page.locator(".rk-picker-title").evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const dots = el.querySelector(".rk-picker-dots")?.getBoundingClientRect();
+      return {
+        overflowX: el.scrollWidth - el.clientWidth,
+        dotsShown: Boolean(
+          dots && (dots.top + dots.bottom) / 2 < box.bottom && dots.right <= box.right,
+        ),
+      };
+    }),
+  ).toEqual({ overflowX: 0, dotsShown: true });
   const animations = await page
     .locator(".rk-picker-dots > span")
     .evaluateAll((dots) => dots.map((dot) => getComputedStyle(dot).animationName));

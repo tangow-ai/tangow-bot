@@ -1,3 +1,4 @@
+import type { AvatarCharacterId } from "@tangow/contracts";
 import { AVATAR_CHARACTER_IDS } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
@@ -78,7 +79,7 @@ describe("a bot's avatar character", () => {
         email: "owner@tangow.test",
         isDeploymentOwner: false,
       };
-      const create = (avatarCharacter?: string) =>
+      const create = (avatarCharacter?: AvatarCharacterId) =>
         createRepos(prisma).createBot(actor, {
           name: "Bot",
           title: "",

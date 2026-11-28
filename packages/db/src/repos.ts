@@ -422,7 +422,7 @@ export function createRepos(prisma: PrismaClient) {
         parentBotId?: string | null;
         computerMode?: ComputerMode;
         spawnKey?: string;
-        avatarCharacter?: string;
+        avatarCharacter?: AvatarCharacterId;
         modelProvider?: string | null;
         modelId?: string | null;
         thinkingLevel?: string | null;

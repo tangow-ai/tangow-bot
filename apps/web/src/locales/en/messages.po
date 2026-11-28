@@ -230,8 +230,8 @@ msgid "{name} finished"
 msgstr "{name} finished"
 
 #: src/pages/onboarding-picker.tsx:175
-msgid "{name} is stretching"
-msgstr "{name} is stretching"
+msgid "<0>{name}</0> is stretching"
+msgstr "<0>{name}</0> is stretching"
 
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87

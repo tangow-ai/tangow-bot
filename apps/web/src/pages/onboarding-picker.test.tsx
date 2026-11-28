@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -43,6 +44,7 @@ beforeEach(() => {
     },
   );
   HTMLImageElement.prototype.decode = () => Promise.resolve();
+  Element.prototype.scrollIntoView = () => {};
   rpc.me.mockResolvedValue({ needsModel: false });
   rpc.models.list.mockResolvedValue([]);
   rpc.integrationSetup.get.mockResolvedValue({ needsSetup: false });
@@ -87,23 +89,30 @@ async function type(input: HTMLInputElement, value: string) {
 }
 
 it("says it could not create the bot, then creates it with the same choice on Try again", async () => {
-  const first = ONBOARDING_BOTS[0].id;
+  const second = ONBOARDING_BOTS[1].id;
   rpc.bots.create
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce({ id: "bot_1" });
   const router = await open();
 
+  await act(async () =>
+    container
+      .querySelector<HTMLInputElement>(`input[aria-label="${characterById(second).name}"]`)
+      ?.click(),
+  );
   await type(container.querySelector<HTMLInputElement>('input[aria-label="Bot name"]')!, "Pip");
   await act(async () => button("Continue")?.click());
   expect(container.textContent).toContain("Couldn't create Pip.");
   expect(router.state.location.pathname).toBe("/onboarding");
 
   await act(async () => button("Try again")?.click());
-  await act(async () => vi.advanceTimersByTime(1200));
+  await act(async () => vi.advanceTimersByTime(1199));
+  expect(router.state.location.pathname).toBe("/onboarding");
+  await act(async () => vi.advanceTimersByTime(1));
 
   expect(rpc.bots.create).toHaveBeenCalledTimes(2);
   expect(rpc.bots.create).toHaveBeenLastCalledWith(
-    expect.objectContaining({ name: "Pip", avatarCharacter: first, spawnKey: "onboarding:first" }),
+    expect.objectContaining({ name: "Pip", avatarCharacter: second, spawnKey: "onboarding:first" }),
   );
   expect(router.state.location.pathname).toBe("/app/bot_1");
 });

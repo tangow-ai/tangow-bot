@@ -42,6 +42,10 @@ export function FirstBotStep({
   const strip = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const swipeFrom = useRef<number | null>(null);
+  /** An arrow key moved the radio choice; only then does a wrap-around read as a single step. */
+  const arrowed = useRef(false);
+  /** Whether the empty plate and the cut-outs are decoded, so the first change can show them. */
+  const [layersReady, setLayersReady] = useState(false);
   const titleRef = useRef<HTMLSpanElement>(null);
 
   const bot = ONBOARDING_BOTS[chosen] ?? ONBOARDING_BOTS[0];
@@ -49,8 +53,13 @@ export function FirstBotStep({
   const name = typed?.trim() || character.name;
 
   useEffect(() => {
-    preloadPicture(emptyPlate);
-    for (const { id } of ONBOARDING_BOTS) preloadPicture(familyLayer(id));
+    let live = true;
+    const ready = () => live && setLayersReady(true);
+    const pictures = [emptyPlate, ...ONBOARDING_BOTS.map(({ id }) => familyLayer(id))];
+    Promise.all(pictures.map((picture) => preloadPicture(picture).decode())).then(ready, ready);
+    return () => {
+      live = false;
+    };
   }, []);
 
   // Only whole bots show: the row is as wide as the bots that fit beside the chevrons.
@@ -124,9 +133,9 @@ export function FirstBotStep({
 
   const rtl = () => (strip.current ? getComputedStyle(strip.current).direction === "rtl" : false);
 
-  /** The side a bot comes in from: ahead of the chosen one, or behind it; a wrap-around is a single step. */
+  /** The side a bot comes in from, by its place on the strip; an arrow key's wrap-around is a single step. */
   function sideOf(to: number): 1 | -1 {
-    const wrapped = Math.abs(to - chosen) === ONBOARDING_BOTS.length - 1;
+    const wrapped = arrowed.current && Math.abs(to - chosen) === ONBOARDING_BOTS.length - 1;
     return to > chosen !== wrapped ? 1 : -1;
   }
 
@@ -179,7 +188,9 @@ export function FirstBotStep({
       title={
         phase === "creating" ? (
           <span ref={titleRef} tabIndex={-1} className="rk-picker-title">
-            <Trans>{name} is stretching</Trans>
+            <Trans>
+              <span className="rk-picker-who">{name}</span> is stretching
+            </Trans>
             <span className="rk-picker-dots" aria-hidden="true">
               <span>.</span>
               <span>.</span>
@@ -207,7 +218,7 @@ export function FirstBotStep({
             swipeFrom.current = null;
           }}
         >
-          {slides.length ? (
+          {slides.length && layersReady ? (
             <>
               <Scene picture={emptyPlate} />
               {slides.map((slide) => (
@@ -250,7 +261,15 @@ export function FirstBotStep({
             >
               <ChevronLeft aria-hidden className="size-4" />
             </button>
-            <div className="rk-picker-bots" ref={row} role="radiogroup" aria-label={t`Bot`}>
+            <div
+              className="rk-picker-bots"
+              ref={row}
+              role="radiogroup"
+              aria-label={t`Bot`}
+              onKeyDown={(event) => {
+                arrowed.current = event.key.startsWith("Arrow");
+              }}
+            >
               {ONBOARDING_BOTS.map(({ id }, index) => (
                 <label key={id}>
                   <input
@@ -264,6 +283,7 @@ export function FirstBotStep({
                     aria-label={characterById(id).name}
                     onChange={(event) => {
                       choose(index);
+                      arrowed.current = false;
                       // Safari leaves a clicked radio unfocused.
                       event.currentTarget.focus();
                     }}

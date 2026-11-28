@@ -16,7 +16,8 @@ import type { ModelCatalogEntry } from "../lib/model-auth";
 import { rpc } from "../lib/rpc";
 import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
 import { IntegrationsStep } from "./onboarding-integrations";
-import { type FirstBotChoice, FirstBotStep } from "./onboarding-picker";
+import type { FirstBotChoice } from "./onboarding-picker";
+import { FirstBotStep } from "./onboarding-picker";
 import { OnboardingScreen, PlateScene } from "./onboarding-screen";
 
 const CUSTOM_MODEL_OPTION = "__tangow_custom_model__";
