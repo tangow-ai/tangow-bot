@@ -189,6 +189,7 @@ export function registerScreenRoutes(app: Hono, session: ComputerSession) {
         await new Promise((resolve) => setTimeout(resolve, body.settleMs));
       return c.json({
         completed: controlResult?.completed ?? body.actions.length,
+        ...(controlResult?.terminalFocusTimedOut ? { terminalFocusTimedOut: true } : {}),
         ...(body.observe === false
           ? {}
           : {
@@ -411,6 +412,7 @@ export async function controlDesktop(
   }
   const payload = await readBoundedJsonResponse<{
     completed?: unknown;
+    terminalFocusTimedOut?: unknown;
     observation?: unknown;
     error?: unknown;
   }>(response, MAX_COMPUTER_CONTROL_RESPONSE_BYTES, signal);
@@ -419,6 +421,7 @@ export async function controlDesktop(
     throw new Error("computer control returned no completion count");
   return {
     completed: payload.completed,
+    ...(payload.terminalFocusTimedOut === true ? { terminalFocusTimedOut: true } : {}),
     ...(payload.observation ? { observation: payload.observation } : {}),
   };
 }

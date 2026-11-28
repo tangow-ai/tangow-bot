@@ -675,6 +675,70 @@ describe("graphical computer spec", () => {
     expect(result.stdout.trim()).toBe("ok");
   });
 
+  it("observes a terminal after it gains focus and acknowledges a focus timeout", () => {
+    const controlPath = path.resolve(import.meta.dirname, "../../computer/control.py");
+    const result = spawnSync(
+      "python3",
+      [
+        "-c",
+        `
+import importlib.util
+import json
+from io import BytesIO
+from unittest.mock import Mock, patch
+
+spec = importlib.util.spec_from_file_location("control", ${JSON.stringify(controlPath)})
+control = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(control)
+control.TOKEN = "test-token"
+control.TERMINAL_WINDOW_TIMEOUT_SEC = 0.2
+child = Mock(pid=123)
+child.wait.side_effect = [control.subprocess.TimeoutExpired("terminal", 0.2), 0] * 2
+active = b"10"
+focus_after_probe = True
+
+def xdotool(argv, **kwargs):
+    global active
+    if argv[1] == "search":
+        return control.subprocess.CompletedProcess(argv, 0, b"20\\n")
+    assert argv[1] == "getactivewindow"
+    result = control.subprocess.CompletedProcess(argv, 0, active)
+    if focus_after_probe:
+        active = b"20"
+    return result
+
+def launch_terminal():
+    handler = control.Handler.__new__(control.Handler)
+    handler.path = "/v1/desktop"
+    body = json.dumps({"steps": [{"argv": ["env", "DISPLAY=:1", "tangow-terminal"]}]}).encode()
+    handler.headers = {"Authorization": "Bearer test-token", "Content-Length": str(len(body))}
+    handler.rfile = BytesIO(body)
+    handler.wfile = BytesIO()
+    handler.send_response = Mock()
+    handler.send_header = Mock()
+    handler.end_headers = Mock()
+    handler.do_POST()
+    handler.send_response.assert_called_once_with(200)
+    return json.loads(handler.wfile.getvalue())
+
+with patch.object(control, "native_capture", return_value=None), \\
+     patch.object(control, "capture", side_effect=lambda _: {"activeWindow": active.decode()}), \\
+     patch.object(control.subprocess, "Popen", return_value=child) as launch, \\
+     patch.object(control.subprocess, "run", side_effect=xdotool):
+    assert launch_terminal() == {"completed": 1, "observation": {"activeWindow": "20"}}
+    focus_after_probe = False
+    active = b"10"
+    assert launch_terminal() == {
+        "completed": 1, "terminalFocusTimedOut": True, "observation": {"activeWindow": "10"},
+    }
+    assert launch.call_count == 2
+`,
+      ],
+      { encoding: "utf8", timeout: 5000 },
+    );
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+  });
+
   it("turns takeover input into xdotool", () => {
     expect(xdotoolCommand({ kind: "key", key: "Enter" })).toEqual([
       "xdotool",
