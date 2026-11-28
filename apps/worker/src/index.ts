@@ -46,6 +46,7 @@ import {
   PostgresRealtimeFanout,
   PostgresSessionLog,
   reconcileComputerUpdates,
+  resealLegacySecrets,
   resolveDeploymentModel,
   resolveSandboxProvider,
   resolveWorkerProvider,
@@ -85,6 +86,8 @@ async function main() {
   const encryptionKey = resolveEncryptionKey(process.env);
   const secrets = new EncryptedSecretStore(encryptionKey);
   const vaultSecrets = createVaultSecretStore(encryptionKey, process.env);
+  // Before serving: readers accept only v2 ciphertexts.
+  await resealLegacySecrets(prisma, secrets);
   const events = createThreadEvents(prisma, realtime, {
     runSecretWriter: createRunSecretWriter(secrets, vaultSecrets),
   });

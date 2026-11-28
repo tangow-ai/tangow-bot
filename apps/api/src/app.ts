@@ -60,6 +60,7 @@ import {
   pushTokenPath,
   reconcileComputerUpdates,
   removeUserSkillDirs,
+  resealLegacySecrets,
   SmtpEmailProvider,
   SpaceDecisionProviderResolver,
   SpaceMemoryProviderResolver,
@@ -173,6 +174,8 @@ export async function createApp(
       : new InMemoryRealtimeFanout());
   const secrets = new EncryptedSecretStore(env.encryptionKey);
   const vaultSecrets = createVaultSecretStore(env.encryptionKey, env.vault);
+  // Before serving: readers accept only v2 ciphertexts.
+  await resealLegacySecrets(prisma, secrets);
   await moveMcpSources(prisma, secrets, (message) => logger.warn(message));
   const events = createThreadEvents(prisma, realtime, {
     runSecretWriter: createRunSecretWriter(secrets, vaultSecrets),
@@ -482,6 +485,7 @@ export async function createApp(
     memoryProviders,
     home,
     secrets,
+    vaultSecrets,
     oauthLogins,
     integrationSettings,
     mcpOAuth,
