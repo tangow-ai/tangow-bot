@@ -815,4 +815,10 @@ test("production vault setup creates private files silently and preserves existi
   assert.deepEqual(readFileSync(key), originalKey);
   assert.equal(readFileSync(role, "utf8"), originalRole);
   assert.match(originalSecret, /^[a-f0-9]{64}$/);
+  writeFileSync(secret, originalSecret);
+  rmSync(key);
+  writeFileSync(key, "a".repeat(64));
+  const hexKey = run();
+  assert.notEqual(hexKey.status, 0);
+  assert.match(hexKey.stderr, /Invalid vault file: unseal\.key/);
 });

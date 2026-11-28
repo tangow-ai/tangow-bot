@@ -1,7 +1,5 @@
-import { createRunSecretWriter, EncryptedSecretStore } from "@tangow/adapters";
 import type { GuestHarness } from "@tangow/agent-run-worker";
-import { createThreadEvents } from "@tangow/db";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
 type Call = { name: string; args: Record<string, unknown> };
@@ -33,9 +31,17 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
-async function guestRun(attempts: Call[][]) {
+async function guestRun(
+  attempts: Call[][],
+  options: Partial<Parameters<typeof startWorkerRun>[0]> = {},
+) {
   const guest = handGuest(attempts);
-  const run = await startWorkerRun({ steps: [], computerScope: "team", harness: guest.harness });
+  const run = await startWorkerRun({
+    steps: [],
+    computerScope: "team",
+    harness: guest.harness,
+    ...options,
+  });
   cleanups.push(() => run.close());
   const status = async (runId: string) =>
     (await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).status;
@@ -218,11 +224,30 @@ describe("pausing tools a worker harness leaves to the controller", () => {
     expect(await g.status(runId)).toBe("completed");
   });
 
-  it("pauses on request_secret, and the resumed call finds the saved credential", async () => {
-    const g = await guestRun([
-      [{ name: "request_secret", args: { label: "Weather key", purpose: "api_key", credential } }],
-      [{ name: "request_secret", args: { label: "Weather key", purpose: "api_key", credential } }],
-    ]);
+  it("pauses on request_secret, seals the saved key in the vault, and opens it there for secret_request", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ forecast: "sun" }));
+    const ask = {
+      name: "request_secret",
+      args: { label: "Weather key", purpose: "api_key", credential },
+    };
+    const g = await guestRun(
+      [
+        [ask],
+        [
+          ask,
+          {
+            name: "secret_request",
+            args: { name: credential.name, url: `${credential.origin}/today` },
+          },
+        ],
+      ],
+      {
+        secretHttp: {
+          fetch,
+          resolveHostname: async () => [{ address: "8.8.8.8", family: 4 }],
+        },
+      },
+    );
     const runId = await g.run.send("Check the weather.");
     await g.run.continueRun(runId);
 
@@ -237,12 +262,8 @@ describe("pausing tools a worker harness leaves to the controller", () => {
     expect(await g.status(runId)).toBe("waiting_input");
     const [card] = await g.cards(runId);
 
-    const secrets = new EncryptedSecretStore("worker-fixture-encryption-key");
-    const events = createThreadEvents(g.run.prisma, undefined, {
-      runSecretWriter: createRunSecretWriter(secrets, secrets),
-    });
     expect(
-      await events.answerRunInput({
+      await g.run.events.answerRunInput({
         spaceId: g.run.spaceId,
         threadId: g.run.thread.id,
         runId,
@@ -251,10 +272,67 @@ describe("pausing tools a worker harness leaves to the controller", () => {
         answer: "sk-weather-fixture",
       }),
     ).toBe(true);
+    const saved = await g.run.prisma.botSecret.findFirstOrThrow({
+      where: { name: credential.name },
+    });
+    expect(await g.run.vaultSecretStore.open(saved.ciphertext, saved.id)).toEqual({
+      ok: true,
+      plaintext: "sk-weather-fixture",
+    });
+    expect(await g.run.secretStore.open(saved.ciphertext, saved.id)).toEqual({
+      ok: false,
+      reason: "cannot_open",
+    });
+    expect(await g.run.prisma.secret.count({ where: { kind: `run-secret:${runId}` } })).toBe(0);
     await g.run.continueRun(runId);
 
-    expect(g.seen[1]!.replies).toEqual([{ saved: true, ...credential }]);
+    expect(g.seen[1]!.replies).toEqual([
+      { saved: true, ...credential },
+      { status: 200, body: { forecast: "sun" }, truncated: false },
+    ]);
+    expect(new Headers(fetch.mock.calls[0]![1]?.headers).get("authorization")).toBe(
+      "Bearer sk-weather-fixture",
+    );
     expect(JSON.stringify(g.seen)).not.toContain("sk-weather-fixture");
     expect(await g.status(runId)).toBe("completed");
+  });
+
+  it("keeps a one-off code in the local store and hands it to the resumed call", async () => {
+    const ask = {
+      name: "request_secret",
+      args: { label: "Login code", purpose: "otp", connectionId: "missing-connection" },
+    };
+    const g = await guestRun([[ask], [ask]]);
+    const runId = await g.run.send("Finish the login.");
+    await g.run.continueRun(runId);
+    expect(await g.status(runId)).toBe("waiting_input");
+    const [card] = await g.cards(runId);
+
+    expect(
+      await g.run.events.answerRunInput({
+        spaceId: g.run.spaceId,
+        threadId: g.run.thread.id,
+        runId,
+        messageId: card!.id,
+        answeredByUserId: g.run.userId,
+        answer: "246810",
+      }),
+    ).toBe(true);
+    const stored = await g.run.prisma.secret.findFirstOrThrow({
+      where: { kind: `run-secret:${runId}` },
+    });
+    expect(await g.run.secretStore.open(stored.ciphertext, stored.id)).toEqual({
+      ok: true,
+      plaintext: "246810",
+    });
+    expect(await g.run.vaultSecretStore.open(stored.ciphertext, stored.id)).toEqual({
+      ok: false,
+      reason: "cannot_open",
+    });
+    expect(await g.run.prisma.botSecret.count()).toBe(0);
+    await g.run.continueRun(runId);
+
+    expect(g.seen[1]!.replies).toEqual([{ ok: true, submitted: true, connected: false }]);
+    expect(JSON.stringify(g.seen)).not.toContain("246810");
   });
 });

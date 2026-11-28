@@ -28,10 +28,7 @@ if (files.some(Boolean)) {
   }
   for (const name of names) {
     const value = readFileSync(join(directory, name));
-    if (
-      !(name === "unseal.key" && value.length === 32) &&
-      !/^[a-f0-9]{64}$/.test(value.toString())
-    ) {
+    if (name === "unseal.key" ? value.length !== 32 : !/^[a-f0-9]{64}$/.test(value.toString())) {
       throw new Error(`Invalid vault file: ${name}. Restore all three original vault files.`);
     }
   }

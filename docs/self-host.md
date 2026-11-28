@@ -524,8 +524,7 @@ through OpenBao unreadable until you roll forward again. A failed CLI recreate d
 The updater sidecar has its own image and tag so an update never recreates the process performing
 it. Use the CLI upgrade above for the first release that enables the production vault, then
 rebuild the sidecar so subsequent automatic upgrades can prepare the vault before recreating
-the stack. If you previously used the separate OpenBao overlay, remove that file from your
-Compose file list and retain the existing vault files and Postgres volume.
+the stack.
 
 Rebuild the sidecar from the checkout:
 `docker compose … --profile updater up -d --wait --build updater`.
