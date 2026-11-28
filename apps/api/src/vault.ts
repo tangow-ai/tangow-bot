@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { EncryptedSecretStore } from "@tangow/adapters";
+import type { SecretStore } from "@tangow/adapter-kit";
 import {
   listBotSecrets,
   listSecretsSharedWith,
@@ -17,7 +17,7 @@ import type {
 } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 
-type VaultDeps = { prisma: PrismaClient; secrets: EncryptedSecretStore };
+type VaultDeps = { prisma: PrismaClient; secrets: SecretStore };
 
 /** The person's keys and the keys shared with them in the active space; never a value. */
 export async function listVault(deps: VaultDeps, actor: Actor): Promise<VaultList> {

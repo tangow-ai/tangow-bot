@@ -1,3 +1,4 @@
+import type { SecretStore } from "@tangow/adapter-kit";
 import type { BotSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
@@ -15,18 +16,10 @@ const secret = "fake-key-with+/special=characters";
 const publicResolver = async () => [{ address: "8.8.8.8", family: 4 as const }];
 
 async function fixture(auth = destination.auth) {
-  const encrypted = await secretStore.put(
-    secret,
-    {
-      ...run,
-      operationId: "test",
-      traceId: "test",
-      signal: new AbortController().signal,
-    },
-    "secret-1",
-  );
+  const id = "secret-1";
+  const ciphertext = await secretStore.seal(secret, id);
   // Which rows a run may use is usableSecretsWhere's job, covered against Postgres in testkit.
-  const row = { ...run, ...destination, auth, ...encrypted, createdAt: new Date() };
+  const row = { ...run, ...destination, auth, id, ciphertext, createdAt: new Date() };
   const prisma = {
     bot: { findFirst: async () => ({ userId: run.userId, visibility: "private", shares: [] }) },
     spaceMember: { count: async () => 1 },
@@ -44,7 +37,7 @@ async function fixture(auth = destination.auth) {
     remote: { fetch, resolveHostname: publicResolver },
     registerRedactions,
   };
-  return { input, fetch, registerRedactions };
+  return { input, fetch, row, registerRedactions };
 }
 
 describe("authenticated secret requests", () => {
@@ -95,6 +88,24 @@ describe("authenticated secret requests", () => {
       await requestWithBotSecret({ ...input, request: { ...input.request, url } }),
     ).toMatchObject({ error: expect.any(String) });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reports an unreadable credential and unavailable storage distinctly without sending", async () => {
+    const { input, fetch, row, registerRedactions } = await fixture();
+    row.ciphertext = "unknown-format";
+    expect(await requestWithBotSecret(input)).toEqual({
+      error: "Credential could not be opened. Use request_secret to save it again.",
+    });
+
+    const unavailable: SecretStore = {
+      seal: secretStore.seal.bind(secretStore),
+      open: async () => ({ ok: false, reason: "unavailable" }),
+    };
+    expect(await requestWithBotSecret({ ...input, secretStore: unavailable })).toEqual({
+      error: "Credential storage is temporarily unavailable. Try again later.",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(registerRedactions).not.toHaveBeenCalled();
   });
 
   it("rejects private DNS answers without issuing a request", async () => {
