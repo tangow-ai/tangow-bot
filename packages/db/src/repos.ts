@@ -422,6 +422,7 @@ export function createRepos(prisma: PrismaClient) {
         parentBotId?: string | null;
         computerMode?: ComputerMode;
         spawnKey?: string;
+        avatarCharacter?: string;
         modelProvider?: string | null;
         modelId?: string | null;
         thinkingLevel?: string | null;
@@ -472,14 +473,16 @@ export function createRepos(prisma: PrismaClient) {
             // A new home starts on volumes, so its runs go to workers with no move.
             homeStorage: kind === "e2b" || kind === "docker" ? "volumes" : "snapshot",
           });
-          const avatarCharacter = pickFreeCharacter(
-            (
-              await tx.bot.findMany({
-                where: { spaceId: actor.spaceId, userId: actor.userId },
-                select: { avatarCharacter: true },
-              })
-            ).map((row) => row.avatarCharacter),
-          );
+          const avatarCharacter =
+            input.avatarCharacter ??
+            pickFreeCharacter(
+              (
+                await tx.bot.findMany({
+                  where: { spaceId: actor.spaceId, userId: actor.userId },
+                  select: { avatarCharacter: true },
+                })
+              ).map((row) => row.avatarCharacter),
+            );
           const created = await tx.bot.create({
             data: {
               spaceId: actor.spaceId,

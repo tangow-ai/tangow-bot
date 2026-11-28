@@ -26,18 +26,27 @@ import p12800 from "@tangow/avatars/onboarding/plateau/p12-800.webp";
 import p121600 from "@tangow/avatars/onboarding/plateau/p12-1600.webp";
 import p13800 from "@tangow/avatars/onboarding/plateau/p13-800.webp";
 import p131600 from "@tangow/avatars/onboarding/plateau/p13-1600.webp";
+import p14800 from "@tangow/avatars/onboarding/plateau/p14-800.webp";
+import p141600 from "@tangow/avatars/onboarding/plateau/p14-1600.webp";
+import p15800 from "@tangow/avatars/onboarding/plateau/p15-800.webp";
+import p151600 from "@tangow/avatars/onboarding/plateau/p15-1600.webp";
+import p16800 from "@tangow/avatars/onboarding/plateau/p16-800.webp";
+import p161600 from "@tangow/avatars/onboarding/plateau/p16-1600.webp";
+import p17800 from "@tangow/avatars/onboarding/plateau/p17-800.webp";
+import p171600 from "@tangow/avatars/onboarding/plateau/p17-1600.webp";
 import type { PlateBeat, PlateStep } from "@tangow/contracts";
 import { plateBeats, plateForward, plateModelConnected, plateStill } from "@tangow/contracts";
 import type { OnboardingFrameProps } from "@tangow/ui-web";
 import { OnboardingFrame, usePrefersReducedMotion } from "@tangow/ui-web";
+import type { Ref } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigationType } from "react-router-dom";
 import { desktopBridge } from "../lib/desktop";
 import { WindowChrome } from "./WindowChrome";
 
-type Picture = readonly [small: string, large: string];
+export type Picture = readonly [small: string, large: string];
 
-/** The plate's frames a step shows today; the rest arrive with their steps. */
+/** The plate's frames, one to a still or a beat of a step. */
 const plate: Partial<Record<number, Picture>> = {
   1: [p01800, p011600],
   2: [p02800, p021600],
@@ -52,25 +61,33 @@ const plate: Partial<Record<number, Picture>> = {
   11: [p11800, p111600],
   12: [p12800, p121600],
   13: [p13800, p131600],
+  14: [p14800, p141600],
+  15: [p15800, p151600],
+  16: [p16800, p161600],
+  17: [p17800, p171600],
 };
 
 const sizes = "(max-width: 860px) calc(100vw - 32px), 55vw";
 const srcSet = ([small, large]: Picture) => `${small} 800w, ${large} 1600w`;
 
 /** `focus` keeps the clay in frame when a short phone trims the card's height. */
-function Scene({
+export function Scene({
   picture,
   focus,
   hidden,
   onLoad,
+  ref,
 }: {
   picture: Picture;
   focus?: string;
   hidden?: boolean;
   onLoad?: () => void;
+  ref?: Ref<HTMLImageElement>;
 }) {
   return (
     <img
+      ref={ref}
+      draggable={false}
       style={focus ? { objectPosition: focus } : undefined}
       src={picture[0]}
       srcSet={srcSet(picture)}
@@ -99,17 +116,24 @@ export const paveScene = <Pave />;
 /** Frames decoded ahead: a transition shows only these and never waits for the rest. */
 const decoded = new Set<number>();
 
-function preload(frame: number) {
-  const picture = plate[frame];
-  if (!picture || decoded.has(frame)) return;
+/** Fetches a picture at the size the card will ask for, so it is cached when it shows. */
+export function preloadPicture(picture: Picture): HTMLImageElement {
   const image = new Image();
   image.sizes = sizes;
   image.srcset = srcSet(picture);
   image.src = picture[0];
-  image.decode().then(
-    () => decoded.add(frame),
-    () => {},
-  );
+  return image;
+}
+
+function preload(frame: number) {
+  const picture = plate[frame];
+  if (!picture || decoded.has(frame)) return;
+  preloadPicture(picture)
+    .decode()
+    .then(
+      () => decoded.add(frame),
+      () => {},
+    );
 }
 
 /** Once a step's still is in: the frames toward every step it moves forward to, and their stills. */

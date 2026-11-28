@@ -43,6 +43,15 @@ export function FloatingField({
   );
 }
 
+/** The same box with no label inside it, for a field the screen already names: `aria-label` is its accessible name. */
+export function BareField({ className, ...props }: ComponentProps<"input">) {
+  return (
+    <div className="rk-floating-field">
+      <Input {...props} className={cn(fieldClass, "py-0", className)} />
+    </div>
+  );
+}
+
 export type FloatingSelectProps = ComponentProps<"select"> & {
   label: ReactNode;
   invalid?: boolean;

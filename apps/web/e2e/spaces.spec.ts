@@ -46,7 +46,7 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   const supportSpaceId = supportSpaceGroup?.split(":")[1];
   expect(supportSpaceId).toBeTruthy();
   await supportSpace.getByRole("button", { name: "Open Customer support" }).click();
-  await page.waitForURL(/\/(onboarding|app)/);
+  await page.waitForURL(/\/onboarding/);
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("tangow:space-id")))
     .toBe(supportSpaceId);
@@ -84,7 +84,8 @@ test("a new space auto-completes onboarding and can be deleted from its menu", a
   await dialog.getByLabel("Name").fill("Temporary");
   await dialog.getByRole("button", { name: "Create space", exact: true }).click();
 
-  // Model is already connected, so onboarding skips the form and lands in Chief.
+  // Model is already connected, so onboarding goes straight to the first bot's choice.
+  await page.waitForURL(/\/onboarding/);
   await completeOnboarding(page);
   await expect(page).toHaveURL(/\/app\//);
   await expect(sidebar.getByText("Temporary", { exact: true })).toBeVisible();
@@ -140,7 +141,7 @@ test("deleting the last bot in a space stays in the app after first use", async 
   const dialog = page.getByRole("dialog", { name: "New space" });
   await dialog.getByLabel("Name").fill("Side");
   await dialog.getByRole("button", { name: "Create space", exact: true }).click();
-  await page.waitForURL(/\/(onboarding|app)/);
+  await page.waitForURL(/\/onboarding/);
   await completeOnboarding(page);
   await expect(sidebar.getByText("Side", { exact: true })).toBeVisible();
 

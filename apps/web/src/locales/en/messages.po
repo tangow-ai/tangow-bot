@@ -229,6 +229,10 @@ msgstr "{name} failed"
 msgid "{name} finished"
 msgstr "{name} finished"
 
+#: src/pages/onboarding-picker.tsx:175
+msgid "{name} is stretching"
+msgstr "{name} is stretching"
+
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87
 msgid "{name} stopped"
@@ -294,10 +298,10 @@ msgstr "About groups"
 msgid "About spaces"
 msgstr "About spaces"
 
-#: src/components/integrations/IntegrationSetup.tsx:196
+#: src/components/integrations/IntegrationSetup.tsx:193
 #: src/pages/custom-apps/AppEditor.tsx:136
 #: src/pages/custom-apps/CustomApps.tsx:220
-#: src/pages/onboarding-integrations.tsx:193
+#: src/pages/onboarding-integrations.tsx:188
 msgid "Access token"
 msgstr "Access token"
 
@@ -390,7 +394,7 @@ msgstr "Add a schedule, webhook, GitHub, or message trigger"
 msgid "Add another"
 msgstr "Add another"
 
-#: src/pages/Onboarding.tsx:410
+#: src/pages/Onboarding.tsx:425
 msgid "Add API key"
 msgstr "Add API key"
 
@@ -402,7 +406,7 @@ msgstr "Add item"
 msgid "Add photo"
 msgstr "Add photo"
 
-#: src/components/integrations/IntegrationSetup.tsx:165
+#: src/components/integrations/IntegrationSetup.tsx:162
 msgid "Add server URL"
 msgstr "Add server URL"
 
@@ -535,13 +539,13 @@ msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "API is back, but the update did not finish. Check the host logs."
 
 #: src/components/AskCard.tsx:123
-#: src/components/integrations/IntegrationSetup.tsx:127
+#: src/components/integrations/IntegrationSetup.tsx:124
 #: src/lib/localized-provider-hint.ts:9
 #: src/pages/model-settings/model-detail.tsx:284
 #: src/pages/model-settings/model-detail.tsx:287
 #: src/pages/model-settings/model-detail.tsx:306
-#: src/pages/onboarding-integrations.tsx:153
-#: src/pages/Onboarding.tsx:333
+#: src/pages/onboarding-integrations.tsx:148
+#: src/pages/Onboarding.tsx:348
 #: src/pages/ProvidersSettings.tsx:247
 msgid "API key"
 msgstr "API key"
@@ -638,7 +642,7 @@ msgstr "Ask before purchases"
 msgid "Ask before sending external email"
 msgstr "Ask before sending external email"
 
-#: src/components/integrations/IntegrationSetup.tsx:157
+#: src/components/integrations/IntegrationSetup.tsx:154
 msgid "Ask the server owner to configure this provider."
 msgstr "Ask the server owner to configure this provider."
 
@@ -709,7 +713,7 @@ msgstr "Available when {0} is idle"
 #~ msgid "Avatars"
 #~ msgstr "Avatars"
 
-#: src/pages/onboarding-integrations.tsx:125
+#: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
 #: src/pages/shell/thread-header.tsx:70
 msgid "Back"
@@ -755,6 +759,7 @@ msgid "bot"
 msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
+#: src/pages/onboarding-picker.tsx:246
 #: src/pages/shell/message-view.tsx:245
 #: src/pages/shell/message-view.tsx:452
 #: src/pages/shell/thread-row.tsx:317
@@ -766,6 +771,10 @@ msgstr "Bot"
 #: src/lib/browser-notifications.ts:70
 msgid "Bot"
 msgstr "Bot"
+
+#: src/pages/onboarding-picker.tsx:278
+msgid "Bot name"
+msgstr "Bot name"
 
 #: src/pages/shell/side-panel.tsx:423
 msgid "Bot screen"
@@ -830,7 +839,7 @@ msgstr "Can't reach the server."
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/Onboarding.tsx:405
+#: src/pages/Onboarding.tsx:420
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -1054,7 +1063,7 @@ msgstr "Cloud"
 msgid "Code"
 msgstr "Code"
 
-#: src/pages/Onboarding.tsx:445
+#: src/pages/Onboarding.tsx:460
 msgid "Code or URL"
 msgstr "Code or URL"
 
@@ -1133,19 +1142,19 @@ msgstr "Confirm delete"
 msgid "Confirm password"
 msgstr "Confirm password"
 
-#: src/components/integrations/IntegrationSetup.tsx:151
-#: src/components/integrations/IntegrationSetup.tsx:178
-#: src/components/integrations/IntegrationSetup.tsx:210
+#: src/components/integrations/IntegrationSetup.tsx:148
+#: src/components/integrations/IntegrationSetup.tsx:175
+#: src/components/integrations/IntegrationSetup.tsx:207
 #: src/pages/DecisionModelSettingsPanel.tsx:176
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
-#: src/pages/onboarding-integrations.tsx:122
-#: src/pages/onboarding-integrations.tsx:144
+#: src/pages/onboarding-integrations.tsx:118
+#: src/pages/onboarding-integrations.tsx:139
 #: src/pages/ProvidersSettings.tsx:269
 msgid "Connect"
 msgstr "Connect"
 
-#: src/pages/onboarding-integrations.tsx:143
+#: src/pages/onboarding-integrations.tsx:138
 msgid "Connect {name}"
 msgstr "Connect {name}"
 
@@ -1169,11 +1178,11 @@ msgstr "Connect MCP server “{name}”"
 msgid "Connect this provider to use it as your personal model."
 msgstr "Connect this provider to use it as your personal model."
 
-#: src/components/integrations/IntegrationSetup.tsx:121
+#: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:98
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
-#: src/pages/onboarding-integrations.tsx:140
+#: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:173
 #: src/pages/ProvidersSettings.tsx:225
 #: src/pages/shell/message-cards.tsx:193
@@ -1201,13 +1210,13 @@ msgstr "Connected and using {0}."
 msgid "Connected. Its tools are available from your next message."
 msgstr "Connected. Its tools are available from your next message."
 
-#: src/components/integrations/IntegrationSetup.tsx:151
-#: src/components/integrations/IntegrationSetup.tsx:244
+#: src/components/integrations/IntegrationSetup.tsx:148
+#: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/DecisionModelSettingsPanel.tsx:176
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
-#: src/pages/onboarding-integrations.tsx:109
-#: src/pages/Onboarding.tsx:364
+#: src/pages/onboarding-integrations.tsx:106
+#: src/pages/Onboarding.tsx:379
 #: src/pages/ProvidersSettings.tsx:265
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
@@ -1227,10 +1236,11 @@ msgstr "Content lives on the shared volume."
 msgid "Context limit"
 msgstr "Context limit"
 
-#: src/components/integrations/IntegrationSetup.tsx:244
+#: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/Invite.tsx:108
-#: src/pages/onboarding-integrations.tsx:117
-#: src/pages/Onboarding.tsx:398
+#: src/pages/onboarding-integrations.tsx:113
+#: src/pages/onboarding-picker.tsx:226
+#: src/pages/Onboarding.tsx:413
 msgid "Continue"
 msgstr "Continue"
 
@@ -1310,11 +1320,11 @@ msgstr "Could not complete OAuth"
 msgid "Could not complete the update. Try again."
 msgstr "Could not complete the update. Try again."
 
-#: src/components/integrations/IntegrationSetup.tsx:53
+#: src/components/integrations/IntegrationSetup.tsx:51
 #: src/pages/custom-apps/AppEditor.tsx:63
 #: src/pages/custom-apps/CustomApps.tsx:54
 #: src/pages/custom-apps/CustomApps.tsx:110
-#: src/pages/onboarding-integrations.tsx:86
+#: src/pages/onboarding-integrations.tsx:83
 #: src/pages/plugins/use-integrations.ts:200
 msgid "Could not connect"
 msgstr "Could not connect"
@@ -1363,8 +1373,8 @@ msgid "Could not create space"
 msgstr "Could not create space"
 
 #: src/pages/Onboarding.tsx:315
-msgid "Could not create your bot"
-msgstr "Could not create your bot"
+#~ msgid "Could not create your bot"
+#~ msgstr "Could not create your bot"
 
 #: src/pages/shell/dialogs.tsx:404
 msgid "Could not delete bot"
@@ -1455,7 +1465,7 @@ msgstr "Could not load computers"
 msgid "Could not load decision model settings"
 msgstr "Could not load decision model settings"
 
-#: src/components/integrations/IntegrationSetup.tsx:44
+#: src/components/integrations/IntegrationSetup.tsx:42
 #: src/pages/plugins/use-integrations.ts:74
 msgid "Could not load integrations"
 msgstr "Could not load integrations"
@@ -1503,7 +1513,7 @@ msgid "Could not reach the server"
 msgstr "Could not reach the server"
 
 #: src/pages/model-settings/use-model-settings.ts:225
-#: src/pages/Onboarding.tsx:240
+#: src/pages/Onboarding.tsx:244
 msgid "Could not reach this model server"
 msgstr "Could not reach this model server"
 
@@ -1559,7 +1569,7 @@ msgstr "Could not save Auto Review"
 msgid "Could not save group"
 msgstr "Could not save group"
 
-#: src/pages/Onboarding.tsx:272
+#: src/pages/Onboarding.tsx:276
 msgid "Could not save model"
 msgstr "Could not save model"
 
@@ -1643,6 +1653,10 @@ msgstr "Couldn't copy the link"
 #: src/pages/bot-page/RoutineTriggers.tsx:333
 msgid "Couldn't create"
 msgstr "Couldn't create"
+
+#: src/pages/onboarding-picker.tsx:222
+msgid "Couldn't create {name}."
+msgstr "Couldn't create {name}."
 
 #: src/pages/SpaceGeneralSettings.tsx:189
 msgid "Couldn't invite them"
@@ -1929,8 +1943,8 @@ msgstr "Dictate"
 msgid "Dictating"
 msgstr "Dictating"
 
-#: src/components/integrations/IntegrationSetup.tsx:32
-#: src/pages/onboarding-integrations.tsx:46
+#: src/components/integrations/IntegrationSetup.tsx:30
+#: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
 msgstr "Direct MCP"
 
@@ -2010,8 +2024,8 @@ msgstr "Download {name}"
 msgid "Download as markdown"
 msgstr "Download as markdown"
 
-#: src/components/integrations/IntegrationSetup.tsx:222
-#: src/pages/onboarding-integrations.tsx:185
+#: src/components/integrations/IntegrationSetup.tsx:219
+#: src/pages/onboarding-integrations.tsx:180
 msgid "Download Executor"
 msgstr "Download Executor"
 
@@ -2107,7 +2121,7 @@ msgstr "Enter a whole number from 1 to 1000 for the image limit."
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
-#: src/pages/Onboarding.tsx:456
+#: src/pages/Onboarding.tsx:471
 msgid "Enter this code at <0>{0}</0>"
 msgstr "Enter this code at <0>{0}</0>"
 
@@ -2236,17 +2250,17 @@ msgid "Filter skills"
 msgstr "Filter skills"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:493
+#: src/pages/Onboarding.tsx:508
 msgid "Find models"
 msgstr "Find models"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:490
+#: src/pages/Onboarding.tsx:505
 msgid "Finding…"
 msgstr "Finding…"
 
 #. placeholder {0}: new URL(oauth.verificationUri).hostname
-#: src/pages/Onboarding.tsx:430
+#: src/pages/Onboarding.tsx:445
 msgid "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
 msgstr "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
 
@@ -2292,8 +2306,8 @@ msgstr "FYI"
 msgid "General"
 msgstr "General"
 
-#: src/components/integrations/IntegrationSetup.tsx:143
-#: src/pages/onboarding-integrations.tsx:165
+#: src/components/integrations/IntegrationSetup.tsx:140
+#: src/pages/onboarding-integrations.tsx:160
 msgid "Get credentials"
 msgstr "Get credentials"
 
@@ -2337,7 +2351,7 @@ msgstr "Group updates"
 msgid "Groups"
 msgstr "Groups"
 
-#: src/pages/onboarding-integrations.tsx:103
+#: src/pages/onboarding-integrations.tsx:100
 msgid "Hand it some tools."
 msgstr "Hand it some tools."
 
@@ -2488,7 +2502,7 @@ msgstr "Instruction"
 msgid "Instructions"
 msgstr "Instructions"
 
-#: src/components/integrations/IntegrationSetup.tsx:96
+#: src/components/integrations/IntegrationSetup.tsx:93
 msgid "Integration options"
 msgstr "Integration options"
 
@@ -2672,7 +2686,7 @@ msgstr "Loading voice providers…"
 
 #: src/App.tsx:71
 #: src/pages/IntegrationSetup.tsx:74
-#: src/pages/Onboarding.tsx:587
+#: src/pages/Onboarding.tsx:602
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
 #: src/pages/shell/transcript.tsx:290
@@ -2740,6 +2754,10 @@ msgstr "MCP endpoint"
 #: src/pages/model-settings/model-detail.tsx:182
 msgid "Medium"
 msgstr "Medium"
+
+#: src/pages/onboarding-picker.tsx:185
+msgid "Meet {name}."
+msgstr "Meet {name}."
 
 #: src/pages/SpaceGeneralSettings.tsx:214
 msgid "Members"
@@ -2858,9 +2876,9 @@ msgstr "minutes"
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
 #: src/pages/model-settings/model-picker.tsx:198
-#: src/pages/Onboarding.tsx:501
-#: src/pages/Onboarding.tsx:519
-#: src/pages/Onboarding.tsx:548
+#: src/pages/Onboarding.tsx:516
+#: src/pages/Onboarding.tsx:534
+#: src/pages/Onboarding.tsx:563
 #: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "Model"
@@ -3007,6 +3025,10 @@ msgstr "New space"
 msgid "Next"
 msgstr "Next"
 
+#: src/pages/onboarding-picker.tsx:271
+msgid "Next bot"
+msgstr "Next bot"
+
 #: src/pages/shell/image-viewer.tsx:206
 msgid "Next image"
 msgstr "Next image"
@@ -3127,7 +3149,7 @@ msgstr "Not in the plugin catalog"
 
 #: src/components/AskCard.tsx:63
 #: src/lib/approval-labels.ts:18
-#: src/pages/onboarding-integrations.tsx:117
+#: src/pages/onboarding-integrations.tsx:113
 #: src/pages/shell/message-cards.tsx:302
 msgid "Not now"
 msgstr "Not now"
@@ -3251,8 +3273,8 @@ msgid "Opened its thread."
 msgstr "Opened its thread."
 
 #: src/pages/Onboarding.tsx:601
-msgid "Opening chat…"
-msgstr "Opening chat…"
+#~ msgid "Opening chat…"
+#~ msgstr "Opening chat…"
 
 #: src/App.tsx:226
 msgid "Opening your Space…"
@@ -3274,7 +3296,7 @@ msgstr "Optional controls most people never need"
 msgid "Or connect an API key"
 msgstr "Or connect an API key"
 
-#: src/pages/Onboarding.tsx:402
+#: src/pages/Onboarding.tsx:417
 msgid "Or paste an API key"
 msgstr "Or paste an API key"
 
@@ -3291,7 +3313,7 @@ msgid "Other answer"
 msgstr "Other answer"
 
 #: src/pages/model-settings/model-detail.tsx:133
-#: src/pages/Onboarding.tsx:514
+#: src/pages/Onboarding.tsx:529
 msgid "Other model…"
 msgstr "Other model…"
 
@@ -3374,7 +3396,7 @@ msgstr "Pin"
 msgid "Playing…"
 msgstr "Playing…"
 
-#: src/pages/Onboarding.tsx:351
+#: src/pages/Onboarding.tsx:366
 msgid "Plug in a brain."
 msgstr "Plug in a brain."
 
@@ -3386,6 +3408,10 @@ msgstr "POST to"
 #: src/components/ArtifactFileCard.tsx:70
 msgid "Preview {0}"
 msgstr "Preview {0}"
+
+#: src/pages/onboarding-picker.tsx:241
+msgid "Previous bot"
+msgstr "Previous bot"
 
 #: src/pages/shell/image-viewer.tsx:195
 msgid "Previous image"
@@ -3413,7 +3439,7 @@ msgid "Profile photo"
 msgstr "Profile photo"
 
 #: src/pages/MemorySettingsOverlay.tsx:219
-#: src/pages/Onboarding.tsx:416
+#: src/pages/Onboarding.tsx:431
 msgid "Provider"
 msgstr "Provider"
 
@@ -3961,7 +3987,7 @@ msgstr "Sending…"
 msgid "Sent"
 msgstr "Sent"
 
-#: src/components/integrations/IntegrationSetup.tsx:94
+#: src/components/integrations/IntegrationSetup.tsx:91
 #: src/pages/AccountSettingsOverlay.tsx:115
 msgid "Server integrations"
 msgstr "Server integrations"
@@ -3972,11 +3998,11 @@ msgstr "Server integrations"
 msgid "Server name"
 msgstr "Server name"
 
-#: src/components/integrations/IntegrationSetup.tsx:169
-#: src/components/integrations/IntegrationSetup.tsx:186
+#: src/components/integrations/IntegrationSetup.tsx:166
+#: src/components/integrations/IntegrationSetup.tsx:183
 #: src/pages/model-settings/model-detail.tsx:80
-#: src/pages/onboarding-integrations.tsx:173
-#: src/pages/Onboarding.tsx:476
+#: src/pages/onboarding-integrations.tsx:168
+#: src/pages/Onboarding.tsx:491
 msgid "Server URL"
 msgstr "Server URL"
 
@@ -4003,7 +4029,7 @@ msgstr "Settings: General"
 msgid "Settings: Usage"
 msgstr "Settings: Usage"
 
-#: src/components/integrations/IntegrationSetup.tsx:214
+#: src/components/integrations/IntegrationSetup.tsx:211
 #: src/pages/model-settings/model-detail.tsx:93
 msgid "Setup help"
 msgstr "Setup help"
@@ -4075,7 +4101,7 @@ msgstr "Show password"
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:171
+#: src/pages/Onboarding.tsx:175
 #: src/pages/Welcome.tsx:26
 msgid "Sign in"
 msgstr "Sign in"
@@ -4117,7 +4143,7 @@ msgid "Skills this bot can use"
 msgstr "Skills this bot can use"
 
 #: src/components/ask/QuestionCard.tsx:198
-#: src/components/integrations/IntegrationSetup.tsx:247
+#: src/components/integrations/IntegrationSetup.tsx:244
 #: src/pages/shell/side-panel.tsx:496
 msgid "Skip"
 msgstr "Skip"
@@ -4238,7 +4264,7 @@ msgid "Subject"
 msgstr "Subject"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:62
-#: src/pages/Onboarding.tsx:389
+#: src/pages/Onboarding.tsx:404
 msgid "Submit"
 msgstr "Submit"
 
@@ -4435,7 +4461,7 @@ msgid "Trigger"
 msgstr "Trigger"
 
 #: src/components/DraftCard.tsx:329
-#: src/pages/Onboarding.tsx:596
+#: src/pages/onboarding-picker.tsx:230
 msgid "Try again"
 msgstr "Try again"
 
@@ -4551,7 +4577,7 @@ msgid "Usage"
 msgstr "Usage"
 
 #: src/pages/model-settings/model-detail.tsx:158
-#: src/pages/Onboarding.tsx:536
+#: src/pages/Onboarding.tsx:551
 msgid "Use a found model"
 msgstr "Use a found model"
 
@@ -4602,7 +4628,7 @@ msgstr "Waiting for {waitingOn}"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:66
 #: src/pages/model-settings/subscription-sign-in.tsx:88
-#: src/pages/Onboarding.tsx:368
+#: src/pages/Onboarding.tsx:383
 msgid "Waiting for sign-in…"
 msgstr "Waiting for sign-in…"
 

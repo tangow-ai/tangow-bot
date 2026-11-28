@@ -359,6 +359,10 @@ export type MotionTokens = {
   stepIn: number;
   /** A floating label rising out of its field. */
   label: number;
+  /** A bot's cut-out sliding across the onboarding plate, in six steps. */
+  slide: number;
+  /** One cycle of the three dots on the first bot's "is stretching" screen. */
+  dots: number;
 };
 
 export const motion: MotionTokens = {
@@ -376,6 +380,8 @@ export const motion: MotionTokens = {
   stepOut: 100,
   stepIn: 160,
   label: 150,
+  slide: 420,
+  dots: 1200,
 };
 
 /** How far `motion.spring` has gone, from 0 to 1 with its small overshoot, `ms` after it starts. */
@@ -463,6 +469,11 @@ export const sizes = {
   logoShort: 24,
   logoTopShort: 12,
   logoBottomShort: 10,
+  /** A bot's avatar in the first-bot picker's strip, and the gap between two of them. */
+  onboardingBot: 52,
+  onboardingBotGap: 8,
+  /** The chevron buttons at the strip's ends, on a pointer that hovers. */
+  onboardingBotStep: 32,
 } as const satisfies Record<string, number>;
 
 /** An onboarding scene dims a little in dark mode so its light plate does not glare. */

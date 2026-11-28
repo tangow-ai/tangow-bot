@@ -378,6 +378,8 @@ export const CreateBotInput = z.object({
   computerMode: ComputerModeSchema.default("team"),
   /** Idempotency key within a space (unique with spaceId). */
   spawnKey: z.string().trim().min(1).max(120).optional(),
+  /** The character to give the bot; the owner's least used one when absent. */
+  avatarCharacter: AvatarCharacterIdSchema.optional(),
 });
 export type CreateBotInput = z.infer<typeof CreateBotInput>;
 

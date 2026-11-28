@@ -59,6 +59,44 @@ describe("a bot's avatar character", () => {
     }
   }, 60_000);
 
+  it("is the one the owner chose, when they chose one", async () => {
+    const database = await openPgliteDatabase();
+    try {
+      const { prisma } = database;
+      await prisma.user.create({
+        data: { id: "owner", name: "Owner", email: "owner@tangow.test" },
+      });
+      await bootstrapUserSpace(
+        prisma,
+        { id: "owner" },
+        { signupsEnabled: "true", signupAllowlist: undefined },
+      );
+      const { spaceId } = await prisma.spaceMember.findFirstOrThrow({ where: { userId: "owner" } });
+      const actor = {
+        userId: "owner",
+        spaceId,
+        email: "owner@tangow.test",
+        isDeploymentOwner: false,
+      };
+      const create = (avatarCharacter?: string) =>
+        createRepos(prisma).createBot(actor, {
+          name: "Bot",
+          title: "",
+          description: "",
+          instructions: "",
+          notifyOnFinish: false,
+          avatarCharacter,
+        });
+
+      const chosen = await create("viking");
+      const next = await create();
+
+      expect([chosen.avatarCharacter, next.avatarCharacter]).toEqual(["viking", "scout"]);
+    } finally {
+      await database.close();
+    }
+  }, 60_000);
+
   it("is given to existing bots by creation order within their owner and space", async () => {
     const database = await openPgliteDatabase(async (pglite) => {
       const names = await migrationNames();

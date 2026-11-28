@@ -325,6 +325,9 @@
   --size-logo-short: 24px;
   --size-logo-top-short: 12px;
   --size-logo-bottom-short: 10px;
+  --size-onboarding-bot: 52px;
+  --size-onboarding-bot-gap: 8px;
+  --size-onboarding-bot-step: 32px;
   --duration-arrive: 240ms;
   --duration-press: 160ms;
   --duration-hover: 160ms;
@@ -337,6 +340,8 @@
   --duration-step-out: 100ms;
   --duration-step-in: 160ms;
   --duration-label: 150ms;
+  --duration-slide: 420ms;
+  --duration-dots: 1200ms;
   --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --material-chrome-blur: 30px;
   --material-chrome-saturate: 160%;
