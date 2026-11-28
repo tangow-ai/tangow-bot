@@ -487,7 +487,9 @@
   .rk-picker-who {
     display: inline-block;
     max-width: 100%;
-    overflow: hidden;
+    /* Clipped sideways only: the poster's tight leading would cut descenders and accents. */
+    overflow-x: clip;
+    overflow-y: visible;
     text-overflow: ellipsis;
     white-space: nowrap;
     vertical-align: top;
