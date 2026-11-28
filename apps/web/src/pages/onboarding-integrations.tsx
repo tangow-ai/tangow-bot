@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, FloatingField, Shimmer } from "@tangow/ui-web";
 import { Check } from "lucide-react";
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { connectMcpOauth } from "../lib/mcp-connect";
 import { rpc } from "../lib/rpc";
 import { OnboardingScreen, PlateScene } from "./onboarding-screen";
@@ -33,19 +33,25 @@ export function IntegrationsStep({
   const needsEndpoint = open === "direct" || open === "executor";
   const ready = needsEndpoint ? Boolean(endpoint.trim()) : Boolean(secret.trim());
 
+  // Swapping the list and a form unmounts the focused control. After each commit that
+  // changes the view, or ends a connect on the form, focus lands where the next action is.
+  const settled = useRef({ open, busy });
+  useEffect(() => {
+    const before = settled.current;
+    settled.current = { open, busy };
+    if (busy || (before.open === open && before.busy === busy)) return;
+    const target =
+      open === null ? "integrations-submit" : open === "composio" ? "api-key" : "server-url";
+    // A frame after the commit, once the click that swapped the view is done with focus.
+    const id = requestAnimationFrame(() => document.getElementById(target)?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [open, busy]);
+
   function back() {
     setOpen(null);
     setEndpoint("");
     setSecret("");
     setError(null);
-    requestAnimationFrame(() => document.getElementById("integrations-submit")?.focus());
-  }
-
-  function openForm(choice: Choice) {
-    setOpen(choice);
-    requestAnimationFrame(() =>
-      document.getElementById(choice === "composio" ? "api-key" : "server-url")?.focus(),
-    );
   }
 
   async function connect(choice: Choice) {
@@ -129,7 +135,7 @@ export function IntegrationsStep({
                   <Trans>Connected</Trans>
                 </span>
               ) : (
-                <button type="button" aria-label={t`Connect ${name}`} onClick={() => openForm(id)}>
+                <button type="button" aria-label={t`Connect ${name}`} onClick={() => setOpen(id)}>
                   <Trans>Connect</Trans>
                 </button>
               )}
