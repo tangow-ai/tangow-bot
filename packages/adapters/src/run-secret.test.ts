@@ -293,7 +293,10 @@ describe("createRunSecretWriter", () => {
       $executeRaw: vi.fn(),
     } as unknown as Prisma.TransactionClient;
     await expect(
-      createRunSecretWriter(new EncryptedSecretStore("test-key")).store({
+      createRunSecretWriter(
+        new EncryptedSecretStore("test-key"),
+        new EncryptedSecretStore("test-vault-key"),
+      ).store({
         botId: "someone-elses-bot",
         credential: {
           name: "example_api",

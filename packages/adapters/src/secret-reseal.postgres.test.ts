@@ -3,7 +3,6 @@ import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { requestWithBotSecret } from "./bot-secrets.js";
 import { IntegrationProviderSettings } from "./integration-provider-settings.js";
 import { McpOAuthBroker } from "./mcp-oauth.js";
 import { EncryptedSecretStore, resealLegacySecrets } from "./secrets.js";
@@ -51,9 +50,6 @@ describePostgres("resealing pre-v2 ciphertexts", () => {
     });
     await prisma.space.create({
       data: { id: actor.spaceId, organizationId: id("org"), name: "S" },
-    });
-    await prisma.bot.create({
-      data: { id: id("bot"), ...actor, name: "Bot", color: "#00C46A" },
     });
     const rows = {
       mcp: legacySeal(oauth),
@@ -113,7 +109,6 @@ describePostgres("resealing pre-v2 ciphertexts", () => {
     expect(await resealLegacySecrets(prisma, store)).toEqual({
       secrets: { resealed: 1, failed: 1 },
       mcp_oauth_sessions: { resealed: 1, failed: 0 },
-      bot_secrets: { resealed: 1, failed: 0 },
       integration_provider_configs: { resealed: 1, failed: 0 },
     });
 
@@ -125,19 +120,9 @@ describePostgres("resealing pre-v2 ciphertexts", () => {
     });
     expect(broker.statusForCiphertext(session.oauthCiphertext, session.id)).toBe("connected");
     expect(broker.statusForCiphertext(session.oauthCiphertext, server.secretId)).toBe("none");
-    // bot_secrets: the authenticated request sends the original key.
-    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ ok: true }));
-    await requestWithBotSecret({
-      prisma,
-      secretStore: store,
-      run: actor,
-      botId: id("bot"),
-      request: { name: "example_api", url: "https://api.example.test/v1" },
-      signal: new AbortController().signal,
-      remote: { fetch, resolveHostname: async () => [{ address: "8.8.8.8", family: 4 }] },
-    });
-    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get("Authorization")).toBe(
-      `Bearer ${botKey}`,
+    // bot_secrets belongs to the vault engine, which may not be this store: left as it was.
+    expect(seeded).toContain(
+      (await prisma.botSecret.findUniqueOrThrow({ where: { id: id("bot-secret") } })).ciphertext,
     );
     // integration_provider_configs: provider settings parse the original configuration.
     const factory = vi.fn(() => ({}) as never);
@@ -154,7 +139,6 @@ describePostgres("resealing pre-v2 ciphertexts", () => {
       [
         { table: "secrets", resealed: 1, failed: 1 },
         { table: "mcp_oauth_sessions", resealed: 1, failed: 0 },
-        { table: "bot_secrets", resealed: 1, failed: 0 },
         { table: "integration_provider_configs", resealed: 1, failed: 0 },
       ],
     );
@@ -179,7 +163,6 @@ describePostgres("resealing pre-v2 ciphertexts", () => {
     expect(await resealLegacySecrets(prisma, store)).toEqual({
       secrets: { resealed: 0, failed: 1 },
       mcp_oauth_sessions: { resealed: 0, failed: 0 },
-      bot_secrets: { resealed: 0, failed: 0 },
       integration_provider_configs: { resealed: 0, failed: 0 },
     });
   });

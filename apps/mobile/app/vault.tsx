@@ -1,5 +1,5 @@
 import type { BotSecretDestination, SharedVaultItem, VaultItem } from "@tangow/contracts";
-import { filterVault, vaultInitial } from "@tangow/core";
+import { filterVault, keyAudienceLabel, vaultInitial } from "@tangow/core";
 import { radii, sizes } from "@tangow/ui-tokens";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
@@ -9,7 +9,7 @@ import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
-import { readVaultScreen, sharedWithLabel } from "../lib/vault";
+import { readVaultScreen } from "../lib/vault";
 
 export default function Vault() {
   const { t } = useI18n();
@@ -77,7 +77,10 @@ export default function Vault() {
                   key={item.name}
                   leading={tile(item)}
                   label={item.name}
-                  subline={[new URL(item.origin).host, sharedWithLabel(item, read.value.people)]
+                  subline={[
+                    new URL(item.origin).host,
+                    keyAudienceLabel(item, read.value.people, t("Everyone")),
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                   chevron

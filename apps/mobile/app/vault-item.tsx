@@ -1,5 +1,6 @@
 import type { BotSecretDestination, VaultItem as Key } from "@tangow/contracts";
 import { SharedVaultItem, VaultItem as VaultItemSchema } from "@tangow/contracts";
+import { keyName, siteOrigin } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
@@ -18,16 +19,6 @@ import type { VaultScreen } from "../lib/vault";
 import { readSpacePeople } from "../lib/vault";
 
 type AuthType = BotSecretDestination["auth"]["type"];
-
-/** "api.example.com" or a full URL, as the HTTPS origin a credential is bound to. */
-function siteOrigin(site: string): string {
-  const trimmed = site.trim();
-  try {
-    return new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`).origin;
-  } catch {
-    return trimmed;
-  }
-}
 
 function readItem(param?: string) {
   if (!param) return null;
@@ -230,13 +221,9 @@ export default function VaultItem() {
               keyboardType: "url",
               autoFocus: true,
             })}
-            {field(
-              t("Name"),
-              name,
-              // Names are what the bot calls the key by: lowercase letters, digits and "_".
-              (next) => setName(next.toLowerCase().replace(/[^a-z0-9_]/g, "_")),
-              { placeholder: "example_api" },
-            )}
+            {field(t("Name"), name, (next) => setName(keyName(next)), {
+              placeholder: "example_api",
+            })}
             <Group label={t("Sent as")}>
               {(
                 [

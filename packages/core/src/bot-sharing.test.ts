@@ -9,13 +9,16 @@ import { describe, expect, it } from "vitest";
 import {
   declareApp,
   givableSkills,
+  keyAudienceLabel,
   keyLockedBySpace,
+  keyName,
   keySharedWithAudience,
   shareableApps,
   shareKeyWithAudience,
   shareWithPerson,
   shareWithSpace,
   showsTeamMemory,
+  siteOrigin,
 } from "./bot-sharing.js";
 
 const gmail = { kind: "app", connectorId: "composio", provider: "GMAIL" } as const;
@@ -149,5 +152,31 @@ describe("a key in a bot's share sheet", () => {
     expect(keySharedWithAudience(key, space)).toBe(false);
     expect(shareKeyWithAudience(key, space, true)).toEqual({ userIds: ["grace"], space: true });
     expect(shareKeyWithAudience({ userIds: ["grace"], space: true }, space, false)).toEqual(key);
+  });
+});
+
+describe("vault keys", () => {
+  it("binds what the person typed to an HTTPS origin", () => {
+    expect(siteOrigin(" api.example.com/v1 ")).toBe("https://api.example.com");
+    expect(siteOrigin("http://localhost:8080/x")).toBe("http://localhost:8080");
+    expect(siteOrigin("not a site")).toBe("not a site");
+  });
+
+  it("names a key with lowercase letters, digits and underscores", () => {
+    expect(keyName("My-API Key2")).toBe("my_api_key2");
+  });
+
+  it("labels a key with everyone or the people it is shared with", () => {
+    const people = [
+      { userId: "ada", name: "Ada" },
+      { userId: "grace", name: "Grace" },
+      { userId: "linus", name: "Linus" },
+    ];
+    expect(keyAudienceLabel({ userIds: ["grace", "ada"], space: false }, people, "Everyone")).toBe(
+      "Ada, Grace",
+    );
+    expect(keyAudienceLabel({ userIds: ["ada"], space: true }, people, "Everyone")).toBe(
+      "Everyone",
+    );
   });
 });
