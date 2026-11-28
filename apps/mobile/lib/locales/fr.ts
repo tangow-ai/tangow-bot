@@ -845,7 +845,7 @@ export const FR_MESSAGES: Record<string, string> = {
   Everyone: "Tout le monde",
   "Shared with you": "Partagées avec vous",
   "Saved in Vault": "Enregistrée dans le coffre",
-  "Remove {name}?": "Supprimer {name} ?",
+  "Remove {name}?": "Retirer {name} ?",
   "Could not remove key": "Impossible de supprimer la clé",
   "Search the vault": "Rechercher dans le coffre",
   "No match": "Aucun résultat",

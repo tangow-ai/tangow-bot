@@ -41,7 +41,7 @@ msgstr "Votre coffre est vide"
 #. placeholder {0}: owned.name
 #: src/pages/VaultSettingsPanel.tsx:226
 msgid "Remove {0}?"
-msgstr "Supprimer {0} ?"
+msgstr "Retirer {0} ?"
 
 #: src/components/AskCard.tsx:61
 msgid "Saved in <0>Vault</0>"
