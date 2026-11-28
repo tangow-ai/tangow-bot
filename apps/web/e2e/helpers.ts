@@ -91,6 +91,8 @@ export async function captureScreenshot(page: Page, testInfo: TestInfo, name: st
 
 /** Captures the page once in each colour scheme, after the theme and its colour transitions have settled. */
 export async function captureBothThemes(page: Page, testInfo: TestInfo, name: string) {
+  // A click leaves the pointer on the button that held still, which would be captured hovered.
+  await page.mouse.move(0, 0);
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.evaluate(async (theme) => {
