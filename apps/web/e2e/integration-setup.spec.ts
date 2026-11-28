@@ -278,9 +278,10 @@ for (const viewport of viewports) {
     const back = page.getByRole("button", { name: "Back", exact: true });
     await record("list");
     await page.getByRole("button", { name: "Connect Direct MCP", exact: true }).click();
-    await expect(page.getByLabel("Server URL", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Server URL", { exact: true })).toBeFocused();
     await record("direct");
     await back.click();
+    await expect(page.getByRole("button", { name: "Not now", exact: true })).toBeFocused();
     await page.getByRole("button", { name: "Connect Composio", exact: true }).click();
     await record("composio");
     await apiKey.fill("bad-key");
@@ -298,7 +299,7 @@ for (const viewport of viewports) {
     await apiKey.fill("good-key");
     await connect.click();
     await expect(page.getByText("Connected", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeFocused();
     await record("list-connected");
 
     expect(
