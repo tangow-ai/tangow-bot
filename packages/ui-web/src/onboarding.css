@@ -463,6 +463,12 @@
     overflow: hidden;
   }
 
+  /* The end screen's poster leading is tighter than its glyphs: clip only sideways, the name already keeps to one line. */
+  .rk-onboarding[data-poster] .rk-picker-title {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
   .rk-picker-title:focus {
     outline: none;
   }
