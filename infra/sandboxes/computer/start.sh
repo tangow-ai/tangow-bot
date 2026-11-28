@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
+ulimit -c 0
 export DISPLAY="${DISPLAY:-:1}"
 export HOME="${HOME:-/home/tangow}"
 AGENT_HOME="$HOME"

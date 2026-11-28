@@ -31,6 +31,7 @@ WORKSPACE_PATH_APPS = {"libreoffice", "pcmanfm"}
 NO_ARGUMENT_APPS = {"tangow-terminal"}
 CONTROL_TIMEOUT_SEC = 10
 LAUNCH_SPAWN_POLL_SEC = 0.2
+TERMINAL_WINDOW_TIMEOUT_SEC = 3
 NATIVE_CAPTURES = {}
 NATIVE_LOCK = threading.Lock()
 DISPLAY_LOCKS = {}
@@ -208,8 +209,29 @@ def is_long_lived_control(argv):
     return command == "xdg-open" or command in KNOWN_LAUNCH
 
 
+def wait_for_terminal_focus(pid, env):
+    deadline = time.monotonic() + TERMINAL_WINDOW_TIMEOUT_SEC
+
+    def output(*args):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired("xdotool", TERMINAL_WINDOW_TIMEOUT_SEC)
+        return subprocess.run(
+            ["xdotool", *args], env=env, capture_output=True, timeout=remaining
+        ).stdout
+
+    try:
+        while True:
+            windows = output("search", "--onlyvisible", "--all", "--pid", str(pid)).split()
+            if windows and output("getactivewindow").strip() in windows:
+                return True
+            time.sleep(max(0, min(0.05, deadline - time.monotonic())))
+    except subprocess.TimeoutExpired:
+        return False
+
+
 def run_control_argv(argv, display):
-    """Run a fallback control command without holding the lock forever."""
+    """Run a control command and return a truthy value if terminal focus timed out."""
     env = {**os.environ, "DISPLAY": display}
     if is_long_lived_control(argv):
         child = subprocess.Popen(argv, env=env, start_new_session=True)
@@ -217,6 +239,8 @@ def run_control_argv(argv, display):
             code = child.wait(timeout=LAUNCH_SPAWN_POLL_SEC)
         except subprocess.TimeoutExpired:
             threading.Thread(target=child.wait, daemon=True).start()
+            if argv[control_command_index(argv)] == "tangow-terminal":
+                return not wait_for_terminal_focus(child.pid, env)
             return
         if code:
             raise RuntimeError("computer action failed")
@@ -289,6 +313,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(display, str) or not re.fullmatch(r":[0-9]+", display):
                 raise RuntimeError("invalid display")
             with display_lock(display):
+                terminal_focus_timed_out = False
                 for step in body.get("steps", []):
                     if "waitMs" in step:
                         time.sleep(max(0, min(int(step["waitMs"]), 5000)) / 1000)
@@ -302,12 +327,14 @@ class Handler(BaseHTTPRequestHandler):
                         if handled < 0:
                             drop_native_capture(display)
                             handled = 0
-                    if not handled:
-                        run_control_argv(argv, display)
+                    if not handled and run_control_argv(argv, display):
+                        terminal_focus_timed_out = True
                 settle_ms = max(0, min(int(body.get("settleMs", 0)), 5000))
                 if settle_ms:
                     time.sleep(settle_ms / 1000)
                 response = {"completed": len(body.get("steps", []))}
+                if terminal_focus_timed_out:
+                    response["terminalFocusTimedOut"] = True
                 if body.get("observe", True):
                     response["observation"] = capture(display)
             encoded = json.dumps(response, separators=(",", ":")).encode("utf-8")
