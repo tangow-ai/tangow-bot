@@ -570,7 +570,6 @@ export function OnboardingPage() {
   if (step === "integrations") {
     return (
       <IntegrationsStep
-        state={integrationSetup}
         onDone={() => setStep("bot")}
         onServerConnected={(id) =>
           setIntegrationServers((current) => [...new Set([...current, id])])

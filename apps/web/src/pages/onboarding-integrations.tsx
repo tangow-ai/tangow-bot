@@ -1,9 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { IntegrationSetupState } from "@tangow/contracts";
 import { Button, FloatingField, Shimmer } from "@tangow/ui-web";
 import { Check } from "lucide-react";
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { connectMcpOauth } from "../lib/mcp-connect";
 import { rpc } from "../lib/rpc";
 import { OnboardingScreen, PlateScene } from "./onboarding-screen";
@@ -12,35 +11,19 @@ type Choice = "direct" | "composio" | "executor";
 
 /** The owner's integrations step, between the model and the first bot. */
 export function IntegrationsStep({
-  state,
   onDone,
   onServerConnected,
 }: {
-  state: IntegrationSetupState | null;
   onDone: () => void;
   onServerConnected: (serverId: string) => void;
 }) {
   const { t } = useLingui();
-  const canConfigure = state?.canConfigure ?? false;
   const [open, setOpen] = useState<Choice | null>(null);
   const [endpoint, setEndpoint] = useState("");
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [connected, setConnected] = useState<ReadonlySet<Choice>>(
-    () =>
-      new Set(
-        state?.providers.some((provider) => provider.id === "composio" && provider.configured)
-          ? ["composio"]
-          : [],
-      ),
-  );
-
-  useEffect(() => {
-    if (!canConfigure) onDone();
-  }, [canConfigure]);
-
-  if (!canConfigure) return null;
+  const [connected, setConnected] = useState<ReadonlySet<Choice>>(new Set());
 
   const rows: { id: Choice; name: string }[] = [
     { id: "direct", name: t`Direct MCP` },
@@ -55,6 +38,14 @@ export function IntegrationsStep({
     setEndpoint("");
     setSecret("");
     setError(null);
+    requestAnimationFrame(() => document.getElementById("integrations-submit")?.focus());
+  }
+
+  function openForm(choice: Choice) {
+    setOpen(choice);
+    requestAnimationFrame(() =>
+      document.getElementById(choice === "composio" ? "api-key" : "server-url")?.focus(),
+    );
   }
 
   async function connect(choice: Choice) {
@@ -112,7 +103,7 @@ export function IntegrationsStep({
       }
       actions={
         open === null ? (
-          <Button type="submit" size="full">
+          <Button id="integrations-submit" type="submit" size="full">
             {connected.size ? <Trans>Continue</Trans> : <Trans>Not now</Trans>}
           </Button>
         ) : (
@@ -138,7 +129,7 @@ export function IntegrationsStep({
                   <Trans>Connected</Trans>
                 </span>
               ) : (
-                <button type="button" aria-label={t`Connect ${name}`} onClick={() => setOpen(id)}>
+                <button type="button" aria-label={t`Connect ${name}`} onClick={() => openForm(id)}>
                   <Trans>Connect</Trans>
                 </button>
               )}
