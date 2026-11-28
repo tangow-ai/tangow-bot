@@ -44,24 +44,26 @@ export const computerActionSchema = z.discriminatedUnion("kind", [
 
 export { BROWSER_APPLICATIONS as DOCKER_BROWSER_ALIASES } from "@tangow/core/node/desktop-runtime";
 
-const DOCKER_LAUNCH_ALIASES = new Map([
-  ["terminal", "tangow-terminal"],
-  ["tangow-terminal", "tangow-terminal"],
-  ["files", "pcmanfm"],
-  ["pcmanfm", "pcmanfm"],
-  ["libreoffice", "libreoffice"],
-  ["office", "libreoffice"],
-  ["writer", "libreoffice"],
-  ["calc", "libreoffice"],
-  ["impress", "libreoffice"],
-]);
+const DOCKER_APPLICATIONS: Record<string, { executable: string; aliases?: string[] }> = {
+  terminal: { executable: "tangow-terminal" },
+  files: { executable: "pcmanfm" },
+  libreoffice: { executable: "libreoffice", aliases: ["office", "writer", "calc", "impress"] },
+};
+
+const DOCKER_LAUNCH_ALIASES = new Map(
+  Object.entries(DOCKER_APPLICATIONS).flatMap(([name, { executable, aliases = [] }]) =>
+    [name, executable, ...aliases].map((alias) => [alias, executable] as const),
+  ),
+);
+
+const AVAILABLE_APPLICATIONS = ["browser", ...Object.keys(DOCKER_APPLICATIONS)].sort().join(", ");
 
 export class UnknownApplicationError extends Error {
   constructor(application: string) {
     const quotedName = JSON.stringify(application);
     // Leave room for JSON escaping and the available names in the adapter's 200-character body.
     const name = quotedName.length > 52 ? `${quotedName.slice(0, 51)}…"` : quotedName;
-    super(`unknown application ${name}. Available: browser, files, libreoffice, terminal`);
+    super(`unknown application ${name}. Available: ${AVAILABLE_APPLICATIONS}`);
     this.name = "UnknownApplicationError";
   }
 }
