@@ -30,6 +30,12 @@
     position: absolute;
     inset-block: 8px;
     inset-inline-end: 8px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* The same pill, at the end of a list row. */
+  :is(.rk-field-action, .rk-onboarding-list button) {
     padding-inline: 12px;
     border-radius: var(--corner-chip);
     /* `muted` melts into the dark card; `outline` is the line that still shows on it. */
@@ -38,11 +44,49 @@
     font-weight: 500;
   }
 
-  [data-theme="light"] .rk-field-action {
+  [data-theme="light"] :is(.rk-field-action, .rk-onboarding-list button) {
     background: var(--muted);
   }
 
   .rk-field-action:disabled {
+    color: var(--muted-foreground);
+  }
+
+  /* Rows as tall as a field, in the field's own card. */
+  .rk-onboarding-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: hidden;
+    border: 1px solid var(--input);
+    border-radius: var(--corner-card);
+    background: var(--card);
+  }
+
+  .rk-onboarding-list > li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--field-h, var(--size-field));
+    padding-inline: 15px 8px;
+    font-size: var(--type-body-size);
+  }
+
+  /* The field's own line: `border` melts into the dark card, as `muted` does. */
+  .rk-onboarding-list > li + li {
+    border-top: 1px solid var(--input);
+  }
+
+  .rk-onboarding-list button {
+    height: calc(var(--field-h, var(--size-field)) - 16px);
+  }
+
+  .rk-onboarding-connected {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline-end: 12px;
+    font-size: var(--type-row-name-size);
     color: var(--muted-foreground);
   }
 
