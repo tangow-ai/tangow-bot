@@ -1,8 +1,7 @@
-import type { SpaceMembers, VaultItem, VaultList } from "@tangow/contracts";
+import type { SpaceMembers, VaultList } from "@tangow/contracts";
 import type { MobileSpaceNavigation } from "./api";
 import { rpc } from "./api";
 import { readViewer } from "./bot-page";
-import { t } from "./i18n";
 
 export type VaultScreen = {
   vault: VaultList;
@@ -25,13 +24,4 @@ export async function readSpacePeople(): Promise<Omit<VaultScreen, "vault">> {
 export async function readVaultScreen(): Promise<VaultScreen> {
   const [vault, others] = await Promise.all([rpc<VaultList>("vault/list"), readSpacePeople()]);
   return { vault, ...others };
-}
-
-/** "Everyone", or the names of the people a key is shared with; empty when it is private. */
-export function sharedWithLabel(item: VaultItem, people: SpaceMembers["members"]): string {
-  if (item.space) return t("Everyone");
-  return people
-    .filter((member) => item.userIds.includes(member.userId))
-    .map((member) => member.name)
-    .join(", ");
 }

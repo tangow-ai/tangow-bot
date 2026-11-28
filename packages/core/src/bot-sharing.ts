@@ -118,3 +118,31 @@ export function shareKeyWithAudience(
     : key.userIds.filter((id) => !people.includes(id));
   return { userIds, space: key.space };
 }
+
+/** The caller's word for everyone, or the names of the people a key is shared with; empty when private. */
+export function keyAudienceLabel(
+  key: KeyShare,
+  people: readonly { userId: string; name: string }[],
+  everyone: string,
+): string {
+  if (key.space) return everyone;
+  return people
+    .filter((person) => key.userIds.includes(person.userId))
+    .map((person) => person.name)
+    .join(", ");
+}
+
+/** "api.example.com" or a full URL, as the HTTPS origin a key is bound to. */
+export function siteOrigin(site: string): string {
+  const trimmed = site.trim();
+  try {
+    return new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`).origin;
+  } catch {
+    return trimmed;
+  }
+}
+
+/** What the bot calls a key by: lowercase letters, digits and "_". */
+export function keyName(typed: string): string {
+  return typed.toLowerCase().replace(/[^a-z0-9_]/g, "_");
+}

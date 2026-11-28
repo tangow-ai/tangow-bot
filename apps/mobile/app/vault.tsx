@@ -1,11 +1,12 @@
 import type { VaultItem } from "@tangow/contracts";
+import { keyAudienceLabel } from "@tangow/core";
 import { Stack, useRouter } from "expo-router";
 import { ScrollView, StyleSheet } from "react-native";
 import { Group, LoadFailed, LoadingRows, Row, useFocusedRead } from "../components/bot-page/kit";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { useThemedStyles } from "../lib/native";
-import { readVaultScreen, sharedWithLabel } from "../lib/vault";
+import { readVaultScreen } from "../lib/vault";
 
 /**
  * The person's credentials in this space, then the ones others share with them (read-only): name
@@ -40,7 +41,10 @@ export default function Vault() {
                 <Row
                   key={item.name}
                   label={item.name}
-                  subline={[new URL(item.origin).host, sharedWithLabel(item, read.value.people)]
+                  subline={[
+                    new URL(item.origin).host,
+                    keyAudienceLabel(item, read.value.people, t("Everyone")),
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                   chevron

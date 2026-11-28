@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { BotSecretDestination, SpaceMembers, VaultItem, VaultList } from "@tangow/contracts";
+import { keyAudienceLabel, keyName, siteOrigin } from "@tangow/core";
 import {
   Button,
   Checkbox,
@@ -23,16 +24,6 @@ import { userInitials } from "../lib/user-initials";
 import { PendingRead, SettingsGroup, useConfirm } from "./bot-page/page-kit";
 
 type AuthType = BotSecretDestination["auth"]["type"];
-
-/** "api.example.com" or a full URL, as the HTTPS origin a credential is bound to. */
-function siteOrigin(site: string): string {
-  const trimmed = site.trim();
-  try {
-    return new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`).origin;
-  } catch {
-    return trimmed;
-  }
-}
 
 type Member = SpaceMembers["members"][number];
 type Space = { id: string; name: string };
@@ -68,13 +59,7 @@ export function VaultSettingsPanel({ space, userId }: { space?: Space; userId?: 
     };
   }, [space, userId]);
 
-  const sharedWith = (item: VaultItem) =>
-    item.space
-      ? t`Everyone`
-      : people
-          .filter((member) => item.userIds.includes(member.userId))
-          .map((member) => member.name)
-          .join(", ");
+  const sharedWith = (item: VaultItem) => keyAudienceLabel(item, people, t`Everyone`);
 
   return (
     <div data-testid="vault-settings" className="flex flex-col gap-4">
@@ -227,8 +212,7 @@ function VaultItemDialog({
               <LabeledInput
                 label={t`Name`}
                 value={name}
-                // Names are what the bot calls the key by: lowercase letters, digits and "_".
-                onChange={(next) => setName(next.toLowerCase().replace(/[^a-z0-9_]/g, "_"))}
+                onChange={(next) => setName(keyName(next))}
                 placeholder="example_api"
               />
               <div className="flex flex-col gap-2">
