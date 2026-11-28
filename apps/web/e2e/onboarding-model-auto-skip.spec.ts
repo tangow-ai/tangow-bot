@@ -36,7 +36,7 @@ test("onboarding skips model connect when a default model is already available",
   );
 
   await expect(page.getByRole("heading", { name: "Plug in a brain." })).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Server integrations" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Hand it some tools." })).toBeHidden();
   await expect(page.getByRole("heading", { name: "Create your first bot" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Skip for now" })).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);

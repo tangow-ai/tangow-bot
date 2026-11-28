@@ -11,10 +11,10 @@ import { Button, FloatingField, FloatingSelect, Shimmer } from "@tangow/ui-web";
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { IntegrationSetup } from "../components/integrations/IntegrationSetup";
 import type { ModelCatalogEntry } from "../lib/model-auth";
 import { rpc } from "../lib/rpc";
 import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
+import { IntegrationsStep } from "./onboarding-integrations";
 import { OnboardingScreen, PlateScene } from "./onboarding-screen";
 
 const CUSTOM_MODEL_OPTION = "__tangow_custom_model__";
@@ -567,6 +567,17 @@ export function OnboardingPage() {
     );
   }
 
+  if (step === "integrations") {
+    return (
+      <IntegrationsStep
+        onDone={() => setStep("bot")}
+        onServerConnected={(id) =>
+          setIntegrationServers((current) => [...new Set([...current, id])])
+        }
+      />
+    );
+  }
+
   return (
     <div className="min-h-full bg-background px-6 py-12">
       <div className="mx-auto w-full max-w-[560px]">
@@ -574,15 +585,6 @@ export function OnboardingPage() {
           <p className="text-muted-foreground">
             <Trans>Loading…</Trans>
           </p>
-        ) : null}
-        {step === "integrations" ? (
-          <IntegrationSetup
-            initialState={integrationSetup}
-            onDone={() => setStep("bot")}
-            onServerConnected={(id) =>
-              setIntegrationServers((current) => [...new Set([...current, id])])
-            }
-          />
         ) : null}
         {step === "bot" ? (
           <div>
