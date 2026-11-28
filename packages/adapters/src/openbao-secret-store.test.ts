@@ -157,4 +157,26 @@ describe("OpenBao transport", () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  const credential = "fixture-not-json-credential";
+  it.each([
+    [{ VAULT_ENGINE: "unknown" }, "VAULT_ENGINE must be local or openbao"],
+    [
+      { VAULT_ENGINE: "openbao", VAULT_ENGINE_URL: "ftp://vault.example" },
+      "VAULT_ENGINE=openbao requires a valid VAULT_ENGINE_URL",
+    ],
+    [
+      { VAULT_ENGINE: "openbao", VAULT_ENGINE_URL: baseUrl, VAULT_ENGINE_CREDENTIAL: credential },
+      "VAULT_ENGINE=openbao requires readable AppRole credentials via VAULT_ENGINE_CREDENTIAL_DIR or VAULT_ENGINE_CREDENTIAL",
+    ],
+  ])("rejects an invalid engine configuration without echoing the credential", (env, message) => {
+    let thrown = "";
+    try {
+      createVaultSecretStore("fixture-key", env);
+    } catch (error) {
+      thrown = (error as Error).message;
+    }
+    expect(thrown).toBe(message);
+    expect(thrown).not.toContain(credential);
+  });
 });
