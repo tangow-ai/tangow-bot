@@ -6,11 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### 2026-11-26
+### 2026-11-28
 
 #### Fixed
 
 - Bots can now open the terminal, files, or LibreOffice when asked on Docker-backed computers.
+- Docker computers start again when the server has to build the computer image on first use.
 
 ### 2026-11-23
 
