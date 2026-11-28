@@ -103,3 +103,9 @@ export class ComputerLimitError extends Error {
     );
   }
 }
+
+export class WorkerLimitError extends Error {
+  constructor() {
+    super("Worker capacity is temporarily full. Try again shortly.");
+  }
+}

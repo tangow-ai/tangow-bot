@@ -555,6 +555,52 @@ describe("Kubernetes computers", () => {
     }
   });
 
+  it("returns 429 with a fixed message when the namespace quota refuses a worker", async () => {
+    const sink = createTestSink();
+    const logger = getLogger();
+    installLogger(createLogger({ service: "test", sinks: [sink] }));
+    try {
+      const cluster = fakeCluster();
+      const quota = "exceeded quota: fixture-quota, used: pods=10, limited: pods=10";
+      cluster.client.pods.createNamespacedPod = async () => {
+        throw podApiError(403, "Forbidden", `${quota} token=fixture-secret`);
+      };
+      const { app } = kubernetes(cluster);
+      const request = () =>
+        app.request("/workers", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            attemptId: "c123456789012345678901234",
+            ttlSeconds: 60,
+            mounts: [],
+          }),
+        });
+
+      const response = await request();
+
+      expect(response.status).toBe(429);
+      expect(await response.json()).toEqual({
+        error: "Worker capacity is temporarily full. Try again shortly.",
+      });
+      expect(sink.events.filter((event) => event.errorDetail !== undefined)).toMatchObject([
+        { errorDetail: `${quota} token=[Redacted]` },
+      ]);
+
+      cluster.client.pods.createNamespacedPod = async () => {
+        throw podApiError(403, "Forbidden", "pod creation forbidden by policy");
+      };
+      const forbidden = await request();
+
+      expect(forbidden.status).toBe(500);
+      expect(await forbidden.json()).toEqual({
+        error: "worker pod was refused: pod creation forbidden by policy",
+      });
+    } finally {
+      installLogger(logger);
+    }
+  });
+
   it("logs bounded error details for supervisor 5xx responses only", async () => {
     const sink = createTestSink();
     const logger = getLogger();

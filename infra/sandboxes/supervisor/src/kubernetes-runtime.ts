@@ -19,6 +19,7 @@ import {
   ComputerIdentityError,
   ComputerLimitError,
   ComputerNotFoundError,
+  WorkerLimitError,
 } from "./computer-runtime.js";
 import { SCREEN_READY_TIMEOUT_MS } from "./computer-session.js";
 import {
@@ -315,6 +316,15 @@ function apiMessage(error: unknown) {
   return body;
 }
 
+function podRefusal(error: unknown, kind: "computer" | "worker") {
+  const detail = apiMessage(error);
+  if (error instanceof ApiException && error.code === 403 && detail.includes("exceeded quota")) {
+    getLogger().warn(`Kubernetes ${kind} pod exceeded quota`, { errorDetail: detail });
+    return kind === "computer" ? new ComputerLimitError() : new WorkerLimitError();
+  }
+  return new Error(`${kind} pod was refused: ${detail}`);
+}
+
 /** Why a pod is not running yet: its container's waiting reason, or why it is not scheduled. */
 function podReason(pod: V1Pod) {
   const state = pod.status?.containerStatuses?.[0]?.state;
@@ -549,16 +559,7 @@ export function createKubernetesComputerRuntime(options: {
     try {
       await pods.createNamespacedPod({ namespace, body });
     } catch (error) {
-      const detail = apiMessage(error);
-      if (
-        error instanceof ApiException &&
-        error.code === 403 &&
-        detail.includes("exceeded quota")
-      ) {
-        getLogger().warn("Kubernetes computer pod exceeded quota", { errorDetail: detail });
-        throw new ComputerLimitError();
-      }
-      throw new Error(`computer pod was refused: ${detail}`);
+      throw podRefusal(error, "computer");
     }
     await waitUntilReady(name, "computer");
     return { id: name, releaseRef: COMPUTER_IMAGE, resumed: false };
@@ -654,7 +655,7 @@ export function createKubernetesComputerRuntime(options: {
     const create = () =>
       pods.createNamespacedPod({ namespace, body }).catch((error: unknown) => {
         if (isConflict(error)) return undefined;
-        throw new Error(`worker pod was refused: ${apiMessage(error)}`);
+        throw podRefusal(error, "worker");
       });
     // A conflict is the attempt's pod: a live one is the answer, an exited one is replaced.
     if (!(await create())) {

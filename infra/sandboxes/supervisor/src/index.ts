@@ -17,6 +17,7 @@ import {
   ComputerIdentityError,
   ComputerLimitError,
   ComputerNotFoundError,
+  WorkerLimitError,
 } from "./computer-runtime.js";
 import { createComputerSession } from "./computer-session.js";
 import {
@@ -417,6 +418,7 @@ export function createSupervisor(runtime: ComputerRuntime) {
         .parse(await c.req.json());
       return c.json(await runtime.workers.ensure(body));
     } catch (error) {
+      if (error instanceof WorkerLimitError) return c.json({ error: error.message }, 429);
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 500);
     }
   });
