@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenBaoSecretStore } from "./openbao-secret-store.js";
 import { testSecretStore } from "./secret-store-conformance.test-support.js";
@@ -138,6 +141,23 @@ describe("OpenBao transport", () => {
     await expect(remote.seal("secret", "record")).resolves.toMatch(/^vault:v1:/);
   });
 
+  it("authenticates with mounted AppRole files", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "tangow-vault-"));
+    try {
+      writeFileSync(join(directory, "role-id"), roleId);
+      writeFileSync(join(directory, "secret-id"), secretId);
+      vi.stubGlobal("fetch", fixture().fetch);
+      const remote = createVaultSecretStore("fixture-key", {
+        VAULT_ENGINE: "openbao",
+        VAULT_ENGINE_URL: baseUrl,
+        VAULT_ENGINE_CREDENTIAL_DIR: directory,
+      });
+      await expect(remote.seal("secret", "record")).resolves.toMatch(/^vault:v1:/);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   const credential = "fixture-not-json-credential";
   it.each([
     [{ VAULT_ENGINE: "unknown" }, "VAULT_ENGINE must be local or openbao"],
@@ -147,7 +167,7 @@ describe("OpenBao transport", () => {
     ],
     [
       { VAULT_ENGINE: "openbao", VAULT_ENGINE_URL: baseUrl, VAULT_ENGINE_CREDENTIAL: credential },
-      "VAULT_ENGINE=openbao requires VAULT_ENGINE_CREDENTIAL as JSON with roleId and secretId",
+      "VAULT_ENGINE=openbao requires readable AppRole credentials via VAULT_ENGINE_CREDENTIAL_DIR or VAULT_ENGINE_CREDENTIAL",
     ],
   ])("rejects an invalid engine configuration without echoing the credential", (env, message) => {
     let thrown = "";
