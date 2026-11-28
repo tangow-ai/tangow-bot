@@ -23,7 +23,7 @@ export const plateStill: Readonly<Record<PlateStep, number>> = {
   signup: 4,
   check: 4,
   model: 11,
-  integrations: 11,
+  integrations: 13,
   picker: 17,
   done: 17,
 };
@@ -31,6 +31,13 @@ export const plateStill: Readonly<Record<PlateStep, number>> = {
 const frameMs = 150;
 const run = (first: number, last: number): PlateBeat[] =>
   Array.from({ length: last - first + 1 }, (_, i) => [first + i, frameMs]);
+
+/** Dan waking on arrival, whether the step before was the model or the integrations. */
+const wakeDan: readonly PlateBeat[] = [
+  [14, 140],
+  [15, 140],
+  [16, 240],
+];
 
 /** The frames between two stills, by step left then step reached. The email check keeps signup's still. */
 export const plateForward: Readonly<
@@ -40,13 +47,8 @@ export const plateForward: Readonly<
   signup: { model: run(5, 10), picker: run(5, 16) },
   check: { model: run(5, 10), picker: run(5, 16) },
   // The eyes opened on the model step (`plateModelConnected`); Dan wakes on arrival.
-  model: {
-    picker: [
-      [14, 140],
-      [15, 140],
-      [16, 240],
-    ],
-  },
+  model: { picker: wakeDan },
+  integrations: { picker: wakeDan },
 };
 
 /** Played on the model step once a model connects, its button held until the last frame ends. */
