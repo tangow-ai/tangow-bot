@@ -174,6 +174,7 @@ export function FirstBotStep({
   return (
     <OnboardingScreen
       scroll
+      poster={phase === "creating"}
       onSubmit={create}
       title={
         phase === "creating" ? (

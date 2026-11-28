@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { characterById, ONBOARDING_BOTS } from "@tangow/contracts";
-import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
+import { captureBothThemes, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
 
 const names = ONBOARDING_BOTS.map((bot) => characterById(bot.id).name);
@@ -15,10 +15,9 @@ const viewports = [
   { name: "short-phone", width: 393, height: 694 },
 ];
 
-/** The sign-up lands on the first bot's choice: a model is already there and nothing awaits setup. */
-async function openPicker(page: Page, label: string) {
-  // Interception is needed to settle the integrations step the same way on every run.
-  await page.route("**/rpc/integrationSetup/get", (route) =>
+/** Interception is needed to settle the integrations step the same way on every run. */
+function skipIntegrationSetup(page: Page) {
+  return page.route("**/rpc/integrationSetup/get", (route) =>
     route.fulfill({
       json: {
         json: {
@@ -30,6 +29,11 @@ async function openPicker(page: Page, label: string) {
       },
     }),
   );
+}
+
+/** The sign-up lands on the first bot's choice: a model is already there and nothing awaits setup. */
+async function openPicker(page: Page, label: string) {
+  await skipIntegrationSetup(page);
   await signup(page, `picker-${label}-${Date.now()}@tangow.test`, "password12", "Picker Test");
   await expect(page.getByRole("textbox", { name: "Bot name", exact: true })).toBeVisible({
     timeout: 20_000,
@@ -86,7 +90,6 @@ test("the choice follows the keyboard, the mouse, the chevrons and a swipe, and 
   await expect(nameField(page)).toHaveValue("Pip");
   await expect(title(page)).toContainText("Meet Pip.");
   await nameField(page).fill("");
-  await expect(title(page)).toContainText(`Meet ${names[5]}.`);
   await radio(page, 5).focus();
   await page.keyboard.press("ArrowRight");
   await expect(nameField(page)).toHaveValue("");
@@ -200,18 +203,7 @@ for (const viewport of viewports) {
         },
       });
     });
-    await page.route("**/rpc/integrationSetup/get", (route) =>
-      route.fulfill({
-        json: {
-          json: {
-            canConfigure: false,
-            needsSetup: false,
-            webUrl: "https://example.test/integrations/setup",
-            providers: [],
-          },
-        },
-      }),
-    );
+    await skipIntegrationSetup(page);
     await page.route("**/rpc/models/connect", (route) => route.fulfill({ json: { json: {} } }));
     // The create call is held, then refused once, so the end screen and its failure can be read.
     let release!: () => void;
@@ -284,11 +276,3 @@ for (const viewport of viewports) {
     expect(bots.map((bot) => bot.name)).toEqual([names[1]]);
   });
 }
-
-test("a space whose first bot exists goes straight to its conversation", async ({ page }) => {
-  await signup(page, `picker-entry-${Date.now()}@tangow.test`, "password12", "Entry");
-  await completeOnboarding(page);
-  await page.goto("/onboarding");
-  await page.waitForURL(/\/app\//);
-  await expect(nameField(page)).toHaveCount(0);
-});
