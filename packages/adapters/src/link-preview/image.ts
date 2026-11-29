@@ -10,6 +10,12 @@ export const MAX_PREVIEW_IMAGE_BYTES = 400 * 1024;
 /** Length cap of the thumbnail data URL as a whole, prefix and base64 included. */
 export const MAX_THUMBNAIL_DATA_URL_LENGTH = 50 * 1024;
 export const IMAGE_ENCODE_TIMEOUT_MS = 8_000;
+/** A turn image this small reaches the model untouched. */
+export const MODEL_IMAGE_PASSTHROUGH_BYTES = 1024 * 1024;
+/** Model providers downscale past this anyway; it keeps a phone photo far below the worker frame. */
+export const MAX_MODEL_IMAGE_SIDE = 2048;
+/** A user's own upload, already size-capped: room for 48 MP phone photos, still bounded. */
+const MAX_MODEL_INPUT_PIXELS = 64_000_000;
 
 const WEBP_QUALITIES = [80, 55];
 const THUMBNAIL_WIDTHS = [320, 240, 160, 96];
@@ -57,6 +63,37 @@ export async function encodePreviewImage(
       }
     }
     throw new LinkPreviewError("too_large");
+  });
+}
+
+/**
+ * A turn image as the model will see it. A small one passes through; a larger one is re-encoded as
+ * JPEG, the one format every vision endpoint accepts: first frame, EXIF orientation applied then
+ * all metadata dropped, within `MAX_MODEL_IMAGE_SIDE`. Throws `LinkPreviewError` like the others.
+ */
+export async function encodeModelImage<T extends string>(
+  image: { mimeType: T; data: Uint8Array },
+  options: ImageEncodeOptions = {},
+): Promise<{ mimeType: T | "image/jpeg"; data: Uint8Array }> {
+  if (image.data.byteLength <= MODEL_IMAGE_PASSTHROUGH_BYTES) return image;
+  if (!sniffFormat(image.data)) throw new LinkPreviewError("unsupported_type");
+  return runEncode(options, async (sharp) => {
+    const data = await sharp(image.data, {
+      limitInputPixels: MAX_MODEL_INPUT_PIXELS,
+      failOn: "error",
+      pages: 1,
+    })
+      .rotate()
+      .resize({
+        width: MAX_MODEL_IMAGE_SIDE,
+        height: MAX_MODEL_IMAGE_SIDE,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    return { mimeType: "image/jpeg" as const, data: new Uint8Array(data) };
   });
 }
 
