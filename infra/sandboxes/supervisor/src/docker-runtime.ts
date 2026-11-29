@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type Docker from "dockerode";
@@ -125,22 +125,9 @@ export function createDockerComputerRuntime(options: {
         const stream = await docker.buildImage(
           {
             context: computerContext,
-            src: [
-              "Dockerfile",
-              "start.sh",
-              "control.py",
-              "xcapture.c",
-              "tangow-browser",
-              "tangow-page-browser",
-              "tangow-terminal",
-              "terminalrc",
-              "zshrc",
-              "tangow-browser.desktop",
-              "fluxbox.init",
-              "fluxbox.apps",
-              "fluxbox.menu",
-              "libreoffice.xcd",
-            ],
+            src: readdirSync(computerContext, { withFileTypes: true })
+              .filter((entry) => entry.isFile())
+              .map((entry) => entry.name),
           },
           { t: COMPUTER_IMAGE },
         );
