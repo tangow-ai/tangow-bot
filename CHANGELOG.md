@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Fixed
 
-- Sending a photo or file of a few megabytes in a chat no longer fails with a server error, on web, desktop and mobile.
+- Sending a photo or file of a few megabytes in a chat no longer fails with a server error or a failed run, on web, desktop and mobile.
 
 ### 2026-11-28
 
