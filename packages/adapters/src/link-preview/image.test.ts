@@ -301,7 +301,7 @@ describe("createThumbnailDataUrl", () => {
 });
 
 describe("encodeModelImage", () => {
-  it("passes a small image through and shrinks a large photo to a JPEG within 2048 px", async () => {
+  it("passes a small image through and shrinks a large photo to a JPEG within 1568 px", async () => {
     const small = { mimeType: "image/png" as const, data: await solid(64, 64).png().toBuffer() };
     expect(await encodeModelImage(small)).toBe(small);
 
@@ -312,6 +312,6 @@ describe("encodeModelImage", () => {
     const encoded = await encodeModelImage({ mimeType: "image/png", data: photo });
     expect(encoded.mimeType).toBe("image/jpeg");
     const metadata = await sharp(encoded.data).metadata();
-    expect([metadata.format, metadata.width, metadata.height]).toEqual(["jpeg", 2048, 1536]);
+    expect([metadata.format, metadata.width, metadata.height]).toEqual(["jpeg", 1568, 1176]);
   });
 });

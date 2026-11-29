@@ -12,10 +12,13 @@ export const MAX_THUMBNAIL_DATA_URL_LENGTH = 50 * 1024;
 export const IMAGE_ENCODE_TIMEOUT_MS = 8_000;
 /** A turn image this small reaches the model untouched. */
 export const MODEL_IMAGE_PASSTHROUGH_BYTES = 1024 * 1024;
-/** Model providers downscale past this anyway; it keeps a phone photo far below the worker frame. */
-export const MAX_MODEL_IMAGE_SIDE = 2048;
+/**
+ * Vision models downscale past about this anyway, and it keeps a turn's four photos well below the
+ * worker frame.
+ */
+export const MAX_MODEL_IMAGE_SIDE = 1568;
 /** A user's own upload, already size-capped: room for 48 MP phone photos, still bounded. */
-const MAX_MODEL_INPUT_PIXELS = 64_000_000;
+const MAX_MODEL_INPUT_PIXELS = 50_000_000;
 
 const WEBP_QUALITIES = [80, 55];
 const THUMBNAIL_WIDTHS = [320, 240, 160, 96];
@@ -67,9 +70,10 @@ export async function encodePreviewImage(
 }
 
 /**
- * A turn image as the model will see it. A small one passes through; a larger one is re-encoded as
- * JPEG, the one format every vision endpoint accepts: first frame, EXIF orientation applied then
- * all metadata dropped, within `MAX_MODEL_IMAGE_SIDE`. Throws `LinkPreviewError` like the others.
+ * A turn image as the model will see it. One within `MODEL_IMAGE_PASSTHROUGH_BYTES` passes through
+ * as uploaded; a larger one is re-encoded as JPEG, the one format every vision endpoint accepts:
+ * first frame, EXIF orientation applied then all metadata dropped, within `MAX_MODEL_IMAGE_SIDE`.
+ * Throws `LinkPreviewError` like the others.
  */
 export async function encodeModelImage<T extends string>(
   image: { mimeType: T; data: Uint8Array },
