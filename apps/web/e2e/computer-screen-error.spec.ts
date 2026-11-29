@@ -63,31 +63,36 @@ test("screen connection failures stay visible and can be retried", async ({ page
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("the computer panel shows retry guidance when capacity is full", async ({
-  page,
-}, testInfo) => {
-  await signup(
+for (const { name, viewport } of [
+  { name: "desktop", viewport: null },
+  { name: "phone", viewport: { width: 390, height: 844 } },
+]) {
+  test(`the computer panel shows retry guidance when capacity is full (${name})`, async ({
     page,
-    `computer-capacity-${Date.now()}@tangow.test`,
-    "password12",
-    "Computer Capacity",
-  );
-  await completeOnboarding(page);
+  }, testInfo) => {
+    if (viewport) await page.setViewportSize(viewport);
+    await signup(
+      page,
+      `computer-capacity-${name}-${Date.now()}@tangow.test`,
+      "password12",
+      "Computer Capacity",
+    );
+    await completeOnboarding(page);
 
-  const message = "No room right now. Try again in a moment.";
-  await page.route("**/rpc/computer/boot", (route) =>
-    route.fulfill({
-      status: 429,
-      json: { json: { defined: false, code: "TOO_MANY_REQUESTS", status: 429, message } },
-    }),
-  );
-  await page.getByTestId("open-computer-panel").click();
-  await page.getByTestId("computer-preview-open").click();
-  const alert = page.getByRole("alert").filter({ hasText: message });
-  await expect(alert).toBeVisible();
-  await captureScreenshot(page, testInfo, "computer-capacity-desktop");
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(alert).toBeVisible();
-  await captureScreenshot(page, testInfo, "computer-capacity-phone");
-});
+    const message = "No room right now. Try again in a moment.";
+    const initialScreen = page.waitForResponse((response) =>
+      response.url().endsWith("/rpc/computer/screenUrl"),
+    );
+    await page.route("**/rpc/computer/boot", async (route) => {
+      await (await initialScreen).finished();
+      await route.fulfill({
+        status: 429,
+        json: { json: { defined: false, code: "TOO_MANY_REQUESTS", status: 429, message } },
+      });
+    });
+    await page.getByTestId("open-computer-panel").click();
+    const preview = page.getByTestId("computer-preview");
+    await expect(preview.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await captureScreenshot(page, testInfo, `computer-capacity-${name}`);
+  });
+}
