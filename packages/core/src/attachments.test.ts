@@ -19,6 +19,11 @@ describe("attachment helpers", () => {
     expect(() => decodeAttachmentBase64("aGVsbG8")).toThrow(AttachmentValidationError);
   });
 
+  it("decodes a multi-megabyte image payload", () => {
+    const bytes = Buffer.alloc(6 * 1024 * 1024, 7);
+    expect(decodeAttachmentBase64(bytes.toString("base64")).byteLength).toBe(bytes.byteLength);
+  });
+
   it("builds prompt text and history summaries", () => {
     expect(
       promptTextForAttachments("caption", [

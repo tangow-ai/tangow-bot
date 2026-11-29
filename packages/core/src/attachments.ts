@@ -22,10 +22,7 @@ export function decodeAttachmentBase64(contentBase64: string): Uint8Array {
   if (normalized.length > ATTACHMENT_MAX_BASE64_LENGTH) {
     throw new AttachmentValidationError("Attachment exceeds the 10 MiB limit");
   }
-  if (
-    normalized.length % 4 !== 0 ||
-    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(normalized)
-  ) {
+  if (normalized.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) {
     throw new AttachmentValidationError("Attachment content is not valid base64");
   }
   let bytes: Buffer;
