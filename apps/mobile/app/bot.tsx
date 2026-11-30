@@ -35,7 +35,10 @@ export default function BotPageScreen() {
   const openRun = useOpenRun();
   const page = useBotPageContext(botId);
   const [readFailed, setReadFailed] = useState(false);
-  const [primaryBotId, setPrimaryBotId] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<{ primaryBotId: string | null; inPersonal: boolean }>({
+    primaryBotId: null,
+    inPersonal: false,
+  });
   const [view, setView] = useState<BotTab>(tab === "settings" ? "settings" : "activity");
   const scroll = useRef<ScrollView>(null);
   /** Open work's add field is the page's last row: bring it above the keyboard it opens. */
@@ -65,7 +68,12 @@ export default function BotPageScreen() {
       () => setReadFailed(true),
     );
     void rpc<MobileMe>("me")
-      .then((me) => setPrimaryBotId(me.primaryBotId ?? null))
+      .then((me) =>
+        setViewer({
+          primaryBotId: me.primaryBotId ?? null,
+          inPersonal: me.primarySpaceId === me.spaceId,
+        }),
+      )
       .catch(() => undefined);
   }, [botId, epoch]);
   useFocusEffect(refresh);
@@ -94,9 +102,11 @@ export default function BotPageScreen() {
     router.dismissAll();
     router.replace("/");
   };
-  // The primary bot stays until another takes its place: a top-level bot of yours.
-  const primary = botId === primaryBotId;
-  const canBecomePrimary = !primary && page?.bot.isOwner === true && !page.bot.parentBotId;
+  // The primary bot stays until another takes its place: a top-level bot of yours in your
+  // personal space, the space it lives in.
+  const primary = botId === viewer.primaryBotId;
+  const canBecomePrimary =
+    !primary && viewer.inPersonal && page?.bot.isOwner === true && !page.bot.parentBotId;
   const menu = useHeaderMenu(
     t("Actions for {name}", { name: page?.bot.name ?? "" }),
     page
@@ -109,7 +119,8 @@ export default function BotPageScreen() {
             ? [
                 {
                   label: t("Set as primary bot"),
-                  onPress: () => setPrimaryBot(botId, () => setPrimaryBotId(botId)),
+                  onPress: () =>
+                    setPrimaryBot(botId, () => setViewer((v) => ({ ...v, primaryBotId: botId }))),
                 },
               ]
             : []),

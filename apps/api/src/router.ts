@@ -5269,14 +5269,15 @@ async function onboardingState(
   actor: Actor,
   primaryBotId: string | null,
   activeNeedsModel: boolean,
-): Promise<Pick<Me, "primaryBotId" | "needsOnboarding">> {
+): Promise<Pick<Me, "primaryBotId" | "primarySpaceId" | "needsOnboarding">> {
   const primary = primaryBotId
     ? await deps.prisma.bot.findUnique({
         where: { id: primaryBotId },
         select: { spaceId: true, thread: { select: { sessionId: true } } },
       })
     : null;
-  if (!primary?.thread) return { primaryBotId, needsOnboarding: false };
+  const primarySpaceId = primary?.spaceId ?? null;
+  if (!primary?.thread) return { primaryBotId, primarySpaceId, needsOnboarding: false };
   const needsModel =
     primary.spaceId === actor.spaceId
       ? activeNeedsModel
@@ -5285,7 +5286,7 @@ async function onboardingState(
     needsModel &&
     (await deps.prisma.sessionEntry.count({ where: { sessionId: primary.thread.sessionId } })) ===
       0;
-  return { primaryBotId, needsOnboarding };
+  return { primaryBotId, primarySpaceId, needsOnboarding };
 }
 
 async function modelSetup(deps: RouterDeps, actor: Actor) {

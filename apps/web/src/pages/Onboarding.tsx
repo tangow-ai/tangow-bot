@@ -38,11 +38,9 @@ const CUSTOM_MODEL_OPTION = "__tangow_custom_model__";
  * there and the primary bot opens, whichever space was active.
  */
 async function enterPersonalSpace(): Promise<string | null> {
-  const [me, navigation] = await Promise.all([rpc.me(), rpc.spaces.list()]);
-  const personal = navigation.spaces.find((space) =>
-    space.bots.some((bot) => bot.id === me.primaryBotId),
-  );
-  if (personal && personal.id !== me.spaceId) selectSpace(personal.id);
+  const me = await rpc.me();
+  if (!me.primarySpaceId) return null;
+  if (me.primarySpaceId !== me.spaceId && !selectSpace(me.primarySpaceId)) return null;
   return me.primaryBotId;
 }
 

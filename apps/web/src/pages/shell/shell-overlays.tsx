@@ -108,9 +108,7 @@ export function ShellOverlays({
   // The primary bot stays until another takes its place, which must be a top-level bot of yours
   // in your personal space: the space it lives in.
   const primaryBotId = bootstrapMe?.primaryBotId ?? null;
-  const primarySpaceId = spaces.find((space) =>
-    space.bots.some((bot) => bot.id === primaryBotId),
-  )?.id;
+  const primarySpaceId = bootstrapMe?.primarySpaceId ?? null;
   const contextIsPrimary = contextBot !== undefined && contextBot.id === primaryBotId;
   const canBecomePrimary =
     contextBot !== undefined &&

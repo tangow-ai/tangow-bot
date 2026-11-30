@@ -96,7 +96,7 @@ export function useHomeInbox() {
       setSpaces(navigation.spaces);
       setMe(nextMe);
       syncDeviceContext(nextMe);
-      void followOnboarding(nextMe, navigation.spaces, () => router.push("/providers"));
+      void followOnboarding(nextMe, () => router.push("/providers")).catch(() => undefined);
       void syncAppBadge(unreadConversationCount(navigation.spaces)).catch(() => undefined);
       // The photo lives on the session user, not on `me`.
       void fetchProfileImage()
