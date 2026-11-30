@@ -213,6 +213,7 @@ describe("spawned bot archival", () => {
   it("reconciles a retry when the child is already archived", async () => {
     const archivedAt = new Date("2026-08-16T12:00:00.000Z");
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findMany: vi.fn().mockResolvedValue([
           {
@@ -289,6 +290,7 @@ describe("destroyBot", () => {
       }),
     );
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findUnique: vi.fn(),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -450,6 +452,7 @@ describe("destroyBot", () => {
       }),
     );
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       computer: { findUnique: vi.fn().mockResolvedValue(null) },
       run: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -570,6 +573,7 @@ describe("destroyBot", () => {
       bot: { delete: vi.fn().mockResolvedValue({}) },
     };
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       computer: { findUnique: vi.fn().mockResolvedValue(null) },
       run: {
@@ -606,6 +610,7 @@ describe("destroyBot", () => {
   it("surfaces transaction failures instead of reporting deletion success", async () => {
     const transaction = vi.fn().mockRejectedValue(new Error("delete failed"));
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findUnique: vi.fn(),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -655,6 +660,7 @@ describe("destroyBot", () => {
     const finalError = new Error("second attempt reached");
     const transaction = vi.fn().mockRejectedValueOnce(conflict).mockRejectedValueOnce(finalError);
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       computer: { findUnique: vi.fn().mockResolvedValue(null) },
       run: {
@@ -705,6 +711,7 @@ describe("archiveBot", () => {
     );
     const cancel = vi.fn().mockResolvedValue(undefined);
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findUnique: vi.fn().mockResolvedValue({
           id: "bot-1",
@@ -766,6 +773,7 @@ describe("archiveBot", () => {
     };
     const stop = vi.fn().mockRejectedValue(new Error("stop failed"));
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       computer: {
         findUnique: vi.fn().mockResolvedValue(dedicated),
         update: updateComputer,
@@ -824,6 +832,7 @@ describe("archiveBot", () => {
       }),
     );
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       computer: {
         findUnique: vi.fn().mockResolvedValueOnce(booting).mockResolvedValueOnce(running),
         updateMany,

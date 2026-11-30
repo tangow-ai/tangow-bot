@@ -150,10 +150,7 @@ test("composer while a bot works: Send replaces Stop when drafting, light and da
 }, testInfo) => {
   await signup(page, `quiet-composer-run-${Date.now()}@tangow.test`, "password12", "Run");
   await completeOnboarding(page);
-  await page
-    .locator("[data-sidebar-group]")
-    .getByRole("button", { name: /^Chief/ })
-    .click();
+  await page.getByTestId("sidebar-pinned-bot").first().click();
   const composer = page.getByRole("combobox", { name: "Message Chief" });
   await composer.fill("keep working until I stop you");
   await page.keyboard.press("Enter");

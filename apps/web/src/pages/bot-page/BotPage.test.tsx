@@ -116,6 +116,7 @@ async function render(
         <BotPage
           bot={bot}
           userId="user-1"
+          primary={false}
           routines={routines}
           memoryProviderConfigured={false}
           view={view}

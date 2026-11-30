@@ -151,20 +151,6 @@ export function useRoster({
         setSpaces(navigation.spaces);
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
-        if (
-          includeArchived &&
-          list.length === 0 &&
-          archived?.length === 0 &&
-          groupList.length === 0 &&
-          archivedGroupList?.length === 0 &&
-          !navigation.spaces.some((space) => space.hasContent)
-        ) {
-          // Only the very first bot everywhere needs onboarding. An empty
-          // current space with content elsewhere stays in the app so the
-          // space can be switched to or deleted instead of trapping the user.
-          navigate("/onboarding", { replace: true });
-          return;
-        }
         const currentGroupId = routeGroupId.current;
         if (currentGroupId) {
           if (!groupList.some((group) => group.id === currentGroupId)) {
@@ -231,13 +217,7 @@ export function useRoster({
           onBootstrapThread(bootstrap.thread, bootstrap.routines);
         }
         if (!applyBotLists) return;
-        if (
-          bootstrap.bots.length === 0 &&
-          bootstrap.archivedBots.length === 0 &&
-          groupList.length === 0 &&
-          bootstrap.archivedGroups.length === 0 &&
-          !bootstrap.spaces.some((space) => space.hasContent)
-        ) {
+        if (bootstrap.me.needsOnboarding) {
           navigate("/onboarding", { replace: true });
           return;
         }

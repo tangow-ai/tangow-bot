@@ -124,6 +124,7 @@ import type { PrismaClient, SpaceInvitationRow, ThreadEvents } from "@tangow/db"
 import {
   acceptSpaceInvitation,
   appendComputerControlInTransaction,
+  assertNotPrimaryBot,
   BotSectionNameConflictError,
   CannotDeleteDefaultSpaceError,
   CannotDeleteLastSpaceError,
@@ -162,6 +163,7 @@ import {
   newestModelCredentialOrder,
   newestVoiceCredentialOrder,
   OwnerWorkerLiveError,
+  PrimaryBotError,
   Prisma,
   parseComputerMode,
   previewSpaceInvitation,
@@ -183,6 +185,7 @@ import {
   setBotSharing,
   setModelAuto,
   setModelCategory,
+  setPrimaryBot,
   sharedBotThread,
   threadEventSeq,
   touchGroupUpdatedAt,
@@ -579,6 +582,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND) {
           throw new ORPCError("NOT_FOUND", { message: RESOURCE_NOT_FOUND, cause: error });
         }
+        if (error instanceof PrimaryBotError) {
+          throw new ORPCError("CONFLICT", { message: error.message, cause: error });
+        }
         throw error;
       }
     });
@@ -687,7 +693,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       status: authed.aiConsent.status.handler(() => ({ recipients: [] as [] })),
     },
     health: os.health.handler(async () => ({ ok: true as const, version: "0.1.0" })),
-    me: authed.me.handler(async ({ context }): Promise<Me> => meDto(deps, context.actor)),
+    me: authed.me.handler(async ({ context }): Promise<Me> => {
+      // Mobile and the web onboarding read `me` before any bootstrap.
+      await repos.ensurePrimaryBot(context.actor);
+      return meDto(deps, context.actor);
+    }),
     preferences: {
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
         await deps.prisma.user.update({
@@ -951,6 +961,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {
       const actor = context.actor;
+      // Before the lists, so a primary bot made now is in them.
+      await repos.ensurePrimaryBot(actor);
       const [me, navigation, archivedBots, archivedGroups] = await Promise.all([
         meDto(deps, actor),
         spaceNavigationDto(deps, actor, repos, groupRepos),
@@ -1473,6 +1485,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         );
         return { ok: true as const };
       }),
+      setPrimary: authed.bots.setPrimary.handler(async ({ context, input }) => {
+        await setPrimaryBot(deps.prisma, context.actor.userId, input.botId);
+        return { ok: true as const };
+      }),
       restore: authed.bots.restore.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
         if (!bot.archivedAt) return { ok: true as const };
@@ -1481,6 +1497,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       remove: authed.bots.remove.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
+        await assertNotPrimaryBot(deps.prisma, bot.id);
         await destroyBot(
           {
             prisma: deps.prisma,
@@ -5223,6 +5240,7 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     modelSetup(deps, actor),
   ]);
   return {
+    ...(await onboardingState(deps, actor, user.primaryBotId, setup.needsModel)),
     userId: actor.userId,
     email: user.email,
     name: user.name,
@@ -5240,6 +5258,35 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     timezone: user.timezone,
     locale: user.locale,
   };
+}
+
+/**
+ * Onboarding is due while the personal space has no model and the primary bot's thread is empty,
+ * whichever space is active: a person who later removes their model is not sent back to it.
+ */
+async function onboardingState(
+  deps: RouterDeps,
+  actor: Actor,
+  primaryBotId: string | null,
+  activeNeedsModel: boolean,
+): Promise<Pick<Me, "primaryBotId" | "primarySpaceId" | "needsOnboarding">> {
+  const primary = primaryBotId
+    ? await deps.prisma.bot.findUnique({
+        where: { id: primaryBotId },
+        select: { spaceId: true, thread: { select: { sessionId: true } } },
+      })
+    : null;
+  const primarySpaceId = primary?.spaceId ?? null;
+  if (!primary?.thread) return { primaryBotId, primarySpaceId, needsOnboarding: false };
+  const needsModel =
+    primary.spaceId === actor.spaceId
+      ? activeNeedsModel
+      : (await modelSetup(deps, { ...actor, spaceId: primary.spaceId })).needsModel;
+  const needsOnboarding =
+    needsModel &&
+    (await deps.prisma.sessionEntry.count({ where: { sessionId: primary.thread.sessionId } })) ===
+      0;
+  return { primaryBotId, primarySpaceId, needsOnboarding };
 }
 
 async function modelSetup(deps: RouterDeps, actor: Actor) {

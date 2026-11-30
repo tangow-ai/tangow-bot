@@ -22,7 +22,9 @@ test("the bot screen reconnects when the bot's run ends, then holds", async ({
   const botId = activeBotId(page);
   const otherBotId = await createNamedBot(page, "Second");
   const sidebar = page.locator("aside").first();
-  await sidebar.locator(`[data-roster-bot-id="${botId}"]`).click();
+  // Chief, the primary bot, sits above the roster.
+  const chief = sidebar.getByTestId("sidebar-pinned-bot").first();
+  await chief.click();
   await expect(page).toHaveURL(new RegExp(`/app/${botId}$`));
   await rpc(page, "computer/boot", { botId });
   await expect(rpc<{ state: string }>(page, "computer/status", { botId })).resolves.toMatchObject({
@@ -118,7 +120,7 @@ test("the bot screen reconnects when the bot's run ends, then holds", async ({
   const readsOfBotBeforeLeaving = screenReadsByBot.get(botId);
   await sidebar.locator(`[data-roster-bot-id="${otherBotId}"]`).click();
   await expect(page).toHaveURL(new RegExp(`/app/${otherBotId}$`));
-  await sidebar.locator(`[data-roster-bot-id="${botId}"]`).click();
+  await chief.click();
   await expect(page).toHaveURL(new RegExp(`/app/${botId}$`));
   await panelToggle.click();
   await expect(frame).toHaveAttribute("src", srcAfterReconnect ?? "");
