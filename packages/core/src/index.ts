@@ -98,5 +98,6 @@ export * from "./thread-time-markers.js";
 export * from "./tool-activity.js";
 export * from "./usage-breakdown.js";
 export * from "./waiting-ask.js";
+export * from "./wake-prompts.js";
 export * from "./worker-plan.js";
 export * from "./worker-stop.js";

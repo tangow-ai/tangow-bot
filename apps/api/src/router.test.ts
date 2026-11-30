@@ -21,6 +21,7 @@ describe("account preferences", () => {
   function preferencesDeps(avatarStyle: string) {
     const update = vi.fn().mockResolvedValue({});
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       user: {
         update,
         findUnique: vi.fn().mockResolvedValue(null),
@@ -148,6 +149,7 @@ describe("model setup gate", () => {
     deploymentModelCredentialCipher?: string;
   }) {
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       user: {
         findUnique: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({

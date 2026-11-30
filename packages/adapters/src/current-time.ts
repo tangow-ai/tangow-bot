@@ -14,7 +14,7 @@ export async function readUserTimeContext(
 }
 
 /** `2026-09-17T16:55:41+02:00`: the wall clock in `timeZone` with its offset from UTC. */
-function localIso(now: Date, timeZone: string): string {
+export function localIso(now: Date, timeZone: string): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone,

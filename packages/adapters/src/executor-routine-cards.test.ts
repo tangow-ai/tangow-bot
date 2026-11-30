@@ -196,8 +196,9 @@ function fixture(
       Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
     ),
   }));
+  // A column the row leaves out reads as null, as an unset nullable column does.
   const routineMatches = (row: Row, where: Row): boolean =>
-    Object.entries(where).every(([key, value]) => row[key] === value);
+    Object.entries(where).every(([key, value]) => (row[key] ?? null) === value);
   const externalEffect = {
     findMany: vi.fn(async ({ where }: { where?: EffectWhere } = {}) =>
       effects.filter((effect) => effectMatches(effect, where)).map(inThread),
