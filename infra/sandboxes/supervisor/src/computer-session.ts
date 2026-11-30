@@ -83,6 +83,13 @@ export function createComputerSession(runtime: ComputerRuntime) {
     };
   }
 
+  function runScreenScript(id: string, script: string) {
+    // Read the whole script before starting any process and give it an empty stdin.
+    return runCommand(id, ["bash", "-c", 'script=$(cat) || exit; eval "$script" </dev/null'], {
+      stdin: Buffer.from(script),
+    });
+  }
+
   async function consumeCompletionMarker(id: string, marker: string) {
     const result = await runCommand(id, [
       "sh",
@@ -126,11 +133,7 @@ export function createComputerSession(runtime: ComputerRuntime) {
     const slot = assigned.get(screenKey)!;
     slot.viewToken ??= randomUUID();
     const viewToken = slot.viewToken;
-    const ensured = await runCommand(id, [
-      "bash",
-      "-c",
-      ensureScreenCommand(index, screenKey, viewToken),
-    ]);
+    const ensured = await runScreenScript(id, ensureScreenCommand(index, screenKey, viewToken));
     if (ensured.code !== 0) {
       releaseAssignedScreen(assigned, screenKey);
       await teardownReleasedScreen(assigned, screenKey, index, () =>
@@ -177,11 +180,10 @@ export function createComputerSession(runtime: ComputerRuntime) {
     controlToken: string | undefined,
     layout: ReturnType<typeof screenPorts>,
   ) {
-    const result = await runCommand(id, [
-      "bash",
-      "-c",
+    const result = await runScreenScript(
+      id,
       interactiveScreenCommand(interactive, controlToken, layout),
-    ]);
+    );
     if (result.code !== 0) throw new Error(result.stderr || "control screen failed to start");
     return interactive || !controlToken || result.stdout.includes("TANGOW_CONTROL_RELEASED\n");
   }

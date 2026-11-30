@@ -40,7 +40,7 @@ beforeEach(() => {
           this.push(null);
         },
         write(chunk: Buffer, _encoding, callback) {
-          mock.stdin.push(chunk);
+          if (options.Cmd.includes("/usr/local/bin/tangow-page-browser")) mock.stdin.push(chunk);
           callback();
         },
       }),

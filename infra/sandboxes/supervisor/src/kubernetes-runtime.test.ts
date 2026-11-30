@@ -16,6 +16,7 @@ vi.hoisted(() => {
   delete process.env.SANDBOX_MAX_COMPUTERS_PER_SPACE;
 });
 
+import { createComputerSession } from "./computer-session.js";
 import { resolveSupervisorBackend } from "./computer-spec.js";
 import { createSupervisor } from "./index.js";
 import type { KubernetesClient } from "./kubernetes-runtime.js";
@@ -23,6 +24,7 @@ import {
   computerPod,
   computerPodName,
   createKubernetesComputerRuntime,
+  envPreamble,
   workerPod,
 } from "./kubernetes-runtime.js";
 
@@ -430,6 +432,50 @@ describe("Kubernetes commands", () => {
     expect(await execUrl(helper()!.command)).toContain("tangow-page-browser");
     expect(afterPreamble(helper()!.stdin)).toBe(`${JSON.stringify(body)}\n`);
     expect(failed).not.toContain("placeholder-pass");
+  });
+
+  it("passes view and control tokens to screen scripts on stdin only", async () => {
+    const { provision, runtime, state } = kubernetes();
+    await provision();
+    const session = createComputerSession(runtime);
+    const { viewToken, layout } = await session.managedScreen(
+      pod,
+      owner.botId,
+      owner.spaceId,
+      undefined,
+      undefined,
+    );
+    const view = state.execs.at(-1)!;
+    const controlToken = "test-screen-control-token";
+
+    await session.setInteractiveScreen(pod, true, controlToken, layout);
+    const control = state.execs.at(-1)!;
+
+    expect(afterPreamble(view.stdin)).toContain(viewToken);
+    expect(afterPreamble(control.stdin)).toContain(controlToken);
+    for (const { command } of state.execs) {
+      expect(command.join(" ")).not.toContain(viewToken);
+      expect(command.join(" ")).not.toContain(controlToken);
+      const url = await execUrl(command);
+      expect(url).not.toContain(viewToken);
+      expect(url).not.toContain(controlToken);
+    }
+
+    // Run the same command through Bash with a harmless stand-in for screen startup.
+    const [shell, ...args] = view.command;
+    args[3] = tmpdir();
+    const input =
+      envPreamble([]) +
+      [
+        "printf 'background started\\n' </dev/null &",
+        "wait $!",
+        "cat",
+        "printf 'screen ready\\n'",
+        "",
+      ].join("\n");
+    const ran = spawnSync(shell!, args, { input, encoding: "utf8", timeout: 5_000 });
+    expect(ran.status).toBe(0);
+    expect(ran.stdout).toBe("background started\nscreen ready\n");
   });
 
   it("types screen input from stdin, never from the command or its URL", async () => {
