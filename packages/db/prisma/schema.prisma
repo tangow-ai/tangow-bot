@@ -16,6 +16,10 @@ model User {
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
   avatarStyle                 String                       @default("organic")
+  /// IANA zone name from the person's device, e.g. "Europe/Paris".
+  timezone                    String?
+  /// UI locale code the app runs in, e.g. "fr".
+  locale                      String?
   sessions                    Session[]
   accounts                    Account[]
   members                     Member[]

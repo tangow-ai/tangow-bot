@@ -326,7 +326,7 @@ import {
   redactTranscript,
   sanitizeConnectorError,
 } from "./connector-safety.js";
-import { formatCurrentTimeInstruction } from "./current-time.js";
+import { formatCurrentTimeInstruction, readUserTimeContext } from "./current-time.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
 import { resolveDeploymentModel } from "./deployment-model.js";
 import { endedDraftOutcomes } from "./draft-outcome.js";
@@ -1788,6 +1788,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           decisionProvider,
           modelMember,
           categoryRows,
+          personTime,
         ] = await Promise.all([
           botLoad,
           threadLoad,
@@ -1879,6 +1880,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             select: { modelAuto: true },
           }),
           findModelCategories(deps.prisma, run),
+          readUserTimeContext(deps.prisma, run.userId),
         ]);
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
@@ -5727,7 +5729,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const replyContext = await loadReplyContext(deps.prisma, thread.id, run.sourceMessageId);
         // What changes between turns goes in the turn prompt, so the instructions, the tool schemas
         // and the history before this turn stay byte-identical and the provider can cache them.
-        const clock = formatCurrentTimeInstruction();
+        const clock = formatCurrentTimeInstruction(new Date(), personTime.timezone);
         const promptSecrets = runSecrets.flatMap((secret) => [secret, escapePromptData(secret)]);
         const turnHead = [
           memoryContext ? redactSecrets(memoryContext, promptSecrets) : undefined,

@@ -27,6 +27,8 @@ describe("account preferences", () => {
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle,
+          timezone: null,
+          locale: null,
         }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -72,6 +74,33 @@ describe("account preferences", () => {
     await expect(response.json()).resolves.toEqual({
       json: expect.objectContaining({ avatarStyle: "organic" }),
     });
+  });
+
+  it.each([
+    [
+      { timezone: "Europe/Paris", locale: "fr" },
+      { timezone: "Europe/Paris", locale: "fr" },
+    ],
+    // A device can report what the server cannot use; the rest of the update still applies.
+    [{ timezone: "Mars/Olympus", locale: "fr" }, { locale: "fr" }],
+    [{ timezone: "Asia/Tokyo", locale: "klingon" }, { timezone: "Asia/Tokyo" }],
+  ])("stores the device's time zone and UI language when valid: %j", async (sent, stored) => {
+    const { update, actor, handler } = preferencesDeps("organic");
+
+    const { response } = await handler.handle(
+      new Request("http://127.0.0.1/rpc/preferences/update", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json: sent }),
+      }),
+      { prefix: "/rpc", context: { actor } },
+    );
+
+    expect(response.status).toBe(200);
+    const data = update.mock.calls[0]![0].data;
+    expect(
+      Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
+    ).toEqual(stored);
   });
 
   it("rejects avatar styles outside robot|organic", async () => {
@@ -121,6 +150,8 @@ describe("model setup gate", () => {
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle: "robot",
+          timezone: null,
+          locale: null,
         }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -587,6 +618,8 @@ describe("updater owner gate", () => {
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle: "robot",
+          timezone: null,
+          locale: null,
         }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },

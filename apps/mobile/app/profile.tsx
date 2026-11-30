@@ -104,6 +104,7 @@ export default function Profile() {
     setLocaleSaving(true);
     setLocaleError(null);
     void setUiLocale(code)
+      .then((activated) => rpc("preferences/update", { locale: activated }).catch(() => undefined))
       .catch(() => {
         setLocaleError(t("Could not change language"));
       })
