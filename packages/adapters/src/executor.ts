@@ -3780,10 +3780,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   autoReviewEnabled: autoReviewPref,
                   checkerConfigured,
                   // The primary bot reads every app of its person's; only a rule of theirs lets
-                  // it write without asking. A tool marked as writing is taken at its word.
+                  // it write to one without asking. A tool marked as writing is taken at its word.
                   askWithoutRule:
                     primaryBot &&
-                    viaConnector &&
+                    PERSON_APP_CONNECTORS.has(connectorCall.route?.connectorId ?? "") &&
                     unattendedToolWrites(
                       name,
                       true,
@@ -9279,6 +9279,9 @@ async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Pr
     if (modelCredentialLocks.get(key) === current) modelCredentialLocks.delete(key);
   }
 }
+
+/** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */
+const PERSON_APP_CONNECTORS = new Set(["composio", "mcp"]);
 
 /**
  * The run's person's accounts in the run's space. A primary bot's run adds their Composio accounts
