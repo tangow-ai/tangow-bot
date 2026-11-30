@@ -12,6 +12,7 @@ import { reorderBotTo } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { takeInitialBootstrap } from "../../lib/bootstrap";
+import { syncDeviceContext } from "../../lib/device-context";
 import { markOnce } from "../../lib/performance";
 import { rpc } from "../../lib/rpc";
 import { firstThreadRoute, PHONE_MEDIA } from "./layout";
@@ -221,6 +222,7 @@ export function useRoster({
         if (cancelled) return;
         const groupList = bootstrap.groups;
         setBootstrapMe(bootstrap.me);
+        syncDeviceContext(bootstrap.me);
         // Skip list/route writes only if a later refreshBots() successfully
         // committed (failed refreshes bump epoch but not botsRefreshApplied).
         const applyBotLists = appliedAtStart === botsRefreshApplied.current;

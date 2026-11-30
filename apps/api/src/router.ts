@@ -102,6 +102,7 @@ import {
   appContract,
   botDisplayColor,
   IntegrationProviderIdSchema,
+  isUiLocale,
   ModelCategorySchema,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   SessionId,
@@ -114,6 +115,7 @@ import {
   groupLeadBotId,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
+  isValidTimezone,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   nextCronDateAcrossStrict,
   UNKNOWN_MODEL_MESSAGE,
@@ -690,7 +692,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
         await deps.prisma.user.update({
           where: { id: context.actor.userId },
-          data: { avatarStyle: input.avatarStyle },
+          data: {
+            avatarStyle: input.avatarStyle,
+            timezone:
+              input.timezone && isValidTimezone(input.timezone) ? input.timezone : undefined,
+            locale: isUiLocale(input.locale) ? input.locale : undefined,
+          },
         });
         return meDto(deps, context.actor);
       }),
@@ -5230,6 +5237,8 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
       setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
+    timezone: user.timezone,
+    locale: user.locale,
   };
 }
 

@@ -755,6 +755,8 @@ export type MobileMe = Pick<
   | "defaultModel"
   | "needsModel"
   | "isDeploymentOwner"
+  | "timezone"
+  | "locale"
 >;
 
 export type MobileModel = ModelCatalogEntry;

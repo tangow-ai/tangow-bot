@@ -323,6 +323,7 @@ function fixture(
         (options.connections ?? []).filter((row) => routineMatches(row, where)),
       ),
     },
+    user: { findUnique: async () => null },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },

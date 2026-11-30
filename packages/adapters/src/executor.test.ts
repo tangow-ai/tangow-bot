@@ -1282,6 +1282,7 @@ description: Prepare standup notes
       },
       task: { findUniqueOrThrow: vi.fn(async () => ({ id: "task-1", prompt: "hello" })) },
       connection: { findMany: vi.fn(async () => []) },
+      user: { findUnique: async () => null },
       spaceMember: { findUnique: async () => ({ modelAuto: false }) },
       spaceModelCategory: { findMany: async () => [] },
       spaceModelPreference: { findFirst: vi.fn(async () => null) },

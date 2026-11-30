@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-11-30
+
+#### Changed
+
+- Bots now know your local date and time from the time zone of your web, desktop or mobile app, instead of only UTC.
+
 ### 2026-11-29
 
 #### Fixed

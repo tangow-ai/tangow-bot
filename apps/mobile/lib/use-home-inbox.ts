@@ -14,6 +14,7 @@ import type {
 } from "./api";
 import { fetchProfileImage, loadSessionToken, rpc, selectInitialSpace } from "./api";
 import { subscribeBotSaved, withSavedAvatar } from "./bot-page-state";
+import { syncDeviceContext } from "./device-context";
 import { useI18n } from "./i18n";
 import { filterBots } from "./inbox";
 import type { InboxSpace, InboxSpaceItem } from "./inbox-spaces";
@@ -92,6 +93,7 @@ export function useHomeInbox() {
       setGroups(navigation.current.groups);
       setSpaces(navigation.spaces);
       setMe(nextMe);
+      syncDeviceContext(nextMe);
       void syncAppBadge(unreadConversationCount(navigation.spaces)).catch(() => undefined);
       // The photo lives on the session user, not on `me`.
       void fetchProfileImage()
