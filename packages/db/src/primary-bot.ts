@@ -1,3 +1,4 @@
+import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
 import type { Prisma, PrismaClient } from "./client.js";
 
 /** Chief's spawn key: the primary bot Tangow creates, and the one an earlier onboarding left. */
@@ -31,10 +32,11 @@ export function eligiblePrimaryBots(userId: string, spaceId: string) {
 
 /** Points the person at `botId` only while they have no primary bot yet. */
 export async function claimPrimaryBot(db: Db, userId: string, botId: string): Promise<void> {
-  await db.user.updateMany({
+  const claimed = await db.user.updateMany({
     where: { id: userId, primaryBotId: null },
     data: { primaryBotId: botId },
   });
+  if (claimed.count === 1) await syncWakeRoutines(db, userId);
 }
 
 /** Makes a newly created bot its owner's primary when they have none and it is eligible. */
@@ -79,6 +81,62 @@ export async function setPrimaryBot(db: Db, userId: string, botId: string): Prom
       "Only a bot of yours in your personal space can be your primary bot.",
     );
   }
-  // The primary bot's internal routines, once they exist, move with the pointer here.
   await db.user.update({ where: { id: userId }, data: { primaryBotId: bot.id } });
+  await syncWakeRoutines(db, userId);
+}
+
+/** One id per person and fixed wake, so two syncs at once cannot make a second one. */
+function fixedWakeId(userId: string, kind: string): string {
+  return `wake-${kind}-${userId}`;
+}
+
+/**
+ * Keeps the primary bot's wakes in step with the person: the three fixed wakes exist once there is
+ * a primary bot and a time zone, every wake (checks included) sits on the primary bot and its
+ * thread, and the fixed wakes run in the person's current time zone. Idempotent. The routine
+ * reconciler enqueues a wake that comes due, so nothing here touches the job queue.
+ */
+export async function syncWakeRoutines(db: Db, userId: string): Promise<void> {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: {
+      timezone: true,
+      primaryBot: { select: { id: true, spaceId: true, thread: { select: { id: true } } } },
+    },
+  });
+  const bot = user?.primaryBot;
+  if (!user || !bot?.thread) return;
+  const place = { botId: bot.id, spaceId: bot.spaceId, threadId: bot.thread.id };
+  await db.routine.updateMany({
+    where: { userId, internal: { not: null }, NOT: place },
+    data: place,
+  });
+  const timezone = user.timezone;
+  if (!timezone || !isValidTimezone(timezone)) return;
+  const now = new Date();
+  await db.routine.createMany({
+    data: FIXED_WAKES.map((wake) => ({
+      id: fixedWakeId(userId, wake.kind),
+      ...place,
+      userId,
+      internal: wake.kind,
+      name: wake.kind,
+      prompt: "",
+      crons: [wake.cron],
+      timezone,
+      active: true,
+      nextRunAt: nextCronDate(wake.cron, now, timezone),
+    })),
+    skipDuplicates: true,
+  });
+  const moved = await db.routine.findMany({
+    where: { userId, internal: { in: [...FIXED_WAKE_KINDS] }, NOT: { timezone } },
+    select: { id: true, crons: true, timezone: true },
+  });
+  for (const routine of moved) {
+    await db.routine.updateMany({
+      where: { id: routine.id, timezone: routine.timezone },
+      data: { timezone, nextRunAt: nextCronDate(routine.crons[0]!, now, timezone) },
+    });
+  }
 }

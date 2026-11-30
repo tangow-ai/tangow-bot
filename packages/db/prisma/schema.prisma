@@ -856,6 +856,9 @@ model Routine {
   // messaging contact, another bot): the routine's runs may not save skills. The user saving a
   // prompt, or a run they started writing one, clears it.
   untrustedPrompt     Boolean   @default(false)
+  // The primary bot's wake ("morning", "midday", "evening", "followup"): Tangow writes its prompt,
+  // and the person never sees or edits the routine. Null for every routine a person can see.
+  internal            String?
   lastRunAt           DateTime?
   nextRunAt           DateTime?
   createdAt           DateTime  @default(now())
@@ -864,6 +867,7 @@ model Routine {
 
   @@index([active, nextRunAt])
   @@index([spaceId, botId])
+  @@index([userId, internal, createdAt])
   @@map("routines")
 }
 

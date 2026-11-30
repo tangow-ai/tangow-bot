@@ -1655,6 +1655,18 @@ describe("buildSystemInstructions", () => {
     expect(buildSystemInstructions(parts)).not.toContain("Current date and time");
   });
 
+  it("gives only the primary bot its role and wake data rule, and no routine run a reply to rush", () => {
+    const wake = buildSystemInstructions({ ...parts, primaryBot: true, interactive: false });
+    expect(wake).toContain("You are this user's primary bot");
+    expect(wake).toContain("<activity>, <previous_wakes>, and <reason> blocks");
+    expect(wake).not.toContain("Reply right away");
+    expect(wake).toContain("1. Lead with the answer");
+
+    const chat = buildSystemInstructions(parts);
+    expect(chat).not.toContain("primary bot");
+    expect(chat).toContain("1. Reply right away.");
+  });
+
   it("gives both harness paths the same tool preference and connector recovery policy", () => {
     for (const [instructions, prefix] of [
       [buildSystemInstructions(parts), ""],

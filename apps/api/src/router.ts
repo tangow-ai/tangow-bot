@@ -187,6 +187,7 @@ import {
   setModelCategory,
   setPrimaryBot,
   sharedBotThread,
+  syncWakeRoutines,
   threadEventSeq,
   touchGroupUpdatedAt,
   usableBotIds,
@@ -709,6 +710,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             locale: isUiLocale(input.locale) ? input.locale : undefined,
           },
         });
+        // The primary bot's wakes start with the first time zone and follow every change.
+        if (input.timezone) await syncWakeRoutines(deps.prisma, context.actor.userId);
         return meDto(deps, context.actor);
       }),
     },
@@ -2930,6 +2933,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.routineId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            internal: null,
           },
         });
         if (!existing) throw new IsolationError();
@@ -2953,6 +2957,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.routineId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            internal: null,
           },
         });
         if (!existing) throw new IsolationError();
@@ -2966,6 +2971,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.routineId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            internal: null,
           },
         });
         if (!routine) throw new IsolationError();
@@ -4823,6 +4829,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               botId: input.botId,
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
+              internal: null,
             },
           }),
           (async () => {
@@ -5745,7 +5752,7 @@ function mapRoutine(
 /** The actor's routines on their bot: those of the people it is shared with stay theirs. */
 async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId: string) {
   const rows = await deps.prisma.routine.findMany({
-    where: { botId, spaceId: actor.spaceId, userId: actor.userId },
+    where: { botId, spaceId: actor.spaceId, userId: actor.userId, internal: null },
   });
   const lastRuns = await lastRunsByRoutine(
     deps.prisma,

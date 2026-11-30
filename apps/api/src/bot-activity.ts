@@ -52,6 +52,11 @@ export async function listBotActivity(
 ): Promise<BotActivityOutput> {
   const limit = input.limit ?? RUNS_PAGE_DEFAULT;
   const owner = { spaceId: actor.spaceId, userId: actor.userId, botId: bot.id };
+  // The primary bot's wakes are Tangow's, not the person's routines: their runs show only as
+  // the messages they post.
+  const notWake: Prisma.RunWhereInput = {
+    OR: [{ routineId: null }, { routine: { is: { internal: null } } }],
+  };
   const runScope: Prisma.RunWhereInput = input.routineId
     ? { ...owner, routineId: input.routineId }
     : input.allRuns
@@ -67,12 +72,12 @@ export async function listBotActivity(
     input.cursor
       ? []
       : prisma.run.findMany({
-          where: { ...runScope, status: { in: [...ACTIVE_RUN_STATUSES] } },
+          where: { AND: [runScope, notWake, { status: { in: [...ACTIVE_RUN_STATUSES] } }] },
           include: RUN_INCLUDE,
           orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
         }),
     prisma.run.findMany({
-      where: { AND: [runScope, { status: { in: [...TERMINAL_STATUSES] } }, keyset] },
+      where: { AND: [runScope, notWake, { status: { in: [...TERMINAL_STATUSES] } }, keyset] },
       include: RUN_INCLUDE,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
@@ -80,7 +85,7 @@ export async function listBotActivity(
     input.routineId
       ? []
       : prisma.routine.findMany({
-          where: { ...owner, ...keyset },
+          where: { ...owner, ...keyset, internal: null },
           select: { id: true, name: true, createdAt: true, threadId: true },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: limit + 1,

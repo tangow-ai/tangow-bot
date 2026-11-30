@@ -1,9 +1,15 @@
 import type { Actor } from "@tangow/contracts";
+import { nextCronDate } from "@tangow/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import type { PrismaClient } from "./client.js";
 import { openPgliteDatabase, type PgliteDatabase } from "./pglite.test-support.js";
-import { PRIMARY_BOT_SPAWN_KEY, PrimaryBotError, setPrimaryBot } from "./primary-bot.js";
+import {
+  PRIMARY_BOT_SPAWN_KEY,
+  PrimaryBotError,
+  setPrimaryBot,
+  syncWakeRoutines,
+} from "./primary-bot.js";
 import { createRepos } from "./repos.js";
 
 const SIGNUPS = { signupsEnabled: "true", signupAllowlist: undefined };
@@ -151,5 +157,66 @@ describe("choosing and keeping the primary bot", () => {
     await expect(setPrimaryBot(prisma, ana.userId, child.id)).rejects.toThrow(PrimaryBotError);
     await expect(setPrimaryBot(prisma, ana.userId, bobs.id)).rejects.toThrow(PrimaryBotError);
     expect(await pointer(ana)).toBe(second.id);
+  }, 30_000);
+});
+
+describe("the primary bot's wakes", () => {
+  const wakes = (actor: Actor) =>
+    prisma.routine.findMany({
+      where: { userId: actor.userId, internal: { not: null } },
+      orderBy: { internal: "asc" },
+      select: { internal: true, botId: true, threadId: true, timezone: true, nextRunAt: true },
+    });
+
+  it("start with the first time zone, follow the pointer and each new time zone", async () => {
+    const ana = await person();
+    const first = await createBot(ana, "First");
+    expect(await wakes(ana)).toEqual([]);
+
+    await prisma.user.update({ where: { id: ana.userId }, data: { timezone: "Europe/Paris" } });
+    await Promise.all([syncWakeRoutines(prisma, ana.userId), syncWakeRoutines(prisma, ana.userId)]);
+    const firstThread = (await prisma.thread.findUniqueOrThrow({ where: { botId: first.id } })).id;
+    expect(await wakes(ana)).toEqual(
+      ["evening", "midday", "morning"].map((internal) =>
+        expect.objectContaining({
+          internal,
+          botId: first.id,
+          threadId: firstThread,
+          timezone: "Europe/Paris",
+        }),
+      ),
+    );
+    const followup = await prisma.routine.create({
+      data: {
+        spaceId: ana.spaceId,
+        botId: first.id,
+        userId: ana.userId,
+        threadId: firstThread,
+        name: "followup",
+        prompt: "Check the reply.",
+        crons: [],
+        internal: "followup",
+      },
+    });
+
+    const second = await createBot(ana, "Second");
+    await setPrimaryBot(prisma, ana.userId, second.id);
+    const secondThread = (await prisma.thread.findUniqueOrThrow({ where: { botId: second.id } }))
+      .id;
+    expect(await wakes(ana)).toHaveLength(4);
+    for (const wake of await wakes(ana)) {
+      expect(wake).toMatchObject({ botId: second.id, threadId: secondThread });
+    }
+    expect(await prisma.routine.findUniqueOrThrow({ where: { id: followup.id } })).toMatchObject({
+      botId: second.id,
+    });
+
+    const [morning] = (await wakes(ana)).filter((wake) => wake.internal === "morning");
+    await prisma.user.update({ where: { id: ana.userId }, data: { timezone: "Asia/Tokyo" } });
+    await syncWakeRoutines(prisma, ana.userId);
+    const [moved] = (await wakes(ana)).filter((wake) => wake.internal === "morning");
+    expect(moved?.timezone).toBe("Asia/Tokyo");
+    expect(moved?.nextRunAt).toEqual(nextCronDate("0 8 * * *", new Date(), "Asia/Tokyo"));
+    expect(moved?.nextRunAt).not.toEqual(morning?.nextRunAt);
   }, 30_000);
 });
