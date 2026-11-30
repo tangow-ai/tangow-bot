@@ -358,6 +358,7 @@ import {
   catalogIndexText,
   EXACT_TOOL_SEARCH_TEXT,
 } from "./lazy-tool-catalog.js";
+import { encodeModelImage } from "./link-preview/image.js";
 import {
   buildMcpCredentialBlob,
   needsOAuthProbe,
@@ -9113,11 +9114,11 @@ export async function loadCurrentTurnImages(
     if (!row || !isAttachmentImageMimeType(block.mimeType)) continue;
     try {
       const bytes = await deps.artifacts.get(row.storageKey, context);
-      images.push({
-        name: block.name,
+      const image = await encodeModelImage({
         mimeType: block.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
         data: bytes,
       });
+      images.push({ name: block.name, ...image });
     } catch (error) {
       if (context.signal.aborted) throw error;
     }
