@@ -276,7 +276,7 @@ msgstr "À propos des espaces"
 msgid "Access token"
 msgstr "Jeton d'accès"
 
-#: src/pages/AccountSettingsOverlay.tsx:59
+#: src/pages/AccountSettingsOverlay.tsx:61
 msgid "Account"
 msgstr "Compte"
 
@@ -332,8 +332,8 @@ msgstr "Active : {0}"
 
 #: src/pages/bot-page/BotPage.tsx:102
 #: src/pages/bot-page/RoutineDetail.tsx:191
-#: src/pages/shell/sidebar-header.tsx:95
-#: src/pages/shell/sidebar-header.tsx:97
+#: src/pages/shell/sidebar-header.tsx:99
+#: src/pages/shell/sidebar-header.tsx:101
 msgid "Activity"
 msgstr "Activité"
 
@@ -525,8 +525,8 @@ msgstr "Clé API"
 msgid "App URL"
 msgstr "URL de l'app"
 
-#: src/pages/AccountSettingsOverlay.tsx:70
-#: src/pages/AccountSettingsOverlay.tsx:152
+#: src/pages/AccountSettingsOverlay.tsx:72
+#: src/pages/AccountSettingsOverlay.tsx:154
 #: src/pages/bot-page/BotHero.tsx:130
 #: src/pages/bot-page/BotHero.tsx:154
 msgid "Appearance"
@@ -1629,7 +1629,7 @@ msgstr "Impossible de mettre à jour les réglages de messagerie"
 #: src/pages/bot-page/RoutineCreateForm.tsx:149
 #: src/pages/shell/bot-panel.tsx:155
 #: src/pages/shell/dialogs.tsx:202
-#: src/pages/shell/sidebar-header.tsx:112
+#: src/pages/shell/sidebar-header.tsx:116
 msgid "Create"
 msgstr "Créer"
 
@@ -1725,7 +1725,7 @@ msgstr "Support client"
 msgid "Customize"
 msgstr "Personnaliser"
 
-#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/AccountSettingsOverlay.tsx:149
 msgid "Dark"
 msgstr "Sombre"
 
@@ -1737,8 +1737,8 @@ msgstr "jour"
 msgid "days"
 msgstr "jours"
 
-#: src/pages/AccountSettingsOverlay.tsx:85
-#: src/pages/AccountSettingsOverlay.tsx:93
+#: src/pages/AccountSettingsOverlay.tsx:87
+#: src/pages/AccountSettingsOverlay.tsx:95
 msgid "Debug mode"
 msgstr "Mode débogage"
 
@@ -2473,9 +2473,9 @@ msgstr "clé"
 msgid "Knowledge"
 msgstr "Connaissances"
 
-#: src/pages/AccountSettingsOverlay.tsx:105
-#: src/pages/AccountSettingsOverlay.tsx:268
-#: src/pages/AccountSettingsOverlay.tsx:285
+#: src/pages/AccountSettingsOverlay.tsx:107
+#: src/pages/AccountSettingsOverlay.tsx:270
+#: src/pages/AccountSettingsOverlay.tsx:287
 msgid "Language"
 msgstr "Langue"
 
@@ -2525,7 +2525,7 @@ msgstr "Départ…"
 msgid "Let bots complete multi-step web page tasks faster."
 msgstr "Permettez aux bots d'accomplir plus vite les tâches web en plusieurs étapes."
 
-#: src/pages/AccountSettingsOverlay.tsx:146
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Light"
 msgstr "Clair"
 
@@ -2753,8 +2753,8 @@ msgstr "Minimal"
 msgid "Minimize"
 msgstr "Réduire"
 
-#: src/pages/shell/sidebar-header.tsx:61
-#: src/pages/shell/sidebar-header.tsx:62
+#: src/pages/shell/sidebar-header.tsx:65
+#: src/pages/shell/sidebar-header.tsx:66
 msgid "Minimize bots"
 msgstr "Réduire les bots"
 
@@ -3781,8 +3781,8 @@ msgstr "Écran"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-header.tsx:77
-#: src/pages/shell/sidebar-header.tsx:87
+#: src/pages/shell/sidebar-header.tsx:81
+#: src/pages/shell/sidebar-header.tsx:91
 msgid "Search"
 msgstr "Rechercher"
 
@@ -3843,7 +3843,7 @@ msgid "Sent"
 msgstr "Envoyé"
 
 #: src/components/integrations/IntegrationSetup.tsx:94
-#: src/pages/AccountSettingsOverlay.tsx:115
+#: src/pages/AccountSettingsOverlay.tsx:117
 msgid "Server integrations"
 msgstr "Intégrations du serveur"
 
@@ -3915,7 +3915,7 @@ msgstr "Discussion partagée avec 2 à 6 bots. Ils répondent tous dans le même
 msgid "Shared documents"
 msgstr "Documents partagés"
 
-#: src/pages/AccountSettingsOverlay.tsx:88
+#: src/pages/AccountSettingsOverlay.tsx:90
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Afficher les étapes de l'agent et chaque exécution dans l'activité d'un bot."
 
@@ -4139,7 +4139,7 @@ msgstr "Changer d'espace"
 msgid "Switching…"
 msgstr "Changement…"
 
-#: src/pages/AccountSettingsOverlay.tsx:145
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "System"
 msgstr "Système"
 

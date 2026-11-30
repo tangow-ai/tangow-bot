@@ -276,7 +276,7 @@ msgstr ""
 msgid "Access token"
 msgstr "访问令牌"
 
-#: src/pages/AccountSettingsOverlay.tsx:59
+#: src/pages/AccountSettingsOverlay.tsx:61
 msgid "Account"
 msgstr "账户"
 
@@ -332,8 +332,8 @@ msgstr "启用：{0}"
 
 #: src/pages/bot-page/BotPage.tsx:102
 #: src/pages/bot-page/RoutineDetail.tsx:191
-#: src/pages/shell/sidebar-header.tsx:95
-#: src/pages/shell/sidebar-header.tsx:97
+#: src/pages/shell/sidebar-header.tsx:99
+#: src/pages/shell/sidebar-header.tsx:101
 msgid "Activity"
 msgstr "动态"
 
@@ -525,8 +525,8 @@ msgstr "API 密钥"
 msgid "App URL"
 msgstr "应用 URL"
 
-#: src/pages/AccountSettingsOverlay.tsx:70
-#: src/pages/AccountSettingsOverlay.tsx:152
+#: src/pages/AccountSettingsOverlay.tsx:72
+#: src/pages/AccountSettingsOverlay.tsx:154
 #: src/pages/bot-page/BotHero.tsx:130
 #: src/pages/bot-page/BotHero.tsx:154
 msgid "Appearance"
@@ -1629,7 +1629,7 @@ msgstr "无法更新消息设置"
 #: src/pages/bot-page/RoutineCreateForm.tsx:149
 #: src/pages/shell/bot-panel.tsx:155
 #: src/pages/shell/dialogs.tsx:202
-#: src/pages/shell/sidebar-header.tsx:112
+#: src/pages/shell/sidebar-header.tsx:116
 msgid "Create"
 msgstr "创建"
 
@@ -1725,7 +1725,7 @@ msgstr "客户支持"
 msgid "Customize"
 msgstr "自定义"
 
-#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/AccountSettingsOverlay.tsx:149
 msgid "Dark"
 msgstr "深色"
 
@@ -1737,8 +1737,8 @@ msgstr "天"
 msgid "days"
 msgstr "天"
 
-#: src/pages/AccountSettingsOverlay.tsx:85
-#: src/pages/AccountSettingsOverlay.tsx:93
+#: src/pages/AccountSettingsOverlay.tsx:87
+#: src/pages/AccountSettingsOverlay.tsx:95
 msgid "Debug mode"
 msgstr "调试模式"
 
@@ -2473,9 +2473,9 @@ msgstr "密钥"
 msgid "Knowledge"
 msgstr "知识"
 
-#: src/pages/AccountSettingsOverlay.tsx:105
-#: src/pages/AccountSettingsOverlay.tsx:268
-#: src/pages/AccountSettingsOverlay.tsx:285
+#: src/pages/AccountSettingsOverlay.tsx:107
+#: src/pages/AccountSettingsOverlay.tsx:270
+#: src/pages/AccountSettingsOverlay.tsx:287
 msgid "Language"
 msgstr "语言"
 
@@ -2525,7 +2525,7 @@ msgstr "正在退出…"
 msgid "Let bots complete multi-step web page tasks faster."
 msgstr ""
 
-#: src/pages/AccountSettingsOverlay.tsx:146
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Light"
 msgstr "浅色"
 
@@ -2753,8 +2753,8 @@ msgstr "最低"
 msgid "Minimize"
 msgstr "最小化"
 
-#: src/pages/shell/sidebar-header.tsx:61
-#: src/pages/shell/sidebar-header.tsx:62
+#: src/pages/shell/sidebar-header.tsx:65
+#: src/pages/shell/sidebar-header.tsx:66
 msgid "Minimize bots"
 msgstr "最小化机器人"
 
@@ -3781,8 +3781,8 @@ msgstr "屏幕"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-header.tsx:77
-#: src/pages/shell/sidebar-header.tsx:87
+#: src/pages/shell/sidebar-header.tsx:81
+#: src/pages/shell/sidebar-header.tsx:91
 msgid "Search"
 msgstr "搜索"
 
@@ -3843,7 +3843,7 @@ msgid "Sent"
 msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx:94
-#: src/pages/AccountSettingsOverlay.tsx:115
+#: src/pages/AccountSettingsOverlay.tsx:117
 msgid "Server integrations"
 msgstr ""
 
@@ -3915,7 +3915,7 @@ msgstr ""
 msgid "Shared documents"
 msgstr "共享文档"
 
-#: src/pages/AccountSettingsOverlay.tsx:88
+#: src/pages/AccountSettingsOverlay.tsx:90
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "显示智能体步骤，以及机器人动态中的每次运行。"
 
@@ -4139,7 +4139,7 @@ msgstr "切换空间"
 msgid "Switching…"
 msgstr "正在切换…"
 
-#: src/pages/AccountSettingsOverlay.tsx:145
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "System"
 msgstr "系统"
 

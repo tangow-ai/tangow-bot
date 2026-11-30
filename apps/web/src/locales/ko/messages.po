@@ -276,7 +276,7 @@ msgstr ""
 msgid "Access token"
 msgstr "액세스 토큰"
 
-#: src/pages/AccountSettingsOverlay.tsx:59
+#: src/pages/AccountSettingsOverlay.tsx:61
 msgid "Account"
 msgstr "계정"
 
@@ -332,8 +332,8 @@ msgstr "활성: {0}"
 
 #: src/pages/bot-page/BotPage.tsx:102
 #: src/pages/bot-page/RoutineDetail.tsx:191
-#: src/pages/shell/sidebar-header.tsx:95
-#: src/pages/shell/sidebar-header.tsx:97
+#: src/pages/shell/sidebar-header.tsx:99
+#: src/pages/shell/sidebar-header.tsx:101
 msgid "Activity"
 msgstr "활동"
 
@@ -525,8 +525,8 @@ msgstr "API 키"
 msgid "App URL"
 msgstr "앱 URL"
 
-#: src/pages/AccountSettingsOverlay.tsx:70
-#: src/pages/AccountSettingsOverlay.tsx:152
+#: src/pages/AccountSettingsOverlay.tsx:72
+#: src/pages/AccountSettingsOverlay.tsx:154
 #: src/pages/bot-page/BotHero.tsx:130
 #: src/pages/bot-page/BotHero.tsx:154
 msgid "Appearance"
@@ -1629,7 +1629,7 @@ msgstr "메시징 설정을 업데이트할 수 없습니다"
 #: src/pages/bot-page/RoutineCreateForm.tsx:149
 #: src/pages/shell/bot-panel.tsx:155
 #: src/pages/shell/dialogs.tsx:202
-#: src/pages/shell/sidebar-header.tsx:112
+#: src/pages/shell/sidebar-header.tsx:116
 msgid "Create"
 msgstr "만들기"
 
@@ -1725,7 +1725,7 @@ msgstr "고객 지원"
 msgid "Customize"
 msgstr "사용자 지정"
 
-#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/AccountSettingsOverlay.tsx:149
 msgid "Dark"
 msgstr "다크"
 
@@ -1737,8 +1737,8 @@ msgstr "일"
 msgid "days"
 msgstr "일"
 
-#: src/pages/AccountSettingsOverlay.tsx:85
-#: src/pages/AccountSettingsOverlay.tsx:93
+#: src/pages/AccountSettingsOverlay.tsx:87
+#: src/pages/AccountSettingsOverlay.tsx:95
 msgid "Debug mode"
 msgstr "디버그 모드"
 
@@ -2473,9 +2473,9 @@ msgstr "key"
 msgid "Knowledge"
 msgstr "지식"
 
-#: src/pages/AccountSettingsOverlay.tsx:105
-#: src/pages/AccountSettingsOverlay.tsx:268
-#: src/pages/AccountSettingsOverlay.tsx:285
+#: src/pages/AccountSettingsOverlay.tsx:107
+#: src/pages/AccountSettingsOverlay.tsx:270
+#: src/pages/AccountSettingsOverlay.tsx:287
 msgid "Language"
 msgstr "언어"
 
@@ -2525,7 +2525,7 @@ msgstr "나가는 중…"
 msgid "Let bots complete multi-step web page tasks faster."
 msgstr ""
 
-#: src/pages/AccountSettingsOverlay.tsx:146
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Light"
 msgstr "라이트"
 
@@ -2753,8 +2753,8 @@ msgstr "최소"
 msgid "Minimize"
 msgstr "최소화"
 
-#: src/pages/shell/sidebar-header.tsx:61
-#: src/pages/shell/sidebar-header.tsx:62
+#: src/pages/shell/sidebar-header.tsx:65
+#: src/pages/shell/sidebar-header.tsx:66
 msgid "Minimize bots"
 msgstr "봇 최소화"
 
@@ -3781,8 +3781,8 @@ msgstr "화면"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-header.tsx:77
-#: src/pages/shell/sidebar-header.tsx:87
+#: src/pages/shell/sidebar-header.tsx:81
+#: src/pages/shell/sidebar-header.tsx:91
 msgid "Search"
 msgstr "검색"
 
@@ -3843,7 +3843,7 @@ msgid "Sent"
 msgstr ""
 
 #: src/components/integrations/IntegrationSetup.tsx:94
-#: src/pages/AccountSettingsOverlay.tsx:115
+#: src/pages/AccountSettingsOverlay.tsx:117
 msgid "Server integrations"
 msgstr ""
 
@@ -3915,7 +3915,7 @@ msgstr ""
 msgid "Shared documents"
 msgstr "공유 문서"
 
-#: src/pages/AccountSettingsOverlay.tsx:88
+#: src/pages/AccountSettingsOverlay.tsx:90
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "에이전트 단계와 봇 활동의 모든 실행을 표시합니다."
 
@@ -4139,7 +4139,7 @@ msgstr "스페이스 전환"
 msgid "Switching…"
 msgstr "전환 중…"
 
-#: src/pages/AccountSettingsOverlay.tsx:145
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "System"
 msgstr "시스템"
 
