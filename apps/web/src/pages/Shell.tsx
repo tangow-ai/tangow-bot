@@ -332,7 +332,7 @@ export function ShellPage() {
         runBotAction={runBotAction}
         refreshAgentSkills={refreshAgentSkills}
         openSpaceChat={sidebar.openSpaceChat}
-        sidebarGroups={sidebar.sidebarGroups}
+        sidebarGroups={sidebar.chatGroups}
         userName={userName}
         initials={initials}
         userImage={userImage}

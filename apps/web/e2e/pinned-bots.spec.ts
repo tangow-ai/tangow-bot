@@ -41,6 +41,6 @@ test("the primary bot sits above the spaces, the pinned bots beside it", async (
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/app");
-  await expect(page.getByTestId("sidebar-pinned-bot")).toHaveCount(3);
+  await expect(page.getByTestId("sidebar-pinned-bot")).toHaveCount(2);
   await captureScreenshot(page, testInfo, "pinned-bots-phone");
 });

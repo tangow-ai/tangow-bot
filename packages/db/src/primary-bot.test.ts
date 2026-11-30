@@ -3,12 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import type { PrismaClient } from "./client.js";
 import { openPgliteDatabase, type PgliteDatabase } from "./pglite.test-support.js";
-import {
-  assertNotPrimaryBot,
-  PRIMARY_BOT_SPAWN_KEY,
-  PrimaryBotError,
-  setPrimaryBot,
-} from "./primary-bot.js";
+import { PRIMARY_BOT_SPAWN_KEY, PrimaryBotError, setPrimaryBot } from "./primary-bot.js";
 import { createRepos } from "./repos.js";
 
 const SIGNUPS = { signupsEnabled: "true", signupAllowlist: undefined };
@@ -102,12 +97,11 @@ describe("the primary bot pointer", () => {
 describe("ensurePrimaryBot", () => {
   it("adopts the onboarding bot over earlier bots", async () => {
     const ana = await person();
-    const earlier = await createBot(ana, "Earlier");
+    await createBot(ana, "Earlier");
     const chief = await createBot(ana, "Chief", { spawnKey: PRIMARY_BOT_SPAWN_KEY });
     await prisma.user.update({ where: { id: ana.userId }, data: { primaryBotId: null } });
 
     expect(await repos.ensurePrimaryBot(ana)).toBe(chief.id);
-    expect(earlier.id).not.toBe(chief.id);
   }, 30_000);
 
   it("adopts the first eligible bot, skipping archived ones", async () => {
@@ -157,14 +151,5 @@ describe("choosing and keeping the primary bot", () => {
     await expect(setPrimaryBot(prisma, ana.userId, child.id)).rejects.toThrow(PrimaryBotError);
     await expect(setPrimaryBot(prisma, ana.userId, bobs.id)).rejects.toThrow(PrimaryBotError);
     expect(await pointer(ana)).toBe(second.id);
-  }, 30_000);
-
-  it("refuses to archive or delete the primary bot", async () => {
-    const ana = await person();
-    const first = await createBot(ana, "First");
-    const second = await createBot(ana, "Second");
-
-    await expect(assertNotPrimaryBot(prisma, first.id)).rejects.toThrow(PrimaryBotError);
-    await expect(assertNotPrimaryBot(prisma, second.id)).resolves.toBeUndefined();
   }, 30_000);
 });

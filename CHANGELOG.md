@@ -8,9 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### 2026-11-30
 
+#### Added
+
+- **Your primary bot.** Every account now has one primary bot, Chief unless you already had a bot, shown first with a star above every space in the web and desktop sidebar and at the top of the iPhone home; choose another with Set as primary bot from a bot's menu on web or its page on iPhone. It cannot be archived or deleted while it is your primary bot.
+
 #### Changed
 
 - Bots now know your local date and time from the time zone of your web, desktop or mobile app, instead of only UTC.
+- Getting started now connects your model in your personal space and opens your primary bot, on web, desktop and iPhone, and a new space starts empty instead of getting its own Chief.
 
 ### 2026-11-29
 

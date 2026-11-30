@@ -4,6 +4,7 @@ import type { NavigateFunction } from "react-router-dom";
 import { readActivityMode, writeActivityMode } from "../../lib/activity-mode";
 import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/bots-sidebar-pref";
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
+import type { SidebarGroup } from "./layout";
 import type { Roster } from "./use-roster";
 
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
@@ -139,6 +140,28 @@ export function useSidebarState({
     });
   }, [bootstrapMe, botSections, bots, groups, spaces, pinnedBots]);
 
+  // Every chat the sidebar shows, the bots above the spaces first: what search finds.
+  const chatGroups = useMemo((): SidebarGroup[] => {
+    if (pinnedBots.length === 0) return sidebarGroups;
+    const above: SidebarGroup = {
+      key: "above",
+      title: null,
+      bots: pinnedBots.map((chat) => ({
+        kind: "bot",
+        chat,
+        pinned: chat.pinned,
+        sectionId: chat.sectionId,
+      })),
+      sectionId: null,
+      showLock: false,
+      emptySpaceId: undefined,
+      spaceId: pinnedBots[0]?.spaceId ?? "",
+      spaceName: "",
+      canDeleteSpace: false,
+    };
+    return [above, ...sidebarGroups];
+  }, [pinnedBots, sidebarGroups]);
+
   const openSpaceChat = useCallback(
     (spaceId: string, path: string) => {
       const previousSpaceId = selectedSpaceId();
@@ -206,6 +229,7 @@ export function useSidebarState({
     primaryBotId,
     pinnedBots,
     sidebarGroups,
+    chatGroups,
     openSpaceChat,
   };
 }

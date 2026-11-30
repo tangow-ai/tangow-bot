@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, signup } from "./helpers";
+import { captureScreenshot, completeOnboarding, createNamedBot, signup } from "./helpers";
 import { expect, test } from "./test";
 
 /** Nothing hovered: the captures below are meant to show the resting state. */
@@ -15,9 +15,10 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
+  await createNamedBot(page, "Helper");
 
   const sidebar = page.locator("aside").first();
-  const bot = sidebar.getByRole("button", { name: /^Chief/ });
+  const bot = sidebar.getByRole("button", { name: /^Helper/ });
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
@@ -28,7 +29,7 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
 
   const projects = sidebar.locator('[data-sidebar-group^="section:"]');
   await expect(projects).toContainText("Projects");
-  await expect(projects).toContainText("Chief");
+  await expect(projects).toContainText("Helper");
 
   const toggle = projects.getByRole("button", { name: /Collapse Projects|Expand Projects/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -37,7 +38,7 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
   await restPointer(page);
   await captureScreenshot(page, testInfo, "sidebar-section-expanded");
 
-  // Hover header with Chief selected underneath — outer edges must match.
+  // Hover header with Helper selected underneath — outer edges must match.
   await bot.click();
   await toggle.hover();
   const headerBox = await toggle.boundingBox();
@@ -50,11 +51,11 @@ test("titled sidebar section expands and collapses", async ({ page }, testInfo) 
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(projects.getByRole("button", { name: /^Chief/ })).toHaveCount(0);
+  await expect(projects.getByRole("button", { name: /^Helper/ })).toHaveCount(0);
   await restPointer(page);
   await captureScreenshot(page, testInfo, "sidebar-section-collapsed");
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(projects.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
+  await expect(projects.getByRole("button", { name: /^Helper/ })).toHaveCount(1);
 });

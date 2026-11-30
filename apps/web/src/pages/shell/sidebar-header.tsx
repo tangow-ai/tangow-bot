@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot } from "@tangow/contracts";
+import type { Bot, SpaceBot } from "@tangow/contracts";
 import {
   Button,
   Kbd,
@@ -30,6 +30,7 @@ export type SidebarHeaderProps = {
   setNewSpaceOpen: Dispatch<SetStateAction<boolean>>;
   setPickerInfoTopic: Dispatch<SetStateAction<"group" | "space" | null>>;
   sidebarGroups: SidebarGroup[];
+  pinnedBots: SpaceBot[];
   openSearch: () => void;
 };
 
@@ -45,11 +46,14 @@ export function SidebarHeader({
   setNewSpaceOpen,
   setPickerInfoTopic,
   sidebarGroups,
+  pinnedBots,
   openSearch,
 }: SidebarHeaderProps) {
   const { t } = useLingui();
   const modKey = commandModifierKey();
-  const hasUnread = sidebarGroups.some((group) => group.bots.some((item) => item.chat.unread));
+  const hasUnread =
+    pinnedBots.some((bot) => bot.unread) ||
+    sidebarGroups.some((group) => group.bots.some((item) => item.chat.unread));
   return (
     <div className="app-drag flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
       <div className="flex min-w-0 items-center gap-1">

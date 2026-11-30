@@ -1,7 +1,7 @@
 import {
   captureScreenshot,
   completeOnboarding,
-  createNamedBot,
+  createBotFromPicker,
   openNewSpace,
   rpc,
   signup,
@@ -133,7 +133,7 @@ test("deleting the last bot in a space stays in the app after first use", async 
   await dialog.getByRole("button", { name: "Create space", exact: true }).click();
   await page.waitForURL(/\/app/);
   await expect(sidebar.getByText("Side", { exact: true })).toBeVisible();
-  await createNamedBot(page, "Helper");
+  await createBotFromPicker(page, { name: "Helper" });
 
   // Delete the only bot in the new space: the app must stay put instead of
   // forcing onboarding again.
