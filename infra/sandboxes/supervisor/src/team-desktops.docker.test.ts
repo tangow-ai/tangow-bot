@@ -10,10 +10,13 @@ import {
   desktopControlCommand,
   managedDesktopCommand,
   releaseDesktopCommand,
+  SCREEN_CONTROL_TOKEN_ENV,
+  SCREEN_VIEW_TOKEN_ENV,
   screenPorts,
   stopAllDesktopBrowsersCommand,
 } from "@tangow/core/node/desktop-runtime";
 import { expect, it } from "vitest";
+import { envPreamble, execInEnvelope } from "./kubernetes-runtime.js";
 import {
   browserProfilePathForScreen,
   ensureScreenCommand,
@@ -39,7 +42,7 @@ it.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1").each([false, true])(
             portStart: 6100,
           }
         : DEFAULT_DESKTOP_ENV;
-      const commands: Record<string, string> = {
+      const commands: Record<string, string | { argv: string[]; stdin: string }> = {
         reset: resetManagedScreensCommand(),
         seed: managed
           ? `python3 -c 'from pathlib import Path; d=Path("/tmp/tangow/desktop-assignments"); [(d / ("fixture-%s.slot" % i)).write_text(str(i) + "\\n") for i in range(1, 99)]'`
@@ -47,6 +50,14 @@ it.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1").each([false, true])(
         closeall: stopAllDesktopBrowsersCommand(env),
         viewPort: screenPorts(0, env).viewPort,
         controlPort: screenPorts(0, env).controlPort,
+        readonly: {
+          argv: execInEnvelope(env.homeDir, [
+            "bash",
+            "-c",
+            interactiveScreenCommand(false, undefined, screenPorts(0, env)),
+          ]),
+          stdin: envPreamble([]),
+        },
       };
       for (const [bot, index] of [
         ["a", 0],
@@ -55,7 +66,14 @@ it.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1").each([false, true])(
       ] as const) {
         commands[`ensure${bot}`] = managed
           ? managedDesktopCommand(`bot-${bot}`, `run-${bot}:1`, env, `view-${bot}`)
-          : ensureScreenCommand(index, `bot-${bot}`, `view-${bot}`, env);
+          : {
+              argv: execInEnvelope(env.homeDir, [
+                "bash",
+                "-c",
+                ensureScreenCommand(index, `bot-${bot}`, env),
+              ]),
+              stdin: envPreamble([`${SCREEN_VIEW_TOKEN_ENV}=view-${bot}`]),
+            };
         commands[`open${bot}`] =
           `nohup ${browserLauncherPath(screenPorts(index, env).displayNumber)} http://127.0.0.1:${bot === "b" ? 8091 : 8090}/${bot} </dev/null >/tmp/browser-open-${bot}.log 2>&1 &`;
         commands[`debug${bot}`] = String(screenPorts(index, env).debugPort);
@@ -65,7 +83,14 @@ it.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1").each([false, true])(
         commands[`profile${bot}`] = browserProfilePathForScreen(`bot-${bot}`, env);
         commands[`control${bot}`] = managed
           ? desktopControlCommand(`bot-${bot}`, `run-${bot}:1`, env, true, `control-${bot}`)
-          : interactiveScreenCommand(true, `control-${bot}`, screenPorts(index, env));
+          : {
+              argv: execInEnvelope(env.homeDir, [
+                "bash",
+                "-c",
+                interactiveScreenCommand(true, `control-${bot}`, screenPorts(index, env)),
+              ]),
+              stdin: envPreamble([`${SCREEN_CONTROL_TOKEN_ENV}=control-${bot}`]),
+            };
       }
       const commandFile = path.join(directory, "commands.json");
       writeFileSync(commandFile, JSON.stringify(commands));

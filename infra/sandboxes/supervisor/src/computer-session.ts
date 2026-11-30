@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import http from "node:http";
+import { SCREEN_CONTROL_TOKEN_ENV, SCREEN_VIEW_TOKEN_ENV } from "@tangow/core/node/desktop-runtime";
 import type { z } from "zod";
 import type { Computer, ComputerRuntime } from "./computer-runtime.js";
 import { ComputerIdentityError } from "./computer-runtime.js";
@@ -25,6 +26,17 @@ import {
   teardownReleasedScreen,
   withKeyedLock,
 } from "./supervisor-logic.js";
+
+const desktopEnv = ["DISPLAY=:1", "HOME=/home/tangow"];
+
+export class ScreenCommandError extends Error {
+  constructor(
+    message: string,
+    readonly exitCode?: number,
+  ) {
+    super(message);
+  }
+}
 
 const teamScreenLimit = resolveTeamScreenLimit();
 
@@ -65,7 +77,7 @@ export function createComputerSession(runtime: ComputerRuntime) {
         : argv;
     const output = await runtime.exec(id, command, {
       cwd: options.workingDir ?? "/home/tangow",
-      env: options.env ?? ["DISPLAY=:1", "HOME=/home/tangow"],
+      env: options.env ?? desktopEnv,
       stdin: options.stdin,
       signal: options.signal,
     });
@@ -81,13 +93,6 @@ export function createComputerSession(runtime: ComputerRuntime) {
         : output.stderr,
       code: output.code,
     };
-  }
-
-  function runScreenScript(id: string, script: string) {
-    // Read the whole script before starting any process and give it an empty stdin.
-    return runCommand(id, ["bash", "-c", 'script=$(cat) || exit; eval "$script" </dev/null'], {
-      stdin: Buffer.from(script),
-    });
   }
 
   async function consumeCompletionMarker(id: string, marker: string) {
@@ -123,7 +128,11 @@ export function createComputerSession(runtime: ComputerRuntime) {
     let assigned = computerScreens.get(id);
     if (!assigned) {
       const reset = await runCommand(id, ["bash", "-c", resetManagedScreensCommand()]);
-      if (reset.code !== 0) throw new Error(reset.stderr || "computer screens failed to reset");
+      if (reset.code !== 0)
+        throw new ScreenCommandError(
+          reset.stderr || "computer screens failed to reset",
+          reset.code,
+        );
       assigned = new Map();
       computerScreens.set(id, assigned);
     }
@@ -133,14 +142,27 @@ export function createComputerSession(runtime: ComputerRuntime) {
     const slot = assigned.get(screenKey)!;
     slot.viewToken ??= randomUUID();
     const viewToken = slot.viewToken;
-    const ensured = await runScreenScript(id, ensureScreenCommand(index, screenKey, viewToken));
-    if (ensured.code !== 0) {
-      releaseAssignedScreen(assigned, screenKey);
-      await teardownReleasedScreen(assigned, screenKey, index, () =>
-        runCommand(id, ["bash", "-c", stopExtraScreenCommand(index, screenKey)]),
+    try {
+      const ensured = await runCommand(id, ["bash", "-c", ensureScreenCommand(index, screenKey)], {
+        env: [...desktopEnv, `${SCREEN_VIEW_TOKEN_ENV}=${viewToken}`],
+      });
+      if (ensured.code !== 0) {
+        releaseAssignedScreen(assigned, screenKey);
+        await teardownReleasedScreen(assigned, screenKey, index, () =>
+          runCommand(id, ["bash", "-c", stopExtraScreenCommand(index, screenKey)]),
+        );
+        if (assigned.size === 0) computerScreens.delete(id);
+        throw new ScreenCommandError(
+          ensured.stderr || `computer screen ${layout.display} failed to start`,
+          ensured.code,
+        );
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new ScreenCommandError(
+        message.replaceAll(viewToken, "[REDACTED]"),
+        error instanceof ScreenCommandError ? error.exitCode : undefined,
       );
-      if (assigned.size === 0) computerScreens.delete(id);
-      throw new Error(ensured.stderr || `computer screen ${layout.display} failed to start`);
     }
     return {
       computer,
@@ -180,11 +202,21 @@ export function createComputerSession(runtime: ComputerRuntime) {
     controlToken: string | undefined,
     layout: ReturnType<typeof screenPorts>,
   ) {
-    const result = await runScreenScript(
+    const result = await runCommand(
       id,
-      interactiveScreenCommand(interactive, controlToken, layout),
+      ["bash", "-c", interactiveScreenCommand(interactive, controlToken, layout)],
+      {
+        env: controlToken
+          ? [...desktopEnv, `${SCREEN_CONTROL_TOKEN_ENV}=${controlToken}`]
+          : desktopEnv,
+      },
     );
-    if (result.code !== 0) throw new Error(result.stderr || "control screen failed to start");
+    if (result.code !== 0) {
+      throw new ScreenCommandError(
+        result.stderr || "control screen transition failed",
+        result.code,
+      );
+    }
     return interactive || !controlToken || result.stdout.includes("TANGOW_CONTROL_RELEASED\n");
   }
 

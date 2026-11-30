@@ -1,7 +1,8 @@
 import { readBoundedJsonResponse } from "@tangow/core";
+import { getLogger, redactSensitiveText } from "@tangow/logging";
 import type { Hono } from "hono";
 import { z } from "zod";
-import type { ComputerSession } from "./computer-session.js";
+import { type ComputerSession, ScreenCommandError } from "./computer-session.js";
 import {
   screenPorts,
   screenUrlWithToken,
@@ -236,6 +237,7 @@ export function registerScreenRoutes(app: Hono, session: ComputerSession) {
         message: "interactive screen requires a control token",
       })
       .parse(await c.req.json());
+    let viewToken: string | undefined;
     try {
       const id = c.req.param("id");
       const botId = c.req.header("x-tangow-bot-id");
@@ -243,8 +245,9 @@ export function registerScreenRoutes(app: Hono, session: ComputerSession) {
       const screenId = c.req.header("x-tangow-screen-id");
       const screenLeaseId = c.req.header("x-tangow-screen-lease-id");
       const computer = await managedComputer(id, botId, spaceId);
-      const { layout, viewToken } = await withComputerScreenLock(id, async () => {
+      const screen = await withComputerScreenLock(id, async () => {
         const screen = await ensureManagedScreen(id, computer, botId, screenId, screenLeaseId);
+        viewToken = screen.viewToken;
         if (body.interactive || body.revokeControl !== false) {
           await setInteractiveScreen(id, body.interactive, body.controlToken, screen.layout);
         }
@@ -253,13 +256,23 @@ export function registerScreenRoutes(app: Hono, session: ComputerSession) {
       const screenUrl = await publishedScreenUrl(
         id,
         { botId, spaceId },
-        body.interactive ? layout.controlPort : layout.viewPort,
+        body.interactive ? screen.layout.controlPort : screen.layout.viewPort,
       );
       return c.json({
-        screenUrl: screenUrlWithToken(screenUrl, body.interactive ? body.controlToken! : viewToken),
+        screenUrl: screenUrlWithToken(
+          screenUrl,
+          body.interactive ? body.controlToken! : screen.viewToken,
+        ),
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      let message = error instanceof Error ? error.message : String(error);
+      for (const token of [viewToken, body.controlToken]) {
+        if (token) message = message.replaceAll(token, "[REDACTED]");
+      }
+      getLogger().warn("computer.screen_mode.failed", {
+        errorDetail: redactSensitiveText(message).slice(0, 200),
+        exitCode: error instanceof ScreenCommandError ? error.exitCode : undefined,
+      });
       return c.json({ error: message }, 400);
     }
   });

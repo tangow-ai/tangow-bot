@@ -155,8 +155,8 @@ describe("shared Linux desktop lifecycle", () => {
     "generates valid shell for every lifecycle operation ($displayStart)",
     (environment) => {
       for (const command of [
-        ensureScreenCommand(0, "bot's id", "token", environment),
-        ensureScreenCommand(1, "bot's id", "token", environment),
+        ensureScreenCommand(0, "bot's id", environment),
+        ensureScreenCommand(1, "bot's id", environment),
         managedDesktopCommand("bot's id", "run:1", environment, "token"),
         releaseDesktopCommand("bot's id", "run:1", environment),
         desktopControlCommand("bot's id", "run:1", environment, true, "token"),
