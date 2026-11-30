@@ -74,6 +74,7 @@ function fakeCluster() {
     deletes: [] as Array<{ name: string; grace: number | undefined }>,
     execs: [] as ExecCall[],
     exitCode: 0,
+    controlScreenFailure: undefined as string | undefined,
   };
   const notFound = (name: string) => podApiError(404, "NotFound", `pods "${name}" not found`);
   const client: KubernetesClient = {
@@ -134,17 +135,7 @@ function fakeCluster() {
       },
     },
     podExec: {
-      exec: async (
-        _namespace,
-        pod,
-        _container,
-        command,
-        stdout,
-        _stderr,
-        stdin,
-        _tty,
-        onStatus,
-      ) => {
+      exec: async (_namespace, pod, _container, command, stdout, stderr, stdin, _tty, onStatus) => {
         if (!pods.has(pod)) throw new Error(`pods "${pod}" not found`);
         const call: ExecCall = {
           pod,
@@ -157,13 +148,18 @@ function fakeCluster() {
         socket.close = () => socket.dispatchEvent(new Event("close"));
         const finish = () => {
           stdout?.end("done");
+          const controlFailure = call.command.some((arg) => arg.includes("desktop_control_token"))
+            ? state.controlScreenFailure
+            : undefined;
+          if (controlFailure) stderr?.end(controlFailure);
+          const exitCode = controlFailure ? 75 : state.exitCode;
           const status: V1Status =
-            state.exitCode === 0
+            exitCode === 0
               ? { status: "Success" }
               : {
                   status: "Failure",
                   reason: "NonZeroExitCode",
-                  details: { causes: [{ reason: "ExitCode", message: String(state.exitCode) }] },
+                  details: { causes: [{ reason: "ExitCode", message: String(exitCode) }] },
                 };
           onStatus?.(status);
           socket.close();
@@ -434,7 +430,7 @@ describe("Kubernetes commands", () => {
     expect(failed).not.toContain("placeholder-pass");
   });
 
-  it("passes view and control tokens to screen scripts on stdin only", async () => {
+  it("passes only the screen environment on stdin and leaves tokens out of exec URLs", async () => {
     const { provision, runtime, state } = kubernetes();
     await provision();
     const session = createComputerSession(runtime);
@@ -451,8 +447,22 @@ describe("Kubernetes commands", () => {
     await session.setInteractiveScreen(pod, true, controlToken, layout);
     const control = state.execs.at(-1)!;
 
-    expect(afterPreamble(view.stdin)).toContain(viewToken);
-    expect(afterPreamble(control.stdin)).toContain(controlToken);
+    for (const [call, name, value] of [
+      [view, "TANGOW_SCREEN_VIEW_TOKEN", viewToken],
+      [control, "TANGOW_SCREEN_CONTROL_TOKEN", controlToken],
+    ] as const) {
+      expect(call.stdin.toString()).toContain(`${name}=${value}\n`);
+      expect(afterPreamble(call.stdin)).toBe("");
+      // A malformed token must reach the generated script but fail before starting daemons.
+      const [shell, ...args] = call.command;
+      args[3] = tmpdir();
+      const ran = spawnSync(shell!, args, {
+        input: envPreamble([`${name}=invalid token`]),
+        encoding: "utf8",
+        timeout: 5_000,
+      });
+      expect(ran.status).toBe(75);
+    }
     for (const { command } of state.execs) {
       expect(command.join(" ")).not.toContain(viewToken);
       expect(command.join(" ")).not.toContain(controlToken);
@@ -460,22 +470,35 @@ describe("Kubernetes commands", () => {
       expect(url).not.toContain(viewToken);
       expect(url).not.toContain(controlToken);
     }
+  });
 
-    // Run the same command through Bash with a harmless stand-in for screen startup.
-    const [shell, ...args] = view.command;
-    args[3] = tmpdir();
-    const input =
-      envPreamble([]) +
-      [
-        "printf 'background started\\n' </dev/null &",
-        "wait $!",
-        "cat",
-        "printf 'screen ready\\n'",
-        "",
-      ].join("\n");
-    const ran = spawnSync(shell!, args, { input, encoding: "utf8", timeout: 5_000 });
-    expect(ran.status).toBe(0);
-    expect(ran.stdout).toBe("background started\nscreen ready\n");
+  it("logs a bounded screen-mode failure with its exit code and redacts the token", async () => {
+    const { app, provision, state } = kubernetes();
+    await provision();
+    const sink = createTestSink();
+    const logger = getLogger();
+    const controlToken = "fixture-control-secret";
+    state.controlScreenFailure = `screen setup failed with ${controlToken} ${"x".repeat(200)}`;
+    installLogger(createLogger({ service: "test", sinks: [sink] }));
+    try {
+      const response = await app.request(`/computers/${pod}/screen-mode`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ interactive: true, controlToken }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.text()).not.toContain(controlToken);
+      expect(sink.events).toContainEqual(
+        expect.objectContaining({
+          level: "warn",
+          message: "computer.screen_mode.failed",
+          exitCode: 75,
+          errorDetail: `screen setup failed with [REDACTED] ${"x".repeat(164)}`,
+        }),
+      );
+    } finally {
+      installLogger(logger);
+    }
   });
 
   it("types screen input from stdin, never from the command or its URL", async () => {
