@@ -757,7 +757,9 @@ export type MobileMe = Pick<
   | "isDeploymentOwner"
   | "timezone"
   | "locale"
->;
+> &
+  // Absent from a server older than the primary bot.
+  Partial<Pick<Me, "primaryBotId" | "needsOnboarding">>;
 
 export type MobileModel = ModelCatalogEntry;
 

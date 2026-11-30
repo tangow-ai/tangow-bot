@@ -10,11 +10,14 @@ import { KnowledgeTab } from "../components/bot-page/knowledge-tab";
 import { RoutinesTab, useRoutines } from "../components/bot-page/routines-tab";
 import { SettingsTab } from "../components/bot-page/settings-tab";
 import { useHeaderMenu } from "../components/native-menu";
+import type { MobileMe } from "../lib/api";
+import { rpc } from "../lib/api";
 import {
   archiveBot,
   clearConversation,
   confirmClearConversation,
   confirmDeleteBot,
+  setPrimaryBot,
 } from "../lib/bot-lifecycle";
 import { readBotPage, readViewer, useBotPageContext } from "../lib/bot-page";
 import { botRunEpoch, subscribeBotRunEnds } from "../lib/bot-page-state";
@@ -32,6 +35,7 @@ export default function BotPageScreen() {
   const openRun = useOpenRun();
   const page = useBotPageContext(botId);
   const [readFailed, setReadFailed] = useState(false);
+  const [primaryBotId, setPrimaryBotId] = useState<string | null>(null);
   const [view, setView] = useState<BotTab>(tab === "settings" ? "settings" : "activity");
   const scroll = useRef<ScrollView>(null);
   /** Open work's add field is the page's last row: bring it above the keyboard it opens. */
@@ -60,6 +64,9 @@ export default function BotPageScreen() {
       () => setReadFailed(false),
       () => setReadFailed(true),
     );
+    void rpc<MobileMe>("me")
+      .then((me) => setPrimaryBotId(me.primaryBotId ?? null))
+      .catch(() => undefined);
   }, [botId, epoch]);
   useFocusEffect(refresh);
   // The bot's status, read again every 5 s while the page shows, as on Home: its face shows a run
@@ -87,6 +94,9 @@ export default function BotPageScreen() {
     router.dismissAll();
     router.replace("/");
   };
+  // The primary bot stays until another takes its place: a top-level bot of yours.
+  const primary = botId === primaryBotId;
+  const canBecomePrimary = !primary && page?.bot.isOwner === true && !page.bot.parentBotId;
   const menu = useHeaderMenu(
     t("Actions for {name}", { name: page?.bot.name ?? "" }),
     page
@@ -95,17 +105,29 @@ export default function BotPageScreen() {
             label: t("Share"),
             onPress: () => router.push({ pathname: "/bot-share", params: { botId } }),
           },
+          ...(canBecomePrimary
+            ? [
+                {
+                  label: t("Set as primary bot"),
+                  onPress: () => setPrimaryBot(botId, () => setPrimaryBotId(botId)),
+                },
+              ]
+            : []),
           {
             label: t("Clear conversation"),
             destructive: true,
             onPress: () => confirmClearConversation(() => clearConversation(botId)),
           },
-          { label: t("Archive"), onPress: () => archiveBot(botId, leave) },
-          {
-            label: t("Delete…"),
-            destructive: true,
-            onPress: () => confirmDeleteBot({ id: botId, name: page.bot.name }, leave),
-          },
+          ...(primary
+            ? []
+            : [
+                { label: t("Archive"), onPress: () => archiveBot(botId, leave) },
+                {
+                  label: t("Delete…"),
+                  destructive: true,
+                  onPress: () => confirmDeleteBot({ id: botId, name: page.bot.name }, leave),
+                },
+              ]),
         ]
       : [],
   );

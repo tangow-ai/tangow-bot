@@ -45,14 +45,23 @@ export function unreadConversationCount(
   );
 }
 
-export function spaceInboxItems(spaces: InboxSpace[]): InboxSpaceItem[] {
-  return spaces.flatMap((space): InboxSpaceItem[] => {
+/** The inbox, the person's primary bot first above every space, wherever it lives. */
+export function spaceInboxItems(
+  spaces: InboxSpace[],
+  primaryBotId?: string | null,
+): InboxSpaceItem[] {
+  const primary = primaryBotId
+    ? spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId)
+    : undefined;
+  const spaceItems = spaces.flatMap((space): InboxSpaceItem[] => {
     const chats = [
-      ...space.bots.map((chat) => ({ type: "bot" as const, bot: chat, ...chat })),
+      ...space.bots
+        .filter((chat) => chat.id !== primary?.id)
+        .map((chat) => ({ type: "bot" as const, bot: chat, ...chat })),
       ...space.groups.map((chat) => ({ type: "group" as const, group: chat, ...chat })),
     ];
     const items: InboxSpaceItem[] = [];
-    if (spaces.length > 1 || !space.isDefault || chats.length === 0) {
+    if (spaces.length > 1 || !space.isDefault || space.bots.length + space.groups.length === 0) {
       items.push({ type: "heading", key: space.id, title: space.name, space });
     }
     for (const group of groupBotsForSidebar(chats, space.botSections)) {
@@ -63,6 +72,7 @@ export function spaceInboxItems(spaces: InboxSpace[]): InboxSpaceItem[] {
     }
     return items;
   });
+  return primary ? [{ type: "bot", bot: primary }, ...spaceItems] : spaceItems;
 }
 
 export async function selectInboxSpace(spaceId: string, refresh: () => Promise<void>) {

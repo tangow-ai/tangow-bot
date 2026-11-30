@@ -69,6 +69,8 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     navigate: vi.fn(),
     setNewSpaceOpen: vi.fn(),
     setPickerInfoTopic: vi.fn(),
+    pinnedBots: [],
+    primaryBotId: null,
     sidebarGroups: [],
     collapsedSidebarSections: new Set<string>(),
     openSpaceChat: vi.fn(),

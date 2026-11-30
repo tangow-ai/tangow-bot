@@ -128,6 +128,18 @@ describe("spaceInboxItems", () => {
     ]);
   });
 
+  it("puts the primary bot first, above every space", () => {
+    const chief = { ...bot, id: "chief", name: "Chief" };
+    const personal = space({ id: "personal", isDefault: true, bots: [bot, chief] });
+    const items = spaceInboxItems([space(), personal], "chief");
+    expect(items.map((item) => (item.type === "bot" ? item.bot.id : item.type))).toEqual([
+      "chief",
+      "heading",
+      "heading",
+      "bot-1",
+    ]);
+  });
+
   it.each([undefined, false])("hides deletion unless ownership is explicit (%s)", (canDelete) => {
     expect(canDeleteInboxSpace(space({ canDelete }))).toBe(false);
   });

@@ -295,6 +295,7 @@ export function ShellPage() {
         onBotPage={panels.setBotPage}
         commands={botCommands}
         userId={userId ?? ""}
+        primaryBotId={roster.bootstrapMe?.primaryBotId ?? null}
         spaceId={roster.bootstrapMe?.spaceId}
         pageBot={pageBot}
         active={active}

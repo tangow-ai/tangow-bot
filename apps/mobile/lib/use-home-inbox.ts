@@ -1,5 +1,5 @@
 import type { RunActivityRow, SearchHit } from "@tangow/contracts";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState } from "react-native";
 import { fetchSpaceActivity } from "./activity";
@@ -27,6 +27,7 @@ import {
   unreadConversationCount,
 } from "./inbox-spaces";
 import { syncAppBadge } from "./live-notifications";
+import { followOnboarding } from "./primary-onboarding";
 import { setProfilePhoto } from "./profile-photo";
 import { registerPushToken } from "./push";
 import { querySpaceSearch } from "./search";
@@ -35,6 +36,7 @@ export type InboxItem = InboxSpaceItem | { type: "search"; hit: SearchHit };
 
 export function useHomeInbox() {
   const { t, locale } = useI18n();
+  const router = useRouter();
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [groups, setGroups] = useState<MobileGroup[]>([]);
   const [botSections, setBotSections] = useState<MobileBotSection[]>([]);
@@ -94,6 +96,7 @@ export function useHomeInbox() {
       setSpaces(navigation.spaces);
       setMe(nextMe);
       syncDeviceContext(nextMe);
+      void followOnboarding(nextMe, navigation.spaces, () => router.push("/providers"));
       void syncAppBadge(unreadConversationCount(navigation.spaces)).catch(() => undefined);
       // The photo lives on the session user, not on `me`.
       void fetchProfileImage()
@@ -257,7 +260,7 @@ export function useHomeInbox() {
               },
             ]
           : [];
-    return spaceInboxItems(sidebarSpaces);
+    return spaceInboxItems(sidebarSpaces, me?.primaryBotId);
   }, [botSections, locale, me, spaces, query, searching, searchHits, visible, visibleGroups]);
 
   async function chooseInboxSpace(spaceId: string) {

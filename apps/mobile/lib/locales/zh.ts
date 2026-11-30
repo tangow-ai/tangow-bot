@@ -207,6 +207,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   Copy: "复制",
   "Select text": "选择文本",
   More: "更多",
+  "Set as primary bot": "设为主 Bot",
+  "Could not set the primary bot": "无法设置主 Bot",
   "Could not archive bot": "无法归档 Bot",
   "Could not authorize this app": "无法授权此应用",
   "Could not change language": "无法切换语言",

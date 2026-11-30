@@ -124,7 +124,7 @@ export function SidebarRoster({
                   className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row px-2.5 py-1.5 text-label max-md:touch-callout-none max-md:select-none text-muted-foreground hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                   onClick={() => {
                     if (group.emptySpaceId) {
-                      openSpaceChat(group.emptySpaceId, "/onboarding");
+                      openSpaceChat(group.emptySpaceId, "/app");
                       return;
                     }
                     toggleSidebarSection(group.key);
