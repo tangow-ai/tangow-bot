@@ -15,6 +15,16 @@ SUPERVISOR_BACKEND=kubernetes
 value stops the supervisor at startup. So does `SANDBOX_MAX_COMPUTERS_PER_SPACE` above `0`: on
 Kubernetes, the namespace's ResourceQuota bounds the number of computers.
 
+When switching between Docker and Kubernetes, stop the old supervisor before starting the new one.
+Never run two supervisors on the same data directory. Tangow recreates computers on the target
+backend from their persistent files.
+
+## Kubernetes version
+
+The API server must support `v5.channel.k8s.io` for exec so commands can receive end-of-input.
+The upstream [feature gate table](https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/)
+lists `TranslateStreamCloseWebsocketRequests` in Kubernetes 1.29 (opt-in) and 1.30 (enabled by default).
+
 ## Supervisor settings
 
 | Variable | Value |
@@ -65,10 +75,21 @@ rules:
     verbs: ["create", "get"]
 ```
 
+## Audit logs
+
+The `pods/exec` URL carries bot command arguments and the working directory. The supervisor sends
+screen tokens and command environment variables on stdin, outside the URL. Consider an audit
+policy for `pods/exec` in the sandbox namespace.
+
+The computer pod spec contains the control-service token in `TANGOW_COMPUTER_CONTROL_TOKEN`.
+Account for that when granting pod read access or auditing pod request and response bodies.
+
 ## Storage
 
 - One PVC on `DATA_DIR` in each namespace (app and sandboxes), both on the same files. Pods mount it
   by `subPath`; the app creates the directories.
+- Multi-node clusters need storage that all nodes can mount at once (`ReadWriteMany` or equivalent).
+  A node-local `ReadWriteOnce` claim works only on one node. Multi-node operation is untested.
 - Sandboxes mount `skills` and `managed-skills` read-only. The supervisor writes `managed-skills`.
 - Everything runs as `1000:1000`, without `fsGroup`, so the files must belong to that user.
 - The sandbox PVC exposes all of `DATA_DIR`: isolation between computers rests on the subPath the
@@ -99,6 +120,8 @@ them so the kubelet's image garbage collection keeps them, for example with the
   run at once.
 
 ## Network
+
+Computer pod IPs must be private RFC 1918 IPv4 addresses for screen access. IPv6 pod IPs are unsupported.
 
 - The supervisor needs no egress except the cluster API server and DNS, and the sandboxes below.
 - Into sandboxes: only the web server to port `6080` and the supervisor to `6080` and `7070`. The
