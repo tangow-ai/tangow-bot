@@ -384,7 +384,16 @@ import {
   serializeModelSecret,
 } from "./pi-oauth.js";
 import { clipToolResultText, resolveCompletionMaxTokens } from "./pi-runtime-limits.js";
-import { assembleWakePrompt, noteSkippedWake, wakeMeAt, wakeToolRefusal } from "./primary-wakes.js";
+import {
+  assembleWakePrompt,
+  noteSkippedWake,
+  WAKE_DELEGATION_REFUSAL,
+  WAKE_HIDDEN_TOOLS,
+  WAKE_NO_DRAFT_REFUSAL,
+  WAKE_PAUSE_REFUSAL,
+  wakeMeAt,
+  wakeToolRefusal,
+} from "./primary-wakes.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { loadReplyContext } from "./reply-context.js";
 import { createRunComputer } from "./run-computer.js";
@@ -2513,6 +2522,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             feedbackAvailable: Boolean(deps.feedback),
             teamRemember,
             primaryBot,
+            wake: wakeRun,
           }),
           // Cross-owner agent connections only exist for chat-linked bots.
           ...(hasMessagingIdentity ? agentConnectionTools : []),
@@ -2553,7 +2563,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             .then((row) => row?.enabled ?? deploymentAutoReviewDefault());
           return autoReviewPreferencePromise;
         };
-        const { runtime, tools, refusal } = await routeRun(
+        const {
+          runtime,
+          tools: routedTools,
+          refusal,
+        } = await routeRun(
           deps,
           {
             attemptId: attempt.id,
@@ -2568,6 +2582,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
           },
           context,
         );
+        // The guest runs its native tools itself, past the wake gate: a wake keeps only those that read.
+        const tools = wakeRun
+          ? routedTools.filter(
+              (tool) =>
+                !(runtime.describe().capabilities.localTools ?? []).some(
+                  (local) => local.name === tool.name && local.readOnly !== true,
+                ),
+            )
+          : routedTools;
         // A worker does file work and commands itself, so its computer starts on first use.
         if (!refusal && runtime === deps.runtime && storedComputer) {
           await runComputer?.start(context);
@@ -2818,7 +2841,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // A served pause writes nothing to the tool log: the card is its record.
           const refused =
             name === "ask_user" || name === "request_takeover"
-              ? await servePausingTool(name, args)
+              ? wakeRun
+                ? { error: WAKE_PAUSE_REFUSAL }
+                : await servePausingTool(name, args)
               : undefined;
           if (isToolPauseResult(refused)) return refused;
           const call = toolCall(executionId, name, args);
@@ -2938,6 +2963,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return { callEntryId, sessionId, runId: helperRun.id, taskId: task.id };
         };
         const startHelper = async (call: SubagentCall) => {
+          if (wakeRun) throw new Error(WAKE_DELEGATION_REFUSAL);
           await afterToolAnnounced(call.callId);
           const helperId = await deps.prisma.$transaction(async (tx) => {
             const opened = await openHelperRun(tx, call, true);
@@ -2958,6 +2984,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return { helperId };
         };
         const startSubagent = async (call: SubagentCall): Promise<SubagentLog> => {
+          if (wakeRun) throw new Error(WAKE_DELEGATION_REFUSAL);
           await afterToolAnnounced(call.callId);
           const helper = await deps.prisma.$transaction(async (tx) => {
             const opened = await openHelperRun(tx, call, false);
@@ -3063,17 +3090,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Text the model writes outside message_user is never shown: drop what accumulated
         // before a tool call so it cannot reach the final reply either.
         let droppedNarration = false;
-        // A wake's message is the text written before its send: published ahead of the draft card.
-        let wakeMessage = "";
+        // A wake's message is the text written right before its send call: published ahead of the
+        // draft card. Keyed by call, so text written before an earlier call never stands in for it.
+        const wakeTexts = new Map<string, string>();
         const dropMidTurnNarration = () => {
           const extracted = extractNarrationText(messageSegments, currentTextSegment);
           messageSegments = extracted.remaining;
           currentTextSegment = "";
-          if (extracted.text.trim()) {
-            droppedNarration = true;
-            wakeMessage = extracted.text.trim();
-          }
+          const text = extracted.text.trim();
+          if (text) droppedNarration = true;
           assembled = "";
+          return text;
         };
         const screensByPath =
           runtime.describe().capabilities.screensByPath === true &&
@@ -3811,8 +3838,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               name,
               viaConnector,
               localTool: localTools.get(name),
-              consequential: effect === "consequential",
+              // A connector tool marked as writing is never classified: take its word for it.
+              consequential: effect === "consequential" || targetTool?.readOnly === false,
               outbound,
+              messageWritten: Boolean(wakeTexts.get(executionId)),
               draftAlreadyPrepared:
                 outbound.kind === "message" &&
                 (await deps.prisma.externalEffect.count({
@@ -4061,6 +4090,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
               applied.effect.draft = draft;
             }
           }
+          // A wake sends nothing but a draft the person reads on its card.
+          if (
+            wakeRun &&
+            outbound.kind === "message" &&
+            !approvedReplayConsumed &&
+            applied &&
+            !applied.effect.draft
+          ) {
+            const result = { error: WAKE_NO_DRAFT_REFUSAL };
+            if (!applied.duplicate) {
+              await completeEffect(deps, applied.effect.id, "intended", result);
+            }
+            return result;
+          }
 
           const needsApproval = gateDecision === "ask";
           const bypassApproval = gateDecision === "allow" && requiresApprovalByDefault;
@@ -4144,8 +4187,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             let shownWakeMessage = "";
             if (wakeRun) {
               dropMidTurnNarration();
-              shownWakeMessage = redactSecrets(wakeMessage, runSecrets).trim();
-              wakeMessage = "";
+              shownWakeMessage = redactSecrets(wakeTexts.get(executionId) ?? "", runSecrets).trim();
               if (shownWakeMessage && !containsSecret(shownWakeMessage, runSecrets)) {
                 await publishMessage(deps, run, [{ kind: "text", text: shownWakeMessage }], {
                   midTurn: true,
@@ -5830,20 +5872,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
           turnBlocks,
           currentTurnImages,
         );
+        // A wake's prompt carries untrusted data: nothing in it may activate a skill.
+        const promptSkills = workerSkills || wakeRun ? [] : agentSkills;
         const taskPrompt = expandSkillReferencesInPrompt(
           [task.prompt, attachedFilesPrompt, missingImagesInstruction].filter(Boolean).join("\n\n"),
-          workerSkills ? [] : agentSkills,
+          promptSkills,
           sandboxSkillDir,
         );
-        for (const { skill, via } of skillsReferencedInPrompt(
-          task.prompt,
-          workerSkills ? [] : agentSkills,
-        )) {
+        for (const { skill, via } of skillsReferencedInPrompt(task.prompt, promptSkills)) {
           await recordSkillUse(skill.name, via);
         }
-        const invokedSkill = savedSkills.find((skill) =>
-          promptInvokesSkill(taskPrompt, skill.name || skill.goal),
-        );
+        const invokedSkill = wakeRun
+          ? undefined
+          : savedSkills.find((skill) => promptInvokesSkill(taskPrompt, skill.name || skill.goal));
         const basePrompt = invokedSkill
           ? `${formatSkillRunPrompt(
               invokedSkill.name || invokedSkill.goal.slice(0, 80),
@@ -6640,6 +6681,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   },
                 });
               }
+            } else if ((event.type === "ask" || event.type === "takeover") && wakeRun) {
+              // A wake never waits on the person: its one card is a draft.
+              getLogger().warn("wake.pause_refused", { runId, type: event.type });
             } else if (event.type === "ask") {
               await pauseForAsk(event);
               return;
@@ -6647,7 +6691,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               await pauseForTakeover(event.reason);
               return;
             } else if (event.type === "tool") {
-              dropMidTurnNarration();
+              const narration = dropMidTurnNarration();
+              if (wakeRun) wakeTexts.set(event.executionId, narration);
               toolAnnounced(event.executionId).resolve();
               const toolDetail: ToolCallDetail = {
                 name: event.name,
@@ -6886,11 +6931,23 @@ export function createRunExecutor(deps: ExecutorDeps) {
               skipEmptyFallback: publishedMidTurnUserMessage,
             });
           }
+          // Once the person answered a wake's draft, the wake has said all it had to: anything
+          // the model writes after is dropped, and nothing pages them again.
+          const silent =
+            handedOff ||
+            (wakeRun &&
+              (await deps.prisma.externalEffect.count({
+                where: {
+                  runId,
+                  draft: { not: Prisma.DbNull },
+                  status: { in: ["completed", "denied"] },
+                },
+              })) > 0);
           // A routine card run's free closing text is replaced by the run card below (CA1/CA2):
           // suppress it from the thread the same way a handed-off turn suppresses its narration,
           // while still computing `text` (the digest) from the unsuppressed blocks so the card
           // and the notify decision see exactly what would have been said.
-          const rawBlocks = handedOff
+          const rawBlocks = silent
             ? []
             : finalBlocksAfterMidTurnProgress(
                 redactBlocks(messageSegments, runSecrets),
@@ -6898,7 +6955,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 midTurnUserTexts,
               );
           // With private free text, the run's last message_user is what it told the user.
-          const text = handedOff
+          const text = silent
             ? ""
             : redactSecrets(
                 completionNotificationBody(assembled, rawBlocks) ||
@@ -7385,6 +7442,8 @@ export function selectBuiltinToolsForRun(options: {
   teamRemember?: TeamRemember;
   /** The run is the primary bot's, for its owner: it may schedule its own checks. */
   primaryBot?: boolean;
+  /** The run is one of the primary bot's wakes, which neither pauses nor delegates. */
+  wake?: boolean;
 }) {
   const selected = selectMemoryTools(
     filterBuiltinToolsForRun(
@@ -7406,6 +7465,7 @@ export function selectBuiltinToolsForRun(options: {
       (tool.name !== "message_user" || options.messageUserExposed !== false) &&
       (tool.name !== "report_issue" || Boolean(options.feedbackAvailable)) &&
       (tool.name !== "wake_me_at" || options.primaryBot === true) &&
+      !(options.wake && WAKE_HIDDEN_TOOLS.has(tool.name)) &&
       // Only a background helper has a parent free to answer: a sync one's waits on its result.
       (tool.name !== "ask_parent" || options.trigger === "helper") &&
       (!options.messagingChannelRun ||

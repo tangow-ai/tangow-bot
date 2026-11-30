@@ -219,4 +219,17 @@ describe("the primary bot's wakes", () => {
     expect(moved?.nextRunAt).toEqual(nextCronDate("0 8 * * *", new Date(), "Asia/Tokyo"));
     expect(moved?.nextRunAt).not.toEqual(morning?.nextRunAt);
   }, 30_000);
+  it("come to a primary bot chosen before wakes existed, on the next ensurePrimaryBot", async () => {
+    const ana = await person();
+    await createBot(ana, "Early");
+    await prisma.user.update({ where: { id: ana.userId }, data: { timezone: "Europe/Paris" } });
+    expect(await wakes(ana)).toEqual([]);
+
+    await repos.ensurePrimaryBot(ana);
+    expect((await wakes(ana)).map((wake) => wake.internal)).toEqual([
+      "evening",
+      "midday",
+      "morning",
+    ]);
+  });
 });

@@ -85,6 +85,23 @@ export async function setPrimaryBot(db: Db, userId: string, botId: string): Prom
   await syncWakeRoutines(db, userId);
 }
 
+/**
+ * The person's primary bot, and whether their fixed wakes are still to be made: a primary bot
+ * chosen before wakes existed has none until this sees it. One indexed read, for `me` to call often.
+ */
+export async function primaryBotState(
+  db: Db,
+  userId: string,
+): Promise<{ primaryBotId: string | null; wakesMissing: boolean } | null> {
+  const [row] = await db.$queryRaw<{ primaryBotId: string | null; wakesMissing: boolean }[]>`
+    SELECT "primaryBotId",
+      "primaryBotId" IS NOT NULL AND timezone IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM routines WHERE id = ${fixedWakeId(userId, "morning")})
+        AS "wakesMissing"
+    FROM "user" WHERE id = ${userId}`;
+  return row ?? null;
+}
+
 /** One id per person and fixed wake, so two syncs at once cannot make a second one. */
 function fixedWakeId(userId: string, kind: string): string {
   return `wake-${kind}-${userId}`;

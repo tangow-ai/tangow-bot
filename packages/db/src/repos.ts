@@ -21,6 +21,8 @@ import {
   PRIMARY_BOT_NAME,
   PRIMARY_BOT_SPAWN_KEY,
   personalSpaceId,
+  primaryBotState,
+  syncWakeRoutines,
 } from "./primary-bot.js";
 import { BotSectionNameConflictError, IsolationError } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
@@ -607,7 +609,8 @@ export function createRepos(prisma: PrismaClient) {
     async ensurePrimaryBot(actor: Actor): Promise<string | null> {
       const read = () =>
         prisma.user.findUnique({ where: { id: actor.userId }, select: { primaryBotId: true } });
-      const user = await read();
+      const user = await primaryBotState(prisma, actor.userId);
+      if (user?.wakesMissing) await syncWakeRoutines(prisma, actor.userId);
       if (!user || user.primaryBotId) return user?.primaryBotId ?? null;
       const spaceId = await personalSpaceId(prisma, actor.userId);
       if (!spaceId) return null;

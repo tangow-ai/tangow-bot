@@ -171,6 +171,8 @@ export async function noteSkippedWake(
   tx: Prisma.TransactionClient,
   bot: { id: string; thread: { id: string; sessionId: string } },
 ): Promise<boolean> {
+  // Two wakes skipped at once, say after downtime, take turns here: the second sees the first note.
+  await tx.$queryRaw`SELECT id FROM threads WHERE id = ${bot.thread.id} FOR UPDATE`;
   const lastRun = await tx.run.findFirst({
     where: { botId: bot.id, completedAt: { not: null } },
     orderBy: { completedAt: "desc" },
@@ -193,10 +195,28 @@ export async function noteSkippedWake(
   return true;
 }
 
+/** Tools a wake is never offered: it neither waits on the person nor hands work to a helper. */
+export const WAKE_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
+  "ask_user",
+  "request_takeover",
+  "run_subagent",
+  "helper_status",
+  "helper_message",
+  "helper_stop",
+  "message_bot",
+]);
+
+export const WAKE_DELEGATION_REFUSAL =
+  "You cannot hand work to another bot or a helper during a wake. Suggest it to the user in your message instead.";
+export const WAKE_PAUSE_REFUSAL =
+  "A wake cannot wait on the user. Ask in your message instead, then end.";
+export const WAKE_NO_DRAFT_REFUSAL =
+  "This message could not be shown as a draft, so nothing can be sent during this wake. Mention it in your message instead.";
+
 /**
  * Why a tool call is refused during a wake, if it is: reads run freely and wake_me_at schedules
- * the bot's own checks; one send that opens a draft card is allowed per run, and nothing else
- * that writes, delegates or sends.
+ * the bot's own checks; one send that opens a draft card is allowed per run, written right after
+ * the message that introduces it, and nothing else that writes, delegates or sends.
  */
 export function wakeToolRefusal(input: {
   name: string;
@@ -205,16 +225,19 @@ export function wakeToolRefusal(input: {
   consequential: boolean;
   outbound: OutboundCall;
   draftAlreadyPrepared: boolean;
+  /** The model wrote text right before this call, in the same reply. */
+  messageWritten: boolean;
 }): string | undefined {
   if (input.name === "wake_me_at") return undefined;
   // Another bot or a helper would act under rules of its own, past what a wake may do.
-  if (input.name === "message_bot" || input.name === "run_subagent") {
-    return "You cannot hand work to another bot or a helper during a wake. Suggest it to the user in your message instead.";
-  }
+  if (WAKE_HIDDEN_TOOLS.has(input.name)) return WAKE_DELEGATION_REFUSAL;
   if (input.outbound.kind === "message") {
-    return input.draftAlreadyPrepared
-      ? "You already prepared a draft during this wake. End with no reply."
-      : undefined;
+    if (input.draftAlreadyPrepared) {
+      return "You already prepared a draft during this wake. End with no reply.";
+    }
+    return input.messageWritten
+      ? undefined
+      : "Write your message to the user first, in the same reply as this send, then call it again.";
   }
   if (input.outbound.kind !== "none") {
     return "This app has no draft card, so nothing can be sent from it during a wake. Mention it in your message instead.";
