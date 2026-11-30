@@ -13,7 +13,8 @@ import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.j
 import { prepares } from "./model-emulator.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
-const SEND = "mcp__acme__acme_send_mail";
+// The guest shows the model `mcp__acme--personal__…` with its dashes as underscores.
+const SEND = "mcp__acme__personal__acme_send_mail";
 const draft = { to: "bo@example.test", subject: "Deck", body: "Here it is." };
 const MESSAGE = "Bo needs the deck before noon.";
 const IN_TWO_DAYS = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
@@ -65,6 +66,8 @@ async function primaryBot(
   });
   cleanups.push(() => run.close());
   await run.prisma.bot.update({ where: { id: run.bot.id }, data: { notifyOnFinish: true } });
+  // A primary bot lives in its person's personal space.
+  await run.prisma.space.update({ where: { id: run.spaceId }, data: { isDefault: true } });
   await run.prisma.user.update({
     where: { id: run.userId },
     data: { primaryBotId: run.bot.id, timezone: "Europe/Paris" },
@@ -125,7 +128,7 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
         response: {
           type: "tool",
           id: "post",
-          name: "mcp__acme__acme_post_update",
+          name: "mcp__acme__personal__acme_post_update",
           arguments: { room: "R0TEAM", text: "Morning." },
         },
       },
@@ -135,7 +138,7 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
         response: {
           type: "tool",
           id: "status",
-          name: "mcp__acme__acme_get_status",
+          name: "mcp__acme__personal__acme_get_status",
           arguments: { room: "R0TEAM" },
         },
       },
@@ -212,7 +215,9 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
   await run.continueRun(woken!.id);
 
   run.model.assertComplete();
-  expect(acme.delivered.map(({ tool, args }) => [tool, args.to])).toEqual([[SEND, draft.to]]);
+  expect(acme.delivered.map(({ tool, args }) => [tool, args.to])).toEqual([
+    ["mcp__acme__acme_send_mail", draft.to],
+  ]);
   // The person reads one message, right before its card, and nothing after the draft is answered.
   expect(await shown(woken!.id)).toEqual([expect.stringContaining(MESSAGE)]);
   const message = await run.prisma.sessionEntry.findFirstOrThrow({

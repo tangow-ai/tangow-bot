@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-01
+
+#### Added
+
+- **Your primary bot reaches your apps in every space.** It can use the apps and custom apps you connected in any of your spaces, not only your personal one, on web, desktop and iPhone, and tells apart the same app connected in two spaces by its space. It reads freely but asks you on a card before it changes anything, until you choose Always allow; its check-ins still only read.
+
 ### 2026-11-30
 
 #### Added

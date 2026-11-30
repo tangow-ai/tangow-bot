@@ -387,7 +387,11 @@ export class ComposioConnector implements ComposioProvider {
       const schema = schemas.find(({ tool }) => tool.name === toolName);
       if (!schema) throw new ConnectorError("unsupported", "Composio tool is no longer available");
       const result = await this.sdk().tools.execute(toolName, {
-        userId: composioEntityId(context),
+        // Each account lives under its own space's entity, whichever space the run is in.
+        userId: composioEntityId({
+          spaceId: selected?.spaceId ?? context.spaceId,
+          userId: context.userId,
+        }),
         ...(selected ? { connectedAccountId: selected.id } : {}),
         arguments: args,
         version: schema.version,
@@ -696,11 +700,12 @@ function schemaProperties(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
 }
 
+/** The toolkit's accounts, each named with its space when it is not the run's. */
 function toolkitAccounts(
   toolkit: string,
   context: AdapterContext,
-): Array<{ id: string; label: string }> {
-  const accounts = new Map<string, string>();
+): Array<{ id: string; label: string; spaceId?: string }> {
+  const accounts = new Map<string, { name: string; spaceId?: string }>();
   for (const connection of connectedComposioConnections(context)) {
     const id = connection.providerRef?.trim();
     if (
@@ -709,14 +714,18 @@ function toolkitAccounts(
       composioSlugKey(id) === composioSlugKey(toolkit)
     )
       continue;
-    if (!accounts.has(id)) accounts.set(id, connection.displayName);
+    if (accounts.has(id)) continue;
+    const { displayName, spaceId, spaceLabel } = connection;
+    accounts.set(id, {
+      name: spaceLabel ? `${displayName} (${spaceLabel})` : displayName,
+      ...(spaceId ? { spaceId } : {}),
+    });
   }
-  return [...accounts].map(([id, name]) => ({
+  const names = [...accounts.values()].map((account) => account.name);
+  return [...accounts].map(([id, { name, spaceId }]) => ({
     id,
-    label:
-      [...accounts.values()].filter((other) => other === name).length > 1
-        ? `${name} (${id.slice(-4)})`
-        : name,
+    label: names.filter((other) => other === name).length > 1 ? `${name} (${id.slice(-4)})` : name,
+    ...(spaceId ? { spaceId } : {}),
   }));
 }
 

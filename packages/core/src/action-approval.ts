@@ -243,16 +243,19 @@ export type AutoReviewJudgeDecision = "pass" | "ask" | "error";
 /**
  * Pure combiner for Auto Review after rule resolution.
  * Rules win: require_approval asks, always_allow runs. Only the default path may call a judge.
- * The judge only escalates to ask; it never silent-denies.
+ * The judge only escalates to ask; it never silent-denies. `askWithoutRule` asks on the default
+ * path whatever the policy, as the primary bot's writes do.
  */
 export function planActionGate(input: {
   resolved: ActionApprovalResolved;
   consequential: boolean;
   autoReviewEnabled: boolean;
   checkerConfigured: boolean;
+  askWithoutRule?: boolean;
 }): "ask" | "allow" | "judge" {
   if (input.resolved.decision === "ask") return "ask";
   if (input.resolved.source === "always_allow") return "allow";
+  if (input.askWithoutRule) return "ask";
   if (
     input.consequential &&
     input.autoReviewEnabled &&

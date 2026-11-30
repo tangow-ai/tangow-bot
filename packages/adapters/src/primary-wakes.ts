@@ -9,7 +9,7 @@ import {
   unattendedToolWrites,
 } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
-import { blocksOf, createThreadMessageInTransaction, personalSpaceId } from "@tangow/db";
+import { blocksOf, createThreadMessageInTransaction, personSpaces } from "@tangow/db";
 import { localIso } from "./current-time.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
 import { createScheduleFromTool } from "./schedule-tools.js";
@@ -54,7 +54,7 @@ export async function assembleWakePrompt(
   now: Date,
 ): Promise<string> {
   const { userId } = routine;
-  const [user, fixed, homeId, memberships] = await Promise.all([
+  const [user, fixed, spaces] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, timezone: true, locale: true },
@@ -63,13 +63,7 @@ export async function assembleWakePrompt(
       where: { userId, internal: { in: [...FIXED_WAKE_KINDS] } },
       select: { lastRunAt: true },
     }),
-    personalSpaceId(prisma, userId),
-    prisma.spaceMember.findMany({
-      where: { userId, space: { deletingAt: null } },
-      select: {
-        space: { select: { id: true, name: true, organization: { select: { name: true } } } },
-      },
-    }),
+    personSpaces(prisma, userId),
   ]);
   const timezone = user?.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
   const at = (date: Date) => localIso(date, timezone);
@@ -77,9 +71,9 @@ export async function assembleWakePrompt(
   const lastFixed = Math.max(...fixed.map((row) => row.lastRunAt?.getTime() ?? 0));
   const since = new Date(Math.max(lastFixed, dayAgo.getTime()));
   const spaceLabel = new Map(
-    memberships.map(({ space }) => [
+    spaces.map((space) => [
       space.id,
-      space.id === homeId ? "Personal" : `${space.organization.name} / ${space.name}`,
+      space.personal ? "Personal" : `${space.organizationName} / ${space.name}`,
     ]),
   );
 

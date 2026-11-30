@@ -18,6 +18,8 @@ export interface AdapterContext {
   botId?: string;
   /** Someone the bot is shared with, whose run this is; unset for the owner's own runs. */
   memberId?: string;
+  /** The owner's run of their primary bot, which reaches their apps in all their spaces. */
+  primaryBot?: boolean;
   runId?: string;
   /** Opaque fence for releasing a graphical screen without tearing down its replacement. */
   screenLeaseId?: string;
@@ -36,6 +38,10 @@ export interface ConnectedConnector {
   externalId: string;
   displayName: string;
   providerRef?: string;
+  /** The account's own space, when it is not the run's: a primary bot reaches all its person's. */
+  spaceId?: string;
+  /** How that space reads next to the account's name, `Acme · General`. */
+  spaceLabel?: string;
 }
 
 export interface AdapterDescriptor<TCapabilities> {
