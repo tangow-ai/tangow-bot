@@ -23,12 +23,14 @@ describe("account preferences", () => {
     const prisma = {
       user: {
         update,
+        findUnique: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle,
           timezone: null,
           locale: null,
+          primaryBotId: null,
         }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -146,12 +148,14 @@ describe("model setup gate", () => {
   }) {
     const prisma = {
       user: {
+        findUnique: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle: "robot",
           timezone: null,
           locale: null,
+          primaryBotId: null,
         }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -614,12 +618,14 @@ describe("updater owner gate", () => {
   function updaterDeps() {
     const prisma = {
       user: {
+        findUnique: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle: "robot",
           timezone: null,
           locale: null,
+          primaryBotId: null,
         }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
