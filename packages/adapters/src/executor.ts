@@ -3093,6 +3093,24 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // A wake's message is the text written right before its send call: published ahead of the
         // draft card. Keyed by call, so text written before an earlier call never stands in for it.
         const wakeTexts = new Map<string, string>();
+        // The text written since the latest tool call started: a guest-native tool, which reports
+        // only its start, takes the text before it with it.
+        let wakeTextAtStart: string | undefined;
+        /**
+         * The person answered the wake's draft on its card, sending or discarding it: the wake has
+         * said all it had to. A draft put away by a typed message leaves that message to answer.
+         */
+        const wakeDraftAnswered = async () =>
+          wakeRun &&
+          (
+            await deps.prisma.externalEffect.findMany({
+              where: { runId, draft: { not: Prisma.DbNull } },
+              select: { status: true, draft: true },
+            })
+          ).some((effect) => {
+            const state = readDraft(effect.status, effect.draft)?.state;
+            return state === "sent" || state === "discarded";
+          });
         const dropMidTurnNarration = () => {
           const extracted = extractNarrationText(messageSegments, currentTextSegment);
           messageSegments = extracted.remaining;
@@ -6667,6 +6685,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               tryFlushPendingTools();
             } else if (event.type === "progress") {
               toolCallStreak = { key: undefined, count: 0 };
+              if (wakeRun && event.activity) wakeTextAtStart = dropMidTurnNarration();
               // A routine card run's only surface is its run card: skip the activity line.
               if (!isRoutineCardRun && !backgroundHelper) {
                 await deps.events.append({
@@ -6692,7 +6711,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               return;
             } else if (event.type === "tool") {
               const narration = dropMidTurnNarration();
-              if (wakeRun) wakeTexts.set(event.executionId, narration);
+              if (wakeRun) {
+                wakeTexts.set(event.executionId, wakeTextAtStart || narration);
+                wakeTextAtStart = undefined;
+              }
               toolAnnounced(event.executionId).resolve();
               const toolDetail: ToolCallDetail = {
                 name: event.name,
@@ -6709,7 +6731,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 approvedEffectReplays.assertDrained();
                 flushPendingTools();
                 if (!(await renewRunLease(deps, runId, workerId, fence))) return;
-                if (messageSegments.length > 0) {
+                // A wake whose draft was answered stops without a word: its log keeps why.
+                const quiet = await wakeDraftAnswered();
+                if (messageSegments.length > 0 && !quiet) {
                   await publishMessage(deps, run, redactBlocks(messageSegments, runSecrets));
                 }
                 await workspaceCheckpoint.flush();
@@ -6725,10 +6749,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   leaseOwner: workerId,
                   leaseFence: fence,
                   outcome: "completed",
-                  blocks: publishRecoveryNotice ? [] : [{ kind: "text", text: stuckText }],
-                  ...(publishRecoveryNotice
-                    ? { publicBlocks: [{ kind: "text", text: stuckText }] }
-                    : {}),
+                  ...(quiet
+                    ? { blocks: [], result: stuckText }
+                    : {
+                        blocks: publishRecoveryNotice ? [] : [{ kind: "text", text: stuckText }],
+                        ...(publishRecoveryNotice
+                          ? { publicBlocks: [{ kind: "text", text: stuckText }] }
+                          : {}),
+                      }),
                 });
                 if (!stopped) return;
                 if (stopped.continuationRunId) {
@@ -6931,18 +6959,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               skipEmptyFallback: publishedMidTurnUserMessage,
             });
           }
-          // Once the person answered a wake's draft, the wake has said all it had to: anything
-          // the model writes after is dropped, and nothing pages them again.
-          const silent =
-            handedOff ||
-            (wakeRun &&
-              (await deps.prisma.externalEffect.count({
-                where: {
-                  runId,
-                  draft: { not: Prisma.DbNull },
-                  status: { in: ["completed", "denied"] },
-                },
-              })) > 0);
+          // Once the person answered a wake's draft, anything the model writes after is dropped,
+          // and nothing pages them again.
+          const silent = handedOff || (await wakeDraftAnswered());
           // A routine card run's free closing text is replaced by the run card below (CA1/CA2):
           // suppress it from the thread the same way a handed-off turn suppresses its narration,
           // while still computing `text` (the digest) from the unsuppressed blocks so the card
@@ -7105,6 +7124,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // its card and only pages when the user subscribed to that routine (`notify === true`).
           if (
             !failed.continuationRunId &&
+            // A wake whose draft was answered fails in its log only: the person heard enough.
+            !(await wakeDraftAnswered()) &&
             notifiesUserOnRunEnd(run.trigger, {
               isSubBot: bot.parentBotId != null,
               routineCard: isRoutineCardRun,

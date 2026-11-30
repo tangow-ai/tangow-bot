@@ -1,14 +1,21 @@
+import type { AgentRuntime, NotificationMessage } from "@tangow/adapter-kit";
 import { WAKE_SKIPPED_NOTE } from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
-import { syncWakeRoutines } from "@tangow/db";
+import {
+  createThreadMessageInTransaction,
+  dismissProposalWithTextInTransaction,
+  syncWakeRoutines,
+} from "@tangow/db";
 import { afterEach, expect, it } from "vitest";
 import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
-import type { ModelEmulatorRequest } from "./model-emulator.js";
+import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
 const SEND = "mcp__acme__acme_send_mail";
+const draft = { to: "bo@example.test", subject: "Deck", body: "Here it is." };
+const MESSAGE = "Bo needs the deck before noon.";
 const IN_TWO_DAYS = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
 const seen = (request: ModelEmulatorRequest) => JSON.stringify(request.messages);
 const offered = (request: ModelEmulatorRequest) =>
@@ -21,17 +28,43 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
+/** The send that opens the wake's draft card, introduced by `text`, and its draft. */
+const sendsDraft = (text = MESSAGE): ModelEmulatorStep[] => [
+  { expect() {}, response: { type: "tool", id: "send", text, name: SEND, arguments: draft } },
+  prepares({
+    card: "mail",
+    recipients: [{ role: "to", path: ["to"], shape: "one", addresses: [draft.to] }],
+    subject: { path: ["subject"], value: draft.subject },
+    body: { path: ["body"], value: draft.body },
+    unshown: [],
+  }),
+];
+
 /** The fixture's bot as its person's primary bot, with its wakes set up in Paris time. */
 async function primaryBot(
   steps: Parameters<typeof startWorkerRun>[0]["steps"],
-  options: { tools?: object; computer?: boolean } = {},
+  options: { tools?: object; computer?: boolean; runtime?: AgentRuntime } = {},
 ) {
+  const pushes: NotificationMessage[] = [];
   const run = await startWorkerRun({
     steps,
     computerScope: options.computer ? "dedicated" : "none",
     ...(options.tools ? { tools: options.tools as never } : {}),
+    ...(options.runtime ? { runtime: () => options.runtime! } : {}),
+    notifications: {
+      describe: () => ({
+        id: "pushes",
+        contractVersion: "1",
+        adapterVersion: "0",
+        capabilities: { push: true, email: false },
+      }),
+      send: async (message) => {
+        pushes.push(message);
+      },
+    },
   });
   cleanups.push(() => run.close());
+  await run.prisma.bot.update({ where: { id: run.bot.id }, data: { notifyOnFinish: true } });
   await run.prisma.user.update({
     where: { id: run.userId },
     data: { primaryBotId: run.bot.id, timezone: "Europe/Paris" },
@@ -43,13 +76,34 @@ async function primaryBot(
     await run.wakeRoutine(routineId, dueAt);
     return run.prisma.run.findFirst({ where: { routineId } });
   };
-  return { run, wake };
+  /** Answers the wake's pending draft card the way the person taps it. */
+  const answer = async (runId: string, choice: "allow" | "deny") => {
+    const card = await latestCard(run.prisma, runId);
+    expect(
+      await run.events.answerRunInput({
+        spaceId: run.spaceId,
+        threadId: run.thread.id,
+        runId,
+        messageId: card.id,
+        answeredByUserId: run.userId,
+        answer: choice,
+      }),
+    ).toBe(true);
+  };
+  /** What the person reads in the wake's thread: its messages' text. */
+  const shown = async (runId: string) =>
+    (
+      await run.prisma.sessionEntry.findMany({
+        where: { runId, type: "assistant.text" },
+        orderBy: { seq: "asc" },
+      })
+    ).map((entry) => JSON.stringify(entry.payload));
+  return { run, wake, pushes, answer, shown };
 }
 
 it("shows a wake's message, then its one draft card, and refuses every other write", async () => {
   const acme = acmeApp();
-  const draft = { to: "bo@example.test", subject: "Deck", body: "Here it is." };
-  const { run, wake } = await primaryBot(
+  const { run, wake, pushes, answer, shown } = await primaryBot(
     [
       {
         expect(request) {
@@ -90,14 +144,24 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
         response: {
           type: "tool",
           id: "check",
-          text: "Checking on Bo.",
           name: "wake_me_at",
           arguments: { at: IN_TWO_DAYS, reason: "See whether Bo replied." },
         },
       },
       {
         expect() {},
-        // No text of its own: the narration before the check must not become its message.
+        // The guest reads on its own, so only its start tells the controller a call began.
+        response: {
+          type: "tool",
+          id: "look",
+          text: "Checking the file.",
+          name: "read",
+          arguments: { path: "notes.md" },
+        },
+      },
+      {
+        expect() {},
+        // No text of its own: the narration before the read must not become its message.
         response: { type: "tool", id: "bare-send", name: SEND, arguments: draft },
       },
       {
@@ -111,23 +175,7 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
         },
       },
       prepares(),
-      {
-        expect: (request) => said(request, "could not be shown as a draft"),
-        response: {
-          type: "tool",
-          id: "send",
-          text: "Bo needs the deck before noon.",
-          name: SEND,
-          arguments: draft,
-        },
-      },
-      prepares({
-        card: "mail",
-        recipients: [{ role: "to", path: ["to"], shape: "one", addresses: [draft.to] }],
-        subject: { path: ["subject"], value: draft.subject },
-        body: { path: ["body"], value: draft.body },
-        unshown: [],
-      }),
+      ...sendsDraft(),
       {
         expect() {},
         response: {
@@ -160,34 +208,134 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
   const card = await latestCard(run.prisma, woken!.id);
   expect(card.block).toMatchObject({ draft: { body: draft.body } });
 
-  expect(
-    await run.events.answerRunInput({
-      spaceId: run.spaceId,
-      threadId: run.thread.id,
-      runId: woken!.id,
-      messageId: card.id,
-      answeredByUserId: run.userId,
-      answer: "allow",
-    }),
-  ).toBe(true);
+  await answer(woken!.id, "allow");
   await run.continueRun(woken!.id);
 
   run.model.assertComplete();
   expect(acme.delivered.map(({ tool, args }) => [tool, args.to])).toEqual([[SEND, draft.to]]);
   // The person reads one message, right before its card, and nothing after the draft is answered.
-  const messages = await run.prisma.sessionEntry.findMany({
+  expect(await shown(woken!.id)).toEqual([expect.stringContaining(MESSAGE)]);
+  const message = await run.prisma.sessionEntry.findFirstOrThrow({
     where: { runId: woken!.id, type: "assistant.text" },
   });
-  expect(messages.map((entry) => JSON.stringify(entry.payload))).toEqual([
-    expect.stringContaining("Bo needs the deck before noon."),
-  ]);
   expect(
-    await run.prisma.sessionEntry.count({ where: { id: card.id, seq: { gt: messages[0]!.seq } } }),
+    await run.prisma.sessionEntry.count({ where: { id: card.id, seq: { gt: message.seq } } }),
   ).toBe(1);
+  expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
   expect(await run.prisma.run.findUniqueOrThrow({ where: { id: woken!.id } })).toMatchObject({
     status: "completed",
   });
 }, 90_000);
+
+it("says nothing more once its draft is sent, even when the wake fails after", async () => {
+  const acme = acmeApp();
+  const { run, wake, pushes, answer, shown } = await primaryBot(
+    [...sendsDraft(), { expect() {}, response: { type: "error", status: 400, message: "Bad" } }],
+    { tools: acme.connector },
+  );
+  await acme.install(run.prisma, run, []);
+  const woken = await wake();
+  await run.continueRun(woken!.id);
+  await answer(woken!.id, "allow");
+  await run.continueRun(woken!.id);
+
+  expect(acme.delivered).toHaveLength(1);
+  expect(await shown(woken!.id)).toEqual([expect.stringContaining(MESSAGE)]);
+  expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
+  // The failure stays in the run's log.
+  expect(await run.prisma.run.findUniqueOrThrow({ where: { id: woken!.id } })).toMatchObject({
+    status: "failed",
+  });
+}, 60_000);
+
+it("stops a wake stuck after its draft was sent without a word", async () => {
+  // A worker restarts the loop guard on each call's start, so an in-process runtime trips it.
+  const stuck: AgentRuntime = {
+    describe: () => ({
+      id: "fixture",
+      contractVersion: "1",
+      adapterVersion: "0",
+      capabilities: { scripted: false, streaming: false },
+    }),
+    abort: async () => {},
+    async *run() {
+      for (let index = 0; index < 6; index++) {
+        yield {
+          type: "tool",
+          name: "web_search",
+          args: { query: "deck" },
+          executionId: `${index}`,
+        };
+      }
+      yield { type: "done" };
+    },
+  };
+  const { run, wake, pushes, shown } = await primaryBot([], { runtime: stuck });
+  const woken = await wake();
+  await run.prisma.externalEffect.create({
+    data: {
+      spaceId: run.spaceId,
+      runId: woken!.id,
+      kind: SEND,
+      idempotencyKey: "sent-draft",
+      status: "completed",
+      request: draft,
+      draft: { path: ["body"], proposed: draft.body, state: "sent", at: new Date().toISOString() },
+    },
+  });
+  await run.continueRun(woken!.id);
+
+  expect(await shown(woken!.id)).toEqual([]);
+  expect(pushes).toEqual([]);
+  const finished = await run.prisma.sessionEntry.findFirstOrThrow({
+    where: { runId: woken!.id, type: "routine.finished" },
+  });
+  expect(JSON.stringify(finished.payload)).toContain("I got stuck");
+});
+
+it("answers a question typed over its draft, and sends nothing", async () => {
+  const acme = acmeApp();
+  const { run, wake, shown } = await primaryBot(
+    [
+      ...sendsDraft(),
+      {
+        expect: (request) => expect(seen(request)).toContain("What deadline is this for?"),
+        response: { type: "text", text: "Friday's board review." },
+      },
+    ],
+    { tools: acme.connector },
+  );
+  await acme.install(run.prisma, run, []);
+  const woken = await wake();
+  await run.continueRun(woken!.id);
+
+  // As the composer does: the typed message puts the draft away and steers the wake.
+  await run.prisma.$transaction(async (tx) => {
+    const putAway = await dismissProposalWithTextInTransaction(tx, {
+      spaceId: run.spaceId,
+      threadId: run.thread.id,
+      runId: woken!.id,
+      userId: run.userId,
+    });
+    expect(putAway.outcome).toBe("dismissed");
+    const message = await createThreadMessageInTransaction(tx, {
+      threadId: run.thread.id,
+      role: "user",
+      blocks: [{ kind: "text", text: "What deadline is this for?" }],
+    });
+    await tx.steeringMessage.create({
+      data: { messageId: message.id, botId: run.bot.id, userId: run.userId, runId: woken!.id },
+    });
+  });
+  await run.continueRun(woken!.id);
+
+  run.model.assertComplete();
+  expect(acme.delivered).toEqual([]);
+  expect(await shown(woken!.id)).toEqual([
+    expect.stringContaining(MESSAGE),
+    expect.stringContaining("Friday's board review."),
+  ]);
+}, 60_000);
 
 it("never lets a wake's data invoke a saved skill", async () => {
   const { run, wake } = await primaryBot([
