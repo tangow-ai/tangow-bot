@@ -95,6 +95,7 @@ function deps(
       findFirst: vi.fn().mockResolvedValue(options.targetArchived ? null : { id: "bot-target" }),
     },
     task: { create: vi.fn().mockResolvedValue({ id: "task-1" }) },
+    user: { findUnique: vi.fn().mockResolvedValue(null) },
     chatGroupPerson: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     thread: {
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
@@ -112,6 +113,8 @@ function deps(
             id: "bot-target",
             name: "Analyst",
             title: "",
+            userId: "user-1",
+            spaceId: "workspace-1",
             thread: { id: "thread-target", sessionId: "session-target" },
           },
         ],
@@ -120,6 +123,7 @@ function deps(
     routine: {
       findUnique: vi.fn().mockResolvedValue({ inheritedHop: options.routineHop ?? null }),
     },
+    user: { findUnique: vi.fn().mockResolvedValue(null) },
     run: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $transaction: vi.fn(async (fn: (client: unknown) => unknown) => {
       transactionAttempts += 1;
@@ -210,7 +214,16 @@ describe("messaging another bot", () => {
 
   it("refuses a bot messaging itself", async () => {
     const harness = deps({
-      bots: [{ id: "bot-sender", name: "Researcher", title: "", thread: { id: "thread-sender" } }],
+      bots: [
+        {
+          id: "bot-sender",
+          name: "Researcher",
+          title: "",
+          userId: "user-1",
+          spaceId: "workspace-1",
+          thread: { id: "thread-sender" },
+        },
+      ],
     });
     const sent = await messageBot(harness.deps, run, sender, {
       bot_id: "bot-sender",
@@ -305,8 +318,22 @@ describe("messaging another bot", () => {
   it("does not let a result label bypass the hop limit toward an unrelated bot", async () => {
     const harness = deps({
       bots: [
-        { id: "bot-target", name: "Analyst", title: "", thread: { id: "thread-target" } },
-        { id: "bot-other", name: "Writer", title: "", thread: { id: "thread-other" } },
+        {
+          id: "bot-target",
+          name: "Analyst",
+          title: "",
+          userId: "user-1",
+          spaceId: "workspace-1",
+          thread: { id: "thread-target" },
+        },
+        {
+          id: "bot-other",
+          name: "Writer",
+          title: "",
+          userId: "user-1",
+          spaceId: "workspace-1",
+          thread: { id: "thread-other" },
+        },
       ],
       woke: { fromName: "Coordinator", hop: 6, intent: "request" },
     });

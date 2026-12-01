@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { runContinueJob } from "@tangow/adapter-kit";
 import type { BotMessageIntent, EntryId, Peer, SessionId } from "@tangow/contracts";
+import type { PersonSpace } from "@tangow/core";
 import {
   BOT_MESSAGE_MAX_HOPS,
   BOT_MESSAGE_MAX_LENGTH,
@@ -8,13 +9,17 @@ import {
   buildBotMessageWakePrompt,
   clampBotMessage,
   nextBotMessageHop,
+  renderBotDirectory,
   resolveBotAddress,
+  spaceLabel,
 } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
 import {
   appendSessionEntryInTransaction,
   loadBotMessageContext,
   markThreadsUnread,
+  personSpaces,
+  sharedWithFilter,
   threadEntryByNonce,
   threadEventSeq,
   withTransactionRetry,
@@ -62,18 +67,94 @@ export async function resolveRunHop(
   return Math.max(sourceHop, routine?.inheritedHop ?? 0);
 }
 
+type Db = PrismaClient | Prisma.TransactionClient;
+
 async function exchangeOf(
-  tx: Prisma.TransactionClient,
+  db: Db,
   sourceMessageId: string | null | undefined,
 ): Promise<EntryId | undefined> {
   if (!sourceMessageId) return undefined;
-  const woke = await tx.sessionEntry.findUnique({
+  const woke = await db.sessionEntry.findUnique({
     where: { id: sourceMessageId },
     select: { type: true, payload: true },
   });
   return woke?.type === "bot.message.received"
     ? ((woke.payload as { exchangeId: string }).exchangeId as EntryId)
     : undefined;
+}
+
+/**
+ * The bots a run may message: the one rule behind message_bot's lookup, its re-check at commit and
+ * the teammate directory. A bot reaches its person's own bots in its space. The person's primary
+ * bot, run by them, reaches every bot they can use in every live space they belong to, their own
+ * and the ones shared with them; `spaces` then names those spaces. Another bot reaches the primary
+ * bot only inside an exchange the primary bot opened, so nothing else wakes the bot that holds the
+ * person's own apps.
+ */
+async function addressableBots(
+  db: Db,
+  run: { botId: string; userId: string; spaceId: string; sourceMessageId?: string | null },
+): Promise<{ where: Prisma.BotWhereInput; spaces?: PersonSpace[] }> {
+  const primaryBotId =
+    (await db.user.findUnique({ where: { id: run.userId }, select: { primaryBotId: true } }))
+      ?.primaryBotId ?? null;
+  if (primaryBotId === run.botId) {
+    const spaces = await personSpaces(db, run.userId);
+    const spaceId = { in: spaces.map((space) => space.id) };
+    return {
+      where: {
+        OR: [
+          { spaceId, userId: run.userId, archivedAt: null },
+          sharedWithFilter(run.userId, spaceId),
+        ],
+      },
+      spaces,
+    };
+  }
+  const own = { spaceId: run.spaceId, userId: run.userId, archivedAt: null };
+  if (!primaryBotId) return { where: own };
+  const exchangeId = await exchangeOf(db, run.sourceMessageId);
+  const openedByPrimary =
+    exchangeId &&
+    (await db.sessionEntry.findFirst({
+      where: { id: exchangeId, type: "bot.message.sent", botId: primaryBotId },
+      select: { id: true },
+    }));
+  return {
+    where: openedByPrimary
+      ? { OR: [own, { id: primaryBotId, archivedAt: null }] }
+      : { ...own, NOT: { id: primaryBotId } },
+  };
+}
+
+/** Cap the roster so a large Space cannot flood the prompt. */
+const BOT_DIRECTORY_LIMIT = 40;
+
+/**
+ * The teammate directory: the bots message_bot can reach from this run, each named with its space
+ * when the run reaches past its own, since two spaces can each have a bot of the same name.
+ */
+export async function loadBotDirectory(
+  prisma: Db,
+  run: { botId: string; userId: string; spaceId: string; sourceMessageId?: string | null },
+): Promise<string | undefined> {
+  const { where, spaces } = await addressableBots(prisma, run);
+  const peers = await prisma.bot.findMany({
+    where: { AND: [where, { id: { not: run.botId }, thread: { isNot: null } }] },
+    select: { id: true, name: true, title: true, description: true, spaceId: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: BOT_DIRECTORY_LIMIT,
+  });
+  const labels = new Map(spaces?.map((space) => [space.id, spaceLabel(space)]));
+  return renderBotDirectory(
+    peers.map((peer) => ({
+      id: peer.id,
+      name: peer.name,
+      title: peer.title,
+      description: peer.description,
+      space: labels.get(peer.spaceId),
+    })),
+  );
 }
 
 export async function appendBotMessageInTransaction(
@@ -155,11 +236,13 @@ export async function messageBot(
   const hop = nextBotMessageHop(await resolveRunHop(deps.prisma, run));
 
   const candidates = await deps.prisma.bot.findMany({
-    where: { spaceId: run.spaceId, userId: run.userId, archivedAt: null },
+    where: (await addressableBots(deps.prisma, run)).where,
     select: {
       id: true,
       name: true,
       title: true,
+      spaceId: true,
+      userId: true,
       thread: { select: { id: true, sessionId: true } },
     },
   });
@@ -169,7 +252,17 @@ export async function messageBot(
   });
   if (!target) return { ok: false as const, error: "no bot found with that id or name" };
   if (target.id === sender.id) return { ok: false as const, error: "a bot cannot message itself" };
-  if (!target.thread)
+  // A bot shared with the person answers them in their own thread with it, never its owner's.
+  const targetThread =
+    target.userId === run.userId
+      ? target.thread
+      : await deps.prisma.thread.upsert({
+          where: { memberBotId_userId: { memberBotId: target.id, userId: run.userId } },
+          create: { spaceId: target.spaceId, memberBotId: target.id, userId: run.userId },
+          update: {},
+          select: { id: true, sessionId: true },
+        });
+  if (!targetThread)
     return { ok: false as const, error: `${target.name} has no chat to deliver to` };
   const returnsToSender =
     options?.allowTerminalSource === true &&
@@ -186,8 +279,8 @@ export async function messageBot(
     };
   }
 
-  const targetThreadId = target.thread.id;
-  const targetSessionId = target.thread.sessionId;
+  const targetThreadId = targetThread.id;
+  const targetSessionId = targetThread.sessionId;
 
   // A tool call can be re-executed after a lease expiry, so a delivery has to be
   // replayable: without this the recipient is messaged twice and woken twice.
@@ -229,12 +322,7 @@ export async function messageBot(
       // Re-read the target inside the transaction: it can be archived between
       // resolving it above and committing here.
       const stillAddressable = await tx.bot.findFirst({
-        where: {
-          id: target.id,
-          spaceId: run.spaceId,
-          userId: run.userId,
-          archivedAt: null,
-        },
+        where: { AND: [(await addressableBots(tx, run)).where, { id: target.id }] },
         select: { id: true },
       });
       if (!stillAddressable)
@@ -266,9 +354,10 @@ export async function messageBot(
       });
       // Read back as the woken run reads it: only the recipient's log knows what it asked for.
       const delivered = await loadBotMessageContext(tx, receivedId);
+      // The recipient runs in its own space, as when the person talks to it there.
       const task = await tx.task.create({
         data: {
-          spaceId: run.spaceId,
+          spaceId: target.spaceId,
           botId: target.id,
           threadId: targetThreadId,
           userId: run.userId,
@@ -283,7 +372,7 @@ export async function messageBot(
       });
       const nextRun = await tx.run.create({
         data: {
-          spaceId: run.spaceId,
+          spaceId: target.spaceId,
           botId: target.id,
           threadId: targetThreadId,
           taskId: task.id,

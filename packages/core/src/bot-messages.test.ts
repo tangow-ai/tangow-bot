@@ -105,6 +105,12 @@ describe("addressing", () => {
     expect(resolveBotAddress(twins, { name: "ANA" })).toBeUndefined();
     // An exact match still wins over the ambiguity.
     expect(resolveBotAddress(twins, { name: "ana" })?.id).toBe("b_2");
+    // Two spaces can each have a bot of the same name; the name alone picks neither.
+    const namesakes = [
+      { id: "b_1", name: "Writer" },
+      { id: "b_2", name: "Writer" },
+    ];
+    expect(resolveBotAddress(namesakes, { name: "Writer" })).toBeUndefined();
   });
 
   it("returns nothing for an unknown target", () => {
