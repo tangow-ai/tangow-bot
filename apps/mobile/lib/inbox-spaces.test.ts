@@ -48,7 +48,6 @@ const bot: MobileBot = {
   computerMode: "team",
   notifyOnFinish: true,
   threadId: "thread-1",
-  pinned: false,
   status: "idle",
   sectionId: null,
   archivedAt: null,
@@ -58,6 +57,22 @@ const bot: MobileBot = {
   modelId: null,
   thinkingLevel: null,
   isOwner: true,
+};
+
+const group = {
+  id: "group-1",
+  name: "Planning",
+  description: "",
+  preview: "",
+  pinned: false,
+  sectionId: null,
+  archivedAt: null,
+  unread: false,
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  members: [],
+  people: [],
+  canManage: true,
+  leadBotId: null,
 };
 
 describe("spaceInboxItems", () => {
@@ -76,12 +91,10 @@ describe("spaceInboxItems", () => {
     expect(canDeleteInboxSpace(personal)).toBe(false);
   });
 
-  it("renders space actions once, separate from pinned and named bot sections", () => {
+  it("renders space actions once, separate from pinned and named sections", () => {
     const work = space({
-      bots: [
-        { ...bot, pinned: true },
-        { ...bot, id: "bot-2", sectionId: "section-1" },
-      ],
+      bots: [{ ...bot, sectionId: "section-1" }],
+      groups: [{ ...group, pinned: true }],
       botSections: [
         {
           id: "section-1",
@@ -100,21 +113,6 @@ describe("spaceInboxItems", () => {
   });
 
   it("keeps populated default-space chrome minimal and retains group rows", () => {
-    const group = {
-      id: "group-1",
-      name: "Planning",
-      description: "",
-      preview: "",
-      pinned: false,
-      sectionId: null,
-      archivedAt: null,
-      unread: false,
-      updatedAt: "2026-01-01T00:00:00.000Z",
-      members: [],
-      people: [],
-      canManage: true,
-      leadBotId: null,
-    };
     const items = spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]);
     expect(items.map((item) => item.type)).toEqual(["bot", "group"]);
   });

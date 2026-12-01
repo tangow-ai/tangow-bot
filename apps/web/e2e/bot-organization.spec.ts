@@ -8,7 +8,7 @@ import {
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("pinned bots and sidebar sections persist", async ({ page }, testInfo) => {
+test("sidebar sections persist", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `bot-organize-${stamp}@tangow.test`, "password12", "Test User");
   await completeOnboarding(page);
@@ -18,16 +18,6 @@ test("pinned bots and sidebar sections persist", async ({ page }, testInfo) => {
 
   const sidebar = page.locator("aside").first();
   const bot = sidebar.getByRole("button", { name: /^Helper/ });
-  const pinned = sidebar.getByTestId("sidebar-pinned");
-
-  await bot.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
-  await expect(pinned).toContainText("Helper");
-  await captureScreenshot(page, testInfo, "pinned-bots");
-
-  await bot.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Unpin", exact: true }).click();
-  await expect(pinned).not.toContainText("Helper");
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();

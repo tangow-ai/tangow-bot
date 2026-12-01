@@ -729,7 +729,6 @@ export type MobileBot = Pick<
   | "avatarCharacter"
   | "notifyOnFinish"
   | "threadId"
-  | "pinned"
   | "status"
   | "sectionId"
   | "archivedAt"
