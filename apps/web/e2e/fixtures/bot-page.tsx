@@ -66,7 +66,6 @@ const BOT: Bot = {
   shapeSeed: null,
   avatarCharacter: "scout",
   notifyOnFinish: true,
-  pinned: false,
   sectionId: null,
   archivedAt: null,
   unread: false,

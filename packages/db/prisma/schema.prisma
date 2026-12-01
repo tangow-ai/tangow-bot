@@ -387,7 +387,6 @@ model Bot {
   shapeSeed              Int?
   avatarCharacter        String?
   notifyOnFinish         Boolean           @default(true)
-  pinned                 Boolean           @default(false)
   position               Int               @default(0)
   sectionId              String?
   section                BotSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
@@ -441,7 +440,7 @@ model Bot {
   volumes               Volume[]
 
   @@unique([spaceId, userId, spawnKey])
-  @@index([spaceId, userId, archivedAt, pinned, updatedAt])
+  @@index([spaceId, userId, archivedAt, updatedAt])
   @@index([sectionId])
   @@index([computerId])
   @@index([parentBotId])

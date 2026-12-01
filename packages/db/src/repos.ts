@@ -58,7 +58,6 @@ function mapBot(
     shapeSeed: number | null;
     avatarCharacter: string | null;
     notifyOnFinish: boolean;
-    pinned: boolean;
     sectionId: string | null;
     archivedAt: Date | null;
     parentBotId: string | null;
@@ -95,7 +94,6 @@ function mapBot(
     shapeSeed: bot.shapeSeed,
     avatarCharacter: bot.avatarCharacter,
     notifyOnFinish: bot.notifyOnFinish,
-    pinned: bot.pinned,
     sectionId: bot.sectionId,
     archivedAt: bot.archivedAt?.toISOString() ?? null,
     unread: bot.thread.unread,
@@ -123,14 +121,13 @@ function mapBot(
 
 /**
  * What a member sees of a bot shared with them: who it is and their own thread with it, never how
- * its owner set it up. The owner's pin and section are the owner's too.
+ * its owner set it up. The owner's section is the owner's too.
  */
 const SHARED_BOT_SETTINGS = {
   title: "",
   description: "",
   instructions: "",
   notifyOnFinish: false,
-  pinned: false,
   sectionId: null,
   archivedAt: null,
   parentBotId: null,
@@ -214,13 +211,12 @@ export function createRepos(prisma: PrismaClient) {
         shapeSeed: true,
         avatarCharacter: true,
         notifyOnFinish: true,
-        pinned: true,
         sectionId: true,
         updatedAt: true,
         thread: { select: { unread: true, sessionId: true } },
         runs: ownerRunSelection,
       },
-      orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     });
     const shared = await findSharedBots(actor.userId, { in: spaceIds });
     const rows = [
@@ -243,7 +239,6 @@ export function createRepos(prisma: PrismaClient) {
       shapeSeed: bot.shapeSeed,
       avatarCharacter: bot.avatarCharacter,
       notifyOnFinish: bot.notifyOnFinish,
-      pinned: bot.pinned,
       sectionId: bot.sectionId,
       unread: bot.thread.unread,
       preview: previews.get(bot.thread.sessionId) ?? "",
@@ -373,7 +368,7 @@ export function createRepos(prisma: PrismaClient) {
           runs: ownerRunSelection,
           computer: { select: { scope: true } },
         },
-        orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       });
       const shared = options.archived ? [] : await findSharedBots(actor.userId, actor.spaceId);
       const previews = await sessionPreviews(prisma, [
