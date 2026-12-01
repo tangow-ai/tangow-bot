@@ -8,7 +8,12 @@ import { runContinueJob } from "@tangow/adapter-kit";
 import { AutomatedSenderPoliciesSchema, type MessageBlock } from "@tangow/contracts";
 import { BOT_MESSAGE_MAX_HOPS } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
-import { assertReachableByOthers, loadBotMessageContext, runMessages } from "@tangow/db";
+import {
+  assertReachableByOthers,
+  isPrimaryBot,
+  loadBotMessageContext,
+  runMessages,
+} from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import type { TeamChatEngagementJudge } from "./team-chat-judge.js";
 import {
@@ -619,6 +624,17 @@ export class TeamChatBridge {
   private async reconcile(): Promise<void> {
     const target = this.target;
     if (!target) return;
+    // A bot made primary since the bridge started stops hearing the team, backlog included.
+    if (await isPrimaryBot(this.deps.prisma, target.id)) {
+      await this.deps.prisma.externalMessage.updateMany({
+        where: {
+          status: { in: ["received", "observed", "queueing", "deferred"] },
+          externalConversation: { provider: this.deps.providerId, botId: target.id },
+        },
+        data: { status: "ignored", engagementReason: "primary_bot", nextAttemptAt: null },
+      });
+      return;
+    }
     const now = new Date();
     await this.recoverExpiredDeferredMessages(target, now);
     await this.deps.prisma.externalMessage.updateMany({

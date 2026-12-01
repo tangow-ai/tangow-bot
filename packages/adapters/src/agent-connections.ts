@@ -198,6 +198,9 @@ export async function respondAgentConnection(
     orderBy: { updatedAt: "desc" },
   });
   if (!pending) return { ok: false, error: "no pending connection request" };
+  if (input.accept && (await isPrimaryBot(deps.prisma, pending.requesterBotId))) {
+    return { ok: false, error: OWNER_ONLY };
+  }
   const status = input.accept ? "approved" : "declined";
   const { count } = await deps.prisma.agentConnection.updateMany({
     where: { id: pending.id, status: "pending" },

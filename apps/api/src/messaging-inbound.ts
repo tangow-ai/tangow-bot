@@ -369,9 +369,14 @@ async function applyOwnerCommand(
         ? ({ kind: "connection", connection } as const)
         : null;
   if (!target) return false;
-  // The primary bot talks only to its owner: a YES for it declines.
+  // The primary bot talks only to its owner: a YES for it declines, as does a YES to a
+  // connection whose requester has since become a primary bot.
   const ownerOnly = command === "approve" && (await isPrimaryBot(deps.prisma, identity.botId));
-  const approved = command === "approve" && !ownerOnly;
+  const requesterOnly =
+    command === "approve" &&
+    target.kind === "connection" &&
+    (await isPrimaryBot(deps.prisma, target.connection.requesterBotId));
+  const approved = command === "approve" && !ownerOnly && !requesterOnly;
 
   if (target.kind === "channel") {
     const key = `command:${command}:${target.membership.id}`;

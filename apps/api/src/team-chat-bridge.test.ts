@@ -145,6 +145,7 @@ describe("team chat bridge", () => {
     const findUnique = vi.fn(async () => null);
     const bridge = new TeamChatBridge({
       prisma: {
+        user: { findUnique: vi.fn(async () => null) },
         externalMessage: {
           updateMany,
           findMany,
@@ -214,6 +215,7 @@ describe("team chat bridge", () => {
     const findUnique = vi.fn(async () => ({ id: "run-routine-wake" }));
     const bridge = new TeamChatBridge({
       prisma: {
+        user: { findUnique: vi.fn(async () => null) },
         externalMessage: {
           updateMany,
           findMany,
@@ -304,6 +306,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        user: { findUnique: vi.fn(async () => null) },
         externalMessage: { updateMany, findMany },
         run: { findMany: vi.fn(async () => []), findFirst: findUnique },
       } as unknown as PrismaClient,
@@ -434,6 +437,7 @@ describe("team chat bridge", () => {
       );
       const bridge = new TeamChatBridge({
         prisma: {
+          user: { findUnique: vi.fn(async () => null) },
           externalMessage: { updateMany, findMany },
           run: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
         } as unknown as PrismaClient,
@@ -578,6 +582,7 @@ describe("team chat bridge", () => {
       });
       const bridge = new TeamChatBridge({
         prisma: {
+          user: { findUnique: vi.fn(async () => null) },
           externalMessage: { updateMany, findMany },
           run: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
         } as unknown as PrismaClient,
@@ -724,6 +729,7 @@ describe("team chat bridge", () => {
       );
       const bridge = new TeamChatBridge({
         prisma: {
+          user: { findUnique: vi.fn(async () => null) },
           externalMessage: {
             updateMany,
             findMany,
@@ -794,6 +800,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        user: { findUnique: vi.fn(async () => null) },
         externalMessage: { updateMany, findMany },
         run: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
       } as unknown as PrismaClient,
@@ -854,6 +861,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        user: { findUnique: vi.fn(async () => null) },
         externalMessage: { updateMany, findMany },
         run: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
       } as unknown as PrismaClient,
@@ -908,6 +916,7 @@ describe("team chat bridge", () => {
     );
     const bridge = new TeamChatBridge({
       prisma: {
+        user: { findUnique: vi.fn(async () => null) },
         externalMessage: { updateMany, findMany },
         run: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
       } as unknown as PrismaClient,

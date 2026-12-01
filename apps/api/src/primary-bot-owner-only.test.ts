@@ -1,6 +1,11 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import type { MessagingInboundMessage } from "@tangow/adapter-kit";
-import { connectAgent, messageBot, messageConnectedAgent } from "@tangow/adapters";
+import {
+  connectAgent,
+  messageBot,
+  messageConnectedAgent,
+  respondAgentConnection,
+} from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
 import { bootstrapUserSpace, createRepos, setPrimaryBot } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
@@ -209,6 +214,49 @@ describe("the primary bot talks only to its owner and other Tangow bots", () => 
     expect(await prisma.run.count({ where: { botId: anasBot.id } })).toBe(0);
   });
 
+  it("lets no one approve a connection it asked for before becoming primary", async () => {
+    const { prisma } = database;
+    const ana = await personLinkedToOther();
+    const bob = await personLinkedToOther();
+    const pending = await prisma.agentConnection.create({
+      data: { requesterBotId: ana.other.id, targetBotId: bob.other.id, status: "pending" },
+    });
+    await setPrimaryBot(prisma, ana.actor.userId, ana.other.id);
+    const deps = {
+      prisma,
+      events: { sendUserMessage: vi.fn(), notify: vi.fn(async () => {}) },
+      jobs: { enqueue: async () => undefined },
+    };
+    const bobsRun = {
+      id: "run-1",
+      spaceId: bob.actor.spaceId,
+      threadId: "thread-1",
+      botId: bob.other.id,
+      userId: bob.actor.userId,
+    };
+
+    expect(
+      await respondAgentConnection(
+        deps,
+        bobsRun,
+        { id: bob.other.id, name: "Scout" },
+        {
+          accept: true,
+        },
+      ),
+    ).toMatchObject({ ok: false });
+    expect(
+      await prisma.agentConnection.findUniqueOrThrow({ where: { id: pending.id } }),
+    ).toMatchObject({ status: "pending" });
+
+    await inbound().handle(message(bob.address, "YES"));
+    expect(
+      await prisma.agentConnection.findUniqueOrThrow({ where: { id: pending.id } }),
+    ).toMatchObject({ status: "declined" });
+    expect(await outboundTo(bob.identity.id)).toEqual([{ body: "Connection declined." }]);
+    expect(await outboundTo(ana.identity.id)).toEqual([]);
+  });
+
   it("gets no webhook, and an existing one stops reaching it", async () => {
     const { prisma } = database;
     const ana = await person();
@@ -272,6 +320,57 @@ describe("the primary bot talks only to its owner and other Tangow bots", () => 
       expect(await prisma.externalConversation.count({ where: { botId: ana.other.id } })).toBe(0);
     } finally {
       await running.stop();
+    }
+  });
+
+  it("drops a team chat backlog once its bot becomes primary", async () => {
+    const { prisma } = database;
+    const ana = await person();
+    const sendUserMessage = vi.fn();
+    const bridge = new TeamChatBridge({
+      prisma,
+      events: { sendUserMessage },
+      jobs: { enqueue: async () => undefined },
+      send: vi.fn(),
+      providerId: "slack",
+      botId: ana.other.id,
+      reconcileIntervalMs: 60_000,
+    });
+    await bridge.start();
+    try {
+      // A message still waiting for its run when the bot becomes primary.
+      const conversation = await prisma.externalConversation.create({
+        data: {
+          provider: "slack",
+          workspaceId: "T1",
+          externalKey: "C1",
+          conversationId: "slack:C1",
+          spaceId: ana.actor.spaceId,
+          botId: ana.other.id,
+          userId: ana.actor.userId,
+          thread: { create: { spaceId: ana.actor.spaceId, userId: ana.actor.userId } },
+        },
+      });
+      const waiting = await prisma.externalMessage.create({
+        data: {
+          externalConversationId: conversation.id,
+          providerEventId: "event-1",
+          kind: "mention",
+          senderId: "U2",
+          senderName: "Bo",
+          content: "Status?",
+        },
+      });
+      await setPrimaryBot(prisma, ana.actor.userId, ana.other.id);
+
+      await bridge.reconcileOnce();
+
+      expect(sendUserMessage).not.toHaveBeenCalled();
+      expect(
+        await prisma.externalMessage.findUniqueOrThrow({ where: { id: waiting.id } }),
+      ).toMatchObject({ status: "ignored" });
+    } finally {
+      await bridge.stop();
     }
   });
 
