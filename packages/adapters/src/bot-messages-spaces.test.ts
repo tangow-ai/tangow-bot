@@ -2,7 +2,7 @@ import type { PrismaClient } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loadBotDirectory, messageBot } from "./bot-messages.js";
+import { loadBotDirectory, messageBot, returnBotMessageOutcome } from "./bot-messages.js";
 import type { ExecutorDeps } from "./executor.js";
 
 /**
@@ -96,6 +96,17 @@ describe("the primary bot's delegation across spaces", () => {
     });
   }
 
+  /** The run the latest delivery to `botId` queued, now running. */
+  async function woken(botId: string) {
+    const queued = await prisma.run.findFirstOrThrow({
+      where: { botId, trigger: "bot_message" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    return prisma.run.update({ where: { id: queued.id }, data: { status: "running" } });
+  }
+
+  const bot = (id: string) => ({ id, name: id });
+
   it("lists every bot the person can use in their spaces, each with its space", async () => {
     const directory = await loadBotDirectory(prisma, {
       botId: "chief",
@@ -148,7 +159,7 @@ describe("the primary bot's delegation across spaces", () => {
       { id: "chief", name: "chief" },
       { bot_id: "outside", message: "hello" },
     );
-    expect(outside).toEqual({ ok: false, error: "no bot found with that id or name" });
+    expect(outside).toMatchObject({ ok: false, error: "no bot found with that id or name" });
 
     const helperRun = await running("helper", "home", "thread-helper");
     const toChief = await messageBot(
@@ -164,7 +175,7 @@ describe("the primary bot's delegation across spaces", () => {
       { id: "helper", name: "helper" },
       { bot_id: "mine", message: "hello" },
     );
-    expect(toTeam).toEqual({ ok: false, error: "no bot found with that id or name" });
+    expect(toTeam).toMatchObject({ ok: false, error: "no bot found with that id or name" });
 
     const teamRun = await running("mine", "team", "thread-mine");
     const teamToChief = await messageBot(
@@ -173,6 +184,80 @@ describe("the primary bot's delegation across spaces", () => {
       { id: "mine", name: "mine" },
       { bot_id: "chief", message: "wake up" },
     );
-    expect(teamToChief).toEqual({ ok: false, error: "no bot found with that id or name" });
+    expect(teamToChief).toMatchObject({ ok: false, error: "no bot found with that id or name" });
+  });
+  it("lets a team bot answer a request the primary bot sent after a personal bot woke it", async () => {
+    const helperRun = await running("helper", "home", "thread-helper");
+    await messageBot(deps, helperRun, bot("helper"), { bot_id: "chief", message: "ask the team" });
+    const chiefRun = await woken("chief");
+    const asked = await messageBot(deps, chiefRun, bot("chief"), {
+      bot_id: "mine",
+      message: "Where are we?",
+    });
+    expect(asked.ok).toBe(true);
+    const mineRun = await woken("mine");
+    const answered = await messageBot(deps, mineRun, bot("mine"), {
+      bot_id: "chief",
+      message: "On track",
+      intent: "result",
+    });
+    expect(answered.ok).toBe(true);
+  });
+
+  it("returns a result to a shared bot that asked inside the primary bot's chain", async () => {
+    const chiefRun = await running("chief", "home", "thread-chief");
+    await messageBot(deps, chiefRun, bot("chief"), { bot_id: "shared", message: "Plan Q4" });
+    const sharedRun = await woken("shared");
+    await messageBot(deps, sharedRun, bot("shared"), { bot_id: "mine", message: "Numbers?" });
+    const mineRun = await woken("mine");
+    const answered = await messageBot(deps, mineRun, bot("mine"), {
+      bot_id: "shared",
+      message: "Here",
+      intent: "result",
+    });
+    expect(answered.ok).toBe(true);
+    const memberThread = await prisma.thread.findUniqueOrThrow({
+      where: { memberBotId_userId: { memberBotId: "shared", userId: "me" } },
+    });
+    const back = await prisma.run.findFirstOrThrow({
+      where: { botId: "shared", trigger: "bot_message", status: "queued" },
+    });
+    expect(back).toMatchObject({ spaceId: "team", threadId: memberThread.id });
+  });
+
+  it("keeps how its owner set up a shared bot out of the directory", async () => {
+    await prisma.bot.update({
+      where: { id: "shared" },
+      data: { title: "Owner title", description: "Owner notes" },
+    });
+    await prisma.bot.update({ where: { id: "mine" }, data: { title: "Team analyst" } });
+    const directory = await loadBotDirectory(prisma, {
+      botId: "chief",
+      userId: "me",
+      spaceId: "home",
+    });
+    expect(directory).toContain("- mine (id: mine, in Acme · General) — Team analyst");
+    expect(directory).toContain("- shared (id: shared, in Acme · General)");
+    expect(directory).not.toContain("Owner title");
+    expect(directory).not.toContain("Owner notes");
+  });
+
+  it("settles a result whose requester stopped being the primary bot, sending it nowhere", async () => {
+    const chiefRun = await running("chief", "home", "thread-chief");
+    await messageBot(deps, chiefRun, bot("chief"), { bot_id: "mine", message: "Check this" });
+    const mineRun = await woken("mine");
+    await prisma.run.update({ where: { id: mineRun.id }, data: { status: "completed" } });
+    await prisma.user.update({ where: { id: "me" }, data: { primaryBotId: "helper" } });
+    const delivered = () =>
+      prisma.run.count({ where: { botId: { in: ["chief", "helper"] }, trigger: "bot_message" } });
+    const before = await delivered();
+    try {
+      await expect(returnBotMessageOutcome(deps, mineRun, bot("mine"), "Done")).resolves.toBe(true);
+      const settled = await prisma.run.findUniqueOrThrow({ where: { id: mineRun.id } });
+      expect(settled.botOutcomeReturnedAt).not.toBeNull();
+      expect(await delivered()).toBe(before);
+    } finally {
+      await prisma.user.update({ where: { id: "me" }, data: { primaryBotId: "chief" } });
+    }
   });
 });

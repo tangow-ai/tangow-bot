@@ -239,7 +239,7 @@ describe("messaging another bot", () => {
       bot_id: "bot-missing",
       message: "hello",
     });
-    expect(sent).toEqual({ ok: false, error: "no bot found with that id or name" });
+    expect(sent).toMatchObject({ ok: false, error: "no bot found with that id or name" });
     expect(harness.tx.run.create).not.toHaveBeenCalled();
   });
 
