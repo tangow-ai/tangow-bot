@@ -172,7 +172,7 @@ Ce qui change :
 - **Les candidats, pour le bot principal.** Ses bots (`userId`) et les bots partagés avec elle (`sharedWithFilter`), dans les espaces dont elle est membre, passés en `{in: [...]}` et revérifiés dans la transaction. On exclut les espaces en cours de suppression. Sans `spaceId`, `sharedWithFilter` prendrait les bots `visibility: "space"` de tous les espaces (`db/bot-sharing.ts:28-37`). Dans l'annuaire, chaque bot porte son espace, puisque deux espaces peuvent avoir un bot du même nom.
 - **Le run du destinataire tourne dans l'espace du destinataire.** Task et Run prennent `spaceId: target.spaceId`, avec `userId` = la personne. Son modèle, ses apps, sa mémoire et ses règles d'approbation sont donc ceux qu'elle a quand elle lui parle directement. Pour un bot partagé, l'exécuteur passe déjà en contexte de membre quand `run.userId !== bot.userId` (`executor.ts:1941`). `setBotSharing` annule déjà les runs de quelqu'un qui perd l'accès (`bot-sharing.ts:182-198`).
 - **Le fil du destinataire.** Pour un bot de la personne, c'est son fil. Pour un bot partagé, c'est le fil de membre de la personne (`memberThreads` où `userId` = la personne), créé avant la transaction s'il n'existe pas. Jamais `bot.thread`, qui est le fil de la propriétaire.
-- **Le retour, seulement dans un échange ouvert par le bot principal.** Un bot peut écrire au bot principal de `run.userId` (jamais à celui de la propriétaire du bot) quand l'échange en cours a pour racine un message du bot principal : l'entrée `bot.message.sent` dont l'id est l'`exchangeId` (`bot-messages.ts:65-77`, `:94`) porte `botId = primaryBotId`. Ça couvre les chaînes : le bot principal écrit à A, A écrit à B, et A peut toujours rendre son résultat. Un bot d'équipe ou une routine de webhook ne peut pas réveiller le bot principal de lui-même : celui-ci détient les apps personnelles et les règles `always_allow` de la personne.
+- **Les autres bots gardent la règle d'aujourd'hui, et répondent au bot principal dans un échange qu'il a ouvert.** Un bot de l'espace personnel de la personne peut toujours écrire au bot principal quand il veut, comme avant (décision du 2026-12-01). En plus, un bot d'un autre espace peut écrire au bot principal de `run.userId` (jamais à celui de la propriétaire du bot) quand l'échange en cours a pour racine un message du bot principal : l'entrée `bot.message.sent` dont l'id est l'`exchangeId` (`bot-messages.ts:65-77`, `:94`) porte `botId = primaryBotId`. Ça couvre les chaînes : le bot principal écrit à A, A écrit à B, et A comme B peuvent rendre leur résultat. Hors d'un tel échange, un bot d'équipe ne peut pas réveiller le bot principal de lui-même.
 - **La réponse est une donnée.** Une réponse qui revient d'un autre espace peut contenir le texte d'un mail : elle entre comme message de pair, sous la règle sur les données non fiables.
 - **Pas de délégation pendant un réveil.** `message_bot` y est refusé, dans la même branche que les autres écritures. Sinon, le délégué, qui tourne avec les règles de son espace, pourrait faire ce que le réveil n'a pas le droit de faire (décision 3). Le réveil lit déjà les recaps en base ; pour faire travailler un bot, il le propose dans son message.
 - **Ce qui marche déjà entre deux fils quelconques :** la notification temps réel, le marquage non lu et le verrou des fils travaillent par id de fil ; le plafond de sauts (`botMessageHopExhausted`) et la livraison rejouable (`deliveryKey`) ne dépendent pas de l'espace.
@@ -286,7 +286,7 @@ Chaque lot est livrable seul.
 5. **Déléguer à tous les bots de la personne.**
    - Une seule règle d'adressage pour les candidats, `stillAddressable` et l'annuaire : ses bots et les bots partagés avec elle, dans ses espaces, avec l'espace affiché.
    - Le run du destinataire dans l'espace du destinataire, et le fil de membre pour un bot partagé.
-   - Le retour vers le bot principal, seulement dans un échange qu'il a ouvert.
+   - Les autres bots gardent leur règle, bot principal compris quand il est dans leur espace ; un bot d'un autre espace lui répond dans un échange qu'il a ouvert.
    - `message_bot` refusé pendant un réveil.
 
 Reportés :
@@ -327,6 +327,7 @@ Reportés :
 6. **Le compte par défaut de l'espace du run reste un choix explicite** quand des comptes d'autres espaces s'y ajoutent, au lieu d'être remplacé sans le dire.
 7. **Une carte de brouillon d'un MCP** porte le nom de l'app du serveur appelé, avant tout nom déduit de l'outil (catalogue, connexion, app mise en avant).
 8. **Les slugs MCP restent tels quels.** Le suffixe n'existe que pendant un réveil, où aucune règle ne décide : un slug ordinaire contenant `--` ne peut plus faire passer une règle d'un serveur à l'autre. La migration qui ramenait les slugs à un seul tiret et la validation qui l'imposait sont retirées.
+9. **Le bot principal continue de discuter avec les autres bots.** La délégation n'enlève rien à ce que les autres bots pouvaient déjà faire : un bot de l'espace personnel écrit au bot principal quand il veut. Ce qui s'ajoute : un bot d'un autre espace peut lui répondre dans un échange que le bot principal a ouvert.
 
 ## Revues de la PR (2026-12-01) : apps connectées
 
@@ -403,7 +404,7 @@ Reportés :
 | Une seule règle d'adressage pour les candidats, `stillAddressable` et l'annuaire des bots | Acceptée : « rien d'autre ne change » était faux |
 | Fil de membre pour un bot partagé, jamais `bot.thread` | Acceptée |
 | Espaces de la personne passés en `{in: [...]}` à `sharedWithFilter`, revérifiés dans la transaction | Acceptée |
-| Retour vers le bot principal seulement dans un échange qu'il a ouvert, pas pour tout bot | Acceptée ; « un bot d'équipe peut remonter quelque chose » retiré |
+| Retour vers le bot principal seulement dans un échange qu'il a ouvert, pas pour tout bot | Acceptée pour les bots des autres espaces ; « un bot d'équipe peut remonter quelque chose » retiré. Précisée le 2026-12-01 (décision 9) : les bots de l'espace personnel gardent leur accès d'aujourd'hui |
 | `primaryBotId` de `run.userId`, pas de la propriétaire du bot | Acceptée, plan corrigé |
 | Refuser `message_bot` pendant un réveil (contournement de la décision 3) | Acceptée, confirmée par le mainteneur |
 | Ne pas étendre les recaps aux bots partagés | Acceptée |
