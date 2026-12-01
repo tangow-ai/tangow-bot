@@ -228,12 +228,12 @@ export function PlateScene({
   );
 }
 
-/** Every step before an account exists, with the desktop app's window controls. */
 /** The plate held on the step it last rested on, while the next step loads; empty on a direct visit. */
 export function RestingScene() {
   return restedOn ? <PlateScene step={restedOn} /> : null;
 }
 
+/** Every step before an account exists, with the desktop app's window controls. */
 export function OnboardingScreen(props: Omit<OnboardingFrameProps, "chrome">) {
   return <OnboardingFrame {...props} chrome={desktopBridge() ? <WindowChrome /> : null} />;
 }

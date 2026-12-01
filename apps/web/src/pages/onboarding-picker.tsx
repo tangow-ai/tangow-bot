@@ -11,7 +11,7 @@ import { OnboardingScreen, PlateScene, preloadPicture, Scene } from "./onboardin
 
 export type FirstBotChoice = { name: string; avatarCharacter: AvatarCharacterId };
 
-type Phase = "choosing" | "creating" | "failed";
+type Phase = "choosing" | "dressing" | "failed";
 
 /** A bot's cut-out on the empty plate; `from` is the side it slides in from. */
 type Slide = { key: number; bot: number; from: 1 | -1 };
@@ -122,7 +122,7 @@ export function FirstBotStep({
 
   // The choice's button is gone, so the new title takes the focus and is read out.
   useEffect(() => {
-    if (phase === "creating") titleRef.current?.focus();
+    if (phase === "dressing") titleRef.current?.focus();
   }, [phase]);
 
   useEffect(() => {
@@ -171,8 +171,8 @@ export function FirstBotStep({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (phase === "creating") return;
-    setPhase("creating");
+    if (phase === "dressing") return;
+    setPhase("dressing");
     try {
       await onChoose({ name, avatarCharacter: bot.id });
     } catch {
@@ -184,10 +184,10 @@ export function FirstBotStep({
   return (
     <OnboardingScreen
       scroll
-      poster={phase === "creating"}
+      poster={phase === "dressing"}
       onSubmit={submit}
       title={
-        phase === "creating" ? (
+        phase === "dressing" ? (
           <span ref={titleRef} tabIndex={-1} className="rk-picker-title">
             <Trans>
               <span className="rk-picker-who">{name}</span> is stretching

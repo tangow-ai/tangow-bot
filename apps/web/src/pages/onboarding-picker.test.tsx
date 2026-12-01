@@ -52,7 +52,11 @@ beforeEach(() => {
     primarySpaceId: "space_1",
     primaryBotId: "bot_1",
   });
-  rpc.bots.get.mockResolvedValue({ id: "bot_1", avatarCharacter: "scout" });
+  rpc.bots.get.mockResolvedValue({
+    id: "bot_1",
+    avatarCharacter: "scout",
+    spawnKey: "onboarding:first",
+  });
   rpc.bots.update.mockResolvedValue({ id: "bot_1" });
   rpc.threads.messages.mockResolvedValue({ entries: [] });
   rpc.models.list.mockResolvedValue([]);
@@ -143,8 +147,12 @@ it("starts on the strip's first bot, not the server's pick, and names it after t
   });
 });
 
-it("opens a primary bot whose conversation has begun without showing the choice", async () => {
-  rpc.threads.messages.mockResolvedValue({ entries: [{ id: "entry_1" }] });
+it.each([
+  ["whose conversation has begun", { entries: [{ id: "entry_1" }] }, "onboarding:first"],
+  ["the person chose, still silent", { entries: [] }, null],
+])("opens a primary bot %s without showing the choice", async (_case, thread, spawnKey) => {
+  rpc.threads.messages.mockResolvedValue(thread);
+  rpc.bots.get.mockResolvedValue({ id: "bot_1", avatarCharacter: "scout", spawnKey });
   const router = await open();
 
   expect(router.state.location.pathname).toBe("/app/bot_1");

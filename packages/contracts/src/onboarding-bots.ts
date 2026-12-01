@@ -1,7 +1,7 @@
 import type { AvatarCharacterId } from "./avatar-characters.js";
 
 /**
- * The first-bot picker's strip, read by the web and iPhone: the order of the bots,
+ * The first-bot picker's strip: the order of the bots,
  * the first one chosen by default, and the line that follows "Meet {name}." The
  * names come from the catalogue.
  */
@@ -18,3 +18,6 @@ export const ONBOARDING_BOTS = [
   { id: "roi", line: "Builds big. Rules gently." },
   { id: "saint-demon", line: "Plays nice. Mostly." },
 ] as const satisfies readonly { id: AvatarCharacterId; line: string }[];
+
+/** The primary bot Tangow creates at sign-up (and the one an earlier onboarding left): the picker dresses only this one. */
+export const PRIMARY_BOT_SPAWN_KEY = "onboarding:first";

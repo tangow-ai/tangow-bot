@@ -1,11 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot } from "@tangow/contracts";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW,
   DEFAULT_MODEL_MAX_TOKENS,
   type IntegrationSetupState,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   openAiCompatibleConnectReady,
+  PRIMARY_BOT_SPAWN_KEY,
 } from "@tangow/contracts";
 import { createModelProbe, initialModelProbeState } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
@@ -68,7 +68,8 @@ export function OnboardingPage() {
   const primaryBotId = useRef<string | null>(null);
   const leavingRef = useRef(false);
   /** The primary bot while its thread is empty: the person chooses who it is. */
-  const [firstArrival, setFirstArrival] = useState<Bot | null>(null);
+  /** The primary bot to dress, set on its first arrival. */
+  const [firstArrival, setFirstArrival] = useState<string | null>(null);
 
   const {
     oauth,
@@ -289,8 +290,10 @@ export function OnboardingPage() {
         rpc.bots.get({ botId }),
         rpc.threads.messages({ botId }),
       ]);
-      if (thread.entries.length) await openPrimaryBot(botId);
-      else setFirstArrival(bot);
+      // Only the bot Tangow made at sign-up, untouched yet, is dressed here; a bot the person chose keeps its look.
+      if (bot.spawnKey !== PRIMARY_BOT_SPAWN_KEY || thread.entries.length)
+        await openPrimaryBot(botId);
+      else setFirstArrival(botId);
     } catch (err) {
       leavingRef.current = false;
       setStep("loading");
@@ -305,7 +308,7 @@ export function OnboardingPage() {
   }
 
   if (firstArrival) {
-    const botId = firstArrival.id;
+    const botId = firstArrival;
     return <FirstBotStep onChoose={(choice) => choosePrimaryBot(botId, choice)} />;
   }
 
