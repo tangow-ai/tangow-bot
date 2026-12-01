@@ -87,7 +87,7 @@ describe("sharing a bot", () => {
 
     const dana = await listed("dana");
     const sam = await listed("sam");
-    expect(dana).toMatchObject({ isOwner: false, pinned: false, sectionId: null });
+    expect(dana).toMatchObject({ isOwner: false, sectionId: null });
     expect(new Set([dana?.threadId, sam?.threadId, ownerThreadId]).size).toBe(3);
     expect((await sharedBotThread(prisma, actor("dana"), botId))?.thread.id).toBe(dana?.threadId);
     expect(await listed("owner")).toMatchObject({ isOwner: true, threadId: ownerThreadId });

@@ -11,17 +11,19 @@ export type BotOrganizationUpdate = {
   notifyOnFinish?: boolean;
 };
 
-/** Pin, silence or file a chat; shown in the native sheet on a long press. */
+/** Pin a group, silence a bot or file either; shown in the native sheet on a long press. */
 export function BotOrganizeSheet({
   bot,
+  pinned,
   sections,
   onClose,
   onUpdate,
   onCreateSection,
   onRenameSection,
 }: {
-  bot: Pick<MobileBot, "name" | "pinned" | "sectionId"> &
-    Partial<Pick<MobileBot, "notifyOnFinish">>;
+  bot: Pick<MobileBot, "name" | "sectionId"> & Partial<Pick<MobileBot, "notifyOnFinish">>;
+  /** Groups only: the primary bot is the one bot pinned, and always. */
+  pinned?: boolean;
   sections: MobileBotSection[];
   onClose: () => void;
   onUpdate: (update: BotOrganizationUpdate) => Promise<void>;
@@ -67,19 +69,21 @@ export function BotOrganizeSheet({
       <Text style={styles.title} numberOfLines={1}>
         {bot.name}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        disabled={saving}
-        onPress={() => void save(() => onUpdate({ pinned: !bot.pinned }))}
-        style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-      >
-        <NativeSymbol
-          ios={bot.pinned ? "pin.slash" : "pin"}
-          android={bot.pinned ? "pin-outline" : "pin"}
-          size={18}
-        />
-        <Text style={styles.actionLabel}>{bot.pinned ? t("Unpin") : t("Pin")}</Text>
-      </Pressable>
+      {pinned !== undefined ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={saving}
+          onPress={() => void save(() => onUpdate({ pinned: !pinned }))}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <NativeSymbol
+            ios={pinned ? "pin.slash" : "pin"}
+            android={pinned ? "pin-outline" : "pin"}
+            size={18}
+          />
+          <Text style={styles.actionLabel}>{pinned ? t("Unpin") : t("Pin")}</Text>
+        </Pressable>
+      ) : null}
       {typeof bot.notifyOnFinish === "boolean" ? (
         <Pressable
           accessibilityRole="button"

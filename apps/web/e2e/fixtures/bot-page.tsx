@@ -44,6 +44,7 @@ const BUSY = params.get("busy") === "1";
 const ACTIVITY = params.get("activity");
 const REFUSE = params.get("refuse") === "1";
 const READ = params.get("read");
+const PRIMARY = params.get("primary") === "1";
 const SAVE_DELAY = 400;
 
 applyResolvedAppearance(params.get("theme") === "dark" ? "dark" : "light");
@@ -65,7 +66,6 @@ const BOT: Bot = {
   shapeSeed: null,
   avatarCharacter: "scout",
   notifyOnFinish: true,
-  pinned: false,
   sectionId: null,
   archivedAt: null,
   unread: false,
@@ -635,6 +635,7 @@ function Fixture() {
         <BotPage
           bot={bot}
           userId="user-1"
+          primary={PRIMARY}
           routines={routinesRead ? routines : null}
           memoryProviderConfigured={false}
           view={view}

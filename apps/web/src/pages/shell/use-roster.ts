@@ -12,6 +12,7 @@ import { reorderBotTo } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { takeInitialBootstrap } from "../../lib/bootstrap";
+import { syncDeviceContext } from "../../lib/device-context";
 import { markOnce } from "../../lib/performance";
 import { rpc } from "../../lib/rpc";
 import { firstThreadRoute, PHONE_MEDIA } from "./layout";
@@ -150,20 +151,6 @@ export function useRoster({
         setSpaces(navigation.spaces);
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
-        if (
-          includeArchived &&
-          list.length === 0 &&
-          archived?.length === 0 &&
-          groupList.length === 0 &&
-          archivedGroupList?.length === 0 &&
-          !navigation.spaces.some((space) => space.hasContent)
-        ) {
-          // Only the very first bot everywhere needs onboarding. An empty
-          // current space with content elsewhere stays in the app so the
-          // space can be switched to or deleted instead of trapping the user.
-          navigate("/onboarding", { replace: true });
-          return;
-        }
         const currentGroupId = routeGroupId.current;
         if (currentGroupId) {
           if (!groupList.some((group) => group.id === currentGroupId)) {
@@ -221,6 +208,7 @@ export function useRoster({
         if (cancelled) return;
         const groupList = bootstrap.groups;
         setBootstrapMe(bootstrap.me);
+        syncDeviceContext(bootstrap.me);
         // Skip list/route writes only if a later refreshBots() successfully
         // committed (failed refreshes bump epoch but not botsRefreshApplied).
         const applyBotLists = appliedAtStart === botsRefreshApplied.current;
@@ -229,13 +217,7 @@ export function useRoster({
           onBootstrapThread(bootstrap.thread, bootstrap.routines);
         }
         if (!applyBotLists) return;
-        if (
-          bootstrap.bots.length === 0 &&
-          bootstrap.archivedBots.length === 0 &&
-          groupList.length === 0 &&
-          bootstrap.archivedGroups.length === 0 &&
-          !bootstrap.spaces.some((space) => space.hasContent)
-        ) {
+        if (bootstrap.me.needsOnboarding) {
           navigate("/onboarding", { replace: true });
           return;
         }

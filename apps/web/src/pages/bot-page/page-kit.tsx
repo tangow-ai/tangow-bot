@@ -25,6 +25,8 @@ export type BotPageContext = {
   commands: BotCommands;
   /** An archived bot's page only reads: the server refuses its edits until it is restored. */
   readOnly: boolean;
+  /** The person's primary bot, which only talks to them and other Tangow bots. */
+  primary: boolean;
 };
 
 /** One bot setting, saved through the shared store under this person, space, bot and field. */

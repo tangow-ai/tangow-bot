@@ -3,6 +3,7 @@ import {
   activeBotId,
   captureScreenshot,
   completeOnboarding,
+  createNamedBot,
   openBotPage,
   rpc,
   signup,
@@ -105,7 +106,8 @@ test("renders a webhook-woken routine as a routine message, not a user message",
   const stamp = Date.now();
   await signup(page, `webhook-run-card-${stamp}@tangow.test`, "password12", "Webhook Run Card");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: a webhook reaches another bot.
+  const botId = await createNamedBot(page, "Scout");
 
   await rpc<Routine>(page, "routines/create", {
     botId,

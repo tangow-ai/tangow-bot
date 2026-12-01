@@ -195,8 +195,11 @@ function messagingDeps(
       deleteMany: vi.fn(async () => ({ count: 0 })),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data),
     },
+    // No bot here is a primary bot.
     user: {
-      findUnique: vi.fn(async () => ({ id: "user-9", name: "Bob Owner" })),
+      findUnique: vi.fn(async ({ where }: { where: { primaryBotId?: string } }) =>
+        where.primaryBotId ? null : { id: "user-9", name: "Bob Owner" },
+      ),
     },
   } as unknown as PrismaClient;
   const outboundRows: Array<Record<string, unknown>> = [];

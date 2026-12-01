@@ -213,6 +213,7 @@ function fixture({
     },
     user: { findUnique: vi.fn(async () => null) },
     routine: {
+      findFirst: async () => null,
       findUnique: vi.fn(async () =>
         routineId ? { id: routineId, name: "Routine", notify: routineNotify, crons } : null,
       ),

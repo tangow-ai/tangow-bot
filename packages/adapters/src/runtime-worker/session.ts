@@ -942,6 +942,11 @@ export function createSession(
             fail(error instanceof Error ? error : new Error(String(error)));
             return;
           }
+          const startFrame = encodeMessage(start);
+          if (startFrame.byteLength > WORKER_LIMITS.controllerFrameBytes) {
+            fail(new Error("The message and its images exceed the worker transfer limit"));
+            return;
+          }
           rootTools = new Set(start.run.tools.map((tool) => tool.name));
           try {
             if (expected.capabilities.includes("resume")) await request.persistence?.begin();
@@ -949,7 +954,7 @@ export function createSession(
             fail(error instanceof Error ? error : new Error(String(error)));
             return;
           }
-          await channel.send(encodeMessage(start));
+          await channel.send(startFrame);
           inbox.attach((reply) => void channel.send(encodeMessage(reply)));
           continue;
         }

@@ -298,8 +298,6 @@ describeJourneys("required product journeys", () => {
     const forbidden = await raw(app, bob, "bots/get", { botId: chief.id });
     expect(forbidden.status).toBeGreaterThanOrEqual(400);
 
-    const pinned = await rpc<Bot>(app, ada, "bots/update", { botId: coder.id, pinned: true });
-    expect(pinned.pinned).toBe(true);
     const viking = await rpc<Bot>(app, ada, "bots/update", {
       botId: coder.id,
       avatarCharacter: "viking",
@@ -364,14 +362,12 @@ describeJourneys("required product journeys", () => {
       description: chief.description,
       instructions: chief.instructions,
       notifyOnFinish: chief.notifyOnFinish,
-      pinned: false,
       sectionId: null,
       unread: false,
     });
     expect(duplicate.id).not.toBe(chief.id);
     expect(duplicate.avatarCharacter).toBeTruthy();
     expect(duplicate.avatarCharacter).not.toBe(chief.avatarCharacter);
-    expect((await rpc<Bot[]>(app, ada, "bots/list"))[0]?.id).toBe(coder.id);
 
     await sendAndWait(
       app,
@@ -1903,8 +1899,19 @@ describeJourneys("required product journeys", () => {
       }),
     );
 
+    const home = await rpc<Bot>(app, cookie, "bots/create", {
+      name: "Home",
+      title: "",
+      description: "",
+      instructions: "",
+      notifyOnFinish: true,
+    });
+    await rpc(app, cookie, "bots/setPrimary", { botId: home.id });
     await rpc(app, cookie, "bots/remove", { botId: parent.id });
-    expect((await rpc<Bot[]>(app, cookie, "bots/list")).map((bot) => bot.name)).toEqual(["Nested"]);
+    expect((await rpc<Bot[]>(app, cookie, "bots/list")).map((bot) => bot.name).sort()).toEqual([
+      "Home",
+      "Nested",
+    ]);
   });
 
   it("13: a subagent shows up in the parent thread without creating a bot", async () => {
@@ -3212,7 +3219,6 @@ type Bot = {
   instructions: string;
   notifyOnFinish: boolean;
   color: string;
-  pinned: boolean;
   sectionId: string | null;
   unread: boolean;
   computerMode: "team" | "dedicated";

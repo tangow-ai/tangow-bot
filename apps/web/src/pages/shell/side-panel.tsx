@@ -41,6 +41,7 @@ export function SidePanel({
   onBotPage,
   commands,
   userId,
+  primaryBotId,
   spaceId,
   pageBot,
   active,
@@ -73,6 +74,7 @@ export function SidePanel({
   onBotPage: (view: BotPageView) => void;
   commands: BotCommands;
   userId: string;
+  primaryBotId: string | null;
   /** The open Space, whose people a new group can take in. */
   spaceId: string | undefined;
   /** The bot the bot page shows: the thread's, or an archived one opened from the sidebar. */
@@ -148,6 +150,7 @@ export function SidePanel({
               key={pageBot.id}
               bot={pageBot}
               userId={userId}
+              primary={pageBot.id === primaryBotId}
               routines={pageBot.id === active?.id ? activeRoutines : null}
               memoryProviderConfigured={memoryProviderConfig != null}
               view={botPage}

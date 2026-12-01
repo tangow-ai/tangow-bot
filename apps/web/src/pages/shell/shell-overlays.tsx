@@ -105,6 +105,17 @@ export function ShellOverlays({
   const contextChat = contextBot ?? contextGroup;
   // Only a group's creator manages it; everyone else can leave it.
   const manages = contextGroup?.canManage ?? true;
+  // The primary bot stays until another takes its place, which must be a top-level bot of yours
+  // in your personal space: the space it lives in.
+  const primaryBotId = bootstrapMe?.primaryBotId ?? null;
+  const primarySpaceId = bootstrapMe?.primarySpaceId ?? null;
+  const contextIsPrimary = contextBot !== undefined && contextBot.id === primaryBotId;
+  const canBecomePrimary =
+    contextBot !== undefined &&
+    !contextIsPrimary &&
+    contextBot.isOwner &&
+    !contextBot.parentBotId &&
+    contextBot.spaceId === primarySpaceId;
 
   return (
     <>
@@ -116,16 +127,16 @@ export function ShellOverlays({
             position={botMenu.position}
             onClose={closeBotMenu}
             sections={botSections}
-            onTogglePinned={() => {
-              setBotMenu(null);
-              const request = contextBot
-                ? rpc.bots.update({ botId: contextBot.id, pinned: !contextBot.pinned })
-                : rpc.groups.update({
-                    groupId: contextGroup!.id,
-                    pinned: !contextGroup!.pinned,
-                  });
-              void request.then(() => refreshBots());
-            }}
+            onTogglePinned={
+              contextGroup
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.groups
+                      .update({ groupId: contextGroup.id, pinned: !contextGroup.pinned })
+                      .then(() => refreshBots());
+                  }
+                : undefined
+            }
             onToggleUnread={() => {
               const unread = !contextChat.unread;
               setBotMenu(null);
@@ -209,6 +220,20 @@ export function ShellOverlays({
                   }
                 : undefined
             }
+            onSetPrimary={
+              canBecomePrimary
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.bots
+                      .setPrimary({ botId: contextBot.id })
+                      .then(() =>
+                        roster.setBootstrapMe((me) =>
+                          me ? { ...me, primaryBotId: contextBot.id } : me,
+                        ),
+                      );
+                  }
+                : undefined
+            }
             onClear={
               // A group of several people keeps its history: no one clears it alone.
               (contextGroup?.people.length ?? 0) > 1
@@ -220,7 +245,7 @@ export function ShellOverlays({
                   }
             }
             onArchive={
-              manages
+              manages && !contextIsPrimary
                 ? () => {
                     setBotMenu(null);
                     if (contextBot) {
@@ -234,7 +259,7 @@ export function ShellOverlays({
                 : undefined
             }
             onDelete={
-              manages
+              manages && !contextIsPrimary
                 ? () => {
                     setBotMenu(null);
                     if (contextBot) runBotAction(contextBot.id, "delete");
@@ -469,7 +494,8 @@ export function ShellOverlays({
                 await refreshBots();
                 return;
               }
-              window.location.assign("/onboarding");
+              // A new space starts empty: only Tangow creates a bot, the primary one.
+              window.location.assign("/app");
             }}
           />
         ) : null}
@@ -514,7 +540,10 @@ export function ShellOverlays({
           />
         ) : null}
         {overlays.messagingSettingsOpen ? (
-          <MessagingSettingsOverlay onClose={() => overlays.setMessagingSettingsOpen(false)} />
+          <MessagingSettingsOverlay
+            primaryBotId={primaryBotId}
+            onClose={() => overlays.setMessagingSettingsOpen(false)}
+          />
         ) : null}
       </Suspense>
 

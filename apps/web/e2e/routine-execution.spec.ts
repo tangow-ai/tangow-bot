@@ -1,10 +1,10 @@
 import { createHmac } from "node:crypto";
 import type { Routine, RunsListOutput } from "@tangow/contracts";
 import {
-  activeBotId,
   addRoutineTrigger,
   captureScreenshot,
   completeOnboarding,
+  createNamedBot,
   createRoutine,
   openRoutineCreate,
   openRoutines,
@@ -27,7 +27,8 @@ test("Slack message trigger uses the mounted messaging provider and persists", a
   const stamp = Date.now();
   await signup(page, `routine-slack-${stamp}@tangow.test`, "password12", "Slack Routine");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  const botId = await createNamedBot(page, "Scout");
 
   await openRoutineCreate(page);
   await page.getByPlaceholder("Name this routine").fill("Triage Slack updates");
@@ -62,7 +63,8 @@ test("GitHub event trigger exposes signed delivery settings and persists", async
   const stamp = Date.now();
   await signup(page, `routine-github-${stamp}@tangow.test`, "password12", "GitHub Routine");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  const botId = await createNamedBot(page, "Scout");
 
   await openRoutineCreate(page);
   await page.getByPlaceholder("Name this routine").fill("Review repository events");
@@ -102,7 +104,8 @@ test("picking Webhook shows the key the bot already has, and that key signs a de
   const stamp = Date.now();
   await signup(page, `routine-live-key-${stamp}@tangow.test`, "password12", "Live Key");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  const botId = await createNamedBot(page, "Scout");
   await openRoutineCreate(page);
   const { secret } = await rpc<{ secret: string }>(page, "bots/rotateWebhookSecret", { botId });
 
@@ -133,6 +136,8 @@ test("Korean webhook routine keeps technical field labels in English", async ({
   const userName = `Korean Routine ${stamp}`;
   await signup(page, `routine-ko-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  await createNamedBot(page, "Scout");
 
   await page.getByRole("button", { name: new RegExp(userName) }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
