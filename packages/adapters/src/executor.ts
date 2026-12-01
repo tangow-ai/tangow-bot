@@ -157,7 +157,6 @@ import {
   readDraft,
   readOutboundCall,
   redactSecrets,
-  renderBotDirectory,
   resolveActionApprovalDetail,
   routineCardSizeError,
   routineConfirmationBlock,
@@ -269,7 +268,12 @@ import {
   resolveAutoReviewChecker,
   runAutoReviewJudge,
 } from "./auto-review.js";
-import { messageBot, resolveRunHop, returnBotMessageOutcome } from "./bot-messages.js";
+import {
+  loadBotDirectory,
+  messageBot,
+  resolveRunHop,
+  returnBotMessageOutcome,
+} from "./bot-messages.js";
 import {
   findBotSecret,
   forgetBotSecret,
@@ -705,9 +709,6 @@ export function isProtectedComputerLifecycleCommand(command: string): boolean {
   }
   return false;
 }
-
-/** Cap the roster so a large Space cannot flood the prompt. */
-const BOT_DIRECTORY_LIMIT = 40;
 
 /** The computer's shell. In a worker run the guest's bash replaces it. */
 const COMPUTER_SHELL_TOOL = "shell";
@@ -6013,29 +6014,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           : undefined;
         const recall = recalledMemory ? redactSecrets(recalledMemory, promptSecrets) : undefined;
         // Without a roster a bot only knows the bots it spawned itself.
-        const botDirectory = thread.groupId
-          ? undefined
-          : renderBotDirectory(
-              (
-                await deps.prisma.bot.findMany({
-                  where: {
-                    spaceId: run.spaceId,
-                    userId: run.userId,
-                    archivedAt: null,
-                    id: { not: bot.id },
-                    thread: { isNot: null },
-                  },
-                  select: { id: true, name: true, title: true, description: true },
-                  orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-                  take: BOT_DIRECTORY_LIMIT,
-                })
-              ).map((peer) => ({
-                id: peer.id,
-                name: peer.name,
-                title: peer.title,
-                description: peer.description,
-              })),
-            );
+        const botDirectory = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
 
         if (heldForTakeover) {
           const releasedCheckpoint = takeoverCheckpointOf(
