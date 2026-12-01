@@ -10,7 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Added
 
-- **Your primary bot reaches your apps in every space.** When you ask it in its own thread, or when it checks in, it can use the apps and custom apps you connected in any of your spaces, not only your personal one, and names an app from another space with that space, such as Notion (Acme · General). It reads freely but asks you before it changes anything, until you choose Always allow; its check-ins still only read.
+- **Your primary bot's check-ins read your apps in every space.** When it checks in, it can read the apps and custom apps you connected in any of your spaces, not only your personal one, and names an app from another space with that space, such as Notion (Acme · General). Check-ins still only read, and conversations with it keep the apps of the space you are in.
+
+#### Changed
+
+- Your primary bot asks you before each change it makes in one of your apps, until you choose Always allow.
 
 ### 2026-11-30
 

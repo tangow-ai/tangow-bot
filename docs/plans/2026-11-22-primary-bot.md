@@ -195,7 +195,7 @@ Ce qui change :
   - Les trois routines fixes sont créées au premier fuseau reçu, et leur `timezone` suit chaque changement de fuseau.
   - L'horloge des runs l'utilise pour **tous** les runs de la personne, pas seulement ceux du bot principal : une seule règle.
 
-### 7. Les apps connectées : toutes, en lecture par défaut
+### 7. Les apps connectées : toutes pendant un réveil, en lecture
 
 **Aujourd'hui**
 - **Apps Composio (`Connection`).** Un run charge les connexions de `{userId, spaceId: run.spaceId}` (`executor.ts:1829`). Le compte Composio est identifié par l'espace et la personne : `composioEntityId` vaut `spaceId__userId` (`composio-connector.ts:45`). Le compte est déjà choisi appel par appel (`composio-connector.ts:375-391`).
@@ -207,34 +207,48 @@ Ce qui change :
 - **Règles d'approbation.** `ActionApprovalRule` est rangée par espace et par personne. Ses effets sont `always_allow` et `require_approval` (`domain.ts:706`). Le bouton « Toujours » d'une carte crée une règle sur l'outil.
 - **Envois.** Seuls les mails et les envois ou publications Slack ouvrent une carte de brouillon (`outbound.kind === "message"`, `outbound-message.ts:103-105`). Un envoi que la carte ne sait pas lire donne une carte d'approbation classique. SMS, Teams, Discord et WhatsApp n'ont pas de brouillon.
 
-**Ce qui change pour le bot principal** (aux conditions du point 2 : le run est celui de sa propriétaire)
+**Ce qui change pour le bot principal**
 
+- **Seul un réveil atteint les apps de tous les espaces** (décision du 2026-12-01). Le run doit réunir quatre conditions :
+  - c'est un réveil de Tangow, c'est-à-dire une routine interne (`routine.internal` : matin, midi, soir ou `followup`) ;
+  - le bot est le bot principal actuel de la personne ;
+  - le run est dans le fil du bot lui-même ;
+  - il tourne sous l'id de la personne.
+
+  Une conversation avec le bot principal, même dans son propre fil, garde les apps de l'espace du run, comme avant le lot 4.
+- **Ce qui atteint un réveil.** Tangow écrit sa consigne.
+  - Il ouvre sa propre session de routine, sans l'historique du fil.
+  - Il n'a ni assistants, ni `message_bot`, ni `ask_user` (`WAKE_HIDDEN_TOOLS`).
+  - Un message qui arrive pendant le réveil (groupe, webhook, autre bot, la personne elle-même) n'est pas lu par le run. Il attend la fin du run et part dans une relance à lui, sans cet accès (`claimSteering` avec `trustedOnly`).
+  - Les recaps des autres runs restent des données non fiables, comme au lot 3.
 - **Toutes les apps de la personne, sans affectation.**
-  - Le run charge les `Connection` et les `McpServer` activés de la personne, dans tous les espaces dont elle est membre. On reprend la vérification d'appartenance du point 5 et on exclut les espaces en cours de suppression.
+  - Pendant un réveil, le run charge les `Connection` et les `McpServer` activés de la personne, dans tous les espaces dont elle est membre. On reprend la vérification d'appartenance du point 5 et on exclut les espaces en cours de suppression.
   - Une `Connection` d'un autre espace n'est chargée que si elle est `connected` et porte un `providerRef`. Sinon, l'appel retomberait sur le compte de l'espace personnel (`composio-connector.ts:705-711`).
+  - Le compte par défaut de l'espace du run reste un choix explicite quand des comptes d'autres espaces s'y ajoutent.
   - Pour les MCP, `assignments()` gagne une seconde requête, sans `BotMcpServer`.
   - La synchro en direct des connexions (`executor.ts:1921-1929`) reste limitée à l'espace du run.
 - **Chaque appel garde l'espace de sa connexion.** Ce n'est pas une refonte d'`AdapterContext`, qui garde l'espace du run.
   - Composio : `ConnectedConnector` gagne un `spaceId?` rempli depuis la ligne `Connection`, et `execute` appelle `composioEntityId({spaceId: selected.spaceId, userId})`.
   - MCP : l'appel se fait avec `{...context, spaceId: server.spaceId}`. La session, le secret et l'OAuth en dépendent déjà.
   - Deux comptes de la même app dans deux espaces (deux Gmail, par exemple) se présentent comme deux comptes, désignés par leur nom et leur espace.
-  - **Noms des outils MCP : toujours suffixés par l'espace**, pour le bot principal, personnel compris : `mcp__<slug>--<espace>__<outil>`.
+  - **Noms des outils MCP pendant un réveil : suffixés par l'espace**, personnel compris : `mcp__<slug>--<espace>__<outil>`. Le suffixe sépare dans un même run les serveurs de deux espaces.
     - `<espace>` vaut `personal` pour l'espace personnel. Pour un autre espace, c'est le nom de l'organisation et de l'espace en slug, suivi des 4 derniers caractères de l'id de l'espace, par exemple `acme-general-a1b2` (`mcpSpaceSuffix`).
-    - Le suffixe ne dépend que de l'espace lui-même, jamais des autres espaces de la personne ni de leur ordre : rejoindre un espace homonyme ne renomme rien. Il ne contient jamais `--`, donc le dernier `--` du nom du serveur ouvre toujours le suffixe, même si le slug du serveur en contient un.
+    - Le suffixe ne dépend que de l'espace lui-même, jamais des autres espaces de la personne ni de leur ordre.
     - Exemples : `mcp__notion--personal__search`, `mcp__notion--acme-general-a1b2__search`.
-    - **Pourquoi toujours, et pas seulement en cas de collision :** le bouton « Toujours » enregistre une règle sur le nom de l'outil. Si le suffixe n'apparaissait qu'en cas de collision, ajouter un serveur dans un espace renommerait les outils d'un autre, et une autorisation passerait sans prévenir d'un compte à l'autre. Un nom suffixé ne change que si l'espace ou l'organisation est renommé.
     - Dans le catalogue (au-delà de 20 outils, `DIRECT_TOOL_LIMIT`), le suffixe sert aussi de nom de groupe, et l'app s'affiche avec son espace, par exemple « Notion (Acme · General) ».
-    - Les règles sur un outil créées avant qu'un bot ne devienne principal ne s'appliquent pas à ces noms : elles visent `mcp__<slug>__<outil>` sans suffixe. Les règles par catégorie s'appliquent toujours. Une règle par connecteur aussi, mais pour un MCP elle couvre tous les serveurs à la fois : `connectorKindFromToolName` renvoie `mcp` pour tout outil `mcp__…` (`action-approval.ts`, `executor.ts:3599`).
-- **En lecture par défaut, appliqué par le serveur.** L'écriture est permise quand une règle de la personne s'applique, c'est-à-dire quand `resolveActionApprovalDetail(...).source` n'est pas `"default"`. L'indicateur passe à `planActionGate` (`executor.ts:2453-2461`). Sinon :
+    - Aucune règle d'approbation ne décide d'une écriture pendant un réveil : elle est refusée, et le seul brouillon passe toujours par sa carte. Un nom suffixé qui ressemblerait à un nom ordinaire n'ouvre donc rien.
+  - Hors réveil, les noms restent `mcp__<slug>__<outil>`, et les règles par outil de la personne continuent de s'appliquer.
+- **Hors réveil, une écriture dans une app de la personne demande son accord.** L'écriture est permise quand une règle de la personne s'applique, c'est-à-dire quand `resolveActionApprovalDetail(...).source` n'est pas `"default"`. L'indicateur passe à `planActionGate` (`executor.ts:2453-2461`). Sinon :
   - **lecture** : libre ;
   - **envoi d'un mail ou d'un message Slack** : carte de brouillon, c'est la personne qui envoie ;
-  - **toute autre écriture, y compris un envoi sans brouillon** : une carte d'approbation, toujours, même quand la politique par défaut laisserait passer (`plan = "ask"` forcé dans `planActionGate`). Le bouton « Toujours » de la carte enregistre la règle dans l'espace du run, donc l'espace personnel : c'est ainsi que la personne « autorise » en parlant au bot.
-- **Une règle `always_allow` ou `require_approval`** de la personne, dans l'espace personnel, ouvre l'écriture pour ce qu'elle couvre : directe, ou après approbation. Les règles déjà présentes s'appliquent dès le lot 4.
-- **Pendant un réveil**, la décision du 2026-11-30 s'applique quelles que soient les règles : un brouillon au plus, après le message, et rien d'autre. Une écriture est refusée explicitement, comme dans la branche `backgroundHelper` (`executor.ts:3636-3698`). `unattendedTriggerToolRequiresApproval` ne convient pas : elle ne vise que les runs `webhook`, et elle demande une approbation au lieu de refuser.
-- **Ce que voit la personne.** Aucune étiquette sur une page des apps du bot : cette page n'existe ni sur web ni sur mobile (décision du 2026-12-01). L'espace d'une app d'un autre espace est porté par ses noms : le bot choisit le compte « Work (Acme · General) » et l'app « Notion (Acme · General) » ; une carte d'approbation reprend l'outil `mcp__notion--acme-general-a1b2__…` dans son titre, une carte de brouillon d'un MCP l'app « Notion (Acme · General) ». Connecter ou retirer une app se fait toujours dans son espace d'origine.
+  - **toute autre écriture, y compris un envoi sans brouillon** : une carte d'approbation, toujours, même quand la politique par défaut laisserait passer (`plan = "ask"` forcé dans `planActionGate`). Le bouton « Toujours » de la carte enregistre la règle dans l'espace du run, celui où vit l'app : c'est ainsi que la personne « autorise » en parlant au bot.
+  - Une classification absente (fournisseur indisponible, délai dépassé) compte comme une écriture. La recherche et le chargement du catalogue restent des lectures ; seule son exécution passe par la porte.
+- **Une règle `always_allow` ou `require_approval`** de la personne, dans l'espace du run, ouvre l'écriture pour ce qu'elle couvre : directe, ou après approbation. Les règles déjà présentes s'appliquent dès le lot 4.
+- **Pendant un réveil**, la décision du 2026-11-30 s'applique quelles que soient les règles : un brouillon au plus, après le message, et rien d'autre. Une écriture est refusée explicitement, comme dans la branche `backgroundHelper` (`executor.ts:3636-3698`), et une classification absente compte comme une écriture. `unattendedTriggerToolRequiresApproval` ne convient pas : elle ne vise que les runs `webhook`, et elle demande une approbation au lieu de refuser.
+- **Ce que voit la personne.** Aucune étiquette sur une page des apps du bot : cette page n'existe ni sur web ni sur mobile (décision du 2026-12-01). Pendant un réveil, l'espace d'une app d'un autre espace est porté par ses noms : le bot choisit le compte « Work (Acme · General) » et l'app « Notion (Acme · General) ». Une carte de brouillon d'un MCP reprend l'app « Notion (Acme · General) ». Connecter ou retirer une app se fait toujours dans son espace d'origine.
 - **La frontière entre espaces.**
   - Seules les connexions de la personne sont concernées, jamais celles d'un autre membre.
-  - Quitter un espace coupe l'accès dès l'appel suivant.
+  - Quitter un espace coupe l'accès dès le réveil suivant.
   - Le contenu lu reste traité comme non fiable (`executor.ts:1181`).
 
 ## Découpage
@@ -260,14 +274,14 @@ Chaque lot est livrable seul.
    - Le bloc `<previous_wakes>`, et les blocs de réveil nommés dans la règle système sur les données non fiables.
    - La consigne « répondre tout de suite » limitée aux runs interactifs.
    - Pendant un réveil : lecture libre ; un brouillon au plus, publié après le message du réveil, avec un seul push ; toute autre écriture refusée par le serveur.
-4. **Les apps connectées en lecture, dans tous les espaces.**
-   - Le chargement des `Connection` et `McpServer` de la personne, dans tous ses espaces, pour le bot principal.
+4. **Les apps connectées de tous les espaces, pendant les réveils.**
+   - Le chargement des `Connection` et `McpServer` de la personne, dans tous ses espaces, pour un réveil du bot principal seulement.
    - L'appel routé avec le scope de l'espace de chaque connexion, et les comptes en double présentés par espace.
-   - Sans règle de la personne, chaque écriture passe par une carte d'approbation forcée, dont « Toujours » enregistre la règle dans l'espace personnel ; refus explicite pendant un réveil.
-   - Les noms d'outils MCP suffixés par l'espace (`--personal`, `--<organisation>-<espace>-<4 derniers caractères de l'id>`).
+   - Les noms d'outils MCP suffixés par l'espace pendant un réveil (`--personal`, `--<organisation>-<espace>-<4 derniers caractères de l'id>`).
    - L'espace dans le nom des comptes et des apps des autres espaces (« Notion (Acme · General) »), sans étiquette sur une page des apps du bot.
+   - Hors réveil, les apps de l'espace du run, comme avant. Sans règle de la personne, chaque écriture dans une de ses apps passe par une carte d'approbation forcée, dont « Toujours » enregistre la règle dans l'espace du run.
 
-   Jusqu'au lot 4, les réveils lisent les apps de l'espace personnel seulement.
+   Jusqu'au lot 4, les réveils lisent les apps de l'espace personnel seulement. Les apps des autres espaces dans les conversations viennent dans un lot ultérieur (décision du 2026-12-01).
 5. **Déléguer à tous les bots de la personne.**
    - Une seule règle d'adressage pour les candidats, `stillAddressable` et l'annuaire : ses bots et les bots partagés avec elle, dans ses espaces, avec l'espace affiché.
    - Le run du destinataire dans l'espace du destinataire, et le fil de membre pour un bot partagé.
@@ -275,6 +289,7 @@ Chaque lot est livrable seul.
    - `message_bot` refusé pendant un réveil.
 
 Reportés :
+- les apps des autres espaces dans les conversations du bot principal ;
 - le relais des routines ;
 - l'interrupteur de la proactivité.
 
@@ -301,17 +316,32 @@ Reportés :
 ## Décisions du mainteneur (2026-12-01)
 
 1. **Pas d'étiquette d'espace sur une page des apps du bot.** Cette page n'existe pas. L'espace d'une app d'un autre espace se lit dans ses noms, là où il compte : les comptes et les apps que voit le bot, et les cartes qui les reprennent.
-2. **Qui ouvre l'accès aux autres espaces : la provenance de tout ce qui atteint le run** (`startedByOwner`). Seul un run du fil du bot principal lui-même, sous l'id de la personne, et seulement si tout ce qui l'a atteint vient d'elle ou de Tangow ; une origine absente ou inconnue n'ouvre rien.
-   - **Ce qui le réveille :** son message (`user`, `reaction`) ; une routine dont elle a écrit la consigne (`untrustedPrompt` faux), ou un réveil de Tangow (`internal` : matin, midi, soir, et `followup`, dont la raison reste traitée comme non fiable) ; une relance née d'un de ses messages tapés dans l'app (`source: "app"`) ; un assistant ou un sous-agent, qui hérite de son parent.
-   - **Le retour d'un assistant** (relance sans message) hérite des runs qui ont lancé les assistants dont il lit les rapports : un assistant lancé par un message relayé n'ouvre rien.
-   - **Ce qui le pilote en cours de route :** un message d'un autre (canal, webhook, autre bot) n'est jamais lu par un run qui a cet accès ; il attend la fin du run et part dans une relance à lui, sans l'accès (`claimSteering` avec `trustedOnly`). Option retenue plutôt que de retirer l'accès en cours de run : les outils déjà offerts ne changent pas en plein run.
-   - **Les rapports d'assistants lus** par le run, et ceux lus par chaque run dont il descend, doivent venir d'assistants qui passent la même règle.
-   - Un message relayé d'un groupe ou d'un canal (`messaging`), un autre bot (`bot_message`), un webhook ou une compétence restent dans l'espace du run.
-3. **Une classification absente compte comme une écriture** pour les apps de la personne (Composio et MCP) : carte hors réveil, refus pendant un réveil. La recherche et le chargement du catalogue restent des lectures, y compris pour la décision par défaut de la revue automatique et pour un assistant en arrière-plan ; seule son exécution passe par la porte, et une règle explicite de la personne l'emporte toujours.
-4. **Le compte par défaut de l'espace du run reste un choix explicite** quand des comptes d'autres espaces s'y ajoutent, au lieu d'être remplacé sans le dire.
-5. **Les noms d'outils MCP ordinaires et ceux du bot principal sont disjoints.** Un slug ordinaire ne contient plus jamais `--` (validation et dérivation), que seuls les noms du bot principal utilisent pour séparer l'espace. Les slugs existants qui en contenaient sont ramenés à un seul tiret par une migration, avec un suffixe numéroté si le slug est déjà pris, et les règles par outil de la personne suivent le nouveau nom. Plus simple que de lier les règles à l'id du serveur, qui aurait refait leur stockage.
-6. **Une carte de brouillon d'un MCP** porte le nom de l'app du serveur appelé, avant tout nom déduit de l'outil (catalogue, connexion, app mise en avant).
-7. **Reportés :** l'appartenance à un espace Composio n'est revérifiée qu'à chaque run, pas à chaque appel ; un run en cours de l'ancien bot principal garde son accès après un changement de bot principal ; deux espaces au même nom normalisé dont les ids finissent par les mêmes 4 caractères donneraient le même suffixe, une probabilité négligeable.
+2. **Dans cette PR, seuls les réveils atteignent les apps de tous les espaces.** Les conversations avec le bot principal gardent les apps de l'espace actif, comme avant le lot 4. L'accès aux autres espaces en conversation passe à un lot ultérieur.
+   - **Pourquoi.** Le fil du bot principal reçoit aussi ce qui ne vient pas de la personne : messages de groupe relayés, webhooks, connexions d'agents, messages d'assistants. Suivre la provenance run par run ne tient pas la frontière : chaque tour de revue a trouvé une nouvelle fuite (historique du fil, webhooks en attente, routine créée depuis une relance de webhook, `helper_message` qui pilote un assistant, nettoyage du pilotage, découverte MCP avant la carte du serveur).
+   - **Pistes pour le lot ultérieur :** réserver le fil du bot principal à la personne, ou envoyer ce qui vient d'ailleurs dans un fil à part.
+3. **Un réveil ne lit pas ce qui arrive pendant qu'il tourne.** Un réveil est traité comme une conversation par la vérification « bot occupé », donc un message entrant s'y attacherait. `claimSteering` avec `trustedOnly` le laisse pour une relance à lui, sans l'accès. C'est le plus simple : rien d'autre ne change dans le pilotage.
+4. **La carte d'approbation forcée reste hors réveil**, pour les apps de la personne dans l'espace du run. « Toujours » enregistre la règle dans cet espace, celui où vit l'app, sous le nom sans suffixe que la règle vise ensuite.
+5. **Une classification absente compte comme une écriture** pour les apps de la personne (Composio et MCP) : carte hors réveil, refus pendant un réveil. La recherche et le chargement du catalogue restent des lectures, y compris pour la décision par défaut de la revue automatique et pour un assistant en arrière-plan ; seule son exécution passe par la porte, et une règle explicite de la personne l'emporte toujours.
+6. **Le compte par défaut de l'espace du run reste un choix explicite** quand des comptes d'autres espaces s'y ajoutent, au lieu d'être remplacé sans le dire.
+7. **Une carte de brouillon d'un MCP** porte le nom de l'app du serveur appelé, avant tout nom déduit de l'outil (catalogue, connexion, app mise en avant).
+8. **Les slugs MCP restent tels quels.** Le suffixe n'existe que pendant un réveil, où aucune règle ne décide : un slug ordinaire contenant `--` ne peut plus faire passer une règle d'un serveur à l'autre. La migration qui ramenait les slugs à un seul tiret et la validation qui l'imposait sont retirées.
+
+## Revues de la PR (2026-12-01) : apps connectées
+
+| Constat | Suite |
+| --- | --- |
+| Un coéquipier (pont de discussion d'équipe) ou un agent connecté crée un run sous l'id de la personne, et héritait de l'accès aux autres espaces | Sans objet : seuls les réveils ont cet accès |
+| Fuites de provenance : historique du fil, webhooks en attente, routine créée depuis une relance de webhook, `helper_message`, nettoyage du pilotage, découverte MCP avant la carte du serveur | Sans objet pour la même raison ; mécanique de provenance retirée (décision 2) |
+| Une règle « Toujours » pouvait passer d'un serveur à l'autre quand l'ordre des espaces changeait | Suffixe fixe, `personal` ou nom de l'espace et 4 derniers caractères de son id ; il n'existe plus que pendant un réveil, sans règle |
+| Un slug ordinaire contenant `--` pouvait ressembler à un nom suffixé | Sans objet pendant un réveil (décision 8) ; migration retirée |
+| Une écriture passait sans carte quand la classification échouait, y compris pendant un réveil | Corrigé (décision 5) |
+| Ajouter un compte d'équipe remplaçait sans le dire le compte personnel par défaut | Corrigé (décision 6) |
+| Charger un schéma du catalogue demandait une approbation, et la revue automatique le traitait comme une écriture | Corrigé : recherche et chargement sont des lectures |
+| Une carte de brouillon d'un MCP en mode catalogue perdait le nom de l'espace, ou prenait celui d'une connexion homonyme | Corrigé (décision 7) |
+| Un message entrant pendant un réveil s'y attachait | Corrigé (décision 3) |
+| L'appartenance à un espace Composio n'est revérifiée qu'à chaque run, pas à chaque appel | Reporté : course en cours de run, improbable |
+| Un run en cours de l'ancien bot principal garde son accès après un changement de bot principal | Reporté pour la même raison |
+| Deux espaces au même nom normalisé dont les ids finissent par les mêmes 4 caractères donneraient le même suffixe | Reporté : probabilité négligeable, et sans règle en jeu |
 
 ## Revue founding-engineer (2026-11-22)
 
@@ -355,7 +385,7 @@ Reportés :
 | --- | --- |
 | Scope d'espace par appel : `spaceId` sur `ConnectedConnector` et contexte MCP par serveur, sans refondre `AdapterContext` | Acceptée |
 | Ne charger une connexion d'un autre espace que `connected` avec `providerRef` ; synchro en direct inchangée | Acceptée |
-| Collision de `slug` MCP entre espaces | Acceptée, puis précisée par le mainteneur : suffixe d'espace toujours présent, `personal` compris, pour que les règles par nom d'outil restent stables |
+| Collision de `slug` MCP entre espaces | Acceptée, puis précisée par le mainteneur : suffixe d'espace toujours présent, `personal` compris, pour que les règles par nom d'outil restent stables ; limité aux réveils le 2026-12-01 |
 | Effets réels : `always_allow` et `require_approval` ; tester `source === "default"` plutôt qu'un type de règle | Acceptée, plan corrigé |
 | La carte de brouillon ne couvre que les mails et Slack | Acceptée, plan corrigé ; les autres envois ne sont pas étendus |
 | Refus explicite pendant un réveil, comme `backgroundHelper` ; pas `unattendedTriggerToolRequiresApproval` | Acceptée |

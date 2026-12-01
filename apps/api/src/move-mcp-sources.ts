@@ -85,7 +85,7 @@ async function moveOne(
       let slug = base;
       for (let suffix = 2; slugs.has(slug); suffix++) {
         const tail = `-${suffix}`;
-        slug = `${base.slice(0, 64 - tail.length).replace(/-+$/, "")}${tail}`;
+        slug = `${base.slice(0, 64 - tail.length)}${tail}`;
       }
       server = await tx.mcpServer.create({
         data: {

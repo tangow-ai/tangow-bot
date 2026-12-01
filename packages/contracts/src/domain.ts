@@ -751,8 +751,7 @@ export type CapabilityInstall = z.infer<typeof CapabilityInstallSchema>;
 export type { McpTransport } from "./mcp.js";
 
 const McpServerBaseInput = z.object({
-  // Never `--`, which only a primary bot's names use, to set a server's space apart.
-  slug: z.string().regex(/^(?!.*--)[a-z0-9][a-z0-9_-]{0,63}$/),
+  slug: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
   name: z.string().trim().min(1).max(120),
   description: z.string().max(2000).default(""),
   enabled: z.boolean().default(true),

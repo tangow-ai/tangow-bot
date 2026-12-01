@@ -201,7 +201,6 @@ import {
   findModelCategories,
   findModelCredential,
   groupMembershipFilter,
-  helpersReadBy,
   historyGeneration,
   InvalidSpaceNameError,
   isTooManyDatabaseConnections,
@@ -1845,19 +1844,34 @@ export function createRunExecutor(deps: ExecutorDeps) {
           where: { id: run.botId },
           include: { computer: true },
         });
-        // The primary bot's role and wider reach are for what its owner started in its own thread:
-        // never a teammate's run of it, a bridged channel, another bot or an agent connection.
-        const primaryBotLoad = Promise.all([botLoad, threadLoad]).then(
-          async ([loaded, loadedThread]) =>
+        // The primary bot's role and wake_me_at are its owner's alone, never a teammate's run of it.
+        const primaryBotLoad = botLoad.then(
+          async (loaded) =>
             run.userId === loaded.userId &&
-            loadedThread.botId === loaded.id &&
             (
               await deps.prisma.user.findUnique({
                 where: { id: run.userId },
                 select: { primaryBotId: true },
               })
-            )?.primaryBotId === loaded.id &&
-            (await startedByOwner(deps.prisma, run)),
+            )?.primaryBotId === loaded.id,
+        );
+        // Only a wake reaches its person's apps in every space: Tangow starts it in the bot's own
+        // thread, it writes nothing, and it speaks to its person alone. A conversation's thread
+        // also takes in group posts, webhooks and other agents, so it keeps the run space's apps.
+        const allSpacesLoad = Promise.all([primaryBotLoad, threadLoad]).then(
+          async ([primary, loadedThread]) =>
+            primary &&
+            loadedThread.botId === run.botId &&
+            run.trigger === "routine" &&
+            run.routineId !== null &&
+            isWakeKind(
+              (
+                await deps.prisma.routine.findUnique({
+                  where: { id: run.routineId },
+                  select: { internal: true },
+                })
+              )?.internal,
+            ),
         );
         const historySessionOf = (loaded: { sessionId: string | null }) =>
           backgroundHelper ? run.sessionId : (loaded.sessionId ?? run.sessionId);
@@ -1920,7 +1934,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? loadBotMessageContext(deps.prisma, run.sourceMessageId)
             : Promise.resolve(undefined),
           deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } }),
-          primaryBotLoad.then((primary) => loadRunConnections(deps.prisma, run, primary)),
+          allSpacesLoad.then((allSpaces) => loadRunConnections(deps.prisma, run, allSpaces)),
           findDefaultModelCredential(deps.prisma, run),
           deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
           botLoad.then((loaded) =>
@@ -2017,7 +2031,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runConnections,
           connectedComposio.map((connection) => connection.provider),
         );
-        const primaryBot = await primaryBotLoad;
+        const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
         const context = {
           operationId: runId,
           traceId: runId,
@@ -2025,7 +2039,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           userId: run.userId,
           botId: bot.id,
           ...(run.userId === bot.userId ? {} : { memberId: run.userId }),
-          ...(primaryBot ? { primaryBot } : {}),
+          ...(allSpaces ? { allSpaces } : {}),
           runId,
           screenLeaseId: screenLeaseIdForRun(null, runId, fence),
           signal: runAbortController.signal,
@@ -3805,8 +3819,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     : requiresNominalApprovalByDefault,
                   autoReviewEnabled: autoReviewPref,
                   checkerConfigured,
-                  // The primary bot reads every app of its person's; only a rule of theirs lets
-                  // it write to one without asking.
+                  // The primary bot asks its person before each write to one of their apps, until
+                  // a rule of theirs, kept in the run's space where the app lives, says always.
                   askWithoutRule: personApp && callWrites(effect),
                 });
             return { resolved, plan };
@@ -6613,7 +6627,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       leaseOwner: workerId,
                       leaseFence: fence,
                       seenIds,
-                      trustedOnly: primaryBot,
+                      trustedOnly: allSpaces,
                     });
                     if (steering.some((item) => item.untrusted)) steeredByOthers = true;
                     return Promise.all(
@@ -9299,110 +9313,20 @@ async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Pr
   }
 }
 
-const PROVENANCE_FIELDS = {
-  id: true,
-  trigger: true,
-  parentRunId: true,
-  sourceMessageId: true,
-  routineId: true,
-  threadId: true,
-  botId: true,
-  userId: true,
-  createdAt: true,
-  historyThroughSeq: true,
-} as const;
-type ProvenanceRun = Prisma.RunGetPayload<{ select: typeof PROVENANCE_FIELDS }>;
-
-/**
- * Whether every input that reached the run came from its person or from Tangow itself: what woke
- * it, what steered it, the helper reports it read, and the same of each run it descends from or
- * read a report of. A missing or unknown origin is someone else's. Bridged channels, webhooks,
- * other bots and agent connections run under the person's id, and never count as theirs.
- */
-export async function startedByOwner(
-  prisma: PrismaClient,
-  run: ProvenanceRun,
-  chain?: { owner: string; checked: Set<string> },
-): Promise<boolean> {
-  const { owner, checked } = chain ?? { owner: run.userId, checked: new Set<string>() };
-  // Already being checked further up: it adds nothing new.
-  if (checked.has(run.id)) return true;
-  if (checked.size >= 16 || run.userId !== owner) return false;
-  checked.add(run.id);
-  const fromOwner = async (id: string | null) => {
-    const other = id
-      ? await prisma.run.findUnique({ where: { id }, select: PROVENANCE_FIELDS })
-      : null;
-    return other !== null && startedByOwner(prisma, other, { owner, checked });
-  };
-  // Someone else's words it was woken for, or read while it ran.
-  const steered = await prisma.steeringMessage.count({
-    where: {
-      runId: run.id,
-      untrusted: true,
-      ...(run.trigger === "follow_up" ? {} : { claimedAt: { not: null } }),
-    },
-  });
-  if (steered > 0) return false;
-  switch (run.trigger) {
-    case "user":
-    case "reaction":
-      break;
-    case "routine": {
-      const routine = run.routineId
-        ? await prisma.routine.findUnique({
-            where: { id: run.routineId },
-            select: { internal: true, untrustedPrompt: true },
-          })
-        : null;
-      // Tangow's own wakes, or a routine whose prompt the person wrote.
-      if (!routine) return false;
-      if (!isWakeKind(routine.internal) && (routine.internal || routine.untrustedPrompt)) {
-        return false;
-      }
-      break;
-    }
-    // A helper reads only its own session: what its parent run gave it.
-    case "helper":
-    case "subagent":
-      return fromOwner(run.parentRunId);
-    case "follow_up": {
-      if (!run.sourceMessageId) break;
-      const source = await prisma.sessionEntry.findUnique({
-        where: { id: run.sourceMessageId },
-        select: { type: true, payload: true },
-      });
-      if (source?.type !== "user.message") return false;
-      if ((source.payload as { source?: string }).source !== "app") return false;
-      break;
-    }
-    default:
-      return false;
-  }
-  // The run being started reads every report so far; one it descends from, those it had read.
-  const helpers = await helpersReadBy(prisma, run, chain ? run.historyThroughSeq : null);
-  // With no message of its own, a follow-up stands for what its helpers wrote back.
-  if (run.trigger === "follow_up" && !run.sourceMessageId && helpers.length === 0) return false;
-  for (const helperId of helpers) {
-    if (!(await fromOwner(helperId))) return false;
-  }
-  return true;
-}
-
 /** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */
 const PERSON_APP_CONNECTORS = new Set(["composio", "mcp"]);
 
 /**
- * The run's person's accounts in the run's space. A primary bot's run adds their Composio accounts
+ * The run's person's accounts in the run's space. A primary bot's wake adds their Composio accounts
  * in every other live space they belong to, each labeled with its space, but only those connected
  * to a real account: one without would fall back to the run space's account when called.
  */
 export async function loadRunConnections(
   prisma: PrismaClient,
   run: { userId: string; spaceId: string },
-  primaryBot: boolean,
+  allSpaces: boolean,
 ) {
-  const others = primaryBot
+  const others = allSpaces
     ? (await personSpaces(prisma, run.userId)).filter((space) => space.id !== run.spaceId)
     : [];
   const rows = await prisma.connection.findMany({

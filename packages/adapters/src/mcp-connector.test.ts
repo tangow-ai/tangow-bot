@@ -850,7 +850,7 @@ describe("allowlistDrift", () => {
   });
 });
 
-describe("MCP servers of a primary bot", () => {
+describe("MCP servers of a primary bot's wake", () => {
   it("reaches its person's servers in every live space they belong to, each as its space's", async () => {
     const database = await openPgliteDatabase();
     const { prisma } = database;
@@ -914,12 +914,12 @@ describe("MCP servers of a primary bot", () => {
     const state = { failNext: false, initializations: 0, headers: [] as Record<string, string>[] };
     vi.stubGlobal("fetch", mcpFetch(state));
     const connector = new McpConnector(prisma, secrets, { network: TEST_NETWORK });
-    const context = (primaryBot: boolean) =>
+    const context = (allSpaces: boolean) =>
       ({
         spaceId: "home",
         userId: "me",
         botId: bot.id,
-        ...(primaryBot ? { primaryBot } : {}),
+        ...(allSpaces ? { allSpaces } : {}),
         signal: new AbortController().signal,
       }) as never;
 
@@ -928,7 +928,7 @@ describe("MCP servers of a primary bot", () => {
       ["mcp__notion--personal__echo", "Notion"],
       ["mcp__notion--acme-general-eral__echo", "Notion (Acme · General)"],
     ]);
-    // Any other bot, or this one in a teammate's run, keeps the servers given to it.
+    // Any other run keeps the servers given to the bot.
     expect(await connector.discoverTools(context(false))).toEqual([]);
 
     state.headers.length = 0;

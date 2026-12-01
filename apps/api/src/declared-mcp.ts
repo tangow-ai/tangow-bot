@@ -245,7 +245,6 @@ async function freeSlug(prisma: PrismaClient, actor: Actor, slug: string) {
     ).map((row) => row.slug),
   );
   let candidate = slug;
-  for (let n = 2; taken.has(candidate); n += 1)
-    candidate = `${slug.slice(0, 60).replace(/-+$/, "")}-${n}`;
+  for (let n = 2; taken.has(candidate); n += 1) candidate = `${slug.slice(0, 60)}-${n}`;
   return candidate;
 }
