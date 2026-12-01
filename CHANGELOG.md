@@ -16,7 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Changed
 
 - Your primary bot asks you before each change it makes in one of your apps, until you choose Always allow.
-- Your other bots write to your primary bot only to answer something it asked them, instead of whenever they choose.
 
 ### 2026-11-30
 

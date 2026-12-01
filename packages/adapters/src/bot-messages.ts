@@ -87,9 +87,8 @@ async function exchangeOf(
  * The bots a run may message: the one rule behind message_bot's lookup, its re-check at commit and
  * the teammate directory. A bot reaches its person's own bots in its space. The person's primary
  * bot, run by them, reaches every bot they can use in every live space they belong to, their own
- * and the ones shared with them; `spaces` then names those spaces. Another bot reaches the primary
- * bot only inside an exchange the primary bot opened, so nothing else wakes the bot that holds the
- * person's own apps.
+ * and the ones shared with them; `spaces` then names those spaces. A bot of another space also
+ * reaches the primary bot inside an exchange the primary bot opened, to answer it.
  */
 async function addressableBots(
   db: Db,
@@ -120,11 +119,7 @@ async function addressableBots(
       where: { id: exchangeId, type: "bot.message.sent", botId: primaryBotId },
       select: { id: true },
     }));
-  return {
-    where: openedByPrimary
-      ? { OR: [own, { id: primaryBotId, archivedAt: null }] }
-      : { ...own, NOT: { id: primaryBotId } },
-  };
+  return { where: openedByPrimary ? { OR: [own, { id: primaryBotId, archivedAt: null }] } : own };
 }
 
 /** Cap the roster so a large Space cannot flood the prompt. */

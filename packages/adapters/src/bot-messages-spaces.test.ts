@@ -140,7 +140,7 @@ describe("the primary bot's delegation across spaces", () => {
     expect(back).toMatchObject({ spaceId: "home", threadId: "thread-chief" });
   });
 
-  it("does not let a bot reach outside the person's spaces or wake the primary bot on its own", async () => {
+  it("keeps other bots to their own space, the primary bot's own space included", async () => {
     const chiefRun = await running("chief", "home", "thread-chief");
     const outside = await messageBot(
       deps,
@@ -155,9 +155,9 @@ describe("the primary bot's delegation across spaces", () => {
       deps,
       helperRun,
       { id: "helper", name: "helper" },
-      { bot_id: "chief", message: "wake up" },
+      { bot_id: "chief", message: "a thought" },
     );
-    expect(toChief).toEqual({ ok: false, error: "no bot found with that id or name" });
+    expect(toChief.ok).toBe(true);
     const toTeam = await messageBot(
       deps,
       helperRun,
@@ -165,5 +165,14 @@ describe("the primary bot's delegation across spaces", () => {
       { bot_id: "mine", message: "hello" },
     );
     expect(toTeam).toEqual({ ok: false, error: "no bot found with that id or name" });
+
+    const teamRun = await running("mine", "team", "thread-mine");
+    const teamToChief = await messageBot(
+      deps,
+      teamRun,
+      { id: "mine", name: "mine" },
+      { bot_id: "chief", message: "wake up" },
+    );
+    expect(teamToChief).toEqual({ ok: false, error: "no bot found with that id or name" });
   });
 });
