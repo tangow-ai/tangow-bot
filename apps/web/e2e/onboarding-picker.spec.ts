@@ -139,6 +139,31 @@ test("the choice starts on the primary bot, follows the keyboard, the mouse, the
   expect(await rpc<unknown[]>(page, "bots/list", {})).toHaveLength(1);
 });
 
+test("on a phone whose card is cut to 10:7 the picker keeps the highest head in frame", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await openPicker(page, "ten-seven");
+  await page.getByRole("radio", { name: characterById("docteur-disquette").name }).focus();
+  await page.keyboard.press("Space");
+  await settled(page);
+  const stage = await page.locator(".rk-onboarding-stage").boundingBox();
+  expect(stage!.width / stage!.height).toBeCloseTo(10 / 7, 2);
+  /** The share of the square cut-out the card shows, top and bottom. */
+  const band = await layers(page)
+    .last()
+    .evaluate((img) => {
+      const { width, height } = img.getBoundingClientRect();
+      const side = Math.max(width, height);
+      const y = Number.parseFloat(getComputedStyle(img).objectPosition.split(" ")[1]!) / 100;
+      const top = ((side - height) * y) / side;
+      return { top, bottom: top + height / side };
+    });
+  // Docteur Disquette's head, the highest of the family, starts 16.8% down its square.
+  expect(band.top).toBeLessThanOrEqual(0.168);
+  await captureBothThemes(page, testInfo, "picker-phone-10-7");
+});
+
 test("the strip shows whole bots only, at every width", async ({ page }) => {
   await openPicker(page, "whole");
   const widths = [...viewports.slice(0, 2), { name: "narrow", width: 320, height: 640 }];

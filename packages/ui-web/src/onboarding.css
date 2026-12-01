@@ -389,6 +389,11 @@
       object-position: 50% 80%;
     }
 
+    /* The picker's cut-outs stand higher in their square than the plate photos; 80% cuts their heads. */
+    .rk-picker-scene img {
+      object-position: 50% 55%;
+    }
+
     .rk-onboarding-pane {
       flex: 1 0 auto;
       padding: var(--pad) max(24px, env(safe-area-inset-right))
