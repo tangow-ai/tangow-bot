@@ -25,25 +25,18 @@ const RETRY_ID = "first-bot-retry";
  * the empty plate with the chosen bot's cut-out slid across it.
  */
 export function FirstBotStep({
-  initial,
   onChoose,
 }: {
-  /** The primary bot's current character; the strip starts on it when it is there. */
-  initial: string | null;
   onChoose: (choice: FirstBotChoice) => Promise<void>;
 }) {
   const { t } = useLingui();
   const reducedMotion = usePrefersReducedMotion();
-  const start = Math.max(
-    0,
-    ONBOARDING_BOTS.findIndex(({ id }) => id === initial),
-  );
-  const [chosen, setChosen] = useState(start);
+  // The strip starts on the bot the plate's last frame shows, whatever the server first gave the primary bot.
+  const [chosen, setChosen] = useState(0);
   /** What the person typed, `null` until they touch the field: the field then follows the bot. */
   const [typed, setTyped] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
-  // The plate's last frame shows the first bot of the strip; any other starts on its cut-out.
-  const [slides, setSlides] = useState<Slide[]>(start ? [{ key: 0, bot: start, from: 1 }] : []);
+  const [slides, setSlides] = useState<Slide[]>([]);
   const nextKey = useRef(1);
   const layers = useRef(new Map<number, HTMLImageElement>());
   const inputs = useRef<(HTMLInputElement | null)[]>([]);

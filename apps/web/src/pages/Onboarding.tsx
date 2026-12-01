@@ -306,12 +306,7 @@ export function OnboardingPage() {
 
   if (firstArrival) {
     const botId = firstArrival.id;
-    return (
-      <FirstBotStep
-        initial={firstArrival.avatarCharacter}
-        onChoose={(choice) => choosePrimaryBot(botId, choice)}
-      />
-    );
+    return <FirstBotStep onChoose={(choice) => choosePrimaryBot(botId, choice)} />;
   }
 
   if (step === "model") {

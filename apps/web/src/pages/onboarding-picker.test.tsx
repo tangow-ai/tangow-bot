@@ -124,19 +124,22 @@ it("says it could not set the bot up, then dresses it with the same choice on Tr
   expect(router.state.location.pathname).toBe("/app/bot_1");
 });
 
-it("starts on the primary bot's character and names it after the character when cleared", async () => {
+it("starts on the strip's first bot, not the server's pick, and names it after the character when cleared", async () => {
   await open();
+  const first = ONBOARDING_BOTS[0]!.id;
 
   const field = container.querySelector<HTMLInputElement>('input[aria-label="Bot name"]')!;
-  expect(field.value).toBe("Scout");
+  expect(field.value).toBe(characterById(first).name);
   await type(field, "");
-  expect(container.querySelector("h1")?.textContent).toContain("Meet Scout.");
+  expect(container.querySelector("h1")?.textContent).toContain(
+    `Meet ${characterById(first).name}.`,
+  );
   await act(async () => button("Continue")?.click());
 
   expect(rpc.bots.update).toHaveBeenCalledWith({
     botId: "bot_1",
-    name: "Scout",
-    avatarCharacter: "scout",
+    name: characterById(first).name,
+    avatarCharacter: first,
   });
 });
 

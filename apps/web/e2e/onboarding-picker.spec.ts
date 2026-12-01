@@ -59,16 +59,15 @@ async function settled(page: Page) {
   await expect(layers(page).first()).toHaveAttribute("src", /plateau-vide/);
 }
 
-test("the choice starts on the primary bot, follows the keyboard, the mouse, the chevrons and a swipe, then dresses that bot", async ({
+test("the choice starts on the plate's bot, follows the keyboard, the mouse, the chevrons and a swipe, then dresses the primary bot", async ({
   page,
 }, testInfo) => {
   await openPicker(page, "choice");
   const primary = await primaryBot(page);
-  const start = ONBOARDING_BOTS.findIndex(({ id }) => id === primary.avatarCharacter);
   await expect(page.getByRole("radiogroup", { name: "Bot" })).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(ONBOARDING_BOTS.length);
-  await expect(radio(page, start)).toBeChecked();
-  await expect(nameField(page)).toHaveValue(names[start]!);
+  await expect(radio(page, 0)).toBeChecked();
+  await expect(nameField(page)).toHaveValue(names[0]!);
 
   await page.locator(".rk-picker-bots label").nth(0).click();
   await expect(radio(page, 0)).toBeChecked();
@@ -305,7 +304,9 @@ for (const viewport of viewports) {
     await page.getByLabel("API key", { exact: true }).fill("fake-test-key");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(nameField(page)).toBeVisible({ timeout: 20_000 });
-    await settled(page);
+    // Dan wakes on the plate and rests on its last frame.
+    await expect(layers(page)).toHaveCount(1);
+    await expect(layers(page).first()).toHaveAttribute("src", /p17-/);
     await record("picker");
     await captureBothThemes(page, testInfo, `picker-${viewport.name}-default`);
 
