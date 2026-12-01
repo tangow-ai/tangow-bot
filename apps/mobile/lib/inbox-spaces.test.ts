@@ -112,6 +112,14 @@ describe("spaceInboxItems", () => {
     ]);
   });
 
+  it("never files a bot under Pinned, even when an older server still marks it pinned", () => {
+    const olderServerBot = { ...bot, pinned: true } as MobileBot;
+    const headings = spaceInboxItems([space({ bots: [olderServerBot] })]).filter(
+      (item) => item.type === "heading",
+    );
+    expect(headings.map((item) => item.title)).toEqual(["Work"]);
+  });
+
   it("keeps populated default-space chrome minimal and retains group rows", () => {
     const items = spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]);
     expect(items.map((item) => item.type)).toEqual(["bot", "group"]);
