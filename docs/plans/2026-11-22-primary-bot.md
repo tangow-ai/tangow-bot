@@ -231,7 +231,7 @@ Ce qui change :
   - **toute autre écriture, y compris un envoi sans brouillon** : une carte d'approbation, toujours, même quand la politique par défaut laisserait passer (`plan = "ask"` forcé dans `planActionGate`). Le bouton « Toujours » de la carte enregistre la règle dans l'espace du run, donc l'espace personnel : c'est ainsi que la personne « autorise » en parlant au bot.
 - **Une règle `always_allow` ou `require_approval`** de la personne, dans l'espace personnel, ouvre l'écriture pour ce qu'elle couvre : directe, ou après approbation. Les règles déjà présentes s'appliquent dès le lot 4.
 - **Pendant un réveil**, la décision du 2026-11-30 s'applique quelles que soient les règles : un brouillon au plus, après le message, et rien d'autre. Une écriture est refusée explicitement, comme dans la branche `backgroundHelper` (`executor.ts:3636-3698`). `unattendedTriggerToolRequiresApproval` ne convient pas : elle ne vise que les runs `webhook`, et elle demande une approbation au lieu de refuser.
-- **Ce que voit la personne.** La page des apps du bot principal réutilise la page existante du bot, avec une étiquette d'espace par connexion. Connecter ou retirer une app se fait toujours dans son espace d'origine.
+- **Ce que voit la personne.** Aucune étiquette sur une page des apps du bot : cette page n'existe ni sur web ni sur mobile (décision du 2026-12-01). L'espace d'une app d'un autre espace est porté par ses noms : le bot choisit le compte « Work (Acme · General) » et l'app « Notion (Acme · General) » ; une carte d'approbation reprend l'outil `mcp__notion--acme-general__…` dans son titre, une carte de brouillon d'un MCP l'app « Notion (Acme · General) ». Connecter ou retirer une app se fait toujours dans son espace d'origine.
 - **La frontière entre espaces.**
   - Seules les connexions de la personne sont concernées, jamais celles d'un autre membre.
   - Quitter un espace coupe l'accès dès l'appel suivant.
@@ -265,7 +265,7 @@ Chaque lot est livrable seul.
    - L'appel routé avec le scope de l'espace de chaque connexion, et les comptes en double présentés par espace.
    - Sans règle de la personne, chaque écriture passe par une carte d'approbation forcée, dont « Toujours » enregistre la règle dans l'espace personnel ; refus explicite pendant un réveil.
    - Les noms d'outils MCP suffixés par l'espace (`--personal`, `--<organisation>-<espace>`).
-   - L'étiquette d'espace sur la page des apps du bot, sur web et mobile.
+   - L'espace dans le nom des comptes et des apps des autres espaces (« Notion (Acme · General) »), sans étiquette sur une page des apps du bot.
 
    Jusqu'au lot 4, les réveils lisent les apps de l'espace personnel seulement.
 5. **Déléguer à tous les bots de la personne.**
@@ -297,6 +297,10 @@ Reportés :
 8. **Hors réveil, une écriture sans règle ouvre une carte d'approbation**, plutôt qu'un refus. La personne autorise au cas par cas, ou pour de bon avec « Toujours ».
 9. **Le bot principal peut déléguer et discuter avec tous les bots auxquels la personne a accès**, les siens et ceux qu'on lui a partagés, dans tous ses espaces.
 10. **Pas de délégation pendant un réveil.** Le bot principal la propose dans son message.
+
+## Décisions du mainteneur (2026-12-01)
+
+1. **Pas d'étiquette d'espace sur une page des apps du bot.** Cette page n'existe pas. L'espace d'une app d'un autre espace se lit dans ses noms, là où il compte : les comptes et les apps que voit le bot, et les cartes qui les reprennent.
 
 ## Revue founding-engineer (2026-11-22)
 
