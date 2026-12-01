@@ -43,15 +43,15 @@ async function signUpWatchingThePlate(page: Page, email: string) {
   await page.goto("/sign-up");
   await expect(page.getByRole("heading", { name: "Grab some clay." })).toBeVisible();
   await page.evaluate(() => {
-    const seen: (number | null)[] = [];
+    const seen: { frame: number | null; at: number }[] = [];
     (window as unknown as { plateFrames: typeof seen }).plateFrames = seen;
     const tick = () => {
       const shown = [...document.querySelectorAll<HTMLImageElement>(".rk-onboarding-stage img")]
         .filter((image) => !image.hidden)
         .at(-1);
-      const frame = /p(\d\d)-(?:800|1600)/.exec(shown?.currentSrc || shown?.src || "")?.[1];
-      const value = frame ? Number(frame) : null;
-      if (seen.at(-1) !== value) seen.push(value);
+      const match = /p(\d\d)-(?:800|1600)/.exec(shown?.currentSrc || shown?.src || "")?.[1];
+      const frame = match ? Number(match) : null;
+      if (seen.at(-1)?.frame !== frame) seen.push({ frame, at: performance.now() });
       requestAnimationFrame(tick);
     };
     tick();
@@ -62,12 +62,29 @@ async function signUpWatchingThePlate(page: Page, email: string) {
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
+type Seen = { frame: number | null; at: number }[];
+
+/** The frames shown, in order, a frame held across a page change counted once. */
 const plateFrames = (page: Page) =>
   page.evaluate(() =>
-    (window as unknown as { plateFrames: (number | null)[] }).plateFrames.filter(
-      (frame) => frame !== null,
-    ),
+    (window as unknown as { plateFrames: Seen }).plateFrames
+      .map(({ frame }) => frame)
+      .filter((frame): frame is number => frame !== null)
+      .filter((frame, index, frames) => frame !== frames[index - 1]),
   );
+
+/** The longest stretch with no plate on screen once the first frame showed, in ms. */
+const longestBlank = (page: Page) =>
+  page.evaluate(() => {
+    const seen = (window as unknown as { plateFrames: Seen }).plateFrames;
+    const first = seen.findIndex(({ frame }) => frame !== null);
+    let longest = 0;
+    for (let index = first + 1; index < seen.length - 1; index++) {
+      if (seen[index]!.frame === null)
+        longest = Math.max(longest, seen[index + 1]!.at - seen[index]!.at);
+    }
+    return longest;
+  });
 
 test("signing up plays the clay toward the model step, and a connected model opens its eyes", async ({
   page,
@@ -83,6 +100,8 @@ test("signing up plays the clay toward the model step, and a connected model ope
     await page.waitForTimeout(250);
   }
   await expect.poll(() => plateFrames(page)).toEqual([4, 5, 6, 7, 8, 9, 10, 11]);
+  // The account loads on the frame: the clay stays on screen between sign-up and the model step.
+  expect(await longestBlank(page)).toBeLessThan(100);
 
   await page.getByLabel("API key", { exact: true }).fill("fake-test-key");
   await page.getByRole("button", { name: "Continue", exact: true }).click();

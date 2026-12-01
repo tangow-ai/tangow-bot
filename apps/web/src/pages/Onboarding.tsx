@@ -18,7 +18,7 @@ import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
 import { IntegrationsStep } from "./onboarding-integrations";
 import type { FirstBotChoice } from "./onboarding-picker";
 import { FirstBotStep } from "./onboarding-picker";
-import { OnboardingScreen, PlateScene } from "./onboarding-screen";
+import { OnboardingScreen, PlateScene, RestingScene } from "./onboarding-screen";
 
 const CUSTOM_MODEL_OPTION = "__tangow_custom_model__";
 /** What the first bot was always called, before the person could choose. */
@@ -596,13 +596,13 @@ export function OnboardingPage() {
 
   if (step === "bot") return <FirstBotStep onCreate={createFirstBot} />;
 
+  // While the account loads, the frame keeps the clay where the last step left it, so the next step's frames play on.
   return (
-    <div className="min-h-full bg-background px-6 py-12">
-      <div className="mx-auto w-full max-w-[560px]">
-        <p className="text-muted-foreground">
-          <Trans>Loading…</Trans>
-        </p>
-      </div>
-    </div>
+    <OnboardingScreen
+      title={null}
+      scene={<RestingScene />}
+      actions={null}
+      onSubmit={(event) => event.preventDefault()}
+    />
   );
 }
