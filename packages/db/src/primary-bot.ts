@@ -1,3 +1,4 @@
+import type { PersonSpace } from "@tangow/core";
 import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
 import type { Prisma, PrismaClient } from "./client.js";
 
@@ -23,6 +24,25 @@ export async function personalSpaceId(db: Db, userId: string): Promise<string | 
     select: { spaceId: true },
   });
   return home?.spaceId ?? null;
+}
+
+/** The live spaces the person belongs to, their personal space marked. */
+export async function personSpaces(db: Db, userId: string): Promise<PersonSpace[]> {
+  const [homeId, memberships] = await Promise.all([
+    personalSpaceId(db, userId),
+    db.spaceMember.findMany({
+      where: { userId, space: { deletingAt: null } },
+      select: {
+        space: { select: { id: true, name: true, organization: { select: { name: true } } } },
+      },
+    }),
+  ]);
+  return memberships.map(({ space }) => ({
+    id: space.id,
+    name: space.name,
+    organizationName: space.organization.name,
+    personal: space.id === homeId,
+  }));
 }
 
 /** The bots that may be a person's primary: their own top-level, live bots in their personal space. */
@@ -58,6 +78,58 @@ export async function claimPrimaryBotIfUnset(
 export async function isPrimaryBot(db: Db, botId: string): Promise<boolean> {
   const owner = await db.user.findUnique({ where: { primaryBotId: botId }, select: { id: true } });
   return owner !== null;
+}
+
+/**
+ * Whether a run answers its person alone, and so may read what the primary bot's wakes found:
+ * their own message, reaction or skill, a follow-up of a message they typed in the app, a wake,
+ * or a routine they wrote. A run started from outside (a channel, a webhook, another agent) may
+ * answer someone else, and so may anything it starts.
+ */
+export async function readsWakes(
+  db: Db,
+  run: { trigger: string; sourceMessageId: string | null; routineId: string | null },
+): Promise<boolean> {
+  if (run.trigger === "user" || run.trigger === "reaction" || run.trigger === "skill") return true;
+  if (run.trigger === "follow_up" && run.sourceMessageId) {
+    const source = await db.sessionEntry.findUnique({
+      where: { id: run.sourceMessageId },
+      select: { type: true, payload: true },
+    });
+    return (
+      source?.type === "user.message" &&
+      (source.payload as { source?: unknown } | null)?.source === "app"
+    );
+  }
+  if (run.trigger === "routine" && run.routineId) {
+    const routine = await db.routine.findUnique({
+      where: { id: run.routineId },
+      select: { internal: true, untrustedPrompt: true },
+    });
+    return Boolean(routine && (routine.internal || !routine.untrustedPrompt));
+  }
+  return false;
+}
+
+/**
+ * A thread's history without what the bot's wakes wrote there (their messages, draft cards and
+ * results), nor a compacted summary that may retell them.
+ */
+export async function withoutWakes<T extends { type: string; runId?: string | null }>(
+  db: Db,
+  botId: string,
+  entries: T[],
+): Promise<T[]> {
+  if (!(await db.routine.findFirst({ where: { botId, internal: { not: null } } }))) return entries;
+  const runIds = [...new Set(entries.flatMap((entry) => (entry.runId ? [entry.runId] : [])))];
+  const wakes = await db.run.findMany({
+    where: { id: { in: runIds }, routine: { internal: { not: null } } },
+    select: { id: true },
+  });
+  const woken = new Set(wakes.map((wake) => wake.id));
+  return entries.filter(
+    (entry) => entry.type !== "compaction" && !(entry.runId && woken.has(entry.runId)),
+  );
 }
 
 /** Refuses to archive or delete a bot while it is its owner's primary bot. */

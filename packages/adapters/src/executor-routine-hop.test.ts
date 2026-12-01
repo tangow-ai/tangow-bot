@@ -151,6 +151,7 @@ function fixture(overrides: RunOverrides = {}, runId = "run-1") {
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
     routine: {
       create: routineCreate,
+      findFirst: async () => null,
       findUnique: vi.fn(async () => ({ inheritedHop: overrides.routineHop ?? null })),
     },
     task: {

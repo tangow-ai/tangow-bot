@@ -167,6 +167,7 @@ import {
   secretRedactor,
   skillsReferencedInPrompt,
   skillWriteRefusal,
+  spaceLabel,
   spawnBotToolArgs,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
@@ -208,12 +209,15 @@ import {
   openRoutineSessionInTransaction,
   Prisma,
   parseComputerMode,
+  personSpaces,
   RunHistoryWriteError,
+  readsWakes,
   runPersistence,
   SpaceLimitError,
   sessionEntryFromRow,
   sharedWithFilter,
   threadEventSeq,
+  withoutWakes,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { parse as parseShellCommand } from "shell-quote";
@@ -354,6 +358,7 @@ import {
   CATALOG_EXECUTE,
   catalogIndexText,
   EXACT_TOOL_SEARCH_TEXT,
+  isCatalogLookup,
 } from "./lazy-tool-catalog.js";
 import { encodeModelImage } from "./link-preview/image.js";
 import {
@@ -387,6 +392,7 @@ import { clipToolResultText, resolveCompletionMaxTokens } from "./pi-runtime-lim
 import {
   assembleWakePrompt,
   noteSkippedWake,
+  toolCallWrites,
   WAKE_DELEGATION_REFUSAL,
   WAKE_HIDDEN_TOOLS,
   WAKE_NO_DRAFT_REFUSAL,
@@ -1840,6 +1846,35 @@ export function createRunExecutor(deps: ExecutorDeps) {
           where: { id: run.botId },
           include: { computer: true },
         });
+        // The primary bot's role and wake_me_at are its owner's alone, never a teammate's run of it.
+        const primaryBotLoad = botLoad.then(
+          async (loaded) =>
+            run.userId === loaded.userId &&
+            (
+              await deps.prisma.user.findUnique({
+                where: { id: run.userId },
+                select: { primaryBotId: true },
+              })
+            )?.primaryBotId === loaded.id,
+        );
+        // Only a wake reaches its person's apps in every space: Tangow starts it in the bot's own
+        // thread, it writes nothing, and it speaks to its person alone. A conversation's thread
+        // also takes in group posts, webhooks and other agents, so it keeps the run space's apps.
+        const allSpacesLoad = Promise.all([primaryBotLoad, threadLoad]).then(
+          async ([primary, loadedThread]) =>
+            primary &&
+            loadedThread.botId === run.botId &&
+            run.trigger === "routine" &&
+            run.routineId !== null &&
+            isWakeKind(
+              (
+                await deps.prisma.routine.findUnique({
+                  where: { id: run.routineId },
+                  select: { internal: true },
+                })
+              )?.internal,
+            ),
+        );
         const historySessionOf = (loaded: { sessionId: string | null }) =>
           backgroundHelper ? run.sessionId : (loaded.sessionId ?? run.sessionId);
         const compacts = (owner: { botId: string | null; memberBotId: string | null }) =>
@@ -1894,6 +1929,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (run.routineId == null && archiveHistory) {
                 entries = await activeInteractiveHistory(deps.sessionLog, entries, run, sessionId);
               }
+              // A run that may answer someone else never reads what the primary bot's wakes found.
+              if (!(await readsWakes(deps.prisma, run))) {
+                entries = await withoutWakes(deps.prisma, run.botId, entries);
+              }
               historyMs = performance.now() - historyStartedAt;
               return entries;
             }),
@@ -1901,18 +1940,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? loadBotMessageContext(deps.prisma, run.sourceMessageId)
             : Promise.resolve(undefined),
           deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } }),
-          deps.prisma.connection.findMany({
-            where: { userId: run.userId, spaceId: run.spaceId },
-            select: {
-              id: true,
-              connectorId: true,
-              provider: true,
-              providerRef: true,
-              displayName: true,
-              status: true,
-            },
-            orderBy: { id: "asc" },
-          }),
+          allSpacesLoad.then((allSpaces) => loadRunConnections(deps.prisma, run, allSpaces)),
           findDefaultModelCredential(deps.prisma, run),
           deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
           botLoad.then((loaded) =>
@@ -1990,8 +2018,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
         detachShutdown = () => deps.shutdownSignal?.removeEventListener("abort", onShutdown);
         // The rows are the run's person's own accounts; a member gets only the apps declared.
         const runConnections = declaredOnly(storedConnections, bot, run.userId);
+        // Live sync stays with the run's own space: another space's rows come in connected only.
         const composioRows = runConnections.filter(
-          (connection) => connection.connectorId === "composio",
+          (connection) => connection.connectorId === "composio" && !connection.spaceLabel,
         );
         let liveSlugs: string[] = [];
         if (needsLivePluginSync(composioRows)) {
@@ -2008,6 +2037,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runConnections,
           connectedComposio.map((connection) => connection.provider),
         );
+        const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
         const context = {
           operationId: runId,
           traceId: runId,
@@ -2015,6 +2045,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           userId: run.userId,
           botId: bot.id,
           ...(run.userId === bot.userId ? {} : { memberId: run.userId }),
+          ...(allSpaces ? { allSpaces } : {}),
           runId,
           screenLeaseId: screenLeaseIdForRun(null, runId, fence),
           signal: runAbortController.signal,
@@ -2024,6 +2055,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             externalId: row.provider,
             displayName: row.displayName,
             providerRef: row.providerRef ?? undefined,
+            ...(row.spaceLabel ? { spaceId: row.spaceId, spaceLabel: row.spaceLabel } : {}),
           })),
           connectedProviders: connectedComposio.map((row) => row.provider),
         };
@@ -2077,15 +2109,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : null;
         // One of the primary bot's wakes: reads freely, may leave one draft, and writes nothing else.
         const wakeRun = run.trigger === "routine" && isWakeKind(routine?.internal);
-        // The primary bot's role and wake_me_at are its owner's alone, never a teammate's run of it.
-        const primaryBot =
-          run.userId === bot.userId &&
-          (
-            await deps.prisma.user.findUnique({
-              where: { id: run.userId },
-              select: { primaryBotId: true },
-            })
-          )?.primaryBotId === bot.id;
         const forceNotify = routine?.notify === true;
         // A routine's runs may save skills only while its prompt is the user's (skillWriteRefusal).
         const trustedRoutine = run.trigger === "routine" && routine?.untrustedPrompt === false;
@@ -3739,11 +3762,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ) {
             return { error: "This message contains a secret. Write it without the secret." };
           }
+          // Its name may read like a write, but a catalog's search or load only reads: only a rule
+          // of the person's asks first.
+          const catalogLookup = isCatalogLookup(connectorCall.route);
           const requiresNominalApprovalByDefault =
-            proposal || unattendedApprovalFor() || toolRequiresApproval(name, viaConnector);
+            proposal ||
+            (!catalogLookup &&
+              (unattendedApprovalFor() || toolRequiresApproval(name, viaConnector)));
           const requiresMandatoryApproval =
             proposal ||
-            unattendedApprovalFor() ||
+            (!catalogLookup && unattendedApprovalFor()) ||
             toolRequiresExplicitApproval(name) ||
             outbound.kind !== "none";
           const approvalRules = requiresMandatoryApproval ? [] : await loadApprovalRules();
@@ -3762,8 +3790,24 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   ),
                 )
               : false;
+          const route = connectorCall.route;
+          // One of the person's own apps reached by their primary bot, as opposed to Tangow's
+          // built-in destinations.
+          const personApp =
+            primaryBot && viaConnector && PERSON_APP_CONNECTORS.has(route?.connectorId ?? "");
+          const callWrites = (effect?: ToolEffect) =>
+            toolCallWrites({
+              name,
+              route,
+              localTool: localTools.get(name),
+              connectorTool: targetTool,
+              viaConnector,
+              personApp,
+              effect,
+            });
           const gateFor = (effect?: ToolEffect) => {
-            const mandatory = requiresMandatoryApproval || unattendedApprovalFor(effect);
+            const mandatory =
+              requiresMandatoryApproval || (!catalogLookup && unattendedApprovalFor(effect));
             const resolved = mandatory
               ? { decision: "ask" as const, source: "default" as const, matchingRules: [] }
               : resolveActionApprovalDetail({
@@ -3781,6 +3825,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     : requiresNominalApprovalByDefault,
                   autoReviewEnabled: autoReviewPref,
                   checkerConfigured,
+                  // The primary bot asks its person before each write to one of their apps, until
+                  // a rule of theirs, kept in the run's space where the app lives, says always.
+                  askWithoutRule: personApp && callWrites(effect),
                 });
             return { resolved, plan };
           };
@@ -3854,10 +3901,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (wakeRun && !approvedReplayConsumed) {
             const refusal = wakeToolRefusal({
               name,
-              viaConnector,
-              localTool: localTools.get(name),
-              // A connector tool marked as writing is never classified: take its word for it.
-              consequential: effect === "consequential" || targetTool?.readOnly === false,
+              writes: callWrites(effect),
               outbound,
               messageWritten: Boolean(wakeTexts.get(executionId)),
               draftAlreadyPrepared:
@@ -4176,7 +4220,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   connections: connectedPlugins,
                   catalog: (connectorId) =>
                     deps.connectors?.managed(connectorId)?.catalog(context, messageApp),
-                  toolAppName: exposedConnectorTools.find((tool) => tool.name === name)?.appName,
+                  toolAppName: targetTool?.appName,
+                  ...(targetTool?.route?.connectorId === "mcp"
+                    ? { serverAppName: targetTool.appName }
+                    : {}),
                 })
               : undefined;
             const owner = draft
@@ -4883,6 +4930,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "wake_me_at") {
             if (!primaryBot) return finish({ error: "Only the primary bot can schedule checks." });
+            // The reason becomes a wake's prompt, and a wake reads the person's apps everywhere:
+            // only the person, in a message to the bot in its own thread, or a wake sets one.
+            if (!allSpaces && !(run.trigger === "user" && thread.botId === bot.id)) {
+              return finish({
+                error:
+                  "Only the user can have you check back, in a message they send you in your own thread. Mention it in your reply instead.",
+              });
+            }
             // Always in the primary bot's own thread: a check never posts in a group.
             const own = await deps.prisma.thread.findUnique({
               where: { botId: bot.id },
@@ -5863,7 +5918,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
 
         const pluginLine =
           connectedPlugins.length > 0
-            ? `Connected plugins: ${connectedPlugins.map((row) => `${row.displayName} (${row.connectorId}:${row.provider})`).join(", ")}.`
+            ? `Connected plugins: ${connectedPlugins.map((row) => `${row.displayName}${row.spaceLabel ? ` in ${row.spaceLabel}` : ""} (${row.connectorId}:${row.provider})`).join(", ")}.`
             : "No plugins are connected yet.";
         const taughtSkillIndex = savedSkills.slice(0, 20);
         const taughtSkillsLine =
@@ -6586,6 +6641,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       leaseOwner: workerId,
                       leaseFence: fence,
                       seenIds,
+                      trustedOnly: allSpaces,
                     });
                     if (steering.some((item) => item.untrusted)) steeredByOthers = true;
                     return Promise.all(
@@ -9269,6 +9325,57 @@ async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Pr
     release();
     if (modelCredentialLocks.get(key) === current) modelCredentialLocks.delete(key);
   }
+}
+
+/** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */
+const PERSON_APP_CONNECTORS = new Set(["composio", "mcp"]);
+
+/**
+ * The run's person's accounts in the run's space. A primary bot's wake adds their Composio accounts
+ * in every other live space they belong to, each labeled with its space, but only those connected
+ * to a real account: one without would fall back to the run space's account when called.
+ */
+export async function loadRunConnections(
+  prisma: PrismaClient,
+  run: { userId: string; spaceId: string },
+  allSpaces: boolean,
+) {
+  const others = allSpaces
+    ? (await personSpaces(prisma, run.userId)).filter((space) => space.id !== run.spaceId)
+    : [];
+  const rows = await prisma.connection.findMany({
+    where: others.length
+      ? {
+          userId: run.userId,
+          OR: [
+            { spaceId: run.spaceId },
+            {
+              spaceId: { in: others.map((space) => space.id) },
+              connectorId: "composio",
+              status: "connected",
+              providerRef: { not: null },
+            },
+          ],
+        }
+      : { userId: run.userId, spaceId: run.spaceId },
+    select: {
+      id: true,
+      spaceId: true,
+      connectorId: true,
+      provider: true,
+      providerRef: true,
+      displayName: true,
+      status: true,
+    },
+    orderBy: { id: "asc" },
+  });
+  const labels = new Map(others.map((space) => [space.id, spaceLabel(space)]));
+  return rows.flatMap((row): Array<(typeof rows)[number] & { spaceLabel?: string }> => {
+    const label = labels.get(row.spaceId);
+    if (!label) return [row];
+    const ref = row.providerRef?.trim().toLowerCase();
+    return ref && ref !== row.provider.trim().toLowerCase() ? [{ ...row, spaceLabel: label }] : [];
+  });
 }
 
 /** The owner keeps every app; anyone else running the bot gets only the apps its owner declared. */

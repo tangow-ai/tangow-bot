@@ -6,8 +6,9 @@ import type {
   ConnectorTool,
 } from "@tangow/adapter-kit";
 import { isLocalMcpHost } from "@tangow/contracts";
+import { mcpSpaceSuffix, spaceLabel } from "@tangow/core";
 import type { McpServer, PrismaClient } from "@tangow/db";
-import { botConnectors } from "@tangow/db";
+import { botConnectors, personSpaces } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { connectorError, connectorResult } from "./connector-errors.js";
 import { sanitizeConnectorError } from "./connector-safety.js";
@@ -27,6 +28,14 @@ import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import type { EncryptedSecretStore } from "./secrets.js";
 
 type SessionEntry = { session: McpSession; revision: number; material: OAuthMaterial };
+type Assignment = {
+  serverId: string;
+  server: McpServer;
+  allowAllTools: boolean;
+  allowedTools: unknown;
+  /** Set for a primary bot's wake, whose tool names always carry their server's space. */
+  space?: { suffix: string; label?: string };
+};
 type PendingSession = { revision: number; promise: Promise<McpSession> };
 
 /** Runtime MCP connector. Authorization is re-checked against the bot assignment on every call. */
@@ -111,7 +120,13 @@ export class McpConnector implements ConnectorProvider {
    * the servers its owner still declares and still gives the bot, enabled, each with the tools the
    * owner allows there now.
    */
-  private async assignments(context: AdapterContext & { botId: string }, serverId?: string) {
+  private async assignments(
+    context: AdapterContext & { botId: string },
+    serverId?: string,
+  ): Promise<Assignment[]> {
+    if (context.allSpaces && !context.memberId) {
+      return this.primaryAssignments(context.userId, serverId);
+    }
     const where = {
       botId: context.botId,
       spaceId: context.spaceId,
@@ -157,6 +172,34 @@ export class McpConnector implements ConnectorProvider {
     });
   }
 
+  /**
+   * A primary bot's wake reaches every enabled server of its owner's, in every live space they belong
+   * to, with no assignment. Read on each call, so leaving a space ends its servers' next call.
+   */
+  private async primaryAssignments(userId: string, serverId?: string): Promise<Assignment[]> {
+    const spaces = await personSpaces(this.prisma, userId);
+    const servers = await this.prisma.mcpServer.findMany({
+      where: {
+        userId,
+        enabled: true,
+        spaceId: { in: spaces.map((space) => space.id) },
+        ...(serverId ? { id: serverId } : {}),
+      },
+      orderBy: { id: "asc" },
+    });
+    const byId = new Map(spaces.map((space) => [space.id, space]));
+    return servers.map((server) => {
+      const space = byId.get(server.spaceId)!;
+      return {
+        serverId: server.id,
+        server,
+        allowAllTools: true,
+        allowedTools: [],
+        space: { suffix: mcpSpaceSuffix(space), label: spaceLabel(space) },
+      };
+    });
+  }
+
   private async authorizedTools(context: AdapterContext): Promise<ConnectorTool[]> {
     if (!context.botId) return [];
     const assignments = await this.assignments({ ...context, botId: context.botId });
@@ -166,6 +209,8 @@ export class McpConnector implements ConnectorProvider {
           const session = await this.sessionFor(assignment.server, context);
           const listed = await session.listTools({ signal: context.signal });
           reportAllowlistDrift(assignment, listed.tools, context);
+          const { server, space } = assignment;
+          const group = space ? `${server.slug}--${space.suffix}` : server.slug;
           return listed.tools
             .filter(
               (tool) =>
@@ -173,17 +218,17 @@ export class McpConnector implements ConnectorProvider {
                 (assignment.allowedTools as unknown[]).includes(tool.name),
             )
             .map((tool) => ({
-              name: `mcp__${assignment.server.slug}__${tool.name}`,
+              name: `mcp__${group}__${tool.name}`,
               description: tool.description ?? tool.name,
               inputSchema: tool.inputSchema as Record<string, unknown>,
               readOnly: tool.annotations?.readOnlyHint,
-              appName: assignment.server.name,
+              appName: space?.label ? `${server.name} (${space.label})` : server.name,
               route: {
                 connectorId: "mcp",
                 resourceId: assignment.serverId,
-                resourceRevision: assignment.server.revision,
+                resourceRevision: server.revision,
                 toolName: tool.name,
-                catalogGroup: assignment.server.slug,
+                catalogGroup: group,
               },
             }));
         } catch (error) {
@@ -288,7 +333,7 @@ export class McpConnector implements ConnectorProvider {
   private sessionKey(server: McpServer, context: AdapterContext): string {
     // Identity headers are applied once, at connect time, so a session is only
     // valid for the identity it connected as. The key has to carry that identity.
-    return `${server.id} ${context.spaceId} ${context.userId}`;
+    return `${server.id} ${server.spaceId} ${context.userId}`;
   }
 
   private async evict(sessionKey: string): Promise<void> {
@@ -298,7 +343,10 @@ export class McpConnector implements ConnectorProvider {
     await entry.session.close();
   }
 
-  private async sessionFor(server: McpServer, context: AdapterContext): Promise<McpSession> {
+  private async sessionFor(server: McpServer, runContext: AdapterContext): Promise<McpSession> {
+    // A server is reached as its own space's, whichever space the run is in: its secret, OAuth
+    // and session all belong there.
+    const context = { ...runContext, spaceId: server.spaceId };
     const sessionKey = this.sessionKey(server, context);
     const existing = this.sessions.get(sessionKey);
     if (existing && existing.revision === server.revision) return existing.session;
