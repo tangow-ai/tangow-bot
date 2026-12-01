@@ -215,7 +215,7 @@ Ce qui change :
   - le run est dans le fil du bot lui-même ;
   - il tourne sous l'id de la personne.
 
-  Une conversation avec le bot principal, même dans son propre fil, garde les apps de l'espace du run, comme avant le lot 4.
+  Une conversation avec le bot principal, même dans son propre fil, garde les apps de l'espace du run, comme avant le lot 4. Le lot 6 l'étend aux conversations de la personne.
 - **Ce qui atteint un réveil.** Tangow écrit sa consigne.
   - Il ouvre sa propre session de routine, sans l'historique du fil.
   - Il n'a ni assistants, ni `message_bot`, ni `ask_user` (`WAKE_HIDDEN_TOOLS`).
@@ -289,10 +289,28 @@ Chaque lot est livrable seul.
    - Les autres bots gardent leur règle, bot principal compris quand il est dans leur espace ; un bot d'un autre espace lui répond dans un échange qu'il a ouvert.
    - `message_bot` refusé pendant un réveil.
 
+6. **Les apps de tous les espaces en conversation** (voir « Lot 6 » ci-dessous).
+
 Reportés :
-- les apps des autres espaces dans les conversations du bot principal ;
 - le relais des routines ;
 - l'interrupteur de la proactivité.
+
+## Lot 6 (2026-12-01) : les apps de tous les espaces en conversation
+
+La décision 10 réserve le fil du bot principal à sa personne et aux autres bots Tangow. La raison qui limitait l'accès aux réveils (décision 2) tombe pour l'essentiel : une conversation de la personne avec son bot principal reçoit les apps de tous ses espaces, avec les noms, le routage et les comptes des réveils.
+
+- **Quels runs.** Le bot principal actuel de la personne, dans son propre fil, sous son id, et un run qui répond à elle seule : `readsWakes` (son message, sa réaction ou sa compétence, la relance d'un message tapé dans l'app, un réveil, une routine qu'elle a écrite). Une seule règle, déjà en place, au lieu d'une seconde liste.
+  - **Exclus :** un message d'un autre bot (`bot_message`, dont `message_bot` et les réponses des échanges ouverts), un webhook, un assistant en arrière-plan, et `messaging`, y compris le DM de la personne, que `readsWakes` exclut déjà. Ils gardent les apps de l'espace du run.
+  - Un message d'un autre bot qui arrive pendant une conversation s'y attache comme aujourd'hui : exposition indirecte acceptée, l'écriture reste derrière la carte. Seul un réveil garde `trustedOnly`.
+- **Rien d'autre ne change pour un réveil.** Le refus des écritures, `wake_me_at` et `trustedOnly` se règlent sur le réveil lui-même, plus sur l'accès aux espaces.
+- **Écritures.** La porte du lot 4 s'applique telle quelle : lecture libre ; mail ou Slack par la carte de brouillon ; toute autre écriture, ou une classification absente, par une carte d'approbation, sauf règle de la personne.
+- **Une règle vit dans l'espace de l'app qu'elle couvre**, sous le nom sans suffixe (`mcp__<slug>__<outil>`, ou le nom Composio).
+  - L'espace d'un appel : celui du serveur MCP appelé, ou celui du compte Composio choisi ; à défaut, l'espace du run. Chaque connecteur le donne depuis ses propres données (le serveur à la découverte, le compte choisi par `toolkitAccounts`), sans recopier sa logique dans l'exécuteur ni couper le nom.
+  - La porte lit les règles de la personne dans cet espace, et les compare au nom sans suffixe. Les règles existantes de l'espace personnel continuent donc de viser les outils `--personal`, et une règle posée dans Acme en parlant à un bot d'Acme vaut aussi pour le bot principal.
+  - « Toujours » enregistre la règle dans cet espace, sous ce nom. L'effet garde les deux (`ExternalEffect.ruleSpaceId` et `ruleToolName`, nullables) : le nom affiché porte le suffixe, et un slug peut contenir `--`, donc on ne le retrouve pas en coupant le nom.
+  - Une règle de l'espace personnel ne couvre donc jamais le compte Acme de la même app, ni l'inverse.
+- **Appartenance.** Les espaces de la personne sont relus à chaque run pour Composio et à chaque appel pour MCP (`personSpaces`, déjà en place) : quitter un espace retire ses apps au run suivant.
+- **Tests.** Unitaires sur le choix des runs et sur l'espace et le nom de la règle d'un appel ; PGlite à côté de `primary-apps.test.ts` : une conversation lit une app d'Acme, écrit après une carte, et « Toujours » pose la règle dans Acme ; un `bot_message` ne voit que l'espace du run.
 
 ## Décisions du mainteneur (2026-11-22)
 
@@ -352,6 +370,17 @@ Reportés :
 | L'appartenance à un espace Composio n'est revérifiée qu'à chaque run, pas à chaque appel | Reporté : course en cours de run, improbable |
 | Un run en cours de l'ancien bot principal garde son accès après un changement de bot principal | Reporté pour la même raison |
 | Deux espaces au même nom normalisé dont les ids finissent par les mêmes 4 caractères donneraient le même suffixe | Reporté : probabilité négligeable, et sans règle en jeu |
+
+## Revue founding-engineer (2026-12-01) : lot 6
+
+| Recommandation | Décision |
+| --- | --- |
+| Garder les règles dans l'espace de l'app sous le nom sans suffixe : une règle de l'espace du run sur le nom Composio, ou une règle `connector` ou `category`, couvrirait le compte d'un autre espace sans carte | Acceptée |
+| Garder les deux colonnes nullables sur `ExternalEffect` ; pas de vérification d'appartenance à l'écriture de la règle | Acceptée |
+| L'espace et le nom sans suffixe donnés par chaque connecteur, pas recopiés dans l'exécuteur | Acceptée, plan précisé |
+| Une seule requête des règles sur les espaces de la personne, filtrée en mémoire | Acceptée |
+| `readsWakes` comme critère ; `bot_message` exclu | Acceptée. Les routines écrites par la personne lisent aussi tous ses espaces, et leurs écritures attendent une carte : voulu |
+| `wake_me_at` et `trustedOnly` sur le réveil lui-même | Acceptée |
 
 ## Revue founding-engineer (2026-11-22)
 

@@ -13,6 +13,7 @@ import {
   CompositeConnector,
   collectLogIds,
   collectPages,
+  composioAccountSpaceId,
   composioEntityId,
   filterCatalog,
   isComposioEnabled,
@@ -359,10 +360,17 @@ describe("native Composio tools", () => {
     expect(tool!.inputSchema).toMatchObject({
       properties: { composio_account: { enum: ["Work", "Work (Acme · General)"] } },
     });
-    for (const [account, userId, connectedAccountId] of [
-      ["Work (Acme · General)", "acme__user-1", "ca-acme"],
-      ["Work", "workspace__user-1", "ca-home"],
+    for (const [account, userId, connectedAccountId, spaceId] of [
+      ["Work (Acme · General)", "acme__user-1", "ca-acme", "acme"],
+      ["Work", "workspace__user-1", "ca-home", undefined],
     ]) {
+      // An approval rule on the call lives in the account's space.
+      expect(
+        composioAccountSpaceId(
+          { route: tool!.route, args: { composio_account: account } },
+          context,
+        ),
+      ).toBe(spaceId);
       await executeEvents(
         connector,
         tool!,

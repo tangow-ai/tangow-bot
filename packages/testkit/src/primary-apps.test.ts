@@ -177,49 +177,64 @@ it("leaves a group post that arrives mid-wake for a run of its own, which keeps 
 });
 
 it.each([
-  ["the person's own message", "user"],
   ["a group post relayed into its thread", "messaging"],
+  ["another bot's message", "bot_message"],
   ["a webhook it follows up on", "webhook"],
-] as const)("keeps a conversation to the run space's apps: %s", async (_, origin) => {
-  const { run } = await primaryWithTeamApp(
-    reply((request) => expect(offered(request).join(" ")).not.toContain("acme_general_a1b2")),
-  );
-  const message = {
-    spaceId: run.spaceId,
-    threadId: run.thread.id,
-    botId: run.bot.id,
-    userId: run.userId,
-    blocks: [{ kind: "text" as const, text: "Check the launch room." }],
-    prompt: "Check the launch room.",
-  };
-  const runId =
-    origin === "webhook"
-      ? await webhookFollowUp(run, message.prompt)
-      : (await run.events.sendUserMessage({ ...message, trigger: origin })).runId!;
-  await run.continueRun(runId);
-  run.model.assertComplete();
-});
+] as const)(
+  "keeps a run its person did not start to the run space's apps: %s",
+  async (_, origin) => {
+    const { run } = await primaryWithTeamApp(
+      reply((request) => expect(offered(request).join(" ")).not.toContain("acme_general_a1b2")),
+    );
+    const message = {
+      spaceId: run.spaceId,
+      threadId: run.thread.id,
+      botId: run.bot.id,
+      userId: run.userId,
+      blocks: [{ kind: "text" as const, text: "Check the launch room." }],
+      prompt: "Check the launch room.",
+    };
+    const runId =
+      origin === "webhook"
+        ? await webhookFollowUp(run, message.prompt)
+        : (await run.events.sendUserMessage({ ...message, trigger: origin })).runId!;
+    await run.continueRun(runId);
+    run.model.assertComplete();
+  },
+);
 
-it("asks before a write to its person's app until told always, and keeps that rule in the run space", async () => {
-  const FIND = "mcp__acme__acme_find_room";
-  const STATUS = "mcp__acme__acme_get_status";
+it("reads a team space's app in a conversation, and asks before each write there until told always in that space", async () => {
+  // The personal space's Acme, under the same suffixed naming.
+  const STATUS = "mcp__acme__personal__acme_get_status";
   const { acme, run } = await primaryWithTeamApp([
-    tool(FIND, { query: "launch" }, (request) =>
-      expect(offered(request)).not.toContain(`mcp__tangow__${TEAM_FIND}`),
+    tool(TEAM_FIND, { query: "launch" }, (request) =>
+      expect(offered(request)).toEqual(
+        expect.arrayContaining([`mcp__tangow__${TEAM_FIND}`, `mcp__tangow__${STATUS}`]),
+      ),
     ),
+    // A rule of the personal space covers its own Acme, never the team's.
     tool(STATUS, { room: "R0" }, (request) => said(request, "#launch")),
+    tool(TEAM_STATUS, { room: "R1" }, (request) => said(request, "Delivered.")),
     // The card it asks with is a plain approval: no message to draft.
     prepares(),
     ...reply(() => {}),
-    tool(STATUS, { room: "R1" }),
+    tool(TEAM_STATUS, { room: "R2" }),
     ...reply((request) => said(request, "Delivered.")),
   ]);
-  await acme.install(run.prisma, { spaceId: run.spaceId, userId: run.userId }, []);
+  const { prisma, userId } = run;
+  await acme.install(prisma, { spaceId: run.spaceId, userId }, []);
+  const personalRule = {
+    spaceId: run.spaceId,
+    effect: "always_allow",
+    matchKind: "tool",
+    matchValue: "mcp__acme__acme_get_status",
+  };
+  await prisma.actionApprovalRule.create({ data: { ...personalRule, createdByUserId: userId } });
 
   const first = await run.send("Check the launch room.");
   await run.continueRun(first);
-  expect(acme.delivered).toEqual([]);
-  const card = await latestCard(run.prisma, first);
+  expect(acme.delivered.map(({ args }) => args.room)).toEqual(["R0"]);
+  const card = await latestCard(prisma, first);
   expect(card.block).toMatchObject({ approvalEffectId: expect.any(String) });
   expect(
     await run.events.answerRunInput({
@@ -227,37 +242,30 @@ it("asks before a write to its person's app until told always, and keeps that ru
       threadId: run.thread.id,
       runId: first,
       messageId: card.id,
-      answeredByUserId: run.userId,
+      answeredByUserId: userId,
       answer: "always",
     }),
   ).toBe(true);
   await run.continueRun(first);
   expect(
-    await run.prisma.actionApprovalRule.findMany({
+    await prisma.actionApprovalRule.findMany({
       select: { spaceId: true, effect: true, matchKind: true, matchValue: true },
+      orderBy: { createdAt: "asc" },
     }),
-  ).toEqual([
-    {
-      spaceId: run.spaceId,
-      effect: "always_allow",
-      matchKind: "tool",
-      matchValue: STATUS,
-    },
-  ]);
+  ).toEqual([personalRule, { ...personalRule, spaceId: "space-a1b2" }]);
 
   const second = await run.send("And the other room.");
   await run.continueRun(second);
   run.model.assertComplete();
-  expect(acme.delivered.map(({ args }) => args.room)).toEqual(["R0", "R1"]);
+  expect(acme.delivered.map(({ args }) => args.room)).toEqual(["R0", "R1", "R2"]);
 });
 
 it("asks before an app call of its person's that nothing says only reads", async () => {
   const { acme, run } = await primaryWithTeamApp([
-    tool("mcp__acme__acme_list_rooms", {}),
+    tool("mcp__acme__acme_general_a1b2__acme_list_rooms", {}),
     // The card it asks with is a plain approval: no message to draft.
     prepares(),
   ]);
-  await acme.install(run.prisma, { spaceId: run.spaceId, userId: run.userId }, []);
   const first = await run.send("Which rooms are there?");
   await run.continueRun(first);
   run.model.assertComplete();

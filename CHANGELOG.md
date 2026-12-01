@@ -10,12 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Added
 
-- **Your primary bot's check-ins read your apps in every space.** When it checks in, it can read the apps and custom apps you connected in any of your spaces, not only your personal one, and names an app from another space with that space, such as Notion (Acme · General). Check-ins still only read, and conversations with it keep the apps of the space you are in.
+- **Your primary bot's check-ins read your apps in every space.** When it checks in, it can read the apps and custom apps you connected in any of your spaces, not only your personal one, and names an app from another space with that space, such as Notion (Acme · General). Check-ins still only read.
 - **Your primary bot hands work to any bot you can use.** It can message your bots in every space you belong to, and the bots shared with you there, and each one works in its own space with its usual apps and rules, a shared bot in your own chat with it. Their answers come back to your primary bot's thread on web, desktop and iPhone.
 
 #### Changed
 
 - Your primary bot asks you before each change it makes in one of your apps, until you choose Always allow.
+- When you talk to your primary bot, it now reads the apps you connected in every space, not only the space you are in, and asks before changing anything there until you choose Always allow, which then applies in that app's own space.
 - Your primary bot now talks only to you and your other Tangow bots: it no longer joins group chats, agent connections, webhooks or team chat, and its routines offer only schedules, on web, desktop and iPhone.
 
 ### 2026-11-30

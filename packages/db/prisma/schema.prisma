@@ -819,6 +819,10 @@ model ExternalEffect {
   reviewModel    String?
   // When the user allowed or denied the card: a proposal the user saw counts from it.
   answeredAt     DateTime?
+  // Where "Always" sets its rule, when not the run's space under `kind`: the app's own space and
+  // its plain tool name, for a primary bot's call to an app whose name carries its space.
+  ruleSpaceId    String?
+  ruleToolName   String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

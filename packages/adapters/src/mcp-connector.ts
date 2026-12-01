@@ -33,7 +33,7 @@ type Assignment = {
   server: McpServer;
   allowAllTools: boolean;
   allowedTools: unknown;
-  /** Set for a primary bot's wake, whose tool names always carry their server's space. */
+  /** Set when a primary bot reaches every space: its tool names always carry their server's space. */
   space?: { suffix: string; label?: string };
 };
 type PendingSession = { revision: number; promise: Promise<McpSession> };
@@ -173,7 +173,7 @@ export class McpConnector implements ConnectorProvider {
   }
 
   /**
-   * A primary bot's wake reaches every enabled server of its owner's, in every live space they belong
+   * The primary bot answering its owner reaches every enabled server of theirs, in every live space they belong
    * to, with no assignment. Read on each call, so leaving a space ends its servers' next call.
    */
   private async primaryAssignments(userId: string, serverId?: string): Promise<Assignment[]> {
@@ -223,6 +223,14 @@ export class McpConnector implements ConnectorProvider {
               inputSchema: tool.inputSchema as Record<string, unknown>,
               readOnly: tool.annotations?.readOnlyHint,
               appName: space?.label ? `${server.name} (${space.label})` : server.name,
+              ...(space
+                ? {
+                    approvalScope: {
+                      spaceId: server.spaceId,
+                      toolName: `mcp__${server.slug}__${tool.name}`,
+                    },
+                  }
+                : {}),
               route: {
                 connectorId: "mcp",
                 resourceId: assignment.serverId,

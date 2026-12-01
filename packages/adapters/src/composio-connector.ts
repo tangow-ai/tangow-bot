@@ -372,12 +372,8 @@ export class ComposioConnector implements ComposioProvider {
       }
       const { resourceId, toolName } = call.route;
       const { composio_account: account, ...args } = call.args ?? {};
-      const accounts = toolkitAccounts(resourceId, context);
-      const selected =
-        account === undefined && accounts.length < 2
-          ? accounts[0]
-          : accounts.find((item) => item.label === account);
-      if ((account !== undefined || accounts.length >= 2) && !selected) {
+      const { selected, choice } = selectAccount(resourceId, account, context);
+      if (choice && !selected) {
         throw new ConnectorError(
           "invalid_arguments",
           "Select a valid account for this Composio toolkit",
@@ -698,6 +694,25 @@ function isManagedConnectorProvider(
 
 function schemaProperties(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
+}
+
+function selectAccount(toolkit: string, account: unknown, context: AdapterContext) {
+  const accounts = toolkitAccounts(toolkit, context);
+  const choice = account !== undefined || accounts.length >= 2;
+  return {
+    choice,
+    selected: choice ? accounts.find((item) => item.label === account) : accounts[0],
+  };
+}
+
+/** The space of the account a call picks, when it is another space's than the run's. */
+export function composioAccountSpaceId(
+  call: Pick<ConnectorCall, "args" | "route">,
+  context: AdapterContext,
+): string | undefined {
+  if (call.route?.connectorId !== "composio" || !call.route.resourceId) return undefined;
+  return selectAccount(call.route.resourceId, call.args?.composio_account, context).selected
+    ?.spaceId;
 }
 
 /**
