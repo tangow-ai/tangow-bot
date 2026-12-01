@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mcpSpaceSuffix } from "./mcp.js";
+import { deriveMcpSlug, mcpSpaceSuffix } from "./mcp.js";
 
 describe("mcpSpaceSuffix", () => {
   it("names a space by itself alone, with no run of dashes", () => {
@@ -21,4 +21,12 @@ describe("mcpSpaceSuffix", () => {
       "acme-general-06",
     ]);
   });
+});
+
+it("derives a server's slug with no double dash, which only a primary bot's names use", () => {
+  expect(["Linear - Work", "notion--personal", "Ops -"].map(deriveMcpSlug)).toEqual([
+    "linear-work",
+    "notion-personal",
+    "ops",
+  ]);
 });

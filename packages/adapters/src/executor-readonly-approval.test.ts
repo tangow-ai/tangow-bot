@@ -91,6 +91,8 @@ function fixture({
     required: ["id"],
   } as Record<string, unknown>,
   routeToolName = undefined as string | undefined,
+  /** The tool is a catalog's own control, reached on no resource. */
+  catalogControl = false,
   secrets = [] as string[],
   connectorFailure = undefined as Extract<ConnectorEvent, { type: "error" }> | undefined,
   prepare = proposeDraft,
@@ -106,7 +108,7 @@ function fixture({
     inputSchema,
     route: {
       connectorId: "demo",
-      resourceId: "resource-1",
+      ...(catalogControl ? {} : { resourceId: "resource-1" }),
       toolName: routeToolName ?? name,
     },
   };
@@ -527,6 +529,19 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(runAutoReviewJudge).not.toHaveBeenCalled();
     },
   );
+
+  it("loads a catalog's tool without approval or automatic review, whatever its name says", async () => {
+    const f = fixture({
+      name: "demo_load_tool",
+      routeToolName: "__catalog_load",
+      catalogControl: true,
+      autoReview: true,
+    });
+    await f.run();
+    expect(f.execute).toHaveBeenCalledOnce();
+    expect(f.pauseRunForInput).not.toHaveBeenCalled();
+    expect(runAutoReviewJudge).not.toHaveBeenCalled();
+  });
 
   describe.each([false, true])("catalog = %s", (catalog) => {
     it.each(["tool", "connector"] as const)(

@@ -338,6 +338,17 @@ describe("contracts", () => {
     ).toBe(false);
   });
 
+  it("keeps an MCP slug clear of the double dash a primary bot names a server's space with", () => {
+    const server = (slug: string) =>
+      McpServerConfigInput.safeParse({
+        slug,
+        name: "Notion",
+        transport: "streamable_http",
+        endpoint: "https://mcp.example.test",
+      }).success;
+    expect([server("notion-personal"), server("notion--personal")]).toEqual([true, false]);
+  });
+
   it("allows localhost HTTP MCP endpoints and rejects other non-HTTPS URLs before storage", () => {
     const base = {
       slug: "demo",

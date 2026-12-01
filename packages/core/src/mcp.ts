@@ -9,8 +9,9 @@ function slugWords(name: string): string {
     .slice(0, 64);
 }
 
+/** A server's slug: never `--`, which sets a primary bot's server apart from its space. */
 export function deriveMcpSlug(name: string): string {
-  return slugWords(name) || `mcp-${Date.now()}`;
+  return slugWords(name).replace(/-{2,}/g, "-").replace(/-+$/, "") || `mcp-${Date.now()}`;
 }
 
 /** A space the person belongs to, as their primary bot names it. */

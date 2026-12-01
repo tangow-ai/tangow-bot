@@ -1,6 +1,8 @@
 import type { PersonSpace } from "@tangow/core";
 import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
-import type { Prisma, PrismaClient } from "./client.js";
+import type { PrismaClient } from "./client.js";
+import { Prisma } from "./client.js";
+import { conversationRunFilter } from "./events.js";
 
 /** Chief's spawn key: the primary bot Tangow creates, and the one an earlier onboarding left. */
 export const PRIMARY_BOT_SPAWN_KEY = "onboarding:first";
@@ -176,4 +178,34 @@ export async function syncWakeRoutines(db: Db, userId: string): Promise<void> {
       data: { timezone, nextRunAt: nextCronDate(routine.crons[0]!, now, timezone) },
     });
   }
+}
+
+/**
+ * The helpers whose reports or questions a turn of the bot in the thread read as new: those after
+ * the history its person's earlier turns there read, up to the history it read itself, when told.
+ */
+export async function helpersReadBy(
+  prisma: PrismaClient,
+  run: { id: string; threadId: string; botId: string; userId: string; createdAt: Date },
+  readThrough: number | null,
+): Promise<string[]> {
+  const { _max: before } = await prisma.run.aggregate({
+    where: {
+      threadId: run.threadId,
+      botId: run.botId,
+      userId: run.userId,
+      ...conversationRunFilter,
+      id: { not: run.id },
+      createdAt: { lte: run.createdAt },
+    },
+    _max: { historyThroughSeq: true },
+  });
+  const rows = await prisma.$queryRaw<Array<{ helperId: string }>>`
+    SELECT DISTINCT e.payload ->> 'helperId' AS "helperId" FROM session_entries e
+    JOIN sessions s ON s.id = e."sessionId"
+    WHERE e."botId" = ${run.botId} AND e.type IN ('helper.report', 'helper.question')
+      AND s."threadId" = ${run.threadId} AND s.kind = 'thread'
+      AND e.seq >= ${before.historyThroughSeq ?? 0}
+      ${readThrough === null ? Prisma.empty : Prisma.sql`AND e.seq < ${readThrough}`}`;
+  return rows.map((row) => row.helperId);
 }

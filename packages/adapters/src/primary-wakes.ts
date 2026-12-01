@@ -12,7 +12,7 @@ import {
 import type { Prisma, PrismaClient } from "@tangow/db";
 import { blocksOf, createThreadMessageInTransaction, personSpaces } from "@tangow/db";
 import { localIso } from "./current-time.js";
-import { CATALOG_EXECUTE, isLazyCatalogControlRoute } from "./lazy-tool-catalog.js";
+import { isCatalogLookup } from "./lazy-tool-catalog.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
 import { createScheduleFromTool } from "./schedule-tools.js";
 import type { ToolEffect } from "./tool-approval-classification.js";
@@ -259,9 +259,7 @@ export function toolCallWrites(input: {
   personApp: boolean;
   effect: ToolEffect | undefined;
 }): boolean {
-  if (isLazyCatalogControlRoute(input.route) && input.route?.toolName !== CATALOG_EXECUTE) {
-    return false;
-  }
+  if (isCatalogLookup(input.route)) return false;
   const readOnly = input.connectorTool?.readOnly;
   return unattendedToolWrites(
     input.name,

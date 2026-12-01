@@ -201,6 +201,7 @@ import {
   findModelCategories,
   findModelCredential,
   groupMembershipFilter,
+  helpersReadBy,
   historyGeneration,
   InvalidSpaceNameError,
   isTooManyDatabaseConnections,
@@ -356,6 +357,7 @@ import {
   CATALOG_EXECUTE,
   catalogIndexText,
   EXACT_TOOL_SEARCH_TEXT,
+  isCatalogLookup,
 } from "./lazy-tool-catalog.js";
 import { encodeModelImage } from "./link-preview/image.js";
 import {
@@ -3740,11 +3742,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ) {
             return { error: "This message contains a secret. Write it without the secret." };
           }
+          // Its name may read like a write, but a catalog's search or load only reads: only a rule
+          // of the person's asks first.
+          const catalogLookup = isCatalogLookup(connectorCall.route);
           const requiresNominalApprovalByDefault =
-            proposal || unattendedApprovalFor() || toolRequiresApproval(name, viaConnector);
+            proposal ||
+            (!catalogLookup &&
+              (unattendedApprovalFor() || toolRequiresApproval(name, viaConnector)));
           const requiresMandatoryApproval =
             proposal ||
-            unattendedApprovalFor() ||
+            (!catalogLookup && unattendedApprovalFor()) ||
             toolRequiresExplicitApproval(name) ||
             outbound.kind !== "none";
           const approvalRules = requiresMandatoryApproval ? [] : await loadApprovalRules();
@@ -3779,7 +3786,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               effect,
             });
           const gateFor = (effect?: ToolEffect) => {
-            const mandatory = requiresMandatoryApproval || unattendedApprovalFor(effect);
+            const mandatory =
+              requiresMandatoryApproval || (!catalogLookup && unattendedApprovalFor(effect));
             const resolved = mandatory
               ? { decision: "ask" as const, source: "default" as const, matchingRules: [] }
               : resolveActionApprovalDetail({
@@ -4193,6 +4201,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   catalog: (connectorId) =>
                     deps.connectors?.managed(connectorId)?.catalog(context, messageApp),
                   toolAppName: targetTool?.appName,
+                  ...(targetTool?.route?.connectorId === "mcp"
+                    ? { serverAppName: targetTool.appName }
+                    : {}),
                 })
               : undefined;
             const owner = draft
@@ -6602,6 +6613,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       leaseOwner: workerId,
                       leaseFence: fence,
                       seenIds,
+                      trustedOnly: primaryBot,
                     });
                     if (steering.some((item) => item.untrusted)) steeredByOthers = true;
                     return Promise.all(
@@ -9287,37 +9299,94 @@ async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Pr
   }
 }
 
-/** The runs a person starts in their bot's own thread: their messages, reactions and routines. */
-const OWNER_STARTED_TRIGGERS = new Set(["user", "reaction", "routine"]);
+const PROVENANCE_FIELDS = {
+  id: true,
+  trigger: true,
+  parentRunId: true,
+  sourceMessageId: true,
+  routineId: true,
+  threadId: true,
+  botId: true,
+  userId: true,
+  createdAt: true,
+  historyThroughSeq: true,
+} as const;
+type ProvenanceRun = Prisma.RunGetPayload<{ select: typeof PROVENANCE_FIELDS }>;
 
 /**
- * Whether the person started this run themselves: their message, reaction or routine, a follow-up
- * of their own message, or a helper of such a run. Bridged channels, other bots, agent
- * connections and webhooks also run under the owner's id, and never qualify.
+ * Whether every input that reached the run came from its person or from Tangow itself: what woke
+ * it, what steered it, the helper reports it read, and the same of each run it descends from or
+ * read a report of. A missing or unknown origin is someone else's. Bridged channels, webhooks,
+ * other bots and agent connections run under the person's id, and never count as theirs.
  */
 export async function startedByOwner(
   prisma: PrismaClient,
-  run: { trigger: string; parentRunId: string | null; sourceMessageId: string | null },
-  depth = 0,
+  run: ProvenanceRun,
+  chain?: { owner: string; checked: Set<string> },
 ): Promise<boolean> {
-  if (run.trigger === "helper" || run.trigger === "subagent") {
-    if (!run.parentRunId || depth >= 8) return false;
-    const parent = await prisma.run.findUnique({
-      where: { id: run.parentRunId },
-      select: { trigger: true, parentRunId: true, sourceMessageId: true },
-    });
-    return parent ? startedByOwner(prisma, parent, depth + 1) : false;
+  const { owner, checked } = chain ?? { owner: run.userId, checked: new Set<string>() };
+  // Already being checked further up: it adds nothing new.
+  if (checked.has(run.id)) return true;
+  if (checked.size >= 16 || run.userId !== owner) return false;
+  checked.add(run.id);
+  const fromOwner = async (id: string | null) => {
+    const other = id
+      ? await prisma.run.findUnique({ where: { id }, select: PROVENANCE_FIELDS })
+      : null;
+    return other !== null && startedByOwner(prisma, other, { owner, checked });
+  };
+  // Someone else's words it was woken for, or read while it ran.
+  const steered = await prisma.steeringMessage.count({
+    where: {
+      runId: run.id,
+      untrusted: true,
+      ...(run.trigger === "follow_up" ? {} : { claimedAt: { not: null } }),
+    },
+  });
+  if (steered > 0) return false;
+  switch (run.trigger) {
+    case "user":
+    case "reaction":
+      break;
+    case "routine": {
+      const routine = run.routineId
+        ? await prisma.routine.findUnique({
+            where: { id: run.routineId },
+            select: { internal: true, untrustedPrompt: true },
+          })
+        : null;
+      // Tangow's own wakes, or a routine whose prompt the person wrote.
+      if (!routine) return false;
+      if (!isWakeKind(routine.internal) && (routine.internal || routine.untrustedPrompt)) {
+        return false;
+      }
+      break;
+    }
+    // A helper reads only its own session: what its parent run gave it.
+    case "helper":
+    case "subagent":
+      return fromOwner(run.parentRunId);
+    case "follow_up": {
+      if (!run.sourceMessageId) break;
+      const source = await prisma.sessionEntry.findUnique({
+        where: { id: run.sourceMessageId },
+        select: { type: true, payload: true },
+      });
+      if (source?.type !== "user.message") return false;
+      if ((source.payload as { source?: string }).source !== "app") return false;
+      break;
+    }
+    default:
+      return false;
   }
-  if (run.trigger === "follow_up") {
-    // With no message of its own, a follow-up wakes the bot on what its own helpers wrote back.
-    if (!run.sourceMessageId) return true;
-    const source = await prisma.sessionEntry.findUnique({
-      where: { id: run.sourceMessageId },
-      select: { type: true, payload: true },
-    });
-    return source?.type === "user.message" && !messagingChannelId(blocksOf(source));
+  // The run being started reads every report so far; one it descends from, those it had read.
+  const helpers = await helpersReadBy(prisma, run, chain ? run.historyThroughSeq : null);
+  // With no message of its own, a follow-up stands for what its helpers wrote back.
+  if (run.trigger === "follow_up" && !run.sourceMessageId && helpers.length === 0) return false;
+  for (const helperId of helpers) {
+    if (!(await fromOwner(helperId))) return false;
   }
-  return OWNER_STARTED_TRIGGERS.has(run.trigger);
+  return true;
 }
 
 /** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */
