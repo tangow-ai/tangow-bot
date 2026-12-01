@@ -8,11 +8,10 @@ vi.mock("../../lib/rpc", () => ({ selectedSpaceId: () => null, selectSpace: () =
 import type { Roster } from "./use-roster";
 import { useSidebarState } from "./use-sidebar-state";
 
-const bot = (id: string, spaceId: string, pinned = false) => ({
+const bot = (id: string, spaceId: string) => ({
   id,
   spaceId,
   name: id,
-  pinned,
   sectionId: null,
   unread: false,
 });
@@ -27,8 +26,8 @@ const space = (id: string, bots: ReturnType<typeof bot>[]) => ({
   externalConversations: [],
 });
 
-it("puts the primary bot above every space, wherever it lives, then the pinned bots", async () => {
-  const teamBots = [bot("Pinned", "team", true), bot("Team bot", "team")];
+it("puts the primary bot alone above every space, wherever it lives", async () => {
+  const teamBots = [bot("Team bot", "team")];
   const roster = {
     bootstrapMe: { userId: "ana", spaceId: "team", primaryBotId: "Chief" },
     bots: teamBots,
@@ -50,7 +49,7 @@ it("puts the primary bot above every space, wherever it lives, then the pinned b
   const root = createRoot(document.createElement("div"));
   await act(async () => root.render(createElement(Sidebar)));
 
-  expect(state?.pinnedBots.map((pinned) => pinned.id)).toEqual(["Chief", "Pinned"]);
+  expect(state?.primaryBot?.id).toBe("Chief");
   expect(state?.sidebarGroups.flatMap((group) => group.bots.map((item) => item.chat.id))).toEqual([
     "Personal bot",
     "Team bot",

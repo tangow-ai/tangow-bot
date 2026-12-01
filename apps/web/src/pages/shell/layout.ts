@@ -130,7 +130,7 @@ export function firstThreadRoute(
 
 /** One roster row: a bot or a group, carrying the fields the sidebar sections key on. */
 export type SidebarChat =
-  | { kind: "bot"; chat: SpaceBot; pinned: boolean; sectionId: string | null }
+  | { kind: "bot"; chat: SpaceBot; sectionId: string | null }
   | { kind: "group"; chat: SpaceGroup; pinned: boolean; sectionId: string | null };
 
 /** One rendered sidebar section, already resolved against its space. */

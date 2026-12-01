@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Your primary bot asks you before each change it makes in one of your apps, until you choose Always allow.
 - When you talk to your primary bot, it now reads the apps you connected in every space, not only the space you are in, and asks before changing anything there until you choose Always allow, which then applies in that app's own space.
 - Your primary bot now talks only to you and your other Tangow bots: it no longer joins group chats, agent connections, webhooks or team chat, and its routines offer only schedules, on web, desktop and iPhone.
+- Your primary bot is now the only bot pinned above your spaces: Pin is gone from other bots' menus on web, desktop and iPhone, and bots you had pinned return to their space; group chats can still be pinned.
 
 #### Fixed
 

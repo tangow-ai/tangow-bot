@@ -63,20 +63,20 @@ export function useSidebarState({
     });
   }, []);
 
-  // Above every space: the primary bot first, wherever it lives, then the pinned bots.
+  // Above every space: the primary bot, wherever it lives.
   const primaryBotId = bootstrapMe?.primaryBotId ?? null;
-  const pinnedBots = useMemo(() => {
-    const primary = primaryBotId
-      ? (bots.find((bot) => bot.id === primaryBotId) ??
-        spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId))
-      : undefined;
-    const pinned = bots.filter((bot) => bot.pinned && bot.id !== primaryBotId);
-    return primary ? [primary, ...pinned] : pinned;
-  }, [bots, spaces, primaryBotId]);
+  const primaryBot = useMemo(
+    () =>
+      primaryBotId
+        ? (bots.find((bot) => bot.id === primaryBotId) ??
+          spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId))
+        : undefined,
+    [bots, spaces, primaryBotId],
+  );
 
   const sidebarGroups = useMemo(() => {
-    const above = new Set(pinnedBots.map((bot) => bot.id));
-    const below = <T extends { id: string }>(list: T[]) => list.filter((bot) => !above.has(bot.id));
+    const below = <T extends { id: string }>(list: T[]) =>
+      list.filter((bot) => bot.id !== primaryBot?.id);
     const sidebarSpaces =
       spaces.length > 0
         ? spaces.map((space) =>
@@ -102,9 +102,18 @@ export function useSidebarState({
     return sidebarSpaces.flatMap((space) => {
       const sections = groupBotsForSidebar(
         [
-          ...space.bots.map((chat) => ({ kind: "bot" as const, chat })),
-          ...space.groups.map((chat) => ({ kind: "group" as const, chat })),
-        ].map((item) => ({ ...item, pinned: item.chat.pinned, sectionId: item.chat.sectionId })),
+          ...space.bots.map((chat) => ({
+            kind: "bot" as const,
+            chat,
+            sectionId: chat.sectionId,
+          })),
+          ...space.groups.map((chat) => ({
+            kind: "group" as const,
+            chat,
+            pinned: chat.pinned,
+            sectionId: chat.sectionId,
+          })),
+        ],
         space.botSections,
       ).map((group, index) => ({
         ...group,
@@ -138,29 +147,24 @@ export function useSidebarState({
         },
       ];
     });
-  }, [bootstrapMe, botSections, bots, groups, spaces, pinnedBots]);
+  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot]);
 
-  // Every chat the sidebar shows, the bots above the spaces first: what search finds.
+  // Every chat the sidebar shows, the primary bot above the spaces first: what search finds.
   const chatGroups = useMemo((): SidebarGroup[] => {
-    if (pinnedBots.length === 0) return sidebarGroups;
+    if (!primaryBot) return sidebarGroups;
     const above: SidebarGroup = {
       key: "above",
       title: null,
-      bots: pinnedBots.map((chat) => ({
-        kind: "bot",
-        chat,
-        pinned: chat.pinned,
-        sectionId: chat.sectionId,
-      })),
+      bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
       showLock: false,
       emptySpaceId: undefined,
-      spaceId: pinnedBots[0]?.spaceId ?? "",
+      spaceId: primaryBot.spaceId,
       spaceName: "",
       canDeleteSpace: false,
     };
     return [above, ...sidebarGroups];
-  }, [pinnedBots, sidebarGroups]);
+  }, [primaryBot, sidebarGroups]);
 
   const openSpaceChat = useCallback(
     (spaceId: string, path: string) => {
@@ -226,8 +230,7 @@ export function useSidebarState({
     setDraggedBotId,
     activityMode,
     toggleActivityMode,
-    primaryBotId,
-    pinnedBots,
+    primaryBot,
     sidebarGroups,
     chatGroups,
     openSpaceChat,
