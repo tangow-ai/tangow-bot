@@ -439,6 +439,22 @@ test("a routine's webhook key stays behind dots until shown, copies whole, and r
   await expect(panel.getByRole("button", { name: /^When a webhook fires/ })).toBeVisible();
 });
 
+for (const viewport of [
+  { name: "desktop", width: 1280, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+]) {
+  test(`the primary bot's routines offer only schedules, ${viewport.name}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.goto(`${FIXTURE}?tab=routines&detail=routine-new&primary=1`);
+    await page.getByTestId("routine-create").getByRole("button", { name: "Add trigger" }).click();
+    await expect(page.getByRole("menuitem", { name: "On a schedule" })).toBeVisible();
+    await expect(page.getByRole("menuitem")).toHaveCount(1);
+    await captureScreenshot(page, testInfo, `bot-page-primary-triggers-${viewport.name}`);
+  });
+}
+
 test("bot page activity in debug mode, at phone width", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${FIXTURE}?tab=activity&debug=1`);

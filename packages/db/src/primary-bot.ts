@@ -139,6 +139,16 @@ export async function assertNotPrimaryBot(db: Db, botId: string): Promise<void> 
   }
 }
 
+/**
+ * The primary bot talks only to its owner and other Tangow bots: no group chat, agent connection,
+ * webhook or team chat reaches it. Refuses connecting one to it.
+ */
+export async function assertReachableByOthers(db: Db, botId: string): Promise<void> {
+  if (await isPrimaryBot(db, botId)) {
+    throw new PrimaryBotError("Your primary bot only talks to you.");
+  }
+}
+
 /** Makes one of the person's eligible bots their primary bot. */
 export async function setPrimaryBot(db: Db, userId: string, botId: string): Promise<void> {
   const spaceId = await personalSpaceId(db, userId);

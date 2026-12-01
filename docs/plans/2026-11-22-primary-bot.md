@@ -328,6 +328,11 @@ Reportés :
 7. **Une carte de brouillon d'un MCP** porte le nom de l'app du serveur appelé, avant tout nom déduit de l'outil (catalogue, connexion, app mise en avant).
 8. **Les slugs MCP restent tels quels.** Le suffixe n'existe que pendant un réveil, où aucune règle ne décide : un slug ordinaire contenant `--` ne peut plus faire passer une règle d'un serveur à l'autre. La migration qui ramenait les slugs à un seul tiret et la validation qui l'imposait sont retirées.
 9. **Le bot principal continue de discuter avec les autres bots.** La délégation n'enlève rien à ce que les autres bots pouvaient déjà faire : un bot de l'espace personnel écrit au bot principal quand il veut. Ce qui s'ajoute : un bot d'un autre espace peut lui répondre dans un échange que le bot principal a ouvert.
+10. **Le bot principal ne parle qu'à sa personne et aux autres bots Tangow.** Rien de ce qui vient d'autres personnes ou de systèmes extérieurs n'entre dans son fil sous l'identité de la personne.
+    - **Refusé à la connexion :** rejoindre un groupe de messagerie (pas d'invitation, et un « YES » le décline), une connexion d'agent dans un sens comme dans l'autre (les outils n'y sont plus exposés), une clé de webhook, la cible du pont de discussion d'équipe.
+    - **Ignoré à la livraison**, pour ce qui existait déjà ou pour un bot devenu principal plus tard : la diffusion d'un groupe et le relais des réponses des autres bots le sautent, une réponse de groupe qu'il avait commencée n'y part pas, un message d'agent connecté est refusé, une connexion qu'il avait demandée ne s'approuve plus, un webhook ne le trouve pas, le pont refuse le message et ignore ce qui attendait. Un pont dont le bot est principal au démarrage reste éteint, sans réessai ni file d'attente. `setPrimaryBot` ne vérifie rien de plus.
+    - **Reste ouvert :** la conversation 1:1 de la personne avec son bot dans son app de messagerie (l'adresse n'est liée que par un code que la personne émet), `message_bot`, les réponses dans les échanges qu'il a ouverts, et la délégation.
+    - **Ce qui devient une ceinture de sécurité :** le filtre d'historique du lot 4 (`withoutWakes`, `readsWakes`) et la vérification du déclencheur de `wake_me_at`. Ils restent en place.
 
 ## Revues de la PR (2026-12-01) : apps connectées
 

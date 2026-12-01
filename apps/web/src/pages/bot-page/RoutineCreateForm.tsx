@@ -103,6 +103,7 @@ export function RoutineCreateForm({
         existing={null}
         timezone={localTimezone()}
         webhookKey={webhookKey}
+        inbound={!page.primary}
         messageProviders={messageProviders}
         disabled={creating}
         confirm={confirm}

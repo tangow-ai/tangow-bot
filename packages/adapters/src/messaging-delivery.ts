@@ -11,6 +11,7 @@ import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   blocksOf,
   createThreadMessage,
+  isPrimaryBot,
   personAnsweredRun,
   runMessages,
   threadEntryByNonce,
@@ -133,6 +134,9 @@ async function mirrorChannelRun(
   run: { id: string; botId: string },
   channelBlock: Extract<MessageBlock, { kind: "channel_message" }>,
 ): Promise<void> {
+  // The primary bot talks only to its owner: a group run it started before becoming primary
+  // stays out of the group.
+  if (await isPrimaryBot(deps.prisma, run.botId)) return;
   const identity = await deps.prisma.messagingIdentity.findUnique({
     where: { botId: run.botId },
   });
@@ -182,6 +186,8 @@ async function mirrorChannelRun(
         where: { id: peer.identityId! },
       });
       if (!peerIdentity) continue;
+      // Nor does a group reach it, as context or as a wake.
+      if (await isPrimaryBot(deps.prisma, peerIdentity.botId)) continue;
       const peerThread = await deps.prisma.thread.findFirst({
         where: { botId: peerIdentity.botId },
       });
