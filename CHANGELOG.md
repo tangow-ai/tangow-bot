@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - When you talk to your primary bot, it now reads the apps you connected in every space, not only the space you are in, and asks before changing anything there until you choose Always allow, which then applies in that app's own space.
 - Your primary bot now talks only to you and your other Tangow bots: it no longer joins group chats, agent connections, webhooks or team chat, and its routines offer only schedules, on web, desktop and iPhone.
 
+#### Fixed
+
+- On a phone-width web window, Reconnect on a mail draft that could not be sent now opens Integrations directly instead of the Customize menu.
+
 ### 2026-11-30
 
 #### Added
