@@ -540,7 +540,10 @@ export function ShellOverlays({
           />
         ) : null}
         {overlays.messagingSettingsOpen ? (
-          <MessagingSettingsOverlay onClose={() => overlays.setMessagingSettingsOpen(false)} />
+          <MessagingSettingsOverlay
+            primaryBotId={primaryBotId}
+            onClose={() => overlays.setMessagingSettingsOpen(false)}
+          />
         ) : null}
       </Suspense>
 

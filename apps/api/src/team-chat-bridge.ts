@@ -8,7 +8,7 @@ import { runContinueJob } from "@tangow/adapter-kit";
 import { AutomatedSenderPoliciesSchema, type MessageBlock } from "@tangow/contracts";
 import { BOT_MESSAGE_MAX_HOPS } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
-import { loadBotMessageContext, runMessages } from "@tangow/db";
+import { assertReachableByOthers, loadBotMessageContext, runMessages } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import type { TeamChatEngagementJudge } from "./team-chat-judge.js";
 import {
@@ -173,6 +173,7 @@ export class TeamChatBridge {
     });
     throwIfStopped();
     if (!target) throw new Error(`Team chat target bot ${this.deps.botId} was not found`);
+    await assertReachableByOthers(this.deps.prisma, target.id);
     this.target = target;
     // Release abandoned routes before any later setup that might throw and leave
     // start() unfinished (for example transcript mirroring).
@@ -212,6 +213,8 @@ export class TeamChatBridge {
   ): Promise<TeamChatInboundTarget | DeferredTeamChatInboundTarget> {
     const target = this.target;
     if (!target) throw new Error("Team chat bridge is not started");
+    // A bot made primary since the bridge started stops hearing the team.
+    await assertReachableByOthers(this.deps.prisma, target.id);
     const conversation = await this.deps.prisma.externalConversation.upsert({
       where: {
         provider_workspaceId_externalKey: {

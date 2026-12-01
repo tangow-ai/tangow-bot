@@ -171,6 +171,7 @@ describe("TeamChatBridge start cancellation", () => {
             updateMany: vi.fn(async () => ({ count: 0 })),
           },
           run: { findMany: vi.fn(async () => []) },
+          user: { findUnique: vi.fn(async () => null) },
         } as unknown as PrismaClient,
         events: { sendUserMessage: vi.fn() },
         jobs: { enqueue: vi.fn() },

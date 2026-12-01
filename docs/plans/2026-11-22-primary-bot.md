@@ -327,6 +327,11 @@ Reportés :
 6. **Le compte par défaut de l'espace du run reste un choix explicite** quand des comptes d'autres espaces s'y ajoutent, au lieu d'être remplacé sans le dire.
 7. **Une carte de brouillon d'un MCP** porte le nom de l'app du serveur appelé, avant tout nom déduit de l'outil (catalogue, connexion, app mise en avant).
 8. **Les slugs MCP restent tels quels.** Le suffixe n'existe que pendant un réveil, où aucune règle ne décide : un slug ordinaire contenant `--` ne peut plus faire passer une règle d'un serveur à l'autre. La migration qui ramenait les slugs à un seul tiret et la validation qui l'imposait sont retirées.
+9. **Le bot principal ne parle qu'à sa personne et aux autres bots Tangow.** Rien de ce qui vient d'autres personnes ou de systèmes extérieurs n'entre dans son fil sous l'identité de la personne.
+   - **Refusé à la connexion :** rejoindre un groupe de messagerie (pas d'invitation, et un « YES » le décline), une connexion d'agent dans un sens comme dans l'autre (les outils n'y sont plus exposés), une clé de webhook, la cible du pont de discussion d'équipe.
+   - **Ignoré à la livraison**, pour ce qui existait déjà ou pour un bot devenu principal plus tard : la diffusion d'un groupe le saute, un message d'agent connecté est refusé, un webhook ne le trouve pas, le pont refuse le message. `setPrimaryBot` ne vérifie rien de plus.
+   - **Reste ouvert :** la conversation 1:1 de la personne avec son bot dans son app de messagerie (l'adresse n'est liée que par un code que la personne émet), `message_bot`, les réponses dans les échanges qu'il a ouverts, et la délégation.
+   - **Ce qui devient une ceinture de sécurité :** le filtre d'historique du lot 4 (`withoutWakes`, `readsWakes`) et la vérification du déclencheur de `wake_me_at`. Ils restent en place.
 
 ## Revues de la PR (2026-12-01) : apps connectées
 

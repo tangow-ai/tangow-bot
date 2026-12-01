@@ -2547,8 +2547,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             primaryBot,
             wake: wakeRun,
           }),
-          // Cross-owner agent connections only exist for chat-linked bots.
-          ...(hasMessagingIdentity ? agentConnectionTools : []),
+          // Cross-owner agent connections only exist for chat-linked bots, never the primary bot.
+          ...(hasMessagingIdentity && !primaryBot ? agentConnectionTools : []),
         ].filter((tool) => storedComputer || !computerTool(tool.name));
         const exposedConnectorTools = discovered.filter(
           (tool) => !BUILTIN_AGENT_TOOL_NAMES.has(tool.name),
