@@ -252,7 +252,7 @@ export function ShellMain({
                 onBotChanged={refreshBots}
                 onAddRoutine={addSkillRoutine}
                 onOpenSkill={inGroup ? undefined : openSkill}
-                onOpenIntegrations={() => overlays.setCustomizeOpen(true)}
+                onOpenIntegrations={() => overlays.openCustomize("integrations")}
                 voiceReady={Boolean(voiceStatus?.ready)}
                 speakingMessageId={voice.speakingMessageId}
                 onSpeak={voice.speakMessage}
