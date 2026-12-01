@@ -89,6 +89,46 @@ async function wake(run: Awaited<ReturnType<typeof primaryWithTeamApp>>["run"]) 
   return woken.id;
 }
 
+/** A webhook's message left pending while the bot was busy, then continued on its own. */
+async function webhookFollowUp(
+  run: Awaited<ReturnType<typeof primaryWithTeamApp>>["run"],
+  text: string,
+) {
+  const sent = await run.events.sendUserMessage({
+    spaceId: run.spaceId,
+    threadId: run.thread.id,
+    botId: run.bot.id,
+    userId: run.userId,
+    blocks: [{ kind: "text", text }],
+    prompt: text,
+    trigger: "webhook",
+    createRun: false,
+  });
+  const task = await run.prisma.task.create({
+    data: {
+      spaceId: run.spaceId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+      userId: run.userId,
+      prompt: text,
+      status: "queued",
+    },
+  });
+  const followUp = await run.prisma.run.create({
+    data: {
+      spaceId: run.spaceId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+      taskId: task.id,
+      userId: run.userId,
+      status: "queued",
+      trigger: "follow_up",
+      sourceMessageId: sent.messageId,
+    },
+  });
+  return followUp.id;
+}
+
 it("reads a team space's app on that space's server during a wake, and writes nothing there", async () => {
   const { acme, run } = await primaryWithTeamApp([
     tool(TEAM_FIND, { query: "launch" }, (request) =>
@@ -152,41 +192,10 @@ it.each([
     blocks: [{ kind: "text" as const, text: "Check the launch room." }],
     prompt: "Check the launch room.",
   };
-  let runId: string;
-  if (origin === "webhook") {
-    // Left pending while the bot was busy, then continued on its own.
-    const sent = await run.events.sendUserMessage({
-      ...message,
-      trigger: "webhook",
-      createRun: false,
-    });
-    const task = await run.prisma.task.create({
-      data: {
-        spaceId: run.spaceId,
-        botId: run.bot.id,
-        threadId: run.thread.id,
-        userId: run.userId,
-        prompt: message.prompt,
-        status: "queued",
-      },
-    });
-    runId = (
-      await run.prisma.run.create({
-        data: {
-          spaceId: run.spaceId,
-          botId: run.bot.id,
-          threadId: run.thread.id,
-          taskId: task.id,
-          userId: run.userId,
-          status: "queued",
-          trigger: "follow_up",
-          sourceMessageId: sent.messageId,
-        },
-      })
-    ).id;
-  } else {
-    runId = (await run.events.sendUserMessage({ ...message, trigger: origin })).runId!;
-  }
+  const runId =
+    origin === "webhook"
+      ? await webhookFollowUp(run, message.prompt)
+      : (await run.events.sendUserMessage({ ...message, trigger: origin })).runId!;
   await run.continueRun(runId);
   run.model.assertComplete();
 });
@@ -302,4 +311,66 @@ it("drafts a team space's mail under its space's name in a wake with many tools"
   expect((await latestCard(prisma, woken)).block).toMatchObject({
     draft: { app: { name: "Acme (Acme · General)" }, body: mail.body },
   });
+});
+
+it.each([
+  ["refuses a check a group post asks for", "messaging", false],
+  ["schedules a check its person asks for", "user", true],
+] as const)("%s", async (_, origin, scheduled) => {
+  const ask = {
+    at: new Date(Date.now() + 86_400_000).toISOString(),
+    reason: "Read the launch room.",
+  };
+  const { run } = await primaryWithTeamApp([
+    tool("wake_me_at", ask),
+    ...reply((request) =>
+      scheduled
+        ? expect(JSON.stringify(request.messages)).not.toContain("Only the user can")
+        : said(request, "Only the user can have you check back"),
+    ),
+  ]);
+  const { runId } = await run.events.sendUserMessage({
+    spaceId: run.spaceId,
+    threadId: run.thread.id,
+    botId: run.bot.id,
+    userId: run.userId,
+    blocks: [{ kind: "text", text: "Check back tomorrow." }],
+    prompt: "Check back tomorrow.",
+    trigger: origin,
+  });
+  await run.continueRun(runId!);
+  run.model.assertComplete();
+  expect(await run.prisma.routine.count({ where: { internal: "followup" } })).toBe(
+    scheduled ? 1 : 0,
+  );
+});
+
+it("keeps what a wake found from a run that may answer someone else, but not from its person", async () => {
+  const FOUND = "The launch moved to Friday.";
+  const unseen = (request: ModelEmulatorRequest) =>
+    expect(JSON.stringify(request.messages)).not.toContain(FOUND);
+  const { run } = await primaryWithTeamApp([
+    { expect() {}, response: { type: "text", text: FOUND } },
+    // A webhook's follow-up: neither its history nor search_runs reaches the wake.
+    tool("search_runs", { query: "" }, unseen),
+    ...reply((request) => {
+      unseen(request);
+      said(request, String.raw`\"items\":[]`);
+    }),
+    // The person's own message reads it.
+    ...reply((request) => expect(JSON.stringify(request.messages)).toContain(FOUND)),
+  ]);
+  await wake(run);
+  const message = {
+    spaceId: run.spaceId,
+    threadId: run.thread.id,
+    botId: run.bot.id,
+    userId: run.userId,
+    blocks: [{ kind: "text" as const, text: "Any news on the launch?" }],
+    prompt: "Any news on the launch?",
+  };
+  await run.continueRun(await webhookFollowUp(run, message.prompt));
+  const { runId } = await run.events.sendUserMessage({ ...message, trigger: "user" });
+  await run.continueRun(runId!);
+  run.model.assertComplete();
 });

@@ -211,11 +211,13 @@ import {
   parseComputerMode,
   personSpaces,
   RunHistoryWriteError,
+  readsWakes,
   runPersistence,
   SpaceLimitError,
   sessionEntryFromRow,
   sharedWithFilter,
   threadEventSeq,
+  withoutWakes,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { parse as parseShellCommand } from "shell-quote";
@@ -1926,6 +1928,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
               if (run.routineId == null && archiveHistory) {
                 entries = await activeInteractiveHistory(deps.sessionLog, entries, run, sessionId);
+              }
+              // A run that may answer someone else never reads what the primary bot's wakes found.
+              if (!(await readsWakes(deps.prisma, run))) {
+                entries = await withoutWakes(deps.prisma, run.botId, entries);
               }
               historyMs = performance.now() - historyStartedAt;
               return entries;
@@ -4924,6 +4930,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "wake_me_at") {
             if (!primaryBot) return finish({ error: "Only the primary bot can schedule checks." });
+            // The reason becomes a wake's prompt, and a wake reads the person's apps everywhere:
+            // only the person, in a message to the bot in its own thread, or a wake sets one.
+            if (!allSpaces && !(run.trigger === "user" && thread.botId === bot.id)) {
+              return finish({
+                error:
+                  "Only the user can have you check back, in a message they send you in your own thread. Mention it in your reply instead.",
+              });
+            }
             // Always in the primary bot's own thread: a check never posts in a group.
             const own = await deps.prisma.thread.findUnique({
               where: { botId: bot.id },

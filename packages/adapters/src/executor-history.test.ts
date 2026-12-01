@@ -248,7 +248,7 @@ function fixture(
         prompt: options.prompt ?? "What did Ava decide?",
       })),
     },
-    routine: { findUnique: vi.fn(async () => null) },
+    routine: { findUnique: vi.fn(async () => null), findFirst: async () => null },
     connection: { findMany: vi.fn(async () => []) },
     user: { findUnique: async () => null },
     spaceMember: { findUnique: async () => ({ modelAuto: options.auto ?? false }) },

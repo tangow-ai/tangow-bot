@@ -305,6 +305,7 @@ function fixture({
     },
     connection: { findMany: vi.fn(async () => []) },
     user: { findUnique: vi.fn(async () => ({ name: "Ana Lima" })) },
+    routine: { findFirst: async () => null },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
