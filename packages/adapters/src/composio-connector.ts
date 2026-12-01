@@ -392,7 +392,7 @@ export class ComposioConnector implements ComposioProvider {
           spaceId: selected?.spaceId ?? context.spaceId,
           userId: context.userId,
         }),
-        ...(selected ? { connectedAccountId: selected.id } : {}),
+        ...(selected?.id ? { connectedAccountId: selected.id } : {}),
         arguments: args,
         version: schema.version,
       });
@@ -700,31 +700,39 @@ function schemaProperties(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
 }
 
-/** The toolkit's accounts, each named with its space when it is not the run's. */
+/**
+ * The toolkit's accounts, each named with its space when it is not the run's. An account with no
+ * concrete id is the run space's default one: it stays a choice, with an empty id, once another
+ * space's account joins it, so that account is never picked in its place.
+ */
 function toolkitAccounts(
   toolkit: string,
   context: AdapterContext,
 ): Array<{ id: string; label: string; spaceId?: string }> {
-  const accounts = new Map<string, { name: string; spaceId?: string }>();
+  const accounts = new Map<string, { name: string; tag: string; spaceId?: string }>();
+  let fallback: ConnectedConnector | undefined;
   for (const connection of connectedComposioConnections(context)) {
+    if (composioSlugKey(connection.externalId) !== composioSlugKey(toolkit)) continue;
     const id = connection.providerRef?.trim();
-    if (
-      composioSlugKey(connection.externalId) !== composioSlugKey(toolkit) ||
-      !id ||
-      composioSlugKey(id) === composioSlugKey(toolkit)
-    )
+    if (!id || composioSlugKey(id) === composioSlugKey(toolkit)) {
+      if (!connection.spaceId) fallback ??= connection;
       continue;
+    }
     if (accounts.has(id)) continue;
     const { displayName, spaceId, spaceLabel } = connection;
     accounts.set(id, {
       name: spaceLabel ? `${displayName} (${spaceLabel})` : displayName,
+      tag: id,
       ...(spaceId ? { spaceId } : {}),
     });
   }
+  if (fallback && [...accounts.values()].some((account) => account.spaceId)) {
+    accounts.set("", { name: fallback.displayName, tag: fallback.id });
+  }
   const names = [...accounts.values()].map((account) => account.name);
-  return [...accounts].map(([id, { name, spaceId }]) => ({
+  return [...accounts].map(([id, { name, tag, spaceId }]) => ({
     id,
-    label: names.filter((other) => other === name).length > 1 ? `${name} (${id.slice(-4)})` : name,
+    label: names.filter((other) => other === name).length > 1 ? `${name} (${tag.slice(-4)})` : name,
     ...(spaceId ? { spaceId } : {}),
   }));
 }

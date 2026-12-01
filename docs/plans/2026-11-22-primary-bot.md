@@ -219,9 +219,9 @@ Ce qui change :
   - MCP : l'appel se fait avec `{...context, spaceId: server.spaceId}`. La session, le secret et l'OAuth en dépendent déjà.
   - Deux comptes de la même app dans deux espaces (deux Gmail, par exemple) se présentent comme deux comptes, désignés par leur nom et leur espace.
   - **Noms des outils MCP : toujours suffixés par l'espace**, pour le bot principal, personnel compris : `mcp__<slug>--<espace>__<outil>`.
-    - `<espace>` vaut `personal` pour l'espace personnel. Pour un autre espace, c'est `deriveMcpSlug(organisation + espace)`, par exemple `acme-general`.
-    - Si deux espaces donnent quand même le même suffixe, par exemple deux organisations « Acme » avec un espace « General », on ajoute les 4 derniers caractères de l'id de l'espace.
-    - Exemples : `mcp__notion--personal__search`, `mcp__notion--acme-general__search`.
+    - `<espace>` vaut `personal` pour l'espace personnel. Pour un autre espace, c'est le nom de l'organisation et de l'espace en slug, suivi des 4 derniers caractères de l'id de l'espace, par exemple `acme-general-a1b2` (`mcpSpaceSuffix`).
+    - Le suffixe ne dépend que de l'espace lui-même, jamais des autres espaces de la personne ni de leur ordre : rejoindre un espace homonyme ne renomme rien. Il ne contient jamais `--`, donc le dernier `--` du nom du serveur ouvre toujours le suffixe, même si le slug du serveur en contient un.
+    - Exemples : `mcp__notion--personal__search`, `mcp__notion--acme-general-a1b2__search`.
     - **Pourquoi toujours, et pas seulement en cas de collision :** le bouton « Toujours » enregistre une règle sur le nom de l'outil. Si le suffixe n'apparaissait qu'en cas de collision, ajouter un serveur dans un espace renommerait les outils d'un autre, et une autorisation passerait sans prévenir d'un compte à l'autre. Un nom suffixé ne change que si l'espace ou l'organisation est renommé.
     - Dans le catalogue (au-delà de 20 outils, `DIRECT_TOOL_LIMIT`), le suffixe sert aussi de nom de groupe, et l'app s'affiche avec son espace, par exemple « Notion (Acme · General) ».
     - Les règles sur un outil créées avant qu'un bot ne devienne principal ne s'appliquent pas à ces noms : elles visent `mcp__<slug>__<outil>` sans suffixe. Les règles par catégorie s'appliquent toujours. Une règle par connecteur aussi, mais pour un MCP elle couvre tous les serveurs à la fois : `connectorKindFromToolName` renvoie `mcp` pour tout outil `mcp__…` (`action-approval.ts`, `executor.ts:3599`).
@@ -231,7 +231,7 @@ Ce qui change :
   - **toute autre écriture, y compris un envoi sans brouillon** : une carte d'approbation, toujours, même quand la politique par défaut laisserait passer (`plan = "ask"` forcé dans `planActionGate`). Le bouton « Toujours » de la carte enregistre la règle dans l'espace du run, donc l'espace personnel : c'est ainsi que la personne « autorise » en parlant au bot.
 - **Une règle `always_allow` ou `require_approval`** de la personne, dans l'espace personnel, ouvre l'écriture pour ce qu'elle couvre : directe, ou après approbation. Les règles déjà présentes s'appliquent dès le lot 4.
 - **Pendant un réveil**, la décision du 2026-11-30 s'applique quelles que soient les règles : un brouillon au plus, après le message, et rien d'autre. Une écriture est refusée explicitement, comme dans la branche `backgroundHelper` (`executor.ts:3636-3698`). `unattendedTriggerToolRequiresApproval` ne convient pas : elle ne vise que les runs `webhook`, et elle demande une approbation au lieu de refuser.
-- **Ce que voit la personne.** Aucune étiquette sur une page des apps du bot : cette page n'existe ni sur web ni sur mobile (décision du 2026-12-01). L'espace d'une app d'un autre espace est porté par ses noms : le bot choisit le compte « Work (Acme · General) » et l'app « Notion (Acme · General) » ; une carte d'approbation reprend l'outil `mcp__notion--acme-general__…` dans son titre, une carte de brouillon d'un MCP l'app « Notion (Acme · General) ». Connecter ou retirer une app se fait toujours dans son espace d'origine.
+- **Ce que voit la personne.** Aucune étiquette sur une page des apps du bot : cette page n'existe ni sur web ni sur mobile (décision du 2026-12-01). L'espace d'une app d'un autre espace est porté par ses noms : le bot choisit le compte « Work (Acme · General) » et l'app « Notion (Acme · General) » ; une carte d'approbation reprend l'outil `mcp__notion--acme-general-a1b2__…` dans son titre, une carte de brouillon d'un MCP l'app « Notion (Acme · General) ». Connecter ou retirer une app se fait toujours dans son espace d'origine.
 - **La frontière entre espaces.**
   - Seules les connexions de la personne sont concernées, jamais celles d'un autre membre.
   - Quitter un espace coupe l'accès dès l'appel suivant.
@@ -264,7 +264,7 @@ Chaque lot est livrable seul.
    - Le chargement des `Connection` et `McpServer` de la personne, dans tous ses espaces, pour le bot principal.
    - L'appel routé avec le scope de l'espace de chaque connexion, et les comptes en double présentés par espace.
    - Sans règle de la personne, chaque écriture passe par une carte d'approbation forcée, dont « Toujours » enregistre la règle dans l'espace personnel ; refus explicite pendant un réveil.
-   - Les noms d'outils MCP suffixés par l'espace (`--personal`, `--<organisation>-<espace>`).
+   - Les noms d'outils MCP suffixés par l'espace (`--personal`, `--<organisation>-<espace>-<4 derniers caractères de l'id>`).
    - L'espace dans le nom des comptes et des apps des autres espaces (« Notion (Acme · General) »), sans étiquette sur une page des apps du bot.
 
    Jusqu'au lot 4, les réveils lisent les apps de l'espace personnel seulement.
@@ -301,6 +301,10 @@ Reportés :
 ## Décisions du mainteneur (2026-12-01)
 
 1. **Pas d'étiquette d'espace sur une page des apps du bot.** Cette page n'existe pas. L'espace d'une app d'un autre espace se lit dans ses noms, là où il compte : les comptes et les apps que voit le bot, et les cartes qui les reprennent.
+2. **Qui ouvre l'accès aux autres espaces, après la revue de la PR.** Seul un run du fil du bot principal lui-même, lancé par la personne : son propre message (`user`, `reaction`), une de ses routines ou un réveil (`routine`), une relance née d'un de ses messages ou du retour d'un assistant, et les assistants et sous-agents de ces runs, qui héritent du parent. Un message relayé d'un groupe ou d'un canal (`messaging`), un autre bot (`bot_message`), un webhook ou une compétence restent dans l'espace du run.
+3. **Une classification absente compte comme une écriture** pour les apps de la personne (Composio et MCP) : carte hors réveil, refus pendant un réveil. La recherche et le chargement du catalogue restent des lectures ; seule son exécution passe par la porte.
+4. **Le compte par défaut de l'espace du run reste un choix explicite** quand des comptes d'autres espaces s'y ajoutent, au lieu d'être remplacé sans le dire.
+5. **Reportés :** l'appartenance à un espace Composio n'est revérifiée qu'à chaque run, pas à chaque appel ; un run en cours de l'ancien bot principal garde son accès après un changement de bot principal.
 
 ## Revue founding-engineer (2026-11-22)
 

@@ -926,7 +926,7 @@ describe("MCP servers of a primary bot", () => {
     const tools = await connector.discoverTools(context(true));
     expect(tools.map(({ name, appName }) => [name, appName])).toEqual([
       ["mcp__notion--personal__echo", "Notion"],
-      ["mcp__notion--acme-general__echo", "Notion (Acme · General)"],
+      ["mcp__notion--acme-general-eral__echo", "Notion (Acme · General)"],
     ]);
     // Any other bot, or this one in a teammate's run, keeps the servers given to it.
     expect(await connector.discoverTools(context(false))).toEqual([]);

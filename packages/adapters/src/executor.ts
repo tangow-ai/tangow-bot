@@ -171,7 +171,6 @@ import {
   spawnBotToolArgs,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
-  unattendedToolWrites,
   unattendedTriggerToolRequiresApproval,
   validateBotNameText,
   validateSpawnBotArgs,
@@ -390,6 +389,7 @@ import { clipToolResultText, resolveCompletionMaxTokens } from "./pi-runtime-lim
 import {
   assembleWakePrompt,
   noteSkippedWake,
+  toolCallWrites,
   WAKE_DELEGATION_REFUSAL,
   WAKE_HIDDEN_TOOLS,
   WAKE_NO_DRAFT_REFUSAL,
@@ -1843,16 +1843,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
           where: { id: run.botId },
           include: { computer: true },
         });
-        // The primary bot's role and wider reach are its owner's alone, never a teammate's run of it.
-        const primaryBotLoad = botLoad.then(
-          async (loaded) =>
+        // The primary bot's role and wider reach are for what its owner started in its own thread:
+        // never a teammate's run of it, a bridged channel, another bot or an agent connection.
+        const primaryBotLoad = Promise.all([botLoad, threadLoad]).then(
+          async ([loaded, loadedThread]) =>
             run.userId === loaded.userId &&
+            loadedThread.botId === loaded.id &&
             (
               await deps.prisma.user.findUnique({
                 where: { id: run.userId },
                 select: { primaryBotId: true },
               })
-            )?.primaryBotId === loaded.id,
+            )?.primaryBotId === loaded.id &&
+            (await startedByOwner(deps.prisma, run)),
         );
         const historySessionOf = (loaded: { sessionId: string | null }) =>
           backgroundHelper ? run.sessionId : (loaded.sessionId ?? run.sessionId);
@@ -3760,6 +3763,21 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   ),
                 )
               : false;
+          const route = connectorCall.route;
+          // One of the person's own apps reached by their primary bot, as opposed to Tangow's
+          // built-in destinations.
+          const personApp =
+            primaryBot && viaConnector && PERSON_APP_CONNECTORS.has(route?.connectorId ?? "");
+          const callWrites = (effect?: ToolEffect) =>
+            toolCallWrites({
+              name,
+              route,
+              localTool: localTools.get(name),
+              connectorTool: targetTool,
+              viaConnector,
+              personApp,
+              effect,
+            });
           const gateFor = (effect?: ToolEffect) => {
             const mandatory = requiresMandatoryApproval || unattendedApprovalFor(effect);
             const resolved = mandatory
@@ -3780,16 +3798,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   autoReviewEnabled: autoReviewPref,
                   checkerConfigured,
                   // The primary bot reads every app of its person's; only a rule of theirs lets
-                  // it write to one without asking. A tool marked as writing is taken at its word.
-                  askWithoutRule:
-                    primaryBot &&
-                    PERSON_APP_CONNECTORS.has(connectorCall.route?.connectorId ?? "") &&
-                    unattendedToolWrites(
-                      name,
-                      true,
-                      undefined,
-                      effect === "consequential" || targetTool?.readOnly === false,
-                    ),
+                  // it write to one without asking.
+                  askWithoutRule: personApp && callWrites(effect),
                 });
             return { resolved, plan };
           };
@@ -3863,10 +3873,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (wakeRun && !approvedReplayConsumed) {
             const refusal = wakeToolRefusal({
               name,
-              viaConnector,
-              localTool: localTools.get(name),
-              // A connector tool marked as writing is never classified: take its word for it.
-              consequential: effect === "consequential" || targetTool?.readOnly === false,
+              writes: callWrites(effect),
               outbound,
               messageWritten: Boolean(wakeTexts.get(executionId)),
               draftAlreadyPrepared:
@@ -4185,7 +4192,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   connections: connectedPlugins,
                   catalog: (connectorId) =>
                     deps.connectors?.managed(connectorId)?.catalog(context, messageApp),
-                  toolAppName: exposedConnectorTools.find((tool) => tool.name === name)?.appName,
+                  toolAppName: targetTool?.appName,
                 })
               : undefined;
             const owner = draft
@@ -9278,6 +9285,39 @@ async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Pr
     release();
     if (modelCredentialLocks.get(key) === current) modelCredentialLocks.delete(key);
   }
+}
+
+/** The runs a person starts in their bot's own thread: their messages, reactions and routines. */
+const OWNER_STARTED_TRIGGERS = new Set(["user", "reaction", "routine"]);
+
+/**
+ * Whether the person started this run themselves: their message, reaction or routine, a follow-up
+ * of their own message, or a helper of such a run. Bridged channels, other bots, agent
+ * connections and webhooks also run under the owner's id, and never qualify.
+ */
+export async function startedByOwner(
+  prisma: PrismaClient,
+  run: { trigger: string; parentRunId: string | null; sourceMessageId: string | null },
+  depth = 0,
+): Promise<boolean> {
+  if (run.trigger === "helper" || run.trigger === "subagent") {
+    if (!run.parentRunId || depth >= 8) return false;
+    const parent = await prisma.run.findUnique({
+      where: { id: run.parentRunId },
+      select: { trigger: true, parentRunId: true, sourceMessageId: true },
+    });
+    return parent ? startedByOwner(prisma, parent, depth + 1) : false;
+  }
+  if (run.trigger === "follow_up") {
+    // With no message of its own, a follow-up wakes the bot on what its own helpers wrote back.
+    if (!run.sourceMessageId) return true;
+    const source = await prisma.sessionEntry.findUnique({
+      where: { id: run.sourceMessageId },
+      select: { type: true, payload: true },
+    });
+    return source?.type === "user.message" && !messagingChannelId(blocksOf(source));
+  }
+  return OWNER_STARTED_TRIGGERS.has(run.trigger);
 }
 
 /** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */

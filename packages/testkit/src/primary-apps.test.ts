@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@tangow/db";
 import { syncWakeRoutines } from "@tangow/db";
 import { afterEach, expect, it } from "vitest";
 import { acmeApp } from "./draft-app.test-support.js";
@@ -6,10 +7,10 @@ import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.j
 import { prepares } from "./model-emulator.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
-// The guest shows the model `mcp__acme--acme-general__…` with its dashes as underscores.
-const FIND = "mcp__acme__acme_general__acme_find_room";
+// The guest shows the model `mcp__acme--acme-general-a1b2__…` with its dashes as underscores.
+const FIND = "mcp__acme__acme_general_a1b2__acme_find_room";
 // Its name reads like a lookup, but the app says it writes.
-const STATUS = "mcp__acme__acme_general__acme_get_status";
+const STATUS = "mcp__acme__acme_general_a1b2__acme_get_status";
 const said = (request: ModelEmulatorRequest, text: string) =>
   expect(JSON.stringify(request.messages.at(-1))).toContain(text);
 
@@ -35,6 +36,26 @@ const reply = (check: (request: ModelEmulatorRequest) => void): ModelEmulatorSte
   },
 ];
 
+/** Makes the person a member of a team space, `${org} · ${name}`. */
+async function joinSpace(
+  prisma: PrismaClient,
+  userId: string,
+  { id, org, name }: { id: string; org: string; name: string },
+) {
+  const joined = new Date();
+  const organizationId = `org-${id}`;
+  await prisma.organization.create({
+    data: { id: organizationId, name: org, slug: organizationId, createdAt: joined },
+  });
+  await prisma.space.create({ data: { id, organizationId, name } });
+  await prisma.member.create({
+    data: { id: `m-${id}`, organizationId, userId, role: "member", createdAt: joined },
+  });
+  await prisma.spaceMember.create({
+    data: { id: `sm-${id}`, spaceId: id, organizationId, userId, createdAt: joined },
+  });
+}
+
 /**
  * The fixture's bot as its person's primary bot, in their personal space, with the Acme app
  * connected in a team space they belong to, "Acme · General", and given to no bot.
@@ -46,26 +67,8 @@ async function primaryWithTeamApp(steps: ModelEmulatorStep[]) {
   const { prisma, userId } = run;
   await prisma.space.update({ where: { id: run.spaceId }, data: { isDefault: true } });
   await prisma.user.update({ where: { id: userId }, data: { primaryBotId: run.bot.id } });
-  const joined = new Date();
-  await prisma.organization.create({
-    data: { id: "org-acme", name: "Acme", slug: "org-acme", createdAt: joined },
-  });
-  await prisma.space.create({
-    data: { id: "general", organizationId: "org-acme", name: "General" },
-  });
-  await prisma.member.create({
-    data: { id: "m-acme", organizationId: "org-acme", userId, role: "member", createdAt: joined },
-  });
-  await prisma.spaceMember.create({
-    data: {
-      id: "sm-acme",
-      spaceId: "general",
-      organizationId: "org-acme",
-      userId,
-      createdAt: joined,
-    },
-  });
-  await acme.install(prisma, { spaceId: "general", userId }, []);
+  await joinSpace(prisma, userId, { id: "space-a1b2", org: "Acme", name: "General" });
+  await acme.install(prisma, { spaceId: "space-a1b2", userId }, []);
   return { acme, run };
 }
 
@@ -110,7 +113,7 @@ it("reads a team space's app freely, and asks before it writes there until told 
       spaceId: run.spaceId,
       effect: "always_allow",
       matchKind: "tool",
-      matchValue: "mcp__acme--acme-general__acme_get_status",
+      matchValue: "mcp__acme--acme-general-a1b2__acme_get_status",
     },
   ]);
 
@@ -138,7 +141,7 @@ it("refuses a write to a team space's app during a wake, even one the person alw
       createdByUserId: userId,
       effect: "always_allow",
       matchKind: "tool",
-      matchValue: "mcp__acme--acme-general__acme_get_status",
+      matchValue: "mcp__acme--acme-general-a1b2__acme_get_status",
     },
   });
   await prisma.user.update({ where: { id: userId }, data: { timezone: "Europe/Paris" } });
@@ -151,4 +154,76 @@ it("refuses a write to a team space's app during a wake, even one the person alw
 
   run.model.assertComplete();
   expect(acme.delivered).toEqual([]);
+});
+
+it("keeps the team spaces' apps to what the person asks for themselves", async () => {
+  // A group post the bridge relays into the bot's thread, under its person's name.
+  const { run } = await primaryWithTeamApp(
+    reply((request) =>
+      expect(request.tools?.map((offered) => offered.function.name)).not.toContain(
+        `mcp__tangow__${FIND}`,
+      ),
+    ),
+  );
+  const relayed = await run.events.sendUserMessage({
+    spaceId: run.spaceId,
+    threadId: run.thread.id,
+    botId: run.bot.id,
+    userId: run.userId,
+    blocks: [{ kind: "text", text: "Check the launch room." }],
+    prompt: '[Group "launch" — Bo]: Check the launch room.',
+    trigger: "messaging",
+  });
+  await run.continueRun(relayed.runId!);
+  run.model.assertComplete();
+});
+
+it("asks before a team space's app call that nothing says only reads", async () => {
+  const LIST = "mcp__acme__acme_general_a1b2__acme_list_rooms";
+  const { acme, run } = await primaryWithTeamApp([
+    tool(LIST, {}),
+    // The card it asks with is a plain approval: no message to draft.
+    prepares(),
+  ]);
+  const first = await run.send("Which rooms are there?");
+  await run.continueRun(first);
+  run.model.assertComplete();
+  expect(acme.delivered).toEqual([]);
+  expect((await latestCard(run.prisma, first)).block).toMatchObject({
+    approvalEffectId: expect.any(String),
+  });
+});
+
+it("drafts a team space's mail under its space's name when its tools are many", async () => {
+  const mail = { to: "bo@example.test", subject: "Launch", body: "We ship Friday." };
+  const SEND = "mcp__acme__acme_general_a1b2__acme_send_mail";
+  const { acme, run } = await primaryWithTeamApp([
+    // Four spaces of Acme are too many tools to offer at once: the model looks this one up.
+    tool("tool_search", { query: SEND }),
+    tool(SEND, mail),
+    prepares({
+      card: "mail",
+      recipients: [{ role: "to", path: ["to"], shape: "one", addresses: [mail.to] }],
+      subject: { path: ["subject"], value: mail.subject },
+      body: { path: ["body"], value: mail.body },
+      unshown: [],
+    }),
+  ]);
+  const { prisma, userId } = run;
+  await acme.install(prisma, { spaceId: run.spaceId, userId }, []);
+  for (const space of [
+    { id: "space-c3d4", org: "Acme", name: "Sales" },
+    { id: "space-e5f6", org: "Beta", name: "Ops" },
+  ]) {
+    await joinSpace(prisma, userId, space);
+    await acme.install(prisma, { spaceId: space.id, userId }, []);
+  }
+
+  const first = await run.send("Tell Bo we ship Friday.");
+  await run.continueRun(first);
+  run.model.assertComplete();
+  expect(acme.delivered).toEqual([]);
+  expect((await latestCard(prisma, first)).block).toMatchObject({
+    draft: { app: { name: "Acme (Acme · General)" }, body: mail.body },
+  });
 });

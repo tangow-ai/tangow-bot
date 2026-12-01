@@ -6,7 +6,7 @@ import type {
   ConnectorTool,
 } from "@tangow/adapter-kit";
 import { isLocalMcpHost } from "@tangow/contracts";
-import { mcpSpaceSuffixes, spaceLabel } from "@tangow/core";
+import { mcpSpaceSuffix, spaceLabel } from "@tangow/core";
 import type { McpServer, PrismaClient } from "@tangow/db";
 import { botConnectors, personSpaces } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
@@ -178,7 +178,6 @@ export class McpConnector implements ConnectorProvider {
    */
   private async primaryAssignments(userId: string, serverId?: string): Promise<Assignment[]> {
     const spaces = await personSpaces(this.prisma, userId);
-    const suffixes = mcpSpaceSuffixes(spaces);
     const servers = await this.prisma.mcpServer.findMany({
       where: {
         userId,
@@ -196,7 +195,7 @@ export class McpConnector implements ConnectorProvider {
         server,
         allowAllTools: true,
         allowedTools: [],
-        space: { suffix: suffixes.get(space.id)!, label: spaceLabel(space) },
+        space: { suffix: mcpSpaceSuffix(space), label: spaceLabel(space) },
       };
     });
   }

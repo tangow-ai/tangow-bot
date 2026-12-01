@@ -1,3 +1,4 @@
+import type { ConnectorRoute, ConnectorTool } from "@tangow/adapter-kit";
 import { FactualRunRecapSchema } from "@tangow/contracts";
 import type { OutboundCall, PreviousWake, WakeActivity, WakeKind } from "@tangow/core";
 import {
@@ -11,8 +12,10 @@ import {
 import type { Prisma, PrismaClient } from "@tangow/db";
 import { blocksOf, createThreadMessageInTransaction, personSpaces } from "@tangow/db";
 import { localIso } from "./current-time.js";
+import { CATALOG_EXECUTE, isLazyCatalogControlRoute } from "./lazy-tool-catalog.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
 import { createScheduleFromTool } from "./schedule-tools.js";
+import type { ToolEffect } from "./tool-approval-classification.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The newest runs a wake reads in <activity>: enough for a day, bounded for the prompt. */
@@ -214,9 +217,8 @@ export const WAKE_NO_DRAFT_REFUSAL =
  */
 export function wakeToolRefusal(input: {
   name: string;
-  viaConnector: boolean;
-  localTool?: { readOnly?: boolean };
-  consequential: boolean;
+  /** The call may change something. */
+  writes: boolean;
   outbound: OutboundCall;
   draftAlreadyPrepared: boolean;
   /** The model wrote text right before this call, in the same reply. */
@@ -236,10 +238,39 @@ export function wakeToolRefusal(input: {
   if (input.outbound.kind !== "none") {
     return "This app has no draft card, so nothing can be sent from it during a wake. Mention it in your message instead.";
   }
-  if (unattendedToolWrites(input.name, input.viaConnector, input.localTool, input.consequential)) {
+  if (input.writes) {
     return `${input.name} changes something, and a wake only reads. Propose it in your message instead.`;
   }
   return undefined;
+}
+
+/**
+ * Whether a tool call may change something. A catalog's search and load only read. A tool marked
+ * as writing is taken at its word, and for a person's app reached by their primary bot, a call
+ * neither the app nor its classification calls a read counts as a write.
+ */
+export function toolCallWrites(input: {
+  name: string;
+  route: ConnectorRoute | undefined;
+  localTool: { readOnly?: boolean } | undefined;
+  /** The tool the call reaches through a connector, a catalog's resolved, else undefined. */
+  connectorTool: Pick<ConnectorTool, "readOnly"> | undefined;
+  viaConnector: boolean;
+  personApp: boolean;
+  effect: ToolEffect | undefined;
+}): boolean {
+  if (isLazyCatalogControlRoute(input.route) && input.route?.toolName !== CATALOG_EXECUTE) {
+    return false;
+  }
+  const readOnly = input.connectorTool?.readOnly;
+  return unattendedToolWrites(
+    input.name,
+    input.viaConnector,
+    input.localTool,
+    input.effect === "consequential" ||
+      readOnly === false ||
+      (input.personApp && input.effect === undefined && readOnly !== true),
+  );
 }
 
 /** A check the primary bot schedules for itself, always in its own thread. */

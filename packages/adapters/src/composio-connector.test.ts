@@ -378,6 +378,40 @@ describe("native Composio tools", () => {
     }
   });
 
+  it("keeps the run space's default account a choice beside another space's account", async () => {
+    composioSdkState.rawTools.mockResolvedValue([rawTool()]);
+    const connector = new ComposioConnector();
+    const base = contextWith([{ name: "Mine", ref: "github" }]);
+    const context: AdapterContext = {
+      ...base,
+      connectedConnections: [
+        ...base.connectedConnections!,
+        {
+          id: "connection-acme",
+          connectorId: "composio",
+          externalId: "github",
+          displayName: "Work",
+          providerRef: "ca-acme",
+          spaceId: "acme",
+          spaceLabel: "Acme · General",
+        },
+      ],
+    };
+    const [tool] = await connector.discoverTools(context);
+    expect(tool!.inputSchema).toMatchObject({
+      properties: { composio_account: { enum: ["Work (Acme · General)", "Mine"] } },
+    });
+    expect(await executeEvents(connector, tool!, { owner: "example" }, context)).toEqual([
+      expect.objectContaining({ type: "error", kind: "invalid_arguments" }),
+    ]);
+    await executeEvents(connector, tool!, { owner: "example", composio_account: "Mine" }, context);
+    expect(composioSdkState.execute).toHaveBeenLastCalledWith("GITHUB_GET_REPOS", {
+      userId: "workspace__user-1",
+      arguments: { owner: "example" },
+      version: "20261023_00",
+    });
+  });
+
   it.each([undefined, "github"])(
     "omits connectedAccountId for no-auth or legacy ref %s",
     async (ref) => {

@@ -28,29 +28,19 @@ export function spaceLabel(space: PersonSpace): string | undefined {
 
 /**
  * The space part of the primary bot's MCP tool names, `mcp__<slug>--<suffix>__<tool>`: `personal`,
- * else the organization and space names as a slug, plus the space id's last 4 characters when an
- * older space already took that suffix. Oldest first, so joining a namesake space never renames the
- * tools an "Always" rule names. Never contains `__`, which ends the server part of a tool name.
+ * else the organization and space names as a slug ending with the space id's last 4 characters.
+ * It depends only on the space, never on the person's other spaces, so an "Always" rule on a tool
+ * keeps naming that space's server. It never holds `--`, so the last `--` of a server part starts
+ * its suffix whatever the slug before it holds.
  */
-export function mcpSpaceSuffixes(spaces: PersonSpace[]): Map<string, string> {
-  const suffixes = new Map<string, string>();
-  const taken = new Set(["personal"]);
-  for (const space of spaces) {
-    if (space.personal) {
-      suffixes.set(space.id, "personal");
-      continue;
-    }
-    // Capped to keep tool names short.
-    const base =
-      slugWords(`${space.organizationName} ${space.name}`)
-        .replace(/_+/g, "-")
-        .slice(0, 32)
-        .replace(/-+$/, "") || "space";
-    const suffix = taken.has(base) ? `${base}-${space.id.slice(-4).toLowerCase()}` : base;
-    taken.add(suffix);
-    suffixes.set(space.id, suffix);
-  }
-  return suffixes;
+export function mcpSpaceSuffix(space: PersonSpace): string {
+  if (space.personal) return "personal";
+  const name = slugWords(`${space.organizationName} ${space.name}`).slice(0, 32);
+  return `${name}-${space.id.slice(-4)}`
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 export function deriveMcpApp(endpoint: string) {

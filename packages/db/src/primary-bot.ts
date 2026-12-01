@@ -26,13 +26,12 @@ export async function personalSpaceId(db: Db, userId: string): Promise<string | 
   return home?.spaceId ?? null;
 }
 
-/** The live spaces the person belongs to, oldest first, their personal space marked. */
+/** The live spaces the person belongs to, their personal space marked. */
 export async function personSpaces(db: Db, userId: string): Promise<PersonSpace[]> {
   const [homeId, memberships] = await Promise.all([
     personalSpaceId(db, userId),
     db.spaceMember.findMany({
       where: { userId, space: { deletingAt: null } },
-      orderBy: [{ space: { createdAt: "asc" } }, { spaceId: "asc" }],
       select: {
         space: { select: { id: true, name: true, organization: { select: { name: true } } } },
       },

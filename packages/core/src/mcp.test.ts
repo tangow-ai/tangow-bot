@@ -1,28 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { mcpSpaceSuffixes } from "./mcp.js";
+import { mcpSpaceSuffix } from "./mcp.js";
 
-describe("mcpSpaceSuffixes", () => {
-  it("names each space once, the oldest keeping a shared name", () => {
-    const space = (id: string, organizationName: string, name: string, personal = false) => ({
-      id,
-      organizationName,
-      name,
-      personal,
-    });
+describe("mcpSpaceSuffix", () => {
+  it("names a space by itself alone, with no run of dashes", () => {
+    const space = (id: string, organizationName: string, name: string, personal = false) =>
+      mcpSpaceSuffix({ id, organizationName, name, personal });
     expect([
-      ...mcpSpaceSuffixes([
-        space("home0001", "Me", "Personal", true),
-        space("acme0002", "Acme", "General"),
-        space("acme0003", "ACME", "general"),
-        space("kana0004", "株式会社", "営業"),
-        space("snak0005", "My_Org", "Personal"),
-      ]),
+      space("home0001", "Me", "Personal", true),
+      space("acme00a1", "Acme", "General"),
+      space("acme00B2", "ACME", "general"),
+      space("kana0004", "株式会社", "営業"),
+      space("snak0005", "My_Org --", "-- Personal"),
+      space("dash--06", "Acme", "General"),
     ]).toEqual([
-      ["home0001", "personal"],
-      ["acme0002", "acme-general"],
-      ["acme0003", "acme-general-0003"],
-      ["kana0004", "space"],
-      ["snak0005", "my-org-personal"],
+      "personal",
+      "acme-general-00a1",
+      "acme-general-00b2",
+      "0004",
+      "my-org-personal-0005",
+      "acme-general-06",
     ]);
   });
 });
