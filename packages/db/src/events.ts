@@ -1212,6 +1212,8 @@ export async function answerRunInputInTransaction(
     let approvalEffect: {
       id: string;
       kind: string;
+      ruleSpaceId: string | null;
+      ruleToolName: string | null;
       status: string;
       request: unknown;
       draft: unknown;
@@ -1311,23 +1313,17 @@ export async function answerRunInputInTransaction(
         });
       }
       if (input.answer === "always") {
+        // In the space of the app the card was for, under the name its rules use there.
+        const rule = {
+          spaceId: approvalEffect!.ruleSpaceId ?? input.spaceId,
+          createdByUserId: approvalUserId!,
+          effect: "always_allow",
+          matchKind: "tool",
+          matchValue: approvalEffect!.ruleToolName ?? approvalEffect!.kind,
+        };
         await tx.actionApprovalRule.upsert({
-          where: {
-            spaceId_createdByUserId_effect_matchKind_matchValue: {
-              spaceId: input.spaceId,
-              createdByUserId: approvalUserId!,
-              effect: "always_allow",
-              matchKind: "tool",
-              matchValue: approvalEffect!.kind,
-            },
-          },
-          create: {
-            spaceId: input.spaceId,
-            createdByUserId: approvalUserId!,
-            effect: "always_allow",
-            matchKind: "tool",
-            matchValue: approvalEffect!.kind,
-          },
+          where: { spaceId_createdByUserId_effect_matchKind_matchValue: rule },
+          create: rule,
           update: {},
         });
       }
