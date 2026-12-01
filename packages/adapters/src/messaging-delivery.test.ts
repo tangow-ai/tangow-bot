@@ -608,6 +608,8 @@ function createChannelDeps(
     peerBotName?: string | null;
     /** The person answered a question or approval the run put to them. */
     answered?: boolean;
+    /** The bots that are their owner's primary bot. */
+    primaryBots?: string[];
   } = {},
 ) {
   const text = overrides.text ?? "found it";
@@ -734,7 +736,15 @@ function createChannelDeps(
         },
       ),
     },
-    user: { findUnique: vi.fn(async () => ({ id: "user-1", name: "Alice Owner" })) },
+    user: {
+      findUnique: vi.fn(async ({ where }: { where: { primaryBotId?: string } }) =>
+        !where.primaryBotId
+          ? { id: "user-1", name: "Alice Owner" }
+          : overrides.primaryBots?.includes(where.primaryBotId)
+            ? { id: "user-2" }
+            : null,
+      ),
+    },
     bot: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
         where.id === "bot-1"
@@ -892,6 +902,25 @@ describe("deliverMessagingOutbound channel runs", () => {
     expect(deps.sendUserMessage).toHaveBeenCalledWith(
       expect.objectContaining({ botId: "bot-2", clientNonce: "messaging-peer:m-1:bot-2" }),
     );
+  });
+
+  it("neither wakes nor writes to a peer that has become its owner's primary bot", async () => {
+    const deps = createChannelDeps({ text: "@Helper what do you think?", primaryBots: ["bot-2"] });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+
+    expect(deps.sendToThread).toHaveBeenCalledOnce();
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+    expect(deps.contextMessages()).toEqual([]);
+  });
+
+  it("keeps a group run out of the group once its bot has become primary", async () => {
+    const deps = createChannelDeps({ text: "@Helper what do you think?", primaryBots: ["bot-1"] });
+    await deliverMessagingOutbound(deps, { runId: "run-1" }, context);
+
+    expect(deps.rows).toEqual([]);
+    expect(deps.sendToThread).not.toHaveBeenCalled();
+    expect(deps.sendUserMessage).not.toHaveBeenCalled();
+    expect(deps.contextMessages()).toEqual([]);
   });
 
   it("does not wake anyone when the hop budget is exhausted", async () => {

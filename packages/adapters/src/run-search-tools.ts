@@ -2,7 +2,13 @@ import type { RunSearchInput, SessionLog } from "@tangow/adapter-kit";
 import { FactualRunRecapSchema, SessionId } from "@tangow/contracts";
 import { matchesSearchQuery, snippetAroundMatch } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { ENTRY_ON_CHAIN, groupMembershipFilter, Prisma, sharedWithFilter } from "@tangow/db";
+import {
+  ENTRY_ON_CHAIN,
+  groupMembershipFilter,
+  Prisma,
+  readsWakes,
+  sharedWithFilter,
+} from "@tangow/db";
 import { z } from "zod";
 import {
   decodeSearchCursor,
@@ -228,8 +234,12 @@ export async function searchRunsFromTool(
     const authorizedCaller = await authorizeRun(tx, actor, caller, thread.sessionId, states);
     if (!authorizedCaller) return DENIED;
     if ("status" in authorizedCaller) return authorizedCaller;
+    // A run that may answer someone else never reads what the primary bot's wakes found.
+    const wakes = (await readsWakes(tx, caller))
+      ? {}
+      : { NOT: { routine: { is: { internal: { not: null } } } } };
     if (runId) {
-      const target = await tx.run.findUnique({ where: { id: runId } });
+      const target = await tx.run.findFirst({ where: { id: runId, ...wakes } });
       if (!target) return DENIED;
       const scope = await authorizeRun(tx, actor, target, thread.sessionId, states);
       if (!scope) return DENIED;
@@ -258,6 +268,7 @@ export async function searchRunsFromTool(
     const rows = await tx.run.findMany({
       where: {
         ...actor,
+        ...wakes,
         id: { not: callerRunId },
         createdAt: { lte: new Date(snapshot) },
         ...(previous

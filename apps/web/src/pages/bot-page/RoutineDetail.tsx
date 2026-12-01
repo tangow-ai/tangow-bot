@@ -154,6 +154,7 @@ export function RoutineDetail({
         existing={routine}
         timezone={routine.timezone}
         webhookKey={webhookKey}
+        inbound={!page.primary}
         messageProviders={messageProviders}
         confirm={confirm}
         onSave={saveTriggers}

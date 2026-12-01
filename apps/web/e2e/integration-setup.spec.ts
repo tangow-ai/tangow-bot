@@ -63,28 +63,24 @@ test("direct MCP connects a URL and assigns it to the first bot", async ({ page 
   await expect.poll(() => serverId).not.toBe("");
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "integration-setup-direct-connected");
-  let createCalls = 0;
-  let releaseCreate!: () => void;
-  const createGate = new Promise<void>((resolve) => {
-    releaseCreate = resolve;
+  // The server already made Chief, the primary bot: Continue hands it the server, then opens it.
+  let approved: { serverId?: string } | undefined;
+  let releaseApprove!: () => void;
+  const approveGate = new Promise<void>((resolve) => {
+    releaseApprove = resolve;
   });
-  await page.route("**/rpc/bots/create", async (route) => {
-    createCalls += 1;
-    await createGate;
+  await page.route("**/rpc/mcp/assignments/approve", async (route) => {
+    approved = route.request().postDataJSON().json;
+    await approveGate;
     await route.continue();
   });
 
-  const assigned = page.waitForResponse(
-    (response) => response.url().includes("/rpc/mcp/assignments/approve") && response.ok(),
-  );
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("textbox", { name: "Bot name", exact: true }).fill("Chief");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Chief is stretching" })).toBeVisible();
-  await expect.poll(() => createCalls).toBe(1);
-  releaseCreate();
-  const response = await assigned;
-  expect(response.request().postDataJSON().json.serverId).toBe(serverId);
+  await expect.poll(() => approved?.serverId).toBe(serverId);
+  releaseApprove();
   await page.waitForURL(/\/app\//);
   await expect(page.getByRole("combobox", { name: "Message Chief" })).toBeVisible();
 });

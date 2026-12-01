@@ -298,6 +298,7 @@ export function ShellPage() {
         onBotPage={panels.setBotPage}
         commands={botCommands}
         userId={userId ?? ""}
+        primaryBotId={roster.bootstrapMe?.primaryBotId ?? null}
         spaceId={roster.bootstrapMe?.spaceId}
         pageBot={pageBot}
         active={active}
@@ -334,7 +335,7 @@ export function ShellPage() {
         runBotAction={runBotAction}
         refreshAgentSkills={refreshAgentSkills}
         openSpaceChat={sidebar.openSpaceChat}
-        sidebarGroups={sidebar.sidebarGroups}
+        sidebarGroups={sidebar.chatGroups}
         userName={userName}
         initials={initials}
         userImage={userImage}

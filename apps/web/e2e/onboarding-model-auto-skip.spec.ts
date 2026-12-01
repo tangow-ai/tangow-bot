@@ -26,7 +26,10 @@ test("onboarding skips model connect when a default model is already available",
     }),
   );
 
-  const createRequest = page.waitForRequest("**/rpc/bots/create");
+  const creates: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/rpc/bots/create")) creates.push(request.postDataJSON());
+  });
   const stamp = Date.now();
   await signup(
     page,
@@ -48,17 +51,11 @@ test("onboarding skips model connect when a default model is already available",
 
   await page.getByRole("textbox", { name: "Bot name", exact: true }).fill("Chief");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  expect((await createRequest).postDataJSON()).toMatchObject({
-    json: {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      spawnKey: "onboarding:first",
-    },
-  });
   await expect(page.getByRole("combobox", { name: "Message Chief" })).toBeVisible({
     timeout: 20_000,
   });
+  // The server made Chief, the primary bot: the client creates no bot.
+  expect(creates).toEqual([]);
+  await expect(page.getByTestId("sidebar-pinned-bot")).toHaveAttribute("data-primary", "true");
   await captureScreenshot(page, testInfo, "onboarding-model-auto-skip");
 });

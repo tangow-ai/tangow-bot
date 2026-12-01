@@ -102,6 +102,7 @@ import {
   appContract,
   botDisplayColor,
   IntegrationProviderIdSchema,
+  isUiLocale,
   ModelCategorySchema,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   SessionId,
@@ -114,6 +115,7 @@ import {
   groupLeadBotId,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
+  isValidTimezone,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   nextCronDateAcrossStrict,
   UNKNOWN_MODEL_MESSAGE,
@@ -122,6 +124,8 @@ import type { PrismaClient, SpaceInvitationRow, ThreadEvents } from "@tangow/db"
 import {
   acceptSpaceInvitation,
   appendComputerControlInTransaction,
+  assertNotPrimaryBot,
+  assertReachableByOthers,
   BotSectionNameConflictError,
   CannotDeleteDefaultSpaceError,
   CannotDeleteLastSpaceError,
@@ -160,6 +164,7 @@ import {
   newestModelCredentialOrder,
   newestVoiceCredentialOrder,
   OwnerWorkerLiveError,
+  PrimaryBotError,
   Prisma,
   parseComputerMode,
   previewSpaceInvitation,
@@ -181,7 +186,9 @@ import {
   setBotSharing,
   setModelAuto,
   setModelCategory,
+  setPrimaryBot,
   sharedBotThread,
+  syncWakeRoutines,
   threadEventSeq,
   touchGroupUpdatedAt,
   usableBotIds,
@@ -577,6 +584,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND) {
           throw new ORPCError("NOT_FOUND", { message: RESOURCE_NOT_FOUND, cause: error });
         }
+        if (error instanceof PrimaryBotError) {
+          throw new ORPCError("CONFLICT", { message: error.message, cause: error });
+        }
         throw error;
       }
     });
@@ -685,13 +695,24 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       status: authed.aiConsent.status.handler(() => ({ recipients: [] as [] })),
     },
     health: os.health.handler(async () => ({ ok: true as const, version: "0.1.0" })),
-    me: authed.me.handler(async ({ context }): Promise<Me> => meDto(deps, context.actor)),
+    me: authed.me.handler(async ({ context }): Promise<Me> => {
+      // Mobile and the web onboarding read `me` before any bootstrap.
+      await repos.ensurePrimaryBot(context.actor);
+      return meDto(deps, context.actor);
+    }),
     preferences: {
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
         await deps.prisma.user.update({
           where: { id: context.actor.userId },
-          data: { avatarStyle: input.avatarStyle },
+          data: {
+            avatarStyle: input.avatarStyle,
+            timezone:
+              input.timezone && isValidTimezone(input.timezone) ? input.timezone : undefined,
+            locale: isUiLocale(input.locale) ? input.locale : undefined,
+          },
         });
+        // The primary bot's wakes start with the first time zone and follow every change.
+        if (input.timezone) await syncWakeRoutines(deps.prisma, context.actor.userId);
         return meDto(deps, context.actor);
       }),
     },
@@ -944,6 +965,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {
       const actor = context.actor;
+      // Before the lists, so a primary bot made now is in them.
+      await repos.ensurePrimaryBot(actor);
       const [me, navigation, archivedBots, archivedGroups] = await Promise.all([
         meDto(deps, actor),
         spaceNavigationDto(deps, actor, repos, groupRepos),
@@ -1419,7 +1442,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             color: input.color,
             shapeSeed: input.shapeSeed,
             avatarCharacter: input.avatarCharacter,
-            pinned: input.pinned,
             memoryScope: input.memoryScope,
             sectionId: input.sectionId,
             voiceId: input.voiceId,
@@ -1466,6 +1488,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         );
         return { ok: true as const };
       }),
+      setPrimary: authed.bots.setPrimary.handler(async ({ context, input }) => {
+        await setPrimaryBot(deps.prisma, context.actor.userId, input.botId);
+        return { ok: true as const };
+      }),
       restore: authed.bots.restore.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
         if (!bot.archivedAt) return { ok: true as const };
@@ -1474,6 +1500,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       remove: authed.bots.remove.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
+        await assertNotPrimaryBot(deps.prisma, bot.id);
         await destroyBot(
           {
             prisma: deps.prisma,
@@ -1504,6 +1531,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       webhookSecret: authed.bots.webhookSecret.handler(async ({ context, input }) => {
         let bot = await repos.getBot(context.actor, input.botId);
+        await assertReachableByOthers(deps.prisma, bot.id);
         if (!bot.webhookSecretId) {
           const minted = await storeWebhookSecret(deps, context, bot, { ifAbsent: true });
           if (minted) return { secret: minted };
@@ -1520,6 +1548,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       rotateWebhookSecret: authed.bots.rotateWebhookSecret.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
+        await assertReachableByOthers(deps.prisma, bot.id);
         const secret = await storeWebhookSecret(deps, context, bot, {
           ifAbsent: input.ifAbsent ?? false,
         });
@@ -2906,6 +2935,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.routineId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            internal: null,
           },
         });
         if (!existing) throw new IsolationError();
@@ -2929,6 +2959,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.routineId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            internal: null,
           },
         });
         if (!existing) throw new IsolationError();
@@ -2942,6 +2973,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             id: input.routineId,
             spaceId: context.actor.spaceId,
             userId: context.actor.userId,
+            internal: null,
           },
         });
         if (!routine) throw new IsolationError();
@@ -4446,6 +4478,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (membership?.status !== "invited") {
             throw new ORPCError("NOT_FOUND");
           }
+          const member = identities.find((identity) => identity.id === membership.identityId);
+          if (input.accept && member) await assertReachableByOthers(deps.prisma, member.botId);
           const { count } = await deps.prisma.messagingChannelMember.updateMany({
             where: { id: membership.id, status: "invited" },
             data: { status: input.accept ? "approved" : "declined" },
@@ -4510,6 +4544,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               })
             : null;
           if (!connection) throw new ORPCError("NOT_FOUND");
+          if (input.accept) {
+            await assertReachableByOthers(deps.prisma, connection.targetBotId);
+            await assertReachableByOthers(deps.prisma, connection.requesterBotId);
+          }
           const { updated, notifyRequester } = await deps.prisma.$transaction(async (tx) => {
             // The claim holds the connection row lock through commit, so a
             // revoke either beats it or waits — it can never interleave with
@@ -4799,6 +4837,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               botId: input.botId,
               spaceId: context.actor.spaceId,
               userId: context.actor.userId,
+              internal: null,
             },
           }),
           (async () => {
@@ -5146,7 +5185,6 @@ async function spaceNavigationDto(
           shapeSeed: bot.shapeSeed,
           avatarCharacter: bot.avatarCharacter,
           notifyOnFinish: bot.notifyOnFinish,
-          pinned: bot.pinned,
           sectionId: bot.sectionId,
           unread: bot.unread,
           preview: bot.preview,
@@ -5216,6 +5254,7 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     modelSetup(deps, actor),
   ]);
   return {
+    ...(await onboardingState(deps, actor, user.primaryBotId, setup.needsModel)),
     userId: actor.userId,
     email: user.email,
     name: user.name,
@@ -5230,7 +5269,38 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
       setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
+    timezone: user.timezone,
+    locale: user.locale,
   };
+}
+
+/**
+ * Onboarding is due while the personal space has no model and the primary bot's thread is empty,
+ * whichever space is active: a person who later removes their model is not sent back to it.
+ */
+async function onboardingState(
+  deps: RouterDeps,
+  actor: Actor,
+  primaryBotId: string | null,
+  activeNeedsModel: boolean,
+): Promise<Pick<Me, "primaryBotId" | "primarySpaceId" | "needsOnboarding">> {
+  const primary = primaryBotId
+    ? await deps.prisma.bot.findUnique({
+        where: { id: primaryBotId },
+        select: { spaceId: true, thread: { select: { sessionId: true } } },
+      })
+    : null;
+  const primarySpaceId = primary?.spaceId ?? null;
+  if (!primary?.thread) return { primaryBotId, primarySpaceId, needsOnboarding: false };
+  const needsModel =
+    primary.spaceId === actor.spaceId
+      ? activeNeedsModel
+      : (await modelSetup(deps, { ...actor, spaceId: primary.spaceId })).needsModel;
+  const needsOnboarding =
+    needsModel &&
+    (await deps.prisma.sessionEntry.count({ where: { sessionId: primary.thread.sessionId } })) ===
+      0;
+  return { primaryBotId, primarySpaceId, needsOnboarding };
 }
 
 async function modelSetup(deps: RouterDeps, actor: Actor) {
@@ -5689,7 +5759,7 @@ function mapRoutine(
 /** The actor's routines on their bot: those of the people it is shared with stay theirs. */
 async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId: string) {
   const rows = await deps.prisma.routine.findMany({
-    where: { botId, spaceId: actor.spaceId, userId: actor.userId },
+    where: { botId, spaceId: actor.spaceId, userId: actor.userId, internal: null },
   });
   const lastRuns = await lastRunsByRoutine(
     deps.prisma,

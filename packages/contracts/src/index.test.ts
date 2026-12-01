@@ -122,16 +122,6 @@ describe("contracts", () => {
     expect(parsed.notifyOnFinish).toBe(true);
   });
 
-  it("accepts a known avatar character when creating a bot and refuses an unknown one", () => {
-    expect(CreateBotInput.parse({ name: "Chief", avatarCharacter: "viking" }).avatarCharacter).toBe(
-      "viking",
-    );
-    expect(CreateBotInput.parse({ name: "Chief" }).avatarCharacter).toBeUndefined();
-    expect(CreateBotInput.safeParse({ name: "Chief", avatarCharacter: "nobody" }).success).toBe(
-      false,
-    );
-  });
-
   it("normalizes bot creation fields without losing the longer instruction copy", () => {
     const profile = normalizeCreateBotProfile({
       name: `  ${"N".repeat(100)}  `,

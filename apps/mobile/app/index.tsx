@@ -91,8 +91,8 @@ export default function Home() {
   const router = useRouter();
 
   function organize(kind: "bot" | "group", id: string) {
-    const chat =
-      kind === "bot" ? bots.find((bot) => bot.id === id) : groups.find((group) => group.id === id);
+    const group = kind === "group" ? groups.find((candidate) => candidate.id === id) : undefined;
+    const chat = group ?? (kind === "bot" ? bots.find((bot) => bot.id === id) : undefined);
     if (!chat) return;
     selectionHaptic();
     openSheet(
@@ -100,6 +100,7 @@ export default function Home() {
       (close) => (
         <BotOrganizeSheet
           bot={chat}
+          pinned={group?.pinned}
           sections={botSections}
           onClose={close}
           onUpdate={async (update) => {

@@ -126,7 +126,7 @@ describe("commitBotUpdate", () => {
           spaceId: "space-1",
           threadId: "thread-1",
           botId: "bot-1",
-          data: { pinned: true },
+          data: { notifyOnFinish: false },
           emitBotUpdated: false,
         },
         appendEvent,

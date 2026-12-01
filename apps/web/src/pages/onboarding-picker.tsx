@@ -20,22 +20,30 @@ const SWIPE_PX = 40;
 const RETRY_ID = "first-bot-retry";
 
 /**
- * The first bot's choice, and the screen that follows it. Both rest on one scene, which
- * stays mounted: the plate's last frame until the first change of bot, then the empty plate
- * with the chosen bot's cut-out slid across it.
+ * Who the primary bot is, chosen at first arrival, and the screen that follows it. Both rest on
+ * one scene, which stays mounted: the plate's last frame while its bot is the one chosen, then
+ * the empty plate with the chosen bot's cut-out slid across it.
  */
 export function FirstBotStep({
-  onCreate,
+  initial,
+  onChoose,
 }: {
-  onCreate: (choice: FirstBotChoice) => Promise<void>;
+  /** The primary bot's current character; the strip starts on it when it is there. */
+  initial: string | null;
+  onChoose: (choice: FirstBotChoice) => Promise<void>;
 }) {
   const { t } = useLingui();
   const reducedMotion = usePrefersReducedMotion();
-  const [chosen, setChosen] = useState(0);
+  const start = Math.max(
+    0,
+    ONBOARDING_BOTS.findIndex(({ id }) => id === initial),
+  );
+  const [chosen, setChosen] = useState(start);
   /** What the person typed, `null` until they touch the field: the field then follows the bot. */
   const [typed, setTyped] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
-  const [slides, setSlides] = useState<Slide[]>([]);
+  // The plate's last frame shows the first bot of the strip; any other starts on its cut-out.
+  const [slides, setSlides] = useState<Slide[]>(start ? [{ key: 0, bot: start, from: 1 }] : []);
   const nextKey = useRef(1);
   const layers = useRef(new Map<number, HTMLImageElement>());
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
@@ -168,12 +176,12 @@ export function FirstBotStep({
     go(dx < 0 !== rtl() ? 1 : -1);
   }
 
-  async function create(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (phase === "creating") return;
     setPhase("creating");
     try {
-      await onCreate({ name, avatarCharacter: bot.id });
+      await onChoose({ name, avatarCharacter: bot.id });
     } catch {
       setPhase("failed");
     }
@@ -184,7 +192,7 @@ export function FirstBotStep({
     <OnboardingScreen
       scroll
       poster={phase === "creating"}
-      onSubmit={create}
+      onSubmit={submit}
       title={
         phase === "creating" ? (
           <span ref={titleRef} tabIndex={-1} className="rk-picker-title">
@@ -237,7 +245,7 @@ export function FirstBotStep({
           )}
         </div>
       }
-      status={phase === "failed" ? t`Couldn't create ${name}.` : null}
+      status={phase === "failed" ? t`Couldn't set up ${name}.` : null}
       actions={
         choosing ? (
           <Button type="submit" size="full">

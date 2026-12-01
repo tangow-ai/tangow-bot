@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { Bot } from "@tangow/contracts";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW,
   DEFAULT_MODEL_MAX_TOKENS,
@@ -10,10 +11,10 @@ import { createModelProbe, initialModelProbeState } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
 import { Button, FloatingField, FloatingSelect, Shimmer } from "@tangow/ui-web";
 import type { FormEvent, ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ModelCatalogEntry } from "../lib/model-auth";
-import { rpc } from "../lib/rpc";
+import { rpc, selectSpace } from "../lib/rpc";
 import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
 import { IntegrationsStep } from "./onboarding-integrations";
 import type { FirstBotChoice } from "./onboarding-picker";
@@ -21,63 +22,16 @@ import { FirstBotStep } from "./onboarding-picker";
 import { OnboardingScreen, PlateScene, RestingScene } from "./onboarding-screen";
 
 const CUSTOM_MODEL_OPTION = "__tangow_custom_model__";
-/** What the first bot was always called, before the person could choose. */
-const LEGACY_FIRST_BOT_NAME = "Chief";
-const FIRST_BOT_SPAWN_KEY = "onboarding:first";
-const FIRST_BOT_LOCK = "tangow:onboarding-first-bot";
 
-/** Survives StrictMode remounts; concurrent first-bot creates share one in-flight attempt. */
-let firstBotEnsure: Promise<{ id: string }> | null = null;
-
-function findFirstBot(
-  bots: Array<{ id: string; name: string; spawnKey: string | null }>,
-): { id: string } | undefined {
-  const bySpawnKey = bots.find((bot) => bot.spawnKey === FIRST_BOT_SPAWN_KEY);
-  if (bySpawnKey) return { id: bySpawnKey.id };
-  // Legacy first-run Chief created before spawnKey was set.
-  const byName = bots.find((bot) => bot.name === LEGACY_FIRST_BOT_NAME);
-  return byName ? { id: byName.id } : undefined;
-}
-
-async function createOrReuseFirstBot(choice: FirstBotChoice): Promise<{ id: string }> {
-  const existing = await rpc.bots.list();
-  const reuse = findFirstBot(existing);
-  if (reuse) return reuse;
-  try {
-    const created = await rpc.bots.create({
-      name: choice.name,
-      avatarCharacter: choice.avatarCharacter,
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-      spawnKey: FIRST_BOT_SPAWN_KEY,
-    });
-    return { id: created.id };
-  } catch (error) {
-    // Another tab won the unique (spaceId, spawnKey) race; reuse that bot only.
-    const afterConflict = await rpc.bots.list();
-    const winner = afterConflict.find((bot) => bot.spawnKey === FIRST_BOT_SPAWN_KEY);
-    if (winner) return { id: winner.id };
-    throw error;
-  }
-}
-
-async function withFirstBotLock<T>(run: () => Promise<T>): Promise<T> {
-  const locks = globalThis.navigator?.locks;
-  if (!locks?.request) return run();
-  return locks.request(FIRST_BOT_LOCK, run);
-}
-
-async function ensureFirstBot(choice: FirstBotChoice): Promise<{ id: string }> {
-  if (firstBotEnsure) return firstBotEnsure;
-  // Web Lock serializes cross-tab creates; module promise covers same-tab StrictMode.
-  // spawnKey makes create idempotent when locks are unavailable.
-  // Clear after settle so a later empty-space visit re-lists instead of reusing a deleted id.
-  firstBotEnsure = withFirstBotLock(() => createOrReuseFirstBot(choice)).finally(() => {
-    firstBotEnsure = null;
-  });
-  return firstBotEnsure;
+/**
+ * Onboarding happens in the personal space, where the primary bot lives: the model is connected
+ * there and the primary bot opens, whichever space was active.
+ */
+async function enterPersonalSpace(): Promise<string | null> {
+  const me = await rpc.me();
+  if (!me.primarySpaceId) return null;
+  if (me.primarySpaceId !== me.spaceId && !selectSpace(me.primarySpaceId)) return null;
+  return me.primaryBotId;
 }
 
 function providerLabel(entry: ModelCatalogEntry): string {
@@ -93,7 +47,7 @@ type StepError = { text: string; field?: "key" | "url" | "code" };
 export function OnboardingPage() {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const [step, setStep] = useState<"loading" | "model" | "integrations" | "bot">("loading");
+  const [step, setStep] = useState<"loading" | "model" | "integrations">("loading");
   const [integrationSetup, setIntegrationSetup] = useState<IntegrationSetupState | null>(null);
   const needsIntegrationSetup = integrationSetup?.needsSetup ?? false;
   const [integrationServers, setIntegrationServers] = useState<string[]>([]);
@@ -111,6 +65,10 @@ export function OnboardingPage() {
   /** `awake` plays the connected frames, the button held, before the next step. */
   const [phase, setPhase] = useState<"idle" | "connecting" | "awake">("idle");
   const [error, setError] = useState<StepError | null>(null);
+  const primaryBotId = useRef<string | null>(null);
+  const leavingRef = useRef(false);
+  /** The primary bot while its thread is empty: the person chooses who it is. */
+  const [firstArrival, setFirstArrival] = useState<Bot | null>(null);
 
   const {
     oauth,
@@ -127,13 +85,16 @@ export function OnboardingPage() {
   });
 
   useEffect(() => {
-    void Promise.all([
-      rpc.me(),
-      rpc.models.list().catch(() => []),
-      rpc.integrationSetup.get().catch(() => null),
-      rpc.bots.list().catch(() => []),
-    ])
-      .then(([me, models, integrations, bots]) => {
+    void enterPersonalSpace()
+      .then((botId) => {
+        primaryBotId.current = botId;
+        return Promise.all([
+          rpc.me(),
+          rpc.models.list().catch(() => []),
+          rpc.integrationSetup.get().catch(() => null),
+        ]);
+      })
+      .then(([me, models, integrations]) => {
         setIntegrationSetup(integrations);
         setCatalog(models);
         const preferred =
@@ -148,9 +109,9 @@ export function OnboardingPage() {
         }
         if (me.needsModel) setStep("model");
         else if (integrations?.needsSetup) setStep("integrations");
-        else enterBotStep(bots);
+        else void leaveForBot();
       })
-      .catch(() => setStep("bot"));
+      .catch(() => void leaveForBot());
     return () => {
       modelProbe.invalidate();
     };
@@ -296,45 +257,61 @@ export function OnboardingPage() {
     }
   }
 
-  async function openFirstBot(bot: { id: string }) {
+  async function openPrimaryBot(botId: string) {
     for (const serverId of integrationServers) {
-      await rpc.mcp.assignments.approve({ botId: bot.id, serverId });
+      await rpc.mcp.assignments.approve({ botId, serverId });
     }
     // Onboarding continues conversationally in the thread: greeting first,
-    // then the focus choice (immediate for the first bot).
+    // then the focus choice (immediate for the primary bot).
     const started = await rpc.onboarding
-      .start({ botId: bot.id })
+      .start({ botId })
       .then(() => true)
       .catch(() => false);
     if (started) {
-      await rpc.onboarding.promptFocus({ botId: bot.id }).catch(() => undefined);
+      await rpc.onboarding.promptFocus({ botId }).catch(() => undefined);
     }
-    navigate(`/app/${bot.id}`);
-  }
-
-  /** The choice is held one cycle of the screen's dots, however fast the bot is made. */
-  async function createFirstBot(choice: FirstBotChoice) {
-    const [bot] = await Promise.all([ensureFirstBot(choice), wait(motion.dots)]);
-    await openFirstBot(bot);
+    navigate(`/app/${botId}`);
   }
 
   /**
-   * Where the steps end: a first bot opens as it did before the choice existed, any other
-   * bot means the space is already in use, and a space with none gets the choice. A failed
-   * opening falls back to the choice, whose Continue reuses that bot.
+   * Where the steps end. The primary bot is chosen only on first arrival, while its thread is
+   * still empty; once it has said anything it opens straight away.
    */
-  function enterBotStep(bots: Array<{ id: string; name: string; spawnKey: string | null }>) {
-    const first = findFirstBot(bots);
-    if (first) void openFirstBot(first).catch(() => setStep("bot"));
-    else if (bots.length) navigate("/app");
-    else setStep("bot");
+  async function leaveForBot() {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setError(null);
+    try {
+      const botId = primaryBotId.current ?? (await enterPersonalSpace());
+      if (!botId) throw new Error(t`Could not open your bot`);
+      primaryBotId.current = botId;
+      const [bot, thread] = await Promise.all([
+        rpc.bots.get({ botId }),
+        rpc.threads.messages({ botId }),
+      ]);
+      if (thread.entries.length) await openPrimaryBot(botId);
+      else setFirstArrival(bot);
+    } catch (err) {
+      leavingRef.current = false;
+      setStep("loading");
+      setError({ text: err instanceof Error ? err.message : t`Could not open your bot` });
+    }
   }
 
-  function leaveForBot() {
-    void rpc.bots
-      .list()
-      .catch(() => [])
-      .then(enterBotStep);
+  /** The choice dresses the primary bot, held one cycle of the screen's dots however fast it lands. */
+  async function choosePrimaryBot(botId: string, choice: FirstBotChoice) {
+    await Promise.all([rpc.bots.update({ botId, ...choice }), wait(motion.dots)]);
+    await openPrimaryBot(botId);
+  }
+
+  if (firstArrival) {
+    const botId = firstArrival.id;
+    return (
+      <FirstBotStep
+        initial={firstArrival.avatarCharacter}
+        onChoose={(choice) => choosePrimaryBot(botId, choice)}
+      />
+    );
   }
 
   if (step === "model") {
@@ -369,7 +346,7 @@ export function OnboardingPage() {
           <PlateScene
             step="model"
             awake={phase === "awake"}
-            onAwake={() => (needsIntegrationSetup ? setStep("integrations") : leaveForBot())}
+            onAwake={() => (needsIntegrationSetup ? setStep("integrations") : void leaveForBot())}
           />
         }
         status={
@@ -586,7 +563,7 @@ export function OnboardingPage() {
   if (step === "integrations") {
     return (
       <IntegrationsStep
-        onDone={leaveForBot}
+        onDone={() => void leaveForBot()}
         onServerConnected={(id) =>
           setIntegrationServers((current) => [...new Set([...current, id])])
         }
@@ -594,15 +571,23 @@ export function OnboardingPage() {
     );
   }
 
-  if (step === "bot") return <FirstBotStep onCreate={createFirstBot} />;
-
   // While the account loads, the frame keeps the clay where the last step left it, so the next step's frames play on.
   return (
     <OnboardingScreen
       title={null}
       scene={<RestingScene />}
-      actions={null}
-      onSubmit={(event) => event.preventDefault()}
+      status={error?.text ?? null}
+      actions={
+        error ? (
+          <Button type="submit" size="full">
+            <Trans>Try again</Trans>
+          </Button>
+        ) : null
+      }
+      onSubmit={(event) => {
+        event.preventDefault();
+        void leaveForBot();
+      }}
     />
   );
 }

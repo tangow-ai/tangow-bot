@@ -31,12 +31,20 @@ function skipIntegrationSetup(page: Page) {
   );
 }
 
-/** The sign-up lands on the first bot's choice: a model is already there and nothing awaits setup. */
+/** The sign-up lands on the primary bot's choice: a model is already there and nothing awaits setup. */
 async function openPicker(page: Page, label: string) {
   await skipIntegrationSetup(page);
   await signup(page, `picker-${label}-${Date.now()}@tangow.test`, "password12", "Picker Test");
   await expect(page.getByRole("textbox", { name: "Bot name", exact: true })).toBeVisible({
     timeout: 20_000,
+  });
+}
+
+/** The primary bot the server made at sign-up, as the API has it. */
+async function primaryBot(page: Page) {
+  const { primaryBotId } = await rpc<{ primaryBotId: string }>(page, "me", null);
+  return rpc<{ id: string; name: string; avatarCharacter: string }>(page, "bots/get", {
+    botId: primaryBotId,
   });
 }
 
@@ -46,14 +54,23 @@ const nameField = (page: Page) => page.getByRole("textbox", { name: "Bot name", 
 const layers = (page: Page) => page.locator(".rk-picker-scene img");
 
 /** Once a slide ends the stage holds the empty plate and the chosen bot's cut-out. */
-const settled = (page: Page) => expect(layers(page)).toHaveCount(2);
+async function settled(page: Page) {
+  await expect(layers(page)).toHaveCount(2);
+  await expect(layers(page).first()).toHaveAttribute("src", /plateau-vide/);
+}
 
-test("the choice follows the keyboard, the mouse, the chevrons and a swipe, and the bot is made as named", async ({
+test("the choice starts on the primary bot, follows the keyboard, the mouse, the chevrons and a swipe, then dresses that bot", async ({
   page,
 }, testInfo) => {
   await openPicker(page, "choice");
+  const primary = await primaryBot(page);
+  const start = ONBOARDING_BOTS.findIndex(({ id }) => id === primary.avatarCharacter);
   await expect(page.getByRole("radiogroup", { name: "Bot" })).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(ONBOARDING_BOTS.length);
+  await expect(radio(page, start)).toBeChecked();
+  await expect(nameField(page)).toHaveValue(names[start]!);
+
+  await page.locator(".rk-picker-bots label").nth(0).click();
   await expect(radio(page, 0)).toBeChecked();
   await expect(nameField(page)).toHaveValue(names[0]!);
   await expect(title(page)).toHaveText(`Meet ${names[0]}.${first.line}`);
@@ -105,15 +122,21 @@ test("the choice follows the keyboard, the mouse, the chevrons and a swipe, and 
   await page.getByRole("button", { name: "Continue", exact: true }).dblclick();
   await expect(title(page)).toContainText("Pip is stretching");
   await page.waitForURL(/\/app\//, { timeout: 20_000 });
-  const bots = await rpc<Array<{ name: string; avatarCharacter: string | null }>>(
+  const bots = await rpc<Array<{ id: string; name: string; avatarCharacter: string | null }>>(
     page,
     "bots/list",
     {},
   );
-  expect(bots.map(({ name, avatarCharacter }) => ({ name, avatarCharacter }))).toEqual([
-    { name: "Pip", avatarCharacter: ONBOARDING_BOTS[3]!.id },
+  expect(bots.map(({ id, name, avatarCharacter }) => ({ id, name, avatarCharacter }))).toEqual([
+    { id: primary.id, name: "Pip", avatarCharacter: ONBOARDING_BOTS[3]!.id },
   ]);
   await testInfo.attach("bots", { body: JSON.stringify(bots), contentType: "application/json" });
+
+  // Once the conversation has begun, onboarding opens the bot without the choice.
+  await page.goto("/onboarding");
+  await page.waitForURL(new RegExp(`/app/${primary.id}$`), { timeout: 20_000 });
+  await expect(nameField(page)).toHaveCount(0);
+  expect(await rpc<unknown[]>(page, "bots/list", {})).toHaveLength(1);
 });
 
 test("the strip shows whole bots only, at every width", async ({ page }) => {
@@ -167,8 +190,8 @@ test("with reduced motion the bot changes at once and the dots hold still", asyn
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  // The create call is held so the end screen can be read before the conversation opens.
-  await page.route("**/rpc/bots/create", async (route) => {
+  // The update is held so the end screen can be read before the conversation opens.
+  await page.route("**/rpc/bots/update", async (route) => {
     await held;
     await route.continue();
   });
@@ -220,13 +243,13 @@ for (const viewport of viewports) {
     });
     await skipIntegrationSetup(page);
     await page.route("**/rpc/models/connect", (route) => route.fulfill({ json: { json: {} } }));
-    // The create call is held, then refused once, so the end screen and its failure can be read.
+    // The update is held, then refused once, so the end screen and its failure can be read.
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
     let attempts = 0;
-    await page.route("**/rpc/bots/create", async (route: Route) => {
+    await page.route("**/rpc/bots/update", async (route: Route) => {
       attempts += 1;
       if (attempts > 1) return route.continue();
       await held;
@@ -257,10 +280,7 @@ for (const viewport of viewports) {
     await page.getByLabel("API key", { exact: true }).fill("fake-test-key");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(nameField(page)).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".rk-onboarding-stage img:not([hidden])").last()).toHaveAttribute(
-      "src",
-      /p17-/,
-    );
+    await settled(page);
     await record("picker");
     await captureBothThemes(page, testInfo, `picker-${viewport.name}-default`);
 
@@ -275,7 +295,7 @@ for (const viewport of viewports) {
     await captureBothThemes(page, testInfo, `picker-${viewport.name}-end`);
 
     release();
-    await expect(page.getByRole("alert")).toHaveText(`Couldn't create ${names[1]}.`);
+    await expect(page.getByRole("alert")).toHaveText(`Couldn't set up ${names[1]}.`);
     await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
     await record("failed");
     await captureBothThemes(page, testInfo, `picker-${viewport.name}-failed`);

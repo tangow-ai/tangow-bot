@@ -151,12 +151,14 @@ function fixture(overrides: RunOverrides = {}, runId = "run-1") {
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
     routine: {
       create: routineCreate,
+      findFirst: async () => null,
       findUnique: vi.fn(async () => ({ inheritedHop: overrides.routineHop ?? null })),
     },
     task: {
       findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Update shared state" })),
     },
     connection: { findMany: vi.fn(async () => []) },
+    user: { findUnique: async () => null },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },

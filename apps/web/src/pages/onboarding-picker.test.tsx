@@ -15,11 +15,12 @@ const rpc = vi.hoisted(() => ({
   me: vi.fn(),
   models: { list: vi.fn() },
   integrationSetup: { get: vi.fn() },
-  bots: { list: vi.fn(), create: vi.fn() },
+  bots: { get: vi.fn(), update: vi.fn() },
+  threads: { messages: vi.fn() },
   mcp: { assignments: { approve: vi.fn() } },
   onboarding: { start: vi.fn(), promptFocus: vi.fn() },
 }));
-vi.mock("../lib/rpc", () => ({ rpc }));
+vi.mock("../lib/rpc", () => ({ rpc, selectSpace: () => true }));
 
 import { characterById, ONBOARDING_BOTS } from "@tangow/contracts";
 import { OnboardingPage } from "./Onboarding";
@@ -45,10 +46,17 @@ beforeEach(() => {
   );
   HTMLImageElement.prototype.decode = () => Promise.resolve();
   Element.prototype.scrollIntoView = () => {};
-  rpc.me.mockResolvedValue({ needsModel: false });
+  rpc.me.mockResolvedValue({
+    needsModel: false,
+    spaceId: "space_1",
+    primarySpaceId: "space_1",
+    primaryBotId: "bot_1",
+  });
+  rpc.bots.get.mockResolvedValue({ id: "bot_1", avatarCharacter: "scout" });
+  rpc.bots.update.mockResolvedValue({ id: "bot_1" });
+  rpc.threads.messages.mockResolvedValue({ entries: [] });
   rpc.models.list.mockResolvedValue([]);
   rpc.integrationSetup.get.mockResolvedValue({ needsSetup: false });
-  rpc.bots.list.mockResolvedValue([]);
   rpc.onboarding.start.mockResolvedValue(undefined);
   rpc.onboarding.promptFocus.mockResolvedValue(undefined);
   container = document.createElement("div");
@@ -88,11 +96,9 @@ async function type(input: HTMLInputElement, value: string) {
   });
 }
 
-it("says it could not create the bot, then creates it with the same choice on Try again", async () => {
+it("says it could not set the bot up, then dresses it with the same choice on Try again", async () => {
   const second = ONBOARDING_BOTS[1].id;
-  rpc.bots.create
-    .mockRejectedValueOnce(new Error("offline"))
-    .mockResolvedValueOnce({ id: "bot_1" });
+  rpc.bots.update.mockRejectedValueOnce(new Error("offline"));
   const router = await open();
 
   await act(async () =>
@@ -102,7 +108,7 @@ it("says it could not create the bot, then creates it with the same choice on Tr
   );
   await type(container.querySelector<HTMLInputElement>('input[aria-label="Bot name"]')!, "Pip");
   await act(async () => button("Continue")?.click());
-  expect(container.textContent).toContain("Couldn't create Pip.");
+  expect(container.textContent).toContain("Couldn't set up Pip.");
   expect(router.state.location.pathname).toBe("/onboarding");
 
   await act(async () => button("Try again")?.click());
@@ -110,40 +116,34 @@ it("says it could not create the bot, then creates it with the same choice on Tr
   expect(router.state.location.pathname).toBe("/onboarding");
   await act(async () => vi.advanceTimersByTime(1));
 
-  expect(rpc.bots.create).toHaveBeenCalledTimes(2);
-  expect(rpc.bots.create).toHaveBeenLastCalledWith(
-    expect.objectContaining({ name: "Pip", avatarCharacter: second, spawnKey: "onboarding:first" }),
-  );
+  expect(rpc.bots.update).toHaveBeenLastCalledWith({
+    botId: "bot_1",
+    name: "Pip",
+    avatarCharacter: second,
+  });
   expect(router.state.location.pathname).toBe("/app/bot_1");
 });
 
-it("names the bot after its character when the field is cleared", async () => {
-  const first = ONBOARDING_BOTS[0].id;
-  rpc.bots.create.mockResolvedValue({ id: "bot_1" });
+it("starts on the primary bot's character and names it after the character when cleared", async () => {
   await open();
 
-  await type(container.querySelector<HTMLInputElement>('input[aria-label="Bot name"]')!, "");
-  expect(container.querySelector("h1")?.textContent).toContain(
-    `Meet ${characterById(first).name}.`,
-  );
+  const field = container.querySelector<HTMLInputElement>('input[aria-label="Bot name"]')!;
+  expect(field.value).toBe("Scout");
+  await type(field, "");
+  expect(container.querySelector("h1")?.textContent).toContain("Meet Scout.");
   await act(async () => button("Continue")?.click());
 
-  expect(rpc.bots.create).toHaveBeenCalledWith(
-    expect.objectContaining({ name: characterById(first).name }),
-  );
+  expect(rpc.bots.update).toHaveBeenCalledWith({
+    botId: "bot_1",
+    name: "Scout",
+    avatarCharacter: "scout",
+  });
 });
 
-it("opens a first bot that already exists without showing the choice", async () => {
-  rpc.bots.list.mockResolvedValue([{ id: "bot_9", name: "Dax", spawnKey: "onboarding:first" }]);
+it("opens a primary bot whose conversation has begun without showing the choice", async () => {
+  rpc.threads.messages.mockResolvedValue({ entries: [{ id: "entry_1" }] });
   const router = await open();
 
-  expect(router.state.location.pathname).toBe("/app/bot_9");
-  expect(rpc.bots.create).not.toHaveBeenCalled();
-});
-
-it("leaves a space that has only other bots for the app", async () => {
-  rpc.bots.list.mockResolvedValue([{ id: "bot_3", name: "Sam", spawnKey: null }]);
-  const router = await open();
-
-  expect(router.state.location.pathname).toBe("/app");
+  expect(router.state.location.pathname).toBe("/app/bot_1");
+  expect(container.querySelector('input[aria-label="Bot name"]')).toBeNull();
 });

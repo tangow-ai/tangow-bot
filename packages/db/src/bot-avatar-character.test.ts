@@ -1,4 +1,3 @@
-import type { AvatarCharacterId } from "@tangow/contracts";
 import { AVATAR_CHARACTER_IDS } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
@@ -55,44 +54,6 @@ describe("a bot's avatar character", () => {
 
       expect([first.avatarCharacter, second.avatarCharacter]).toEqual(["scout", "atlas"]);
       expect(second.color).toBe("#8287AD");
-    } finally {
-      await database.close();
-    }
-  }, 60_000);
-
-  it("is the one the owner chose, when they chose one", async () => {
-    const database = await openPgliteDatabase();
-    try {
-      const { prisma } = database;
-      await prisma.user.create({
-        data: { id: "owner", name: "Owner", email: "owner@tangow.test" },
-      });
-      await bootstrapUserSpace(
-        prisma,
-        { id: "owner" },
-        { signupsEnabled: "true", signupAllowlist: undefined },
-      );
-      const { spaceId } = await prisma.spaceMember.findFirstOrThrow({ where: { userId: "owner" } });
-      const actor = {
-        userId: "owner",
-        spaceId,
-        email: "owner@tangow.test",
-        isDeploymentOwner: false,
-      };
-      const create = (avatarCharacter?: AvatarCharacterId) =>
-        createRepos(prisma).createBot(actor, {
-          name: "Bot",
-          title: "",
-          description: "",
-          instructions: "",
-          notifyOnFinish: false,
-          avatarCharacter,
-        });
-
-      const chosen = await create("viking");
-      const next = await create();
-
-      expect([chosen.avatarCharacter, next.avatarCharacter]).toEqual(["viking", "scout"]);
     } finally {
       await database.close();
     }

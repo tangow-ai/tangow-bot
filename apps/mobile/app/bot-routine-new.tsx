@@ -118,6 +118,7 @@ function NewRoutineForm({ page }: { page: BotPageContext }) {
           draft={draft}
           existing={null}
           botId={bot.id}
+          inbound={!page.primary}
           disabled={creating}
           onSave={async (next) => {
             setDraft(next);

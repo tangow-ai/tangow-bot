@@ -80,12 +80,15 @@ export function WhenToRun({
   draft,
   existing,
   botId,
+  inbound,
   disabled,
   onSave,
 }: {
   draft: RoutineDraft;
   existing: Routine | null;
   botId: string;
+  /** Whether messages, Git events and webhooks may start it: never on the primary bot. */
+  inbound: boolean;
   disabled: boolean;
   onSave: (next: RoutineDraft, armOneShot: boolean) => Promise<string | null>;
 }) {
@@ -108,6 +111,7 @@ export function WhenToRun({
           EDITS_TRIGGERS ? (
             <AddTriggerMenu
               draft={draft}
+              inbound={inbound}
               messageProviders={messageProviders}
               disabled={disabled}
               onAdd={setEdit}
@@ -149,11 +153,13 @@ export function WhenToRun({
 /** The native menu that adds a trigger; Slack and Teams only once the space has them connected. */
 function AddTriggerMenu({
   draft,
+  inbound,
   messageProviders,
   disabled,
   onAdd,
 }: {
   draft: RoutineDraft;
+  inbound: boolean;
   messageProviders: string[];
   disabled: boolean;
   onAdd: (edit: TriggerEdit) => void;
@@ -181,29 +187,35 @@ function AddTriggerMenu({
             />
           ))}
         </Menu>
-        {(["slack", "teams"] as const).map((provider) => (
-          <Button
-            key={provider}
-            label={messageLabel(provider)}
-            systemImage="message"
-            modifiers={[
-              disabledWhen(Boolean(draft.messageProvider) || !messageProviders.includes(provider)),
-            ]}
-            onPress={() => onAdd({ kind: "message", provider, adding: true })}
-          />
-        ))}
-        <Button
-          label={t("Git event")}
-          systemImage="arrow.triangle.branch"
-          modifiers={[disabledWhen(draft.githubEnabled)]}
-          onPress={() => onAdd({ kind: "github", adding: true })}
-        />
-        <Button
-          label={t("Webhook")}
-          systemImage="globe"
-          modifiers={[disabledWhen(draft.webhookEnabled)]}
-          onPress={() => onAdd({ kind: "webhook", adding: true })}
-        />
+        {inbound ? (
+          <>
+            {(["slack", "teams"] as const).map((provider) => (
+              <Button
+                key={provider}
+                label={messageLabel(provider)}
+                systemImage="message"
+                modifiers={[
+                  disabledWhen(
+                    Boolean(draft.messageProvider) || !messageProviders.includes(provider),
+                  ),
+                ]}
+                onPress={() => onAdd({ kind: "message", provider, adding: true })}
+              />
+            ))}
+            <Button
+              label={t("Git event")}
+              systemImage="arrow.triangle.branch"
+              modifiers={[disabledWhen(draft.githubEnabled)]}
+              onPress={() => onAdd({ kind: "github", adding: true })}
+            />
+            <Button
+              label={t("Webhook")}
+              systemImage="globe"
+              modifiers={[disabledWhen(draft.webhookEnabled)]}
+              onPress={() => onAdd({ kind: "webhook", adding: true })}
+            />
+          </>
+        ) : null}
       </Menu>
     </Host>
   );
