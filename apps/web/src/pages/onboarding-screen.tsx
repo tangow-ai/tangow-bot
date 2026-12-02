@@ -34,8 +34,11 @@ import p16800 from "@tangow/avatars/onboarding/plateau/p16-800.webp";
 import p161600 from "@tangow/avatars/onboarding/plateau/p16-1600.webp";
 import p17800 from "@tangow/avatars/onboarding/plateau/p17-800.webp";
 import p171600 from "@tangow/avatars/onboarding/plateau/p17-1600.webp";
+import p18800 from "@tangow/avatars/onboarding/plateau/p18-800.webp";
+import p181600 from "@tangow/avatars/onboarding/plateau/p18-1600.webp";
 import type { PlateBeat, PlateStep } from "@tangow/contracts";
 import { plateBeats, plateForward, plateModelConnected, plateStill } from "@tangow/contracts";
+import { motion } from "@tangow/ui-tokens";
 import type { OnboardingFrameProps } from "@tangow/ui-web";
 import { OnboardingFrame, usePrefersReducedMotion } from "@tangow/ui-web";
 import type { Ref } from "react";
@@ -65,6 +68,8 @@ const plate: Partial<Record<number, Picture>> = {
   15: [p15800, p151600],
   16: [p16800, p161600],
   17: [p17800, p171600],
+  /** Dan's eyes closed, for his blink on the bot choice. */
+  18: [p18800, p181600],
 };
 
 const sizes = "(max-width: 860px) calc(100vw - 32px), 55vw";
@@ -115,6 +120,7 @@ function Pave() {
 export const paveScene = <Pave />;
 /** Frames decoded ahead: a transition shows only these and never waits for the rest. */
 const decoded = new Set<number>();
+const BLINK_FRAME = 18;
 
 /** Fetches a picture at the size the card will ask for, so it is cached when it shows. */
 export function preloadPicture(picture: Picture): HTMLImageElement {
@@ -204,6 +210,25 @@ export function PlateScene({
     return () => timers.forEach(clearTimeout);
   }, [plan]);
 
+  // Dan blinks once the bot choice rests on him: eyes closed a beat, every few seconds.
+  const [blinking, setBlinking] = useState(false);
+  const atRest = shown >= plan.beats.length;
+  useEffect(() => {
+    if (plan.step !== "picker" || plan.awake || !atRest || reducedMotion) return;
+    preload(BLINK_FRAME);
+    let open: ReturnType<typeof setTimeout> | undefined;
+    const every = setInterval(() => {
+      if (!decoded.has(BLINK_FRAME)) return;
+      setBlinking(true);
+      open = setTimeout(() => setBlinking(false), motion.blink);
+    }, motion.blinkEvery);
+    return () => {
+      clearInterval(every);
+      clearTimeout(open);
+      setBlinking(false);
+    };
+  }, [plan, atRest, reducedMotion]);
+
   const still = plate[plan.still];
   return (
     <>
@@ -224,6 +249,7 @@ export function PlateScene({
           onLoad={() => preloadForward(plan.step)}
         />
       ) : null}
+      {blinking ? <Scene key="blink" picture={plate[BLINK_FRAME]!} focus={focus} /> : null}
     </>
   );
 }

@@ -185,3 +185,35 @@ it("plays nothing toward the model step once the plate is forgotten", async () =
     "11",
   ]);
 });
+
+/** The bot choice resting on Dan, the plate reached directly. */
+async function onPicker() {
+  const { PlateScene } = await import("./onboarding-screen");
+  const router = createMemoryRouter([{ path: "/", element: <PlateScene step="picker" /> }]);
+  await act(async () => root.render(<RouterProvider router={router} />));
+}
+
+it("blinks Dan's eyes for 130 ms every 5.2 s on the bot choice", async () => {
+  await onPicker();
+  expect(onTop()).toBe("17");
+  await act(async () => vi.advanceTimersByTime(5199));
+  expect(onTop()).toBe("17");
+  await act(async () => vi.advanceTimersByTime(1));
+  expect(onTop()).toBe("18");
+  await act(async () => vi.advanceTimersByTime(130));
+  expect(onTop()).toBe("17");
+});
+
+it.each([
+  ["under reduced motion", () => (reducedMotion = true)],
+  ["when the closed eyes cannot load", () => (undecodable = ["18"])],
+])("never blinks %s", async (_case, setUp) => {
+  setUp();
+  await onPicker();
+  const seen = new Set<string | undefined>();
+  for (let tick = 0; tick < 120; tick++) {
+    await act(async () => vi.advanceTimersByTime(100));
+    seen.add(onTop());
+  }
+  expect([...seen]).toEqual(["17"]);
+});

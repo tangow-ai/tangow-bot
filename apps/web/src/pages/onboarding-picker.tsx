@@ -100,7 +100,7 @@ export function FirstBotStep({
     const out = layers.current.get(outgoing.key);
     const inn = layers.current.get(incoming.key);
     if (!out || !inn || typeof inn.animate !== "function") {
-      setSlides([incoming]);
+      rest(incoming);
       return;
     }
     const options = { duration: motion.slide, easing: "steps(6, end)", fill: "forwards" } as const;
@@ -111,7 +111,7 @@ export function FirstBotStep({
     ];
     let live = true;
     animations[1]?.finished.then(
-      () => live && setSlides([incoming]),
+      () => live && rest(incoming),
       () => {},
     );
     return () => {
@@ -150,9 +150,13 @@ export function FirstBotStep({
     });
     const key = nextKey.current++;
     const slide: Slide = { key, bot: to, from };
-    setSlides((current) =>
-      reducedMotion ? [slide] : [current.at(-1) ?? { key: 0, bot: 0, from: 1 }, slide],
-    );
+    if (reducedMotion) rest(slide);
+    else setSlides((current) => [current.at(-1) ?? { key: 0, bot: 0, from: 1 }, slide]);
+  }
+
+  /** A slide over: back on Dan, the plate itself shows again, where he blinks. */
+  function rest(slide: Slide) {
+    setSlides(slide.bot === 0 ? [] : [slide]);
   }
 
   /** The bot a step away, the strip wrapping round. */
