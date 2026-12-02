@@ -216,6 +216,17 @@
     margin-top: auto;
   }
 
+  /* A step with no fields and no place in the sequence (the invite): the text and its button sit together, centred. */
+  .rk-onboarding[data-compact] .rk-onboarding-screen {
+    min-height: 0;
+    justify-content: center;
+  }
+
+  .rk-onboarding[data-compact] .rk-onboarding-actions {
+    min-height: 0;
+    margin-top: 0;
+  }
+
   .rk-onboarding-actions :is(a, .rk-onboarding-link) {
     color: var(--foreground);
     text-decoration: underline;
@@ -419,6 +430,16 @@
 
     .rk-onboarding-actions > :first-child {
       margin-top: var(--lift);
+    }
+
+    /* The invite on a phone: the card, the text and the button stay together, centred under the logo. */
+    .rk-onboarding[data-compact] .rk-onboarding-stage {
+      margin-top: auto;
+    }
+
+    .rk-onboarding[data-compact] .rk-onboarding-pane {
+      flex: none;
+      margin-bottom: auto;
     }
 
     /* Keyboard up: the button closes up under the last field, its status line under it. */

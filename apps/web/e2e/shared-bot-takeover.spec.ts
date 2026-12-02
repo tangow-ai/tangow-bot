@@ -28,7 +28,7 @@ test("a member takes over their own screen when their run on a shared bot asks",
   await signup(guest, guestEmail, "password12", "Grace Guest");
   await completeOnboarding(guest);
   await guest.goto(inviteUrl);
-  await guest.getByRole("button", { name: /^Join / }).click();
+  await guest.getByRole("button", { name: "Join", exact: true }).click();
   await guest.waitForURL(/\/app/);
   await guest
     .locator("aside")
@@ -78,7 +78,7 @@ test("in a group, the person whose run asks takes over its bot's screen", async 
   await signup(guest, guestEmail, "password12", "Grace Guest");
   await completeOnboarding(guest);
   await guest.goto(inviteUrl);
-  await guest.getByRole("button", { name: /^Join / }).click();
+  await guest.getByRole("button", { name: "Join", exact: true }).click();
   await guest.waitForURL(/\/app/);
   const { userId: guestId } = await rpc<{ userId: string }>(guest, "me", undefined);
   const group = await rpc<{ id: string }>(page, "groups/create", {

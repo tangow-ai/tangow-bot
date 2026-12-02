@@ -216,7 +216,7 @@ msgstr "{from} handed the thread to {to}"
 msgid "{hours}h ago"
 msgstr "{hours}h ago"
 
-#: src/pages/Invite.tsx:89
+#: src/pages/Invite.tsx:91
 msgid "{inviterName} sent you a gift."
 msgstr "{inviterName} sent you a gift."
 
@@ -297,7 +297,7 @@ msgstr "7d"
 msgid "A new key is on its way."
 msgstr "A new key is on its way."
 
-#: src/pages/Invite.tsx:105
+#: src/pages/Invite.tsx:108
 msgid "A seat in {spaceName}."
 msgstr "A seat in {spaceName}."
 
@@ -655,7 +655,7 @@ msgstr "Ask before purchases"
 msgid "Ask before sending external email"
 msgstr "Ask before sending external email"
 
-#: src/pages/Invite.tsx:80
+#: src/pages/Invite.tsx:81
 msgid "Ask for a new invite."
 msgstr "Ask for a new invite."
 
@@ -1254,7 +1254,7 @@ msgid "Context limit"
 msgstr "Context limit"
 
 #: src/components/integrations/IntegrationSetup.tsx:241
-#: src/pages/Invite.tsx:75
+#: src/pages/Invite.tsx:76
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
 #: src/pages/Onboarding.tsx:389
@@ -2564,9 +2564,9 @@ msgstr "Isolated"
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 
-#: src/pages/Invite.tsx:78
-#~ msgid "Join"
-#~ msgstr "Join"
+#: src/pages/Invite.tsx:102
+msgid "Join"
+msgstr "Join"
 
 #. placeholder {0}: state.spaceName
 #: src/pages/Invite.tsx:65
@@ -2574,8 +2574,8 @@ msgstr "Its conversation, files, and routines will be permanently deleted. Bots 
 #~ msgstr "Join {0}"
 
 #: src/pages/Invite.tsx:99
-msgid "Join {spaceName}"
-msgstr "Join {spaceName}"
+#~ msgid "Join {spaceName}"
+#~ msgstr "Join {spaceName}"
 
 #: src/pages/shell/jump-to-latest.tsx:20
 msgid "Jump to latest"
@@ -4413,7 +4413,7 @@ msgstr "This file is not valid UTF-8 Markdown."
 #~ msgid "This invite is for {0}."
 #~ msgstr "This invite is for {0}."
 
-#: src/pages/Invite.tsx:107
+#: src/pages/Invite.tsx:110
 msgid "This invite is for {email}."
 msgstr "This invite is for {email}."
 
@@ -4422,7 +4422,7 @@ msgstr "This invite is for {email}."
 #~ msgstr "This invite link has expired or was already used."
 
 #: src/pages/Auth.tsx:430
-#: src/pages/Invite.tsx:67
+#: src/pages/Invite.tsx:68
 msgid "This link has expired or was already used."
 msgstr "This link has expired or was already used."
 
@@ -4616,7 +4616,7 @@ msgstr "Usage"
 msgid "Use a found model"
 msgstr "Use a found model"
 
-#: src/pages/Invite.tsx:99
+#: src/pages/Invite.tsx:102
 msgid "Use another account"
 msgstr "Use another account"
 

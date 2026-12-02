@@ -22,6 +22,8 @@ export type OnboardingFrameProps = {
   chrome?: ReactNode;
   /** The title is a poster statement (the welcome step). */
   poster?: boolean;
+  /** A step with no fields outside the sequence (the invite): its text and button sit together, centred. */
+  compact?: boolean;
   /** The fields change with the step's state: they keep three fields' room and scroll past it. */
   scroll?: boolean;
 };
@@ -41,6 +43,7 @@ export function OnboardingFrame({
   onSubmit,
   chrome,
   poster = false,
+  compact = false,
   scroll = false,
 }: OnboardingFrameProps) {
   const frame = useRef<HTMLDivElement>(null);
@@ -51,6 +54,7 @@ export function OnboardingFrame({
       className="rk-onboarding"
       data-slot="onboarding-frame"
       data-poster={poster || undefined}
+      data-compact={compact || undefined}
       data-scroll={scroll || undefined}
     >
       {chrome ? <div className="rk-onboarding-chrome">{chrome}</div> : null}

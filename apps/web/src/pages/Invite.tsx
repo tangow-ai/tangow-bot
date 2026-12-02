@@ -64,6 +64,7 @@ export function InvitePage() {
   if (state.kind === "unavailable") {
     return (
       <OnboardingScreen
+        compact
         title={<Trans>This link has expired or was already used.</Trans>}
         scene={scene}
         onSubmit={(event) => {
@@ -86,6 +87,7 @@ export function InvitePage() {
   const { spaceName, inviterName, email, forYou, joining } = state;
   return (
     <OnboardingScreen
+      compact
       title={<Trans>{inviterName} sent you a gift.</Trans>}
       scene={scene}
       onSubmit={(event) => {
@@ -96,7 +98,8 @@ export function InvitePage() {
       }}
       actions={
         <Button type="submit" size="full" disabled={joining} aria-busy={joining}>
-          {forYou ? <Trans>Join {spaceName}</Trans> : <Trans>Use another account</Trans>}
+          {/* The line above names the space: a long name would not fit the button. */}
+          {forYou ? <Trans>Join</Trans> : <Trans>Use another account</Trans>}
         </Button>
       }
     >
