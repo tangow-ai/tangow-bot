@@ -953,8 +953,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await endCancelledRunControl(deps, input.spaceId);
         return { ok: true as const };
       }),
-      invitation: authed.spaces.invitation.handler(({ context, input }) =>
-        previewSpaceInvitation(deps.prisma, { token: input.token, userId: context.actor.userId }),
+      // Open before any account: the invite link opens on who invites and where.
+      invitation: os.spaces.invitation.handler(({ context, input }) =>
+        previewSpaceInvitation(deps.prisma, { token: input.token, userId: context.actor?.userId }),
       ),
       acceptInvite: authed.spaces.acceptInvite.handler(({ context, input }) =>
         acceptSpaceInvitation(deps.prisma, {

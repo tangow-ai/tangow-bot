@@ -47,8 +47,10 @@ test("an invite for an email survives sign up and joins only that account to the
 
   const guestContext = await browser.newContext({ baseURL });
   const guest = await guestContext.newPage();
-  // An invite link opens sign-up: the invited person usually has no account yet.
-  const signUpOnSignIn = async (email: string, fullName: string) => {
+  // The link shows the gift before any account, then leads to sign-up.
+  const signUpFromInvite = async (email: string, fullName: string) => {
+    await expect(guest.getByRole("heading", { name: "Ada Owner sent you a gift." })).toBeVisible();
+    await guest.getByRole("button", { name: "Create account" }).click();
     await guest.waitForURL(/\/sign-up$/);
     await guest.getByLabel("Name").fill(fullName);
     await guest.getByLabel("Email").fill(email);
@@ -57,14 +59,20 @@ test("an invite for an email survives sign up and joins only that account to the
   };
 
   await guest.goto(inviteUrl);
-  await signUpOnSignIn(`invite-other-${stamp}@tangow.test`, "Sam Other");
+  await expect(guest.getByText("A seat in Family.")).toBeVisible();
+  await expect(guest.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await captureBothThemes(guest, testInfo, "invite-guest");
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(guest, testInfo, "invite-guest-phone");
+  await guest.setViewportSize({ width: 1280, height: 720 });
+  await signUpFromInvite(`invite-other-${stamp}@tangow.test`, "Sam Other");
   await expect(guest.getByText(`This invite is for ${guestEmail}.`)).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Ada Owner sent you a gift." })).toBeVisible();
   await expect(guest.getByRole("button", { name: "Join", exact: true })).toHaveCount(0);
   await captureScreenshot(guest, testInfo, "invite-another-account");
   await guest.getByRole("button", { name: "Use another account" }).click();
 
-  await signUpOnSignIn(guestEmail, "Grace Guest");
+  await signUpFromInvite(guestEmail, "Grace Guest");
   await expect(guest.getByRole("heading", { name: "Ada Owner sent you a gift." })).toBeVisible();
   await expect(guest.getByText("A seat in Family.")).toBeVisible();
   await captureBothThemes(guest, testInfo, "invite-accept");
