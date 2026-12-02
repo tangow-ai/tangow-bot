@@ -1,4 +1,4 @@
-import { captureScreenshot, completeOnboarding, signup } from "./helpers";
+import { captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
 
 test.afterEach(async ({ page }) => {
@@ -15,6 +15,8 @@ test.afterEach(async ({ page }) => {
 test("Korean messaging settings show linked chat apps, channels, and connections", async ({
   page,
 }, testInfo) => {
+  // The linked chat app reaches the person's primary bot, read once they are signed up.
+  let primaryBotId = "";
   await page.route("**/rpc/messaging/status", (route) =>
     route.fulfill({
       contentType: "application/json",
@@ -28,7 +30,7 @@ test("Korean messaging settings show linked chat apps, channels, and connections
               id: "mi-1",
               provider: "sendblue",
               address: "+15551230001",
-              botId: "bot-1",
+              botId: primaryBotId,
               botName: "Chief",
             },
           ],
@@ -83,6 +85,7 @@ test("Korean messaging settings show linked chat apps, channels, and connections
   const userName = `Messenger ${stamp}`;
   await signup(page, `messaging-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
+  ({ primaryBotId } = await rpc<{ primaryBotId: string }>(page, "me", null));
 
   await page.getByRole("button", { name: new RegExp(userName) }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -100,7 +103,9 @@ test("Korean messaging settings show linked chat apps, channels, and connections
   await expect(page.getByRole("button", { name: "연결 해제" })).toBeVisible();
   await expect(page.getByText("Family")).toBeVisible();
   await expect(page.getByText("Dana's Assistant")).toBeVisible();
-  await expect(page.getByRole("button", { name: "승인" })).toHaveCount(2);
+  // The primary bot joins no group: only the agent connection can be approved here.
+  await expect(page.getByRole("button", { name: "승인" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "거절" })).toHaveCount(2);
 
   // Linking flow: pick a bot, request a code, read it back.
   await page.getByLabel("연결할 Bot").selectOption({ index: 1 });
@@ -109,6 +114,8 @@ test("Korean messaging settings show linked chat apps, channels, and connections
     "채팅 앱에서 연결할 회선으로 ABCD-2345를 보내세요.",
   );
   await captureScreenshot(page, testInfo, "messaging-settings-ko");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "messaging-settings-ko-phone");
 
   await page.getByRole("button", { name: "메시징 설정 닫기" }).click();
   await expect(page.getByTestId("messaging-settings")).toHaveCount(0);

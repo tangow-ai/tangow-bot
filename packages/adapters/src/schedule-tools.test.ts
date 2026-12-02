@@ -465,6 +465,7 @@ describe("schedule tool persistence", () => {
           spaceId: "ws-1",
           botId: "bot-1",
           userId: "user-1",
+          internal: null,
           threadId: "group-thread-1",
         },
       }),
@@ -484,6 +485,7 @@ describe("schedule tool persistence", () => {
           spaceId: "ws-1",
           botId: "bot-1",
           userId: "user-1",
+          internal: null,
           threadId: "group-thread-1",
           id: "routine-1",
         },
@@ -494,7 +496,7 @@ describe("schedule tool persistence", () => {
     await listSchedulesFromTool(deps, { spaceId: "ws-1", botId: "bot-1", userId: "user-1" });
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { spaceId: "ws-1", botId: "bot-1", userId: "user-1" },
+        where: { spaceId: "ws-1", botId: "bot-1", userId: "user-1", internal: null },
       }),
     );
 
@@ -507,7 +509,13 @@ describe("schedule tool persistence", () => {
     });
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { spaceId: "ws-1", botId: "bot-1", userId: "user-1", id: "routine-1" },
+        where: {
+          spaceId: "ws-1",
+          botId: "bot-1",
+          userId: "user-1",
+          internal: null,
+          id: "routine-1",
+        },
       }),
     );
   });

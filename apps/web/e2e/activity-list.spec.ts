@@ -49,7 +49,7 @@ test("sidebar Now and Recent surface active and terminal runs", async ({ page },
   await expect(aside.getByText("Now", { exact: true })).toHaveCount(0);
   await expect(aside.getByText("Recent", { exact: true })).toHaveCount(0);
   await expect(aside.getByText("Loading activity…")).toHaveCount(0);
-  await expect(aside.locator("[data-sidebar-group]").getByText("Chief").first()).toBeVisible();
+  await expect(aside.getByTestId("sidebar-pinned").getByText("Chief")).toBeVisible();
   await captureActivitySidebar(page, testInfo, "57-activity-mode-off");
 
   const composer = page.getByPlaceholder(/Message/);

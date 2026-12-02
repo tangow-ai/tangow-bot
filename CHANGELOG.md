@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-01
+
+#### Added
+
+- **Your primary bot's check-ins read your apps in every space.** When it checks in, it can read the apps and custom apps you connected in any of your spaces, not only your personal one, and names an app from another space with that space, such as Notion (Acme · General). Check-ins still only read.
+- **Your primary bot hands work to any bot you can use.** It can message your bots in every space you belong to, and the bots shared with you there, and each one works in its own space with its usual apps and rules, a shared bot in your own chat with it. Their answers come back to your primary bot's thread on web, desktop and iPhone.
+
+#### Changed
+
+- Your primary bot asks you before each change it makes in one of your apps, until you choose Always allow.
+- When you talk to your primary bot, it now reads the apps you connected in every space, not only the space you are in, and asks before changing anything there until you choose Always allow, which then applies in that app's own space.
+- Your primary bot now talks only to you and your other Tangow bots: it no longer joins group chats, agent connections, webhooks or team chat, and its routines offer only schedules, on web, desktop and iPhone.
+- Your primary bot is now the only bot pinned above your spaces: Pin is gone from other bots' menus on web, desktop and iPhone, and bots you had pinned return to their space; group chats can still be pinned.
+
+#### Fixed
+
+- On a phone-width web window, Reconnect on a mail draft that could not be sent now opens Integrations directly instead of the Customize menu.
+
+### 2026-11-30
+
+#### Added
+
+- **Your primary bot.** Every account now has one primary bot, Chief unless you already had a bot, shown first with a star above every space in the web and desktop sidebar and at the top of the iPhone home; choose another with Set as primary bot from a bot's menu on web or its page on iPhone. It cannot be archived or deleted while it is your primary bot.
+- **Your primary bot checks in on its own.** It wakes at 8:00, 12:00 and 18:00 in your time zone, reads what your bots did across your spaces, and writes to you in its thread on web, desktop and iPhone only when something needs you, with at most one draft for you to send; it can also set its own checks up to a week ahead. Wakes only read: nothing is sent or changed without you, and they pause with a note in the thread until a model is connected.
+
+#### Changed
+
+- Bots now know your local date and time from the time zone of your web, desktop or mobile app, instead of only UTC.
+- Getting started now connects your model in your personal space and opens your primary bot, on web, desktop and iPhone, and a new space starts empty instead of getting its own Chief.
+
 ### 2026-11-29
 
 #### Fixed

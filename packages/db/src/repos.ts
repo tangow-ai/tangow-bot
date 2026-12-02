@@ -14,6 +14,16 @@ import type { PrismaClient } from "./client.js";
 import { type ComputerMode, ensureComputerRecord, parseComputerMode } from "./computers.js";
 import { groupMembershipFilter } from "./groups.js";
 import { createThreadMessageInTransaction } from "./messages.js";
+import {
+  claimPrimaryBot,
+  claimPrimaryBotIfUnset,
+  eligiblePrimaryBots,
+  PRIMARY_BOT_NAME,
+  PRIMARY_BOT_SPAWN_KEY,
+  personalSpaceId,
+  primaryBotState,
+  syncWakeRoutines,
+} from "./primary-bot.js";
 import { BotSectionNameConflictError, IsolationError } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
 import { activeRunSelection, ownerRunSelection, sessionPreviews } from "./thread-listing.js";
@@ -48,7 +58,6 @@ function mapBot(
     shapeSeed: number | null;
     avatarCharacter: string | null;
     notifyOnFinish: boolean;
-    pinned: boolean;
     sectionId: string | null;
     archivedAt: Date | null;
     parentBotId: string | null;
@@ -85,7 +94,6 @@ function mapBot(
     shapeSeed: bot.shapeSeed,
     avatarCharacter: bot.avatarCharacter,
     notifyOnFinish: bot.notifyOnFinish,
-    pinned: bot.pinned,
     sectionId: bot.sectionId,
     archivedAt: bot.archivedAt?.toISOString() ?? null,
     unread: bot.thread.unread,
@@ -113,14 +121,13 @@ function mapBot(
 
 /**
  * What a member sees of a bot shared with them: who it is and their own thread with it, never how
- * its owner set it up. The owner's pin and section are the owner's too.
+ * its owner set it up. The owner's section is the owner's too.
  */
 const SHARED_BOT_SETTINGS = {
   title: "",
   description: "",
   instructions: "",
   notifyOnFinish: false,
-  pinned: false,
   sectionId: null,
   archivedAt: null,
   parentBotId: null,
@@ -204,13 +211,12 @@ export function createRepos(prisma: PrismaClient) {
         shapeSeed: true,
         avatarCharacter: true,
         notifyOnFinish: true,
-        pinned: true,
         sectionId: true,
         updatedAt: true,
         thread: { select: { unread: true, sessionId: true } },
         runs: ownerRunSelection,
       },
-      orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     });
     const shared = await findSharedBots(actor.userId, { in: spaceIds });
     const rows = [
@@ -233,7 +239,6 @@ export function createRepos(prisma: PrismaClient) {
       shapeSeed: bot.shapeSeed,
       avatarCharacter: bot.avatarCharacter,
       notifyOnFinish: bot.notifyOnFinish,
-      pinned: bot.pinned,
       sectionId: bot.sectionId,
       unread: bot.thread.unread,
       preview: previews.get(bot.thread.sessionId) ?? "",
@@ -242,7 +247,7 @@ export function createRepos(prisma: PrismaClient) {
     }));
   }
 
-  return {
+  const repos = {
     async listBotSections(actor: Actor): Promise<BotSection[]> {
       return listBotSectionsForSpaces(actor, [actor.spaceId]);
     },
@@ -363,7 +368,7 @@ export function createRepos(prisma: PrismaClient) {
           runs: ownerRunSelection,
           computer: { select: { scope: true } },
         },
-        orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       });
       const shared = options.archived ? [] : await findSharedBots(actor.userId, actor.spaceId);
       const previews = await sessionPreviews(prisma, [
@@ -588,7 +593,46 @@ export function createRepos(prisma: PrismaClient) {
           }
         }
       }
+      await claimPrimaryBotIfUnset(prisma, bot);
       return mapBot(bot);
+    },
+
+    /**
+     * The person's primary bot, made when they have none: the personal space's onboarding bot,
+     * else its first eligible bot, else a new Chief. Idempotent, and a no-op once the pointer is set.
+     */
+    async ensurePrimaryBot(actor: Actor): Promise<string | null> {
+      const read = () =>
+        prisma.user.findUnique({ where: { id: actor.userId }, select: { primaryBotId: true } });
+      const user = await primaryBotState(prisma, actor.userId);
+      if (user?.wakesMissing) await syncWakeRoutines(prisma, actor.userId);
+      if (!user || user.primaryBotId) return user?.primaryBotId ?? null;
+      const spaceId = await personalSpaceId(prisma, actor.userId);
+      if (!spaceId) return null;
+      const candidates = await prisma.bot.findMany({
+        where: eligiblePrimaryBots(actor.userId, spaceId),
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        select: { id: true, spawnKey: true },
+      });
+      const adopted =
+        candidates.find((bot) => bot.spawnKey === PRIMARY_BOT_SPAWN_KEY) ?? candidates[0];
+      if (adopted) {
+        await claimPrimaryBot(prisma, actor.userId, adopted.id);
+      } else {
+        // createBot claims the pointer for an eligible bot.
+        await repos.createBot(
+          { ...actor, spaceId },
+          {
+            name: PRIMARY_BOT_NAME,
+            title: "",
+            description: "",
+            instructions: "",
+            notifyOnFinish: true,
+            spawnKey: PRIMARY_BOT_SPAWN_KEY,
+          },
+        );
+      }
+      return (await read())?.primaryBotId ?? null;
     },
 
     async reorderBots(actor: Actor, botIds: string[]): Promise<void> {
@@ -634,4 +678,5 @@ export function createRepos(prisma: PrismaClient) {
       return mapBot(updated);
     },
   };
+  return repos;
 }

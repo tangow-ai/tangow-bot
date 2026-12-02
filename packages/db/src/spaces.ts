@@ -4,6 +4,7 @@ import { cancelRunsInTransaction } from "./cancel-runs.js";
 import { Prisma, type PrismaClient } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
 import { archiveGroupsLeftWithoutBots } from "./groups.js";
+import { personalSpaceId } from "./primary-bot.js";
 import { IsolationError } from "./scope.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 import { deleteOwnerVolumes } from "./volumes.js";
@@ -674,18 +675,10 @@ export async function acceptSpaceInvitation(
           userId: input.userId,
           memoryContent: "# Space memory\n\n",
         });
-        const home = await tx.spaceMember.findFirst({
-          where: {
-            userId: input.userId,
-            role: "owner",
-            space: { isDefault: true },
-          },
-          orderBy: { createdAt: "asc" },
-          select: { spaceId: true },
-        });
+        const home = await personalSpaceId(tx, input.userId);
         if (home) {
           await copyProviderPreferences(tx, {
-            sourceSpaceId: home.spaceId,
+            sourceSpaceId: home,
             targetSpaceId: spaceId,
             userId: input.userId,
             createdAt: now,

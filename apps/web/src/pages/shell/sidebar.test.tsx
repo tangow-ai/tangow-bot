@@ -69,6 +69,7 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     navigate: vi.fn(),
     setNewSpaceOpen: vi.fn(),
     setPickerInfoTopic: vi.fn(),
+    primaryBot: undefined,
     sidebarGroups: [],
     collapsedSidebarSections: new Set<string>(),
     openSpaceChat: vi.fn(),
@@ -152,7 +153,7 @@ it("reads a bot waiting on the person as Waiting for you, with its avatar at res
       {
         key: "space-1",
         title: null,
-        bots: [{ kind: "bot", chat: waiting, pinned: false, sectionId: null }],
+        bots: [{ kind: "bot", chat: waiting, sectionId: null }],
         sectionId: null,
         showLock: false,
         emptySpaceId: undefined,

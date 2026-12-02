@@ -398,6 +398,7 @@ describe("secrets model-visibility conformance", () => {
         thread: { findUniqueOrThrow: async () => ({ id: run.threadId, groupId: null }) },
         task: { findUniqueOrThrow: async () => ({ id: run.taskId, prompt: "Read the page" }) },
         connection: { findMany: async () => [] },
+        user: { findUnique: async () => null },
         spaceMember: { findUnique: async () => ({ modelAuto: false }) },
         spaceModelCategory: { findMany: async () => [] },
         spaceModelPreference: { findFirst: async () => null },

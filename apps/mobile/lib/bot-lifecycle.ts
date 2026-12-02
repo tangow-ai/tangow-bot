@@ -67,3 +67,14 @@ export function archiveBot(botId: string, onArchived: () => void) {
       ),
     );
 }
+
+export function setPrimaryBot(botId: string, onSet: () => void) {
+  void rpc("bots/setPrimary", { botId })
+    .then(onSet)
+    .catch((error) =>
+      Alert.alert(
+        t("Could not set the primary bot"),
+        error instanceof Error ? error.message : t("Try again."),
+      ),
+    );
+}

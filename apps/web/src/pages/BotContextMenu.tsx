@@ -24,6 +24,7 @@ import {
   LogOut,
   Pencil,
   Pin,
+  Star,
   Trash2,
   UserPlus,
 } from "lucide-react";
@@ -32,7 +33,7 @@ import { PHONE_MEDIA } from "./shell/layout";
 
 export type ContextMenuPosition = { x: number; y: number };
 
-type ChatMenuTarget = Pick<Bot, "name" | "pinned" | "sectionId" | "unread">;
+type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & { pinned?: boolean };
 
 export function BotContextMenu({
   bot,
@@ -49,6 +50,7 @@ export function BotContextMenu({
   onEdit,
   onShare,
   onDuplicate,
+  onSetPrimary,
   onClear,
   onArchive,
   onDelete,
@@ -59,7 +61,8 @@ export function BotContextMenu({
   owned?: boolean;
   position: ContextMenuPosition;
   onClose: () => void;
-  onTogglePinned: () => void;
+  /** Groups only: the primary bot is the one bot pinned, and always. */
+  onTogglePinned?: () => void;
   sections: BotSection[];
   onMoveToSection: (sectionId: string | null) => void;
   onCreateSection: () => void;
@@ -71,6 +74,8 @@ export function BotContextMenu({
   /** Bots only. */
   onShare?: () => void;
   onDuplicate?: () => void;
+  /** One of your bots that could be your primary bot and is not. */
+  onSetPrimary?: () => void;
   /** Absent where the history is not only yours: a group of several people. */
   onClear?: () => void;
   onArchive?: () => void;
@@ -79,7 +84,7 @@ export function BotContextMenu({
   onLeave?: () => void;
 }) {
   const { t } = useLingui();
-  const manages = Boolean(onEdit || onShare || onDuplicate);
+  const manages = Boolean(onEdit || onShare || onDuplicate || onSetPrimary);
   const ends = Boolean(onClear || onArchive || onDelete || onLeave);
   // A side submenu would open off a phone's screen, so there the targets sit in the menu itself.
   const phone = useMediaQuery(PHONE_MEDIA);
@@ -138,10 +143,12 @@ export function BotContextMenu({
       >
         {owned ? (
           <>
-            <DropdownMenuItem onClick={onTogglePinned}>
-              <Pin />
-              {bot.pinned ? t`Unpin` : t`Pin`}
-            </DropdownMenuItem>
+            {onTogglePinned ? (
+              <DropdownMenuItem onClick={onTogglePinned}>
+                <Pin />
+                {bot.pinned ? t`Unpin` : t`Pin`}
+              </DropdownMenuItem>
+            ) : null}
             {phone ? (
               <>
                 <DropdownMenuSeparator />
@@ -183,6 +190,12 @@ export function BotContextMenu({
               <DropdownMenuItem onClick={onDuplicate}>
                 <Copy />
                 {t`Duplicate`}
+              </DropdownMenuItem>
+            ) : null}
+            {onSetPrimary ? (
+              <DropdownMenuItem onClick={onSetPrimary}>
+                <Star />
+                {t`Set as primary bot`}
               </DropdownMenuItem>
             ) : null}
             {ends ? <DropdownMenuSeparator /> : null}

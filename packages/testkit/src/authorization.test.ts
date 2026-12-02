@@ -541,8 +541,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
   it("keeps space data and computers behind the selected space boundary", async () => {
     const cookie = await signup(app, `spaces-${stamp}@tangow.test`, "Space Owner");
-    const original = await rpc<Actor>(app, cookie, "me");
     const originalBot = await rpc<Bot>(app, cookie, "bots/create", botInput("Open source"));
+    const original = await rpc<Actor>(app, cookie, "me");
     const support = await rpc<Space>(app, cookie, "spaces/create", {
       name: "Customer support",
     });
@@ -663,9 +663,14 @@ describeWithDatabase("API authorization and resource isolation", () => {
     // A Space the caller doesn't belong to resolves to their own Space, never to the requested one.
     const intruderActor = await rpc<Actor>(app, intruder, "me", {}, support.id);
     expect(intruderActor.spaceId).not.toBe(support.id);
-    expect(await rpc<Array<{ id: string }>>(app, intruder, "bots/list", {}, support.id)).toEqual(
-      [],
+    const intruderBots = await rpc<Array<{ id: string }>>(
+      app,
+      intruder,
+      "bots/list",
+      {},
+      support.id,
     );
+    expect(intruderBots.map((bot) => bot.id)).not.toContain(supportBot.id);
   });
 
   it("enforces the space limit across concurrent creation requests", async () => {

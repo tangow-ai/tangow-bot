@@ -10,7 +10,7 @@ vi.mock("./computer-lifecycle.js", async (importOriginal) => ({
   provisionComputer: async () => ({ id: "computer-1", kind: "docker" }),
 }));
 
-function fixture(runUserId = "user-1") {
+function fixture(runUserId = "user-1", timezones: Record<string, string> = {}) {
   const taskPrompt = "What did Ava decide?";
   const run = {
     id: "run-1",
@@ -68,6 +68,12 @@ function fixture(runUserId = "user-1") {
       findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: taskPrompt })),
     },
     connection: { findMany: vi.fn(async () => []) },
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) => ({
+        timezone: timezones[where.id] ?? null,
+        locale: null,
+      }),
+    },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
@@ -183,5 +189,18 @@ describe("semantic memory and decisions on a shared bot", () => {
     const [request] = f.runtimeRun.mock.calls[0]! as unknown as [AgentRunRequest];
     expect(request.tools.map((tool) => tool.name)).not.toContain("recall_memory");
     expect(request.tools.map((tool) => tool.name)).toContain("remember");
+  });
+});
+
+describe("run clock", () => {
+  it("states the present in the time zone of the person the run is for, not the bot owner's", async () => {
+    const f = fixture("member-1", { "user-1": "America/New_York", "member-1": "Asia/Tokyo" });
+
+    await f.run();
+
+    const [request] = f.runtimeRun.mock.calls[0]! as unknown as [AgentRunRequest];
+    expect(request.prompt).toMatch(
+      /^Current date and time: \w+, \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00 \(Asia\/Tokyo, the user's time zone\)\./,
+    );
   });
 });
