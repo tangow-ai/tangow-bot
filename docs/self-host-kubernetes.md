@@ -96,6 +96,13 @@ Account for that when granting pod read access or auditing pod request and respo
   `PodNodeSelector` and `PodTolerationRestriction`, without a supervisor setting. When a sandbox node
   was lost, its computers stayed assigned to that node until eviction after the toleration window.
   They booted again when reopened, with their files intact.
+- The supervisor force-deletes pods (grace period 0) when it recreates or removes a computer and when
+  it replaces or destroys a worker; only a normal stop waits for the node. If a node is cut off from
+  the network but still running, a replacement pod can start on another node while the old one is
+  still writing to the same home or space files, which can corrupt them. Fence a node that is
+  unreachable but may still be running (power it off or cut its storage access) before its toleration
+  window ends: bot runs and scheduled tasks reopen computers and restart workers on their own. Tangow
+  does not fence nodes.
 - Sandboxes mount `skills` and `managed-skills` read-only. The supervisor writes `managed-skills`.
 - Everything runs as `1000:1000`, without `fsGroup`, so the files must belong to that user.
 - The sandbox PVC exposes all of `DATA_DIR`: isolation between computers rests on the subPath the
