@@ -34,11 +34,12 @@ export function InvitePage({ signedIn }: { signedIn: boolean }) {
     let cancelled = false;
     void rpc.spaces
       .invitation({ token })
-      .catch(() => null)
+      .catch(() => undefined)
       .then((invitation) => {
         if (cancelled) return;
-        // A spent link held for after sign-up would send the new account back here.
-        if (!invitation) dropInvite();
+        // A spent link held for after sign-up would send the new account back here. A failed
+        // request keeps it: the link may still be good.
+        if (invitation === null) dropInvite();
         setState(
           invitation ? { kind: "ready", ...invitation, joining: false } : { kind: "unavailable" },
         );
