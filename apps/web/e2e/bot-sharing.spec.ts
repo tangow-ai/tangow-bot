@@ -47,7 +47,7 @@ test("a bot shared with one person gives them their own thread until it is unsha
   await signup(guest, guestEmail, "password12", "Grace Guest");
   await completeOnboarding(guest);
   await guest.goto(inviteUrl);
-  await guest.getByRole("button", { name: "Join", exact: true }).click();
+  await guest.getByRole("button", { name: /^Join / }).click();
   await guest.waitForURL(/\/app/);
   const guestSidebar = guest.locator("aside").first();
   await expect(guestSidebar.getByRole("button", { name: /^Release notes/ })).toHaveCount(0);

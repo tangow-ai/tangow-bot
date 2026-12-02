@@ -30,7 +30,7 @@ test("a group's creator adds a person, who writes in it and leaves", async ({
   await signup(guest, guestEmail, "password12", "Grace Guest");
   await completeOnboarding(guest);
   await guest.goto(inviteUrl);
-  await guest.getByRole("button", { name: "Join", exact: true }).click();
+  await guest.getByRole("button", { name: /^Join / }).click();
   await guest.waitForURL(/\/app/);
 
   await page.reload();

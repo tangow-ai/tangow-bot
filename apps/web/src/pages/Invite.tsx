@@ -2,10 +2,10 @@ import { Trans } from "@lingui/react/macro";
 import { Button } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { LoadingState } from "../components/ai/primitives";
 import { authClient } from "../lib/auth";
 import { dropInvite } from "../lib/pending-invite";
 import { clearSpaceSelection, rpc, selectSpace } from "../lib/rpc";
+import { OnboardingScreen, PlateScene } from "./onboarding-screen";
 
 type InviteState =
   | { kind: "loading" }
@@ -19,6 +19,7 @@ type InviteState =
     }
   | { kind: "unavailable" };
 
+/** The invite on the gift: who sends it and where, before joining. */
 export function InvitePage() {
   const { token = "" } = useParams();
   const navigate = useNavigate();
@@ -53,62 +54,59 @@ export function InvitePage() {
     }
   }
 
-  return (
-    <div
-      className="rk-ambient flex min-h-full items-center justify-center px-6 py-16 text-center text-foreground"
-      data-testid="invite-page"
-    >
-      {state.kind === "loading" ? <LoadingState /> : null}
-      {state.kind === "ready" ? (
-        <div className="flex w-full max-w-[460px] flex-col items-center">
-          <h1 className="text-4xl font-medium tracking-tight">
-            <Trans>Join {state.spaceName}</Trans>
-          </h1>
-          {state.forYou ? (
-            <>
-              <p className="mt-3 text-muted-foreground">
-                <Trans>Invited by {state.inviterName}</Trans>
-              </p>
-              <Button
-                size="lg"
-                className="mt-9 h-12 w-full rounded-full text-base"
-                disabled={state.joining}
-                onClick={() => void join()}
-              >
-                <Trans>Join</Trans>
-              </Button>
-            </>
-          ) : (
-            <>
-              <p className="mt-3 text-muted-foreground">
-                <Trans>This invite is for {state.email}.</Trans>
-              </p>
-              {/* Signed out, the invite route holds the link until they sign in again. */}
-              <Button
-                size="lg"
-                className="mt-9 h-12 w-full rounded-full text-base"
-                onClick={() => void authClient.signOut().then(clearSpaceSelection)}
-              >
-                <Trans>Use another account</Trans>
-              </Button>
-            </>
-          )}
-        </div>
-      ) : null}
-      {state.kind === "unavailable" ? (
-        <div className="flex flex-col items-center">
-          <p className="text-muted-foreground">
-            <Trans>This invite link has expired or was already used.</Trans>
-          </p>
-          <Button
-            variant="secondary"
-            className="mt-4 rounded-full"
-            onClick={() => navigate("/app", { replace: true })}
-          >
+  const scene = <PlateScene step="invite" />;
+  const prevent = (event: { preventDefault: () => void }) => event.preventDefault();
+
+  if (state.kind === "loading") {
+    return <OnboardingScreen title={null} scene={scene} actions={null} onSubmit={prevent} />;
+  }
+
+  if (state.kind === "unavailable") {
+    return (
+      <OnboardingScreen
+        title={<Trans>This link has expired or was already used.</Trans>}
+        scene={scene}
+        onSubmit={(event) => {
+          event.preventDefault();
+          navigate("/app", { replace: true });
+        }}
+        actions={
+          <Button type="submit" size="full">
             <Trans>Continue</Trans>
           </Button>
-        </div>
-      ) : null}
-    </div>
+        }
+      >
+        <p>
+          <Trans>Ask for a new invite.</Trans>
+        </p>
+      </OnboardingScreen>
+    );
+  }
+
+  const { spaceName, inviterName, email, forYou, joining } = state;
+  return (
+    <OnboardingScreen
+      title={<Trans>{inviterName} sent you a gift.</Trans>}
+      scene={scene}
+      onSubmit={(event) => {
+        event.preventDefault();
+        // Signed out, the invite route holds the link until they sign in again.
+        if (forYou) void join();
+        else void authClient.signOut().then(clearSpaceSelection);
+      }}
+      actions={
+        <Button type="submit" size="full" disabled={joining} aria-busy={joining}>
+          {forYou ? <Trans>Join {spaceName}</Trans> : <Trans>Use another account</Trans>}
+        </Button>
+      }
+    >
+      <p>
+        {forYou ? (
+          <Trans>A seat in {spaceName}.</Trans>
+        ) : (
+          <Trans>This invite is for {email}.</Trans>
+        )}
+      </p>
+    </OnboardingScreen>
   );
 }
