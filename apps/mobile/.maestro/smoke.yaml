@@ -4,18 +4,18 @@ name: Tangow mobile smoke
 - launchApp:
     clearState: true
 
-- assertVisible: "Sign in to Tangow"
+- assertVisible: "Got the key\\?"
 - assertVisible: "Sign up"
 - tapOn: "Sign up"
-- assertVisible: "Sign up for Tangow"
+- assertVisible: "Grab some clay."
 - assertVisible: "Name"
 - tapOn: "Sign in"
-- assertVisible: "Sign in to Tangow"
+- assertVisible: "Got the key\\?"
 - tapOn: "Email"
 - inputText: ${TANGOW_E2E_EMAIL}
 - tapOn: "Password"
 - inputText: ${TANGOW_E2E_PASSWORD}
-- tapOn: "Sign in to Tangow"
+- tapOn: "Got the key\\?"
 - tapOn: "Sign in"
 
 - extendedWaitUntil:

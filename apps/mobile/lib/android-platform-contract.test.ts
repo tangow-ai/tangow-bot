@@ -7,11 +7,11 @@ const mobileRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Android mobile platform contract", () => {
   it("keeps authentication actions reachable while the keyboard is open", () => {
-    const signIn = readFileSync(resolve(mobileRoot, "app/sign-in.tsx"), "utf8");
-    expect(signIn).toContain("KeyboardAvoidingView");
-    expect(signIn).toContain("Keyboard.dismiss");
-    expect(signIn).toContain("keyboardDismissMode");
-    expect(signIn).toContain("ScrollView");
+    const frame = readFileSync(resolve(mobileRoot, "components/onboarding-frame.tsx"), "utf8");
+    expect(frame).toContain("KeyboardAvoidingView");
+    expect(frame).toContain("Keyboard.dismiss");
+    expect(frame).toContain("keyboardDismissMode");
+    expect(frame).toContain("ScrollView");
   });
 
   it("pins the thread footer above the keyboard and device safe area", () => {
