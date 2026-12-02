@@ -89,7 +89,13 @@ Account for that when granting pod read access or auditing pod request and respo
 - One PVC on `DATA_DIR` in each namespace (app and sandboxes), both on the same files. Pods mount it
   by `subPath`; the app creates the directories.
 - Multi-node clusters need storage that all nodes can mount at once (`ReadWriteMany` or equivalent).
-  A node-local `ReadWriteOnce` claim works only on one node. Multi-node operation is untested.
+  A node-local `ReadWriteOnce` claim works only on one node.
+- A two-node cluster was validated with a shared `ReadWriteMany` (NFS) claim for the app and sandbox
+  namespaces. Namespace annotations pinned computers to sandbox nodes through the
+  [Kubernetes admission plugins](https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/)
+  `PodNodeSelector` and `PodTolerationRestriction`, without a supervisor setting. When a sandbox node
+  was lost, its computers stayed assigned to that node until eviction after the toleration window.
+  They booted again when reopened, with their files intact.
 - Sandboxes mount `skills` and `managed-skills` read-only. The supervisor writes `managed-skills`.
 - Everything runs as `1000:1000`, without `fsGroup`, so the files must belong to that user.
 - The sandbox PVC exposes all of `DATA_DIR`: isolation between computers rests on the subPath the

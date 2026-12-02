@@ -7,10 +7,13 @@ import type { SidebarArchivedProps, SidebarFooterProps } from "./sidebar-footer"
 import { SidebarArchived, SidebarFooter } from "./sidebar-footer";
 import type { SidebarHeaderProps } from "./sidebar-header";
 import { SidebarHeader } from "./sidebar-header";
+import type { SidebarPinnedProps } from "./sidebar-pinned";
+import { SidebarPinned } from "./sidebar-pinned";
 import type { SidebarRosterProps } from "./sidebar-roster";
 import { SidebarRoster } from "./sidebar-roster";
 
 type BotsSidebarProps = SidebarHeaderProps &
+  SidebarPinnedProps &
   SidebarRosterProps &
   SidebarArchivedProps &
   SidebarFooterProps & {
@@ -59,6 +62,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
         >
           <SidebarHeader {...props} />
           <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
+            <SidebarPinned {...props} />
             {activityMode ? (
               <ActivityList
                 onOpenRun={(run) => {

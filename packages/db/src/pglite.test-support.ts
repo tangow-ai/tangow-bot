@@ -33,6 +33,32 @@ export async function applyMigration(pglite: PGlite, name: string): Promise<void
   await pglite.exec(await migrationSql(name));
 }
 
+/** Parse, Bind, Describe, Execute, Close and Flush: the messages of a query that Sync ends. */
+const EXTENDED_QUERY = new Set(["P", "B", "D", "E", "C", "H"].map((type) => type.charCodeAt(0)));
+
+/**
+ * The socket server runs its connections' messages one at a time on PGlite's single session, and
+ * only keeps to one connection while a transaction is open. Two connections' queries could then
+ * interleave and share the session's unnamed statement and portal, so one of them read no rows.
+ * Reporting a query that has not reached its Sync as an open transaction keeps it whole.
+ */
+function wholeQueries(pglite: PGlite): PGlite {
+  let queryOpen = false;
+  return new Proxy(pglite, {
+    get(target, key) {
+      if (key === "isInTransaction") return () => queryOpen || target.isInTransaction();
+      if (key === "execProtocolRawStream") {
+        return (...args: Parameters<PGlite["execProtocolRawStream"]>) => {
+          queryOpen = EXTENDED_QUERY.has(args[0][0] ?? 0);
+          return target.execProtocolRawStream(...args);
+        };
+      }
+      const value = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
 export async function openPgliteDatabase(
   migrate: (pglite: PGlite) => Promise<void> = async (pglite) => {
     for (const name of await migrationNames()) await applyMigration(pglite, name);
@@ -40,7 +66,11 @@ export async function openPgliteDatabase(
 ): Promise<PgliteDatabase> {
   const pglite = await PGlite.create();
   await migrate(pglite);
-  const server = new PGLiteSocketServer({ db: pglite, port: 0, maxConnections: CONNECTIONS });
+  const server = new PGLiteSocketServer({
+    db: wholeQueries(pglite),
+    port: 0,
+    maxConnections: CONNECTIONS,
+  });
   await server.start();
   const { prisma, pool } = createDb(`postgresql://postgres@${server.getServerConn()}/postgres`, {
     poolMax: CONNECTIONS,

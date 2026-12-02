@@ -1,4 +1,11 @@
-import { captureScreenshot, completeOnboarding, openNewSpace, rpc, signup } from "./helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  createBotFromPicker,
+  openNewSpace,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./test";
 
 test("spaces stay invisible by default and chat creation requires approval", async ({
@@ -46,24 +53,28 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   const supportSpaceId = supportSpaceGroup?.split(":")[1];
   expect(supportSpaceId).toBeTruthy();
   await supportSpace.getByRole("button", { name: "Open Customer support" }).click();
-  await page.waitForURL(/\/(onboarding|app)/);
+  await page.waitForURL(/\/app/);
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("tangow:space-id")))
     .toBe(supportSpaceId);
-  await completeOnboarding(page);
 
+  // The new space starts empty; Chief, the primary bot, stays above every space.
   await expect(sidebar.getByText("Personal", { exact: true })).toBeVisible();
   await expect(sidebar.getByText("Customer support", { exact: true })).toBeVisible();
-  await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(2);
+  await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
   await captureScreenshot(page, testInfo, "spaces-sidebar");
 
-  const personalSpace = sidebar
-    .locator('[data-sidebar-group^="space:"]')
-    .filter({ hasText: "Personal" });
-  const personalSpaceGroup = await personalSpace.getAttribute("data-sidebar-group");
-  const personalSpaceId = personalSpaceGroup?.split(":")[1];
+  const { primaryBotId } = await rpc<{ primaryBotId: string }>(page, "me", null);
+  const { spaces } = await rpc<{ spaces: Array<{ id: string; bots: Array<{ id: string }> }> }>(
+    page,
+    "spaces/list",
+    {},
+  );
+  const personalSpaceId = spaces.find((space) =>
+    space.bots.some((bot) => bot.id === primaryBotId),
+  )?.id;
   expect(personalSpaceId).toBeTruthy();
-  await personalSpace.getByRole("button", { name: /^Chief/ }).click();
+  await sidebar.getByTestId("sidebar-pinned-bot").first().click();
   await page.waitForURL(/\/app\/[^/]+$/);
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("tangow:space-id")))
@@ -71,9 +82,7 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   await expect(sidebar.getByText("Customer support", { exact: true })).toBeVisible();
 });
 
-test("a new space auto-completes onboarding and can be deleted from its menu", async ({
-  page,
-}, testInfo) => {
+test("a new space starts empty and can be deleted from its menu", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `spaces-delete-${stamp}@tangow.test`, "password12", "Space Owner");
   await completeOnboarding(page);
@@ -84,27 +93,11 @@ test("a new space auto-completes onboarding and can be deleted from its menu", a
   await dialog.getByLabel("Name").fill("Temporary");
   await dialog.getByRole("button", { name: "Create space", exact: true }).click();
 
-  // Model is already connected, so onboarding skips the form and lands in Chief.
-  await completeOnboarding(page);
-  await expect(page).toHaveURL(/\/app\//);
-  await expect(sidebar.getByText("Temporary", { exact: true })).toBeVisible();
-  const temporarySpace = sidebar
-    .locator('[data-sidebar-group^="space:"]')
-    .filter({ hasText: "Temporary" });
-  await expect(temporarySpace.getByRole("button", { name: /^Chief/ })).toBeVisible();
-  await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(2);
-  await captureScreenshot(page, testInfo, "new-space-after-onboarding");
-
-  // Spaces can only be deleted when empty — remove auto-created Chief first.
-  await temporarySpace.getByRole("button", { name: /^Chief/ }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  const deleteBotDialog = page.getByRole("alertdialog", { name: /Delete Chief/ });
-  await expect(deleteBotDialog).toBeVisible();
-  await deleteBotDialog.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(temporarySpace.getByRole("button", { name: /^Chief/ })).toHaveCount(0);
-
-  // The emptied space stays selectable instead of trapping the user.
+  // No bot is made in it: Chief, the primary bot, stays the only one, above the spaces.
+  await page.waitForURL(/\/app/);
   await expect(sidebar.getByRole("button", { name: "Open Temporary" })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
+  await captureScreenshot(page, testInfo, "new-space-empty");
 
   // Deletion is discoverable through the visible Space actions menu.
   await sidebar.getByRole("button", { name: "Actions for Temporary" }).click();
@@ -129,30 +122,28 @@ test("deleting the last bot in a space stays in the app after first use", async 
   const stamp = Date.now();
   await signup(page, `spaces-empty-${stamp}@tangow.test`, "password12", "Space Owner");
   await completeOnboarding(page);
-  const [chief] = await rpc<Array<{ id: string }>>(page, "bots/list", {});
-  expect(chief).toBeTruthy();
-  await rpc(page, "bots/archive", { botId: chief!.id });
-  await page.reload();
-  await expect(page).not.toHaveURL(/\/onboarding/);
+  const { primaryBotId } = await rpc<{ primaryBotId: string }>(page, "me", null);
+  // The primary bot is never archived while it is the primary one.
+  await expect(rpc(page, "bots/archive", { botId: primaryBotId })).rejects.toThrow(/409/);
 
   const sidebar = page.locator("aside").first();
   await openNewSpace(page);
   const dialog = page.getByRole("dialog", { name: "New space" });
   await dialog.getByLabel("Name").fill("Side");
   await dialog.getByRole("button", { name: "Create space", exact: true }).click();
-  await page.waitForURL(/\/(onboarding|app)/);
-  await completeOnboarding(page);
+  await page.waitForURL(/\/app/);
   await expect(sidebar.getByText("Side", { exact: true })).toBeVisible();
+  await createBotFromPicker(page, { name: "Helper" });
 
   // Delete the only bot in the new space: the app must stay put instead of
   // forcing onboarding again.
   const sideBot = sidebar
     .locator('[data-sidebar-group^="space:"]')
     .filter({ hasText: "Side" })
-    .getByRole("button", { name: /^Chief/ });
+    .getByRole("button", { name: /^Helper/ });
   await sideBot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  const deleteDialog = page.getByRole("alertdialog", { name: /Delete Chief/ });
+  const deleteDialog = page.getByRole("alertdialog", { name: /Delete Helper/ });
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(sideBot).toHaveCount(0);
@@ -171,6 +162,5 @@ test("deleting the last bot in a space stays in the app after first use", async 
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(sidebar.getByText("Side", { exact: true })).toHaveCount(0);
-  await sidebar.getByRole("button", { name: /^Archived/ }).click();
-  await expect(sidebar.getByText("Chief", { exact: true })).toBeVisible();
+  await expect(sidebar.getByTestId("sidebar-pinned-bot")).toContainText("Chief");
 });

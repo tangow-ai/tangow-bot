@@ -119,13 +119,14 @@ export async function loadWebhookSecret(
   }
 }
 
-/** Load the bot webhook secret target, or null when the bot/secret is missing or invalid. */
+/** Load the bot webhook secret target, or null when the bot/secret is missing or invalid, or the bot is a primary bot. */
 export async function loadWebhookTarget(
   deps: Pick<WebhookDeps, "prisma" | "secrets">,
   botId: string,
 ): Promise<WebhookTarget | null> {
   const bot = await deps.prisma.bot.findUnique({
-    where: { id: botId, archivedAt: null },
+    // The primary bot talks only to its owner: a webhook never reaches it.
+    where: { id: botId, archivedAt: null, primaryFor: { is: null } },
     select: {
       id: true,
       spaceId: true,

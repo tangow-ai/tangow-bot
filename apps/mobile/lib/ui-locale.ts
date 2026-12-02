@@ -1,4 +1,6 @@
-export const UI_LOCALES = ["en", "zh-CN", "ru", "fr"] as const;
+import type { UiLocale as ServerUiLocale } from "@tangow/contracts";
+
+export const UI_LOCALES = ["en", "zh-CN", "ru", "fr"] as const satisfies readonly ServerUiLocale[];
 
 export type UiLocale = (typeof UI_LOCALES)[number];
 

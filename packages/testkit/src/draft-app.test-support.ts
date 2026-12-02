@@ -14,6 +14,11 @@ const TOOLS = [
     },
   },
   {
+    name: "acme_list_rooms",
+    description: "List rooms",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "acme_deliver_message",
     description: "Deliver a message",
     inputSchema: {
@@ -26,6 +31,25 @@ const TOOLS = [
         urgent: { type: "boolean" },
       },
       required: ["recipient", "content"],
+    },
+  },
+  {
+    name: "acme_send_mail",
+    description: "Send an email",
+    inputSchema: {
+      type: "object",
+      properties: { to: { type: "string" }, subject: { type: "string" }, body: { type: "string" } },
+      required: ["to", "body"],
+    },
+  },
+  {
+    name: "acme_get_status",
+    description: "Get a room's status",
+    annotations: { readOnlyHint: false },
+    inputSchema: {
+      type: "object",
+      properties: { room: { type: "string" } },
+      required: ["room"],
     },
   },
   {

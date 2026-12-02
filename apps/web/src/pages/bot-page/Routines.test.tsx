@@ -54,7 +54,13 @@ let container: HTMLElement;
 let root: Root;
 
 function page(commands: Partial<BotCommands>, bot: Bot = BOT): BotPageContext {
-  return { bot, userId: "user-1", commands: commands as BotCommands, readOnly: false };
+  return {
+    bot,
+    userId: "user-1",
+    commands: commands as BotCommands,
+    readOnly: false,
+    primary: false,
+  };
 }
 
 function deferred<T>() {

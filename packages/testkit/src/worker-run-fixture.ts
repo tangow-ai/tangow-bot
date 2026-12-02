@@ -7,6 +7,7 @@ import type {
   AgentRuntime,
   ConnectorProvider,
   MemoryStore,
+  NotificationProvider,
   SandboxProvider,
   WorkerProvider,
 } from "@tangow/adapter-kit";
@@ -157,6 +158,8 @@ export async function startWorkerRun<
   maxImagesPerPrompt?: number;
   /** Exports each worker run's trace here. */
   trace?: WorkerTrace;
+  /** Receives the run's pushes. */
+  notifications?: NotificationProvider;
 }) {
   const database = options.databaseUrl
     ? await openBenchPostgres(options.databaseUrl)
@@ -331,6 +334,7 @@ export async function startWorkerRun<
       skillLearning: "off",
       secrets: options.secrets ?? [],
       connector: options.tools,
+      notifications: options.notifications,
       runtime,
       workers,
     });

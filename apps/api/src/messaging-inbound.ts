@@ -12,6 +12,7 @@ import type {
 } from "@tangow/db";
 import {
   createThreadMessage,
+  isPrimaryBot,
   normalizeMessagingLinkCode,
   redeemMessagingLinkCode,
 } from "@tangow/db";
@@ -48,6 +49,8 @@ export interface MessagingInboundDeps {
    */
   typing?: (threadId: string) => Promise<void>;
 }
+
+const OWNER_ONLY = "Your primary bot only talks to you.";
 
 type IdentityRow = {
   id: string;
@@ -366,7 +369,14 @@ async function applyOwnerCommand(
         ? ({ kind: "connection", connection } as const)
         : null;
   if (!target) return false;
-  const approved = command === "approve";
+  // The primary bot talks only to its owner: a YES for it declines, as does a YES to a
+  // connection whose requester has since become a primary bot.
+  const ownerOnly = command === "approve" && (await isPrimaryBot(deps.prisma, identity.botId));
+  const requesterOnly =
+    command === "approve" &&
+    target.kind === "connection" &&
+    (await isPrimaryBot(deps.prisma, target.connection.requesterBotId));
+  const approved = command === "approve" && !ownerOnly && !requesterOnly;
 
   if (target.kind === "channel") {
     const key = `command:${command}:${target.membership.id}`;
@@ -383,9 +393,11 @@ async function applyOwnerCommand(
         tx,
         identity,
         key,
-        approved
-          ? "You're in. Your agent will now see and reply to that group."
-          : "No problem, your agent will stay out of that group.",
+        ownerOnly
+          ? OWNER_ONLY
+          : approved
+            ? "You're in. Your agent will now see and reply to that group."
+            : "No problem, your agent will stay out of that group.",
       );
       return true;
     });
@@ -414,9 +426,11 @@ async function applyOwnerCommand(
       tx,
       identity,
       key,
-      approved
-        ? "Connection approved. Your agents can now message each other."
-        : "Connection declined.",
+      ownerOnly
+        ? OWNER_ONLY
+        : approved
+          ? "Connection approved. Your agents can now message each other."
+          : "Connection declined.",
     );
     if (requesterIdentity) {
       await writeConfirmation(
@@ -599,6 +613,8 @@ async function handleChannelEvent(
       where: { id: member.identityId! },
     });
     if (!identity) continue;
+    // The primary bot talks only to its owner, never into a group.
+    if (await isPrimaryBot(deps.prisma, identity.botId)) continue;
     const thread = await deps.prisma.thread.findFirst({ where: { botId: identity.botId } });
     if (!thread) continue;
     const target = {
@@ -632,6 +648,7 @@ async function inviteMember(
   channel: { id: string; name: string | null },
   identity: IdentityRow,
 ): Promise<void> {
+  if (await isPrimaryBot(deps.prisma, identity.botId)) return;
   const name = channel.name ?? "a group chat";
   // A returning member restarts the approval cycle; clear the prior invite
   // row or skipDuplicates would leave them with no prompt to answer.

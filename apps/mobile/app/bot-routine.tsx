@@ -267,6 +267,7 @@ function RoutineDetail({
         draft={draft}
         existing={routine}
         botId={bot.id}
+        inbound={!page.primary}
         disabled={readOnly}
         onSave={saveTriggers}
       />

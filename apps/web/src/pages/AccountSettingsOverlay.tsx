@@ -13,6 +13,7 @@ import { DesktopUpdateSection } from "../components/DesktopUpdates";
 import { SoftwareUpdateSection } from "../components/SoftwareUpdateSection";
 import { getDebugMode, setDebugMode } from "../lib/debug-mode";
 import { getActiveUiLocale, setUiLocale } from "../lib/i18n";
+import { rpc } from "../lib/rpc";
 import {
   type AppearancePreference,
   getUiAppearancePreference,
@@ -49,6 +50,7 @@ export function ProfileSettingsPanels({
     void setUiLocale(next).then((activated) => {
       if (requestId !== localeRequestRef.current) return;
       setLocale(activated);
+      void rpc.preferences.update({ locale: activated }).catch(() => undefined);
     });
   }
 

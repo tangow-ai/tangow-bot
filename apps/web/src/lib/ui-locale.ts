@@ -1,17 +1,8 @@
-export const UI_LOCALES = [
-  "en",
-  "de",
-  "ko",
-  "tr",
-  "hi",
-  "pt-BR",
-  "zh-CN",
-  "es",
-  "ru",
-  "fr",
-] as const;
+import type { UiLocale } from "@tangow/contracts";
+import { isUiLocale } from "@tangow/contracts";
 
-export type UiLocale = (typeof UI_LOCALES)[number];
+export type { UiLocale } from "@tangow/contracts";
+export { isUiLocale, UI_LOCALES } from "@tangow/contracts";
 
 export const UI_LOCALE_STORAGE_KEY = "tangow.uiLocale";
 
@@ -27,22 +18,6 @@ export const UI_LOCALE_LABELS: Record<UiLocale, string> = {
   ru: "Русский",
   fr: "Français",
 };
-
-/** Return whether a value is one of the supported web UI locales. */
-export function isUiLocale(value: string | null | undefined): value is UiLocale {
-  return (
-    value === "en" ||
-    value === "de" ||
-    value === "ko" ||
-    value === "tr" ||
-    value === "hi" ||
-    value === "pt-BR" ||
-    value === "zh-CN" ||
-    value === "es" ||
-    value === "ru" ||
-    value === "fr"
-  );
-}
 
 /** Normalize BCP-47 tags (`de-DE`, `ko-KR`, `pt-BR`, `zh-CN`, `es-ES`) to a supported UI locale, else `en`. */
 export function normalizeUiLocale(raw: string | null | undefined): UiLocale {

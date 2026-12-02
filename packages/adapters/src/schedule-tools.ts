@@ -282,6 +282,8 @@ export async function createScheduleFromTool(
     untrustedPrompt: boolean;
     /** The bot-to-bot chain hop of the creating run; a routine created mid-chain carries it on. */
     currentHop?: number;
+    /** A primary bot's wake: hidden from the person, its prompt written by Tangow. */
+    internal?: string;
     schedule: Record<string, unknown>;
   },
 ) {
@@ -314,6 +316,7 @@ export async function createScheduleFromTool(
       nextRunAt: resolved.nextRunAt,
       inheritedHop,
       untrustedPrompt: input.untrustedPrompt,
+      internal: input.internal,
     },
   });
 
@@ -332,16 +335,18 @@ export async function createScheduleFromTool(
     return { error: "Could not schedule the reminder. Try again." };
   }
 
-  try {
-    await deps.events.append({
-      spaceId: input.spaceId,
-      threadId: input.threadId,
-      botId: input.botId,
-      type: "routine.created",
-      payload: { name: row.name },
-    });
-  } catch {
-    // Match routines.create: the reminder is live even if the thread signal fails.
+  if (!input.internal) {
+    try {
+      await deps.events.append({
+        spaceId: input.spaceId,
+        threadId: input.threadId,
+        botId: input.botId,
+        type: "routine.created",
+        payload: { name: row.name },
+      });
+    } catch {
+      // Match routines.create: the reminder is live even if the thread signal fails.
+    }
   }
 
   return routineResult(row);
@@ -581,6 +586,7 @@ export async function updateScheduleFromTool(
       spaceId: input.spaceId,
       botId: input.botId,
       userId: input.userId,
+      internal: null,
       ...(input.inGroup ? { threadId: input.threadId } : {}),
     },
     include: { thread: { select: { groupId: true } } },
@@ -735,6 +741,7 @@ export async function listSchedulesFromTool(
         spaceId: input.spaceId,
         botId: input.botId,
         userId: input.userId,
+        internal: null,
         ...(input.threadId ? { threadId: input.threadId } : {}),
       },
       orderBy: { createdAt: "desc" },
@@ -785,6 +792,7 @@ export async function cancelScheduleFromTool(
       spaceId: input.spaceId,
       botId: input.botId,
       userId: input.userId,
+      internal: null,
       ...(input.threadId ? { threadId: input.threadId } : {}),
       ...(routineId ? { id: routineId } : { name: name! }),
     },

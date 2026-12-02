@@ -729,7 +729,6 @@ export type MobileBot = Pick<
   | "avatarCharacter"
   | "notifyOnFinish"
   | "threadId"
-  | "pinned"
   | "status"
   | "sectionId"
   | "archivedAt"
@@ -755,7 +754,11 @@ export type MobileMe = Pick<
   | "defaultModel"
   | "needsModel"
   | "isDeploymentOwner"
->;
+  | "timezone"
+  | "locale"
+> &
+  // Absent from a server older than the primary bot.
+  Partial<Pick<Me, "primaryBotId" | "primarySpaceId" | "needsOnboarding">>;
 
 export type MobileModel = ModelCatalogEntry;
 
