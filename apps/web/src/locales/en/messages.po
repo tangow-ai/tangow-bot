@@ -216,7 +216,8 @@ msgstr "{from} handed the thread to {to}"
 msgid "{hours}h ago"
 msgstr "{hours}h ago"
 
-#: src/pages/Invite.tsx:91
+#: src/pages/Invite.tsx:98
+#: src/pages/Invite.tsx:128
 msgid "{inviterName} sent you a gift."
 msgstr "{inviterName} sent you a gift."
 
@@ -297,7 +298,8 @@ msgstr "7d"
 msgid "A new key is on its way."
 msgstr "A new key is on its way."
 
-#: src/pages/Invite.tsx:108
+#: src/pages/Invite.tsx:119
+#: src/pages/Invite.tsx:145
 msgid "A seat in {spaceName}."
 msgstr "A seat in {spaceName}."
 
@@ -506,6 +508,7 @@ msgid "Allowed once"
 msgstr "Allowed once"
 
 #: src/pages/Auth.tsx:308
+#: src/pages/Invite.tsx:110
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
@@ -655,7 +658,7 @@ msgstr "Ask before purchases"
 msgid "Ask before sending external email"
 msgstr "Ask before sending external email"
 
-#: src/pages/Invite.tsx:81
+#: src/pages/Invite.tsx:87
 msgid "Ask for a new invite."
 msgstr "Ask for a new invite."
 
@@ -842,7 +845,7 @@ msgstr "Breakdown"
 msgid "Busy. Try again when idle."
 msgstr "Busy. Try again when idle."
 
-#: src/App.tsx:184
+#: src/App.tsx:181
 msgid "Can't reach the server."
 msgstr "Can't reach the server."
 
@@ -1254,7 +1257,7 @@ msgid "Context limit"
 msgstr "Context limit"
 
 #: src/components/integrations/IntegrationSetup.tsx:241
-#: src/pages/Invite.tsx:76
+#: src/pages/Invite.tsx:82
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
 #: src/pages/Onboarding.tsx:389
@@ -1740,6 +1743,7 @@ msgid "Create a section and move {0} into it."
 msgstr "Create a section and move {0} into it."
 
 #: src/pages/Auth.tsx:305
+#: src/pages/Invite.tsx:107
 msgid "Create account"
 msgstr "Create account"
 
@@ -2564,7 +2568,7 @@ msgstr "Isolated"
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 
-#: src/pages/Invite.tsx:102
+#: src/pages/Invite.tsx:139
 msgid "Join"
 msgstr "Join"
 
@@ -3301,7 +3305,7 @@ msgstr "Opened its thread."
 #~ msgid "Opening chat…"
 #~ msgstr "Opening chat…"
 
-#: src/App.tsx:226
+#: src/App.tsx:223
 msgid "Opening your Space…"
 msgstr "Opening your Space…"
 
@@ -3536,7 +3540,7 @@ msgstr "Reconnect {app}"
 msgid "Reconnect needed"
 msgstr "Reconnect needed"
 
-#: src/App.tsx:182
+#: src/App.tsx:179
 #: src/components/ComputerUpdateProgress.tsx:58
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3783,7 +3787,7 @@ msgstr "Result"
 msgid "Retry"
 msgstr "Retry"
 
-#: src/App.tsx:196
+#: src/App.tsx:193
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -4129,6 +4133,7 @@ msgstr "Show password"
 #: src/pages/Auth.tsx:165
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
+#: src/pages/Invite.tsx:112
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:138
 #: src/pages/Welcome.tsx:26
@@ -4413,7 +4418,7 @@ msgstr "This file is not valid UTF-8 Markdown."
 #~ msgid "This invite is for {0}."
 #~ msgstr "This invite is for {0}."
 
-#: src/pages/Invite.tsx:110
+#: src/pages/Invite.tsx:147
 msgid "This invite is for {email}."
 msgstr "This invite is for {email}."
 
@@ -4422,7 +4427,7 @@ msgstr "This invite is for {email}."
 #~ msgstr "This invite link has expired or was already used."
 
 #: src/pages/Auth.tsx:430
-#: src/pages/Invite.tsx:68
+#: src/pages/Invite.tsx:74
 msgid "This link has expired or was already used."
 msgstr "This link has expired or was already used."
 
@@ -4616,7 +4621,7 @@ msgstr "Usage"
 msgid "Use a found model"
 msgstr "Use a found model"
 
-#: src/pages/Invite.tsx:102
+#: src/pages/Invite.tsx:139
 msgid "Use another account"
 msgstr "Use another account"
 

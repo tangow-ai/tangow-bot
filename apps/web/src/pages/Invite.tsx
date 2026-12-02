@@ -1,9 +1,9 @@
 import { Trans } from "@lingui/react/macro";
 import { Button } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
-import { dropInvite } from "../lib/pending-invite";
+import { dropInvite, holdInvite } from "../lib/pending-invite";
 import { clearSpaceSelection, rpc, selectSpace } from "../lib/rpc";
 import { OnboardingScreen, PlateScene } from "./onboarding-screen";
 
@@ -13,26 +13,33 @@ type InviteState =
       kind: "ready";
       spaceName: string;
       inviterName: string;
-      email: string;
+      email?: string;
       forYou: boolean;
       joining: boolean;
     }
   | { kind: "unavailable" };
 
-/** The invite on the gift: who sends it and where, before joining. */
-export function InvitePage() {
+/**
+ * The invite on the gift: who sends it and where, before joining. Someone invited usually has
+ * no account yet, so signed out it leads to sign-up and keeps the link for after.
+ */
+export function InvitePage({ signedIn }: { signedIn: boolean }) {
   const { token = "" } = useParams();
   const navigate = useNavigate();
   const [state, setState] = useState<InviteState>({ kind: "loading" });
 
   useEffect(() => {
-    dropInvite();
+    if (signedIn) dropInvite();
+    else holdInvite(token);
     let cancelled = false;
     void rpc.spaces
       .invitation({ token })
-      .catch(() => null)
+      .catch(() => undefined)
       .then((invitation) => {
         if (cancelled) return;
+        // A spent link held for after sign-up would send the new account back here. A failed
+        // request keeps it: the link may still be good.
+        if (invitation === null) dropInvite();
         setState(
           invitation ? { kind: "ready", ...invitation, joining: false } : { kind: "unavailable" },
         );
@@ -40,7 +47,7 @@ export function InvitePage() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, signedIn]);
 
   async function join() {
     if (state.kind !== "ready") return;
@@ -69,7 +76,7 @@ export function InvitePage() {
         scene={scene}
         onSubmit={(event) => {
           event.preventDefault();
-          navigate("/app", { replace: true });
+          navigate(signedIn ? "/app" : "/", { replace: true });
         }}
         actions={
           <Button type="submit" size="full">
@@ -85,6 +92,37 @@ export function InvitePage() {
   }
 
   const { spaceName, inviterName, email, forYou, joining } = state;
+  if (!signedIn) {
+    return (
+      <OnboardingScreen
+        compact
+        title={<Trans>{inviterName} sent you a gift.</Trans>}
+        scene={scene}
+        onSubmit={(event) => {
+          event.preventDefault();
+          navigate("/sign-up");
+        }}
+        actions={
+          <>
+            <Button type="submit" size="full">
+              <Trans>Create account</Trans>
+            </Button>
+            <p>
+              <Trans>Already have an account?</Trans>{" "}
+              <Link to="/sign-in">
+                <Trans>Sign in</Trans>
+              </Link>
+            </p>
+          </>
+        }
+      >
+        <p>
+          <Trans>A seat in {spaceName}.</Trans>
+        </p>
+      </OnboardingScreen>
+    );
+  }
+
   return (
     <OnboardingScreen
       compact

@@ -1,10 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, Skeleton } from "@tangow/ui-web";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Navigate, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoadingState } from "./components/ai/primitives";
 import { authClient } from "./lib/auth";
-import { holdInvite, invitePath, pendingInvite } from "./lib/pending-invite";
+import { invitePath, pendingInvite } from "./lib/pending-invite";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { saveStore } from "./lib/save-store";
 import {
@@ -108,7 +108,10 @@ export function App() {
             }
           />
           <Route path="/reset-password" element={<PasswordResetPage />} />
-          <Route path="/invite/:token" element={user ? <InvitePage /> : <HoldInvite />} />
+          <Route
+            path="/invite/:token"
+            element={<InvitePage key={user?.id ?? "guest"} signedIn={Boolean(user)} />}
+          />
           <Route
             path="/onboarding"
             element={user ? <OnboardingPage /> : <Navigate to="/sign-in" replace />}
@@ -140,13 +143,6 @@ export function App() {
       </Suspense>
     </div>
   );
-}
-
-/** Someone invited usually has no account yet: the link opens sign-up, with sign-in a link away. */
-function HoldInvite() {
-  const { token = "" } = useParams();
-  holdInvite(token);
-  return <Navigate to="/sign-up" replace />;
 }
 
 /**
