@@ -42,6 +42,8 @@ test("setup lists every integration and saves only the typed Composio key", asyn
     .toEqual([{ json: { provider: "composio", apiKey: "fake-composio-key" } }]);
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("textbox", { name: "Bot name", exact: true }).fill("Chief");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Message Chief" })).toBeVisible({
     timeout: 20_000,
   });
@@ -74,7 +76,9 @@ test("direct MCP connects a URL and assigns it to the first bot", async ({ page 
   });
 
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByText("Opening chat…")).toBeVisible();
+  await page.getByRole("textbox", { name: "Bot name", exact: true }).fill("Chief");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Chief is stretching" })).toBeVisible();
   await expect.poll(() => approved?.serverId).toBe(serverId);
   releaseApprove();
   await page.waitForURL(/\/app\//);

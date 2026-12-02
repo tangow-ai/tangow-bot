@@ -211,6 +211,8 @@ not count as an elevation.
 | `stepOut` | 100 ms | a stack's old question fading out over the next one |
 | `stepIn` | 160 ms, from the same frame | the next question fading in; a newly folded line waits `stepOut` first, so its answer never shows twice |
 | `label` | 150 ms | a floating label rising out of its field (cut under reduced motion) |
+| `slide` | 420 ms, `steps(6)` | a bot's cut-out sliding across the onboarding plate (instant under reduced motion) |
+| `dots` | 1.2 s per cycle | the three dots of the first bot's "is stretching" screen (still under reduced motion) |
 
 ## Sizes
 
@@ -235,7 +237,9 @@ and `mentionGap 4` (between that glyph and the name).
 Onboarding: `field 56` and `fieldShort 52` (a floating-label field, and on a phone
 under 760 px tall), `primaryButton 52` (the full-width main button), `logo 30` with
 `logoTop 18` and `logoBottom 12` (its clear space at phone width: at least the
-wordmark's x-height, 0.46 × its height, the screen's rounded corners included).
+wordmark's x-height, 0.46 × its height, the screen's rounded corners included),
+`onboardingBot 52`, `onboardingBotGap 8` and `onboardingBotStep 32` (an avatar of the first-bot
+picker's strip, the space between two, and a chevron at its ends).
 
 The sizes a primitive needs as a class are mapped into Tailwind's spacing
 namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,

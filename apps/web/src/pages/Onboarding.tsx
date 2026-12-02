@@ -5,8 +5,10 @@ import {
   type IntegrationSetupState,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   openAiCompatibleConnectReady,
+  PRIMARY_BOT_SPAWN_KEY,
 } from "@tangow/contracts";
 import { createModelProbe, initialModelProbeState } from "@tangow/core";
+import { motion } from "@tangow/ui-tokens";
 import { Button, FloatingField, FloatingSelect, Shimmer } from "@tangow/ui-web";
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +17,9 @@ import type { ModelCatalogEntry } from "../lib/model-auth";
 import { rpc, selectSpace } from "../lib/rpc";
 import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
 import { IntegrationsStep } from "./onboarding-integrations";
-import { OnboardingScreen, PlateScene } from "./onboarding-screen";
+import type { FirstBotChoice } from "./onboarding-picker";
+import { FirstBotStep } from "./onboarding-picker";
+import { OnboardingScreen, PlateScene, RestingScene } from "./onboarding-screen";
 
 const CUSTOM_MODEL_OPTION = "__tangow_custom_model__";
 
@@ -34,9 +38,7 @@ function providerLabel(entry: ModelCatalogEntry): string {
   return entry.provider === "openai-codex" ? "ChatGPT" : (entry.providerName ?? entry.provider);
 }
 
-function nextStepAfterModel(needsIntegrationSetup: boolean): "integrations" | "bot" {
-  return needsIntegrationSetup ? "integrations" : "bot";
-}
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** What the model step asks for: a key, a subscription sign-in, its wait, or a server of one's own. */
 type ModelView = "key" | "subscription" | "waiting" | "server";
@@ -45,7 +47,7 @@ type StepError = { text: string; field?: "key" | "url" | "code" };
 export function OnboardingPage() {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const [step, setStep] = useState<"loading" | "model" | "integrations" | "bot">("loading");
+  const [step, setStep] = useState<"loading" | "model" | "integrations">("loading");
   const [integrationSetup, setIntegrationSetup] = useState<IntegrationSetupState | null>(null);
   const needsIntegrationSetup = integrationSetup?.needsSetup ?? false;
   const [integrationServers, setIntegrationServers] = useState<string[]>([]);
@@ -60,11 +62,14 @@ export function OnboardingPage() {
   const [{ models: probeModels, probing }, setProbe] = useState(initialModelProbeState);
   const [modelProbe] = useState(() => createModelProbe(setProbe));
   const resetOpenAiCompatibleProbe = modelProbe.reset;
-  const primaryBotId = useRef<string | null>(null);
-  const openStartedRef = useRef(false);
   /** `awake` plays the connected frames, the button held, before the next step. */
   const [phase, setPhase] = useState<"idle" | "connecting" | "awake">("idle");
   const [error, setError] = useState<StepError | null>(null);
+  const primaryBotId = useRef<string | null>(null);
+  const leavingRef = useRef(false);
+  /** The primary bot while its thread is empty: the person chooses who it is. */
+  /** The primary bot to dress, set on its first arrival. */
+  const [firstArrival, setFirstArrival] = useState<string | null>(null);
 
   const {
     oauth,
@@ -103,9 +108,11 @@ export function OnboardingPage() {
           setProvider(preferred.provider);
           setModelId(preferred.provider === OPENAI_COMPATIBLE_PROVIDER_ID ? "" : preferred.id);
         }
-        setStep(me.needsModel ? "model" : integrations?.needsSetup ? "integrations" : "bot");
+        if (me.needsModel) setStep("model");
+        else if (integrations?.needsSetup) setStep("integrations");
+        else void leaveForBot();
       })
-      .catch(() => setStep("bot"));
+      .catch(() => void leaveForBot());
     return () => {
       modelProbe.invalidate();
     };
@@ -251,37 +258,59 @@ export function OnboardingPage() {
     }
   }
 
-  async function openPrimaryBot() {
-    if (openStartedRef.current) return;
-    openStartedRef.current = true;
+  async function openPrimaryBot(botId: string) {
+    for (const serverId of integrationServers) {
+      await rpc.mcp.assignments.approve({ botId, serverId });
+    }
+    // Onboarding continues conversationally in the thread: greeting first,
+    // then the focus choice (immediate for the primary bot).
+    const started = await rpc.onboarding
+      .start({ botId })
+      .then(() => true)
+      .catch(() => false);
+    if (started) {
+      await rpc.onboarding.promptFocus({ botId }).catch(() => undefined);
+    }
+    navigate(`/app/${botId}`);
+  }
+
+  /**
+   * Where the steps end. The primary bot is chosen only on first arrival, while its thread is
+   * still empty; once it has said anything it opens straight away.
+   */
+  async function leaveForBot() {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
     setError(null);
     try {
       const botId = primaryBotId.current ?? (await enterPersonalSpace());
       if (!botId) throw new Error(t`Could not open your bot`);
       primaryBotId.current = botId;
-      for (const serverId of integrationServers) {
-        await rpc.mcp.assignments.approve({ botId, serverId });
-      }
-      // Onboarding continues conversationally in the thread: greeting first,
-      // then the focus choice (immediate for the primary bot).
-      const started = await rpc.onboarding
-        .start({ botId })
-        .then(() => true)
-        .catch(() => false);
-      if (started) {
-        await rpc.onboarding.promptFocus({ botId }).catch(() => undefined);
-      }
-      navigate(`/app/${botId}`);
+      const [bot, thread] = await Promise.all([
+        rpc.bots.get({ botId }),
+        rpc.threads.messages({ botId }),
+      ]);
+      // Only the bot Tangow made at sign-up, untouched yet, is dressed here; a bot the person chose keeps its look.
+      if (bot.spawnKey !== PRIMARY_BOT_SPAWN_KEY || thread.entries.length)
+        await openPrimaryBot(botId);
+      else setFirstArrival(botId);
     } catch (err) {
-      openStartedRef.current = false;
+      leavingRef.current = false;
+      setStep("loading");
       setError({ text: err instanceof Error ? err.message : t`Could not open your bot` });
     }
   }
 
-  useEffect(() => {
-    if (step !== "bot") return;
-    void openPrimaryBot();
-  }, [step]);
+  /** The choice dresses the primary bot, held one cycle of the screen's dots however fast it lands. */
+  async function choosePrimaryBot(botId: string, choice: FirstBotChoice) {
+    await Promise.all([rpc.bots.update({ botId, ...choice }), wait(motion.dots)]);
+    await openPrimaryBot(botId);
+  }
+
+  if (firstArrival) {
+    const botId = firstArrival;
+    return <FirstBotStep onChoose={(choice) => choosePrimaryBot(botId, choice)} />;
+  }
 
   if (step === "model") {
     const link = (label: ReactNode, onClick: () => void) => (
@@ -315,7 +344,7 @@ export function OnboardingPage() {
           <PlateScene
             step="model"
             awake={phase === "awake"}
-            onAwake={() => setStep(nextStepAfterModel(needsIntegrationSetup))}
+            onAwake={() => (needsIntegrationSetup ? setStep("integrations") : void leaveForBot())}
           />
         }
         status={
@@ -532,7 +561,7 @@ export function OnboardingPage() {
   if (step === "integrations") {
     return (
       <IntegrationsStep
-        onDone={() => setStep("bot")}
+        onDone={() => void leaveForBot()}
         onServerConnected={(id) =>
           setIntegrationServers((current) => [...new Set([...current, id])])
         }
@@ -540,31 +569,23 @@ export function OnboardingPage() {
     );
   }
 
+  // While the account loads, the frame keeps the clay where the last step left it, so the next step's frames play on.
   return (
-    <div className="min-h-full bg-background px-6 py-12">
-      <div className="mx-auto w-full max-w-[560px]">
-        {step === "loading" ? (
-          <p className="text-muted-foreground">
-            <Trans>Loading…</Trans>
-          </p>
-        ) : null}
-        {step === "bot" ? (
-          <div>
-            {error ? (
-              <div>
-                <p className="text-sm text-destructive">{error.text}</p>
-                <Button className="mt-4" onClick={() => void openPrimaryBot()}>
-                  <Trans>Try again</Trans>
-                </Button>
-              </div>
-            ) : (
-              <p className="text-muted-foreground">
-                <Trans>Opening chat…</Trans>
-              </p>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <OnboardingScreen
+      title={null}
+      scene={<RestingScene />}
+      status={error?.text ?? null}
+      actions={
+        error ? (
+          <Button type="submit" size="full">
+            <Trans>Try again</Trans>
+          </Button>
+        ) : null
+      }
+      onSubmit={(event) => {
+        event.preventDefault();
+        void leaveForBot();
+      }}
+    />
   );
 }

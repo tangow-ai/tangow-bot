@@ -6,6 +6,7 @@ import {
   cropForSize,
 } from "./avatar-characters.js";
 import { UpdateBotInput } from "./domain.js";
+import { ONBOARDING_BOTS } from "./onboarding-bots.js";
 
 describe("avatar characters", () => {
   it("falls back to the neutral character for a missing or unknown id", () => {
@@ -39,5 +40,11 @@ describe("cropForSize", () => {
     [16, "close"],
   ])("frames a %s px avatar on the %s crop", (size, crop) => {
     expect(cropForSize(size)).toBe(crop);
+  });
+
+  it("lists every character once in the first-bot picker, the neutral Atlas first", () => {
+    const ids = ONBOARDING_BOTS.map((bot) => bot.id);
+    expect(ids[0]).toBe("atlas");
+    expect([...ids].sort()).toEqual(AVATAR_CHARACTERS.map((character) => character.id).sort());
   });
 });

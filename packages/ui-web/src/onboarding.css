@@ -288,7 +288,7 @@
     filter: brightness(var(--scene-brightness));
   }
 
-  .rk-onboarding-stage > img {
+  .rk-onboarding-stage img {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -385,8 +385,13 @@
 
     /* A short screen first trims the empty backdrop above the scene; below 10:7 it
        would cut the scene, so the card narrows instead. */
-    .rk-onboarding-stage > img {
+    .rk-onboarding-stage img {
       object-position: 50% 80%;
+    }
+
+    /* The picker's cut-outs stand higher in their square than the plate photos; 80% cuts their heads. */
+    .rk-picker-scene img {
+      object-position: 50% 55%;
     }
 
     .rk-onboarding-pane {
@@ -444,6 +449,198 @@
 
     .rk-onboarding .rk-floating-field {
       --field-h: var(--size-field-short);
+    }
+  }
+
+  /* The first-bot step: its scene takes the swipe, its title keeps three lines. */
+  .rk-picker-scene {
+    position: absolute;
+    inset: 0;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Three lines whatever the bot or the name, so nothing under the title moves. */
+  .rk-picker-title {
+    display: block;
+    height: 3lh;
+    overflow: hidden;
+  }
+
+  /* The end screen's poster leading is tighter than its glyphs: clip only sideways, the name already keeps to one line. */
+  .rk-onboarding[data-poster] .rk-picker-title {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .rk-picker-title:focus {
+    outline: none;
+  }
+
+  /* The title's three lines, the strip and the name field fill the room of three fields. */
+  .rk-onboarding-screen > h1:has(.rk-picker-title) {
+    margin-bottom: 0;
+  }
+
+  .rk-picker-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+
+  .rk-picker-line {
+    display: block;
+  }
+
+  /* The name keeps to one line on the end screen, so "is stretching" and its dots always show. */
+  .rk-picker-who {
+    display: inline-block;
+    max-width: 100%;
+    /* Clipped sideways only: the poster's tight leading would cut descenders and accents. */
+    overflow-x: clip;
+    overflow-y: visible;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: top;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rk-picker-dots > span {
+      animation: var(--duration-dots) steps(1, end) infinite;
+    }
+
+    .rk-picker-dots > span:nth-child(1) {
+      animation-name: rk-picker-dot-1;
+    }
+
+    .rk-picker-dots > span:nth-child(2) {
+      animation-name: rk-picker-dot-2;
+    }
+
+    .rk-picker-dots > span:nth-child(3) {
+      animation-name: rk-picker-dot-3;
+    }
+  }
+
+  @keyframes rk-picker-dot-1 {
+    0% {
+      opacity: 0;
+    }
+    25%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes rk-picker-dot-2 {
+    0% {
+      opacity: 0;
+    }
+    50%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes rk-picker-dot-3 {
+    0% {
+      opacity: 0;
+    }
+    75%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  /* The strip's rings sit past the avatars, so it does not use the fields' clipping box. */
+  .rk-onboarding[data-scroll] .rk-onboarding-fields:has(.rk-picker-strip) {
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .rk-picker-strip {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--size-onboarding-bot-gap) / 2);
+  }
+
+  /* `--bots` (a whole number, set from the strip's width) of avatars show; the rest scroll in. */
+  .rk-picker-bots {
+    --room: calc(3 * var(--size-selected-ring));
+    flex: none;
+    display: flex;
+    gap: var(--size-onboarding-bot-gap);
+    width: calc(
+      var(--bots, 5) *
+      (var(--size-onboarding-bot) + var(--size-onboarding-bot-gap)) -
+      var(--size-onboarding-bot-gap) +
+      2 *
+      var(--room)
+    );
+    margin-block: calc(-1 * var(--room));
+    padding: var(--room);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--room);
+    scrollbar-width: none;
+  }
+
+  .rk-picker-bots::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rk-picker-bots > label {
+    position: relative;
+    flex: none;
+    width: var(--size-onboarding-bot);
+    height: var(--size-onboarding-bot);
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--corner-pill);
+    background: var(--muted);
+    scroll-snap-align: start;
+  }
+
+  .rk-picker-bots > label:has(input:checked) {
+    box-shadow:
+      0 0 0 var(--size-selected-ring) var(--background),
+      0 0 0 calc(2 * var(--size-selected-ring)) var(--foreground);
+  }
+
+  .rk-picker-bots > label:has(input:focus-visible) {
+    box-shadow:
+      0 0 0 var(--size-selected-ring) var(--background),
+      0 0 0 calc(3 * var(--size-selected-ring)) var(--foreground);
+  }
+
+  .rk-picker-bots img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .rk-picker-step {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--size-onboarding-bot-step);
+    height: var(--size-onboarding-bot-step);
+    border-radius: var(--corner-pill);
+    color: var(--foreground);
+  }
+
+  .rk-picker-step:hover {
+    background: var(--muted);
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    .rk-picker-step {
+      display: none;
     }
   }
 

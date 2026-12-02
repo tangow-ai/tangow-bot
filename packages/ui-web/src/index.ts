@@ -35,6 +35,7 @@ export {
 export { ComposerLinkPreview, type ComposerLinkPreviewProps } from "./composer-link-preview.js";
 export { ComposerShell, type ComposerShellProps, type ComposerState } from "./composer-shell.js";
 export {
+  BareField,
   FloatingField,
   type FloatingFieldProps,
   FloatingSelect,
