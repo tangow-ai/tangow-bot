@@ -342,6 +342,8 @@
   --duration-label: 150ms;
   --duration-slide: 420ms;
   --duration-dots: 1200ms;
+  --duration-blink: 130ms;
+  --duration-blink-every: 5200ms;
   --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --material-chrome-blur: 30px;
   --material-chrome-saturate: 160%;

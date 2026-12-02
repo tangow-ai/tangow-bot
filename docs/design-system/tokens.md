@@ -213,6 +213,7 @@ not count as an elevation.
 | `label` | 150 ms | a floating label rising out of its field (cut under reduced motion) |
 | `slide` | 420 ms, `steps(6)` | a bot's cut-out sliding across the onboarding plate (instant under reduced motion) |
 | `dots` | 1.2 s per cycle | the three dots of the first bot's "is stretching" screen (still under reduced motion) |
+| `blink`, `blinkEvery` | 130 ms, every 5.2 s | Dan's blink on the onboarding plate, while the bot choice rests on him (none under reduced motion) |
 
 ## Sizes
 

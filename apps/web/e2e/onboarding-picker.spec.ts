@@ -74,6 +74,13 @@ test("the choice starts on the plate's bot, follows the keyboard, the mouse, the
   await expect(nameField(page)).toHaveValue(names[0]!);
   await expect(title(page)).toHaveText(`Meet ${names[0]}.${first.line}`);
 
+  // Back on Dan after another bot, the plate itself returns, where he blinks.
+  await page.locator(".rk-picker-bots label").nth(1).click();
+  await settled(page);
+  await page.locator(".rk-picker-bots label").nth(0).click();
+  await expect(layers(page)).toHaveCount(1);
+  await expect(layers(page).first()).toHaveAttribute("src", /p17-/);
+
   await radio(page, 0).focus();
   await page.keyboard.press("ArrowRight");
   await expect(radio(page, 1)).toBeChecked();

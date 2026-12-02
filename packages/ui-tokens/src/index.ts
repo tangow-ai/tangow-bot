@@ -363,6 +363,9 @@ export type MotionTokens = {
   slide: number;
   /** One cycle of the three dots on the first bot's "is stretching" screen. */
   dots: number;
+  /** Dan's eyes closed on the onboarding plate, and the wait between two blinks. */
+  blink: number;
+  blinkEvery: number;
 };
 
 export const motion: MotionTokens = {
@@ -382,6 +385,8 @@ export const motion: MotionTokens = {
   label: 150,
   slide: 420,
   dots: 1200,
+  blink: 130,
+  blinkEvery: 5200,
 };
 
 /** How far `motion.spring` has gone, from 0 to 1 with its small overshoot, `ms` after it starts. */

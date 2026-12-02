@@ -64,12 +64,12 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
 - **Nothing loops continuously except a live clay face**: always on the bot
   page hero and in the conversation header, elsewhere only while its bot works
   and for its brief end-of-run reaction, never at 20 px and below. The one other
-  loop is the three dots of the first bot's "is stretching" screen, which live
-  only as long as that screen. On web all
+  loops are the three dots of the first bot's "is stretching" screen and Dan's
+  blink on the onboarding plate, which live only as long as the bot choice. On web all
   live faces share one frame loop, which stops when none is left; on iPhone
   each face runs native animations that stop when it unmounts.
 - `prefers-reduced-motion: reduce` stops `animate-arrive`, `rk-press`,
-  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer` and the first-bot dots, freezes every `useElapsed`
+  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, the first-bot dots and Dan's blink, freezes every `useElapsed`
   duration and holds every live face still: no blink or glance, and an
   expression changes without a fade.
 - `prefers-reduced-transparency: reduce` (Reduce Transparency on macOS and
