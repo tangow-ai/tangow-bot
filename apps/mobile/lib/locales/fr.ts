@@ -836,4 +836,12 @@ export const FR_MESSAGES: Record<string, string> = {
   Personal: "Personnel",
   "Could not delete space": "Impossible de supprimer l'espace",
   "Could not play that clip.": "Impossible de lire cet extrait.",
+  "A new key is on its way.": "Une nouvelle clé est en route.",
+  "Couldn't reach the server.": "Impossible de joindre le serveur.",
+  "Create account": "Créer un compte",
+  "Got the key?": "Vous avez la clé ?",
+  "Grab some clay.": "Prenez un peu de pâte.",
+  "If {email} has an account, the link is in its inbox.":
+    "Si {email} a un compte, le lien est dans sa boîte de réception.",
+  "Lost the key?": "Clé perdue ?",
 };

@@ -897,4 +897,12 @@ export const RU_MESSAGES: Record<string, string> = {
   "{app} is disconnected.": "{app} отключено.",
   "Remove {address}": "Удалить {address}",
   "Not an email address": "Это не адрес электронной почты",
+  "A new key is on its way.": "Новый ключ уже в пути.",
+  "Couldn't reach the server.": "Не удалось связаться с сервером.",
+  "Create account": "Создать аккаунт",
+  "Got the key?": "Ключ при себе?",
+  "Grab some clay.": "Возьмите немного глины.",
+  "If {email} has an account, the link is in its inbox.":
+    "Если у {email} есть аккаунт, ссылка уже во входящих.",
+  "Lost the key?": "Потеряли ключ?",
 };

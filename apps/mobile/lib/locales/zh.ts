@@ -877,4 +877,12 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{app} is disconnected.": "{app} 已断开连接。",
   "Remove {address}": "移除 {address}",
   "Not an email address": "这不是电子邮件地址",
+  "A new key is on its way.": "新钥匙正在路上。",
+  "Couldn't reach the server.": "无法连接到服务器。",
+  "Create account": "创建账户",
+  "Got the key?": "带钥匙了吗？",
+  "Grab some clay.": "抓一把黏土。",
+  "If {email} has an account, the link is in its inbox.":
+    "如果 {email} 有账户，链接已在其收件箱中。",
+  "Lost the key?": "钥匙丢了？",
 };
