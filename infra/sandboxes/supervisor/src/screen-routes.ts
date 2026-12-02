@@ -2,6 +2,7 @@ import { readBoundedJsonResponse } from "@tangow/core";
 import { getLogger, redactSensitiveText } from "@tangow/logging";
 import type { Hono } from "hono";
 import { z } from "zod";
+import { ComputerNotFoundError } from "./computer-runtime.js";
 import { type ComputerSession, ScreenCommandError } from "./computer-session.js";
 import {
   screenPorts,
@@ -273,7 +274,7 @@ export function registerScreenRoutes(app: Hono, session: ComputerSession) {
         errorDetail: redactSensitiveText(message).slice(0, 200),
         exitCode: error instanceof ScreenCommandError ? error.exitCode : undefined,
       });
-      return c.json({ error: message }, 400);
+      return c.json({ error: message }, error instanceof ComputerNotFoundError ? 404 : 400);
     }
   });
 

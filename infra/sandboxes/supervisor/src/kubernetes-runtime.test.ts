@@ -472,6 +472,30 @@ describe("Kubernetes commands", () => {
     }
   });
 
+  it("returns 404 when the computer pod is missing", async () => {
+    const { app } = kubernetes();
+    const response = await app.request(`/computers/${pod}/screen-mode`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ interactive: false }),
+    });
+
+    expect(response.status).toBe(404);
+  });
+
+  it("returns 400 when the screen request identity differs from the pod owner", async () => {
+    const { app, provision } = kubernetes();
+    await provision();
+    const response = await app.request(`/computers/${pod}/screen-mode`, {
+      method: "POST",
+      headers: headersOf(shortOwner),
+      body: JSON.stringify({ interactive: false }),
+    });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "computer identity mismatch" });
+  });
+
   it("logs a bounded screen-mode failure with its exit code and redacts the token", async () => {
     const { app, provision, state } = kubernetes();
     await provision();

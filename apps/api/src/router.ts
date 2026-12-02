@@ -2713,7 +2713,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               error,
             );
             await deps.prisma.computer.updateMany({
-              where: { id: computer.id, providerRef: computer.providerRef },
+              where: { id: computer.id, providerRef: computer.providerRef, state: "running" },
               data: { state: "stopped", providerRef: null },
             });
             return null;

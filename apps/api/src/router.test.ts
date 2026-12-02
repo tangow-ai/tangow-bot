@@ -707,14 +707,27 @@ describe("computer screen url", () => {
     controlRunId: null,
   };
 
-  const callScreenUrl = async (connectScreen: () => Promise<unknown>, updateMany = vi.fn()) => {
+  const callScreenUrl = async (
+    connectScreen: (row: typeof computerRow) => Promise<unknown>,
+    state = "running",
+  ) => {
+    const row = { ...computerRow, state };
+    const updateMany = vi.fn(
+      async ({ where, data }: { where: Partial<typeof row>; data: object }) => {
+        if (!Object.entries(where).every(([key, value]) => Reflect.get(row, key) === value)) {
+          return { count: 0 };
+        }
+        Object.assign(row, data);
+        return { count: 1 };
+      },
+    );
     const prisma = {
       bot: {
         findFirst: vi.fn().mockResolvedValue({
           id: "bot-1",
           screenGeneration: 2,
           thread: { id: "thread-1" },
-          computer: computerRow,
+          computer: { ...row },
         }),
       },
       computer: { updateMany },
@@ -722,7 +735,7 @@ describe("computer screen url", () => {
     } as unknown as PrismaClient;
     const deps = {
       prisma,
-      sandbox: { connectScreen },
+      sandbox: { connectScreen: () => connectScreen(row) },
       jobs: { enqueue: vi.fn().mockResolvedValue(undefined) },
       env: {
         defaultProvider: "fake",
@@ -742,7 +755,7 @@ describe("computer screen url", () => {
       }),
       { prefix: "/rpc", context: { actor } },
     );
-    return { response, updateMany };
+    return { response, row, updateMany };
   };
 
   it("issues lifecycle-bound capabilities for managed-provider screens too", async () => {
@@ -776,20 +789,30 @@ describe("computer screen url", () => {
   });
 
   it("clears the row instead of 500ing when the provider says the sandbox is gone", async () => {
-    const { response, updateMany } = await callScreenUrl(() =>
-      Promise.reject(
-        Object.assign(new Error("Sandbox is probably not running anymore"), {
-          name: "SandboxNotFoundError",
-        }),
-      ),
-    );
+    const { response, row } = await callScreenUrl(async () => {
+      throw Object.assign(new Error("Sandbox is gone"), { name: "SandboxNotFoundError" });
+    });
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ json: { url: null } });
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { id: "computer-1", providerRef: "sandbox-ref-1" },
-      data: { state: "stopped", providerRef: null },
-    });
+    expect(row).toMatchObject({ state: "stopped", providerRef: null });
   });
+
+  it.each([
+    { initialState: "running", stateAtFailure: "suspending" },
+    { initialState: "booting", stateAtFailure: "booting" },
+  ])(
+    "preserves a $stateAtFailure computer when the sandbox is gone",
+    async ({ initialState, stateAtFailure }) => {
+      const { response, row } = await callScreenUrl(async (row) => {
+        row.state = stateAtFailure;
+        throw Object.assign(new Error("Sandbox is gone"), { name: "SandboxNotFoundError" });
+      }, initialState);
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ json: { url: null } });
+      expect(row).toMatchObject({ state: stateAtFailure, providerRef: "sandbox-ref-1" });
+    },
+  );
 
   it("keeps a transport blip an error and leaves the row alone", async () => {
     const { response, updateMany } = await callScreenUrl(() =>

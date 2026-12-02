@@ -8,6 +8,7 @@ import {
   MAX_SANDBOX_SUCCESS_RESPONSE_BYTES,
   SCREEN_RELEASE_TIMEOUT_MS,
 } from "./docker-sandbox.js";
+import { isSandboxGoneError } from "./e2b-sandbox.js";
 
 const context = {
   operationId: "docker-test",
@@ -133,6 +134,24 @@ describe("Docker sandbox", () => {
       )
       .catch((caught: unknown) => caught);
     expect(isComputerScreenUnavailable(error)).toBe(true);
+  });
+
+  it("reports a missing computer screen as a gone sandbox", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "computer not found" }, { status: 404 })),
+    );
+    const provider = new DockerSandboxProvider("http://supervisor.test", "test-token");
+
+    const error = await provider
+      .connectScreen(
+        { id: "computer", botId: "bot", kind: "docker", providerRef: "computer" },
+        { view: "stream" },
+        context,
+      )
+      .catch((caught: unknown) => caught);
+    expect(isSandboxGoneError(error)).toBe(true);
+    expect(isComputerScreenUnavailable(error)).toBe(false);
   });
 
   it("reports computer capacity for a provision 429 without a supervisor message", async () => {
