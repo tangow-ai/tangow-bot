@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-02
+
+#### Fixed
+
+- Someone you invite to a space by link can now create their account on a server whose sign-up is limited to an allowlist, including a server with no email delivery set up, on web and desktop.
+
 ### 2026-12-01
 
 #### Added

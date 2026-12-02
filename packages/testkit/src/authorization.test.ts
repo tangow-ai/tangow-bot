@@ -2816,6 +2816,31 @@ describeWithDatabase("API authorization and resource isolation", () => {
       });
       expect(unverifiedSignup.status).toBe(400);
       expect(await unverifiedSignup.text()).toContain("Registration requires email delivery");
+
+      // Without email delivery, an invite link admits a new account, only for its own email.
+      const invitedEmail = `invited-${stamp}@tangow.test`;
+      const {
+        invitations: [invitation],
+      } = await rpc<{ invitations: Array<{ id: string }> }>(app, owner, "spaces/createInvite", {
+        spaceId: ownerActor.spaceId,
+        emails: [invitedEmail],
+      });
+      const inviteSignup = (email: string, inviteToken?: string) =>
+        app.request("/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },
+          body: JSON.stringify({ email, password: "password123", name: "Invited", inviteToken }),
+        });
+      const otherEmail = await inviteSignup(`not-invited-${stamp}@tangow.test`, invitation!.id);
+      expect(otherEmail.status).toBe(400);
+      expect(await otherEmail.text()).toContain("Email is not allowed to register");
+
+      const invitedSignup = await inviteSignup(invitedEmail, invitation!.id);
+      expect(invitedSignup.status).toBe(200);
+      const invited = sessionCookieHeader(invitedSignup);
+      await expect(
+        rpc(app, invited, "spaces/acceptInvite", { token: invitation!.id }),
+      ).resolves.toEqual({ spaceId: ownerActor.spaceId });
     } finally {
       await rpc(app, owner, "deployment/update", {
         signupsEnabled: true,

@@ -1,5 +1,5 @@
 import type { TransactionalEmail } from "@tangow/adapter-kit";
-import { bootstrapUserSpace } from "@tangow/db";
+import { bootstrapUserSpace, hasLiveSpaceInvitation } from "@tangow/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuth } from "./index.js";
 
@@ -12,7 +12,10 @@ vi.mock("better-auth/adapters/prisma", async () => {
       memoryAdapter(prisma.authData),
   };
 });
-vi.mock("@tangow/db", () => ({ bootstrapUserSpace: vi.fn(async () => ({ spaceId: "space-1" })) }));
+vi.mock("@tangow/db", () => ({
+  bootstrapUserSpace: vi.fn(async () => ({ spaceId: "space-1" })),
+  hasLiveSpaceInvitation: vi.fn(async () => false),
+}));
 
 function fixture({
   allowlist = "",
@@ -53,6 +56,11 @@ function fixture({
     members.add(user.id);
     return { spaceId: "space-1" };
   });
+  // One live invite: link "invite-token" for guest@example.test.
+  vi.mocked(hasLiveSpaceInvitation).mockImplementation(
+    async (_prisma, { email, token }) =>
+      email === "guest@example.test" && (token === undefined || token === "invite-token"),
+  );
   const auth = createAuth(prisma as never, {
     secret: "offline-auth-secret-at-least-32-characters",
     baseURL,
@@ -98,11 +106,29 @@ function fixture({
       email,
       password: "offline-password12",
     });
+  const signupWithInvite = (email: string, inviteToken?: string) =>
+    request("/sign-up/email", {
+      email,
+      password: "offline-password12",
+      name: "Guest",
+      inviteToken,
+    });
   const verify = () => {
     const url = new URL(messages.at(-1)!.text.match(/http:\/\/\S+/)![0]);
     return request(`${url.pathname.replace("/api/auth", "")}${url.search}`);
   };
-  return { auth, request, signup, signin, verify, data, policy, messages, members };
+  return {
+    auth,
+    request,
+    signup,
+    signupWithInvite,
+    signin,
+    verify,
+    data,
+    policy,
+    messages,
+    members,
+  };
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -180,6 +206,32 @@ describe("identity trust through auth endpoints", () => {
     expect(
       await f.auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${token}` }) }),
     ).toMatchObject({ user: { emailVerified: true } });
+  });
+
+  it("lets an invite link register its own email past the allowlist without email delivery", async () => {
+    const f = fixture({ allowlist: "owner@example.test", delivery: false });
+    expect((await f.signupWithInvite("guest@example.test")).status).toBe(400);
+    expect(f.data.user).toHaveLength(0);
+    const response = await f.signupWithInvite("guest@example.test", "invite-token");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      token: expect.any(String),
+      user: { emailVerified: true },
+    });
+    expect(bootstrapUserSpace).toHaveBeenCalledTimes(1);
+    expect((await f.signin("guest@example.test")).status).toBe(200);
+  });
+
+  it("keeps mailbox proof for an invited email when email delivery exists", async () => {
+    const f = fixture({ allowlist: "owner@example.test" });
+    const response = await f.signupWithInvite("guest@example.test", "invite-token");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ token: null, user: { emailVerified: false } });
+    expect(bootstrapUserSpace).not.toHaveBeenCalled();
+    expect((await f.signin("guest@example.test")).status).toBe(403);
+    await f.verify();
+    expect((await f.signin("guest@example.test")).status).toBe(200);
+    expect(bootstrapUserSpace).toHaveBeenCalledTimes(1);
   });
 
   it("rechecks policy before admitting a verified but unprovisioned signup", async () => {
