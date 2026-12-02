@@ -285,6 +285,10 @@ export class DockerSandboxProvider implements SandboxProvider {
       }),
       signal: context.signal,
     });
+    if (res.status === 404) {
+      cancelResponseBody(res);
+      throw Object.assign(new Error("Computer not found."), { name: "SandboxNotFoundError" });
+    }
     if (!res.ok) {
       const detail = await safeBody(res, context.signal);
       if (/cannot allocate another screen/i.test(detail)) {
