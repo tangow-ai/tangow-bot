@@ -142,10 +142,11 @@ export function App() {
   );
 }
 
+/** Someone invited usually has no account yet: the link opens sign-up, with sign-in a link away. */
 function HoldInvite() {
   const { token = "" } = useParams();
   holdInvite(token);
-  return <Navigate to="/sign-in" replace />;
+  return <Navigate to="/sign-up" replace />;
 }
 
 /**

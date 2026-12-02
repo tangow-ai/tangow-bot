@@ -47,9 +47,9 @@ test("an invite for an email survives sign up and joins only that account to the
 
   const guestContext = await browser.newContext({ baseURL });
   const guest = await guestContext.newPage();
+  // An invite link opens sign-up: the invited person usually has no account yet.
   const signUpOnSignIn = async (email: string, fullName: string) => {
-    await guest.waitForURL(/\/sign-in$/);
-    await guest.getByRole("link", { name: "Sign up" }).click();
+    await guest.waitForURL(/\/sign-up$/);
     await guest.getByLabel("Name").fill(fullName);
     await guest.getByLabel("Email").fill(email);
     await guest.getByLabel("Password", { exact: true }).fill("password12");
