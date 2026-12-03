@@ -635,6 +635,7 @@ function Fixture() {
         <BotPage
           bot={bot}
           userId="user-1"
+          primary={false}
           routines={routinesRead ? routines : null}
           memoryProviderConfigured={false}
           view={view}

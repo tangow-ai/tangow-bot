@@ -139,13 +139,13 @@ describe("bots.activity", () => {
     };
     const runWheres = prisma.run.findMany.mock.calls.map(([args]) => args.where);
     expect(runWheres).toEqual([
-      {
-        ...routineRuns,
-        status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
-      },
-      { AND: [routineRuns, { status: { in: ["completed", "failed", "cancelled"] } }, {}] },
+      { AND: [routineRuns, NOT_WAKE, { status: { in: ACTIVE } }] },
+      { AND: [routineRuns, NOT_WAKE, { status: { in: TERMINAL } }, {}] },
     ]);
-    expect(prisma.routine.findMany.mock.calls[0]?.[0]).toMatchObject({ where: owner, take: 31 });
+    expect(prisma.routine.findMany.mock.calls[0]?.[0]).toMatchObject({
+      where: { ...owner, internal: null },
+      take: 31,
+    });
   });
 
   it("reads every run of the bot but helper runs when asked for all", async () => {
@@ -153,9 +153,7 @@ describe("bots.activity", () => {
     await activity({ botId: "bot-1", allRuns: true });
     const botRuns = { spaceId: "space-1", userId: "user-1", botId: "bot-1", parentRunId: null };
     const runWheres = prisma.run.findMany.mock.calls.map(([args]) => args.where);
-    expect(runWheres[1]).toEqual({
-      AND: [botRuns, { status: { in: ["completed", "failed", "cancelled"] } }, {}],
-    });
+    expect(runWheres[1]).toEqual({ AND: [botRuns, NOT_WAKE, { status: { in: TERMINAL } }, {}] });
   });
 
   it("lists active runs, then runs and creations newest first, with the bot's creation last", async () => {
@@ -199,7 +197,7 @@ describe("bots.activity", () => {
     };
     expect(later.prisma.run.findMany).toHaveBeenCalledTimes(1);
     expect(later.prisma.run.findMany.mock.calls[0]?.[0].where).toMatchObject({
-      AND: [expect.anything(), expect.anything(), keyset],
+      AND: [expect.anything(), NOT_WAKE, expect.anything(), keyset],
     });
     expect(later.prisma.routine.findMany.mock.calls[0]?.[0]).toMatchObject({ where: keyset });
     expect(second.body.json.items.map(describeItem)).toEqual(["r2:completed", "r1:completed"]);
@@ -242,15 +240,17 @@ describe("bots.activity", () => {
       routineId: "routine-1",
     };
     expect(prisma.run.findMany.mock.calls.map(([args]) => args.where)).toEqual([
-      {
-        ...routineRuns,
-        status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
-      },
-      { AND: [routineRuns, { status: { in: ["completed", "failed", "cancelled"] } }, {}] },
+      { AND: [routineRuns, NOT_WAKE, { status: { in: ACTIVE } }] },
+      { AND: [routineRuns, NOT_WAKE, { status: { in: TERMINAL } }, {}] },
     ]);
     expect(prisma.routine.findMany).not.toHaveBeenCalled();
   });
 });
+
+const ACTIVE = ["queued", "leased", "running", "waiting_input", "waiting_takeover"];
+const TERMINAL = ["completed", "failed", "cancelled"];
+/** The primary bot's wakes are Tangow's: their runs never list as the person's routine runs. */
+const NOT_WAKE = { OR: [{ routineId: null }, { routine: { is: { internal: null } } }] };
 
 const runEntry = (seq: number, type: string, payload: object): SessionEntry =>
   SessionEntrySchema.parse({

@@ -1282,6 +1282,7 @@ description: Prepare standup notes
       },
       task: { findUniqueOrThrow: vi.fn(async () => ({ id: "task-1", prompt: "hello" })) },
       connection: { findMany: vi.fn(async () => []) },
+      user: { findUnique: async () => null },
       spaceMember: { findUnique: async () => ({ modelAuto: false }) },
       spaceModelCategory: { findMany: async () => [] },
       spaceModelPreference: { findFirst: vi.fn(async () => null) },
@@ -1652,6 +1653,18 @@ describe("buildSystemInstructions", () => {
 
   it("keeps the clock out of the system prefix", () => {
     expect(buildSystemInstructions(parts)).not.toContain("Current date and time");
+  });
+
+  it("gives only the primary bot its role and wake data rule, and no routine run a reply to rush", () => {
+    const wake = buildSystemInstructions({ ...parts, primaryBot: true, interactive: false });
+    expect(wake).toContain("You are this user's primary bot");
+    expect(wake).toContain("<activity>, <previous_wakes>, and <reason> blocks");
+    expect(wake).not.toContain("Reply right away");
+    expect(wake).toContain("1. Lead with the answer");
+
+    const chat = buildSystemInstructions(parts);
+    expect(chat).not.toContain("primary bot");
+    expect(chat).toContain("1. Reply right away.");
   });
 
   it("gives both harness paths the same tool preference and connector recovery policy", () => {

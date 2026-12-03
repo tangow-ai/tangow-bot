@@ -7,6 +7,7 @@ import type {
   AgentRuntime,
   ConnectorProvider,
   MemoryStore,
+  NotificationProvider,
   SandboxProvider,
   WorkerProvider,
 } from "@tangow/adapter-kit";
@@ -159,6 +160,8 @@ export async function startWorkerRun<
   trace?: WorkerTrace;
   /** How `secret_request` reaches the credential's destination. */
   secretHttp?: Parameters<typeof createRunExecutor>[0]["secretHttp"];
+  /** Receives the run's pushes. */
+  notifications?: NotificationProvider;
 }) {
   const database = options.databaseUrl
     ? await openBenchPostgres(options.databaseUrl)
@@ -337,6 +340,7 @@ export async function startWorkerRun<
       skillLearning: "off",
       secrets: options.secrets ?? [],
       connector: options.tools,
+      notifications: options.notifications,
       runtime,
       workers,
     });

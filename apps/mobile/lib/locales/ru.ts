@@ -215,6 +215,8 @@ export const RU_MESSAGES: Record<string, string> = {
   Copy: "Копировать",
   "Select text": "Выделить текст",
   More: "Ещё",
+  "Set as primary bot": "Сделать основным ботом",
+  "Could not set the primary bot": "Не удалось сделать бота основным",
   "Could not archive bot": "Не удалось заархивировать бота",
   "Could not authorize this app": "Не удалось авторизовать это приложение",
   "Could not change language": "Не удалось изменить язык",

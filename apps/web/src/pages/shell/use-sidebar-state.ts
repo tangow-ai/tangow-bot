@@ -4,6 +4,7 @@ import type { NavigateFunction } from "react-router-dom";
 import { readActivityMode, writeActivityMode } from "../../lib/activity-mode";
 import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/bots-sidebar-pref";
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
+import type { SidebarGroup } from "./layout";
 import type { Roster } from "./use-roster";
 
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
@@ -62,11 +63,26 @@ export function useSidebarState({
     });
   }, []);
 
+  // Above every space: the primary bot first, wherever it lives, then the pinned bots.
+  const primaryBotId = bootstrapMe?.primaryBotId ?? null;
+  const pinnedBots = useMemo(() => {
+    const primary = primaryBotId
+      ? (bots.find((bot) => bot.id === primaryBotId) ??
+        spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId))
+      : undefined;
+    const pinned = bots.filter((bot) => bot.pinned && bot.id !== primaryBotId);
+    return primary ? [primary, ...pinned] : pinned;
+  }, [bots, spaces, primaryBotId]);
+
   const sidebarGroups = useMemo(() => {
+    const above = new Set(pinnedBots.map((bot) => bot.id));
+    const below = <T extends { id: string }>(list: T[]) => list.filter((bot) => !above.has(bot.id));
     const sidebarSpaces =
       spaces.length > 0
         ? spaces.map((space) =>
-            space.id === bootstrapMe?.spaceId ? { ...space, bots, groups, botSections } : space,
+            space.id === bootstrapMe?.spaceId
+              ? { ...space, bots: below(bots), groups, botSections }
+              : { ...space, bots: below(space.bots) },
           )
         : bootstrapMe
           ? [
@@ -76,7 +92,7 @@ export function useSidebarState({
                 isDefault: true,
                 hasContent: true,
                 canDelete: false,
-                bots,
+                bots: below(bots),
                 groups,
                 botSections,
               },
@@ -122,7 +138,29 @@ export function useSidebarState({
         },
       ];
     });
-  }, [bootstrapMe, botSections, bots, groups, spaces]);
+  }, [bootstrapMe, botSections, bots, groups, spaces, pinnedBots]);
+
+  // Every chat the sidebar shows, the bots above the spaces first: what search finds.
+  const chatGroups = useMemo((): SidebarGroup[] => {
+    if (pinnedBots.length === 0) return sidebarGroups;
+    const above: SidebarGroup = {
+      key: "above",
+      title: null,
+      bots: pinnedBots.map((chat) => ({
+        kind: "bot",
+        chat,
+        pinned: chat.pinned,
+        sectionId: chat.sectionId,
+      })),
+      sectionId: null,
+      showLock: false,
+      emptySpaceId: undefined,
+      spaceId: pinnedBots[0]?.spaceId ?? "",
+      spaceName: "",
+      canDeleteSpace: false,
+    };
+    return [above, ...sidebarGroups];
+  }, [pinnedBots, sidebarGroups]);
 
   const openSpaceChat = useCallback(
     (spaceId: string, path: string) => {
@@ -188,7 +226,10 @@ export function useSidebarState({
     setDraggedBotId,
     activityMode,
     toggleActivityMode,
+    primaryBotId,
+    pinnedBots,
     sidebarGroups,
+    chatGroups,
     openSpaceChat,
   };
 }

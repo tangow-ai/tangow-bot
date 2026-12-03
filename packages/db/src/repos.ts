@@ -14,6 +14,16 @@ import type { PrismaClient } from "./client.js";
 import { type ComputerMode, ensureComputerRecord, parseComputerMode } from "./computers.js";
 import { groupMembershipFilter } from "./groups.js";
 import { createThreadMessageInTransaction } from "./messages.js";
+import {
+  claimPrimaryBot,
+  claimPrimaryBotIfUnset,
+  eligiblePrimaryBots,
+  PRIMARY_BOT_NAME,
+  PRIMARY_BOT_SPAWN_KEY,
+  personalSpaceId,
+  primaryBotState,
+  syncWakeRoutines,
+} from "./primary-bot.js";
 import { BotSectionNameConflictError, IsolationError } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
 import { activeRunSelection, ownerRunSelection, sessionPreviews } from "./thread-listing.js";
@@ -242,7 +252,7 @@ export function createRepos(prisma: PrismaClient) {
     }));
   }
 
-  return {
+  const repos = {
     async listBotSections(actor: Actor): Promise<BotSection[]> {
       return listBotSectionsForSpaces(actor, [actor.spaceId]);
     },
@@ -588,7 +598,46 @@ export function createRepos(prisma: PrismaClient) {
           }
         }
       }
+      await claimPrimaryBotIfUnset(prisma, bot);
       return mapBot(bot);
+    },
+
+    /**
+     * The person's primary bot, made when they have none: the personal space's onboarding bot,
+     * else its first eligible bot, else a new Chief. Idempotent, and a no-op once the pointer is set.
+     */
+    async ensurePrimaryBot(actor: Actor): Promise<string | null> {
+      const read = () =>
+        prisma.user.findUnique({ where: { id: actor.userId }, select: { primaryBotId: true } });
+      const user = await primaryBotState(prisma, actor.userId);
+      if (user?.wakesMissing) await syncWakeRoutines(prisma, actor.userId);
+      if (!user || user.primaryBotId) return user?.primaryBotId ?? null;
+      const spaceId = await personalSpaceId(prisma, actor.userId);
+      if (!spaceId) return null;
+      const candidates = await prisma.bot.findMany({
+        where: eligiblePrimaryBots(actor.userId, spaceId),
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        select: { id: true, spawnKey: true },
+      });
+      const adopted =
+        candidates.find((bot) => bot.spawnKey === PRIMARY_BOT_SPAWN_KEY) ?? candidates[0];
+      if (adopted) {
+        await claimPrimaryBot(prisma, actor.userId, adopted.id);
+      } else {
+        // createBot claims the pointer for an eligible bot.
+        await repos.createBot(
+          { ...actor, spaceId },
+          {
+            name: PRIMARY_BOT_NAME,
+            title: "",
+            description: "",
+            instructions: "",
+            notifyOnFinish: true,
+            spawnKey: PRIMARY_BOT_SPAWN_KEY,
+          },
+        );
+      }
+      return (await read())?.primaryBotId ?? null;
     },
 
     async reorderBots(actor: Actor, botIds: string[]): Promise<void> {
@@ -634,4 +683,5 @@ export function createRepos(prisma: PrismaClient) {
       return mapBot(updated);
     },
   };
+  return repos;
 }

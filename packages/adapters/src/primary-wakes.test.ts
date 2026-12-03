@@ -1,0 +1,118 @@
+import type { Actor } from "@tangow/contracts";
+import { bootstrapUserSpace, createRepos } from "@tangow/db";
+import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
+import { expect, it } from "vitest";
+import { assembleWakePrompt } from "./primary-wakes.js";
+
+it("reads what the person's own bots did in every space, never a teammate's", async () => {
+  const database = await openPgliteDatabase();
+  const { prisma } = database;
+  try {
+    const repos = createRepos(prisma);
+    const person = async (id: string): Promise<Actor> => {
+      await prisma.user.create({ data: { id, name: `${id} Doe`, email: `${id}@tangow.test` } });
+      const signups = { signupsEnabled: "true", signupAllowlist: undefined };
+      const { spaceId } = await bootstrapUserSpace(prisma, { id }, signups);
+      return { userId: id, spaceId, email: `${id}@tangow.test`, isDeploymentOwner: false };
+    };
+    const ana = await person("ana");
+    const bob = await person("bob");
+    const bobsSpace = await prisma.space.findUniqueOrThrow({ where: { id: bob.spaceId } });
+    const joined = {
+      organizationId: bobsSpace.organizationId,
+      userId: "ana",
+      createdAt: new Date(),
+    };
+    await prisma.member.create({ data: { ...joined, id: "ana-member", role: "member" } });
+    await prisma.spaceMember.create({
+      data: { ...joined, id: "ana-space-member", spaceId: bob.spaceId, role: "member" },
+    });
+    const bot = (actor: Actor, name: string) =>
+      repos.createBot(actor, {
+        name,
+        title: "",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      });
+    const primary = await bot(ana, "Chief");
+    const anasTeamBot = await bot({ ...ana, spaceId: bob.spaceId }, "Ana's team bot");
+    const bobsBot = await bot(bob, "Bob's bot");
+
+    /** A finished run of `botId` whose thread shows `text` as `type`. */
+    const finished = async (
+      owner: { botId: string; spaceId: string; userId: string },
+      type: "routine.finished" | "assistant.text",
+      text: string,
+      internal?: string,
+    ) => {
+      const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: owner.botId } });
+      const routine = await prisma.routine.create({
+        data: { ...owner, name: "Digest", prompt: "", crons: [], internal },
+      });
+      const task = await prisma.task.create({
+        data: { ...owner, threadId: thread.id, prompt: "", status: "completed" },
+      });
+      const run = await prisma.run.create({
+        data: {
+          ...owner,
+          threadId: thread.id,
+          taskId: task.id,
+          status: "completed",
+          trigger: "routine",
+          routineId: routine.id,
+          completedAt: new Date(),
+        },
+      });
+      const seq = await prisma.sessionEntry.count({ where: { sessionId: thread.sessionId! } });
+      await prisma.sessionEntry.create({
+        data: {
+          id: crypto.randomUUID(),
+          sessionId: thread.sessionId!,
+          seq,
+          type,
+          botId: owner.botId,
+          runId: run.id,
+          payload:
+            type === "routine.finished"
+              ? { status: "completed", result: text }
+              : { blocks: [{ kind: "text", text }] },
+        },
+      });
+    };
+    await finished(
+      { botId: primary.id, spaceId: ana.spaceId, userId: "ana" },
+      "assistant.text",
+      "Bo needs the deck.",
+      "morning",
+    );
+    await finished(
+      { botId: anasTeamBot.id, spaceId: bob.spaceId, userId: "ana" },
+      "routine.finished",
+      "Release notes are out.",
+    );
+    await finished(
+      { botId: bobsBot.id, spaceId: bob.spaceId, userId: "bob" },
+      "routine.finished",
+      "Bob's private numbers.",
+    );
+
+    const prompt = await assembleWakePrompt(
+      prisma,
+      { userId: "ana", internal: "evening", prompt: "", createdAt: new Date() },
+      new Date(),
+    );
+
+    expect(prompt).toContain("It is the end of ana's day.");
+    expect(prompt).toMatch(/<wake kind="morning" at="[^"]+">Bo needs the deck\.<\/wake>/);
+    expect(prompt).toContain(
+      `<routine name="Digest" bot="Ana's team bot" space="${bobsSpace.name}`,
+    );
+    expect(prompt).toContain("Release notes are out.</routine>");
+    expect(prompt).not.toContain("Bob's private numbers.");
+    // An earlier wake is what the bot said, not activity to report again.
+    expect(prompt.split("Bo needs the deck.")).toHaveLength(2);
+  } finally {
+    await database.close();
+  }
+}, 30_000);

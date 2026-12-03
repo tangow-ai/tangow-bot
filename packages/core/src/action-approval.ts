@@ -23,6 +23,7 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "schedule_create",
   "schedule_list",
   "schedule_cancel",
+  "wake_me_at",
 ]);
 
 const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set([
@@ -127,6 +128,16 @@ export function unattendedTriggerToolRequiresApproval(
   classifiedConsequential = false,
 ): boolean {
   if (run.trigger !== "webhook" || !run.requireToolApproval) return false;
+  return unattendedToolWrites(toolName, viaConnector, localTool, classifiedConsequential);
+}
+
+/** Whether a call made with nobody watching may change something, rather than only read. */
+export function unattendedToolWrites(
+  toolName: string,
+  viaConnector: boolean,
+  localTool?: { readOnly?: boolean },
+  classifiedConsequential = false,
+): boolean {
   return viaConnector
     ? classifiedConsequential || connectorToolRequiresApproval(toolName)
     : !(localTool?.readOnly ?? UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName));

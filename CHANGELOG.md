@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-11-30
+
+#### Added
+
+- **Your primary bot.** Every account now has one primary bot, Chief unless you already had a bot, shown first with a star above every space in the web and desktop sidebar and at the top of the iPhone home; choose another with Set as primary bot from a bot's menu on web or its page on iPhone. It cannot be archived or deleted while it is your primary bot.
+- **Your primary bot checks in on its own.** It wakes at 8:00, 12:00 and 18:00 in your time zone, reads what your bots did across your spaces, and writes to you in its thread on web, desktop and iPhone only when something needs you, with at most one draft for you to send; it can also set its own checks up to a week ahead. Wakes only read: nothing is sent or changed without you, and they pause with a note in the thread until a model is connected.
+
+#### Changed
+
+- Bots now know your local date and time from the time zone of your web, desktop or mobile app, instead of only UTC.
+- Getting started now connects your model in your personal space and opens your primary bot, on web, desktop and iPhone, and a new space starts empty instead of getting its own Chief.
+
+### 2026-11-29
+
+#### Fixed
+
+- Sending a photo or file of a few megabytes in a chat no longer fails with a server error or a failed run, on web, desktop and mobile.
+
 ### 2026-11-28
 
 #### Added

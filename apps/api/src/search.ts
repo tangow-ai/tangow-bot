@@ -286,6 +286,7 @@ export async function querySpaceSearch(
     where: {
       spaceId: actor.spaceId,
       userId: actor.userId,
+      internal: null,
       OR: [
         { name: { contains: query, mode: "insensitive" } },
         { prompt: { contains: query, mode: "insensitive" } },

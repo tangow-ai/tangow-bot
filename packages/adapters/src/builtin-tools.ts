@@ -754,6 +754,26 @@ that merely narrate internal operations.`,
     },
   },
   {
+    name: "wake_me_at",
+    description:
+      "Schedule a check of your own, when you wait on something you can verify later (a promised reply, a deadline, a meeting's outcome). You wake at that time in your own thread, with the reason as your note. Not for reminders the user asks for: those are schedule_create. At most 7 days ahead.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        at: {
+          type: "string",
+          description:
+            "ISO datetime of the check, read in the user's time zone when it has no offset.",
+        },
+        reason: {
+          type: "string",
+          description: "What to check and why, for yourself (at most 500 characters).",
+        },
+      },
+      required: ["at", "reason"],
+    },
+  },
+  {
     name: "skill_read",
     description:
       "Load a Claude Agent Skill (SKILL.md recipe) by exact name. Call this when a catalog skill matches the user's request, then follow it immediately. dir is the skill's folder in the sandbox, for its scripts/ and references/.",
