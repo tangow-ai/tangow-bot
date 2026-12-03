@@ -19,7 +19,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
@@ -28,8 +28,11 @@ import { ShimmerText } from "./shimmer-text";
 /** Below this height the form closes up and the scene card gives up height, keeping 10:9. */
 const SHORT_SCREEN = 760;
 const SCENE_RATIO = 10 / 9;
-/** A short screen first trims the empty backdrop above the clay; below 10:7 the card narrows instead. */
-const TRIMMED_RATIO = 10 / 7;
+/**
+ * A short screen first trims the backdrop around the clay and keeps the card as wide as the
+ * screen; only below 10:6.4 would the trim reach the clay, so the card narrows instead.
+ */
+const TRIMMED_RATIO = 10 / 6.4;
 const SCENE_FOCUS = 0.8;
 const CARD_INSET = 16;
 const PAD = 24;
@@ -43,7 +46,7 @@ export type OnboardingFrameProps = {
   action?: { label: string; onPress: () => void; busy: boolean };
   /** One line under the main button, such as an error. */
   status?: string | null;
-  links: ReactNode;
+  links?: ReactNode;
   /** A quiet control on the wordmark's line, at the other end. */
   corner?: ReactNode;
 };
@@ -69,6 +72,7 @@ export function OnboardingFrame({
   const pad = short ? PAD_SHORT : PAD;
   const scroll = useRef<ScrollView>(null);
   const keyboard = useKeyboardShown();
+  const insets = useSafeAreaInsets();
   const Label = action?.busy ? ShimmerText : Text;
   const [viewport, setViewport] = useState(0);
   const [column, setColumn] = useState(0);
@@ -86,10 +90,12 @@ export function OnboardingFrame({
   const cardHeight = viewport && column ? Math.min(pictureHeight, room) : pictureHeight;
   const cardWidth = Math.min(fullWidth, cardHeight * TRIMMED_RATIO);
   const shownHeight = cardWidth / SCENE_RATIO;
+  const cardBottom = logo.top + logo.height + logo.bottom + cardHeight;
 
-  // The keyboard shrinks the scroll view: keep the card's size and bring the fields above the button.
+  // The keyboard shrinks the scroll view: keep the card's size and scroll it off whole, so the
+  // title opens the column and the fields sit above the button; never a sliver of the card.
   function onViewport(event: LayoutChangeEvent) {
-    if (keyboard.up.current) scroll.current?.scrollToEnd({ animated: true });
+    if (keyboard.up.current) scroll.current?.scrollTo({ y: cardBottom, animated: true });
     else {
       setViewport(event.nativeEvent.layout.height);
       scroll.current?.scrollTo({ y: 0, animated: false });
@@ -107,7 +113,10 @@ export function OnboardingFrame({
             <ScrollView
               ref={scroll}
               onLayout={onViewport}
-              contentContainerStyle={{ flexGrow: 1 }}
+              contentContainerStyle={{
+                flexGrow: 1,
+                paddingBottom: keyboard.shown ? cardBottom : 0,
+              }}
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
               keyboardShouldPersistTaps="handled"
             >
@@ -170,7 +179,14 @@ export function OnboardingFrame({
                 {children}
               </View>
             </ScrollView>
-            <View style={{ paddingHorizontal: PAD, paddingTop: pad, paddingBottom: pad / 2 }}>
+            <View
+              style={{
+                paddingHorizontal: PAD,
+                paddingTop: pad,
+                // Without a home indicator the links would touch the screen's foot.
+                paddingBottom: insets.bottom ? pad / 2 : pad,
+              }}
+            >
               {action ? (
                 <Pressable
                   accessibilityRole="button"

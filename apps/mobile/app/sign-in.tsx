@@ -142,6 +142,8 @@ export default function SignIn() {
   const custom = usesCustomApiBase(apiBase);
   const action = (label: string) => ({ label, onPress: () => void submit(), busy: pending });
   const backToSignIn = <OnboardingLink label={t("Back to sign in")} onPress={() => go("in")} />;
+  // A step with nothing left to submit ends on the way back, in the main button's place.
+  const backAction = { label: t("Back to sign in"), onPress: () => go("in"), busy: false };
   const emailField = (invalid = false) => (
     <OnboardingField
       autoCapitalize="none"
@@ -207,7 +209,8 @@ export default function SignIn() {
           {t("If {email} has an account, the link is in its inbox.", { email: email.trim() })}
         </Text>
       ),
-      links: backToSignIn,
+      action: backAction,
+      links: null,
     }),
     up: () => ({
       scene: plate[plateStill.signup] ?? pave,
@@ -240,7 +243,8 @@ export default function SignIn() {
     verify: () => ({
       scene: plate[plateStill.check] ?? pave,
       title: t("Check your email"),
-      links: backToSignIn,
+      action: backAction,
+      links: null,
     }),
   };
 
