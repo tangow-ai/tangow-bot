@@ -77,7 +77,6 @@ function bot(id: string, name: string, title: string, preview: string) {
     notifyOnFinish: true,
     threadId: `thread-${id}`,
     status: "idle",
-    pinned: false,
     sectionId: null,
     archivedAt: null,
     unread: false,

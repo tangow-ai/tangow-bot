@@ -55,6 +55,7 @@ export function WhenToRun({
   existing,
   timezone,
   webhookKey,
+  inbound,
   messageProviders,
   disabled,
   confirm,
@@ -64,6 +65,8 @@ export function WhenToRun({
   existing: Routine | null;
   timezone: string;
   webhookKey: WebhookKey;
+  /** Whether messages, Git events and webhooks may start it: never on the primary bot. */
+  inbound: boolean;
   messageProviders: string[];
   disabled?: boolean;
   confirm: Confirm;
@@ -111,30 +114,36 @@ export function WhenToRun({
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            {(["slack", "teams"] as const).map((provider) => (
-              <DropdownMenuItem
-                key={provider}
-                disabled={Boolean(draft.messageProvider) || !messageProviders.includes(provider)}
-                onClick={() => setEdit({ kind: "message", provider, adding: true })}
-              >
-                <MessageSquare />
-                {copy.messageLabel(provider)}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuItem
-              disabled={draft.githubEnabled}
-              onClick={() => setEdit({ kind: "github", adding: true })}
-            >
-              <GitBranch />
-              {t`Git event`}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={draft.webhookEnabled}
-              onClick={() => setEdit({ kind: "webhook", adding: true })}
-            >
-              <Globe />
-              {t`Webhook`}
-            </DropdownMenuItem>
+            {inbound ? (
+              <>
+                {(["slack", "teams"] as const).map((provider) => (
+                  <DropdownMenuItem
+                    key={provider}
+                    disabled={
+                      Boolean(draft.messageProvider) || !messageProviders.includes(provider)
+                    }
+                    onClick={() => setEdit({ kind: "message", provider, adding: true })}
+                  >
+                    <MessageSquare />
+                    {copy.messageLabel(provider)}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem
+                  disabled={draft.githubEnabled}
+                  onClick={() => setEdit({ kind: "github", adding: true })}
+                >
+                  <GitBranch />
+                  {t`Git event`}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={draft.webhookEnabled}
+                  onClick={() => setEdit({ kind: "webhook", adding: true })}
+                >
+                  <Globe />
+                  {t`Webhook`}
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

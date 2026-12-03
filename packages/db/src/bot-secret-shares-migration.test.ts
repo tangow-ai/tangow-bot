@@ -16,7 +16,10 @@ beforeAll(async () => {
   });
   const { prisma } = database;
   for (const user of ["user_a", "user_b"]) {
-    await prisma.user.create({ data: { id: user, name: user, email: `${user}@tangow.test` } });
+    await prisma.user.create({
+      data: { id: user, name: user, email: `${user}@tangow.test` },
+      select: { id: true },
+    });
   }
   await prisma.organization.create({
     data: { id: "org", name: "O", slug: "org-shares", createdAt: new Date() },

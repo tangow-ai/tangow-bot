@@ -126,6 +126,7 @@ import {
   acceptSpaceInvitation,
   appendComputerControlInTransaction,
   assertNotPrimaryBot,
+  assertReachableByOthers,
   BotSectionNameConflictError,
   CannotDeleteDefaultSpaceError,
   CannotDeleteLastSpaceError,
@@ -1445,7 +1446,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             color: input.color,
             shapeSeed: input.shapeSeed,
             avatarCharacter: input.avatarCharacter,
-            pinned: input.pinned,
             memoryScope: input.memoryScope,
             sectionId: input.sectionId,
             voiceId: input.voiceId,
@@ -1535,6 +1535,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       webhookSecret: authed.bots.webhookSecret.handler(async ({ context, input }) => {
         let bot = await repos.getBot(context.actor, input.botId);
+        await assertReachableByOthers(deps.prisma, bot.id);
         if (!bot.webhookSecretId) {
           const minted = await storeWebhookSecret(deps, context, bot, { ifAbsent: true });
           if (minted) return { secret: minted };
@@ -1551,6 +1552,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       rotateWebhookSecret: authed.bots.rotateWebhookSecret.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
+        await assertReachableByOthers(deps.prisma, bot.id);
         const secret = await storeWebhookSecret(deps, context, bot, {
           ifAbsent: input.ifAbsent ?? false,
         });
@@ -4480,6 +4482,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (membership?.status !== "invited") {
             throw new ORPCError("NOT_FOUND");
           }
+          const member = identities.find((identity) => identity.id === membership.identityId);
+          if (input.accept && member) await assertReachableByOthers(deps.prisma, member.botId);
           const { count } = await deps.prisma.messagingChannelMember.updateMany({
             where: { id: membership.id, status: "invited" },
             data: { status: input.accept ? "approved" : "declined" },
@@ -4544,6 +4548,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               })
             : null;
           if (!connection) throw new ORPCError("NOT_FOUND");
+          if (input.accept) {
+            await assertReachableByOthers(deps.prisma, connection.targetBotId);
+            await assertReachableByOthers(deps.prisma, connection.requesterBotId);
+          }
           const { updated, notifyRequester } = await deps.prisma.$transaction(async (tx) => {
             // The claim holds the connection row lock through commit, so a
             // revoke either beats it or waits — it can never interleave with
@@ -5199,7 +5207,6 @@ async function spaceNavigationDto(
           shapeSeed: bot.shapeSeed,
           avatarCharacter: bot.avatarCharacter,
           notifyOnFinish: bot.notifyOnFinish,
-          pinned: bot.pinned,
           sectionId: bot.sectionId,
           unread: bot.unread,
           preview: bot.preview,

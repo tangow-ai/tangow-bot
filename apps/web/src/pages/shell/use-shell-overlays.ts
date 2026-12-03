@@ -31,6 +31,10 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
       { replace: true },
     );
   }, [params, setParams]);
+  function openCustomize(section?: CustomizeSection) {
+    setCustomizeSection(section);
+    setCustomizeOpen(true);
+  }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   useEffect(() => {
@@ -171,6 +175,7 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
   return {
     customizeOpen,
     setCustomizeOpen,
+    openCustomize,
     customizeSection,
     settingsOpen,
     setSettingsOpen,

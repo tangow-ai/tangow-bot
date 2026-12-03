@@ -370,9 +370,7 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   await captureScreenshot(page, testInfo, "15-restored-session");
 });
 
-test("bot context menu pins, duplicates, edits, and confirms deletion", async ({
-  page,
-}, testInfo) => {
+test("bot context menu duplicates, edits, and confirms deletion", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `menu-${stamp}@tangow.test`, "password12", "Menu");
   await completeOnboarding(page);
@@ -392,13 +390,9 @@ test("bot context menu pins, duplicates, edits, and confirms deletion", async ({
   await page.getByRole("menuitem", { name: "Mark as Read" }).click();
 
   await chief.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
-
-  await chief.click({ button: "right" });
-  await expect(page.getByRole("menuitem", { name: "Unpin", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
   await expect(page.getByText("Chief copy").first()).toBeVisible();
-  await captureScreenshot(page, testInfo, "17-pinned-and-duplicated-bot");
+  await captureScreenshot(page, testInfo, "17-duplicated-bot");
 
   const copy = page.getByRole("button", { name: /Chief copy/ }).first();
   await copy.click({ button: "right" });

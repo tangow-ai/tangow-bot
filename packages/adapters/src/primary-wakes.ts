@@ -1,3 +1,4 @@
+import type { ConnectorRoute, ConnectorTool } from "@tangow/adapter-kit";
 import { FactualRunRecapSchema } from "@tangow/contracts";
 import type { OutboundCall, PreviousWake, WakeActivity, WakeKind } from "@tangow/core";
 import {
@@ -9,10 +10,12 @@ import {
   unattendedToolWrites,
 } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
-import { blocksOf, createThreadMessageInTransaction, personalSpaceId } from "@tangow/db";
+import { blocksOf, createThreadMessageInTransaction, personSpaces } from "@tangow/db";
 import { localIso } from "./current-time.js";
+import { isCatalogLookup } from "./lazy-tool-catalog.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
 import { createScheduleFromTool } from "./schedule-tools.js";
+import type { ToolEffect } from "./tool-approval-classification.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The newest runs a wake reads in <activity>: enough for a day, bounded for the prompt. */
@@ -54,7 +57,7 @@ export async function assembleWakePrompt(
   now: Date,
 ): Promise<string> {
   const { userId } = routine;
-  const [user, fixed, homeId, memberships] = await Promise.all([
+  const [user, fixed, spaces] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, timezone: true, locale: true },
@@ -63,13 +66,7 @@ export async function assembleWakePrompt(
       where: { userId, internal: { in: [...FIXED_WAKE_KINDS] } },
       select: { lastRunAt: true },
     }),
-    personalSpaceId(prisma, userId),
-    prisma.spaceMember.findMany({
-      where: { userId, space: { deletingAt: null } },
-      select: {
-        space: { select: { id: true, name: true, organization: { select: { name: true } } } },
-      },
-    }),
+    personSpaces(prisma, userId),
   ]);
   const timezone = user?.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
   const at = (date: Date) => localIso(date, timezone);
@@ -77,9 +74,9 @@ export async function assembleWakePrompt(
   const lastFixed = Math.max(...fixed.map((row) => row.lastRunAt?.getTime() ?? 0));
   const since = new Date(Math.max(lastFixed, dayAgo.getTime()));
   const spaceLabel = new Map(
-    memberships.map(({ space }) => [
+    spaces.map((space) => [
       space.id,
-      space.id === homeId ? "Personal" : `${space.organization.name} / ${space.name}`,
+      space.personal ? "Personal" : `${space.organizationName} / ${space.name}`,
     ]),
   );
 
@@ -220,9 +217,8 @@ export const WAKE_NO_DRAFT_REFUSAL =
  */
 export function wakeToolRefusal(input: {
   name: string;
-  viaConnector: boolean;
-  localTool?: { readOnly?: boolean };
-  consequential: boolean;
+  /** The call may change something. */
+  writes: boolean;
   outbound: OutboundCall;
   draftAlreadyPrepared: boolean;
   /** The model wrote text right before this call, in the same reply. */
@@ -242,10 +238,37 @@ export function wakeToolRefusal(input: {
   if (input.outbound.kind !== "none") {
     return "This app has no draft card, so nothing can be sent from it during a wake. Mention it in your message instead.";
   }
-  if (unattendedToolWrites(input.name, input.viaConnector, input.localTool, input.consequential)) {
+  if (input.writes) {
     return `${input.name} changes something, and a wake only reads. Propose it in your message instead.`;
   }
   return undefined;
+}
+
+/**
+ * Whether a tool call may change something. A catalog's search and load only read. A tool marked
+ * as writing is taken at its word, and for a person's app reached by their primary bot, a call
+ * neither the app nor its classification calls a read counts as a write.
+ */
+export function toolCallWrites(input: {
+  name: string;
+  route: ConnectorRoute | undefined;
+  localTool: { readOnly?: boolean } | undefined;
+  /** The tool the call reaches through a connector, a catalog's resolved, else undefined. */
+  connectorTool: Pick<ConnectorTool, "readOnly"> | undefined;
+  viaConnector: boolean;
+  personApp: boolean;
+  effect: ToolEffect | undefined;
+}): boolean {
+  if (isCatalogLookup(input.route)) return false;
+  const readOnly = input.connectorTool?.readOnly;
+  return unattendedToolWrites(
+    input.name,
+    input.viaConnector,
+    input.localTool,
+    input.effect === "consequential" ||
+      readOnly === false ||
+      (input.personApp && input.effect === undefined && readOnly !== true),
+  );
 }
 
 /** A check the primary bot schedules for itself, always in its own thread. */

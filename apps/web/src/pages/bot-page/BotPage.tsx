@@ -89,7 +89,7 @@ export function BotPage({
   const { confirm, dialog } = useConfirm();
   const root = useRef<HTMLDivElement>(null);
   const archived = bot.archivedAt !== null;
-  const page: BotPageContext = { bot, userId, commands, readOnly: archived };
+  const page: BotPageContext = { bot, userId, commands, readOnly: archived, primary };
   // Instructions being saved already count, so the link to write them goes as the editor closes.
   const instructions = useBotField(page, "instructions", bot.instructions, (value) => ({
     instructions: value,

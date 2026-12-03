@@ -18,6 +18,8 @@ export interface AdapterContext {
   botId?: string;
   /** Someone the bot is shared with, whose run this is; unset for the owner's own runs. */
   memberId?: string;
+  /** The owner's primary bot answering them alone, which reaches their apps in all their spaces. */
+  allSpaces?: boolean;
   runId?: string;
   /** Opaque fence for releasing a graphical screen without tearing down its replacement. */
   screenLeaseId?: string;
@@ -36,6 +38,10 @@ export interface ConnectedConnector {
   externalId: string;
   displayName: string;
   providerRef?: string;
+  /** The account's own space, when it is not the run's: a primary bot reaches all its person's. */
+  spaceId?: string;
+  /** How that space reads next to the account's name, `Acme · General`. */
+  spaceLabel?: string;
 }
 
 export interface AdapterDescriptor<TCapabilities> {
@@ -214,6 +220,13 @@ export interface ConnectorTool {
   featured?: boolean;
   /** On a lazy catalog's execute tool: the tools it runs by id. Never exposed to the model. */
   catalog?: ReadonlyArray<{ id: string; tool: ConnectorTool }>;
+  /** Where an approval rule on this tool lives, when its name carries its space: the app's space and its plain name. */
+  approvalScope?: ApprovalScope;
+}
+
+export interface ApprovalScope {
+  spaceId: string;
+  toolName: string;
 }
 
 export interface ConnectorRoute {

@@ -18,7 +18,10 @@ beforeAll(async () => {
     }
   });
   const { prisma } = database;
-  await prisma.user.create({ data: { id: "user_a", name: "A", email: "a@tangow.test" } });
+  await prisma.user.create({
+    data: { id: "user_a", name: "A", email: "a@tangow.test" },
+    select: { id: true },
+  });
   await prisma.organization.create({
     data: { id: "org", name: "O", slug: "org-vault", createdAt: new Date() },
   });
@@ -26,6 +29,7 @@ beforeAll(async () => {
   for (const bot of ["bot_1", "bot_2", "bot_3"]) {
     await prisma.bot.create({
       data: { id: bot, spaceId: "space_a", userId: "user_a", name: bot, color: "#00C46A" },
+      select: { id: true },
     });
   }
   // Under the per-bot scope, three bots of one person saved "github"; one already had "github_2".
@@ -66,7 +70,7 @@ describe("bot_secrets person scope migration", () => {
   });
 
   it("keeps a credential when the bot that saved it is deleted", async () => {
-    await database.prisma.bot.delete({ where: { id: "bot_3" } });
+    await database.prisma.bot.delete({ where: { id: "bot_3" }, select: { id: true } });
     expect(
       await database.prisma.botSecret.findUniqueOrThrow({
         where: { id: "s3" },

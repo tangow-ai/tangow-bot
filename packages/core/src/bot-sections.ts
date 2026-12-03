@@ -5,7 +5,8 @@ export type BotListSection<T> = {
 };
 
 type Section = { id: string; name: string };
-type SectionedBot = { pinned: boolean; sectionId: string | null };
+/** Only a group pins; a bot is never pinned within its space. */
+type SectionedBot = { pinned?: boolean; sectionId: string | null };
 
 export function groupBotsForSidebar<T extends SectionedBot>(
   bots: readonly T[],

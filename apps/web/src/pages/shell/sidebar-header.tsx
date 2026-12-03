@@ -30,7 +30,7 @@ export type SidebarHeaderProps = {
   setNewSpaceOpen: Dispatch<SetStateAction<boolean>>;
   setPickerInfoTopic: Dispatch<SetStateAction<"group" | "space" | null>>;
   sidebarGroups: SidebarGroup[];
-  pinnedBots: SpaceBot[];
+  primaryBot: SpaceBot | undefined;
   openSearch: () => void;
 };
 
@@ -46,13 +46,13 @@ export function SidebarHeader({
   setNewSpaceOpen,
   setPickerInfoTopic,
   sidebarGroups,
-  pinnedBots,
+  primaryBot,
   openSearch,
 }: SidebarHeaderProps) {
   const { t } = useLingui();
   const modKey = commandModifierKey();
   const hasUnread =
-    pinnedBots.some((bot) => bot.unread) ||
+    Boolean(primaryBot?.unread) ||
     sidebarGroups.some((group) => group.bots.some((item) => item.chat.unread));
   return (
     <div className="app-drag flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
