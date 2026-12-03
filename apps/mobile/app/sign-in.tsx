@@ -99,7 +99,7 @@ export default function SignIn() {
   }
 
   async function submit() {
-    if (pending || verificationSent) return;
+    if (pending || (step === "verify" && verificationSent)) return;
     setPending(true);
     setError(null);
     try {
@@ -268,6 +268,7 @@ export default function SignIn() {
         label: verificationSent ? t("Sent") : t("Send again"),
         onPress: () => void submit(),
         busy: pending,
+        disabled: verificationSent,
         outline: true,
       },
       links: <OnboardingLink label={t("Use another email")} onPress={() => go("up")} />,

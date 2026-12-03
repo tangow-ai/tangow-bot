@@ -37,7 +37,14 @@ export type OnboardingFrameProps = {
   poster?: boolean;
   /** The step's fields, or its one line of text. */
   children?: ReactNode;
-  action?: { label: string; onPress: () => void; busy: boolean; outline?: boolean };
+  action?: {
+    label: string;
+    onPress: () => void;
+    busy: boolean;
+    /** Done for now, as "Sent" is, without the busy shimmer. */
+    disabled?: boolean;
+    outline?: boolean;
+  };
   /** One line under the main button, such as an error. */
   status?: string | null;
   links?: ReactNode;
@@ -112,8 +119,8 @@ export function OnboardingFrame({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={action.label}
-          accessibilityState={{ busy: action.busy, disabled: action.busy }}
-          disabled={action.busy}
+          accessibilityState={{ busy: action.busy, disabled: action.busy || action.disabled }}
+          disabled={action.busy || action.disabled}
           onPress={action.onPress}
           style={{
             height: sizes.primaryButton,
