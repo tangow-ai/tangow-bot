@@ -28,6 +28,9 @@ import { ShimmerText } from "./shimmer-text";
 /** Below this height the form closes up and the scene card gives up height, keeping 10:9. */
 const SHORT_SCREEN = 760;
 const SCENE_RATIO = 10 / 9;
+/** A short screen first trims the empty backdrop above the clay; below 10:7 the card narrows instead. */
+const TRIMMED_RATIO = 10 / 7;
+const SCENE_FOCUS = 0.8;
 const CARD_INSET = 16;
 const PAD = 24;
 const PAD_SHORT = 16;
@@ -41,8 +44,8 @@ export type OnboardingFrameProps = {
   /** One line under the main button, such as an error. */
   status?: string | null;
   links: ReactNode;
-  /** Under the actions, hidden while the keyboard is up. */
-  footer?: ReactNode;
+  /** A quiet control on the wordmark's line, at the other end. */
+  corner?: ReactNode;
 };
 
 /**
@@ -57,7 +60,7 @@ export function OnboardingFrame({
   action,
   status,
   links,
-  footer,
+  corner,
 }: OnboardingFrameProps) {
   const tokens = useMobileTokens();
   const appearance = useResolvedAppearance();
@@ -77,14 +80,16 @@ export function OnboardingFrame({
   const logo = short
     ? { top: sizes.logoTopShort, height: sizes.logoShort, bottom: sizes.logoBottomShort }
     : { top: sizes.logoTop, height: sizes.logo, bottom: sizes.logoBottom };
-  const fullHeight = (window.width - 2 * CARD_INSET) / SCENE_RATIO;
-  const room = viewport - column - logo.top - logo.height - logo.bottom - pad;
-  const cardHeight =
-    viewport && column ? Math.max(Math.min(fullHeight, room), fullHeight / 2) : fullHeight;
+  const fullWidth = window.width - 2 * CARD_INSET;
+  const pictureHeight = fullWidth / SCENE_RATIO;
+  const room = viewport - column - logo.top - logo.height - logo.bottom;
+  const cardHeight = viewport && column ? Math.min(pictureHeight, room) : pictureHeight;
+  const cardWidth = Math.min(fullWidth, cardHeight * TRIMMED_RATIO);
+  const shownHeight = cardWidth / SCENE_RATIO;
 
   // The keyboard shrinks the scroll view: keep the card's size and bring the fields above the button.
   function onViewport(event: LayoutChangeEvent) {
-    if (keyboard.current) scroll.current?.scrollToEnd({ animated: true });
+    if (keyboard.up.current) scroll.current?.scrollToEnd({ animated: true });
     else {
       setViewport(event.nativeEvent.layout.height);
       scroll.current?.scrollTo({ y: 0, animated: false });
@@ -106,21 +111,33 @@ export function OnboardingFrame({
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
               keyboardShouldPersistTaps="handled"
             >
-              <Svg
-                accessible
-                accessibilityRole="image"
-                accessibilityLabel="Tangow"
-                viewBox={wordmark.viewBox}
-                height={logo.height}
-                width={logo.height * wordmarkRatio}
-                style={{ marginTop: logo.top, marginBottom: logo.bottom, marginLeft: PAD }}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  marginTop: logo.top,
+                  marginBottom: logo.bottom,
+                  paddingHorizontal: PAD,
+                }}
               >
-                <Path fill={tokens.foreground} fillRule="evenodd" d={wordmark.path} />
-              </Svg>
+                <Svg
+                  accessible
+                  accessibilityRole="image"
+                  accessibilityLabel="Tangow"
+                  viewBox={wordmark.viewBox}
+                  height={logo.height}
+                  width={logo.height * wordmarkRatio}
+                >
+                  <Path fill={tokens.foreground} fillRule="evenodd" d={wordmark.path} />
+                </Svg>
+                {corner}
+              </View>
               <View
                 style={{
                   alignSelf: "center",
-                  width: cardHeight * SCENE_RATIO,
+                  width: cardWidth,
                   height: cardHeight,
                   borderRadius: radii.scene,
                   overflow: "hidden",
@@ -130,8 +147,11 @@ export function OnboardingFrame({
               >
                 <Image
                   source={scene}
-                  resizeMode="cover"
-                  style={{ width: "100%", height: "100%" }}
+                  style={{
+                    width: cardWidth,
+                    height: shownHeight,
+                    marginTop: (cardHeight - shownHeight) * SCENE_FOCUS,
+                  }}
                 />
               </View>
               <View
@@ -150,7 +170,7 @@ export function OnboardingFrame({
                 {children}
               </View>
             </ScrollView>
-            <View style={{ paddingHorizontal: PAD, paddingTop: 8, paddingBottom: pad / 2 }}>
+            <View style={{ paddingHorizontal: PAD, paddingTop: pad, paddingBottom: pad / 2 }}>
               {action ? (
                 <Pressable
                   accessibilityRole="button"
@@ -187,7 +207,6 @@ export function OnboardingFrame({
                 <View style={{ minHeight: 2 * sizes.mobileStack }}>{links}</View>
               )}
             </View>
-            {keyboard.shown ? null : footer}
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
@@ -200,12 +219,12 @@ const wordmarkRatio = (viewWidth ?? 1) / (viewHeight ?? 1);
 
 /** The keyboard's state, as soon as it starts moving: a ref for layout callbacks, a flag for rendering. */
 function useKeyboardShown() {
-  const current = useRef(false);
+  const up = useRef(false);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const ios = Platform.OS === "ios";
     const set = (value: boolean) => () => {
-      current.current = value;
+      up.current = value;
       setShown(value);
     };
     const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", set(true));
@@ -215,7 +234,7 @@ function useKeyboardShown() {
       hide.remove();
     };
   }, []);
-  return { current, shown };
+  return { up, shown };
 }
 
 /** A native field with a placeholder; the caller passes its content type and autofill. */

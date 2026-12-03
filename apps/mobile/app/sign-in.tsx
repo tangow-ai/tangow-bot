@@ -168,7 +168,7 @@ export default function SignIn() {
     />
   );
 
-  const screens: Record<Step, () => Omit<ComponentProps<typeof OnboardingFrame>, "footer">> = {
+  const screens: Record<Step, () => Omit<ComponentProps<typeof OnboardingFrame>, "corner">> = {
     in: () => ({
       scene: pave,
       title: t("Got the key?"),
@@ -203,7 +203,7 @@ export default function SignIn() {
       scene: pave,
       title: t("A new key is on its way."),
       children: (
-        <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("rowName") }}>
+        <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
           {t("If {email} has an account, the link is in its inbox.", { email: email.trim() })}
         </Text>
       ),
@@ -249,7 +249,7 @@ export default function SignIn() {
       <OnboardingFrame
         {...screens[step]()}
         status={error?.text}
-        footer={
+        corner={
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -259,22 +259,11 @@ export default function SignIn() {
             }
             hitSlop={12}
             onPress={() => setServerOpen(true)}
-            style={{ alignItems: "center", paddingHorizontal: 24, paddingBottom: 12 }}
+            style={{ flexShrink: 1 }}
           >
-            {custom ? (
-              <>
-                <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
-                  {t("Custom server")}
-                </Text>
-                <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
-                  {displayApiHost(apiBase)}
-                </Text>
-              </>
-            ) : (
-              <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
-                {t("Use a custom server")}
-              </Text>
-            )}
+            <Text numberOfLines={1} style={{ color: tokens.mutedForeground, fontSize: 13 }}>
+              {custom ? displayApiHost(apiBase) : t("Use a custom server")}
+            </Text>
           </Pressable>
         }
       />
