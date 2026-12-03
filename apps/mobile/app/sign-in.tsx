@@ -1,9 +1,7 @@
 import type { IntegrationSetupState } from "@tangow/contracts";
-import { plateStill } from "@tangow/contracts";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
-import type { ImageSourcePropType } from "react-native";
 import { AccessibilityInfo, Pressable, Text, View } from "react-native";
 import { OnboardingField, OnboardingFrame, OnboardingLink } from "../components/onboarding-frame";
 import { ServerSheet } from "../components/server-sheet";
@@ -14,6 +12,7 @@ import {
   passwordResetCapabilities,
   requestPasswordReset,
   rpc,
+  sendVerificationEmail,
   signIn,
   signUp,
 } from "../lib/api";
@@ -27,10 +26,7 @@ type Step = AuthMode | "sent" | "verify";
 
 type AuthError = { text: string; code?: string };
 
-const pave: ImageSourcePropType = require("@tangow/avatars/onboarding/pave-1600.webp");
-const plate: Partial<Record<number, ImageSourcePropType>> = {
-  4: require("@tangow/avatars/onboarding/plateau/p04-1600.webp"),
-};
+const SENT_MS = 2_000;
 
 export default function SignIn() {
   const { t } = useI18n();
@@ -48,6 +44,13 @@ export default function SignIn() {
   const [apiBase, setApiBase] = useState(() => currentApiBase());
   const [serverOpen, setServerOpen] = useState(false);
   const [reset, setReset] = useState<PasswordResetCapabilities | null>(null);
+  const [verificationSent, setVerificationSent] = useState(false);
+
+  useEffect(() => {
+    if (!verificationSent) return;
+    const timer = setTimeout(() => setVerificationSent(false), SENT_MS);
+    return () => clearTimeout(timer);
+  }, [verificationSent]);
 
   useEffect(() => {
     void loadSessionToken().then((token) => {
@@ -71,7 +74,7 @@ export default function SignIn() {
 
   useEffect(() => {
     if (step === "sent") AccessibilityInfo.announceForAccessibility(t("A new key is on its way."));
-    if (step === "verify") AccessibilityInfo.announceForAccessibility(t("Check your email"));
+    if (step === "verify") AccessibilityInfo.announceForAccessibility(t("Check your email."));
   }, [step, t]);
 
   if (!ready) {
@@ -96,10 +99,15 @@ export default function SignIn() {
   }
 
   async function submit() {
-    if (pending) return;
+    if (pending || verificationSent) return;
     setPending(true);
     setError(null);
     try {
+      if (step === "verify") {
+        await sendVerificationEmail(email.trim());
+        setVerificationSent(true);
+        return;
+      }
       if (step === "forgot") {
         if (!reset?.passwordReset || !reset.resetUrl) {
           throw new Error(t("Password recovery is not configured for this server"));
@@ -168,9 +176,17 @@ export default function SignIn() {
     />
   );
 
+  const [sentBefore, sentAfter = ""] = t("Open the link sent to {email}.").split("{email}");
   const screens: Record<Step, () => Omit<ComponentProps<typeof OnboardingFrame>, "corner">> = {
+    welcome: () => ({
+      scene: "welcome",
+      poster: true,
+      title: `${t("Mold a bot.")}\n${t("Give it a job.")}`,
+      action: { label: t("Sign up"), onPress: () => go("up"), busy: false },
+      links: <OnboardingLink label={t("Sign in")} onPress={() => go("in")} />,
+    }),
     in: () => ({
-      scene: pave,
+      scene: "pave",
       title: t("Got the key?"),
       action: action(t("Sign in")),
       children: (
@@ -193,14 +209,14 @@ export default function SignIn() {
       ),
     }),
     forgot: () => ({
-      scene: pave,
+      scene: "pave",
       title: t("Lost the key?"),
       action: action(t("Send reset link")),
       children: emailField(),
       links: backToSignIn,
     }),
     sent: () => ({
-      scene: pave,
+      scene: "pave",
       title: t("A new key is on its way."),
       children: (
         <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
@@ -211,7 +227,7 @@ export default function SignIn() {
       links: null,
     }),
     up: () => ({
-      scene: plate[plateStill.signup] ?? pave,
+      scene: "signup",
       title: t("Grab some clay."),
       action: action(t("Create account")),
       children: (
@@ -239,10 +255,22 @@ export default function SignIn() {
       ),
     }),
     verify: () => ({
-      scene: plate[plateStill.check] ?? pave,
-      title: t("Check your email"),
-      action: backAction,
-      links: null,
+      scene: "check",
+      title: `${t("Check your email.")}\n${t("The clay will keep.")}`,
+      children: (
+        <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
+          {sentBefore}
+          <Text style={{ color: tokens.foreground }}>{email.trim()}</Text>
+          {sentAfter}
+        </Text>
+      ),
+      action: {
+        label: verificationSent ? t("Sent") : t("Send again"),
+        onPress: () => void submit(),
+        busy: pending,
+        outline: true,
+      },
+      links: <OnboardingLink label={t("Use another email")} onPress={() => go("up")} />,
     }),
   };
 

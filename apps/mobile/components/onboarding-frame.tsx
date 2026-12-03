@@ -2,10 +2,9 @@ import { wordmark } from "@tangow/avatars/brand/wordmark";
 import { radii, sceneBrightness, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import type { ImageSourcePropType, LayoutChangeEvent, TextInputProps } from "react-native";
+import type { LayoutChangeEvent, TextInputProps } from "react-native";
 import {
   AccessibilityInfo,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -22,6 +21,8 @@ import Svg, { Path } from "react-native-svg";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { sceneCardSize } from "../lib/onboarding-card";
 import { nativeTextStyle } from "../lib/typography";
+import type { Scene } from "./plate-scene";
+import { PlateScene } from "./plate-scene";
 import { ShimmerText } from "./shimmer-text";
 
 /** Below this height the form closes up and the scene card gives up height, keeping 10:9. */
@@ -30,11 +31,13 @@ const PAD = 24;
 const PAD_SHORT = 16;
 
 export type OnboardingFrameProps = {
-  scene: ImageSourcePropType;
+  scene: Scene;
   title: string;
+  /** The welcome statement, set as a poster. */
+  poster?: boolean;
   /** The step's fields, or its one line of text. */
   children?: ReactNode;
-  action?: { label: string; onPress: () => void; busy: boolean };
+  action?: { label: string; onPress: () => void; busy: boolean; outline?: boolean };
   /** One line under the main button, such as an error. */
   status?: string | null;
   links?: ReactNode;
@@ -50,6 +53,7 @@ export type OnboardingFrameProps = {
 export function OnboardingFrame({
   scene,
   title,
+  poster = false,
   children,
   action,
   status,
@@ -114,12 +118,21 @@ export function OnboardingFrame({
           style={{
             height: sizes.primaryButton,
             borderRadius: radii.pill,
-            backgroundColor: tokens.primary,
+            borderWidth: 1,
+            borderColor: action.outline ? tokens.border : tokens.primary,
+            backgroundColor: action.outline ? "transparent" : tokens.primary,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Label style={{ color: tokens.primaryForeground, fontSize: 17 }}>{action.label}</Label>
+          <Label
+            style={{
+              color: action.outline ? tokens.foreground : tokens.primaryForeground,
+              fontSize: 17,
+            }}
+          >
+            {action.label}
+          </Label>
         </Pressable>
       ) : null}
       <Text
@@ -190,12 +203,13 @@ export function OnboardingFrame({
                   filter: [{ brightness: sceneBrightness[appearance] }],
                 }}
               >
-                <Image
-                  source={scene}
+                <PlateScene
+                  scene={scene}
                   style={{
+                    position: "absolute",
+                    top: card.imageTop,
                     width: card.width,
                     height: card.width,
-                    marginTop: card.imageTop,
                   }}
                 />
               </View>
@@ -207,7 +221,9 @@ export function OnboardingFrame({
                   accessibilityRole="header"
                   style={{
                     color: tokens.foreground,
-                    ...nativeTextStyle("largeTitleCompact", { weight: 700 }),
+                    ...(poster
+                      ? nativeTextStyle("poster", { weight: 800 })
+                      : nativeTextStyle("largeTitleCompact", { weight: 700 })),
                   }}
                 >
                   {title}

@@ -33,6 +33,7 @@ import {
   selectedSpaceId,
   selectInitialSpace,
   selectSpace,
+  sendVerificationEmail,
   shouldApplyMobileThreadRefresh,
   signIn,
   signOut,
@@ -136,6 +137,21 @@ describe("mobile API authentication", () => {
           email: "ada@example.test",
           redirectTo: "https://tangow.test/reset-password",
         }),
+      }),
+    );
+  });
+
+  it("sends the verification link again to the address waiting for it", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ status: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await sendVerificationEmail("ada@example.test");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:3100/api/auth/send-verification-email",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ email: "ada@example.test" }),
       }),
     );
   });

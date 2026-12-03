@@ -849,4 +849,11 @@ export const FR_MESSAGES: Record<string, string> = {
   "If {email} has an account, the link is in its inbox.":
     "Si {email} a un compte, le lien est dans sa boîte de réception.",
   "Lost the key?": "Clé perdue ?",
+  "Check your email.": "Consultez vos e-mails.",
+  "Give it a job.": "Confiez-lui un travail.",
+  "Mold a bot.": "Modelez un bot.",
+  "Open the link sent to {email}.": "Ouvrez le lien envoyé à {email}.",
+  "Send again": "Renvoyer",
+  "The clay will keep.": "La pâte ne sèchera pas.",
+  "Use another email": "Utiliser un autre e-mail",
 };
