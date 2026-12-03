@@ -119,8 +119,9 @@ export function OnboardingFrame({
             height: sizes.primaryButton,
             borderRadius: radii.pill,
             borderWidth: 1,
-            borderColor: action.outline ? tokens.border : tokens.primary,
-            backgroundColor: action.outline ? "transparent" : tokens.primary,
+            // The outline button is made of the fields' matter, so it holds on the page in both modes.
+            borderColor: action.outline ? tokens.input : tokens.primary,
+            backgroundColor: action.outline ? tokens.card : tokens.primary,
             alignItems: "center",
             justifyContent: "center",
           }}
