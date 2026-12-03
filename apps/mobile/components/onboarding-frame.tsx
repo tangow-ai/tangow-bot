@@ -76,7 +76,19 @@ export function OnboardingFrame({
     ? { top: sizes.logoTopShort, height: sizes.logoShort, bottom: sizes.logoBottomShort }
     : { top: sizes.logoTop, height: sizes.logo, bottom: sizes.logoBottom };
   const above = logo.top + logo.height + logo.bottom;
-  const card = sceneCardSize({ width: window.width, viewport, column, above });
+  const gap = short ? 12 : 16;
+  // The card keeps one size across the steps, as if each had three fields: the stop-motion plays
+  // in a card that does not move, and a step with fewer fields leaves room above the button.
+  const threeFields =
+    pad +
+    nativeTextStyle("largeTitleCompact").lineHeight +
+    3 * ((short ? sizes.fieldShort : sizes.field) + gap);
+  const card = sceneCardSize({
+    width: window.width,
+    viewport,
+    column: Math.max(column, threeFields),
+    above,
+  });
   const cardBottom = above + card.height;
 
   // The keyboard shrinks the scroll view: keep the card's size and scroll it off whole, so the
@@ -135,11 +147,13 @@ export function OnboardingFrame({
             <ScrollView
               ref={scroll}
               onLayout={onViewport}
+              // The column fits the screen until the keyboard comes up: nothing to drag at rest.
+              alwaysBounceVertical={false}
               contentContainerStyle={{
                 flexGrow: 1,
                 paddingBottom: keyboard.shown ? cardBottom : 0,
               }}
-              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled"
             >
               <View
@@ -180,14 +194,14 @@ export function OnboardingFrame({
                   source={scene}
                   style={{
                     width: card.width,
-                    height: card.imageHeight,
+                    height: card.width,
                     marginTop: card.imageTop,
                   }}
                 />
               </View>
               <View
                 onLayout={(event) => setColumn(event.nativeEvent.layout.height)}
-                style={{ paddingTop: pad, paddingHorizontal: PAD, gap: short ? 12 : 16 }}
+                style={{ paddingTop: pad, paddingHorizontal: PAD, gap }}
               >
                 <Text
                   accessibilityRole="header"
@@ -204,19 +218,19 @@ export function OnboardingFrame({
                 <View style={{ paddingHorizontal: PAD, paddingTop: pad }}>{actions}</View>
               ) : null}
             </ScrollView>
-            <View
-              style={{
-                paddingHorizontal: PAD,
-                paddingTop: pad,
-                // Without a home indicator the links would touch the screen's foot.
-                paddingBottom: insets.bottom ? pad / 2 : pad,
-              }}
-            >
-              {keyboard.shown ? null : actions}
-              {keyboard.shown ? null : (
+            {keyboard.shown ? null : (
+              <View
+                style={{
+                  paddingHorizontal: PAD,
+                  paddingTop: pad,
+                  // Without a home indicator the links would touch the screen's foot.
+                  paddingBottom: insets.bottom ? pad / 2 : pad,
+                }}
+              >
+                {actions}
                 <View style={{ minHeight: 2 * sizes.mobileStack }}>{links}</View>
-              )}
-            </View>
+              </View>
+            )}
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>

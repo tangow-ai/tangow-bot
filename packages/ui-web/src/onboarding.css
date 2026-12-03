@@ -388,19 +388,20 @@
       order: -1;
       flex: none;
       align-self: center;
-      width: min(100% - 2 * max(16px, env(safe-area-inset-left)), var(--stage-h) / 0.7);
+      width: min(100% - 2 * max(16px, env(safe-area-inset-left)), var(--stage-h) / 0.72);
       height: var(--stage-h);
       margin: 0 max(16px, env(safe-area-inset-left));
       border-radius: var(--corner-block);
     }
 
-    /* A short screen first trims the empty backdrop above the scene; below 10:7 it
-       would cut the scene, so the card narrows instead. */
+    /* A short screen first trims the backdrop around the clay, which spans 21% to 89% of
+       each square scene; below 10:7.2 it would cut the clay (the open box's lid, the bot's
+       head), so the card narrows instead. The iPhone frame keeps the same limit and focus. */
     .rk-onboarding-stage img {
-      object-position: 50% 80%;
+      object-position: 50% 66%;
     }
 
-    /* The picker's cut-outs stand higher in their square than the plate photos; 80% cuts their heads. */
+    /* The picker's cut-outs stand higher in their square than the plate photos: they keep their own focus. */
     .rk-picker-scene img {
       object-position: 50% 55%;
     }

@@ -1,18 +1,19 @@
-/** The clay scenes are drawn at 10:9. */
-const SCENE_RATIO = 10 / 9;
+/** The card's full height, as a share of its width (10:9). The clay scenes themselves are square. */
+const FULL_HEIGHT = 0.9;
 /**
- * A short screen first trims the backdrop around the clay and keeps the card as wide as the
- * screen; only below 10:6.1 would the trim reach the clay, so the card narrows instead.
+ * The clay in every scene sits between 21% and 89% of the square, so a card shorter than this
+ * share of its width would cut it (the open box's lid, the bot's head): the card narrows instead.
+ * The web stage keeps the same limit and focus (`packages/ui-web/src/onboarding.css`).
  */
-const TRIMMED_RATIO = 10 / 6.1;
-/** Where the trim falls: mostly from the top, so the clay on the table stays whole. */
-const SCENE_FOCUS = 0.8;
+const MIN_HEIGHT = 0.72;
+/** Where the trim falls in the square: from MIN_HEIGHT up, the clay stays whole. */
+const SCENE_FOCUS = 0.66;
 const CARD_INSET = 16;
 
 /**
  * The scene card's size on the onboarding frame. It takes the height the column leaves under
  * the wordmark (`above`), up to its full 10:9 at screen width; until the viewport and column
- * are measured it shows full size. The image keeps 10:9 inside the card, cropped by `imageTop`.
+ * are measured it shows full size. The square image fills the card's width, shifted by `imageTop`.
  */
 export function sceneCardSize({
   width,
@@ -26,15 +27,9 @@ export function sceneCardSize({
   above: number;
 }) {
   const fullWidth = width - 2 * CARD_INSET;
-  const fullHeight = fullWidth / SCENE_RATIO;
+  const fullHeight = fullWidth * FULL_HEIGHT;
   const room = Math.max(0, viewport - column - above);
   const height = viewport && column ? Math.min(fullHeight, room) : fullHeight;
-  const cardWidth = Math.min(fullWidth, height * TRIMMED_RATIO);
-  const imageHeight = cardWidth / SCENE_RATIO;
-  return {
-    width: cardWidth,
-    height,
-    imageHeight,
-    imageTop: (height - imageHeight) * SCENE_FOCUS,
-  };
+  const cardWidth = Math.min(fullWidth, height / MIN_HEIGHT);
+  return { width: cardWidth, height, imageTop: (height - cardWidth) * SCENE_FOCUS };
 }

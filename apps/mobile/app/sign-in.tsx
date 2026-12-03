@@ -9,7 +9,6 @@ import { OnboardingField, OnboardingFrame, OnboardingLink } from "../components/
 import { ServerSheet } from "../components/server-sheet";
 import {
   currentApiBase,
-  displayApiHost,
   loadSessionToken,
   type PasswordResetCapabilities,
   passwordResetCapabilities,
@@ -17,7 +16,6 @@ import {
   rpc,
   signIn,
   signUp,
-  usesCustomApiBase,
 } from "../lib/api";
 import { type AuthMode, initialAuthMode } from "../lib/auth-routing";
 import { useI18n } from "../lib/i18n";
@@ -140,7 +138,6 @@ export default function SignIn() {
     }
   }
 
-  const custom = usesCustomApiBase(apiBase);
   const action = (label: string) => ({ label, onPress: () => void submit(), busy: pending });
   const backToSignIn = <OnboardingLink label={t("Back to sign in")} onPress={() => go("in")} />;
   // A step with nothing left to submit ends on the way back, in the main button's place.
@@ -255,20 +252,8 @@ export default function SignIn() {
         {...screens[step]()}
         status={error?.text}
         corner={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              custom
-                ? t("Custom server {host}", { host: displayApiHost(apiBase) })
-                : t("Use a custom server")
-            }
-            hitSlop={12}
-            onPress={() => setServerOpen(true)}
-            style={{ flexShrink: 1 }}
-          >
-            <Text numberOfLines={1} style={{ color: tokens.mutedForeground, fontSize: 13 }}>
-              {custom ? displayApiHost(apiBase) : t("Use a custom server")}
-            </Text>
+          <Pressable accessibilityRole="button" hitSlop={16} onPress={() => setServerOpen(true)}>
+            <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>{t("Server")}</Text>
           </Pressable>
         }
       />
