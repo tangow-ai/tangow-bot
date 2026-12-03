@@ -30,9 +30,9 @@ const SHORT_SCREEN = 760;
 const SCENE_RATIO = 10 / 9;
 /**
  * A short screen first trims the backdrop around the clay and keeps the card as wide as the
- * screen; only below 10:6.4 would the trim reach the clay, so the card narrows instead.
+ * screen; only below 10:6.1 would the trim reach the clay, so the card narrows instead.
  */
-const TRIMMED_RATIO = 10 / 6.4;
+const TRIMMED_RATIO = 10 / 6.1;
 const SCENE_FOCUS = 0.8;
 const CARD_INSET = 16;
 const PAD = 24;
@@ -101,6 +101,42 @@ export function OnboardingFrame({
       scroll.current?.scrollTo({ y: 0, animated: false });
     }
   }
+
+  // The main button and its status line: anchored at the foot, or under the fields while typing.
+  const actions = (
+    <>
+      {action ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          accessibilityState={{ busy: action.busy, disabled: action.busy }}
+          disabled={action.busy}
+          onPress={action.onPress}
+          style={{
+            height: sizes.primaryButton,
+            borderRadius: radii.pill,
+            backgroundColor: tokens.primary,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Label style={{ color: tokens.primaryForeground, fontSize: 17 }}>{action.label}</Label>
+        </Pressable>
+      ) : null}
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{
+          color: tokens.destructive,
+          textAlign: "center",
+          minHeight: nativeTextStyle("rowName").lineHeight,
+          marginVertical: 8,
+          ...nativeTextStyle("rowName"),
+        }}
+      >
+        {status ?? ""}
+      </Text>
+    </>
+  );
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.background }}>
@@ -178,6 +214,9 @@ export function OnboardingFrame({
                 </Text>
                 {children}
               </View>
+              {keyboard.shown ? (
+                <View style={{ paddingHorizontal: PAD, paddingTop: pad }}>{actions}</View>
+              ) : null}
             </ScrollView>
             <View
               style={{
@@ -187,38 +226,7 @@ export function OnboardingFrame({
                 paddingBottom: insets.bottom ? pad / 2 : pad,
               }}
             >
-              {action ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={action.label}
-                  accessibilityState={{ busy: action.busy, disabled: action.busy }}
-                  disabled={action.busy}
-                  onPress={action.onPress}
-                  style={{
-                    height: sizes.primaryButton,
-                    borderRadius: radii.pill,
-                    backgroundColor: tokens.primary,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Label style={{ color: tokens.primaryForeground, fontSize: 17 }}>
-                    {action.label}
-                  </Label>
-                </Pressable>
-              ) : null}
-              <Text
-                accessibilityLiveRegion="polite"
-                style={{
-                  color: tokens.destructive,
-                  textAlign: "center",
-                  minHeight: nativeTextStyle("rowName").lineHeight,
-                  marginVertical: 8,
-                  ...nativeTextStyle("rowName"),
-                }}
-              >
-                {status ?? ""}
-              </Text>
+              {keyboard.shown ? null : actions}
               {keyboard.shown ? null : (
                 <View style={{ minHeight: 2 * sizes.mobileStack }}>{links}</View>
               )}
