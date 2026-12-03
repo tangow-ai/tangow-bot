@@ -899,6 +899,12 @@ export const RU_MESSAGES: Record<string, string> = {
   "Not an email address": "Это не адрес электронной почты",
   "A new key is on its way.": "Новый ключ уже в пути.",
   "Couldn't reach the server.": "Не удалось связаться с сервером.",
+  "Wrong email or password.": "Неверный адрес электронной почты или пароль.",
+  "This email already has an account.": "Для этого адреса уже есть аккаунт.",
+  "Sign-ups are closed on this server.": "Регистрация на этом сервере закрыта.",
+  "This email can't sign up on this server.":
+    "С этим адресом нельзя зарегистрироваться на этом сервере.",
+  "Email isn't set up on this server.": "Отправка почты на этом сервере не настроена.",
   "Create account": "Создать аккаунт",
   "Got the key?": "Ключ при себе?",
   "Grab some clay.": "Возьмите немного глины.",

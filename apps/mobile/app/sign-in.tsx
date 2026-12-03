@@ -3,7 +3,8 @@ import { plateStill } from "@tangow/contracts";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, type ImageSourcePropType, Pressable, Text, View } from "react-native";
+import type { ImageSourcePropType } from "react-native";
+import { AccessibilityInfo, Pressable, Text, View } from "react-native";
 import { OnboardingField, OnboardingFrame, OnboardingLink } from "../components/onboarding-frame";
 import { ServerSheet } from "../components/server-sheet";
 import {

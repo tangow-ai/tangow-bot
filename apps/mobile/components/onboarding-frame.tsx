@@ -2,19 +2,17 @@ import { wordmark } from "@tangow/avatars/brand/wordmark";
 import { radii, sceneBrightness, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import type { ImageSourcePropType, LayoutChangeEvent, TextInputProps } from "react-native";
 import {
   AccessibilityInfo,
   Image,
-  type ImageSourcePropType,
   Keyboard,
   KeyboardAvoidingView,
-  type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
-  type TextInputProps,
   TouchableWithoutFeedback,
   useWindowDimensions,
   View,
@@ -22,19 +20,12 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
+import { sceneCardSize } from "../lib/onboarding-card";
 import { nativeTextStyle } from "../lib/typography";
 import { ShimmerText } from "./shimmer-text";
 
 /** Below this height the form closes up and the scene card gives up height, keeping 10:9. */
 const SHORT_SCREEN = 760;
-const SCENE_RATIO = 10 / 9;
-/**
- * A short screen first trims the backdrop around the clay and keeps the card as wide as the
- * screen; only below 10:6.1 would the trim reach the clay, so the card narrows instead.
- */
-const TRIMMED_RATIO = 10 / 6.1;
-const SCENE_FOCUS = 0.8;
-const CARD_INSET = 16;
 const PAD = 24;
 const PAD_SHORT = 16;
 
@@ -84,13 +75,9 @@ export function OnboardingFrame({
   const logo = short
     ? { top: sizes.logoTopShort, height: sizes.logoShort, bottom: sizes.logoBottomShort }
     : { top: sizes.logoTop, height: sizes.logo, bottom: sizes.logoBottom };
-  const fullWidth = window.width - 2 * CARD_INSET;
-  const pictureHeight = fullWidth / SCENE_RATIO;
-  const room = viewport - column - logo.top - logo.height - logo.bottom;
-  const cardHeight = viewport && column ? Math.min(pictureHeight, room) : pictureHeight;
-  const cardWidth = Math.min(fullWidth, cardHeight * TRIMMED_RATIO);
-  const shownHeight = cardWidth / SCENE_RATIO;
-  const cardBottom = logo.top + logo.height + logo.bottom + cardHeight;
+  const above = logo.top + logo.height + logo.bottom;
+  const card = sceneCardSize({ width: window.width, viewport, column, above });
+  const cardBottom = above + card.height;
 
   // The keyboard shrinks the scroll view: keep the card's size and scroll it off whole, so the
   // title opens the column and the fields sit above the button; never a sliver of the card.
@@ -124,7 +111,6 @@ export function OnboardingFrame({
         </Pressable>
       ) : null}
       <Text
-        accessibilityLiveRegion="polite"
         style={{
           color: tokens.destructive,
           textAlign: "center",
@@ -182,8 +168,8 @@ export function OnboardingFrame({
               <View
                 style={{
                   alignSelf: "center",
-                  width: cardWidth,
-                  height: cardHeight,
+                  width: card.width,
+                  height: card.height,
                   borderRadius: radii.scene,
                   overflow: "hidden",
                   backgroundColor: tokens.plate,
@@ -193,9 +179,9 @@ export function OnboardingFrame({
                 <Image
                   source={scene}
                   style={{
-                    width: cardWidth,
-                    height: shownHeight,
-                    marginTop: (cardHeight - shownHeight) * SCENE_FOCUS,
+                    width: card.width,
+                    height: card.imageHeight,
+                    marginTop: card.imageTop,
                   }}
                 />
               </View>

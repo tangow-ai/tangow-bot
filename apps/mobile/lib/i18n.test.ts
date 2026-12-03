@@ -88,13 +88,16 @@ describe("mobile i18n", () => {
     const { ZH_MESSAGES } = await import("./locales/zh");
     const { RU_MESSAGES } = await import("./locales/ru");
     const { FR_MESSAGES } = await import("./locales/fr");
-    const { EMPTY_PLUGIN_CATALOG_MESSAGE, SLASH_ACTIONS } = await import("@tangow/core");
+    const { AUTH_ERROR_TEXT, EMPTY_PLUGIN_CATALOG_MESSAGE, SLASH_ACTIONS } = await import(
+      "@tangow/core"
+    );
     const { OPENAI_COMPATIBLE_BASE_URL_HINT } = await import("@tangow/contracts");
     const mobileRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
     const ids = new Set<string>([
       EMPTY_PLUGIN_CATALOG_MESSAGE,
       OPENAI_COMPATIBLE_BASE_URL_HINT,
       ...SLASH_ACTIONS.map((action) => action.label),
+      ...Object.values(AUTH_ERROR_TEXT),
       "Sign-in did not return a session",
       "Sign-up did not return a session",
       "{count} model",
