@@ -378,32 +378,38 @@
     }
 
     .rk-onboarding-stage {
+      --stage-w: calc(100vw - 2 * max(24px, env(safe-area-inset-left)));
       --stage-h: min(
-        (100vw - 32px) *
+        var(--stage-w) *
         0.9,
         100svh -
         var(--around-stage) -
         env(safe-area-inset-bottom)
       );
+      /* The scene's central square. The clay spans 21% to 89% of it: below 10:7.2 the card
+         would cut it (the open box's lid, the bot's head), so the square shrinks instead and
+         the backdrop baked on either side of it fills the card's width. The iPhone frame
+         keeps the same limit and focus. */
+      --square: min(var(--stage-w), var(--stage-h) / 0.72);
       order: -1;
       flex: none;
-      align-self: center;
-      width: min(100% - 2 * max(16px, env(safe-area-inset-left)), var(--stage-h) / 0.72);
+      align-self: stretch;
       height: var(--stage-h);
-      margin: 0 max(16px, env(safe-area-inset-left));
+      margin: 0 max(24px, env(safe-area-inset-left));
       border-radius: var(--corner-block);
     }
 
-    /* A short screen first trims the backdrop around the clay, which spans 21% to 89% of
-       each square scene; below 10:7.2 it would cut the clay (the open box's lid, the bot's
-       head), so the card narrows instead. The iPhone frame keeps the same limit and focus. */
     .rk-onboarding-stage img {
-      object-position: 50% 66%;
+      inset: auto;
+      top: calc((var(--stage-h) - var(--square)) * var(--focus, 0.66));
+      left: calc((100% - min(100%, 2 * var(--square))) / 2);
+      width: min(100%, 2 * var(--square));
+      height: var(--square);
     }
 
     /* The picker's cut-outs stand higher in their square than the plate photos: they keep their own focus. */
-    .rk-picker-scene img {
-      object-position: 50% 55%;
+    .rk-picker-scene {
+      --focus: 0.55;
     }
 
     .rk-onboarding-pane {

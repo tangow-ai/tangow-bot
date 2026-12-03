@@ -95,12 +95,13 @@ export function OnboardingFrame({
     nativeTextStyle("largeTitleCompact").lineHeight +
     3 * ((short ? sizes.fieldShort : sizes.field) + gap);
   const card = sceneCardSize({
-    width: window.width,
+    width: window.width - 2 * PAD,
     viewport,
     column: Math.max(column, threeFields),
     above,
   });
   const cardBottom = above + card.height;
+  const sceneWidth = Math.min(card.width, 2 * card.square);
 
   // The keyboard shrinks the scroll view: keep the card's size and scroll it off whole, so the
   // title opens the column and the fields sit above the button; never a sliver of the card.
@@ -216,8 +217,10 @@ export function OnboardingFrame({
                   style={{
                     position: "absolute",
                     top: card.imageTop,
-                    width: card.width,
-                    height: card.width,
+                    left: (card.width - sceneWidth) / 2,
+                    width: sceneWidth,
+                    height: card.square,
+                    resizeMode: "cover",
                   }}
                 />
               </View>

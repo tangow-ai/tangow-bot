@@ -41,7 +41,7 @@ import { plateBeats, plateForward, plateModelConnected, plateStill } from "@tang
 import { motion } from "@tangow/ui-tokens";
 import type { OnboardingFrameProps } from "@tangow/ui-web";
 import { OnboardingFrame, usePrefersReducedMotion } from "@tangow/ui-web";
-import type { Ref } from "react";
+import type { CSSProperties, Ref } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigationType } from "react-router-dom";
 import { desktopBridge } from "../lib/desktop";
@@ -72,10 +72,11 @@ const plate: Partial<Record<number, Picture>> = {
   18: [p18800, p181600],
 };
 
-const sizes = "(max-width: 860px) calc(100vw - 32px), 55vw";
+const sizes = "(max-width: 860px) calc(100vw - 48px), 55vw";
+/** The descriptors name the side of each 2:1 scene's central square, its height. */
 const srcSet = ([small, large]: Picture) => `${small} 800w, ${large} 1600w`;
 
-/** `focus` keeps the clay in frame when a short phone trims the card's height. */
+/** `focus`, a share of the trim, keeps the clay in frame when a short phone trims the card's height. */
 export function Scene({
   picture,
   focus,
@@ -84,7 +85,7 @@ export function Scene({
   ref,
 }: {
   picture: Picture;
-  focus?: string;
+  focus?: number;
   hidden?: boolean;
   onLoad?: () => void;
   ref?: Ref<HTMLImageElement>;
@@ -93,7 +94,7 @@ export function Scene({
     <img
       ref={ref}
       draggable={false}
-      style={focus ? { objectPosition: focus } : undefined}
+      style={focus === undefined ? undefined : ({ "--focus": focus } as CSSProperties)}
       src={picture[0]}
       srcSet={srcSet(picture)}
       sizes={sizes}
@@ -168,7 +169,7 @@ export function PlateScene({
   onAwake,
 }: {
   step: PlateStep;
-  focus?: string;
+  focus?: number;
   awake?: boolean;
   onAwake?: () => void;
 }) {

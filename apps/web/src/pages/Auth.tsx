@@ -21,7 +21,7 @@ const MAX_AUTH_CAPABILITIES_RESPONSE_BYTES = 64 * 1024;
 const SENT_MS = 2_000;
 
 /** Keeps the clay in frame when a short phone trims the card's height. */
-const signupFocus = "50% 62%";
+const signupFocus = 0.62;
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const { t, i18n } = useLingui();
