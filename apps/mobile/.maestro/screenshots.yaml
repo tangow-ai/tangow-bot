@@ -25,8 +25,8 @@ tags:
 - assertVisible: "Got the key\\?"
 - takeScreenshot: "01-sign-in"
 
-- tapOn: "Use a custom server"
-- assertVisible: "Server"
+- tapOn: "Server"
+- assertVisible: "Cloudflare Access protected"
 - takeScreenshot: "03-server"
 - tapOn: "Cancel"
 
