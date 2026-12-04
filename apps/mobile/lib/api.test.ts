@@ -33,6 +33,7 @@ import {
   selectedSpaceId,
   selectInitialSpace,
   selectSpace,
+  sendVerificationEmail,
   shouldApplyMobileThreadRefresh,
   signIn,
   signOut,
@@ -140,6 +141,21 @@ describe("mobile API authentication", () => {
     );
   });
 
+  it("sends the verification link again to the address waiting for it", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ status: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await sendVerificationEmail("ada@example.test");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:3100/api/auth/send-verification-email",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ email: "ada@example.test" }),
+      }),
+    );
+  });
+
   it("treats a malformed capabilities response as password recovery being unavailable", async () => {
     vi.stubGlobal(
       "fetch",
@@ -219,6 +235,32 @@ describe("mobile API authentication", () => {
 
     await expect(signIn("ada@example.com", "wrong")).rejects.toThrow("Invalid credentials");
     expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("names a known refusal by its code and says when the server cannot be reached", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse(
+          { code: "EMAIL_NOT_ALLOWED", message: "Email is not allowed to register" },
+          { status: 403 },
+        ),
+      ),
+    );
+    await expect(signUp("ada@example.com", "correct horse", "Ada")).rejects.toMatchObject({
+      message: "This email can't sign up on this server.",
+      code: "EMAIL_NOT_ALLOWED",
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Network request failed");
+      }),
+    );
+    await expect(signIn("ada@example.com", "correct horse")).rejects.toThrow(
+      "Couldn't reach the server.",
+    );
   });
 
   it("does not retain an oversized sign-in response", async () => {

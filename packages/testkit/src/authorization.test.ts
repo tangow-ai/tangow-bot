@@ -26,7 +26,8 @@ type RpcPath<T, Prefix extends string = ""> = T extends { "~orpc": unknown }
         [Key in keyof T & string]: RpcPath<T[Key], Prefix extends "" ? Key : `${Prefix}/${Key}`>;
       }[keyof T & string]
     : never;
-type ProtectedRpcPath = Exclude<RpcPath<typeof appContract>, "health">;
+// The invite preview is read before any account: the link's token is the only key.
+type ProtectedRpcPath = Exclude<RpcPath<typeof appContract>, "health" | "spaces/invitation">;
 
 process.env.WAKEUP_DRIVER = "memory";
 process.env.SANDBOX_PROVIDER = "fake";
@@ -87,7 +88,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["spaces/createInvite", { spaceId: "missing-space", emails: ["nobody@tangow.test"] }],
       ["spaces/revokeInvite", { spaceId: "missing-space", invitationId: "missing-invite" }],
       ["spaces/removeMember", { spaceId: "missing-space", userId: "missing-user" }],
-      ["spaces/invitation", { token: "missing-token" }],
       ["spaces/acceptInvite", { token: "missing-token" }],
       ["bots/list"],
       ["bots/listArchived"],
@@ -1035,6 +1035,12 @@ describeWithDatabase("API authorization and resource isolation", () => {
       email: guestEmail,
       forYou: true,
     });
+    await expect(rpc(app, "", "spaces/invitation", { token })).resolves.toEqual({
+      spaceName: "Family",
+      inviterName: "Ada",
+      forYou: false,
+    });
+    await expect(rpc(app, "", "spaces/invitation", { token: "missing-token" })).resolves.toBeNull();
     await expect(rpc(app, guest, "spaces/acceptInvite", { token })).resolves.toEqual({
       spaceId: shared.id,
     });
@@ -2787,7 +2793,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
         }),
       });
       expect(closedSignup.status).toBe(400);
-      expect(await closedSignup.text()).toContain("Registration is closed");
+      expect(await closedSignup.json()).toEqual({
+        code: "REGISTRATION_CLOSED",
+        message: "Registration is closed",
+      });
 
       const approvedEmail = `approved-${stamp}@example.test`;
       await rpc(app, owner, "deployment/update", {
@@ -2804,7 +2813,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
         }),
       });
       expect(disallowedSignup.status).toBe(400);
-      expect(await disallowedSignup.text()).toContain("Email is not allowed to register");
+      expect(await disallowedSignup.json()).toEqual({
+        code: "EMAIL_NOT_ALLOWED",
+        message: "Email is not allowed to register",
+      });
       const unverifiedSignup = await app.request("/api/auth/sign-up/email", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -2815,7 +2827,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
         }),
       });
       expect(unverifiedSignup.status).toBe(400);
-      expect(await unverifiedSignup.text()).toContain("Registration requires email delivery");
+      expect(await unverifiedSignup.json()).toEqual({
+        code: "EMAIL_DELIVERY_REQUIRED",
+        message: "Registration requires email delivery",
+      });
     } finally {
       await rpc(app, owner, "deployment/update", {
         signupsEnabled: true,

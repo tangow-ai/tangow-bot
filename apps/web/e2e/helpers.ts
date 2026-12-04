@@ -34,25 +34,34 @@ export async function inviteToSpace(page: Page, spaceId: string, email: string):
   return invitations[0]!.url;
 }
 
+/**
+ * Walks the steps after sign-up to the first conversation. The first bot is named
+ * "Chief" on the choice step, so the specs that read that name keep working.
+ */
 export async function completeOnboarding(page: Page, testInfo?: TestInfo) {
   await page.waitForURL(/\/(onboarding|app)/, { timeout: 20_000 });
-  // Optional Server integrations step (needsSetup). Skip when shown, then the
-  // first bot is created automatically — land in Chief's chat with no form.
-  const integrations = page.getByRole("heading", { name: "Server integrations", exact: true });
+  // Optional integrations step (needsSetup), then the first bot's choice.
+  const integrations = page.getByRole("heading", { name: "Hand it some tools.", exact: true });
+  const nameField = page.getByRole("textbox", { name: "Bot name", exact: true });
   // Visible only: at phone width the roster is its own page, so its "Chief" row
   // is hidden behind the chat and the header carries the name instead.
   const chief = page.getByText("Chief").filter({ visible: true }).first();
-  await integrations.or(chief).or(page.getByText("Opening chat…")).waitFor({ timeout: 20_000 });
-  if ((await chief.isVisible().catch(() => false)) && page.url().includes("/app")) {
-    if (testInfo) {
-      await captureScreenshot(page, testInfo, "03-create-first-bot");
-      await captureScreenshot(page, testInfo, "06-onboarding-complete");
-    }
-    return;
-  }
-  if (await integrations.isVisible().catch(() => false)) {
+  const inApp = () => page.url().includes("/app/");
+  await expect(async () => {
+    const ready = inApp() || (await integrations.isVisible()) || (await nameField.isVisible());
+    expect(ready).toBe(true);
+  }).toPass({ timeout: 20_000 });
+  if (!inApp() && (await integrations.isVisible())) {
     if (testInfo) await captureScreenshot(page, testInfo, "02-connect-apps");
-    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: "Not now", exact: true }).click();
+    await expect(async () => {
+      expect(inApp() || (await nameField.isVisible())).toBe(true);
+    }).toPass({ timeout: 20_000 });
+  }
+  if (!inApp()) {
+    if (testInfo) await captureScreenshot(page, testInfo, "03-pick-first-bot");
+    await nameField.fill("Chief");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
   }
   await page.waitForURL(/\/app\//, { timeout: 20_000 });
   await expect(chief).toBeVisible();
@@ -70,11 +79,11 @@ export async function signup(
   testInfo?: TestInfo,
 ) {
   await page.goto("/sign-up");
-  await expect(page.getByRole("heading", { name: "Create your Tangow" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Grab some clay." })).toBeVisible();
   if (testInfo) await captureScreenshot(page, testInfo, "01-sign-up");
-  await page.getByPlaceholder("Your name").fill(name);
-  await page.getByPlaceholder("Your email address").fill(email);
-  await page.getByPlaceholder("Password").fill(password);
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
@@ -87,6 +96,27 @@ export async function captureScreenshot(page: Page, testInfo: TestInfo, name: st
     path: screenshotPath,
   });
   await testInfo.attach(name, { contentType: "image/png", path: screenshotPath });
+}
+
+/** Captures the page once in each colour scheme, after the theme and its colour transitions have settled. */
+export async function captureBothThemes(page: Page, testInfo: TestInfo, name: string) {
+  // A click leaves the pointer on the button that held still, which would be captured hovered.
+  await page.mouse.move(0, 0);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.evaluate(async (theme) => {
+      const frame = () => new Promise(requestAnimationFrame);
+      while (document.documentElement.dataset.theme !== theme) await frame();
+      await frame();
+      await frame();
+      const transitions = document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition);
+      await Promise.all(transitions.map((transition) => transition.finished.catch(() => {})));
+    }, colorScheme);
+    await captureScreenshot(page, testInfo, `${name}-${colorScheme}`);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
 }
 
 export async function openNewBot(page: Page) {

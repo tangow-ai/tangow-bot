@@ -589,11 +589,14 @@ export async function revokeSpaceInvitation(
   });
 }
 
-/** What the accept screen shows before the person commits; null once the link is spent. */
+/**
+ * What the invite screen shows before the person commits; null once the link is spent.
+ * Without an account, only who invites and where: the screen shows nothing else.
+ */
 export async function previewSpaceInvitation(
   prisma: PrismaClient,
-  input: { token: string; userId: string },
-): Promise<{ spaceName: string; inviterName: string; email: string; forYou: boolean } | null> {
+  input: { token: string; userId?: string },
+): Promise<{ spaceName: string; inviterName: string; email?: string; forYou: boolean } | null> {
   const invitation = await prisma.spaceInvitation.findUnique({
     where: { id: input.token },
     select: {
@@ -604,9 +607,10 @@ export async function previewSpaceInvitation(
     },
   });
   if (!invitation || invitation.expiresAt <= new Date()) return null;
+  const names = { spaceName: invitation.space.name, inviterName: invitation.createdByUser.name };
+  if (!input.userId) return { ...names, forYou: false };
   return {
-    spaceName: invitation.space.name,
-    inviterName: invitation.createdByUser.name,
+    ...names,
     email: invitation.email,
     forYou: (await userEmail(prisma, input.userId)) === invitation.email,
   };

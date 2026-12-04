@@ -10,7 +10,7 @@ tags:
 
 # A cold API 34 emulator can show a launcher ANR over the healthy app.
 - extendedWaitUntil:
-    visible: "Sign up for Tangow|Pixel Launcher isn't responding"
+    visible: "Mold a bot.*|Pixel Launcher isn't responding"
     timeout: 30000
 - runFlow:
     when:
@@ -18,15 +18,18 @@ tags:
     commands:
       - tapOn: "Close app"
 - extendedWaitUntil:
-    visible: "Sign up for Tangow"
+    visible: "Mold a bot.*"
     timeout: 30000
+- takeScreenshot: "00-welcome"
+- tapOn: "Sign up"
+- assertVisible: "Grab some clay."
 - takeScreenshot: "02-sign-up"
 - tapOn: "Sign in"
-- assertVisible: "Sign in to Tangow"
+- assertVisible: "Got the key\\?"
 - takeScreenshot: "01-sign-in"
 
-- tapOn: "Use a custom server"
-- assertVisible: "Server"
+- tapOn: "Server"
+- assertVisible: "Cloudflare Access protected"
 - takeScreenshot: "03-server"
 - tapOn: "Cancel"
 

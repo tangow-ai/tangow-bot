@@ -222,13 +222,14 @@ export const appContract = {
     removeMember: oc
       .input(z.object({ spaceId: Id, userId: Id }))
       .output(z.object({ ok: z.literal(true) })),
-    /** Null once the link has expired, been used or been revoked. */
+    /** Open without a session. Null once the link has expired, been used or been revoked. */
     invitation: oc.input(z.object({ token: SpaceInviteTokenSchema })).output(
       z
         .object({
           spaceName: z.string(),
           inviterName: z.string(),
-          email: z.string(),
+          /** Only for a signed-in caller. */
+          email: z.string().optional(),
           /** False when the caller's account has another email: they can't accept. */
           forYou: z.boolean(),
         })
