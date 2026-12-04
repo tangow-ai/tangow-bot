@@ -56,12 +56,12 @@ msgstr "Algo acelerado. Siempre encendido."
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:17
 msgid "Comes in peace. And in tune."
-msgstr "Viene en son de paz. Y con buen son."
+msgstr "En son de paz. Y con buen son."
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:18
 msgid "Builds big. Rules gently."
-msgstr "Construye a lo grande. Reina con suavidad."
+msgstr "Piensa en grande. Reina con calma."
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:19
@@ -2371,7 +2371,7 @@ msgstr "¿Tienes la llave?"
 
 #: src/pages/Auth.tsx:299
 msgid "Grab some clay."
-msgstr "Coge un poco de plastilina."
+msgstr "Coge plastilina."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
 #: src/pages/shell/thread-header.tsx:110
@@ -2782,7 +2782,7 @@ msgstr "Medio"
 
 #: src/pages/onboarding-picker.tsx:208
 msgid "Meet {name}."
-msgstr "Te presento a {name}."
+msgstr "Conoce a {name}."
 
 #: src/pages/SpaceGeneralSettings.tsx:214
 msgid "Members"

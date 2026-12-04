@@ -2371,7 +2371,7 @@ msgstr "Есть ключ?"
 
 #: src/pages/Auth.tsx:299
 msgid "Grab some clay."
-msgstr "Возьмите немного глины."
+msgstr "Возьмите глину."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
 #: src/pages/shell/thread-header.tsx:110
@@ -2782,7 +2782,7 @@ msgstr "Средний"
 
 #: src/pages/onboarding-picker.tsx:208
 msgid "Meet {name}."
-msgstr "Знакомьтесь, {name}."
+msgstr "Это {name}."
 
 #: src/pages/SpaceGeneralSettings.tsx:214
 msgid "Members"

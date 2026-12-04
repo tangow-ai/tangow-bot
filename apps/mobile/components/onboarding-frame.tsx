@@ -256,6 +256,9 @@ export function OnboardingFrame({
                 {typeof title === "string" ? (
                   <Text
                     accessibilityRole="header"
+                    // The poster keeps its two lines in every language: a longer line shrinks the type.
+                    adjustsFontSizeToFit={poster}
+                    numberOfLines={poster ? 2 : undefined}
                     style={{
                       color: tokens.foreground,
                       ...(poster

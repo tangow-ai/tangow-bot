@@ -901,7 +901,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Email isn't set up on this server.": "Отправка почты на этом сервере не настроена.",
   "Create account": "Создать аккаунт",
   "Got the key?": "Есть ключ?",
-  "Grab some clay.": "Возьмите немного глины.",
+  "Grab some clay.": "Возьмите глину.",
   "If {email} has an account, the link is in its inbox.":
     "Если у {email} есть аккаунт, ссылка уже во входящих.",
   "Lost the key?": "Потеряли ключ?",
@@ -920,7 +920,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Enter this code at {host}": "Введите этот код по адресу {host}",
   "Finish signing in at {host}, then paste the code or the page’s address here.":
     "Завершите вход на {host}, затем вставьте сюда код или адрес страницы.",
-  "Meet {name}.": "Знакомьтесь, {name}.",
+  "Meet {name}.": "Это {name}.",
   "Black belt in to-do lists.": "Чёрный пояс по спискам дел.",
   "Ties up loose ends.": "Не оставляет хвостов.",
   "Never cuts corners.": "Никогда не халтурит.",

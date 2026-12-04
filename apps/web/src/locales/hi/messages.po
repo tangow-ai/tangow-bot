@@ -2782,7 +2782,7 @@ msgstr "मध्यम"
 
 #: src/pages/onboarding-picker.tsx:208
 msgid "Meet {name}."
-msgstr "मिलिए {name} से।"
+msgstr "ये हैं {name}।"
 
 #: src/pages/SpaceGeneralSettings.tsx:214
 msgid "Members"

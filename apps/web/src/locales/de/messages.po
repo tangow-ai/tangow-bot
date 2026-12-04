@@ -2371,7 +2371,7 @@ msgstr "Schlüssel dabei?"
 
 #: src/pages/Auth.tsx:299
 msgid "Grab some clay."
-msgstr "Schnapp dir etwas Knete."
+msgstr "Hol dir Knete."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
 #: src/pages/shell/thread-header.tsx:110
