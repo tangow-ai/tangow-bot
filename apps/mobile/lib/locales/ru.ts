@@ -68,6 +68,8 @@ export const RU_MESSAGES: Record<string, string> = {
     "Не удалось проверить или сохранить эти учетные данные",
   "Direct MCP": "Прямой MCP",
   Dismiss: "Закрыть",
+  "Could not save this choice": "Не удалось сохранить этот выбор",
+  "Could not dismiss": "Не удалось закрыть",
   "Extra high": "Очень высокий",
   "Finish MCP authorization in the web app.": "Завершите авторизацию MCP в веб-приложении.",
   "Get credentials": "Получить учетные данные",
