@@ -63,6 +63,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Continue in Background": "在后台继续",
   "Could not complete action": "无法完成操作",
   Dismiss: "关闭",
+  "Could not save this choice": "无法保存此选择",
+  "Could not dismiss": "无法关闭",
   "Getting ready": "正在准备",
   "Connecting…": "正在连接…",
   Reconnecting: "正在重新连接",
