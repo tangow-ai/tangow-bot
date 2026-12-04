@@ -134,7 +134,7 @@ test("restricted signup waits for mailbox verification", async ({ page }, testIn
   await page.getByLabel("Password", { exact: true }).fill("password12");
   const create = page.getByRole("button", { name: "Create account", exact: true });
   const quiet = await stepLayout(page, create);
-  expect(quiet.card?.width).toBe(shortPhone.width - 32);
+  expect(quiet.card?.width).toBe(shortPhone.width - 48);
   await create.click();
   const status = page.getByRole("alert");
   await expect(status).toHaveText("Sign-ups are closed on this server.");

@@ -145,29 +145,25 @@ test("the choice starts on the plate's bot, follows the keyboard, the mouse, the
   expect(await rpc<unknown[]>(page, "bots/list", {})).toHaveLength(1);
 });
 
-test("on a phone whose card is cut to 10:7 the picker keeps the highest head in frame", async ({
+test("on a short phone the picker card spans the column and keeps the highest head in frame", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await openPicker(page, "ten-seven");
+  await openPicker(page, "short-phone");
   await page.getByRole("radio", { name: characterById("docteur-disquette").name }).focus();
   await page.keyboard.press("Space");
   await settled(page);
-  const stage = await page.locator(".rk-onboarding-stage").boundingBox();
-  expect(stage!.width / stage!.height).toBeCloseTo(10 / 7, 2);
-  /** The share of the square cut-out the card shows, top and bottom. */
-  const band = await layers(page)
-    .last()
-    .evaluate((img) => {
-      const { width, height } = img.getBoundingClientRect();
-      const side = Math.max(width, height);
-      const y = Number.parseFloat(getComputedStyle(img).objectPosition.split(" ")[1]!) / 100;
-      const top = ((side - height) * y) / side;
-      return { top, bottom: top + height / side };
-    });
-  // Docteur Disquette's head, the highest of the family, starts 16.8% down its square.
-  expect(band.top).toBeLessThanOrEqual(0.168);
-  await captureBothThemes(page, testInfo, "picker-phone-10-7");
+  const stage = (await page.locator(".rk-onboarding-stage").boundingBox())!;
+  const field = (await nameField(page).boundingBox())!;
+  expect(stage.x).toBeCloseTo(field.x, 0);
+  expect(stage.x + stage.width).toBeCloseTo(field.x + field.width, 0);
+  expect(stage.height / stage.width).toBeLessThan(0.72);
+  // The layer's height is its central square's side. Docteur Disquette, the tallest of the
+  // family, spans 16.8% to 85.1% of it, his contact shadow included.
+  const square = (await layers(page).last().boundingBox())!;
+  expect(square.y + 0.168 * square.height).toBeGreaterThanOrEqual(stage.y);
+  expect(square.y + 0.851 * square.height).toBeLessThanOrEqual(stage.y + stage.height);
+  await captureBothThemes(page, testInfo, "picker-phone-short");
 });
 
 test("the strip shows whole bots only, at every width", async ({ page }) => {
