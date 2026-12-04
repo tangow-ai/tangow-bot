@@ -911,4 +911,11 @@ export const RU_MESSAGES: Record<string, string> = {
   "If {email} has an account, the link is in its inbox.":
     "Если у {email} есть аккаунт, ссылка уже во входящих.",
   "Lost the key?": "Потеряли ключ?",
+  "Check your email.": "Проверьте почту.",
+  "Give it a job.": "Дайте ему работу.",
+  "Mold a bot.": "Вылепите бота.",
+  "Open the link sent to {email}.": "Откройте ссылку, отправленную на {email}.",
+  "Send again": "Отправить снова",
+  "The clay will keep.": "Глина подождёт.",
+  "Use another email": "Другой адрес",
 };

@@ -10,7 +10,7 @@ tags:
 
 # A cold API 34 emulator can show a launcher ANR over the healthy app.
 - extendedWaitUntil:
-    visible: "Grab some clay.|Pixel Launcher isn't responding"
+    visible: "Mold a bot.*|Pixel Launcher isn't responding"
     timeout: 30000
 - runFlow:
     when:
@@ -18,8 +18,11 @@ tags:
     commands:
       - tapOn: "Close app"
 - extendedWaitUntil:
-    visible: "Grab some clay."
+    visible: "Mold a bot.*"
     timeout: 30000
+- takeScreenshot: "00-welcome"
+- tapOn: "Sign up"
+- assertVisible: "Grab some clay."
 - takeScreenshot: "02-sign-up"
 - tapOn: "Sign in"
 - assertVisible: "Got the key\\?"

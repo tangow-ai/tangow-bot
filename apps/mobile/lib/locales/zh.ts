@@ -890,4 +890,11 @@ export const ZH_MESSAGES: Record<string, string> = {
   "If {email} has an account, the link is in its inbox.":
     "如果 {email} 有账户，链接已在其收件箱中。",
   "Lost the key?": "钥匙丢了？",
+  "Check your email.": "请查看邮箱。",
+  "Give it a job.": "给它一份工作。",
+  "Mold a bot.": "捏一个 Bot。",
+  "Open the link sent to {email}.": "打开发送到 {email} 的链接。",
+  "Send again": "重新发送",
+  "The clay will keep.": "黏土不会干。",
+  "Use another email": "使用其他邮箱",
 };

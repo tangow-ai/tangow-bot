@@ -4,8 +4,7 @@ name: Tangow mobile smoke
 - launchApp:
     clearState: true
 
-- assertVisible: "Got the key\\?"
-- assertVisible: "Sign up"
+- assertVisible: "Mold a bot.*"
 - tapOn: "Sign up"
 - assertVisible: "Grab some clay."
 - assertVisible: "Name"

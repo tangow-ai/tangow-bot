@@ -442,6 +442,24 @@ export function signUp(email: string, password: string, name: string) {
   return authenticateWithEmail("sign-up", { email, password, name });
 }
 
+/** Sends the new account's verification link again. */
+export async function sendVerificationEmail(email: string): Promise<void> {
+  const { response, body } = await fetchMobileJson<unknown>(
+    `${currentApiBase()}/api/auth/send-verification-email`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "tangow://",
+        ...currentAccessHeaders(currentApiBase(), defaultApiBase()),
+      },
+      body: JSON.stringify({ email }),
+    },
+    {},
+  );
+  if (!response.ok) throw responseError(body, t("Could not continue"));
+}
+
 export type PasswordResetCapabilities = { passwordReset: boolean; resetUrl: string | null };
 
 export async function passwordResetCapabilities(): Promise<PasswordResetCapabilities> {
