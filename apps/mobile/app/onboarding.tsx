@@ -250,8 +250,11 @@ export default function Onboarding() {
     );
   }
 
-  const action =
-    view === "subscription"
+  // The catalog never loaded: nothing to pick, so the one way on is to ask again.
+  const failed = !m.loading && m.catalog.length === 0 && Boolean(m.error);
+  const action = failed
+    ? { label: t("Try again"), onPress: m.reload, busy: false }
+    : view === "subscription"
       ? {
           label: signInLabel,
           onPress: () => void m.startSubscriptionSignIn(),

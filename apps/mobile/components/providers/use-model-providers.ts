@@ -123,18 +123,23 @@ export function useModelProviders() {
     }
   }, []);
 
+  const reload = useCallback(() => {
+    setLoading(true);
+    void load()
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : t("Could not load model settings")),
+      )
+      .finally(() => setLoading(false));
+  }, [load]);
+
   useFocusEffect(
     useCallback(() => {
-      void load()
-        .catch((err: unknown) =>
-          setError(err instanceof Error ? err.message : t("Could not load model settings")),
-        )
-        .finally(() => setLoading(false));
+      reload();
       return () => {
         modelProbe.invalidate();
         cancelOAuth();
       };
-    }, [cancelOAuth, load]),
+    }, [cancelOAuth, reload]),
   );
 
   const groups = useMemo(() => {
@@ -460,6 +465,7 @@ export function useModelProviders() {
     probing,
     provider,
     reasoning,
+    reload,
     selected,
     setContextWindow,
     setError,
