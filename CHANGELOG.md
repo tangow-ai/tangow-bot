@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-04
+
+#### Fixed
+
+- On iPhone, a new bot's first question, what to start on, now shows in its chat again; picking an answer brings up the apps to connect, as on web and desktop.
+
 ### 2026-12-01
 
 #### Added

@@ -310,6 +310,21 @@ tags:
 - runFlow:
     file: subflows/open-link.yaml
     env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FOCUS_BOT_ID}&name=Planner"
+- extendedWaitUntil:
+    visible: "What do you want me on first?"
+    timeout: 10000
+- takeScreenshot: "18b-focus-choice"
+- tapOn: "Day-to-day work"
+- extendedWaitUntil:
+    visible: "Hit those three.*"
+    timeout: 15000
+- assertVisible: "Slack"
+- takeScreenshot: "18c-focus-apps"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
       LINK: "tangow:///group-thread?groupId=${TANGOW_SCREENSHOT_GROUP_ID}&name=Launch%20team"
 - extendedWaitUntil:
     visible: "Launch checklist"
