@@ -209,9 +209,8 @@ export async function startOnboarding(
   const { thread } = await requireBotThread(deps, actor, botId);
   const existing = await deps.prisma.sessionEntry.count({ where: { sessionId: thread.sessionId } });
   if (existing > 0) return;
-  // Fresh chats start empty (same as web). The focus card is posted later via
-  // promptFocus so non-first bots can wait ~10s for free typing, or skip if the
-  // user already engaged.
+  // Fresh chats start empty (same as web). The client posts the focus card next
+  // via promptFocus, which skips it if the user already engaged.
 }
 
 export async function promptFocus(
