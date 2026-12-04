@@ -20,6 +20,7 @@ export function ThreadHeader({
   active,
   activeGroup,
   activeSnapshot,
+  botsLoaded,
   panel,
   setPanel,
   onOpenBotPage,
@@ -34,6 +35,8 @@ export function ThreadHeader({
   active: Bot | undefined;
   activeGroup: Group | undefined;
   activeSnapshot: Pick<ThreadSnapshot, "groupId" | "groupName" | "members"> | null;
+  /** Until the first bot list arrives no bot is active yet: the title waits instead of asking to pick one. */
+  botsLoaded: boolean;
   panel: Panel;
   setPanel: Dispatch<SetStateAction<Panel>>;
   onOpenBotPage: (view: BotPageView) => void;
@@ -108,7 +111,7 @@ export function ThreadHeader({
           <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
             {inGroup
               ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-              : (active?.name ?? t`Select a bot`)}
+              : (active?.name ?? (botsLoaded ? t`Select a bot` : null))}
           </span>
           {inGroup ? (
             <StackedAvatars
