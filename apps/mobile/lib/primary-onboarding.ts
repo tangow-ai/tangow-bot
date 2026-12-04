@@ -88,7 +88,7 @@ export async function finishOnboarding(
       () => true,
       () => false,
     );
-    // The card is idempotent on the server, and home asks again if this fails.
+    // A bot that did not start gets no focus card; the card itself is idempotent on the server.
     if (started) await rpc("onboarding/promptFocus", { botId }).catch(() => undefined);
   }
   waitingBotId = null;

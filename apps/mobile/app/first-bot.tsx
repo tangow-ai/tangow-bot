@@ -3,7 +3,7 @@ import { BOT_NAME_MAX_LENGTH, characterById, ONBOARDING_BOTS } from "@tangow/con
 import { motion, radii, sizes } from "@tangow/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import type { ImageStyle } from "react-native";
+import type { ImageStyle, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { AccessibilityInfo, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { OnboardingField, OnboardingFrame } from "../components/onboarding-frame";
@@ -165,6 +165,11 @@ function BotStrip({ chosen, onChoose }: { chosen: number; onChoose: (index: numb
     Math.min(ONBOARDING_BOTS.length, Math.floor((width + sizes.onboardingBotGap) / STEP)),
   );
 
+  // A drag that settles on a snap point may have no momentum, so both ends record the first chip.
+  function settle(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    first.current = Math.round(event.nativeEvent.contentOffset.x / STEP);
+  }
+
   function choose(index: number) {
     if (index === chosen) return;
     selectionHaptic();
@@ -185,9 +190,8 @@ function BotStrip({ chosen, onChoose }: { chosen: number; onChoose: (index: numb
         showsHorizontalScrollIndicator={false}
         snapToInterval={STEP}
         decelerationRate="fast"
-        onMomentumScrollEnd={(event) => {
-          first.current = Math.round(event.nativeEvent.contentOffset.x / STEP);
-        }}
+        onScrollEndDrag={settle}
+        onMomentumScrollEnd={settle}
         style={{
           width: count * STEP - sizes.onboardingBotGap + 2 * RING,
           marginLeft: -RING,
@@ -202,7 +206,7 @@ function BotStrip({ chosen, onChoose }: { chosen: number; onChoose: (index: numb
               key={id}
               accessibilityRole="radio"
               accessibilityLabel={characterById(id).name}
-              accessibilityState={{ selected, checked: selected }}
+              accessibilityState={{ selected }}
               onPress={() => choose(index)}
               style={{
                 borderRadius: radii.pill,
