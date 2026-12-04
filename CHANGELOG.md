@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside.
 
+#### Changed
+
+- When your bot takes screenshots or reads image files, its computer sends less data on later model calls by skipping older images the model would no longer see.
+
 ### 2026-12-01
 
 #### Added
