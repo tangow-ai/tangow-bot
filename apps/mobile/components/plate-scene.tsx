@@ -83,9 +83,19 @@ export function PlateScene({
   const onAwakeRef = useRef(onAwake);
   onAwakeRef.current = onAwake;
 
+  // The frames the plan shows. Its beats wait until every one is decoded: on a route that
+  // has just mounted, the first beats would otherwise pass on an empty card.
+  const layers =
+    plan.scene === "pave" ? [] : [...new Set([...plan.beats.map(([frame]) => frame), plan.still])];
+  const [decoded, setDecoded] = useState<ReadonlySet<number>>(() => new Set());
+  const decode = (frame: number) =>
+    setDecoded((prev) => (prev.has(frame) ? prev : new Set(prev).add(frame)));
+  const ready = layers.every((frame) => decoded.has(frame));
+
   useEffect(() => {
     // The paving stone breaks the sequence: the steps start over after it.
     restedOn = plan.scene === "pave" ? undefined : plan.scene;
+    if (!ready) return;
     const played = () => {
       if (plan.awake) onAwakeRef.current?.();
     };
@@ -99,7 +109,7 @@ export function PlateScene({
       }, at);
     });
     return () => timers.forEach(clearTimeout);
-  }, [plan]);
+  }, [plan, ready]);
 
   // Dan blinks once the choice rests on him: eyes closed a beat, every few seconds.
   const [blinking, setBlinking] = useState(false);
@@ -132,27 +142,29 @@ export function PlateScene({
   }
   const playing = shown < plan.beats.length;
   // Once played, the still stands alone; the connected frames end on their own still.
-  const layers = playing
-    ? [...new Set([...plan.beats.map(([frame]) => frame), plan.still])]
-    : [plan.still];
-  const ahead = playing
-    ? []
-    : [
-        ...(plan.scene === "model" && !plan.awake
-          ? plateModelConnected.motion.map(([frame]) => frame)
-          : []),
-        ...Object.entries(plateForward[plan.scene] ?? {}).flatMap(([to, beats]) => [
-          ...(beats ?? []).map(([frame]) => frame),
-          plateStill[to as PlateStep],
-        ]),
-      ];
-  const hidden = [...new Set(ahead)].filter((frame) => frames[frame] && !layers.includes(frame));
+  const showing = playing ? layers : [plan.still];
+  // The connected frames keep the next step's frames mounted, so its route finds them decoded.
+  const ahead =
+    playing && !plan.awake
+      ? []
+      : [
+          ...(plan.scene === "model" && !plan.awake
+            ? plateModelConnected.motion.map(([frame]) => frame)
+            : []),
+          ...Object.entries(plateForward[plan.scene] ?? {}).flatMap(([to, beats]) => [
+            ...(beats ?? []).map(([frame]) => frame),
+            plateStill[to as PlateStep],
+          ]),
+        ];
+  const hidden = [...new Set(ahead)].filter((frame) => frames[frame] && !showing.includes(frame));
   const top = hidden.length + (playing ? shown : 0);
   // One keyed list, so a frame mounted ahead is the same image once it plays.
-  const stack = [...hidden, ...layers].map((frame, index) => (
+  const stack = [...hidden, ...showing].map((frame, index) => (
     <Image
       key={frame}
       source={frames[frame]}
+      onLoad={() => decode(frame)}
+      onError={() => decode(frame)}
       style={[style, { opacity: index >= hidden.length && index <= top ? 1 : 0 }]}
     />
   ));
