@@ -135,56 +135,6 @@ describe("current-turn thread files", () => {
     expect(withZips.endsWith(`\n${ZIP_ARCHIVE_INSTRUCTION}`)).toBe(true);
   });
 
-  it("writes a zip attachment to a path ending in .zip", async () => {
-    const writeFile = vi.fn().mockResolvedValue(undefined);
-    const files = await materializeCurrentTurnFiles(
-      {
-        prisma: {
-          artifact: {
-            findMany: vi.fn().mockResolvedValue([
-              {
-                id: "artifact-2",
-                spaceId: "workspace-1",
-                botId: "bot-1",
-                name: "docs.zip",
-                mimeType: "application/zip",
-                size: 2,
-                storageKey: "stored-2",
-              },
-            ]),
-          },
-        } as unknown as PrismaClient,
-        artifacts: {
-          get: vi.fn().mockResolvedValue(new Uint8Array([1, 2])),
-        } as unknown as ArtifactStore,
-        sandbox: { writeFile } as unknown as SandboxProvider,
-      },
-      [
-        {
-          kind: "file",
-          artifactId: "artifact-2",
-          name: "docs.zip",
-          mimeType: "application/zip",
-          size: 2,
-        },
-      ],
-      {
-        context: {
-          operationId: "run-1",
-          traceId: "run-1",
-          spaceId: "workspace-1",
-          userId: "user-1",
-          botId: "bot-1",
-          signal: new AbortController().signal,
-        },
-        computer: { id: "computer-1", botId: "bot-1", kind: "fake", providerRef: "fake-1" },
-        computerMode: "team",
-      },
-    );
-    expect(files.map((file) => file.path)).toEqual(["attachments/artifact-2.zip"]);
-    expect(writeFile.mock.calls[0]?.[1].path).toBe("bots/bot-1/attachments/artifact-2.zip");
-  });
-
   it("does not load images as computer files", async () => {
     const findMany = vi.fn();
     const files = await materializeCurrentTurnFiles(

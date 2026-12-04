@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AttachmentValidationError,
+  attachmentExtensionForMimeType,
   attachmentsForBot,
   blocksToAgentHistoryText,
   decodeAttachmentBase64,
@@ -59,6 +60,7 @@ describe("attachment helpers", () => {
     expect(inferAttachmentMimeType("notes.markdown", "text/plain")).toBe("text/markdown");
     expect(inferAttachmentMimeType("notes.md", "application/pdf")).toBe("application/pdf");
     expect(inferAttachmentMimeType("archive.zip", "")).toBe("application/zip");
+    expect(attachmentExtensionForMimeType("application/zip")).toBe(".zip");
     expect(inferAttachmentMimeType("ARCHIVE.ZIP", "")).toBe("application/zip");
     expect(inferAttachmentMimeType("a.zip", "application/x-zip-compressed")).toBe(
       "application/zip",
