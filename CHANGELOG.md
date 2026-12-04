@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Added
 
-- **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside; it tells you when an archive is corrupt, password-protected or too large once unpacked.
+- **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside.
 
 ### 2026-12-01
 
