@@ -128,6 +128,7 @@ import { AnimatedMessageBubble, MessageArrival } from "../components/animated-me
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
+import { ChoiceCard } from "../components/choice-card";
 import { ComposerAttachment } from "../components/composer-attachment";
 import { ComposerLinkPreview } from "../components/composer-link-preview";
 import { ComposerAttachBubble, ComposerShell } from "../components/composer-shell";
@@ -204,7 +205,6 @@ import { CHAT_MOTION } from "../lib/chat-motion";
 import { useDebugMode } from "../lib/debug-mode";
 import type { CardEdits } from "../lib/draft-edit";
 import { draftEdit, dropDraftEdit, syncDraftEdit } from "../lib/draft-edit";
-import { cancelFocusPrompt, focusPromptThreadActive } from "../lib/focus-prompt";
 import { commitHaptic, selectionHaptic, sendHaptic, successHaptic } from "../lib/haptics";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
 import {
@@ -280,6 +280,7 @@ type MessageChrome = "row" | "aside";
 
 const CARD_ONLY_BLOCK_KINDS = new Set<string>([
   "ask",
+  "choice",
   "channel_message",
   "computer",
   "meta",
@@ -1185,25 +1186,10 @@ function Thread() {
     void dismissThreadNotifications({ threadId: notificationThreadId }).catch(() => undefined);
   }, [botId, navigation, notificationThreadId]);
 
-  // Cancel delayed setup only when leaving this bot's thread (unmount or botId
-  // change). Blur alone is not leave — settings/computer push must keep the timer.
-  useEffect(() => {
-    if (!botId) return;
-    return () => {
-      cancelFocusPrompt(botId);
-    };
-  }, [botId]);
-
   // Covers returning from a pushed screen; the AppState listener covers returning from background.
   useFocusEffect(
     useCallback(() => {
-      if (botId) {
-        focusPromptThreadActive(botId);
-        void saveLastBotId(botId).catch(() => undefined);
-      } else {
-        // Group thread focus: prior bot screen may stay mounted, so clear any delayed setup.
-        cancelFocusPrompt();
-      }
+      if (botId) void saveLastBotId(botId).catch(() => undefined);
       if (AppState.currentState === "active" && notificationThreadId) {
         void setOpenNotificationThread({
           botId,
@@ -1538,10 +1524,6 @@ function Thread() {
     });
     if (plan.isNoOp) return;
     const trimmed = plan.trimmed;
-    const dropDelayedSetup = () => {
-      // Only after successful engagement so a failed upload/send keeps the setup card.
-      if (botTarget) cancelFocusPrompt(botTarget);
-    };
 
     // 7a / M2: snapshot the composer as it stands at the tap, then clear it
     // immediately — restored below if the send fails, except a rewind the
@@ -1595,7 +1577,6 @@ function Thread() {
       }
       if (!plan.shouldSend) {
         delivered = true;
-        dropDelayedSetup();
         if (isCurrentTarget(botTarget, groupTarget)) {
           await refresh();
         }
@@ -1649,7 +1630,6 @@ function Thread() {
       );
       delivered = true;
       if (replaced) dropDraftEdit(replaced.itemId);
-      dropDelayedSetup();
       void loadSessionToken()
         .then((token) => resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""))
         .catch(() => undefined);
@@ -3619,6 +3599,12 @@ const MessageBubble = memo(function MessageBubble({
     (block): block is Extract<MessageBlock, { kind: "app_connect" }> =>
       block.kind === "app_connect",
   );
+  const choice = message.blocks.find(
+    (block): block is Extract<MessageBlock, { kind: "choice" }> => block.kind === "choice",
+  );
+  if (choice) {
+    return withSkillLines(<ChoiceCard key={message.id} botId={cardBotId} block={choice} />);
+  }
   const questionCard = questionCardOf(message.blocks);
   const secretAsk = message.blocks.find(
     (block): block is Extract<MessageBlock, { kind: "ask" }> =>

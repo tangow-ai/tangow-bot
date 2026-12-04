@@ -616,6 +616,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "Nothing is still running": "Plus rien n'est en cours",
   "Release computer": "Libérer l'ordinateur",
   Dismiss: "Ignorer",
+  "Could not save this choice": "Impossible d'enregistrer ce choix",
+  "Could not dismiss": "Impossible d'ignorer",
   "Continue in Background": "Continuer en arrière-plan",
   Discarded: "Abandonné",
   Undo: "Annuler",

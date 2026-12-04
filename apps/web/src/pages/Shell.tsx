@@ -120,7 +120,7 @@ export function ShellPage() {
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
 
   const draft = useComposerDraft({ roster, thread });
-  const { createBot, createGroup, cancelFocusPromptFor } = useCreateChat({
+  const { createBot, createGroup } = useCreateChat({
     roster,
     navigate,
     setPanel,
@@ -132,7 +132,6 @@ export function ShellPage() {
     thread,
     draft,
     flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
-    cancelFocusPromptFor,
   });
   const control = useComputerControl({
     panel,
