@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside.
 
+#### Changed
+
+- When you reopen Tangow on the web or desktop, cached scripts, styles and images can load without another request to the server.
+
 ### 2026-12-01
 
 #### Added
