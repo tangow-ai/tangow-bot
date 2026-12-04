@@ -96,20 +96,22 @@ export function PlateScene({
     // The paving stone breaks the sequence: the steps start over after it.
     restedOn = plan.scene === "pave" ? undefined : plan.scene;
     if (!ready) return;
-    const played = () => {
+    const beat = plan.beats[shown];
+    if (!beat) {
       if (plan.awake) onAwakeRef.current?.();
-    };
-    if (!plan.beats.length) played();
-    let at = 0;
-    const timers = plan.beats.map(([, ms], index) => {
-      at += ms;
-      return setTimeout(() => {
-        setShown(index + 1);
-        if (index === plan.beats.length - 1) played();
-      }, at);
+      return;
+    }
+    // Each frame holds its time from the frame it is drawn on, so a busy JS thread
+    // delays the next frame instead of skipping it.
+    let next: ReturnType<typeof setTimeout> | undefined;
+    const drawn = requestAnimationFrame(() => {
+      next = setTimeout(() => setShown(shown + 1), beat[1]);
     });
-    return () => timers.forEach(clearTimeout);
-  }, [plan, ready]);
+    return () => {
+      cancelAnimationFrame(drawn);
+      clearTimeout(next);
+    };
+  }, [plan, ready, shown]);
 
   // Dan blinks once the choice rests on him: eyes closed a beat, every few seconds.
   const [blinking, setBlinking] = useState(false);
