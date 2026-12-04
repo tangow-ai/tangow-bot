@@ -720,6 +720,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       list: authed.spaces.list.handler(async ({ context }) =>
         spaceNavigationDto(deps, context.actor, repos, groupRepos),
       ),
+      navigationChanges: authed.spaces.navigationChanges.handler(async ({ context, input }) => {
+        const navigation = await spaceNavigationDto(deps, context.actor, repos, groupRepos);
+        const revision = createHash("sha256").update(JSON.stringify(navigation)).digest("hex");
+        return revision === input.revision ? null : { revision, navigation };
+      }),
       create: authed.spaces.create.handler(async ({ context, input }) => {
         let space: { id: string; name: string };
         try {

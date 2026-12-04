@@ -80,6 +80,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["models/cancelOAuth", { loginId: "missing-login" }],
       ["models/setDefault", { provider: "test", modelId: "test/model" }],
       ["spaces/list"],
+      ["spaces/navigationChanges", {}],
       ["spaces/create", { name: "Nope" }],
       ["spaces/rename", { spaceId: "missing-space", name: "Nope" }],
       ["spaces/remove", { spaceId: "missing-space" }],
@@ -2312,6 +2313,25 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expect(fixture.takeover(owner)).resolves.toMatchObject({
       leaseId: expect.any(String),
     });
+  });
+
+  it("returns navigation only when the caller's visible roster changes", async () => {
+    const owner = await signup(app, `navigation-owner-${stamp}@tangow.test`, "Owner");
+    const visitor = await signup(app, `navigation-visitor-${stamp}@tangow.test`, "Visitor");
+    const space = await rpc<Space>(app, owner, "spaces/create", { name: "Planning" });
+    const path = "spaces/navigationChanges";
+    const snapshot = await rpc<{ revision: string; navigation: SpaceNavigation }>(app, owner, path);
+    expect(snapshot.navigation).toEqual(await rpc(app, owner, "spaces/list"));
+    const { revision } = snapshot;
+    await expect(rpc(app, owner, path, { revision })).resolves.toBeNull();
+    await expect(rpc(app, visitor, path, { revision }, space.id)).resolves.toMatchObject({
+      navigation: await rpc(app, visitor, "spaces/list"),
+    });
+
+    await rpc(app, owner, "spaces/rename", { spaceId: space.id, name: "Research" });
+    const changed = await rpc<typeof snapshot>(app, owner, path, { revision });
+    expect(changed.revision).not.toBe(revision);
+    expect(changed.navigation.spaces.find((entry) => entry.id === space.id)?.name).toBe("Research");
   });
 
   it("renames a space only for its owner", async () => {
