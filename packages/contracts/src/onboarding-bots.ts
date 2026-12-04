@@ -6,17 +6,17 @@ import type { AvatarCharacterId } from "./avatar-characters.js";
  * names come from the catalogue.
  */
 export const ONBOARDING_BOTS = [
-  { id: "atlas", line: "Black belt in to-do lists." },
-  { id: "ivy", line: "Ties up loose ends." },
-  { id: "scout", line: "Never cuts corners." },
-  { id: "viking", line: "Valhalla can wait." },
-  { id: "sorciere", line: "Finds a way around anything." },
-  { id: "toutankit", line: "Patient since 1300 BC." },
-  { id: "docteur-disquette", line: "Never forgets a thing." },
-  { id: "monstre", line: "A bit wired. Always on." },
-  { id: "mariachi", line: "Comes in peace. And in tune." },
-  { id: "roi", line: "Builds big. Rules gently." },
-  { id: "saint-demon", line: "Plays nice. Mostly." },
+  { id: "atlas", line: /*i18n*/ "Black belt in to-do lists." },
+  { id: "ivy", line: /*i18n*/ "Ties up loose ends." },
+  { id: "scout", line: /*i18n*/ "Never cuts corners." },
+  { id: "viking", line: /*i18n*/ "Valhalla can wait." },
+  { id: "sorciere", line: /*i18n*/ "Finds a way around anything." },
+  { id: "toutankit", line: /*i18n*/ "Patient since 1300 BC." },
+  { id: "docteur-disquette", line: /*i18n*/ "Never forgets a thing." },
+  { id: "monstre", line: /*i18n*/ "A bit wired. Always on." },
+  { id: "mariachi", line: /*i18n*/ "Comes in peace. And in tune." },
+  { id: "roi", line: /*i18n*/ "Builds big. Rules gently." },
+  { id: "saint-demon", line: /*i18n*/ "Plays nice. Mostly." },
 ] as const satisfies readonly { id: AvatarCharacterId; line: string }[];
 
 /** The primary bot Tangow creates at sign-up (and the one an earlier onboarding left): the picker dresses only this one. */

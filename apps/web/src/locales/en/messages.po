@@ -14,6 +14,61 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:9
+msgid "Black belt in to-do lists."
+msgstr "Black belt in to-do lists."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:10
+msgid "Ties up loose ends."
+msgstr "Ties up loose ends."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:11
+msgid "Never cuts corners."
+msgstr "Never cuts corners."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:12
+msgid "Valhalla can wait."
+msgstr "Valhalla can wait."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:13
+msgid "Finds a way around anything."
+msgstr "Finds a way around anything."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:14
+msgid "Patient since 1300 BC."
+msgstr "Patient since 1300 BC."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:15
+msgid "Never forgets a thing."
+msgstr "Never forgets a thing."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:16
+msgid "A bit wired. Always on."
+msgstr "A bit wired. Always on."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:17
+msgid "Comes in peace. And in tune."
+msgstr "Comes in peace. And in tune."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:18
+msgid "Builds big. Rules gently."
+msgstr "Builds big. Rules gently."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:19
+msgid "Plays nice. Mostly."
+msgstr "Plays nice. Mostly."
+
+#. js-lingui-explicit-id
 #: ../../packages/core/src/signup-policy.ts:37
 msgid "Wrong email or password."
 msgstr "Wrong email or password."
@@ -216,8 +271,8 @@ msgstr "{from} handed the thread to {to}"
 msgid "{hours}h ago"
 msgstr "{hours}h ago"
 
-#: src/pages/Invite.tsx:98
-#: src/pages/Invite.tsx:128
+#: src/pages/Invite.tsx:99
+#: src/pages/Invite.tsx:129
 msgid "{inviterName} sent you a gift."
 msgstr "{inviterName} sent you a gift."
 
@@ -298,8 +353,8 @@ msgstr "7d"
 msgid "A new key is on its way."
 msgstr "A new key is on its way."
 
-#: src/pages/Invite.tsx:119
-#: src/pages/Invite.tsx:145
+#: src/pages/Invite.tsx:120
+#: src/pages/Invite.tsx:146
 msgid "A seat in {spaceName}."
 msgstr "A seat in {spaceName}."
 
@@ -508,7 +563,7 @@ msgid "Allowed once"
 msgstr "Allowed once"
 
 #: src/pages/Auth.tsx:308
-#: src/pages/Invite.tsx:110
+#: src/pages/Invite.tsx:111
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
@@ -658,7 +713,7 @@ msgstr "Ask before purchases"
 msgid "Ask before sending external email"
 msgstr "Ask before sending external email"
 
-#: src/pages/Invite.tsx:87
+#: src/pages/Invite.tsx:88
 msgid "Ask for a new invite."
 msgstr "Ask for a new invite."
 
@@ -720,18 +775,10 @@ msgstr "Automated senders"
 msgid "Automated senders will appear after they post here."
 msgstr "Automated senders will appear after they post here."
 
-#: src/pages/bot-page/BotHero.tsx:152
-#~ msgid "Automatic shape"
-#~ msgstr "Automatic shape"
-
 #. placeholder {0}: bot.name
 #: src/pages/bot-page/SettingsTab.tsx:103
 msgid "Available when {0} is idle"
 msgstr "Available when {0} is idle"
-
-#: src/pages/AccountSettingsOverlay.tsx:132
-#~ msgid "Avatars"
-#~ msgstr "Avatars"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
@@ -954,10 +1001,6 @@ msgstr "Check for updates"
 msgid "Check in."
 msgstr "Check in."
 
-#: src/pages/Auth.tsx:251
-#~ msgid "Check your email"
-#~ msgstr "Check your email"
-
 #: src/pages/Auth.tsx:260
 msgid "Check your email.<0/>The clay will keep."
 msgstr "Check your email.<0/>The clay will keep."
@@ -974,10 +1017,6 @@ msgstr "Checkout has local changes. Clean it before updating."
 #: src/pages/MessagingSettingsOverlay.tsx:169
 msgid "Choose a bot…"
 msgstr "Choose a bot…"
-
-#: src/pages/Auth.tsx:338
-#~ msgid "Choose a new password"
-#~ msgstr "Choose a new password"
 
 #: src/pages/ModelSettingsOverlay.tsx:35
 msgid "Choose which connected model Tangow uses."
@@ -1092,11 +1131,6 @@ msgstr "Code or URL"
 msgid "Collapse {0}"
 msgstr "Collapse {0}"
 
-#. placeholder {0}: index + 1
-#: src/pages/bot-page/BotHero.tsx:181
-#~ msgid "Color {0}"
-#~ msgstr "Color {0}"
-
 #: src/pages/custom-apps/AppEditor.tsx:103
 #: src/pages/custom-apps/AppEditor.tsx:104
 #: src/pages/custom-apps/CustomApps.tsx:180
@@ -1178,10 +1212,6 @@ msgstr "Connect"
 msgid "Connect {name}"
 msgstr "Connect {name}"
 
-#: src/pages/Onboarding.tsx:384
-#~ msgid "Connect a model"
-#~ msgstr "Connect a model"
-
 #: src/pages/VoiceSettingsOverlay.tsx:205
 msgid "Connect a voice provider"
 msgstr "Connect a voice provider"
@@ -1257,7 +1287,7 @@ msgid "Context limit"
 msgstr "Context limit"
 
 #: src/components/integrations/IntegrationSetup.tsx:241
-#: src/pages/Invite.tsx:82
+#: src/pages/Invite.tsx:83
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
 #: src/pages/Onboarding.tsx:389
@@ -1267,10 +1297,6 @@ msgstr "Continue"
 #: src/components/ComputerUpdateProgress.tsx:219
 msgid "Continue in Background"
 msgstr "Continue in Background"
-
-#: src/pages/Auth.tsx:214
-#~ msgid "Continue with email"
-#~ msgstr "Continue with email"
 
 #: src/pages/shell/thread-row.tsx:435
 msgid "Conversation cleared"
@@ -1391,10 +1417,6 @@ msgstr "Could not create section"
 #: src/pages/shell/dialogs.tsx:52
 msgid "Could not create space"
 msgstr "Could not create space"
-
-#: src/pages/Onboarding.tsx:315
-#~ msgid "Could not create your bot"
-#~ msgstr "Could not create your bot"
 
 #: src/pages/shell/dialogs.tsx:404
 msgid "Could not delete bot"
@@ -1722,10 +1744,6 @@ msgstr "Couldn't save"
 msgid "Couldn't set up {name}."
 msgstr "Couldn't set up {name}."
 
-#: src/pages/AccountSettingsOverlay.tsx:69
-#~ msgid "Couldn't update avatars"
-#~ msgstr "Couldn't update avatars"
-
 #: src/pages/MessagingSettingsOverlay.tsx:73
 msgid "Couldn't update messaging settings"
 msgstr "Couldn't update messaging settings"
@@ -1743,7 +1761,7 @@ msgid "Create a section and move {0} into it."
 msgstr "Create a section and move {0} into it."
 
 #: src/pages/Auth.tsx:305
-#: src/pages/Invite.tsx:107
+#: src/pages/Invite.tsx:108
 msgid "Create account"
 msgstr "Create account"
 
@@ -1780,10 +1798,6 @@ msgstr "Create routine"
 #: src/pages/shell/dialogs.tsx:91
 msgid "Create space"
 msgstr "Create space"
-
-#: src/pages/Auth.tsx:251
-#~ msgid "Create your Tangow"
-#~ msgstr "Create your Tangow"
 
 #: src/components/AskCard.tsx:48
 msgid "Created"
@@ -2457,10 +2471,6 @@ msgstr "How to check"
 msgid "I’m done"
 msgstr "I’m done"
 
-#: src/pages/Auth.tsx:220
-#~ msgid "If {email} has an account, the link is in its inbox."
-#~ msgstr "If {email} has an account, the link is in its inbox."
-
 #: src/pages/Auth.tsx:237
 msgid "If {sentTo} has an account, the link is in its inbox."
 msgstr "If {sentTo} has an account, the link is in its inbox."
@@ -2554,11 +2564,6 @@ msgstr "Interval unit"
 msgid "Invite"
 msgstr "Invite"
 
-#. placeholder {0}: state.inviterName
-#: src/pages/Invite.tsx:70
-#~ msgid "Invited by {0}"
-#~ msgstr "Invited by {0}"
-
 #: src/pages/bot-page/KnowledgeTab.tsx:137
 #: src/pages/MemorySettingsOverlay.tsx:49
 msgid "Isolated"
@@ -2568,18 +2573,9 @@ msgstr "Isolated"
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 
-#: src/pages/Invite.tsx:139
+#: src/pages/Invite.tsx:140
 msgid "Join"
 msgstr "Join"
-
-#. placeholder {0}: state.spaceName
-#: src/pages/Invite.tsx:65
-#~ msgid "Join {0}"
-#~ msgstr "Join {0}"
-
-#: src/pages/Invite.tsx:99
-#~ msgid "Join {spaceName}"
-#~ msgstr "Join {spaceName}"
 
 #: src/pages/shell/jump-to-latest.tsx:20
 msgid "Jump to latest"
@@ -3301,10 +3297,6 @@ msgstr "OpenAI-compatible server URL"
 msgid "Opened its thread."
 msgstr "Opened its thread."
 
-#: src/pages/Onboarding.tsx:562
-#~ msgid "Opening chat…"
-#~ msgstr "Opening chat…"
-
 #: src/App.tsx:223
 msgid "Opening your Space…"
 msgstr "Opening your Space…"
@@ -3328,10 +3320,6 @@ msgstr "Or connect an API key"
 #: src/pages/Onboarding.tsx:393
 msgid "Or paste an API key"
 msgstr "Or paste an API key"
-
-#: src/pages/AccountSettingsOverlay.tsx:150
-#~ msgid "Organic"
-#~ msgstr "Organic"
 
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
 msgid "Organization API key"
@@ -3641,11 +3629,6 @@ msgstr "Remove {address}"
 msgid "Remove Git event?"
 msgstr "Remove Git event?"
 
-#. placeholder {0}: mention.name
-#: src/pages/shell/composer-pickers.tsx:283
-#~ msgid "Remove mention {0}"
-#~ msgstr "Remove mention {0}"
-
 #: src/pages/bot-page/RoutineTriggers.tsx:245
 msgid "Remove message trigger?"
 msgstr "Remove message trigger?"
@@ -3658,11 +3641,6 @@ msgstr "Remove message trigger?"
 #: src/pages/shell/message-hover-actions.tsx:180
 msgid "Remove preview"
 msgstr "Remove preview"
-
-#. placeholder {0}: skill.name
-#: src/pages/shell/composer-pickers.tsx:261
-#~ msgid "Remove skill {0}"
-#~ msgstr "Remove skill {0}"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:242
 msgid "Remove webhook?"
@@ -3810,10 +3788,6 @@ msgstr "rev {0}"
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "Revoke"
-
-#: src/pages/AccountSettingsOverlay.tsx:150
-#~ msgid "Robot"
-#~ msgstr "Robot"
 
 #: src/pages/ExternalConversationSettings.tsx:125
 msgid "Room guidance"
@@ -4067,11 +4041,6 @@ msgstr "Settings: Usage"
 msgid "Setup help"
 msgstr "Setup help"
 
-#. placeholder {0}: seed + 1
-#: src/pages/bot-page/BotHero.tsx:152
-#~ msgid "Shape {0}"
-#~ msgstr "Shape {0}"
-
 #: src/pages/bot-page/BotPage.tsx:367
 #: src/pages/BotContextMenu.tsx:186
 msgid "Share"
@@ -4133,16 +4102,12 @@ msgstr "Show password"
 #: src/pages/Auth.tsx:165
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
-#: src/pages/Invite.tsx:112
+#: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:138
 #: src/pages/Welcome.tsx:26
 msgid "Sign in"
 msgstr "Sign in"
-
-#: src/pages/Auth.tsx:37
-#~ msgid "Sign in to Tangow"
-#~ msgstr "Sign in to Tangow"
 
 #: src/pages/Auth.tsx:175
 #: src/pages/Welcome.tsx:23
@@ -4413,31 +4378,18 @@ msgstr "This chat is view-only"
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "This file is not valid UTF-8 Markdown."
 
-#. placeholder {0}: state.email
-#: src/pages/Invite.tsx:84
-#~ msgid "This invite is for {0}."
-#~ msgstr "This invite is for {0}."
-
-#: src/pages/Invite.tsx:147
+#: src/pages/Invite.tsx:148
 msgid "This invite is for {email}."
 msgstr "This invite is for {email}."
 
-#: src/pages/Invite.tsx:101
-#~ msgid "This invite link has expired or was already used."
-#~ msgstr "This invite link has expired or was already used."
-
 #: src/pages/Auth.tsx:430
-#: src/pages/Invite.tsx:74
+#: src/pages/Invite.tsx:75
 msgid "This link has expired or was already used."
 msgstr "This link has expired or was already used."
 
 #: src/pages/shell/dialogs.tsx:296
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "This permanently removes every message and stops current work. The chat remains available."
-
-#: src/pages/Auth.tsx:334
-#~ msgid "This reset link is invalid or expired"
-#~ msgstr "This reset link is invalid or expired"
 
 #: src/pages/shell/message-cards.tsx:248
 msgid "This server cannot be assigned without a bot."
@@ -4621,7 +4573,7 @@ msgstr "Usage"
 msgid "Use a found model"
 msgstr "Use a found model"
 
-#: src/pages/Invite.tsx:139
+#: src/pages/Invite.tsx:140
 msgid "Use another account"
 msgstr "Use another account"
 
@@ -4742,10 +4694,6 @@ msgstr "When to run"
 msgid "When to use"
 msgstr "When to use"
 
-#: src/pages/Auth.tsx:317
-#~ msgid "Working…"
-#~ msgstr "Working…"
-
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
 msgstr "Workspace root"
@@ -4753,10 +4701,6 @@ msgstr "Workspace root"
 #: src/pages/bot-page/BotActivity.tsx:332
 msgid "Write its first instructions"
 msgstr "Write its first instructions"
-
-#: src/pages/Auth.tsx:116
-#~ msgid "Wrong email or password."
-#~ msgstr "Wrong email or password."
 
 #: src/pages/RoutineSchedule.tsx:198
 msgid "Yearly on {date} at {time}"
@@ -4796,15 +4740,3 @@ msgstr "You'll be asked to confirm actions flagged as dangerous."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr "Your answer: {answer}"
-
-#: src/pages/Auth.tsx:285
-#~ msgid "Your email address"
-#~ msgstr "Your email address"
-
-#: src/pages/Auth.tsx:271
-#~ msgid "Your name"
-#~ msgstr "Your name"
-
-#: src/pages/Welcome.tsx:21
-#~ msgid "Your team of always-on agents<0/>that you can give real work to."
-#~ msgstr "Your team of always-on agents<0/>that you can give real work to."

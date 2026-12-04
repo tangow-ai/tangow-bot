@@ -8,8 +8,12 @@ export default defineConfig({
   catalogs: [
     {
       path: "<rootDir>/src/locales/{locale}/messages",
-      // The auth error texts are shared with the iPhone, so they live in core.
-      include: ["src", "../../packages/core/src/signup-policy.ts"],
+      // The auth error texts and the onboarding bots' lines are shared with the iPhone.
+      include: [
+        "src",
+        "../../packages/core/src/signup-policy.ts",
+        "../../packages/contracts/src/onboarding-bots.ts",
+      ],
       exclude: ["**/locales/**", "**/*.test.*", "**/*.d.ts"],
     },
   ],

@@ -118,7 +118,7 @@ export default function FirstBot() {
           <Text numberOfLines={1} style={titleStyle}>
             {t("Meet {name}.", { name })}
           </Text>
-          <Text style={titleStyle}>{bot.line}</Text>
+          <Text style={titleStyle}>{t(bot.line)}</Text>
         </>
       )}
     </View>

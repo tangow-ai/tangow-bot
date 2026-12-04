@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-04
+
+#### Added
+
+- **Signing up now walks you through Tangow, from a welcome to your first bot.** On web, desktop and iPhone, the welcome, sign in, sign up, forgot password and the email check share one frame with a clay scene that changes at each step, and so does an invitation link on the web. After signing up you plug in a model if the server has none shared, then choose your primary bot among the clay characters, name it and land in its conversation.
+
 ### 2026-12-01
 
 #### Added
