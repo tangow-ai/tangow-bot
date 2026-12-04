@@ -1,5 +1,6 @@
 import type { PlateBeat, PlateStep } from "@tangow/contracts";
 import { plateBeats, plateForward, plateModelConnected, plateStill } from "@tangow/contracts";
+import { motion } from "@tangow/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import type { ImageSourcePropType, ImageStyle } from "react-native";
 import { Image } from "react-native";
@@ -9,7 +10,7 @@ import { useReducedMotion } from "react-native-reanimated";
 export type Scene = PlateStep | "pave";
 
 const pave: ImageSourcePropType = require("@tangow/avatars/onboarding/pave-1600.webp");
-/** The plate frames up to the first bot's choice; the last one, Dan's closed eyes, ships with his blink. */
+/** The plate frames, up to Dan's closed eyes (18) that blink on the first bot's choice. */
 const frames: Partial<Record<number, ImageSourcePropType>> = {
   1: require("@tangow/avatars/onboarding/plateau/p01-1600.webp"),
   2: require("@tangow/avatars/onboarding/plateau/p02-1600.webp"),
@@ -28,12 +29,15 @@ const frames: Partial<Record<number, ImageSourcePropType>> = {
   15: require("@tangow/avatars/onboarding/plateau/p15-1600.webp"),
   16: require("@tangow/avatars/onboarding/plateau/p16-1600.webp"),
   17: require("@tangow/avatars/onboarding/plateau/p17-1600.webp"),
+  18: require("@tangow/avatars/onboarding/plateau/p18-1600.webp"),
 };
 
 /** The step the plate last rested on, kept across screens so the next one plays on from it. */
 let restedOn: PlateStep | undefined;
 
 type Plan = { scene: Scene; beats: readonly PlateBeat[]; still: number; awake: boolean };
+
+const BLINK_FRAME = 18;
 
 const shipped = (beats: readonly PlateBeat[]) => beats.filter(([frame]) => frames[frame]);
 
@@ -95,6 +99,24 @@ export function PlateScene({
     return () => timers.forEach(clearTimeout);
   }, [plan]);
 
+  // Dan blinks once the choice rests on him: eyes closed a beat, every few seconds.
+  const [blinking, setBlinking] = useState(false);
+  const atRest = shown >= plan.beats.length;
+  const blinks = plan.scene === "picker" && !plan.awake && atRest && !reducedMotion;
+  useEffect(() => {
+    if (!blinks) return;
+    let open: ReturnType<typeof setTimeout> | undefined;
+    const every = setInterval(() => {
+      setBlinking(true);
+      open = setTimeout(() => setBlinking(false), motion.blink);
+    }, motion.blinkEvery);
+    return () => {
+      clearInterval(every);
+      clearTimeout(open);
+      setBlinking(false);
+    };
+  }, [blinks]);
+
   if (plan.scene === "pave") return <Image source={pave} style={style} />;
   const playing = shown < plan.beats.length;
   // Once played, the still stands alone; the connected frames end on their own still.
@@ -115,11 +137,22 @@ export function PlateScene({
   const hidden = [...new Set(ahead)].filter((frame) => frames[frame] && !layers.includes(frame));
   const top = hidden.length + (playing ? shown : 0);
   // One keyed list, so a frame mounted ahead is the same image once it plays.
-  return [...hidden, ...layers].map((frame, index) => (
+  const stack = [...hidden, ...layers].map((frame, index) => (
     <Image
       key={frame}
       source={frames[frame]}
       style={[style, { opacity: index >= hidden.length && index <= top ? 1 : 0 }]}
     />
   ));
+  // Mounted hidden while Dan rests, so the blink needs no decode.
+  if (blinks) {
+    stack.push(
+      <Image
+        key={BLINK_FRAME}
+        source={frames[BLINK_FRAME]}
+        style={[style, { opacity: blinking ? 1 : 0 }]}
+      />,
+    );
+  }
+  return stack;
 }
