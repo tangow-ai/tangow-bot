@@ -26,6 +26,7 @@ import {
   createSandboxProvider,
   createSkillLineSweep,
   createTraceExporterFromEnv,
+  createVaultSecretStore,
   createWebProvider,
   createWorkerProvider,
   databaseCapacityBackoffMs,
@@ -45,6 +46,7 @@ import {
   PostgresRealtimeFanout,
   PostgresSessionLog,
   reconcileComputerUpdates,
+  resealLegacySecrets,
   resolveDeploymentModel,
   resolveSandboxProvider,
   resolveWorkerProvider,
@@ -81,9 +83,13 @@ async function main() {
     connectionString: process.env.REALTIME_DATABASE_URL ?? databaseUrl,
     publisher: pool,
   });
-  const secrets = new EncryptedSecretStore(resolveEncryptionKey(process.env));
+  const encryptionKey = resolveEncryptionKey(process.env);
+  const secrets = new EncryptedSecretStore(encryptionKey);
+  const vaultSecrets = createVaultSecretStore(encryptionKey, process.env);
+  // Before serving: readers accept only v2 ciphertexts.
+  await resealLegacySecrets(prisma, secrets);
   const events = createThreadEvents(prisma, realtime, {
-    runSecretWriter: createRunSecretWriter(secrets),
+    runSecretWriter: createRunSecretWriter(secrets, vaultSecrets),
   });
   const dataDir = process.env.DATA_DIR ?? "./data";
   // Same resolver the API uses, so both processes agree on provider, model and key.
@@ -205,6 +211,7 @@ async function main() {
       feedback?.secret ?? "",
     ].filter(Boolean),
     secretStore: secrets,
+    vaultSecretStore: vaultSecrets,
     deploymentModelKey,
     dataDir,
     notifications: new ExpoPushProvider(dataDir),

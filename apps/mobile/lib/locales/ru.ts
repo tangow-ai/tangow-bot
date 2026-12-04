@@ -897,4 +897,32 @@ export const RU_MESSAGES: Record<string, string> = {
   "{app} is disconnected.": "{app} отключено.",
   "Remove {address}": "Удалить {address}",
   "Not an email address": "Это не адрес электронной почты",
+  Vault: "Хранилище",
+  "New API key": "Новый API-ключ",
+  Site: "Сайт",
+  "Sent as": "Способ отправки",
+  Header: "Заголовок",
+  "Header name": "Имя заголовка",
+  Username: "Имя пользователя",
+  Key: "Ключ",
+  Everyone: "Все",
+  "Shared with you": "Доступны вам",
+  "Saved in Vault": "Сохранено в хранилище",
+  "Remove {name}?": "Удалить {name}?",
+  "Could not remove key": "Не удалось удалить ключ",
+  "Search the vault": "Поиск в хранилище",
+  "No match": "Ничего не найдено",
+  "Nothing in your vault yet": "В хранилище пока пусто",
+  "Add a key, or let a bot ask you for one.": "Добавьте ключ или дождитесь, пока бот попросит его.",
+  "Shared by": "Поделился",
+  "Shared with": "Доступ",
+  Keys: "Ключи",
+  "Every current and future member of {space} can use this key on its site, from their bots and yours that you can see, including webhooks and routines.":
+    "Все нынешние и будущие участники {space} могут использовать этот ключ на его сайте из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
+  "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.":
+    "Эти люди могут использовать этот ключ на его сайте из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
+  "Every current and future member of {space} can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
+    "Все нынешние и будущие участники {space} могут использовать включённые ключи, каждый на своём сайте, из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
+  "These people can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
+    "Эти люди могут использовать включённые ключи, каждый на своём сайте, из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
 };

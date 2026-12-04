@@ -1,0 +1,27 @@
+import type { SpaceMembers, VaultList } from "@tangow/contracts";
+import type { MobileSpaceNavigation } from "./api";
+import { rpc } from "./api";
+import { readViewer } from "./bot-page";
+
+export type VaultScreen = {
+  vault: VaultList;
+  space: { id: string; name: string };
+  people: SpaceMembers["members"];
+};
+
+/** The active space and its other members, the people a key can be shared with. */
+export async function readSpacePeople(): Promise<Omit<VaultScreen, "vault">> {
+  const [navigation, me] = await Promise.all([
+    rpc<MobileSpaceNavigation>("spaces/list"),
+    readViewer(),
+  ]);
+  const space = { id: navigation.current.id, name: navigation.current.name };
+  const view = await rpc<SpaceMembers>("spaces/members", { spaceId: space.id });
+  return { space, people: view.members.filter((member) => member.userId !== me.userId) };
+}
+
+/** The person's keys, the keys shared with them, and the other members a key can be shared with. */
+export async function readVaultScreen(): Promise<VaultScreen> {
+  const [vault, others] = await Promise.all([rpc<VaultList>("vault/list"), readSpacePeople()]);
+  return { vault, ...others };
+}
