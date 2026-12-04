@@ -75,7 +75,12 @@ export default function FirstBot() {
       style={{ height: TITLE_LINES * (titleStyle.lineHeight ?? 0), overflow: "hidden" }}
     >
       {dressing ? (
-        <Text numberOfLines={TITLE_LINES} style={titleStyle}>
+        <Text
+          adjustsFontSizeToFit
+          minimumFontScale={0.4}
+          numberOfLines={TITLE_LINES}
+          style={titleStyle}
+        >
           {before}
           {name}
           {after}
