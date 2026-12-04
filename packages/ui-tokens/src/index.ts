@@ -430,6 +430,8 @@ export const sizes = {
   composerAction: 36,
   capsule: 36,
   mobileStack: 44,
+  /** Mobile: the primary bot's avatar, pinned above every space in the inbox. */
+  mobilePrimary: 56,
   /** Mobile: an action in a decision card's row, round or capsule (a mail draft's). */
   mobileAction: 48,
   callButton: 52,

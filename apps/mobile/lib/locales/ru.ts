@@ -543,6 +543,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Unassigned: "Без раздела",
   Unpin: "Открепить",
   unread: "непрочитано",
+  primary: "основной",
   "Update computer": "Обновить компьютер",
   "Updating…": "Обновление…",
   Usage: "Использование",

@@ -346,6 +346,7 @@ export default function Home() {
           ) : (
             <BotRow
               bot={item.bot}
+              primary={item.bot.id === me?.primaryBotId}
               onPress={() => {
                 if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                 void openMobileSpace(item.bot.spaceId, () =>

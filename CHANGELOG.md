@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Changed
+
+- On iPhone, your primary bot now stands apart at the top of your chats, with a bigger avatar marked by a star and a larger name, as on web and desktop.
+
+#### Fixed
+
+- On iPhone in light mode, the badge on a bot whose notifications you silenced now shows its crossed-out bell instead of a plain black dot.
+
 ### 2026-12-04
 
 #### Added

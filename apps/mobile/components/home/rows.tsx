@@ -105,6 +105,7 @@ function ConversationRow({
   tag,
   time,
   unread,
+  primary,
   onPress,
   onLongPress,
   accessibilityLabel,
@@ -116,6 +117,7 @@ function ConversationRow({
   tag?: string | null;
   time?: string | null;
   unread?: boolean;
+  primary?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
   accessibilityLabel: string;
@@ -132,13 +134,17 @@ function ConversationRow({
       accessibilityHint={accessibilityHint}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [
+        styles.row,
+        primary && styles.rowPrimary,
+        pressed && styles.rowPressed,
+      ]}
     >
       {avatar}
       <View style={styles.rowBody}>
         <View style={styles.titleRow}>
           <Text
-            style={[styles.name, unread && styles.nameUnread]}
+            style={[styles.name, primary && styles.namePrimary, unread && styles.nameUnread]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -183,10 +189,13 @@ export function SearchRow({ hit, onPress }: { hit: SearchHit; onPress: () => voi
 
 export function BotRow({
   bot,
+  primary = false,
   onPress,
   onLongPress,
 }: {
   bot: MobileBot | SpaceBot;
+  /** The person's primary bot, pinned above every space. */
+  primary?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 }) {
@@ -197,6 +206,7 @@ export function BotRow({
   // Spelled out because an explicit label replaces the one built from the row's children.
   const label = [
     bot.name,
+    primary ? t("primary") : null,
     tag,
     rosterMuted(bot) ? t("notifications silenced") : null,
     bot.unread ? t("unread") : null,
@@ -212,6 +222,7 @@ export function BotRow({
       tag={tag}
       time={time}
       unread={bot.unread}
+      primary={primary}
       accessibilityLabel={label}
       accessibilityHint={
         onLongPress ? t("Long press to pin, move, or silence notifications") : undefined
@@ -223,7 +234,9 @@ export function BotRow({
           character={bot.avatarCharacter}
           status={bot.status}
           muted={rosterMuted(bot)}
-          size={sizes.mobileStack}
+          primary={primary}
+          live={primary}
+          size={primary ? sizes.mobilePrimary : sizes.mobileStack}
         />
       }
     />

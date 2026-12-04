@@ -92,6 +92,10 @@ export function createHomeStyles() {
       paddingVertical: 12,
       gap: 14,
     },
+    // The primary bot stands apart from the spaces below it, as on the web sidebar.
+    rowPrimary: {
+      marginBottom: 12,
+    },
     rowPressed: {
       opacity: 0.55,
     },
@@ -113,6 +117,9 @@ export function createHomeStyles() {
       color: tokens.foreground,
       ...nativeTextStyle("rowName", { size: 18, weight: 500 }),
       writingDirection: "auto",
+    },
+    namePrimary: {
+      ...nativeTextStyle("title", { size: 20, weight: 600 }),
     },
     nameUnread: {
       fontWeight: "600",

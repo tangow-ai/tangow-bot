@@ -552,6 +552,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Unassigned: "未分组",
   Unpin: "取消置顶",
   unread: "未读",
+  primary: "主要",
   "Update computer": "更新电脑",
   "Updating…": "正在更新…",
   Usage: "用量",
