@@ -1,10 +1,18 @@
-import type { AvatarCharacterId } from "@tangow/contracts";
 import { BOT_NAME_MAX_LENGTH, characterById, ONBOARDING_BOTS } from "@tangow/contracts";
 import { motion, radii, sizes } from "@tangow/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import type { ImageStyle, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
-import { AccessibilityInfo, Image, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import { OnboardingField, OnboardingFrame } from "../components/onboarding-frame";
 import { PlateScene } from "../components/plate-scene";
@@ -23,6 +31,13 @@ const STEP = sizes.onboardingBot + sizes.onboardingBotGap;
 const RING = 3 * sizes.selectedRing;
 /** The title's lines, whatever the bot or the name, so nothing under it moves. */
 const TITLE_LINES = 3;
+/** The cut-outs slide in discrete steps, a hand pushing the figurine between two shots. */
+const SLIDE_STEPS = 6;
+/** A horizontal drag on the scene changes the bot past this distance. */
+const SWIPE = 40;
+const BOTS = ONBOARDING_BOTS.length;
+
+type Side = 1 | -1;
 
 /**
  * Who the primary bot is, chosen at first arrival, and the screen that follows it. The scene is
@@ -34,7 +49,9 @@ export default function FirstBot() {
   const tokens = useMobileTokens();
   const router = useRouter();
   const { botId = "" } = useLocalSearchParams<{ botId: string }>();
-  const [chosen, setChosen] = useState(0);
+  /** The bot chosen, and the side it comes in from on the plate. */
+  const [choice, setChoice] = useState<{ index: number; from: Side }>({ index: 0, from: 1 });
+  const chosen = choice.index;
   /** What the person typed, `null` until they touch the field: the field then follows the bot. */
   const [typed, setTyped] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
@@ -54,6 +71,16 @@ export default function FirstBot() {
   useEffect(() => {
     if (dressing) AccessibilityInfo.announceForAccessibility(stretching);
   }, [dressing, stretching]);
+
+  function choose(index: number, from: Side = index > chosen ? 1 : -1) {
+    if (index !== chosen) setChoice({ index, from });
+  }
+
+  /** The bot a step away, the strip wrapping round. */
+  function go(side: Side) {
+    selectionHaptic();
+    choose((chosen + side + BOTS) % BOTS, side);
+  }
 
   async function submit() {
     if (dressing) return;
@@ -99,7 +126,14 @@ export default function FirstBot() {
 
   return (
     <OnboardingFrame
-      scene={(style) => <FirstBotScene style={style} chosen={chosen} />}
+      scene={(style) => (
+        <FirstBotScene
+          style={style}
+          chosen={chosen}
+          from={choice.from}
+          onSwipe={phase === "choosing" ? go : undefined}
+        />
+      )}
       title={title}
       poster={dressing}
       status={phase === "failed" ? t("Couldn't set up {name}.", { name }) : null}
@@ -115,7 +149,7 @@ export default function FirstBot() {
     >
       {phase === "choosing" ? (
         <>
-          <BotStrip chosen={chosen} onChoose={setChosen} />
+          <BotStrip chosen={chosen} onChoose={choose} />
           <OnboardingField
             accessibilityLabel={t("Bot name")}
             autoComplete="off"
@@ -140,23 +174,88 @@ export default function FirstBot() {
 const fitsPoster = (name: string) =>
   name.length <= 20 && name.split(/\s+/).every((word) => word.length <= 9);
 
-/** Dan's last frame while the first bot is chosen; any other bot stands on the empty plate. */
-function FirstBotScene({ style, chosen }: { style: ImageStyle; chosen: number }) {
+/**
+ * Dan's last frame while the first bot is chosen; any other bot stands on the empty plate. A new
+ * choice slides the outgoing cut-out away and the incoming one in, six steps over `motion.slide`;
+ * a choice mid-slide starts from the bot that was on its way in.
+ */
+function FirstBotScene({
+  style,
+  chosen,
+  from,
+  onSwipe,
+}: {
+  style: ImageStyle;
+  chosen: number;
+  from: Side;
+  onSwipe?: (side: Side) => void;
+}) {
+  const reduced = useReducedMotion();
+  const [tracked, setTracked] = useState(chosen);
+  const [slide, setSlide] = useState<{ out: number; from: Side } | null>(null);
+  const [step, setStep] = useState(0);
+  /** The cut-outs decoded so far: a slide starts only once both of its layers are. */
+  const [loaded, setLoaded] = useState<readonly number[]>([]);
+  if (tracked !== chosen) {
+    setTracked(chosen);
+    setSlide(reduced ? null : { out: tracked, from });
+    setStep(0);
+  }
+  const ready = (index: number) => loaded.includes(index);
+  const started = slide !== null && ready(slide.out) && ready(chosen);
+  useEffect(() => {
+    if (!slide || !started) return;
+    let n = 0;
+    const id = setInterval(() => {
+      n += 1;
+      if (n < SLIDE_STEPS) setStep(n);
+      else setSlide(null);
+    }, motion.slide / SLIDE_STEPS);
+    return () => clearInterval(id);
+  }, [slide, started]);
+
+  const swipe = Gesture.Pan()
+    .runOnJS(true)
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-12, 12])
+    .onEnd((event) => {
+      if (Math.abs(event.translationX) > SWIPE) onSwipe?.(event.translationX < 0 ? 1 : -1);
+    });
+
   const pictureStyle = { ...style, top: pickerImageTop(Number(style.top ?? 0)) };
-  const id: AvatarCharacterId = ONBOARDING_BOTS[chosen]?.id ?? ONBOARDING_BOTS[0].id;
-  return (
-    <>
+  const layer = (index: number, offset: number) => {
+    const done = () => setLoaded((all) => (all.includes(index) ? all : [...all, index]));
+    return (
       <Image
-        source={emptyPlate}
-        style={[pictureStyle, { opacity: chosen === 0 ? 0 : 1 }]}
+        key={ONBOARDING_BOTS[index]?.id}
+        source={family[ONBOARDING_BOTS[index]?.id ?? ONBOARDING_BOTS[0].id].layer}
+        style={[pictureStyle, { transform: [{ translateX: offset * Number(style.width) }] }]}
+        onLoad={done}
+        onError={done}
         accessible={false}
       />
-      {chosen === 0 ? (
+    );
+  };
+  // The overlay shows what stands on the plate once its picture is decoded; until then, or while
+  // Dan rests, the PlateScene under it stays on screen, mounted for good so it is never re-decoded.
+  const shownBot = slide ? slide.out : chosen;
+  const overlay = shownBot !== 0 || slide ? ready(shownBot) : false;
+  return (
+    <GestureDetector gesture={swipe}>
+      <View style={StyleSheet.absoluteFill}>
         <PlateScene scene="picker" style={pictureStyle} />
-      ) : (
-        <Image key={id} source={family[id].layer} style={pictureStyle} accessible={false} />
-      )}
-    </>
+        <View style={[StyleSheet.absoluteFill, { opacity: overlay ? 1 : 0 }]}>
+          <Image source={emptyPlate} style={pictureStyle} accessible={false} />
+          {/* One keyed list, so the incoming cut-out is the same image once the slide ends. */}
+          {slide
+            ? [
+                layer(slide.out, started ? (-slide.from * step) / SLIDE_STEPS : 0),
+                layer(chosen, (slide.from * (SLIDE_STEPS - (started ? step : 0))) / SLIDE_STEPS),
+              ]
+            : [layer(chosen, 0)]}
+        </View>
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -177,14 +276,17 @@ function BotStrip({ chosen, onChoose }: { chosen: number; onChoose: (index: numb
     first.current = Math.round(event.nativeEvent.contentOffset.x / STEP);
   }
 
+  useEffect(() => {
+    const lastShown = first.current + count - 1;
+    if (chosen >= first.current && chosen <= lastShown) return;
+    first.current = chosen < first.current ? chosen : chosen - count + 1;
+    scroll.current?.scrollTo({ x: first.current * STEP, animated: true });
+  }, [chosen, count]);
+
   function choose(index: number) {
     if (index === chosen) return;
     selectionHaptic();
     onChoose(index);
-    const lastShown = first.current + count - 1;
-    if (index >= first.current && index <= lastShown) return;
-    first.current = index < first.current ? index : index - count + 1;
-    scroll.current?.scrollTo({ x: first.current * STEP, animated: true });
   }
 
   return (
