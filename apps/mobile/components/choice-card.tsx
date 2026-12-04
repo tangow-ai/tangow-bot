@@ -6,7 +6,6 @@ import { rpc } from "../lib/api";
 import { selectionHaptic } from "../lib/haptics";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
-import { nativeTextStyle } from "../lib/typography";
 import { CapsuleButton, TERTIARY_CAPSULE_HEIGHT } from "./AskActions";
 import { FramedBlock } from "./framed-block";
 import { createStyles, Tile } from "./question-card-parts";
@@ -99,15 +98,12 @@ export function ChoiceCard({
             />
           );
         })}
+        {error ? (
+          <Text accessibilityRole="alert" style={[styles.meta, { color: tokens.destructive }]}>
+            {error}
+          </Text>
+        ) : null}
       </View>
-      {error ? (
-        <Text
-          accessibilityRole="alert"
-          style={{ color: tokens.destructive, marginTop: 8, ...nativeTextStyle("meta") }}
-        >
-          {error}
-        </Text>
-      ) : null}
     </FramedBlock>
   );
 }

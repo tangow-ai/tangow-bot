@@ -5,10 +5,9 @@ import { isToolActivityBlock, narrationSegments } from "@tangow/core";
 import { t } from "./i18n";
 
 /**
- * The blocks the thread is about to draw: tool activity is hidden, except the
- * `steps` debug mode asks for, and so is a choice the person dismissed. Mirrors the web `isHiddenActivityBlock`;
- * the thread passes the result to `isAsideOnlyMessage` so a hidden block cannot change how a
- * message reads.
+ * The blocks the thread is about to draw: tool activity is hidden unless the `steps` debug mode
+ * is on, and so is a dismissed choice. Mirrors the web `isHiddenActivityBlock`; the thread passes
+ * the result to `isAsideOnlyMessage` so a hidden block cannot change how a message reads.
  */
 export function visibleMessageBlocks(
   blocks: readonly MessageBlock[],
