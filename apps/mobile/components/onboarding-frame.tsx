@@ -2,7 +2,7 @@ import { wordmark } from "@tangow/avatars/brand/wordmark";
 import { radii, sceneBrightness, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import type { LayoutChangeEvent, TextInputProps } from "react-native";
+import type { ImageStyle, LayoutChangeEvent, TextInputProps } from "react-native";
 import {
   AccessibilityInfo,
   Keyboard,
@@ -10,6 +10,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableWithoutFeedback,
@@ -21,6 +22,8 @@ import Svg, { Path } from "react-native-svg";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { sceneCardSize } from "../lib/onboarding-card";
 import { nativeTextStyle } from "../lib/typography";
+import { NativeMenu } from "./native-menu";
+import { NativeSymbol } from "./native-symbol";
 import type { Scene } from "./plate-scene";
 import { PlateScene } from "./plate-scene";
 import { ShimmerText } from "./shimmer-text";
@@ -31,8 +34,10 @@ const PAD = 24;
 const PAD_SHORT = 16;
 
 export type OnboardingFrameProps = {
-  scene: Scene;
-  title: string;
+  /** A named plate scene, or a render of one's own in the card's picture frame. */
+  scene: Scene | ((style: ImageStyle) => ReactNode);
+  /** The title's text, or a header of one's own for a title that needs its own layout. */
+  title: ReactNode;
   /** The welcome statement, set as a poster. */
   poster?: boolean;
   /** The step's fields, or its one line of text. */
@@ -47,9 +52,14 @@ export type OnboardingFrameProps = {
   };
   /** One line under the main button, such as an error. */
   status?: string | null;
+  /** The same line while something is under way, when there is no error. */
+  waiting?: string | null;
   links?: ReactNode;
   /** A quiet control on the wordmark's line, at the other end. */
   corner?: ReactNode;
+  /** The model step's connected frames, then `onAwake`. */
+  awake?: boolean;
+  onAwake?: () => void;
 };
 
 /**
@@ -64,8 +74,11 @@ export function OnboardingFrame({
   children,
   action,
   status,
+  waiting,
   links,
   corner,
+  awake,
+  onAwake,
 }: OnboardingFrameProps) {
   const tokens = useMobileTokens();
   const appearance = useResolvedAppearance();
@@ -79,9 +92,12 @@ export function OnboardingFrame({
   const [viewport, setViewport] = useState(0);
   const [column, setColumn] = useState(0);
 
+  const line = status || waiting;
   useEffect(() => {
-    if (status) AccessibilityInfo.announceForAccessibility(status);
-  }, [status]);
+    if (line) AccessibilityInfo.announceForAccessibility(line);
+  }, [line]);
+  const Line = waiting && !status ? ShimmerText : Text;
+  const muted = action?.disabled && !action.busy && !action.outline;
 
   const logo = short
     ? { top: sizes.logoTopShort, height: sizes.logoShort, bottom: sizes.logoBottomShort }
@@ -95,12 +111,21 @@ export function OnboardingFrame({
     nativeTextStyle("largeTitleCompact").lineHeight +
     3 * ((short ? sizes.fieldShort : sizes.field) + gap);
   const card = sceneCardSize({
-    width: window.width,
+    width: window.width - 2 * PAD,
     viewport,
     column: Math.max(column, threeFields),
     above,
   });
   const cardBottom = above + card.height;
+  const sceneWidth = Math.min(card.width, 2 * card.square);
+  const imageStyle: ImageStyle = {
+    position: "absolute",
+    top: card.imageTop,
+    left: (card.width - sceneWidth) / 2,
+    width: sceneWidth,
+    height: card.square,
+    resizeMode: "cover",
+  };
 
   // The keyboard shrinks the scroll view: keep the card's size and scroll it off whole, so the
   // title opens the column and the fields sit above the button; never a sliver of the card.
@@ -127,33 +152,40 @@ export function OnboardingFrame({
             borderRadius: radii.pill,
             borderWidth: 1,
             // The outline button is made of the fields' matter, so it holds on the page in both modes.
-            borderColor: action.outline ? tokens.input : tokens.primary,
-            backgroundColor: action.outline ? tokens.card : tokens.primary,
+            borderColor: action.outline ? tokens.input : muted ? tokens.muted : tokens.primary,
+            backgroundColor: action.outline ? tokens.card : muted ? tokens.muted : tokens.primary,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
           <Label
             style={{
-              color: action.outline ? tokens.foreground : tokens.primaryForeground,
+              color: action.outline
+                ? tokens.foreground
+                : muted
+                  ? tokens.mutedForeground
+                  : tokens.primaryForeground,
               fontSize: 17,
             }}
           >
             {action.label}
           </Label>
         </Pressable>
-      ) : null}
-      <Text
+      ) : (
+        // A step without a button keeps its slot, so the card above does not grow.
+        <View style={{ height: sizes.primaryButton }} />
+      )}
+      <Line
         style={{
-          color: tokens.destructive,
+          color: status ? tokens.destructive : tokens.mutedForeground,
           textAlign: "center",
           minHeight: nativeTextStyle("rowName").lineHeight,
           marginVertical: 8,
           ...nativeTextStyle("rowName"),
         }}
       >
-        {status ?? ""}
-      </Text>
+        {line ?? ""}
+      </Line>
     </>
   );
 
@@ -211,31 +243,31 @@ export function OnboardingFrame({
                   filter: [{ brightness: sceneBrightness[appearance] }],
                 }}
               >
-                <PlateScene
-                  scene={scene}
-                  style={{
-                    position: "absolute",
-                    top: card.imageTop,
-                    width: card.width,
-                    height: card.width,
-                  }}
-                />
+                {typeof scene === "function" ? (
+                  scene(imageStyle)
+                ) : (
+                  <PlateScene scene={scene} awake={awake} onAwake={onAwake} style={imageStyle} />
+                )}
               </View>
               <View
                 onLayout={(event) => setColumn(event.nativeEvent.layout.height)}
                 style={{ paddingTop: pad, paddingHorizontal: PAD, gap }}
               >
-                <Text
-                  accessibilityRole="header"
-                  style={{
-                    color: tokens.foreground,
-                    ...(poster
-                      ? nativeTextStyle("poster", { weight: 800 })
-                      : nativeTextStyle("largeTitleCompact", { weight: 700 })),
-                  }}
-                >
-                  {title}
-                </Text>
+                {typeof title === "string" ? (
+                  <Text
+                    accessibilityRole="header"
+                    style={{
+                      color: tokens.foreground,
+                      ...(poster
+                        ? nativeTextStyle("poster", { weight: 800 })
+                        : nativeTextStyle("largeTitleCompact", { weight: 700 })),
+                    }}
+                  >
+                    {title}
+                  </Text>
+                ) : (
+                  title
+                )}
                 {children}
               </View>
               {keyboard.shown ? (
@@ -285,28 +317,107 @@ function useKeyboardShown() {
   return { up, shown };
 }
 
-/** A native field with a placeholder; the caller passes its content type and autofill. */
+/**
+ * A native field with a placeholder; the caller passes its content type and autofill.
+ * `action` sits at the field's trailing end, as "Find models" does.
+ */
 export function OnboardingField({
   invalid = false,
+  action,
   ...props
-}: TextInputProps & { invalid?: boolean }) {
+}: TextInputProps & { invalid?: boolean; action?: ReactNode }) {
   const tokens = useMobileTokens();
   const short = useWindowDimensions().height < SHORT_SCREEN;
+  // One tree with or without the action, so the field keeps its focus when the action appears.
   return (
-    <TextInput
-      placeholderTextColor={tokens.mutedForeground}
-      {...props}
+    <View
       style={{
         height: short ? sizes.fieldShort : sizes.field,
         borderRadius: radii.card,
         borderWidth: 1,
         borderColor: invalid ? tokens.foreground : "transparent",
         backgroundColor: tokens.card,
-        paddingHorizontal: 14,
-        color: tokens.foreground,
-        fontSize: 17,
+        paddingRight: action ? 14 : 0,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
       }}
-    />
+    >
+      <TextInput
+        placeholderTextColor={tokens.mutedForeground}
+        {...props}
+        style={{
+          flex: 1,
+          alignSelf: "stretch",
+          paddingLeft: 14,
+          paddingRight: action ? 0 : 14,
+          color: tokens.foreground,
+          fontSize: 17,
+        }}
+      />
+      {action}
+    </View>
+  );
+}
+
+type MenuRow = {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  selected: string;
+  onSelect: (value: string) => void;
+};
+
+/** Choices grouped as iOS settings group them, each row opening the native menu. */
+export function OnboardingMenus({ rows, disabled }: { rows: MenuRow[]; disabled?: boolean }) {
+  const tokens = useMobileTokens();
+  const short = useWindowDimensions().height < SHORT_SCREEN;
+  return (
+    <View style={{ borderRadius: radii.card, backgroundColor: tokens.card, overflow: "hidden" }}>
+      {rows.map((row, index) => (
+        <View key={row.label}>
+          {index ? (
+            <View
+              style={{
+                height: StyleSheet.hairlineWidth,
+                marginLeft: 14,
+                backgroundColor: tokens.border,
+              }}
+            />
+          ) : null}
+          <NativeMenu
+            title={row.label}
+            accessibilityLabel={row.label}
+            accessibilityValue={row.value}
+            disabled={disabled}
+            options={row.options}
+            selected={row.selected}
+            onSelect={row.onSelect}
+            style={{
+              height: short ? sizes.fieldShort : sizes.field,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              paddingHorizontal: 14,
+            }}
+          >
+            <Text style={{ color: tokens.foreground, fontSize: 17 }}>{row.label}</Text>
+            <Text
+              numberOfLines={1}
+              style={{ flex: 1, textAlign: "right", color: tokens.mutedForeground, fontSize: 17 }}
+            >
+              {row.value}
+            </Text>
+            <NativeSymbol
+              ios="chevron.up.chevron.down"
+              android="chevron-expand"
+              size={13}
+              color={tokens.mutedForeground}
+            />
+          </NativeMenu>
+        </View>
+      ))}
+    </View>
   );
 }
 

@@ -850,4 +850,16 @@ export const FR_MESSAGES: Record<string, string> = {
   "Send again": "Renvoyer",
   "The clay will keep.": "La pâte ne sèchera pas.",
   "Use another email": "Utiliser un autre e-mail",
+  "Plug in a brain.": "Branchez un cerveau.",
+  Provider: "Fournisseur",
+  "Add API key": "Ajouter une clé API",
+  "Or paste an API key": "Ou coller une clé API",
+  "Code or URL": "Code ou URL",
+  "Enter this code at {host}": "Saisissez ce code sur {host}",
+  "Finish signing in at {host}, then paste the code or the page’s address here.":
+    "Terminez la connexion sur {host}, puis collez ici le code ou l’adresse de la page.",
+  "Meet {name}.": "Voici {name}.",
+  "{name} is stretching": "{name} s’étire",
+  "Couldn't set up {name}.": "Impossible de préparer {name}.",
+  "Bot name": "Nom du bot",
 };

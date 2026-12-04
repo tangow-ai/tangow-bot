@@ -912,4 +912,16 @@ export const RU_MESSAGES: Record<string, string> = {
   "Send again": "Отправить снова",
   "The clay will keep.": "Глина подождёт.",
   "Use another email": "Другой адрес",
+  "Plug in a brain.": "Подключите мозг.",
+  Provider: "Поставщик",
+  "Add API key": "Добавить API-ключ",
+  "Or paste an API key": "Или вставьте API-ключ",
+  "Code or URL": "Код или URL",
+  "Enter this code at {host}": "Введите этот код по адресу {host}",
+  "Finish signing in at {host}, then paste the code or the page’s address here.":
+    "Завершите вход на {host}, затем вставьте сюда код или адрес страницы.",
+  "Meet {name}.": "Знакомьтесь, {name}.",
+  "{name} is stretching": "{name} потягивается",
+  "Couldn't set up {name}.": "Не удалось подготовить {name}.",
+  "Bot name": "Имя бота",
 };
