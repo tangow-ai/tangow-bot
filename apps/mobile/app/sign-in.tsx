@@ -1,10 +1,10 @@
-import type { IntegrationSetupState } from "@tangow/contracts";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Pressable, Text, View } from "react-native";
 import { OnboardingField, OnboardingFrame, OnboardingLink } from "../components/onboarding-frame";
 import { ServerSheet } from "../components/server-sheet";
+import type { MobileMe } from "../lib/api";
 import {
   currentApiBase,
   loadSessionToken,
@@ -19,6 +19,7 @@ import {
 import { type AuthMode, initialAuthMode } from "../lib/auth-routing";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { pathAfterModel } from "../lib/primary-onboarding";
 import { nativeTextStyle } from "../lib/typography";
 
 /** `sent`: the reset link is on its way. `verify`: the new account waits for its mailbox proof. */
@@ -127,14 +128,12 @@ export default function SignIn() {
           setStep("verify");
           return;
         }
-      } else {
-        await signIn(email.trim(), password);
+        const me = await rpc<MobileMe>("me").catch(() => null);
+        router.replace(me?.needsModel ? "/onboarding" : await pathAfterModel());
+        return;
       }
-      const setup =
-        step === "up"
-          ? await rpc<IntegrationSetupState>("integrationSetup/get").catch(() => null)
-          : null;
-      router.replace(setup?.needsSetup ? "/integration-setup" : "/");
+      await signIn(email.trim(), password);
+      router.replace("/");
     } catch (err) {
       setError(
         err instanceof Error
