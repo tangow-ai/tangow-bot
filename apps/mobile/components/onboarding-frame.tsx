@@ -94,7 +94,7 @@ export function OnboardingFrame({
   useEffect(() => {
     if (line) AccessibilityInfo.announceForAccessibility(line);
   }, [line]);
-  const Line = status ? Text : ShimmerText;
+  const Line = waiting && !status ? ShimmerText : Text;
   const muted = action?.disabled && !action.busy && !action.outline;
 
   const logo = short
@@ -328,7 +328,7 @@ export function OnboardingField({
         borderWidth: 1,
         borderColor: invalid ? tokens.foreground : "transparent",
         backgroundColor: tokens.card,
-        paddingHorizontal: 14,
+        paddingRight: action ? 14 : 0,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
@@ -337,7 +337,14 @@ export function OnboardingField({
       <TextInput
         placeholderTextColor={tokens.mutedForeground}
         {...props}
-        style={{ flex: 1, alignSelf: "stretch", color: tokens.foreground, fontSize: 17 }}
+        style={{
+          flex: 1,
+          alignSelf: "stretch",
+          paddingLeft: 14,
+          paddingRight: action ? 0 : 14,
+          color: tokens.foreground,
+          fontSize: 17,
+        }}
       />
       {action}
     </View>

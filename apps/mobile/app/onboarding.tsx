@@ -12,7 +12,7 @@ import { useModelProviders } from "../components/providers/use-model-providers";
 import { ShimmerText } from "../components/shimmer-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
-import { pathAfterModel } from "../lib/primary-onboarding";
+import { finishOnboarding, pathAfterModel } from "../lib/primary-onboarding";
 import { nativeTextStyle } from "../lib/typography";
 
 const OTHER_MODEL = "__tangow_other_model__";
@@ -28,6 +28,8 @@ export default function Onboarding() {
   const m = useModelProviders();
   /** The key field a subscription or a server keeps behind a link, once asked for. */
   const [keyChosen, setKeyChosen] = useState(false);
+  /** The server's model typed by hand, once "Other model…" was chosen. */
+  const [manualModel, setManualModel] = useState(false);
 
   const { selected, oauth } = m;
   const view: ModelView = m.isOpenAiCompatible
@@ -47,13 +49,16 @@ export default function Onboarding() {
       (m.isOpenAiCompatible ? m.openAiCompatibleReady : m.acceptsKey && m.apiKey.trim()),
   );
   const signInLabel = selected?.oauthLabel ?? t("Sign in");
-  const invalid = m.error
-    ? view === "waiting"
-      ? "code"
-      : view === "server" && !(keyChosen && m.apiKey.trim())
-        ? "url"
-        : "key"
-    : null;
+  // The catalog never loaded: nothing to pick, so the one way on is to ask again.
+  const failed = !m.loading && m.catalog.length === 0 && Boolean(m.error);
+  const invalid =
+    m.error && !failed
+      ? view === "waiting"
+        ? "code"
+        : view === "server" && !(keyChosen && m.apiKey.trim())
+          ? "url"
+          : "key"
+      : null;
 
   function chooseKey() {
     m.cancelOAuth();
@@ -112,6 +117,7 @@ export default function Onboarding() {
       if (next === m.provider) return;
       m.chooseProvider(next);
       setKeyChosen(false);
+      setManualModel(false);
     },
   };
 
@@ -162,7 +168,7 @@ export default function Onboarding() {
       </>
     );
   } else if (view === "server") {
-    const found = m.probeModels.length > 0 && m.probeModels.includes(m.modelId);
+    const found = m.probeModels.length > 0 && !manualModel;
     fields = (
       <>
         <OnboardingMenus rows={[providerRow]} disabled={held} />
@@ -198,7 +204,10 @@ export default function Onboarding() {
                   { value: OTHER_MODEL, label: t("Other model…") },
                 ],
                 selected: m.modelId,
-                onSelect: (next) => m.setModelId(next === OTHER_MODEL ? "" : next),
+                onSelect: (next) => {
+                  setManualModel(next === OTHER_MODEL);
+                  m.setModelId(next === OTHER_MODEL ? "" : next);
+                },
               },
             ]}
           />
@@ -213,7 +222,10 @@ export default function Onboarding() {
             onChangeText={m.setModelId}
             action={
               m.probeModels.length
-                ? fieldAction(t("Use a found model"), () => m.setModelId(m.probeModels[0] ?? ""))
+                ? fieldAction(t("Use a found model"), () => {
+                    setManualModel(false);
+                    m.setModelId(m.probeModels[0] ?? "");
+                  })
                 : undefined
             }
           />
@@ -250,8 +262,6 @@ export default function Onboarding() {
     );
   }
 
-  // The catalog never loaded: nothing to pick, so the one way on is to ask again.
-  const failed = !m.loading && m.catalog.length === 0 && Boolean(m.error);
   const action = failed
     ? { label: t("Try again"), onPress: m.reload, busy: false }
     : view === "subscription"
@@ -290,7 +300,11 @@ export default function Onboarding() {
       scene="model"
       title={t("Plug in a brain.")}
       awake={awake}
-      onAwake={() => void pathAfterModel().then((path) => router.dismissTo(path))}
+      onAwake={() =>
+        void finishOnboarding(m.me)
+          .then(pathAfterModel)
+          .then((path) => router.dismissTo(path))
+      }
       status={m.error}
       waiting={
         connecting ? t("Connecting…") : view === "waiting" ? t("Waiting for sign-in…") : null

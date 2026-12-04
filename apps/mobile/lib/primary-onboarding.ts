@@ -26,6 +26,19 @@ export async function followOnboarding(me: MobileMe, openModelStep: () => void):
   openModelStep();
 }
 
+/**
+ * The model step is done: the primary bot asks what to focus on now rather than when home next
+ * looks. Best effort, since the card is idempotent and home asks again if this fails.
+ */
+export async function finishOnboarding(me: MobileMe | null | undefined): Promise<void> {
+  const botId = me?.primaryBotId;
+  if (!botId) return;
+  try {
+    await rpc("onboarding/promptFocus", { botId });
+    if (waitingBotId === botId) waitingBotId = null;
+  } catch {}
+}
+
 /** Where a new account goes once it has a model: the server's integrations first, when due. */
 export async function pathAfterModel(): Promise<"/integration-setup" | "/"> {
   const setup = await rpc<IntegrationSetupState>("integrationSetup/get").catch(() => null);
