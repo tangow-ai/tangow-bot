@@ -99,12 +99,13 @@ export default function Onboarding() {
       invalid={invalid === "key"}
     />
   );
+  const providerLabel = (id: string, name: string) => (id === "openai-codex" ? "ChatGPT" : name);
   const providerRow = {
     label: t("Provider"),
-    value: m.groups.find((group) => group.id === m.provider)?.name ?? "",
+    value: providerLabel(m.provider, m.groups.find((group) => group.id === m.provider)?.name ?? ""),
     options: m.groups.map((group) => ({
       value: group.id,
-      label: group.id === "openai-codex" ? "ChatGPT" : group.name,
+      label: providerLabel(group.id, group.name),
     })),
     selected: m.provider,
     onSelect: (next: string) => {

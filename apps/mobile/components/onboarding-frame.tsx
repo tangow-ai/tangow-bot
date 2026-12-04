@@ -95,7 +95,7 @@ export function OnboardingFrame({
     if (line) AccessibilityInfo.announceForAccessibility(line);
   }, [line]);
   const Line = status ? Text : ShimmerText;
-  const muted = action?.disabled && !action.outline;
+  const muted = action?.disabled && !action.busy && !action.outline;
 
   const logo = short
     ? { top: sizes.logoTopShort, height: sizes.logoShort, bottom: sizes.logoBottomShort }
@@ -319,28 +319,26 @@ export function OnboardingField({
 }: TextInputProps & { invalid?: boolean; action?: ReactNode }) {
   const tokens = useMobileTokens();
   const short = useWindowDimensions().height < SHORT_SCREEN;
-  const box = {
-    height: short ? sizes.fieldShort : sizes.field,
-    borderRadius: radii.card,
-    borderWidth: 1,
-    borderColor: invalid ? tokens.foreground : "transparent",
-    backgroundColor: tokens.card,
-    paddingHorizontal: 14,
-  } as const;
-  const field = (
-    <TextInput
-      placeholderTextColor={tokens.mutedForeground}
-      {...props}
-      style={[
-        action ? { flex: 1, alignSelf: "stretch" } : box,
-        { color: tokens.foreground, fontSize: 17 },
-      ]}
-    />
-  );
-  if (!action) return field;
+  // One tree with or without the action, so the field keeps its focus when the action appears.
   return (
-    <View style={[box, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
-      {field}
+    <View
+      style={{
+        height: short ? sizes.fieldShort : sizes.field,
+        borderRadius: radii.card,
+        borderWidth: 1,
+        borderColor: invalid ? tokens.foreground : "transparent",
+        backgroundColor: tokens.card,
+        paddingHorizontal: 14,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      <TextInput
+        placeholderTextColor={tokens.mutedForeground}
+        {...props}
+        style={{ flex: 1, alignSelf: "stretch", color: tokens.foreground, fontSize: 17 }}
+      />
       {action}
     </View>
   );
