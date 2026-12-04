@@ -1,3 +1,4 @@
+import type { IntegrationSetupState } from "@tangow/contracts";
 import type { MobileMe } from "./api";
 import { rpc, selectSpace } from "./api";
 
@@ -6,9 +7,9 @@ let waitingBotId: string | null = null;
 
 /**
  * Onboarding happens in the personal space, where the primary bot lives. While it is due, the
- * model settings open once, there; once a model is saved, the primary bot asks what to focus on.
+ * model step opens once, there; once a model is saved, the primary bot asks what to focus on.
  */
-export async function followOnboarding(me: MobileMe, openModelSettings: () => void): Promise<void> {
+export async function followOnboarding(me: MobileMe, openModelStep: () => void): Promise<void> {
   const botId = me.primaryBotId;
   const spaceId = me.primarySpaceId;
   if (!botId || !spaceId) return;
@@ -22,5 +23,11 @@ export async function followOnboarding(me: MobileMe, openModelSettings: () => vo
   if (waitingBotId === botId) return;
   if (spaceId !== me.spaceId && !(await selectSpace(spaceId))) return;
   waitingBotId = botId;
-  openModelSettings();
+  openModelStep();
+}
+
+/** Where a new account goes once it has a model: the server's integrations first, when due. */
+export async function pathAfterModel(): Promise<"/integration-setup" | "/"> {
+  const setup = await rpc<IntegrationSetupState>("integrationSetup/get").catch(() => null);
+  return setup?.needsSetup ? "/integration-setup" : "/";
 }

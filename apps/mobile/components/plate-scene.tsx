@@ -1,6 +1,6 @@
 import type { PlateBeat, PlateStep } from "@tangow/contracts";
-import { plateBeats, plateForward, plateStill } from "@tangow/contracts";
-import { useEffect, useState } from "react";
+import { plateBeats, plateForward, plateModelConnected, plateStill } from "@tangow/contracts";
+import { useEffect, useRef, useState } from "react";
 import type { ImageSourcePropType, ImageStyle } from "react-native";
 import { Image } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -9,52 +9,105 @@ import { useReducedMotion } from "react-native-reanimated";
 export type Scene = PlateStep | "pave";
 
 const pave: ImageSourcePropType = require("@tangow/avatars/onboarding/pave-1600.webp");
-/** The plate frames the steps before an account reach; the later ones ship with their steps. */
+/** The plate frames up to the model step's; the later ones ship with their steps. */
 const frames: Partial<Record<number, ImageSourcePropType>> = {
   1: require("@tangow/avatars/onboarding/plateau/p01-1600.webp"),
   2: require("@tangow/avatars/onboarding/plateau/p02-1600.webp"),
   3: require("@tangow/avatars/onboarding/plateau/p03-1600.webp"),
   4: require("@tangow/avatars/onboarding/plateau/p04-1600.webp"),
+  5: require("@tangow/avatars/onboarding/plateau/p05-1600.webp"),
+  6: require("@tangow/avatars/onboarding/plateau/p06-1600.webp"),
+  7: require("@tangow/avatars/onboarding/plateau/p07-1600.webp"),
+  8: require("@tangow/avatars/onboarding/plateau/p08-1600.webp"),
+  9: require("@tangow/avatars/onboarding/plateau/p09-1600.webp"),
+  10: require("@tangow/avatars/onboarding/plateau/p10-1600.webp"),
+  11: require("@tangow/avatars/onboarding/plateau/p11-1600.webp"),
+  12: require("@tangow/avatars/onboarding/plateau/p12-1600.webp"),
+  13: require("@tangow/avatars/onboarding/plateau/p13-1600.webp"),
 };
 
-type Plan = { scene: Scene; beats: readonly PlateBeat[] };
+/** The step the plate last rested on, kept across screens so the next one plays on from it. */
+let restedOn: PlateStep | undefined;
+
+type Plan = { scene: Scene; beats: readonly PlateBeat[]; still: number; awake: boolean };
+
+const shipped = (beats: readonly PlateBeat[]) => beats.filter(([frame]) => frames[frame]);
 
 /**
  * The scene card's pictures. Moving forward from one plate step to the next plays the
  * frames between their stills; the frames stack in order, so one slow to paint leaves the
  * one before it showing. At rest, the frames toward the next steps are already mounted.
+ * `awake` plays the model step's connected frames, then `onAwake` lets the step move on.
  */
-export function PlateScene({ scene, style }: { scene: Scene; style: ImageStyle }) {
+export function PlateScene({
+  scene,
+  style,
+  awake = false,
+  onAwake,
+}: {
+  scene: Scene;
+  style: ImageStyle;
+  awake?: boolean;
+  onAwake?: () => void;
+}) {
   const reducedMotion = useReducedMotion();
-  const [plan, setPlan] = useState<Plan>({ scene, beats: [] });
+  const planFor = (to: Scene): Plan =>
+    to === "pave"
+      ? { scene: to, beats: [], still: 0, awake: false }
+      : {
+          scene: to,
+          beats: shipped(plateBeats(restedOn, to, reducedMotion)),
+          still: plateStill[to],
+          awake: false,
+        };
+  const [plan, setPlan] = useState(() => planFor(scene));
   const [shown, setShown] = useState(0);
   if (plan.scene !== scene) {
-    const from = plan.scene === "pave" ? undefined : plan.scene;
-    const beats = scene === "pave" ? [] : plateBeats(from, scene, reducedMotion);
-    setPlan({ scene, beats: beats.filter(([frame]) => frames[frame]) });
+    setPlan(planFor(scene));
+    setShown(0);
+  } else if (awake && !plan.awake && scene !== "pave") {
+    const beats = plateModelConnected[reducedMotion ? "reduced" : "motion"];
+    setPlan({ scene, beats: shipped(beats), still: beats[beats.length - 1]![0], awake });
     setShown(0);
   }
+  const onAwakeRef = useRef(onAwake);
+  onAwakeRef.current = onAwake;
 
   useEffect(() => {
+    // The paving stone breaks the sequence: the steps start over after it.
+    restedOn = plan.scene === "pave" ? undefined : plan.scene;
+    const played = () => {
+      if (plan.awake) onAwakeRef.current?.();
+    };
+    if (!plan.beats.length) played();
     let at = 0;
     const timers = plan.beats.map(([, ms], index) => {
       at += ms;
-      return setTimeout(() => setShown(index + 1), at);
+      return setTimeout(() => {
+        setShown(index + 1);
+        if (index === plan.beats.length - 1) played();
+      }, at);
     });
     return () => timers.forEach(clearTimeout);
   }, [plan]);
 
   if (plan.scene === "pave") return <Image source={pave} style={style} />;
-  const still = plateStill[plan.scene];
   const playing = shown < plan.beats.length;
-  // Once played, the still stands alone.
-  const layers = playing ? [...plan.beats.map(([frame]) => frame), still] : [still];
+  // Once played, the still stands alone; the connected frames end on their own still.
+  const layers = playing
+    ? [...new Set([...plan.beats.map(([frame]) => frame), plan.still])]
+    : [plan.still];
   const ahead = playing
     ? []
-    : Object.entries(plateForward[plan.scene] ?? {}).flatMap(([to, beats]) => [
-        ...(beats ?? []).map(([frame]) => frame),
-        plateStill[to as PlateStep],
-      ]);
+    : [
+        ...(plan.scene === "model" && !plan.awake
+          ? plateModelConnected.motion.map(([frame]) => frame)
+          : []),
+        ...Object.entries(plateForward[plan.scene] ?? {}).flatMap(([to, beats]) => [
+          ...(beats ?? []).map(([frame]) => frame),
+          plateStill[to as PlateStep],
+        ]),
+      ];
   const hidden = [...new Set(ahead)].filter((frame) => frames[frame] && !layers.includes(frame));
   const top = hidden.length + (playing ? shown : 0);
   // One keyed list, so a frame mounted ahead is the same image once it plays.

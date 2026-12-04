@@ -897,4 +897,12 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Send again": "重新发送",
   "The clay will keep.": "黏土不会干。",
   "Use another email": "使用其他邮箱",
+  "Plug in a brain.": "接上一个大脑。",
+  Provider: "提供方",
+  "Add API key": "添加 API 密钥",
+  "Or paste an API key": "或粘贴 API 密钥",
+  "Code or URL": "代码或 URL",
+  "Enter this code at {host}": "在 {host} 输入此代码",
+  "Finish signing in at {host}, then paste the code or the page’s address here.":
+    "在 {host} 完成登录，然后把代码或页面地址粘贴到这里。",
 };

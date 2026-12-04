@@ -113,6 +113,10 @@ export default function Layout() {
               <Stack.Screen name="index" options={{ headerShown: false, title: "Tangow" }} />
               <Stack.Screen name="sign-in" options={{ headerShown: false }} />
               <Stack.Screen
+                name="onboarding"
+                options={{ headerShown: false, animation: "none", gestureEnabled: false }}
+              />
+              <Stack.Screen
                 name="integration-setup"
                 options={{ title: t("Server integrations") }}
               />

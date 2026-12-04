@@ -445,6 +445,7 @@ export function useModelProviders() {
     isOpenAiCompatible,
     loading,
     maxImagesPerPrompt,
+    me,
     maxTokens,
     modelId,
     modelsForProvider,
