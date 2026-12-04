@@ -38,6 +38,8 @@ let restedOn: PlateStep | undefined;
 type Plan = { scene: Scene; beats: readonly PlateBeat[]; still: number; awake: boolean };
 
 const BLINK_FRAME = 18;
+/** The stills the paving stone leads to: the model step's and the first bot's. */
+const AFTER_PAVE = [plateStill.model, plateStill.picker];
 
 const shipped = (beats: readonly PlateBeat[]) => beats.filter(([frame]) => frames[frame]);
 
@@ -117,7 +119,17 @@ export function PlateScene({
     };
   }, [blinks]);
 
-  if (plan.scene === "pave") return <Image source={pave} style={style} />;
+  if (plan.scene === "pave") {
+    // The still the next screen opens on is mounted hidden, so its route change finds it decoded.
+    return (
+      <>
+        <Image source={pave} style={style} />
+        {AFTER_PAVE.map((frame) => (
+          <Image key={frame} source={frames[frame]} style={[style, { opacity: 0 }]} />
+        ))}
+      </>
+    );
+  }
   const playing = shown < plan.beats.length;
   // Once played, the still stands alone; the connected frames end on their own still.
   const layers = playing

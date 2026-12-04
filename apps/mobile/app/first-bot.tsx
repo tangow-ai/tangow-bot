@@ -194,13 +194,17 @@ function FirstBotScene({
   const [tracked, setTracked] = useState(chosen);
   const [slide, setSlide] = useState<{ out: number; from: Side } | null>(null);
   const [step, setStep] = useState(0);
+  /** The cut-outs decoded so far: a slide starts only once both of its layers are. */
+  const [loaded, setLoaded] = useState<readonly number[]>([]);
   if (tracked !== chosen) {
     setTracked(chosen);
     setSlide(reduced ? null : { out: tracked, from });
     setStep(0);
   }
+  const ready = (index: number) => loaded.includes(index);
+  const started = slide !== null && ready(slide.out) && ready(chosen);
   useEffect(() => {
-    if (!slide) return;
+    if (!slide || !started) return;
     let n = 0;
     const id = setInterval(() => {
       n += 1;
@@ -208,7 +212,7 @@ function FirstBotScene({
       else setSlide(null);
     }, motion.slide / SLIDE_STEPS);
     return () => clearInterval(id);
-  }, [slide]);
+  }, [slide, started]);
 
   const swipe = Gesture.Pan()
     .runOnJS(true)
@@ -219,34 +223,37 @@ function FirstBotScene({
     });
 
   const pictureStyle = { ...style, top: pickerImageTop(Number(style.top ?? 0)) };
-  const layer = (index: number, offset: number) => (
-    <Image
-      key={ONBOARDING_BOTS[index]?.id}
-      source={family[ONBOARDING_BOTS[index]?.id ?? ONBOARDING_BOTS[0].id].layer}
-      style={[pictureStyle, { transform: [{ translateX: offset * Number(style.width) }] }]}
-      accessible={false}
-    />
-  );
-  const sliding = slide !== null;
-  const resting = chosen === 0 && !sliding;
+  const layer = (index: number, offset: number) => {
+    const done = () => setLoaded((all) => (all.includes(index) ? all : [...all, index]));
+    return (
+      <Image
+        key={ONBOARDING_BOTS[index]?.id}
+        source={family[ONBOARDING_BOTS[index]?.id ?? ONBOARDING_BOTS[0].id].layer}
+        style={[pictureStyle, { transform: [{ translateX: offset * Number(style.width) }] }]}
+        onLoad={done}
+        onError={done}
+        accessible={false}
+      />
+    );
+  };
+  // The overlay shows what stands on the plate once its picture is decoded; until then, or while
+  // Dan rests, the PlateScene under it stays on screen, mounted for good so it is never re-decoded.
+  const shownBot = slide ? slide.out : chosen;
+  const overlay = shownBot !== 0 || slide ? ready(shownBot) : false;
   return (
     <GestureDetector gesture={swipe}>
       <View style={StyleSheet.absoluteFill}>
-        <Image
-          source={emptyPlate}
-          style={[pictureStyle, { opacity: resting ? 0 : 1 }]}
-          accessible={false}
-        />
-        {resting ? <PlateScene scene="picker" style={pictureStyle} /> : null}
-        {/* One keyed list, so the incoming cut-out is the same image once the slide ends. */}
-        {slide
-          ? [
-              layer(slide.out, (-slide.from * step) / SLIDE_STEPS),
-              layer(chosen, (slide.from * (SLIDE_STEPS - step)) / SLIDE_STEPS),
-            ]
-          : chosen !== 0
-            ? [layer(chosen, 0)]
-            : null}
+        <PlateScene scene="picker" style={pictureStyle} />
+        <View style={[StyleSheet.absoluteFill, { opacity: overlay ? 1 : 0 }]}>
+          <Image source={emptyPlate} style={pictureStyle} accessible={false} />
+          {/* One keyed list, so the incoming cut-out is the same image once the slide ends. */}
+          {slide
+            ? [
+                layer(slide.out, started ? (-slide.from * step) / SLIDE_STEPS : 0),
+                layer(chosen, (slide.from * (SLIDE_STEPS - (started ? step : 0))) / SLIDE_STEPS),
+              ]
+            : [layer(chosen, 0)]}
+        </View>
       </View>
     </GestureDetector>
   );
