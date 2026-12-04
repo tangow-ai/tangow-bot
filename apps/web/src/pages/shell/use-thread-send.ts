@@ -51,7 +51,6 @@ export function useThreadSend({
   thread,
   draft,
   flushPendingBrowserNotifications,
-  cancelFocusPromptFor,
 }: {
   roster: Roster;
   store: ThreadStore;
@@ -59,7 +58,6 @@ export function useThreadSend({
   thread: ThreadViewState;
   draft: ComposerDraft;
   flushPendingBrowserNotifications: () => void;
-  cancelFocusPromptFor: (botId: string | undefined) => void;
 }) {
   const { t } = useLingui();
   const { activeBotId, activeGroupId, botsRef, refreshBots } = roster;
@@ -146,8 +144,6 @@ export function useThreadSend({
       const trimmed = plan.trimmed;
       setSending(true);
       setSendError(null);
-      // Only after successful engagement so a failed upload/send keeps the setup card.
-      const dropDelayedSetup = () => cancelFocusPromptFor(botTarget);
       let replaced: ReturnType<typeof editedWaitingDraft>;
       try {
         if (plan.shouldRunRoutines) {
@@ -162,7 +158,6 @@ export function useThreadSend({
           );
         }
         if (!plan.shouldSend) {
-          dropDelayedSetup();
           setReplyTarget(null);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
@@ -237,7 +232,6 @@ export function useThreadSend({
         if (replaced) draftEdits.delete(replaced.itemId);
         // The server took the reply: a later failure, such as the refresh, has nothing to hand back.
         replaced = undefined;
-        dropDelayedSetup();
         setReplyTarget(null);
         cancelRewind();
         revokePendingAttachmentPreviews(attachments);
