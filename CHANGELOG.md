@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside.
 
+#### Changed
+
+- A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
+
 ### 2026-12-01
 
 #### Added
