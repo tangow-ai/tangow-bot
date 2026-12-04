@@ -926,4 +926,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Enter this code at {host}": "Введите этот код по адресу {host}",
   "Finish signing in at {host}, then paste the code or the page’s address here.":
     "Завершите вход на {host}, затем вставьте сюда код или адрес страницы.",
+  "Meet {name}.": "Знакомьтесь, {name}.",
+  "{name} is stretching": "{name} потягивается",
+  "Couldn't set up {name}.": "Не удалось подготовить {name}.",
+  "Bot name": "Имя бота",
 };

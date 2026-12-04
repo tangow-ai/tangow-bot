@@ -864,4 +864,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "Enter this code at {host}": "Saisissez ce code sur {host}",
   "Finish signing in at {host}, then paste the code or the page’s address here.":
     "Terminez la connexion sur {host}, puis collez ici le code ou l’adresse de la page.",
+  "Meet {name}.": "Voici {name}.",
+  "{name} is stretching": "{name} s’étire",
+  "Couldn't set up {name}.": "Impossible de préparer {name}.",
+  "Bot name": "Nom du bot",
 };
