@@ -45,7 +45,7 @@ export default function FirstBot() {
   const dressing = phase === "dressing";
   const titleStyle = {
     color: tokens.foreground,
-    ...(dressing
+    ...(dressing && fitsPoster(name)
       ? nativeTextStyle("poster", { weight: 800 })
       : nativeTextStyle("largeTitleCompact", { weight: 700 })),
   };
@@ -77,7 +77,7 @@ export default function FirstBot() {
       {dressing ? (
         <Text
           adjustsFontSizeToFit
-          minimumFontScale={0.4}
+          minimumFontScale={0.7}
           numberOfLines={TITLE_LINES}
           style={titleStyle}
         >
@@ -132,6 +132,13 @@ export default function FirstBot() {
     </OnboardingFrame>
   );
 }
+
+/**
+ * The poster type breaks a word longer than about nine letters on a small iPhone, so a long name
+ * says it stretches in the title type instead.
+ */
+const fitsPoster = (name: string) =>
+  name.length <= 20 && name.split(/\s+/).every((word) => word.length <= 9);
 
 /** Dan's last frame while the first bot is chosen; any other bot stands on the empty plate. */
 function FirstBotScene({ style, chosen }: { style: ImageStyle; chosen: number }) {
