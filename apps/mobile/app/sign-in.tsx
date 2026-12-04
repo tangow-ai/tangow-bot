@@ -19,7 +19,7 @@ import {
 import { type AuthMode, initialAuthMode } from "../lib/auth-routing";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
-import { pathAfterModel } from "../lib/primary-onboarding";
+import { leaveOnboarding } from "../lib/primary-onboarding";
 import { nativeTextStyle } from "../lib/typography";
 
 /** `sent`: the reset link is on its way. `verify`: the new account waits for its mailbox proof. */
@@ -129,7 +129,8 @@ export default function SignIn() {
           return;
         }
         const me = await rpc<MobileMe>("me").catch(() => null);
-        router.replace(me?.needsModel ? "/onboarding" : await pathAfterModel());
+        if (me?.needsModel) router.replace("/onboarding");
+        else await leaveOnboarding(me?.primaryBotId, router);
         return;
       }
       await signIn(email.trim(), password);

@@ -12,7 +12,7 @@ import { useModelProviders } from "../components/providers/use-model-providers";
 import { ShimmerText } from "../components/shimmer-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
-import { finishOnboarding, pathAfterModel } from "../lib/primary-onboarding";
+import { leaveOnboarding } from "../lib/primary-onboarding";
 import { nativeTextStyle } from "../lib/typography";
 
 const OTHER_MODEL = "__tangow_other_model__";
@@ -300,11 +300,7 @@ export default function Onboarding() {
       scene="model"
       title={t("Plug in a brain.")}
       awake={awake}
-      onAwake={() =>
-        void finishOnboarding(m.me)
-          .then(pathAfterModel)
-          .then((path) => router.dismissTo(path))
-      }
+      onAwake={() => void leaveOnboarding(m.me?.primaryBotId, router)}
       status={m.error}
       waiting={
         connecting ? t("Connecting…") : view === "waiting" ? t("Waiting for sign-in…") : null

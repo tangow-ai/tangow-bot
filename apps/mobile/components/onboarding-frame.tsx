@@ -2,7 +2,7 @@ import { wordmark } from "@tangow/avatars/brand/wordmark";
 import { radii, sceneBrightness, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import type { LayoutChangeEvent, TextInputProps } from "react-native";
+import type { ImageStyle, LayoutChangeEvent, TextInputProps } from "react-native";
 import {
   AccessibilityInfo,
   Keyboard,
@@ -34,8 +34,10 @@ const PAD = 24;
 const PAD_SHORT = 16;
 
 export type OnboardingFrameProps = {
-  scene: Scene;
-  title: string;
+  /** A named plate scene, or a render of one's own in the card's picture frame. */
+  scene: Scene | ((style: ImageStyle) => ReactNode);
+  /** The title's text, or a header of one's own for a title that needs its own layout. */
+  title: ReactNode;
   /** The welcome statement, set as a poster. */
   poster?: boolean;
   /** The step's fields, or its one line of text. */
@@ -116,6 +118,14 @@ export function OnboardingFrame({
   });
   const cardBottom = above + card.height;
   const sceneWidth = Math.min(card.width, 2 * card.square);
+  const imageStyle: ImageStyle = {
+    position: "absolute",
+    top: card.imageTop,
+    left: (card.width - sceneWidth) / 2,
+    width: sceneWidth,
+    height: card.square,
+    resizeMode: "cover",
+  };
 
   // The keyboard shrinks the scroll view: keep the card's size and scroll it off whole, so the
   // title opens the column and the fields sit above the button; never a sliver of the card.
@@ -230,35 +240,31 @@ export function OnboardingFrame({
                   filter: [{ brightness: sceneBrightness[appearance] }],
                 }}
               >
-                <PlateScene
-                  scene={scene}
-                  awake={awake}
-                  onAwake={onAwake}
-                  style={{
-                    position: "absolute",
-                    top: card.imageTop,
-                    left: (card.width - sceneWidth) / 2,
-                    width: sceneWidth,
-                    height: card.square,
-                    resizeMode: "cover",
-                  }}
-                />
+                {typeof scene === "function" ? (
+                  scene(imageStyle)
+                ) : (
+                  <PlateScene scene={scene} awake={awake} onAwake={onAwake} style={imageStyle} />
+                )}
               </View>
               <View
                 onLayout={(event) => setColumn(event.nativeEvent.layout.height)}
                 style={{ paddingTop: pad, paddingHorizontal: PAD, gap }}
               >
-                <Text
-                  accessibilityRole="header"
-                  style={{
-                    color: tokens.foreground,
-                    ...(poster
-                      ? nativeTextStyle("poster", { weight: 800 })
-                      : nativeTextStyle("largeTitleCompact", { weight: 700 })),
-                  }}
-                >
-                  {title}
-                </Text>
+                {typeof title === "string" ? (
+                  <Text
+                    accessibilityRole="header"
+                    style={{
+                      color: tokens.foreground,
+                      ...(poster
+                        ? nativeTextStyle("poster", { weight: 800 })
+                        : nativeTextStyle("largeTitleCompact", { weight: 700 })),
+                    }}
+                  >
+                    {title}
+                  </Text>
+                ) : (
+                  title
+                )}
                 {children}
               </View>
               {keyboard.shown ? (

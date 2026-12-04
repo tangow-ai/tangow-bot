@@ -1,4 +1,12 @@
-import type { IntegrationSetupState } from "@tangow/contracts";
+import type {
+  AvatarCharacterId,
+  Bot,
+  IntegrationSetupState,
+  ThreadMessagePage,
+} from "@tangow/contracts";
+import { characterById, PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
+import { motion } from "@tangow/ui-tokens";
+import type { router } from "expo-router";
 import type { MobileMe } from "./api";
 import { rpc, selectSpace } from "./api";
 
@@ -26,17 +34,70 @@ export async function followOnboarding(me: MobileMe, openModelStep: () => void):
   openModelStep();
 }
 
+/** The bot's name as sent: what was typed, or the character's own name when that is empty. */
+export const firstBotName = (typed: string | null, character: AvatarCharacterId) =>
+  typed?.trim() || characterById(character).name;
+
+/** The choice dresses the primary bot, held one cycle of the screen's dots however fast it lands. */
+export async function dressPrimaryBot(
+  botId: string,
+  name: string,
+  avatarCharacter: AvatarCharacterId,
+): Promise<void> {
+  await Promise.all([
+    rpc("bots/update", { botId, name, avatarCharacter }),
+    new Promise((resolve) => setTimeout(resolve, motion.dots)),
+  ]);
+}
+
+type Navigation = Pick<typeof router, "replace" | "dismissTo" | "push">;
+
 /**
- * The model step is done: the primary bot asks what to focus on now rather than when home next
- * looks. Best effort, since the card is idempotent and home asks again if this fails.
+ * Where the steps end. The primary bot is chosen only on first arrival: the one Tangow made at
+ * sign-up, untouched, with an empty thread. Anything else opens straight away.
  */
-export async function finishOnboarding(me: MobileMe | null | undefined): Promise<void> {
-  const botId = me?.primaryBotId;
-  if (!botId) return;
-  try {
-    await rpc("onboarding/promptFocus", { botId });
-    if (waitingBotId === botId) waitingBotId = null;
-  } catch {}
+export async function leaveOnboarding(
+  botId: string | null | undefined,
+  router: Navigation,
+): Promise<void> {
+  const bot = botId
+    ? await Promise.all([
+        rpc<Bot>("bots/get", { botId }),
+        rpc<ThreadMessagePage>("threads/messages", { botId }),
+      ]).then(
+        ([found, thread]) => ({ found, empty: thread.entries.length === 0 }),
+        () => null,
+      )
+    : null;
+  if (bot?.found.spawnKey === PRIMARY_BOT_SPAWN_KEY && bot.empty)
+    router.replace({ pathname: "/first-bot", params: { botId } });
+  else await finishOnboarding(botId, router, bot?.found.name);
+}
+
+/**
+ * The steps are over: the primary bot starts and asks what to focus on, then the server's
+ * integrations open first when due, else the bot's thread over home.
+ */
+export async function finishOnboarding(
+  botId: string | null | undefined,
+  router: Navigation,
+  name?: string,
+): Promise<void> {
+  if (botId) {
+    const started = await rpc("onboarding/start", { botId }).then(
+      () => true,
+      () => false,
+    );
+    // The card is idempotent on the server, and home asks again if this fails.
+    if (started) await rpc("onboarding/promptFocus", { botId }).catch(() => undefined);
+  }
+  waitingBotId = null;
+  const path = await pathAfterModel();
+  if (path === "/integration-setup" || !botId) router.dismissTo(path);
+  else {
+    router.dismissTo("/");
+    router.push({ pathname: "/thread", params: { botId, name } });
+  }
 }
 
 /** Where a new account goes once it has a model: the server's integrations first, when due. */

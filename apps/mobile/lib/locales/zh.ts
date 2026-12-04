@@ -905,4 +905,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Enter this code at {host}": "在 {host} 输入此代码",
   "Finish signing in at {host}, then paste the code or the page’s address here.":
     "在 {host} 完成登录，然后把代码或页面地址粘贴到这里。",
+  "Meet {name}.": "这是 {name}。",
+  "{name} is stretching": "{name} 正在伸懒腰",
+  "Couldn't set up {name}.": "无法设置 {name}。",
+  "Bot name": "Bot 名称",
 };

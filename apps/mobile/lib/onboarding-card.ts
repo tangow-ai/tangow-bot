@@ -9,6 +9,11 @@ const FULL_HEIGHT = 0.9;
 const MIN_HEIGHT = 0.72;
 /** Where the trim falls in the square: from MIN_HEIGHT up, the clay stays whole. */
 const SCENE_FOCUS = 0.66;
+/** The first bot's picker stands its cut-outs higher in the square than the plate photos. */
+const PICKER_FOCUS = 0.55;
+
+/** `imageTop` for the picker's focus instead of the plate's. */
+export const pickerImageTop = (imageTop: number) => (imageTop * PICKER_FOCUS) / SCENE_FOCUS;
 
 /**
  * The scene card's size on the onboarding frame. It spans the column (`width`) and takes the

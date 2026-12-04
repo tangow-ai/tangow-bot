@@ -9,7 +9,7 @@ import { useReducedMotion } from "react-native-reanimated";
 export type Scene = PlateStep | "pave";
 
 const pave: ImageSourcePropType = require("@tangow/avatars/onboarding/pave-1600.webp");
-/** The plate frames up to the model step's; the later ones ship with their steps. */
+/** The plate frames up to the first bot's choice; the last one, Dan's closed eyes, ships with his blink. */
 const frames: Partial<Record<number, ImageSourcePropType>> = {
   1: require("@tangow/avatars/onboarding/plateau/p01-1600.webp"),
   2: require("@tangow/avatars/onboarding/plateau/p02-1600.webp"),
@@ -24,6 +24,10 @@ const frames: Partial<Record<number, ImageSourcePropType>> = {
   11: require("@tangow/avatars/onboarding/plateau/p11-1600.webp"),
   12: require("@tangow/avatars/onboarding/plateau/p12-1600.webp"),
   13: require("@tangow/avatars/onboarding/plateau/p13-1600.webp"),
+  14: require("@tangow/avatars/onboarding/plateau/p14-1600.webp"),
+  15: require("@tangow/avatars/onboarding/plateau/p15-1600.webp"),
+  16: require("@tangow/avatars/onboarding/plateau/p16-1600.webp"),
+  17: require("@tangow/avatars/onboarding/plateau/p17-1600.webp"),
 };
 
 /** The step the plate last rested on, kept across screens so the next one plays on from it. */

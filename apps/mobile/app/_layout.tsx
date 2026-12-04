@@ -117,6 +117,10 @@ export default function Layout() {
                 options={{ headerShown: false, animation: "none", gestureEnabled: false }}
               />
               <Stack.Screen
+                name="first-bot"
+                options={{ headerShown: false, animation: "none", gestureEnabled: false }}
+              />
+              <Stack.Screen
                 name="integration-setup"
                 options={{ title: t("Server integrations") }}
               />
