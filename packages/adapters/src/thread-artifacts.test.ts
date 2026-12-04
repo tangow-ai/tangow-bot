@@ -11,6 +11,7 @@ import {
   attachWorkspaceFileToThread,
   currentTurnFilesInstruction,
   materializeCurrentTurnFiles,
+  ZIP_ARCHIVE_INSTRUCTION,
 } from "./thread-artifacts.js";
 
 describe("current-turn thread files", () => {
@@ -118,6 +119,20 @@ describe("current-turn thread files", () => {
       },
     ]);
     expect(currentTurnFilesInstruction(files)).toContain('"attachments/artifact-1.pdf"');
+  });
+
+  it("adds the archive rule once, only when a zip is attached", () => {
+    const pdf = { name: "a.pdf", mimeType: "application/pdf", size: 1, path: "attachments/a.pdf" };
+    const zip = (name: string) => ({
+      name,
+      mimeType: "application/zip",
+      size: 1,
+      path: `attachments/${name}`,
+    });
+    expect(currentTurnFilesInstruction([pdf])).not.toContain(ZIP_ARCHIVE_INSTRUCTION);
+    const withZips = currentTurnFilesInstruction([pdf, zip("a.zip"), zip("b.zip")]);
+    expect(withZips.split(ZIP_ARCHIVE_INSTRUCTION)).toHaveLength(2);
+    expect(withZips.endsWith(`\n${ZIP_ARCHIVE_INSTRUCTION}`)).toBe(true);
   });
 
   it("does not load images as computer files", async () => {

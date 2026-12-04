@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### 2026-12-04
 
+#### Added
+
+- **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside.
+
 #### Fixed
 
 - On iPhone, a new bot's first question, what to start on, now shows in its chat again; picking an answer brings up the apps to connect, as on web and desktop.
