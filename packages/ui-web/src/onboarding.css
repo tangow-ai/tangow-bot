@@ -186,6 +186,11 @@
     text-wrap: initial;
   }
 
+  .rk-onboarding-poster-lines {
+    display: block;
+    white-space: nowrap;
+  }
+
   .rk-onboarding-fields {
     display: flex;
     flex-direction: column;

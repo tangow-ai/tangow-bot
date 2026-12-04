@@ -29,7 +29,7 @@ export function FirstBotStep({
 }: {
   onChoose: (choice: FirstBotChoice) => Promise<void>;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const reducedMotion = usePrefersReducedMotion();
   // The strip starts on the bot the plate's last frame shows, whatever the server first gave the primary bot.
   const [chosen, setChosen] = useState(0);
@@ -207,7 +207,7 @@ export function FirstBotStep({
             <span className="rk-picker-name">
               <Trans>Meet {name}.</Trans>
             </span>
-            <span className="rk-picker-line">{bot.line}</span>
+            <span className="rk-picker-line">{i18n._(bot.line)}</span>
           </span>
         )
       }

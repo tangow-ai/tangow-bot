@@ -13,12 +13,92 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/pages/shell/sidebar-pinned.tsx:89
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:9
+msgid "Black belt in to-do lists."
+msgstr "Cinturón negro en listas de tareas."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:10
+msgid "Ties up loose ends."
+msgstr "No deja cabos sueltos."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:11
+msgid "Never cuts corners."
+msgstr "Nunca toma atajos."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:12
+msgid "Valhalla can wait."
+msgstr "El Valhalla puede esperar."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:13
+msgid "Finds a way around anything."
+msgstr "Siempre encuentra la manera."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:14
+msgid "Patient since 1300 BC."
+msgstr "Paciente desde el 1300 a. C."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:15
+msgid "Never forgets a thing."
+msgstr "Nunca olvida nada."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:16
+msgid "A bit wired. Always on."
+msgstr "Algo acelerado. Siempre encendido."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:17
+msgid "Comes in peace. And in tune."
+msgstr "En son de paz. Y con buen son."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:18
+msgid "Builds big. Rules gently."
+msgstr "Piensa en grande. Reina con calma."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:19
+msgid "Plays nice. Mostly."
+msgstr "Se porta bien. Casi siempre."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:37
+msgid "Wrong email or password."
+msgstr "Correo o contraseña incorrectos."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:38
+msgid "This email already has an account."
+msgstr "Este correo ya tiene una cuenta."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:39
+msgid "Sign-ups are closed on this server."
+msgstr "Los registros están cerrados en este servidor."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:40
+msgid "This email can't sign up on this server."
+msgstr "Este correo no puede registrarse en este servidor."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:41
+msgid "Email isn't set up on this server."
+msgstr "El correo no está configurado en este servidor."
+
+#: src/pages/shell/sidebar-pinned.tsx:74
 msgid " (primary)"
 msgstr ""
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-pinned.tsx:94
+#: src/pages/shell/sidebar-pinned.tsx:78
 #: src/pages/shell/sidebar-roster.tsx:281
 msgid " (unread)"
 msgstr " (sin leer)"
@@ -191,6 +271,11 @@ msgstr ""
 msgid "{hours}h ago"
 msgstr "hace {hours} h"
 
+#: src/pages/Invite.tsx:99
+#: src/pages/Invite.tsx:129
+msgid "{inviterName} sent you a gift."
+msgstr "{inviterName} te ha enviado un regalo."
+
 #: src/pages/ActivityList.tsx:136
 msgid "{minutes}m ago"
 msgstr "hace {minutes} min"
@@ -252,6 +337,10 @@ msgstr "{workingBotName} está trabajando"
 msgid "@{0}"
 msgstr "@{0}"
 
+#: src/pages/onboarding-picker.tsx:196
+msgid "<0>{name}</0> is stretching"
+msgstr "<0>{name}</0> se está desperezando"
+
 #: src/pages/usage-settings.tsx:102
 msgid "30d"
 msgstr ""
@@ -259,6 +348,15 @@ msgstr ""
 #: src/pages/usage-settings.tsx:101
 msgid "7d"
 msgstr ""
+
+#: src/pages/Auth.tsx:214
+msgid "A new key is on its way."
+msgstr "Una llave nueva va en camino."
+
+#: src/pages/Invite.tsx:120
+#: src/pages/Invite.tsx:146
+msgid "A seat in {spaceName}."
+msgstr "Un sitio en {spaceName}."
 
 #: src/pages/shell/bot-picker.tsx:105
 #: src/pages/shell/bot-picker.tsx:106
@@ -270,9 +368,10 @@ msgstr ""
 msgid "About spaces"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:196
+#: src/components/integrations/IntegrationSetup.tsx:193
 #: src/pages/custom-apps/AppEditor.tsx:136
 #: src/pages/custom-apps/CustomApps.tsx:220
+#: src/pages/onboarding-integrations.tsx:188
 msgid "Access token"
 msgstr "Token de acceso"
 
@@ -301,19 +400,19 @@ msgstr "Confirmaciones de acción"
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
 #: src/pages/bot-page/BotPage.tsx:351
-#: src/pages/BotContextMenu.tsx:138
+#: src/pages/BotContextMenu.tsx:139
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:451
+#: src/pages/shell/shell-overlays.tsx:449
 #: src/pages/shell/sidebar-roster.tsx:161
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
 
-#: src/pages/shell/shell-overlays.tsx:312
+#: src/pages/shell/shell-overlays.tsx:310
 msgid "Actions for space"
 msgstr ""
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:116
-#: src/pages/bot-page/RoutineCreateForm.tsx:118
+#: src/pages/bot-page/RoutineCreateForm.tsx:117
+#: src/pages/bot-page/RoutineCreateForm.tsx:119
 #: src/pages/bot-page/RoutineDetail.tsx:127
 #: src/pages/bot-page/RoutinesTab.tsx:107
 #: src/pages/KnowledgeSection.tsx:447
@@ -331,7 +430,7 @@ msgid "Active: {0}"
 msgstr "Activa: {0}"
 
 #: src/pages/bot-page/BotPage.tsx:102
-#: src/pages/bot-page/RoutineDetail.tsx:191
+#: src/pages/bot-page/RoutineDetail.tsx:192
 #: src/pages/shell/sidebar-header.tsx:99
 #: src/pages/shell/sidebar-header.tsx:101
 msgid "Activity"
@@ -365,6 +464,10 @@ msgstr ""
 msgid "Add another"
 msgstr ""
 
+#: src/pages/Onboarding.tsx:401
+msgid "Add API key"
+msgstr "Añadir clave de API"
+
 #: src/pages/ScratchpadSection.tsx:185
 msgid "Add item"
 msgstr "Agregar elemento"
@@ -373,7 +476,7 @@ msgstr "Agregar elemento"
 msgid "Add photo"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:165
+#: src/components/integrations/IntegrationSetup.tsx:162
 msgid "Add server URL"
 msgstr ""
 
@@ -381,7 +484,7 @@ msgstr ""
 msgid "Add to routine"
 msgstr "Agregar a la rutina"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:95
+#: src/pages/bot-page/RoutineTriggers.tsx:98
 msgid "Add trigger"
 msgstr "Agregar disparador"
 
@@ -398,17 +501,16 @@ msgstr "Agregando…"
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:171
 #: src/pages/model-settings/routing-settings.tsx:118
-#: src/pages/Onboarding.tsx:460
 #: src/pages/RoutineSchedule.tsx:47
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
 msgstr "Avanzado"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:83
+#: src/pages/bot-page/RoutineTriggers.tsx:86
 msgid "Advanced..."
 msgstr "Avanzado..."
 
-#: src/pages/MessagingSettingsOverlay.tsx:262
+#: src/pages/MessagingSettingsOverlay.tsx:274
 msgid "Agent connections"
 msgstr "Conexiones de agentes"
 
@@ -460,7 +562,8 @@ msgstr ""
 msgid "Allowed once"
 msgstr "Permitido una vez"
 
-#: src/pages/Auth.tsx:231
+#: src/pages/Auth.tsx:308
+#: src/pages/Invite.tsx:111
 msgid "Already have an account?"
 msgstr "¿Ya tienes una cuenta?"
 
@@ -507,14 +610,13 @@ msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "La API volvió, pero la actualización no terminó. Revisa los logs del host."
 
 #: src/components/AskCard.tsx:123
-#: src/components/integrations/IntegrationSetup.tsx:127
+#: src/components/integrations/IntegrationSetup.tsx:124
 #: src/lib/localized-provider-hint.ts:9
 #: src/pages/model-settings/model-detail.tsx:284
 #: src/pages/model-settings/model-detail.tsx:287
 #: src/pages/model-settings/model-detail.tsx:306
-#: src/pages/Onboarding.tsx:594
-#: src/pages/Onboarding.tsx:597
-#: src/pages/Onboarding.tsx:611
+#: src/pages/onboarding-integrations.tsx:148
+#: src/pages/Onboarding.tsx:324
 #: src/pages/ProvidersSettings.tsx:247
 msgid "API key"
 msgstr "Clave de API"
@@ -536,8 +638,8 @@ msgstr "Apariencia"
 msgid "Approval boundaries"
 msgstr "Límites de aprobación"
 
-#: src/pages/MessagingSettingsOverlay.tsx:224
-#: src/pages/MessagingSettingsOverlay.tsx:297
+#: src/pages/MessagingSettingsOverlay.tsx:235
+#: src/pages/MessagingSettingsOverlay.tsx:309
 #: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "Aprobar"
@@ -556,7 +658,7 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:385
-#: src/pages/BotContextMenu.tsx:208
+#: src/pages/BotContextMenu.tsx:211
 msgid "Archive"
 msgstr "Archivar"
 
@@ -592,10 +694,10 @@ msgstr "Preguntar antes del conector {0}"
 msgid "Ask before email actions"
 msgstr "Preguntar antes de acciones de correo"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:124
-#: src/pages/bot-page/RoutineCreateForm.tsx:126
-#: src/pages/bot-page/RoutineDetail.tsx:165
-#: src/pages/bot-page/RoutineDetail.tsx:169
+#: src/pages/bot-page/RoutineCreateForm.tsx:125
+#: src/pages/bot-page/RoutineCreateForm.tsx:127
+#: src/pages/bot-page/RoutineDetail.tsx:166
+#: src/pages/bot-page/RoutineDetail.tsx:170
 msgid "Ask before every action"
 msgstr "Preguntar antes de cada acción"
 
@@ -611,7 +713,11 @@ msgstr "Preguntar antes de compras"
 msgid "Ask before sending external email"
 msgstr "Preguntar antes de enviar correo externo"
 
-#: src/components/integrations/IntegrationSetup.tsx:157
+#: src/pages/Invite.tsx:88
+msgid "Ask for a new invite."
+msgstr "Pide una nueva invitación."
+
+#: src/components/integrations/IntegrationSetup.tsx:154
 msgid "Ask the server owner to configure this provider."
 msgstr ""
 
@@ -635,7 +741,6 @@ msgid "Attachment"
 msgstr "Archivo adjunto"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:49
-#: src/pages/Onboarding.tsx:543
 msgid "Authorization code or callback URL"
 msgstr "Código de autorización o URL de callback"
 
@@ -675,6 +780,7 @@ msgstr ""
 msgid "Available when {0} is idle"
 msgstr "Disponible cuando {0} esté libre"
 
+#: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
 #: src/pages/shell/thread-header.tsx:70
 msgid "Back"
@@ -684,9 +790,9 @@ msgstr "Atrás"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/Auth.tsx:124
-#: src/pages/Auth.tsx:238
-#: src/pages/Auth.tsx:323
+#: src/pages/Auth.tsx:230
+#: src/pages/Auth.tsx:402
+#: src/pages/Auth.tsx:411
 msgid "Back to sign in"
 msgstr "Volver a iniciar sesión"
 
@@ -720,6 +826,7 @@ msgid "bot"
 msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
+#: src/pages/onboarding-picker.tsx:273
 #: src/pages/shell/message-view.tsx:245
 #: src/pages/shell/message-view.tsx:452
 #: src/pages/shell/thread-row.tsx:317
@@ -732,6 +839,10 @@ msgstr "Bot"
 msgid "Bot"
 msgstr "Bot"
 
+#: src/pages/onboarding-picker.tsx:310
+msgid "Bot name"
+msgstr "Nombre del bot"
+
 #: src/pages/shell/side-panel.tsx:426
 msgid "Bot screen"
 msgstr "Pantalla del bot"
@@ -741,13 +852,13 @@ msgid "Bot screen preview"
 msgstr "Vista previa de la pantalla del bot"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:187
+#: src/pages/shell/shell-overlays.tsx:185
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/shell/thread-header.tsx:168
 msgid "Bot settings"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:152
+#: src/pages/MessagingSettingsOverlay.tsx:162
 msgid "Bot to link"
 msgstr "Bot a vincular"
 
@@ -781,7 +892,7 @@ msgstr ""
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:184
+#: src/App.tsx:181
 msgid "Can't reach the server."
 msgstr "No se puede alcanzar el servidor."
 
@@ -789,12 +900,13 @@ msgstr "No se puede alcanzar el servidor."
 #: src/components/ComputerUpdateProgress.tsx:258
 #: src/components/teach/TeachComputerOverlay.tsx:265
 #: src/lib/approval-labels.ts:14
-#: src/pages/bot-page/page-kit.tsx:148
-#: src/pages/bot-page/RoutineTriggers.tsx:296
+#: src/pages/bot-page/page-kit.tsx:150
+#: src/pages/bot-page/RoutineTriggers.tsx:305
 #: src/pages/custom-apps/AppEditor.tsx:157
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
+#: src/pages/Onboarding.tsx:396
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -855,7 +967,7 @@ msgstr ""
 msgid "Changing…"
 msgstr "Cambiando…"
 
-#: src/pages/MessagingSettingsOverlay.tsx:191
+#: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
 msgstr "Canales"
 
@@ -863,7 +975,7 @@ msgstr "Canales"
 msgid "Chat"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:113
+#: src/pages/MessagingSettingsOverlay.tsx:123
 msgid "Chat apps"
 msgstr "Apps de chat"
 
@@ -889,9 +1001,9 @@ msgstr "Buscar actualizaciones"
 msgid "Check in."
 msgstr "Regístrate."
 
-#: src/pages/Auth.tsx:35
-msgid "Check your email"
-msgstr "Revisa tu correo"
+#: src/pages/Auth.tsx:260
+msgid "Check your email.<0/>The clay will keep."
+msgstr "Revisa tu correo.<0/>La plastilina no se seca."
 
 #: src/components/DesktopUpdates.tsx:154
 #: src/components/SoftwareUpdateSection.tsx:77
@@ -902,19 +1014,15 @@ msgstr "Comprobando…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "El checkout tiene cambios locales. Límpialo antes de actualizar."
 
-#: src/pages/MessagingSettingsOverlay.tsx:159
+#: src/pages/MessagingSettingsOverlay.tsx:169
 msgid "Choose a bot…"
 msgstr "Elige un bot…"
-
-#: src/pages/Auth.tsx:284
-msgid "Choose a new password"
-msgstr "Elige una contraseña nueva"
 
 #: src/pages/ModelSettingsOverlay.tsx:35
 msgid "Choose which connected model Tangow uses."
 msgstr "Elige qué modelo conectado usa Tangow."
 
-#: src/pages/bot-page/page-kit.tsx:150
+#: src/pages/bot-page/page-kit.tsx:152
 #: src/pages/shell/dialogs.tsx:319
 msgid "Clear"
 msgstr "Borrar"
@@ -925,8 +1033,8 @@ msgid "Clear {0}’s conversation?"
 msgstr "¿Borrar la conversación de {0}?"
 
 #: src/pages/bot-page/BotPage.tsx:380
-#: src/pages/BotContextMenu.tsx:202
-#: src/pages/BotContextMenu.tsx:233
+#: src/pages/BotContextMenu.tsx:205
+#: src/pages/BotContextMenu.tsx:236
 msgid "Clear conversation"
 msgstr "Borrar conversación"
 
@@ -945,7 +1053,7 @@ msgstr "Borrando…"
 #: src/pages/CustomizeOverlay.tsx:141
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/KnowledgeSection.tsx:848
-#: src/pages/MessagingSettingsOverlay.tsx:362
+#: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
@@ -975,7 +1083,7 @@ msgstr "Cerrar integraciones"
 msgid "Close memory settings"
 msgstr "Cerrar configuración de memoria"
 
-#: src/pages/MessagingSettingsOverlay.tsx:102
+#: src/pages/MessagingSettingsOverlay.tsx:112
 msgid "Close messaging settings"
 msgstr "Cerrar configuración de mensajería"
 
@@ -1013,6 +1121,10 @@ msgstr "Nube"
 #: src/components/AskCard.tsx:124
 msgid "Code"
 msgstr "Código"
+
+#: src/pages/Onboarding.tsx:436
+msgid "Code or URL"
+msgstr "Código o URL"
 
 #. placeholder {0}: group.title
 #: src/pages/shell/sidebar-roster.tsx:139
@@ -1080,23 +1192,25 @@ msgid "Confirm delete"
 msgstr "Confirmar eliminación"
 
 #: src/pages/AccountProfileSettings.tsx:206
-#: src/pages/Auth.tsx:304
+#: src/pages/Auth.tsx:448
 msgid "Confirm password"
 msgstr "Confirmar contraseña"
 
-#: src/components/integrations/IntegrationSetup.tsx:151
-#: src/components/integrations/IntegrationSetup.tsx:178
-#: src/components/integrations/IntegrationSetup.tsx:210
+#: src/components/integrations/IntegrationSetup.tsx:148
+#: src/components/integrations/IntegrationSetup.tsx:175
+#: src/components/integrations/IntegrationSetup.tsx:207
 #: src/pages/DecisionModelSettingsPanel.tsx:176
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
+#: src/pages/onboarding-integrations.tsx:118
+#: src/pages/onboarding-integrations.tsx:139
 #: src/pages/ProvidersSettings.tsx:269
 msgid "Connect"
 msgstr "Conectar"
 
-#: src/pages/Onboarding.tsx:348
-msgid "Connect a model"
-msgstr "Conectar un modelo"
+#: src/pages/onboarding-integrations.tsx:138
+msgid "Connect {name}"
+msgstr "Conectar {name}"
 
 #: src/pages/VoiceSettingsOverlay.tsx:205
 msgid "Connect a voice provider"
@@ -1114,10 +1228,11 @@ msgstr "Conectar servidor MCP “{name}”"
 msgid "Connect this provider to use it as your personal model."
 msgstr "Conecta este proveedor para usarlo como tu modelo personal."
 
-#: src/components/integrations/IntegrationSetup.tsx:121
+#: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:98
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
+#: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:173
 #: src/pages/ProvidersSettings.tsx:225
 #: src/pages/shell/message-cards.tsx:193
@@ -1145,11 +1260,13 @@ msgstr "Conectado y usando {0}."
 msgid "Connected. Its tools are available from your next message."
 msgstr "Conectado: sus herramientas estarán disponibles desde tu próximo mensaje."
 
-#: src/components/integrations/IntegrationSetup.tsx:151
-#: src/components/integrations/IntegrationSetup.tsx:244
+#: src/components/integrations/IntegrationSetup.tsx:148
+#: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/DecisionModelSettingsPanel.tsx:176
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
+#: src/pages/onboarding-integrations.tsx:106
+#: src/pages/Onboarding.tsx:355
 #: src/pages/ProvidersSettings.tsx:265
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
@@ -1166,23 +1283,20 @@ msgid "Content lives on the shared volume."
 msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:202
-#: src/pages/Onboarding.tsx:481
 msgid "Context limit"
 msgstr "Límite de contexto"
 
-#: src/components/integrations/IntegrationSetup.tsx:244
-#: src/pages/Invite.tsx:108
-#: src/pages/Onboarding.tsx:628
+#: src/components/integrations/IntegrationSetup.tsx:241
+#: src/pages/Invite.tsx:83
+#: src/pages/onboarding-integrations.tsx:113
+#: src/pages/onboarding-picker.tsx:249
+#: src/pages/Onboarding.tsx:389
 msgid "Continue"
 msgstr "Continuar"
 
 #: src/components/ComputerUpdateProgress.tsx:219
 msgid "Continue in Background"
 msgstr ""
-
-#: src/pages/Auth.tsx:214
-msgid "Continue with email"
-msgstr "Continuar con el correo"
 
 #: src/pages/shell/thread-row.tsx:435
 msgid "Conversation cleared"
@@ -1199,7 +1313,7 @@ msgstr ""
 msgid "Copy"
 msgstr "Copiar"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:449
+#: src/pages/bot-page/RoutineTriggers.tsx:458
 msgid "Copy {label}"
 msgstr ""
 
@@ -1252,10 +1366,11 @@ msgstr "No se pudo completar OAuth"
 msgid "Could not complete the update. Try again."
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:53
+#: src/components/integrations/IntegrationSetup.tsx:51
 #: src/pages/custom-apps/AppEditor.tsx:63
 #: src/pages/custom-apps/CustomApps.tsx:54
 #: src/pages/custom-apps/CustomApps.tsx:110
+#: src/pages/onboarding-integrations.tsx:83
 #: src/pages/plugins/use-integrations.ts:200
 msgid "Could not connect"
 msgstr "No se pudo conectar"
@@ -1282,7 +1397,7 @@ msgstr "No se pudo conectar este proveedor de voz"
 msgid "Could not connect to the computer screen"
 msgstr "No se pudo conectar a la pantalla de la computadora"
 
-#: src/pages/Auth.tsx:102
+#: src/pages/Auth.tsx:138
 #: src/pages/shell/use-computer-control.ts:203
 msgid "Could not continue"
 msgstr "No se pudo continuar"
@@ -1358,7 +1473,7 @@ msgid "Could not leave group"
 msgstr "No se pudo salir del grupo"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:180
-#: src/pages/bot-page/page-kit.tsx:80
+#: src/pages/bot-page/page-kit.tsx:82
 #: src/pages/KnowledgeSection.tsx:90
 #: src/pages/KnowledgeSection.tsx:119
 #: src/pages/KnowledgeSection.tsx:301
@@ -1392,7 +1507,7 @@ msgstr ""
 msgid "Could not load decision model settings"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:44
+#: src/components/integrations/IntegrationSetup.tsx:42
 #: src/pages/plugins/use-integrations.ts:74
 msgid "Could not load integrations"
 msgstr "No se pudieron cargar las integraciones"
@@ -1430,10 +1545,10 @@ msgstr "No se pudo cargar el estado de actualización"
 msgid "Could not load voice settings"
 msgstr "No se pudo cargar la configuración de voz"
 
-#: src/pages/Onboarding.tsx:311
-#: src/pages/Onboarding.tsx:328
+#: src/pages/Onboarding.tsx:287
+#: src/pages/Onboarding.tsx:300
 msgid "Could not open your bot"
-msgstr ""
+msgstr "No se pudo abrir tu bot"
 
 #: src/pages/VoiceSettingsOverlay.tsx:125
 msgid "Could not play a test clip"
@@ -1441,13 +1556,11 @@ msgstr "No se pudo reproducir un clip de prueba"
 
 #: src/pages/AccountProfileSettings.tsx:61
 #: src/pages/AccountProfileSettings.tsx:171
-#: src/pages/Auth.tsx:113
-#: src/pages/Auth.tsx:277
 msgid "Could not reach the server"
 msgstr "No se pudo alcanzar el servidor"
 
 #: src/pages/model-settings/use-model-settings.ts:225
-#: src/pages/Onboarding.tsx:236
+#: src/pages/Onboarding.tsx:207
 msgid "Could not reach this model server"
 msgstr "No se pudo alcanzar este servidor de modelos"
 
@@ -1475,7 +1588,7 @@ msgstr ""
 msgid "Could not rename section"
 msgstr ""
 
-#: src/pages/Auth.tsx:272
+#: src/pages/Auth.tsx:379
 msgid "Could not reset password"
 msgstr "No se pudo restablecer la contraseña"
 
@@ -1488,7 +1601,7 @@ msgstr "No se pudo revocar la conexión"
 msgid "Could not run routine"
 msgstr "No se pudo ejecutar la rutina"
 
-#: src/pages/bot-page/page-kit.tsx:51
+#: src/pages/bot-page/page-kit.tsx:53
 #: src/pages/bot-page/RoutineDetail.tsx:87
 #: src/pages/ExternalConversationSettings.tsx:250
 #: src/pages/KnowledgeSection.tsx:207
@@ -1503,7 +1616,7 @@ msgstr "No se pudo guardar Auto Review"
 msgid "Could not save group"
 msgstr "No se pudo guardar el grupo"
 
-#: src/pages/Onboarding.tsx:293
+#: src/pages/Onboarding.tsx:239
 msgid "Could not save model"
 msgstr "No se pudo guardar el modelo"
 
@@ -1527,7 +1640,7 @@ msgstr "No se pudo guardar esa voz"
 msgid "Could not save this choice"
 msgstr "No se pudo guardar esta opción"
 
-#: src/pages/Auth.tsx:87
+#: src/pages/Auth.tsx:104
 msgid "Could not send reset email"
 msgstr "No se pudo enviar el correo de restablecimiento"
 
@@ -1584,7 +1697,7 @@ msgid "Couldn't copy the link"
 msgstr ""
 
 #: src/components/AskCard.tsx:61
-#: src/pages/bot-page/RoutineTriggers.tsx:333
+#: src/pages/bot-page/RoutineTriggers.tsx:342
 msgid "Couldn't create"
 msgstr "No se pudo crear"
 
@@ -1600,9 +1713,14 @@ msgstr ""
 msgid "Couldn't load members"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:53
+#: src/pages/MessagingSettingsOverlay.tsx:60
 msgid "Couldn't load messaging settings"
 msgstr "No se pudo cargar la configuración de mensajería"
+
+#: src/pages/Auth.tsx:130
+#: src/pages/Auth.tsx:382
+msgid "Couldn't reach the server."
+msgstr "No se pudo conectar con el servidor."
 
 #. placeholder {0}: member.name
 #: src/pages/SpaceGeneralSettings.tsx:240
@@ -1622,11 +1740,15 @@ msgstr ""
 msgid "Couldn't save"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:66
+#: src/pages/onboarding-picker.tsx:245
+msgid "Couldn't set up {name}."
+msgstr "No se pudo preparar a {name}."
+
+#: src/pages/MessagingSettingsOverlay.tsx:73
 msgid "Couldn't update messaging settings"
 msgstr "No se pudo actualizar la configuración de mensajería"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:149
+#: src/pages/bot-page/RoutineCreateForm.tsx:150
 #: src/pages/shell/bot-panel.tsx:155
 #: src/pages/shell/dialogs.tsx:202
 #: src/pages/shell/sidebar-header.tsx:116
@@ -1638,7 +1760,8 @@ msgstr "Crear"
 msgid "Create a section and move {0} into it."
 msgstr "Crea una sección y mueve {0} a ella."
 
-#: src/pages/Auth.tsx:218
+#: src/pages/Auth.tsx:305
+#: src/pages/Invite.tsx:108
 msgid "Create account"
 msgstr "Crear cuenta"
 
@@ -1675,10 +1798,6 @@ msgstr "Crear rutina"
 #: src/pages/shell/dialogs.tsx:91
 msgid "Create space"
 msgstr "Crear space"
-
-#: src/pages/Auth.tsx:39
-msgid "Create your Tangow"
-msgstr "Crea tu Tangow"
 
 #: src/components/AskCard.tsx:48
 msgid "Created"
@@ -1746,8 +1865,8 @@ msgstr "Modo de depuración"
 msgid "Decision Model"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:238
-#: src/pages/MessagingSettingsOverlay.tsx:311
+#: src/pages/MessagingSettingsOverlay.tsx:250
+#: src/pages/MessagingSettingsOverlay.tsx:323
 msgid "Decline"
 msgstr "Rechazar"
 
@@ -1756,7 +1875,6 @@ msgstr "Rechazar"
 #: src/pages/model-settings/model-detail.tsx:188
 #: src/pages/model-settings/routing-settings.tsx:106
 #: src/pages/model-settings/routing-settings.tsx:133
-#: src/pages/Onboarding.tsx:475
 msgid "Default"
 msgstr "Predeterminado"
 
@@ -1770,7 +1888,7 @@ msgid "Default scope"
 msgstr "Alcance predeterminado"
 
 #: src/pages/bot-page/BotPage.tsx:393
-#: src/pages/BotContextMenu.tsx:214
+#: src/pages/BotContextMenu.tsx:217
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:409
@@ -1802,11 +1920,11 @@ msgstr "Eliminar grupo"
 msgid "Delete memories too"
 msgstr "Eliminar también las memorias"
 
-#: src/pages/bot-page/RoutineDetail.tsx:225
+#: src/pages/bot-page/RoutineDetail.tsx:226
 msgid "Delete routine"
 msgstr "Eliminar rutina"
 
-#: src/pages/shell/shell-overlays.tsx:326
+#: src/pages/shell/shell-overlays.tsx:324
 msgid "Delete space"
 msgstr ""
 
@@ -1865,9 +1983,10 @@ msgstr ""
 msgid "Dictating"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:32
+#: src/components/integrations/IntegrationSetup.tsx:30
+#: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
-msgstr ""
+msgstr "MCP directo"
 
 #: src/pages/KnowledgeSection.tsx:387
 #: src/pages/KnowledgeSection.tsx:448
@@ -1915,14 +2034,14 @@ msgstr "Descartado: puedes volver a conectar cuando quieras desde la configuraci
 msgid "Do not type passwords into the demo. Use Take control for credentials."
 msgstr "No escribas contraseñas en la demo. Usa Tomar control para las credenciales."
 
-#: src/pages/Auth.tsx:224
+#: src/pages/Auth.tsx:173
 msgid "Don’t have an account?"
 msgstr "¿No tienes una cuenta?"
 
 #: src/components/ComputerUpdateProgress.tsx:206
 #: src/pages/ActivityList.tsx:158
 #: src/pages/bot-page/BotActivity.tsx:346
-#: src/pages/bot-page/RoutineTriggers.tsx:304
+#: src/pages/bot-page/RoutineTriggers.tsx:313
 msgid "Done"
 msgstr "Listo"
 
@@ -1945,9 +2064,10 @@ msgstr "Descargar {name}"
 msgid "Download as markdown"
 msgstr "Descargar como Markdown"
 
-#: src/components/integrations/IntegrationSetup.tsx:222
+#: src/components/integrations/IntegrationSetup.tsx:219
+#: src/pages/onboarding-integrations.tsx:180
 msgid "Download Executor"
-msgstr ""
+msgstr "Descargar Executor"
 
 #: src/components/DesktopUpdates.tsx:152
 msgid "Downloading…"
@@ -1962,7 +2082,7 @@ msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:371
-#: src/pages/BotContextMenu.tsx:189
+#: src/pages/BotContextMenu.tsx:192
 msgid "Duplicate"
 msgstr "Duplicar"
 
@@ -1988,7 +2108,7 @@ msgstr "Editar y reenviar"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:187
+#: src/pages/shell/shell-overlays.tsx:185
 msgid "Edit Profile"
 msgstr "Editar perfil"
 
@@ -2009,7 +2129,9 @@ msgstr "Editando el mensaje de {rewindTime} · se eliminarán los {0} mensajes p
 msgid "Effort"
 msgstr "Esfuerzo"
 
-#: src/pages/Auth.tsx:147
+#: src/pages/Auth.tsx:184
+#: src/pages/Auth.tsx:243
+#: src/pages/Auth.tsx:327
 msgid "Email"
 msgstr "Correo"
 
@@ -2026,23 +2148,20 @@ msgid "Engage when... Ignore..."
 msgstr ""
 
 #: src/pages/model-settings/use-model-settings.ts:276
-#: src/pages/Onboarding.tsx:266
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Introduce un número entero del 1 al {MAX_MODEL_CONTEXT_WINDOW} para el límite de contexto."
 
 #: src/pages/model-settings/use-model-settings.ts:269
-#: src/pages/Onboarding.tsx:259
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Introduce un número entero del 1 al {MAX_MODEL_MAX_TOKENS} para el máximo de tokens de salida."
 
 #: src/pages/model-settings/use-model-settings.ts:260
-#: src/pages/Onboarding.tsx:250
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Introduce un número entero del 1 al 1000 para el límite de imágenes."
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
-#: src/pages/Onboarding.tsx:562
+#: src/pages/Onboarding.tsx:447
 msgid "Enter this code at <0>{0}</0>"
 msgstr "Ingresa este código en <0>{0}</0>"
 
@@ -2055,13 +2174,13 @@ msgstr "Cada"
 msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "cada {intervalAmountSelect} {intervalUnitSelect}"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:78
+#: src/pages/bot-page/RoutineTriggers.tsx:81
 #: src/pages/RoutineSchedule.tsx:37
 #: src/pages/RoutineSchedule.tsx:166
 msgid "Every day"
 msgstr "Todos los días"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:77
+#: src/pages/bot-page/RoutineTriggers.tsx:80
 #: src/pages/RoutineSchedule.tsx:35
 #: src/pages/RoutineSchedule.tsx:152
 msgid "Every hour"
@@ -2071,12 +2190,12 @@ msgstr "Cada hora"
 msgid "Every Monday"
 msgstr "Cada lunes"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:81
+#: src/pages/bot-page/RoutineTriggers.tsx:84
 #: src/pages/RoutineSchedule.tsx:43
 msgid "Every month"
 msgstr "Cada mes"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:80
+#: src/pages/bot-page/RoutineTriggers.tsx:83
 #: src/pages/RoutineSchedule.tsx:41
 msgid "Every week"
 msgstr "Cada semana"
@@ -2109,13 +2228,12 @@ msgid "Export this week's list from the CRM and drop it in the shared folder"
 msgstr "Exporta la lista de esta semana desde el CRM y déjala en la carpeta compartida"
 
 #: src/pages/ExternalConversationSettings.tsx:84
-#: src/pages/MessagingSettingsOverlay.tsx:352
+#: src/pages/MessagingSettingsOverlay.tsx:364
 msgid "External conversation"
 msgstr ""
 
 #: src/pages/bot-page/model-options.ts:14
 #: src/pages/model-settings/model-detail.tsx:184
-#: src/pages/Onboarding.tsx:471
 msgid "Extra high"
 msgstr "Extra alto"
 
@@ -2172,18 +2290,22 @@ msgid "Filter skills"
 msgstr "Filtrar skills"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:392
+#: src/pages/Onboarding.tsx:484
 msgid "Find models"
 msgstr "Buscar modelos"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:392
+#: src/pages/Onboarding.tsx:481
 msgid "Finding…"
 msgstr "Buscando…"
 
 #. placeholder {0}: new URL(oauth.verificationUri).hostname
+#: src/pages/Onboarding.tsx:421
+msgid "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
+msgstr "Termina de iniciar sesión en <0>{0}</0> y pega aquí el código o la dirección de la página."
+
+#. placeholder {0}: new URL(oauth.verificationUri).hostname
 #: src/pages/model-settings/subscription-sign-in.tsx:32
-#: src/pages/Onboarding.tsx:526
 msgid "Finish signing in at <0>{0}</0>. The final page may not load; paste its URL or code here."
 msgstr "Termina de iniciar sesión en <0>{0}</0>. Es posible que la página final no cargue; pega aquí su URL o código."
 
@@ -2200,7 +2322,7 @@ msgstr "Finalizando conexión MCP…"
 msgid "Fixed"
 msgstr ""
 
-#: src/pages/Auth.tsx:194
+#: src/pages/Auth.tsx:169
 msgid "Forgot password?"
 msgstr "¿Olvidaste la contraseña?"
 
@@ -2224,17 +2346,18 @@ msgstr ""
 msgid "General"
 msgstr "General"
 
-#: src/components/integrations/IntegrationSetup.tsx:143
+#: src/components/integrations/IntegrationSetup.tsx:140
+#: src/pages/onboarding-integrations.tsx:160
 msgid "Get credentials"
-msgstr ""
+msgstr "Obtener credenciales"
 
 #: src/components/ComputerUpdateProgress.tsx:54
 msgid "Getting ready"
 msgstr ""
 
 #: src/pages/bot-page/routine-copy.ts:38
-#: src/pages/bot-page/RoutineTriggers.tsx:129
-#: src/pages/bot-page/RoutineTriggers.tsx:209
+#: src/pages/bot-page/RoutineTriggers.tsx:136
+#: src/pages/bot-page/RoutineTriggers.tsx:218
 msgid "Git event"
 msgstr "Evento de Git"
 
@@ -2242,7 +2365,15 @@ msgstr "Evento de Git"
 msgid "Global"
 msgstr "Global"
 
-#: src/pages/MessagingSettingsOverlay.tsx:205
+#: src/pages/Auth.tsx:159
+msgid "Got the key?"
+msgstr "¿Tienes la llave?"
+
+#: src/pages/Auth.tsx:299
+msgid "Grab some clay."
+msgstr "Coge plastilina."
+
+#: src/pages/MessagingSettingsOverlay.tsx:215
 #: src/pages/shell/thread-header.tsx:110
 msgid "Group"
 msgstr "Grupo"
@@ -2260,6 +2391,10 @@ msgstr ""
 msgid "Groups"
 msgstr ""
 
+#: src/pages/onboarding-integrations.tsx:100
+msgid "Hand it some tools."
+msgstr "Dale unas herramientas."
+
 #: src/pages/CallView.tsx:70
 #: src/pages/CallView.tsx:71
 msgid "Hang up first, then enter the code on screen."
@@ -2269,8 +2404,8 @@ msgstr "Cuelga primero y luego ingresa el código en pantalla."
 msgid "Hang up, then enter the code on screen."
 msgstr "Cuelga y luego ingresa el código en pantalla."
 
-#: src/pages/bot-page/RoutineTriggers.tsx:382
-#: src/pages/bot-page/RoutineTriggers.tsx:385
+#: src/pages/bot-page/RoutineTriggers.tsx:391
+#: src/pages/bot-page/RoutineTriggers.tsx:394
 msgid "header"
 msgstr "Encabezado"
 
@@ -2290,17 +2425,16 @@ msgstr "Hola, así sonaré cuando lea las respuestas en voz alta."
 msgid "Hide bots"
 msgstr "Ocultar bots"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:367
+#: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Hide key"
 msgstr ""
 
-#: src/pages/Auth.tsx:184
+#: src/pages/Auth.tsx:147
 msgid "Hide password"
 msgstr "Ocultar contraseña"
 
 #: src/pages/bot-page/model-options.ts:17
 #: src/pages/model-settings/model-detail.tsx:183
-#: src/pages/Onboarding.tsx:470
 msgid "High"
 msgstr "Alto"
 
@@ -2336,6 +2470,10 @@ msgstr "Cómo comprobar"
 #: src/pages/shell/side-panel.tsx:502
 msgid "I’m done"
 msgstr "Listo"
+
+#: src/pages/Auth.tsx:237
+msgid "If {sentTo} has an account, the link is in its inbox."
+msgstr "Si {sentTo} tiene una cuenta, el enlace está en su bandeja de entrada."
 
 #: src/pages/VoiceSettingsOverlay.tsx:123
 msgid "If you heard that, voice is ready."
@@ -2400,7 +2538,7 @@ msgstr "Instrucción"
 msgid "Instructions"
 msgstr "Instrucciones"
 
-#: src/components/integrations/IntegrationSetup.tsx:96
+#: src/components/integrations/IntegrationSetup.tsx:93
 msgid "Integration options"
 msgstr ""
 
@@ -2409,7 +2547,7 @@ msgstr ""
 msgid "Integrations"
 msgstr "Integraciones"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:82
+#: src/pages/bot-page/RoutineTriggers.tsx:85
 #: src/pages/RoutineSchedule.tsx:45
 msgid "Interval"
 msgstr "Intervalo"
@@ -2426,11 +2564,6 @@ msgstr "Unidad del intervalo"
 msgid "Invite"
 msgstr ""
 
-#. placeholder {0}: state.inviterName
-#: src/pages/Invite.tsx:70
-msgid "Invited by {0}"
-msgstr ""
-
 #: src/pages/bot-page/KnowledgeTab.tsx:137
 #: src/pages/MemorySettingsOverlay.tsx:49
 msgid "Isolated"
@@ -2440,14 +2573,9 @@ msgstr "Aislado"
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Su conversación, archivos y rutinas se eliminarán de forma permanente. Los bots que creó permanecerán en tu lista."
 
-#: src/pages/Invite.tsx:78
+#: src/pages/Invite.tsx:140
 msgid "Join"
-msgstr ""
-
-#. placeholder {0}: state.spaceName
-#: src/pages/Invite.tsx:65
-msgid "Join {0}"
-msgstr ""
+msgstr "Unirse"
 
 #: src/pages/shell/jump-to-latest.tsx:20
 msgid "Jump to latest"
@@ -2465,7 +2593,7 @@ msgstr "ahora mismo"
 msgid "Keep memories"
 msgstr "Conservar memorias"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:380
+#: src/pages/bot-page/RoutineTriggers.tsx:389
 msgid "key"
 msgstr "Clave"
 
@@ -2495,7 +2623,7 @@ msgstr ""
 msgid "Lead bot"
 msgstr "Bot principal"
 
-#: src/pages/MessagingSettingsOverlay.tsx:250
+#: src/pages/MessagingSettingsOverlay.tsx:262
 #: src/pages/shell/dialogs.tsx:519
 #: src/pages/shell/sidebar-footer.tsx:137
 msgid "Leave"
@@ -2511,7 +2639,7 @@ msgstr ""
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:220
+#: src/pages/BotContextMenu.tsx:223
 #: src/pages/GroupPanel.tsx:420
 msgid "Leave group"
 msgstr "Salir del grupo"
@@ -2529,7 +2657,7 @@ msgstr ""
 msgid "Light"
 msgstr "Claro"
 
-#: src/pages/MessagingSettingsOverlay.tsx:176
+#: src/pages/MessagingSettingsOverlay.tsx:186
 msgid "Link a chat app"
 msgstr "Vincular una app de chat"
 
@@ -2584,7 +2712,6 @@ msgstr "Cargando proveedores de voz…"
 
 #: src/App.tsx:71
 #: src/pages/IntegrationSetup.tsx:74
-#: src/pages/Onboarding.tsx:342
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
 #: src/pages/shell/transcript.tsx:290
@@ -2599,9 +2726,12 @@ msgstr "Local"
 msgid "Log out"
 msgstr "Cerrar sesión"
 
+#: src/pages/Auth.tsx:214
+msgid "Lost the key?"
+msgstr "¿Perdiste la llave?"
+
 #: src/pages/bot-page/model-options.ts:15
 #: src/pages/model-settings/model-detail.tsx:181
-#: src/pages/Onboarding.tsx:468
 msgid "Low"
 msgstr "Bajo"
 
@@ -2618,29 +2748,26 @@ msgstr "Administrar configuración de mensajería"
 msgid "Manage the Space semantic memory provider."
 msgstr "Administra el proveedor de memoria semántica del Space."
 
-#: src/pages/BotContextMenu.tsx:171
-#: src/pages/BotContextMenu.tsx:228
+#: src/pages/BotContextMenu.tsx:174
+#: src/pages/BotContextMenu.tsx:231
 msgid "Mark as Read"
 msgstr "Marcar como leído"
 
-#: src/pages/BotContextMenu.tsx:171
-#: src/pages/BotContextMenu.tsx:228
+#: src/pages/BotContextMenu.tsx:174
+#: src/pages/BotContextMenu.tsx:231
 msgid "Mark as Unread"
 msgstr "Marcar como no leído"
 
 #: src/pages/bot-page/model-options.ts:19
 #: src/pages/model-settings/model-detail.tsx:185
-#: src/pages/Onboarding.tsx:472
 msgid "Max"
 msgstr "Máx."
 
 #: src/pages/model-settings/model-detail.tsx:216
-#: src/pages/Onboarding.tsx:487
 msgid "Maximum images per request"
 msgstr "Máximo de imágenes por solicitud"
 
 #: src/pages/model-settings/model-detail.tsx:195
-#: src/pages/Onboarding.tsx:478
 msgid "Maximum output tokens"
 msgstr "Máximo de tokens de salida"
 
@@ -2650,9 +2777,12 @@ msgstr ""
 
 #: src/pages/bot-page/model-options.ts:16
 #: src/pages/model-settings/model-detail.tsx:182
-#: src/pages/Onboarding.tsx:469
 msgid "Medium"
 msgstr "Medio"
+
+#: src/pages/onboarding-picker.tsx:208
+msgid "Meet {name}."
+msgstr "Conoce a {name}."
 
 #: src/pages/SpaceGeneralSettings.tsx:214
 msgid "Members"
@@ -2734,7 +2864,7 @@ msgstr "Mensaje enviado a {peer}"
 msgid "Messages"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:99
+#: src/pages/MessagingSettingsOverlay.tsx:109
 #: src/pages/SpaceGeneralSettings.tsx:37
 msgid "Messaging"
 msgstr "Mensajería"
@@ -2745,7 +2875,6 @@ msgstr "Falló el micrófono"
 
 #: src/pages/bot-page/model-options.ts:18
 #: src/pages/model-settings/model-detail.tsx:180
-#: src/pages/Onboarding.tsx:467
 msgid "Minimal"
 msgstr "Mínimo"
 
@@ -2772,9 +2901,9 @@ msgstr "minutos"
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
 #: src/pages/model-settings/model-picker.tsx:198
-#: src/pages/Onboarding.tsx:397
-#: src/pages/Onboarding.tsx:493
-#: src/pages/Onboarding.tsx:505
+#: src/pages/Onboarding.tsx:492
+#: src/pages/Onboarding.tsx:510
+#: src/pages/Onboarding.tsx:539
 #: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "Modelo"
@@ -2784,7 +2913,6 @@ msgid "Model error"
 msgstr "Error del modelo"
 
 #: src/pages/model-settings/model-detail.tsx:146
-#: src/pages/Onboarding.tsx:435
 msgid "Model id"
 msgstr "ID del modelo"
 
@@ -2809,9 +2937,12 @@ msgid "Models"
 msgstr "Modelos"
 
 #: src/pages/model-settings/model-detail.tsx:125
-#: src/pages/Onboarding.tsx:414
 msgid "Models from server"
 msgstr "Modelos del servidor"
+
+#: src/pages/Welcome.tsx:13
+msgid "Mold a bot.<0/>Give it a job."
+msgstr "Modela un bot.<0/>Dale un trabajo."
 
 #: src/pages/RoutineSchedule.tsx:164
 msgid "Monthly"
@@ -2829,8 +2960,8 @@ msgstr "Más acciones de computadora"
 msgid "Move them to your shared memory."
 msgstr "Muévelas a tu memoria compartida."
 
-#: src/pages/BotContextMenu.tsx:153
-#: src/pages/BotContextMenu.tsx:162
+#: src/pages/BotContextMenu.tsx:156
+#: src/pages/BotContextMenu.tsx:165
 msgid "Move to"
 msgstr "Mover a"
 
@@ -2840,7 +2971,7 @@ msgstr ""
 
 #: src/components/AskCard.tsx:351
 #: src/components/teach/SkillDraftCard.tsx:79
-#: src/pages/Auth.tsx:132
+#: src/pages/Auth.tsx:319
 #: src/pages/bot-page/BotHero.tsx:45
 #: src/pages/bot-page/RoutineCreateForm.tsx:74
 #: src/pages/bot-page/RoutineDetail.tsx:111
@@ -2891,7 +3022,7 @@ msgid "New open-work item"
 msgstr "Nuevo elemento de trabajo abierto"
 
 #: src/pages/AccountProfileSettings.tsx:200
-#: src/pages/Auth.tsx:298
+#: src/pages/Auth.tsx:437
 msgid "New password"
 msgstr "Nueva contraseña"
 
@@ -2901,7 +3032,7 @@ msgstr "Nueva contraseña"
 msgid "New routine"
 msgstr "Nueva rutina"
 
-#: src/pages/BotContextMenu.tsx:107
+#: src/pages/BotContextMenu.tsx:108
 #: src/pages/shell/dialogs.tsx:180
 msgid "New section"
 msgstr "Nueva sección"
@@ -2919,6 +3050,10 @@ msgstr "Nuevo space"
 msgid "Next"
 msgstr ""
 
+#: src/pages/onboarding-picker.tsx:303
+msgid "Next bot"
+msgstr "Bot siguiente"
+
 #: src/pages/shell/image-viewer.tsx:206
 msgid "Next image"
 msgstr ""
@@ -2927,7 +3062,7 @@ msgstr ""
 msgid "No activity yet"
 msgstr "Aún no hay actividad"
 
-#: src/pages/MessagingSettingsOverlay.tsx:266
+#: src/pages/MessagingSettingsOverlay.tsx:278
 msgid "No agent connections yet."
 msgstr "Aún no hay conexiones de agentes."
 
@@ -2939,7 +3074,7 @@ msgstr "Ninguna app coincide con tu búsqueda."
 msgid "No bots match"
 msgstr "Ningún bot coincide"
 
-#: src/pages/MessagingSettingsOverlay.tsx:147
+#: src/pages/MessagingSettingsOverlay.tsx:157
 msgid "No chat apps linked yet."
 msgstr "Aún no hay apps de chat vinculadas."
 
@@ -2955,7 +3090,7 @@ msgstr "Sin excepciones. Las acciones se ejecutan automáticamente."
 msgid "No files yet"
 msgstr "Aún no hay archivos"
 
-#: src/pages/MessagingSettingsOverlay.tsx:195
+#: src/pages/MessagingSettingsOverlay.tsx:205
 msgid "No group chats yet."
 msgstr "Aún no hay chats de grupo."
 
@@ -3009,7 +3144,7 @@ msgstr "Ningún skill coincide"
 msgid "No skills yet"
 msgstr "Aún no hay habilidades"
 
-#: src/pages/MessagingSettingsOverlay.tsx:341
+#: src/pages/MessagingSettingsOverlay.tsx:353
 msgid "No team conversations yet."
 msgstr ""
 
@@ -3039,6 +3174,7 @@ msgstr "No está en el catálogo de plugins"
 
 #: src/components/AskCard.tsx:63
 #: src/lib/approval-labels.ts:18
+#: src/pages/onboarding-integrations.tsx:113
 #: src/pages/shell/message-cards.tsx:302
 msgid "Not now"
 msgstr "Ahora no"
@@ -3070,10 +3206,10 @@ msgstr ""
 msgid "Notifies you each run"
 msgstr "Te avisa en cada ejecución"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:133
-#: src/pages/bot-page/RoutineCreateForm.tsx:135
-#: src/pages/bot-page/RoutineDetail.tsx:177
-#: src/pages/bot-page/RoutineDetail.tsx:181
+#: src/pages/bot-page/RoutineCreateForm.tsx:134
+#: src/pages/bot-page/RoutineCreateForm.tsx:136
+#: src/pages/bot-page/RoutineDetail.tsx:178
+#: src/pages/bot-page/RoutineDetail.tsx:182
 msgid "Notify me"
 msgstr "Notificarme"
 
@@ -3095,8 +3231,8 @@ msgid "OAuth connection failed"
 msgstr "Falló la conexión OAuth"
 
 #: src/pages/bot-page/routine-copy.ts:93
-#: src/pages/bot-page/RoutineTriggers.tsx:101
-#: src/pages/bot-page/RoutineTriggers.tsx:205
+#: src/pages/bot-page/RoutineTriggers.tsx:104
+#: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
 msgstr "Con un horario"
 
@@ -3109,7 +3245,7 @@ msgstr "el día 1 a las {0}"
 msgid "One-time"
 msgstr "Una sola vez"
 
-#: src/pages/shell/shell-overlays.tsx:377
+#: src/pages/shell/shell-overlays.tsx:375
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3145,12 +3281,15 @@ msgstr "Abrir en pantalla completa"
 msgid "Open in full window"
 msgstr "Abrir en ventana completa"
 
+#: src/pages/Auth.tsx:286
+msgid "Open the link sent to <0>{checkEmail}</0>."
+msgstr "Abre el enlace enviado a <0>{checkEmail}</0>."
+
 #: src/pages/ScratchpadSection.tsx:106
 msgid "Open work"
 msgstr "Trabajo abierto"
 
 #: src/pages/model-settings/model-detail.tsx:85
-#: src/pages/Onboarding.tsx:380
 msgid "OpenAI-compatible server URL"
 msgstr "URL de servidor compatible con OpenAI"
 
@@ -3158,11 +3297,7 @@ msgstr "URL de servidor compatible con OpenAI"
 msgid "Opened its thread."
 msgstr "Se abrió su hilo."
 
-#: src/pages/Onboarding.tsx:653
-msgid "Opening chat…"
-msgstr "Abriendo el chat…"
-
-#: src/App.tsx:226
+#: src/App.tsx:223
 msgid "Opening your Space…"
 msgstr "Abriendo tu Space…"
 
@@ -3171,7 +3306,6 @@ msgid "OpenRouter API key"
 msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:290
-#: src/pages/Onboarding.tsx:600
 msgid "Optional"
 msgstr "Opcional"
 
@@ -3183,7 +3317,7 @@ msgstr "Controles opcionales que la mayoría nunca necesita"
 msgid "Or connect an API key"
 msgstr "O conecta una clave de API"
 
-#: src/pages/Onboarding.tsx:611
+#: src/pages/Onboarding.tsx:393
 msgid "Or paste an API key"
 msgstr "O pega una clave de API"
 
@@ -3196,8 +3330,7 @@ msgid "Other answer"
 msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:133
-#: src/pages/Onboarding.tsx:160
-#: src/pages/Onboarding.tsx:424
+#: src/pages/Onboarding.tsx:505
 msgid "Other model…"
 msgstr "Otro modelo…"
 
@@ -3221,22 +3354,22 @@ msgstr "Aparcar"
 
 #: src/components/AskCard.tsx:122
 #: src/pages/AccountProfileSettings.tsx:180
-#: src/pages/Auth.tsx:164
-#: src/pages/Auth.tsx:173
+#: src/pages/Auth.tsx:194
+#: src/pages/Auth.tsx:338
 msgid "Password"
 msgstr "Contraseña"
 
-#: src/pages/Auth.tsx:79
+#: src/pages/Auth.tsx:96
 msgid "Password recovery is not configured for this server"
 msgstr "La recuperación de contraseña no está configurada para este servidor"
 
 #: src/pages/AccountProfileSettings.tsx:225
-#: src/pages/Auth.tsx:288
+#: src/pages/Auth.tsx:426
 msgid "Password updated"
 msgstr "Contraseña actualizada"
 
 #: src/pages/AccountProfileSettings.tsx:150
-#: src/pages/Auth.tsx:264
+#: src/pages/Auth.tsx:371
 msgid "Passwords do not match"
 msgstr "Las contraseñas no coinciden"
 
@@ -3272,7 +3405,7 @@ msgstr ""
 msgid "Personal credential"
 msgstr "Credencial personal"
 
-#: src/pages/BotContextMenu.tsx:147
+#: src/pages/BotContextMenu.tsx:149
 msgid "Pin"
 msgstr "Fijar"
 
@@ -3280,7 +3413,11 @@ msgstr "Fijar"
 msgid "Playing…"
 msgstr "Reproduciendo…"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:377
+#: src/pages/Onboarding.tsx:342
+msgid "Plug in a brain."
+msgstr "Conéctale un cerebro."
+
+#: src/pages/bot-page/RoutineTriggers.tsx:386
 msgid "POST to"
 msgstr "POST a"
 
@@ -3288,6 +3425,10 @@ msgstr "POST a"
 #: src/components/ArtifactFileCard.tsx:70
 msgid "Preview {0}"
 msgstr "Vista previa de {0}"
+
+#: src/pages/onboarding-picker.tsx:264
+msgid "Previous bot"
+msgstr "Bot anterior"
 
 #: src/pages/shell/image-viewer.tsx:195
 msgid "Previous image"
@@ -3315,8 +3456,7 @@ msgid "Profile photo"
 msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx:219
-#: src/pages/Onboarding.tsx:352
-#: src/pages/Onboarding.tsx:359
+#: src/pages/Onboarding.tsx:407
 msgid "Provider"
 msgstr "Proveedor"
 
@@ -3353,7 +3493,6 @@ msgstr "Solo lectura"
 
 #: src/pages/model-settings/model-detail.tsx:187
 #: src/pages/model-settings/routing-settings.tsx:132
-#: src/pages/Onboarding.tsx:474
 msgid "Reasoning effort"
 msgstr "Esfuerzo de razonamiento"
 
@@ -3389,7 +3528,7 @@ msgstr ""
 msgid "Reconnect needed"
 msgstr "Es necesario reconectar"
 
-#: src/App.tsx:182
+#: src/App.tsx:179
 #: src/components/ComputerUpdateProgress.tsx:58
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3467,8 +3606,8 @@ msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx:135
 #: src/pages/AccountProfileSettings.tsx:124
-#: src/pages/bot-page/RoutineTriggers.tsx:237
-#: src/pages/bot-page/RoutineTriggers.tsx:291
+#: src/pages/bot-page/RoutineTriggers.tsx:246
+#: src/pages/bot-page/RoutineTriggers.tsx:300
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
 #: src/pages/SpaceGeneralSettings.tsx:244
@@ -3486,11 +3625,11 @@ msgstr "Quitar {0}"
 msgid "Remove {address}"
 msgstr ""
 
-#: src/pages/bot-page/RoutineTriggers.tsx:235
+#: src/pages/bot-page/RoutineTriggers.tsx:244
 msgid "Remove Git event?"
 msgstr "¿Quitar evento de Git?"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:236
+#: src/pages/bot-page/RoutineTriggers.tsx:245
 msgid "Remove message trigger?"
 msgstr "¿Quitar disparador de mensajes?"
 
@@ -3503,7 +3642,7 @@ msgstr "¿Quitar disparador de mensajes?"
 msgid "Remove preview"
 msgstr "Quitar vista previa"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:233
+#: src/pages/bot-page/RoutineTriggers.tsx:242
 msgid "Remove webhook?"
 msgstr "¿Quitar webhook?"
 
@@ -3520,9 +3659,9 @@ msgstr "Eliminado, pero falló la actualización de la lista"
 msgid "Removing…"
 msgstr "Quitando…"
 
-#: src/pages/BotContextMenu.tsx:112
+#: src/pages/BotContextMenu.tsx:113
 #: src/pages/shell/dialogs.tsx:246
-#: src/pages/shell/shell-overlays.tsx:466
+#: src/pages/shell/shell-overlays.tsx:464
 msgid "Rename section"
 msgstr ""
 
@@ -3578,11 +3717,11 @@ msgstr "Restablecer computadora"
 msgid "Reset computer?"
 msgstr "¿Restablecer computadora?"
 
-#: src/pages/Auth.tsx:320
+#: src/pages/Auth.tsx:408
 msgid "Reset password"
 msgstr "Restablecer contraseña"
 
-#: src/pages/Auth.tsx:41
+#: src/pages/Auth.tsx:419
 msgid "Reset your password"
 msgstr "Restablece tu contraseña"
 
@@ -3606,7 +3745,7 @@ msgstr "Restaurar"
 msgid "Restore the last saved workspace. Unsaved work on the computer is lost."
 msgstr "Restaura el último espacio de trabajo guardado. Se pierde el trabajo sin guardar en la computadora."
 
-#: src/pages/bot-page/page-kit.tsx:53
+#: src/pages/bot-page/page-kit.tsx:55
 msgid "Restore unsaved text"
 msgstr "Restaurar el texto sin guardar"
 
@@ -3618,15 +3757,15 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/bot-page/page-kit.tsx:52
-#: src/pages/bot-page/page-kit.tsx:88
+#: src/pages/bot-page/page-kit.tsx:54
+#: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
 msgid "Retry"
 msgstr "Intentarlo de nuevo"
 
-#: src/App.tsx:196
+#: src/App.tsx:193
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -3645,7 +3784,7 @@ msgstr "Volver a Tangow"
 msgid "rev {0}"
 msgstr "rev. {0}"
 
-#: src/pages/MessagingSettingsOverlay.tsx:325
+#: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "Revocar"
@@ -3654,15 +3793,15 @@ msgstr "Revocar"
 msgid "Room guidance"
 msgstr ""
 
-#: src/pages/bot-page/RoutineTriggers.tsx:348
+#: src/pages/bot-page/RoutineTriggers.tsx:357
 msgid "Rotate"
 msgstr ""
 
-#: src/pages/bot-page/RoutineTriggers.tsx:406
+#: src/pages/bot-page/RoutineTriggers.tsx:415
 msgid "Rotate key"
 msgstr "Rotar clave"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:348
+#: src/pages/bot-page/RoutineTriggers.tsx:357
 msgid "Rotate key?"
 msgstr ""
 
@@ -3697,7 +3836,7 @@ msgstr "Enrutamiento"
 msgid "Run"
 msgstr "Ejecución"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:259
+#: src/pages/bot-page/RoutineTriggers.tsx:268
 msgid "Run at"
 msgstr "Ejecutar a las"
 
@@ -3710,11 +3849,11 @@ msgstr "La hora de ejecución debe ser en el futuro."
 msgid "Running"
 msgstr "En ejecución"
 
-#: src/pages/bot-page/RoutineDetail.tsx:199
+#: src/pages/bot-page/RoutineDetail.tsx:200
 msgid "Running…"
 msgstr "Ejecutando…"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:272
+#: src/pages/bot-page/RoutineTriggers.tsx:281
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr ""
 
@@ -3732,7 +3871,7 @@ msgstr "Guardar"
 
 #: src/components/AskCard.tsx:46
 #: src/components/teach/SkillDraftCard.tsx:142
-#: src/pages/bot-page/page-kit.tsx:50
+#: src/pages/bot-page/page-kit.tsx:52
 #: src/pages/ExternalConversationSettings.tsx:257
 msgid "Saved"
 msgstr "Guardado"
@@ -3760,7 +3899,7 @@ msgstr ""
 
 #: src/components/AskCard.tsx:412
 #: src/components/teach/SkillDraftCard.tsx:142
-#: src/pages/bot-page/page-kit.tsx:49
+#: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:497
 #: src/pages/model-settings/model-detail.tsx:330
 #: src/pages/shell/dialogs.tsx:266
@@ -3825,11 +3964,19 @@ msgstr "Selecciona un bot"
 msgid "Send"
 msgstr "Enviar"
 
-#: src/pages/MessagingSettingsOverlay.tsx:181
+#: src/pages/MessagingSettingsOverlay.tsx:191
 msgid "Send <0>{linkCode}</0> to the line from your chat app within 10 minutes. You'll get a confirmation reply once linked."
 msgstr "Envía <0>{linkCode}</0> a la línea desde tu app de chat en un plazo de 10 minutos. Recibirás una confirmación cuando esté vinculado."
 
-#: src/pages/Auth.tsx:216
+#: src/pages/Auth.tsx:399
+msgid "Send a new link"
+msgstr "Enviar un enlace nuevo"
+
+#: src/pages/Auth.tsx:277
+msgid "Send again"
+msgstr "Enviar de nuevo"
+
+#: src/pages/Auth.tsx:226
 msgid "Send reset link"
 msgstr "Enviar enlace de restablecimiento"
 
@@ -3839,10 +3986,11 @@ msgid "Sending…"
 msgstr "Enviando…"
 
 #: src/components/DraftSent.tsx:22
+#: src/pages/Auth.tsx:277
 msgid "Sent"
-msgstr ""
+msgstr "Enviado"
 
-#: src/components/integrations/IntegrationSetup.tsx:94
+#: src/components/integrations/IntegrationSetup.tsx:91
 #: src/pages/AccountSettingsOverlay.tsx:117
 msgid "Server integrations"
 msgstr ""
@@ -3853,14 +4001,15 @@ msgstr ""
 msgid "Server name"
 msgstr "Nombre del servidor"
 
-#: src/components/integrations/IntegrationSetup.tsx:169
-#: src/components/integrations/IntegrationSetup.tsx:186
+#: src/components/integrations/IntegrationSetup.tsx:166
+#: src/components/integrations/IntegrationSetup.tsx:183
 #: src/pages/model-settings/model-detail.tsx:80
-#: src/pages/Onboarding.tsx:375
+#: src/pages/onboarding-integrations.tsx:168
+#: src/pages/Onboarding.tsx:467
 msgid "Server URL"
 msgstr "URL del servidor"
 
-#: src/pages/BotContextMenu.tsx:195
+#: src/pages/BotContextMenu.tsx:198
 msgid "Set as primary bot"
 msgstr ""
 
@@ -3869,7 +4018,7 @@ msgid "Set up"
 msgstr "Configurar"
 
 #: src/pages/bot-page/BotPage.tsx:105
-#: src/pages/MessagingSettingsOverlay.tsx:362
+#: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:143
 #: src/pages/SettingsOverlay.tsx:218
 #: src/pages/SettingsOverlay.tsx:269
@@ -3887,13 +4036,13 @@ msgstr "Configuración: General"
 msgid "Settings: Usage"
 msgstr "Configuración: Uso"
 
-#: src/components/integrations/IntegrationSetup.tsx:214
+#: src/components/integrations/IntegrationSetup.tsx:211
 #: src/pages/model-settings/model-detail.tsx:93
 msgid "Setup help"
 msgstr "Ayuda de configuración"
 
 #: src/pages/bot-page/BotPage.tsx:367
-#: src/pages/BotContextMenu.tsx:183
+#: src/pages/BotContextMenu.tsx:186
 msgid "Share"
 msgstr ""
 
@@ -3929,7 +4078,7 @@ msgstr "Mostrar bots"
 msgid "Show earlier"
 msgstr "Mostrar anteriores"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:367
+#: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Show key"
 msgstr ""
 
@@ -3945,24 +4094,23 @@ msgstr ""
 msgid "Show more"
 msgstr "Mostrar más"
 
-#: src/pages/Auth.tsx:184
+#: src/pages/Auth.tsx:147
 msgid "Show password"
 msgstr "Mostrar contraseña"
 
 #: src/lib/localized-provider-hint.ts:7
-#: src/pages/Auth.tsx:233
-#: src/pages/Auth.tsx:291
+#: src/pages/Auth.tsx:165
+#: src/pages/Auth.tsx:310
+#: src/pages/Auth.tsx:391
+#: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:149
+#: src/pages/Onboarding.tsx:138
+#: src/pages/Welcome.tsx:26
 msgid "Sign in"
 msgstr "Iniciar sesión"
 
-#: src/pages/Auth.tsx:37
-msgid "Sign in to Tangow"
-msgstr "Inicia sesión en Tangow"
-
-#: src/pages/Auth.tsx:226
-#: src/pages/Welcome.tsx:32
+#: src/pages/Auth.tsx:175
+#: src/pages/Welcome.tsx:23
 msgid "Sign up"
 msgstr "Registrarse"
 
@@ -3994,7 +4142,7 @@ msgid "Skills this bot can use"
 msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:198
-#: src/components/integrations/IntegrationSetup.tsx:247
+#: src/components/integrations/IntegrationSetup.tsx:244
 #: src/pages/shell/side-panel.tsx:499
 msgid "Skip"
 msgstr "Omitir"
@@ -4064,7 +4212,6 @@ msgstr "Iniciando"
 
 #: src/components/teach/TeachComputerOverlay.tsx:259
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:585
 msgid "Starting…"
 msgstr "Iniciando…"
 
@@ -4116,18 +4263,16 @@ msgid "Subject"
 msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:62
-#: src/pages/Onboarding.tsx:552
+#: src/pages/Onboarding.tsx:380
 msgid "Submit"
 msgstr "Enviar"
 
 #: src/pages/model-settings/model-detail.tsx:209
-#: src/pages/Onboarding.tsx:484
 msgid "Supports images"
 msgstr "Admite imágenes"
 
 #: src/pages/model-settings/model-detail.tsx:172
 #: src/pages/model-settings/routing-settings.tsx:119
-#: src/pages/Onboarding.tsx:461
 msgid "Supports thinking"
 msgstr "Admite razonamiento"
 
@@ -4168,7 +4313,7 @@ msgstr "Equipo"
 msgid "Team Computer"
 msgstr "Team Computer"
 
-#: src/pages/MessagingSettingsOverlay.tsx:337
+#: src/pages/MessagingSettingsOverlay.tsx:349
 msgid "Team conversations"
 msgstr ""
 
@@ -4184,7 +4329,7 @@ msgstr "Mensaje de Teams"
 msgid "Test"
 msgstr "Probar"
 
-#: src/pages/bot-page/RoutineDetail.tsx:199
+#: src/pages/bot-page/RoutineDetail.tsx:200
 msgid "Test run"
 msgstr "Ejecución de prueba"
 
@@ -4233,22 +4378,18 @@ msgstr "Este chat es de solo lectura"
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "Este archivo no es Markdown UTF-8 válido."
 
-#. placeholder {0}: state.email
-#: src/pages/Invite.tsx:84
-msgid "This invite is for {0}."
-msgstr ""
+#: src/pages/Invite.tsx:148
+msgid "This invite is for {email}."
+msgstr "Esta invitación es para {email}."
 
-#: src/pages/Invite.tsx:101
-msgid "This invite link has expired or was already used."
-msgstr ""
+#: src/pages/Auth.tsx:430
+#: src/pages/Invite.tsx:75
+msgid "This link has expired or was already used."
+msgstr "Este enlace ha caducado o ya se ha usado."
 
 #: src/pages/shell/dialogs.tsx:296
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "Esto elimina de forma permanente todos los mensajes y detiene el trabajo actual. El chat sigue disponible."
-
-#: src/pages/Auth.tsx:256
-msgid "This reset link is invalid or expired"
-msgstr "Este enlace de restablecimiento no es válido o expiró"
 
 #: src/pages/shell/message-cards.tsx:248
 msgid "This server cannot be assigned without a bot."
@@ -4311,7 +4452,8 @@ msgid "Trigger"
 msgstr "Disparador"
 
 #: src/components/DraftCard.tsx:329
-#: src/pages/Onboarding.tsx:648
+#: src/pages/onboarding-picker.tsx:253
+#: src/pages/Onboarding.tsx:581
 msgid "Try again"
 msgstr "Intentarlo de nuevo"
 
@@ -4319,7 +4461,7 @@ msgstr "Intentarlo de nuevo"
 msgid "Type your answer"
 msgstr "Escribe tu respuesta"
 
-#: src/pages/BotContextMenu.tsx:101
+#: src/pages/BotContextMenu.tsx:102
 msgid "Unassigned"
 msgstr "Sin asignar"
 
@@ -4335,11 +4477,11 @@ msgstr ""
 msgid "Uninstall"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:140
+#: src/pages/MessagingSettingsOverlay.tsx:150
 msgid "Unlink"
 msgstr "Desvincular"
 
-#: src/pages/BotContextMenu.tsx:147
+#: src/pages/BotContextMenu.tsx:149
 msgid "Unpin"
 msgstr "Desfijar"
 
@@ -4427,13 +4569,17 @@ msgid "Usage"
 msgstr "Uso"
 
 #: src/pages/model-settings/model-detail.tsx:158
-#: src/pages/Onboarding.tsx:450
+#: src/pages/Onboarding.tsx:527
 msgid "Use a found model"
 msgstr "Usar un modelo encontrado"
 
-#: src/pages/Invite.tsx:92
+#: src/pages/Invite.tsx:140
 msgid "Use another account"
-msgstr ""
+msgstr "Usar otra cuenta"
+
+#: src/pages/Auth.tsx:280
+msgid "Use another email"
+msgstr "Usar otro correo"
 
 #: src/pages/ExternalConversationSettings.tsx:129
 #: src/pages/ExternalConversationSettings.tsx:130
@@ -4474,8 +4620,7 @@ msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:66
 #: src/pages/model-settings/subscription-sign-in.tsx:88
-#: src/pages/Onboarding.tsx:556
-#: src/pages/Onboarding.tsx:578
+#: src/pages/Onboarding.tsx:359
 msgid "Waiting for sign-in…"
 msgstr "Esperando el inicio de sesión…"
 
@@ -4491,11 +4636,11 @@ msgstr ""
 msgid "Waiting…"
 msgstr "Esperando…"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:136
+#: src/pages/bot-page/RoutineTriggers.tsx:143
 msgid "Webhook"
 msgstr "Webhook"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:79
+#: src/pages/bot-page/RoutineTriggers.tsx:82
 #: src/pages/RoutineSchedule.tsx:39
 #: src/pages/RoutineSchedule.tsx:158
 msgid "Weekdays"
@@ -4537,22 +4682,17 @@ msgid "What to return"
 msgstr "Qué devolver"
 
 #: src/pages/bot-page/routine-copy.ts:37
-#: src/pages/bot-page/RoutineTriggers.tsx:210
+#: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
 msgstr "Cuando se dispara un webhook"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:89
+#: src/pages/bot-page/RoutineTriggers.tsx:92
 msgid "When to run"
 msgstr "Cuándo ejecutar"
 
 #: src/components/teach/SkillDraftCard.tsx:81
 msgid "When to use"
 msgstr "Cuándo usar"
-
-#: src/pages/Auth.tsx:212
-#: src/pages/Auth.tsx:320
-msgid "Working…"
-msgstr "Trabajando…"
 
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
@@ -4574,7 +4714,7 @@ msgid "Yesterday"
 msgstr "Ayer"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:154
+#: src/pages/Shell.tsx:157
 #: src/pages/shell/message-view.tsx:452
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4600,15 +4740,3 @@ msgstr "Se te pedirá confirmar las acciones marcadas como peligrosas."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
-
-#: src/pages/Auth.tsx:155
-msgid "Your email address"
-msgstr "Tu dirección de correo"
-
-#: src/pages/Auth.tsx:140
-msgid "Your name"
-msgstr "Tu nombre"
-
-#: src/pages/Welcome.tsx:21
-msgid "Your team of always-on agents<0/>that you can give real work to."
-msgstr "Tu equipo de agentes siempre activos<0/>a los que puedes dar trabajo real."

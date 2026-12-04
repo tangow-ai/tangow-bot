@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({ t: String.raw }),
+  useLingui: () => ({ t: String.raw, i18n: { _: (id: string) => id } }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 
