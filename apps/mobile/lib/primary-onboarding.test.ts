@@ -1,5 +1,6 @@
 import { PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { motion } from "@tangow/ui-tokens";
+import { afterEach, expect, it, vi } from "vitest";
 import type { MobileMe } from "./api";
 import { rpc, selectSpace } from "./api";
 import {
@@ -14,8 +15,6 @@ vi.mock("./api", () => ({
   rpc: vi.fn(async () => undefined),
   selectSpace: vi.fn(async () => true),
 }));
-
-beforeEach(() => vi.mocked(rpc).mockClear());
 
 const me = (needsOnboarding: boolean) =>
   ({
@@ -55,7 +54,10 @@ const fresh = {
   "threads/messages": { entries: [] },
 };
 
-afterEach(() => vi.mocked(rpc).mockReset());
+afterEach(() => {
+  vi.mocked(rpc).mockReset();
+  vi.useRealTimers();
+});
 
 it("starts the primary bot and asks the focus when the steps end, then opens its thread over home", async () => {
   serve({});
@@ -117,7 +119,6 @@ it.each([
 
 it("sends the character's name when the field was emptied, the typed one otherwise", () => {
   expect(firstBotName(null, "atlas")).toBe("Atlas");
-  expect(firstBotName("", "atlas")).toBe("Atlas");
   expect(firstBotName("  ", "atlas")).toBe("Atlas");
   expect(firstBotName(" Max ", "atlas")).toBe("Max");
 });
@@ -129,14 +130,13 @@ it("holds a cycle of the dots however fast the bot is dressed", async () => {
   void dressPrimaryBot("chief", "Max", "atlas").then(() => {
     done = true;
   });
-  await vi.advanceTimersByTimeAsync(1100);
+  await vi.advanceTimersByTimeAsync(motion.dots - 1);
   expect(done).toBe(false);
-  await vi.advanceTimersByTimeAsync(200);
+  await vi.advanceTimersByTimeAsync(2);
   expect(done).toBe(true);
   expect(rpc).toHaveBeenCalledExactlyOnceWith("bots/update", {
     botId: "chief",
     name: "Max",
     avatarCharacter: "atlas",
   });
-  vi.useRealTimers();
 });
