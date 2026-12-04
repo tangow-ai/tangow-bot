@@ -171,7 +171,10 @@ export function OnboardingFrame({
             {action.label}
           </Label>
         </Pressable>
-      ) : null}
+      ) : (
+        // A step without a button keeps its slot, so the card above does not grow.
+        <View style={{ height: sizes.primaryButton }} />
+      )}
       <Line
         style={{
           color: status ? tokens.destructive : tokens.mutedForeground,

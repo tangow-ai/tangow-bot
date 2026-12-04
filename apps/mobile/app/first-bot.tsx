@@ -75,16 +75,12 @@ export default function FirstBot() {
       style={{ height: TITLE_LINES * (titleStyle.lineHeight ?? 0), overflow: "hidden" }}
     >
       {dressing ? (
-        <View style={{ flexDirection: "row" }}>
-          {before ? <Text style={titleStyle}>{before}</Text> : null}
-          <Text numberOfLines={1} style={[titleStyle, { flexShrink: 1 }]}>
-            {name}
-          </Text>
-          <Text style={[titleStyle, { flexShrink: 0 }]}>
-            {after}
-            <Dots />
-          </Text>
-        </View>
+        <Text numberOfLines={TITLE_LINES} style={titleStyle}>
+          {before}
+          {name}
+          {after}
+          <Dots />
+        </Text>
       ) : (
         <>
           <Text numberOfLines={1} style={titleStyle}>
