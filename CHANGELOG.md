@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
 
+#### Fixed
+
+- On iPhone, a new bot's first question, what to start on, now shows in its chat; picking an answer brings up the apps to connect, as on web and desktop.
+
 ### 2026-12-01
 
 #### Added

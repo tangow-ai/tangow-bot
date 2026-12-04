@@ -128,6 +128,7 @@ import { AnimatedMessageBubble, MessageArrival } from "../components/animated-me
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
+import { ChoiceCard } from "../components/choice-card";
 import { ComposerAttachment } from "../components/composer-attachment";
 import { ComposerLinkPreview } from "../components/composer-link-preview";
 import { ComposerAttachBubble, ComposerShell } from "../components/composer-shell";
@@ -279,6 +280,7 @@ type MessageChrome = "row" | "aside";
 
 const CARD_ONLY_BLOCK_KINDS = new Set<string>([
   "ask",
+  "choice",
   "channel_message",
   "computer",
   "meta",
@@ -3597,6 +3599,12 @@ const MessageBubble = memo(function MessageBubble({
     (block): block is Extract<MessageBlock, { kind: "app_connect" }> =>
       block.kind === "app_connect",
   );
+  const choice = message.blocks.find(
+    (block): block is Extract<MessageBlock, { kind: "choice" }> => block.kind === "choice",
+  );
+  if (choice) {
+    return withSkillLines(<ChoiceCard key={message.id} botId={cardBotId} block={choice} />);
+  }
   const questionCard = questionCardOf(message.blocks);
   const secretAsk = message.blocks.find(
     (block): block is Extract<MessageBlock, { kind: "ask" }> =>
