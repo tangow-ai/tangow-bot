@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Fixed
 
 - On iPhone, a new bot's first question, what to start on, now shows in its chat; picking an answer brings up the apps to connect, as on web and desktop.
+- On web and desktop, a chat that is still loading no longer shows "Select a bot" for a moment, for instance right after you choose your first bot.
 
 ### 2026-12-01
 

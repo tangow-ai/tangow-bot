@@ -185,6 +185,7 @@ export function ShellMain({
             active={active}
             activeGroup={activeGroup}
             activeSnapshot={activeSnapshot}
+            botsLoaded={initialBotsLoaded}
             // An archived bot's page is not this conversation's bot page: the gear opens the latter.
             panel={panel === "bot" && pickedBotId ? null : panel}
             setPanel={setPanel}
