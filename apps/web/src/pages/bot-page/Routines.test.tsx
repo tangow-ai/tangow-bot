@@ -2,8 +2,10 @@
 import { ORPCError } from "@orpc/client";
 import type { Bot, BotActivityOutput, Routine } from "@tangow/contracts";
 import { SaveStoreProvider } from "@tangow/ui-web";
-import { act, type ReactNode, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ReactNode } from "react";
+import { act, useState } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { saveStore } from "../../lib/save-store";
 import type { BotCommands } from "../shell/bot-commands";

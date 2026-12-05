@@ -1,5 +1,6 @@
 import type { AdapterContext, MemoryCommitRequest } from "@tangow/adapter-kit";
-import { createDb, type PrismaClient } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { createDb } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MarkdownMemoryStore } from "./index.js";
 

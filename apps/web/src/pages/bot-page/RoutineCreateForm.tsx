@@ -1,11 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@tangow/contracts";
-import { emptyRoutineDraft, type RoutineDraft, validateRoutineDraft } from "@tangow/core";
+import type { RoutineDraft } from "@tangow/core";
+import { emptyRoutineDraft, validateRoutineDraft } from "@tangow/core";
 import { Button, Input, Label, SettingRow, Switch, Textarea } from "@tangow/ui-web";
 import { useId, useState } from "react";
 import { localTimezone } from "../../lib/local-timezone";
 import type { RoutineSeed } from "../shell/layout";
-import { type BotPageContext, type Confirm, SettingsGroup } from "./page-kit";
+import type { BotPageContext, Confirm } from "./page-kit";
+import { SettingsGroup } from "./page-kit";
 import { WhenToRun } from "./RoutineTriggers";
 import { useRoutineCopy } from "./routine-copy";
 

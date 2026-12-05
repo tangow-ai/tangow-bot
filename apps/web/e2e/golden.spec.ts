@@ -10,7 +10,8 @@ import {
   rpc,
   signup,
 } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 function sidebarBotButton(page: Page, name: RegExp | string) {
   return page.locator("[data-sidebar-group] [data-roster-bot-id]").filter({

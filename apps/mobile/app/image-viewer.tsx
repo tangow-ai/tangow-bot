@@ -3,7 +3,8 @@ import { threadTimeMarkerLabel } from "@tangow/core";
 import { motion, radii, sizes, space } from "@tangow/ui-tokens";
 import { Link, Redirect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
   Alert,
@@ -30,17 +31,16 @@ import { openMobileArtifact } from "../lib/artifact-open";
 import { useChatReducedMotion } from "../lib/chat-motion";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
 import { stackFrame } from "../lib/image-stack";
+import type { ImageViewerPayload, Size } from "../lib/image-viewer";
 import {
   CLOSE_DISTANCE,
   CLOSE_VELOCITY,
   clearImageViewerPayload,
   containRect,
   holdThreadForViewer,
-  type ImageViewerPayload,
   imageKey,
   imageLabel,
   imageViewerPayload,
-  type Size,
 } from "../lib/image-viewer";
 import { useMobileTokens } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";

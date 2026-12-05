@@ -11,7 +11,8 @@ import {
   saveRoutineField,
   signup,
 } from "./helpers";
-import { expect, type Locator, test } from "./test";
+import type { Locator } from "./test";
+import { expect, test } from "./test";
 
 test("a new routine starts active and silent, and its switches answer the keyboard", async ({
   page,

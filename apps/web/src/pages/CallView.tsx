@@ -8,8 +8,8 @@ import { desktopBridge } from "../lib/desktop";
 import { dictation } from "../lib/dictation";
 import type { CardAnswerTarget, MessageItem } from "../lib/thread-items";
 import { speaker } from "../lib/tts";
+import type { AskBlock } from "../lib/voice-ask";
 import {
-  type AskBlock,
   callAskActions,
   canAnswerAskByVoice,
   isScreenOnlyApproval,

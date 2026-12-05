@@ -5,7 +5,8 @@ import {
   openNewGroup,
   signup,
 } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 async function createBot(page: Page, name: string) {
   return createNamedBot(page, name);

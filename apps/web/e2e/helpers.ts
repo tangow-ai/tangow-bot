@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
+import { expect } from "@playwright/test";
 import type { SettingsSection } from "../src/pages/settings-sections";
 
 export function isRealSandboxProvider(provider = process.env.SANDBOX_PROVIDER) {

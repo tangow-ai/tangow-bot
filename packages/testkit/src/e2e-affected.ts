@@ -1,5 +1,6 @@
 import path from "node:path";
-import { type ImpactMap, specsForFile } from "./e2e-impact.js";
+import type { ImpactMap } from "./e2e-impact.js";
+import { specsForFile } from "./e2e-impact.js";
 
 /** Specs are named relative to `apps/web/e2e`, as in the impact map. */
 export type Selection =

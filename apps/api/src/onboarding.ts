@@ -2,19 +2,19 @@ import type { ConnectorRegistry } from "@tangow/adapters";
 import type { Actor, MessageBlock, SessionEntryOf } from "@tangow/contracts";
 import { appConnectAnswerId, EntryId } from "@tangow/contracts";
 import { featuredConnectorProvidersMatch } from "@tangow/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   appendCardStateInTransaction,
   blocksOf,
   botConnectors,
   createBotMessageInTransaction,
   IsolationError,
-  type Prisma,
-  type PrismaClient,
-  type ThreadEvents,
   threadEventSeq,
 } from "@tangow/db";
-import { type McpStdioRule, missingDeclaredMcpCards } from "./declared-mcp.js";
-import { resolveThreadTarget, type ThreadTarget } from "./thread-target.js";
+import type { McpStdioRule } from "./declared-mcp.js";
+import { missingDeclaredMcpCards } from "./declared-mcp.js";
+import type { ThreadTarget } from "./thread-target.js";
+import { resolveThreadTarget } from "./thread-target.js";
 
 /**
  * First-run conversational onboarding, seeded deterministically into the bot's

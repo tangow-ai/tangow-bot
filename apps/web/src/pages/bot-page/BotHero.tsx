@@ -12,7 +12,8 @@ import { BotAvatar, SaveMeta, TextSettingField } from "@tangow/ui-web";
 import { Check, Pencil } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { useId, useRef, useState } from "react";
-import { type BotPageContext, useBotField, useSaveLabels } from "./page-kit";
+import type { BotPageContext } from "./page-kit";
+import { useBotField, useSaveLabels } from "./page-kit";
 
 /** Read-only (an archived bot), the name and title still read as text, not as greyed fields. */
 const HERO_INPUT =

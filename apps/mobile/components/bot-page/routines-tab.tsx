@@ -2,13 +2,8 @@ import type { Routine } from "@tangow/contracts";
 import { routineFailing } from "@tangow/core";
 import { Pressable, StyleSheet, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance";
-import {
-  type BotPageContext,
-  readRoutines,
-  updateRoutine,
-  useBotField,
-  useRoutineList,
-} from "../../lib/bot-page";
+import type { BotPageContext } from "../../lib/bot-page";
+import { readRoutines, updateRoutine, useBotField, useRoutineList } from "../../lib/bot-page";
 import { useI18n } from "../../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
 import { cadenceLine, routinesSummary } from "../../lib/routine-copy";

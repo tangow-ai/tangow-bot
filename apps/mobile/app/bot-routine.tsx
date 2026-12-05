@@ -1,19 +1,11 @@
 import type { Routine } from "@tangow/contracts";
-import { draftFromRoutine, type RoutineDraft, triggerSave } from "@tangow/core";
+import type { RoutineDraft } from "@tangow/core";
+import { draftFromRoutine, triggerSave } from "@tangow/core";
 import { radii } from "@tangow/ui-tokens";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  type StyleProp,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextStyle,
-  View,
-} from "react-native";
+import type { StyleProp, TextStyle } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { ActivityTab, useOpenRun } from "../components/bot-page/activity-tab";
 import {
   Group,
@@ -29,10 +21,8 @@ import { useRoutines } from "../components/bot-page/routines-tab";
 import { WhenToRun } from "../components/bot-page/when-to-run";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import type { BotPageContext, FieldSave, RoutinePatch } from "../lib/bot-page";
 import {
-  type BotPageContext,
-  type FieldSave,
-  type RoutinePatch,
   readBotPage,
   readViewer,
   removeRoutine,

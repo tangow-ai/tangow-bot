@@ -8,19 +8,17 @@ import {
   screenLeaseIdForRun,
   toComputerRef,
 } from "@tangow/adapters";
-import type { SessionEntries } from "@tangow/contracts";
-import {
-  type Actor,
-  botDisplayColor,
-  GROUP_MEMBER_MIN,
-  type GroupMember,
-  type MessageBlock,
-  type MessageReaction,
-  REPLY_QUOTE_MAX_LENGTH,
-  type RunStatus,
-  type SessionId,
-  type ThreadSnapshot,
+import type {
+  Actor,
+  GroupMember,
+  MessageBlock,
+  MessageReaction,
+  RunStatus,
+  SessionEntries,
+  SessionId,
+  ThreadSnapshot,
 } from "@tangow/contracts";
+import { botDisplayColor, GROUP_MEMBER_MIN, REPLY_QUOTE_MAX_LENGTH } from "@tangow/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   blocksToAgentHistoryText,
@@ -31,7 +29,7 @@ import {
   runFailureError,
   stripMentionToken,
 } from "@tangow/core";
-import type { DraftLeft } from "@tangow/db";
+import type { DraftLeft, Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   blocksOf,
   browserApprovalCheckpointOf,
@@ -46,14 +44,11 @@ import {
   IsolationError,
   lockGroupForPerson,
   logCancelledRunsInTransaction,
-  type Prisma,
-  type PrismaClient,
   progressSinceLastEntry,
   resumeAskWithComposerTextInTransaction,
   runsOfMessage,
   sessionEntryFromRow,
   sharedBotThread,
-  type ThreadEvents,
   threadEntryByNonce,
   threadEventSeq,
   threadOfSession,

@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { COMPUTER_UPDATE_STAGES, type ComputerUpdate } from "@tangow/contracts";
+import type { ComputerUpdate } from "@tangow/contracts";
+import { COMPUTER_UPDATE_STAGES } from "@tangow/contracts";
 import { computerUpdateNeedsAttention, computerUpdateStages } from "@tangow/core";
 import {
   AlertDialog,

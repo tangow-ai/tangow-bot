@@ -30,7 +30,8 @@ import {
 import * as SecureStore from "expo-secure-store";
 import type { AccessCredentials } from "./access";
 import { currentAccessHeaders, loadAccess, saveAccess } from "./access-store";
-import { defaultApiBase, type EndpointResult, normalizeApiBase } from "./endpoint";
+import type { EndpointResult } from "./endpoint";
+import { defaultApiBase, normalizeApiBase } from "./endpoint";
 import { t } from "./i18n";
 import { resumeLiveNotifications } from "./live-notifications";
 import { serverError } from "./server-error";

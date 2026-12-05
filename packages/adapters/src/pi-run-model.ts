@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
-import {
-  type Api,
-  type AssistantMessageEventStream,
-  clampThinkingLevel,
-  type Model,
-  type Models,
-  type ModelThinkingLevel,
-  type SimpleStreamOptions,
-  type TranscriptContext,
+import type {
+  Api,
+  AssistantMessageEventStream,
+  Model,
+  Models,
+  ModelThinkingLevel,
+  SimpleStreamOptions,
+  TranscriptContext,
 } from "@earendil-works/pi-ai";
+import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { AgentRunRequest } from "@tangow/adapter-kit";
 import { DEFAULT_OPENROUTER_MODEL_ID } from "./deployment-model.js";

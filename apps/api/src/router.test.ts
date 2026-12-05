@@ -11,7 +11,8 @@ import type { PrismaClient } from "@tangow/db";
 import { appendCardStateInTransaction, InvalidAnswerError } from "@tangow/db";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
 import { describe, expect, it, vi } from "vitest";
-import { createRouter, type RouterDeps } from "./router.js";
+import type { RouterDeps } from "./router.js";
+import { createRouter } from "./router.js";
 
 vi.mock("../../../packages/db/src/sessions.js", async () =>
   (await import("@tangow/db/sessions.test-support")).stubbedDbSessions(),

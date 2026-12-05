@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import { AccessibilityInfo, Pressable, Text, View } from "react-native";
 import { OnboardingField, OnboardingFrame, OnboardingLink } from "../components/onboarding-frame";
 import { ServerSheet } from "../components/server-sheet";
-import type { MobileMe } from "../lib/api";
+import type { MobileMe, PasswordResetCapabilities } from "../lib/api";
 import {
   currentApiBase,
   loadSessionToken,
-  type PasswordResetCapabilities,
   passwordResetCapabilities,
   requestPasswordReset,
   rpc,
@@ -16,7 +15,8 @@ import {
   signIn,
   signUp,
 } from "../lib/api";
-import { type AuthMode, initialAuthMode } from "../lib/auth-routing";
+import type { AuthMode } from "../lib/auth-routing";
+import { initialAuthMode } from "../lib/auth-routing";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { leaveOnboarding } from "../lib/primary-onboarding";

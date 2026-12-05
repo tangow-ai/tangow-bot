@@ -2,13 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TangowDesktop, TangowDesktopOAuthCallback } from "./desktop.js";
 import {
   desktopOAuthCode,
   oauthStateOf,
   onDesktopOAuthCallback,
   readPageHeadOnDesktop,
-  type TangowDesktop,
-  type TangowDesktopOAuthCallback,
   windowChromeKind,
 } from "./desktop.js";
 

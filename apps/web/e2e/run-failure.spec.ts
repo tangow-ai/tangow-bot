@@ -1,5 +1,6 @@
 import { captureScreenshot, completeOnboarding, openNewSpace, signup } from "./helpers";
-import { expect, type Locator, type Page, test } from "./test";
+import type { Locator, Page } from "./test";
+import { expect, test } from "./test";
 
 function isPresented(error: Locator) {
   return error.evaluate((element) => {

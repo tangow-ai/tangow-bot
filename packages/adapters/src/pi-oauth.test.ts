@@ -1,9 +1,9 @@
 import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
+import type { PiOAuthBegin } from "./pi-oauth.js";
 import {
   CHATGPT_OAUTH_PROVIDER,
   COPILOT_OAUTH_PROVIDER,
-  type PiOAuthBegin,
   PiOAuthLogins,
   parseModelSecret,
   resolveModelApiKey,

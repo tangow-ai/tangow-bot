@@ -2,7 +2,8 @@
 import type { Bot, Routine } from "@tangow/contracts";
 import type { RoutinePayload } from "@tangow/core";
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -11,7 +12,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("../../lib/rpc", () => ({ rpc: api }));
 
-import { type BotCommands, useBotCommands } from "./bot-commands";
+import type { BotCommands } from "./bot-commands";
+import { useBotCommands } from "./bot-commands";
 
 function bot(id: string, name: string): Bot {
   return { id, name, instructions: "" } as Bot;

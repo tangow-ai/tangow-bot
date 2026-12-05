@@ -4,9 +4,10 @@ import { access, lstat, open, readFile, rename, unlink } from "node:fs/promises"
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
-import { MIGRATION_WAIT_TIMEOUT_S, type ServerUpdateRun } from "@tangow/contracts";
+import type { ServerUpdateRun } from "@tangow/contracts";
+import { MIGRATION_WAIT_TIMEOUT_S } from "@tangow/contracts";
+import type { ComposeUpdateStep } from "@tangow/core";
 import {
-  type ComposeUpdateStep,
   composeMessagesDroppedArgv,
   composeStopMigrateArgv,
   composeUpArgv,
@@ -32,16 +33,18 @@ import {
   upsertEnvAssignments,
   validateUpdateRequest,
 } from "@tangow/core";
-import { type Logger, SERVICE_NAMES } from "@tangow/logging";
+import type { Logger } from "@tangow/logging";
+import { SERVICE_NAMES } from "@tangow/logging";
 import { createRootLogger } from "@tangow/logging/axiom";
 import { requestLogging } from "@tangow/logging/hono";
-import { type Context, Hono } from "hono";
+import type { Context } from "hono";
+import { Hono } from "hono";
+import type { UpdaterConfig } from "./updater-logic.js";
 import {
   readTagState,
   resolveUpdaterConfig,
   truncateOutput,
   UpdateRefused,
-  type UpdaterConfig,
 } from "./updater-logic.js";
 
 const STEP_TIMEOUT_MS: Record<string, number> = {
