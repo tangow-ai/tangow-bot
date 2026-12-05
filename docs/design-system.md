@@ -16,6 +16,22 @@ hand. It composes tokens and primitives from `@tangow/ui-web`.** A hex, a
 screen is a bug: the value belongs in `packages/ui-tokens/src/index.ts`, and the
 arrangement belongs in a primitive.
 
+## Where components come from
+
+- Colours are semantic tokens (background, card, muted, border, primary,
+  destructive, …) with one TypeScript source that generates `tokens.css`. Never
+  hardcode a product hex or use a `[var(--…)]` arbitrary value. Biome flags
+  them as Tailwind arbitrary values in web and desktop screens; a hex in a
+  `style` object still needs a reviewer's eye.
+- Web and Electron use shadcn/ui on Base UI, vendored into `packages/ui-web`.
+  Reuse those components before writing chrome by hand, and reuse
+  `apps/web/src/components/ai/` for AI moments (loading, shimmer, success).
+- Mobile is native-first: Expo Router, Expo UI, and native sheets, menus,
+  alerts and pickers wherever one exists. Custom surfaces (thread, composer,
+  avatars, cards) use plain StyleSheet with the shared tokens through
+  `apps/mobile/lib/appearance`, and system chrome stays PlatformColor via
+  `lib/native`. Mobile may diverge from web when the native pattern is better.
+
 ## Principles
 
 - Two panes, no chrome in between: the sidebar floats over the same ambient
