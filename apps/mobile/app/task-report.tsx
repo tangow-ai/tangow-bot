@@ -32,7 +32,8 @@ export default function TaskReport() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
-      <Stack.Screen options={{ title: "", headerShown: false }} />
+      {/* The native sheet paints its own background; matching it keeps its edge from flashing. */}
+      <Stack.Screen options={{ contentStyle: { backgroundColor: tokens.background } }} />
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
