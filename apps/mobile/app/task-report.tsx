@@ -33,7 +33,7 @@ export default function TaskReport() {
       contentInsetAdjustmentBehavior="automatic"
     >
       {/* The native sheet paints its own background; matching it keeps its edge from flashing. */}
-      <Stack.Screen options={{ contentStyle: { backgroundColor: tokens.sheet } }} />
+      <Stack.Screen options={{ contentStyle: { backgroundColor: tokens.popover } }} />
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
@@ -56,7 +56,7 @@ export default function TaskReport() {
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: tokens.sheet },
+    screen: { flex: 1, backgroundColor: tokens.popover },
     content: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 40, gap: 6 },
     title: { color: tokens.foreground, ...nativeTextStyle("composer", { weight: 600, size: 20 }) },
     meta: {
