@@ -9,6 +9,6 @@ describe("release-watch guidance", () => {
       tool?.inputSchema as { properties?: { prompt?: { description?: string } } } | undefined
     )?.properties?.prompt;
     expect(prompt?.description ?? "").toContain("GITHUB_LIST_RELEASES");
-    expect(prompt?.description ?? "").toMatch(/prefer them to the browser or web search/i);
+    expect(prompt?.description ?? "").toMatch(/Prefer plugin tools over computer browser/i);
   });
 });
