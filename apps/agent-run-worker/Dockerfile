@@ -28,10 +28,19 @@ ARG GIT_SHA
 LABEL org.opencontainers.image.revision=$GIT_SHA
 
 ENV TANGOW_WORKER_HOME=/home/user TANGOW_WORKER_HARNESS=pi-native
+ENV NODE_COMPILE_CACHE=/opt/tangow/compile-cache
 
 COPY --from=bundle /app/apps/agent-run-worker/dist/managed-skills /managed-skills
 RUN chown -R root:root /managed-skills && chmod -R a+rX,a-w /managed-skills
 COPY --from=bundle /app/apps/agent-run-worker/dist/agent-run-worker.mjs /opt/tangow/agent-run-worker.mjs
+
+RUN install -d -o user -g user "$NODE_COMPILE_CACHE"
+USER 1000:1000
+# The capability check exits after Node compiles the installed bundle.
+RUN status=0; TANGOW_WORKER_CAPABILITY= node /opt/tangow/agent-run-worker.mjs || status=$?; \
+    test "$status" -eq 2
+USER root
+RUN chown -R root:root "$NODE_COMPILE_CACHE" && chmod -R a+rX,a-w "$NODE_COMPILE_CACHE"
 
 USER 1000:1000
 WORKDIR /workspace
