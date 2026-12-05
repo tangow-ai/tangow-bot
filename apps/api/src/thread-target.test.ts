@@ -41,6 +41,25 @@ function everyBotUsable() {
 /** The thread row: its main session, its bot and the cursor of its feed. */
 const THREAD = { sessionId: "session-1", botId: "bot-1", nextEventSeq: 2 };
 
+function groupSendRows() {
+  const group = { id: "group-1" };
+  const thread = {
+    ...THREAD,
+    id: "thread-1",
+    groupId: group.id,
+    memberBotId: null,
+    userId: "user-1",
+  };
+  return {
+    $queryRaw: vi.fn(async (_query: TemplateStringsArray, id: string) => {
+      if (id === group.id) return [group];
+      if (id === thread.id) return [thread];
+      return [];
+    }),
+    chatGroupPerson: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+  };
+}
+
 /** The card a waiting run is parked on, as the entry `latestRunAsk` reads. */
 function askEntry(id: string, block: Record<string, unknown>) {
   const approval = typeof block.approvalEffectId === "string";
@@ -1788,7 +1807,7 @@ describe("sendThreadMessage", () => {
         }),
         update: vi.fn().mockResolvedValue({ id: "group-1" }),
       },
-      $queryRaw: vi.fn().mockResolvedValue([{ id: "group-1" }]),
+      ...groupSendRows(),
     };
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([]),
@@ -1876,7 +1895,7 @@ describe("sendThreadMessage", () => {
         }),
         update: vi.fn(),
       },
-      $queryRaw: vi.fn().mockResolvedValue([{ id: "group-1" }]),
+      ...groupSendRows(),
     };
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([]),
@@ -2365,7 +2384,7 @@ describe("sendThreadMessage", () => {
         }),
         update: vi.fn().mockResolvedValue({ id: "group-1" }),
       },
-      $queryRaw: vi.fn().mockResolvedValue([{ id: "group-1" }]),
+      ...groupSendRows(),
     };
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([]),
@@ -2472,7 +2491,7 @@ describe("a group send runs as its sender", () => {
         }),
         update: vi.fn().mockResolvedValue({ id: "group-1" }),
       },
-      $queryRaw: vi.fn().mockResolvedValue([{ id: "group-1" }]),
+      ...groupSendRows(),
     };
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([]),
@@ -2995,8 +3014,8 @@ describe("sendThreadMessage while a proposal card waits", () => {
     tx.run.findMany.mockResolvedValue([
       { id: "run-waiting", taskId: "task-1", botId: "bot-1", status: "waiting_input" },
     ]);
-    tx.$queryRaw.mockResolvedValue([{ id: "group-1" }]);
     const group = Object.assign(tx, {
+      ...groupSendRows(),
       bot: everyBotUsable(),
       chatGroup: {
         findFirst: vi.fn().mockResolvedValue({
@@ -3061,10 +3080,10 @@ describe("sendThreadMessage while a proposal card waits", () => {
 
   it("refuses a group reply whose draft's text names a card of a bot it does not reach", async () => {
     const tx = proposalTx({ effect: mailDraft });
-    tx.$queryRaw.mockResolvedValue([{ id: "group-1" }]);
     tx.run.findMany.mockResolvedValue([]);
     const run = { id: "run-beta", taskId: "task-beta", botId: "bot-2", status: "queued" };
     const group = Object.assign(tx, {
+      ...groupSendRows(),
       bot: everyBotUsable(),
       chatGroup: {
         findFirst: vi.fn().mockResolvedValue({
