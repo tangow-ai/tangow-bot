@@ -631,6 +631,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "No messages yet": "Aucun message pour l'instant",
   "notifications silenced": "notifications coupées",
   unread: "non lu",
+  primary: "principal",
   "Long press to pin, move, or silence notifications":
     "Appui long pour épingler, déplacer ou couper les notifications",
   "Long press to pin or move to a section": "Appui long pour épingler ou déplacer vers une section",

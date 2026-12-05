@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - On web, desktop and iPhone, your bot can reply sooner when you send several photos in one message.
 - Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
 - Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
+- On iPhone, your primary bot now stands apart at the top of your chats, with a bigger avatar marked by a star and a larger name, as on web and desktop.
+
+#### Fixed
+
+- On iPhone in light mode, the badge on a bot whose notifications you silenced now shows its crossed-out bell instead of a plain black dot.
 
 ### 2026-12-04
 
