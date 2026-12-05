@@ -39,6 +39,10 @@ import { openSheet } from "../lib/sheet";
 import type { InboxItem } from "../lib/use-home-inbox";
 import { useHomeInbox } from "../lib/use-home-inbox";
 
+function isSpaceHeading(item: InboxItem | undefined) {
+  return item?.type === "heading" && Boolean(item.space);
+}
+
 async function openMobileSpace(spaceId: string | undefined, open: () => void) {
   if (spaceId && !(await selectSpace(spaceId))) {
     Alert.alert(t("Could not switch spaces"), t("Try again."));
@@ -262,7 +266,7 @@ export default function Home() {
                   : t("Tap + to create a bot")}
           </Text>
         }
-        renderItem={({ item }) =>
+        renderItem={({ item, index }) =>
           item.type === "search" ? (
             <SearchRow
               hit={item.hit}
@@ -320,7 +324,14 @@ export default function Home() {
                 ) : null}
               </View>
             ) : (
-              <Text style={styles.sectionHeading}>{item.title}</Text>
+              <Text
+                style={[
+                  styles.sectionHeading,
+                  isSpaceHeading(listData[index - 1]) && styles.sectionUnderSpace,
+                ]}
+              >
+                {item.title}
+              </Text>
             )
           ) : item.type === "group" ? (
             <GroupRow

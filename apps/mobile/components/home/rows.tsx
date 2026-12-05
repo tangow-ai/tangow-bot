@@ -134,11 +134,7 @@ function ConversationRow({
       accessibilityHint={accessibilityHint}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [
-        styles.row,
-        primary && styles.rowPrimary,
-        pressed && styles.rowPressed,
-      ]}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       {avatar}
       <View style={styles.rowBody}>

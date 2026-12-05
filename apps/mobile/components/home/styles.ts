@@ -92,10 +92,6 @@ export function createHomeStyles() {
       paddingVertical: 12,
       gap: 14,
     },
-    // The primary bot stands apart from the spaces below it, as on the web sidebar.
-    rowPrimary: {
-      marginBottom: 12,
-    },
     rowPressed: {
       opacity: 0.55,
     },
@@ -190,6 +186,10 @@ export function createHomeStyles() {
       paddingHorizontal: 16,
       paddingTop: 20,
       paddingBottom: 6,
+    },
+    // A section right under its space's name, with no chat between them, stays with it.
+    sectionUnderSpace: {
+      paddingTop: 0,
     },
     activitySection: {
       borderBottomWidth: StyleSheet.hairlineWidth,
