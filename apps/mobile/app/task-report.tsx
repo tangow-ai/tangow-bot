@@ -15,17 +15,19 @@ export default function TaskReport() {
     runId = "",
     title = "",
     meta = "",
+    failed = "",
   } = useLocalSearchParams<{
     runId: string;
     title: string;
     meta: string;
+    failed: string;
   }>();
   const styles = useThemedStyles(createStyles);
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
   const { t } = useI18n();
   const recap = useRunRecap(runId, "", true);
-  const { body } = recapView(recap.read, { failed: false, sourceMessageId: null });
+  const { body } = recapView(recap.read, { failed: failed === "1", sourceMessageId: null });
   return (
     <ScrollView
       style={styles.screen}

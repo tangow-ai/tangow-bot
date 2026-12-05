@@ -503,6 +503,7 @@ function RunLine({
                   runId: row.runId,
                   title,
                   meta: [time, word, reason].filter(Boolean).join(" · "),
+                  failed: row.status === "failed" ? "1" : "",
                 },
               })
             : runs.toggle(row.runId)

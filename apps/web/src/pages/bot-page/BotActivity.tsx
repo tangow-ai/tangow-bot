@@ -41,6 +41,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useReducer,
   useRef,
@@ -73,8 +74,6 @@ function useBotActivity(
   readRef.current = read;
   // Each first-page read bumps the token, so an older answer, or an earlier page asked for before it, is dropped.
   const token = useRef(0);
-  // Counts fresh first pages, so the list can drop a stale "Failed to stop" once one arrives.
-  const [firstPages, setFirstPages] = useState(0);
   const loading = useRef(false);
 
   const load = useCallback(async () => {
@@ -84,7 +83,6 @@ function useBotActivity(
       const page = await rpc.bots.activity({ botId, routineId, allRuns: allRuns || undefined });
       if (mine === token.current) {
         dispatch({ type: "first", page });
-        setFirstPages((n) => n + 1);
       }
     } catch {
       if (mine === token.current) dispatch({ type: "first-failed" });
@@ -138,7 +136,7 @@ function useBotActivity(
     return () => clearInterval(timer);
   }, [hasActive, load]);
 
-  return { read, load, showEarlier, retry, firstPages };
+  return { read, load, showEarlier, retry };
 }
 
 /** What a run left in its thread, read when its line opens and again once its status moves. */
@@ -257,7 +255,7 @@ function ActivityList({
 }: BotActivityProps & { allRuns: boolean }) {
   const { openRun } = commands;
   const { t, i18n } = useLingui();
-  const { read, load, showEarlier, retry, firstPages } = useBotActivity(
+  const { read, load, showEarlier, retry } = useBotActivity(
     botId,
     routineId,
     allRuns,
@@ -266,19 +264,11 @@ function ActivityList({
   const openRuns = useOpenRuns();
   const stop = useCallback(
     async (runId: string) => {
-      setStopFailed(false);
-      try {
-        await rpc.runs.stop({ runId });
-      } catch {
-        setStopFailed(true);
-        return;
-      }
+      await rpc.runs.stop({ runId });
       await load();
     },
     [load],
   );
-  const [stopFailed, setStopFailed] = useState(false);
-  useEffect(() => setStopFailed(false), [firstPages]);
   const locale = i18n.locale || "en";
 
   if (read.kind === "loading") {
@@ -304,11 +294,6 @@ function ActivityList({
     <OpenRuns.Provider value={openRuns}>
       <OneRoutine.Provider value={Boolean(routineId)}>
         <div data-testid="bot-activity" className="flex flex-col">
-          {stopFailed ? (
-            <p role="alert" className="pb-2 text-center text-meta text-muted-foreground">
-              {t`Failed to stop`}
-            </p>
-          ) : null}
           {days.map(({ day, at, items }) => (
             <section key={day ?? "now"} className="flex flex-col not-first:pt-3">
               <h3 className="mx-3.5 pb-1.5 text-label text-muted-foreground">
@@ -460,6 +445,8 @@ function HelperLine({
   const { t } = useLingui();
   const run = useRunWords();
   const [stopping, setStopping] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const nameId = useId();
   const state = RUN_STATE[row.status];
   const name = runTitle(row, run.title);
   const time = run.time(row.createdAt);
@@ -468,20 +455,30 @@ function HelperLine({
     <div data-testid="activity-helper" className={STATIC_LINE}>
       <state.Icon className={`size-4.5 shrink-0 ${state.tone}`} aria-hidden />
       <span className="flex min-w-0 flex-1 flex-col py-1.5">
-        <span className="truncate text-row-name font-medium text-foreground" dir="auto">
+        <span id={nameId} className="truncate text-row-name font-medium text-foreground" dir="auto">
           {name}
         </span>
-        <span className="text-meta text-muted-foreground">{since}</span>
+        {failed ? (
+          <span role="alert" className="text-meta text-destructive">
+            {t`Failed to stop`}
+          </span>
+        ) : (
+          <span className="text-meta text-muted-foreground">{since}</span>
+        )}
       </span>
       <Button
         type="button"
         variant="roundIconSecondary"
         size="roundIconSm"
         aria-label={t`Stop`}
+        aria-describedby={nameId}
         disabled={stopping}
         onClick={() => {
           setStopping(true);
-          void onStop(row.runId).finally(() => setStopping(false));
+          setFailed(false);
+          onStop(row.runId)
+            .catch(() => setFailed(true))
+            .finally(() => setStopping(false));
         }}
       >
         <Square aria-hidden fill="currentColor" className="size-2.5" />

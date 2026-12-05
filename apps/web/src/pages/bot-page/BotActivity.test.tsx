@@ -564,14 +564,28 @@ it("never reads again by itself when nothing is active", async () => {
   }
 });
 
-it("keeps the task and lets it be stopped again when stopping fails", async () => {
+it("keeps the task and its failure through refreshes, and lets it be stopped again", async () => {
+  vi.useFakeTimers();
+  try {
+    api.bots.activity.mockResolvedValue(page([task("t-1")]));
+    api.runs.stop.mockRejectedValueOnce(new Error("offline"));
+    await render();
+
+    await act(async () => stopButton()!.click());
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+
+    expect(api.bots.activity).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain("Failed to stop");
+    expect(stopButton()!.disabled).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("names which task each stop button ends", async () => {
   api.bots.activity.mockResolvedValueOnce(page([task("t-1")]));
-  api.runs.stop.mockRejectedValueOnce(new Error("offline"));
   await render();
 
-  await act(async () => stopButton()!.click());
-
-  expect(container.textContent).toContain("Failed to stop");
-  expect(stopButton()!.disabled).toBe(false);
-  expect(api.bots.activity).toHaveBeenCalledTimes(1);
+  const describedBy = stopButton()!.getAttribute("aria-describedby");
+  expect(document.getElementById(describedBy!)?.textContent).toBe("Lisbon flights");
 });

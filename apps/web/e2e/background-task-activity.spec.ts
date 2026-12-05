@@ -91,6 +91,17 @@ test("the Activity tab lists a running background task and stops it", async ({
   await captureBothThemes(page, testInfo, "background-task-activity-phone");
   await page.setViewportSize(desktop);
 
+  // A stop that cannot reach the server says so in the task's own row, which stays stoppable.
+  await page.route(/\/rpc\/runs\/stop/, (route) => route.abort(), { times: 1 });
+  await row.getByRole("button", { name: "Stop" }).click();
+  await expect(row).toContainText("Failed to stop");
+  await expect(row.getByRole("button", { name: "Stop" })).toBeEnabled();
+  await page.mouse.move(0, 0);
+  await captureBothThemes(page, testInfo, "background-task-stop-failed");
+  await page.setViewportSize(phone);
+  await captureBothThemes(page, testInfo, "background-task-stop-failed-phone");
+  await page.setViewportSize(desktop);
+
   const stopCall = page.waitForResponse(
     (response) => response.url().includes("/rpc/runs/stop") && response.ok(),
   );
