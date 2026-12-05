@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Changed
+
+- Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
+
 ### 2026-12-04
 
 #### Added
