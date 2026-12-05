@@ -297,6 +297,17 @@ describe("runs.recap", () => {
     });
   });
 
+  it("returns a background task's report with no entry to open, its session is not the thread", async () => {
+    const { body } = await setup({
+      run: { id: "run-1", trigger: "helper" },
+      entries: ranDigest,
+    }).recap("run-1");
+    expect(body.json).toEqual({
+      text: "**2 invoices** are late\n\nSent the reminders.",
+      messageId: null,
+    });
+  });
+
   it("opens a routine run at its line in the thread, its report when it wrote no message", async () => {
     const routineRun = (...middle: SessionEntry[]) => [
       runEntry(0, "routine.started", {

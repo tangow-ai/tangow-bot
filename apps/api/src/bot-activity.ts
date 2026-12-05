@@ -152,13 +152,17 @@ export async function readCappedRun(sessionLog: RunLog, runId: string): Promise<
     : { entries };
 }
 
-async function ownRunId(prisma: PrismaClient, actor: Actor, runId: string): Promise<string> {
+async function ownRun(prisma: PrismaClient, actor: Actor, runId: string) {
   const run = await prisma.run.findFirst({
     where: { id: runId, ...visibleRuns(actor) },
-    select: { id: true },
+    select: { id: true, trigger: true },
   });
   if (!run) throw new IsolationError();
-  return run.id;
+  return run;
+}
+
+async function ownRunId(prisma: PrismaClient, actor: Actor, runId: string): Promise<string> {
+  return (await ownRun(prisma, actor, runId)).id;
 }
 
 export async function readRunEntries(
@@ -174,14 +178,15 @@ export async function readRunRecap(
   actor: Actor,
   runId: string,
 ): Promise<RunRecap> {
-  const items = projectThreadItems(
-    await deps.sessionLog.readRun(await ownRunId(deps.prisma, actor, runId)),
-  );
+  const run = await ownRun(deps.prisma, actor, runId);
+  const items = projectThreadItems(await deps.sessionLog.readRun(run.id));
   const recap = runRecap(
     items.flatMap((item) =>
       item.kind === "message" && item.role === "bot" ? [{ id: item.id, blocks: item.blocks }] : [],
     ),
   );
+  // A background task's report lives in its own session: no message of the thread to open.
+  if (run.trigger === "helper") return { text: recap.text, messageId: null };
   const routine = items.find((item) => item.kind === "routine");
   if (!routine) return recap;
   return {

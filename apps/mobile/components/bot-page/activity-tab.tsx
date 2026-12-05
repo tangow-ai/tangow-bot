@@ -4,6 +4,7 @@ import type { ActivityItem, RecapBody, RecapRead } from "@tangow/core";
 import {
   dayMarkers,
   foldActivity,
+  isActive,
   recapView,
   reduceActivity,
   runTitle,
@@ -22,7 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
@@ -42,9 +43,14 @@ import { NativeSymbol } from "../native-symbol";
 import { ShimmerText } from "../shimmer-text";
 import { Group, LoadFailed, LoadingRows, QuietLine } from "./kit";
 
+/** How often the first page is read again while a run is still active. */
+const ACTIVITY_REFRESH_MS = 10_000;
+
 /**
  * A bot's activity, or one routine's runs, newest first, a page at a time. Reads again when a run
- * ends (`epoch`) and whenever the page comes back into view. With `allRuns`, every run of the bot.
+ * ends (`epoch`), whenever the page comes back into view and every `ACTIVITY_REFRESH_MS` while a
+ * shown run is active and the screen is focused in the foreground. With `allRuns`, every run of
+ * the bot.
  */
 function useBotActivity(
   botId: string,
@@ -57,9 +63,11 @@ function useBotActivity(
   readRef.current = read;
   // Each first-page read bumps the token, so an older answer, or an earlier page asked for before it, is dropped.
   const token = useRef(0);
+  const loading = useRef(false);
 
   const load = useCallback(async () => {
     const mine = ++token.current;
+    loading.current = true;
     try {
       const page = await rpc<BotActivityOutput>("bots/activity", {
         botId,
@@ -69,6 +77,8 @@ function useBotActivity(
       if (mine === token.current) dispatch({ type: "first", page });
     } catch {
       if (mine === token.current) dispatch({ type: "first-failed" });
+    } finally {
+      if (mine === token.current) loading.current = false;
     }
   }, [botId, routineId, allRuns]);
 
@@ -100,6 +110,34 @@ function useBotActivity(
     useCallback(() => {
       void load();
     }, [load, epoch]),
+  );
+
+  const hasActive =
+    read.kind === "ready" &&
+    read.entries.some((entry) => entry.kind === "routine_run" && isActive(entry.run.status));
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasActive) return;
+      let timer: ReturnType<typeof setInterval> | undefined;
+      const tick = () => {
+        if (!loading.current) void load();
+      };
+      const start = () => {
+        timer ??= setInterval(tick, ACTIVITY_REFRESH_MS);
+      };
+      const stop = () => {
+        clearInterval(timer);
+        timer = undefined;
+      };
+      if (AppState.currentState === "active") start();
+      const sub = AppState.addEventListener("change", (state) =>
+        state === "active" ? start() : stop(),
+      );
+      return () => {
+        sub.remove();
+        stop();
+      };
+    }, [hasActive, load]),
   );
 
   return { read, showEarlier, retry, reload: load };
@@ -333,7 +371,9 @@ function ActivityLine({
   const { t } = useI18n();
   switch (item.kind) {
     case "run":
-      if (isBackgroundTask(item.row)) return <TaskLine row={item.row} />;
+      if (canStopTask(item.row)) return <TaskLine row={item.row} />;
+      // A task's report lives in its own session, not the thread: its recap has no chat to open.
+      if (isBackgroundTask(item.row)) return <RunLine row={item.row} onOpenRun={undefined} />;
       return <RunLine row={item.row} oneRoutine={oneRoutine} onOpenRun={onOpenRun} />;
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} onOpenRun={onOpenRun} />;
@@ -369,8 +409,8 @@ function ActivityLine({
 }
 
 /**
- * A background task the bot started: its name, when it began, and for a running one a round
- * stop button beside the line (not inside it). Nothing opens: it has no recap and no chat.
+ * A background task still running: its name, when it began, and a round stop button beside the
+ * line (not inside it). Nothing opens yet; once it ends it is an ordinary run line.
  */
 function TaskLine({ row }: { row: RunActivityRow }) {
   const styles = useThemedStyles(createActivityStyles);
@@ -380,18 +420,9 @@ function TaskLine({ row }: { row: RunActivityRow }) {
   const [stopping, setStopping] = useState(false);
   const [failed, setFailed] = useState(false);
   const state = RUN_STATE[row.status];
-  const word = stateWord(state.word);
   const title = runTitle(row, { routine: t("Routine"), message: t("Message") });
-  const running = canStopTask(row);
   const since = t("Since {time}", { time: formatTime(row.createdAt) });
-  const reason = row.status === "failed" ? failureReason(row.failureKind) : null;
-  const detail = failed ? t("Failed to stop work") : running ? since : reason;
-  const tone =
-    state.tone === "success"
-      ? tokens.success
-      : state.tone === "destructive"
-        ? tokens.destructive
-        : tokens.mutedForeground;
+  const detail = failed ? t("Failed to stop work") : since;
   const stop = async () => {
     setStopping(true);
     setFailed(false);
@@ -406,58 +437,39 @@ function TaskLine({ row }: { row: RunActivityRow }) {
   };
   return (
     <View style={styles.line}>
-      <View
-        accessible
-        accessibilityLabel={[title, detail ?? word].join(", ")}
-        style={styles.taskMain}
-      >
+      <View accessible accessibilityLabel={[title, detail].join(", ")} style={styles.taskMain}>
         <NativeSymbol
           ios={state.symbol.ios}
           android={state.symbol.android}
           size={19}
-          color={tone}
+          color={tokens.mutedForeground}
         />
         <View style={styles.text}>
           <Text style={styles.name} numberOfLines={1}>
             {title}
           </Text>
-          {detail ? (
-            <Text
-              style={failed || reason ? [styles.detail, styles.failed] : styles.detail}
-              numberOfLines={1}
-            >
-              {detail}
-            </Text>
-          ) : null}
+          <Text style={failed ? [styles.detail, styles.failed] : styles.detail} numberOfLines={1}>
+            {detail}
+          </Text>
         </View>
-        {running ? null : <Text style={styles.time}>{formatTime(row.createdAt)}</Text>}
-        {running ? null : (
-          <Text style={[styles.word, state.word === "failed" && styles.failed]}>{word}</Text>
-        )}
       </View>
-      {running ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("Stop")}
-          accessibilityState={{ disabled: stopping }}
-          disabled={stopping}
-          onPress={() => void stop()}
-          style={({ pressed }) => [
-            styles.stop,
-            pressed && styles.pressed,
-            stopping && styles.dimmed,
-          ]}
-        >
-          <View style={styles.stopDisc}>
-            <NativeSymbol
-              ios="stop.fill"
-              android="stop"
-              size={12}
-              color={tokens.secondaryForeground}
-            />
-          </View>
-        </Pressable>
-      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Stop")}
+        accessibilityState={{ disabled: stopping }}
+        disabled={stopping}
+        onPress={() => void stop()}
+        style={({ pressed }) => [styles.stop, pressed && styles.pressed, stopping && styles.dimmed]}
+      >
+        <View style={styles.stopDisc}>
+          <NativeSymbol
+            ios="stop.fill"
+            android="stop"
+            size={12}
+            color={tokens.secondaryForeground}
+          />
+        </View>
+      </Pressable>
     </View>
   );
 }

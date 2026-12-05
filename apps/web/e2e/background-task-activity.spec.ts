@@ -73,6 +73,10 @@ test("the Activity tab lists a running background task and stops it", async ({
   await stopCall;
 
   await expect(botPage.getByRole("heading", { name: "In progress" })).toHaveCount(0);
-  await expect(row).toContainText("Cancelled");
-  await expect(row.getByRole("button")).toHaveCount(0);
+  // Ended, the task is an ordinary line that opens its report.
+  await expect(row).toHaveCount(0);
+  const ended = botPage.getByTestId("activity-run");
+  await expect(ended).toContainText("Lisbon hotels");
+  await expect(ended).toContainText("Cancelled");
+  await expect(ended).toHaveAttribute("aria-expanded", "false");
 });

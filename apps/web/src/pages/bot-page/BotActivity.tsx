@@ -41,9 +41,15 @@ import type { BotCommands } from "../shell/bot-commands";
 import { CouldNotLoad, LoadingRows } from "./page-kit";
 import { useRoutineCopy } from "./routine-copy";
 
+const ACTIVE: ReadonlySet<RunStatus> = new Set(ACTIVE_RUN_STATUSES);
+
+/** How often the first page is read again while a run is still active. */
+const ACTIVITY_REFRESH_MS = 10_000;
+
 /**
  * A bot's activity, or one routine's runs, newest first, a page at a time. Reads again when a run
- * ends (`epoch`) and when the window comes back into focus. With `allRuns`, every run of the bot.
+ * ends (`epoch`), when the window comes back into focus and every `ACTIVITY_REFRESH_MS` while a
+ * shown run is active and the page is visible. With `allRuns`, every run of the bot.
  */
 function useBotActivity(
   botId: string,
@@ -58,9 +64,11 @@ function useBotActivity(
   const token = useRef(0);
   // Counts fresh first pages, so the list can drop a stale "Failed to stop" once one arrives.
   const [firstPages, setFirstPages] = useState(0);
+  const loading = useRef(false);
 
   const load = useCallback(async () => {
     const mine = ++token.current;
+    loading.current = true;
     try {
       const page = await rpc.bots.activity({ botId, routineId, allRuns: allRuns || undefined });
       if (mine === token.current) {
@@ -69,6 +77,8 @@ function useBotActivity(
       }
     } catch {
       if (mine === token.current) dispatch({ type: "first-failed" });
+    } finally {
+      if (mine === token.current) loading.current = false;
     }
   }, [botId, routineId, allRuns]);
 
@@ -105,6 +115,17 @@ function useBotActivity(
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [load]);
+
+  const hasActive =
+    read.kind === "ready" &&
+    read.entries.some((entry) => entry.kind === "routine_run" && ACTIVE.has(entry.run.status));
+  useEffect(() => {
+    if (!hasActive) return;
+    const timer = setInterval(() => {
+      if (!document.hidden && !loading.current) void load();
+    }, ACTIVITY_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [hasActive, load]);
 
   return { read, load, showEarlier, retry, firstPages };
 }
@@ -333,10 +354,12 @@ function ActivityLine({
   const { t } = useLingui();
   switch (item.kind) {
     case "run":
-      return item.row.trigger === "helper" ? (
+      if (item.row.trigger !== "helper") return <RunLine row={item.row} openRun={openRun} />;
+      // A task's report lives in its own session, not the thread: its recap has no chat to open.
+      return ACTIVE.has(item.row.status) ? (
         <HelperLine row={item.row} onStop={onStop} />
       ) : (
-        <RunLine row={item.row} openRun={openRun} />
+        <RunLine row={item.row} openRun={undefined} />
       );
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} openRun={openRun} />;
@@ -411,11 +434,9 @@ function Disclosure({ open }: { open: boolean }) {
   );
 }
 
-const ACTIVE: ReadonlySet<RunStatus> = new Set(ACTIVE_RUN_STATUSES);
-
 /**
- * A background task: no recap and no chat to open, so the row does nothing itself. While it
- * runs, a sibling stop button ends this task only.
+ * A background task still running: nothing to open yet, so the row does nothing itself; a
+ * sibling stop button ends this task only. Once it ends it is an ordinary run line.
  */
 function HelperLine({
   row,
@@ -428,51 +449,31 @@ function HelperLine({
   const run = useRunWords();
   const [stopping, setStopping] = useState(false);
   const state = RUN_STATE[row.status];
-  const active = ACTIVE.has(row.status);
   const name = runTitle(row, run.title);
   const time = run.time(row.createdAt);
   const since = t`Since ${time}`;
-  const reason = row.status === "failed" ? run.reason(row.failureKind) : null;
   return (
     <div data-testid="activity-helper" className={STATIC_LINE}>
-      <state.Icon
-        className={`size-4.5 shrink-0 ${state.tone} ${state.filled ? FILLED : ""}`}
-        {...(state.filled ? { fill: "currentColor" } : {})}
-        aria-hidden
-      />
+      <state.Icon className={`size-4.5 shrink-0 ${state.tone}`} aria-hidden />
       <span className="flex min-w-0 flex-1 flex-col py-1.5">
         <span className="truncate text-row-name font-medium text-foreground" dir="auto">
           {name}
-          {reason ? <span className="font-normal text-muted-foreground"> · {reason}</span> : null}
         </span>
-        {active ? <span className="text-meta text-muted-foreground">{since}</span> : null}
+        <span className="text-meta text-muted-foreground">{since}</span>
       </span>
-      {active ? (
-        <Button
-          type="button"
-          variant="roundIconSecondary"
-          size="roundIconSm"
-          aria-label={t`Stop`}
-          disabled={stopping}
-          onClick={() => {
-            setStopping(true);
-            void onStop(row.runId).finally(() => setStopping(false));
-          }}
-        >
-          <Square aria-hidden fill="currentColor" className="size-2.5" />
-        </Button>
-      ) : (
-        <>
-          <span className="shrink-0 text-time tabular-nums text-muted-foreground">{time}</span>
-          <span
-            className={`shrink-0 text-label font-medium ${
-              state.word === "failed" ? "text-destructive" : "text-muted-foreground"
-            }`}
-          >
-            {run.words[state.word]}
-          </span>
-        </>
-      )}
+      <Button
+        type="button"
+        variant="roundIconSecondary"
+        size="roundIconSm"
+        aria-label={t`Stop`}
+        disabled={stopping}
+        onClick={() => {
+          setStopping(true);
+          void onStop(row.runId).finally(() => setStopping(false));
+        }}
+      >
+        <Square aria-hidden fill="currentColor" className="size-2.5" />
+      </Button>
     </div>
   );
 }
