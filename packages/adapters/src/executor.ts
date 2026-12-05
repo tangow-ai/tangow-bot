@@ -193,6 +193,7 @@ import {
   blocksOf,
   botConnectors,
   browserApprovalCheckpointOf,
+  cancelHelperRuns,
   cancelRunsInTransaction,
   createBotMessageInTransaction,
   createSpaceForMember,
@@ -8573,24 +8574,18 @@ async function stopHelpers(
   scope: HelperScope,
   helperId: string,
 ) {
-  const stopped = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${scope.threadId} FOR UPDATE`;
-    const helpers = await tx.run.findMany({
+  const stopped = await cancelHelperRuns(
+    deps.prisma,
+    {
+      threadId: scope.threadId,
       where: {
-        threadId: scope.threadId,
         botId: scope.botId,
         userId: scope.userId,
-        trigger: "helper",
-        status: { in: [...ACTIVE_RUN_STATUSES] },
         ...(helperId === "all" ? {} : { id: helperId }),
       },
-      select: { id: true, taskId: true },
-    });
-    await cancelRunsInTransaction(tx, helpers, new Date());
-    return helpers.map((helper) => helper.id);
-  });
-  // A helper's guest stops at its next lease renewal; a queued one never starts.
-  await Promise.all(stopped.map((id) => deps.jobs.cancel(runJobKey(id)).catch(() => undefined)));
+    },
+    deps.jobs,
+  );
   if (stopped.length > 0) return { stopped };
   return {
     error:
