@@ -16,6 +16,7 @@ import { WORKER_LIMITS } from "./runtime-worker/limits.js";
 
 /** Where the worker template puts the guest bundle. */
 export const E2B_WORKER_GUEST_ENTRY = "/opt/tangow/agent-run-worker.mjs";
+export const E2B_WORKER_COMPILE_CACHE = "/opt/tangow/compile-cache";
 
 /**
  * `ensure` stops creating this long before the shared ensure deadline, so a create the server
@@ -349,7 +350,10 @@ export class E2BWorkerProvider implements WorkerProvider, GuestConnector {
       target.providerRef,
       `node ${this.config.guestEntry ?? E2B_WORKER_GUEST_ENTRY}`,
       {
-        envs: { TANGOW_WORKER_CAPABILITY: capability },
+        envs: {
+          TANGOW_WORKER_CAPABILITY: capability,
+          NODE_COMPILE_CACHE: E2B_WORKER_COMPILE_CACHE,
+        },
         onStdout: (data) => stdout.push(data),
         onStderr: (data) => {
           stderr = (stderr + data).slice(-LOG_TEXT_CHARS);

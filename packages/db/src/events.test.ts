@@ -483,11 +483,20 @@ describe("finalizeComputerControlRelease", () => {
 });
 
 describe("pauseRunForInput", () => {
+  const thread = {
+    id: "thread-1",
+    sessionId: "session-1",
+    botId: "bot-1",
+    memberBotId: null,
+    groupId: null,
+    userId: "user-1",
+  };
+
   it("stores the paused run, prompt, and status event in one transaction", async () => {
     const fanout = new TestFanout();
     const publish = vi.spyOn(fanout, "publish");
     const tx = {
-      $queryRaw: vi.fn().mockResolvedValue([{ id: "thread-1" }]),
+      $queryRaw: vi.fn().mockResolvedValue([thread]),
       run: {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         findUnique: vi.fn().mockResolvedValue({
@@ -499,14 +508,7 @@ describe("pauseRunForInput", () => {
       attempt: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       thread: {
         update: vi.fn().mockResolvedValue({ sessionId: "session-1", botId: "bot-1" }),
-        findUniqueOrThrow: vi.fn().mockResolvedValue({
-          id: "thread-1",
-          sessionId: "session-1",
-          botId: "bot-1",
-          groupId: null,
-          userId: "user-1",
-          nextEventSeq: 9,
-        }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ nextEventSeq: 9 }),
       },
       event: {
         create: vi.fn(async ({ data }: { data: { seq: number; type: string } }) => ({
@@ -557,7 +559,7 @@ describe("pauseRunForInput", () => {
   it("stores offered choice actions on the run checkpoint for resume", async () => {
     const fanout = new TestFanout();
     const tx = {
-      $queryRaw: vi.fn().mockResolvedValue([{ id: "thread-1" }]),
+      $queryRaw: vi.fn().mockResolvedValue([thread]),
       run: {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         findUnique: vi.fn().mockResolvedValue({
@@ -569,14 +571,7 @@ describe("pauseRunForInput", () => {
       attempt: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       thread: {
         update: vi.fn().mockResolvedValue({ sessionId: "session-1", botId: "bot-1" }),
-        findUniqueOrThrow: vi.fn().mockResolvedValue({
-          id: "thread-1",
-          sessionId: "session-1",
-          botId: "bot-1",
-          groupId: null,
-          userId: "user-1",
-          nextEventSeq: 9,
-        }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ nextEventSeq: 9 }),
       },
       event: {
         create: vi.fn(async ({ data }: { data: { seq: number; type: string } }) => ({
