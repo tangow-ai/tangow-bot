@@ -1,5 +1,6 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
 import { recapView } from "@tangow/core";
+import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
@@ -32,8 +33,7 @@ export default function TaskReport() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
-      {/* The native sheet paints its own background; matching it keeps its edge from flashing. */}
-      <Stack.Screen options={{ contentStyle: { backgroundColor: tokens.popover } }} />
+      <Stack.Screen options={{ contentStyle: styles.screen }} />
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
@@ -56,7 +56,8 @@ export default function TaskReport() {
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: tokens.popover },
+    // On Liquid Glass iOS draws the whole sheet, edge included; a fill of ours inside it shows a seam.
+    screen: { flex: 1, backgroundColor: isLiquidGlassAvailable() ? "transparent" : tokens.popover },
     content: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 40, gap: 6 },
     title: { color: tokens.foreground, ...nativeTextStyle("composer", { weight: 600, size: 20 }) },
     meta: {
