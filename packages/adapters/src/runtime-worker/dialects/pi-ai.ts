@@ -281,7 +281,7 @@ export type RelayRequest = (
  * Guest half: the relay as a Pi provider's stream. Every call of a native Pi session, compaction
  * included, goes to the controller through `request`, which adds the agent.
  */
-export function piAiProviderStream(request: RelayRequest) {
+export function piAiProviderStream(request: RelayRequest, maxImagesPerPrompt?: number) {
   return (
     model: Model<Api>,
     context: TranscriptContext,
@@ -309,7 +309,11 @@ export function piAiProviderStream(request: RelayRequest) {
         dialect: "pi-ai",
         call: {
           context: {
-            messages: context.messages as unknown as PiAiModelCall["context"]["messages"],
+            messages: prunePiAiImages(
+              context.messages,
+              maxImagesPerPrompt,
+              "forward",
+            ) as unknown as PiAiModelCall["context"]["messages"],
           },
           options: options?.sessionId ? { sessionId: options.sessionId } : {},
         },
