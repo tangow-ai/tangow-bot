@@ -56,12 +56,17 @@ function useBotActivity(
   readRef.current = read;
   // Each first-page read bumps the token, so an older answer, or an earlier page asked for before it, is dropped.
   const token = useRef(0);
+  // Counts fresh first pages, so the list can drop a stale "Failed to stop" once one arrives.
+  const [firstPages, setFirstPages] = useState(0);
 
   const load = useCallback(async () => {
     const mine = ++token.current;
     try {
       const page = await rpc.bots.activity({ botId, routineId, allRuns: allRuns || undefined });
-      if (mine === token.current) dispatch({ type: "first", page });
+      if (mine === token.current) {
+        dispatch({ type: "first", page });
+        setFirstPages((n) => n + 1);
+      }
     } catch {
       if (mine === token.current) dispatch({ type: "first-failed" });
     }
@@ -101,7 +106,7 @@ function useBotActivity(
     return () => window.removeEventListener("focus", refresh);
   }, [load]);
 
-  return { read, load, showEarlier, retry };
+  return { read, load, showEarlier, retry, firstPages };
 }
 
 /** What a run left in its thread, read when its line opens and again once its status moves. */
@@ -217,7 +222,7 @@ function ActivityList({
 }: BotActivityProps & { allRuns: boolean }) {
   const { openRun } = commands;
   const { t, i18n } = useLingui();
-  const { read, load, showEarlier, retry } = useBotActivity(
+  const { read, load, showEarlier, retry, firstPages } = useBotActivity(
     botId,
     routineId,
     allRuns,
@@ -233,11 +238,12 @@ function ActivityList({
         setStopFailed(true);
         return;
       }
-      void load();
+      await load();
     },
     [load],
   );
   const [stopFailed, setStopFailed] = useState(false);
+  useEffect(() => setStopFailed(false), [firstPages]);
   const locale = i18n.locale || "en";
 
   if (read.kind === "loading") {

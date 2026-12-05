@@ -282,7 +282,7 @@ function ActivityList({
                       yesterday: t("Yesterday"),
                       withTime: false,
                     })
-                  : t("Running")
+                  : t("In progress")
               }
             >
               {items.map((item) => (
@@ -384,7 +384,8 @@ function TaskLine({ row }: { row: RunActivityRow }) {
   const title = runTitle(row, { routine: t("Routine"), message: t("Message") });
   const running = canStopTask(row);
   const since = t("Since {time}", { time: formatTime(row.createdAt) });
-  const detail = failed ? t("Failed to stop work") : running ? since : null;
+  const reason = row.status === "failed" ? failureReason(row.failureKind) : null;
+  const detail = failed ? t("Failed to stop work") : running ? since : reason;
   const tone =
     state.tone === "success"
       ? tokens.success
@@ -421,13 +422,18 @@ function TaskLine({ row }: { row: RunActivityRow }) {
             {title}
           </Text>
           {detail ? (
-            <Text style={failed ? [styles.detail, styles.failed] : styles.detail} numberOfLines={1}>
+            <Text
+              style={failed || reason ? [styles.detail, styles.failed] : styles.detail}
+              numberOfLines={1}
+            >
               {detail}
             </Text>
           ) : null}
         </View>
         {running ? null : <Text style={styles.time}>{formatTime(row.createdAt)}</Text>}
-        {running ? null : <Text style={styles.word}>{word}</Text>}
+        {running ? null : (
+          <Text style={[styles.word, state.word === "failed" && styles.failed]}>{word}</Text>
+        )}
       </View>
       {running ? (
         <Pressable
@@ -442,7 +448,14 @@ function TaskLine({ row }: { row: RunActivityRow }) {
             stopping && styles.dimmed,
           ]}
         >
-          <NativeSymbol ios="stop.fill" android="stop" size={14} color={tokens.foreground} />
+          <View style={styles.stopDisc}>
+            <NativeSymbol
+              ios="stop.fill"
+              android="stop"
+              size={12}
+              color={tokens.secondaryForeground}
+            />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -780,6 +793,14 @@ function createActivityStyles() {
       marginVertical: -8,
       marginEnd: -6,
       borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    stopDisc: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: tokens.secondary,
       alignItems: "center",
       justifyContent: "center",
     },

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { UNNAMED_HELPER } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
@@ -193,7 +194,10 @@ describePostgres("background tasks (PostgreSQL)", () => {
           kind: "e2b",
         },
       });
-      const task = await makeRun("helper", "running");
+      const primary = await makeRun("user", "running");
+      // A background task is a child of the run that started it.
+      const task = await makeRun("helper", "running", { parentRunId: primary.id });
+      // Guards the filter for a state that does not occur today: helpers get no delegation tools.
       const taskChild = await makeRun("subagent", "running", { parentRunId: task.id });
       await prisma.computerExecutionLease.create({
         data: {
@@ -203,7 +207,6 @@ describePostgres("background tasks (PostgreSQL)", () => {
           expiresAt: new Date(Date.now() + 60_000),
         },
       });
-      const primary = await makeRun("user", "running");
       const primaryChild = await makeRun("subagent", "running", { parentRunId: primary.id });
       const entry = await prisma.sessionEntry.create({
         data: {
@@ -275,6 +278,15 @@ describePostgres("background tasks (PostgreSQL)", () => {
       expect(name).not.toMatch(/[\n‮]/);
       expect(name?.length).toBeLessThanOrEqual(60);
       expect(name).toContain("Second line");
+
+      // The placeholder helperCallOf stores for an unnamed call is not a name.
+      const unnamed = await makeRun("helper", "running", { helperName: UNNAMED_HELPER });
+      const again = await listBotActivity(prisma, actorOf(ana), bot, { botId });
+      expect(
+        again.items.flatMap((item) =>
+          item.kind === "routine_run" && item.run.runId === unnamed.id ? [item.run.helperName] : [],
+        )[0],
+      ).toBeNull();
     });
   });
 });

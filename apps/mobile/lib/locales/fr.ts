@@ -409,6 +409,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Skill {name}": "Compétence {name}",
   Dictate: "Dicter",
   Send: "Envoyer",
+  "In progress": "En cours",
   "Since {time}": "Depuis {time}",
   Stop: "Arrêter",
   "Cancel dictation": "Annuler la dictée",

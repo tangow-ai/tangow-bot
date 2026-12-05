@@ -1,4 +1,5 @@
 import type { JobPublisher } from "@tangow/adapter-kit";
+import { UNNAMED_HELPER } from "@tangow/adapters";
 import type { Actor, Routine, RunActivityRow, SessionEntry } from "@tangow/contracts";
 import {
   ACTIVE_RUN_STATUSES,
@@ -79,7 +80,10 @@ export function mapRun(row: RunRow): RunActivityRow {
       prompt: row.task.prompt,
       source: row.sourceMessage && sessionEntryFromRow(row.sourceMessage),
     }),
-    helperName: sanitizePreviewTitle(row.task.helperName ?? "", HELPER_NAME_MAX_LENGTH) || null,
+    helperName:
+      row.task.helperName === UNNAMED_HELPER
+        ? null
+        : sanitizePreviewTitle(row.task.helperName ?? "", HELPER_NAME_MAX_LENGTH) || null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: (isTerminal(status) && row.completedAt
       ? row.completedAt

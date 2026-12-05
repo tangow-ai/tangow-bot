@@ -32,15 +32,18 @@ export const isHelperTool = (name: string) =>
 export const isBackgroundHelperTool = (name: string) =>
   isHelperTool(name) && !["ask_user", "request_takeover", "request_secret"].includes(name);
 
+/** Name given to a delegated call that arrives without one. */
+export const UNNAMED_HELPER = "helper";
+
 export function helperCallOf(args: Record<string, unknown>) {
   const category = ModelCategorySchema.safeParse(args.category);
   return {
     category: category.success ? category.data : ("everyday" as const),
     fallback: category.success ? undefined : ("legacy_call" as const),
     name:
-      String(args.name ?? "helper")
+      String(args.name ?? UNNAMED_HELPER)
         .trim()
-        .slice(0, 80) || "helper",
+        .slice(0, 80) || UNNAMED_HELPER,
     task: String(args.task ?? "").trim() || "Complete the delegated task.",
     instructions: args.instructions ? String(args.instructions).trim() : "",
     helper: String(args.helper ?? "").trim(),
