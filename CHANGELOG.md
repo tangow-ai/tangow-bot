@@ -23,6 +23,7 @@ How to write an entry:
 - Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
 - Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
 - On iPhone, your primary bot now stands apart at the top of your chats, with a bigger avatar marked by a star and a larger name, as on web and desktop.
+- A recurring routine now remembers between runs what it already told you and last saw, so a watch stops re-sending the same alert every time it runs.
 
 #### Fixed
 

@@ -16,6 +16,7 @@ import {
   PROPOSAL_EFFECT_KINDS,
   parseRunAt,
   proposalShown,
+  ROUTINE_STATE_MAX_LENGTH,
   routineCardSchedule,
   routineCardTextError,
   routineScheduleLabel,
@@ -350,6 +351,22 @@ export async function createScheduleFromTool(
   }
 
   return routineResult(row);
+}
+
+/** Replace a recurring routine's notes for its next run; an empty text clears them. */
+export async function saveRoutineState(
+  deps: Pick<ScheduleToolDeps, "prisma">,
+  routineId: string,
+  state: string,
+) {
+  const text = state.trim();
+  if (text.length > ROUTINE_STATE_MAX_LENGTH) {
+    return {
+      error: `The state is ${text.length} characters, over ${ROUTINE_STATE_MAX_LENGTH}: keep only what the next run needs.`,
+    };
+  }
+  await deps.prisma.routine.update({ where: { id: routineId }, data: { state: text || null } });
+  return { ok: true as const };
 }
 
 type StoredRoutine = {
