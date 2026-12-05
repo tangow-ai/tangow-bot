@@ -685,19 +685,26 @@ that merely narrate internal operations.`,
   {
     name: "schedule_create",
     description:
-      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute). One-shot: runAt, delayMinutes, or delaySeconds. Pass routineId to change one of your routines instead.',
+      'Create a reminder or recurring job for this bot, such as "remind me in 10 minutes" or "every morning, sum up my GitHub notifications". Each run starts fresh: it sees only the saved prompt, not this conversation or earlier runs. One-shot: runAt, delayMinutes, or delaySeconds. Repeats: cron or every/unit (min 1 minute). Pass routineId to change one of your routines instead.',
     inputSchema: {
       type: "object",
       properties: {
         name: {
           type: "string",
           description:
-            "Short name in plain words, in the user's language, shown above the routine's messages.",
+            'Short title naming the subject, in the user\'s language, shown above the routine\'s messages (e.g. "GitHub digest", "Call Alex").',
         },
         prompt: {
           type: "string",
-          description:
-            "Concrete steps for when the schedule fires: name the connected plugin tools to call (e.g. GITHUB_LIST_RELEASES for owner/repo), what to extract, and how to report. Prefer plugin tools over computer browser or web search for app data. Write it in the language the user uses.",
+          description: [
+            "The only instruction the future run gets, in the user's language. Write it for a reader who never saw this conversation.",
+            '- Reminder: one sentence giving the message to deliver, e.g. "Say: time to call Alex about the quote."',
+            '- Job: resolve every reference now ("that repo" becomes owner/repo; give names, links, filters, thresholds). Name the connected tools to call (e.g. GITHUB_LIST_RELEASES); prefer them to the browser or web search for app data. Facts you copy now go stale: say where to check them again.',
+            "- Say what to report and in what shape, what to do when nothing qualifies (usually end with no reply), and what to say when a check fails.",
+            "- To report only what is new, have the run read and update a state file in your workspace: it cannot see earlier runs otherwise.",
+            "- Never add a step that sends, posts, buys or deletes unless the user asked for it.",
+            "- Leave the timing out: the schedule fields hold it. Several steps: one numbered line each.",
+          ].join("\n"),
         },
         cron: { type: "string", description: "5-field cron for repeating schedules." },
         every: { type: "number", description: "Repeat interval amount for repeating schedules." },
