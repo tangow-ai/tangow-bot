@@ -6,7 +6,10 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ bots: { activity: vi.fn() }, runs: { recap: vi.fn() } }));
+const api = vi.hoisted(() => ({
+  bots: { activity: vi.fn() },
+  runs: { recap: vi.fn(), stop: vi.fn() },
+}));
 vi.mock("../../lib/rpc", () => ({ rpc: api }));
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values);
@@ -361,4 +364,75 @@ it("in debug mode, lists every run by the message that started it and opens its 
     expect.objectContaining({ runId: "run-1", title: "Compare flights to Copenhagen" }),
   );
   expect(api.runs.recap).not.toHaveBeenCalled();
+});
+
+const task = (id: string, extra: Partial<RunActivityRow> = {}) =>
+  run(id, 5, {
+    trigger: "helper",
+    routineId: null,
+    routineName: null,
+    helperName: "Lisbon flights",
+    status: "running",
+    completedAt: null,
+    ...extra,
+  });
+const stopButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
+const heading = () => container.querySelector("h3")?.textContent;
+
+it("titles the active section In progress, only while something is running", async () => {
+  api.bots.activity
+    .mockResolvedValueOnce(page([task("t-1"), run("run-1", 60)]))
+    .mockResolvedValueOnce(page([run("run-1", 60)]));
+  await render(0);
+  expect(heading()).toBe("In progress");
+
+  await render(1);
+
+  expect(container.textContent).not.toContain("In progress");
+});
+
+it("shows a background task with when it began and no row action, only a Stop that ends it", async () => {
+  api.bots.activity
+    .mockResolvedValueOnce(page([task("t-1")]))
+    .mockResolvedValueOnce(page([task("t-1", { status: "cancelled" })]));
+  let finish = () => {};
+  api.runs.stop.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve({ ok: true, stopped: true });
+    }),
+  );
+  await render();
+  const row = container.querySelector('[data-testid="activity-helper"]')!;
+  expect(row.textContent).toContain("Lisbon flights");
+  expect(row.textContent).toMatch(/Since \d/);
+  expect([...row.querySelectorAll("button")]).toEqual([stopButton()]);
+  expect(row.querySelector("[aria-expanded]")).toBeNull();
+
+  await act(async () => stopButton()!.click());
+
+  expect(api.runs.stop).toHaveBeenCalledWith({ runId: "t-1" });
+  expect(stopButton()!.disabled).toBe(true);
+  expect(api.bots.activity).toHaveBeenCalledTimes(1);
+  expect(api.runs.recap).not.toHaveBeenCalled();
+  expect(openRun).not.toHaveBeenCalled();
+
+  await act(async () => finish());
+
+  expect(api.bots.activity).toHaveBeenCalledTimes(2);
+  expect(stopButton()).toBeNull();
+  expect(container.querySelector('[data-testid="activity-helper"]')?.textContent).toContain(
+    "Cancelled",
+  );
+});
+
+it("keeps the task and lets it be stopped again when stopping fails", async () => {
+  api.bots.activity.mockResolvedValueOnce(page([task("t-1")]));
+  api.runs.stop.mockRejectedValueOnce(new Error("offline"));
+  await render();
+
+  await act(async () => stopButton()!.click());
+
+  expect(container.textContent).toContain("Failed to stop");
+  expect(stopButton()!.disabled).toBe(false);
+  expect(api.bots.activity).toHaveBeenCalledTimes(1);
 });

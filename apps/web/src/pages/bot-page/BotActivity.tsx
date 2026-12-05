@@ -4,6 +4,7 @@ import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/web";
 import type { RunActivityRow, RunStatus } from "@tangow/contracts";
 import type { ActivityItem, RecapBody, RecapRead } from "@tangow/core";
 import {
+  ACTIVE_RUN_STATUSES,
   dayMarkers,
   foldActivity,
   recapView,
@@ -20,6 +21,7 @@ import {
   CircleX,
   Clock,
   Sparkles,
+  Square,
   StopCircle,
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
@@ -99,7 +101,7 @@ function useBotActivity(
     return () => window.removeEventListener("focus", refresh);
   }, [load]);
 
-  return { read, showEarlier, retry };
+  return { read, load, showEarlier, retry };
 }
 
 /** What a run left in its thread, read when its line opens and again once its status moves. */
@@ -215,13 +217,27 @@ function ActivityList({
 }: BotActivityProps & { allRuns: boolean }) {
   const { openRun } = commands;
   const { t, i18n } = useLingui();
-  const { read, showEarlier, retry } = useBotActivity(
+  const { read, load, showEarlier, retry } = useBotActivity(
     botId,
     routineId,
     allRuns,
     commands.activityEpoch,
   );
   const openRuns = useOpenRuns();
+  const stop = useCallback(
+    async (runId: string) => {
+      setStopFailed(false);
+      try {
+        await rpc.runs.stop({ runId });
+      } catch {
+        setStopFailed(true);
+        return;
+      }
+      void load();
+    },
+    [load],
+  );
+  const [stopFailed, setStopFailed] = useState(false);
   const locale = i18n.locale || "en";
 
   if (read.kind === "loading") {
@@ -247,24 +263,30 @@ function ActivityList({
     <OpenRuns.Provider value={openRuns}>
       <OneRoutine.Provider value={Boolean(routineId)}>
         <div data-testid="bot-activity" className="flex flex-col">
+          {stopFailed ? (
+            <p role="alert" className="pb-2 text-center text-meta text-muted-foreground">
+              {t`Failed to stop`}
+            </p>
+          ) : null}
           {days.map(({ day, at, items }) => (
             <section key={day ?? "now"} className="flex flex-col not-first:pt-3">
-              {day ? (
-                <h3 className="mx-3.5 pb-1.5 text-label text-muted-foreground">
-                  {threadTimeMarkerLabel(at, {
-                    locale,
-                    today: t`Today`,
-                    yesterday: t`Yesterday`,
-                    withTime: false,
-                  })}
-                </h3>
-              ) : null}
+              <h3 className="mx-3.5 pb-1.5 text-label text-muted-foreground">
+                {day
+                  ? threadTimeMarkerLabel(at, {
+                      locale,
+                      today: t`Today`,
+                      yesterday: t`Yesterday`,
+                      withTime: false,
+                    })
+                  : t`In progress`}
+              </h3>
               <div className={DAY_CARD}>
                 {items.map((item) => (
                   <ActivityLine
                     key={itemKey(item)}
                     item={item}
                     openRun={openRun}
+                    onStop={stop}
                     onOpenRoutine={onOpenRoutine}
                     onWriteInstructions={onWriteInstructions}
                   />
@@ -292,18 +314,24 @@ function ActivityList({
 function ActivityLine({
   item,
   openRun,
+  onStop,
   onOpenRoutine,
   onWriteInstructions,
 }: {
   item: ActivityItem;
   openRun: OpenRun;
+  onStop: (runId: string) => Promise<void>;
   onOpenRoutine?: (routineId: string) => void;
   onWriteInstructions?: () => void;
 }) {
   const { t } = useLingui();
   switch (item.kind) {
     case "run":
-      return <RunLine row={item.row} openRun={openRun} />;
+      return item.row.trigger === "helper" ? (
+        <HelperLine row={item.row} onStop={onStop} />
+      ) : (
+        <RunLine row={item.row} openRun={openRun} />
+      );
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} openRun={openRun} />;
     case "routine_created": {
@@ -374,6 +402,72 @@ function Disclosure({ open }: { open: boolean }) {
       aria-hidden
       className={`size-3.5 shrink-0 text-muted-foreground transition-transform duration-(--duration-hover) ease-quiet motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
     />
+  );
+}
+
+const ACTIVE: ReadonlySet<RunStatus> = new Set(ACTIVE_RUN_STATUSES);
+
+/**
+ * A background task: no recap and no chat to open, so the row does nothing itself. While it
+ * runs, a sibling stop button ends this task only.
+ */
+function HelperLine({
+  row,
+  onStop,
+}: {
+  row: RunActivityRow;
+  onStop: (runId: string) => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const run = useRunWords();
+  const [stopping, setStopping] = useState(false);
+  const state = RUN_STATE[row.status];
+  const active = ACTIVE.has(row.status);
+  const name = runTitle(row, run.title);
+  const time = run.time(row.createdAt);
+  const since = t`Since ${time}`;
+  const reason = row.status === "failed" ? run.reason(row.failureKind) : null;
+  return (
+    <div data-testid="activity-helper" className={STATIC_LINE}>
+      <state.Icon
+        className={`size-4.5 shrink-0 ${state.tone} ${state.filled ? FILLED : ""}`}
+        {...(state.filled ? { fill: "currentColor" } : {})}
+        aria-hidden
+      />
+      <span className="flex min-w-0 flex-1 flex-col py-1.5">
+        <span className="truncate text-row-name font-medium text-foreground" dir="auto">
+          {name}
+          {reason ? <span className="font-normal text-muted-foreground"> · {reason}</span> : null}
+        </span>
+        {active ? <span className="text-meta text-muted-foreground">{since}</span> : null}
+      </span>
+      {active ? (
+        <Button
+          type="button"
+          variant="roundIconSecondary"
+          size="roundIconSm"
+          aria-label={t`Stop`}
+          disabled={stopping}
+          onClick={() => {
+            setStopping(true);
+            void onStop(row.runId).finally(() => setStopping(false));
+          }}
+        >
+          <Square aria-hidden fill="currentColor" className="size-2.5" />
+        </Button>
+      ) : (
+        <>
+          <span className="shrink-0 text-time tabular-nums text-muted-foreground">{time}</span>
+          <span
+            className={`shrink-0 text-label font-medium ${
+              state.word === "failed" ? "text-destructive" : "text-muted-foreground"
+            }`}
+          >
+            {run.words[state.word]}
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 
