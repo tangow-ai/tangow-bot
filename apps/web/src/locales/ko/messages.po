@@ -110,14 +110,14 @@ msgstr "(비어 있음)"
 #. placeholder {0}: totals.compactions.count
 #. placeholder {1}: tokens(totals.compactions.inputTokens)
 #. placeholder {2}: tokens(totals.compactions.outputTokens)
-#: src/pages/usage-settings.tsx:138
+#: src/pages/usage-settings.tsx:136
 msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} out"
 msgstr ""
 
 #. placeholder {0}: value.count
 #. placeholder {1}: tokens(value.inputTokens)
 #. placeholder {2}: tokens(value.outputTokens)
-#: src/pages/usage-settings.tsx:62
+#: src/pages/usage-settings.tsx:60
 msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} out / compaction"
 msgstr ""
 
@@ -127,19 +127,19 @@ msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {모델 #개} other {모델 #개}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:79
+#: src/pages/bot-page/routine-copy.ts:75
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {자동 실행 #개} other {자동 실행 #개}}"
 
 #. placeholder {0}: runs.length
-#: src/pages/bot-page/BotActivity.tsx:577
+#: src/pages/bot-page/BotActivity.tsx:671
 msgid "{0, plural, one {# run} other {# runs}}"
 msgstr ""
 
 #. placeholder {0}: value.count
 #. placeholder {1}: tokens(value.inputTokens)
 #. placeholder {2}: tokens(value.outputTokens)
-#: src/pages/usage-settings.tsx:61
+#: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
 
@@ -154,17 +154,17 @@ msgid "{0} (over 10 MiB)"
 msgstr "{0} (10 MiB 초과)"
 
 #. placeholder {0}: preset.n
-#: src/pages/RoutineSchedule.tsx:148
+#: src/pages/RoutineSchedule.tsx:146
 msgid "{0} {unitLabel}"
 msgstr "{0} {unitLabel}"
 
 #. placeholder {0}: tokens(totals.inputTokens)
-#: src/pages/usage-settings.tsx:122
+#: src/pages/usage-settings.tsx:120
 msgid "{0} <0>in</0>"
 msgstr ""
 
 #. placeholder {0}: tokens(totals.outputTokens)
-#: src/pages/usage-settings.tsx:128
+#: src/pages/usage-settings.tsx:126
 msgid "{0} <0>out</0>"
 msgstr ""
 
@@ -185,7 +185,7 @@ msgid "{0} handling"
 msgstr ""
 
 #. placeholder {0}: tokens(row.inputTokens)
-#: src/pages/usage-settings.tsx:200
+#: src/pages/usage-settings.tsx:198
 msgid "{0} in"
 msgstr ""
 
@@ -201,17 +201,17 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:223
+#: src/components/ArtifactFileCard.tsx:220
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:224
+#: src/components/ArtifactFileCard.tsx:221
 msgid "{0} MB"
 msgstr "{0} MB"
 
 #. placeholder {0}: tokens(row.outputTokens)
-#: src/pages/usage-settings.tsx:201
+#: src/pages/usage-settings.tsx:199
 msgid "{0} out"
 msgstr ""
 
@@ -242,7 +242,7 @@ msgstr ""
 msgid "{botName}’s computer"
 msgstr "{botName}의 컴퓨터"
 
-#: src/pages/bot-page/routine-copy.ts:87
+#: src/pages/bot-page/routine-copy.ts:83
 msgid "{count} · next {next}"
 msgstr "{count} · 다음 실행 {next}"
 
@@ -280,7 +280,7 @@ msgstr "{inviterName}님이 선물을 보냈어요."
 msgid "{minutes}m ago"
 msgstr "{minutes}분 전"
 
-#: src/pages/bot-page/BotActivity.tsx:324
+#: src/pages/bot-page/BotActivity.tsx:352
 msgid "{name} created"
 msgstr "{name} 생성됨"
 
@@ -304,11 +304,11 @@ msgstr "{name} 중지됨"
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "남은 시간 {remaining} · Bot은 화면만 보고 직접 조작하지 않습니다"
 
-#: src/pages/bot-page/routine-copy.ts:74
+#: src/pages/bot-page/routine-copy.ts:70
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · 다음 실행 {next}"
 
-#: src/components/ArtifactFileCard.tsx:217
+#: src/components/ArtifactFileCard.tsx:214
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -324,7 +324,7 @@ msgstr "{title}, {label}"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:55
 msgid "{what} · paused"
 msgstr "{what} · 일시 중지됨"
 
@@ -341,11 +341,11 @@ msgstr "@{0}"
 msgid "<0>{name}</0> is stretching"
 msgstr "<0>{name}</0> 기지개 켜는 중"
 
-#: src/pages/usage-settings.tsx:102
+#: src/pages/usage-settings.tsx:100
 msgid "30d"
 msgstr ""
 
-#: src/pages/usage-settings.tsx:101
+#: src/pages/usage-settings.tsx:99
 msgid "7d"
 msgstr ""
 
@@ -375,12 +375,12 @@ msgstr ""
 msgid "Access token"
 msgstr "액세스 토큰"
 
-#: src/pages/AccountSettingsOverlay.tsx:61
+#: src/pages/AccountSettingsOverlay.tsx:54
 msgid "Account"
 msgstr "계정"
 
 #: src/pages/bot-page/SettingDetails.tsx:194
-#: src/pages/bot-page/SettingsTab.tsx:37
+#: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "계정 기본값"
 
@@ -399,7 +399,7 @@ msgstr "작업 실행 전 확인"
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
-#: src/pages/bot-page/BotPage.tsx:351
+#: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:139
 #: src/pages/custom-apps/CustomApps.tsx:307
 #: src/pages/shell/shell-overlays.tsx:449
@@ -411,10 +411,10 @@ msgstr "{0} 작업 메뉴"
 msgid "Actions for space"
 msgstr ""
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:117
 #: src/pages/bot-page/RoutineCreateForm.tsx:119
-#: src/pages/bot-page/RoutineDetail.tsx:127
-#: src/pages/bot-page/RoutinesTab.tsx:107
+#: src/pages/bot-page/RoutineCreateForm.tsx:121
+#: src/pages/bot-page/RoutineDetail.tsx:128
+#: src/pages/bot-page/RoutinesTab.tsx:109
 #: src/pages/KnowledgeSection.tsx:447
 msgid "Active"
 msgstr "활성"
@@ -425,18 +425,18 @@ msgid "Active model"
 msgstr "현재 모델"
 
 #. placeholder {0}: routine.name
-#: src/pages/bot-page/RoutinesTab.tsx:128
+#: src/pages/bot-page/RoutinesTab.tsx:130
 msgid "Active: {0}"
 msgstr "활성: {0}"
 
-#: src/pages/bot-page/BotPage.tsx:102
-#: src/pages/bot-page/RoutineDetail.tsx:192
+#: src/pages/bot-page/BotPage.tsx:103
+#: src/pages/bot-page/RoutineDetail.tsx:193
 #: src/pages/shell/sidebar-header.tsx:99
 #: src/pages/shell/sidebar-header.tsx:101
 msgid "Activity"
 msgstr "활동"
 
-#: src/pages/bot-page/BotPage.tsx:273
+#: src/pages/bot-page/BotPage.tsx:274
 msgid "Activity, last run failed"
 msgstr "활동, 마지막 실행 실패"
 
@@ -452,11 +452,11 @@ msgstr "추가"
 msgid "Add a model in Settings to use this."
 msgstr "이 기능을 사용하려면 설정에서 모델을 추가하세요."
 
-#: src/pages/bot-page/routine-copy.ts:103
+#: src/pages/bot-page/routine-copy.ts:99
 msgid "Add a run time for this one-shot."
 msgstr "이 일회성 실행의 시간을 추가하세요."
 
-#: src/pages/bot-page/routine-copy.ts:101
+#: src/pages/bot-page/routine-copy.ts:97
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -501,7 +501,7 @@ msgstr "추가 중…"
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:171
 #: src/pages/model-settings/routing-settings.tsx:118
-#: src/pages/RoutineSchedule.tsx:47
+#: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
 msgstr "고급 설정"
@@ -519,7 +519,7 @@ msgid "Agents"
 msgstr "에이전트"
 
 #: src/pages/KnowledgeSection.tsx:446
-#: src/pages/usage-settings.tsx:103
+#: src/pages/usage-settings.tsx:101
 msgid "All"
 msgstr "전체"
 
@@ -627,10 +627,10 @@ msgstr "API 키"
 msgid "App URL"
 msgstr "앱 URL"
 
-#: src/pages/AccountSettingsOverlay.tsx:72
-#: src/pages/AccountSettingsOverlay.tsx:154
-#: src/pages/bot-page/BotHero.tsx:130
-#: src/pages/bot-page/BotHero.tsx:154
+#: src/pages/AccountSettingsOverlay.tsx:65
+#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/bot-page/BotHero.tsx:131
+#: src/pages/bot-page/BotHero.tsx:155
 msgid "Appearance"
 msgstr "모양"
 
@@ -657,7 +657,7 @@ msgstr "이 서버를 승인하면 Bot이 제공되는 도구를 사용할 수 �
 msgid "Apps this bot can use"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:385
+#: src/pages/bot-page/BotPage.tsx:386
 #: src/pages/BotContextMenu.tsx:211
 msgid "Archive"
 msgstr "보관"
@@ -694,10 +694,10 @@ msgstr "{0} 커넥터 전에 확인"
 msgid "Ask before email actions"
 msgstr "이메일 동작 전에 확인"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:125
 #: src/pages/bot-page/RoutineCreateForm.tsx:127
-#: src/pages/bot-page/RoutineDetail.tsx:166
-#: src/pages/bot-page/RoutineDetail.tsx:170
+#: src/pages/bot-page/RoutineCreateForm.tsx:129
+#: src/pages/bot-page/RoutineDetail.tsx:167
+#: src/pages/bot-page/RoutineDetail.tsx:171
 msgid "Ask before every action"
 msgstr "모든 작업 전에 확인"
 
@@ -722,13 +722,13 @@ msgid "Ask the server owner to configure this provider."
 msgstr ""
 
 #. placeholder {0}: preset.time
-#: src/pages/RoutineSchedule.tsx:158
-#: src/pages/RoutineSchedule.tsx:161
-#: src/pages/RoutineSchedule.tsx:166
+#: src/pages/RoutineSchedule.tsx:156
+#: src/pages/RoutineSchedule.tsx:159
+#: src/pages/RoutineSchedule.tsx:164
 msgid "at {0}"
 msgstr "{0}에"
 
-#: src/pages/RoutineSchedule.tsx:306
+#: src/pages/RoutineSchedule.tsx:304
 msgid "at {timeSelect}"
 msgstr "{timeSelect}에"
 
@@ -776,17 +776,17 @@ msgid "Automated senders will appear after they post here."
 msgstr ""
 
 #. placeholder {0}: bot.name
-#: src/pages/bot-page/SettingsTab.tsx:103
+#: src/pages/bot-page/SettingsTab.tsx:104
 msgid "Available when {0} is idle"
 msgstr "{0}이(가) 쉬고 있을 때 사용 가능"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:70
+#: src/pages/shell/thread-header.tsx:73
 msgid "Back"
 msgstr "뒤로"
 
-#: src/pages/usage-settings.tsx:86
+#: src/pages/usage-settings.tsx:84
 msgid "Back to all usage"
 msgstr ""
 
@@ -853,8 +853,8 @@ msgstr "Bot 화면 미리보기"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:185
-#: src/pages/shell/thread-header.tsx:167
-#: src/pages/shell/thread-header.tsx:168
+#: src/pages/shell/thread-header.tsx:170
+#: src/pages/shell/thread-header.tsx:171
 msgid "Bot settings"
 msgstr ""
 
@@ -863,7 +863,7 @@ msgid "Bot to link"
 msgstr "연결할 Bot"
 
 #: src/pages/shell/command-palette.tsx:241
-#: src/pages/usage-settings.tsx:68
+#: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
 
@@ -884,7 +884,7 @@ msgstr ""
 msgid "Brain label"
 msgstr ""
 
-#: src/pages/usage-settings.tsx:153
+#: src/pages/usage-settings.tsx:151
 msgid "Breakdown"
 msgstr ""
 
@@ -897,7 +897,7 @@ msgid "Can't reach the server."
 msgstr "서버에 연결할 수 없습니다."
 
 #: src/components/ComputerMaintenanceActions.tsx:100
-#: src/components/ComputerUpdateProgress.tsx:258
+#: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
 #: src/lib/approval-labels.ts:14
 #: src/pages/bot-page/page-kit.tsx:150
@@ -939,11 +939,11 @@ msgstr "답장 취소"
 
 #: src/components/AskCard.tsx:49
 #: src/pages/ActivityList.tsx:162
-#: src/pages/bot-page/BotActivity.tsx:348
+#: src/pages/bot-page/BotActivity.tsx:376
 msgid "Cancelled"
 msgstr "취소됨"
 
-#: src/pages/usage-settings.tsx:70
+#: src/pages/usage-settings.tsx:68
 msgid "Categories"
 msgstr ""
 
@@ -971,7 +971,7 @@ msgstr "변경 중…"
 msgid "Channels"
 msgstr "채널"
 
-#: src/pages/bot-page/BotPage.tsx:170
+#: src/pages/bot-page/BotPage.tsx:171
 msgid "Chat"
 msgstr ""
 
@@ -991,13 +991,13 @@ msgstr ""
 msgid "Check failed"
 msgstr "확인 실패"
 
-#: src/components/DesktopUpdates.tsx:106
-#: src/components/DesktopUpdates.tsx:156
+#: src/components/DesktopUpdates.tsx:107
+#: src/components/DesktopUpdates.tsx:157
 #: src/components/SoftwareUpdateSection.tsx:77
 msgid "Check for updates"
 msgstr "업데이트 확인"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:45
+#: src/pages/bot-page/RoutineCreateForm.tsx:47
 msgid "Check in."
 msgstr "확인해 주세요."
 
@@ -1005,7 +1005,7 @@ msgstr "확인해 주세요."
 msgid "Check your email.<0/>The clay will keep."
 msgstr "이메일을 확인하세요.<0/>점토는 굳지 않아요."
 
-#: src/components/DesktopUpdates.tsx:154
+#: src/components/DesktopUpdates.tsx:155
 #: src/components/SoftwareUpdateSection.tsx:77
 msgid "Checking…"
 msgstr "확인 중…"
@@ -1032,7 +1032,7 @@ msgstr "비우기"
 msgid "Clear {0}’s conversation?"
 msgstr "{0}와의 대화 내용을 비울까요?"
 
-#: src/pages/bot-page/BotPage.tsx:380
+#: src/pages/bot-page/BotPage.tsx:381
 #: src/pages/BotContextMenu.tsx:205
 #: src/pages/BotContextMenu.tsx:236
 msgid "Clear conversation"
@@ -1092,12 +1092,12 @@ msgstr "메시징 설정 닫기"
 msgid "Close model settings"
 msgstr "AI 모델 설정 닫기"
 
-#: src/pages/bot-page/BotPage.tsx:183
+#: src/pages/bot-page/BotPage.tsx:184
 #: src/pages/shell/side-panel.tsx:169
 msgid "Close panel"
 msgstr "패널 닫기"
 
-#: src/components/ArtifactFileCard.tsx:175
+#: src/components/ArtifactFileCard.tsx:172
 msgid "Close preview"
 msgstr "미리보기 닫기"
 
@@ -1137,7 +1137,7 @@ msgstr "{0} 접기"
 msgid "Command"
 msgstr "실행 명령"
 
-#: src/pages/usage-settings.tsx:50
+#: src/pages/usage-settings.tsx:48
 msgid "Compaction"
 msgstr ""
 
@@ -1146,12 +1146,12 @@ msgid "Complete"
 msgstr "완료"
 
 #: src/pages/model-settings/routing-settings.tsx:20
-#: src/pages/usage-settings.tsx:48
+#: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "복잡"
 
-#: src/pages/bot-page/SettingsTab.tsx:109
-#: src/pages/bot-page/SettingsTab.tsx:118
+#: src/pages/bot-page/SettingsTab.tsx:110
+#: src/pages/bot-page/SettingsTab.tsx:119
 #: src/pages/settings-sections.ts:47
 #: src/pages/shell/block-views.tsx:136
 #: src/pages/shell/bot-panel.tsx:28
@@ -1174,15 +1174,15 @@ msgstr "컴퓨터가 절전 상태입니다. 열어 깨우세요."
 msgid "Computer is stopped"
 msgstr "컴퓨터가 중지됨"
 
-#: src/components/ComputerUpdateProgress.tsx:65
+#: src/components/ComputerUpdateProgress.tsx:66
 msgid "Computer recovered"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:44
+#: src/pages/bot-page/routine-copy.ts:40
 msgid "Computer unavailable"
 msgstr "컴퓨터를 사용할 수 없음"
 
-#: src/components/ComputerUpdateProgress.tsx:66
+#: src/components/ComputerUpdateProgress.tsx:67
 msgid "Computer updated"
 msgstr ""
 
@@ -1294,7 +1294,7 @@ msgstr "컨텍스트 한도"
 msgid "Continue"
 msgstr "계속"
 
-#: src/components/ComputerUpdateProgress.tsx:219
+#: src/components/ComputerUpdateProgress.tsx:220
 msgid "Continue in Background"
 msgstr ""
 
@@ -1354,7 +1354,7 @@ msgstr "가르치기 상태를 확인하지 못했습니다. 화면을 새로고
 msgid "Could not clear conversation"
 msgstr "대화 내용을 비우지 못했습니다."
 
-#: src/components/ComputerUpdateProgress.tsx:195
+#: src/components/ComputerUpdateProgress.tsx:196
 msgid "Could not complete action"
 msgstr ""
 
@@ -1362,7 +1362,7 @@ msgstr ""
 msgid "Could not complete OAuth"
 msgstr "OAuth 인증을 완료하지 못했습니다."
 
-#: src/components/DesktopUpdates.tsx:70
+#: src/components/DesktopUpdates.tsx:71
 msgid "Could not complete the update. Try again."
 msgstr ""
 
@@ -1455,11 +1455,11 @@ msgid "Could not dismiss"
 msgstr "닫지 못했습니다"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:36
+#: src/components/ArtifactFileCard.tsx:33
 msgid "Could not download {0}. Try again."
 msgstr "{0}을 다운로드하지 못했습니다. 다시 시도해 주세요."
 
-#: src/components/ArtifactFileCard.tsx:166
+#: src/components/ArtifactFileCard.tsx:163
 msgid "Could not download {name}. Try again."
 msgstr "{name}을 다운로드하지 못했습니다. 다시 시도해 주세요."
 
@@ -1472,7 +1472,7 @@ msgstr "스킬을 가져오지 못했습니다"
 msgid "Could not leave group"
 msgstr "그룹에서 나갈 수 없습니다"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:180
+#: src/pages/bot-page/KnowledgeTab.tsx:182
 #: src/pages/bot-page/page-kit.tsx:82
 #: src/pages/KnowledgeSection.tsx:90
 #: src/pages/KnowledgeSection.tsx:119
@@ -1483,7 +1483,7 @@ msgstr "그룹에서 나갈 수 없습니다"
 msgid "Could not load"
 msgstr "불러올 수 없음"
 
-#: src/pages/bot-page/BotActivity.tsx:283
+#: src/pages/bot-page/BotActivity.tsx:305
 msgid "Could not load · Retry"
 msgstr "불러올 수 없음 · 다시 시도"
 
@@ -1530,7 +1530,7 @@ msgstr "스킬을 불러오지 못했습니다"
 msgid "Could not load this chat."
 msgstr "이 채팅을 불러오지 못했습니다."
 
-#: src/components/ArtifactFileCard.tsx:139
+#: src/components/ArtifactFileCard.tsx:136
 #: src/pages/shell/widget-block.tsx:144
 msgid "Could not load this file."
 msgstr "파일을 불러오지 못했습니다."
@@ -1597,12 +1597,12 @@ msgstr "비밀번호를 재설정할 수 없습니다"
 msgid "Could not revoke connection"
 msgstr "연결을 해제하지 못했습니다."
 
-#: src/pages/bot-page/RoutineDetail.tsx:99
+#: src/pages/bot-page/RoutineDetail.tsx:100
 msgid "Could not run routine"
 msgstr "루틴을 실행할 수 없습니다"
 
 #: src/pages/bot-page/page-kit.tsx:53
-#: src/pages/bot-page/RoutineDetail.tsx:87
+#: src/pages/bot-page/RoutineDetail.tsx:88
 #: src/pages/ExternalConversationSettings.tsx:250
 #: src/pages/KnowledgeSection.tsx:207
 msgid "Could not save"
@@ -1620,7 +1620,7 @@ msgstr "그룹을 저장하지 못했습니다."
 msgid "Could not save model"
 msgstr "AI 모델을 저장하지 못했습니다."
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:59
+#: src/pages/bot-page/RoutineCreateForm.tsx:61
 msgid "Could not save routine"
 msgstr "자동 실행을 저장하지 못했습니다."
 
@@ -1680,7 +1680,7 @@ msgstr "컴퓨터를 업데이트할 수 없습니다"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:112
+#: src/pages/shell/use-thread-send.ts:110
 msgid "Could not update reaction"
 msgstr "반응을 업데이트할 수 없습니다"
 
@@ -1748,7 +1748,7 @@ msgstr "{name}을(를) 준비하지 못했어요."
 msgid "Couldn't update messaging settings"
 msgstr "메시징 설정을 업데이트할 수 없습니다"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:150
+#: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:155
 #: src/pages/shell/dialogs.tsx:202
 #: src/pages/shell/sidebar-header.tsx:116
@@ -1778,7 +1778,7 @@ msgid "Create group"
 msgstr "그룹 만들기"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:217
+#: src/pages/shell/shell-main.tsx:218
 msgid "Create new Bot"
 msgstr "새 Bot 만들기"
 
@@ -1811,15 +1811,15 @@ msgstr "생성됨"
 msgid "Creating…"
 msgstr "만드는 중…"
 
-#: src/pages/RoutineSchedule.tsx:155
+#: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
 msgstr "Cron"
 
-#: src/pages/RoutineSchedule.tsx:201
+#: src/pages/RoutineSchedule.tsx:199
 msgid "Cron {expression}"
 msgstr "Cron {expression}"
 
-#: src/pages/RoutineSchedule.tsx:311
+#: src/pages/RoutineSchedule.tsx:309
 msgid "Cron expression"
 msgstr "Cron 표현식"
 
@@ -1844,20 +1844,20 @@ msgstr "고객 지원"
 msgid "Customize"
 msgstr "사용자 지정"
 
-#: src/pages/AccountSettingsOverlay.tsx:149
+#: src/pages/AccountSettingsOverlay.tsx:142
 msgid "Dark"
 msgstr "다크"
 
-#: src/pages/RoutineSchedule.tsx:75
+#: src/pages/RoutineSchedule.tsx:73
 msgid "day"
 msgstr "일"
 
-#: src/pages/RoutineSchedule.tsx:61
+#: src/pages/RoutineSchedule.tsx:59
 msgid "days"
 msgstr "일"
 
-#: src/pages/AccountSettingsOverlay.tsx:87
-#: src/pages/AccountSettingsOverlay.tsx:95
+#: src/pages/AccountSettingsOverlay.tsx:80
+#: src/pages/AccountSettingsOverlay.tsx:88
 msgid "Debug mode"
 msgstr "디버그 모드"
 
@@ -1887,7 +1887,7 @@ msgstr ""
 msgid "Default scope"
 msgstr "기본 기억 범위"
 
-#: src/pages/bot-page/BotPage.tsx:393
+#: src/pages/bot-page/BotPage.tsx:394
 #: src/pages/BotContextMenu.tsx:217
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
@@ -1920,7 +1920,7 @@ msgstr "그룹 삭제"
 msgid "Delete memories too"
 msgstr "기억도 함께 삭제"
 
-#: src/pages/bot-page/RoutineDetail.tsx:226
+#: src/pages/bot-page/RoutineDetail.tsx:227
 msgid "Delete routine"
 msgstr "자동 실행 삭제"
 
@@ -1929,11 +1929,11 @@ msgid "Delete space"
 msgstr ""
 
 #: src/pages/ShareBotDialog.tsx:96
-#: src/pages/usage-settings.tsx:192
+#: src/pages/usage-settings.tsx:190
 msgid "Deleted"
 msgstr ""
 
-#: src/pages/usage-settings.tsx:55
+#: src/pages/usage-settings.tsx:53
 msgid "Deleted bot"
 msgstr ""
 
@@ -1960,18 +1960,18 @@ msgid "Describe what this bot does"
 msgstr "이 Bot이 하는 일을 짧게 설명하세요"
 
 #: src/pages/bot-page/SettingDetails.tsx:53
-#: src/pages/bot-page/SettingsTab.tsx:27
+#: src/pages/bot-page/SettingsTab.tsx:28
 #: src/pages/GroupPanel.tsx:264
 #: src/pages/GroupPanel.tsx:448
 #: src/pages/shell/bot-panel.tsx:131
 msgid "Description"
 msgstr "설명"
 
-#: src/components/DesktopUpdates.tsx:140
+#: src/components/DesktopUpdates.tsx:141
 msgid "Desktop app"
 msgstr ""
 
-#: src/components/DesktopUpdates.tsx:94
+#: src/components/DesktopUpdates.tsx:95
 msgid "Desktop update"
 msgstr ""
 
@@ -2015,7 +2015,7 @@ msgstr "연결 해제"
 msgid "Disconnecting…"
 msgstr "연결 해제 중…"
 
-#: src/components/ComputerUpdateProgress.tsx:215
+#: src/components/ComputerUpdateProgress.tsx:216
 #: src/components/teach/TeachComputerOverlay.tsx:285
 #: src/pages/shell/message-cards.tsx:83
 msgid "Dismiss"
@@ -2038,9 +2038,9 @@ msgstr "시연 중에는 비밀번호를 입력하지 마세요. 인증이 필�
 msgid "Don’t have an account?"
 msgstr "계정이 없나요?"
 
-#: src/components/ComputerUpdateProgress.tsx:206
+#: src/components/ComputerUpdateProgress.tsx:207
 #: src/pages/ActivityList.tsx:158
-#: src/pages/bot-page/BotActivity.tsx:346
+#: src/pages/bot-page/BotActivity.tsx:374
 #: src/pages/bot-page/RoutineTriggers.tsx:313
 msgid "Done"
 msgstr "완료"
@@ -2050,13 +2050,13 @@ msgid "Download"
 msgstr "다운로드"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:79
-#: src/components/ArtifactFileCard.tsx:80
+#: src/components/ArtifactFileCard.tsx:76
+#: src/components/ArtifactFileCard.tsx:77
 msgid "Download {0}"
 msgstr "{0} 다운로드"
 
-#: src/components/ArtifactFileCard.tsx:157
-#: src/components/ArtifactFileCard.tsx:158
+#: src/components/ArtifactFileCard.tsx:154
+#: src/components/ArtifactFileCard.tsx:155
 msgid "Download {name}"
 msgstr "{name} 다운로드"
 
@@ -2069,7 +2069,7 @@ msgstr "마크다운으로 다운로드"
 msgid "Download Executor"
 msgstr "Executor 다운로드"
 
-#: src/components/DesktopUpdates.tsx:152
+#: src/components/DesktopUpdates.tsx:153
 msgid "Downloading…"
 msgstr ""
 
@@ -2081,7 +2081,7 @@ msgstr "작업 기술 초안"
 msgid "Drop files to attach"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:371
+#: src/pages/bot-page/BotPage.tsx:372
 #: src/pages/BotContextMenu.tsx:192
 msgid "Duplicate"
 msgstr "복제"
@@ -2166,42 +2166,42 @@ msgid "Enter this code at <0>{0}</0>"
 msgstr "<0>{0}</0>에서 이 코드를 입력하세요"
 
 #: src/pages/ExternalConversationSettings.tsx:196
-#: src/pages/RoutineSchedule.tsx:147
+#: src/pages/RoutineSchedule.tsx:145
 msgid "Every"
 msgstr "매"
 
-#: src/pages/RoutineSchedule.tsx:301
+#: src/pages/RoutineSchedule.tsx:299
 msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "{intervalAmountSelect} {intervalUnitSelect}마다"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:81
-#: src/pages/RoutineSchedule.tsx:37
-#: src/pages/RoutineSchedule.tsx:166
+#: src/pages/RoutineSchedule.tsx:35
+#: src/pages/RoutineSchedule.tsx:164
 msgid "Every day"
 msgstr "매일"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:80
-#: src/pages/RoutineSchedule.tsx:35
-#: src/pages/RoutineSchedule.tsx:152
+#: src/pages/RoutineSchedule.tsx:33
+#: src/pages/RoutineSchedule.tsx:150
 msgid "Every hour"
 msgstr "매시간"
 
-#: src/pages/RoutineSchedule.tsx:161
+#: src/pages/RoutineSchedule.tsx:159
 msgid "Every Monday"
 msgstr "매주 월요일"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:84
-#: src/pages/RoutineSchedule.tsx:43
+#: src/pages/RoutineSchedule.tsx:41
 msgid "Every month"
 msgstr "매월"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:83
-#: src/pages/RoutineSchedule.tsx:41
+#: src/pages/RoutineSchedule.tsx:39
 msgid "Every week"
 msgstr "매주"
 
 #: src/pages/model-settings/routing-settings.tsx:19
-#: src/pages/usage-settings.tsx:47
+#: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "일상"
 
@@ -2219,7 +2219,7 @@ msgstr ""
 msgid "Expand {0}"
 msgstr "{0} 펼치기"
 
-#: src/pages/bot-page/BotPage.tsx:375
+#: src/pages/bot-page/BotPage.tsx:376
 msgid "Export"
 msgstr "내보내기"
 
@@ -2238,23 +2238,24 @@ msgid "Extra high"
 msgstr "매우 높음"
 
 #: src/pages/ActivityList.tsx:160
-#: src/pages/bot-page/BotActivity.tsx:347
-#: src/pages/bot-page/routine-copy.ts:63
+#: src/pages/bot-page/BotActivity.tsx:375
+#: src/pages/bot-page/routine-copy.ts:59
 #: src/pages/shell/routine-run-line.tsx:48
 msgid "Failed"
 msgstr "실패"
 
-#: src/pages/bot-page/routine-copy.ts:63
+#: src/pages/bot-page/routine-copy.ts:59
 msgid "Failed {when}"
 msgstr "{when} 실패"
 
-#: src/pages/shell/use-thread-send.ts:268
-#: src/pages/shell/use-thread-send.ts:270
+#: src/pages/shell/use-thread-send.ts:262
+#: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "메시지를 보내지 못했습니다."
 
-#: src/pages/shell/use-thread-send.ts:305
-#: src/pages/shell/use-thread-send.ts:324
+#: src/pages/bot-page/BotActivity.tsx:268
+#: src/pages/shell/use-thread-send.ts:299
+#: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
 msgstr "작업을 중지하지 못했습니다."
 
@@ -2272,7 +2273,7 @@ msgid "Fallback"
 msgstr "대체"
 
 #: src/pages/model-settings/routing-settings.tsx:18
-#: src/pages/usage-settings.tsx:46
+#: src/pages/usage-settings.tsx:44
 msgid "Fast"
 msgstr "빠름"
 
@@ -2280,7 +2281,7 @@ msgstr "빠름"
 msgid "Featured"
 msgstr "추천"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:67
+#: src/pages/bot-page/KnowledgeTab.tsx:69
 #: src/pages/shell/command-palette.tsx:172
 msgid "Files"
 msgstr "파일"
@@ -2318,7 +2319,7 @@ msgstr "완료되었습니다."
 msgid "Finishing MCP connection…"
 msgstr "MCP 연결을 마무리하는 중…"
 
-#: src/pages/usage-settings.tsx:49
+#: src/pages/usage-settings.tsx:47
 msgid "Fixed"
 msgstr ""
 
@@ -2351,11 +2352,11 @@ msgstr "일반"
 msgid "Get credentials"
 msgstr "자격 증명 받기"
 
-#: src/components/ComputerUpdateProgress.tsx:54
+#: src/components/ComputerUpdateProgress.tsx:55
 msgid "Getting ready"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:38
+#: src/pages/bot-page/routine-copy.ts:34
 #: src/pages/bot-page/RoutineTriggers.tsx:136
 #: src/pages/bot-page/RoutineTriggers.tsx:218
 msgid "Git event"
@@ -2374,7 +2375,7 @@ msgid "Grab some clay."
 msgstr "점토를 한 줌 집으세요."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:110
+#: src/pages/shell/thread-header.tsx:113
 msgid "Group"
 msgstr "그룹"
 
@@ -2438,24 +2439,24 @@ msgstr "비밀번호 숨기기"
 msgid "High"
 msgstr "높음"
 
-#: src/pages/RoutineSchedule.tsx:73
+#: src/pages/RoutineSchedule.tsx:71
 msgid "hour"
 msgstr "시간"
 
 #: src/pages/ExternalConversationSettings.tsx:216
-#: src/pages/RoutineSchedule.tsx:59
+#: src/pages/RoutineSchedule.tsx:57
 msgid "hours"
 msgstr "시간"
 
-#: src/pages/bot-page/SettingsTab.tsx:25
+#: src/pages/bot-page/SettingsTab.tsx:26
 msgid "How it behaves"
 msgstr "동작 방식"
 
-#: src/pages/bot-page/SettingsTab.tsx:43
+#: src/pages/bot-page/SettingsTab.tsx:44
 msgid "How it runs"
 msgstr "실행 방식"
 
-#: src/pages/RoutineSchedule.tsx:279
+#: src/pages/RoutineSchedule.tsx:277
 msgid "How often"
 msgstr "실행 주기"
 
@@ -2503,7 +2504,11 @@ msgstr "가져오기"
 msgid "Improve accuracy by setting up a decision model."
 msgstr "결정 모델을 설정하면 작업을 더 정확하게 표시합니다."
 
-#: src/pages/bot-page/KnowledgeTab.tsx:136
+#: src/pages/bot-page/BotActivity.tsx:281
+msgid "In progress"
+msgstr ""
+
+#: src/pages/bot-page/KnowledgeTab.tsx:138
 msgid "Inherit default"
 msgstr "기본 설정 사용"
 
@@ -2527,14 +2532,14 @@ msgstr "설치된 통합"
 msgid "Instance API key"
 msgstr "인스턴스 API 키"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:90
-#: src/pages/bot-page/RoutineDetail.tsx:138
+#: src/pages/bot-page/RoutineCreateForm.tsx:92
+#: src/pages/bot-page/RoutineDetail.tsx:139
 msgid "Instruction"
 msgstr "실행할 내용"
 
 #: src/components/AskCard.tsx:370
 #: src/pages/bot-page/SettingDetails.tsx:53
-#: src/pages/bot-page/SettingsTab.tsx:26
+#: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "지침"
 
@@ -2548,15 +2553,15 @@ msgid "Integrations"
 msgstr "앱·도구 연동"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:85
-#: src/pages/RoutineSchedule.tsx:45
+#: src/pages/RoutineSchedule.tsx:43
 msgid "Interval"
 msgstr "간격"
 
-#: src/pages/RoutineSchedule.tsx:225
+#: src/pages/RoutineSchedule.tsx:223
 msgid "Interval amount"
 msgstr "간격 숫자"
 
-#: src/pages/RoutineSchedule.tsx:240
+#: src/pages/RoutineSchedule.tsx:238
 msgid "Interval unit"
 msgstr "간격 단위"
 
@@ -2564,7 +2569,7 @@ msgstr "간격 단위"
 msgid "Invite"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:137
+#: src/pages/bot-page/KnowledgeTab.tsx:139
 #: src/pages/MemorySettingsOverlay.tsx:49
 msgid "Isolated"
 msgstr "이 Bot만 사용"
@@ -2597,13 +2602,13 @@ msgstr "기억은 유지"
 msgid "key"
 msgstr "key"
 
-#: src/pages/bot-page/BotPage.tsx:104
+#: src/pages/bot-page/BotPage.tsx:105
 msgid "Knowledge"
 msgstr "지식"
 
-#: src/pages/AccountSettingsOverlay.tsx:107
-#: src/pages/AccountSettingsOverlay.tsx:270
-#: src/pages/AccountSettingsOverlay.tsx:287
+#: src/pages/AccountSettingsOverlay.tsx:100
+#: src/pages/AccountSettingsOverlay.tsx:263
+#: src/pages/AccountSettingsOverlay.tsx:280
 msgid "Language"
 msgstr "언어"
 
@@ -2611,11 +2616,11 @@ msgstr "언어"
 msgid "Last one"
 msgstr ""
 
-#: src/pages/bot-page/RoutinesTab.tsx:107
+#: src/pages/bot-page/RoutinesTab.tsx:109
 msgid "Last run failed"
 msgstr "마지막 실행 실패"
 
-#: src/components/DesktopUpdates.tsx:114
+#: src/components/DesktopUpdates.tsx:115
 msgid "Later"
 msgstr ""
 
@@ -2653,7 +2658,7 @@ msgstr "나가는 중…"
 msgid "Let bots complete multi-step web page tasks faster."
 msgstr ""
 
-#: src/pages/AccountSettingsOverlay.tsx:148
+#: src/pages/AccountSettingsOverlay.tsx:141
 msgid "Light"
 msgstr "라이트"
 
@@ -2694,7 +2699,7 @@ msgstr "기억 설정을 불러오는 중…"
 msgid "Loading model catalog…"
 msgstr "모델 목록을 불러오는 중…"
 
-#: src/components/ArtifactFileCard.tsx:192
+#: src/components/ArtifactFileCard.tsx:189
 msgid "Loading preview…"
 msgstr "미리보기를 불러오는 중…"
 
@@ -2735,7 +2740,7 @@ msgstr "열쇠를 잃어버렸나요?"
 msgid "Low"
 msgstr "낮음"
 
-#: src/components/ComputerUpdateProgress.tsx:253
+#: src/components/ComputerUpdateProgress.tsx:254
 msgid "Make sure nothing is still running on this computer."
 msgstr "이 컴퓨터에서 실행 중인 작업이 없는지 확인하세요."
 
@@ -2796,14 +2801,14 @@ msgstr "참여 Bot ({GROUP_MEMBER_MIN}~{GROUP_MEMBER_MAX}개)"
 msgid "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "참여 Bot ({GROUP_MEMBER_MIN}~{GROUP_MEMBER_MAX}개 선택)"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:38
+#: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/MemorySettingsOverlay.tsx:159
 #: src/pages/settings-sections.ts:45
 msgid "Memory"
 msgstr "기억"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:127
-#: src/pages/bot-page/KnowledgeTab.tsx:131
+#: src/pages/bot-page/KnowledgeTab.tsx:129
+#: src/pages/bot-page/KnowledgeTab.tsx:133
 msgid "Memory scope"
 msgstr "기억 사용 범위"
 
@@ -2815,7 +2820,7 @@ msgstr "멘션"
 msgid "Mentions only"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:358
+#: src/pages/bot-page/BotActivity.tsx:386
 #: src/pages/shell/composer.tsx:367
 #: src/pages/shell/message-view.tsx:92
 msgid "Message"
@@ -2842,7 +2847,7 @@ msgstr "메시지 작성기"
 msgid "Message edited"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:33
+#: src/pages/bot-page/routine-copy.ts:29
 msgid "Message event"
 msgstr ""
 
@@ -2887,16 +2892,16 @@ msgstr "최소화"
 msgid "Minimize bots"
 msgstr "봇 최소화"
 
-#: src/pages/RoutineSchedule.tsx:71
+#: src/pages/RoutineSchedule.tsx:69
 msgid "minute"
 msgstr "분"
 
-#: src/pages/RoutineSchedule.tsx:57
+#: src/pages/RoutineSchedule.tsx:55
 msgid "minutes"
 msgstr "분"
 
 #: src/pages/bot-page/SettingDetails.tsx:106
-#: src/pages/bot-page/SettingsTab.tsx:29
+#: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
@@ -2908,7 +2913,7 @@ msgstr "분"
 msgid "Model"
 msgstr "모델"
 
-#: src/pages/bot-page/routine-copy.ts:45
+#: src/pages/bot-page/routine-copy.ts:41
 msgid "Model error"
 msgstr "모델 오류"
 
@@ -2920,7 +2925,7 @@ msgstr "모델 ID"
 msgid "Model options"
 msgstr "모델 선택지"
 
-#: src/pages/usage-settings.tsx:217
+#: src/pages/usage-settings.tsx:215
 msgid "Model spend uses your provider keys."
 msgstr "모델 사용 비용은 연결한 서비스의 API 키로 청구됩니다."
 
@@ -2932,7 +2937,7 @@ msgstr "모델이 변경되었습니다."
 #: src/pages/ProvidersSettings.tsx:140
 #: src/pages/ProvidersSettings.tsx:142
 #: src/pages/settings-sections.ts:43
-#: src/pages/usage-settings.tsx:69
+#: src/pages/usage-settings.tsx:67
 msgid "Models"
 msgstr "AI 모델"
 
@@ -2940,15 +2945,15 @@ msgstr "AI 모델"
 msgid "Models from server"
 msgstr "서버에서 찾은 모델"
 
-#: src/pages/Welcome.tsx:13
+#: src/pages/Welcome.tsx:19
 msgid "Mold a bot.<0/>Give it a job."
 msgstr "봇을 빚으세요.<0/>일을 맡기세요."
 
-#: src/pages/RoutineSchedule.tsx:164
+#: src/pages/RoutineSchedule.tsx:162
 msgid "Monthly"
 msgstr "매월"
 
-#: src/pages/RoutineSchedule.tsx:191
+#: src/pages/RoutineSchedule.tsx:189
 msgid "Monthly on day {day} at {time}"
 msgstr "매월 {day}일 {time}"
 
@@ -2972,9 +2977,9 @@ msgstr ""
 #: src/components/AskCard.tsx:351
 #: src/components/teach/SkillDraftCard.tsx:79
 #: src/pages/Auth.tsx:319
-#: src/pages/bot-page/BotHero.tsx:45
-#: src/pages/bot-page/RoutineCreateForm.tsx:74
-#: src/pages/bot-page/RoutineDetail.tsx:111
+#: src/pages/bot-page/BotHero.tsx:46
+#: src/pages/bot-page/RoutineCreateForm.tsx:76
+#: src/pages/bot-page/RoutineDetail.tsx:112
 #: src/pages/GroupPanel.tsx:254
 #: src/pages/GroupPanel.tsx:439
 #: src/pages/shell/bot-panel.tsx:109
@@ -2993,7 +2998,7 @@ msgstr "Bot 이름"
 msgid "Name this group"
 msgstr "그룹 이름"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:80
+#: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
 msgstr "이 루틴의 이름을 정하세요"
 
@@ -3026,9 +3031,9 @@ msgstr "새 진행 작업"
 msgid "New password"
 msgstr "새 비밀번호"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:68
-#: src/pages/bot-page/RoutinesTab.tsx:54
-#: src/pages/bot-page/RoutinesTab.tsx:70
+#: src/pages/bot-page/RoutineCreateForm.tsx:70
+#: src/pages/bot-page/RoutinesTab.tsx:56
+#: src/pages/bot-page/RoutinesTab.tsx:72
 msgid "New routine"
 msgstr "새 자동 실행"
 
@@ -3058,7 +3063,7 @@ msgstr "다음 봇"
 msgid "Next image"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:239
+#: src/pages/bot-page/BotActivity.tsx:255
 msgid "No activity yet"
 msgstr "아직 활동이 없습니다"
 
@@ -3120,7 +3125,7 @@ msgstr "{peerBotName}와의 메시지가 아직 없습니다."
 msgid "No model catalog is available."
 msgstr "사용 가능한 모델 목록이 없습니다."
 
-#: src/pages/bot-page/routine-copy.ts:43
+#: src/pages/bot-page/routine-copy.ts:39
 msgid "No model connected"
 msgstr "연결된 모델 없음"
 
@@ -3128,7 +3133,7 @@ msgstr "연결된 모델 없음"
 msgid "No providers found."
 msgstr "검색된 AI 서비스가 없습니다."
 
-#: src/pages/bot-page/BotActivity.tsx:479
+#: src/pages/bot-page/BotActivity.tsx:573
 msgid "No report"
 msgstr "보고 없음"
 
@@ -3152,11 +3157,11 @@ msgstr ""
 msgid "No tools available."
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:53
+#: src/pages/bot-page/routine-copy.ts:49
 msgid "No trigger"
 msgstr "트리거 없음"
 
-#: src/pages/usage-settings.tsx:110
+#: src/pages/usage-settings.tsx:108
 msgid "No usage in this period."
 msgstr ""
 
@@ -3179,7 +3184,7 @@ msgstr "플러그인 카탈로그에 없음"
 msgid "Not now"
 msgstr "나중에"
 
-#: src/pages/usage-settings.tsx:51
+#: src/pages/usage-settings.tsx:49
 msgid "Not recorded"
 msgstr ""
 
@@ -3187,18 +3192,18 @@ msgstr ""
 msgid "Not sent"
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:276
+#: src/components/ComputerUpdateProgress.tsx:277
 msgid "Nothing is still running"
 msgstr "실행 중인 작업 없음"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:44
-#: src/pages/bot-page/KnowledgeTab.tsx:56
+#: src/pages/bot-page/KnowledgeTab.tsx:46
+#: src/pages/bot-page/KnowledgeTab.tsx:58
 #: src/pages/KnowledgeSection.tsx:42
 msgid "Nothing remembered yet"
 msgstr "아직 기억한 내용이 없습니다"
 
-#: src/pages/bot-page/SettingsTab.tsx:139
-#: src/pages/bot-page/SettingsTab.tsx:143
+#: src/pages/bot-page/SettingsTab.tsx:140
+#: src/pages/bot-page/SettingsTab.tsx:144
 msgid "Notifications"
 msgstr ""
 
@@ -3206,10 +3211,10 @@ msgstr ""
 msgid "Notifies you each run"
 msgstr "실행할 때마다 알려 드려요"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:134
 #: src/pages/bot-page/RoutineCreateForm.tsx:136
-#: src/pages/bot-page/RoutineDetail.tsx:178
-#: src/pages/bot-page/RoutineDetail.tsx:182
+#: src/pages/bot-page/RoutineCreateForm.tsx:138
+#: src/pages/bot-page/RoutineDetail.tsx:179
+#: src/pages/bot-page/RoutineDetail.tsx:183
 msgid "Notify me"
 msgstr "알림 받기"
 
@@ -3230,18 +3235,18 @@ msgstr "OAuth 인증이 취소되었습니다."
 msgid "OAuth connection failed"
 msgstr "OAuth 연결 실패"
 
-#: src/pages/bot-page/routine-copy.ts:93
+#: src/pages/bot-page/routine-copy.ts:89
 #: src/pages/bot-page/RoutineTriggers.tsx:104
 #: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
 msgstr "일정에 따라"
 
 #. placeholder {0}: preset.time
-#: src/pages/RoutineSchedule.tsx:164
+#: src/pages/RoutineSchedule.tsx:162
 msgid "on the 1st at {0}"
 msgstr "매월 1일 {0}에"
 
-#: src/pages/RoutineSchedule.tsx:172
+#: src/pages/RoutineSchedule.tsx:170
 msgid "One-time"
 msgstr "한 번"
 
@@ -3269,7 +3274,7 @@ msgstr "열기"
 msgid "Open {0}"
 msgstr "{0} 열기"
 
-#: src/pages/bot-page/BotActivity.tsx:483
+#: src/pages/bot-page/BotActivity.tsx:577
 msgid "Open in chat"
 msgstr "채팅에서 열기"
 
@@ -3389,7 +3394,7 @@ msgstr "서버의 OpenAI 호환 주소를 붙여넣으세요. 필요하면 Tango
 msgid "Paste your API key"
 msgstr "API 키를 붙여넣으세요"
 
-#: src/pages/bot-page/RoutinesTab.tsx:107
+#: src/pages/bot-page/RoutinesTab.tsx:109
 msgid "Paused"
 msgstr "일시 중지됨"
 
@@ -3397,7 +3402,7 @@ msgstr "일시 중지됨"
 msgid "People"
 msgstr "사람"
 
-#: src/pages/usage-settings.tsx:97
+#: src/pages/usage-settings.tsx:95
 msgid "Period"
 msgstr ""
 
@@ -3422,7 +3427,7 @@ msgid "POST to"
 msgstr "POST 대상"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:70
+#: src/components/ArtifactFileCard.tsx:67
 msgid "Preview {0}"
 msgstr "{0} 미리보기"
 
@@ -3434,7 +3439,7 @@ msgstr "이전 봇"
 msgid "Previous image"
 msgstr ""
 
-#: src/pages/bot-page/SettingsTab.tsx:122
+#: src/pages/bot-page/SettingsTab.tsx:123
 #: src/pages/shell/bot-panel.tsx:42
 msgid "Private"
 msgstr "Bot 전용"
@@ -3529,7 +3534,7 @@ msgid "Reconnect needed"
 msgstr "다시 연결 필요"
 
 #: src/App.tsx:179
-#: src/components/ComputerUpdateProgress.tsx:58
+#: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
 msgstr "다시 연결 중"
@@ -3551,16 +3556,16 @@ msgid "Recording: {0}"
 msgstr "녹화 중: {0}"
 
 #: src/components/ComputerMaintenanceActions.tsx:136
-#: src/components/ComputerUpdateProgress.tsx:234
+#: src/components/ComputerUpdateProgress.tsx:235
 msgid "Recover computer"
 msgstr "컴퓨터 복구"
 
 #. placeholder {0}: update.name
-#: src/components/ComputerUpdateProgress.tsx:74
+#: src/components/ComputerUpdateProgress.tsx:75
 msgid "Recovering {0}’s Computer"
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:73
+#: src/components/ComputerUpdateProgress.tsx:74
 msgid "Recovering Team Computer"
 msgstr ""
 
@@ -3568,19 +3573,19 @@ msgstr ""
 msgid "Recovering…"
 msgstr "복구 중…"
 
-#: src/components/ComputerUpdateProgress.tsx:69
+#: src/components/ComputerUpdateProgress.tsx:70
 msgid "Recovery failed"
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:181
+#: src/components/ComputerUpdateProgress.tsx:182
 msgid "Recovery is unavailable until the previous operation has stopped."
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:183
+#: src/components/ComputerUpdateProgress.tsx:184
 msgid "Recovery restores the last saved workspace. Unsaved work may be lost."
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:56
+#: src/components/ComputerUpdateProgress.tsx:57
 msgid "Recreating the computer"
 msgstr ""
 
@@ -3596,11 +3601,11 @@ msgstr "새로고침 중…"
 msgid "Release"
 msgstr "제어권 돌려주기"
 
-#: src/components/ComputerUpdateProgress.tsx:201
+#: src/components/ComputerUpdateProgress.tsx:202
 msgid "Release computer"
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:250
+#: src/components/ComputerUpdateProgress.tsx:251
 msgid "Release interrupted computer?"
 msgstr ""
 
@@ -3730,12 +3735,12 @@ msgstr "비밀번호를 재설정하세요"
 msgid "Resetting…"
 msgstr "재설정 중…"
 
-#: src/components/DesktopUpdates.tsx:104
-#: src/components/DesktopUpdates.tsx:150
+#: src/components/DesktopUpdates.tsx:105
+#: src/components/DesktopUpdates.tsx:151
 msgid "Restart to update"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:361
+#: src/pages/bot-page/BotPage.tsx:362
 #: src/pages/shell/sidebar-footer.tsx:84
 #: src/pages/shell/sidebar-footer.tsx:117
 msgid "Restore"
@@ -3749,7 +3754,7 @@ msgstr "마지막으로 저장된 작업 공간을 복원합니다. 컴퓨터에
 msgid "Restore unsaved text"
 msgstr "저장하지 않은 텍스트 복원"
 
-#: src/components/ComputerUpdateProgress.tsx:57
+#: src/components/ComputerUpdateProgress.tsx:58
 msgid "Restoring your workspace"
 msgstr ""
 
@@ -3805,17 +3810,17 @@ msgstr "key 교체"
 msgid "Rotate key?"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:358
-#: src/pages/bot-page/RoutineCreateForm.tsx:44
+#: src/pages/bot-page/BotActivity.tsx:386
+#: src/pages/bot-page/RoutineCreateForm.tsx:46
 msgid "Routine"
 msgstr "자동 실행"
 
 #: src/components/AskCard.tsx:78
-#: src/pages/bot-page/BotActivity.tsx:315
+#: src/pages/bot-page/BotActivity.tsx:343
 msgid "Routine created"
 msgstr "자동 실행 생성됨"
 
-#: src/pages/bot-page/BotActivity.tsx:315
+#: src/pages/bot-page/BotActivity.tsx:343
 msgid "Routine created by {by}"
 msgstr "{by}이(가) 만든 자동 실행"
 
@@ -3823,7 +3828,7 @@ msgstr "{by}이(가) 만든 자동 실행"
 msgid "Routine updated"
 msgstr "자동 실행 업데이트됨"
 
-#: src/pages/bot-page/BotPage.tsx:103
+#: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/shell/command-palette.tsx:171
 msgid "Routines"
 msgstr "자동 실행"
@@ -3840,16 +3845,16 @@ msgstr "실행"
 msgid "Run at"
 msgstr "실행 시간"
 
-#: src/pages/bot-page/routine-copy.ts:105
+#: src/pages/bot-page/routine-copy.ts:101
 msgid "Run time must be in the future."
 msgstr "실행 시간은 미래여야 합니다."
 
 #: src/pages/ActivityList.tsx:152
-#: src/pages/bot-page/BotActivity.tsx:349
+#: src/pages/bot-page/BotActivity.tsx:377
 msgid "Running"
 msgstr "실행 중"
 
-#: src/pages/bot-page/RoutineDetail.tsx:200
+#: src/pages/bot-page/RoutineDetail.tsx:201
 msgid "Running…"
 msgstr "실행 중…"
 
@@ -3889,7 +3894,7 @@ msgstr "저장했지만 목록을 새로고침하지 못했습니다."
 msgid "Saved."
 msgstr "저장되었습니다."
 
-#: src/components/ComputerUpdateProgress.tsx:55
+#: src/components/ComputerUpdateProgress.tsx:56
 msgid "Saving your workspace"
 msgstr ""
 
@@ -3911,8 +3916,8 @@ msgstr "저장 중…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "예 또는 아니요로 답하거나 문장으로 답해 주세요."
 
-#: src/pages/shell/thread-header.tsx:148
-#: src/pages/shell/thread-header.tsx:149
+#: src/pages/shell/thread-header.tsx:151
+#: src/pages/shell/thread-header.tsx:152
 msgid "Screen"
 msgstr "화면"
 
@@ -3953,7 +3958,7 @@ msgstr "스킬 검색"
 msgid "Searching…"
 msgstr "검색 중…"
 
-#: src/pages/shell/thread-header.tsx:111
+#: src/pages/shell/thread-header.tsx:114
 msgid "Select a bot"
 msgstr "대화할 Bot을 선택하세요"
 
@@ -3991,7 +3996,7 @@ msgid "Sent"
 msgstr "보냄"
 
 #: src/components/integrations/IntegrationSetup.tsx:91
-#: src/pages/AccountSettingsOverlay.tsx:117
+#: src/pages/AccountSettingsOverlay.tsx:110
 msgid "Server integrations"
 msgstr ""
 
@@ -4017,7 +4022,7 @@ msgstr ""
 msgid "Set up"
 msgstr "설정"
 
-#: src/pages/bot-page/BotPage.tsx:105
+#: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:143
 #: src/pages/SettingsOverlay.tsx:218
@@ -4041,7 +4046,7 @@ msgstr "설정: 사용량"
 msgid "Setup help"
 msgstr "설정 도움말"
 
-#: src/pages/bot-page/BotPage.tsx:367
+#: src/pages/bot-page/BotPage.tsx:368
 #: src/pages/BotContextMenu.tsx:186
 msgid "Share"
 msgstr ""
@@ -4051,7 +4056,7 @@ msgstr ""
 msgid "Share {0}"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:138
+#: src/pages/bot-page/KnowledgeTab.tsx:140
 #: src/pages/MemorySettingsOverlay.tsx:49
 msgid "Shared"
 msgstr "함께 사용"
@@ -4064,17 +4069,17 @@ msgstr ""
 msgid "Shared documents"
 msgstr "공유 문서"
 
-#: src/pages/AccountSettingsOverlay.tsx:90
+#: src/pages/AccountSettingsOverlay.tsx:83
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "에이전트 단계와 봇 활동의 모든 실행을 표시합니다."
 
 #: src/pages/shell/sidebar.tsx:84
-#: src/pages/shell/thread-header.tsx:86
-#: src/pages/shell/thread-header.tsx:87
+#: src/pages/shell/thread-header.tsx:89
+#: src/pages/shell/thread-header.tsx:90
 msgid "Show bots"
 msgstr "봇 표시"
 
-#: src/pages/bot-page/BotActivity.tsx:283
+#: src/pages/bot-page/BotActivity.tsx:305
 msgid "Show earlier"
 msgstr "이전 항목 보기"
 
@@ -4087,7 +4092,7 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:511
+#: src/pages/bot-page/BotActivity.tsx:605
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
 #: src/pages/shell/block-views.tsx:54
@@ -4105,14 +4110,18 @@ msgstr "비밀번호 표시"
 #: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:138
-#: src/pages/Welcome.tsx:26
+#: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "로그인"
 
 #: src/pages/Auth.tsx:175
-#: src/pages/Welcome.tsx:23
+#: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "가입하기"
+
+#: src/pages/bot-page/BotActivity.tsx:428
+msgid "Since {time}"
+msgstr ""
 
 #. placeholder {0}: skill.name
 #: src/pages/shell/composer-pickers.tsx:210
@@ -4131,7 +4140,7 @@ msgstr ""
 msgid "Skill updated · {name}"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:70
+#: src/pages/bot-page/KnowledgeTab.tsx:72
 #: src/pages/CustomizeOverlay.tsx:28
 #: src/pages/CustomizeOverlay.tsx:182
 msgid "Skills"
@@ -4161,7 +4170,7 @@ msgstr ""
 msgid "Skipped {0}"
 msgstr "{0} 건너뜀"
 
-#: src/pages/bot-page/routine-copy.ts:31
+#: src/pages/bot-page/routine-copy.ts:27
 msgid "Slack message"
 msgstr "Slack 메시지"
 
@@ -4227,6 +4236,7 @@ msgstr "stdio 명령"
 msgid "Steps"
 msgstr "실행 단계"
 
+#: src/pages/bot-page/BotActivity.tsx:449
 #: src/pages/shell/composer.tsx:373
 #: src/pages/shell/side-panel.tsx:361
 #: src/pages/shell/side-panel.tsx:366
@@ -4284,7 +4294,7 @@ msgstr "스페이스 전환"
 msgid "Switching…"
 msgstr "전환 중…"
 
-#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/AccountSettingsOverlay.tsx:140
 msgid "System"
 msgstr "시스템"
 
@@ -4298,16 +4308,16 @@ msgstr ""
 msgid "Teach a task"
 msgstr "작업 가르치기"
 
-#: src/pages/shell/shell-main.tsx:284
+#: src/pages/shell/shell-main.tsx:285
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼저 가르치기를 종료하세요."
 
-#: src/pages/bot-page/SettingsTab.tsx:121
+#: src/pages/bot-page/SettingsTab.tsx:122
 #: src/pages/shell/bot-panel.tsx:42
 msgid "Team"
 msgstr "팀 공용"
 
-#: src/components/ComputerUpdateProgress.tsx:61
+#: src/components/ComputerUpdateProgress.tsx:62
 #: src/pages/ComputerSettingsPanel.tsx:115
 #: src/pages/shell/computer-preview.tsx:98
 msgid "Team Computer"
@@ -4317,11 +4327,11 @@ msgstr "팀 컴퓨터"
 msgid "Team conversations"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:50
+#: src/pages/bot-page/KnowledgeTab.tsx:52
 msgid "Team memory"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:32
+#: src/pages/bot-page/routine-copy.ts:28
 msgid "Teams message"
 msgstr "Teams 메시지"
 
@@ -4329,7 +4339,7 @@ msgstr "Teams 메시지"
 msgid "Test"
 msgstr "시험 실행"
 
-#: src/pages/bot-page/RoutineDetail.tsx:200
+#: src/pages/bot-page/RoutineDetail.tsx:201
 msgid "Test run"
 msgstr "테스트 실행"
 
@@ -4374,7 +4384,7 @@ msgstr "이 작업은 되돌릴 수 없습니다."
 msgid "This chat is view-only"
 msgstr "이 채팅은 읽기 전용입니다"
 
-#: src/components/ArtifactFileCard.tsx:132
+#: src/components/ArtifactFileCard.tsx:129
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "이 파일은 올바른 UTF-8 Markdown 형식이 아닙니다."
 
@@ -4403,11 +4413,11 @@ msgstr "이 구독 로그인 방식은 아직 Tangow에서 지원되지 않습�
 msgid "Thought for {duration} · {stepCount, plural, one {# step} other {# steps}}"
 msgstr ""
 
-#: src/pages/RoutineSchedule.tsx:255
+#: src/pages/RoutineSchedule.tsx:253
 msgid "Time of day"
 msgstr "실행 시각"
 
-#: src/pages/bot-page/BotHero.tsx:57
+#: src/pages/bot-page/BotHero.tsx:58
 #: src/pages/shell/bot-panel.tsx:120
 msgid "Title"
 msgstr "역할"
@@ -4424,7 +4434,7 @@ msgstr ""
 msgid "To:"
 msgstr "받는 사람:"
 
-#: src/pages/bot-page/BotActivity.tsx:256
+#: src/pages/bot-page/BotActivity.tsx:277
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:164
 #: src/pages/shell/thread-row.tsx:115
@@ -4486,11 +4496,11 @@ msgid "Unpin"
 msgstr "고정 해제"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:183
+#: src/pages/shell/use-thread-send.ts:178
 msgid "Unsupported file type: {0}"
 msgstr "지원하지 않는 파일 형식: {0}"
 
-#: src/components/DesktopUpdates.tsx:166
+#: src/components/DesktopUpdates.tsx:167
 #: src/components/SoftwareUpdateSection.tsx:253
 msgid "Up to date"
 msgstr "최신 상태"
@@ -4515,7 +4525,7 @@ msgstr "업데이트 가능"
 msgid "Update computer"
 msgstr "컴퓨터 업데이트"
 
-#: src/components/ComputerUpdateProgress.tsx:70
+#: src/components/ComputerUpdateProgress.tsx:71
 #: src/components/SoftwareUpdateSection.tsx:185
 msgid "Update failed"
 msgstr "업데이트 실패"
@@ -4525,7 +4535,7 @@ msgstr "업데이트 실패"
 msgid "Update finished with errors"
 msgstr "오류와 함께 업데이트가 완료되었습니다"
 
-#: src/components/ComputerUpdateProgress.tsx:139
+#: src/components/ComputerUpdateProgress.tsx:140
 msgid "Update progress"
 msgstr ""
 
@@ -4548,11 +4558,11 @@ msgid "Updates queued: {0}"
 msgstr ""
 
 #. placeholder {0}: update.name
-#: src/components/ComputerUpdateProgress.tsx:77
+#: src/components/ComputerUpdateProgress.tsx:78
 msgid "Updating {0}’s Computer"
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:76
+#: src/components/ComputerUpdateProgress.tsx:77
 msgid "Updating Team Computer"
 msgstr ""
 
@@ -4595,19 +4605,19 @@ msgstr "이 모델 사용"
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
 #: src/pages/settings-sections.ts:44
-#: src/pages/shell/thread-header.tsx:135
-#: src/pages/shell/thread-header.tsx:136
+#: src/pages/shell/thread-header.tsx:138
+#: src/pages/shell/thread-header.tsx:139
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
 msgstr "음성"
 
 #: src/pages/bot-page/SettingDetails.tsx:181
-#: src/pages/bot-page/SettingsTab.tsx:36
+#: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "음성 및 답장"
 
-#: src/pages/bot-page/BotActivity.tsx:350
+#: src/pages/bot-page/BotActivity.tsx:378
 msgid "Waiting"
 msgstr "대기 중"
 
@@ -4641,12 +4651,12 @@ msgid "Webhook"
 msgstr "웹훅"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:82
-#: src/pages/RoutineSchedule.tsx:39
-#: src/pages/RoutineSchedule.tsx:158
+#: src/pages/RoutineSchedule.tsx:37
+#: src/pages/RoutineSchedule.tsx:156
 msgid "Weekdays"
 msgstr "주중"
 
-#: src/pages/RoutineSchedule.tsx:187
+#: src/pages/RoutineSchedule.tsx:185
 msgid "Weekly on {weekday} at {time}"
 msgstr "매주 {weekday} {time}"
 
@@ -4654,7 +4664,7 @@ msgstr "매주 {weekday} {time}"
 msgid "What about its memories?"
 msgstr "이 Bot의 기억은 어떻게 할까요?"
 
-#: src/pages/bot-page/BotHero.tsx:64
+#: src/pages/bot-page/BotHero.tsx:65
 msgid "What it does, in one line"
 msgstr "하는 일을 한 줄로"
 
@@ -4662,8 +4672,8 @@ msgstr "하는 일을 한 줄로"
 msgid "What result will you demonstrate?"
 msgstr "어떤 작업을 직접 보여줄까요?"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:96
-#: src/pages/bot-page/RoutineDetail.tsx:145
+#: src/pages/bot-page/RoutineCreateForm.tsx:98
+#: src/pages/bot-page/RoutineDetail.tsx:146
 msgid "What should this routine do each time it runs?"
 msgstr "이 루틴이 실행될 때마다 무엇을 해야 하나요?"
 
@@ -4681,7 +4691,7 @@ msgstr "이 그룹의 용도를 적어주세요"
 msgid "What to return"
 msgstr "완료 후 전달할 결과"
 
-#: src/pages/bot-page/routine-copy.ts:37
+#: src/pages/bot-page/routine-copy.ts:33
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
 msgstr "웹훅이 실행될 때"
@@ -4698,15 +4708,15 @@ msgstr "언제 사용할지"
 msgid "Workspace root"
 msgstr "작업 공간 루트"
 
-#: src/pages/bot-page/BotActivity.tsx:332
+#: src/pages/bot-page/BotActivity.tsx:360
 msgid "Write its first instructions"
 msgstr "첫 지침 작성하기"
 
-#: src/pages/RoutineSchedule.tsx:198
+#: src/pages/RoutineSchedule.tsx:196
 msgid "Yearly on {date} at {time}"
 msgstr "매년 {date} {time}"
 
-#: src/pages/bot-page/BotActivity.tsx:257
+#: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:165
 #: src/pages/shell/thread-row.tsx:116
@@ -4714,7 +4724,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:157
+#: src/pages/Shell.tsx:156
 #: src/pages/shell/message-view.tsx:452
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"

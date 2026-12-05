@@ -238,7 +238,7 @@ import {
   startOnboarding,
 } from "./onboarding.js";
 import type { RoutineLastRun } from "./runs.js";
-import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN } from "./runs.js";
+import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
 import { querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
@@ -261,6 +261,7 @@ import {
 import type { ThreadTarget } from "./thread-target.js";
 import {
   enqueueLinkPreview,
+  OUTLIVES_STOP,
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
@@ -1825,7 +1826,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         // approved routine card stay on "Creating…" forever. Taken before the cancel so a
         // waiting_input / queued run is included too.
         const stopping = await deps.prisma.run.findMany({
-          where: { threadId: target.threadId, status: { in: [...ACTIVE_RUN_STATUSES] } },
+          where: {
+            threadId: target.threadId,
+            status: { in: [...ACTIVE_RUN_STATUSES] },
+            ...OUTLIVES_STOP,
+          },
           select: { id: true },
         });
         await stopThreadRuns(deps, context.actor, target);
@@ -4921,6 +4926,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       entries: authed.runs.entries.handler(({ context, input }) =>
         readRunEntries(deps, context.actor, input.runId),
+      ),
+      stop: authed.runs.stop.handler(({ context, input }) =>
+        stopBackgroundTask(deps, context.actor, input.runId),
       ),
     },
     sessions: {

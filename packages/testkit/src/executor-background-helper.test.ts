@@ -4,7 +4,8 @@ import { PostgresSessionLog, ScriptedAgentRuntime } from "@tangow/adapters";
 import { HARNESSES } from "@tangow/agent-run-worker";
 import { createRepos } from "@tangow/db";
 import { afterEach, expect, it, vi } from "vitest";
-import { stopThreadRuns, threadSnapshot } from "../../../apps/api/src/thread-target.js";
+import { stopBackgroundTask } from "../../../apps/api/src/runs.js";
+import { threadSnapshot } from "../../../apps/api/src/thread-target.js";
 import { toolResult } from "./file-task.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
@@ -620,10 +621,15 @@ it("answers another user turn while a stopped helper cannot be destroyed, withou
     return destroy(target, context);
   });
   try {
-    await stopThreadRuns(
-      run,
-      { spaceId: run.spaceId, userId: run.userId },
-      { kind: "bot", botId: run.bot.id, threadId: run.thread.id, bot: run.bot },
+    await stopBackgroundTask(
+      { prisma: run.prisma, jobs: { enqueue: async () => {}, cancel: async () => {} } },
+      {
+        spaceId: run.spaceId,
+        userId: run.userId,
+        email: "user@tangow.test",
+        isDeploymentOwner: false,
+      },
+      child.id,
     );
     releaseChild.resolve();
     await childDone;

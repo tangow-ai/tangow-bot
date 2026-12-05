@@ -426,4 +426,16 @@ describe("runTitle", () => {
     );
     expect(runTitle(row("r4", chat), words)).toBe("Message");
   });
+
+  it("titles a background task with its own name, falling back to the brief", () => {
+    const task = { trigger: "helper" as const, routineId: null, routineName: null };
+    const brief = { ...task, promptSnippet: "Find flights to Lisbon" };
+    expect(runTitle(row("r5", { ...brief, helperName: "Vols Lisbonne" }), words)).toBe(
+      "Vols Lisbonne",
+    );
+    expect(runTitle(row("r6", { ...brief, helperName: null }), words)).toBe(
+      "Find flights to Lisbon",
+    );
+    expect(runTitle(row("r7", brief), words)).toBe("Find flights to Lisbon");
+  });
 });

@@ -154,6 +154,15 @@ export default function Layout() {
                 }}
               />
               <Stack.Screen
+                name="task-report"
+                options={{
+                  headerShown: false,
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.6, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
                 name="sheet"
                 options={{
                   headerShown: false,

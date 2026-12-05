@@ -17,8 +17,13 @@ How to write an entry:
 
 ### 2026-12-05
 
+#### Added
+
+- **See and stop your bot's background tasks from its Activity tab.** When your bot hands long work to a background task, it now shows under "In progress" in the bot's Activity on web, desktop and iPhone, named by the bot, with a stop button that ends that task only. Once a task finishes, tapping it opens its full report in a sheet on iPhone and a dialog on web and desktop.
+
 #### Changed
 
+- On web, desktop and iPhone, the Stop button in a conversation now stops only the reply in progress; your bot's background tasks keep running until they finish or you stop them from Activity.
 - On web, desktop and iPhone, your bot can reply sooner when you send several photos in one message.
 - Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
 - Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
@@ -27,6 +32,7 @@ How to write an entry:
 
 #### Fixed
 
+- On iPhone, sheets, menus, alerts and the keyboard now follow the Light or Dark appearance chosen in the app, even when the phone uses the other one.
 - On iPhone in light mode, the badge on a bot whose notifications you silenced now shows its crossed-out bell instead of a plain black dot.
 
 ### 2026-12-04
