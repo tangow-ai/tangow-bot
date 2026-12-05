@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Changed
+
+- On web, desktop and iPhone, your bot can reply sooner when you send several photos in one message.
+
 ### 2026-12-04
 
 #### Added

@@ -9410,7 +9410,8 @@ export async function loadCurrentTurnImages(
     signal: AbortSignal;
   },
 ) {
-  if (!deps.artifacts || !blocks?.length) return undefined;
+  const { artifacts } = deps;
+  if (!artifacts || !blocks?.length) return undefined;
   const imageBlocks = blocks.filter(
     (block): block is Extract<MessageBlock, { kind: "image" }> => block.kind === "image",
   );
@@ -9426,18 +9427,26 @@ export async function loadCurrentTurnImages(
   const byId = new Map(rows.map((row) => [row.id, row]));
   const images: NonNullable<AgentRunRequest["currentTurnImages"]> = [];
 
-  for (const block of imageBlocks) {
+  const loadImage = async (block: (typeof imageBlocks)[number]) => {
     const row = byId.get(block.artifactId);
-    if (!row || !isAttachmentImageMimeType(block.mimeType)) continue;
+    if (!row || !isAttachmentImageMimeType(block.mimeType)) return;
     try {
-      const bytes = await deps.artifacts.get(row.storageKey, context);
+      const bytes = await artifacts.get(row.storageKey, context);
       const image = await encodeModelImage({
         mimeType: block.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
         data: bytes,
       });
-      images.push({ name: block.name, ...image });
+      return { name: block.name, ...image };
     } catch (error) {
       if (context.signal.aborted) throw error;
+    }
+  };
+
+  const batchSize = 2;
+  for (let offset = 0; offset < imageBlocks.length; offset += batchSize) {
+    const batch = imageBlocks.slice(offset, offset + batchSize);
+    for (const image of await Promise.all(batch.map(loadImage))) {
+      if (image) images.push(image);
     }
   }
 
