@@ -247,7 +247,7 @@ describe("run tool selection", () => {
     });
     const schedule = tools.find((tool) => tool.name === "schedule_create");
     expect(JSON.stringify(schedule?.inputSchema)).toContain(
-      "Write it in the language the user uses.",
+      "The only instruction the future run gets, in the user's language.",
     );
   });
 });
