@@ -5,6 +5,6 @@ or {
   JsxString(),
   JsTemplateChunkElement()
 } as $s where {
-  $s <: r".*-\[(?:#|var\(--).*",
+  $s <: r"(?s).*-\[(?:#|var\(--).*",
   register_diagnostic(span=$s, message="Compose a semantic token from @tangow/ui-tokens instead of an arbitrary hex or var() value (docs/design-system.md).")
 }
