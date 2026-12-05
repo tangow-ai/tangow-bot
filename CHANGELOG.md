@@ -31,6 +31,7 @@ How to write an entry:
 
 #### Fixed
 
+- On iPhone, sheets, menus, alerts and the keyboard now follow the Light or Dark appearance chosen in the app, even when the phone uses the other one.
 - On iPhone in light mode, the badge on a bot whose notifications you silenced now shows its crossed-out bell instead of a plain black dot.
 
 ### 2026-12-04
