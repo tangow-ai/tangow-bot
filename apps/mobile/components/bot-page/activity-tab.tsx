@@ -27,7 +27,13 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import type { StateWord } from "../../lib/bot-activity";
-import { failureReason, runOpening, stateWord } from "../../lib/bot-activity";
+import {
+  canStopTask,
+  failureReason,
+  isBackgroundTask,
+  runOpening,
+  stateWord,
+} from "../../lib/bot-activity";
 import { useDebugMode } from "../../lib/debug-mode";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native";
@@ -96,7 +102,7 @@ function useBotActivity(
     }, [load, epoch]),
   );
 
-  return { read, showEarlier, retry };
+  return { read, showEarlier, retry, reload: load };
 }
 
 /** What a run left in its thread, read when its line opens and again once its status moves. */
@@ -125,6 +131,9 @@ const OpenRuns = createContext<{ open: ReadonlySet<string>; toggle: (runId: stri
   open: new Set(),
   toggle: () => {},
 });
+
+/** Reads the first page again, after a background task was stopped. */
+const ReloadActivity = createContext<() => Promise<void>>(async () => {});
 
 function useOpenRuns() {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -238,7 +247,7 @@ function ActivityList({
 }: ActivityTabProps & { allRuns: boolean }) {
   const styles = useThemedStyles(createActivityStyles);
   const { t } = useI18n();
-  const { read, showEarlier, retry } = useBotActivity(botId, routineId, allRuns, epoch);
+  const { read, showEarlier, retry, reload } = useBotActivity(botId, routineId, allRuns, epoch);
   const openRuns = useOpenRuns();
 
   if (read.kind !== "ready" || read.entries.length === 0) {
@@ -260,48 +269,50 @@ function ActivityList({
   const days = dayMarkers(foldActivity(read.entries, { fold: !routineId }), timeZone);
   return (
     <OpenRuns.Provider value={openRuns}>
-      <View style={styles.list}>
-        {days.map(({ day, at, items }) => (
-          <Group
-            key={day ?? "now"}
-            label={
-              day
-                ? threadTimeMarkerLabel(at, {
-                    locale: dateLocaleForUi(),
-                    today: t("Today"),
-                    yesterday: t("Yesterday"),
-                    withTime: false,
-                  })
-                : undefined
-            }
-          >
-            {items.map((item) => (
-              <ActivityLine
-                key={itemKey(item)}
-                item={item}
-                oneRoutine={Boolean(routineId)}
-                onOpenRun={onOpenRun}
-                onOpenRoutine={onOpenRoutine}
-                onWriteInstructions={onWriteInstructions}
-              />
-            ))}
-          </Group>
-        ))}
-        {read.next ? (
-          read.earlier === "failed" ? (
-            <LoadFailed onRetry={() => void showEarlier()} />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              disabled={read.earlier === "loading"}
-              onPress={() => void showEarlier()}
-              style={styles.earlier}
+      <ReloadActivity.Provider value={reload}>
+        <View style={styles.list}>
+          {days.map(({ day, at, items }) => (
+            <Group
+              key={day ?? "now"}
+              label={
+                day
+                  ? threadTimeMarkerLabel(at, {
+                      locale: dateLocaleForUi(),
+                      today: t("Today"),
+                      yesterday: t("Yesterday"),
+                      withTime: false,
+                    })
+                  : t("Running")
+              }
             >
-              <Text style={styles.quietText}>{t("Show earlier")}</Text>
-            </Pressable>
-          )
-        ) : null}
-      </View>
+              {items.map((item) => (
+                <ActivityLine
+                  key={itemKey(item)}
+                  item={item}
+                  oneRoutine={Boolean(routineId)}
+                  onOpenRun={onOpenRun}
+                  onOpenRoutine={onOpenRoutine}
+                  onWriteInstructions={onWriteInstructions}
+                />
+              ))}
+            </Group>
+          ))}
+          {read.next ? (
+            read.earlier === "failed" ? (
+              <LoadFailed onRetry={() => void showEarlier()} />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                disabled={read.earlier === "loading"}
+                onPress={() => void showEarlier()}
+                style={styles.earlier}
+              >
+                <Text style={styles.quietText}>{t("Show earlier")}</Text>
+              </Pressable>
+            )
+          ) : null}
+        </View>
+      </ReloadActivity.Provider>
     </OpenRuns.Provider>
   );
 }
@@ -322,6 +333,7 @@ function ActivityLine({
   const { t } = useI18n();
   switch (item.kind) {
     case "run":
+      if (isBackgroundTask(item.row)) return <TaskLine row={item.row} />;
       return <RunLine row={item.row} oneRoutine={oneRoutine} onOpenRun={onOpenRun} />;
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} onOpenRun={onOpenRun} />;
@@ -354,6 +366,87 @@ function ActivityLine({
         />
       );
   }
+}
+
+/**
+ * A background task the bot started: its name, when it began, and for a running one a round
+ * stop button beside the line (not inside it). Nothing opens: it has no recap and no chat.
+ */
+function TaskLine({ row }: { row: RunActivityRow }) {
+  const styles = useThemedStyles(createActivityStyles);
+  const tokens = useMobileTokens();
+  const { t } = useI18n();
+  const reload = useContext(ReloadActivity);
+  const [stopping, setStopping] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const state = RUN_STATE[row.status];
+  const word = stateWord(state.word);
+  const title = runTitle(row, { routine: t("Routine"), message: t("Message") });
+  const running = canStopTask(row);
+  const since = t("Since {time}", { time: formatTime(row.createdAt) });
+  const detail = failed ? t("Failed to stop work") : running ? since : null;
+  const tone =
+    state.tone === "success"
+      ? tokens.success
+      : state.tone === "destructive"
+        ? tokens.destructive
+        : tokens.mutedForeground;
+  const stop = async () => {
+    setStopping(true);
+    setFailed(false);
+    try {
+      await rpc<{ ok: true; stopped: boolean }>("runs/stop", { runId: row.runId });
+      await reload();
+    } catch {
+      setFailed(true);
+    } finally {
+      setStopping(false);
+    }
+  };
+  return (
+    <View style={styles.line}>
+      <View
+        accessible
+        accessibilityLabel={[title, detail ?? word].join(", ")}
+        style={styles.taskMain}
+      >
+        <NativeSymbol
+          ios={state.symbol.ios}
+          android={state.symbol.android}
+          size={19}
+          color={tone}
+        />
+        <View style={styles.text}>
+          <Text style={styles.name} numberOfLines={1}>
+            {title}
+          </Text>
+          {detail ? (
+            <Text style={failed ? [styles.detail, styles.failed] : styles.detail} numberOfLines={1}>
+              {detail}
+            </Text>
+          ) : null}
+        </View>
+        {running ? null : <Text style={styles.time}>{formatTime(row.createdAt)}</Text>}
+        {running ? null : <Text style={styles.word}>{word}</Text>}
+      </View>
+      {running ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("Stop")}
+          accessibilityState={{ disabled: stopping }}
+          disabled={stopping}
+          onPress={() => void stop()}
+          style={({ pressed }) => [
+            styles.stop,
+            pressed && styles.pressed,
+            stopping && styles.dimmed,
+          ]}
+        >
+          <NativeSymbol ios="stop.fill" android="stop" size={14} color={tokens.foreground} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 /** On a routine's own page every line is that routine: lines lead with their time instead. */
@@ -679,6 +772,17 @@ function createActivityStyles() {
       paddingVertical: 12,
     },
     pressed: { backgroundColor: tokens.accent },
+    dimmed: { opacity: 0.4 },
+    taskMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
+    stop: {
+      width: 44,
+      height: 44,
+      marginVertical: -8,
+      marginEnd: -6,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     text: { flex: 1, minWidth: 0, gap: 2 },
     name: { color: tokens.foreground, ...nativeTextStyle("composer") },
     detail: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },

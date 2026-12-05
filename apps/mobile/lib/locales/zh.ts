@@ -526,6 +526,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Speak only": "仅朗读",
   Starting: "正在启动",
   "Starting…": "正在启动…",
+  "Since {time}": "自 {time} 起",
   Stop: "停止",
   Submit: "提交",
   "Switching…": "正在切换…",

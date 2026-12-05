@@ -522,6 +522,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Speak only": "Только озвучить",
   Starting: "Запуск",
   "Starting…": "Запуск…",
+  "Since {time}": "С {time}",
   Stop: "Остановить",
   Submit: "Отправить",
   "Switching…": "Переключение…",
