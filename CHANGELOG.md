@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 #### Changed
 
+- Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
 - Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
 
 ### 2026-12-04
