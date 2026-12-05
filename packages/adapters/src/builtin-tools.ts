@@ -761,6 +761,18 @@ that merely narrate internal operations.`,
     },
   },
   {
+    name: "routine_state_save",
+    description:
+      "Replace this routine's state: notes its next run reads, such as what you reported or last saw.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        state: { type: "string", description: "The whole new state, at most 2000 characters." },
+      },
+      required: ["state"],
+    },
+  },
+  {
     name: "wake_me_at",
     description:
       "Schedule a check of your own, when you wait on something you can verify later (a promised reply, a deadline, a meeting's outcome). You wake at that time in your own thread, with the reason as your note. Not for reminders the user asks for: those are schedule_create. At most 7 days ahead.",

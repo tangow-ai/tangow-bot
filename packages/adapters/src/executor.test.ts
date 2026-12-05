@@ -172,6 +172,21 @@ describe("run workspace checkpoint", () => {
 });
 
 describe("run tool selection", () => {
+  it.each([false, true])(
+    "offers routine_state_save only to a recurring routine's run (%s)",
+    (on) => {
+      const names = selectBuiltinToolsForRun({
+        graphicalToolsAllowed: false,
+        groupId: null,
+        trigger: "routine",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        routineState: on,
+      }).map((tool) => tool.name);
+      expect(names.includes("routine_state_save")).toBe(on);
+    },
+  );
+
   it.each([false, true])("gates page browsers (%s)", (page) => {
     const names = selectBuiltinToolsForRun({
       graphicalToolsAllowed: false,
