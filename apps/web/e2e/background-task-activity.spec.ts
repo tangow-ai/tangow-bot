@@ -36,8 +36,7 @@ test("the Activity tab lists a running background task and stops it", async ({
 
   // The scripted runtime ends a helper at once, so no real task stays active long enough to stop.
   // The list is answered with a running task until Stop is pressed, then with it cancelled;
-  // the stop call itself reaches the real server. Disabling HTTP caching is acceptable here:
-  // this test exercises how the row reacts to a stop, not caching.
+  // the stop call itself reaches the real server.
   let stopped = false;
   const at = new Date().toISOString();
   const task: BotActivityItem = {
