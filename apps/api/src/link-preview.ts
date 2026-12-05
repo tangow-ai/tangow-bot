@@ -1,7 +1,7 @@
 import type { ArtifactStore } from "@tangow/adapter-kit";
+import type { LinkPreviewServiceDeps } from "@tangow/adapters";
 import {
   createThumbnailDataUrl,
-  type LinkPreviewServiceDeps,
   previewStoreContext,
   removePreviewBytes,
   resolveLinkPreviewDetailed,
@@ -9,13 +9,12 @@ import {
 } from "@tangow/adapters";
 import type { Actor, LinkPreviewDraft } from "@tangow/contracts";
 import { LINK_PREVIEW_COMPOSER_DEADLINE_MS } from "@tangow/contracts";
+import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   groupMembershipFilter,
   IsolationError,
-  type PrismaClient,
   removeLinkPreviewBlock,
   sharedWithFilter,
-  type ThreadEvents,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 

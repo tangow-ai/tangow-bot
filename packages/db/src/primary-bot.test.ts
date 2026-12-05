@@ -3,7 +3,8 @@ import { nextCronDate } from "@tangow/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import type { PrismaClient } from "./client.js";
-import { openPgliteDatabase, type PgliteDatabase } from "./pglite.test-support.js";
+import type { PgliteDatabase } from "./pglite.test-support.js";
+import { openPgliteDatabase } from "./pglite.test-support.js";
 import {
   PRIMARY_BOT_SPAWN_KEY,
   PrimaryBotError,

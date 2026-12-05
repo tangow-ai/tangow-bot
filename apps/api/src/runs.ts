@@ -1,12 +1,7 @@
 import type { Actor, Routine, RunActivityRow, SessionEntry } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES, classifyRunFailure, isTerminal } from "@tangow/core";
-import {
-  groupMembershipFilter,
-  Prisma,
-  type PrismaClient,
-  sessionEntryFromRow,
-  sharedWithFilter,
-} from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { groupMembershipFilter, Prisma, sessionEntryFromRow, sharedWithFilter } from "@tangow/db";
 
 const RECENT_LIMIT = 20;
 export const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;

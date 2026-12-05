@@ -1,16 +1,9 @@
-import {
-  type Actor,
-  botDisplayColor,
-  GROUP_MEMBER_MAX,
-  GROUP_MEMBER_MIN,
-  type Group,
-  type GroupMember,
-  type GroupPerson,
-  type SpaceGroup,
-} from "@tangow/contracts";
+import type { Actor, Group, GroupMember, GroupPerson, SpaceGroup } from "@tangow/contracts";
+import { botDisplayColor, GROUP_MEMBER_MAX, GROUP_MEMBER_MIN } from "@tangow/contracts";
 import { usableBotIds } from "./bot-sharing.js";
 import { cancelRunsInTransaction } from "./cancel-runs.js";
-import { Prisma, type PrismaClient } from "./client.js";
+import type { PrismaClient } from "./client.js";
+import { Prisma } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
 import { IsolationError } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";

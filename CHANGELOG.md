@@ -4,6 +4,15 @@ Notable product changes in Tangow, newest first. See GitHub Releases for tagged 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+<!--
+How to write an entry:
+- Entries go under [Unreleased] in a `### YYYY-MM-DD` section for the day the work lands (for a feature branch, the day the feature PR merges), newest day first, split into `#### Added`, `#### Changed`, `#### Fixed` and `#### Reverted`, with only the headings that have content.
+- Write the outcome for the person using Tangow, not the mechanism: what they can now do, on which surfaces, and what it replaces. An Added entry opens with a bold sentence naming the capability, then one or two sentences of concrete detail. Changed and Fixed entries are one sentence.
+- One entry per user-visible outcome, not per commit: a feature built over many commits is a single entry on the day it becomes usable.
+- Leave out what a user cannot observe (docs, plans, tickets, refactors, build and CI work, formatting, dependency bumps), and drop the day heading when nothing user-visible shipped.
+- A feature that shipped and was pulled back goes under Reverted rather than being deleted. Link a relative doc path when the feature needs setup.
+-->
+
 ## [Unreleased]
 
 ### 2026-12-05

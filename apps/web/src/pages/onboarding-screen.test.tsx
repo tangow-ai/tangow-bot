@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { act, type ReactNode, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ReactNode } from "react";
+import { act, useState } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 

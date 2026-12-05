@@ -1,12 +1,12 @@
-import {
-  type AdapterContext,
-  type AgentHomeStore,
-  type BackgroundJobPayloads,
-  type ComputerRef,
-  computerSleepJob,
-  type JobPublisher,
-  type SandboxProvider,
+import type {
+  AdapterContext,
+  AgentHomeStore,
+  BackgroundJobPayloads,
+  ComputerRef,
+  JobPublisher,
+  SandboxProvider,
 } from "@tangow/adapter-kit";
+import { computerSleepJob } from "@tangow/adapter-kit";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import { recoverBrowserApprovalScreens } from "./browser-approval.js";

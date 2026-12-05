@@ -6,10 +6,8 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import { CHAT_MOTION, useChatReducedMotion } from "../lib/chat-motion";
-import {
-  type FramedBlockPhase,
-  framedBlockDidTransitionToAnswered,
-} from "../lib/framed-block-transition";
+import type { FramedBlockPhase } from "../lib/framed-block-transition";
+import { framedBlockDidTransitionToAnswered } from "../lib/framed-block-transition";
 import { successHaptic } from "../lib/haptics";
 import { useThemedStyles } from "../lib/native";
 import { shadowsForAppearance } from "../lib/theme";

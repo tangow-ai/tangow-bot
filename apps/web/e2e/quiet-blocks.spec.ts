@@ -6,7 +6,8 @@ import {
   rpc,
   signup,
 } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 async function switchTheme(page: Page, theme: "light" | "dark") {
   const settings = await openUserSettings(page);

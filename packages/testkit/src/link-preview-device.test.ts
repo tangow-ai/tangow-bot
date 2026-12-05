@@ -9,7 +9,8 @@ import type { MessageBlock } from "@tangow/contracts";
 import { createLogger, installLogger } from "@tangow/logging";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeThreadDb } from "./fake-thread-db.js";
-import { openThreadDb, type ThreadDb } from "./thread-db.js";
+import type { ThreadDb } from "./thread-db.js";
+import { openThreadDb } from "./thread-db.js";
 
 // A 1 x 1 PNG: real bytes for the server to fetch and re-encode.
 const PNG = Buffer.from(

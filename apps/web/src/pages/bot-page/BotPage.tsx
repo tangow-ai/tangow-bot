@@ -27,7 +27,8 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { BackCapsule } from "../BackCapsule";
 import type { BotAction, BotCommands } from "../shell/bot-commands";
-import { type BotDetail, type BotPageView, type BotTab, detailOpener } from "../shell/layout";
+import type { BotDetail, BotPageView, BotTab } from "../shell/layout";
+import { detailOpener } from "../shell/layout";
 import { BotActivity } from "./BotActivity";
 import { BotHero } from "./BotHero";
 import type { BotPageContext } from "./page-kit";

@@ -1,11 +1,10 @@
+import type { AttachmentMimeType, MessageBlock } from "@tangow/contracts";
 import {
   ATTACHMENT_MAX_BASE64_LENGTH,
   ATTACHMENT_MAX_BYTES,
-  type AttachmentMimeType,
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
   LINK_BLOCK_KINDS,
-  type MessageBlock,
 } from "@tangow/contracts";
 import { humanizeToolName } from "./events.js";
 

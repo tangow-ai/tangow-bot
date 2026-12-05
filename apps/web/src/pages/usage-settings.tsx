@@ -1,20 +1,18 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { UsageCell, UsagePeriod } from "@tangow/contracts";
-import {
-  formatTokenCount,
-  pivotUsage,
-  type UsageAverage,
-  type UsageCategoryKey,
-  type UsageDimension,
-  type UsageFocus,
-  type UsageRow,
-  usageAverage,
-  usageDimensions,
+import type {
+  UsageAverage,
+  UsageCategoryKey,
+  UsageDimension,
+  UsageFocus,
+  UsageRow,
 } from "@tangow/core";
+import { formatTokenCount, pivotUsage, usageAverage, usageDimensions } from "@tangow/core";
 import { BotAvatar, SegmentedControl, SettingRow, ShareBar, shareBarInk } from "@tangow/ui-web";
 import { ChevronLeft } from "lucide-react";
-import { type RefObject, useEffect, useState } from "react";
+import type { RefObject } from "react";
+import { useEffect, useState } from "react";
 import { rpc } from "../lib/rpc";
 
 /** Settings › Usage: spend by bot, model and category, input and output always apart. */

@@ -7,7 +7,8 @@ import {
   parseAllowlist,
   signupPolicyFromEnv,
 } from "@tangow/core";
-import { bootstrapUserSpace, type PrismaClient } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { bootstrapUserSpace } from "@tangow/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";

@@ -1,17 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { AgentHomeStore, JobPublisher, SandboxProvider } from "@tangow/adapter-kit";
+import type {
+  AdapterContext,
+  AgentHomeStore,
+  JobPublisher,
+  SandboxProvider,
+} from "@tangow/adapter-kit";
 import {
-  type AdapterContext,
   runContinueJob,
   skillTeachingExpireJob,
   skillTeachingExpireJobKey,
 } from "@tangow/adapter-kit";
+import type { ComputerExecutionLease, TeachComputerInput } from "@tangow/adapters";
 import {
   acquireComputerExecutionLease,
   appendRecordingEvent,
   ComputerBusyError,
-  type ComputerExecutionLease,
   captureTeachingSnapshot,
   completeTeachingSession,
   emptyRecording,
@@ -28,28 +32,24 @@ import {
   releaseTeachingComputerControlForBot,
   scheduleComputerControlExpiry,
   screenLeaseIdForRun,
-  type TeachComputerInput,
   teachingControlLeaseExpiresAt,
 } from "@tangow/adapters";
 import type { Actor, MessageBlock, TaughtSkill } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
+import type { SkillPlaybook, TeachRecordingEvent } from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
   buildPlaybookFromRecording,
   formatSkillRunPrompt,
-  type SkillPlaybook,
-  type TeachRecordingEvent,
   teachRecordingTtlMs,
 } from "@tangow/core";
+import type { createRepos, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   appendCardStateInTransaction,
   blocksOf,
-  type createRepos,
   expireComputerExecutionLeases,
   IsolationError,
   logCancelledRunsInTransaction,
-  type PrismaClient,
-  type ThreadEvents,
   threadEventSeq,
 } from "@tangow/db";
 

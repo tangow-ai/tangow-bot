@@ -1,6 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
 import { radii, sizes } from "@tangow/ui-tokens";
-import { StyleSheet, Text, View, type ViewProps } from "react-native";
+import type { ViewProps } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { useThemedStyles } from "../lib/native";

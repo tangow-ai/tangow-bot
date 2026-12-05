@@ -6,13 +6,12 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { ConnectorTool } from "@tangow/adapter-kit";
 import { Agent, fetch as undiciFetch } from "undici";
 import { combineSignals } from "./connector-safety.js";
+import type { ResolvedAddress, ResolveHostname } from "./network-address.js";
 import {
   createAddressCheckedLookup,
   isCloudMetadataAddress,
   isPrivateAddress,
   isTailscaleAddress,
-  type ResolvedAddress,
-  type ResolveHostname,
   withPinnedDnsLookup,
 } from "./network-address.js";
 

@@ -1,13 +1,10 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView } from "react-native";
 import { Group, Row, SaveMeta } from "../components/bot-page/kit";
-import {
-  type BotChoiceKind,
-  modelChoice,
-  thinkingChoice,
-  useModelFields,
-} from "../lib/bot-choices";
-import { type BotPageContext, useBotPageContext } from "../lib/bot-page";
+import type { BotChoiceKind } from "../lib/bot-choices";
+import { modelChoice, thinkingChoice, useModelFields } from "../lib/bot-choices";
+import type { BotPageContext } from "../lib/bot-page";
+import { useBotPageContext } from "../lib/bot-page";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 

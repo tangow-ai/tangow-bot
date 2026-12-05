@@ -12,18 +12,22 @@ import type {
   EntryId,
   GroupPerson,
   MessageBlock,
+  MessageReaction,
   Routine,
   SessionEntry,
   SessionId,
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
-import {
-  canReactToThreadMessage,
-  MESSAGE_REACTIONS,
-  type MessageReaction,
-} from "@tangow/contracts";
-import type { ImageStack as ImageStackModel } from "@tangow/core";
+import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@tangow/contracts";
+import type {
+  ComposerMention,
+  ImageStack as ImageStackModel,
+  RoutineItem,
+  SlashActionId,
+  ThreadRow,
+  ThreadView,
+} from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
   abortableDelay,
@@ -32,7 +36,6 @@ import {
   attachmentsForThread,
   botWordsOf,
   buildComposerMentionOptions,
-  type ComposerMention,
   canEditSpawnBotCard,
   caretAfterEdit,
   composerSegments,
@@ -54,19 +57,15 @@ import {
   mentionQueryAt,
   mentionsInDraft,
   projectThreadView,
-  type RoutineItem,
   resolveComposerSendPlan,
   routineCardSettlement,
   routineResultMessage,
   SLASH_ACTIONS,
-  type SlashActionId,
   selectedAskActionLabel,
   serializeComposerPrompt,
   skillInDraft,
   skillSourcesOf,
   slashSkillOptions as slashSkills,
-  type ThreadRow,
-  type ThreadView,
   textWithoutPreviewedLinkLine,
   threadEntriesOf,
   threadTimeMarkerLabel,
@@ -89,6 +88,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { NativeScrollEvent, NativeSyntheticEvent, TextProps } from "react-native";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -96,15 +96,12 @@ import {
   AppState,
   FlatList,
   Modal,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  type TextProps,
   View,
 } from "react-native";
 import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller";
@@ -142,10 +139,8 @@ import { ImageStack } from "../components/image-stack";
 import { HandoffDivider, Interstitial } from "../components/interstitial";
 import { LinkMentionIcon } from "../components/link-mention-icon";
 import { LinkPreviewCard } from "../components/link-preview-card";
-import {
-  MarkdownArtifactPreview,
-  type MarkdownArtifactPreviewTarget,
-} from "../components/markdown-artifact-preview";
+import type { MarkdownArtifactPreviewTarget } from "../components/markdown-artifact-preview";
+import { MarkdownArtifactPreview } from "../components/markdown-artifact-preview";
 import type { MessageSheetAction } from "../components/message-actions-sheet";
 import { MessageActionsSheet } from "../components/message-actions-sheet";
 import { MessageRow } from "../components/message-row";
@@ -164,6 +159,15 @@ import { TypingBubble } from "../components/typing-bubble";
 import { UserAvatar } from "../components/user-avatar";
 import { UserBubble } from "../components/user-bubble";
 import { WidgetCard } from "../components/widget-card";
+import type {
+  MobileBot,
+  MobileGroup,
+  MobileMe,
+  MobileMessage,
+  MobileSnapshot,
+  MobileSpaceNavigation,
+  MobileThreadResponse,
+} from "../lib/api";
 import {
   applyMobileThreadEvent,
   blockText,
@@ -172,13 +176,6 @@ import {
   keepUnchangedRows,
   listGroups,
   loadSessionToken,
-  type MobileBot,
-  type MobileGroup,
-  type MobileMe,
-  type MobileMessage,
-  type MobileSnapshot,
-  type MobileSpaceNavigation,
-  type MobileThreadResponse,
   mergeMobileSnapshot,
   messagingProviderLabel,
   rpc,
@@ -189,7 +186,8 @@ import {
   withOlderPage,
 } from "../lib/api";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
-import { type MobileArtifactTarget, openMobileArtifact } from "../lib/artifact-open";
+import type { MobileArtifactTarget } from "../lib/artifact-open";
+import { openMobileArtifact } from "../lib/artifact-open";
 import { composerName, questionCardOf } from "../lib/ask-card";
 import { presentAttachSheet } from "../lib/attach-sheet";
 import { failureReason } from "../lib/bot-activity";
@@ -207,9 +205,9 @@ import type { CardEdits } from "../lib/draft-edit";
 import { draftEdit, dropDraftEdit, syncDraftEdit } from "../lib/draft-edit";
 import { commitHaptic, selectionHaptic, sendHaptic, successHaptic } from "../lib/haptics";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
+import type { ImageViewerPayload } from "../lib/image-viewer";
 import {
   IMAGE_VIEWER_HREF,
-  type ImageViewerPayload,
   setImageViewerPayload,
   useThreadHeldByImageViewer,
 } from "../lib/image-viewer";
@@ -239,12 +237,8 @@ import {
 } from "../lib/message-presentation";
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native";
 import type { MenuAction } from "../lib/native-menu";
-import {
-  type PickedAttachment,
-  pickDocuments,
-  pickFromLibrary,
-  takePhoto,
-} from "../lib/pick-attachments";
+import type { PickedAttachment } from "../lib/pick-attachments";
+import { pickDocuments, pickFromLibrary, takePhoto } from "../lib/pick-attachments";
 import { reactionPopKey, useReactionPops } from "../lib/reaction-pop";
 import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
@@ -253,11 +247,8 @@ import { closeSheet, openSheet } from "../lib/sheet";
 import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
-import {
-  type ThreadScrollAction,
-  ThreadScrollBehavior,
-  type ThreadScrollState,
-} from "../lib/thread-scroll";
+import type { ThreadScrollAction, ThreadScrollState } from "../lib/thread-scroll";
+import { ThreadScrollBehavior } from "../lib/thread-scroll";
 import { nativeTextStyle } from "../lib/typography";
 import { useComposerDictation } from "../lib/use-composer-dictation";
 import { useComposerLinkPreview } from "../lib/use-composer-link-preview";

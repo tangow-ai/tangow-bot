@@ -1,4 +1,5 @@
-import { BOT_DESCRIPTION_MAX_LENGTH, type BotMessageIntent } from "@tangow/contracts";
+import type { BotMessageIntent } from "@tangow/contracts";
+import { BOT_DESCRIPTION_MAX_LENGTH } from "@tangow/contracts";
 
 export const BOT_MESSAGE_MAX_LENGTH = 8_000;
 

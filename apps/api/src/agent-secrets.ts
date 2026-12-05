@@ -1,7 +1,8 @@
 import { ORPCError } from "@orpc/server";
 import type { EncryptedSecretStore } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
-import { Prisma, type PrismaClient, withTransactionRetry } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { Prisma, withTransactionRetry } from "@tangow/db";
 
 type AgentSecretDeps = {
   prisma: PrismaClient;

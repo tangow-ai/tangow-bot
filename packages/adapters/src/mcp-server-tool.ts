@@ -1,7 +1,8 @@
 /** Shared logic for the agent-facing add_mcp_server tool. Pure and unit-tested;
  * the executor wires the parsed result into Prisma + the secret store. */
 
-import { McpRemoteEndpointSchema, type McpTransport, McpTransportSchema } from "@tangow/contracts";
+import type { McpTransport } from "@tangow/contracts";
+import { McpRemoteEndpointSchema, McpTransportSchema } from "@tangow/contracts";
 import { deriveMcpSlug } from "@tangow/core";
 import { toStringRecord } from "./memory-provider-factory.js";
 

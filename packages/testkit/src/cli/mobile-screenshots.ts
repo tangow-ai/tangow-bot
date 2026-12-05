@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
+import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
@@ -14,13 +15,13 @@ import {
 } from "@tangow/adapters";
 import type { EntryId, MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
 import { messageBlockForArtifact } from "@tangow/core";
+import type { PrismaClient } from "@tangow/db";
 import {
   appendRunFinishedInTransaction,
   appendSessionEntryInTransaction,
   createBotMessageInTransaction,
   createThreadMessage,
   openRoutineSessionInTransaction,
-  type PrismaClient,
 } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import { runProcess } from "./process.js";
