@@ -4,6 +4,28 @@ import { expect, test } from "./test";
 
 const phone = { width: 390, height: 844 };
 
+const REPORT = [
+  "## Lisbon hotels",
+  "",
+  "I compared **six hotels** near the old town for 12 to 15 June.",
+  "",
+  "### Shortlist",
+  "",
+  "- **Casa do Largo** is the quietest, with a courtyard.",
+  "- **Hotel Alfama** is the cheapest and the closest to the tram.",
+  "- [Booking terms](https://example.com/terms) apply to all three.",
+  "",
+  "| Hotel | Night | Rating |",
+  "| --- | --- | --- |",
+  "| Casa do Largo | 142 EUR | 9.1 |",
+  "| Hotel Alfama | 98 EUR | 8.4 |",
+  "| Rua Nova | 120 EUR | 8.8 |",
+  "",
+  "### Next step",
+  "",
+  "Pick one and I will check cancellation rules before you book.",
+].join("\n");
+
 test("the Activity tab lists a running background task and stops it", async ({
   page,
 }, testInfo) => {
@@ -52,6 +74,11 @@ test("the Activity tab lists a running background task and stops it", async ({
     });
   });
 
+  // The report a finished task left: headings, bold, a list and a table, as a helper writes it.
+  await page.route(/\/rpc\/runs\/recap/, (route) =>
+    route.fulfill({ json: { json: { text: REPORT, messageId: null } } }),
+  );
+
   const botPage = await openBotTab(page, "Activity");
   await expect(botPage.getByRole("heading", { name: "In progress" })).toBeVisible();
   const row = botPage.getByTestId("activity-helper");
@@ -73,10 +100,21 @@ test("the Activity tab lists a running background task and stops it", async ({
   await stopCall;
 
   await expect(botPage.getByRole("heading", { name: "In progress" })).toHaveCount(0);
-  // Ended, the task is an ordinary line that opens its report.
+  // Ended, the task is a line that opens its whole report in a dialog.
   await expect(row).toHaveCount(0);
   const ended = botPage.getByTestId("activity-run");
   await expect(ended).toContainText("Lisbon hotels");
   await expect(ended).toContainText("Cancelled");
-  await expect(ended).toHaveAttribute("aria-expanded", "false");
+  await expect(ended).not.toHaveAttribute("aria-expanded", /.*/);
+  await ended.click();
+  const report = page.getByRole("dialog", { name: "Lisbon hotels" });
+  await expect(report.getByRole("heading", { name: "Shortlist" })).toBeVisible();
+  await expect(report.getByRole("cell", { name: "142 EUR" })).toBeVisible();
+  await expect(botPage.getByTestId("activity-recap")).toHaveCount(0);
+  await captureBothThemes(page, testInfo, "background-task-report");
+  await page.setViewportSize(phone);
+  await expect(report).toBeVisible();
+  await captureBothThemes(page, testInfo, "background-task-report-phone");
+  await page.keyboard.press("Escape");
+  await expect(report).toHaveCount(0);
 });

@@ -67,7 +67,7 @@ export function runOpening(
   return { via: same ? "dismissTo" : "push", to };
 }
 
-/** A background task a bot started itself: its report opens in place, with no chat to open. */
+/** A background task a bot started itself: its report opens in a sheet, with no chat to open. */
 export function isBackgroundTask(row: Pick<RunActivityRow, "trigger">): boolean {
   return row.trigger === "helper";
 }

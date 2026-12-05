@@ -12,7 +12,17 @@ import {
   runTitle,
   threadTimeMarkerLabel,
 } from "@tangow/core";
-import { Button, ClippedPreview, Shimmer, Skeleton } from "@tangow/ui-web";
+import {
+  Button,
+  ClippedPreview,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Shimmer,
+  Skeleton,
+} from "@tangow/ui-web";
 import {
   CalendarPlus,
   ChevronRight,
@@ -23,6 +33,7 @@ import {
   Sparkles,
   Square,
   StopCircle,
+  X,
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import {
@@ -192,6 +203,9 @@ const RUN_STATE: Record<
   cancelled: { word: "cancelled", Icon: StopCircle, tone: "text-muted-foreground", filled: false },
 };
 
+/** A background task a bot started itself: its report opens apart, with no chat to open. */
+const isTask = (row: RunActivityRow) => row.trigger === "helper";
+
 function itemKey(item: ActivityItem): string {
   switch (item.kind) {
     case "run":
@@ -219,7 +233,7 @@ type BotActivityProps = {
 /**
  * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
  * `routineId`, only that routine's runs. A run opens its recap in place, with a way into the chat;
- * a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
+ * a finished background task opens its report in a dialog; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
  * yet) its creation offers to write them. In debug mode it lists every run of the bot, and a run
  * opens its whole log.
  */
@@ -354,12 +368,10 @@ function ActivityLine({
   const { t } = useLingui();
   switch (item.kind) {
     case "run":
-      if (item.row.trigger !== "helper") return <RunLine row={item.row} openRun={openRun} />;
-      // A task's report lives in its own session, not the thread: its recap has no chat to open.
-      return ACTIVE.has(item.row.status) ? (
+      return isTask(item.row) && ACTIVE.has(item.row.status) ? (
         <HelperLine row={item.row} onStop={onStop} />
       ) : (
-        <RunLine row={item.row} openRun={undefined} />
+        <RunLine row={item.row} openRun={openRun} />
       );
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} openRun={openRun} />;
@@ -482,8 +494,10 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
   const run = useRunWords();
   const runs = useContext(OpenRuns);
   const viewRun = useContext(ViewRun);
-  const open = !viewRun && runs.open.has(row.runId);
-  const recap = useRunRecap(row.runId, row.status, open);
+  const task = isTask(row);
+  const open = !viewRun && !task && runs.open.has(row.runId);
+  const [reportOpen, setReportOpen] = useState(false);
+  const recap = useRunRecap(row.runId, row.status, open || reportOpen);
   const view = recapView(recap.read, {
     failed: row.status === "failed",
     sourceMessageId: row.sourceMessageId,
@@ -499,9 +513,14 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
     <div>
       <button
         type="button"
-        aria-expanded={viewRun ? undefined : open}
+        aria-expanded={viewRun || task ? undefined : open}
+        aria-haspopup={!viewRun && task ? "dialog" : undefined}
         aria-label={[title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ")}
-        onClick={() => (viewRun ? viewRun({ ...row, title: name }) : runs.toggle(row.runId))}
+        onClick={() => {
+          if (viewRun) viewRun({ ...row, title: name });
+          else if (task) setReportOpen(true);
+          else runs.toggle(row.runId);
+        }}
         data-testid="activity-run"
         className={LINE}
       >
@@ -547,7 +566,83 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
           }
         />
       ) : null}
+      {reportOpen ? (
+        <TaskReport
+          title={name}
+          time={time}
+          word={word}
+          reason={reason}
+          body={view.body}
+          onRetry={recap.retry}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** A finished task's whole report in its own dialog: the chat's markdown, scrolled. */
+function TaskReport({
+  title,
+  time,
+  word,
+  reason,
+  body,
+  onRetry,
+  onClose,
+}: {
+  title: string;
+  time: string;
+  word: string;
+  reason: string | null;
+  body: RecapBody;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent
+        data-testid="task-report"
+        showCloseButton={false}
+        className="flex max-h-[85vh] w-[min(640px,94vw)] flex-col sm:max-w-none"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <DialogTitle className="truncate" dir="auto">
+              {title}
+            </DialogTitle>
+            <DialogDescription className="text-meta text-muted-foreground">
+              {[time, word, reason].filter(Boolean).join(" · ")}
+            </DialogDescription>
+          </div>
+          <DialogClose
+            aria-label={t`Close`}
+            render={<Button variant="ghost" size="icon-sm" className="-mt-1 -me-1" />}
+          >
+            <X />
+          </DialogClose>
+        </div>
+        <div className="rk-scroll -mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-2">
+          {body.kind === "loading" ? (
+            <div aria-busy className="flex w-full flex-col gap-2 py-1">
+              <Skeleton className="h-3.5 w-4/5" />
+              <Skeleton className="h-3.5 w-3/5" />
+            </div>
+          ) : body.kind === "failed" ? (
+            <CouldNotLoad onRetry={onRetry} className="text-meta" />
+          ) : body.kind === "text" ? (
+            <div dir="auto">
+              <ChatMarkdown allowImages={false}>
+                {truncateMarkdownForRender(body.text)}
+              </ChatMarkdown>
+            </div>
+          ) : body.kind === "no_report" ? (
+            <p className="text-meta text-muted-foreground">{t`No report`}</p>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -1,6 +1,6 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
-import type { BotActivityOutput, RunActivityRow, RunRecap, RunStatus } from "@tangow/contracts";
-import type { ActivityItem, RecapBody, RecapRead } from "@tangow/core";
+import type { BotActivityOutput, RunActivityRow, RunStatus } from "@tangow/contracts";
+import type { ActivityItem, RecapBody } from "@tangow/core";
 import {
   dayMarkers,
   foldActivity,
@@ -17,7 +17,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useReducer,
   useRef,
@@ -39,6 +38,7 @@ import { useDebugMode } from "../../lib/debug-mode";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
+import { useRunRecap } from "../../lib/use-run-recap";
 import { NativeSymbol } from "../native-symbol";
 import { ShimmerText } from "../shimmer-text";
 import { Group, LoadFailed, LoadingRows, QuietLine } from "./kit";
@@ -141,24 +141,6 @@ function useBotActivity(
   );
 
   return { read, showEarlier, retry, reload: load };
-}
-
-/** What a run left in its thread, read when its line opens and again once its status moves. */
-function useRunRecap(runId: string, status: RunStatus, open: boolean) {
-  const [read, setRead] = useState<RecapRead | null>(null);
-  // A new status makes what was read stale.
-  useEffect(() => setRead(null), [status]);
-  const load = useCallback(() => {
-    setRead({ kind: "loading" });
-    rpc<RunRecap>("runs/recap", { runId }).then(
-      (recap) => setRead({ kind: "ready", recap }),
-      () => setRead({ kind: "failed" }),
-    );
-  }, [runId]);
-  useEffect(() => {
-    if (open && read === null) load();
-  }, [open, read, load]);
-  return { read, retry: load };
 }
 
 /**
@@ -265,7 +247,7 @@ type ActivityTabProps = {
 /**
  * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
  * `routineId`, only that routine's runs. A run opens its recap in place, with a way into the chat;
- * a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
+ * a finished background task opens its report in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
  * yet) its creation offers to write them. In debug mode it lists every run of the bot.
  */
 export function ActivityTab(props: ActivityTabProps) {
@@ -372,8 +354,6 @@ function ActivityLine({
   switch (item.kind) {
     case "run":
       if (canStopTask(item.row)) return <TaskLine row={item.row} />;
-      // A task's report lives in its own session, not the thread: its recap has no chat to open.
-      if (isBackgroundTask(item.row)) return <RunLine row={item.row} onOpenRun={undefined} />;
       return <RunLine row={item.row} oneRoutine={oneRoutine} onOpenRun={onOpenRun} />;
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} onOpenRun={onOpenRun} />;
@@ -488,7 +468,9 @@ function RunLine({
   const tokens = useMobileTokens();
   const { t } = useI18n();
   const runs = useContext(OpenRuns);
-  const open = runs.open.has(row.runId);
+  const router = useRouter();
+  const task = isBackgroundTask(row);
+  const open = !task && runs.open.has(row.runId);
   const recap = useRunRecap(row.runId, row.status, open);
   const view = recapView(recap.read, {
     failed: row.status === "failed",
@@ -509,11 +491,22 @@ function RunLine({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={task ? undefined : { expanded: open }}
         accessibilityLabel={[title, reason, word, oneRoutine ? null : time]
           .filter(Boolean)
           .join(", ")}
-        onPress={() => runs.toggle(row.runId)}
+        onPress={() =>
+          task
+            ? router.push({
+                pathname: "/task-report",
+                params: {
+                  runId: row.runId,
+                  title,
+                  meta: [time, word, reason].filter(Boolean).join(" · "),
+                },
+              })
+            : runs.toggle(row.runId)
+        }
         style={({ pressed }) => [styles.line, pressed && styles.pressed]}
       >
         <NativeSymbol

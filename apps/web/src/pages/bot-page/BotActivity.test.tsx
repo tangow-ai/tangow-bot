@@ -424,30 +424,82 @@ it("shows a background task with when it began and no row action, only a Stop th
   expect(lines()).toEqual([expect.stringMatching(/^Lisbon flights, Cancelled, /)]);
 });
 
-it("opens a finished background task to its report, with no way into the chat", async () => {
+const openTask = () =>
+  act(async () =>
+    container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')?.click(),
+  );
+const report = () => document.querySelector<HTMLElement>('[data-testid="task-report"]');
+
+it("opens a finished background task to its whole report in a dialog, not under the row", async () => {
+  api.bots.activity.mockResolvedValueOnce(page([task("t-1", { status: "completed" })]));
+  api.runs.recap.mockResolvedValueOnce({
+    text: "## Flights\n\n**3 found**\n\n| Airline | Price |\n| --- | --- |\n| TAP | 80 |",
+    messageId: null,
+  });
+  await render();
+
+  await openTask();
+
+  expect(api.runs.recap).toHaveBeenCalledWith({ runId: "t-1" });
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe("Lisbon flights");
+  expect(dialog.textContent).toMatch(/\d.* · Done/);
+  expect([...dialog.querySelectorAll("h1, h2, h3, h4")].map((h) => h.textContent)).toContain(
+    "Flights",
+  );
+  expect(dialog.querySelector("strong")?.textContent).toBe("3 found");
+  expect(dialog.querySelector("table")).not.toBeNull();
+  expect(container.querySelector('[data-testid="activity-recap"]')).toBeNull();
+  expect(button("Open in chat")).toBeUndefined();
+  expect(
+    container.querySelector('[data-testid="activity-run"]')?.hasAttribute("aria-expanded"),
+  ).toBe(false);
+});
+
+it("closes a task's report with its close button", async () => {
   api.bots.activity.mockResolvedValueOnce(page([task("t-1", { status: "completed" })]));
   api.runs.recap.mockResolvedValueOnce({ text: "Found 3 flights", messageId: null });
   await render();
+  await openTask();
 
   await act(async () =>
-    container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')?.click(),
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')
+      ?.click(),
   );
 
-  expect(api.runs.recap).toHaveBeenCalledWith({ runId: "t-1" });
-  expect(recapText()).toContain("Found 3 flights");
-  expect(button("Open in chat")).toBeUndefined();
+  expect(report()).toBeNull();
 });
 
-it("says No report for a finished background task that wrote none", async () => {
+it("says No report in the dialog for a finished background task that wrote none", async () => {
   api.bots.activity.mockResolvedValueOnce(page([task("t-1", { status: "completed" })]));
   api.runs.recap.mockResolvedValueOnce({ text: null, messageId: null });
   await render();
 
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')?.click(),
-  );
+  await openTask();
 
-  expect(recapText()).toContain("No report");
+  expect(report()?.textContent).toContain("No report");
+});
+
+it("gives a failed task's reason under its title and retries a report that cannot be read", async () => {
+  api.bots.activity.mockResolvedValueOnce(
+    page([task("t-1", { status: "failed", failureKind: "provider" })]),
+  );
+  api.runs.recap
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ text: "Half done", messageId: null });
+  await render();
+
+  await openTask();
+
+  expect(report()?.textContent).toContain("Failed · Model error");
+  expect(report()?.textContent).toContain("Could not load");
+  await act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find((item) => item.textContent === "Retry")
+      ?.click(),
+  );
+  expect(report()?.textContent).toContain("Half done");
 });
 
 it("reads the first page again every ten seconds while a task is active, and stops once none is", async () => {

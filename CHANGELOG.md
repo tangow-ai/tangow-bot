@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **See and stop your bot's background tasks from its Activity tab.** When your bot hands long work to a background task, it now shows under "In progress" in the bot's Activity on web, desktop and iPhone, named by the bot, with a stop button that ends that task only.
+- **See and stop your bot's background tasks from its Activity tab.** When your bot hands long work to a background task, it now shows under "In progress" in the bot's Activity on web, desktop and iPhone, named by the bot, with a stop button that ends that task only. Once a task finishes, tapping it opens its full report in a sheet on iPhone and a dialog on web and desktop.
 
 #### Changed
 
