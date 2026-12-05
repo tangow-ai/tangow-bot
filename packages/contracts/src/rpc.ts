@@ -935,6 +935,10 @@ export const appContract = {
   runs: {
     list: oc.input(z.object({ filter: z.enum(["active", "recent"]) })).output(RunsListOutputSchema),
     recap: oc.input(z.object({ runId: Id })).output(RunRecapSchema),
+    /** Stops one of the caller's background tasks; `stopped` is false when there was nothing to stop. */
+    stop: oc
+      .input(z.object({ runId: Id }))
+      .output(z.object({ ok: z.literal(true), stopped: z.boolean() })),
     /** A run's entries from every session it wrote to, joined with the person's answers. */
     entries: oc.input(z.object({ runId: Id })).output(SessionEntriesSchema),
   },

@@ -129,13 +129,13 @@ describe("bots.activity", () => {
     expect(prisma.run.findMany).not.toHaveBeenCalled();
   });
 
-  it("reads only this bot's routine runs and routines, inside the caller's space and user", async () => {
+  it("reads only this bot's routine runs, background tasks and routines, inside the caller's space and user", async () => {
     const { prisma, activity } = setup();
     await activity({ botId: "bot-1" });
     const owner = { spaceId: "space-1", userId: "user-1", botId: "bot-1" };
     const routineRuns = {
       ...owner,
-      OR: [{ routineId: { not: null } }, { trigger: "routine" }],
+      OR: [{ routineId: { not: null } }, { trigger: "routine" }, { trigger: "helper" }],
     };
     const runWheres = prisma.run.findMany.mock.calls.map(([args]) => args.where);
     expect(runWheres).toEqual([

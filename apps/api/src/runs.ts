@@ -1,9 +1,22 @@
+import type { JobPublisher } from "@tangow/adapter-kit";
 import type { Actor, Routine, RunActivityRow, SessionEntry } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES, classifyRunFailure, isTerminal } from "@tangow/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  classifyRunFailure,
+  isTerminal,
+  sanitizePreviewTitle,
+} from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { groupMembershipFilter, Prisma, sessionEntryFromRow, sharedWithFilter } from "@tangow/db";
+import {
+  cancelHelperRuns,
+  groupMembershipFilter,
+  Prisma,
+  sessionEntryFromRow,
+  sharedWithFilter,
+} from "@tangow/db";
 
 const RECENT_LIMIT = 20;
+const HELPER_NAME_MAX_LENGTH = 60;
 export const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 
 function promptSnippet(prompt: string, max = 120): string {
@@ -36,7 +49,7 @@ export function activityNotificationsEnabled(
 
 export const RUN_INCLUDE = {
   bot: { select: { name: true, archivedAt: true, notifyOnFinish: true } },
-  task: { select: { prompt: true } },
+  task: { select: { prompt: true, helperName: true } },
   routine: { select: { name: true } },
   sourceMessage: true,
   thread: {
@@ -66,6 +79,7 @@ export function mapRun(row: RunRow): RunActivityRow {
       prompt: row.task.prompt,
       source: row.sourceMessage && sessionEntryFromRow(row.sourceMessage),
     }),
+    helperName: sanitizePreviewTitle(row.task.helperName ?? "", HELPER_NAME_MAX_LENGTH) || null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: (isTerminal(status) && row.completedAt
       ? row.completedAt
@@ -95,6 +109,22 @@ export function visibleRuns(actor: Actor): Prisma.RunWhereInput {
       { thread: { group: groupMembershipFilter(actor.userId) } },
     ],
   };
+}
+
+/**
+ * Stops one of the actor's background tasks. Anything else (not theirs, not a background task, not
+ * running any more, unknown) gets the same `false`, so the answer reveals nothing about the id.
+ */
+export async function stopBackgroundTask(
+  deps: { prisma: PrismaClient; jobs: JobPublisher },
+  actor: Actor,
+  runId: string,
+): Promise<{ ok: true; stopped: boolean }> {
+  const where: Prisma.RunWhereInput = { id: runId, ...visibleRuns(actor), trigger: "helper" };
+  const run = await deps.prisma.run.findFirst({ where, select: { threadId: true } });
+  if (!run) return { ok: true, stopped: false };
+  const stopped = await cancelHelperRuns(deps.prisma, { threadId: run.threadId, where }, deps.jobs);
+  return { ok: true, stopped: stopped.length > 0 };
 }
 
 export async function listSpaceRuns(

@@ -37,8 +37,8 @@ function before(entry: { createdAt: Date; id: string }, cursor: RunsCursor | und
 }
 
 /**
- * One bot's activity: the runs of its routines (whatever woke them), the routines it was given,
- * and its own creation, newest first by creation time. Active runs lead the first page and are
+ * One bot's activity: the runs of its routines (whatever woke them), its background tasks, the
+ * routines it was given, and its own creation, newest first by creation time. Active runs lead the first page and are
  * never paged; everything else is paged by `(createdAt, id)` across every kind of entry. The bot
  * is the caller's own (`repos.getBot`), and every read is narrowed to the caller's space and user
  * as well, so no id can reach past them. With `routineId`, only that routine's runs; with
@@ -65,7 +65,7 @@ export async function listBotActivity(
           ...owner,
           // Only routine wakes use the "routine" trigger, so a deleted routine's scheduled runs stay.
           // A webhook wake whose routine is gone cannot be told from a plain webhook message: it goes.
-          OR: [{ routineId: { not: null } }, { trigger: "routine" }],
+          OR: [{ routineId: { not: null } }, { trigger: "routine" }, { trigger: "helper" }],
         };
   const keyset = input.cursor ? afterCursor(input.cursor) : {};
   const [active, finished, routines] = await Promise.all([
