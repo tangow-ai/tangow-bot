@@ -17,7 +17,13 @@ How to write an entry:
 
 ### 2026-12-05
 
+#### Added
+
+- **See and stop your bot's background tasks from its Activity tab.** When your bot hands long work to a background task, it now shows under "In progress" in the bot's Activity on web, desktop and iPhone, named by the bot, with a stop button that ends that task only.
+
 #### Changed
+
+- On web, desktop and iPhone, the Stop button in a conversation now stops only the reply in progress; your bot's background tasks keep running until they finish or you stop them from Activity.
 
 - On web, desktop and iPhone, your bot can reply sooner when you send several photos in one message.
 - Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
