@@ -24,7 +24,6 @@ How to write an entry:
 #### Changed
 
 - On web, desktop and iPhone, the Stop button in a conversation now stops only the reply in progress; your bot's background tasks keep running until they finish or you stop them from Activity.
-
 - On web, desktop and iPhone, your bot can reply sooner when you send several photos in one message.
 - Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
 - Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
