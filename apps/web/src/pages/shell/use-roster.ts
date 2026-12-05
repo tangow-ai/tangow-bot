@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type {
   AppBootstrap,
   Bot,
@@ -46,6 +47,8 @@ export function useRoster({
   const [archivedGroups, setArchivedGroups] = useState<Group[]>([]);
   const [initialBotsLoaded, setInitialBotsLoaded] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null>();
+  const pollSnapshot = useRef<Awaited<ReturnType<typeof rpc.spaces.navigationChanges>>>(null);
+  const legacyPoll = useRef(false);
   const botsRefreshEpoch = useRef(0);
   const botsRefreshApplied = useRef(0);
   const archivedBotsRefreshEpoch = useRef(0);
@@ -114,8 +117,26 @@ export function useRoster({
     [markBotRead],
   );
 
+  async function loadNavigation(poll: boolean) {
+    if (poll && !legacyPoll.current) {
+      const cached = pollSnapshot.current;
+      try {
+        const changed = await rpc.spaces.navigationChanges(
+          cached ? { revision: cached.revision } : {},
+        );
+        const snapshot = changed ?? cached;
+        if (snapshot) return snapshot;
+      } catch (error) {
+        if (!(error instanceof ORPCError && error.code === "NOT_FOUND")) throw error;
+        legacyPoll.current = true;
+      }
+    }
+    pollSnapshot.current = null;
+    return { navigation: await rpc.spaces.list(), revision: null };
+  }
+
   const refreshBots = useCallback(
-    async (includeArchived = false, replaceBotOrder = false) => {
+    async (includeArchived = false, replaceBotOrder = false, poll = false) => {
       markOnce("rk:renderer:bots-request-start");
       const request = ++botsRefreshEpoch.current;
       const botOrderEpoch = botOrderEpochRef.current;
@@ -123,11 +144,12 @@ export function useRoster({
       const archivedRequest = includeArchived ? ++archivedBotsRefreshEpoch.current : null;
       botsRefreshInFlight.current += 1;
       try {
-        const [navigation, archived, archivedGroupList] = await Promise.all([
-          rpc.spaces.list(),
+        const [snapshot, archived, archivedGroupList] = await Promise.all([
+          loadNavigation(poll),
           includeArchived ? rpc.bots.listArchived() : Promise.resolve(null),
           includeArchived ? rpc.groups.listArchived() : Promise.resolve(null),
         ]);
+        const { navigation } = snapshot;
         const { bots: list, botSections: sections, groups: groupList } = navigation.current;
         markOnce("rk:renderer:bots-response");
         const botsFresh = request === botsRefreshEpoch.current;
@@ -140,6 +162,7 @@ export function useRoster({
         if (archivedFresh && archived) setArchivedBots(archived);
         if (archivedFresh && archivedGroupList) setArchivedGroups(archivedGroupList);
         if (!botsFresh) return;
+        pollSnapshot.current = snapshot.revision === null ? null : snapshot;
         if (
           botOrderEpoch === botOrderEpochRef.current &&
           (replaceBotOrder || (!preserveBotOrder && !savingBotOrderRef.current))
@@ -196,6 +219,7 @@ export function useRoster({
     botsRefreshEpoch.current += 1;
     archivedBotsRefreshEpoch.current += 1;
     setBootstrapMe(bootstrap.me);
+    pollSnapshot.current = null;
     applyBootstrapLists(bootstrap);
     return phoneList() ? "/app" : firstThreadRoute(bootstrap.bots, bootstrap.groups);
   }, []);
@@ -241,15 +265,23 @@ export function useRoster({
     const refreshVisibleBots = () => {
       if (document.visibilityState !== "visible") return;
       window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(() => void refreshBots().catch(() => undefined), 50);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        void refreshBots().catch(() => undefined);
+      }, 50);
     };
     window.addEventListener("focus", refreshVisibleBots);
     document.addEventListener("visibilitychange", refreshVisibleBots);
     // Poll skips while a refresh is in flight; focus/visibility and event-driven
     // callers still bump botsRefreshEpoch so only the latest response applies.
     const poll = window.setInterval(() => {
-      if (botsRefreshInFlight.current > 0) return;
-      refreshVisibleBots();
+      if (
+        document.visibilityState !== "visible" ||
+        botsRefreshInFlight.current > 0 ||
+        refreshTimer !== undefined
+      )
+        return;
+      void refreshBots(false, false, true).catch(() => undefined);
     }, 3_000);
     return () => {
       cancelled = true;
@@ -308,6 +340,7 @@ export function useRoster({
       const reordered = reorderBotTo(current, sourceId, targetId);
       if (reordered === current) return;
       const next = [...reordered];
+      pollSnapshot.current = null;
       botOrderEpochRef.current += 1;
       botsRef.current = next;
       setBots(next);
@@ -319,6 +352,7 @@ export function useRoster({
   );
 
   function supersedeBotsRefresh() {
+    pollSnapshot.current = null;
     if (botsRefreshInFlight.current > 0) void refreshBots().catch(() => undefined);
   }
 
