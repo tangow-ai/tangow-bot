@@ -875,7 +875,8 @@ that merely narrate internal operations.`,
       properties: {
         name: {
           type: "string",
-          description: "Short label shown in the thread, e.g. scout or reviewer.",
+          description:
+            "A short name for the task, a few words in the user's language, shown to the user in the bot's Activity, e.g. \"Lisbon flights\".",
         },
         task: { type: "string", description: "The work the helper should complete." },
         instructions: {
