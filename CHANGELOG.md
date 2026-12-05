@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### 2026-12-05
+
+#### Changed
+
+- Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
+
 ### 2026-12-04
 
 #### Added
