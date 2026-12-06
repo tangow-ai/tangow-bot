@@ -55,9 +55,10 @@ export default function RunReport() {
       groupName: groupName || null,
       sourceMessageId: view.jumpTo,
     });
-    // Leave the sheet first, so it does not stay in the stack under the chat.
-    if (via === "push") router.back();
-    router[via](to);
+    // Closing the sheet and pushing the chat in one go can leave the chat half presented over
+    // it: the chat takes the sheet's place instead, as a new bot's chat takes the new-bot modal's.
+    if (via === "push") router.replace(to);
+    else router.dismissTo(to);
   };
   return (
     <ScrollView
