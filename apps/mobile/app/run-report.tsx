@@ -1,8 +1,11 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
 import { recapView } from "@tangow/core";
+import { sizes } from "@tangow/ui-tokens";
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { CapsuleButton } from "../components/AskActions";
 import { LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
+import { NativeSymbol } from "../components/native-symbol";
 import { mobileTokens } from "../lib/appearance";
 import { runOpening } from "../lib/bot-activity";
 import { useI18n } from "../lib/i18n";
@@ -72,9 +75,23 @@ export default function RunReport() {
       </Text>
       {meta ? <Text style={styles.meta}>{meta}</Text> : null}
       {chat === "1" && view.opensChat ? (
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={openChat} style={styles.action}>
-          <Text style={styles.actionText}>{t("Open in chat")}</Text>
-        </Pressable>
+        <View style={styles.action}>
+          <CapsuleButton
+            kind="secondary"
+            height={sizes.capsule}
+            label={t("Open in chat")}
+            icon={
+              <NativeSymbol
+                ios="arrow.up.forward"
+                android="open-outline"
+                size={13}
+                weight="semibold"
+                color={tokens.foreground}
+              />
+            }
+            onPress={openChat}
+          />
+        </View>
       ) : null}
       {body.kind === "loading" ? (
         <LoadingRows />
@@ -102,10 +119,6 @@ function createStyles() {
       marginBottom: 14,
       ...nativeTextStyle("meta", { size: 15 }),
     },
-    action: { alignSelf: "flex-start", marginBottom: 14 },
-    actionText: {
-      color: tokens.foreground,
-      ...nativeTextStyle("label", { size: 15, weight: 500 }),
-    },
+    action: { marginBottom: 14 },
   });
 }

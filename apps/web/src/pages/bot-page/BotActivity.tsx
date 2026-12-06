@@ -24,6 +24,7 @@ import {
   Skeleton,
 } from "@tangow/ui-web";
 import {
+  ArrowUpRight,
   CalendarPlus,
   ChevronRight,
   CircleCheck,
@@ -613,6 +614,7 @@ function RunReport({
         {openChat ? (
           <DialogFooter>
             <Button variant="outline" onClick={openChat}>
+              <ArrowUpRight aria-hidden />
               {t`Open in chat`}
             </Button>
           </DialogFooter>
