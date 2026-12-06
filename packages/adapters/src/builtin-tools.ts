@@ -688,7 +688,7 @@ that merely narrate internal operations.`,
   {
     name: "schedule_create",
     description:
-      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute). One-shot: runAt, delayMinutes, or delaySeconds. Pass routineId to change one of your routines instead.',
+      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Each run starts fresh: it sees only the saved prompt, not this conversation or earlier runs. Repeats: cron or every/unit (min 1 minute). One-shot: runAt, delayMinutes, or delaySeconds. Pass routineId to change one of your routines instead.',
     inputSchema: {
       type: "object",
       properties: {
@@ -761,6 +761,18 @@ that merely narrate internal operations.`,
         routineId: { type: "string" },
         name: { type: "string" },
       },
+    },
+  },
+  {
+    name: "routine_state_save",
+    description:
+      "Replace this routine's state: notes its next run reads, such as what you reported or last saw.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        state: { type: "string", description: "The whole new state, at most 2000 characters." },
+      },
+      required: ["state"],
     },
   },
   {
