@@ -107,7 +107,6 @@ afterEach(() => {
   container.remove();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
-  delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
 });
 
 it("appends the earlier page under the first, each entry once", async () => {

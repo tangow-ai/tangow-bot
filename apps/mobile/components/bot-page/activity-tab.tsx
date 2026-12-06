@@ -8,20 +8,14 @@ import {
   runTitle,
   threadTimeMarkerLabel,
 } from "@tangow/core";
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { createContext, useCallback, useContext, useReducer, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import type { StateWord } from "../../lib/bot-activity";
-import {
-  canStopTask,
-  failureReason,
-  isBackgroundTask,
-  runOpening,
-  stateWord,
-} from "../../lib/bot-activity";
+import { canStopTask, failureReason, isBackgroundTask, stateWord } from "../../lib/bot-activity";
 import { useDebugMode } from "../../lib/debug-mode";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
@@ -189,7 +183,8 @@ function itemKey(item: ActivityItem): string {
     case "run":
       return item.row.runId;
     case "folded":
-      return `folded-${item.runs[0]?.runId}`;
+      // Its oldest run: a newer run of the routine joins on top without remounting it.
+      return `folded-${item.runs.at(-1)?.runId}`;
     case "routine_created":
       return `routine-${item.routineId}`;
     case "bot_created":
@@ -197,15 +192,12 @@ function itemKey(item: ActivityItem): string {
   }
 }
 
-/** Absent on an archived bot's page: its chat cannot be opened. */
-type OpenRun = ((row: RunActivityRow) => void) | undefined;
-
 type ActivityTabProps = {
   botId: string;
   routineId?: string;
   epoch: number;
-  /** Opens the run's chat, at the message its recap came from when there is one. */
-  onOpenRun?: OpenRun;
+  /** A run's result offers its chat; false on an archived bot's page, whose chat cannot open. */
+  canOpenChat?: boolean;
   onOpenRoutine?: (routineId: string) => void;
   onWriteInstructions?: () => void;
 };
@@ -226,7 +218,7 @@ function ActivityList({
   routineId,
   allRuns,
   epoch,
-  onOpenRun,
+  canOpenChat = false,
   onOpenRoutine,
   onWriteInstructions,
 }: ActivityTabProps & { allRuns: boolean }) {
@@ -273,7 +265,7 @@ function ActivityList({
                 key={itemKey(item)}
                 item={item}
                 oneRoutine={Boolean(routineId)}
-                onOpenRun={onOpenRun}
+                canOpenChat={canOpenChat}
                 onOpenRoutine={onOpenRoutine}
                 onWriteInstructions={onWriteInstructions}
               />
@@ -302,13 +294,13 @@ function ActivityList({
 function ActivityLine({
   item,
   oneRoutine,
-  onOpenRun,
+  canOpenChat,
   onOpenRoutine,
   onWriteInstructions,
 }: {
   item: ActivityItem;
   oneRoutine: boolean;
-  onOpenRun: OpenRun;
+  canOpenChat: boolean;
   onOpenRoutine?: (routineId: string) => void;
   onWriteInstructions?: () => void;
 }) {
@@ -316,9 +308,9 @@ function ActivityLine({
   switch (item.kind) {
     case "run":
       if (canStopTask(item.row)) return <TaskLine row={item.row} />;
-      return <RunLine row={item.row} oneRoutine={oneRoutine} onOpenRun={onOpenRun} />;
+      return <RunLine row={item.row} oneRoutine={oneRoutine} canOpenChat={canOpenChat} />;
     case "folded":
-      return <FoldedLine name={item.name} runs={item.runs} onOpenRun={onOpenRun} />;
+      return <FoldedLine name={item.name} runs={item.runs} canOpenChat={canOpenChat} />;
     case "routine_created":
       return (
         <CreationLine
@@ -420,11 +412,11 @@ function TaskLine({ row }: { row: RunActivityRow }) {
 function RunLine({
   row,
   oneRoutine = false,
-  onOpenRun,
+  canOpenChat,
 }: {
   row: RunActivityRow;
   oneRoutine?: boolean;
-  onOpenRun: OpenRun;
+  canOpenChat: boolean;
 }) {
   const styles = useThemedStyles(createActivityStyles);
   const tokens = useMobileTokens();
@@ -491,7 +483,7 @@ function RunLine({
             groupId: row.groupId ?? "",
             groupName: row.groupName ?? "",
             sourceMessageId: row.sourceMessageId ?? "",
-            chat: onOpenRun && !isBackgroundTask(row) ? "1" : "",
+            chat: canOpenChat && !isBackgroundTask(row) ? "1" : "",
           },
         })
       }
@@ -583,11 +575,11 @@ function Disclosure({ visible, open = false }: { visible: boolean; open?: boolea
 function FoldedLine({
   name,
   runs,
-  onOpenRun,
+  canOpenChat,
 }: {
   name: string | null;
   runs: RunActivityRow[];
-  onOpenRun: OpenRun;
+  canOpenChat: boolean;
 }) {
   const styles = useThemedStyles(createActivityStyles);
   const tokens = useMobileTokens();
@@ -628,7 +620,7 @@ function FoldedLine({
       {open ? (
         <View style={styles.folded}>
           {runs.map((row) => (
-            <RunLine key={row.runId} row={row} onOpenRun={onOpenRun} />
+            <RunLine key={row.runId} row={row} canOpenChat={canOpenChat} />
           ))}
         </View>
       ) : null}
@@ -688,14 +680,4 @@ function createActivityStyles() {
     quietText: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 15 }) },
     earlier: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 12 },
   });
-}
-
-/** Opens a run's chat from a screen above the chats (see `runOpening`). */
-export function useOpenRun(): (row: RunActivityRow) => void {
-  const navigation = useNavigation();
-  const router = useRouter();
-  return (row) => {
-    const { via, to } = runOpening(navigation.getState()?.routes ?? [], row);
-    router[via](to);
-  };
 }

@@ -9,8 +9,7 @@ The thread's own elements: work cards, routine and skill lines, messages and the
 A delegated task's result on `Surface variant="outlined"`, full column width: a
 `doc.text` glyph in ink, the title (announced as a header), the brief in `meta`
 on two lines, a `border` hairline, then the result. The whole card is one
-target and opens the brief and result whole in a sheet; a long result fades
-out under the expand badge. A finished task shows no status word; running,
+target and opens the brief and result whole in a sheet. A finished task shows no status word; running,
 failed and cancelled show a status symbol (`circle.dotted`, `xmark.circle.fill`
 in `destructive`, `stop.circle`) and word under the title.
 

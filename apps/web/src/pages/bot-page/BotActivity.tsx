@@ -183,7 +183,8 @@ function itemKey(item: ActivityItem): string {
     case "run":
       return item.row.runId;
     case "folded":
-      return `folded-${item.runs[0]?.runId}`;
+      // Its oldest run: a newer run of the routine joins on top without remounting it.
+      return `folded-${item.runs.at(-1)?.runId}`;
     case "routine_created":
       return `routine-${item.routineId}`;
     case "bot_created":

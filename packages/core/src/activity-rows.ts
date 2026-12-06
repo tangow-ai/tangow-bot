@@ -256,11 +256,9 @@ export function recapView(
   read: RecapRead,
   run: { failed: boolean; sourceMessageId: string | null },
 ): { body: RecapBody; jumpTo: string | null; opensChat: boolean } {
-  if (read.kind === "loading") {
-    return { body: { kind: "loading" }, jumpTo: run.sourceMessageId, opensChat: true };
-  }
-  if (read.kind === "failed") {
-    return { body: { kind: "failed" }, jumpTo: run.sourceMessageId, opensChat: true };
+  if (read.kind === "loading" || read.kind === "failed") {
+    const jumpTo = run.sourceMessageId;
+    return { body: { kind: read.kind }, jumpTo, opensChat: jumpTo !== null };
   }
   const { text, messageId } = read.recap;
   const jumpTo = messageId ?? run.sourceMessageId;
