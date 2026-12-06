@@ -10,6 +10,9 @@ import { selectionHaptic } from "../lib/haptics";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
 
+const AVATAR_SIZE = 64;
+const GAP = 16;
+
 /** One row per body shape, in the web picker's order (`BotHero.tsx`). */
 const ROWS = (["ball", "capsule", "block"] as const).map((shape) =>
   AVATAR_CHARACTERS.filter((entry) => entry.shape === shape),
@@ -50,7 +53,7 @@ function CharacterPicker({ page }: { page: BotPageContext }) {
                 }}
                 style={({ pressed }) => pressed && styles.pressed}
               >
-                <BotAvatar character={id} size={64} />
+                <BotAvatar character={id} size={AVATAR_SIZE} />
                 {selected ? (
                   <View style={styles.check}>
                     <NativeSymbol
@@ -74,8 +77,15 @@ function CharacterPicker({ page }: { page: BotPageContext }) {
 function createPickerStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    sheet: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4, gap: 16 },
-    row: { flexDirection: "row", justifyContent: "center", gap: 16 },
+    sheet: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4, gap: GAP },
+    // Four per line, as on web: a shape has more characters than fit across a phone.
+    row: {
+      width: 4 * AVATAR_SIZE + 3 * GAP,
+      alignSelf: "center",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: GAP,
+    },
     pressed: { opacity: 0.6 },
     check: {
       position: "absolute",
