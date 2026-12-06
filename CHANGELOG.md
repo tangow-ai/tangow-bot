@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-06
+
+#### Changed
+
+- On web, desktop and iPhone, tapping a finished routine run in your bot's Activity now opens its full result in a dialog or sheet, with Open in chat inside, instead of expanding it in the list.
+
 ### 2026-12-05
 
 #### Added
