@@ -7,6 +7,7 @@ import {
   ACTIVE_RUN_STATUSES,
   dayMarkers,
   foldActivity,
+  isWorkingStatus,
   recapView,
   reduceActivity,
   runTitle,
@@ -472,8 +473,10 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
   const reason = row.status === "failed" ? run.reason(row.failureKind) : null;
   const time = run.time(row.createdAt);
   const title = oneRoutine ? time : name;
-  // A run still going has nothing to open, except its log in debug mode.
-  const inert = !viewRun && !isTask(row) && ACTIVE.has(row.status);
+  // A run the bot is still working on has nothing to read yet, except its log in debug mode; one
+  // waiting on the person opens like a finished one, with the way into its chat.
+  const inert = !viewRun && isWorkingStatus(row.status);
+  const label = [title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ");
   const content = (
     <>
       <state.Icon
@@ -517,7 +520,7 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
       <button
         type="button"
         aria-haspopup={viewRun ? undefined : "dialog"}
-        aria-label={[title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ")}
+        aria-label={label}
         onClick={() => {
           if (viewRun) viewRun({ ...row, title: name });
           else setReportOpen(true);

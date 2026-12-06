@@ -4,6 +4,7 @@ import {
   dayMarkers,
   foldActivity,
   isActive,
+  isWorkingStatus,
   reduceActivity,
   runTitle,
   threadTimeMarkerLabel,
@@ -434,8 +435,9 @@ function RunLine({
       : state.tone === "destructive"
         ? tokens.destructive
         : tokens.mutedForeground;
-  // A run still going has nothing to read yet: its line is not a button.
-  const running = isActive(row.status);
+  // A run the bot is still working on has nothing to read yet: its line is not a button. One
+  // waiting on the person opens like a finished one, with the way into its chat.
+  const running = isWorkingStatus(row.status);
   const label = [title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ");
   const content = (
     <>

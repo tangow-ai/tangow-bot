@@ -318,6 +318,19 @@ it("is not a button while a routine runs, and opens its result once it ends", as
   expect(reportButton("Open in chat")).toBeDefined();
 });
 
+it("opens a run waiting on the person like a finished one, with the way into its chat", async () => {
+  api.bots.activity.mockResolvedValueOnce(
+    page([run("run-1", 1, { status: "waiting_input", completedAt: null })]),
+  );
+  api.runs.recap.mockResolvedValueOnce({ text: "Which inbox should I sweep?", messageId: "m-1" });
+  await render();
+  await openFirstRun();
+
+  expect(report()?.textContent).toContain("Which inbox should I sweep?");
+  await act(async () => reportButton("Open in chat")?.click());
+  expect(openRun.mock.calls).toEqual([[{ botId: "bot-1", groupId: null, sourceMessageId: "m-1" }]]);
+});
+
 it("shows a run that ended as done once earlier pages are loaded, not running at the top", async () => {
   const cursor = { createdAt: "2026-10-06T11:00:00.000Z", id: "run-2" };
   api.bots.activity
