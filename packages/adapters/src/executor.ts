@@ -3031,11 +3031,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               listSeq: await appendBackgroundTasksInTransaction(tx, thread.id),
             };
           });
-          if (listSeq !== null) {
-            await deps.events.notify(thread.id, listSeq).catch((error) => {
-              getLogger().error("background tasks realtime notification", error);
-            });
-          }
+          if (listSeq !== null) await deps.events.notify(thread.id, listSeq);
           await deps.jobs.enqueue(runContinueJob(helperId));
           return { helperId };
         };
@@ -8642,7 +8638,7 @@ async function stopHelpers(
       },
     },
     deps.jobs,
-    (threadId, seq) => deps.events.notify(threadId, seq),
+    deps.events,
   );
   if (stopped.length > 0) return { stopped };
   return {

@@ -32,14 +32,12 @@ export interface BackgroundTasksChange {
   seq: number;
 }
 
-/** Wakes each changed thread's watchers once the cancel has committed; a missed wake waits for their next poll. */
+/** Wakes each changed thread's watchers once the change has committed. */
 export async function notifyBackgroundTasks(
   events: Pick<ThreadEvents, "notify">,
   changes: readonly BackgroundTasksChange[],
 ): Promise<void> {
-  await Promise.all(
-    changes.map((change) => events.notify(change.threadId, change.seq).catch(() => undefined)),
-  );
+  await Promise.all(changes.map((change) => events.notify(change.threadId, change.seq)));
 }
 
 /**
@@ -103,14 +101,14 @@ export async function cancelRunsInTransaction(
 /**
  * Cancels the active background helpers of one thread that match `where`, with their sync
  * helpers, and returns the ids stopped. The thread locks first, as every stop does. A helper's
- * guest stops at its next lease renewal; a queued one never starts. `notify` announces the new
- * list to the thread's watchers once the stop has committed.
+ * guest stops at its next lease renewal; a queued one never starts. The thread's watchers learn
+ * the new list once the stop has committed.
  */
 export async function cancelHelperRuns(
   prisma: PrismaClient,
   scope: { threadId: string; where: Prisma.RunWhereInput },
   jobs: JobPublisher,
-  notify: (threadId: string, seq: number) => Promise<void>,
+  events: Pick<ThreadEvents, "notify">,
 ): Promise<string[]> {
   const { stopped, changes } = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${scope.threadId} FOR UPDATE`;
@@ -126,9 +124,7 @@ export async function cancelHelperRuns(
     const changes = await cancelRunsInTransaction(tx, helpers, new Date());
     return { stopped: helpers.map((helper) => helper.id), changes };
   });
-  await Promise.all(
-    changes.map((change) => notify(change.threadId, change.seq).catch(() => undefined)),
-  );
+  await notifyBackgroundTasks(events, changes);
   await Promise.all(stopped.map((id) => jobs.cancel(runJobKey(id)).catch(() => undefined)));
   return stopped;
 }

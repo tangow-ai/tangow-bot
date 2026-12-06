@@ -1039,7 +1039,7 @@ export type ThreadMessagePage = z.infer<typeof ThreadMessagePageSchema>;
 /** A background task the bot started in a one-to-one thread and that is still running. */
 export const BackgroundTaskSchema = z.object({
   runId: Id,
-  /** The short name the bot gave the task; null when it gave none. */
+  /** The bot's name for the task, else the start of its brief; null when both are empty. */
   label: z.string().nullable(),
   createdAt: z.string(),
   /** The bot's run that started the task, whose last message the task hangs under. */

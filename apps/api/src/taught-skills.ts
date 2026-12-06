@@ -50,6 +50,7 @@ import {
   cancelRunsInTransaction,
   expireComputerExecutionLeases,
   IsolationError,
+  notifyBackgroundTasks,
   threadEventSeq,
 } from "@tangow/db";
 
@@ -130,9 +131,7 @@ async function cancelActiveRuns(
       changes: await cancelRunsInTransaction(tx, runs, new Date(), actor.userId),
     };
   });
-  await Promise.all(
-    changes.map((change) => deps.events.notify(change.threadId, change.seq).catch(() => undefined)),
-  );
+  await notifyBackgroundTasks(deps.events, changes);
   await expireComputerExecutionLeases(deps.prisma, { botId });
   await deps.prisma.computer.updateMany({
     where: { executionBotId: botId },

@@ -122,7 +122,7 @@ export async function stopBackgroundTask(
     deps.prisma,
     { threadId: run.threadId, where },
     deps.jobs,
-    (threadId, seq) => deps.events.notify(threadId, seq),
+    deps.events,
   );
   return { ok: true, stopped: stopped.length > 0 };
 }
