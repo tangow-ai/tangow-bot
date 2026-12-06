@@ -940,4 +940,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "{name} is stretching": "{name} потягивается",
   "Couldn't set up {name}.": "Не удалось подготовить {name}.",
   "Bot name": "Имя бота",
+  "{name}, 1 task running": "{name}, 1 задача выполняется",
+  "{name}, {count} tasks running": "{name}, задач выполняется: {count}",
 };

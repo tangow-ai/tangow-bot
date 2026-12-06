@@ -1,4 +1,5 @@
 import type {
+  BackgroundTask,
   Bot,
   BotSection,
   ComputerMode,
@@ -883,6 +884,8 @@ export type MobileSnapshot = {
     mode: ComputerMode;
     busyBotName: string | null;
   };
+  /** A one-to-one thread's running background tasks, oldest first. Absent in a group. */
+  backgroundTasks?: BackgroundTask[];
 };
 
 export type MobileThreadResponse = Omit<MobileSnapshot, "layer"> & { progress: ProductEvent[] };
@@ -918,6 +921,7 @@ export function mergeMobileSnapshot(
         olderCursor: prev.olderCursor,
         cursor: prev.cursor,
         layer: prev.layer,
+        backgroundTasks: prev.backgroundTasks,
       }
     : withRefreshedEntries(prev, next, preserveLoadedHistory);
   const merged: MobileSnapshot = {
@@ -1089,10 +1093,33 @@ export function applyMobileThreadEvent(
   if (event.type === "session.entry.appended" || event.type === "thread.progress") {
     return applyEntryEvent(prev, event);
   }
+  if (event.type === "thread.background_tasks") {
+    const tasks = event.payload.backgroundTasks;
+    if (!isBackgroundTaskList(tasks) || (prev.cursor !== undefined && event.seq <= prev.cursor)) {
+      return prev;
+    }
+    return { ...prev, cursor: event.seq, backgroundTasks: tasks };
+  }
   const layer = reduceProgressLayer(prev.layer, event);
   const runs = runsAfter(prev, event);
   if (layer === prev.layer && !runs) return prev;
   return { ...prev, ...runs, cursor: event.seq, layer };
+}
+
+/** The event carries the whole list; anything else leaves the held one in place. */
+function isBackgroundTaskList(value: unknown): value is BackgroundTask[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (task) =>
+        typeof task === "object" &&
+        task !== null &&
+        typeof task.runId === "string" &&
+        typeof task.parentRunId === "string" &&
+        typeof task.createdAt === "string" &&
+        (task.label === null || typeof task.label === "string"),
+    )
+  );
 }
 
 type MobileRuns = Pick<MobileSnapshot, "run" | "activeRuns" | "computer">;

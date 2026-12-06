@@ -7,6 +7,7 @@ import {
 } from "@tangow/chat-ui/native";
 import type {
   AgentSkillCatalogEntry,
+  BackgroundTask,
   Connection,
   ConnectionCatalogItem,
   EntryId,
@@ -34,6 +35,7 @@ import {
   answersPendingQuestion,
   appendedEntries,
   attachmentsForThread,
+  backgroundTasksByMessage,
   botWordsOf,
   buildComposerMentionOptions,
   canEditSpawnBotCard,
@@ -122,6 +124,7 @@ import { AskActions, CapsuleButton } from "../components/AskActions";
 import { AgentSteps } from "../components/agent-steps";
 import { AmbientBackground, ThreadScrollEdge } from "../components/ambient-background";
 import { AnimatedMessageBubble, MessageArrival } from "../components/animated-message-bubble";
+import { BackgroundTaskRing } from "../components/background-task-ring";
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
@@ -927,6 +930,18 @@ function Thread() {
     [t, shared],
   );
 
+  const taskRingThread = !inGroup && snap && snap.botId === botId ? snap.threadId : null;
+  const taskCount = taskRingThread ? (snap?.backgroundTasks?.length ?? 0) : 0;
+  const titleLabel =
+    taskCount === 0
+      ? displayName || t("Thread")
+      : taskCount === 1
+        ? t("{name}, 1 task running", { name: displayName || t("Thread") })
+        : t("{name}, {count} tasks running", {
+            name: displayName || t("Thread"),
+            count: taskCount,
+          });
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: displayName || t("Thread"),
@@ -938,7 +953,7 @@ function Thread() {
       // opened by a long press; a short press opens the bot's page.
       headerTitle: () => {
         const title = (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
             {!inGroup && currentBot ? (
               <BotAvatar
                 character={currentBot.avatarCharacter}
@@ -961,11 +976,23 @@ function Thread() {
               style={{
                 ...nativeTextStyle("title", { size: 17, weight: 600 }),
                 color: tokens.foreground,
+                // A long name truncates rather than running under the task ring.
+                flexShrink: 1,
               }}
             >
               {displayName || t("Thread")}
             </Text>
           </View>
+        );
+        // The ring joins once the thread has loaded: tasks already running then stand open from
+        // the first frame, and only those that start later open with the spring.
+        const titleWithTasks = taskRingThread ? (
+          <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}>
+            {title}
+            <BackgroundTaskRing key={taskRingThread} count={taskCount} />
+          </View>
+        ) : (
+          title
         );
         const titleStyle = { alignItems: "center", maxWidth: 240 } as const;
         // A group has no bot actions: a plain title, so iOS never draws it as a disabled control.
@@ -979,7 +1006,7 @@ function Thread() {
         return (
           <NativeMenu
             compact
-            accessibilityLabel={displayName || t("Thread")}
+            accessibilityLabel={titleLabel}
             actions={botMenuActions}
             onPrimaryAction={
               shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
@@ -987,7 +1014,7 @@ function Thread() {
             onAndroidOpen={() => setBotActionsOpen(true)}
             style={titleStyle}
           >
-            {title}
+            {titleWithTasks}
           </NativeMenu>
         );
       },
@@ -1042,6 +1069,9 @@ function Thread() {
     inGroup,
     shared,
     botMenuActions,
+    taskCount,
+    taskRingThread,
+    titleLabel,
     navigation,
     router,
     t,
@@ -1810,9 +1840,35 @@ function Thread() {
     syncSpawnBotEdit(answerableAskMessageId);
     if (threadKey) syncDraftEdit(threadKey, answerableAskMessageId);
   }, [threadKey, answerableAskMessageId]);
+  const backgroundTasks = inGroup ? undefined : snap?.backgroundTasks;
+  // Rows change with every streamed chunk: a message keeps the task array it had while its tasks
+  // are the same, so its memoized bubble does not redraw for text arriving elsewhere.
+  const heldTaskLines = useRef(NO_TASK_LINES);
+  const tasksByMessage = useMemo(() => {
+    const held = heldTaskLines.current;
+    const placed = backgroundTasks?.length
+      ? backgroundTasksByMessage(
+          backgroundTasks,
+          rows.flatMap((row) => (row.item.kind === "message" ? [row.item] : [])),
+        )
+      : NO_TASK_LINES;
+    const kept = new Map(
+      [...placed].map(([id, tasks]) => {
+        const before = held.get(id);
+        const same =
+          before?.length === tasks.length &&
+          before.every((task, index) => task.runId === tasks[index]?.runId);
+        return [id, same ? before : tasks] as const;
+      }),
+    );
+    const unchanged =
+      kept.size === held.size && [...kept].every(([id, tasks]) => held.get(id) === tasks);
+    heldTaskLines.current = unchanged ? held : kept;
+    return heldTaskLines.current;
+  }, [backgroundTasks, rows]);
   const listExtraData = useMemo(
-    () => ({ answerableAskMessageId, viewerUserId }),
-    [answerableAskMessageId, viewerUserId],
+    () => ({ answerableAskMessageId, viewerUserId, tasksByMessage }),
+    [answerableAskMessageId, viewerUserId, tasksByMessage],
   );
   const runError =
     snap?.run?.status === "failed" && snap.run.id !== dismissedRunErrorId
@@ -2328,6 +2384,7 @@ function Thread() {
         previewedUrl={previewCard && !cardReplacesBubbleView ? previewCard.url : undefined}
         onOpenSession={openStepSession}
         routineLinks={!shared}
+        backgroundTasks={tasksByMessage.get(message.id)}
       />
     );
     const bubblePart = (imagePart: "words" | "images") => cloneElement(bubble, { imagePart });
@@ -2354,7 +2411,12 @@ function Thread() {
           <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
             <ReplyQuote message={message} replyPreview={replyPreviewNode} />
             {previewNode}
-            <CardSkillLines message={message} isNew={isNew} />
+            <CardSkillLines
+              message={message}
+              isNew={isNew}
+              backgroundTasks={tasksByMessage.get(message.id)}
+              taskBotId={shared ? null : (botId ?? null)}
+            />
           </View>
         ) : (
           <View style={{ gap: 4 }}>
@@ -3500,6 +3562,7 @@ const MessageBubble = memo(function MessageBubble({
   previewedUrl,
   onOpenSession,
   routineLinks = true,
+  backgroundTasks,
 }: {
   botId: string;
   groupId?: string;
@@ -3537,6 +3600,8 @@ const MessageBubble = memo(function MessageBubble({
   onOpenSession?: (sessionId: SessionId, title: string) => void;
   /** False on a bot shared with you: its routine screens are its owner's. */
   routineLinks?: boolean;
+  /** The running background tasks this message launched, each drawn as a line under it. */
+  backgroundTasks?: readonly BackgroundTask[];
 }) {
   const tokens = useMobileTokens();
   const { t } = useI18n();
@@ -3561,7 +3626,9 @@ const MessageBubble = memo(function MessageBubble({
   // Mono-bot grammar (design contract §3b): the narration bubble caps at 82%
   // of the thread instead of 88% of the content column.
   const mono = !groupId;
-  const metaLines = useSkillLines(message, isNew);
+  const skillLines = useSkillLines(message, isNew);
+  const taskLines = useBackgroundTaskLines(backgroundTasks, isNew, routineLinks ? botId : null);
+  const metaLines = taskLines.length > 0 ? [...skillLines, ...taskLines] : skillLines;
   // A card draws no bubble to hang the lines under, so they stand alone below it.
   const withSkillLines = (card: ReactNode) =>
     metaLines.length > 0 ? (
@@ -4534,6 +4601,31 @@ function useSkillLines(message: MobileMessage, isNew: boolean): BotBubbleMeta[] 
   return skillLines.map((line) => skillLineMeta(line, skillsLive, router));
 }
 
+const NO_TASK_LINES: ReadonlyMap<string, readonly BackgroundTask[]> = new Map();
+
+/**
+ * A line per running background task under the message that launched it: "name · Running" with a
+ * turning arc, opening the bot's Activity. A task already running when the message is drawn is
+ * read as history, so only one that starts while the thread is open rises in. No link when the
+ * bot's page is not yours (`botId` null).
+ */
+function useBackgroundTaskLines(
+  tasks: readonly BackgroundTask[] | undefined,
+  isNew: boolean,
+  botId: string | null,
+): BotBubbleMeta[] {
+  useI18n();
+  const router = useRouter();
+  const atMount = useRef(new Set(tasks?.map((task) => task.runId)));
+  return (tasks ?? []).map((task) => ({
+    id: `task:${task.runId}`,
+    label: `${task.label ?? t("Message")} · ${t("Running")}`,
+    icon: "spinner",
+    onPress: botId ? () => router.push({ pathname: "/bot", params: { botId } }) : undefined,
+    live: isNew || !atMount.current.has(task.runId),
+  }));
+}
+
 function skillLineMeta(
   line: { skillId: string; name: string; change: "learned" | "updated" | "deleted" },
   live: boolean,
@@ -4559,9 +4651,21 @@ function skillLineMeta(
   };
 }
 
-/** The skill lines of a message whose link card took its bubble's place, standing alone under the card. */
-function CardSkillLines({ message, isNew }: { message: MobileMessage; isNew: boolean }) {
-  const lines = useSkillLines(message, isNew);
+/** The skill and task lines of a message whose link card took its bubble's place, standing alone under the card. */
+function CardSkillLines({
+  message,
+  isNew,
+  backgroundTasks,
+  taskBotId,
+}: {
+  message: MobileMessage;
+  isNew: boolean;
+  backgroundTasks?: readonly BackgroundTask[];
+  taskBotId: string | null;
+}) {
+  const skillLines = useSkillLines(message, isNew);
+  const taskLines = useBackgroundTaskLines(backgroundTasks, isNew, taskBotId);
+  const lines = taskLines.length > 0 ? [...skillLines, ...taskLines] : skillLines;
   return lines.length > 0 ? <BubbleMeta lines={lines} standalone /> : null;
 }
 

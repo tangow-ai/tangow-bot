@@ -919,4 +919,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{name} is stretching": "{name} 正在伸懒腰",
   "Couldn't set up {name}.": "无法设置 {name}。",
   "Bot name": "Bot 名称",
+  "{name}, 1 task running": "{name}，1 个任务进行中",
+  "{name}, {count} tasks running": "{name}，{count} 个任务进行中",
 };
