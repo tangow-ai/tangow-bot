@@ -184,7 +184,13 @@ import {
   stableJsonValue,
   toolEffectIdempotencyKey,
 } from "@tangow/core/node/approval-effect-key";
-import type { CreateBotMessageInput, McpServer, PrismaClient, ThreadEvents } from "@tangow/db";
+import type {
+  BackgroundTasksChange,
+  CreateBotMessageInput,
+  McpServer,
+  PrismaClient,
+  ThreadEvents,
+} from "@tangow/db";
 import {
   activeBotNames,
   appendBackgroundTasksInTransaction,
@@ -208,6 +214,7 @@ import {
   isTooManyDatabaseConnections,
   loadBotMessageContext,
   messageHelper,
+  notifyBackgroundTasks,
   openRoutineSessionInTransaction,
   Prisma,
   parseComputerMode,
@@ -1687,6 +1694,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         });
         return leased;
       };
+      let expiredHold: BackgroundTasksChange[] = [];
       const leased = approvalHold
         ? await deps.prisma.$transaction(async (tx) => {
             await tx.$queryRaw`SELECT id FROM threads WHERE id = ${claimedRun.threadId} FOR UPDATE`;
@@ -1698,7 +1706,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               approvalHold.deadline <= Date.now() &&
               (!current.leaseExpiresAt || current.leaseExpiresAt.getTime() <= Date.now())
             ) {
-              await cancelRunsInTransaction(tx, [current], new Date());
+              expiredHold = await cancelRunsInTransaction(tx, [current], new Date());
               return { count: 0 };
             }
             return claim(tx);
@@ -1706,6 +1714,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         : claimedRun.startedAt
           ? await deps.prisma.$transaction(claim)
           : await claim(deps.prisma);
+      await notifyBackgroundTasks(deps.events, expiredHold);
       if (leased.count !== 1) return;
 
       const resumedComputer = approvalHold

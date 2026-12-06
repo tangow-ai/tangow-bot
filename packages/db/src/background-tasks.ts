@@ -36,12 +36,15 @@ export async function listBackgroundTasks(
       id: true,
       createdAt: true,
       parentRunId: true,
-      task: { select: { helperName: true } },
+      task: { select: { helperName: true, prompt: true } },
     },
   });
   return rows.map((row) => ({
     runId: row.id,
-    label: backgroundTaskLabel(row.task.helperName),
+    // Unnamed, it reads as the start of its brief, as its Activity line does.
+    label:
+      backgroundTaskLabel(row.task.helperName) ??
+      (sanitizePreviewTitle(row.task.prompt, HELPER_NAME_MAX_LENGTH) || null),
     createdAt: row.createdAt.toISOString(),
     parentRunId: row.parentRunId as string,
   }));

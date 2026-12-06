@@ -284,7 +284,7 @@ describePostgres("background tasks (PostgreSQL)", () => {
         },
         {
           runId: second.task.id,
-          label: null,
+          label: "Find flights to Lisbon",
           createdAt: second.task.createdAt.toISOString(),
           parentRunId: second.parentRun,
         },

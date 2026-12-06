@@ -4,6 +4,7 @@ import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { appendBackgroundTasksInTransaction } from "./background-tasks.js";
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
+import type { ThreadEvents } from "./events.js";
 import { appendRunFinishedInTransaction } from "./sessions.js";
 
 /**
@@ -29,6 +30,16 @@ export async function logCancelledRunsInTransaction(
 export interface BackgroundTasksChange {
   threadId: string;
   seq: number;
+}
+
+/** Wakes each changed thread's watchers once the cancel has committed; a missed wake waits for their next poll. */
+export async function notifyBackgroundTasks(
+  events: Pick<ThreadEvents, "notify">,
+  changes: readonly BackgroundTasksChange[],
+): Promise<void> {
+  await Promise.all(
+    changes.map((change) => events.notify(change.threadId, change.seq).catch(() => undefined)),
+  );
 }
 
 /**
