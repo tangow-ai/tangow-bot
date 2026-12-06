@@ -24,6 +24,7 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "schedule_list",
   "schedule_cancel",
   "wake_me_at",
+  "routine_state_save",
 ]);
 
 const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set([
@@ -46,6 +47,7 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "grep",
   "recall_memory",
   "request_takeover",
+  "routine_state_save",
   "run_subagent",
   "schedule_list",
   "scratchpad_list",

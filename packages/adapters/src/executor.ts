@@ -160,6 +160,7 @@ import {
   resolveActionApprovalDetail,
   routineCardSizeError,
   routineConfirmationBlock,
+  routineStateBlock,
   runStartedByUser,
   STORED_MODEL_UNAVAILABLE_MESSAGE,
   sandboxCommandTimeoutMs,
@@ -429,6 +430,7 @@ import {
   filterBuiltinToolsForThread,
   listSchedulesFromTool,
   prepareRoutineCard,
+  saveRoutineState,
   scheduleCreateArgs,
   updateScheduleFromTool,
 } from "./schedule-tools.js";
@@ -2098,8 +2100,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
           routineRun && run.routineId
             ? await deps.prisma.routine.findUnique({
                 where: { id: run.routineId },
-                select: { name: true, notify: true, untrustedPrompt: true, internal: true },
+                select: {
+                  name: true,
+                  notify: true,
+                  untrustedPrompt: true,
+                  internal: true,
+                  crons: true,
+                },
               })
+            : null;
+        // A recurring routine the person sees keeps notes between its runs; a one-shot has no next run.
+        const routineStateId =
+          routine && routine.internal == null && !isOneShotRoutineCrons(routine.crons)
+            ? run.routineId
             : null;
         // One of the primary bot's wakes: reads freely, may leave one draft, and writes nothing else.
         const wakeRun = run.trigger === "routine" && isWakeKind(routine?.internal);
@@ -2540,6 +2553,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             teamRemember,
             primaryBot,
             wake: wakeRun,
+            routineState: routineStateId !== null,
           }),
           // Cross-owner agent connections only exist for chat-linked bots, never the primary bot.
           ...(hasMessagingIdentity && !primaryBot ? agentConnectionTools : []),
@@ -4938,6 +4952,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await showRoutine(created, "created");
             return settled;
           }
+          if (name === "routine_state_save") {
+            if (!routineStateId)
+              return finish({ error: "Only a recurring routine's run keeps state." });
+            const state = String(args.state ?? "");
+            if (containsSecret(state, runSecrets)) {
+              return finish({ error: "The state contains a secret: save it without the secret." });
+            }
+            return finish(await saveRoutineState(deps, routineStateId, state));
+          }
           if (name === "wake_me_at") {
             if (!primaryBot) return finish({ error: "Only the primary bot can schedule checks." });
             // The reason becomes a wake's prompt, and a wake reads the person's apps everywhere:
@@ -5999,9 +6022,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
           run.trigger === "helper"
             ? undefined
             : formatActiveHelpers(await helperStatus(deps.prisma, run));
+        // Read each turn, so a turn after a pause sees what this run already saved. After the skill
+        // pass: the state is the model's own notes and may quote a mail, so it never loads a skill.
+        const routineState = routineStateId
+          ? await deps.prisma.routine.findUnique({
+              where: { id: routineStateId },
+              select: { state: true },
+            })
+          : null;
         const turnTail = [
           replyContext,
           basePrompt,
+          routineState
+            ? routineStateBlock(routineState.state, computerToolName("routine_state_save"))
+            : undefined,
           takeoverResume?.promptNote,
           approvalContinuation,
           settledEffects.length > 0 ? SETTLED_APPROVAL_NOTE : undefined,
@@ -7509,6 +7543,8 @@ export function selectBuiltinToolsForRun(options: {
   primaryBot?: boolean;
   /** The run is one of the primary bot's wakes, which neither pauses nor delegates. */
   wake?: boolean;
+  /** The run is a recurring routine's, which keeps notes for its next run. */
+  routineState?: boolean;
 }) {
   const selected = selectMemoryTools(
     filterBuiltinToolsForRun(
@@ -7530,6 +7566,7 @@ export function selectBuiltinToolsForRun(options: {
       (tool.name !== "message_user" || options.messageUserExposed !== false) &&
       (tool.name !== "report_issue" || Boolean(options.feedbackAvailable)) &&
       (tool.name !== "wake_me_at" || options.primaryBot === true) &&
+      (tool.name !== "routine_state_save" || options.routineState === true) &&
       !(options.wake && WAKE_HIDDEN_TOOLS.has(tool.name)) &&
       // Only a background helper has a parent free to answer: a sync one's waits on its result.
       (tool.name !== "ask_parent" || options.trigger === "helper") &&
