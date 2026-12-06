@@ -1,10 +1,16 @@
 import type { JobPublisher, SandboxProvider } from "@tangow/adapter-kit";
 import { computerSleepJob } from "@tangow/adapter-kit";
-import type { BrowserApprovalCheckpoint, PrismaClient, ThreadEvents } from "@tangow/db";
+import type {
+  BackgroundTasksChange,
+  BrowserApprovalCheckpoint,
+  PrismaClient,
+  ThreadEvents,
+} from "@tangow/db";
 import {
   BROWSER_APPROVAL_CHECKPOINT_PREFIX,
   browserApprovalCheckpointOf,
   cancelRunsInTransaction,
+  notifyBackgroundTasks,
   Prisma,
 } from "@tangow/db";
 import { hasActiveComputerControl } from "./computer-control.js";
@@ -13,7 +19,7 @@ import { releaseBotScreen } from "./computer-lifecycle.js";
 type CleanupDeps = {
   prisma: PrismaClient;
   sandbox: Pick<SandboxProvider, "releaseScreen">;
-  events: Pick<ThreadEvents, "append">;
+  events: Pick<ThreadEvents, "append" | "notify">;
 };
 
 export function scheduleBrowserApprovalCleanup(
@@ -133,6 +139,7 @@ export async function recoverBrowserApprovalScreens(
       if (!hold || (filter.computerId && hold.computerId !== filter.computerId)) continue;
       const checkpoint = candidate.checkpoint;
       if (!checkpoint) continue;
+      let changes: BackgroundTasksChange[] = [];
       const terminal = await deps.prisma.$transaction(async (tx) => {
         // Same thread -> run lock order as pause, claim, Stop, Clear and Rewind.
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${candidate.threadId} FOR UPDATE`;
@@ -142,9 +149,10 @@ export async function recoverBrowserApprovalScreens(
         if (["completed", "failed", "cancelled"].includes(run.status)) return true;
         if (run.leaseExpiresAt && run.leaseExpiresAt.getTime() > Date.now()) return false;
         if (hold.deadline > Date.now()) return false;
-        await cancelRunsInTransaction(tx, [run], new Date());
+        changes = await cancelRunsInTransaction(tx, [run], new Date());
         return true;
       });
+      await notifyBackgroundTasks(deps.events, changes);
       if (terminal && (await releaseBrowserApprovalScreen(deps, candidate.id, checkpoint)))
         continue;
       if (deps.jobs)

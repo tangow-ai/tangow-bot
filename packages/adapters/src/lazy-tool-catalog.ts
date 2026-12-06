@@ -118,6 +118,11 @@ export function isLazyCatalogControlRoute(route: ConnectorRoute | undefined): bo
   );
 }
 
+/** A catalog's own search or load of a tool: it only reads, whatever its name says. */
+export function isCatalogLookup(route: ConnectorRoute | undefined): boolean {
+  return isLazyCatalogControlRoute(route) && route?.toolName !== CATALOG_EXECUTE;
+}
+
 export function catalogEntries(tools: ConnectorTool[]): CatalogEntry[] {
   return tools
     .map((tool) => ({ id: catalogEntryId(tool), tool, group: catalogGroupOf(tool) }))

@@ -12,12 +12,10 @@ export function IntegrationSetup({
   onDone,
   initialState,
   botId,
-  onServerConnected,
 }: {
   onDone?: () => void;
   initialState?: IntegrationSetupState | null;
   botId?: string;
-  onServerConnected?: (id: string) => void;
 }) {
   const { t } = useLingui();
   const fieldId = useId();
@@ -83,7 +81,6 @@ export function IntegrationSetup({
       const result = await connectMcpOauth(server.id);
       if (result === "cancelled") return;
       if (botId) await rpc.mcp.assignments.approve({ botId, serverId: server.id });
-      onServerConnected?.(server.id);
     });
   }
 

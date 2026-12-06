@@ -1,8 +1,8 @@
 import { appendSessionEntryInTransaction } from "@tangow/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MessagingInboundDeps } from "./messaging-inbound.js";
 import {
   createMessagingInboundHandler,
-  type MessagingInboundDeps,
   teamChatSenderCanWakeMessageRoutines,
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
@@ -233,8 +233,11 @@ function createDeps(
       findFirst: vi.fn(async () => null),
       update: vi.fn(async () => ({})),
     },
+    // No bot here is a primary bot.
     user: {
-      findUnique: vi.fn(async () => ({ id: "user-1", name: "Alice Owner" })),
+      findUnique: vi.fn(async ({ where }: { where: { primaryBotId?: string } }) =>
+        where.primaryBotId ? null : { id: "user-1", name: "Alice Owner" },
+      ),
     },
     // Claim-and-confirm paths run inside their own transaction; the tx
     // delegate shares the same stateful models (plus the txMock tables used

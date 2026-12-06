@@ -5,7 +5,8 @@ import { Sandbox } from "e2b";
 import { toolResult } from "../file-task.js";
 import { nativeCalls } from "../worker-channel-tap.js";
 import { call, finish, liveRun } from "./run.js";
-import { COMPUTER_WORKSPACE, type Lane, POLL_INTERVAL_S, pollFor, sh } from "./session.js";
+import type { Lane } from "./session.js";
+import { COMPUTER_WORKSPACE, POLL_INTERVAL_S, pollFor, sh } from "./session.js";
 
 const NATIVE = new Set(nativeToolsForHarness("pi-native").map((tool) => tool.name));
 

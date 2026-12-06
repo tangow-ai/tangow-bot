@@ -1,4 +1,11 @@
-import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
+import {
+  captureBothThemes,
+  captureScreenshot,
+  completeOnboarding,
+  openUserSettings,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./test";
 
 test("an invite for an email survives sign up and joins only that account to the space", async ({
@@ -40,28 +47,37 @@ test("an invite for an email survives sign up and joins only that account to the
 
   const guestContext = await browser.newContext({ baseURL });
   const guest = await guestContext.newPage();
-  const signUpOnSignIn = async (email: string, fullName: string) => {
-    await guest.waitForURL(/\/sign-in$/);
-    await guest.getByRole("link", { name: "Sign up" }).click();
-    await guest.getByPlaceholder("Your name").fill(fullName);
-    await guest.getByPlaceholder("Your email address").fill(email);
-    await guest.getByPlaceholder("Password").fill("password12");
+  // The link shows the gift before any account, then leads to sign-up.
+  const signUpFromInvite = async (email: string, fullName: string) => {
+    await expect(guest.getByRole("heading", { name: "Ada Owner sent you a gift." })).toBeVisible();
+    await guest.getByRole("button", { name: "Create account" }).click();
+    await guest.waitForURL(/\/sign-up$/);
+    await guest.getByLabel("Name").fill(fullName);
+    await guest.getByLabel("Email").fill(email);
+    await guest.getByLabel("Password", { exact: true }).fill("password12");
     await guest.getByRole("button", { name: "Create account" }).click();
   };
 
   await guest.goto(inviteUrl);
-  await signUpOnSignIn(`invite-other-${stamp}@tangow.test`, "Sam Other");
+  await expect(guest.getByText("A seat in Family.")).toBeVisible();
+  await expect(guest.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await captureBothThemes(guest, testInfo, "invite-guest");
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(guest, testInfo, "invite-guest-phone");
+  await guest.setViewportSize({ width: 1280, height: 720 });
+  await signUpFromInvite(`invite-other-${stamp}@tangow.test`, "Sam Other");
   await expect(guest.getByText(`This invite is for ${guestEmail}.`)).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Ada Owner sent you a gift." })).toBeVisible();
   await expect(guest.getByRole("button", { name: "Join", exact: true })).toHaveCount(0);
   await captureScreenshot(guest, testInfo, "invite-another-account");
   await guest.getByRole("button", { name: "Use another account" }).click();
 
-  await signUpOnSignIn(guestEmail, "Grace Guest");
-  await expect(guest.getByRole("heading", { name: "Join Family" })).toBeVisible();
-  await expect(guest.getByText("Invited by Ada Owner")).toBeVisible();
-  await captureScreenshot(guest, testInfo, "invite-accept");
+  await signUpFromInvite(guestEmail, "Grace Guest");
+  await expect(guest.getByRole("heading", { name: "Ada Owner sent you a gift." })).toBeVisible();
+  await expect(guest.getByText("A seat in Family.")).toBeVisible();
+  await captureBothThemes(guest, testInfo, "invite-accept");
   await guest.setViewportSize({ width: 390, height: 844 });
-  await captureScreenshot(guest, testInfo, "invite-accept-phone");
+  await captureBothThemes(guest, testInfo, "invite-accept-phone");
   await guest.setViewportSize({ width: 1280, height: 720 });
 
   await guest.getByRole("button", { name: "Join", exact: true }).click();
@@ -73,7 +89,11 @@ test("an invite for an email survives sign up and joins only that account to the
   await expect(guest.getByText("Family", { exact: true }).first()).toBeVisible();
 
   await guest.goto(inviteUrl);
-  await expect(guest.getByText("This invite link has expired or was already used.")).toBeVisible();
+  await expect(
+    guest.getByRole("heading", { name: "This link has expired or was already used." }),
+  ).toBeVisible();
+  await expect(guest.getByText("Ask for a new invite.")).toBeVisible();
+  await captureScreenshot(guest, testInfo, "invite-expired");
   await guestContext.close();
 
   await page.reload();

@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import type { MessageBlock } from "@tangow/contracts";
 import { BOT_DELEGATION_GUIDANCE, BOT_OFFER_DEDICATED_BOT, ONCE_ROUTINE_CRON } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
@@ -171,6 +172,21 @@ describe("run workspace checkpoint", () => {
 });
 
 describe("run tool selection", () => {
+  it.each([false, true])(
+    "offers routine_state_save only to a recurring routine's run (%s)",
+    (on) => {
+      const names = selectBuiltinToolsForRun({
+        graphicalToolsAllowed: false,
+        groupId: null,
+        trigger: "routine",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        routineState: on,
+      }).map((tool) => tool.name);
+      expect(names.includes("routine_state_save")).toBe(on);
+    },
+  );
+
   it.each([false, true])("gates page browsers (%s)", (page) => {
     const names = selectBuiltinToolsForRun({
       graphicalToolsAllowed: false,
@@ -341,25 +357,32 @@ describe("steering attachment hydration", () => {
     ).rejects.toBe(cancellation);
   });
 
-  it("treats unreadable image bytes as missing instead of failing hydration", async () => {
-    const blocks: MessageBlock[] = [
-      { kind: "image", artifactId: "image-1", name: "one.png", mimeType: "image/png" },
-      { kind: "image", artifactId: "image-2", name: "two.png", mimeType: "image/png" },
-    ];
+  it("reads at most two images together and keeps readable images in attachment order", async () => {
+    const names = ["one.png", "two.png", "bad.png", "four.png"];
+    const blocks: MessageBlock[] = names.map((name) => ({
+      kind: "image",
+      artifactId: name,
+      name,
+      mimeType: "image/png",
+    }));
+    let activeReads = 0;
+    let peakReads = 0;
     const images = await loadCurrentTurnImages(
       {
         artifacts: {
-          get: vi.fn(async (storageKey: string) => {
+          async get(storageKey: string) {
+            activeReads++;
+            peakReads = Math.max(peakReads, activeReads);
+            await setImmediate();
+            if (storageKey === "one.png") await setImmediate();
+            activeReads--;
             if (storageKey === "bad.png") throw new Error("read failed");
             return new Uint8Array([1]);
-          }),
+          },
         },
         prisma: {
           artifact: {
-            findMany: vi.fn(async () => [
-              { id: "image-1", storageKey: "one.png" },
-              { id: "image-2", storageKey: "bad.png" },
-            ]),
+            findMany: async () => names.map((name) => ({ id: name, storageKey: name })),
           },
         },
       } as never,
@@ -374,7 +397,8 @@ describe("steering attachment hydration", () => {
         signal: new AbortController().signal,
       },
     );
-    expect(images).toHaveLength(1);
+    expect(peakReads).toBe(2);
+    expect(images?.map((image) => image.name)).toEqual(["one.png", "two.png", "four.png"]);
     expect(missingTurnImagesInstruction(blocks, images)).toContain("do not guess its contents");
     const settled = await settleSteeringAttachmentLoads(
       Promise.resolve(images),
@@ -1282,6 +1306,7 @@ description: Prepare standup notes
       },
       task: { findUniqueOrThrow: vi.fn(async () => ({ id: "task-1", prompt: "hello" })) },
       connection: { findMany: vi.fn(async () => []) },
+      user: { findUnique: async () => null },
       spaceMember: { findUnique: async () => ({ modelAuto: false }) },
       spaceModelCategory: { findMany: async () => [] },
       spaceModelPreference: { findFirst: vi.fn(async () => null) },
@@ -1652,6 +1677,18 @@ describe("buildSystemInstructions", () => {
 
   it("keeps the clock out of the system prefix", () => {
     expect(buildSystemInstructions(parts)).not.toContain("Current date and time");
+  });
+
+  it("gives only the primary bot its role and wake data rule, and no routine run a reply to rush", () => {
+    const wake = buildSystemInstructions({ ...parts, primaryBot: true, interactive: false });
+    expect(wake).toContain("You are this user's primary bot");
+    expect(wake).toContain("<activity>, <previous_wakes>, and <reason> blocks");
+    expect(wake).not.toContain("Reply right away");
+    expect(wake).toContain("1. Lead with the answer");
+
+    const chat = buildSystemInstructions(parts);
+    expect(chat).not.toContain("primary bot");
+    expect(chat).toContain("1. Reply right away.");
   });
 
   it("gives both harness paths the same tool preference and connector recovery policy", () => {

@@ -1,4 +1,5 @@
-import { appendEventInTransaction, type Prisma, type PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
+import { appendEventInTransaction } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 
 type AppendEvent = typeof appendEventInTransaction;

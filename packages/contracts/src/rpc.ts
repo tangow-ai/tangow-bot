@@ -193,7 +193,16 @@ export const appContract = {
   health: oc.output(z.object({ ok: z.literal(true), version: z.string() })),
   me: oc.output(MeSchema),
   preferences: {
-    update: oc.input(z.object({ avatarStyle: AvatarStyleSchema })).output(MeSchema),
+    // The device's IANA time zone and the app's UI language. Values the server cannot use are ignored.
+    update: oc
+      .input(
+        z.object({
+          avatarStyle: AvatarStyleSchema.optional(),
+          timezone: z.string().max(100).optional(),
+          locale: z.string().max(35).optional(),
+        }),
+      )
+      .output(MeSchema),
   },
   spaces: {
     list: oc.output(SpaceNavigationSchema),
@@ -213,13 +222,14 @@ export const appContract = {
     removeMember: oc
       .input(z.object({ spaceId: Id, userId: Id }))
       .output(z.object({ ok: z.literal(true) })),
-    /** Null once the link has expired, been used or been revoked. */
+    /** Open without a session. Null once the link has expired, been used or been revoked. */
     invitation: oc.input(z.object({ token: SpaceInviteTokenSchema })).output(
       z
         .object({
           spaceName: z.string(),
           inviterName: z.string(),
-          email: z.string(),
+          /** Only for a signed-in caller. */
+          email: z.string().optional(),
           /** False when the caller's account has another email: they can't accept. */
           forYou: z.boolean(),
         })
@@ -312,6 +322,8 @@ export const appContract = {
     setComputer: oc.input(z.object({ botId: Id, mode: ComputerModeSchema })).output(BotSchema),
     archive: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     restore: oc.input(botId).output(z.object({ ok: z.literal(true) })),
+    /** Makes one of the person's own top-level bots in their personal space their primary bot. */
+    setPrimary: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     remove: oc
       .input(z.object({ botId: Id, deleteMemories: z.boolean().default(false) }))
       .output(z.object({ ok: z.literal(true) })),
@@ -923,6 +935,10 @@ export const appContract = {
   runs: {
     list: oc.input(z.object({ filter: z.enum(["active", "recent"]) })).output(RunsListOutputSchema),
     recap: oc.input(z.object({ runId: Id })).output(RunRecapSchema),
+    /** Stops one of the caller's background tasks; `stopped` is false when there was nothing to stop. */
+    stop: oc
+      .input(z.object({ runId: Id }))
+      .output(z.object({ ok: z.literal(true), stopped: z.boolean() })),
     /** A run's entries from every session it wrote to, joined with the person's answers. */
     entries: oc.input(z.object({ runId: Id })).output(SessionEntriesSchema),
   },

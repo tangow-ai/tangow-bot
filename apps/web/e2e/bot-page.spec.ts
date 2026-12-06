@@ -150,40 +150,47 @@ test("a new bot offers its first instructions under its creation on Activity", a
   await expect(created.getByRole("button")).toHaveCount(0);
 });
 
-test("Activity lists routine runs and creations, pages back, and opens a recap in place", async ({
+test("Activity lists routine runs and creations, pages back, and opens a run's result in a dialog", async ({
   page,
 }) => {
   const opened: string[] = [];
   page.on("console", (message) => opened.push(message.text()));
   await page.goto(`${FIXTURE}?tab=activity`);
   const activity = page.getByTestId("bot-activity");
-  await expect(activity.getByRole("button", { name: /^Morning digest, Running/ })).toBeVisible();
+  // A routine still running has nothing to open yet: a line, not a button.
+  await expect(activity.getByTestId("activity-run").filter({ hasText: "Running" })).toBeVisible();
+  await expect(activity.getByRole("button", { name: /^Morning digest, Running/ })).toHaveCount(0);
   await expect(
     activity.getByRole("button", { name: /^Weekly digest, Model error, Failed/ }),
   ).toBeVisible();
 
   const run = activity.getByRole("button", { name: /^Invoice watch, Done/ }).first();
+  await expect(run).toHaveAttribute("aria-haspopup", "dialog");
   await run.click();
-  await expect(run).toHaveAttribute("aria-expanded", "true");
-  const recap = activity.getByTestId("activity-recap");
-  await expect(recap.locator("strong").first()).toHaveText("2 invoices");
-  await recap.getByRole("button", { name: "Open in chat" }).click();
+  const result = page.getByTestId("run-report");
+  await expect(result.getByRole("heading", { name: "Invoice watch" })).toBeVisible();
+  await expect(result.locator("strong").first()).toHaveText("2 invoices");
+  await result.getByRole("button", { name: "Open in chat" }).click();
+  await expect(result).toHaveCount(0);
   expect(opened).toContain("open run from message-run-01");
 
   const failed = activity.getByRole("button", { name: /^Weekly digest, Model error, Failed/ });
   await failed.click();
-  const failedRecap = activity.getByTestId("activity-recap").nth(1);
-  await expect(failedRecap.getByRole("button", { name: "Open in chat" })).toBeVisible();
-  await expect(failedRecap).not.toContainText("Model error");
+  const failedResult = page.getByTestId("run-report");
+  await expect(failedResult.getByRole("button", { name: "Open in chat" })).toBeVisible();
+  await expect(failedResult).toContainText("Failed · Model error");
+  await page.keyboard.press("Escape");
+  await expect(failedResult).toHaveCount(0);
 
   const folded = activity.getByRole("button", { name: /^Morning digest, 3 runs, Done/ }).first();
   await folded.click();
   await expect(folded).toHaveAttribute("aria-expanded", "true");
   const long = activity.getByRole("button", { name: /^Morning digest, Done/ }).first();
   await long.click();
-  await expect(activity.getByRole("button", { name: "Show more" })).toBeVisible();
-  await activity.getByRole("button", { name: "Show more" }).click();
-  await expect(activity.getByText("The quarterly team lunch poll closes next week.")).toBeVisible();
+  await expect(
+    page.getByTestId("run-report").getByText("The quarterly team lunch poll closes next week."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await activity.getByRole("button", { name: "Show earlier" }).click();
   await expect(activity.getByRole("button", { name: "Show earlier" })).toHaveCount(0);
@@ -192,7 +199,7 @@ test("Activity lists routine runs and creations, pages back, and opens a recap i
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-detail", "routine");
 });
 
-test("a routine's page lists only its own runs and opens one in place", async ({ page }) => {
+test("a routine's page lists only its own runs and opens one in a dialog", async ({ page }) => {
   await page.goto(`${FIXTURE}?tab=routines&detail=routine&routine=routine-3`);
   const activity = page.getByTestId("routine-detail").getByTestId("bot-activity");
   // A routine's own page lists every run: no folded line to open first.
@@ -203,33 +210,43 @@ test("a routine's page lists only its own runs and opens one in place", async ({
   await expect(activity.getByRole("button", { name: "Show earlier" })).toHaveCount(0);
 
   await runs.first().click();
-  await expect(activity.getByTestId("activity-recap").locator("strong").first()).toHaveText(
-    "2 invoices",
-  );
+  const result = page.getByTestId("run-report");
+  await expect(result.locator("strong").first()).toHaveText("2 invoices");
+  // The routine's own page lines lead with their time; the dialog is titled with the routine.
+  await expect(result.getByRole("heading", { name: "Invoice watch" })).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`Activity with recaps open, ${theme}`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`${FIXTURE}?tab=activity&theme=${theme}`);
-    const activity = page.getByTestId("bot-activity");
-    await activity
-      .getByRole("button", { name: /^Invoice watch, Done/ })
-      .first()
-      .click();
-    await activity
-      .getByRole("button", { name: /^Morning digest, 3 runs, Done/ })
-      .first()
-      .click();
-    await activity
-      .getByRole("button", { name: /^Morning digest, Done/ })
-      .first()
-      .click();
-    await expect(activity.getByRole("button", { name: "Show more" })).toBeVisible();
-    await captureScreenshot(page, testInfo, `bot-page-activity-open-${theme}`);
-    await activity.getByRole("button", { name: "Show more" }).scrollIntoViewIfNeeded();
-    await captureScreenshot(page, testInfo, `bot-page-activity-show-more-${theme}`);
-  });
+  for (const [size, viewport] of [
+    ["desktop", { width: 1280, height: 900 }],
+    ["phone", { width: 390, height: 844 }],
+  ] as const) {
+    test(`Activity result dialog, ${size}, ${theme}`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`${FIXTURE}?tab=activity&theme=${theme}`);
+      const activity = page.getByTestId("bot-activity");
+      const result = page.getByTestId("run-report");
+      await activity
+        .getByRole("button", { name: /^Invoice watch, Done/ })
+        .first()
+        .click();
+      await expect(result.locator("strong").first()).toBeVisible();
+      await captureScreenshot(page, testInfo, `bot-page-activity-result-${size}-${theme}`);
+      await page.keyboard.press("Escape");
+      await activity
+        .getByRole("button", { name: /^Morning digest, 3 runs, Done/ })
+        .first()
+        .click();
+      await activity
+        .getByRole("button", { name: /^Morning digest, Done/ })
+        .first()
+        .click();
+      await expect(
+        result.getByText("The quarterly team lunch poll closes next week."),
+      ).toBeVisible();
+      await captureScreenshot(page, testInfo, `bot-page-activity-result-long-${size}-${theme}`);
+    });
+  }
 }
 
 test("instructions save on blur, say so, and keep the text when a save fails", async ({ page }) => {
@@ -438,6 +455,22 @@ test("a routine's webhook key stays behind dots until shown, copies whole, and r
   await expect(editor).toHaveCount(0);
   await expect(panel.getByRole("button", { name: /^When a webhook fires/ })).toBeVisible();
 });
+
+for (const viewport of [
+  { name: "desktop", width: 1280, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+]) {
+  test(`the primary bot's routines offer only schedules, ${viewport.name}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.goto(`${FIXTURE}?tab=routines&detail=routine-new&primary=1`);
+    await page.getByTestId("routine-create").getByRole("button", { name: "Add trigger" }).click();
+    await expect(page.getByRole("menuitem", { name: "On a schedule" })).toBeVisible();
+    await expect(page.getByRole("menuitem")).toHaveCount(1);
+    await captureScreenshot(page, testInfo, `bot-page-primary-triggers-${viewport.name}`);
+  });
+}
 
 test("bot page activity in debug mode, at phone width", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });

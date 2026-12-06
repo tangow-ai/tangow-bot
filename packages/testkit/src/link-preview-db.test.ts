@@ -17,7 +17,8 @@ import {
 } from "@tangow/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeThreadDb } from "./fake-thread-db.js";
-import { openThreadDb, type ThreadDb } from "./thread-db.js";
+import type { ThreadDb } from "./thread-db.js";
+import { openThreadDb } from "./thread-db.js";
 
 const NOW = new Date("2026-10-05T12:00:00.000Z");
 const at = (ms: number) => new Date(NOW.getTime() + ms);

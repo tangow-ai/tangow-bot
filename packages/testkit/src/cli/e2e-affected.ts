@@ -1,13 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import {
-  buildImporters,
-  type Selection,
-  selectSpecs,
-  type WorkspacePackage,
-} from "../e2e-affected.js";
-import { IMPACT_MAP_PATH, type ImpactMap, parseImpactMap } from "../e2e-impact.js";
+import type { Selection, WorkspacePackage } from "../e2e-affected.js";
+import { buildImporters, selectSpecs } from "../e2e-affected.js";
+import type { ImpactMap } from "../e2e-impact.js";
+import { IMPACT_MAP_PATH, parseImpactMap } from "../e2e-impact.js";
 import { runProcess } from "./process.js";
 
 const args = process.argv.slice(2);

@@ -1,11 +1,10 @@
+import type { AttachmentMimeType, MessageBlock } from "@tangow/contracts";
 import {
   ATTACHMENT_MAX_BASE64_LENGTH,
   ATTACHMENT_MAX_BYTES,
-  type AttachmentMimeType,
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
   LINK_BLOCK_KINDS,
-  type MessageBlock,
 } from "@tangow/contracts";
 import { humanizeToolName } from "./events.js";
 
@@ -22,10 +21,7 @@ export function decodeAttachmentBase64(contentBase64: string): Uint8Array {
   if (normalized.length > ATTACHMENT_MAX_BASE64_LENGTH) {
     throw new AttachmentValidationError("Attachment exceeds the 10 MiB limit");
   }
-  if (
-    normalized.length % 4 !== 0 ||
-    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(normalized)
-  ) {
+  if (normalized.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) {
     throw new AttachmentValidationError("Attachment content is not valid base64");
   }
   let bytes: Buffer;
@@ -190,6 +186,7 @@ const EXTENSION_MIME_TYPES: Record<string, AttachmentMimeType> = {
   ".markdown": "text/markdown",
   ".csv": "text/csv",
   ".json": "application/json",
+  ".zip": "application/zip",
 };
 
 const MIME_TYPE_EXTENSIONS: Record<AttachmentMimeType, string> = {
@@ -202,6 +199,7 @@ const MIME_TYPE_EXTENSIONS: Record<AttachmentMimeType, string> = {
   "text/markdown": ".md",
   "text/csv": ".csv",
   "application/json": ".json",
+  "application/zip": ".zip",
 };
 
 export function inferAttachmentMimeType(

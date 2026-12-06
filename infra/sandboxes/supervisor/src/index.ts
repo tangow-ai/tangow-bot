@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
@@ -91,6 +91,7 @@ import {
   stopScreensCommand,
   teardownReleasedScreen,
   toSandboxInput,
+  UnknownApplicationError,
   withKeyedLock,
   workspaceTarget,
 } from "./supervisor-logic.js";
@@ -571,7 +572,7 @@ app.post("/computers/:id/actions", async (c) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return c.json({ error: message }, 500);
+    return c.json({ error: message }, error instanceof UnknownApplicationError ? 400 : 500);
   }
 });
 
@@ -1150,22 +1151,10 @@ async function ensureComputerImage() {
       const stream = await docker.buildImage(
         {
           context: computerContext,
-          src: [
-            "Dockerfile",
-            "start.sh",
-            "control.py",
-            "xcapture.c",
-            "tangow-browser",
-            "tangow-page-browser",
-            "tangow-terminal",
-            "terminalrc",
-            "zshrc",
-            "tangow-browser.desktop",
-            "fluxbox.init",
-            "fluxbox.apps",
-            "fluxbox.menu",
-            "libreoffice.xcd",
-          ],
+          // Every top-level file, so the list never drifts from the Dockerfile's COPY lines.
+          src: readdirSync(computerContext, { withFileTypes: true })
+            .filter((entry) => entry.isFile())
+            .map((entry) => entry.name),
         },
         { t: COMPUTER_IMAGE },
       );

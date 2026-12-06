@@ -1,9 +1,11 @@
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@tangow/contracts";
 import { isWorkingStatus } from "@tangow/core";
-import { BotAvatar, Button, StackedAvatars } from "@tangow/ui-web";
+import { BackgroundTaskRing, BotAvatar, Button, StackedAvatars } from "@tangow/ui-web";
 import { ChevronLeft, Monitor, PanelLeftOpen, Phone, Settings } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { desktopBridge } from "../../lib/desktop";
 import { WindowChrome } from "../WindowChrome";
@@ -13,6 +15,20 @@ import { botPageFor } from "./layout";
 // 32 px buttons in the 36 px glass capsule; chrome icons are full ink.
 const CAPSULE_BUTTON = "app-no-drag size-8 text-foreground aria-pressed:bg-accent";
 
+/**
+ * Whether the ring should fade in. A ring already there as a thread opens appears settled; one
+ * that arrives, or returns after the list emptied, enters. Seeing the list empty is what arms it.
+ */
+function useRingEntrance(threadId: string | undefined, count: number): boolean {
+  const seen = useRef<{ threadId: string | undefined; sawEmpty: boolean }>({
+    threadId,
+    sawEmpty: false,
+  });
+  if (seen.current.threadId !== threadId) seen.current = { threadId, sawEmpty: false };
+  if (count === 0 && threadId !== undefined) seen.current.sawEmpty = true;
+  return count > 0 && seen.current.sawEmpty;
+}
+
 export function ThreadHeader({
   botsSidebarCollapsed,
   setBotsSidebarCollapsedPref,
@@ -20,6 +36,7 @@ export function ThreadHeader({
   active,
   activeGroup,
   activeSnapshot,
+  botsLoaded,
   panel,
   setPanel,
   onOpenBotPage,
@@ -33,7 +50,12 @@ export function ThreadHeader({
   inGroup: boolean;
   active: Bot | undefined;
   activeGroup: Group | undefined;
-  activeSnapshot: Pick<ThreadSnapshot, "groupId" | "groupName" | "members"> | null;
+  activeSnapshot: Pick<
+    ThreadSnapshot,
+    "threadId" | "groupId" | "groupName" | "members" | "backgroundTasks"
+  > | null;
+  /** Until the first bot list arrives no bot is active yet: the title waits instead of asking to pick one. */
+  botsLoaded: boolean;
   panel: Panel;
   setPanel: Dispatch<SetStateAction<Panel>>;
   onOpenBotPage: (view: BotPageView) => void;
@@ -50,6 +72,9 @@ export function ThreadHeader({
   const members = activeSnapshot?.members ?? activeGroup?.members ?? [];
   // A bot shared with you: its page, screen, voice and settings stay its owner's.
   const shared = !inGroup && active?.isOwner === false;
+  // A group has no background tasks; an older server sends none.
+  const taskCount = inGroup ? 0 : (activeSnapshot?.backgroundTasks?.length ?? 0);
+  const ringEntering = useRingEntrance(activeSnapshot?.threadId, taskCount);
   return (
     // No band: it overlays the thread, which fades out under the scroll edge;
     // `-mb-header` pulls the thread up under it. `pt-1.5` centres it on the
@@ -95,6 +120,11 @@ export function ThreadHeader({
           type="button"
           data-testid="bot-settings-trigger"
           disabled={shared}
+          aria-label={
+            taskCount > 0 && active
+              ? t`${active.name}, ${plural(taskCount, { one: "# task running", other: "# tasks running" })}`
+              : undefined
+          }
           onClick={() =>
             inGroup ? setPanel("group-settings") : onOpenBotPage(botPageFor("header"))
           }
@@ -108,8 +138,9 @@ export function ThreadHeader({
           <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
             {inGroup
               ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-              : (active?.name ?? t`Select a bot`)}
+              : (active?.name ?? (botsLoaded ? t`Select a bot` : null))}
           </span>
+          {taskCount > 0 ? <BackgroundTaskRing count={taskCount} entering={ringEntering} /> : null}
           {inGroup ? (
             <StackedAvatars
               size={20}

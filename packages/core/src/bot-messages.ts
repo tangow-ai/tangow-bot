@@ -1,4 +1,5 @@
-import { BOT_DESCRIPTION_MAX_LENGTH, type BotMessageIntent } from "@tangow/contracts";
+import type { BotMessageIntent } from "@tangow/contracts";
+import { BOT_DESCRIPTION_MAX_LENGTH } from "@tangow/contracts";
 
 export const BOT_MESSAGE_MAX_LENGTH = 8_000;
 
@@ -17,6 +18,8 @@ export interface BotAddress {
   name: string;
   title?: string;
   description?: string;
+  /** The bot's space, when the directory reaches past the run's own. */
+  space?: string;
 }
 
 export function clampBotMessage(text: string): string {
@@ -68,7 +71,7 @@ export function botMessageRelaysToUser(
   return peerMessage.repliesToRequest === true;
 }
 
-/** Resolve a target by id first, then by exact name, then case-insensitively. */
+/** Resolve a target by id first, then by a unique exact name, then case-insensitively. */
 export function resolveBotAddress<T extends BotAddress>(
   bots: readonly T[],
   input: { botId?: string; name?: string },
@@ -77,8 +80,8 @@ export function resolveBotAddress<T extends BotAddress>(
   if (botId) return bots.find((bot) => bot.id === botId);
   const name = input.name?.trim();
   if (!name) return undefined;
-  const exact = bots.find((bot) => bot.name === name);
-  if (exact) return exact;
+  const exact = bots.filter((bot) => bot.name === name);
+  if (exact.length > 0) return exact.length === 1 ? exact[0] : undefined;
   const lower = name.toLowerCase();
   const matches = bots.filter((bot) => bot.name.toLowerCase() === lower);
   return matches.length === 1 ? matches[0] : undefined;
@@ -104,7 +107,8 @@ export function formatBotRosterLines(bots: readonly BotAddress[]): string[] {
         description = escaped;
       }
     }
-    return `- ${name} (id: ${bot.id})${title ? ` — ${title}` : ""}${description ? `: ${description}` : ""}`;
+    const space = bot.space?.trim() ? `, in ${escapeDirectoryField(bot.space.trim())}` : "";
+    return `- ${name} (id: ${bot.id}${space})${title ? ` — ${title}` : ""}${description ? `: ${description}` : ""}`;
   });
 }
 

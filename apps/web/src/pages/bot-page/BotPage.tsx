@@ -27,7 +27,8 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { BackCapsule } from "../BackCapsule";
 import type { BotAction, BotCommands } from "../shell/bot-commands";
-import { type BotDetail, type BotPageView, type BotTab, detailOpener } from "../shell/layout";
+import type { BotDetail, BotPageView, BotTab } from "../shell/layout";
+import { detailOpener } from "../shell/layout";
 import { BotActivity } from "./BotActivity";
 import { BotHero } from "./BotHero";
 import type { BotPageContext } from "./page-kit";
@@ -54,6 +55,8 @@ const FOCUS_BACK: ReadonlySet<BotDetail["kind"]> = new Set(["model", "voice", "m
 export interface BotPageProps {
   bot: Bot;
   userId: string;
+  /** The person's primary bot, which stays until another takes its place. */
+  primary: boolean;
   /** `null` until this bot's routines are read. */
   routines: Routine[] | null;
   memoryProviderConfigured: boolean;
@@ -74,6 +77,7 @@ export interface BotPageProps {
 export function BotPage({
   bot,
   userId,
+  primary,
   routines,
   memoryProviderConfigured,
   view,
@@ -86,7 +90,7 @@ export function BotPage({
   const { confirm, dialog } = useConfirm();
   const root = useRef<HTMLDivElement>(null);
   const archived = bot.archivedAt !== null;
-  const page: BotPageContext = { bot, userId, commands, readOnly: archived };
+  const page: BotPageContext = { bot, userId, commands, readOnly: archived, primary };
   // Instructions being saved already count, so the link to write them goes as the editor closes.
   const instructions = useBotField(page, "instructions", bot.instructions, (value) => ({
     instructions: value,
@@ -170,6 +174,7 @@ export function BotPage({
           <MoreMenu
             bot={bot}
             archived={archived}
+            primary={primary}
             onAction={(action) => commands.botAction(bot.id, action)}
           />
           <Button
@@ -330,10 +335,13 @@ export function BotPage({
 function MoreMenu({
   bot,
   archived,
+  primary,
   onAction,
 }: {
   bot: Bot;
   archived: boolean;
+  /** The primary bot is neither archived nor deleted until another takes its place. */
+  primary: boolean;
   onAction: (action: BotAction) => void;
 }) {
   const { t } = useLingui();
@@ -372,16 +380,20 @@ function MoreMenu({
               <Eraser />
               {t`Clear conversation`}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onAction("archive")}>
-              <Archive />
-              {t`Archive`}
-            </DropdownMenuItem>
+            {primary ? null : (
+              <DropdownMenuItem onClick={() => onAction("archive")}>
+                <Archive />
+                {t`Archive`}
+              </DropdownMenuItem>
+            )}
           </>
         )}
-        <DropdownMenuItem variant="destructive" onClick={() => onAction("delete")}>
-          <Trash2 />
-          {t`Delete`}
-        </DropdownMenuItem>
+        {primary ? null : (
+          <DropdownMenuItem variant="destructive" onClick={() => onAction("delete")}>
+            <Trash2 />
+            {t`Delete`}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

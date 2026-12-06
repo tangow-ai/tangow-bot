@@ -7,20 +7,13 @@ import type {
 } from "@tangow/adapter-kit";
 import { computerControlExpireJobKey, skillTeachingExpireJobKey } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock, TaughtSkill } from "@tangow/contracts";
-import {
-  buildPlaybookFromRecording,
-  computerInputForDomKey,
-  type SkillPlaybook,
-  type TeachRecordingEvent,
-  type TeachSnapshot,
-} from "@tangow/core";
+import type { SkillPlaybook, TeachRecordingEvent, TeachSnapshot } from "@tangow/core";
+import { buildPlaybookFromRecording, computerInputForDomKey } from "@tangow/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   appendEventInTransaction,
   createBotMessageInTransaction,
   IsolationError,
-  type Prisma,
-  type PrismaClient,
-  type ThreadEvents,
 } from "@tangow/db";
 import { scheduleComputerSleep } from "./computer-idle.js";
 import { toComputerRef } from "./computer-support.js";

@@ -1,15 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@tangow/contracts";
+import type { CronFreq, RoutineDraft, TriggerEdit } from "@tangow/core";
 import {
   applyTriggerEdit,
   CRON_FREQS,
-  type CronFreq,
   cronFromPreset,
   newScheduleEdit,
-  type RoutineDraft,
   removeTriggerEffect,
   routineTriggers,
-  type TriggerEdit,
   triggerEditArmsOneShot,
   triggerEditFor,
   triggerEditRef,
@@ -32,9 +30,11 @@ import {
   SettingRow,
 } from "@tangow/ui-web";
 import { Check, Clock, Copy, Eye, EyeOff, GitBranch, Globe, MessageSquare } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useId, useState } from "react";
 import { RoutineSchedule } from "../RoutineSchedule";
-import { type Confirm, SettingsGroup } from "./page-kit";
+import type { Confirm } from "./page-kit";
+import { SettingsGroup } from "./page-kit";
 import { useRoutineCopy } from "./routine-copy";
 
 /** How the trigger editor reaches the bot's webhook key; a routine not saved yet cannot rotate it. */
@@ -55,6 +55,7 @@ export function WhenToRun({
   existing,
   timezone,
   webhookKey,
+  inbound,
   messageProviders,
   disabled,
   confirm,
@@ -64,6 +65,8 @@ export function WhenToRun({
   existing: Routine | null;
   timezone: string;
   webhookKey: WebhookKey;
+  /** Whether messages, Git events and webhooks may start it: never on the primary bot. */
+  inbound: boolean;
   messageProviders: string[];
   disabled?: boolean;
   confirm: Confirm;
@@ -111,30 +114,36 @@ export function WhenToRun({
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            {(["slack", "teams"] as const).map((provider) => (
-              <DropdownMenuItem
-                key={provider}
-                disabled={Boolean(draft.messageProvider) || !messageProviders.includes(provider)}
-                onClick={() => setEdit({ kind: "message", provider, adding: true })}
-              >
-                <MessageSquare />
-                {copy.messageLabel(provider)}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuItem
-              disabled={draft.githubEnabled}
-              onClick={() => setEdit({ kind: "github", adding: true })}
-            >
-              <GitBranch />
-              {t`Git event`}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={draft.webhookEnabled}
-              onClick={() => setEdit({ kind: "webhook", adding: true })}
-            >
-              <Globe />
-              {t`Webhook`}
-            </DropdownMenuItem>
+            {inbound ? (
+              <>
+                {(["slack", "teams"] as const).map((provider) => (
+                  <DropdownMenuItem
+                    key={provider}
+                    disabled={
+                      Boolean(draft.messageProvider) || !messageProviders.includes(provider)
+                    }
+                    onClick={() => setEdit({ kind: "message", provider, adding: true })}
+                  >
+                    <MessageSquare />
+                    {copy.messageLabel(provider)}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem
+                  disabled={draft.githubEnabled}
+                  onClick={() => setEdit({ kind: "github", adding: true })}
+                >
+                  <GitBranch />
+                  {t`Git event`}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={draft.webhookEnabled}
+                  onClick={() => setEdit({ kind: "webhook", adding: true })}
+                >
+                  <Globe />
+                  {t`Webhook`}
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

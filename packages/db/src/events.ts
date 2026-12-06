@@ -1,13 +1,15 @@
 import type { RealtimeFanout } from "@tangow/adapter-kit";
-import type { AskAnswers, AskDraftEdits, FactualRunRecap, SessionId } from "@tangow/contracts";
-import {
-  ASK_ANSWER_MAX_LENGTH,
-  type AskQuestion,
-  type BotSecretDestination,
-  type MessageBlock,
-  type ProductEvent,
-  RUN_WORK_TYPES,
+import type {
+  AskAnswers,
+  AskDraftEdits,
+  AskQuestion,
+  BotSecretDestination,
+  FactualRunRecap,
+  MessageBlock,
+  ProductEvent,
+  SessionId,
 } from "@tangow/contracts";
+import { ASK_ANSWER_MAX_LENGTH, RUN_WORK_TYPES } from "@tangow/contracts";
 import type { DraftRecord } from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
@@ -27,7 +29,6 @@ import {
   normalizeSpawnBotArgs,
   readDraft,
   runStartedByUser,
-  sanitizeJsonValue,
   spawnBotApprovalBlock,
   spawnBotToolArgs,
   validateSpawnBotArgs,
@@ -36,11 +37,14 @@ import {
 } from "@tangow/core";
 import { approvalEffectKey } from "@tangow/core/node/approval-effect-key";
 import { getLogger } from "@tangow/logging";
+import { appendBackgroundTasksInTransaction } from "./background-tasks.js";
 import { activeBotNames } from "./bot-names.js";
 import type { BrowserApprovalCheckpoint } from "./browser-approval-checkpoint.js";
 import { cancelRunsInTransaction } from "./cancel-runs.js";
 import type { Prisma, PrismaClient, Run } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
+import type { AppendEventInput } from "./event-append.js";
+import { appendEventInTransaction } from "./event-append.js";
 import { markThreadsUnread } from "./groups.js";
 import { createBotMessageInTransaction, createThreadMessageInTransaction } from "./messages.js";
 import {
@@ -63,15 +67,6 @@ import { withTransactionRetry } from "./transaction-retry.js";
 const EVENT_BATCH_SIZE = 200;
 const PUSH_CATCH_UP_MS = 30_000;
 const POLL_ONLY_CATCH_UP_MS = 400;
-
-export interface AppendEventInput {
-  spaceId: string;
-  threadId: string;
-  botId: string;
-  type: ProductEvent["type"];
-  payload: Record<string, unknown>;
-  runId?: string;
-}
 
 export interface ThreadEvents {
   answerRunInput(input: AnswerRunInput): Promise<boolean>;
@@ -151,6 +146,11 @@ export interface ClaimSteeringInput {
   leaseOwner: string;
   leaseFence: number;
   seenIds: string[];
+  /**
+   * Leaves what someone other than the run's person sent for a run of its own: a run that reaches
+   * the person's other spaces never reads it.
+   */
+  trustedOnly?: boolean;
 }
 
 export interface ClaimedSteeringMessage {
@@ -448,7 +448,7 @@ async function truncateThreadInTransaction(
   });
   const now = new Date();
   const runIds = activeRuns.map((run) => run.id);
-  await cancelRunsInTransaction(tx, activeRuns, now, input.userId);
+  const cancelledTasks = await cancelRunsInTransaction(tx, activeRuns, now, input.userId);
   // Expire as tombstones so a still-open provider screen claim cannot reset fencing to 1.
   await expireComputerExecutionLeases(tx, { runId: { in: runIds } });
   await tx.computer.updateMany({
@@ -481,6 +481,8 @@ async function truncateThreadInTransaction(
       where: { threadId: input.threadId, seq: { gte: input.fromEventSeq } },
     });
   }
+  // The cut may have taken the event that told the list: write it again, now empty.
+  if (cancelledTasks.length > 0) await appendBackgroundTasksInTransaction(tx, input.threadId);
   if (input.groupId) {
     await tx.chatGroup.update({ where: { id: input.groupId }, data: { updatedAt: now } });
   } else {
@@ -839,6 +841,7 @@ export async function claimSteering(
       where: {
         botId: input.botId,
         id: input.seenIds.length ? { notIn: input.seenIds } : undefined,
+        ...(input.trustedOnly ? { untrusted: false } : {}),
         ...(run.trigger === "helper"
           ? // A background helper reads only what its parent sent it, in its own session, after
             // the history this attempt read, which holds every earlier message already.
@@ -1206,6 +1209,8 @@ export async function answerRunInputInTransaction(
     let approvalEffect: {
       id: string;
       kind: string;
+      ruleSpaceId: string | null;
+      ruleToolName: string | null;
       status: string;
       request: unknown;
       draft: unknown;
@@ -1305,23 +1310,17 @@ export async function answerRunInputInTransaction(
         });
       }
       if (input.answer === "always") {
+        // In the space of the app the card was for, under the name its rules use there.
+        const rule = {
+          spaceId: approvalEffect!.ruleSpaceId ?? input.spaceId,
+          createdByUserId: approvalUserId!,
+          effect: "always_allow",
+          matchKind: "tool",
+          matchValue: approvalEffect!.ruleToolName ?? approvalEffect!.kind,
+        };
         await tx.actionApprovalRule.upsert({
-          where: {
-            spaceId_createdByUserId_effect_matchKind_matchValue: {
-              spaceId: input.spaceId,
-              createdByUserId: approvalUserId!,
-              effect: "always_allow",
-              matchKind: "tool",
-              matchValue: approvalEffect!.kind,
-            },
-          },
-          create: {
-            spaceId: input.spaceId,
-            createdByUserId: approvalUserId!,
-            effect: "always_allow",
-            matchKind: "tool",
-            matchValue: approvalEffect!.kind,
-          },
+          where: { spaceId_createdByUserId_effect_matchKind_matchValue: rule },
+          create: rule,
           update: {},
         });
       }
@@ -2339,8 +2338,15 @@ async function finalizeRunOnce(
         },
       });
     }
+    // run.completed and run.failed stay silent for a background helper: the person is told the
+    // task left the list, not that a turn ended.
     const lastEvent = background
-      ? { threadId: input.threadId, seq: await threadEventSeq(tx, input.threadId) }
+      ? {
+          threadId: input.threadId,
+          seq:
+            (await appendBackgroundTasksInTransaction(tx, input.threadId)) ??
+            (await threadEventSeq(tx, input.threadId)),
+        }
       : await appendEventInTransaction(tx, {
           spaceId: input.spaceId,
           threadId: input.threadId,
@@ -2480,31 +2486,6 @@ async function hasUnreadHelperEntry(
     _max: { historyThroughSeq: true },
   });
   return read.historyThroughSeq == null || report.seq >= read.historyThroughSeq;
-}
-
-export async function appendEventInTransaction(
-  tx: Prisma.TransactionClient,
-  input: AppendEventInput,
-) {
-  const thread = await tx.thread.update({
-    where: { id: input.threadId },
-    data: { nextEventSeq: { increment: 1 } },
-    select: { nextEventSeq: true },
-  });
-  await assertRunCanWriteHistory(tx, input.runId);
-  // Unpaired UTF-16 surrogates (e.g. a split emoji high half) are invalid JSON for Postgres.
-  const payload = sanitizeJsonValue(input.payload);
-  return tx.event.create({
-    data: {
-      spaceId: input.spaceId,
-      threadId: input.threadId,
-      botId: input.botId,
-      seq: thread.nextEventSeq - 1,
-      type: input.type,
-      payload: payload as Prisma.InputJsonValue,
-      runId: input.runId,
-    },
-  });
 }
 
 async function notifyRealtime(

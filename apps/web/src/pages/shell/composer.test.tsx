@@ -2,7 +2,8 @@
 
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, forwardRef } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // vitest doesn't run the lingui macro/babel transform, so these macro imports must be
@@ -136,7 +137,8 @@ vi.mock("@tangow/ui-web", () => {
       </div>
     );
   });
-  return { Button, ComposerAttachment, ComposerShell, StopContour, BotAvatar };
+  const cn = (...classes: unknown[]) => classes.filter(Boolean).join(" ");
+  return { Button, ComposerAttachment, ComposerShell, StopContour, BotAvatar, cn };
 });
 
 import { Composer } from "./composer.js";
@@ -535,5 +537,50 @@ describe("Composer slash actions", () => {
       expect(container.textContent).toContain("Settings: General");
       unmount(root, container);
     }
+  });
+});
+
+describe("Composer tokens", () => {
+  const ivy = { kind: "bot", id: "ivy", name: "Ivy" };
+  const review = { id: "review", name: "review", description: "Review a change" };
+
+  it("sends only the tokens a rewound draft still holds", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const onSend = vi.fn(async () => {});
+    const props = baseProps({ onSend, mentionTargets: [ivy], agentSkills: [review] });
+    const { container, root } = mount(props);
+    const field = draftTextarea(container);
+    act(() => typeInto(field, "/"));
+    act(() => button(container, "Skill review").click());
+    act(() => typeInto(field, "/review @iv"));
+    act(() => button(container, "@Ivy").click());
+    expect(field.value).toBe("/review @Ivy ");
+
+    act(() => {
+      root.render(
+        <Composer
+          {...(props as unknown as ComponentProps<typeof Composer>)}
+          rewindDraft={{ key: "r1", text: "earlier message" }}
+        />,
+      );
+    });
+    await act(async () => button(container, "Send").click());
+    expect(onSend).toHaveBeenCalledWith("earlier message", [], undefined);
+    unmount(root, container);
+  });
+
+  it("closes the @ picker while text is selected", () => {
+    const { container, root } = mount({ mentionTargets: [ivy] });
+    const field = draftTextarea(container);
+    act(() => typeInto(field, "answer this @iv"));
+    expect(queryButton(container, "@Ivy")).toBeTruthy();
+
+    act(() => {
+      field.focus();
+      field.setSelectionRange(0, field.value.length);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(queryButton(container, "@Ivy")).toBeNull();
+    unmount(root, container);
   });
 });

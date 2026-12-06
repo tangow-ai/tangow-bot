@@ -16,6 +16,7 @@ import {
   PROPOSAL_EFFECT_KINDS,
   parseRunAt,
   proposalShown,
+  ROUTINE_STATE_MAX_LENGTH,
   routineCardSchedule,
   routineCardTextError,
   routineScheduleLabel,
@@ -282,6 +283,8 @@ export async function createScheduleFromTool(
     untrustedPrompt: boolean;
     /** The bot-to-bot chain hop of the creating run; a routine created mid-chain carries it on. */
     currentHop?: number;
+    /** A primary bot's wake: hidden from the person, its prompt written by Tangow. */
+    internal?: string;
     schedule: Record<string, unknown>;
   },
 ) {
@@ -314,6 +317,7 @@ export async function createScheduleFromTool(
       nextRunAt: resolved.nextRunAt,
       inheritedHop,
       untrustedPrompt: input.untrustedPrompt,
+      internal: input.internal,
     },
   });
 
@@ -332,19 +336,37 @@ export async function createScheduleFromTool(
     return { error: "Could not schedule the reminder. Try again." };
   }
 
-  try {
-    await deps.events.append({
-      spaceId: input.spaceId,
-      threadId: input.threadId,
-      botId: input.botId,
-      type: "routine.created",
-      payload: { name: row.name },
-    });
-  } catch {
-    // Match routines.create: the reminder is live even if the thread signal fails.
+  if (!input.internal) {
+    try {
+      await deps.events.append({
+        spaceId: input.spaceId,
+        threadId: input.threadId,
+        botId: input.botId,
+        type: "routine.created",
+        payload: { name: row.name },
+      });
+    } catch {
+      // Match routines.create: the reminder is live even if the thread signal fails.
+    }
   }
 
   return routineResult(row);
+}
+
+/** Replace a recurring routine's notes for its next run; an empty text clears them. */
+export async function saveRoutineState(
+  deps: Pick<ScheduleToolDeps, "prisma">,
+  routineId: string,
+  state: string,
+) {
+  const text = state.trim();
+  if (text.length > ROUTINE_STATE_MAX_LENGTH) {
+    return {
+      error: `The state is ${text.length} characters, over ${ROUTINE_STATE_MAX_LENGTH}: keep only what the next run needs.`,
+    };
+  }
+  await deps.prisma.routine.update({ where: { id: routineId }, data: { state: text || null } });
+  return { ok: true as const };
 }
 
 type StoredRoutine = {
@@ -581,6 +603,7 @@ export async function updateScheduleFromTool(
       spaceId: input.spaceId,
       botId: input.botId,
       userId: input.userId,
+      internal: null,
       ...(input.inGroup ? { threadId: input.threadId } : {}),
     },
     include: { thread: { select: { groupId: true } } },
@@ -735,6 +758,7 @@ export async function listSchedulesFromTool(
         spaceId: input.spaceId,
         botId: input.botId,
         userId: input.userId,
+        internal: null,
         ...(input.threadId ? { threadId: input.threadId } : {}),
       },
       orderBy: { createdAt: "desc" },
@@ -785,6 +809,7 @@ export async function cancelScheduleFromTool(
       spaceId: input.spaceId,
       botId: input.botId,
       userId: input.userId,
+      internal: null,
       ...(input.threadId ? { threadId: input.threadId } : {}),
       ...(routineId ? { id: routineId } : { name: name! }),
     },

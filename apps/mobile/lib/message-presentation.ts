@@ -1,20 +1,22 @@
 import type { MessageBlock, ThreadItem } from "@tangow/contracts";
+import { CHOICE_DISMISSED_ANSWER_ID } from "@tangow/contracts";
 import type { NarrationSegment, SkillSourceBlock } from "@tangow/core";
 import { isToolActivityBlock, narrationSegments } from "@tangow/core";
 import { t } from "./i18n";
 
 /**
- * The blocks the thread is about to draw: tool activity is hidden, except the
- * `steps` debug mode asks for. Mirrors the web `isHiddenActivityBlock`;
- * the thread passes the result to `isAsideOnlyMessage` so a hidden block cannot change how a
- * message reads.
+ * The blocks the thread is about to draw: tool activity is hidden unless the `steps` debug mode
+ * is on, and so is a dismissed choice. Mirrors the web `isHiddenActivityBlock`; the thread passes
+ * the result to `isAsideOnlyMessage` so a hidden block cannot change how a message reads.
  */
 export function visibleMessageBlocks(
   blocks: readonly MessageBlock[],
   showSteps = false,
 ): MessageBlock[] {
   return blocks.filter(
-    (block) => !isToolActivityBlock(block) || (showSteps && block.kind === "steps"),
+    (block) =>
+      !(block.kind === "choice" && block.answerId === CHOICE_DISMISSED_ANSWER_ID) &&
+      (!isToolActivityBlock(block) || (showSteps && block.kind === "steps")),
   );
 }
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const store = new Map<string, string>();
 const schemeListeners = new Set<(event: { colorScheme: "light" | "dark" | null }) => void>();
 let colorScheme: "light" | "dark" | null = "dark";
+const setColorScheme = vi.fn();
 
 vi.mock("expo-secure-store", () => ({
   getItemAsync: vi.fn(async (key: string) => store.get(key) ?? null),
@@ -14,6 +15,7 @@ vi.mock("expo-secure-store", () => ({
 vi.mock("react-native", () => ({
   Appearance: {
     getColorScheme: () => colorScheme,
+    setColorScheme: (scheme: string) => setColorScheme(scheme),
     addChangeListener: (listener: (event: { colorScheme: "light" | "dark" | null }) => void) => {
       schemeListeners.add(listener);
       return {
@@ -30,6 +32,7 @@ describe("mobile appearance", () => {
     store.clear();
     schemeListeners.clear();
     colorScheme = "dark";
+    setColorScheme.mockClear();
     vi.resetModules();
   });
 
@@ -43,6 +46,7 @@ describe("mobile appearance", () => {
     expect(getCachedAppearancePreference()).toBe("light");
     expect(resolveMobileAppearance("light", "dark")).toBe("light");
     await setAppearancePreference("system");
+    expect(setColorScheme.mock.calls).toEqual([["light"], ["unspecified"]]);
   });
 
   it("notifies mounted navigation when the saved preference loads", async () => {

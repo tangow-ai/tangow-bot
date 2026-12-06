@@ -51,7 +51,7 @@ describe("mobile i18n", () => {
     const { resetI18nForTests, t } = await import("./i18n");
     resetI18nForTests("zh-CN");
     expect(t("Account")).toBe("账户");
-    expect(t("Sign in to Tangow")).toBe("登录 Tangow");
+    expect(t("Sign in")).toBe("登录");
     expect(t("New bot")).toBe("新建 Bot");
     expect(t("{runs} runs · {tokens} tokens", { runs: 3, tokens: 12 })).toBe(
       "3 次运行 · 12 个 token",
@@ -60,7 +60,7 @@ describe("mobile i18n", () => {
 
     resetI18nForTests("ru");
     expect(t("Account")).toBe("Аккаунт");
-    expect(t("Sign in to Tangow")).toBe("Войти в Tangow");
+    expect(t("Sign in")).toBe("Войти");
     expect(t("New bot")).toBe("Новый бот");
     expect(t("{runs} runs · {tokens} tokens", { runs: 3, tokens: 12 })).toBe(
       "Запусков: 3 · токенов: 12",
@@ -68,10 +68,11 @@ describe("mobile i18n", () => {
     expect(t("Delete {name}?", { name: "Scout" })).toBe("Удалить Scout?");
   });
 
-  it("preserves interpolations in the Chinese and Russian catalogs", async () => {
+  it("preserves interpolations in every non-English catalog", async () => {
     const { ZH_MESSAGES } = await import("./locales/zh");
     const { RU_MESSAGES } = await import("./locales/ru");
-    for (const messages of [ZH_MESSAGES, RU_MESSAGES]) {
+    const { FR_MESSAGES } = await import("./locales/fr");
+    for (const messages of [ZH_MESSAGES, RU_MESSAGES, FR_MESSAGES]) {
       const empty = Object.entries(messages).filter(([, value]) => !value.trim());
       const interpolationMismatches = Object.entries(messages).filter(([id, value]) => {
         const tokens = (message: string) =>
@@ -83,16 +84,21 @@ describe("mobile i18n", () => {
     }
   });
 
-  it("translates every mobile chrome t() id in both non-English catalogs", async () => {
+  it("translates every mobile chrome t() id in every non-English catalog", async () => {
     const { ZH_MESSAGES } = await import("./locales/zh");
     const { RU_MESSAGES } = await import("./locales/ru");
-    const { EMPTY_PLUGIN_CATALOG_MESSAGE, SLASH_ACTIONS } = await import("@tangow/core");
-    const { OPENAI_COMPATIBLE_BASE_URL_HINT } = await import("@tangow/contracts");
+    const { FR_MESSAGES } = await import("./locales/fr");
+    const { AUTH_ERROR_TEXT, EMPTY_PLUGIN_CATALOG_MESSAGE, SLASH_ACTIONS } = await import(
+      "@tangow/core"
+    );
+    const { ONBOARDING_BOTS, OPENAI_COMPATIBLE_BASE_URL_HINT } = await import("@tangow/contracts");
     const mobileRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
     const ids = new Set<string>([
       EMPTY_PLUGIN_CATALOG_MESSAGE,
       OPENAI_COMPATIBLE_BASE_URL_HINT,
       ...SLASH_ACTIONS.map((action) => action.label),
+      ...Object.values(AUTH_ERROR_TEXT),
+      ...ONBOARDING_BOTS.map((bot) => bot.line),
       "Sign-in did not return a session",
       "Sign-up did not return a session",
       "{count} model",
@@ -104,7 +110,7 @@ describe("mobile i18n", () => {
         ids.add(JSON.parse(`"${match[1]}"`) as string);
       }
     }
-    for (const messages of [ZH_MESSAGES, RU_MESSAGES]) {
+    for (const messages of [ZH_MESSAGES, RU_MESSAGES, FR_MESSAGES]) {
       const missing = [...ids].filter((id) => !messages[id]?.trim()).sort();
       expect(missing).toEqual([]);
     }

@@ -1,15 +1,13 @@
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { useEffect } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Group, LoadFailed, LoadingRows, Row, SaveMeta } from "../components/bot-page/kit";
 import { mobileTokens } from "../lib/appearance";
-import {
-  BOT_CHOICES,
-  type BotChoice,
-  type BotChoiceKind,
-  isBotChoiceKind,
-} from "../lib/bot-choices";
-import { type BotPageContext, useBotPageContext } from "../lib/bot-page";
+import type { BotChoice, BotChoiceKind } from "../lib/bot-choices";
+import { BOT_CHOICES, isBotChoiceKind } from "../lib/bot-choices";
+import type { BotPageContext } from "../lib/bot-page";
+import { useBotPageContext } from "../lib/bot-page";
 import { useI18n } from "../lib/i18n";
 import { useThemedStyles } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";

@@ -1,5 +1,6 @@
 import { readBoundedJsonResponse } from "@tangow/core";
-import { type AccessCredentials, accessHeaders, isAccessLoginUrl } from "./access";
+import type { AccessCredentials } from "./access";
+import { accessHeaders, isAccessLoginUrl } from "./access";
 import { t } from "./i18n";
 
 const LOCAL_API = "http://127.0.0.1:3100";

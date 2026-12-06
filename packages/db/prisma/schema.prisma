@@ -16,6 +16,13 @@ model User {
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
   avatarStyle                 String                       @default("organic")
+  /// IANA zone name from the person's device, e.g. "Europe/Paris".
+  timezone                    String?
+  /// UI locale code the app runs in, e.g. "fr".
+  locale                      String?
+  /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.
+  primaryBotId                String?                      @unique
+  primaryBot                  Bot?                         @relation("UserPrimaryBot", fields: [primaryBotId], references: [id], onDelete: SetNull)
   sessions                    Session[]
   accounts                    Account[]
   members                     Member[]
@@ -28,11 +35,11 @@ model User {
   actionApprovalRules         ActionApprovalRule[]
   actionAutoReviewPreferences ActionAutoReviewPreference[]
   createdSpaces               Space[]                      @relation("SpaceCreator")
-  botSecrets BotSecret[]
-  agentSecrets               AgentSecret[]
-  spaceInvitations           SpaceInvitation[]
-  botShares                  BotShare[]
-  groupMemberships           ChatGroupPerson[]
+  botSecrets                  BotSecret[]
+  agentSecrets                AgentSecret[]
+  spaceInvitations            SpaceInvitation[]
+  botShares                   BotShare[]
+  groupMemberships            ChatGroupPerson[]
 
   @@unique([email])
   @@map("user")
@@ -193,7 +200,7 @@ model Space {
   decisionConfig              SpaceDecisionConfig?
   secrets                     Secret[]
   chatGroups                  ChatGroup[]
-  botSecrets BotSecret[]
+  botSecrets                  BotSecret[]
   externalConversations       ExternalConversation[]
   agentSecrets                AgentSecret[]
   linkPreviewCache            LinkPreviewCache[]
@@ -218,8 +225,8 @@ model SpaceMember {
   role             String                 @default("member")
   createdAt        DateTime
   modelPreferences SpaceModelPreference[]
-  modelCategories SpaceModelCategory[]
-  modelAuto Boolean @default(false)
+  modelCategories  SpaceModelCategory[]
+  modelAuto        Boolean                @default(false)
   voicePreferences SpaceVoicePreference[]
 
   @@unique([spaceId, userId])
@@ -278,17 +285,17 @@ model DeploymentSettings {
 }
 
 model UserModelCredential {
-  id          String                 @id @default(cuid())
-  userId      String
-  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider    String
-  label       String
-  secretId    String
-  supportsImages Boolean              @default(false)
-  createdAt   DateTime               @default(now())
-  updatedAt   DateTime               @updatedAt
-  preferences SpaceModelPreference[]
-  categories SpaceModelCategory[]
+  id             String                 @id @default(cuid())
+  userId         String
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       String
+  label          String
+  secretId       String
+  supportsImages Boolean                @default(false)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  preferences    SpaceModelPreference[]
+  categories     SpaceModelCategory[]
 
   @@unique([id, userId])
   @@index([userId, provider, updatedAt])
@@ -330,17 +337,17 @@ model SpaceModelPreference {
 }
 
 model SpaceModelCategory {
-  id           String              @id @default(cuid())
-  spaceId      String
-  userId       String
-  category     String
-  spaceMember  SpaceMember         @relation(fields: [spaceId, userId], references: [spaceId, userId], onDelete: Cascade)
-  credentialId String
-  credential   UserModelCredential @relation(fields: [credentialId, userId], references: [id, userId], onDelete: Cascade)
-  modelId      String
+  id            String              @id @default(cuid())
+  spaceId       String
+  userId        String
+  category      String
+  spaceMember   SpaceMember         @relation(fields: [spaceId, userId], references: [spaceId, userId], onDelete: Cascade)
+  credentialId  String
+  credential    UserModelCredential @relation(fields: [credentialId, userId], references: [id, userId], onDelete: Cascade)
+  modelId       String
   thinkingLevel String?
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
   @@unique([spaceId, userId, category])
   @@index([credentialId])
@@ -367,73 +374,73 @@ model SpaceVoicePreference {
 }
 
 model Bot {
-  screenGeneration Int @default(0)
-  id                String            @id @default(cuid())
-  spaceId           String
-  space             Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  userId            String
-  name              String
-  title             String            @default("")
-  description       String            @default("")
-  instructions      String            @default("")
-  color             String
-  shapeSeed         Int?
-  avatarCharacter   String?
-  notifyOnFinish    Boolean           @default(true)
-  pinned            Boolean           @default(false)
-  position          Int               @default(0)
-  sectionId         String?
-  section           BotSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  archivedAt        DateTime?
-  parentBotId       String?
-  spawnKey          String?
-  memoryScope       String?
-  parent            Bot?              @relation("BotChildren", fields: [parentBotId], references: [id], onDelete: SetNull)
-  children          Bot[]             @relation("BotChildren")
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  thread            Thread?           @relation("BotThread")
-  computerId        String?
-  computer          Computer?         @relation(fields: [computerId], references: [id], onDelete: SetNull)
-  computerSwitching Boolean           @default(false)
-  voiceId           String?
-  autoSpeak         Boolean           @default(false)
-  chattyReplies     Boolean           @default(false)
-  modelProvider     String?
-  modelId           String?
-  thinkingLevel     String?
-  webhookSecretId   String?
-  teamChatAmbientEnabled Boolean @default(false)
-  teamChatRules          String  @default("")
+  screenGeneration       Int               @default(0)
+  id                     String            @id @default(cuid())
+  spaceId                String
+  space                  Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId                 String
+  name                   String
+  title                  String            @default("")
+  description            String            @default("")
+  instructions           String            @default("")
+  color                  String
+  shapeSeed              Int?
+  avatarCharacter        String?
+  notifyOnFinish         Boolean           @default(true)
+  position               Int               @default(0)
+  sectionId              String?
+  section                BotSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  archivedAt             DateTime?
+  parentBotId            String?
+  spawnKey               String?
+  memoryScope            String?
+  parent                 Bot?              @relation("BotChildren", fields: [parentBotId], references: [id], onDelete: SetNull)
+  children               Bot[]             @relation("BotChildren")
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  thread                 Thread?           @relation("BotThread")
+  computerId             String?
+  computer               Computer?         @relation(fields: [computerId], references: [id], onDelete: SetNull)
+  computerSwitching      Boolean           @default(false)
+  voiceId                String?
+  autoSpeak              Boolean           @default(false)
+  chattyReplies          Boolean           @default(false)
+  modelProvider          String?
+  modelId                String?
+  thinkingLevel          String?
+  webhookSecretId        String?
+  teamChatAmbientEnabled Boolean           @default(false)
+  teamChatRules          String            @default("")
   /// Who besides the owner uses the bot: `private`, `space` (every member) or `people` (BotShare rows).
-  visibility        String            @default("private")
+  visibility             String            @default("private")
   /// The apps a shared bot needs (`BotConnector[]`): a member's run sees only these, with their own accounts.
-  connectors        Json              @default("[]")
-  shares            BotShare[]
+  connectors             Json              @default("[]")
+  shares                 BotShare[]
   /// One per person the bot is shared with; `thread` stays the owner's.
-  memberThreads     Thread[]          @relation("MemberBotThreads")
-  routines          Routine[]
-  scratchpadItems   ScratchpadItem[]
-  taughtSkills      TaughtSkill[]
-  memoryDocuments   MemoryDocument[]
-  agentHome         AgentHome?
-  browserProfile    BrowserProfile?
-  artifacts         Artifact[]
-  tasks             Task[]
-  runs              Run[]
-  steeringMessages  SteeringMessage[]
-  mcpServers        BotMcpServer[]
-  skills            BotSkill[]
-  volumeSkills      VolumeSkill[]
-  groupMembers      ChatGroupMember[]
-  ledGroups         ChatGroup[]       @relation("GroupLeadBot")
-  botSecrets BotSecret[]
+  memberThreads          Thread[]          @relation("MemberBotThreads")
+  routines               Routine[]
+  scratchpadItems        ScratchpadItem[]
+  taughtSkills           TaughtSkill[]
+  memoryDocuments        MemoryDocument[]
+  agentHome              AgentHome?
+  browserProfile         BrowserProfile?
+  artifacts              Artifact[]
+  tasks                  Task[]
+  runs                   Run[]
+  steeringMessages       SteeringMessage[]
+  mcpServers             BotMcpServer[]
+  skills                 BotSkill[]
+  volumeSkills           VolumeSkill[]
+  groupMembers           ChatGroupMember[]
+  ledGroups              ChatGroup[]       @relation("GroupLeadBot")
+  botSecrets             BotSecret[]
+  primaryFor             User?             @relation("UserPrimaryBot")
 
   externalConversations ExternalConversation[]
   volumes               Volume[]
 
   @@unique([spaceId, userId, spawnKey])
-  @@index([spaceId, userId, archivedAt, pinned, updatedAt])
+  @@index([spaceId, userId, archivedAt, updatedAt])
   @@index([sectionId])
   @@index([computerId])
   @@index([parentBotId])
@@ -455,15 +462,15 @@ model BotShare {
 }
 
 model BotSection {
-  id        String      @id @default(cuid())
+  id        String            @id @default(cuid())
   spaceId   String
-  space     Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  space     Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
-  position  Int         @default(0)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  position  Int               @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
   bots      Bot[]
   groups    ChatGroupPerson[]
 
@@ -486,9 +493,9 @@ model BotDeletion {
 }
 
 model ChatGroup {
-  id         String            @id @default(cuid())
-  spaceId    String
-  space      Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  id          String            @id @default(cuid())
+  spaceId     String
+  space       Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   /// The creator: the one person who manages the group.
   userId      String
   name        String
@@ -501,8 +508,8 @@ model ChatGroup {
   updatedAt   DateTime          @updatedAt
   members     ChatGroupMember[]
   people      ChatGroupPerson[]
-  thread     Thread?
-  artifacts  Artifact[]
+  thread      Thread?
+  artifacts   Artifact[]
 
   @@index([spaceId, userId, archivedAt, updatedAt])
   @@index([leadBotId])
@@ -542,30 +549,30 @@ model ChatGroupMember {
 }
 
 model Thread {
-  id                          String     @id @default(cuid())
-  spaceId                     String
-  space                       Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  botId                       String?    @unique
-  bot                         Bot?       @relation("BotThread", fields: [botId], references: [id], onDelete: Cascade)
+  id                     String                @id @default(cuid())
+  spaceId                String
+  space                  Space                 @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId                  String?               @unique
+  bot                    Bot?                  @relation("BotThread", fields: [botId], references: [id], onDelete: Cascade)
   /// A member's own thread with a shared bot; `userId` is that member.
-  memberBotId                 String?
-  memberBot                   Bot?       @relation("MemberBotThreads", fields: [memberBotId], references: [id], onDelete: Cascade)
-  groupId                     String?    @unique
-  group                       ChatGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  externalConversationId      String?    @unique
-  externalConversation        ExternalConversation? @relation(fields: [externalConversationId], references: [id], onDelete: Cascade)
-  userId                      String
-  createdAt                   DateTime   @default(now())
-  nextEventSeq                Int        @default(0)
-  unread                      Boolean    @default(false)
+  memberBotId            String?
+  memberBot              Bot?                  @relation("MemberBotThreads", fields: [memberBotId], references: [id], onDelete: Cascade)
+  groupId                String?               @unique
+  group                  ChatGroup?            @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  externalConversationId String?               @unique
+  externalConversation   ExternalConversation? @relation(fields: [externalConversationId], references: [id], onDelete: Cascade)
+  userId                 String
+  createdAt              DateTime              @default(now())
+  nextEventSeq           Int                   @default(0)
+  unread                 Boolean               @default(false)
   // The main session. The database fills it: a uuid default, and the threads_create_main_session
   // trigger inserts the matching sessions row, so every thread has its log from its first insert.
-  sessionId                   String     @unique @default(dbgenerated("(gen_random_uuid())::text"))
-  sessions                    ConversationSession[]
-  events                      Event[]
-  tasks                       Task[]
-  runs                        Run[]
-  routines                    Routine[]
+  sessionId              String                @unique @default(dbgenerated("(gen_random_uuid())::text"))
+  sessions               ConversationSession[]
+  events                 Event[]
+  tasks                  Task[]
+  runs                   Run[]
+  routines               Routine[]
 
   @@unique([memberBotId, userId])
   @@index([spaceId])
@@ -615,15 +622,15 @@ model Task {
 }
 
 model Run {
-  id                   String           @id @default(cuid())
+  id                   String              @id @default(cuid())
   spaceId              String
-  space                Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  space                Space               @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   botId                String
-  bot                  Bot              @relation(fields: [botId], references: [id], onDelete: Cascade)
+  bot                  Bot                 @relation(fields: [botId], references: [id], onDelete: Cascade)
   threadId             String
-  thread               Thread           @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  thread               Thread              @relation(fields: [threadId], references: [id], onDelete: Cascade)
   taskId               String
-  task                 Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task                 Task                @relation(fields: [taskId], references: [id], onDelete: Cascade)
   userId               String
   status               String
   trigger              String
@@ -632,18 +639,18 @@ model Run {
   thinkingLevel        String?
   error                String?
   leaseOwner           String?
-  leaseFence           Int              @default(0)
+  leaseFence           Int                 @default(0)
   leaseExpiresAt       DateTime?
-  resumeRequired       Boolean          @default(false)
+  resumeRequired       Boolean             @default(false)
   resumeSnapshot       RunSnapshot?
   checkpoint           String?
   clientNonce          String?
   sourceMessageId      String?
-  sourceMessage        SessionEntry?    @relation("RunSourceMessage", fields: [sourceMessageId], references: [id], onDelete: SetNull)
+  sourceMessage        SessionEntry?       @relation("RunSourceMessage", fields: [sourceMessageId], references: [id], onDelete: SetNull)
   routineId            String?
-  routine              Routine?         @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  routine              Routine?            @relation(fields: [routineId], references: [id], onDelete: SetNull)
   // Inbound webhook runs only: false when the woken routine opted out of approving each action.
-  requireToolApproval  Boolean          @default(true)
+  requireToolApproval  Boolean             @default(true)
   startedAt            DateTime?
   completedAt          DateTime?
   botOutcomeReturnedAt DateTime?
@@ -652,8 +659,8 @@ model Run {
   // When the lines of the skills this run changed were placed, or given up because a clear or a
   // rewind removed the messages they belonged under: a run gets its lines once, never again.
   skillLinesAt         DateTime?
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
   attempts             Attempt[]
   effects              ExternalEffect[]
   usageRecords         UsageRecord[]
@@ -725,20 +732,20 @@ model ConversationSession {
 // session_entries_originSessionId_idx on payload->>'originSessionId', which finds what a child
 // session raised to its thread.
 model SessionEntry {
-  id        String              @id
-  sessionId String
-  session   ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  seq       Int
-  parentId  String?
-  type      String
-  payload   Json
-  botId     String?
-  runId     String?
-  createdAt DateTime            @default(now())
-  sourceRuns            Run[]             @relation("RunSourceMessage")
+  id                    String              @id
+  sessionId             String
+  session               ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  seq                   Int
+  parentId              String?
+  type                  String
+  payload               Json
+  botId                 String?
+  runId                 String?
+  createdAt             DateTime            @default(now())
+  sourceRuns            Run[]               @relation("RunSourceMessage")
   steeringMessages      SteeringMessage[]
   externalTranscriptFor ExternalMessage?
-  previewArtifacts      Artifact[]        @relation("LinkPreviewArtifact")
+  previewArtifacts      Artifact[]          @relation("LinkPreviewArtifact")
 
   @@unique([sessionId, seq])
   @@index([sessionId, type, seq])
@@ -747,19 +754,19 @@ model SessionEntry {
 }
 
 model SteeringMessage {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   messageId String
   message   SessionEntry @relation(fields: [messageId], references: [id], onDelete: Cascade)
   botId     String
-  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  bot       Bot          @relation(fields: [botId], references: [id], onDelete: Cascade)
   userId    String
   runId     String?
-  run       Run?     @relation(fields: [runId], references: [id], onDelete: SetNull)
+  run       Run?         @relation(fields: [runId], references: [id], onDelete: SetNull)
   // Sent by someone other than the user (a webhook, a messaging contact, another bot): the run
   // it steers may not save skills.
-  untrusted Boolean  @default(false)
+  untrusted Boolean      @default(false)
   claimedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
 
   @@unique([messageId, botId])
   @@index([botId, runId, createdAt])
@@ -768,14 +775,14 @@ model SteeringMessage {
 }
 
 model Attempt {
-  id         String    @id @default(cuid())
-  runId      String
-  run        Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
-  fence      Int
-  status     String
-  error      String?
-  startedAt  DateTime  @default(now())
-  finishedAt DateTime?
+  id                 String    @id @default(cuid())
+  runId              String
+  run                Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  fence              Int
+  status             String
+  error              String?
+  startedAt          DateTime  @default(now())
+  finishedAt         DateTime?
   // The attempt's worker VM, all null on in-process attempts (attempts_worker_shape_check). SQL
   // partial unique indexes allow one live worker per run and one attempt per provider VM.
   workerState        String?
@@ -794,11 +801,11 @@ model Attempt {
 }
 
 model ExternalEffect {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   spaceId        String
-  space          Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  space          Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   runId          String
-  run            Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run            Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
   kind           String
   idempotencyKey String
   status         String
@@ -811,8 +818,12 @@ model ExternalEffect {
   reviewModel    String?
   // When the user allowed or denied the card: a proposal the user saw counts from it.
   answeredAt     DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  // Where "Always" sets its rule, when not the run's space under `kind`: the app's own space and
+  // its plain tool name, for a primary bot's call to an app whose name carries its space.
+  ruleSpaceId    String?
+  ruleToolName   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@unique([idempotencyKey])
   @@index([runId, status])
@@ -821,41 +832,47 @@ model ExternalEffect {
 }
 
 model Routine {
-  id             String    @id @default(cuid())
-  spaceId        String
-  space          Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  botId          String
-  bot            Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
-  userId         String
-  threadId       String?
-  thread         Thread?   @relation(fields: [threadId], references: [id], onDelete: SetNull)
-  name           String
-  prompt         String
-  crons          String[]
-  timezone       String    @default("UTC")
-  active         Boolean   @default(false)
+  id                  String    @id @default(cuid())
+  spaceId             String
+  space               Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId               String
+  bot                 Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  userId              String
+  threadId            String?
+  thread              Thread?   @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  name                String
+  prompt              String
+  crons               String[]
+  timezone            String    @default("UTC")
+  active              Boolean   @default(false)
   // "Notify the user on each run of this routine." Was written but never read; now wired
   // (background-work-visibility) to gate the per-routine notification toggle, default silence.
-  notify         Boolean   @default(false)
-  webhookEnabled Boolean   @default(false)
-  githubEnabled  Boolean   @default(false)
-  messageProvider String?
+  notify              Boolean   @default(false)
+  webhookEnabled      Boolean   @default(false)
+  githubEnabled       Boolean   @default(false)
+  messageProvider     String?
   // Inbound (webhook, GitHub, message) wakes ask before every action unless the owner opts out.
-  requireToolApproval Boolean @default(true)
+  requireToolApproval Boolean   @default(true)
   // Bot-to-bot chain hop a bot's schedule_create carried into this routine; null when a person made it.
-  inheritedHop   Int?
+  inheritedHop        Int?
   // True while the prompt was last written by a bot in a run the user did not start (a webhook, a
   // messaging contact, another bot): the routine's runs may not save skills. The user saving a
   // prompt, or a run they started writing one, clears it.
-  untrustedPrompt Boolean @default(false)
-  lastRunAt      DateTime?
-  nextRunAt      DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  runs           Run[]
+  untrustedPrompt     Boolean   @default(false)
+  // The primary bot's wake ("morning", "midday", "evening", "followup"): Tangow writes its prompt,
+  // and the person never sees or edits the routine. Null for every routine a person can see.
+  internal            String?
+  // What the routine's runs keep between them (routine_state_save), at most ROUTINE_STATE_MAX_LENGTH.
+  state               String?
+  lastRunAt           DateTime?
+  nextRunAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  runs                Run[]
 
   @@index([active, nextRunAt])
   @@index([spaceId, botId])
+  @@index([userId, internal, createdAt])
   @@map("routines")
 }
 
@@ -1039,7 +1056,7 @@ model ComputerUpdate {
 }
 
 model Computer {
-  screenGeneration Int @default(0)
+  screenGeneration        Int                      @default(0)
   id                      String                   @id @default(cuid())
   spaceId                 String
   space                   Space                    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -1082,20 +1099,20 @@ model Computer {
 // partial unique indexes, volumes_owner_shape_check). Owners restrict deletion so no provider
 // volume is orphaned.
 model Volume {
-  id           String   @id @default(cuid())
-  kind         String
-  spaceId      String
-  space        Space    @relation(fields: [spaceId], references: [id], onDelete: Restrict)
-  botId        String?
-  bot          Bot?     @relation(fields: [botId], references: [id], onDelete: Restrict)
+  id                   String    @id @default(cuid())
+  kind                 String
+  spaceId              String
+  space                Space     @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  botId                String?
+  bot                  Bot?      @relation(fields: [botId], references: [id], onDelete: Restrict)
   /// The person whose space_shared volume this is; null on bot_private.
-  userId       String?
+  userId               String?
   skillIndexReceivedAt DateTime?
-  providerKind String
-  providerRef  String?
-  ensureUntil  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  providerKind         String
+  providerRef          String?
+  ensureUntil          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   @@index([spaceId])
   @@map("volumes")
@@ -1133,26 +1150,26 @@ model ComputerExecutionLease {
 }
 
 model Artifact {
-  id         String     @id @default(cuid())
-  spaceId    String
-  space      Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  botId      String?
-  bot        Bot?       @relation(fields: [botId], references: [id], onDelete: SetNull)
-  groupId    String?
-  group      ChatGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  userId     String
-  runId      String?
-  name       String
-  mimeType   String
-  size       Int
-  hash       String
-  storageKey String
-  createdAt  DateTime   @default(now())
+  id               String        @id @default(cuid())
+  spaceId          String
+  space            Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId            String?
+  bot              Bot?          @relation(fields: [botId], references: [id], onDelete: SetNull)
+  groupId          String?
+  group            ChatGroup?    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId           String
+  runId            String?
+  name             String
+  mimeType         String
+  size             Int
+  hash             String
+  storageKey       String
+  createdAt        DateTime      @default(now())
   /// The image of a link preview card, never a user file: kept out of file lists, search and
   /// attachments. Removed with the entry it previews (`previewMessageId` goes null, a sweep
   /// deletes it), or when the person removes the preview.
-  isLinkPreview    Boolean  @default(false)
-  isWidget         Boolean  @default(false)
+  isLinkPreview    Boolean       @default(false)
+  isWidget         Boolean       @default(false)
   previewMessageId String?
   previewMessage   SessionEntry? @relation("LinkPreviewArtifact", fields: [previewMessageId], references: [id], onDelete: SetNull)
 
@@ -1293,18 +1310,18 @@ model SpaceDecisionConfig {
 }
 
 model Secret {
-  id                String             @id @default(cuid())
-  userId            String
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  spaceId           String?
-  space             Space?             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  kind              String
-  ciphertext        String
-  createdAt         DateTime           @default(now())
-  mcpServers        McpServer[]
-  spaceMemoryConfig SpaceMemoryConfig?
+  id                  String               @id @default(cuid())
+  userId              String
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spaceId             String?
+  space               Space?               @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  kind                String
+  ciphertext          String
+  createdAt           DateTime             @default(now())
+  mcpServers          McpServer[]
+  spaceMemoryConfig   SpaceMemoryConfig?
   spaceDecisionConfig SpaceDecisionConfig?
-  agentSecret       AgentSecret?
+  agentSecret         AgentSecret?
 
   @@index([userId, spaceId])
   @@map("secrets")
@@ -1433,28 +1450,28 @@ model MessagingIdentity {
 }
 
 model MessagingChannel {
-  id            String              @id @default(cuid())
+  id            String                   @id @default(cuid())
   provider      String
   /// Opaque provider thread id of the group conversation.
-  threadId      String              @unique
+  threadId      String                   @unique
   name          String?
   introPostedAt DateTime?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
   members       MessagingChannelMember[]
 
   @@map("messaging_channels")
 }
 
 model MessagingChannelMember {
-  id         String      @id @default(cuid())
+  id         String           @id @default(cuid())
   channelId  String
   channel    MessagingChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
   address    String
   identityId String?
   status     String
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
 
   @@unique([channelId, address])
   @@index([identityId])
@@ -1530,27 +1547,26 @@ model BotSecret {
   @@map("bot_secrets")
 }
 
-
 model ExternalConversation {
-  id                       String            @id @default(cuid())
-  provider                 String
-  workspaceId              String
-  externalKey              String
-  conversationId           String
-  displayName              String?
-  participantNames         String[]          @default([])
-  teamChatAmbientEnabled   Boolean?
-  teamChatRules            String?
-  automatedSenderPolicies  Json              @default("{}")
-  spaceId                  String
-  space                    Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  botId                    String
-  bot                      Bot               @relation(fields: [botId], references: [id], onDelete: Cascade)
-  userId                   String
-  thread                   Thread?
-  messages                 ExternalMessage[]
-  createdAt                DateTime          @default(now())
-  updatedAt                DateTime          @updatedAt
+  id                      String            @id @default(cuid())
+  provider                String
+  workspaceId             String
+  externalKey             String
+  conversationId          String
+  displayName             String?
+  participantNames        String[]          @default([])
+  teamChatAmbientEnabled  Boolean?
+  teamChatRules           String?
+  automatedSenderPolicies Json              @default("{}")
+  spaceId                 String
+  space                   Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId                   String
+  bot                     Bot               @relation(fields: [botId], references: [id], onDelete: Cascade)
+  userId                  String
+  thread                  Thread?
+  messages                ExternalMessage[]
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
 
   @@unique([provider, workspaceId, externalKey])
   @@index([spaceId, botId])
@@ -1558,31 +1574,31 @@ model ExternalConversation {
 }
 
 model ExternalMessage {
-  id                     String                @id @default(cuid())
+  id                     String               @id @default(cuid())
   externalConversationId String
-  externalConversation   ExternalConversation  @relation(fields: [externalConversationId], references: [id], onDelete: Cascade)
+  externalConversation   ExternalConversation @relation(fields: [externalConversationId], references: [id], onDelete: Cascade)
   providerEventId        String
-  kind                   String                @default("direct")
+  kind                   String               @default("direct")
   senderId               String
   senderName             String
-  senderIsBot            Boolean               @default(false)
+  senderIsBot            Boolean              @default(false)
   content                String
   replyThreadId          String?
   batchContext           String?
   engagementReason       String?
   judgedAt               DateTime?
-  status                 String                @default("received")
-  runId                  String?               @unique
-  run                    Run?                  @relation(fields: [runId], references: [id], onDelete: SetNull)
-  threadMessageId        String?               @unique
-  threadMessage          SessionEntry?         @relation(fields: [threadMessageId], references: [id], onDelete: SetNull)
-  attempts               Int                   @default(0)
+  status                 String               @default("received")
+  runId                  String?              @unique
+  run                    Run?                 @relation(fields: [runId], references: [id], onDelete: SetNull)
+  threadMessageId        String?              @unique
+  threadMessage          SessionEntry?        @relation(fields: [threadMessageId], references: [id], onDelete: SetNull)
+  attempts               Int                  @default(0)
   nextAttemptAt          DateTime?
   lastError              String?
   providerReplyHandle    String?
   deliveredAt            DateTime?
-  createdAt              DateTime              @default(now())
-  updatedAt              DateTime              @updatedAt
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
 
   @@unique([externalConversationId, providerEventId])
   @@index([status, nextAttemptAt])
@@ -1608,7 +1624,7 @@ model AgentSecret {
 
 // Deployment-owned integration credentials; never exposed through read DTOs.
 model IntegrationProviderConfig {
-  id         String @id
+  id         String   @id
   ciphertext String
   updatedAt  DateTime @updatedAt
 
@@ -1634,10 +1650,11 @@ model VolumeSkill {
 }
 
 model RunSnapshot {
-  runId String @id
-  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  runId     String @id
+  run       Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
   sessionId String
-  snapshot Json
-  receipts Json @default("[]")
+  snapshot  Json
+  receipts  Json   @default("[]")
+
   @@map("run_snapshots")
 }

@@ -1,5 +1,6 @@
 import type { Bot, ComputerMode, Routine, RunActivityRow } from "@tangow/contracts";
-import { createAnswerOrder, type RoutinePayload } from "@tangow/core";
+import type { RoutinePayload } from "@tangow/core";
+import { createAnswerOrder } from "@tangow/core";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useMemo, useRef } from "react";
 import { localTimezone } from "../../lib/local-timezone";

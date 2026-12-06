@@ -12,6 +12,7 @@
     "fixtures",
     "activity-list.spec.ts",
     "auth-lifecycle.spec.ts",
+    "background-task-ring.spec.ts",
     "bot-crud.spec.ts",
     "bot-page.spec.ts",
     "collapsible-sidebar-sections.spec.ts",

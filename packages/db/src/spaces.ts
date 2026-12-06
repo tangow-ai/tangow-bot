@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { cancelRunsInTransaction } from "./cancel-runs.js";
-import { Prisma, type PrismaClient } from "./client.js";
+import type { PrismaClient } from "./client.js";
+import { Prisma } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
 import { archiveGroupsLeftWithoutBots } from "./groups.js";
+import { personalSpaceId } from "./primary-bot.js";
 import { IsolationError } from "./scope.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 import { deleteOwnerVolumes } from "./volumes.js";
@@ -588,11 +590,14 @@ export async function revokeSpaceInvitation(
   });
 }
 
-/** What the accept screen shows before the person commits; null once the link is spent. */
+/**
+ * What the invite screen shows before the person commits; null once the link is spent.
+ * Without an account, only who invites and where: the screen shows nothing else.
+ */
 export async function previewSpaceInvitation(
   prisma: PrismaClient,
-  input: { token: string; userId: string },
-): Promise<{ spaceName: string; inviterName: string; email: string; forYou: boolean } | null> {
+  input: { token: string; userId?: string },
+): Promise<{ spaceName: string; inviterName: string; email?: string; forYou: boolean } | null> {
   const invitation = await prisma.spaceInvitation.findUnique({
     where: { id: input.token },
     select: {
@@ -603,9 +608,10 @@ export async function previewSpaceInvitation(
     },
   });
   if (!invitation || invitation.expiresAt <= new Date()) return null;
+  const names = { spaceName: invitation.space.name, inviterName: invitation.createdByUser.name };
+  if (!input.userId) return { ...names, forYou: false };
   return {
-    spaceName: invitation.space.name,
-    inviterName: invitation.createdByUser.name,
+    ...names,
     email: invitation.email,
     forYou: (await userEmail(prisma, input.userId)) === invitation.email,
   };
@@ -674,18 +680,10 @@ export async function acceptSpaceInvitation(
           userId: input.userId,
           memoryContent: "# Space memory\n\n",
         });
-        const home = await tx.spaceMember.findFirst({
-          where: {
-            userId: input.userId,
-            role: "owner",
-            space: { isDefault: true },
-          },
-          orderBy: { createdAt: "asc" },
-          select: { spaceId: true },
-        });
+        const home = await personalSpaceId(tx, input.userId);
         if (home) {
           await copyProviderPreferences(tx, {
-            sourceSpaceId: home.spaceId,
+            sourceSpaceId: home,
             targetSpaceId: spaceId,
             userId: input.userId,
             createdAt: now,

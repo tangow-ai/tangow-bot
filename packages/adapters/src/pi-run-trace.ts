@@ -5,8 +5,8 @@ import type {
   ToolCallGenerationResult,
   ToolCallTrace,
 } from "@tangow/adapter-kit";
-
-import { RunTrace, type RunTraceSpan } from "./run-trace.js";
+import type { RunTraceSpan } from "./run-trace.js";
+import { RunTrace } from "./run-trace.js";
 
 /** Upper bound on a single exported string, so one huge tool result cannot bloat a trace. */
 const MAX_TRACE_TEXT = 20_000;

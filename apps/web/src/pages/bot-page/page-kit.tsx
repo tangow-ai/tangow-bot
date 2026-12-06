@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@tangow/contracts";
 import { saveKey } from "@tangow/core";
+import type { FieldSave, SaveMetaLabels } from "@tangow/ui-web";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,12 +11,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  type FieldSave,
-  type SaveMetaLabels,
   Skeleton,
   useFieldSave,
 } from "@tangow/ui-web";
-import { Children, Fragment, type ReactNode, useCallback, useState } from "react";
+import type { ReactNode } from "react";
+import { Children, Fragment, useCallback, useState } from "react";
 import type { BotCommands, UpdateBotPatch } from "../shell/bot-commands";
 
 /** What every part of the page works on. */
@@ -25,6 +25,8 @@ export type BotPageContext = {
   commands: BotCommands;
   /** An archived bot's page only reads: the server refuses its edits until it is restored. */
   readOnly: boolean;
+  /** The person's primary bot, which only talks to them and other Tangow bots. */
+  primary: boolean;
 };
 
 /** One bot setting, saved through the shared store under this person, space, bot and field. */

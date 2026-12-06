@@ -4,6 +4,7 @@ import type { NavigateFunction } from "react-router-dom";
 import { readActivityMode, writeActivityMode } from "../../lib/activity-mode";
 import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/bots-sidebar-pref";
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
+import type { SidebarGroup } from "./layout";
 import type { Roster } from "./use-roster";
 
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
@@ -62,11 +63,26 @@ export function useSidebarState({
     });
   }, []);
 
+  // Above every space: the primary bot, wherever it lives.
+  const primaryBotId = bootstrapMe?.primaryBotId ?? null;
+  const primaryBot = useMemo(
+    () =>
+      primaryBotId
+        ? (bots.find((bot) => bot.id === primaryBotId) ??
+          spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId))
+        : undefined,
+    [bots, spaces, primaryBotId],
+  );
+
   const sidebarGroups = useMemo(() => {
+    const below = <T extends { id: string }>(list: T[]) =>
+      list.filter((bot) => bot.id !== primaryBot?.id);
     const sidebarSpaces =
       spaces.length > 0
         ? spaces.map((space) =>
-            space.id === bootstrapMe?.spaceId ? { ...space, bots, groups, botSections } : space,
+            space.id === bootstrapMe?.spaceId
+              ? { ...space, bots: below(bots), groups, botSections }
+              : { ...space, bots: below(space.bots) },
           )
         : bootstrapMe
           ? [
@@ -76,7 +92,7 @@ export function useSidebarState({
                 isDefault: true,
                 hasContent: true,
                 canDelete: false,
-                bots,
+                bots: below(bots),
                 groups,
                 botSections,
               },
@@ -86,9 +102,18 @@ export function useSidebarState({
     return sidebarSpaces.flatMap((space) => {
       const sections = groupBotsForSidebar(
         [
-          ...space.bots.map((chat) => ({ kind: "bot" as const, chat })),
-          ...space.groups.map((chat) => ({ kind: "group" as const, chat })),
-        ].map((item) => ({ ...item, pinned: item.chat.pinned, sectionId: item.chat.sectionId })),
+          ...space.bots.map((chat) => ({
+            kind: "bot" as const,
+            chat,
+            sectionId: chat.sectionId,
+          })),
+          ...space.groups.map((chat) => ({
+            kind: "group" as const,
+            chat,
+            pinned: chat.pinned,
+            sectionId: chat.sectionId,
+          })),
+        ],
         space.botSections,
       ).map((group, index) => ({
         ...group,
@@ -122,7 +147,24 @@ export function useSidebarState({
         },
       ];
     });
-  }, [bootstrapMe, botSections, bots, groups, spaces]);
+  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot]);
+
+  // Every chat the sidebar shows, the primary bot above the spaces first: what search finds.
+  const chatGroups = useMemo((): SidebarGroup[] => {
+    if (!primaryBot) return sidebarGroups;
+    const above: SidebarGroup = {
+      key: "above",
+      title: null,
+      bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
+      sectionId: null,
+      showLock: false,
+      emptySpaceId: undefined,
+      spaceId: primaryBot.spaceId,
+      spaceName: "",
+      canDeleteSpace: false,
+    };
+    return [above, ...sidebarGroups];
+  }, [primaryBot, sidebarGroups]);
 
   const openSpaceChat = useCallback(
     (spaceId: string, path: string) => {
@@ -188,7 +230,9 @@ export function useSidebarState({
     setDraggedBotId,
     activityMode,
     toggleActivityMode,
+    primaryBot,
     sidebarGroups,
+    chatGroups,
     openSpaceChat,
   };
 }
