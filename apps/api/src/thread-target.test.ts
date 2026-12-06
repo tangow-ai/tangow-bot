@@ -247,7 +247,7 @@ describe("threadSnapshot", () => {
         ]),
       thread: { findUniqueOrThrow: vi.fn().mockResolvedValue({ sessionId: "session-1" }) },
       event: { findFirst: vi.fn().mockResolvedValue({ seq: 5 }) },
-      run: { findFirst: botRunFindFirst([run]) },
+      run: { findFirst: botRunFindFirst([run]), findMany: vi.fn().mockResolvedValue([]) },
     };
     let committed = false;
     const prisma = {
@@ -347,7 +347,7 @@ describe("threadSnapshot", () => {
       event: {
         findFirst: vi.fn().mockResolvedValue(null),
       },
-      run: { findFirst: findFirstRun },
+      run: { findFirst: findFirstRun, findMany: vi.fn().mockResolvedValue([]) },
     };
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -437,7 +437,10 @@ describe("threadSnapshot", () => {
                 findFirst: vi.fn().mockResolvedValue(null),
                 findMany: vi.fn().mockResolvedValue([]),
               },
-              run: { findFirst: botRunFindFirst([waitingPeer, olderUser]) },
+              run: {
+                findFirst: botRunFindFirst([waitingPeer, olderUser]),
+                findMany: vi.fn().mockResolvedValue([]),
+              },
             }),
           ),
         } as unknown as PrismaClient,
@@ -492,7 +495,7 @@ describe("threadSnapshot", () => {
         findFirst: vi.fn().mockResolvedValue(null),
         findMany: vi.fn(),
       },
-      run: { findFirst: findFirstRun },
+      run: { findFirst: findFirstRun, findMany: vi.fn().mockResolvedValue([]) },
     };
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -539,7 +542,7 @@ describe("threadSnapshot", () => {
       event: {
         findFirst: vi.fn().mockResolvedValue(null),
       },
-      run: { findFirst: botRunFindFirst([peerRunning]) },
+      run: { findFirst: botRunFindFirst([peerRunning]), findMany: vi.fn().mockResolvedValue([]) },
     };
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -583,7 +586,7 @@ describe("threadSnapshot", () => {
         findFirst: vi.fn().mockResolvedValue(null),
         findMany: vi.fn(),
       },
-      run: { findFirst: botRunFindFirst([peerFailed]) },
+      run: { findFirst: botRunFindFirst([peerFailed]), findMany: vi.fn().mockResolvedValue([]) },
     };
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -608,7 +611,7 @@ describe("threadSnapshot", () => {
       event: {
         findFirst: vi.fn().mockResolvedValue(null),
       },
-      run: { findFirst: findFirstRun },
+      run: { findFirst: findFirstRun, findMany: vi.fn().mockResolvedValue([]) },
     };
     const prisma = {
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -812,6 +815,7 @@ describe("threadSnapshot", () => {
     const snapshot = await threadSnapshot({ sessionLog: tailOf(page), prisma }, groupTarget());
 
     expect(snapshot.entries.map((entry) => entry.id)).toEqual(["entry-0", "entry-2"]);
+    expect(snapshot).not.toHaveProperty("backgroundTasks");
   });
 
   it("includes waiting peer bot_message runs in group activeRuns", async () => {

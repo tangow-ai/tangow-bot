@@ -42,6 +42,7 @@ import {
   groupMembershipFilter,
   groupThreadPeople,
   IsolationError,
+  listBackgroundTasks,
   lockGroupForPerson,
   logCancelledRunsInTransaction,
   progressSinceLastEntry,
@@ -546,7 +547,7 @@ export async function threadSnapshot(
       computerSeenBy(deps.prisma, target.bot, viewerId),
       deps.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
-        const [sessionId, last, waitingRun, busyOrFailed] = await Promise.all([
+        const [sessionId, last, waitingRun, busyOrFailed, backgroundTasks] = await Promise.all([
           threadSessionId(tx, target.threadId),
           tx.event.findFirst({
             where: { threadId: target.threadId },
@@ -581,6 +582,7 @@ export async function threadSnapshot(
             // timestamps, matching the supersession probe below.
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           }),
+          listBackgroundTasks(tx, target.threadId),
         ]);
         const run = waitingRun ?? busyOrFailed;
         // A failed run is only the thread's word while it is still the newest
@@ -617,7 +619,7 @@ export async function threadSnapshot(
           { threadId: target.threadId, sessionId },
           { includePeerRuns: true },
         );
-        return { last, run: currentRun, progress, page };
+        return { last, run: currentRun, progress, page, backgroundTasks };
       }),
     ]);
     const { page } = core;
@@ -629,6 +631,7 @@ export async function threadSnapshot(
       olderCursor: page.olderCursor,
       progress: core.progress,
       run: core.run ? mapRun(core.run) : null,
+      backgroundTasks: core.backgroundTasks,
       computer: toComputerStatus(
         target.botId,
         target.bot.screenGeneration,

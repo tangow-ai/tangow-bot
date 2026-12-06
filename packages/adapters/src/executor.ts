@@ -187,6 +187,7 @@ import {
 import type { CreateBotMessageInput, McpServer, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   activeBotNames,
+  appendBackgroundTasksInTransaction,
   appendCardStateInTransaction,
   appendRunFinishedInTransaction,
   BROWSER_APPROVAL_CHECKPOINT_PREFIX,
@@ -3000,7 +3001,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const startHelper = async (call: SubagentCall) => {
           if (wakeRun) throw new Error(WAKE_DELEGATION_REFUSAL);
           await afterToolAnnounced(call.callId);
-          const helperId = await deps.prisma.$transaction(async (tx) => {
+          const { helperId, listSeq } = await deps.prisma.$transaction(async (tx) => {
+            // The thread first, as every change to its list takes it: two launches at once would
+            // each read a list without the other.
+            await tx.$queryRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
             const opened = await openHelperRun(tx, call, true);
             await deps.sessionLog.append(tx, {
               ...runLog,
@@ -3013,8 +3017,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 sessionId: opened.sessionId,
               },
             });
-            return opened.runId;
+            return {
+              helperId: opened.runId,
+              listSeq: await appendBackgroundTasksInTransaction(tx, thread.id),
+            };
           });
+          if (listSeq !== null) {
+            await deps.events.notify(thread.id, listSeq).catch((error) => {
+              getLogger().error("background tasks realtime notification", error);
+            });
+          }
           await deps.jobs.enqueue(runContinueJob(helperId));
           return { helperId };
         };
@@ -8606,7 +8618,7 @@ function formatActiveHelpers(status: Awaited<ReturnType<typeof helperStatus>>): 
 }
 
 async function stopHelpers(
-  deps: Pick<ExecutorDeps, "prisma" | "jobs">,
+  deps: Pick<ExecutorDeps, "prisma" | "jobs" | "events">,
   scope: HelperScope,
   helperId: string,
 ) {
@@ -8621,6 +8633,7 @@ async function stopHelpers(
       },
     },
     deps.jobs,
+    (threadId, seq) => deps.events.notify(threadId, seq),
   );
   if (stopped.length > 0) return { stopped };
   return {

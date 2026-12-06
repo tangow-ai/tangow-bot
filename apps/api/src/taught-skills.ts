@@ -47,9 +47,9 @@ import type { createRepos, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   appendCardStateInTransaction,
   blocksOf,
+  cancelRunsInTransaction,
   expireComputerExecutionLeases,
   IsolationError,
-  logCancelledRunsInTransaction,
   threadEventSeq,
 } from "@tangow/db";
 
@@ -120,22 +120,19 @@ async function cancelActiveRuns(
   actor: Actor,
   botId: string,
 ): Promise<void> {
-  const activeRuns = await deps.prisma.$transaction(async (tx) => {
+  const { activeRuns, changes } = await deps.prisma.$transaction(async (tx) => {
     const runs = await tx.run.findMany({
       where: { botId, status: { in: [...ACTIVE_RUN_STATUSES] } },
-      select: { id: true },
+      select: { id: true, taskId: true },
     });
-    await logCancelledRunsInTransaction(
-      tx,
-      runs.map((run) => run.id),
-      actor.userId,
-    );
-    await tx.run.updateMany({
-      where: { id: { in: runs.map((run) => run.id) }, status: { in: [...ACTIVE_RUN_STATUSES] } },
-      data: { status: "cancelled", completedAt: new Date() },
-    });
-    return runs;
+    return {
+      activeRuns: runs,
+      changes: await cancelRunsInTransaction(tx, runs, new Date(), actor.userId),
+    };
   });
+  await Promise.all(
+    changes.map((change) => deps.events.notify(change.threadId, change.seq).catch(() => undefined)),
+  );
   await expireComputerExecutionLeases(deps.prisma, { botId });
   await deps.prisma.computer.updateMany({
     where: { executionBotId: botId },
