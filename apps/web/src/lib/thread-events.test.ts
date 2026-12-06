@@ -13,6 +13,7 @@ import {
   computerPanelAutoBoot,
   computerPanelAutoUsesBoot,
   computerTakeoverBlocked,
+  isThreadStateEvent,
   reconcileRefreshedThread,
   reduceComputerStatus,
   reduceThreadState,
@@ -437,6 +438,65 @@ describe("thread event reduction", () => {
     expect(threadRunError(completed)).toBeNull();
     expect(blank?.run).toBeNull();
     expect(threadRunError(blank)).toBeNull();
+  });
+});
+
+describe("background task events", () => {
+  const task = (runId: string) => ({
+    runId,
+    label: runId,
+    createdAt: "2026-08-16T00:00:00.000Z",
+    parentRunId: "parent-1",
+  });
+  const tasksEvent = (seq: number, runIds: string[]) =>
+    event({
+      type: "thread.background_tasks",
+      id: `tasks-${seq}`,
+      seq,
+      runId: undefined,
+      payload: { backgroundTasks: runIds.map(task) },
+    });
+
+  it("replaces the whole list and advances the cursor without a working run", () => {
+    const two = reduceThreadState(state(), tasksEvent(4, ["a", "b"]));
+    const one = reduceThreadState(two, tasksEvent(5, ["b"]));
+    const none = reduceThreadState(one, tasksEvent(6, []));
+
+    expect(two?.backgroundTasks?.map((t) => t.runId)).toEqual(["a", "b"]);
+    expect(one?.backgroundTasks?.map((t) => t.runId)).toEqual(["b"]);
+    expect(none?.backgroundTasks).toEqual([]);
+    expect([two?.cursor, one?.cursor, none?.cursor]).toEqual([4, 5, 6]);
+    expect(none?.run).toBeNull();
+  });
+
+  it("ignores a list older than the thread's cursor and one it cannot read", () => {
+    const current = reduceThreadState(state(), tasksEvent(7, ["a"]));
+
+    expect(reduceThreadState(current, tasksEvent(7, []))).toBe(current);
+    expect(
+      reduceThreadState(current, event({ type: "thread.background_tasks", seq: 8, payload: {} })),
+    ).toBe(current);
+  });
+
+  it("leaves the state alone for an event type it does not know", () => {
+    const current = reduceThreadState(state(), tasksEvent(4, ["a"]));
+    const unknown = event({ type: "thread.from_the_future" as ProductEvent["type"], seq: 9 });
+
+    expect(isThreadStateEvent(unknown)).toBe(false);
+    expect(reduceThreadState(current, unknown)).toBe(current);
+  });
+
+  it("is replaced by a refresh, down to an empty list", () => {
+    const live = reduceThreadState(state(), tasksEvent(4, ["a"]));
+    const refreshed = reconcileRefreshedThread(
+      live,
+      { ...wire(), cursor: 5, backgroundTasks: [] },
+      null,
+    );
+    const older = reconcileRefreshedThread(live, { ...wire(), cursor: 3 }, null);
+
+    expect(refreshed.snapshot.backgroundTasks).toEqual([]);
+    expect(older.snapshot.backgroundTasks?.map((t) => t.runId)).toEqual(["a"]);
   });
 });
 

@@ -132,7 +132,7 @@ msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# rutin} other {# rutin}}"
 
 #. placeholder {0}: runs.length
-#: src/pages/bot-page/BotActivity.tsx:671
+#: src/pages/bot-page/BotActivity.tsx:688
 msgid "{0, plural, one {# run} other {# runs}}"
 msgstr ""
 
@@ -225,6 +225,11 @@ msgstr ""
 msgid "{0} will still respond to direct mentions."
 msgstr ""
 
+#. placeholder {0}: active.name
+#: src/pages/shell/thread-header.tsx:125
+msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
+msgstr ""
+
 #. placeholder {0}: bot.name
 #: src/pages/shell/computer-preview.tsx:79
 msgid "{0}'s screen"
@@ -262,8 +267,8 @@ msgstr "{days} g önce"
 msgid "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:360
-#: src/pages/shell/thread-row.tsx:358
+#: src/pages/shell/message-view.tsx:387
+#: src/pages/shell/thread-row.tsx:369
 msgid "{from} handed the thread to {to}"
 msgstr ""
 
@@ -328,7 +333,7 @@ msgstr ""
 msgid "{what} · paused"
 msgstr "{what} · duraklatıldı"
 
-#: src/pages/shell/transcript.tsx:250
+#: src/pages/shell/transcript.tsx:266
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} çalışıyor"
 
@@ -782,7 +787,7 @@ msgstr "{0} boştayken kullanılabilir"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:73
+#: src/pages/shell/thread-header.tsx:95
 msgid "Back"
 msgstr "Geri"
 
@@ -818,18 +823,18 @@ msgstr "Canlı masaüstü başlatılıyor…"
 msgid "Booting up {0}’s computer"
 msgstr "{0} adlı botun bilgisayarı başlatılıyor"
 
-#: src/pages/shell/message-view.tsx:348
-#: src/pages/shell/message-view.tsx:349
-#: src/pages/shell/thread-row.tsx:349
-#: src/pages/shell/thread-row.tsx:350
+#: src/pages/shell/message-view.tsx:375
+#: src/pages/shell/message-view.tsx:376
+#: src/pages/shell/thread-row.tsx:360
+#: src/pages/shell/thread-row.tsx:361
 msgid "bot"
 msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/message-view.tsx:245
-#: src/pages/shell/message-view.tsx:452
-#: src/pages/shell/thread-row.tsx:317
+#: src/pages/shell/message-view.tsx:266
+#: src/pages/shell/message-view.tsx:479
+#: src/pages/shell/thread-row.tsx:328
 #: src/pages/shell/use-composer-draft.ts:53
 msgid "Bot"
 msgstr "Bot"
@@ -853,8 +858,8 @@ msgstr "Bot ekranı önizlemesi"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:185
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:198
+#: src/pages/shell/thread-header.tsx:199
 msgid "Bot settings"
 msgstr ""
 
@@ -871,7 +876,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Botlar varsayılan olarak sormadan hareket eder. Yalnızca belirli bir işlem türünü önce incelemek istediğinde istisna ekle."
 
-#: src/pages/shell/transcript.tsx:251
+#: src/pages/shell/transcript.tsx:267
 msgid "Bots are working"
 msgstr "Botlar çalışıyor"
 
@@ -1050,6 +1055,7 @@ msgstr "Yönergeler temizlensin mi?"
 msgid "Clearing…"
 msgstr "Temizleniyor…"
 
+#: src/pages/bot-page/BotActivity.tsx:593
 #: src/pages/CustomizeOverlay.tsx:141
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/KnowledgeSection.tsx:848
@@ -1298,7 +1304,7 @@ msgstr "Devam"
 msgid "Continue in Background"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:435
+#: src/pages/shell/thread-row.tsx:446
 msgid "Conversation cleared"
 msgstr ""
 
@@ -1483,7 +1489,7 @@ msgstr "Gruptan ayrılınamadı"
 msgid "Could not load"
 msgstr "Yüklenemedi"
 
-#: src/pages/bot-page/BotActivity.tsx:305
+#: src/pages/bot-page/BotActivity.tsx:306
 msgid "Could not load · Retry"
 msgstr "Yüklenemedi · Tekrar dene"
 
@@ -1778,7 +1784,7 @@ msgid "Create group"
 msgstr "Grup oluştur"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:218
+#: src/pages/shell/shell-main.tsx:219
 msgid "Create new Bot"
 msgstr "Yeni bot oluştur"
 
@@ -2077,7 +2083,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Taslak beceri"
 
-#: src/pages/shell/shell-main.tsx:174
+#: src/pages/shell/shell-main.tsx:175
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2086,11 +2092,11 @@ msgstr ""
 msgid "Duplicate"
 msgstr "Çoğalt"
 
-#: src/pages/shell/message-view.tsx:216
+#: src/pages/shell/message-view.tsx:237
 msgid "Earlier message"
 msgstr "Önceki mesaj"
 
-#: src/pages/shell/thread-row.tsx:432
+#: src/pages/shell/thread-row.tsx:443
 msgid "Earlier messages summarized"
 msgstr ""
 
@@ -2253,7 +2259,7 @@ msgstr "{when} başarısız oldu"
 msgid "Failed to send message"
 msgstr "Mesaj gönderilemedi"
 
-#: src/pages/bot-page/BotActivity.tsx:268
+#: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2339,7 +2345,7 @@ msgstr ""
 msgid "Fullscreen"
 msgstr "Tam ekran"
 
-#: src/pages/shell/thread-row.tsx:384
+#: src/pages/shell/thread-row.tsx:395
 msgid "FYI"
 msgstr ""
 
@@ -2375,7 +2381,7 @@ msgid "Grab some clay."
 msgstr "Biraz kil al."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:113
+#: src/pages/shell/thread-header.tsx:140
 msgid "Group"
 msgstr "Grup"
 
@@ -2484,15 +2490,15 @@ msgstr "Bunu duyduysan ses hazır."
 msgid "Ignore"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:462
+#: src/pages/shell/message-view.tsx:489
 msgid "Image {n} of {total}, from {sender}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:462
+#: src/pages/shell/message-view.tsx:489
 msgid "Image, from {sender}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:177
+#: src/pages/shell/shell-main.tsx:178
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2504,7 +2510,7 @@ msgstr "İçe aktar"
 msgid "Improve accuracy by setting up a decision model."
 msgstr "Eylemleri daha doğru işaretlemek için bir karar modeli kurun."
 
-#: src/pages/bot-page/BotActivity.tsx:281
+#: src/pages/bot-page/BotActivity.tsx:282
 msgid "In progress"
 msgstr ""
 
@@ -2586,7 +2592,7 @@ msgstr "Katıl"
 msgid "Jump to latest"
 msgstr "En son mesaja git"
 
-#: src/pages/shell/message-view.tsx:211
+#: src/pages/shell/message-view.tsx:232
 msgid "Jump to replied message"
 msgstr "Yanıtlanan mesaja git"
 
@@ -2678,7 +2684,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:290
+#: src/pages/shell/transcript.tsx:306
 msgid "Load earlier messages"
 msgstr "Önceki mesajları yükle"
 
@@ -2719,7 +2725,7 @@ msgstr "Ses sağlayıcıları yükleniyor…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
-#: src/pages/shell/transcript.tsx:290
+#: src/pages/shell/transcript.tsx:306
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -2823,6 +2829,7 @@ msgstr ""
 #: src/pages/bot-page/BotActivity.tsx:386
 #: src/pages/shell/composer.tsx:367
 #: src/pages/shell/message-view.tsx:92
+#: src/pages/shell/message-view.tsx:303
 msgid "Message"
 msgstr "Mesaj"
 
@@ -2843,7 +2850,7 @@ msgstr ""
 msgid "Message composer"
 msgstr "Mesaj düzenleyici"
 
-#: src/pages/shell/thread-row.tsx:434
+#: src/pages/shell/thread-row.tsx:445
 msgid "Message edited"
 msgstr ""
 
@@ -2851,8 +2858,8 @@ msgstr ""
 msgid "Message event"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:386
-#: src/pages/shell/thread-row.tsx:425
+#: src/pages/shell/thread-row.tsx:397
+#: src/pages/shell/thread-row.tsx:436
 msgid "Message from {peer}"
 msgstr "{peer} botundan mesaj"
 
@@ -2860,8 +2867,8 @@ msgstr "{peer} botundan mesaj"
 msgid "Message…"
 msgstr "Mesaj…"
 
-#: src/pages/shell/thread-row.tsx:386
-#: src/pages/shell/thread-row.tsx:425
+#: src/pages/shell/thread-row.tsx:397
+#: src/pages/shell/thread-row.tsx:436
 msgid "Messaged {peer}"
 msgstr "{peer} botuna mesaj gönderildi"
 
@@ -3063,7 +3070,7 @@ msgstr "Sonraki bot"
 msgid "Next image"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:255
+#: src/pages/bot-page/BotActivity.tsx:262
 msgid "No activity yet"
 msgstr "Henüz etkinlik yok"
 
@@ -3133,7 +3140,7 @@ msgstr "Bağlı model yok"
 msgid "No providers found."
 msgstr "Sağlayıcı bulunamadı."
 
-#: src/pages/bot-page/BotActivity.tsx:573
+#: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "Rapor yok"
 
@@ -3274,7 +3281,7 @@ msgstr "Aç"
 msgid "Open {0}"
 msgstr "{0} aç"
 
-#: src/pages/bot-page/BotActivity.tsx:577
+#: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
 msgstr "Sohbette aç"
 
@@ -3470,7 +3477,7 @@ msgstr "Sağlayıcı"
 msgid "Providers"
 msgstr "Sağlayıcılar"
 
-#: src/pages/shell/thread-row.tsx:382
+#: src/pages/shell/thread-row.tsx:393
 msgid "Question"
 msgstr ""
 
@@ -3702,7 +3709,7 @@ msgstr "Birkaç kısa mesajla yanıtla"
 msgid "Replying to {replyName}"
 msgstr "{replyName} yanıtlanıyor"
 
-#: src/pages/shell/thread-row.tsx:380
+#: src/pages/shell/thread-row.tsx:391
 msgid "Request"
 msgstr ""
 
@@ -3758,7 +3765,7 @@ msgstr "Kaydedilmemiş metni geri yükle"
 msgid "Restoring your workspace"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:381
+#: src/pages/shell/thread-row.tsx:392
 msgid "Result"
 msgstr ""
 
@@ -3851,6 +3858,7 @@ msgstr "Çalışma zamanı gelecekte olmalı."
 
 #: src/pages/ActivityList.tsx:152
 #: src/pages/bot-page/BotActivity.tsx:377
+#: src/pages/shell/message-view.tsx:303
 msgid "Running"
 msgstr "Çalışıyor"
 
@@ -3881,7 +3889,7 @@ msgstr "Kaydet"
 msgid "Saved"
 msgstr "Kaydedildi"
 
-#: src/pages/shell/thread-row.tsx:490
+#: src/pages/shell/thread-row.tsx:501
 msgid "Saved for the team"
 msgstr ""
 
@@ -3916,8 +3924,8 @@ msgstr "Kaydediliyor…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Evet ya da hayır de veya bir cümleyle yanıtla."
 
-#: src/pages/shell/thread-header.tsx:151
-#: src/pages/shell/thread-header.tsx:152
+#: src/pages/shell/thread-header.tsx:179
+#: src/pages/shell/thread-header.tsx:180
 msgid "Screen"
 msgstr "Ekran"
 
@@ -3958,7 +3966,7 @@ msgstr "Yeteneklerde ara"
 msgid "Searching…"
 msgstr "Aranıyor…"
 
-#: src/pages/shell/thread-header.tsx:114
+#: src/pages/shell/thread-header.tsx:141
 msgid "Select a bot"
 msgstr "Bir bot seç"
 
@@ -4074,12 +4082,12 @@ msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Ajan adımlarını ve bir botun etkinliğindeki her çalıştırmayı gösterir."
 
 #: src/pages/shell/sidebar.tsx:84
-#: src/pages/shell/thread-header.tsx:89
-#: src/pages/shell/thread-header.tsx:90
+#: src/pages/shell/thread-header.tsx:111
+#: src/pages/shell/thread-header.tsx:112
 msgid "Show bots"
 msgstr "Botları göster"
 
-#: src/pages/bot-page/BotActivity.tsx:305
+#: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
 msgstr "Öncekileri göster"
 
@@ -4092,7 +4100,6 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:605
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
 #: src/pages/shell/block-views.tsx:54
@@ -4224,7 +4231,7 @@ msgstr "Başlıyor"
 msgid "Starting…"
 msgstr "Başlatılıyor…"
 
-#: src/pages/shell/thread-row.tsx:383
+#: src/pages/shell/thread-row.tsx:394
 msgid "Status"
 msgstr ""
 
@@ -4236,7 +4243,7 @@ msgstr "stdio komutu"
 msgid "Steps"
 msgstr "Adımlar"
 
-#: src/pages/bot-page/BotActivity.tsx:449
+#: src/pages/bot-page/BotActivity.tsx:448
 #: src/pages/shell/composer.tsx:373
 #: src/pages/shell/side-panel.tsx:361
 #: src/pages/shell/side-panel.tsx:366
@@ -4308,7 +4315,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Görev öğret"
 
-#: src/pages/shell/shell-main.tsx:285
+#: src/pages/shell/shell-main.tsx:288
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Öğretme sürüyor. Yeni mesaj göndermeden önce öğretmeyi durdur."
 
@@ -4434,10 +4441,10 @@ msgstr ""
 msgid "To:"
 msgstr "Kime:"
 
-#: src/pages/bot-page/BotActivity.tsx:277
+#: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:164
-#: src/pages/shell/thread-row.tsx:115
+#: src/pages/shell/thread-row.tsx:124
 msgid "Today"
 msgstr "Bugün"
 
@@ -4605,8 +4612,8 @@ msgstr "Bu modeli kullan"
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
 #: src/pages/settings-sections.ts:44
-#: src/pages/shell/thread-header.tsx:138
-#: src/pages/shell/thread-header.tsx:139
+#: src/pages/shell/thread-header.tsx:166
+#: src/pages/shell/thread-header.tsx:167
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4716,16 +4723,16 @@ msgstr "İlk yönergelerini yaz"
 msgid "Yearly on {date} at {time}"
 msgstr "Her yıl {date} {time}"
 
-#: src/pages/bot-page/BotActivity.tsx:278
+#: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:165
-#: src/pages/shell/thread-row.tsx:116
+#: src/pages/shell/thread-row.tsx:125
 msgid "Yesterday"
 msgstr "Dün"
 
 #: src/components/DraftCard.tsx:53
 #: src/pages/Shell.tsx:156
-#: src/pages/shell/message-view.tsx:452
+#: src/pages/shell/message-view.tsx:479
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
 msgstr "Sen"

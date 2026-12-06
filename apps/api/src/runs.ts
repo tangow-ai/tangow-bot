@@ -1,14 +1,9 @@
 import type { JobPublisher } from "@tangow/adapter-kit";
-import { UNNAMED_HELPER } from "@tangow/adapters";
 import type { Actor, Routine, RunActivityRow, SessionEntry } from "@tangow/contracts";
+import { ACTIVE_RUN_STATUSES, classifyRunFailure, isTerminal } from "@tangow/core";
+import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import {
-  ACTIVE_RUN_STATUSES,
-  classifyRunFailure,
-  isTerminal,
-  sanitizePreviewTitle,
-} from "@tangow/core";
-import type { PrismaClient } from "@tangow/db";
-import {
+  backgroundTaskLabel,
   cancelHelperRuns,
   groupMembershipFilter,
   Prisma,
@@ -17,7 +12,6 @@ import {
 } from "@tangow/db";
 
 const RECENT_LIMIT = 20;
-const HELPER_NAME_MAX_LENGTH = 60;
 export const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 
 function promptSnippet(prompt: string, max = 120): string {
@@ -80,10 +74,7 @@ export function mapRun(row: RunRow): RunActivityRow {
       prompt: row.task.prompt,
       source: row.sourceMessage && sessionEntryFromRow(row.sourceMessage),
     }),
-    helperName:
-      row.task.helperName === UNNAMED_HELPER
-        ? null
-        : sanitizePreviewTitle(row.task.helperName ?? "", HELPER_NAME_MAX_LENGTH) || null,
+    helperName: backgroundTaskLabel(row.task.helperName),
     createdAt: row.createdAt.toISOString(),
     updatedAt: (isTerminal(status) && row.completedAt
       ? row.completedAt
@@ -120,14 +111,19 @@ export function visibleRuns(actor: Actor): Prisma.RunWhereInput {
  * running any more, unknown) gets the same `false`, so the answer reveals nothing about the id.
  */
 export async function stopBackgroundTask(
-  deps: { prisma: PrismaClient; jobs: JobPublisher },
+  deps: { prisma: PrismaClient; jobs: JobPublisher; events: Pick<ThreadEvents, "notify"> },
   actor: Actor,
   runId: string,
 ): Promise<{ ok: true; stopped: boolean }> {
   const where: Prisma.RunWhereInput = { id: runId, ...visibleRuns(actor), trigger: "helper" };
   const run = await deps.prisma.run.findFirst({ where, select: { threadId: true } });
   if (!run) return { ok: true, stopped: false };
-  const stopped = await cancelHelperRuns(deps.prisma, { threadId: run.threadId, where }, deps.jobs);
+  const stopped = await cancelHelperRuns(
+    deps.prisma,
+    { threadId: run.threadId, where },
+    deps.jobs,
+    deps.events,
+  );
   return { ok: true, stopped: stopped.length > 0 };
 }
 

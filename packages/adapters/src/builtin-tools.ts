@@ -10,6 +10,7 @@ import {
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
+import { UNNAMED_HELPER } from "@tangow/db";
 import { z } from "zod";
 
 export const DELEGATION_TOOL_NAMES = new Set([
@@ -31,9 +32,6 @@ export const isHelperTool = (name: string) =>
 /** A background helper runs with nobody watching it: no tool may wait on the person. */
 export const isBackgroundHelperTool = (name: string) =>
   isHelperTool(name) && !["ask_user", "request_takeover", "request_secret"].includes(name);
-
-/** Name given to a delegated call that arrives without one. */
-export const UNNAMED_HELPER = "helper";
 
 export function helperCallOf(args: Record<string, unknown>) {
   const category = ModelCategorySchema.safeParse(args.category);

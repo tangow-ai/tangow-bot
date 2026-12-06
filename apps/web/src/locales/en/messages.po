@@ -132,7 +132,7 @@ msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# routine} other {# routines}}"
 
 #. placeholder {0}: runs.length
-#: src/pages/bot-page/BotActivity.tsx:671
+#: src/pages/bot-page/BotActivity.tsx:688
 msgid "{0, plural, one {# run} other {# runs}}"
 msgstr "{0, plural, one {# run} other {# runs}}"
 
@@ -225,6 +225,11 @@ msgstr "{0} rollup hours"
 msgid "{0} will still respond to direct mentions."
 msgstr "{0} will still respond to direct mentions."
 
+#. placeholder {0}: active.name
+#: src/pages/shell/thread-header.tsx:125
+msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
+msgstr "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
+
 #. placeholder {0}: bot.name
 #: src/pages/shell/computer-preview.tsx:79
 msgid "{0}'s screen"
@@ -262,8 +267,8 @@ msgstr "{days}d ago"
 msgid "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 msgstr "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 
-#: src/pages/shell/message-view.tsx:360
-#: src/pages/shell/thread-row.tsx:358
+#: src/pages/shell/message-view.tsx:387
+#: src/pages/shell/thread-row.tsx:369
 msgid "{from} handed the thread to {to}"
 msgstr "{from} handed the thread to {to}"
 
@@ -328,7 +333,7 @@ msgstr "{toolCount, plural, one {# tool} other {# tools}}"
 msgid "{what} · paused"
 msgstr "{what} · paused"
 
-#: src/pages/shell/transcript.tsx:250
+#: src/pages/shell/transcript.tsx:266
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} is working"
 
@@ -782,7 +787,7 @@ msgstr "Available when {0} is idle"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:73
+#: src/pages/shell/thread-header.tsx:95
 msgid "Back"
 msgstr "Back"
 
@@ -818,18 +823,18 @@ msgstr "Booting live desktop…"
 msgid "Booting up {0}’s computer"
 msgstr "Booting up {0}’s computer"
 
-#: src/pages/shell/message-view.tsx:348
-#: src/pages/shell/message-view.tsx:349
-#: src/pages/shell/thread-row.tsx:349
-#: src/pages/shell/thread-row.tsx:350
+#: src/pages/shell/message-view.tsx:375
+#: src/pages/shell/message-view.tsx:376
+#: src/pages/shell/thread-row.tsx:360
+#: src/pages/shell/thread-row.tsx:361
 msgid "bot"
 msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/message-view.tsx:245
-#: src/pages/shell/message-view.tsx:452
-#: src/pages/shell/thread-row.tsx:317
+#: src/pages/shell/message-view.tsx:266
+#: src/pages/shell/message-view.tsx:479
+#: src/pages/shell/thread-row.tsx:328
 #: src/pages/shell/use-composer-draft.ts:53
 msgid "Bot"
 msgstr "Bot"
@@ -853,8 +858,8 @@ msgstr "Bot screen preview"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:185
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:198
+#: src/pages/shell/thread-header.tsx:199
 msgid "Bot settings"
 msgstr "Bot settings"
 
@@ -871,7 +876,7 @@ msgstr "Bots"
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 
-#: src/pages/shell/transcript.tsx:251
+#: src/pages/shell/transcript.tsx:267
 msgid "Bots are working"
 msgstr "Bots are working"
 
@@ -1050,6 +1055,7 @@ msgstr "Clear instructions?"
 msgid "Clearing…"
 msgstr "Clearing…"
 
+#: src/pages/bot-page/BotActivity.tsx:593
 #: src/pages/CustomizeOverlay.tsx:141
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/KnowledgeSection.tsx:848
@@ -1298,7 +1304,7 @@ msgstr "Continue"
 msgid "Continue in Background"
 msgstr "Continue in Background"
 
-#: src/pages/shell/thread-row.tsx:435
+#: src/pages/shell/thread-row.tsx:446
 msgid "Conversation cleared"
 msgstr "Conversation cleared"
 
@@ -1483,7 +1489,7 @@ msgstr "Could not leave group"
 msgid "Could not load"
 msgstr "Could not load"
 
-#: src/pages/bot-page/BotActivity.tsx:305
+#: src/pages/bot-page/BotActivity.tsx:306
 msgid "Could not load · Retry"
 msgstr "Could not load · Retry"
 
@@ -1778,7 +1784,7 @@ msgid "Create group"
 msgstr "Create group"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:218
+#: src/pages/shell/shell-main.tsx:219
 msgid "Create new Bot"
 msgstr "Create new Bot"
 
@@ -2077,7 +2083,7 @@ msgstr "Downloading…"
 msgid "Draft skill"
 msgstr "Draft skill"
 
-#: src/pages/shell/shell-main.tsx:174
+#: src/pages/shell/shell-main.tsx:175
 msgid "Drop files to attach"
 msgstr "Drop files to attach"
 
@@ -2086,11 +2092,11 @@ msgstr "Drop files to attach"
 msgid "Duplicate"
 msgstr "Duplicate"
 
-#: src/pages/shell/message-view.tsx:216
+#: src/pages/shell/message-view.tsx:237
 msgid "Earlier message"
 msgstr "Earlier message"
 
-#: src/pages/shell/thread-row.tsx:432
+#: src/pages/shell/thread-row.tsx:443
 msgid "Earlier messages summarized"
 msgstr "Earlier messages summarized"
 
@@ -2253,7 +2259,7 @@ msgstr "Failed {when}"
 msgid "Failed to send message"
 msgstr "Failed to send message"
 
-#: src/pages/bot-page/BotActivity.tsx:268
+#: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2339,7 +2345,7 @@ msgstr "From"
 msgid "Fullscreen"
 msgstr "Fullscreen"
 
-#: src/pages/shell/thread-row.tsx:384
+#: src/pages/shell/thread-row.tsx:395
 msgid "FYI"
 msgstr "FYI"
 
@@ -2375,7 +2381,7 @@ msgid "Grab some clay."
 msgstr "Grab some clay."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:113
+#: src/pages/shell/thread-header.tsx:140
 msgid "Group"
 msgstr "Group"
 
@@ -2484,15 +2490,15 @@ msgstr "If you heard that, voice is ready."
 msgid "Ignore"
 msgstr "Ignore"
 
-#: src/pages/shell/message-view.tsx:462
+#: src/pages/shell/message-view.tsx:489
 msgid "Image {n} of {total}, from {sender}"
 msgstr "Image {n} of {total}, from {sender}"
 
-#: src/pages/shell/message-view.tsx:462
+#: src/pages/shell/message-view.tsx:489
 msgid "Image, from {sender}"
 msgstr "Image, from {sender}"
 
-#: src/pages/shell/shell-main.tsx:177
+#: src/pages/shell/shell-main.tsx:178
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 
@@ -2504,7 +2510,7 @@ msgstr "Import"
 msgid "Improve accuracy by setting up a decision model."
 msgstr "Improve accuracy by setting up a decision model."
 
-#: src/pages/bot-page/BotActivity.tsx:281
+#: src/pages/bot-page/BotActivity.tsx:282
 msgid "In progress"
 msgstr "In progress"
 
@@ -2586,7 +2592,7 @@ msgstr "Join"
 msgid "Jump to latest"
 msgstr "Jump to latest"
 
-#: src/pages/shell/message-view.tsx:211
+#: src/pages/shell/message-view.tsx:232
 msgid "Jump to replied message"
 msgstr "Jump to replied message"
 
@@ -2678,7 +2684,7 @@ msgstr "Listen"
 msgid "Listening"
 msgstr "Listening"
 
-#: src/pages/shell/transcript.tsx:290
+#: src/pages/shell/transcript.tsx:306
 msgid "Load earlier messages"
 msgstr "Load earlier messages"
 
@@ -2719,7 +2725,7 @@ msgstr "Loading voice providers…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
-#: src/pages/shell/transcript.tsx:290
+#: src/pages/shell/transcript.tsx:306
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -2823,6 +2829,7 @@ msgstr "Mentions only"
 #: src/pages/bot-page/BotActivity.tsx:386
 #: src/pages/shell/composer.tsx:367
 #: src/pages/shell/message-view.tsx:92
+#: src/pages/shell/message-view.tsx:303
 msgid "Message"
 msgstr "Message"
 
@@ -2843,7 +2850,7 @@ msgstr "Message actions"
 msgid "Message composer"
 msgstr "Message composer"
 
-#: src/pages/shell/thread-row.tsx:434
+#: src/pages/shell/thread-row.tsx:445
 msgid "Message edited"
 msgstr "Message edited"
 
@@ -2851,8 +2858,8 @@ msgstr "Message edited"
 msgid "Message event"
 msgstr "Message event"
 
-#: src/pages/shell/thread-row.tsx:386
-#: src/pages/shell/thread-row.tsx:425
+#: src/pages/shell/thread-row.tsx:397
+#: src/pages/shell/thread-row.tsx:436
 msgid "Message from {peer}"
 msgstr "Message from {peer}"
 
@@ -2860,8 +2867,8 @@ msgstr "Message from {peer}"
 msgid "Message…"
 msgstr "Message…"
 
-#: src/pages/shell/thread-row.tsx:386
-#: src/pages/shell/thread-row.tsx:425
+#: src/pages/shell/thread-row.tsx:397
+#: src/pages/shell/thread-row.tsx:436
 msgid "Messaged {peer}"
 msgstr "Messaged {peer}"
 
@@ -3063,7 +3070,7 @@ msgstr "Next bot"
 msgid "Next image"
 msgstr "Next image"
 
-#: src/pages/bot-page/BotActivity.tsx:255
+#: src/pages/bot-page/BotActivity.tsx:262
 msgid "No activity yet"
 msgstr "No activity yet"
 
@@ -3133,7 +3140,7 @@ msgstr "No model connected"
 msgid "No providers found."
 msgstr "No providers found."
 
-#: src/pages/bot-page/BotActivity.tsx:573
+#: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "No report"
 
@@ -3274,7 +3281,7 @@ msgstr "Open"
 msgid "Open {0}"
 msgstr "Open {0}"
 
-#: src/pages/bot-page/BotActivity.tsx:577
+#: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
 msgstr "Open in chat"
 
@@ -3470,7 +3477,7 @@ msgstr "Provider"
 msgid "Providers"
 msgstr "Providers"
 
-#: src/pages/shell/thread-row.tsx:382
+#: src/pages/shell/thread-row.tsx:393
 msgid "Question"
 msgstr "Question"
 
@@ -3702,7 +3709,7 @@ msgstr "Reply in several short messages"
 msgid "Replying to {replyName}"
 msgstr "Replying to {replyName}"
 
-#: src/pages/shell/thread-row.tsx:380
+#: src/pages/shell/thread-row.tsx:391
 msgid "Request"
 msgstr "Request"
 
@@ -3758,7 +3765,7 @@ msgstr "Restore unsaved text"
 msgid "Restoring your workspace"
 msgstr "Restoring your workspace"
 
-#: src/pages/shell/thread-row.tsx:381
+#: src/pages/shell/thread-row.tsx:392
 msgid "Result"
 msgstr "Result"
 
@@ -3851,6 +3858,7 @@ msgstr "Run time must be in the future."
 
 #: src/pages/ActivityList.tsx:152
 #: src/pages/bot-page/BotActivity.tsx:377
+#: src/pages/shell/message-view.tsx:303
 msgid "Running"
 msgstr "Running"
 
@@ -3881,7 +3889,7 @@ msgstr "Save"
 msgid "Saved"
 msgstr "Saved"
 
-#: src/pages/shell/thread-row.tsx:490
+#: src/pages/shell/thread-row.tsx:501
 msgid "Saved for the team"
 msgstr "Saved for the team"
 
@@ -3916,8 +3924,8 @@ msgstr "Saving…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Say yes or no, or answer in a sentence."
 
-#: src/pages/shell/thread-header.tsx:151
-#: src/pages/shell/thread-header.tsx:152
+#: src/pages/shell/thread-header.tsx:179
+#: src/pages/shell/thread-header.tsx:180
 msgid "Screen"
 msgstr "Screen"
 
@@ -3958,7 +3966,7 @@ msgstr "Search skills"
 msgid "Searching…"
 msgstr "Searching…"
 
-#: src/pages/shell/thread-header.tsx:114
+#: src/pages/shell/thread-header.tsx:141
 msgid "Select a bot"
 msgstr "Select a bot"
 
@@ -4074,12 +4082,12 @@ msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Show agent steps, and every run in a bot's activity."
 
 #: src/pages/shell/sidebar.tsx:84
-#: src/pages/shell/thread-header.tsx:89
-#: src/pages/shell/thread-header.tsx:90
+#: src/pages/shell/thread-header.tsx:111
+#: src/pages/shell/thread-header.tsx:112
 msgid "Show bots"
 msgstr "Show bots"
 
-#: src/pages/bot-page/BotActivity.tsx:305
+#: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
 msgstr "Show earlier"
 
@@ -4092,7 +4100,6 @@ msgstr "Show key"
 msgid "Show less"
 msgstr "Show less"
 
-#: src/pages/bot-page/BotActivity.tsx:605
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
 #: src/pages/shell/block-views.tsx:54
@@ -4224,7 +4231,7 @@ msgstr "Starting"
 msgid "Starting…"
 msgstr "Starting…"
 
-#: src/pages/shell/thread-row.tsx:383
+#: src/pages/shell/thread-row.tsx:394
 msgid "Status"
 msgstr "Status"
 
@@ -4236,7 +4243,7 @@ msgstr "stdio command"
 msgid "Steps"
 msgstr "Steps"
 
-#: src/pages/bot-page/BotActivity.tsx:449
+#: src/pages/bot-page/BotActivity.tsx:448
 #: src/pages/shell/composer.tsx:373
 #: src/pages/shell/side-panel.tsx:361
 #: src/pages/shell/side-panel.tsx:366
@@ -4308,7 +4315,7 @@ msgstr "Take control"
 msgid "Teach a task"
 msgstr "Teach a task"
 
-#: src/pages/shell/shell-main.tsx:285
+#: src/pages/shell/shell-main.tsx:288
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Teaching in progress. Stop teaching before sending a new message."
 
@@ -4434,10 +4441,10 @@ msgstr "to <0>{recipient}</0>"
 msgid "To:"
 msgstr "To:"
 
-#: src/pages/bot-page/BotActivity.tsx:277
+#: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:164
-#: src/pages/shell/thread-row.tsx:115
+#: src/pages/shell/thread-row.tsx:124
 msgid "Today"
 msgstr "Today"
 
@@ -4605,8 +4612,8 @@ msgstr "Use this model"
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
 #: src/pages/settings-sections.ts:44
-#: src/pages/shell/thread-header.tsx:138
-#: src/pages/shell/thread-header.tsx:139
+#: src/pages/shell/thread-header.tsx:166
+#: src/pages/shell/thread-header.tsx:167
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4716,16 +4723,16 @@ msgstr "Write its first instructions"
 msgid "Yearly on {date} at {time}"
 msgstr "Yearly on {date} at {time}"
 
-#: src/pages/bot-page/BotActivity.tsx:278
+#: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:165
-#: src/pages/shell/thread-row.tsx:116
+#: src/pages/shell/thread-row.tsx:125
 msgid "Yesterday"
 msgstr "Yesterday"
 
 #: src/components/DraftCard.tsx:53
 #: src/pages/Shell.tsx:156
-#: src/pages/shell/message-view.tsx:452
+#: src/pages/shell/message-view.tsx:479
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
 msgstr "You"

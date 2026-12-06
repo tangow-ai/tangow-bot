@@ -1,4 +1,8 @@
 export { ActionSheet, type ActionSheetProps } from "./action-sheet.js";
+export {
+  BackgroundTaskRing,
+  type BackgroundTaskRingProps,
+} from "./background-task-ring.js";
 export { BotAvatar } from "./bot-avatar.js";
 export { preloadClayBodies } from "./clay-body.js";
 export * from "./components/ui/alert-dialog.js";

@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { UNNAMED_HELPER } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { createDb } from "@tangow/db";
+import {
+  appendBackgroundTasksInTransaction,
+  clearThread,
+  createDb,
+  UNNAMED_HELPER,
+} from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { listBotActivity } from "./bot-activity.js";
 import { stopBackgroundTask } from "./runs.js";
 import type { ThreadTarget } from "./thread-target.js";
-import { stopThreadRuns } from "./thread-target.js";
+import { stopThreadRuns, threadSnapshot } from "./thread-target.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres =
@@ -32,6 +36,7 @@ describePostgres("background tasks (PostgreSQL)", () => {
   let sharedBotId: string;
   let benThreadId: string;
   const jobs = { cancel: vi.fn(async (_key: string) => {}), enqueue: vi.fn() };
+  const events = { notify: vi.fn(async (_threadId: string, _seq: number) => {}) };
 
   beforeAll(async () => {
     const db = createDb(databaseUrl!);
@@ -122,11 +127,11 @@ describePostgres("background tasks (PostgreSQL)", () => {
       const child = await makeRun("subagent", "running", { parentRunId: running.id });
       const queued = await makeRun("helper", "queued");
 
-      expect(await stopBackgroundTask({ prisma, jobs }, actorOf(ana), running.id)).toEqual({
+      expect(await stopBackgroundTask({ prisma, jobs, events }, actorOf(ana), running.id)).toEqual({
         ok: true,
         stopped: true,
       });
-      expect(await stopBackgroundTask({ prisma, jobs }, actorOf(ana), queued.id)).toEqual({
+      expect(await stopBackgroundTask({ prisma, jobs, events }, actorOf(ana), queued.id)).toEqual({
         ok: true,
         stopped: true,
       });
@@ -170,7 +175,7 @@ describePostgres("background tasks (PostgreSQL)", () => {
         ["an unknown id", actorOf(ana), "missing-run"],
       ];
       for (const [label, caller, runId] of attempts) {
-        expect(await stopBackgroundTask({ prisma, jobs }, caller, runId), label).toEqual({
+        expect(await stopBackgroundTask({ prisma, jobs, events }, caller, runId), label).toEqual({
           ok: true,
           stopped: false,
         });
@@ -180,6 +185,214 @@ describePostgres("background tasks (PostgreSQL)", () => {
       }
       expect(await statusOf(finished.id)).toBe("completed");
       expect(jobs.cancel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("thread.background_tasks", () => {
+    let listThreadId: string;
+    let listBotId: string;
+    let groupThreadId: string;
+    const listEvents = (id: string) =>
+      prisma.event.findMany({
+        where: { threadId: id, type: "thread.background_tasks" },
+        orderBy: { seq: "asc" },
+      });
+    const listed = async (id: string) =>
+      (await listEvents(id)).flatMap((event) =>
+        (event.payload as { backgroundTasks: Array<{ runId: string }> }).backgroundTasks.map(
+          (task) => task.runId,
+        ),
+      );
+    const announce = (id: string) =>
+      prisma.$transaction((tx) => appendBackgroundTasksInTransaction(tx, id));
+    const snapshotOf = (
+      bot: { id: string; userId: string; thread?: { userId: string } },
+      id: string,
+    ) =>
+      threadSnapshot(
+        {
+          prisma,
+          sessionLog: { readPage: async () => [], readAround: async () => [] },
+        },
+        {
+          kind: "bot",
+          botId: bot.id,
+          threadId: id,
+          bot: { ...bot, name: "Bot", computer: null },
+        } as never,
+      );
+
+    beforeAll(async () => {
+      const bot = await prisma.bot.create({
+        data: { spaceId, userId: ana, name: "Lister", color: "#00C46A" },
+      });
+      listBotId = bot.id;
+      listThreadId = (await prisma.thread.create({ data: { spaceId, userId: ana, botId: bot.id } }))
+        .id;
+      const group = await prisma.chatGroup.create({
+        data: { spaceId, userId: ana, name: "Crew" },
+      });
+      groupThreadId = (
+        await prisma.thread.create({ data: { spaceId, userId: ana, groupId: group.id } })
+      ).id;
+    });
+
+    const launch = async (name: string | null, threadOver = listThreadId, parent?: string) => {
+      const owner = threadOver === benThreadId ? ben : ana;
+      const bot = threadOver === benThreadId ? sharedBotId : listBotId;
+      const parentRun =
+        parent ??
+        (await makeRun("user", "completed", { botId: bot, threadId: threadOver, userId: owner }))
+          .id;
+      const task = await makeRun("helper", "running", {
+        botId: bot,
+        threadId: threadOver,
+        userId: owner,
+        parentRunId: parentRun,
+        ...(name === null ? {} : { helperName: name }),
+      });
+      await announce(threadOver);
+      return { task, parentRun };
+    };
+
+    it("lists a thread's running tasks oldest first with their label and parent, and keeps one event", async () => {
+      expect(
+        (await snapshotOf({ id: listBotId, userId: ana }, listThreadId)).backgroundTasks,
+      ).toEqual([]);
+      const first = await launch("Vols Lisbonne");
+      const second = await launch(UNNAMED_HELPER);
+      // Neither a sync helper, a finished task nor a queued-then-cancelled one is running.
+      await makeRun("subagent", "running", {
+        botId: listBotId,
+        threadId: listThreadId,
+        parentRunId: first.parentRun,
+      });
+      await makeRun("helper", "completed", {
+        botId: listBotId,
+        threadId: listThreadId,
+        parentRunId: first.parentRun,
+      });
+
+      const tasks = (await snapshotOf({ id: listBotId, userId: ana }, listThreadId))
+        .backgroundTasks;
+      expect(tasks).toEqual([
+        {
+          runId: first.task.id,
+          label: "Vols Lisbonne",
+          createdAt: first.task.createdAt.toISOString(),
+          parentRunId: first.parentRun,
+        },
+        {
+          runId: second.task.id,
+          label: "Find flights to Lisbon",
+          createdAt: second.task.createdAt.toISOString(),
+          parentRunId: second.parentRun,
+        },
+      ]);
+      expect(await listed(listThreadId)).toEqual([first.task.id, second.task.id]);
+      expect(await listEvents(listThreadId)).toHaveLength(1);
+      expect((await listEvents(listThreadId))[0]?.runId).toBeNull();
+    });
+
+    it("tells a stop, with the list that remains, and leaves no run event, unread mark or second row", async () => {
+      const keep = await launch("Hôtels");
+      const gone = await launch("Trains");
+      events.notify.mockClear();
+
+      await stopBackgroundTask({ prisma, jobs, events }, actorOf(ana), gone.task.id);
+
+      expect(await statusOf(gone.task.id)).toBe("cancelled");
+      expect(await listed(listThreadId)).toContain(keep.task.id);
+      expect(await listed(listThreadId)).not.toContain(gone.task.id);
+      const [row] = await listEvents(listThreadId);
+      expect(await listEvents(listThreadId)).toHaveLength(1);
+      expect(events.notify).toHaveBeenCalledWith(listThreadId, row?.seq);
+      expect(
+        await prisma.event.count({
+          where: {
+            threadId: listThreadId,
+            type: { in: ["run.completed", "run.failed", "run.started"] },
+          },
+        }),
+      ).toBe(0);
+      expect((await prisma.thread.findUniqueOrThrow({ where: { id: listThreadId } })).unread).toBe(
+        false,
+      );
+    });
+
+    it("writes the label through the same cleaning as Activity", async () => {
+      const hostile = await launch("**x** <b>y</b>\n\u202eevil\u200bname");
+      const tasks = (await snapshotOf({ id: listBotId, userId: ana }, listThreadId))
+        .backgroundTasks;
+      const [row] = await listEvents(listThreadId);
+      const inEvent =
+        (row?.payload as { backgroundTasks?: Array<{ runId: string; label: string }> } | undefined)
+          ?.backgroundTasks ?? [];
+      expect(inEvent.find((task) => task.runId === hostile.task.id)?.label).toBe(
+        "**x** <b>y</b> evilname",
+      );
+      expect(tasks?.find((task) => task.runId === hostile.task.id)?.label).toBe(
+        "**x** <b>y</b> evilname",
+      );
+    });
+
+    it("caps the list at 20 tasks, oldest first", async () => {
+      for (let n = 0; n < 22; n += 1) await launch(`t${n}`);
+      const tasks = (await snapshotOf({ id: listBotId, userId: ana }, listThreadId))
+        .backgroundTasks;
+      expect(tasks).toHaveLength(20);
+      expect(await listed(listThreadId)).toHaveLength(20);
+    });
+
+    it("tells that clearing the thread emptied the list", async () => {
+      events.notify.mockClear();
+      await clearThread(
+        prisma,
+        { spaceId, threadId: listThreadId, botId: listBotId, userId: ana },
+        { publish: async () => {} } as never,
+      );
+      expect(
+        await prisma.run.count({
+          where: {
+            threadId: listThreadId,
+            trigger: "helper",
+            status: { in: ["queued", "running"] },
+          },
+        }),
+      ).toBe(0);
+      const rows = await listEvents(listThreadId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.payload).toEqual({ backgroundTasks: [] });
+      expect(
+        (await snapshotOf({ id: listBotId, userId: ana }, listThreadId)).backgroundTasks,
+      ).toEqual([]);
+    });
+
+    it("keeps a member's list, event and snapshot apart from the owner's", async () => {
+      const bens = await launch("Ben's task", benThreadId);
+      const anaOnShared = await prisma.thread.create({
+        data: { spaceId, userId: ana, memberBotId: sharedBotId },
+      });
+      const owners = await launch("Ana on shared", anaOnShared.id);
+
+      expect(await listed(benThreadId)).toEqual([bens.task.id]);
+      expect(await listed(anaOnShared.id)).toEqual([owners.task.id]);
+      const asBen = await snapshotOf(
+        { id: sharedBotId, userId: ana, thread: { userId: ben } },
+        benThreadId,
+      );
+      expect(asBen.backgroundTasks?.map((task) => task.runId)).toEqual([bens.task.id]);
+      expect(await listed(listThreadId)).not.toContain(bens.task.id);
+    });
+
+    it("writes no event and no list for a group thread", async () => {
+      const task = await makeRun("helper", "running", {
+        botId: listBotId,
+        threadId: groupThreadId,
+      });
+      expect(await announce(groupThreadId)).toBeNull();
+      await stopBackgroundTask({ prisma, jobs, events }, actorOf(ana), task.id);
+      expect(await listEvents(groupThreadId)).toHaveLength(0);
     });
   });
 

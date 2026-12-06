@@ -57,6 +57,20 @@ history is still, and reduced motion stills both. The `skill_source` block
 carries the skill; `skillSourcesOf` in `packages/core/src/skill-source.ts` reads
 it.
 
+## A background task in the conversation
+
+While a background task the bot started runs, the conversation header shows
+`BackgroundTaskRing` right of the bot's name, inside the same button: an ink arc
+turning on the avatar disc, the count in its centre (`9+` past nine). The button's
+name adds "{n} tasks running". The ring fades in (`animate-ring-in`) only when it
+arrives in an open conversation, never on load. Under the last shown message of
+the run that started it, each task draws a line through the same `meta` as a skill
+line: a spinning `Loader2` and "<name> · Running", where the name is the bot's,
+else the start of its brief. It opens the bot page's Activity, where the task can
+be stopped, and leaves no line once the task ends. Groups show neither. The list
+is the thread's `backgroundTasks`; `backgroundTasksByMessage` in
+`packages/core/src/background-tasks.ts` places the lines.
+
 ## A skill on iPhone
 
 On iPhone a skill line opens the skill's own screen: its SKILL.md, edited like a

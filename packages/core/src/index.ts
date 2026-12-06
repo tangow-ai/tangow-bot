@@ -11,6 +11,7 @@ export * from "./ask-card/settled.js";
 export * from "./async.js";
 export * from "./attachments.js";
 export * from "./avatar-identity.js";
+export * from "./background-tasks.js";
 export * from "./bot-messages.js";
 export * from "./bot-model.js";
 export * from "./bot-sections.js";
