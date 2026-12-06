@@ -47,7 +47,8 @@ arrangement belongs in a primitive.
   panels stay opaque.
 - One elevation in the thread: the decision card. Glass is not an elevation.
   Everything else is a fill and a hairline.
-- Nothing loops except the avatar of a bot that is working.
+- Nothing loops except the avatar of a bot that is working and the marks of a
+  background task that is still running.
 - Every visible word is UI: if it can be removed, remove it.
 
 ## Parts
@@ -83,9 +84,12 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
   loops are the three dots of the first bot's "is stretching" screen and Dan's
   blink on the onboarding plate, which live only as long as the bot choice. On web all
   live faces share one frame loop, which stops when none is left; on iPhone
-  each face runs native animations that stop when it unmounts.
+  each face runs native animations that stop when it unmounts. A running
+  background task also loops, and only while it runs: the ink arc of
+  `BackgroundTaskRing` in the conversation header (`.rk-task-ring`) and the
+  spinning icon of its line under the message that started it.
 - `prefers-reduced-motion: reduce` stops `animate-arrive`, `rk-press`,
-  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, the first-bot dots and Dan's blink, freezes every `useElapsed`
+  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots and Dan's blink, freezes every `useElapsed`
   duration and holds every live face still: no blink or glance, and an
   expression changes without a fade.
 - `prefers-reduced-transparency: reduce` (Reduce Transparency on macOS and
