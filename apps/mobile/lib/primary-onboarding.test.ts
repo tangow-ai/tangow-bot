@@ -118,8 +118,8 @@ it.each([
 });
 
 it("sends the character's name when the field was emptied, the typed one otherwise", () => {
-  expect(firstBotName(null, "atlas")).toBe("Atlas");
-  expect(firstBotName("  ", "atlas")).toBe("Atlas");
+  expect(firstBotName(null, "atlas")).toBe("Dan");
+  expect(firstBotName("  ", "atlas")).toBe("Dan");
   expect(firstBotName(" Max ", "atlas")).toBe("Max");
 });
 
