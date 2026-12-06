@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **See in the conversation that your bot's background tasks are still running.** On web and desktop, a small turning ring with the number of running tasks sits next to the bot's name in the chat header, and each task shows as "name · Running" under the message that started it until it ends. Tapping either opens the bot's Activity, where each task can be stopped.
+- **See in the conversation that your bot's background tasks are still running.** On web, desktop and iPhone, a small turning ring with the number of running tasks sits next to the bot's name in the chat header, and each task shows as "name · Running" under the message that started it until it ends. Tapping either opens the bot's Activity, where each task can be stopped.
 
 #### Changed
 

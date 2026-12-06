@@ -1760,6 +1760,32 @@ describe("mobile thread event reduction", () => {
     expect(next?.run).toEqual({ id: runB.id, status: "failed", error: "member exploded" });
   });
 
+  it("replaces the background task list with each event and ignores stale or malformed ones", () => {
+    const task = {
+      runId: "run-task",
+      label: "Find flights",
+      createdAt: "2026-10-11T09:00:00.000Z",
+      parentRunId: "run-1",
+    };
+    const started = applyMobileThreadEvent(
+      snapshot(),
+      event("thread.background_tasks", { seq: 6, payload: { backgroundTasks: [task] } }),
+    );
+    expect(started?.backgroundTasks).toEqual([task]);
+    expect(started?.cursor).toBe(6);
+
+    const stale = event("thread.background_tasks", { seq: 5, payload: { backgroundTasks: [] } });
+    expect(applyMobileThreadEvent(started, stale)).toBe(started);
+    const malformed = event("thread.background_tasks", { seq: 7, payload: { backgroundTasks: 1 } });
+    expect(applyMobileThreadEvent(started, malformed)).toBe(started);
+
+    const ended = applyMobileThreadEvent(
+      started,
+      event("thread.background_tasks", { seq: 8, payload: { backgroundTasks: [] } }),
+    );
+    expect(ended?.backgroundTasks).toEqual([]);
+  });
+
   it("leaves the snapshot unchanged for unrelated events", () => {
     const initial = snapshot();
     expect(applyMobileThreadEvent(initial, event("bot.updated"))).toBe(initial);
@@ -1792,6 +1818,22 @@ describe("mobile thread history", () => {
     expect(stale.entries).toBe(streaming.entries);
     expect(stale.layer).toBe(streaming.layer);
     expect(stale.cursor).toBe(3);
+  });
+
+  it("takes a refresh's background tasks unless events have already moved past it", () => {
+    const task = {
+      runId: "run-task",
+      label: null,
+      createdAt: "2026-10-11T09:00:00.000Z",
+      parentRunId: "run-1",
+    };
+    const held: MobileSnapshot = { ...snapshot(), backgroundTasks: [task] };
+    expect(
+      mergeMobileSnapshot(held, { ...snapshot(), cursor: 4, backgroundTasks: [] }).backgroundTasks,
+    ).toEqual([]);
+    expect(
+      mergeMobileSnapshot(held, { ...snapshot(), cursor: 2, backgroundTasks: [] }).backgroundTasks,
+    ).toEqual([task]);
   });
 
   it("keeps the previous snapshot when a refresh brings nothing new", () => {

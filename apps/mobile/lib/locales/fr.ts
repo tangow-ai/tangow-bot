@@ -878,4 +878,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "{name} is stretching": "{name} s’étire",
   "Couldn't set up {name}.": "Impossible de préparer {name}.",
   "Bot name": "Nom du bot",
+  "{name}, 1 task running": "{name}, 1 tâche en cours",
+  "{name}, {count} tasks running": "{name}, {count} tâches en cours",
 };

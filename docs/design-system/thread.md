@@ -71,6 +71,17 @@ be stopped, and leaves no line once the task ends. Groups show neither. The list
 is the thread's `backgroundTasks`; `backgroundTasksByMessage` in
 `packages/core/src/background-tasks.ts` places the lines.
 
+On iPhone the ring (`apps/mobile/components/background-task-ring.tsx`) joins the
+title once the thread has loaded: tasks already running stand open from the first
+frame, a task that starts later widens the title with a spring (damping 0.5,
+response 0.5 s). The digit rolls up on a change with a small pulse, and the ring
+closes over `motion.morph` without a bounce. Its arc, and the line's spinner,
+turn on the native driver. The title's `accessibilityLabel` adds the count.
+Reduced motion: no spring, no roll, a still arc. The line goes through
+`BubbleMeta` with a `"spinner"` icon, rises in like a live proof line without the
+tap, and opens the bot page (Activity by default); on a shared bot it is plain
+text.
+
 ## A skill on iPhone
 
 On iPhone a skill line opens the skill's own screen: its SKILL.md, edited like a
