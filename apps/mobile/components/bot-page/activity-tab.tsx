@@ -1,29 +1,17 @@
-import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
 import type { BotActivityOutput, RunActivityRow, RunStatus } from "@tangow/contracts";
-import type { ActivityItem, RecapBody } from "@tangow/core";
+import type { ActivityItem } from "@tangow/core";
 import {
   dayMarkers,
   foldActivity,
   isActive,
-  recapView,
   reduceActivity,
   runTitle,
   threadTimeMarkerLabel,
 } from "@tangow/core";
-import { radii } from "@tangow/ui-tokens";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useReducer, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import type { StateWord } from "../../lib/bot-activity";
@@ -36,9 +24,8 @@ import {
 } from "../../lib/bot-activity";
 import { useDebugMode } from "../../lib/debug-mode";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
-import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native";
+import { useMobileTokens, useThemedStyles } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
-import { useRunRecap } from "../../lib/use-run-recap";
 import { NativeSymbol } from "../native-symbol";
 import { ShimmerText } from "../shimmer-text";
 import { Group, LoadFailed, LoadingRows, QuietLine } from "./kit";
@@ -143,29 +130,8 @@ function useBotActivity(
   return { read, showEarlier, retry, reload: load };
 }
 
-/**
- * Which run lines are open, kept by the list: a run that ends moves from the top to its day and
- * is drawn anew there, and must stay open.
- */
-const OpenRuns = createContext<{ open: ReadonlySet<string>; toggle: (runId: string) => void }>({
-  open: new Set(),
-  toggle: () => {},
-});
-
 /** Reads the first page again, after a background task was stopped. */
 const ReloadActivity = createContext<() => Promise<void>>(async () => {});
-
-function useOpenRuns() {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const toggle = useCallback((runId: string) => {
-    setOpen((current) => {
-      const next = new Set(current);
-      if (!next.delete(runId)) next.add(runId);
-      return next;
-    });
-  }, []);
-  return useMemo(() => ({ open, toggle }), [open, toggle]);
-}
 
 type LineSymbol = { ios: string; android: ComponentProps<typeof NativeSymbol>["android"] };
 
@@ -246,8 +212,7 @@ type ActivityTabProps = {
 
 /**
  * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
- * `routineId`, only that routine's runs. A run opens its recap in place, with a way into the chat;
- * a finished background task opens its report in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
+ * `routineId`, only that routine's runs. A finished run opens its result in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
  * yet) its creation offers to write them. In debug mode it lists every run of the bot.
  */
 export function ActivityTab(props: ActivityTabProps) {
@@ -268,7 +233,6 @@ function ActivityList({
   const styles = useThemedStyles(createActivityStyles);
   const { t } = useI18n();
   const { read, showEarlier, retry, reload } = useBotActivity(botId, routineId, allRuns, epoch);
-  const openRuns = useOpenRuns();
 
   if (read.kind !== "ready" || read.entries.length === 0) {
     return (
@@ -288,52 +252,50 @@ function ActivityList({
   // A routine's own page lists every run: folding would hide the history it is there to show.
   const days = dayMarkers(foldActivity(read.entries, { fold: !routineId }), timeZone);
   return (
-    <OpenRuns.Provider value={openRuns}>
-      <ReloadActivity.Provider value={reload}>
-        <View style={styles.list}>
-          {days.map(({ day, at, items }) => (
-            <Group
-              key={day ?? "now"}
-              label={
-                day
-                  ? threadTimeMarkerLabel(at, {
-                      locale: dateLocaleForUi(),
-                      today: t("Today"),
-                      yesterday: t("Yesterday"),
-                      withTime: false,
-                    })
-                  : t("In progress")
-              }
+    <ReloadActivity.Provider value={reload}>
+      <View style={styles.list}>
+        {days.map(({ day, at, items }) => (
+          <Group
+            key={day ?? "now"}
+            label={
+              day
+                ? threadTimeMarkerLabel(at, {
+                    locale: dateLocaleForUi(),
+                    today: t("Today"),
+                    yesterday: t("Yesterday"),
+                    withTime: false,
+                  })
+                : t("In progress")
+            }
+          >
+            {items.map((item) => (
+              <ActivityLine
+                key={itemKey(item)}
+                item={item}
+                oneRoutine={Boolean(routineId)}
+                onOpenRun={onOpenRun}
+                onOpenRoutine={onOpenRoutine}
+                onWriteInstructions={onWriteInstructions}
+              />
+            ))}
+          </Group>
+        ))}
+        {read.next ? (
+          read.earlier === "failed" ? (
+            <LoadFailed onRetry={() => void showEarlier()} />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              disabled={read.earlier === "loading"}
+              onPress={() => void showEarlier()}
+              style={styles.earlier}
             >
-              {items.map((item) => (
-                <ActivityLine
-                  key={itemKey(item)}
-                  item={item}
-                  oneRoutine={Boolean(routineId)}
-                  onOpenRun={onOpenRun}
-                  onOpenRoutine={onOpenRoutine}
-                  onWriteInstructions={onWriteInstructions}
-                />
-              ))}
-            </Group>
-          ))}
-          {read.next ? (
-            read.earlier === "failed" ? (
-              <LoadFailed onRetry={() => void showEarlier()} />
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                disabled={read.earlier === "loading"}
-                onPress={() => void showEarlier()}
-                style={styles.earlier}
-              >
-                <Text style={styles.quietText}>{t("Show earlier")}</Text>
-              </Pressable>
-            )
-          ) : null}
-        </View>
-      </ReloadActivity.Provider>
-    </OpenRuns.Provider>
+              <Text style={styles.quietText}>{t("Show earlier")}</Text>
+            </Pressable>
+          )
+        ) : null}
+      </View>
+    </ReloadActivity.Provider>
   );
 }
 
@@ -467,180 +429,76 @@ function RunLine({
   const styles = useThemedStyles(createActivityStyles);
   const tokens = useMobileTokens();
   const { t } = useI18n();
-  const runs = useContext(OpenRuns);
   const router = useRouter();
-  const task = isBackgroundTask(row);
-  const open = !task && runs.open.has(row.runId);
-  const recap = useRunRecap(row.runId, row.status, open);
-  const view = recapView(recap.read, {
-    failed: row.status === "failed",
-    sourceMessageId: row.sourceMessageId,
-  });
   const state = RUN_STATE[row.status];
   const word = stateWord(state.word);
   const reason = row.status === "failed" ? failureReason(row.failureKind) : null;
   const time = formatTime(row.createdAt);
-  const title = oneRoutine ? time : runTitle(row, { routine: t("Routine"), message: t("Message") });
+  const name = runTitle(row, { routine: t("Routine"), message: t("Message") });
+  const title = oneRoutine ? time : name;
   const tone =
     state.tone === "success"
       ? tokens.success
       : state.tone === "destructive"
         ? tokens.destructive
         : tokens.mutedForeground;
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={task ? undefined : { expanded: open }}
-        accessibilityLabel={[title, reason, word, oneRoutine ? null : time]
-          .filter(Boolean)
-          .join(", ")}
-        onPress={() =>
-          task
-            ? router.push({
-                pathname: "/task-report",
-                params: {
-                  runId: row.runId,
-                  title,
-                  meta: [time, word, reason].filter(Boolean).join(" · "),
-                  failed: row.status === "failed" ? "1" : "",
-                },
-              })
-            : runs.toggle(row.runId)
-        }
-        style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-      >
-        <NativeSymbol
-          ios={state.symbol.ios}
-          android={state.symbol.android}
-          size={19}
-          color={tone}
-        />
-        <View style={styles.text}>
-          <Text style={styles.name} numberOfLines={1}>
-            {title}
-          </Text>
-          {reason ? (
-            <Text style={styles.detail} numberOfLines={1}>
-              {reason}
-            </Text>
-          ) : null}
-        </View>
-        {oneRoutine ? null : <Text style={styles.time}>{time}</Text>}
-        {state.word === "running" ? (
-          <ShimmerText style={styles.word}>{word}</ShimmerText>
-        ) : (
-          <Text style={[styles.word, state.word === "failed" && styles.failed]}>{word}</Text>
-        )}
-        <Disclosure visible open={open} />
-      </Pressable>
-      {open ? (
-        <RunRecapBody
-          body={view.body}
-          onRetry={recap.retry}
-          onOpenChat={
-            onOpenRun && view.opensChat
-              ? () => onOpenRun({ ...row, sourceMessageId: view.jumpTo })
-              : undefined
-          }
-        />
-      ) : null}
-    </View>
-  );
-}
-
-/** A run's recap under an `outline` rail: what it wrote, then the way into the chat. */
-function RunRecapBody({
-  body,
-  onRetry,
-  onOpenChat,
-}: {
-  body: RecapBody;
-  onRetry: () => void;
-  onOpenChat: (() => void) | undefined;
-}) {
-  const styles = useThemedStyles(createActivityStyles);
-  const { t } = useI18n();
-  return (
-    <View style={styles.recap}>
-      {body.kind === "loading" ? (
-        <View accessibilityState={{ busy: true }} style={styles.loading}>
-          <View style={[styles.bone, { width: "80%" }]} />
-          <View style={[styles.bone, { width: "60%" }]} />
-        </View>
-      ) : body.kind === "failed" ? (
-        <Pressable accessibilityRole="button" onPress={onRetry}>
-          <Text style={styles.quietText}>{t("Could not load · Retry")}</Text>
-        </Pressable>
-      ) : body.kind === "text" ? (
-        <RecapText text={body.text} />
-      ) : body.kind === "no_report" ? (
-        <Text style={styles.quietText}>{t("No report")}</Text>
-      ) : null}
-      {onOpenChat ? (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={10}
-          onPress={onOpenChat}
-          style={styles.action}
-        >
-          <Text style={styles.actionText}>{t("Open in chat")}</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-/** Eight lines of the 23 pt body before "Show more", only when that hides at least three more. */
-const LINE_HEIGHT = 23;
-const RECAP_PREVIEW_HEIGHT = 8 * LINE_HEIGHT;
-const FADE_HEIGHT = 56;
-
-/** A recap in the chat's own markdown, without remote images, cut with "Show more" when long. */
-function RecapText({ text }: { text: string }) {
-  const styles = useThemedStyles(createActivityStyles);
-  const tokens = useMobileTokens();
-  const colorScheme = useResolvedAppearance();
-  const { t } = useI18n();
-  const [height, setHeight] = useState(0);
-  const [more, setMore] = useState(false);
-  const cut = height > RECAP_PREVIEW_HEIGHT + 3 * LINE_HEIGHT && !more;
-  return (
+  // A run still going has nothing to read yet: its line is not a button.
+  const running = isActive(row.status);
+  const label = [title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ");
+  const content = (
     <>
-      <View style={cut ? { height: RECAP_PREVIEW_HEIGHT, overflow: "hidden" } : undefined}>
-        <View onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
-          <ChatMarkdown allowImages={false} palette={tokens} colorScheme={colorScheme}>
-            {truncateMarkdownForRender(text)}
-          </ChatMarkdown>
-        </View>
-        {cut ? (
-          <Svg
-            pointerEvents="none"
-            width="100%"
-            height={FADE_HEIGHT}
-            style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
-          >
-            <Defs>
-              <LinearGradient id="recap-fade" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={tokens.surface} stopOpacity={0} />
-                <Stop offset="0.6" stopColor={tokens.surface} stopOpacity={1} />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height={FADE_HEIGHT} fill="url(#recap-fade)" />
-          </Svg>
+      <NativeSymbol ios={state.symbol.ios} android={state.symbol.android} size={19} color={tone} />
+      <View style={styles.text}>
+        <Text style={styles.name} numberOfLines={1}>
+          {title}
+        </Text>
+        {reason ? (
+          <Text style={styles.detail} numberOfLines={1}>
+            {reason}
+          </Text>
         ) : null}
       </View>
-      {cut ? (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={10}
-          onPress={() => setMore(true)}
-          style={styles.action}
-        >
-          <Text style={styles.actionText}>{t("Show more")}</Text>
-        </Pressable>
-      ) : null}
+      {oneRoutine ? null : <Text style={styles.time}>{time}</Text>}
+      {state.word === "running" ? (
+        <ShimmerText style={styles.word}>{word}</ShimmerText>
+      ) : (
+        <Text style={[styles.word, state.word === "failed" && styles.failed]}>{word}</Text>
+      )}
+      <Disclosure visible={!running} />
     </>
+  );
+  if (running) {
+    return (
+      <View accessible accessibilityLabel={label} style={styles.line}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() =>
+        router.push({
+          pathname: "/run-report",
+          params: {
+            runId: row.runId,
+            title: name,
+            meta: [time, word, reason].filter(Boolean).join(" · "),
+            failed: row.status === "failed" ? "1" : "",
+            botId: row.botId,
+            botName: row.botName,
+            groupId: row.groupId ?? "",
+            groupName: row.groupName ?? "",
+            sourceMessageId: row.sourceMessageId ?? "",
+            chat: onOpenRun && !isBackgroundTask(row) ? "1" : "",
+          },
+        })
+      }
+      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+    >
+      {content}
+    </Pressable>
   );
 }
 
@@ -705,7 +563,7 @@ function CreationLine({
   );
 }
 
-function Disclosure({ visible, open }: { visible: boolean; open?: boolean }) {
+function Disclosure({ visible, open = false }: { visible: boolean; open?: boolean }) {
   const tokens = useMobileTokens();
   return (
     <View style={{ width: 14, alignItems: "center", opacity: visible ? 1 : 0 }}>
@@ -827,24 +685,8 @@ function createActivityStyles() {
     },
     failed: { color: tokens.destructive },
     folded: { marginStart: 28 },
-    recap: {
-      marginStart: 25,
-      marginEnd: 16,
-      marginBottom: 14,
-      paddingStart: 16,
-      borderStartWidth: 1,
-      borderStartColor: tokens.outline,
-      gap: 10,
-    },
     quietText: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 15 }) },
     earlier: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 12 },
-    loading: { gap: 8, paddingVertical: 4 },
-    bone: { height: 12, borderRadius: radii.chip, backgroundColor: tokens.muted },
-    action: { alignSelf: "flex-start" },
-    actionText: {
-      color: tokens.foreground,
-      ...nativeTextStyle("label", { size: 15, weight: 500 }),
-    },
   });
 }
 

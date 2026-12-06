@@ -343,8 +343,16 @@ it("shows an archived bot's page read-only, with Restore and Delete as its only 
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')!.click(),
   );
-  const recap = container.querySelector('[data-testid="activity-recap"]')!;
-  expect(recap.textContent).toBe("Two emails need a reply.");
+  const result = document.querySelector('[data-testid="run-report"]')!;
+  expect(result.textContent).toContain("Two emails need a reply.");
+  expect([...result.querySelectorAll("button")].map((item) => item.textContent)).not.toContain(
+    "Open in chat",
+  );
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')
+      ?.click(),
+  );
 
   const more = container.querySelector<HTMLElement>('[aria-label="Actions for Scout"]')!;
   await act(async () => {

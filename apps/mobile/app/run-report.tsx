@@ -1,33 +1,64 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
 import { recapView } from "@tangow/core";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
 import { mobileTokens } from "../lib/appearance";
+import { runOpening } from "../lib/bot-activity";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { useRunRecap } from "../lib/use-run-recap";
 
-/** A finished background task's whole report, in the chat's markdown, in a native sheet. */
-export default function TaskReport() {
+/** A finished run's whole result, in the chat's markdown, in a native sheet, with a way into its chat. */
+export default function RunReport() {
   const {
     runId = "",
     title = "",
     meta = "",
     failed = "",
+    botId = "",
+    botName = "",
+    groupId = "",
+    groupName = "",
+    sourceMessageId = "",
+    chat = "",
   } = useLocalSearchParams<{
     runId: string;
     title: string;
     meta: string;
     failed: string;
+    botId: string;
+    botName: string;
+    groupId: string;
+    groupName: string;
+    sourceMessageId: string;
+    chat: string;
   }>();
+  const navigation = useNavigation();
+  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
   const { t } = useI18n();
-  const recap = useRunRecap(runId, "", true);
-  const { body } = recapView(recap.read, { failed: failed === "1", sourceMessageId: null });
+  const recap = useRunRecap(runId);
+  const view = recapView(recap.read, {
+    failed: failed === "1",
+    sourceMessageId: sourceMessageId || null,
+  });
+  const { body } = view;
+  const openChat = () => {
+    const { via, to } = runOpening(navigation.getState()?.routes ?? [], {
+      botId,
+      botName,
+      groupId: groupId || null,
+      groupName: groupName || null,
+      sourceMessageId: view.jumpTo,
+    });
+    // Leave the sheet first, so it does not stay in the stack under the chat.
+    if (via === "push") router.back();
+    router[via](to);
+  };
   return (
     <ScrollView
       style={styles.screen}
@@ -39,6 +70,11 @@ export default function TaskReport() {
         {title}
       </Text>
       {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+      {chat === "1" && view.opensChat ? (
+        <Pressable accessibilityRole="button" hitSlop={10} onPress={openChat} style={styles.action}>
+          <Text style={styles.actionText}>{t("Open in chat")}</Text>
+        </Pressable>
+      ) : null}
       {body.kind === "loading" ? (
         <LoadingRows />
       ) : body.kind === "failed" ? (
@@ -64,6 +100,11 @@ function createStyles() {
       color: tokens.mutedForeground,
       marginBottom: 14,
       ...nativeTextStyle("meta", { size: 15 }),
+    },
+    action: { alignSelf: "flex-start", marginBottom: 14 },
+    actionText: {
+      color: tokens.foreground,
+      ...nativeTextStyle("label", { size: 15, weight: 500 }),
     },
   });
 }

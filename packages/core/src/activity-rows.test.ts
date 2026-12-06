@@ -405,7 +405,7 @@ describe("recapView", () => {
   });
 
   it("opens the chat where the run began while the recap is loading or could not be read", () => {
-    for (const read of [null, { kind: "loading" } as const, { kind: "failed" } as const]) {
+    for (const read of [{ kind: "loading" } as const, { kind: "failed" } as const]) {
       expect(recapView(read, { failed: true, sourceMessageId: "s-1" }).jumpTo).toBe("s-1");
     }
     expect(recapView({ kind: "failed" }, { failed: false, sourceMessageId: null }).body).toEqual({
