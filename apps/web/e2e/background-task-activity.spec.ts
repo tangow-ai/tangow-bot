@@ -115,12 +115,13 @@ test("the Activity tab lists a running background task and stops it", async ({
   const ended = botPage.getByTestId("activity-run");
   await expect(ended).toContainText("Lisbon hotels");
   await expect(ended).toContainText("Cancelled");
-  await expect(ended).not.toHaveAttribute("aria-expanded", /.*/);
+  await expect(ended).toHaveAttribute("aria-haspopup", "dialog");
   await ended.click();
   const report = page.getByRole("dialog", { name: "Lisbon hotels" });
   await expect(report.getByRole("heading", { name: "Shortlist" })).toBeVisible();
   await expect(report.getByRole("cell", { name: "142 EUR" })).toBeVisible();
-  await expect(botPage.getByTestId("activity-recap")).toHaveCount(0);
+  // A background task has no chat to open.
+  await expect(report.getByRole("button", { name: "Open in chat" })).toHaveCount(0);
   await captureBothThemes(page, testInfo, "background-task-report");
   await page.setViewportSize(phone);
   await expect(report).toBeVisible();

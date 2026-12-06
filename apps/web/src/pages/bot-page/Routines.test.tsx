@@ -279,7 +279,10 @@ it("lists the routine's own runs on its page, and a test run as soon as it start
   await act(async () => button("Test run").click());
 
   expect(testRun.mock.calls).toEqual([["bot-1", "routine-1"]]);
-  expect(lines()[0]).toMatch(/^\d{1,2}:\d{2}\s?[AP]M, Running$/);
+  // A run still going is a line, not a button: no label, its words read as they are.
+  expect(container.querySelector('[data-testid="activity-run"]')?.textContent).toMatch(
+    /^\d{1,2}:\d{2}\s?[AP]MRunning$/,
+  );
 });
 
 function button(name: string) {

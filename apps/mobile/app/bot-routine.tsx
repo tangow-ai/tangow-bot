@@ -6,7 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { StyleProp, TextStyle } from "react-native";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { ActivityTab, useOpenRun } from "../components/bot-page/activity-tab";
+import { ActivityTab } from "../components/bot-page/activity-tab";
 import {
   Group,
   GroupAction,
@@ -137,7 +137,6 @@ function RoutineDetail({
 }) {
   const styles = useThemedStyles(createRoutineStyles);
   const { t } = useI18n();
-  const openRun = useOpenRun();
   const { bot } = page;
   const [deleting, setDeleting] = useState(false);
   const [running, setRunning] = useState(false);
@@ -309,7 +308,7 @@ function RoutineDetail({
           routineId={routine.id}
           epoch={epoch + testRuns}
           // An archived bot's chat cannot be opened.
-          onOpenRun={page.readOnly ? undefined : openRun}
+          canOpenChat={!page.readOnly}
         />
       </View>
 

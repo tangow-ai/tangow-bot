@@ -83,12 +83,16 @@ async function render(epoch = 0) {
 }
 
 const lines = () =>
-  [...container.querySelectorAll('[data-testid="activity-run"]')].map((line) =>
-    line.getAttribute("aria-label"),
+  [...container.querySelectorAll('[data-testid="activity-run"]')].map(
+    (line) => line.getAttribute("aria-label") ?? line.textContent,
   );
 const button = (text: string) =>
   [...container.querySelectorAll("button")].find((item) => item.textContent === text);
-const recapText = () => container.querySelector('[data-testid="activity-recap"]')?.textContent;
+const report = () => document.querySelector<HTMLElement>('[data-testid="run-report"]');
+const reportButton = (text: string) =>
+  [...(report()?.querySelectorAll("button") ?? [])].find((item) => item.textContent === text);
+const firstRun = () => container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')!;
+const openFirstRun = () => act(async () => firstRun().click());
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -103,7 +107,6 @@ afterEach(() => {
   container.remove();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
-  delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
 });
 
 it("appends the earlier page under the first, each entry once", async () => {
@@ -143,28 +146,30 @@ it("reads the list again when a run ends", async () => {
   expect(lines()).toEqual([expect.stringMatching(/^Routine, Done, /)]);
 });
 
-it("opens a run's recap in place, then the chat at the message it posted", async () => {
+it("opens a run's whole recap in a dialog, then the chat at the message it posted", async () => {
   api.bots.activity.mockResolvedValueOnce(page([run("run-7", 5)]));
   api.runs.recap.mockResolvedValueOnce({ text: "**3 invoices** are late", messageId: "m-9" });
   await render();
-  const line = container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')!;
-  expect(line.getAttribute("aria-expanded")).toBe("false");
+  expect(firstRun().getAttribute("aria-haspopup")).toBe("dialog");
+  expect(firstRun().hasAttribute("aria-expanded")).toBe(false);
+  expect(api.runs.recap).not.toHaveBeenCalled();
 
-  await act(async () => line.click());
+  await openFirstRun();
 
-  expect(line.getAttribute("aria-expanded")).toBe("true");
   expect(api.runs.recap).toHaveBeenCalledWith({ runId: "run-7" });
-  expect(container.querySelector('[data-testid="activity-recap"] strong')?.textContent).toBe(
-    "3 invoices",
-  );
+  expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe("Sweep");
+  expect(report()?.textContent).toMatch(/\d.* · Done/);
+  expect(report()?.querySelector("strong")?.textContent).toBe("3 invoices");
+  expect(container.querySelector("strong")).toBeNull();
   expect(openRun).not.toHaveBeenCalled();
 
-  await act(async () => button("Open in chat")?.click());
+  await act(async () => reportButton("Open in chat")?.click());
 
   expect(openRun.mock.calls).toEqual([[{ botId: "bot-1", groupId: null, sourceMessageId: "m-9" }]]);
+  expect(report()).toBeNull();
 });
 
-it("says a failed run's reason once, on its line, and shows only what it wrote below", async () => {
+it("says a failed run's reason in its subtitle and shows only what it wrote below", async () => {
   api.bots.activity.mockResolvedValueOnce(
     page([run("quiet", 5), run("broken", 10, { status: "failed", failureKind: "computer" })]),
   );
@@ -178,11 +183,16 @@ it("says a failed run's reason once, on its line, and shows only what it wrote b
   expect(broken?.textContent).toContain("Computer unavailable");
 
   await act(async () => broken!.click());
-  expect(recapText()).toBe("Checked 3 of 5 folders.Open in chat");
+  expect(report()?.textContent).toMatch(/Failed · Computer unavailable/);
+  expect(report()?.textContent).toContain("Checked 3 of 5 folders.");
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')
+      ?.click(),
+  );
 
-  await act(async () => broken!.click());
   await act(async () => quiet!.click());
-  expect(recapText()).toBe("No report");
+  expect(report()?.textContent).toContain("No report");
 });
 
 it("keeps Open in chat when the recap cannot be read, opening where the run began", async () => {
@@ -193,37 +203,31 @@ it("keeps Open in chat when the recap cannot be read, opening where the run bega
   );
   api.runs.recap.mockRejectedValueOnce(new Error("offline"));
   await render();
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')!.click(),
-  );
-  expect(recapText()).toBe("Could not load · RetryOpen in chat");
+  await openFirstRun();
+  expect(report()?.textContent).toContain("Could not load · Retry");
 
-  await act(async () => button("Open in chat")?.click());
+  await act(async () => reportButton("Open in chat")?.click());
 
   expect(openRun.mock.calls).toEqual([[{ botId: "bot-1", groupId: null, sourceMessageId: "m-1" }]]);
 });
 
-it("cuts a long recap and shows the rest in place", async () => {
-  Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
-    configurable: true,
-    get: () => 1_000,
-  });
+it("offers no way into the chat for an archived bot", async () => {
   api.bots.activity.mockResolvedValueOnce(page([run("run-1", 5)]));
-  api.runs.recap.mockResolvedValueOnce({ text: "A long report", messageId: "m-1" });
-  await render();
+  api.runs.recap.mockResolvedValueOnce({ text: "Inbox is clear.", messageId: "m-1" });
   await act(async () =>
-    container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')!.click(),
+    root.render(
+      <BotActivity
+        botId="bot-1"
+        commands={{ activityEpoch: 0, viewRun }}
+        onOpenRoutine={openRoutine}
+      />,
+    ),
   );
-  const clip = () => container.querySelector<HTMLElement>('[data-slot="clipped-preview"]');
-  const showMore = () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Show more"]');
-  expect(clip()?.style.maxHeight).toBe("184px");
 
-  await act(async () => showMore()?.click());
+  await openFirstRun();
 
-  expect(clip()).toBeNull();
-  expect(showMore()).toBeNull();
-  expect(recapText()).toContain("A long report");
+  expect(report()?.textContent).toContain("Inbox is clear.");
+  expect(reportButton("Open in chat")).toBeUndefined();
 });
 
 it("folds a routine's successful runs in a row and keeps a failure on its own line", async () => {
@@ -245,6 +249,13 @@ it("folds a routine's successful runs in a row and keeps a failure on its own li
 
   expect(folded.getAttribute("aria-expanded")).toBe("true");
   expect(lines()).toHaveLength(4);
+  api.runs.recap.mockResolvedValueOnce({ text: "Done.", messageId: "m-1" });
+
+  await act(async () =>
+    container.querySelectorAll<HTMLButtonElement>('[data-testid="activity-run"]')[1]!.click(),
+  );
+
+  expect(report()).not.toBeNull();
 });
 
 it("lists the routines the bot was given and its own creation, and opens a routine", async () => {
@@ -286,23 +297,38 @@ it("lists the routines the bot was given and its own creation, and opens a routi
   expect(openRoutine.mock.calls).toEqual([["r-2"]]);
 });
 
-it("reads an open run's recap again once the run ends", async () => {
+it("is not a button while a routine runs, and opens its result once it ends", async () => {
   api.bots.activity
     .mockResolvedValueOnce(page([run("run-1", 1, { status: "running", completedAt: null })]))
     .mockResolvedValueOnce(page([run("run-1", 1)]));
-  api.runs.recap
-    .mockResolvedValueOnce({ text: null, messageId: null })
-    .mockResolvedValueOnce({ text: "Inbox is clear.", messageId: "m-1" });
+  api.runs.recap.mockResolvedValueOnce({ text: "Inbox is clear.", messageId: "m-1" });
   await render(0);
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')!.click(),
-  );
-  expect(recapText()).toBe("No report");
+  const live = container.querySelector('[data-testid="activity-run"]')!;
+  expect(live.tagName).toBe("DIV");
+  expect(live.textContent).toContain("Running");
+
+  await act(async () => (live as HTMLElement).click());
+  expect(report()).toBeNull();
 
   await render(1);
+  await openFirstRun();
 
   expect(lines()).toEqual([expect.stringMatching(/^Sweep, Done, /)]);
-  expect(recapText()).toBe("Inbox is clear.Open in chat");
+  expect(report()?.textContent).toContain("Inbox is clear.");
+  expect(reportButton("Open in chat")).toBeDefined();
+});
+
+it("opens a run waiting on the person like a finished one, with the way into its chat", async () => {
+  api.bots.activity.mockResolvedValueOnce(
+    page([run("run-1", 1, { status: "waiting_input", completedAt: null })]),
+  );
+  api.runs.recap.mockResolvedValueOnce({ text: "Which inbox should I sweep?", messageId: "m-1" });
+  await render();
+  await openFirstRun();
+
+  expect(report()?.textContent).toContain("Which inbox should I sweep?");
+  await act(async () => reportButton("Open in chat")?.click());
+  expect(openRun.mock.calls).toEqual([[{ botId: "bot-1", groupId: null, sourceMessageId: "m-1" }]]);
 });
 
 it("shows a run that ended as done once earlier pages are loaded, not running at the top", async () => {
@@ -321,7 +347,7 @@ it("shows a run that ended as done once earlier pages are loaded, not running at
   await render(0);
   await act(async () => button("Show earlier")?.click());
   expect(lines()).toEqual([
-    expect.stringMatching(/^Sweep, Running, /),
+    expect.stringMatching(/^Sweep.*Running$/),
     expect.stringMatching(/^Sweep, Done, /),
     expect.stringMatching(/^Digest, Done, /),
   ]);
@@ -364,6 +390,19 @@ it("in debug mode, lists every run by the message that started it and opens its 
     expect.objectContaining({ runId: "run-1", title: "Compare flights to Copenhagen" }),
   );
   expect(api.runs.recap).not.toHaveBeenCalled();
+  expect(report()).toBeNull();
+});
+
+it("in debug mode, a run still going also opens its log", async () => {
+  setDebugMode(true);
+  api.bots.activity.mockResolvedValueOnce(
+    page([run("run-1", 10, { status: "running", completedAt: null })]),
+  );
+  await render();
+
+  await openFirstRun();
+
+  expect(viewRun).toHaveBeenCalledWith(expect.objectContaining({ runId: "run-1" }));
 });
 
 const task = (id: string, extra: Partial<RunActivityRow> = {}) =>
@@ -424,11 +463,7 @@ it("shows a background task with when it began and no row action, only a Stop th
   expect(lines()).toEqual([expect.stringMatching(/^Lisbon flights, Cancelled, /)]);
 });
 
-const openTask = () =>
-  act(async () =>
-    container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')?.click(),
-  );
-const report = () => document.querySelector<HTMLElement>('[data-testid="task-report"]');
+const openTask = openFirstRun;
 
 it("opens a finished background task to its whole report in a dialog, not under the row", async () => {
   api.bots.activity.mockResolvedValueOnce(page([task("t-1", { status: "completed" })]));
@@ -449,11 +484,8 @@ it("opens a finished background task to its whole report in a dialog, not under 
   );
   expect(dialog.querySelector("strong")?.textContent).toBe("3 found");
   expect(dialog.querySelector("table")).not.toBeNull();
-  expect(container.querySelector('[data-testid="activity-recap"]')).toBeNull();
   expect(button("Open in chat")).toBeUndefined();
-  expect(
-    container.querySelector('[data-testid="activity-run"]')?.hasAttribute("aria-expanded"),
-  ).toBe(false);
+  expect(reportButton("Open in chat")).toBeUndefined();
 });
 
 it("closes a task's report with its close button", async () => {

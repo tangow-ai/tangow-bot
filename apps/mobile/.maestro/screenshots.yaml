@@ -379,6 +379,23 @@ tags:
     timeout: 10000
 - takeScreenshot: "21-routine"
 
+# A finished run opens its result in a sheet; Open in chat closes it and opens the chat.
+- tapOn: ".*, Done"
+- extendedWaitUntil:
+    visible: "Open in chat"
+    timeout: 10000
+- takeScreenshot: "21c-run-result"
+- swipe:
+    start: "50%,46%"
+    end: "50%,10%"
+- takeScreenshot: "21d-run-result-full"
+- tapOn: "Open in chat"
+- extendedWaitUntil:
+    visible: "Researcher"
+    timeout: 20000
+- assertNotVisible: "Open in chat"
+- takeScreenshot: "21e-run-result-open-chat"
+
 # A failed run's error sits above the composer, out of the conversation, until dismissed.
 - runFlow:
     file: subflows/open-link.yaml

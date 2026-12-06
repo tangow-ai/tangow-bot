@@ -3,11 +3,9 @@ import type { RecapRead } from "@tangow/core";
 import { useCallback, useEffect, useState } from "react";
 import { rpc } from "./api";
 
-/** What a run left in its thread, read once `open`, and again once its `status` moves. */
-export function useRunRecap(runId: string, status: string, open: boolean) {
-  const [read, setRead] = useState<RecapRead | null>(null);
-  // A new status makes what was read stale.
-  useEffect(() => setRead(null), [status]);
+/** What a finished run left in its thread, read when its result opens. */
+export function useRunRecap(runId: string) {
+  const [read, setRead] = useState<RecapRead>({ kind: "loading" });
   const load = useCallback(() => {
     setRead({ kind: "loading" });
     rpc<RunRecap>("runs/recap", { runId }).then(
@@ -15,8 +13,6 @@ export function useRunRecap(runId: string, status: string, open: boolean) {
       () => setRead({ kind: "failed" }),
     );
   }, [runId]);
-  useEffect(() => {
-    if (open && read === null) load();
-  }, [open, read, load]);
+  useEffect(load, [load]);
   return { read, retry: load };
 }
