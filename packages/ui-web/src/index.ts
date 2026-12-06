@@ -1,7 +1,6 @@
 export { ActionSheet, type ActionSheetProps } from "./action-sheet.js";
 export { BotAvatar } from "./bot-avatar.js";
 export { preloadClayBodies } from "./clay-body.js";
-export { ClippedPreview, type ClippedPreviewProps } from "./clipped-preview.js";
 export * from "./components/ui/alert-dialog.js";
 export * from "./components/ui/badge.js";
 export * from "./components/ui/button.js";

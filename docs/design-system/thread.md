@@ -66,20 +66,6 @@ while it is edited, so it never shows a text the server no longer has. A refusal
 reads as the server's sentence only for a conflict or a bad request, else as
 what failed ("Could not delete skill").
 
-## Clipped preview
-
-Content cut to a height (a routine report at eight lines, a task result at
-five) fades into its host over 56 pt, with a 28 pt round expand badge
-(`arrow.up.left.and.arrow.down.right`, `secondary` fill, `outline` ring) on the
-fade, bottom right. The badge only marks it: the whole preview is the target
-and opens the rest in a sheet. Content that fits is never cut.
-
-`packages/ui-web/src/clipped-preview.tsx` is the web primitive: `ClippedPreview`
-estimates from the raw text whether it is worth cutting, fades to a caller-given
-`fadeFrom` token and opens a `Dialog` on click. Its `onOpen` is optional — when
-an ancestor already opens the whole card (a `TaskCard`), it stays decoration
-only, since a native `<button>` cannot nest another one.
-
 ## MessageRow
 
 The scaffold around a bot message: who is speaking, never a fill of its own.
