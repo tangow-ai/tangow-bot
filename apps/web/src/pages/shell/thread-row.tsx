@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/web";
-import type { GroupPerson, MessageBlock, ThreadItem } from "@tangow/contracts";
+import type { BackgroundTask, GroupPerson, MessageBlock, ThreadItem } from "@tangow/contracts";
 import { isLinkPreviewCard } from "@tangow/contracts";
 import type { RoutineItem, SkillSourceBlock, ThreadRow, WaitingCard } from "@tangow/core";
 import {
@@ -69,6 +69,10 @@ export type RowContext = {
   onBotChanged: () => Promise<void>;
   onAddRoutine: (name: string, prompt: string) => void;
   onOpenSkill?: (skill: SkillSourceBlock) => void;
+  /** The running background tasks, by the message each hangs under. */
+  backgroundTasks?: ReadonlyMap<string, readonly BackgroundTask[]>;
+  /** Opens the bot's Activity from a task line; absent when the bot has no page for this person. */
+  onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
   messageOfEntry: (entryId: string) => MessageItem | undefined;
@@ -261,6 +265,8 @@ function MessageRowView({
       onAddRoutine={context.onAddRoutine}
       onOpenSkill={context.onOpenSkill}
       onOpenSession={context.onOpenSession}
+      backgroundTasks={context.backgroundTasks?.get(item.id)}
+      onOpenBackgroundTask={context.onOpenBackgroundTask}
       arrivesLive={arrivesLive}
       imageStack={imageStack}
     />
