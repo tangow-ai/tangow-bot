@@ -4,6 +4,7 @@ import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/web";
 import type { RunActivityRow, RunStatus } from "@tangow/contracts";
 import type { ActivityItem, RecapBody, RecapRead } from "@tangow/core";
 import {
+  ACTIVE_RUN_STATUSES,
   dayMarkers,
   foldActivity,
   recapView,
@@ -11,7 +12,17 @@ import {
   runTitle,
   threadTimeMarkerLabel,
 } from "@tangow/core";
-import { Button, ClippedPreview, Shimmer, Skeleton } from "@tangow/ui-web";
+import {
+  Button,
+  ClippedPreview,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Shimmer,
+  Skeleton,
+} from "@tangow/ui-web";
 import {
   CalendarPlus,
   ChevronRight,
@@ -20,7 +31,9 @@ import {
   CircleX,
   Clock,
   Sparkles,
+  Square,
   StopCircle,
+  X,
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import {
@@ -28,6 +41,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useReducer,
   useRef,
@@ -39,9 +53,15 @@ import type { BotCommands } from "../shell/bot-commands";
 import { CouldNotLoad, LoadingRows } from "./page-kit";
 import { useRoutineCopy } from "./routine-copy";
 
+const ACTIVE: ReadonlySet<RunStatus> = new Set(ACTIVE_RUN_STATUSES);
+
+/** How often the first page is read again while a run is still active. */
+const ACTIVITY_REFRESH_MS = 10_000;
+
 /**
  * A bot's activity, or one routine's runs, newest first, a page at a time. Reads again when a run
- * ends (`epoch`) and when the window comes back into focus. With `allRuns`, every run of the bot.
+ * ends (`epoch`), when the window comes back into focus and every `ACTIVITY_REFRESH_MS` while a
+ * shown run is active and the page is visible. With `allRuns`, every run of the bot.
  */
 function useBotActivity(
   botId: string,
@@ -54,14 +74,20 @@ function useBotActivity(
   readRef.current = read;
   // Each first-page read bumps the token, so an older answer, or an earlier page asked for before it, is dropped.
   const token = useRef(0);
+  const loading = useRef(false);
 
   const load = useCallback(async () => {
     const mine = ++token.current;
+    loading.current = true;
     try {
       const page = await rpc.bots.activity({ botId, routineId, allRuns: allRuns || undefined });
-      if (mine === token.current) dispatch({ type: "first", page });
+      if (mine === token.current) {
+        dispatch({ type: "first", page });
+      }
     } catch {
       if (mine === token.current) dispatch({ type: "first-failed" });
+    } finally {
+      if (mine === token.current) loading.current = false;
     }
   }, [botId, routineId, allRuns]);
 
@@ -99,7 +125,18 @@ function useBotActivity(
     return () => window.removeEventListener("focus", refresh);
   }, [load]);
 
-  return { read, showEarlier, retry };
+  const hasActive =
+    read.kind === "ready" &&
+    read.entries.some((entry) => entry.kind === "routine_run" && ACTIVE.has(entry.run.status));
+  useEffect(() => {
+    if (!hasActive) return;
+    const timer = setInterval(() => {
+      if (!document.hidden && !loading.current) void load();
+    }, ACTIVITY_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [hasActive, load]);
+
+  return { read, load, showEarlier, retry };
 }
 
 /** What a run left in its thread, read when its line opens and again once its status moves. */
@@ -164,6 +201,9 @@ const RUN_STATE: Record<
   cancelled: { word: "cancelled", Icon: StopCircle, tone: "text-muted-foreground", filled: false },
 };
 
+/** A background task a bot started itself: its report opens apart, with no chat to open. */
+const isTask = (row: RunActivityRow) => row.trigger === "helper";
+
 function itemKey(item: ActivityItem): string {
   switch (item.kind) {
     case "run":
@@ -191,7 +231,7 @@ type BotActivityProps = {
 /**
  * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
  * `routineId`, only that routine's runs. A run opens its recap in place, with a way into the chat;
- * a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
+ * a finished background task opens its report in a dialog; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
  * yet) its creation offers to write them. In debug mode it lists every run of the bot, and a run
  * opens its whole log.
  */
@@ -215,13 +255,20 @@ function ActivityList({
 }: BotActivityProps & { allRuns: boolean }) {
   const { openRun } = commands;
   const { t, i18n } = useLingui();
-  const { read, showEarlier, retry } = useBotActivity(
+  const { read, load, showEarlier, retry } = useBotActivity(
     botId,
     routineId,
     allRuns,
     commands.activityEpoch,
   );
   const openRuns = useOpenRuns();
+  const stop = useCallback(
+    async (runId: string) => {
+      await rpc.runs.stop({ runId });
+      await load();
+    },
+    [load],
+  );
   const locale = i18n.locale || "en";
 
   if (read.kind === "loading") {
@@ -249,22 +296,23 @@ function ActivityList({
         <div data-testid="bot-activity" className="flex flex-col">
           {days.map(({ day, at, items }) => (
             <section key={day ?? "now"} className="flex flex-col not-first:pt-3">
-              {day ? (
-                <h3 className="mx-3.5 pb-1.5 text-label text-muted-foreground">
-                  {threadTimeMarkerLabel(at, {
-                    locale,
-                    today: t`Today`,
-                    yesterday: t`Yesterday`,
-                    withTime: false,
-                  })}
-                </h3>
-              ) : null}
+              <h3 className="mx-3.5 pb-1.5 text-label text-muted-foreground">
+                {day
+                  ? threadTimeMarkerLabel(at, {
+                      locale,
+                      today: t`Today`,
+                      yesterday: t`Yesterday`,
+                      withTime: false,
+                    })
+                  : t`In progress`}
+              </h3>
               <div className={DAY_CARD}>
                 {items.map((item) => (
                   <ActivityLine
                     key={itemKey(item)}
                     item={item}
                     openRun={openRun}
+                    onStop={stop}
                     onOpenRoutine={onOpenRoutine}
                     onWriteInstructions={onWriteInstructions}
                   />
@@ -292,18 +340,24 @@ function ActivityList({
 function ActivityLine({
   item,
   openRun,
+  onStop,
   onOpenRoutine,
   onWriteInstructions,
 }: {
   item: ActivityItem;
   openRun: OpenRun;
+  onStop: (runId: string) => Promise<void>;
   onOpenRoutine?: (routineId: string) => void;
   onWriteInstructions?: () => void;
 }) {
   const { t } = useLingui();
   switch (item.kind) {
     case "run":
-      return <RunLine row={item.row} openRun={openRun} />;
+      return isTask(item.row) && ACTIVE.has(item.row.status) ? (
+        <HelperLine row={item.row} onStop={onStop} />
+      ) : (
+        <RunLine row={item.row} openRun={openRun} />
+      );
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} openRun={openRun} />;
     case "routine_created": {
@@ -377,12 +431,70 @@ function Disclosure({ open }: { open: boolean }) {
   );
 }
 
+/**
+ * A background task still running: nothing to open yet, so the row does nothing itself; a
+ * sibling stop button ends this task only. Once it ends it is an ordinary run line.
+ */
+function HelperLine({
+  row,
+  onStop,
+}: {
+  row: RunActivityRow;
+  onStop: (runId: string) => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const run = useRunWords();
+  const [stopping, setStopping] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const nameId = useId();
+  const state = RUN_STATE[row.status];
+  const name = runTitle(row, run.title);
+  const time = run.time(row.createdAt);
+  const since = t`Since ${time}`;
+  return (
+    <div data-testid="activity-helper" className={STATIC_LINE}>
+      <state.Icon className={`size-4.5 shrink-0 ${state.tone}`} aria-hidden />
+      <span className="flex min-w-0 flex-1 flex-col py-1.5">
+        <span id={nameId} className="truncate text-row-name font-medium text-foreground" dir="auto">
+          {name}
+        </span>
+        {failed ? (
+          <span role="alert" className="text-meta text-destructive">
+            {t`Failed to stop`}
+          </span>
+        ) : (
+          <span className="text-meta text-muted-foreground">{since}</span>
+        )}
+      </span>
+      <Button
+        type="button"
+        variant="roundIconSecondary"
+        size="roundIconSm"
+        aria-label={t`Stop`}
+        aria-describedby={nameId}
+        disabled={stopping}
+        onClick={() => {
+          setStopping(true);
+          setFailed(false);
+          onStop(row.runId)
+            .catch(() => setFailed(true))
+            .finally(() => setStopping(false));
+        }}
+      >
+        <Square aria-hidden fill="currentColor" className="size-2.5" />
+      </Button>
+    </div>
+  );
+}
+
 function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
   const run = useRunWords();
   const runs = useContext(OpenRuns);
   const viewRun = useContext(ViewRun);
-  const open = !viewRun && runs.open.has(row.runId);
-  const recap = useRunRecap(row.runId, row.status, open);
+  const task = isTask(row);
+  const open = !viewRun && !task && runs.open.has(row.runId);
+  const [reportOpen, setReportOpen] = useState(false);
+  const recap = useRunRecap(row.runId, row.status, open || reportOpen);
   const view = recapView(recap.read, {
     failed: row.status === "failed",
     sourceMessageId: row.sourceMessageId,
@@ -398,9 +510,14 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
     <div>
       <button
         type="button"
-        aria-expanded={viewRun ? undefined : open}
+        aria-expanded={viewRun || task ? undefined : open}
+        aria-haspopup={!viewRun && task ? "dialog" : undefined}
         aria-label={[title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ")}
-        onClick={() => (viewRun ? viewRun({ ...row, title: name }) : runs.toggle(row.runId))}
+        onClick={() => {
+          if (viewRun) viewRun({ ...row, title: name });
+          else if (task) setReportOpen(true);
+          else runs.toggle(row.runId);
+        }}
         data-testid="activity-run"
         className={LINE}
       >
@@ -446,7 +563,83 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
           }
         />
       ) : null}
+      {reportOpen ? (
+        <TaskReport
+          title={name}
+          time={time}
+          word={word}
+          reason={reason}
+          body={view.body}
+          onRetry={recap.retry}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** A finished task's whole report in its own dialog: the chat's markdown, scrolled. */
+function TaskReport({
+  title,
+  time,
+  word,
+  reason,
+  body,
+  onRetry,
+  onClose,
+}: {
+  title: string;
+  time: string;
+  word: string;
+  reason: string | null;
+  body: RecapBody;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent
+        data-testid="task-report"
+        showCloseButton={false}
+        className="flex max-h-[85vh] w-[min(640px,94vw)] flex-col sm:max-w-none"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <DialogTitle className="truncate" dir="auto">
+              {title}
+            </DialogTitle>
+            <DialogDescription className="text-meta text-muted-foreground">
+              {[time, word, reason].filter(Boolean).join(" · ")}
+            </DialogDescription>
+          </div>
+          <DialogClose
+            aria-label={t`Close`}
+            render={<Button variant="ghost" size="icon-sm" className="-mt-1 -me-1" />}
+          >
+            <X />
+          </DialogClose>
+        </div>
+        <div className="rk-scroll -mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-2">
+          {body.kind === "loading" ? (
+            <div aria-busy className="flex w-full flex-col gap-2 py-1">
+              <Skeleton className="h-3.5 w-4/5" />
+              <Skeleton className="h-3.5 w-3/5" />
+            </div>
+          ) : body.kind === "failed" ? (
+            <CouldNotLoad onRetry={onRetry} className="text-meta" />
+          ) : body.kind === "text" ? (
+            <div dir="auto">
+              <ChatMarkdown allowImages={false}>
+                {truncateMarkdownForRender(body.text)}
+              </ChatMarkdown>
+            </div>
+          ) : body.kind === "no_report" ? (
+            <p className="text-meta text-muted-foreground">{t`No report`}</p>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -1,4 +1,7 @@
+import type { JobPublisher } from "@tangow/adapter-kit";
+import { runJobKey } from "@tangow/adapter-kit";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
+import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
 import { appendRunFinishedInTransaction } from "./sessions.js";
 
@@ -62,4 +65,32 @@ export async function cancelRunsInTransaction(
     where: { id: { in: runs.map((run) => run.taskId) } },
     data: { status: "cancelled" },
   });
+}
+
+/**
+ * Cancels the active background helpers of one thread that match `where`, with their sync
+ * helpers, and returns the ids stopped. The thread locks first, as every stop does. A helper's
+ * guest stops at its next lease renewal; a queued one never starts.
+ */
+export async function cancelHelperRuns(
+  prisma: PrismaClient,
+  scope: { threadId: string; where: Prisma.RunWhereInput },
+  jobs: JobPublisher,
+): Promise<string[]> {
+  const stopped = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${scope.threadId} FOR UPDATE`;
+    const helpers = await tx.run.findMany({
+      where: {
+        AND: [
+          scope.where,
+          { threadId: scope.threadId, trigger: "helper", status: { in: [...ACTIVE_RUN_STATUSES] } },
+        ],
+      },
+      select: { id: true, taskId: true },
+    });
+    await cancelRunsInTransaction(tx, helpers, new Date());
+    return helpers.map((helper) => helper.id);
+  });
+  await Promise.all(stopped.map((id) => jobs.cancel(runJobKey(id)).catch(() => undefined)));
+  return stopped;
 }

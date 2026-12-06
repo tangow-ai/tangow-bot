@@ -120,6 +120,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["threads/send", { groupId: "missing-group", text: "Nope" }],
       ["threads/stop", { botId: "missing-bot" }],
       ["threads/clear", { botId: "missing-bot" }],
+      ["runs/stop", { runId: "missing-run" }],
       ["threads/followUp", { botId: "missing-bot", text: "Nope" }],
       [
         "threads/answer",

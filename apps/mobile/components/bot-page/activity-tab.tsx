@@ -1,9 +1,10 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
-import type { BotActivityOutput, RunActivityRow, RunRecap, RunStatus } from "@tangow/contracts";
-import type { ActivityItem, RecapBody, RecapRead } from "@tangow/core";
+import type { BotActivityOutput, RunActivityRow, RunStatus } from "@tangow/contracts";
+import type { ActivityItem, RecapBody } from "@tangow/core";
 import {
   dayMarkers,
   foldActivity,
+  isActive,
   recapView,
   reduceActivity,
   runTitle,
@@ -16,29 +17,40 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
 } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import type { StateWord } from "../../lib/bot-activity";
-import { failureReason, runOpening, stateWord } from "../../lib/bot-activity";
+import {
+  canStopTask,
+  failureReason,
+  isBackgroundTask,
+  runOpening,
+  stateWord,
+} from "../../lib/bot-activity";
 import { useDebugMode } from "../../lib/debug-mode";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
+import { useRunRecap } from "../../lib/use-run-recap";
 import { NativeSymbol } from "../native-symbol";
 import { ShimmerText } from "../shimmer-text";
 import { Group, LoadFailed, LoadingRows, QuietLine } from "./kit";
 
+/** How often the first page is read again while a run is still active. */
+const ACTIVITY_REFRESH_MS = 10_000;
+
 /**
  * A bot's activity, or one routine's runs, newest first, a page at a time. Reads again when a run
- * ends (`epoch`) and whenever the page comes back into view. With `allRuns`, every run of the bot.
+ * ends (`epoch`), whenever the page comes back into view and every `ACTIVITY_REFRESH_MS` while a
+ * shown run is active and the screen is focused in the foreground. With `allRuns`, every run of
+ * the bot.
  */
 function useBotActivity(
   botId: string,
@@ -51,9 +63,11 @@ function useBotActivity(
   readRef.current = read;
   // Each first-page read bumps the token, so an older answer, or an earlier page asked for before it, is dropped.
   const token = useRef(0);
+  const loading = useRef(false);
 
   const load = useCallback(async () => {
     const mine = ++token.current;
+    loading.current = true;
     try {
       const page = await rpc<BotActivityOutput>("bots/activity", {
         botId,
@@ -63,6 +77,8 @@ function useBotActivity(
       if (mine === token.current) dispatch({ type: "first", page });
     } catch {
       if (mine === token.current) dispatch({ type: "first-failed" });
+    } finally {
+      if (mine === token.current) loading.current = false;
     }
   }, [botId, routineId, allRuns]);
 
@@ -96,25 +112,35 @@ function useBotActivity(
     }, [load, epoch]),
   );
 
-  return { read, showEarlier, retry };
-}
+  const hasActive =
+    read.kind === "ready" &&
+    read.entries.some((entry) => entry.kind === "routine_run" && isActive(entry.run.status));
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasActive) return;
+      let timer: ReturnType<typeof setInterval> | undefined;
+      const tick = () => {
+        if (!loading.current) void load();
+      };
+      const start = () => {
+        timer ??= setInterval(tick, ACTIVITY_REFRESH_MS);
+      };
+      const stop = () => {
+        clearInterval(timer);
+        timer = undefined;
+      };
+      if (AppState.currentState === "active") start();
+      const sub = AppState.addEventListener("change", (state) =>
+        state === "active" ? start() : stop(),
+      );
+      return () => {
+        sub.remove();
+        stop();
+      };
+    }, [hasActive, load]),
+  );
 
-/** What a run left in its thread, read when its line opens and again once its status moves. */
-function useRunRecap(runId: string, status: RunStatus, open: boolean) {
-  const [read, setRead] = useState<RecapRead | null>(null);
-  // A new status makes what was read stale.
-  useEffect(() => setRead(null), [status]);
-  const load = useCallback(() => {
-    setRead({ kind: "loading" });
-    rpc<RunRecap>("runs/recap", { runId }).then(
-      (recap) => setRead({ kind: "ready", recap }),
-      () => setRead({ kind: "failed" }),
-    );
-  }, [runId]);
-  useEffect(() => {
-    if (open && read === null) load();
-  }, [open, read, load]);
-  return { read, retry: load };
+  return { read, showEarlier, retry, reload: load };
 }
 
 /**
@@ -125,6 +151,9 @@ const OpenRuns = createContext<{ open: ReadonlySet<string>; toggle: (runId: stri
   open: new Set(),
   toggle: () => {},
 });
+
+/** Reads the first page again, after a background task was stopped. */
+const ReloadActivity = createContext<() => Promise<void>>(async () => {});
 
 function useOpenRuns() {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -218,7 +247,7 @@ type ActivityTabProps = {
 /**
  * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
  * `routineId`, only that routine's runs. A run opens its recap in place, with a way into the chat;
- * a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
+ * a finished background task opens its report in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
  * yet) its creation offers to write them. In debug mode it lists every run of the bot.
  */
 export function ActivityTab(props: ActivityTabProps) {
@@ -238,7 +267,7 @@ function ActivityList({
 }: ActivityTabProps & { allRuns: boolean }) {
   const styles = useThemedStyles(createActivityStyles);
   const { t } = useI18n();
-  const { read, showEarlier, retry } = useBotActivity(botId, routineId, allRuns, epoch);
+  const { read, showEarlier, retry, reload } = useBotActivity(botId, routineId, allRuns, epoch);
   const openRuns = useOpenRuns();
 
   if (read.kind !== "ready" || read.entries.length === 0) {
@@ -260,48 +289,50 @@ function ActivityList({
   const days = dayMarkers(foldActivity(read.entries, { fold: !routineId }), timeZone);
   return (
     <OpenRuns.Provider value={openRuns}>
-      <View style={styles.list}>
-        {days.map(({ day, at, items }) => (
-          <Group
-            key={day ?? "now"}
-            label={
-              day
-                ? threadTimeMarkerLabel(at, {
-                    locale: dateLocaleForUi(),
-                    today: t("Today"),
-                    yesterday: t("Yesterday"),
-                    withTime: false,
-                  })
-                : undefined
-            }
-          >
-            {items.map((item) => (
-              <ActivityLine
-                key={itemKey(item)}
-                item={item}
-                oneRoutine={Boolean(routineId)}
-                onOpenRun={onOpenRun}
-                onOpenRoutine={onOpenRoutine}
-                onWriteInstructions={onWriteInstructions}
-              />
-            ))}
-          </Group>
-        ))}
-        {read.next ? (
-          read.earlier === "failed" ? (
-            <LoadFailed onRetry={() => void showEarlier()} />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              disabled={read.earlier === "loading"}
-              onPress={() => void showEarlier()}
-              style={styles.earlier}
+      <ReloadActivity.Provider value={reload}>
+        <View style={styles.list}>
+          {days.map(({ day, at, items }) => (
+            <Group
+              key={day ?? "now"}
+              label={
+                day
+                  ? threadTimeMarkerLabel(at, {
+                      locale: dateLocaleForUi(),
+                      today: t("Today"),
+                      yesterday: t("Yesterday"),
+                      withTime: false,
+                    })
+                  : t("In progress")
+              }
             >
-              <Text style={styles.quietText}>{t("Show earlier")}</Text>
-            </Pressable>
-          )
-        ) : null}
-      </View>
+              {items.map((item) => (
+                <ActivityLine
+                  key={itemKey(item)}
+                  item={item}
+                  oneRoutine={Boolean(routineId)}
+                  onOpenRun={onOpenRun}
+                  onOpenRoutine={onOpenRoutine}
+                  onWriteInstructions={onWriteInstructions}
+                />
+              ))}
+            </Group>
+          ))}
+          {read.next ? (
+            read.earlier === "failed" ? (
+              <LoadFailed onRetry={() => void showEarlier()} />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                disabled={read.earlier === "loading"}
+                onPress={() => void showEarlier()}
+                style={styles.earlier}
+              >
+                <Text style={styles.quietText}>{t("Show earlier")}</Text>
+              </Pressable>
+            )
+          ) : null}
+        </View>
+      </ReloadActivity.Provider>
     </OpenRuns.Provider>
   );
 }
@@ -322,6 +353,7 @@ function ActivityLine({
   const { t } = useI18n();
   switch (item.kind) {
     case "run":
+      if (canStopTask(item.row)) return <TaskLine row={item.row} />;
       return <RunLine row={item.row} oneRoutine={oneRoutine} onOpenRun={onOpenRun} />;
     case "folded":
       return <FoldedLine name={item.name} runs={item.runs} onOpenRun={onOpenRun} />;
@@ -356,6 +388,72 @@ function ActivityLine({
   }
 }
 
+/**
+ * A background task still running: its name, when it began, and a round stop button beside the
+ * line (not inside it). Nothing opens yet; once it ends it is an ordinary run line.
+ */
+function TaskLine({ row }: { row: RunActivityRow }) {
+  const styles = useThemedStyles(createActivityStyles);
+  const tokens = useMobileTokens();
+  const { t } = useI18n();
+  const reload = useContext(ReloadActivity);
+  const [stopping, setStopping] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const state = RUN_STATE[row.status];
+  const title = runTitle(row, { routine: t("Routine"), message: t("Message") });
+  const since = t("Since {time}", { time: formatTime(row.createdAt) });
+  const detail = failed ? t("Failed to stop work") : since;
+  const stop = async () => {
+    setStopping(true);
+    setFailed(false);
+    try {
+      await rpc<{ ok: true; stopped: boolean }>("runs/stop", { runId: row.runId });
+      await reload();
+    } catch {
+      setFailed(true);
+    } finally {
+      setStopping(false);
+    }
+  };
+  return (
+    <View style={styles.line}>
+      <View accessible accessibilityLabel={[title, detail].join(", ")} style={styles.taskMain}>
+        <NativeSymbol
+          ios={state.symbol.ios}
+          android={state.symbol.android}
+          size={19}
+          color={tokens.mutedForeground}
+        />
+        <View style={styles.text}>
+          <Text style={styles.name} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={failed ? [styles.detail, styles.failed] : styles.detail} numberOfLines={1}>
+            {detail}
+          </Text>
+        </View>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Stop")}
+        accessibilityState={{ disabled: stopping }}
+        disabled={stopping}
+        onPress={() => void stop()}
+        style={({ pressed }) => [styles.stop, pressed && styles.pressed, stopping && styles.dimmed]}
+      >
+        <View style={styles.stopDisc}>
+          <NativeSymbol
+            ios="stop.fill"
+            android="stop"
+            size={12}
+            color={tokens.secondaryForeground}
+          />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
 /** On a routine's own page every line is that routine: lines lead with their time instead. */
 function RunLine({
   row,
@@ -370,7 +468,9 @@ function RunLine({
   const tokens = useMobileTokens();
   const { t } = useI18n();
   const runs = useContext(OpenRuns);
-  const open = runs.open.has(row.runId);
+  const router = useRouter();
+  const task = isBackgroundTask(row);
+  const open = !task && runs.open.has(row.runId);
   const recap = useRunRecap(row.runId, row.status, open);
   const view = recapView(recap.read, {
     failed: row.status === "failed",
@@ -391,11 +491,23 @@ function RunLine({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={task ? undefined : { expanded: open }}
         accessibilityLabel={[title, reason, word, oneRoutine ? null : time]
           .filter(Boolean)
           .join(", ")}
-        onPress={() => runs.toggle(row.runId)}
+        onPress={() =>
+          task
+            ? router.push({
+                pathname: "/task-report",
+                params: {
+                  runId: row.runId,
+                  title,
+                  meta: [time, word, reason].filter(Boolean).join(" · "),
+                  failed: row.status === "failed" ? "1" : "",
+                },
+              })
+            : runs.toggle(row.runId)
+        }
         style={({ pressed }) => [styles.line, pressed && styles.pressed]}
       >
         <NativeSymbol
@@ -679,6 +791,25 @@ function createActivityStyles() {
       paddingVertical: 12,
     },
     pressed: { backgroundColor: tokens.accent },
+    dimmed: { opacity: 0.4 },
+    taskMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
+    stop: {
+      width: 44,
+      height: 44,
+      marginVertical: -8,
+      marginEnd: -6,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    stopDisc: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: tokens.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     text: { flex: 1, minWidth: 0, gap: 2 },
     name: { color: tokens.foreground, ...nativeTextStyle("composer") },
     detail: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },

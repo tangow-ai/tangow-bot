@@ -1235,6 +1235,15 @@ export async function reactToThreadMessage(
   });
 }
 
+/**
+ * What Stop leaves running: background tasks and the sync helpers they started. Helpers get no
+ * delegation tools, so a task's helpers sit one level below it.
+ */
+export const OUTLIVES_STOP: Prisma.RunWhereInput = {
+  trigger: { not: "helper" },
+  NOT: { parentRun: { is: { trigger: "helper" } } },
+};
+
 export async function stopThreadRuns(
   deps: {
     prisma: PrismaClient;
@@ -1247,7 +1256,11 @@ export async function stopThreadRuns(
   const { runIds, computers, leases, heldRuns } = await deps.prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
     const active = await tx.run.findMany({
-      where: { threadId: target.threadId, status: { in: [...ACTIVE_RUN_STATUSES] } },
+      where: {
+        threadId: target.threadId,
+        status: { in: [...ACTIVE_RUN_STATUSES] },
+        ...OUTLIVES_STOP,
+      },
       select: { id: true, botId: true, checkpoint: true },
     });
     const ids = active.map((run) => run.id);
