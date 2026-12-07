@@ -40,7 +40,6 @@ import {
   routineJobKey,
   routineWakeupJob,
   runContinueJob,
-  runJobKey,
   TANGOW_TOOL_PREFIX,
 } from "@tangow/adapter-kit";
 import type {
@@ -161,6 +160,7 @@ import {
   resolveActionApprovalDetail,
   routineCardSizeError,
   routineConfirmationBlock,
+  routineStateBlock,
   runStartedByUser,
   STORED_MODEL_UNAVAILABLE_MESSAGE,
   sandboxCommandTimeoutMs,
@@ -184,15 +184,23 @@ import {
   stableJsonValue,
   toolEffectIdempotencyKey,
 } from "@tangow/core/node/approval-effect-key";
-import type { CreateBotMessageInput, McpServer, PrismaClient, ThreadEvents } from "@tangow/db";
+import type {
+  BackgroundTasksChange,
+  CreateBotMessageInput,
+  McpServer,
+  PrismaClient,
+  ThreadEvents,
+} from "@tangow/db";
 import {
   activeBotNames,
+  appendBackgroundTasksInTransaction,
   appendCardStateInTransaction,
   appendRunFinishedInTransaction,
   BROWSER_APPROVAL_CHECKPOINT_PREFIX,
   blocksOf,
   botConnectors,
   browserApprovalCheckpointOf,
+  cancelHelperRuns,
   cancelRunsInTransaction,
   createBotMessageInTransaction,
   createSpaceForMember,
@@ -206,6 +214,7 @@ import {
   isTooManyDatabaseConnections,
   loadBotMessageContext,
   messageHelper,
+  notifyBackgroundTasks,
   openRoutineSessionInTransaction,
   Prisma,
   parseComputerMode,
@@ -428,6 +437,7 @@ import {
   filterBuiltinToolsForThread,
   listSchedulesFromTool,
   prepareRoutineCard,
+  saveRoutineState,
   scheduleCreateArgs,
   updateScheduleFromTool,
 } from "./schedule-tools.js";
@@ -1684,6 +1694,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         });
         return leased;
       };
+      let expiredHold: BackgroundTasksChange[] = [];
       const leased = approvalHold
         ? await deps.prisma.$transaction(async (tx) => {
             await tx.$queryRaw`SELECT id FROM threads WHERE id = ${claimedRun.threadId} FOR UPDATE`;
@@ -1695,7 +1706,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               approvalHold.deadline <= Date.now() &&
               (!current.leaseExpiresAt || current.leaseExpiresAt.getTime() <= Date.now())
             ) {
-              await cancelRunsInTransaction(tx, [current], new Date());
+              expiredHold = await cancelRunsInTransaction(tx, [current], new Date());
               return { count: 0 };
             }
             return claim(tx);
@@ -1703,6 +1714,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         : claimedRun.startedAt
           ? await deps.prisma.$transaction(claim)
           : await claim(deps.prisma);
+      await notifyBackgroundTasks(deps.events, expiredHold);
       if (leased.count !== 1) return;
 
       const resumedComputer = approvalHold
@@ -2098,8 +2110,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
           routineRun && run.routineId
             ? await deps.prisma.routine.findUnique({
                 where: { id: run.routineId },
-                select: { name: true, notify: true, untrustedPrompt: true, internal: true },
+                select: {
+                  name: true,
+                  notify: true,
+                  untrustedPrompt: true,
+                  internal: true,
+                  crons: true,
+                },
               })
+            : null;
+        // A recurring routine the person sees keeps notes between its runs; a one-shot has no next run.
+        const routineStateId =
+          routine && routine.internal == null && !isOneShotRoutineCrons(routine.crons)
+            ? run.routineId
             : null;
         // One of the primary bot's wakes: reads freely, may leave one draft, and writes nothing else.
         const wakeRun = run.trigger === "routine" && isWakeKind(routine?.internal);
@@ -2540,6 +2563,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             teamRemember,
             primaryBot,
             wake: wakeRun,
+            routineState: routineStateId !== null,
           }),
           // Cross-owner agent connections only exist for chat-linked bots, never the primary bot.
           ...(hasMessagingIdentity && !primaryBot ? agentConnectionTools : []),
@@ -2986,7 +3010,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const startHelper = async (call: SubagentCall) => {
           if (wakeRun) throw new Error(WAKE_DELEGATION_REFUSAL);
           await afterToolAnnounced(call.callId);
-          const helperId = await deps.prisma.$transaction(async (tx) => {
+          const { helperId, listSeq } = await deps.prisma.$transaction(async (tx) => {
+            // The thread first, as every change to its list takes it: two launches at once would
+            // each read a list without the other.
+            await tx.$queryRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
             const opened = await openHelperRun(tx, call, true);
             await deps.sessionLog.append(tx, {
               ...runLog,
@@ -2999,8 +3026,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 sessionId: opened.sessionId,
               },
             });
-            return opened.runId;
+            return {
+              helperId: opened.runId,
+              listSeq: await appendBackgroundTasksInTransaction(tx, thread.id),
+            };
           });
+          if (listSeq !== null) await deps.events.notify(thread.id, listSeq);
           await deps.jobs.enqueue(runContinueJob(helperId));
           return { helperId };
         };
@@ -4947,6 +4978,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await showRoutine(created, "created");
             return settled;
           }
+          if (name === "routine_state_save") {
+            if (!routineStateId)
+              return finish({ error: "Only a recurring routine's run keeps state." });
+            const state = String(args.state ?? "");
+            if (containsSecret(state, runSecrets)) {
+              return finish({ error: "The state contains a secret: save it without the secret." });
+            }
+            return finish(await saveRoutineState(deps, routineStateId, state));
+          }
           if (name === "wake_me_at") {
             if (!primaryBot) return finish({ error: "Only the primary bot can schedule checks." });
             // The reason becomes a wake's prompt, and a wake reads the person's apps everywhere:
@@ -6005,9 +6045,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
           run.trigger === "helper"
             ? undefined
             : formatActiveHelpers(await helperStatus(deps.prisma, run));
+        // Read each turn, so a turn after a pause sees what this run already saved. After the skill
+        // pass: the state is the model's own notes and may quote a mail, so it never loads a skill.
+        const routineState = routineStateId
+          ? await deps.prisma.routine.findUnique({
+              where: { id: routineStateId },
+              select: { state: true },
+            })
+          : null;
         const turnTail = [
           replyContext,
           basePrompt,
+          routineState
+            ? routineStateBlock(routineState.state, computerToolName("routine_state_save"))
+            : undefined,
           takeoverResume?.promptNote,
           approvalContinuation,
           settledEffects.length > 0 ? SETTLED_APPROVAL_NOTE : undefined,
@@ -7515,6 +7566,8 @@ export function selectBuiltinToolsForRun(options: {
   primaryBot?: boolean;
   /** The run is one of the primary bot's wakes, which neither pauses nor delegates. */
   wake?: boolean;
+  /** The run is a recurring routine's, which keeps notes for its next run. */
+  routineState?: boolean;
 }) {
   const selected = selectMemoryTools(
     filterBuiltinToolsForRun(
@@ -7536,6 +7589,7 @@ export function selectBuiltinToolsForRun(options: {
       (tool.name !== "message_user" || options.messageUserExposed !== false) &&
       (tool.name !== "report_issue" || Boolean(options.feedbackAvailable)) &&
       (tool.name !== "wake_me_at" || options.primaryBot === true) &&
+      (tool.name !== "routine_state_save" || options.routineState === true) &&
       !(options.wake && WAKE_HIDDEN_TOOLS.has(tool.name)) &&
       // Only a background helper has a parent free to answer: a sync one's waits on its result.
       (tool.name !== "ask_parent" || options.trigger === "helper") &&
@@ -8575,28 +8629,23 @@ function formatActiveHelpers(status: Awaited<ReturnType<typeof helperStatus>>): 
 }
 
 async function stopHelpers(
-  deps: Pick<ExecutorDeps, "prisma" | "jobs">,
+  deps: Pick<ExecutorDeps, "prisma" | "jobs" | "events">,
   scope: HelperScope,
   helperId: string,
 ) {
-  const stopped = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${scope.threadId} FOR UPDATE`;
-    const helpers = await tx.run.findMany({
+  const stopped = await cancelHelperRuns(
+    deps.prisma,
+    {
+      threadId: scope.threadId,
       where: {
-        threadId: scope.threadId,
         botId: scope.botId,
         userId: scope.userId,
-        trigger: "helper",
-        status: { in: [...ACTIVE_RUN_STATUSES] },
         ...(helperId === "all" ? {} : { id: helperId }),
       },
-      select: { id: true, taskId: true },
-    });
-    await cancelRunsInTransaction(tx, helpers, new Date());
-    return helpers.map((helper) => helper.id);
-  });
-  // A helper's guest stops at its next lease renewal; a queued one never starts.
-  await Promise.all(stopped.map((id) => deps.jobs.cancel(runJobKey(id)).catch(() => undefined)));
+    },
+    deps.jobs,
+    deps.events,
+  );
   if (stopped.length > 0) return { stopped };
   return {
     error:
@@ -9416,7 +9465,8 @@ export async function loadCurrentTurnImages(
     signal: AbortSignal;
   },
 ) {
-  if (!deps.artifacts || !blocks?.length) return undefined;
+  const { artifacts } = deps;
+  if (!artifacts || !blocks?.length) return undefined;
   const imageBlocks = blocks.filter(
     (block): block is Extract<MessageBlock, { kind: "image" }> => block.kind === "image",
   );
@@ -9432,18 +9482,26 @@ export async function loadCurrentTurnImages(
   const byId = new Map(rows.map((row) => [row.id, row]));
   const images: NonNullable<AgentRunRequest["currentTurnImages"]> = [];
 
-  for (const block of imageBlocks) {
+  const loadImage = async (block: (typeof imageBlocks)[number]) => {
     const row = byId.get(block.artifactId);
-    if (!row || !isAttachmentImageMimeType(block.mimeType)) continue;
+    if (!row || !isAttachmentImageMimeType(block.mimeType)) return;
     try {
-      const bytes = await deps.artifacts.get(row.storageKey, context);
+      const bytes = await artifacts.get(row.storageKey, context);
       const image = await encodeModelImage({
         mimeType: block.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
         data: bytes,
       });
-      images.push({ name: block.name, ...image });
+      return { name: block.name, ...image };
     } catch (error) {
       if (context.signal.aborted) throw error;
+    }
+  };
+
+  const batchSize = 2;
+  for (let offset = 0; offset < imageBlocks.length; offset += batchSize) {
+    const batch = imageBlocks.slice(offset, offset + batchSize);
+    for (const image of await Promise.all(batch.map(loadImage))) {
+      if (image) images.push(image);
     }
   }
 

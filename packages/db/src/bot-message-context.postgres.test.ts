@@ -2,7 +2,8 @@ import type { SessionEntry } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadPeerMessagePage } from "./bot-message-context.js";
-import { createDb, type PrismaClient } from "./client.js";
+import type { PrismaClient } from "./client.js";
+import { createDb } from "./client.js";
 import { clearThread } from "./events.js";
 import { appendSessionEntryInTransaction } from "./sessions.js";
 

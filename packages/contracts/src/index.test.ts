@@ -320,6 +320,31 @@ describe("contracts", () => {
         failureKind: null,
       }).success,
     ).toBe(true);
+    const task = {
+      runId: run.id,
+      botId: run.botId,
+      botName: "Researcher",
+      groupId: null,
+      groupName: null,
+      threadId: run.threadId,
+      status: run.status,
+      trigger: "helper",
+      notificationsEnabled: true,
+      promptSnippet: "Find flights",
+      createdAt: "2026-08-26T00:00:00.000Z",
+      updatedAt: "2026-08-26T00:00:01.000Z",
+      routineId: null,
+      routineName: null,
+      sourceMessageId: null,
+      startedAt: null,
+      completedAt: null,
+      failureKind: null,
+    };
+    expect(RunActivityRowSchema.safeParse(task).success).toBe(true);
+    expect(RunActivityRowSchema.safeParse({ ...task, helperName: "Vols Lisbonne" }).success).toBe(
+      true,
+    );
+    expect(RunActivityRowSchema.safeParse({ ...task, helperName: null }).success).toBe(true);
     expect(RunSchema.safeParse({ ...run, trigger: "webhook" }).success).toBe(true);
   });
 

@@ -1,17 +1,16 @@
-import type { AvatarCharacterId } from "@tangow/contracts";
-import {
-  type Actor,
-  AVATAR_CHARACTER_IDS,
-  BOT_COLORS,
-  type Bot,
-  type BotSection,
-  botDisplayColor,
-  type MessageBlock,
-  type SpaceBot,
+import type {
+  Actor,
+  AvatarCharacterId,
+  Bot,
+  BotSection,
+  MessageBlock,
+  SpaceBot,
 } from "@tangow/contracts";
+import { AVATAR_CHARACTER_IDS, BOT_COLORS, botDisplayColor } from "@tangow/contracts";
 import { ensureMemberThreads, sharedWithFilter } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
-import { type ComputerMode, ensureComputerRecord, parseComputerMode } from "./computers.js";
+import type { ComputerMode } from "./computers.js";
+import { ensureComputerRecord, parseComputerMode } from "./computers.js";
 import { groupMembershipFilter } from "./groups.js";
 import { createThreadMessageInTransaction } from "./messages.js";
 import {

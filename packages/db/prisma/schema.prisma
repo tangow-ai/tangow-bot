@@ -863,6 +863,8 @@ model Routine {
   // The primary bot's wake ("morning", "midday", "evening", "followup"): Tangow writes its prompt,
   // and the person never sees or edits the routine. Null for every routine a person can see.
   internal            String?
+  // What the routine's runs keep between them (routine_state_save), at most ROUTINE_STATE_MAX_LENGTH.
+  state               String?
   lastRunAt           DateTime?
   nextRunAt           DateTime?
   createdAt           DateTime  @default(now())

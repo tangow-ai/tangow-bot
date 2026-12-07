@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
+import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
@@ -14,13 +15,13 @@ import {
 } from "@tangow/adapters";
 import type { EntryId, MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
 import { messageBlockForArtifact } from "@tangow/core";
+import type { PrismaClient } from "@tangow/db";
 import {
   appendRunFinishedInTransaction,
   appendSessionEntryInTransaction,
   createBotMessageInTransaction,
   createThreadMessage,
   openRoutineSessionInTransaction,
-  type PrismaClient,
 } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import { runProcess } from "./process.js";
@@ -103,6 +104,8 @@ async function main() {
           `TANGOW_SCREENSHOT_BOT_ID=${fixture.botId}`,
           "-e",
           `TANGOW_SCREENSHOT_FAILED_BOT_ID=${fixture.failedBotId}`,
+          "-e",
+          `TANGOW_SCREENSHOT_FOCUS_BOT_ID=${fixture.focusBotId}`,
           "-e",
           `TANGOW_SCREENSHOT_GROUP_ID=${fixture.groupId}`,
           "-e",
@@ -257,6 +260,15 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     auth: { type: "bearer" },
     value: "fake-fixture-api-key",
   });
+  // A bot just created: its thread opens on the focus question, as after New bot.
+  const planner = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    name: "Planner",
+    title: "Weekly planning",
+    description: "Keeps the week on track.",
+    instructions: "Plan the week from the connected apps.",
+    notifyOnFinish: true,
+  });
+  await rpc(app, cookie, "onboarding/promptFocus", { botId: planner.id });
 
   const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
     name: "Launch team",
@@ -313,6 +325,7 @@ async function seedFixture(app: App, prisma: PrismaClient) {
   return {
     botId: researcher.id,
     failedBotId: support.id,
+    focusBotId: planner.id,
     groupId: group.id,
     memberGroupId: memberGroup.id,
     routineId: routine.id,

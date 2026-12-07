@@ -1,6 +1,8 @@
 import { activeBotId, captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
-import { expect, type Page, test } from "./test";
-import { at, type EntryDraft, runFinished, runStarted, showThread } from "./thread-log";
+import type { Page } from "./test";
+import { expect, test } from "./test";
+import type { EntryDraft } from "./thread-log";
+import { at, runFinished, runStarted, showThread } from "./thread-log";
 
 /**
  * A user message followed by three consecutive prose messages from the same

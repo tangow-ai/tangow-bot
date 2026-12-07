@@ -92,11 +92,11 @@ test("renders a routine run's words as a message in a sub-bot's own thread", asy
   await botPage.getByRole("tab", { name: "Activity" }).click();
   const activity = botPage.getByTestId("bot-activity");
   await activity.getByRole("button", { name: /^Status check, Done/ }).click();
-  const recap = activity.getByTestId("activity-recap");
-  await expect(recap.locator("strong")).toBeVisible();
-  await expect(recap).not.toContainText("No report");
-  await captureScreenshot(page, testInfo, "routine-activity-recap");
-  await recap.getByRole("button", { name: "Open in chat" }).click();
+  const result = page.getByTestId("run-report");
+  await expect(result.locator("strong")).toBeVisible();
+  await expect(result).not.toContainText("No report");
+  await captureScreenshot(page, testInfo, "routine-activity-result");
+  await result.getByRole("button", { name: "Open in chat" }).click();
   await expect(page).toHaveURL(/[?&]m=/);
 });
 

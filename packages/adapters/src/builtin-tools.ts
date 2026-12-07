@@ -9,6 +9,7 @@ import {
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
+import { UNNAMED_HELPER } from "@tangow/db";
 import { z } from "zod";
 
 export const DELEGATION_TOOL_NAMES = new Set([
@@ -37,9 +38,9 @@ export function helperCallOf(args: Record<string, unknown>) {
     category: category.success ? category.data : ("everyday" as const),
     fallback: category.success ? undefined : ("legacy_call" as const),
     name:
-      String(args.name ?? "helper")
+      String(args.name ?? UNNAMED_HELPER)
         .trim()
-        .slice(0, 80) || "helper",
+        .slice(0, 80) || UNNAMED_HELPER,
     task: String(args.task ?? "").trim() || "Complete the delegated task.",
     instructions: args.instructions ? String(args.instructions).trim() : "",
     helper: String(args.helper ?? "").trim(),
@@ -678,7 +679,7 @@ that merely narrate internal operations.`,
   {
     name: "schedule_create",
     description:
-      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute). One-shot: runAt, delayMinutes, or delaySeconds. Pass routineId to change one of your routines instead.',
+      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Each run starts fresh: it sees only the saved prompt, not this conversation or earlier runs. Repeats: cron or every/unit (min 1 minute). One-shot: runAt, delayMinutes, or delaySeconds. Pass routineId to change one of your routines instead.',
     inputSchema: {
       type: "object",
       properties: {
@@ -751,6 +752,18 @@ that merely narrate internal operations.`,
         routineId: { type: "string" },
         name: { type: "string" },
       },
+    },
+  },
+  {
+    name: "routine_state_save",
+    description:
+      "Replace this routine's state: notes its next run reads, such as what you reported or last saw.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        state: { type: "string", description: "The whole new state, at most 2000 characters." },
+      },
+      required: ["state"],
     },
   },
   {
@@ -868,7 +881,8 @@ that merely narrate internal operations.`,
       properties: {
         name: {
           type: "string",
-          description: "Short label shown in the thread, e.g. scout or reviewer.",
+          description:
+            "A short name for the task, a few words in the user's language, shown to the user in the bot's Activity, e.g. \"Lisbon flights\".",
         },
         task: { type: "string", description: "The work the helper should complete." },
         instructions: {

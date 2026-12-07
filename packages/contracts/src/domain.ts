@@ -1036,6 +1036,17 @@ export const ThreadMessagePageSchema = z.object({
 });
 export type ThreadMessagePage = z.infer<typeof ThreadMessagePageSchema>;
 
+/** A background task the bot started in a one-to-one thread and that is still running. */
+export const BackgroundTaskSchema = z.object({
+  runId: Id,
+  /** The bot's name for the task, else the start of its brief; null when both are empty. */
+  label: z.string().nullable(),
+  createdAt: z.string(),
+  /** The bot's run that started the task, whose last message the task hangs under. */
+  parentRunId: Id,
+});
+export type BackgroundTask = z.infer<typeof BackgroundTaskSchema>;
+
 export const ThreadSnapshotSchema = z.object({
   threadId: Id,
   cursor: z.number().int().min(-1),
@@ -1052,6 +1063,8 @@ export const ThreadSnapshotSchema = z.object({
   run: RunSchema.nullable(),
   activeRuns: z.array(RunSchema).optional(),
   computer: ComputerStatusSchema.optional(),
+  /** A one-to-one thread's running background tasks, oldest first; absent from groups and older servers. */
+  backgroundTasks: z.array(BackgroundTaskSchema).optional(),
 });
 export type ThreadSnapshot = z.infer<typeof ThreadSnapshotSchema>;
 

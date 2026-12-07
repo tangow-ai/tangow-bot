@@ -3,12 +3,18 @@ import type { Prisma } from "./client.js";
 import { createBotMessageInTransaction } from "./messages.js";
 
 function transaction() {
-  const thread = { sessionId: "session-1", botId: "bot-1" };
+  const thread = {
+    id: "thread-1",
+    sessionId: "session-1",
+    botId: "bot-1",
+    memberBotId: null,
+    groupId: null,
+    userId: "user-1",
+  };
   return {
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([thread]),
     thread: {
       update: vi.fn().mockResolvedValue(thread),
-      findUniqueOrThrow: vi.fn().mockResolvedValue(thread),
     },
   };
 }

@@ -10,7 +10,7 @@ tags:
 
 # A cold API 34 emulator can show a launcher ANR over the healthy app.
 - extendedWaitUntil:
-    visible: "Sign up for Tangow|Pixel Launcher isn't responding"
+    visible: "Mold a bot.*|Pixel Launcher isn't responding"
     timeout: 30000
 - runFlow:
     when:
@@ -18,15 +18,18 @@ tags:
     commands:
       - tapOn: "Close app"
 - extendedWaitUntil:
-    visible: "Sign up for Tangow"
+    visible: "Mold a bot.*"
     timeout: 30000
+- takeScreenshot: "00-welcome"
+- tapOn: "Sign up"
+- assertVisible: "Grab some clay."
 - takeScreenshot: "02-sign-up"
 - tapOn: "Sign in"
-- assertVisible: "Sign in to Tangow"
+- assertVisible: "Got the key\\?"
 - takeScreenshot: "01-sign-in"
 
-- tapOn: "Use a custom server"
-- assertVisible: "Server"
+- tapOn: "Server"
+- assertVisible: "Cloudflare Access protected"
 - takeScreenshot: "03-server"
 - tapOn: "Cancel"
 
@@ -335,6 +338,21 @@ tags:
 - runFlow:
     file: subflows/open-link.yaml
     env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FOCUS_BOT_ID}&name=Planner"
+- extendedWaitUntil:
+    visible: "What do you want me on first?"
+    timeout: 10000
+- takeScreenshot: "18b-focus-choice"
+- tapOn: "Day-to-day work"
+- extendedWaitUntil:
+    visible: "Hit those three.*"
+    timeout: 15000
+- assertVisible: "Slack"
+- takeScreenshot: "18c-focus-apps"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
       LINK: "tangow:///group-thread?groupId=${TANGOW_SCREENSHOT_GROUP_ID}&name=Launch%20team"
 - extendedWaitUntil:
     visible: "Launch checklist"
@@ -385,6 +403,23 @@ tags:
     visible: "Weekly fixture review"
     timeout: 10000
 - takeScreenshot: "21-routine"
+
+# A finished run opens its result in a sheet; Open in chat closes it and opens the chat.
+- tapOn: ".*, Done"
+- extendedWaitUntil:
+    visible: "Open in chat"
+    timeout: 10000
+- takeScreenshot: "21c-run-result"
+- swipe:
+    start: "50%,46%"
+    end: "50%,10%"
+- takeScreenshot: "21d-run-result-full"
+- tapOn: "Open in chat"
+- extendedWaitUntil:
+    visible: "Researcher"
+    timeout: 20000
+- assertNotVisible: "Open in chat"
+- takeScreenshot: "21e-run-result-open-chat"
 
 # A failed run's error sits above the composer, out of the conversation, until dismissed.
 - runFlow:

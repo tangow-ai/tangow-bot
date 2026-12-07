@@ -1,4 +1,5 @@
-import { type ComponentPropsWithoutRef, useState } from "react";
+import type { ComponentPropsWithoutRef } from "react";
+import { useState } from "react";
 import { cn } from "./lib/utils.js";
 
 export interface UserAvatarProps extends ComponentPropsWithoutRef<"span"> {

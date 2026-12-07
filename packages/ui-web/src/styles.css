@@ -6,6 +6,7 @@
 @import "./shadcn.css";
 @import "@tangow/ui-tokens/css";
 @import "./materials.css";
+@import "./onboarding.css";
 
 @source "./**/*.{ts,tsx}";
 
@@ -31,6 +32,7 @@
   --color-link-mention-tile: var(--link-mention-tile);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-avatar-disc: var(--avatar-disc);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -110,6 +112,7 @@
   --spacing-composer-attachment-tile: var(--size-composer-attachment-tile);
   --spacing-composer-remove: var(--size-composer-remove);
   --spacing-share-bar: var(--size-share-bar);
+  --spacing-primary-button: var(--size-primary-button);
 
   --ease-quiet: var(--motion-ease);
   /* `backwards`, not `both`: a held end transform would leave every arrived row
@@ -119,6 +122,8 @@
   --animate-pivot: rk-pivot var(--duration-pivot) var(--motion-ease) both;
   /* A bot's avatar taking a new character: a short squash, then it settles. */
   --animate-swap: rk-swap var(--duration-pivot) var(--motion-ease);
+  /* The background-task ring appearing in the header. */
+  --animate-ring-in: rk-ring-in var(--duration-arrive) var(--motion-ease) backwards;
 
   --text-body: var(--type-body-size);
   --text-body--line-height: var(--type-body-leading);
@@ -180,6 +185,22 @@
   --text-composer--line-height: var(--type-composer-leading);
   --text-composer--letter-spacing: var(--type-composer-tracking);
   --text-composer--font-weight: var(--type-composer-weight);
+  --text-large-title: var(--type-large-title-size);
+  --text-large-title--line-height: var(--type-large-title-leading);
+  --text-large-title--letter-spacing: var(--type-large-title-tracking);
+  --text-large-title--font-weight: var(--type-large-title-weight);
+  --text-large-title-compact: var(--type-large-title-compact-size);
+  --text-large-title-compact--line-height: var(--type-large-title-compact-leading);
+  --text-large-title-compact--letter-spacing: var(--type-large-title-compact-tracking);
+  --text-large-title-compact--font-weight: var(--type-large-title-compact-weight);
+  --text-poster: var(--type-poster-size);
+  --text-poster--line-height: var(--type-poster-leading);
+  --text-poster--letter-spacing: var(--type-poster-tracking);
+  --text-poster--font-weight: var(--type-poster-weight);
+  --text-link: var(--type-link-size);
+  --text-link--line-height: var(--type-link-leading);
+  --text-link--letter-spacing: var(--type-link-tracking);
+  --text-link--font-weight: var(--type-link-weight);
 }
 
 /* Not `inline`: the families have to reach `:root` as real variables, because
@@ -272,6 +293,14 @@
   }
   100% {
     transform: scale(1);
+  }
+}
+
+/* The background-task ring appearing: a fade with a short settle from 0.9. */
+@keyframes rk-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
   }
 }
 
@@ -423,6 +452,19 @@
     --contour: var(--contour-light);
   }
 
+  /* The background-task ring's arc: one ink comet, tail fading, turning once per
+     `--duration-flow`, on a 2px ring masked out of a conic gradient. */
+  .rk-task-ring {
+    background: conic-gradient(from 0turn, transparent 0.55turn, var(--foreground) 1turn);
+    -webkit-mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - 2px),
+      #000 calc(100% - 2px)
+    );
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+    animation: rk-stop-flow var(--duration-flow) linear infinite;
+  }
+
   .rk-shimmer {
     animation: bui-shimmer-text 1.4s linear infinite;
     background-image: linear-gradient(
@@ -453,7 +495,9 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-arrive,
   .animate-pivot,
-  .animate-swap {
+  .animate-swap,
+  .animate-ring-in,
+  .rk-task-ring {
     animation: none;
   }
 

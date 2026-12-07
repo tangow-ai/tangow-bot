@@ -1,7 +1,8 @@
 import { createSkillLineSweep, writeSkillLines } from "@tangow/adapters";
 import { appendSessionEntryInTransaction } from "@tangow/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { openThreadDb, type ThreadDb } from "./thread-db.js";
+import type { ThreadDb } from "./thread-db.js";
+import { openThreadDb } from "./thread-db.js";
 
 type SkillWrite = "skill_create" | "skill_update" | "skill_delete";
 

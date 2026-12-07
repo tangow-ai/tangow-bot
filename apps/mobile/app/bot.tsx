@@ -3,7 +3,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-rou
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Keyboard, ScrollView, StyleSheet, View } from "react-native";
 import { AmbientBackground } from "../components/ambient-background";
-import { ActivityTab, useOpenRun } from "../components/bot-page/activity-tab";
+import { ActivityTab } from "../components/bot-page/activity-tab";
 import { BotHero, BotTabs } from "../components/bot-page/hero";
 import { LoadFailed } from "../components/bot-page/kit";
 import { KnowledgeTab } from "../components/bot-page/knowledge-tab";
@@ -32,7 +32,6 @@ export default function BotPageScreen() {
   const { botId = "", tab } = useLocalSearchParams<{ botId: string; tab?: string }>();
   const { t } = useI18n();
   const router = useRouter();
-  const openRun = useOpenRun();
   const page = useBotPageContext(botId);
   const [readFailed, setReadFailed] = useState(false);
   const [viewer, setViewer] = useState<{ primaryBotId: string | null; inPersonal: boolean }>({
@@ -180,7 +179,7 @@ export default function BotPageScreen() {
                   botId={page.bot.id}
                   epoch={epoch}
                   // An archived bot's chat cannot be opened, nor its routines or instructions.
-                  onOpenRun={page.readOnly ? undefined : openRun}
+                  canOpenChat={!page.readOnly}
                   onOpenRoutine={
                     page.readOnly
                       ? undefined

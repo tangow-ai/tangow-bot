@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { RunTrace } from "./run-trace.js";
-import {
-  encodeTrace,
-  resolveTraceExportConfig,
-  type TraceExportClient,
-  TraceExporter,
-} from "./trace-export.js";
+import type { TraceExportClient } from "./trace-export.js";
+import { encodeTrace, resolveTraceExportConfig, TraceExporter } from "./trace-export.js";
 
 const KEYS = { LANGFUSE_PUBLIC_KEY: "pk-placeholder", LANGFUSE_SECRET_KEY: "sk-placeholder" };
 

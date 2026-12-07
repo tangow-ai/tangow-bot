@@ -310,7 +310,10 @@ describe("E2BWorkerProvider", () => {
     expect(guest).toMatchObject({
       sandboxId: "sbx_1",
       command: "node /opt/tangow/agent-run-worker.mjs",
-      envs: { TANGOW_WORKER_CAPABILITY: "rkw1.claims.mac" },
+      envs: {
+        TANGOW_WORKER_CAPABILITY: "rkw1.claims.mac",
+        NODE_COMPILE_CACHE: "/opt/tangow/compile-cache",
+      },
     });
     expect(Buffer.from(hello.value!).toString()).toBe('{"kind":"worker.hello"}');
     expect(guest!.stdin.map((sent) => Buffer.from(sent, "base64").toString())).toEqual([

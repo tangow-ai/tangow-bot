@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { AgentModelOAuthCredential, AgentRuntime } from "@tangow/adapter-kit";
+import type { EncryptedSecretStore } from "@tangow/adapters";
 import {
-  type EncryptedSecretStore,
   formatCurrentTimeInstruction,
   resolveModelAuth,
   serializeModelSecret,
   toOAuthCredential,
 } from "@tangow/adapters";
-import { findDefaultModelCredential, findModelCredential, type PrismaClient } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { findDefaultModelCredential, findModelCredential } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 
 const MAX_RULES_CHARS = 4_000;

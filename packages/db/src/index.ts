@@ -1,4 +1,5 @@
 export * from "./backfill-session-log.js";
+export * from "./background-tasks.js";
 export * from "./bootstrap-user.js";
 export * from "./bot-message-context.js";
 export * from "./bot-names.js";
@@ -8,6 +9,7 @@ export * from "./cancel-runs.js";
 export * from "./client.js";
 export * from "./computers.js";
 export * from "./credential-secrets.js";
+export * from "./event-append.js";
 export * from "./events.js";
 export * from "./external-conversations.js";
 export * from "./groups.js";

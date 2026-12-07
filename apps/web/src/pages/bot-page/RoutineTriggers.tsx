@@ -1,15 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@tangow/contracts";
+import type { CronFreq, RoutineDraft, TriggerEdit } from "@tangow/core";
 import {
   applyTriggerEdit,
   CRON_FREQS,
-  type CronFreq,
   cronFromPreset,
   newScheduleEdit,
-  type RoutineDraft,
   removeTriggerEffect,
   routineTriggers,
-  type TriggerEdit,
   triggerEditArmsOneShot,
   triggerEditFor,
   triggerEditRef,
@@ -32,9 +30,11 @@ import {
   SettingRow,
 } from "@tangow/ui-web";
 import { Check, Clock, Copy, Eye, EyeOff, GitBranch, Globe, MessageSquare } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useId, useState } from "react";
 import { RoutineSchedule } from "../RoutineSchedule";
-import { type Confirm, SettingsGroup } from "./page-kit";
+import type { Confirm } from "./page-kit";
+import { SettingsGroup } from "./page-kit";
 import { useRoutineCopy } from "./routine-copy";
 
 /** How the trigger editor reaches the bot's webhook key; a routine not saved yet cannot rotate it. */

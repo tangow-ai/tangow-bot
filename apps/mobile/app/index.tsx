@@ -24,7 +24,6 @@ import { UserAvatar } from "../components/user-avatar";
 import type { MobileBot } from "../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId, selectSpace } from "../lib/api";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
-import { allowFocusPrompt, scheduleFocusPrompt } from "../lib/focus-prompt";
 import { selectionHaptic } from "../lib/haptics";
 import { t, useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
@@ -39,6 +38,10 @@ import { sharedWithMe } from "../lib/shared-bot";
 import { openSheet } from "../lib/sheet";
 import type { InboxItem } from "../lib/use-home-inbox";
 import { useHomeInbox } from "../lib/use-home-inbox";
+
+function isSpaceHeading(item: InboxItem | undefined) {
+  return item?.type === "heading" && Boolean(item.space);
+}
 
 async function openMobileSpace(spaceId: string | undefined, open: () => void) {
   if (spaceId && !(await selectSpace(spaceId))) {
@@ -178,25 +181,16 @@ export default function Home() {
       return;
     creatingBotRef.current = true;
     try {
-      // Authoritative roster so a slow home fetch does not treat later bots as first.
-      // A failed list is unknown — use the delayed path rather than assuming first.
-      const existing = await rpc<MobileBot[]>("bots/list").catch(() => null);
-      const isFirstBot = existing !== null && existing.length === 0;
       const bot = await rpc<MobileBot>("bots/create", {
         ...normalizeCreateBotProfile({ name: "New Bot", title: "", description: "" }),
         notifyOnFinish: true,
         computerMode: "team",
       });
       void refreshBots().catch(() => undefined);
-      allowFocusPrompt(bot.id);
       router.push({ pathname: "/thread", params: { botId: bot.id, name: bot.name } });
-      void (async () => {
-        const started = await rpc("onboarding/start", { botId: bot.id })
-          .then(() => true)
-          .catch(() => false);
-        if (!started) return;
-        scheduleFocusPrompt(bot.id, isFirstBot);
-      })();
+      void rpc("onboarding/start", { botId: bot.id })
+        .then(() => rpc("onboarding/promptFocus", { botId: bot.id }))
+        .catch(() => undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not create bot"));
     } finally {
@@ -272,7 +266,7 @@ export default function Home() {
                   : t("Tap + to create a bot")}
           </Text>
         }
-        renderItem={({ item }) =>
+        renderItem={({ item, index }) =>
           item.type === "search" ? (
             <SearchRow
               hit={item.hit}
@@ -330,7 +324,14 @@ export default function Home() {
                 ) : null}
               </View>
             ) : (
-              <Text style={styles.sectionHeading}>{item.title}</Text>
+              <Text
+                style={[
+                  styles.sectionHeading,
+                  isSpaceHeading(listData[index - 1]) && styles.sectionUnderSpace,
+                ]}
+              >
+                {item.title}
+              </Text>
             )
           ) : item.type === "group" ? (
             <GroupRow
@@ -356,6 +357,7 @@ export default function Home() {
           ) : (
             <BotRow
               bot={item.bot}
+              primary={item.bot.id === me?.primaryBotId}
               onPress={() => {
                 if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                 void openMobileSpace(item.bot.spaceId, () =>
