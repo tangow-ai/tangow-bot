@@ -149,9 +149,9 @@ export const AVATAR_CHARACTERS = [
     name: "Lily",
     shape: "capsule",
     crops: {
-      full: { x: 80.7, y: 76.0, side: 866.7 },
-      portrait: { x: 158.6, y: 146.9, side: 709.1 },
-      close: { x: 222.1, y: 204.9, side: 580.1 },
+      full: { x: 126.8, y: 141.0, side: 773.8 },
+      portrait: { x: 196.3, y: 181.1, side: 633.1 },
+      close: { x: 253.1, y: 232.9, side: 518.0 },
     },
   },
   {
@@ -179,9 +179,9 @@ export const AVATAR_CHARACTERS = [
     name: "Pearl",
     shape: "capsule",
     crops: {
-      full: { x: 47.4, y: 13.5, side: 941.2 },
-      portrait: { x: 131.2, y: 90.5, side: 770.0 },
-      close: { x: 199.4, y: 153.5, side: 630.0 },
+      full: { x: 108.0, y: 93.3, side: 818.4 },
+      portrait: { x: 180.9, y: 135.7, side: 669.6 },
+      close: { x: 240.2, y: 190.5, side: 547.8 },
     },
   },
   {
