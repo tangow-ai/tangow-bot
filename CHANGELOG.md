@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Ten new clay characters for your bots.** Gelato, Smith, Lily, Grant, Doc, Pearl, Kenji, Stickie, Vinny and Joy join the appearance picker on a bot's page on web, desktop and iPhone, with their own face and resting expression; a new bot can be given one of them too.
 - **See in the conversation that your bot's background tasks are still running.** On web, desktop and iPhone, a small turning ring with the number of running tasks sits next to the bot's name in the chat header, and each task shows as "name · Running" under the message that started it until it ends. Tapping either opens the bot's Activity, where each task can be stopped.
 
 #### Changed

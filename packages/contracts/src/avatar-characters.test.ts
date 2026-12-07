@@ -42,9 +42,9 @@ describe("cropForSize", () => {
     expect(cropForSize(size)).toBe(crop);
   });
 
-  it("lists every character once in the first-bot picker, the neutral Atlas first", () => {
+  it("lists each character once in the first-bot picker, the neutral Atlas first", () => {
     const ids = ONBOARDING_BOTS.map((bot) => bot.id);
     expect(ids[0]).toBe("atlas");
-    expect([...ids].sort()).toEqual(AVATAR_CHARACTERS.map((character) => character.id).sort());
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

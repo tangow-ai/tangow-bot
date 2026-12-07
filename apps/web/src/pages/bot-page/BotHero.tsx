@@ -95,7 +95,7 @@ function savedAt(state: FieldSaveState<unknown>): number {
   return state.kind === "saved" ? state.at : 0;
 }
 
-/** The catalogue, one row per shape, so the family reads in rhythm: balls, capsules, blocks. */
+/** The catalogue grouped by shape, so the family reads in rhythm: balls, capsules, blocks. */
 const PICKER_CHARACTERS = (["ball", "capsule", "block"] as const).flatMap((shape) =>
   AVATAR_CHARACTERS.filter((entry) => entry.shape === shape),
 );
@@ -156,7 +156,7 @@ function CharacterPicker({
           onKeyDown={closeOnEscape}
           className="mt-3 grid animate-arrive grid-cols-4 justify-items-center gap-y-3.5 self-stretch -mx-1 rounded-card bg-group p-4 shadow-group"
         >
-          {PICKER_CHARACTERS.map(({ id, name, shape }, index) => (
+          {PICKER_CHARACTERS.map(({ id, name }) => (
             <button
               key={id}
               type="button"
@@ -167,9 +167,7 @@ function CharacterPicker({
                 setSwaps((value) => value + 1);
                 onCharacter(id);
               }}
-              className={`relative rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                PICKER_CHARACTERS[index - 1]?.shape !== shape ? "col-start-1" : ""
-              }`}
+              className="relative rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <BotAvatar character={id} size={64} />
               {character === id ? (

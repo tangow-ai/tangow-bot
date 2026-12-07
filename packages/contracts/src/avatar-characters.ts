@@ -124,6 +124,106 @@ export const AVATAR_CHARACTERS = [
       close: { x: 285.2, y: 322.0, side: 395.6 },
     },
   },
+  {
+    id: "parrain",
+    name: "Gelato",
+    shape: "ball",
+    crops: {
+      full: { x: 54.0, y: 30.1, side: 910.1 },
+      portrait: { x: 104.3, y: 139.6, side: 812.4 },
+      close: { x: 149.4, y: 231.6, side: 725.2 },
+    },
+  },
+  {
+    id: "agent",
+    name: "Smith",
+    shape: "block",
+    crops: {
+      full: { x: 82.3, y: 43.5, side: 854.3 },
+      portrait: { x: 158.4, y: 113.5, side: 699.0 },
+      close: { x: 220.3, y: 170.7, side: 571.9 },
+    },
+  },
+  {
+    id: "lotus",
+    name: "Lily",
+    shape: "capsule",
+    crops: {
+      full: { x: 126.8, y: 141.0, side: 773.8 },
+      portrait: { x: 196.3, y: 181.1, side: 633.1 },
+      close: { x: 253.1, y: 232.9, side: 518.0 },
+    },
+  },
+  {
+    id: "genie",
+    name: "Grant",
+    shape: "block",
+    crops: {
+      full: { x: 86.1, y: 60.3, side: 843.8 },
+      portrait: { x: 158.6, y: 129.3, side: 690.4 },
+      close: { x: 217.2, y: 185.8, side: 564.8 },
+    },
+  },
+  {
+    id: "savant",
+    name: "Doc",
+    shape: "ball",
+    crops: {
+      full: { x: 105.4, y: 102.3, side: 825.3 },
+      portrait: { x: 148.1, y: 201.6, side: 736.7 },
+      close: { x: 186.2, y: 285.1, side: 657.7 },
+    },
+  },
+  {
+    id: "princesse",
+    name: "Pearl",
+    shape: "capsule",
+    crops: {
+      full: { x: 108.0, y: 93.3, side: 818.4 },
+      portrait: { x: 180.9, y: 135.7, side: 669.6 },
+      close: { x: 240.2, y: 190.5, side: 547.8 },
+    },
+  },
+  {
+    id: "samourai",
+    name: "Kenji",
+    shape: "block",
+    crops: {
+      full: { x: 125.1, y: 128.8, side: 773.8 },
+      portrait: { x: 195.5, y: 192.1, side: 633.1 },
+      close: { x: 253.0, y: 243.9, side: 518.0 },
+    },
+  },
+  {
+    id: "punk",
+    name: "Stickie",
+    shape: "capsule",
+    crops: {
+      full: { x: 148.4, y: 198.6, side: 743.1 },
+      portrait: { x: 196.8, y: 259.4, side: 608.0 },
+      close: { x: 232.9, y: 309.2, side: 497.4 },
+    },
+  },
+  {
+    id: "moine",
+    name: "Vinny",
+    shape: "capsule",
+    crops: {
+      full: { x: 21.0, y: 31.9, side: 898.0 },
+      portrait: { x: 111.0, y: 105.4, side: 734.7 },
+      close: { x: 186.2, y: 165.5, side: 601.1 },
+    },
+  },
+  {
+    id: "mamie",
+    name: "Joy",
+    shape: "ball",
+    crops: {
+      full: { x: 45.5, y: 14.3, side: 927.0 },
+      portrait: { x: 96.7, y: 125.8, side: 827.6 },
+      close: { x: 142.6, y: 219.6, side: 738.7 },
+    },
+  },
 ] as const satisfies readonly AvatarCharacterData[];
 
 export type AvatarCharacter = (typeof AVATAR_CHARACTERS)[number];
