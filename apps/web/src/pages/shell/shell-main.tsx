@@ -101,6 +101,7 @@ export function ShellMain({
     },
     [showBotPage],
   );
+  const openActivity = useCallback(() => showBotPage(botPageFor("header")), [showBotPage]);
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {
       showBotPage(await skillPageView(skill, () => rpc.agentSkills.list().catch(() => [])));
@@ -185,6 +186,7 @@ export function ShellMain({
             active={active}
             activeGroup={activeGroup}
             activeSnapshot={activeSnapshot}
+            botsLoaded={initialBotsLoaded}
             // An archived bot's page is not this conversation's bot page: the gear opens the latter.
             panel={panel === "bot" && pickedBotId ? null : panel}
             setPanel={setPanel}
@@ -252,6 +254,10 @@ export function ShellMain({
                 onBotChanged={refreshBots}
                 onAddRoutine={addSkillRoutine}
                 onOpenSkill={inGroup ? undefined : openSkill}
+                backgroundTasks={inGroup ? undefined : activeSnapshot?.backgroundTasks}
+                onOpenBackgroundTask={
+                  inGroup || active?.isOwner === false ? undefined : openActivity
+                }
                 onOpenIntegrations={() => overlays.openCustomize("integrations")}
                 voiceReady={Boolean(voiceStatus?.ready)}
                 speakingMessageId={voice.speakingMessageId}

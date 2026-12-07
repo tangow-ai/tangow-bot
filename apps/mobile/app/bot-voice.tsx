@@ -2,7 +2,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView } from "react-native";
 import { Group, InkSwitch, Row, SaveMeta } from "../components/bot-page/kit";
 import { useVoiceChoice } from "../lib/bot-choices";
-import { type BotPageContext, useBotPageContext, useBotSetting } from "../lib/bot-page";
+import type { BotPageContext } from "../lib/bot-page";
+import { useBotPageContext, useBotSetting } from "../lib/bot-page";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 

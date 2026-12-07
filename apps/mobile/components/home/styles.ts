@@ -114,6 +114,9 @@ export function createHomeStyles() {
       ...nativeTextStyle("rowName", { size: 18, weight: 500 }),
       writingDirection: "auto",
     },
+    namePrimary: {
+      ...nativeTextStyle("title", { size: 20, weight: 600 }),
+    },
     nameUnread: {
       fontWeight: "600",
     },
@@ -183,6 +186,10 @@ export function createHomeStyles() {
       paddingHorizontal: 16,
       paddingTop: 20,
       paddingBottom: 6,
+    },
+    // A section right under its space's name, with no chat between them, stays with it.
+    sectionUnderSpace: {
+      paddingTop: 0,
     },
     activitySection: {
       borderBottomWidth: StyleSheet.hairlineWidth,

@@ -1,6 +1,7 @@
 import type { AdapterContext, ConnectorCall } from "@tangow/adapter-kit";
 import { describe, expect, it } from "vitest";
-import { EVAL_CASES, type Evidence } from "./cases.js";
+import type { Evidence } from "./cases.js";
+import { EVAL_CASES } from "./cases.js";
 import { emptyTrial, redact, summarize, validateControls } from "./report.js";
 import { runTrial } from "./runner.js";
 import { EvalServices } from "./services.js";

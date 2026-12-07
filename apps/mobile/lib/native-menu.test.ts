@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { headerMenuItems, type MenuAction, splitMenuActions } from "./native-menu";
+import type { MenuAction } from "./native-menu";
+import { headerMenuItems, splitMenuActions } from "./native-menu";
 
 const press = () => {};
 const clear: MenuAction = { label: "Clear", onPress: press, destructive: true };

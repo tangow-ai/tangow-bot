@@ -1,13 +1,12 @@
 import type { Actor, MessageBlock, SearchHit } from "@tangow/contracts";
 import { LINK_BLOCK_KINDS, toThreadEntry } from "@tangow/contracts";
 import { extractLinksFromText, matchesSearchQuery, snippetAroundMatch } from "@tangow/core";
-import type { SessionEntryRow } from "@tangow/db";
+import type { PrismaClient, SessionEntryRow } from "@tangow/db";
 import {
   ENTRY_ON_CHAIN,
   groupMembershipFilter,
   groupPersonSql,
   Prisma,
-  type PrismaClient,
   sessionEntryFromRow,
   sharedWithFilter,
 } from "@tangow/db";

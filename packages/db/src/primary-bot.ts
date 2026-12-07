@@ -2,8 +2,7 @@ import type { PersonSpace } from "@tangow/core";
 import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
 import type { Prisma, PrismaClient } from "./client.js";
 
-/** Chief's spawn key: the primary bot Tangow creates, and the one an earlier onboarding left. */
-export const PRIMARY_BOT_SPAWN_KEY = "onboarding:first";
+export { PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
 export const PRIMARY_BOT_NAME = "Chief";
 
 /** Refused because the bot is, or cannot become, the person's primary bot. */

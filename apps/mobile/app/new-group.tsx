@@ -7,7 +7,8 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
-import { type MobileBot, rpc } from "../lib/api";
+import type { MobileBot } from "../lib/api";
+import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 

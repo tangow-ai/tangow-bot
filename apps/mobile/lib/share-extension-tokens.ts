@@ -1,4 +1,5 @@
-import { type ColorTokens, darkTokens, lightTokens, radii } from "@tangow/ui-tokens";
+import type { ColorTokens } from "@tangow/ui-tokens";
+import { darkTokens, lightTokens, radii } from "@tangow/ui-tokens";
 
 export const SHARE_TOKENS_SWIFT_PATH = "targets/share/ShareTokens.swift";
 

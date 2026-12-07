@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Image, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import type { ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
 import { useThemedStyles } from "../lib/native";
 

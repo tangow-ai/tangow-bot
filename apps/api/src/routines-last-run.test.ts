@@ -2,7 +2,8 @@ import { RPCHandler } from "@orpc/server/fetch";
 import type { Actor, Routine } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
-import { createRouter, type RouterDeps } from "./router.js";
+import type { RouterDeps } from "./router.js";
+import { createRouter } from "./router.js";
 import { lastRunsByRoutine } from "./runs.js";
 
 const actor = {

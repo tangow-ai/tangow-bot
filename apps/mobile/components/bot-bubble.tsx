@@ -22,6 +22,7 @@ import {
 } from "../lib/proof-lines";
 import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
+import { TaskArc } from "./background-task-ring";
 import { NativeSymbol } from "./native-symbol";
 
 /** The thread's side padding, and the gap between a group's avatar and its bubbles. */
@@ -34,7 +35,8 @@ export interface BotBubbleMeta {
   id: string;
   /** Already translated ("From Monday review", "Skill learned · Coffee"). */
   label: string;
-  icon: { ios: string; android: ComponentProps<typeof NativeSymbol>["android"] };
+  /** A symbol, or "spinner" for something still running: a small ink arc turning. */
+  icon: { ios: string; android: ComponentProps<typeof NativeSymbol>["android"] } | "spinner";
   onPress?: () => void;
   /** The line just arrived in this thread: it rises in, its icon pops, and a light tap
    * is felt when the thread is on screen. Never set for a line read from history. */
@@ -106,7 +108,8 @@ export function BubbleMeta({
 }) {
   const styles = useThemedStyles(createBotBubbleStyles);
   const focused = useIsFocused();
-  const arriving = lines.some((line) => line.live);
+  // A task that starts is not a result: its line rises in without the tap.
+  const arriving = lines.some((line) => line.live && line.icon !== "spinner");
   useEffect(() => {
     if (arriving && focused) commitHaptic();
   }, []);
@@ -153,12 +156,23 @@ function MetaLine({ line, hitSlop }: { line: BotBubbleMeta; hitSlop: number }) {
         style={styles.meta}
       >
         <Animated.View accessibilityElementsHidden importantForAccessibility="no" style={iconStyle}>
-          <NativeSymbol
-            ios={line.icon.ios}
-            android={line.icon.android}
-            size={ICON_SIZE}
-            color={tokens.mutedForeground}
-          />
+          {line.icon === "spinner" ? (
+            <View style={styles.spinner}>
+              <TaskArc
+                size={ICON_SIZE - 2}
+                stroke={1.5}
+                color={tokens.mutedForeground}
+                tail={0.25}
+              />
+            </View>
+          ) : (
+            <NativeSymbol
+              ios={line.icon.ios}
+              android={line.icon.android}
+              size={ICON_SIZE}
+              color={tokens.mutedForeground}
+            />
+          )}
         </Animated.View>
         <Text numberOfLines={1} style={[styles.metaText, styles.metaLabel]}>
           {line.label}
@@ -200,6 +214,12 @@ function createBotBubbleStyles() {
       paddingHorizontal: 14,
       paddingVertical: 14,
       alignItems: "flex-start",
+    },
+    spinner: {
+      width: ICON_SIZE,
+      height: ICON_SIZE,
+      alignItems: "center",
+      justifyContent: "center",
     },
     meta: {
       flexDirection: "row",

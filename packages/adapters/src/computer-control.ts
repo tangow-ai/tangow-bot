@@ -1,10 +1,5 @@
-import {
-  type AdapterContext,
-  computerControlExpireJob,
-  type JobPublisher,
-  runContinueJob,
-  type SandboxProvider,
-} from "@tangow/adapter-kit";
+import type { AdapterContext, JobPublisher, SandboxProvider } from "@tangow/adapter-kit";
+import { computerControlExpireJob, runContinueJob } from "@tangow/adapter-kit";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { toComputerRef } from "./computer-support.js";

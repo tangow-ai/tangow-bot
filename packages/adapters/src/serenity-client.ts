@@ -4,18 +4,14 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { isLocalMcpHost } from "@tangow/contracts";
 import { Agent } from "undici";
 import { combineSignals } from "./connector-safety.js";
+import type { ResolvedAddress, ResolveHostname } from "./network-address.js";
 import {
   createAddressCheckedLookup,
   isCloudMetadataAddress,
   isPrivateAddress,
-  type ResolvedAddress,
-  type ResolveHostname,
 } from "./network-address.js";
-import {
-  createSafeRemoteFetch,
-  type RemoteTransportDependencies,
-  type SafeRemoteFetch,
-} from "./remote-mcp.js";
+import type { RemoteTransportDependencies, SafeRemoteFetch } from "./remote-mcp.js";
+import { createSafeRemoteFetch } from "./remote-mcp.js";
 import { dispatcherFetch } from "./undici-fetch.js";
 import { isBlockedHostname } from "./web-ssrf.js";
 

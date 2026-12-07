@@ -11,6 +11,8 @@ export const ProductEventType = z.enum([
   "thread.choice",
   "thread.meta",
   "thread.computer",
+  /** A one-to-one thread's running background tasks changed; payload { backgroundTasks }, the whole list. */
+  "thread.background_tasks",
   "run.started",
   "run.checkpointed",
   "run.completed",

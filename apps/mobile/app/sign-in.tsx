@@ -1,53 +1,57 @@
-import type { IntegrationSetupState } from "@tangow/contracts";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
-import {
-  AccessibilityInfo,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableWithoutFeedback,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { AccessibilityInfo, Pressable, Text, View } from "react-native";
+import { OnboardingField, OnboardingFrame, OnboardingLink } from "../components/onboarding-frame";
 import { ServerSheet } from "../components/server-sheet";
+import type { MobileMe, PasswordResetCapabilities } from "../lib/api";
 import {
   currentApiBase,
-  displayApiHost,
   loadSessionToken,
-  type PasswordResetCapabilities,
   passwordResetCapabilities,
   requestPasswordReset,
   rpc,
+  sendVerificationEmail,
   signIn,
   signUp,
-  usesCustomApiBase,
 } from "../lib/api";
-import { type AuthMode, initialAuthMode } from "../lib/auth-routing";
+import type { AuthMode } from "../lib/auth-routing";
+import { initialAuthMode } from "../lib/auth-routing";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { leaveOnboarding } from "../lib/primary-onboarding";
+import { nativeTextStyle } from "../lib/typography";
+
+/** `sent`: the reset link is on its way. `verify`: the new account waits for its mailbox proof. */
+type Step = AuthMode | "sent" | "verify";
+
+type AuthError = { text: string; code?: string };
+
+const SENT_MS = 2_000;
 
 export default function SignIn() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
   const { mode: requestedMode } = useLocalSearchParams<{ mode?: string | string[] }>();
-  const [mode, setMode] = useState<AuthMode>(() => initialAuthMode(requestedMode));
+  const [step, setStep] = useState<Step>(() => initialAuthMode(requestedMode));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AuthError | null>(null);
   const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [apiBase, setApiBase] = useState(() => currentApiBase());
   const [serverOpen, setServerOpen] = useState(false);
   const [reset, setReset] = useState<PasswordResetCapabilities | null>(null);
-  const [resetSent, setResetSent] = useState(false);
+  const [verificationSent, setVerificationSent] = useState(false);
+
+  useEffect(() => {
+    if (!verificationSent) return;
+    const timer = setTimeout(() => setVerificationSent(false), SENT_MS);
+    return () => clearTimeout(timer);
+  }, [verificationSent]);
 
   useEffect(() => {
     void loadSessionToken().then((token) => {
@@ -70,8 +74,9 @@ export default function SignIn() {
   }, [apiBase]);
 
   useEffect(() => {
-    if (resetSent) AccessibilityInfo.announceForAccessibility(t("Check your email"));
-  }, [resetSent, t]);
+    if (step === "sent") AccessibilityInfo.announceForAccessibility(t("A new key is on its way."));
+    if (step === "verify") AccessibilityInfo.announceForAccessibility(t("Check your email."));
+  }, [step, t]);
 
   if (!ready) {
     return (
@@ -89,20 +94,30 @@ export default function SignIn() {
   }
   if (hasSession) return <Redirect href="/" />;
 
+  function go(next: Step) {
+    setStep(next);
+    setError(null);
+  }
+
   async function submit() {
-    if (pending) return;
+    if (pending || (step === "verify" && verificationSent)) return;
     setPending(true);
     setError(null);
     try {
-      if (mode === "forgot") {
+      if (step === "verify") {
+        await sendVerificationEmail(email.trim());
+        setVerificationSent(true);
+        return;
+      }
+      if (step === "forgot") {
         if (!reset?.passwordReset || !reset.resetUrl) {
           throw new Error(t("Password recovery is not configured for this server"));
         }
         await requestPasswordReset(email.trim(), reset.resetUrl);
-        setResetSent(true);
+        setStep("sent");
         return;
       }
-      if (mode === "up") {
+      if (step === "up") {
         const trimmedEmail = email.trim();
         const result = await signUp(
           trimmedEmail,
@@ -110,238 +125,167 @@ export default function SignIn() {
           name.trim() || trimmedEmail.split("@")[0] || "User",
         );
         if (result.verificationRequired) {
-          setResetSent(true);
+          setStep("verify");
           return;
         }
-      } else {
-        await signIn(email.trim(), password);
+        const me = await rpc<MobileMe>("me").catch(() => null);
+        if (me?.needsModel) router.replace("/onboarding");
+        else await leaveOnboarding(me?.primaryBotId, router);
+        return;
       }
-      const setup =
-        mode === "up"
-          ? await rpc<IntegrationSetupState>("integrationSetup/get").catch(() => null)
-          : null;
-      router.replace(setup?.needsSetup ? "/integration-setup" : "/");
+      await signIn(email.trim(), password);
+      router.replace("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not continue"));
+      setError(
+        err instanceof Error
+          ? { text: err.message, code: (err as { code?: string }).code }
+          : { text: t("Could not continue") },
+      );
     } finally {
       setPending(false);
     }
   }
 
-  const custom = usesCustomApiBase(apiBase);
+  const action = (label: string) => ({ label, onPress: () => void submit(), busy: pending });
+  const backToSignIn = <OnboardingLink label={t("Back to sign in")} onPress={() => go("in")} />;
+  // A step with nothing left to submit ends on the way back, in the main button's place.
+  const backAction = { label: t("Back to sign in"), onPress: () => go("in"), busy: false };
+  const emailField = (invalid = false) => (
+    <OnboardingField
+      autoCapitalize="none"
+      autoComplete="email"
+      textContentType="emailAddress"
+      keyboardType="email-address"
+      placeholder={t("Email")}
+      value={email}
+      onChangeText={setEmail}
+      invalid={invalid}
+    />
+  );
+  const passwordField = (fresh: boolean, invalid = false) => (
+    <OnboardingField
+      autoComplete={fresh ? "new-password" : "current-password"}
+      textContentType={fresh ? "newPassword" : "password"}
+      placeholder={t("Password")}
+      returnKeyType="go"
+      secureTextEntry
+      value={password}
+      onChangeText={setPassword}
+      onSubmitEditing={() => void submit()}
+      invalid={invalid}
+    />
+  );
+
+  const [sentBefore, sentAfter = ""] = t("Open the link sent to {email}.").split("{email}");
+  const screens: Record<Step, () => Omit<ComponentProps<typeof OnboardingFrame>, "corner">> = {
+    welcome: () => ({
+      scene: "welcome",
+      poster: true,
+      title: `${t("Mold a bot.")}\n${t("Give it a job.")}`,
+      action: { label: t("Sign up"), onPress: () => go("up"), busy: false },
+      links: <OnboardingLink label={t("Sign in")} onPress={() => go("in")} />,
+    }),
+    in: () => ({
+      scene: "pave",
+      title: t("Got the key?"),
+      action: action(t("Sign in")),
+      children: (
+        <>
+          {emailField()}
+          {passwordField(false, error?.code === "INVALID_EMAIL_OR_PASSWORD")}
+        </>
+      ),
+      links: (
+        <>
+          {reset?.passwordReset && reset.resetUrl ? (
+            <OnboardingLink label={t("Forgot password?")} onPress={() => go("forgot")} />
+          ) : null}
+          <OnboardingLink
+            prompt={t("Don’t have an account?")}
+            label={t("Sign up")}
+            onPress={() => go("up")}
+          />
+        </>
+      ),
+    }),
+    forgot: () => ({
+      scene: "pave",
+      title: t("Lost the key?"),
+      action: action(t("Send reset link")),
+      children: emailField(),
+      links: backToSignIn,
+    }),
+    sent: () => ({
+      scene: "pave",
+      title: t("A new key is on its way."),
+      children: (
+        <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
+          {t("If {email} has an account, the link is in its inbox.", { email: email.trim() })}
+        </Text>
+      ),
+      action: backAction,
+      links: null,
+    }),
+    up: () => ({
+      scene: "signup",
+      title: t("Grab some clay."),
+      action: action(t("Create account")),
+      children: (
+        <>
+          <OnboardingField
+            autoComplete="name"
+            textContentType="name"
+            placeholder={t("Name")}
+            value={name}
+            onChangeText={setName}
+          />
+          {emailField(
+            error?.code === "EMAIL_NOT_ALLOWED" ||
+              error?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+          )}
+          {passwordField(true)}
+        </>
+      ),
+      links: (
+        <OnboardingLink
+          prompt={t("Already have an account?")}
+          label={t("Sign in")}
+          onPress={() => go("in")}
+        />
+      ),
+    }),
+    verify: () => ({
+      scene: "check",
+      title: `${t("Check your email.")}\n${t("The clay will keep.")}`,
+      children: (
+        <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
+          {sentBefore}
+          <Text style={{ color: tokens.foreground }}>{email.trim()}</Text>
+          {sentAfter}
+        </Text>
+      ),
+      action: {
+        label: verificationSent ? t("Sent") : t("Send again"),
+        onPress: () => void submit(),
+        busy: pending,
+        disabled: verificationSent,
+        outline: true,
+      },
+      links: <OnboardingLink label={t("Use another email")} onPress={() => go("up")} />,
+    }),
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: tokens.background }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-          <View style={{ flex: 1 }}>
-            <ScrollView
-              contentContainerStyle={{
-                flexGrow: 1,
-                justifyContent: "center",
-                paddingHorizontal: 24,
-                paddingVertical: 24,
-              }}
-              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-              keyboardShouldPersistTaps="handled"
-            >
-              <Text
-                accessibilityRole="header"
-                style={{
-                  color: tokens.foreground,
-                  fontSize: 32,
-                  fontWeight: "500",
-                  textAlign: "center",
-                }}
-              >
-                {resetSent
-                  ? t("Check your email")
-                  : mode === "in"
-                    ? t("Sign in to Tangow")
-                    : mode === "up"
-                      ? t("Sign up for Tangow")
-                      : t("Reset your password")}
-              </Text>
-              {resetSent ? (
-                <View style={{ alignItems: "center", marginTop: 28 }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setMode("in");
-                      setResetSent(false);
-                    }}
-                  >
-                    <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
-                      {t("Back to sign in")}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <>
-                  {mode === "up" ? (
-                    <TextInput
-                      autoComplete="name"
-                      placeholder={t("Name")}
-                      placeholderTextColor={tokens.mutedForeground}
-                      value={name}
-                      onChangeText={setName}
-                      style={{
-                        marginTop: 28,
-                        backgroundColor: tokens.muted,
-                        borderRadius: 13,
-                        padding: 16,
-                        color: tokens.foreground,
-                      }}
-                    />
-                  ) : null}
-                  <TextInput
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    keyboardType="email-address"
-                    placeholder={t("Email")}
-                    placeholderTextColor={tokens.mutedForeground}
-                    value={email}
-                    onChangeText={setEmail}
-                    style={{
-                      marginTop: mode === "up" ? 12 : 28,
-                      backgroundColor: tokens.muted,
-                      borderRadius: 13,
-                      padding: 16,
-                      color: tokens.foreground,
-                    }}
-                  />
-                  {mode !== "forgot" ? (
-                    <TextInput
-                      autoComplete={mode === "in" ? "current-password" : "new-password"}
-                      placeholder={t("Password")}
-                      placeholderTextColor={tokens.mutedForeground}
-                      returnKeyType="go"
-                      secureTextEntry
-                      value={password}
-                      onChangeText={setPassword}
-                      onSubmitEditing={() => void submit()}
-                      style={{
-                        marginTop: 12,
-                        backgroundColor: tokens.muted,
-                        borderRadius: 13,
-                        padding: 16,
-                        color: tokens.foreground,
-                      }}
-                    />
-                  ) : null}
-                  {error ? (
-                    <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text>
-                  ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => void submit()}
-                    disabled={pending}
-                    style={{
-                      marginTop: 16,
-                      backgroundColor: tokens.primary,
-                      borderRadius: 13,
-                      padding: 18,
-                      alignItems: "center",
-                    }}
-                  >
-                    <Text style={{ color: tokens.primaryForeground, fontSize: 17 }}>
-                      {pending
-                        ? t("Working…")
-                        : mode === "in"
-                          ? t("Sign in")
-                          : mode === "up"
-                            ? t("Sign up")
-                            : t("Send reset link")}
-                    </Text>
-                  </Pressable>
-                  {mode === "in" && reset?.passwordReset && reset.resetUrl ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      hitSlop={8}
-                      onPress={() => {
-                        setMode("forgot");
-                        setError(null);
-                      }}
-                      style={{ alignSelf: "center", marginTop: 16 }}
-                    >
-                      <Text style={{ color: tokens.foreground, fontSize: 14, fontWeight: "600" }}>
-                        {t("Forgot password?")}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      marginTop: 24,
-                    }}
-                  >
-                    <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
-                      {mode === "in"
-                        ? t("Don’t have an account?")
-                        : mode === "up"
-                          ? t("Already have an account?")
-                          : ""}
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      hitSlop={8}
-                      onPress={() => {
-                        setMode((current) => (current === "in" ? "up" : "in"));
-                        setError(null);
-                      }}
-                      style={{ marginLeft: 5 }}
-                    >
-                      <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
-                        {mode === "in"
-                          ? t("Sign up")
-                          : mode === "up"
-                            ? t("Sign in")
-                            : t("Back to sign in")}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </>
-              )}
-            </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                custom
-                  ? t("Custom server {host}", { host: displayApiHost(apiBase) })
-                  : t("Use a custom server")
-              }
-              hitSlop={12}
-              onPress={() => setServerOpen(true)}
-              style={{
-                alignItems: "center",
-                paddingHorizontal: 24,
-                paddingBottom: 12,
-                paddingTop: 8,
-              }}
-            >
-              {custom ? (
-                <>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
-                    {t("Custom server")}
-                  </Text>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
-                    {displayApiHost(apiBase)}
-                  </Text>
-                </>
-              ) : (
-                <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
-                  {t("Use a custom server")}
-                </Text>
-              )}
-            </Pressable>
-          </View>
-        </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
+    <>
+      <OnboardingFrame
+        {...screens[step]()}
+        status={error?.text}
+        corner={
+          <Pressable accessibilityRole="button" hitSlop={16} onPress={() => setServerOpen(true)}>
+            <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>{t("Server")}</Text>
+          </Pressable>
+        }
+      />
       <ServerSheet
         visible={serverOpen}
         current={apiBase}
@@ -351,6 +295,6 @@ export default function SignIn() {
           setServerOpen(false);
         }}
       />
-    </SafeAreaView>
+    </>
   );
 }

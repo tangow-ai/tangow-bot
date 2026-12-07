@@ -12,7 +12,7 @@ name: Android live working status demonstration
             notifications: allow
       # A cold API 34 emulator can show a launcher ANR over the healthy app.
       - extendedWaitUntil:
-          visible: "Sign up for Tangow|Pixel Launcher isn't responding"
+          visible: "Mold a bot.*|Pixel Launcher isn't responding"
           timeout: 30000
       - runFlow:
           when:
@@ -20,7 +20,7 @@ name: Android live working status demonstration
           commands:
             - tapOn: "Close app"
       - extendedWaitUntil:
-          visible: "Sign up for Tangow"
+          visible: "Mold a bot.*"
           timeout: 30000
       - tapOn: "Sign in"
       - tapOn: "Email"

@@ -1,12 +1,13 @@
 import type { Routine } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { type CronPreset, cronFromPreset, presetFromCron } from "./cron.js";
+import type { CronPreset } from "./cron.js";
+import { cronFromPreset, presetFromCron } from "./cron.js";
+import type { RoutineDraft } from "./routine-draft.js";
 import {
   applyTriggerEdit,
   draftFromRoutine,
   emptyRoutineDraft,
   newScheduleEdit,
-  type RoutineDraft,
   removeTriggerEffect,
   routineCadence,
   routineCardSchedule,

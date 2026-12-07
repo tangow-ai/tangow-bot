@@ -3,12 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import type { PrismaClient } from "./client.js";
 import { ensureComputerRecord } from "./computers.js";
-import {
-  applyMigration,
-  migrationNames,
-  openPgliteDatabase,
-  type PgliteDatabase,
-} from "./pglite.test-support.js";
+import type { PgliteDatabase } from "./pglite.test-support.js";
+import { applyMigration, migrationNames, openPgliteDatabase } from "./pglite.test-support.js";
 import { createRepos } from "./repos.js";
 import {
   acceptSpaceInvitation,

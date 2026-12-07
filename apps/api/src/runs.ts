@@ -1,9 +1,12 @@
+import type { JobPublisher } from "@tangow/adapter-kit";
 import type { Actor, Routine, RunActivityRow, SessionEntry } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES, classifyRunFailure, isTerminal } from "@tangow/core";
+import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import {
+  backgroundTaskLabel,
+  cancelHelperRuns,
   groupMembershipFilter,
   Prisma,
-  type PrismaClient,
   sessionEntryFromRow,
   sharedWithFilter,
 } from "@tangow/db";
@@ -41,7 +44,7 @@ export function activityNotificationsEnabled(
 
 export const RUN_INCLUDE = {
   bot: { select: { name: true, archivedAt: true, notifyOnFinish: true } },
-  task: { select: { prompt: true } },
+  task: { select: { prompt: true, helperName: true } },
   routine: { select: { name: true } },
   sourceMessage: true,
   thread: {
@@ -71,6 +74,7 @@ export function mapRun(row: RunRow): RunActivityRow {
       prompt: row.task.prompt,
       source: row.sourceMessage && sessionEntryFromRow(row.sourceMessage),
     }),
+    helperName: backgroundTaskLabel(row.task.helperName),
     createdAt: row.createdAt.toISOString(),
     updatedAt: (isTerminal(status) && row.completedAt
       ? row.completedAt
@@ -100,6 +104,27 @@ export function visibleRuns(actor: Actor): Prisma.RunWhereInput {
       { thread: { group: groupMembershipFilter(actor.userId) } },
     ],
   };
+}
+
+/**
+ * Stops one of the actor's background tasks. Anything else (not theirs, not a background task, not
+ * running any more, unknown) gets the same `false`, so the answer reveals nothing about the id.
+ */
+export async function stopBackgroundTask(
+  deps: { prisma: PrismaClient; jobs: JobPublisher; events: Pick<ThreadEvents, "notify"> },
+  actor: Actor,
+  runId: string,
+): Promise<{ ok: true; stopped: boolean }> {
+  const where: Prisma.RunWhereInput = { id: runId, ...visibleRuns(actor), trigger: "helper" };
+  const run = await deps.prisma.run.findFirst({ where, select: { threadId: true } });
+  if (!run) return { ok: true, stopped: false };
+  const stopped = await cancelHelperRuns(
+    deps.prisma,
+    { threadId: run.threadId, where },
+    deps.jobs,
+    deps.events,
+  );
+  return { ok: true, stopped: stopped.length > 0 };
 }
 
 export async function listSpaceRuns(

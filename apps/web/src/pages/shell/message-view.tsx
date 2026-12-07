@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@tangow/chat-ui/web";
-import type { GroupPerson, MessageBlock } from "@tangow/contracts";
+import type { BackgroundTask, GroupPerson, MessageBlock } from "@tangow/contracts";
 import type {
   ImageStack as ImageStackModel,
   LinkMentionResolver,
@@ -29,7 +29,7 @@ import {
   UserAvatar,
   UserBubble,
 } from "@tangow/ui-web";
-import { BookOpen, Clock } from "lucide-react";
+import { BookOpen, Clock, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useMemo, useRef } from "react";
 import { WidgetBlockView } from "./widget-block";
@@ -111,6 +111,21 @@ export function skillLine(
   };
 }
 
+/** A running background task, as a line under the message that started it. The label is plain text. */
+export function backgroundTaskLine(
+  task: BackgroundTask,
+  words: { running: string; unnamed: string },
+  onOpen?: () => void,
+): MessageRowMeta {
+  return {
+    label: `${task.label ?? words.unnamed} · ${words.running}`,
+    icon: (
+      <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+    ),
+    ...(onOpen ? { onClick: onOpen } : {}),
+  };
+}
+
 export const MessageView = memo(function MessageView({
   artifactTarget,
   chrome,
@@ -135,6 +150,8 @@ export const MessageView = memo(function MessageView({
   onAddRoutine,
   onOpenSkill,
   onOpenSession,
+  backgroundTasks,
+  onOpenBackgroundTask,
   arrivesLive = false,
   imageStack,
 }: {
@@ -183,6 +200,10 @@ export const MessageView = memo(function MessageView({
   onOpenSkill?: (skill: SkillSourceBlock) => void;
   /** Opens the helper session a step ran. */
   onOpenSession?: (target: SessionViewTarget) => void;
+  /** The running background tasks this message started: a line each under it. */
+  backgroundTasks?: readonly BackgroundTask[];
+  /** Opens the bot's Activity; absent when the bot has no page for this person. */
+  onOpenBackgroundTask?: () => void;
   /** This message is new activity, not history: its skill line arrives with a beat. */
   arrivesLive?: boolean;
   /** The images this message and the image-only messages that follow it show as one stack. */
@@ -279,7 +300,13 @@ export const MessageView = memo(function MessageView({
         inGroup={inGroup}
       />
     ) : null;
-  const skillLines = skills.map((skill) => skillLine(skill, skillLinesLive, onOpenSkill));
+  const taskWords = { running: t`Running`, unnamed: t`Message` };
+  const skillLines = [
+    ...skills.map((skill) => skillLine(skill, skillLinesLive, onOpenSkill)),
+    ...(backgroundTasks ?? []).map((task) =>
+      backgroundTaskLine(task, taskWords, onOpenBackgroundTask),
+    ),
+  ];
   if (!drawsSomething) return null;
   if (isNarration) {
     const parts = narrationSegments(
@@ -547,6 +574,9 @@ export const MessageView = memo(function MessageView({
     <>
       {chrome === "row" ? messageContext : null}
       {rendered}
+      {skillLineBubble < 0 && firstSkillBlock < 0 && skillLines.length > 0 ? (
+        <MessageMeta lines={skillLines} className="px-4" />
+      ) : null}
     </>
   );
   // An aside — a handoff, a peer receipt, a channel note — is a line between

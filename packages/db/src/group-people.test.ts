@@ -5,7 +5,8 @@ import type { PrismaClient } from "./client.js";
 import { claimSteering, finalizeRun } from "./events.js";
 import { createGroupRepos, GroupCreatorCannotLeaveError, groupThreadPeople } from "./groups.js";
 import { createThreadMessageInTransaction } from "./messages.js";
-import { openPgliteDatabase, type PgliteDatabase } from "./pglite.test-support.js";
+import type { PgliteDatabase } from "./pglite.test-support.js";
+import { openPgliteDatabase } from "./pglite.test-support.js";
 import { createRepos } from "./repos.js";
 import { IsolationError } from "./scope.js";
 import {

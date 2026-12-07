@@ -1,4 +1,5 @@
-import { type ComputerUpdate, ComputerUpdateSchema } from "@tangow/contracts";
+import type { ComputerUpdate } from "@tangow/contracts";
+import { ComputerUpdateSchema } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
