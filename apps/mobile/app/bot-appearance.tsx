@@ -13,8 +13,8 @@ import { useMobileTokens, useThemedStyles } from "../lib/native";
 const AVATAR_SIZE = 64;
 const GAP = 16;
 
-/** One row per body shape, in the web picker's order (`BotHero.tsx`). */
-const ROWS = (["ball", "capsule", "block"] as const).map((shape) =>
+/** Grouped by body shape, in the web picker's order (`BotHero.tsx`). */
+const CHARACTERS = (["ball", "capsule", "block"] as const).flatMap((shape) =>
   AVATAR_CHARACTERS.filter((entry) => entry.shape === shape),
 );
 
@@ -36,40 +36,36 @@ function CharacterPicker({ page }: { page: BotPageContext }) {
   const chosen = characterById(field.value).id;
   return (
     <View style={styles.sheet} accessibilityLabel={t("Appearance")}>
-      {ROWS.map((row) => (
-        <View key={row[0]?.shape} style={styles.row}>
-          {row.map(({ id, name }) => {
-            const selected = id === chosen;
-            return (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityLabel={name}
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  if (selected) return;
-                  selectionHaptic();
-                  void field.save(id);
-                }}
-                style={({ pressed }) => pressed && styles.pressed}
-              >
-                <BotAvatar character={id} size={AVATAR_SIZE} />
-                {selected ? (
-                  <View style={styles.check}>
-                    <NativeSymbol
-                      ios="checkmark"
-                      android="checkmark"
-                      size={11}
-                      weight="bold"
-                      color={tokens.background}
-                    />
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+      {CHARACTERS.map(({ id, name }) => {
+        const selected = id === chosen;
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="button"
+            accessibilityLabel={name}
+            accessibilityState={{ selected }}
+            onPress={() => {
+              if (selected) return;
+              selectionHaptic();
+              void field.save(id);
+            }}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <BotAvatar character={id} size={AVATAR_SIZE} />
+            {selected ? (
+              <View style={styles.check}>
+                <NativeSymbol
+                  ios="checkmark"
+                  android="checkmark"
+                  size={11}
+                  weight="bold"
+                  color={tokens.background}
+                />
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -77,11 +73,12 @@ function CharacterPicker({ page }: { page: BotPageContext }) {
 function createPickerStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    sheet: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4, gap: GAP },
-    // Four per line, as on web: a shape has more characters than fit across a phone.
-    row: {
+    // Four per line, as on web, one after the other.
+    sheet: {
       width: 4 * AVATAR_SIZE + 3 * GAP,
       alignSelf: "center",
+      paddingTop: 28,
+      paddingBottom: 4,
       flexDirection: "row",
       flexWrap: "wrap",
       gap: GAP,
