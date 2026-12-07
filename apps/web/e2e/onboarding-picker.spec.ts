@@ -158,7 +158,7 @@ test("on a short phone the picker card spans the column and keeps the highest he
   expect(stage.x).toBeCloseTo(field.x, 0);
   expect(stage.x + stage.width).toBeCloseTo(field.x + field.width, 0);
   expect(stage.height / stage.width).toBeLessThan(0.72);
-  // The layer's height is its central square's side. Docteur Disquette, the tallest of the
+  // The layer's height is its central square's side. Floppy, the tallest of the
   // family, spans 16.8% to 85.1% of it, his contact shadow included.
   const square = (await layers(page).last().boundingBox())!;
   expect(square.y + 0.168 * square.height).toBeGreaterThanOrEqual(stage.y);

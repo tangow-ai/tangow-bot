@@ -24,6 +24,7 @@ How to write an entry:
 
 #### Changed
 
+- The first-bot picker and the bot's appearance picker on web, desktop and iPhone now use the clay characters' final names (Dan, Windsor, Helmut, Ragnarrot, Witchway, Toutânkit, Floppy, Frankenbot, Ufolito, Dunecan, Lucifair), so a new bot is suggested its character's real name; existing bots keep the names you gave them.
 - On web, desktop and iPhone, tapping a finished routine run in your bot's Activity now opens its full result in a dialog or sheet, with Open in chat inside, instead of expanding it in the list.
 
 ### 2026-12-05
