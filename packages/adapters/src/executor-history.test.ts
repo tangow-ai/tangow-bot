@@ -250,6 +250,7 @@ function fixture(
     },
     routine: { findUnique: vi.fn(async () => null) },
     connection: { findMany: vi.fn(async () => []) },
+    user: { findUnique: async () => null },
     spaceMember: { findUnique: async () => ({ modelAuto: options.auto ?? false }) },
     spaceModelCategory: { findMany: async () => options.categories ?? [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },

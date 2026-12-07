@@ -29,6 +29,25 @@ const TOOLS = [
     },
   },
   {
+    name: "acme_send_mail",
+    description: "Send an email",
+    inputSchema: {
+      type: "object",
+      properties: { to: { type: "string" }, subject: { type: "string" }, body: { type: "string" } },
+      required: ["to", "body"],
+    },
+  },
+  {
+    name: "acme_get_status",
+    description: "Get a room's status",
+    annotations: { readOnlyHint: false },
+    inputSchema: {
+      type: "object",
+      properties: { room: { type: "string" } },
+      required: ["room"],
+    },
+  },
+  {
     name: "acme_post_update",
     description: "Post an update to a room",
     inputSchema: {

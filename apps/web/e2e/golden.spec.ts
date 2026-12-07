@@ -252,11 +252,11 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
     button: "right",
   });
   const botMenu = page.getByRole("menu", { name: "Actions for Chief" });
-  await expect(botMenu.getByRole("menuitem", { name: "Archive" })).toBeVisible();
-  await botMenu.getByRole("menuitem", { name: "Delete" }).click();
-  await expect(page.getByRole("radio", { name: /Keep memories/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Delete memories too/ })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  // Chief is the primary bot: it stays until another bot takes its place.
+  await expect(botMenu.getByRole("menuitem", { name: "Bot settings" })).toBeVisible();
+  await expect(botMenu.getByRole("menuitem", { name: "Archive" })).toHaveCount(0);
+  await expect(botMenu.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await captureScreenshot(page, testInfo, "12-bot-settings");
 });
 
@@ -292,10 +292,7 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   });
   await captureScreenshot(page, testInfo, "13-spawned-bot");
 
-  await page
-    .locator("[data-sidebar-group]")
-    .getByRole("button", { name: /^Chief/ })
-    .click();
+  await page.getByTestId("sidebar-pinned-bot").first().click();
   await composer.fill("keep working until I stop you");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible({
@@ -368,7 +365,7 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   await page.getByPlaceholder("Password").fill("password12");
   await page.getByRole("button", { name: "Continue with email" }).click();
   await page.waitForURL(/\/app/, { timeout: 20_000 });
-  await expect(sidebarBotButton(page, /^Chief/)).toBeVisible();
+  await expect(page.getByTestId("sidebar-pinned-bot").first()).toContainText("Chief");
   await expect(sidebarBotButton(page, /Scout/)).toBeVisible();
   await captureScreenshot(page, testInfo, "15-restored-session");
 });
@@ -385,7 +382,6 @@ test("bot context menu pins, duplicates, edits, and confirms deletion", async ({
   await expect(page.getByRole("menu", { name: "Actions for Chief" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Bot settings" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
   await captureScreenshot(page, testInfo, "16-bot-context-menu");
   await page.getByRole("menuitem", { name: "Mark as Unread" }).click();
 
@@ -408,6 +404,8 @@ test("bot context menu pins, duplicates, edits, and confirms deletion", async ({
   await copy.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(page.getByRole("alertdialog", { name: "Delete Chief copy?" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Keep memories/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Delete memories too/ })).toBeVisible();
   await captureScreenshot(page, testInfo, "18-delete-confirmation");
   await page.getByRole("button", { name: "Cancel" }).click();
 

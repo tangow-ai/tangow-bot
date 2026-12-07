@@ -24,6 +24,7 @@ import {
   LogOut,
   Pencil,
   Pin,
+  Star,
   Trash2,
   UserPlus,
 } from "lucide-react";
@@ -49,6 +50,7 @@ export function BotContextMenu({
   onEdit,
   onShare,
   onDuplicate,
+  onSetPrimary,
   onClear,
   onArchive,
   onDelete,
@@ -71,6 +73,8 @@ export function BotContextMenu({
   /** Bots only. */
   onShare?: () => void;
   onDuplicate?: () => void;
+  /** One of your bots that could be your primary bot and is not. */
+  onSetPrimary?: () => void;
   /** Absent where the history is not only yours: a group of several people. */
   onClear?: () => void;
   onArchive?: () => void;
@@ -79,7 +83,7 @@ export function BotContextMenu({
   onLeave?: () => void;
 }) {
   const { t } = useLingui();
-  const manages = Boolean(onEdit || onShare || onDuplicate);
+  const manages = Boolean(onEdit || onShare || onDuplicate || onSetPrimary);
   const ends = Boolean(onClear || onArchive || onDelete || onLeave);
   // A side submenu would open off a phone's screen, so there the targets sit in the menu itself.
   const phone = useMediaQuery(PHONE_MEDIA);
@@ -183,6 +187,12 @@ export function BotContextMenu({
               <DropdownMenuItem onClick={onDuplicate}>
                 <Copy />
                 {t`Duplicate`}
+              </DropdownMenuItem>
+            ) : null}
+            {onSetPrimary ? (
+              <DropdownMenuItem onClick={onSetPrimary}>
+                <Star />
+                {t`Set as primary bot`}
               </DropdownMenuItem>
             ) : null}
             {ends ? <DropdownMenuSeparator /> : null}

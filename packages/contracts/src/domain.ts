@@ -24,6 +24,25 @@ export type MemoryScopeValue = z.infer<typeof MemoryScopeSchema>;
 export const AvatarStyleSchema = z.enum(["robot", "organic"]);
 export type AvatarStyle = z.infer<typeof AvatarStyleSchema>;
 
+/** Languages the app's UI ships in. Mobile offers a subset. */
+export const UI_LOCALES = [
+  "en",
+  "de",
+  "ko",
+  "tr",
+  "hi",
+  "pt-BR",
+  "zh-CN",
+  "es",
+  "ru",
+  "fr",
+] as const;
+export type UiLocale = (typeof UI_LOCALES)[number];
+
+export function isUiLocale(value: string | null | undefined): value is UiLocale {
+  return (UI_LOCALES as readonly (string | null | undefined)[]).includes(value);
+}
+
 /** Chosen organic avatar shape; null keeps the shape derived from the bot id. */
 export const ShapeSeedSchema = z
   .number()
@@ -1355,10 +1374,18 @@ export const MeSchema = z.object({
   spaceId: Id,
   isDeploymentOwner: z.boolean(),
   needsModel: z.boolean(),
+  /** The person's primary bot, in their personal space whichever space is active. */
+  primaryBotId: Id.nullable(),
+  /** The personal space the primary bot lives in. */
+  primarySpaceId: Id.nullable(),
+  /** No model in the personal space and nothing yet in the primary bot's thread. */
+  needsOnboarding: z.boolean(),
   defaultProvider: z.string().nullable(),
   defaultModel: z.string().nullable(),
   sandboxProvider: z.string(),
   avatarStyle: AvatarStyleSchema,
+  timezone: z.string().nullable(),
+  locale: z.string().nullable(),
 });
 export type Me = z.infer<typeof MeSchema>;
 
