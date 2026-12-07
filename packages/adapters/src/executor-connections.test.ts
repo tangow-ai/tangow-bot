@@ -1,7 +1,12 @@
 import type { PrismaClient } from "@tangow/db";
+import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { describe, expect, it, vi } from "vitest";
 import { mergeConnectedPlugins } from "./composio-connector.js";
-import { persistLivePluginConnections, selectRunConnections } from "./executor.js";
+import {
+  loadRunConnections,
+  persistLivePluginConnections,
+  selectRunConnections,
+} from "./executor.js";
 
 describe("run connection selection", () => {
   it("uses synchronized account statuses in the current run", async () => {
@@ -73,5 +78,85 @@ describe("run connection selection", () => {
       pending,
       other,
     ]);
+  });
+});
+
+describe("a primary bot's connections", () => {
+  it("adds its person's live accounts from their other spaces, each with its space", async () => {
+    const database = await openPgliteDatabase();
+    const { prisma } = database;
+    const joined = new Date();
+    for (const id of ["me", "mate"]) {
+      await prisma.user.create({ data: { id, name: id, email: `${id}@tangow.test` } });
+    }
+    for (const { id, org, name, isDefault, deletingAt, member = true } of [
+      { id: "home", org: "Me", name: "Home", isDefault: true },
+      { id: "general", org: "Acme", name: "General" },
+      { id: "gone", org: "Gone", name: "Old", deletingAt: joined },
+      { id: "left", org: "Elsewhere", name: "Other", member: false },
+    ]) {
+      const organizationId = `org-${id}`;
+      await prisma.organization.create({
+        data: { id: organizationId, name: org, slug: organizationId, createdAt: joined },
+      });
+      await prisma.space.create({
+        data: { id, organizationId, name, isDefault: !!isDefault, deletingAt },
+      });
+      if (!member) continue;
+      await prisma.member.create({
+        data: { id: `m-${id}`, organizationId, userId: "me", role: "owner", createdAt: joined },
+      });
+      await prisma.spaceMember.create({
+        data: { id: `sm-${id}`, spaceId: id, organizationId, userId: "me", createdAt: joined },
+      });
+    }
+    const rows: Array<[string, string, string, string | null, string?]> = [
+      // [id, spaceId, status, providerRef, connectorId]
+      ["home-pending", "home", "pending", null],
+      ["general-gmail", "general", "connected", "ca-general"],
+      ["general-pending", "general", "pending", "ca-pending"],
+      ["general-no-ref", "general", "connected", null],
+      ["general-legacy", "general", "connected", "gmail"],
+      ["general-other", "general", "connected", "ref", "nango"],
+      ["gone-gmail", "gone", "connected", "ca-gone"],
+      ["left-gmail", "left", "connected", "ca-left"],
+    ];
+    for (const [id, spaceId, status, providerRef, connectorId = "composio"] of rows) {
+      await prisma.connection.create({
+        data: {
+          id,
+          spaceId,
+          userId: "me",
+          connectorId,
+          provider: "gmail",
+          displayName: "Gmail",
+          status,
+          providerRef,
+        },
+      });
+    }
+    await prisma.connection.create({
+      data: {
+        id: "mate-gmail",
+        spaceId: "general",
+        userId: "mate",
+        provider: "gmail",
+        displayName: "Gmail",
+        status: "connected",
+        providerRef: "ca-mate",
+      },
+    });
+    const run = { userId: "me", spaceId: "home" };
+
+    expect(
+      (await loadRunConnections(prisma, run, true)).map((row) => [row.id, row.spaceLabel]),
+    ).toEqual([
+      ["general-gmail", "Acme · General"],
+      ["home-pending", undefined],
+    ]);
+    expect((await loadRunConnections(prisma, run, false)).map((row) => row.id)).toEqual([
+      "home-pending",
+    ]);
+    await database.close();
   });
 });

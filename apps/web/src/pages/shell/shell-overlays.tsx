@@ -127,16 +127,16 @@ export function ShellOverlays({
             position={botMenu.position}
             onClose={closeBotMenu}
             sections={botSections}
-            onTogglePinned={() => {
-              setBotMenu(null);
-              const request = contextBot
-                ? rpc.bots.update({ botId: contextBot.id, pinned: !contextBot.pinned })
-                : rpc.groups.update({
-                    groupId: contextGroup!.id,
-                    pinned: !contextGroup!.pinned,
-                  });
-              void request.then(() => refreshBots());
-            }}
+            onTogglePinned={
+              contextGroup
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.groups
+                      .update({ groupId: contextGroup.id, pinned: !contextGroup.pinned })
+                      .then(() => refreshBots());
+                  }
+                : undefined
+            }
             onToggleUnread={() => {
               const unread = !contextChat.unread;
               setBotMenu(null);
@@ -540,7 +540,10 @@ export function ShellOverlays({
           />
         ) : null}
         {overlays.messagingSettingsOpen ? (
-          <MessagingSettingsOverlay onClose={() => overlays.setMessagingSettingsOpen(false)} />
+          <MessagingSettingsOverlay
+            primaryBotId={primaryBotId}
+            onClose={() => overlays.setMessagingSettingsOpen(false)}
+          />
         ) : null}
       </Suspense>
 

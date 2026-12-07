@@ -1,9 +1,5 @@
-import {
-  type JobPublisher,
-  messagingDeliverJob,
-  routineWakeupJob,
-  runContinueJob,
-} from "@tangow/adapter-kit";
+import type { JobPublisher } from "@tangow/adapter-kit";
+import { messagingDeliverJob, routineWakeupJob, runContinueJob } from "@tangow/adapter-kit";
 import type { MessageBlock } from "@tangow/contracts";
 import type { Pool, PrismaClient, ThreadEvents } from "@tangow/db";
 import {

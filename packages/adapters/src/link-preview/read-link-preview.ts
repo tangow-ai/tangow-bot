@@ -1,22 +1,21 @@
 import { LINK_MENTION_TITLE_MAX_LENGTH, LINK_PREVIEW_IMAGE_FIT } from "@tangow/contracts";
 import { previewTitleFromUrl, sanitizePreviewTitle } from "@tangow/core";
 import type { LinkFacts } from "@tangow/db";
-import { isTransientReason, LinkPreviewError, type LinkPreviewFailureReason } from "./errors.js";
+import type { LinkPreviewFailureReason } from "./errors.js";
+import { isTransientReason, LinkPreviewError } from "./errors.js";
 import type { LinkPreviewHead } from "./head-parser.js";
 import { parseLinkPreviewHead } from "./head-parser.js";
-import {
-  type EncodedPreviewImage,
-  encodePreviewImage,
-  type ImageEncodeOptions,
-  MAX_ICON_WIDTH,
-} from "./image.js";
+import type { EncodedPreviewImage, ImageEncodeOptions } from "./image.js";
+import { encodePreviewImage, MAX_ICON_WIDTH } from "./image.js";
+import type {
+  LinkPreviewFetchOptions,
+  LinkPreviewResource,
+  LinkPreviewResourceFetcher,
+} from "./safe-fetch.js";
 import {
   fetchLinkPreviewResource,
   LINK_PREVIEW_IMAGE_TIMEOUT_MS,
   LINK_PREVIEW_PAGE_TIMEOUT_MS,
-  type LinkPreviewFetchOptions,
-  type LinkPreviewResource,
-  type LinkPreviewResourceFetcher,
 } from "./safe-fetch.js";
 import { sameSite } from "./site.js";
 

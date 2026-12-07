@@ -314,7 +314,7 @@ export async function archiveBot(
     }
     const { userId } = await tx.bot.update({
       where: { id: bot.id },
-      data: { archivedAt: bot.archivedAt ?? now, pinned: false },
+      data: { archivedAt: bot.archivedAt ?? now },
     });
     await archiveGroupsLeftWithoutBots(tx, { botIds: [bot.id], ownerId: userId });
   });

@@ -1,6 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cn } from "@tangow/ui-web/lib/utils";
-import { cva, type VariantProps } from "class-variance-authority";
+import type { VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { Lock } from "lucide-react";
 
 const buttonVariants = cva(
@@ -53,6 +54,7 @@ const buttonVariants = cva(
         roundIconSm: "rk-press-round size-hover-icon",
         stack: "rk-press h-mobile-stack gap-2",
         call: "rk-press-round size-call-button",
+        full: "rk-press h-primary-button w-full gap-2 rounded-full text-question",
       },
     },
     compoundVariants: [

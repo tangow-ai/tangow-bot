@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { type AgentRuntime, type JobPublisher, runJobKey } from "@tangow/adapter-kit";
+import type { AgentRuntime, JobPublisher } from "@tangow/adapter-kit";
+import { runJobKey } from "@tangow/adapter-kit";
 import {
   MessagingTeamChatEmulator,
   skillDirName,
@@ -14,7 +15,8 @@ import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
-import { emptyTrial, type FailureCategory, redact, type TrialResult } from "./report.js";
+import type { FailureCategory, TrialResult } from "./report.js";
+import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
 
 type App = { request: (input: string, init?: RequestInit) => Promise<Response> };

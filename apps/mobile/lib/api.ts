@@ -1,4 +1,5 @@
 import type {
+  BackgroundTask,
   Bot,
   BotSection,
   ComputerMode,
@@ -18,6 +19,7 @@ import type {
 import type { ProgressLayer, ThreadRow } from "@tangow/core";
 import {
   applyEntryEvent,
+  authErrorText,
   isRunTerminalEvent,
   readBoundedJsonResponse,
   reduceProgressLayer,
@@ -29,7 +31,8 @@ import {
 import * as SecureStore from "expo-secure-store";
 import type { AccessCredentials } from "./access";
 import { currentAccessHeaders, loadAccess, saveAccess } from "./access-store";
-import { defaultApiBase, type EndpointResult, normalizeApiBase } from "./endpoint";
+import type { EndpointResult } from "./endpoint";
+import { defaultApiBase, normalizeApiBase } from "./endpoint";
 import { t } from "./i18n";
 import { resumeLiveNotifications } from "./live-notifications";
 import { serverError } from "./server-error";
@@ -61,10 +64,13 @@ function bumpSpaceSelectionGeneration(): void {
   spaceSelectionGeneration += 1;
 }
 
-function responseErrorMessage(body: unknown, fallback: string): string {
-  return typeof body === "object" && body && "message" in body
-    ? String((body as { message?: string }).message ?? fallback)
-    : fallback;
+/** An auth refusal in the person's words when its code is known, else the server's message; the code rides along. */
+function responseError(body: unknown, fallback: string): Error & { code?: string } {
+  const { message, code } =
+    typeof body === "object" && body ? (body as { message?: unknown; code?: unknown }) : {};
+  const known = typeof code === "string" ? authErrorText(code) : undefined;
+  const text = known ? t(known) : typeof message === "string" ? message : fallback;
+  return Object.assign(new Error(text), typeof code === "string" ? { code } : {});
 }
 
 export function currentApiBase() {
@@ -412,7 +418,7 @@ async function authenticateWithEmail(
     {},
   );
   if (!response.ok) {
-    throw new Error(responseErrorMessage(body, `Could not ${action.replace("-", " ")}`));
+    throw responseError(body, `Could not ${action.replace("-", " ")}`);
   }
   const token = tokenFromAuthResponse(response, body);
   if (action === "sign-up" && signupRequiresEmailVerification(body))
@@ -438,6 +444,24 @@ export function signUp(email: string, password: string, name: string) {
   return authenticateWithEmail("sign-up", { email, password, name });
 }
 
+/** Sends the new account's verification link again. */
+export async function sendVerificationEmail(email: string): Promise<void> {
+  const { response, body } = await fetchMobileJson<unknown>(
+    `${currentApiBase()}/api/auth/send-verification-email`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "tangow://",
+        ...currentAccessHeaders(currentApiBase(), defaultApiBase()),
+      },
+      body: JSON.stringify({ email }),
+    },
+    {},
+  );
+  if (!response.ok) throw responseError(body, t("Could not continue"));
+}
+
 export type PasswordResetCapabilities = { passwordReset: boolean; resetUrl: string | null };
 
 export async function passwordResetCapabilities(): Promise<PasswordResetCapabilities> {
@@ -460,7 +484,7 @@ export async function requestPasswordReset(email: string, redirectTo: string): P
     },
     {},
   );
-  if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not send reset email")));
+  if (!response.ok) throw responseError(body, t("Could not send reset email"));
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
@@ -477,7 +501,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
     },
     {},
   );
-  if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not change password")));
+  if (!response.ok) throw responseError(body, t("Could not change password"));
 }
 
 /** The photo lives on the session user, not on `me`, so it needs its own read. */
@@ -497,7 +521,7 @@ export async function updateProfileImage(image: string | null): Promise<void> {
     body: JSON.stringify({ image }),
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(responseErrorMessage(body, t("Could not update your photo")));
+  if (!response.ok) throw responseError(body, t("Could not update your photo"));
 }
 
 async function fetchMobileJson<T>(
@@ -511,7 +535,9 @@ async function fetchMobileJson<T>(
     const response = await withAbort(
       fetch(input, { ...init, signal: controller.signal }),
       controller.signal,
-    );
+    ).catch(() => {
+      throw new Error(t("Couldn't reach the server."));
+    });
     try {
       const body = await readBoundedJsonResponse<T>(
         response,
@@ -586,7 +612,7 @@ export async function deleteAccount(password: string) {
     {},
   );
   if (!response.ok) {
-    throw new Error(responseErrorMessage(body, t("Could not delete account")));
+    throw responseError(body, t("Could not delete account"));
   }
   await clearSessionToken();
   await clearSpace();
@@ -729,7 +755,6 @@ export type MobileBot = Pick<
   | "avatarCharacter"
   | "notifyOnFinish"
   | "threadId"
-  | "pinned"
   | "status"
   | "sectionId"
   | "archivedAt"
@@ -859,6 +884,8 @@ export type MobileSnapshot = {
     mode: ComputerMode;
     busyBotName: string | null;
   };
+  /** A one-to-one thread's running background tasks, oldest first. Absent in a group. */
+  backgroundTasks?: BackgroundTask[];
 };
 
 export type MobileThreadResponse = Omit<MobileSnapshot, "layer"> & { progress: ProductEvent[] };
@@ -894,6 +921,7 @@ export function mergeMobileSnapshot(
         olderCursor: prev.olderCursor,
         cursor: prev.cursor,
         layer: prev.layer,
+        backgroundTasks: prev.backgroundTasks,
       }
     : withRefreshedEntries(prev, next, preserveLoadedHistory);
   const merged: MobileSnapshot = {
@@ -1065,10 +1093,33 @@ export function applyMobileThreadEvent(
   if (event.type === "session.entry.appended" || event.type === "thread.progress") {
     return applyEntryEvent(prev, event);
   }
+  if (event.type === "thread.background_tasks") {
+    const tasks = event.payload.backgroundTasks;
+    if (!isBackgroundTaskList(tasks) || (prev.cursor !== undefined && event.seq <= prev.cursor)) {
+      return prev;
+    }
+    return { ...prev, cursor: event.seq, backgroundTasks: tasks };
+  }
   const layer = reduceProgressLayer(prev.layer, event);
   const runs = runsAfter(prev, event);
   if (layer === prev.layer && !runs) return prev;
   return { ...prev, ...runs, cursor: event.seq, layer };
+}
+
+/** The event carries the whole list; anything else leaves the held one in place. */
+function isBackgroundTaskList(value: unknown): value is BackgroundTask[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (task) =>
+        typeof task === "object" &&
+        task !== null &&
+        typeof task.runId === "string" &&
+        typeof task.parentRunId === "string" &&
+        typeof task.createdAt === "string" &&
+        (task.label === null || typeof task.label === "string"),
+    )
+  );
 }
 
 type MobileRuns = Pick<MobileSnapshot, "run" | "activeRuns" | "computer">;

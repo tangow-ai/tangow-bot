@@ -9,7 +9,8 @@ import {
   rpc,
   signup,
 } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 import { finishedRuns } from "./thread-log";
 
 test("Team Computer gives bots a home folder plus shared space while Private stays isolated", async ({

@@ -7,32 +7,37 @@ import {
 } from "@tangow/chat-ui/native";
 import type {
   AgentSkillCatalogEntry,
+  BackgroundTask,
   Connection,
   ConnectionCatalogItem,
   EntryId,
   GroupPerson,
   MessageBlock,
+  MessageReaction,
   Routine,
   SessionEntry,
   SessionId,
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
-import {
-  canReactToThreadMessage,
-  MESSAGE_REACTIONS,
-  type MessageReaction,
-} from "@tangow/contracts";
-import type { ImageStack as ImageStackModel } from "@tangow/core";
+import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@tangow/contracts";
+import type {
+  ComposerMention,
+  ImageStack as ImageStackModel,
+  RoutineItem,
+  SlashActionId,
+  ThreadRow,
+  ThreadView,
+} from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
   abortableDelay,
   answersPendingQuestion,
   appendedEntries,
   attachmentsForThread,
+  backgroundTasksByMessage,
   botWordsOf,
   buildComposerMentionOptions,
-  type ComposerMention,
   canEditSpawnBotCard,
   caretAfterEdit,
   composerSegments,
@@ -54,19 +59,15 @@ import {
   mentionQueryAt,
   mentionsInDraft,
   projectThreadView,
-  type RoutineItem,
   resolveComposerSendPlan,
   routineCardSettlement,
   routineResultMessage,
   SLASH_ACTIONS,
-  type SlashActionId,
   selectedAskActionLabel,
   serializeComposerPrompt,
   skillInDraft,
   skillSourcesOf,
   slashSkillOptions as slashSkills,
-  type ThreadRow,
-  type ThreadView,
   textWithoutPreviewedLinkLine,
   threadEntriesOf,
   threadTimeMarkerLabel,
@@ -89,6 +90,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { NativeScrollEvent, NativeSyntheticEvent, TextProps } from "react-native";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -96,15 +98,12 @@ import {
   AppState,
   FlatList,
   Modal,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  type TextProps,
   View,
 } from "react-native";
 import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller";
@@ -125,9 +124,11 @@ import { AskActions, CapsuleButton } from "../components/AskActions";
 import { AgentSteps } from "../components/agent-steps";
 import { AmbientBackground, ThreadScrollEdge } from "../components/ambient-background";
 import { AnimatedMessageBubble, MessageArrival } from "../components/animated-message-bubble";
+import { BackgroundTaskRing } from "../components/background-task-ring";
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
+import { ChoiceCard } from "../components/choice-card";
 import { ComposerAttachment } from "../components/composer-attachment";
 import { ComposerLinkPreview } from "../components/composer-link-preview";
 import { ComposerAttachBubble, ComposerShell } from "../components/composer-shell";
@@ -141,10 +142,8 @@ import { ImageStack } from "../components/image-stack";
 import { HandoffDivider, Interstitial } from "../components/interstitial";
 import { LinkMentionIcon } from "../components/link-mention-icon";
 import { LinkPreviewCard } from "../components/link-preview-card";
-import {
-  MarkdownArtifactPreview,
-  type MarkdownArtifactPreviewTarget,
-} from "../components/markdown-artifact-preview";
+import type { MarkdownArtifactPreviewTarget } from "../components/markdown-artifact-preview";
+import { MarkdownArtifactPreview } from "../components/markdown-artifact-preview";
 import type { MessageSheetAction } from "../components/message-actions-sheet";
 import { MessageActionsSheet } from "../components/message-actions-sheet";
 import { MessageRow } from "../components/message-row";
@@ -163,6 +162,15 @@ import { TypingBubble } from "../components/typing-bubble";
 import { UserAvatar } from "../components/user-avatar";
 import { UserBubble } from "../components/user-bubble";
 import { WidgetCard } from "../components/widget-card";
+import type {
+  MobileBot,
+  MobileGroup,
+  MobileMe,
+  MobileMessage,
+  MobileSnapshot,
+  MobileSpaceNavigation,
+  MobileThreadResponse,
+} from "../lib/api";
 import {
   applyMobileThreadEvent,
   blockText,
@@ -171,13 +179,6 @@ import {
   keepUnchangedRows,
   listGroups,
   loadSessionToken,
-  type MobileBot,
-  type MobileGroup,
-  type MobileMe,
-  type MobileMessage,
-  type MobileSnapshot,
-  type MobileSpaceNavigation,
-  type MobileThreadResponse,
   mergeMobileSnapshot,
   messagingProviderLabel,
   rpc,
@@ -188,7 +189,8 @@ import {
   withOlderPage,
 } from "../lib/api";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
-import { type MobileArtifactTarget, openMobileArtifact } from "../lib/artifact-open";
+import type { MobileArtifactTarget } from "../lib/artifact-open";
+import { openMobileArtifact } from "../lib/artifact-open";
 import { composerName, questionCardOf } from "../lib/ask-card";
 import { presentAttachSheet } from "../lib/attach-sheet";
 import { failureReason } from "../lib/bot-activity";
@@ -204,12 +206,11 @@ import { CHAT_MOTION } from "../lib/chat-motion";
 import { useDebugMode } from "../lib/debug-mode";
 import type { CardEdits } from "../lib/draft-edit";
 import { draftEdit, dropDraftEdit, syncDraftEdit } from "../lib/draft-edit";
-import { cancelFocusPrompt, focusPromptThreadActive } from "../lib/focus-prompt";
 import { commitHaptic, selectionHaptic, sendHaptic, successHaptic } from "../lib/haptics";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
+import type { ImageViewerPayload } from "../lib/image-viewer";
 import {
   IMAGE_VIEWER_HREF,
-  type ImageViewerPayload,
   setImageViewerPayload,
   useThreadHeldByImageViewer,
 } from "../lib/image-viewer";
@@ -239,12 +240,8 @@ import {
 } from "../lib/message-presentation";
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native";
 import type { MenuAction } from "../lib/native-menu";
-import {
-  type PickedAttachment,
-  pickDocuments,
-  pickFromLibrary,
-  takePhoto,
-} from "../lib/pick-attachments";
+import type { PickedAttachment } from "../lib/pick-attachments";
+import { pickDocuments, pickFromLibrary, takePhoto } from "../lib/pick-attachments";
 import { reactionPopKey, useReactionPops } from "../lib/reaction-pop";
 import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
@@ -253,11 +250,8 @@ import { closeSheet, openSheet } from "../lib/sheet";
 import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
-import {
-  type ThreadScrollAction,
-  ThreadScrollBehavior,
-  type ThreadScrollState,
-} from "../lib/thread-scroll";
+import type { ThreadScrollAction, ThreadScrollState } from "../lib/thread-scroll";
+import { ThreadScrollBehavior } from "../lib/thread-scroll";
 import { nativeTextStyle } from "../lib/typography";
 import { useComposerDictation } from "../lib/use-composer-dictation";
 import { useComposerLinkPreview } from "../lib/use-composer-link-preview";
@@ -280,6 +274,7 @@ type MessageChrome = "row" | "aside";
 
 const CARD_ONLY_BLOCK_KINDS = new Set<string>([
   "ask",
+  "choice",
   "channel_message",
   "computer",
   "meta",
@@ -935,6 +930,18 @@ function Thread() {
     [t, shared],
   );
 
+  const taskRingThread = !inGroup && snap && snap.botId === botId ? snap.threadId : null;
+  const taskCount = taskRingThread ? (snap?.backgroundTasks?.length ?? 0) : 0;
+  const titleLabel =
+    taskCount === 0
+      ? displayName || t("Thread")
+      : taskCount === 1
+        ? t("{name}, 1 task running", { name: displayName || t("Thread") })
+        : t("{name}, {count} tasks running", {
+            name: displayName || t("Thread"),
+            count: taskCount,
+          });
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: displayName || t("Thread"),
@@ -946,7 +953,7 @@ function Thread() {
       // opened by a long press; a short press opens the bot's page.
       headerTitle: () => {
         const title = (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
             {!inGroup && currentBot ? (
               <BotAvatar
                 character={currentBot.avatarCharacter}
@@ -969,11 +976,23 @@ function Thread() {
               style={{
                 ...nativeTextStyle("title", { size: 17, weight: 600 }),
                 color: tokens.foreground,
+                // A long name truncates rather than running under the task ring.
+                flexShrink: 1,
               }}
             >
               {displayName || t("Thread")}
             </Text>
           </View>
+        );
+        // The ring joins once the thread has loaded: tasks already running then stand open from
+        // the first frame, and only those that start later open with the spring.
+        const titleWithTasks = taskRingThread ? (
+          <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1 }}>
+            {title}
+            <BackgroundTaskRing key={taskRingThread} count={taskCount} />
+          </View>
+        ) : (
+          title
         );
         const titleStyle = { alignItems: "center", maxWidth: 240 } as const;
         // A group has no bot actions: a plain title, so iOS never draws it as a disabled control.
@@ -987,7 +1006,7 @@ function Thread() {
         return (
           <NativeMenu
             compact
-            accessibilityLabel={displayName || t("Thread")}
+            accessibilityLabel={titleLabel}
             actions={botMenuActions}
             onPrimaryAction={
               shared ? undefined : () => router.push({ pathname: "/bot", params: { botId } })
@@ -995,7 +1014,7 @@ function Thread() {
             onAndroidOpen={() => setBotActionsOpen(true)}
             style={titleStyle}
           >
-            {title}
+            {titleWithTasks}
           </NativeMenu>
         );
       },
@@ -1050,6 +1069,9 @@ function Thread() {
     inGroup,
     shared,
     botMenuActions,
+    taskCount,
+    taskRingThread,
+    titleLabel,
     navigation,
     router,
     t,
@@ -1185,25 +1207,10 @@ function Thread() {
     void dismissThreadNotifications({ threadId: notificationThreadId }).catch(() => undefined);
   }, [botId, navigation, notificationThreadId]);
 
-  // Cancel delayed setup only when leaving this bot's thread (unmount or botId
-  // change). Blur alone is not leave — settings/computer push must keep the timer.
-  useEffect(() => {
-    if (!botId) return;
-    return () => {
-      cancelFocusPrompt(botId);
-    };
-  }, [botId]);
-
   // Covers returning from a pushed screen; the AppState listener covers returning from background.
   useFocusEffect(
     useCallback(() => {
-      if (botId) {
-        focusPromptThreadActive(botId);
-        void saveLastBotId(botId).catch(() => undefined);
-      } else {
-        // Group thread focus: prior bot screen may stay mounted, so clear any delayed setup.
-        cancelFocusPrompt();
-      }
+      if (botId) void saveLastBotId(botId).catch(() => undefined);
       if (AppState.currentState === "active" && notificationThreadId) {
         void setOpenNotificationThread({
           botId,
@@ -1538,10 +1545,6 @@ function Thread() {
     });
     if (plan.isNoOp) return;
     const trimmed = plan.trimmed;
-    const dropDelayedSetup = () => {
-      // Only after successful engagement so a failed upload/send keeps the setup card.
-      if (botTarget) cancelFocusPrompt(botTarget);
-    };
 
     // 7a / M2: snapshot the composer as it stands at the tap, then clear it
     // immediately — restored below if the send fails, except a rewind the
@@ -1595,7 +1598,6 @@ function Thread() {
       }
       if (!plan.shouldSend) {
         delivered = true;
-        dropDelayedSetup();
         if (isCurrentTarget(botTarget, groupTarget)) {
           await refresh();
         }
@@ -1649,7 +1651,6 @@ function Thread() {
       );
       delivered = true;
       if (replaced) dropDraftEdit(replaced.itemId);
-      dropDelayedSetup();
       void loadSessionToken()
         .then((token) => resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""))
         .catch(() => undefined);
@@ -1839,9 +1840,35 @@ function Thread() {
     syncSpawnBotEdit(answerableAskMessageId);
     if (threadKey) syncDraftEdit(threadKey, answerableAskMessageId);
   }, [threadKey, answerableAskMessageId]);
+  const backgroundTasks = inGroup ? undefined : snap?.backgroundTasks;
+  // Rows change with every streamed chunk: a message keeps the task array it had while its tasks
+  // are the same, so its memoized bubble does not redraw for text arriving elsewhere.
+  const heldTaskLines = useRef(NO_TASK_LINES);
+  const tasksByMessage = useMemo(() => {
+    const held = heldTaskLines.current;
+    const placed = backgroundTasks?.length
+      ? backgroundTasksByMessage(
+          backgroundTasks,
+          rows.flatMap((row) => (row.item.kind === "message" ? [row.item] : [])),
+        )
+      : NO_TASK_LINES;
+    const kept = new Map(
+      [...placed].map(([id, tasks]) => {
+        const before = held.get(id);
+        const same =
+          before?.length === tasks.length &&
+          before.every((task, index) => task.runId === tasks[index]?.runId);
+        return [id, same ? before : tasks] as const;
+      }),
+    );
+    const unchanged =
+      kept.size === held.size && [...kept].every(([id, tasks]) => held.get(id) === tasks);
+    heldTaskLines.current = unchanged ? held : kept;
+    return heldTaskLines.current;
+  }, [backgroundTasks, rows]);
   const listExtraData = useMemo(
-    () => ({ answerableAskMessageId, viewerUserId }),
-    [answerableAskMessageId, viewerUserId],
+    () => ({ answerableAskMessageId, viewerUserId, tasksByMessage }),
+    [answerableAskMessageId, viewerUserId, tasksByMessage],
   );
   const runError =
     snap?.run?.status === "failed" && snap.run.id !== dismissedRunErrorId
@@ -2357,6 +2384,7 @@ function Thread() {
         previewedUrl={previewCard && !cardReplacesBubbleView ? previewCard.url : undefined}
         onOpenSession={openStepSession}
         routineLinks={!shared}
+        backgroundTasks={tasksByMessage.get(message.id)}
       />
     );
     const bubblePart = (imagePart: "words" | "images") => cloneElement(bubble, { imagePart });
@@ -2383,7 +2411,12 @@ function Thread() {
           <View style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
             <ReplyQuote message={message} replyPreview={replyPreviewNode} />
             {previewNode}
-            <CardSkillLines message={message} isNew={isNew} />
+            <CardSkillLines
+              message={message}
+              isNew={isNew}
+              backgroundTasks={tasksByMessage.get(message.id)}
+              taskBotId={shared ? null : (botId ?? null)}
+            />
           </View>
         ) : (
           <View style={{ gap: 4 }}>
@@ -3529,6 +3562,7 @@ const MessageBubble = memo(function MessageBubble({
   previewedUrl,
   onOpenSession,
   routineLinks = true,
+  backgroundTasks,
 }: {
   botId: string;
   groupId?: string;
@@ -3566,6 +3600,8 @@ const MessageBubble = memo(function MessageBubble({
   onOpenSession?: (sessionId: SessionId, title: string) => void;
   /** False on a bot shared with you: its routine screens are its owner's. */
   routineLinks?: boolean;
+  /** The running background tasks this message launched, each drawn as a line under it. */
+  backgroundTasks?: readonly BackgroundTask[];
 }) {
   const tokens = useMobileTokens();
   const { t } = useI18n();
@@ -3590,7 +3626,9 @@ const MessageBubble = memo(function MessageBubble({
   // Mono-bot grammar (design contract §3b): the narration bubble caps at 82%
   // of the thread instead of 88% of the content column.
   const mono = !groupId;
-  const metaLines = useSkillLines(message, isNew);
+  const skillLines = useSkillLines(message, isNew);
+  const taskLines = useBackgroundTaskLines(backgroundTasks, isNew, routineLinks ? botId : null);
+  const metaLines = taskLines.length > 0 ? [...skillLines, ...taskLines] : skillLines;
   // A card draws no bubble to hang the lines under, so they stand alone below it.
   const withSkillLines = (card: ReactNode) =>
     metaLines.length > 0 ? (
@@ -3619,6 +3657,12 @@ const MessageBubble = memo(function MessageBubble({
     (block): block is Extract<MessageBlock, { kind: "app_connect" }> =>
       block.kind === "app_connect",
   );
+  const choice = message.blocks.find(
+    (block): block is Extract<MessageBlock, { kind: "choice" }> => block.kind === "choice",
+  );
+  if (choice) {
+    return withSkillLines(<ChoiceCard key={message.id} botId={cardBotId} block={choice} />);
+  }
   const questionCard = questionCardOf(message.blocks);
   const secretAsk = message.blocks.find(
     (block): block is Extract<MessageBlock, { kind: "ask" }> =>
@@ -4557,6 +4601,31 @@ function useSkillLines(message: MobileMessage, isNew: boolean): BotBubbleMeta[] 
   return skillLines.map((line) => skillLineMeta(line, skillsLive, router));
 }
 
+const NO_TASK_LINES: ReadonlyMap<string, readonly BackgroundTask[]> = new Map();
+
+/**
+ * A line per running background task under the message that launched it: "name · Running" with a
+ * turning arc, opening the bot's Activity. A task already running when the message is drawn is
+ * read as history, so only one that starts while the thread is open rises in. No link when the
+ * bot's page is not yours (`botId` null).
+ */
+function useBackgroundTaskLines(
+  tasks: readonly BackgroundTask[] | undefined,
+  isNew: boolean,
+  botId: string | null,
+): BotBubbleMeta[] {
+  useI18n();
+  const router = useRouter();
+  const atMount = useRef(new Set(tasks?.map((task) => task.runId)));
+  return (tasks ?? []).map((task) => ({
+    id: `task:${task.runId}`,
+    label: `${task.label ?? t("Message")} · ${t("Running")}`,
+    icon: "spinner",
+    onPress: botId ? () => router.push({ pathname: "/bot", params: { botId } }) : undefined,
+    live: isNew || !atMount.current.has(task.runId),
+  }));
+}
+
 function skillLineMeta(
   line: { skillId: string; name: string; change: "learned" | "updated" | "deleted" },
   live: boolean,
@@ -4582,9 +4651,21 @@ function skillLineMeta(
   };
 }
 
-/** The skill lines of a message whose link card took its bubble's place, standing alone under the card. */
-function CardSkillLines({ message, isNew }: { message: MobileMessage; isNew: boolean }) {
-  const lines = useSkillLines(message, isNew);
+/** The skill and task lines of a message whose link card took its bubble's place, standing alone under the card. */
+function CardSkillLines({
+  message,
+  isNew,
+  backgroundTasks,
+  taskBotId,
+}: {
+  message: MobileMessage;
+  isNew: boolean;
+  backgroundTasks?: readonly BackgroundTask[];
+  taskBotId: string | null;
+}) {
+  const skillLines = useSkillLines(message, isNew);
+  const taskLines = useBackgroundTaskLines(backgroundTasks, isNew, taskBotId);
+  const lines = taskLines.length > 0 ? [...skillLines, ...taskLines] : skillLines;
   return lines.length > 0 ? <BubbleMeta lines={lines} standalone /> : null;
 }
 

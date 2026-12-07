@@ -1,4 +1,5 @@
-import { OPENAI_COMPATIBLE_BASE_URL_HINT, type ThinkingLevel } from "@tangow/contracts";
+import type { ThinkingLevel } from "@tangow/contracts";
+import { OPENAI_COMPATIBLE_BASE_URL_HINT } from "@tangow/contracts";
 import { useState } from "react";
 import {
   ActivityIndicator,

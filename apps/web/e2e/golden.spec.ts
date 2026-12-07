@@ -10,7 +10,8 @@ import {
   rpc,
   signup,
 } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 function sidebarBotButton(page: Page, name: RegExp | string) {
   return page.locator("[data-sidebar-group] [data-roster-bot-id]").filter({
@@ -361,18 +362,16 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
 
   await page.context().clearCookies();
   await page.goto("/sign-in");
-  await page.getByPlaceholder("Your email address").fill(email);
-  await page.getByPlaceholder("Password").fill("password12");
-  await page.getByRole("button", { name: "Continue with email" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("password12");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 20_000 });
   await expect(page.getByTestId("sidebar-pinned-bot").first()).toContainText("Chief");
   await expect(sidebarBotButton(page, /Scout/)).toBeVisible();
   await captureScreenshot(page, testInfo, "15-restored-session");
 });
 
-test("bot context menu pins, duplicates, edits, and confirms deletion", async ({
-  page,
-}, testInfo) => {
+test("bot context menu duplicates, edits, and confirms deletion", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `menu-${stamp}@tangow.test`, "password12", "Menu");
   await completeOnboarding(page);
@@ -392,13 +391,9 @@ test("bot context menu pins, duplicates, edits, and confirms deletion", async ({
   await page.getByRole("menuitem", { name: "Mark as Read" }).click();
 
   await chief.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
-
-  await chief.click({ button: "right" });
-  await expect(page.getByRole("menuitem", { name: "Unpin", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
   await expect(page.getByText("Chief copy").first()).toBeVisible();
-  await captureScreenshot(page, testInfo, "17-pinned-and-duplicated-bot");
+  await captureScreenshot(page, testInfo, "17-duplicated-bot");
 
   const copy = page.getByRole("button", { name: /Chief copy/ }).first();
   await copy.click({ button: "right" });

@@ -1,18 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { ORPCError } from "@orpc/server";
-import type { AgentHomeStore, JobPublisher, SandboxProvider } from "@tangow/adapter-kit";
+import type {
+  AdapterContext,
+  AgentHomeStore,
+  JobPublisher,
+  SandboxProvider,
+} from "@tangow/adapter-kit";
 import {
-  type AdapterContext,
   runContinueJob,
   skillTeachingExpireJob,
   skillTeachingExpireJobKey,
 } from "@tangow/adapter-kit";
-import type { WorkerLifecycle } from "@tangow/adapters";
+import type { ComputerExecutionLease, TeachComputerInput, WorkerLifecycle } from "@tangow/adapters";
 import {
   acquireComputerExecutionLease,
   appendRecordingEvent,
   ComputerBusyError,
-  type ComputerExecutionLease,
   captureTeachingSnapshot,
   completeTeachingSession,
   emptyRecording,
@@ -29,28 +32,25 @@ import {
   releaseTeachingComputerControlForBot,
   scheduleComputerControlExpiry,
   screenLeaseIdForRun,
-  type TeachComputerInput,
   teachingControlLeaseExpiresAt,
 } from "@tangow/adapters";
 import type { Actor, MessageBlock, TaughtSkill } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
+import type { SkillPlaybook, TeachRecordingEvent } from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
   buildPlaybookFromRecording,
   formatSkillRunPrompt,
-  type SkillPlaybook,
-  type TeachRecordingEvent,
   teachRecordingTtlMs,
 } from "@tangow/core";
+import type { createRepos, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   appendCardStateInTransaction,
   blocksOf,
-  type createRepos,
+  cancelRunsInTransaction,
   expireComputerExecutionLeases,
   IsolationError,
-  logCancelledRunsInTransaction,
-  type PrismaClient,
-  type ThreadEvents,
+  notifyBackgroundTasks,
   threadEventSeq,
 } from "@tangow/db";
 
@@ -122,22 +122,17 @@ async function cancelActiveRuns(
   actor: Actor,
   botId: string,
 ): Promise<void> {
-  const activeRuns = await deps.prisma.$transaction(async (tx) => {
+  const { activeRuns, changes } = await deps.prisma.$transaction(async (tx) => {
     const runs = await tx.run.findMany({
       where: { botId, status: { in: [...ACTIVE_RUN_STATUSES] } },
-      select: { id: true },
+      select: { id: true, taskId: true },
     });
-    await logCancelledRunsInTransaction(
-      tx,
-      runs.map((run) => run.id),
-      actor.userId,
-    );
-    await tx.run.updateMany({
-      where: { id: { in: runs.map((run) => run.id) }, status: { in: [...ACTIVE_RUN_STATUSES] } },
-      data: { status: "cancelled", completedAt: new Date() },
-    });
-    return runs;
+    return {
+      activeRuns: runs,
+      changes: await cancelRunsInTransaction(tx, runs, new Date(), actor.userId),
+    };
   });
+  await notifyBackgroundTasks(deps.events, changes);
   await expireComputerExecutionLeases(deps.prisma, { botId });
   await deps.prisma.computer.updateMany({
     where: { executionBotId: botId },

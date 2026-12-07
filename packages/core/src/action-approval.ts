@@ -24,6 +24,7 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "schedule_list",
   "schedule_cancel",
   "wake_me_at",
+  "routine_state_save",
 ]);
 
 const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set([
@@ -46,6 +47,7 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "grep",
   "recall_memory",
   "request_takeover",
+  "routine_state_save",
   "run_subagent",
   "schedule_list",
   "scratchpad_list",
@@ -243,16 +245,19 @@ export type AutoReviewJudgeDecision = "pass" | "ask" | "error";
 /**
  * Pure combiner for Auto Review after rule resolution.
  * Rules win: require_approval asks, always_allow runs. Only the default path may call a judge.
- * The judge only escalates to ask; it never silent-denies.
+ * The judge only escalates to ask; it never silent-denies. `askWithoutRule` asks on the default
+ * path whatever the policy, as the primary bot's writes do.
  */
 export function planActionGate(input: {
   resolved: ActionApprovalResolved;
   consequential: boolean;
   autoReviewEnabled: boolean;
   checkerConfigured: boolean;
+  askWithoutRule?: boolean;
 }): "ask" | "allow" | "judge" {
   if (input.resolved.decision === "ask") return "ask";
   if (input.resolved.source === "always_allow") return "allow";
+  if (input.askWithoutRule) return "ask";
   if (
     input.consequential &&
     input.autoReviewEnabled &&

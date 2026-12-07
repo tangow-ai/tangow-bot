@@ -2,7 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import { getBotSharing, setBotSharing, sharedBotThread } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
-import { openPgliteDatabase, type PgliteDatabase } from "./pglite.test-support.js";
+import type { PgliteDatabase } from "./pglite.test-support.js";
+import { openPgliteDatabase } from "./pglite.test-support.js";
 import { createRepos } from "./repos.js";
 import { IsolationError } from "./scope.js";
 import {
@@ -87,7 +88,7 @@ describe("sharing a bot", () => {
 
     const dana = await listed("dana");
     const sam = await listed("sam");
-    expect(dana).toMatchObject({ isOwner: false, pinned: false, sectionId: null });
+    expect(dana).toMatchObject({ isOwner: false, sectionId: null });
     expect(new Set([dana?.threadId, sam?.threadId, ownerThreadId]).size).toBe(3);
     expect((await sharedBotThread(prisma, actor("dana"), botId))?.thread.id).toBe(dana?.threadId);
     expect(await listed("owner")).toMatchObject({ isOwner: true, threadId: ownerThreadId });

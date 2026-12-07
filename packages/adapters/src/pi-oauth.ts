@@ -6,12 +6,10 @@ import type {
   OAuthCredential,
 } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import type { ModelOAuthBegin, ModelOAuthSignInMode, ThinkingLevel } from "@tangow/contracts";
 import {
   MAX_MODEL_CONTEXT_WINDOW,
   MAX_MODEL_MAX_TOKENS,
-  type ModelOAuthBegin,
-  type ModelOAuthSignInMode,
-  type ThinkingLevel,
   ThinkingLevelSchema,
 } from "@tangow/contracts";
 import { createManualAnthropicOAuthLogin } from "./pi-anthropic-oauth.js";

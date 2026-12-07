@@ -107,6 +107,7 @@ import {
   PendingTeamChatInbound,
   prefersTeamChatSurface,
   settleWithTimeout,
+  startTeamChatBridge,
   TEAM_CHAT_STARTUP_SHUTDOWN_MS,
 } from "./team-chat-startup.js";
 import { mountVoiceHttpRoutes } from "./voice.js";
@@ -585,6 +586,8 @@ export async function createApp(
   let messagingInitTask: Promise<void> | undefined;
   let clearTeamChatRetryDelay: (() => void) | undefined;
   let teamChatInitTask: Promise<void> | undefined;
+  /** The team chat bridge aims at a primary bot: its events are dropped. */
+  let teamChatDisabled = false;
   // Messaging webhooks only exist when the surface is enabled.
   let teamChatBridge: TeamChatBridge | undefined;
   /** Constructed even before start() succeeds so stop() can cancel in-flight startup. */
@@ -739,46 +742,36 @@ export async function createApp(
         judge,
       });
       teamChatBridgeInstance = bridge;
-      try {
-        await bridge.start();
-        teamChatBridge = bridge;
-      } catch (error) {
-        getLogger().error("team chat bridge failed to start; retrying", error);
-        teamChatInitTask = (async () => {
-          let delayMs = 2_000;
-          while (!messagingStopped) {
-            await new Promise<void>((resolve) => {
-              const timer = setTimeout(resolve, delayMs);
-              clearTeamChatRetryDelay = () => {
-                clearTimeout(timer);
-                clearTeamChatRetryDelay = undefined;
-                resolve();
-              };
-            });
+      teamChatInitTask = startTeamChatBridge(bridge, {
+        stopped: () => messagingStopped,
+        wait: (ms) =>
+          new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, ms);
+            clearTeamChatRetryDelay = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          }).finally(() => {
             clearTeamChatRetryDelay = undefined;
-            if (messagingStopped) return;
-            try {
-              await bridge.start();
-              if (messagingStopped) {
-                await bridge.stop();
-                return;
-              }
-              teamChatBridge = bridge;
-              flushPendingTeamChatInbound(bridge);
-              return;
-            } catch (retryError) {
-              if (
-                retryError instanceof Error &&
-                retryError.message === "Team chat bridge start cancelled"
-              ) {
-                return;
-              }
-              getLogger().error("team chat bridge failed to start; retrying", retryError);
-              delayMs = Math.min(delayMs * 5, 30_000);
-            }
+          }),
+        log: (message, error) => getLogger().error(message, error),
+      })
+        .then(async (outcome) => {
+          if (outcome === "disabled") {
+            // A policy refusal, not a passing failure: drop what waited, and what comes later.
+            teamChatDisabled = true;
+            pendingTeamChatInbound.flush(async () => undefined);
+            return;
           }
-        })();
-      }
+          if (outcome !== "started") return;
+          if (messagingStopped) {
+            await bridge.stop();
+            return;
+          }
+          teamChatBridge = bridge;
+          flushPendingTeamChatInbound(bridge);
+        })
+        .catch((error) => getLogger().error("team chat bridge startup error", error));
     }
     messaging.onInbound(async (event) => {
       if (event.type !== "message") {
@@ -791,6 +784,7 @@ export async function createApp(
           await handleTeamChatInbound(bridge, event);
           return;
         }
+        if (teamChatDisabled) return;
         // Bridge is still starting (or retrying). Do not fall through to the
         // personal-line inbound path — that bypasses externalMessage ownership
         // and can wake routines for unlinked TeamChat senders.

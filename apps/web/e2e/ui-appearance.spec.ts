@@ -1,5 +1,6 @@
 import { captureScreenshot, completeOnboarding, createNamedBot, signup } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 async function captureSidebarSelected(
   page: Page,

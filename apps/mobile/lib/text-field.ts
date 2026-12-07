@@ -1,4 +1,5 @@
-import { decideTextCommit, type FieldSaveState } from "@tangow/core";
+import type { FieldSaveState } from "@tangow/core";
+import { decideTextCommit } from "@tangow/core";
 
 type TextField = {
   state: FieldSaveState<string>;

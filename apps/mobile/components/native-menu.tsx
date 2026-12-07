@@ -10,11 +10,13 @@ import {
 import { disabled as disabledWhen, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import type { NativeStackHeaderItem } from "expo-router";
 import type { ReactElement, ReactNode } from "react";
-import { Platform, Pressable, type PressableProps, View } from "react-native";
+import type { PressableProps } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { presentAndroidActionSheet } from "../lib/android-action-sheet";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
-import { headerMenuItems, type MenuAction, splitMenuActions } from "../lib/native-menu";
+import type { MenuAction } from "../lib/native-menu";
+import { headerMenuItems, splitMenuActions } from "../lib/native-menu";
 import { NativeSymbol } from "./native-symbol";
 
 type MenuOption = { value: string; label: string };

@@ -1,4 +1,5 @@
-import { emptyRoutineDraft, type RoutineDraft, validateRoutineDraft } from "@tangow/core";
+import type { RoutineDraft } from "@tangow/core";
+import { emptyRoutineDraft, validateRoutineDraft } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -6,7 +7,8 @@ import { Group, InkSwitch, Row } from "../components/bot-page/kit";
 import { SpokenError } from "../components/bot-page/spoken-error";
 import { WhenToRun } from "../components/bot-page/when-to-run";
 import { mobileTokens } from "../lib/appearance";
-import { type BotPageContext, createRoutine, useBotPageContext } from "../lib/bot-page";
+import type { BotPageContext } from "../lib/bot-page";
+import { createRoutine, useBotPageContext } from "../lib/bot-page";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
 import { draftError } from "../lib/routine-copy";
@@ -118,6 +120,7 @@ function NewRoutineForm({ page }: { page: BotPageContext }) {
           draft={draft}
           existing={null}
           botId={bot.id}
+          inbound={!page.primary}
           disabled={creating}
           onSave={async (next) => {
             setDraft(next);

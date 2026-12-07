@@ -1,12 +1,8 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine, RunFailureKind } from "@tangow/contracts";
-import {
-  type RoutineDraft,
-  type RoutineDraftError,
-  routineCadence,
-  type TriggerRef,
-} from "@tangow/core";
+import type { RoutineDraft, RoutineDraftError, TriggerRef } from "@tangow/core";
+import { routineCadence } from "@tangow/core";
 import { describeSchedule } from "../RoutineSchedule";
 
 const MINUTE = 60_000;

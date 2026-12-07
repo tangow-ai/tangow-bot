@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SessionEntryDraft } from "@tangow/adapter-kit";
 import type { MessageBlock, SessionEntry, SessionEntryOf } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
-import type { Prisma, PrismaClient } from "./client.js";
+import type { Prisma, PrismaClient, Thread } from "./client.js";
 import { markThreadUnread } from "./groups.js";
 import { appendRunBlocksInTransaction, appendSessionEntryInTransaction } from "./sessions.js";
 
@@ -148,18 +148,13 @@ async function markThread(
   author?: { userId?: string },
 ) {
   // Thread row before any person row, the order a group send and the append below take.
-  await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
-  const thread = await tx.thread.findUniqueOrThrow({
-    where: { id: threadId },
-    select: {
-      id: true,
-      sessionId: true,
-      botId: true,
-      memberBotId: true,
-      groupId: true,
-      userId: true,
-    },
-  });
+  const [locked] = await tx.$queryRaw<
+    Pick<Thread, "id" | "sessionId" | "botId" | "memberBotId" | "groupId" | "userId">[]
+  >`
+    SELECT id, "sessionId", "botId", "memberBotId", "groupId", "userId"
+    FROM threads WHERE id = ${threadId} FOR UPDATE`;
+  // Keep Prisma's record-not-found error for a missing thread.
+  const thread = locked ?? (await tx.thread.findUniqueOrThrow({ where: { id: threadId } }));
   if (unread) await markThreadUnread(tx, thread);
   else if (author && thread.groupId) {
     await markThreadUnread(tx, thread, author.userId ?? thread.userId);

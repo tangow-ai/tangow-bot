@@ -6,18 +6,12 @@ import type {
   DesktopReachability,
   DesktopSetup,
 } from "@tangow/contracts";
-import { app, BrowserWindow, ipcMain, Menu, net, type Session, session, shell } from "electron";
-import {
-  accessStorageAvailable,
-  persistAccess,
-  readAccess,
-  type StoredAccess,
-} from "./access-store.js";
-import {
-  DesktopUpdateController,
-  type ElectronAutoUpdater,
-  LAUNCH_CHECK_DELAY_MS,
-} from "./auto-update.js";
+import type { Session } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, net, session, shell } from "electron";
+import type { StoredAccess } from "./access-store.js";
+import { accessStorageAvailable, persistAccess, readAccess } from "./access-store.js";
+import type { ElectronAutoUpdater } from "./auto-update.js";
+import { DesktopUpdateController, LAUNCH_CHECK_DELAY_MS } from "./auto-update.js";
 import { openBrowserAuth } from "./browser-auth.js";
 import { oauthCallbackFrom } from "./oauth-callback.js";
 import { createPageFetch, createPageHeadReader } from "./page-head.js";

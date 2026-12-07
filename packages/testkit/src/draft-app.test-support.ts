@@ -14,6 +14,11 @@ const TOOLS = [
     },
   },
   {
+    name: "acme_list_rooms",
+    description: "List rooms",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "acme_deliver_message",
     description: "Deliver a message",
     inputSchema: {

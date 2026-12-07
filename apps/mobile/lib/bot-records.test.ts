@@ -14,7 +14,6 @@ function bot(partial: Partial<Bot> = {}): Bot {
     shapeSeed: null,
     avatarCharacter: null,
     notifyOnFinish: true,
-    pinned: false,
     sectionId: null,
     archivedAt: null,
     unread: false,

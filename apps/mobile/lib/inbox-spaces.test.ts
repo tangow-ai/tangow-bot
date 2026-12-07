@@ -1,14 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  adoptDeletedSpaceFallback,
-  type MobileBot,
-  rpc,
-  selectedSpaceId,
-  selectSpace,
-} from "./api";
+import type { MobileBot } from "./api";
+import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
+import type { InboxSpace } from "./inbox-spaces";
 import {
   canDeleteInboxSpace,
-  type InboxSpace,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
@@ -48,7 +43,6 @@ const bot: MobileBot = {
   computerMode: "team",
   notifyOnFinish: true,
   threadId: "thread-1",
-  pinned: false,
   status: "idle",
   sectionId: null,
   archivedAt: null,
@@ -58,6 +52,22 @@ const bot: MobileBot = {
   modelId: null,
   thinkingLevel: null,
   isOwner: true,
+};
+
+const group = {
+  id: "group-1",
+  name: "Planning",
+  description: "",
+  preview: "",
+  pinned: false,
+  sectionId: null,
+  archivedAt: null,
+  unread: false,
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  members: [],
+  people: [],
+  canManage: true,
+  leadBotId: null,
 };
 
 describe("spaceInboxItems", () => {
@@ -76,12 +86,10 @@ describe("spaceInboxItems", () => {
     expect(canDeleteInboxSpace(personal)).toBe(false);
   });
 
-  it("renders space actions once, separate from pinned and named bot sections", () => {
+  it("renders space actions once, separate from pinned and named sections", () => {
     const work = space({
-      bots: [
-        { ...bot, pinned: true },
-        { ...bot, id: "bot-2", sectionId: "section-1" },
-      ],
+      bots: [{ ...bot, sectionId: "section-1" }],
+      groups: [{ ...group, pinned: true }],
       botSections: [
         {
           id: "section-1",
@@ -99,22 +107,15 @@ describe("spaceInboxItems", () => {
     ]);
   });
 
+  it("never files a bot under Pinned, even when an older server still marks it pinned", () => {
+    const olderServerBot = { ...bot, pinned: true } as MobileBot;
+    const headings = spaceInboxItems([space({ bots: [olderServerBot] })]).filter(
+      (item) => item.type === "heading",
+    );
+    expect(headings.map((item) => item.title)).toEqual(["Work"]);
+  });
+
   it("keeps populated default-space chrome minimal and retains group rows", () => {
-    const group = {
-      id: "group-1",
-      name: "Planning",
-      description: "",
-      preview: "",
-      pinned: false,
-      sectionId: null,
-      archivedAt: null,
-      unread: false,
-      updatedAt: "2026-01-01T00:00:00.000Z",
-      members: [],
-      people: [],
-      canManage: true,
-      leadBotId: null,
-    };
     const items = spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]);
     expect(items.map((item) => item.type)).toEqual(["bot", "group"]);
   });

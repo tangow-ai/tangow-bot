@@ -27,7 +27,8 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { BackCapsule } from "../BackCapsule";
 import type { BotAction, BotCommands } from "../shell/bot-commands";
-import { type BotDetail, type BotPageView, type BotTab, detailOpener } from "../shell/layout";
+import type { BotDetail, BotPageView, BotTab } from "../shell/layout";
+import { detailOpener } from "../shell/layout";
 import { BotActivity } from "./BotActivity";
 import { BotHero } from "./BotHero";
 import type { BotPageContext } from "./page-kit";
@@ -89,7 +90,7 @@ export function BotPage({
   const { confirm, dialog } = useConfirm();
   const root = useRef<HTMLDivElement>(null);
   const archived = bot.archivedAt !== null;
-  const page: BotPageContext = { bot, userId, commands, readOnly: archived };
+  const page: BotPageContext = { bot, userId, commands, readOnly: archived, primary };
   // Instructions being saved already count, so the link to write them goes as the editor closes.
   const instructions = useBotField(page, "instructions", bot.instructions, (value) => ({
     instructions: value,

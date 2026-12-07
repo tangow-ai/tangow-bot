@@ -7,6 +7,7 @@ import type {
   AgentRuntime,
   AgentRuntimeEvent,
   AgentToolCompletion,
+  ApprovalScope,
   ArtifactStore,
   BrowserProvider,
   ComputerRef,
@@ -38,7 +39,6 @@ import {
   routineJobKey,
   routineWakeupJob,
   runContinueJob,
-  runJobKey,
   TANGOW_TOOL_PREFIX,
 } from "@tangow/adapter-kit";
 import type {
@@ -157,16 +157,17 @@ import {
   readDraft,
   readOutboundCall,
   redactSecrets,
-  renderBotDirectory,
   resolveActionApprovalDetail,
   routineCardSizeError,
   routineConfirmationBlock,
+  routineStateBlock,
   runStartedByUser,
   STORED_MODEL_UNAVAILABLE_MESSAGE,
   sandboxCommandTimeoutMs,
   secretRedactor,
   skillsReferencedInPrompt,
   skillWriteRefusal,
+  spaceLabel,
   spawnBotToolArgs,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
@@ -183,15 +184,23 @@ import {
   stableJsonValue,
   toolEffectIdempotencyKey,
 } from "@tangow/core/node/approval-effect-key";
-import type { CreateBotMessageInput, McpServer, PrismaClient, ThreadEvents } from "@tangow/db";
+import type {
+  BackgroundTasksChange,
+  CreateBotMessageInput,
+  McpServer,
+  PrismaClient,
+  ThreadEvents,
+} from "@tangow/db";
 import {
   activeBotNames,
+  appendBackgroundTasksInTransaction,
   appendCardStateInTransaction,
   appendRunFinishedInTransaction,
   BROWSER_APPROVAL_CHECKPOINT_PREFIX,
   blocksOf,
   botConnectors,
   browserApprovalCheckpointOf,
+  cancelHelperRuns,
   cancelRunsInTransaction,
   createBotMessageInTransaction,
   createSpaceForMember,
@@ -205,15 +214,19 @@ import {
   isTooManyDatabaseConnections,
   loadBotMessageContext,
   messageHelper,
+  notifyBackgroundTasks,
   openRoutineSessionInTransaction,
   Prisma,
   parseComputerMode,
+  personSpaces,
   RunHistoryWriteError,
+  readsWakes,
   runPersistence,
   SpaceLimitError,
   sessionEntryFromRow,
   sharedWithFilter,
   threadEventSeq,
+  withoutWakes,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { parse as parseShellCommand } from "shell-quote";
@@ -265,7 +278,12 @@ import {
   resolveAutoReviewChecker,
   runAutoReviewJudge,
 } from "./auto-review.js";
-import { messageBot, resolveRunHop, returnBotMessageOutcome } from "./bot-messages.js";
+import {
+  loadBotDirectory,
+  messageBot,
+  resolveRunHop,
+  returnBotMessageOutcome,
+} from "./bot-messages.js";
 import {
   findBotSecret,
   forgetBotSecret,
@@ -303,6 +321,7 @@ import { archiveSpawnedBot, spawnBot } from "./child-bots.js";
 import type { ConnectionScope, PluginConnectionRow } from "./composio-connector.js";
 import {
   collectLogIds,
+  composioAccountSpaceId,
   mergeConnectedPlugins,
   needsLivePluginSync,
   planLiveConnectionSync,
@@ -354,6 +373,7 @@ import {
   CATALOG_EXECUTE,
   catalogIndexText,
   EXACT_TOOL_SEARCH_TEXT,
+  isCatalogLookup,
 } from "./lazy-tool-catalog.js";
 import { encodeModelImage } from "./link-preview/image.js";
 import {
@@ -387,6 +407,7 @@ import { clipToolResultText, resolveCompletionMaxTokens } from "./pi-runtime-lim
 import {
   assembleWakePrompt,
   noteSkippedWake,
+  toolCallWrites,
   WAKE_DELEGATION_REFUSAL,
   WAKE_HIDDEN_TOOLS,
   WAKE_NO_DRAFT_REFUSAL,
@@ -417,6 +438,7 @@ import {
   filterBuiltinToolsForThread,
   listSchedulesFromTool,
   prepareRoutineCard,
+  saveRoutineState,
   scheduleCreateArgs,
   updateScheduleFromTool,
 } from "./schedule-tools.js";
@@ -699,9 +721,6 @@ export function isProtectedComputerLifecycleCommand(command: string): boolean {
   }
   return false;
 }
-
-/** Cap the roster so a large Space cannot flood the prompt. */
-const BOT_DIRECTORY_LIMIT = 40;
 
 /** The computer's shell. In a worker run the guest's bash replaces it. */
 const COMPUTER_SHELL_TOOL = "shell";
@@ -1675,6 +1694,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         });
         return leased;
       };
+      let expiredHold: BackgroundTasksChange[] = [];
       const leased = approvalHold
         ? await deps.prisma.$transaction(async (tx) => {
             await tx.$queryRaw`SELECT id FROM threads WHERE id = ${claimedRun.threadId} FOR UPDATE`;
@@ -1686,7 +1706,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               approvalHold.deadline <= Date.now() &&
               (!current.leaseExpiresAt || current.leaseExpiresAt.getTime() <= Date.now())
             ) {
-              await cancelRunsInTransaction(tx, [current], new Date());
+              expiredHold = await cancelRunsInTransaction(tx, [current], new Date());
               return { count: 0 };
             }
             return claim(tx);
@@ -1694,6 +1714,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         : claimedRun.startedAt
           ? await deps.prisma.$transaction(claim)
           : await claim(deps.prisma);
+      await notifyBackgroundTasks(deps.events, expiredHold);
       if (leased.count !== 1) return;
 
       const resumedComputer = approvalHold
@@ -1840,6 +1861,26 @@ export function createRunExecutor(deps: ExecutorDeps) {
           where: { id: run.botId },
           include: { computer: true },
         });
+        // The primary bot's role and wake_me_at are its owner's alone, never a teammate's run of it.
+        const primaryBotLoad = botLoad.then(
+          async (loaded) =>
+            run.userId === loaded.userId &&
+            (
+              await deps.prisma.user.findUnique({
+                where: { id: run.userId },
+                select: { primaryBotId: true },
+              })
+            )?.primaryBotId === loaded.id,
+        );
+        // A run that answers its person alone: their own message, reaction, skill or routine, or a
+        // wake. Only such a run reads what the wakes found.
+        const ownerRunLoad = readsWakes(deps.prisma, run);
+        // The primary bot reaches its person's apps in every space in its own thread, on a run that
+        // answers them alone. The thread is the person's and other Tangow bots' only (decision 10).
+        const allSpacesLoad = Promise.all([primaryBotLoad, threadLoad, ownerRunLoad]).then(
+          ([primary, loadedThread, ownerRun]) =>
+            primary && loadedThread.botId === run.botId && ownerRun,
+        );
         const historySessionOf = (loaded: { sessionId: string | null }) =>
           backgroundHelper ? run.sessionId : (loaded.sessionId ?? run.sessionId);
         const compacts = (owner: { botId: string | null; memberBotId: string | null }) =>
@@ -1894,6 +1935,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (run.routineId == null && archiveHistory) {
                 entries = await activeInteractiveHistory(deps.sessionLog, entries, run, sessionId);
               }
+              // A run that may answer someone else never reads what the primary bot's wakes found.
+              if (!(await ownerRunLoad)) {
+                entries = await withoutWakes(deps.prisma, run.botId, entries);
+              }
               historyMs = performance.now() - historyStartedAt;
               return entries;
             }),
@@ -1901,18 +1946,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? loadBotMessageContext(deps.prisma, run.sourceMessageId)
             : Promise.resolve(undefined),
           deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } }),
-          deps.prisma.connection.findMany({
-            where: { userId: run.userId, spaceId: run.spaceId },
-            select: {
-              id: true,
-              connectorId: true,
-              provider: true,
-              providerRef: true,
-              displayName: true,
-              status: true,
-            },
-            orderBy: { id: "asc" },
-          }),
+          allSpacesLoad.then((allSpaces) => loadRunConnections(deps.prisma, run, allSpaces)),
           findDefaultModelCredential(deps.prisma, run),
           deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
           botLoad.then((loaded) =>
@@ -1990,8 +2024,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
         detachShutdown = () => deps.shutdownSignal?.removeEventListener("abort", onShutdown);
         // The rows are the run's person's own accounts; a member gets only the apps declared.
         const runConnections = declaredOnly(storedConnections, bot, run.userId);
+        // Live sync stays with the run's own space: another space's rows come in connected only.
         const composioRows = runConnections.filter(
-          (connection) => connection.connectorId === "composio",
+          (connection) => connection.connectorId === "composio" && !connection.spaceLabel,
         );
         let liveSlugs: string[] = [];
         if (needsLivePluginSync(composioRows)) {
@@ -2008,6 +2043,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runConnections,
           connectedComposio.map((connection) => connection.provider),
         );
+        const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
         const context = {
           operationId: runId,
           traceId: runId,
@@ -2015,6 +2051,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           userId: run.userId,
           botId: bot.id,
           ...(run.userId === bot.userId ? {} : { memberId: run.userId }),
+          ...(allSpaces ? { allSpaces } : {}),
           runId,
           screenLeaseId: screenLeaseIdForRun(null, runId, fence),
           signal: runAbortController.signal,
@@ -2024,6 +2061,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             externalId: row.provider,
             displayName: row.displayName,
             providerRef: row.providerRef ?? undefined,
+            ...(row.spaceLabel ? { spaceId: row.spaceId, spaceLabel: row.spaceLabel } : {}),
           })),
           connectedProviders: connectedComposio.map((row) => row.provider),
         };
@@ -2072,20 +2110,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
           routineRun && run.routineId
             ? await deps.prisma.routine.findUnique({
                 where: { id: run.routineId },
-                select: { name: true, notify: true, untrustedPrompt: true, internal: true },
+                select: {
+                  name: true,
+                  notify: true,
+                  untrustedPrompt: true,
+                  internal: true,
+                  crons: true,
+                },
               })
+            : null;
+        // A recurring routine the person sees keeps notes between its runs; a one-shot has no next run.
+        const routineStateId =
+          routine && routine.internal == null && !isOneShotRoutineCrons(routine.crons)
+            ? run.routineId
             : null;
         // One of the primary bot's wakes: reads freely, may leave one draft, and writes nothing else.
         const wakeRun = run.trigger === "routine" && isWakeKind(routine?.internal);
-        // The primary bot's role and wake_me_at are its owner's alone, never a teammate's run of it.
-        const primaryBot =
-          run.userId === bot.userId &&
-          (
-            await deps.prisma.user.findUnique({
-              where: { id: run.userId },
-              select: { primaryBotId: true },
-            })
-          )?.primaryBotId === bot.id;
         const forceNotify = routine?.notify === true;
         // A routine's runs may save skills only while its prompt is the user's (skillWriteRefusal).
         const trustedRoutine = run.trigger === "routine" && routine?.untrustedPrompt === false;
@@ -2523,9 +2563,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             teamRemember,
             primaryBot,
             wake: wakeRun,
+            routineState: routineStateId !== null,
           }),
-          // Cross-owner agent connections only exist for chat-linked bots.
-          ...(hasMessagingIdentity ? agentConnectionTools : []),
+          // Cross-owner agent connections only exist for chat-linked bots, never the primary bot.
+          ...(hasMessagingIdentity && !primaryBot ? agentConnectionTools : []),
         ].filter((tool) => storedComputer || !computerTool(tool.name));
         const exposedConnectorTools = discovered.filter(
           (tool) => !BUILTIN_AGENT_TOOL_NAMES.has(tool.name),
@@ -2538,15 +2579,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const connectorSchemas = new Map(
           exposedConnectorTools.map((tool) => [tool.name, tool.inputSchema] as const),
         );
-        let approvalRulesPromise: Promise<ActionApprovalRule[]> | undefined;
-        const loadApprovalRules = () => {
-          approvalRulesPromise ??= deps.prisma.actionApprovalRule
-            .findMany({
-              where: { spaceId: run.spaceId, createdByUserId: run.userId },
-              select: { effect: true, matchKind: true, matchValue: true },
-            })
-            .then((rules) => rules as ActionApprovalRule[]);
-          return approvalRulesPromise;
+        const approvalRulesBySpace = new Map<string, Promise<ActionApprovalRule[]>>();
+        const loadApprovalRules = (spaceId = run.spaceId) => {
+          let rules = approvalRulesBySpace.get(spaceId);
+          if (!rules) {
+            rules = deps.prisma.actionApprovalRule
+              .findMany({
+                where: { spaceId, createdByUserId: run.userId },
+                select: { effect: true, matchKind: true, matchValue: true },
+              })
+              .then((found) => found as ActionApprovalRule[]);
+            approvalRulesBySpace.set(spaceId, rules);
+          }
+          return rules;
         };
         let autoReviewPreferencePromise: Promise<boolean> | undefined;
         const loadAutoReviewPreference = () => {
@@ -2965,7 +3010,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const startHelper = async (call: SubagentCall) => {
           if (wakeRun) throw new Error(WAKE_DELEGATION_REFUSAL);
           await afterToolAnnounced(call.callId);
-          const helperId = await deps.prisma.$transaction(async (tx) => {
+          const { helperId, listSeq } = await deps.prisma.$transaction(async (tx) => {
+            // The thread first, as every change to its list takes it: two launches at once would
+            // each read a list without the other.
+            await tx.$queryRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
             const opened = await openHelperRun(tx, call, true);
             await deps.sessionLog.append(tx, {
               ...runLog,
@@ -2978,8 +3026,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 sessionId: opened.sessionId,
               },
             });
-            return opened.runId;
+            return {
+              helperId: opened.runId,
+              listSeq: await appendBackgroundTasksInTransaction(tx, thread.id),
+            };
           });
+          if (listSeq !== null) await deps.events.notify(thread.id, listSeq);
           await deps.jobs.enqueue(runContinueJob(helperId));
           return { helperId };
         };
@@ -3739,14 +3791,38 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ) {
             return { error: "This message contains a secret. Write it without the secret." };
           }
+          // Its name may read like a write, but a catalog's search or load only reads: only a rule
+          // of the person's asks first.
+          const catalogLookup = isCatalogLookup(connectorCall.route);
           const requiresNominalApprovalByDefault =
-            proposal || unattendedApprovalFor() || toolRequiresApproval(name, viaConnector);
+            proposal ||
+            (!catalogLookup &&
+              (unattendedApprovalFor() || toolRequiresApproval(name, viaConnector)));
           const requiresMandatoryApproval =
             proposal ||
-            unattendedApprovalFor() ||
+            (!catalogLookup && unattendedApprovalFor()) ||
             toolRequiresExplicitApproval(name) ||
             outbound.kind !== "none";
-          const approvalRules = requiresMandatoryApproval ? [] : await loadApprovalRules();
+          const route = connectorCall.route;
+          // One of the person's own apps reached by their primary bot, as opposed to Tangow's
+          // built-in destinations.
+          const personApp =
+            primaryBot && viaConnector && PERSON_APP_CONNECTORS.has(route?.connectorId ?? "");
+          const targetTool = viaConnector
+            ? (resolvedTool ?? exposedConnectorTools.find((tool) => tool.name === name))
+            : undefined;
+          // A rule on one of the person's apps lives in the app's own space, under its plain name.
+          const composioSpaceId = personApp
+            ? composioAccountSpaceId(connectorCall, context)
+            : undefined;
+          const approvalScope: ApprovalScope | undefined = personApp
+            ? (targetTool?.approvalScope ??
+              (composioSpaceId ? { spaceId: composioSpaceId, toolName: name } : undefined))
+            : undefined;
+          const ruleToolName = approvalScope?.toolName ?? name;
+          const approvalRules = requiresMandatoryApproval
+            ? []
+            : await loadApprovalRules(approvalScope?.spaceId);
           const autoReviewPref = requiresMandatoryApproval
             ? false
             : await loadAutoReviewPreference();
@@ -3762,12 +3838,23 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   ),
                 )
               : false;
+          const callWrites = (effect?: ToolEffect) =>
+            toolCallWrites({
+              name,
+              route,
+              localTool: localTools.get(name),
+              connectorTool: targetTool,
+              viaConnector,
+              personApp,
+              effect,
+            });
           const gateFor = (effect?: ToolEffect) => {
-            const mandatory = requiresMandatoryApproval || unattendedApprovalFor(effect);
+            const mandatory =
+              requiresMandatoryApproval || (!catalogLookup && unattendedApprovalFor(effect));
             const resolved = mandatory
               ? { decision: "ask" as const, source: "default" as const, matchingRules: [] }
               : resolveActionApprovalDetail({
-                  toolName: name,
+                  toolName: ruleToolName,
                   connectorKind,
                   rules: approvalRules,
                   classifiedConsequential: effect === "consequential",
@@ -3781,12 +3868,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     : requiresNominalApprovalByDefault,
                   autoReviewEnabled: autoReviewPref,
                   checkerConfigured,
+                  // The primary bot asks its person before each write to one of their apps, until
+                  // a rule of theirs, kept in the space where the app lives, says always.
+                  askWithoutRule: personApp && callWrites(effect),
                 });
             return { resolved, plan };
           };
-          const targetTool = viaConnector
-            ? (resolvedTool ?? exposedConnectorTools.find((tool) => tool.name === name))
-            : undefined;
           const classifiedPath = Boolean(
             decisionProvider &&
               targetTool?.route &&
@@ -3854,10 +3941,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (wakeRun && !approvedReplayConsumed) {
             const refusal = wakeToolRefusal({
               name,
-              viaConnector,
-              localTool: localTools.get(name),
-              // A connector tool marked as writing is never classified: take its word for it.
-              consequential: effect === "consequential" || targetTool?.readOnly === false,
+              writes: callWrites(effect),
               outbound,
               messageWritten: Boolean(wakeTexts.get(executionId)),
               draftAlreadyPrepared:
@@ -3926,6 +4010,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   effectRequest,
                   executionId,
                   consumedEffectIds,
+                  approvalScope,
                 );
           if (name === "spawn_bot" && applied && !applied.duplicate) {
             const lost = await spawnBotRaceLoss(deps, run, applied.effect.id);
@@ -4176,7 +4261,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   connections: connectedPlugins,
                   catalog: (connectorId) =>
                     deps.connectors?.managed(connectorId)?.catalog(context, messageApp),
-                  toolAppName: exposedConnectorTools.find((tool) => tool.name === name)?.appName,
+                  toolAppName: targetTool?.appName,
+                  ...(targetTool?.route?.connectorId === "mcp"
+                    ? { serverAppName: targetTool.appName }
+                    : {}),
                 })
               : undefined;
             const owner = draft
@@ -4881,8 +4969,25 @@ export function createRunExecutor(deps: ExecutorDeps) {
             await showRoutine(created, "created");
             return settled;
           }
+          if (name === "routine_state_save") {
+            if (!routineStateId)
+              return finish({ error: "Only a recurring routine's run keeps state." });
+            const state = String(args.state ?? "");
+            if (containsSecret(state, runSecrets)) {
+              return finish({ error: "The state contains a secret: save it without the secret." });
+            }
+            return finish(await saveRoutineState(deps, routineStateId, state));
+          }
           if (name === "wake_me_at") {
             if (!primaryBot) return finish({ error: "Only the primary bot can schedule checks." });
+            // The reason becomes a wake's prompt, and a wake reads the person's apps everywhere:
+            // only the person, in a message to the bot in its own thread, or a wake sets one.
+            if (!wakeRun && !(run.trigger === "user" && thread.botId === bot.id)) {
+              return finish({
+                error:
+                  "Only the user can have you check back, in a message they send you in your own thread. Mention it in your reply instead.",
+              });
+            }
             // Always in the primary bot's own thread: a check never posts in a group.
             const own = await deps.prisma.thread.findUnique({
               where: { botId: bot.id },
@@ -5863,7 +5968,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
 
         const pluginLine =
           connectedPlugins.length > 0
-            ? `Connected plugins: ${connectedPlugins.map((row) => `${row.displayName} (${row.connectorId}:${row.provider})`).join(", ")}.`
+            ? `Connected plugins: ${connectedPlugins.map((row) => `${row.displayName}${row.spaceLabel ? ` in ${row.spaceLabel}` : ""} (${row.connectorId}:${row.provider})`).join(", ")}.`
             : "No plugins are connected yet.";
         const taughtSkillIndex = savedSkills.slice(0, 20);
         const taughtSkillsLine =
@@ -5934,9 +6039,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
           run.trigger === "helper"
             ? undefined
             : formatActiveHelpers(await helperStatus(deps.prisma, run));
+        // Read each turn, so a turn after a pause sees what this run already saved. After the skill
+        // pass: the state is the model's own notes and may quote a mail, so it never loads a skill.
+        const routineState = routineStateId
+          ? await deps.prisma.routine.findUnique({
+              where: { id: routineStateId },
+              select: { state: true },
+            })
+          : null;
         const turnTail = [
           replyContext,
           basePrompt,
+          routineState
+            ? routineStateBlock(routineState.state, computerToolName("routine_state_save"))
+            : undefined,
           takeoverResume?.promptNote,
           approvalContinuation,
           settledEffects.length > 0 ? SETTLED_APPROVAL_NOTE : undefined,
@@ -5958,29 +6074,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           : undefined;
         const recall = recalledMemory ? redactSecrets(recalledMemory, promptSecrets) : undefined;
         // Without a roster a bot only knows the bots it spawned itself.
-        const botDirectory = thread.groupId
-          ? undefined
-          : renderBotDirectory(
-              (
-                await deps.prisma.bot.findMany({
-                  where: {
-                    spaceId: run.spaceId,
-                    userId: run.userId,
-                    archivedAt: null,
-                    id: { not: bot.id },
-                    thread: { isNot: null },
-                  },
-                  select: { id: true, name: true, title: true, description: true },
-                  orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-                  take: BOT_DIRECTORY_LIMIT,
-                })
-              ).map((peer) => ({
-                id: peer.id,
-                name: peer.name,
-                title: peer.title,
-                description: peer.description,
-              })),
-            );
+        const botDirectory = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
 
         if (heldForTakeover) {
           const releasedCheckpoint = takeoverCheckpointOf(
@@ -6586,6 +6680,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       leaseOwner: workerId,
                       leaseFence: fence,
                       seenIds,
+                      trustedOnly: wakeRun,
                     });
                     if (steering.some((item) => item.untrusted)) steeredByOthers = true;
                     return Promise.all(
@@ -7465,6 +7560,8 @@ export function selectBuiltinToolsForRun(options: {
   primaryBot?: boolean;
   /** The run is one of the primary bot's wakes, which neither pauses nor delegates. */
   wake?: boolean;
+  /** The run is a recurring routine's, which keeps notes for its next run. */
+  routineState?: boolean;
 }) {
   const selected = selectMemoryTools(
     filterBuiltinToolsForRun(
@@ -7486,6 +7583,7 @@ export function selectBuiltinToolsForRun(options: {
       (tool.name !== "message_user" || options.messageUserExposed !== false) &&
       (tool.name !== "report_issue" || Boolean(options.feedbackAvailable)) &&
       (tool.name !== "wake_me_at" || options.primaryBot === true) &&
+      (tool.name !== "routine_state_save" || options.routineState === true) &&
       !(options.wake && WAKE_HIDDEN_TOOLS.has(tool.name)) &&
       // Only a background helper has a parent free to answer: a sync one's waits on its result.
       (tool.name !== "ask_parent" || options.trigger === "helper") &&
@@ -8525,28 +8623,23 @@ function formatActiveHelpers(status: Awaited<ReturnType<typeof helperStatus>>): 
 }
 
 async function stopHelpers(
-  deps: Pick<ExecutorDeps, "prisma" | "jobs">,
+  deps: Pick<ExecutorDeps, "prisma" | "jobs" | "events">,
   scope: HelperScope,
   helperId: string,
 ) {
-  const stopped = await deps.prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${scope.threadId} FOR UPDATE`;
-    const helpers = await tx.run.findMany({
+  const stopped = await cancelHelperRuns(
+    deps.prisma,
+    {
+      threadId: scope.threadId,
       where: {
-        threadId: scope.threadId,
         botId: scope.botId,
         userId: scope.userId,
-        trigger: "helper",
-        status: { in: [...ACTIVE_RUN_STATUSES] },
         ...(helperId === "all" ? {} : { id: helperId }),
       },
-      select: { id: true, taskId: true },
-    });
-    await cancelRunsInTransaction(tx, helpers, new Date());
-    return helpers.map((helper) => helper.id);
-  });
-  // A helper's guest stops at its next lease renewal; a queued one never starts.
-  await Promise.all(stopped.map((id) => deps.jobs.cancel(runJobKey(id)).catch(() => undefined)));
+    },
+    deps.jobs,
+    deps.events,
+  );
   if (stopped.length > 0) return { stopped };
   return {
     error:
@@ -8912,6 +9005,7 @@ async function recordEffect(
   request: unknown,
   legacyIdempotencyKey?: string,
   consumedIds?: Set<string>,
+  approvalScope?: ApprovalScope,
 ) {
   const existing = await deps.prisma.externalEffect.findUnique({
     where: { idempotencyKey },
@@ -9015,6 +9109,10 @@ async function recordEffect(
         idempotencyKey,
         status: "intended",
         request: request as never,
+        // "Always" sets its rule where the app lives, under its plain name.
+        ...(approvalScope
+          ? { ruleSpaceId: approvalScope.spaceId, ruleToolName: approvalScope.toolName }
+          : {}),
       },
     });
     consumedIds?.add(effect.id);
@@ -9271,6 +9369,57 @@ async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Pr
   }
 }
 
+/** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */
+const PERSON_APP_CONNECTORS = new Set(["composio", "mcp"]);
+
+/**
+ * The run's person's accounts in the run's space. Their primary bot answering them adds their Composio accounts
+ * in every other live space they belong to, each labeled with its space, but only those connected
+ * to a real account: one without would fall back to the run space's account when called.
+ */
+export async function loadRunConnections(
+  prisma: PrismaClient,
+  run: { userId: string; spaceId: string },
+  allSpaces: boolean,
+) {
+  const others = allSpaces
+    ? (await personSpaces(prisma, run.userId)).filter((space) => space.id !== run.spaceId)
+    : [];
+  const rows = await prisma.connection.findMany({
+    where: others.length
+      ? {
+          userId: run.userId,
+          OR: [
+            { spaceId: run.spaceId },
+            {
+              spaceId: { in: others.map((space) => space.id) },
+              connectorId: "composio",
+              status: "connected",
+              providerRef: { not: null },
+            },
+          ],
+        }
+      : { userId: run.userId, spaceId: run.spaceId },
+    select: {
+      id: true,
+      spaceId: true,
+      connectorId: true,
+      provider: true,
+      providerRef: true,
+      displayName: true,
+      status: true,
+    },
+    orderBy: { id: "asc" },
+  });
+  const labels = new Map(others.map((space) => [space.id, spaceLabel(space)]));
+  return rows.flatMap((row): Array<(typeof rows)[number] & { spaceLabel?: string }> => {
+    const label = labels.get(row.spaceId);
+    if (!label) return [row];
+    const ref = row.providerRef?.trim().toLowerCase();
+    return ref && ref !== row.provider.trim().toLowerCase() ? [{ ...row, spaceLabel: label }] : [];
+  });
+}
+
 /** The owner keeps every app; anyone else running the bot gets only the apps its owner declared. */
 export function declaredOnly<T extends { connectorId: string; provider: string }>(
   rows: T[],
@@ -9310,7 +9459,8 @@ export async function loadCurrentTurnImages(
     signal: AbortSignal;
   },
 ) {
-  if (!deps.artifacts || !blocks?.length) return undefined;
+  const { artifacts } = deps;
+  if (!artifacts || !blocks?.length) return undefined;
   const imageBlocks = blocks.filter(
     (block): block is Extract<MessageBlock, { kind: "image" }> => block.kind === "image",
   );
@@ -9326,18 +9476,26 @@ export async function loadCurrentTurnImages(
   const byId = new Map(rows.map((row) => [row.id, row]));
   const images: NonNullable<AgentRunRequest["currentTurnImages"]> = [];
 
-  for (const block of imageBlocks) {
+  const loadImage = async (block: (typeof imageBlocks)[number]) => {
     const row = byId.get(block.artifactId);
-    if (!row || !isAttachmentImageMimeType(block.mimeType)) continue;
+    if (!row || !isAttachmentImageMimeType(block.mimeType)) return;
     try {
-      const bytes = await deps.artifacts.get(row.storageKey, context);
+      const bytes = await artifacts.get(row.storageKey, context);
       const image = await encodeModelImage({
         mimeType: block.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
         data: bytes,
       });
-      images.push({ name: block.name, ...image });
+      return { name: block.name, ...image };
     } catch (error) {
       if (context.signal.aborted) throw error;
+    }
+  };
+
+  const batchSize = 2;
+  for (let offset = 0; offset < imageBlocks.length; offset += batchSize) {
+    const batch = imageBlocks.slice(offset, offset + batchSize);
+    for (const image of await Promise.all(batch.map(loadImage))) {
+      if (image) images.push(image);
     }
   }
 

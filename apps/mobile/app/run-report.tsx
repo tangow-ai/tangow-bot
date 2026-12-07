@@ -1,0 +1,124 @@
+import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
+import { recapView } from "@tangow/core";
+import { sizes } from "@tangow/ui-tokens";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { CapsuleButton } from "../components/AskActions";
+import { LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
+import { NativeSymbol } from "../components/native-symbol";
+import { mobileTokens } from "../lib/appearance";
+import { runOpening } from "../lib/bot-activity";
+import { useI18n } from "../lib/i18n";
+import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
+import { nativeTextStyle } from "../lib/typography";
+import { useRunRecap } from "../lib/use-run-recap";
+
+/** A finished run's whole result, in the chat's markdown, in a native sheet, with a way into its chat. */
+export default function RunReport() {
+  const {
+    runId = "",
+    title = "",
+    meta = "",
+    failed = "",
+    botId = "",
+    botName = "",
+    groupId = "",
+    groupName = "",
+    sourceMessageId = "",
+    chat = "",
+  } = useLocalSearchParams<{
+    runId: string;
+    title: string;
+    meta: string;
+    failed: string;
+    botId: string;
+    botName: string;
+    groupId: string;
+    groupName: string;
+    sourceMessageId: string;
+    chat: string;
+  }>();
+  const navigation = useNavigation();
+  const router = useRouter();
+  const styles = useThemedStyles(createStyles);
+  const tokens = useMobileTokens();
+  const colorScheme = useResolvedAppearance();
+  const { t } = useI18n();
+  const recap = useRunRecap(runId);
+  const view = recapView(recap.read, {
+    failed: failed === "1",
+    sourceMessageId: sourceMessageId || null,
+  });
+  const { body } = view;
+  const openChat = () => {
+    const { via, to } = runOpening(navigation.getState()?.routes ?? [], {
+      botId,
+      botName,
+      groupId: groupId || null,
+      groupName: groupName || null,
+      sourceMessageId: view.jumpTo,
+    });
+    // Closing the sheet and pushing the chat in one go can leave the chat half presented over
+    // it: the chat takes the sheet's place instead, as a new bot's chat takes the new-bot modal's.
+    if (via === "push") router.replace(to);
+    else router.dismissTo(to);
+  };
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <Stack.Screen options={{ contentStyle: styles.screen }} />
+      <Text accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
+      {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+      {chat === "1" && view.opensChat ? (
+        <View style={styles.action}>
+          <CapsuleButton
+            kind="secondary"
+            height={sizes.capsule}
+            label={t("Open in chat")}
+            icon={
+              <NativeSymbol
+                ios="arrow.up.forward"
+                android="open-outline"
+                size={13}
+                weight="semibold"
+                color={tokens.foreground}
+              />
+            }
+            onPress={openChat}
+          />
+        </View>
+      ) : null}
+      {body.kind === "loading" ? (
+        <LoadingRows />
+      ) : body.kind === "failed" ? (
+        <LoadFailed onRetry={recap.retry} />
+      ) : body.kind === "text" ? (
+        <ChatMarkdown allowImages={false} palette={tokens} colorScheme={colorScheme}>
+          {truncateMarkdownForRender(body.text)}
+        </ChatMarkdown>
+      ) : body.kind === "no_report" ? (
+        <QuietLine>{t("No report")}</QuietLine>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function createStyles() {
+  const tokens = mobileTokens();
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: tokens.popover },
+    content: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 40, gap: 6 },
+    title: { color: tokens.foreground, ...nativeTextStyle("composer", { weight: 600, size: 20 }) },
+    meta: {
+      color: tokens.mutedForeground,
+      marginBottom: 14,
+      ...nativeTextStyle("meta", { size: 15 }),
+    },
+    action: { marginBottom: 14 },
+  });
+}

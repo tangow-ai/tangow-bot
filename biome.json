@@ -35,7 +35,13 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        "noNonNullAssertion": "off"
+        "noNonNullAssertion": "off",
+        "useImportType": {
+          "level": "error",
+          "options": {
+            "style": "separatedType"
+          }
+        }
       },
       "correctness": {
         "useExhaustiveDependencies": "off"
@@ -148,6 +154,17 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "apps/web/src/**",
+        "apps/desktop/src/**",
+        "packages/ui-web/src/**",
+        "packages/chat-ui/src/**",
+        "!**/*.test.*",
+        "!apps/web/src/pages/WindowChrome.tsx"
+      ],
+      "plugins": ["./biome-plugins/no-raw-color.grit"]
     }
   ]
 }

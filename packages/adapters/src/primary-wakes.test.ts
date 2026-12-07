@@ -2,7 +2,8 @@ import type { Actor } from "@tangow/contracts";
 import { bootstrapUserSpace, createRepos } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it } from "vitest";
-import { assembleWakePrompt } from "./primary-wakes.js";
+import { CATALOG_EXECUTE, CATALOG_LOAD, CATALOG_SEARCH } from "./lazy-tool-catalog.js";
+import { assembleWakePrompt, toolCallWrites } from "./primary-wakes.js";
 
 it("reads what the person's own bots did in every space, never a teammate's", async () => {
   const database = await openPgliteDatabase();
@@ -116,3 +117,17 @@ it("reads what the person's own bots did in every space, never a teammate's", as
     await database.close();
   }
 }, 30_000);
+
+it("takes a catalog's search and load for reads of the person's apps, and its execute for a write", () => {
+  const writes = (toolName: string) =>
+    toolCallWrites({
+      name: `mcp_${toolName}`,
+      route: { connectorId: "mcp", toolName },
+      localTool: undefined,
+      connectorTool: undefined,
+      viaConnector: true,
+      personApp: true,
+      effect: undefined,
+    });
+  expect([CATALOG_SEARCH, CATALOG_LOAD, CATALOG_EXECUTE].map(writes)).toEqual([false, false, true]);
+});

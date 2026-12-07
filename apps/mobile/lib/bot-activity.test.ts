@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runOpening } from "./bot-activity";
+import { canStopTask, isBackgroundTask, runOpening } from "./bot-activity";
 
 const row = {
   botId: "bot-1",
@@ -62,5 +62,15 @@ describe("opening a run from the bot's activity", () => {
         params: { groupId: "group-1", name: "Ops", messageId: "message-1" },
       },
     });
+  });
+});
+
+describe("background tasks in the activity list", () => {
+  it("treats helper runs as background tasks, stoppable only while active", () => {
+    expect(isBackgroundTask({ trigger: "helper" })).toBe(true);
+    expect(isBackgroundTask({ trigger: "routine" })).toBe(false);
+    expect(canStopTask({ trigger: "helper", status: "running" })).toBe(true);
+    expect(canStopTask({ trigger: "helper", status: "completed" })).toBe(false);
+    expect(canStopTask({ trigger: "routine", status: "running" })).toBe(false);
   });
 });

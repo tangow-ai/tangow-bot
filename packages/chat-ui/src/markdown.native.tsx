@@ -1,11 +1,14 @@
+import type {
+  ASTNode,
+  MarkdownStyleMap,
+  RenderRules,
+} from "@ronradtke/react-native-markdown-display";
 import Markdown, {
-  type ASTNode,
   createMarkdownIt,
   MarkdownStream,
-  type MarkdownStyleMap,
-  type RenderRules,
 } from "@ronradtke/react-native-markdown-display";
-import { type ColorTokens, darkTokens, type ResolvedAppearance } from "@tangow/ui-tokens";
+import type { ColorTokens, ResolvedAppearance } from "@tangow/ui-tokens";
+import { darkTokens } from "@tangow/ui-tokens";
 import { Fragment, memo, useMemo } from "react";
 import type { TextProps, TextStyle } from "react-native";
 import { Linking, StyleSheet, Text, View } from "react-native";

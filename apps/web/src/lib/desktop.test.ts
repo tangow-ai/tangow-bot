@@ -2,13 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TangowDesktop, TangowDesktopOAuthCallback } from "./desktop.js";
 import {
   desktopOAuthCode,
   oauthStateOf,
   onDesktopOAuthCallback,
   readPageHeadOnDesktop,
-  type TangowDesktop,
-  type TangowDesktopOAuthCallback,
   windowChromeKind,
 } from "./desktop.js";
 
@@ -71,6 +70,15 @@ describe("window chrome", () => {
     expect(overlay).toContain("{desktopBridge() ? <WindowChrome /> : null}");
     expect(overlay).toContain('className="app-drag flex items-center justify-between');
     expect(overlay).not.toContain("FF5F57");
+  });
+
+  it("gives every step before an account the window controls", () => {
+    const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../pages");
+    const screen = readFileSync(path.join(root, "onboarding-screen.tsx"), "utf8");
+    expect(screen).toContain("chrome={desktopBridge() ? <WindowChrome /> : null}");
+    for (const file of ["Auth.tsx", "Welcome.tsx"]) {
+      expect(readFileSync(path.join(root, file), "utf8"), file).not.toContain("<OnboardingFrame");
+    }
   });
 
   it("keeps computer overlay controls clickable under the window titlebar", () => {

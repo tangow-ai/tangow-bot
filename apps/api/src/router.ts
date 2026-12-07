@@ -125,6 +125,7 @@ import {
   acceptSpaceInvitation,
   appendComputerControlInTransaction,
   assertNotPrimaryBot,
+  assertReachableByOthers,
   BotSectionNameConflictError,
   CannotDeleteDefaultSpaceError,
   CannotDeleteLastSpaceError,
@@ -237,7 +238,7 @@ import {
   startOnboarding,
 } from "./onboarding.js";
 import type { RoutineLastRun } from "./runs.js";
-import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN } from "./runs.js";
+import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
 import { querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
@@ -260,6 +261,7 @@ import {
 import type { ThreadTarget } from "./thread-target.js";
 import {
   enqueueLinkPreview,
+  OUTLIVES_STOP,
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
@@ -955,8 +957,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await endCancelledRunControl(deps, input.spaceId);
         return { ok: true as const };
       }),
-      invitation: authed.spaces.invitation.handler(({ context, input }) =>
-        previewSpaceInvitation(deps.prisma, { token: input.token, userId: context.actor.userId }),
+      // Open before any account: the invite link opens on who invites and where.
+      invitation: os.spaces.invitation.handler(({ context, input }) =>
+        previewSpaceInvitation(deps.prisma, { token: input.token, userId: context.actor?.userId }),
       ),
       acceptInvite: authed.spaces.acceptInvite.handler(({ context, input }) =>
         acceptSpaceInvitation(deps.prisma, {
@@ -1444,7 +1447,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             color: input.color,
             shapeSeed: input.shapeSeed,
             avatarCharacter: input.avatarCharacter,
-            pinned: input.pinned,
             memoryScope: input.memoryScope,
             sectionId: input.sectionId,
             voiceId: input.voiceId,
@@ -1534,6 +1536,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       webhookSecret: authed.bots.webhookSecret.handler(async ({ context, input }) => {
         let bot = await repos.getBot(context.actor, input.botId);
+        await assertReachableByOthers(deps.prisma, bot.id);
         if (!bot.webhookSecretId) {
           const minted = await storeWebhookSecret(deps, context, bot, { ifAbsent: true });
           if (minted) return { secret: minted };
@@ -1550,6 +1553,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       rotateWebhookSecret: authed.bots.rotateWebhookSecret.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
+        await assertReachableByOthers(deps.prisma, bot.id);
         const secret = await storeWebhookSecret(deps, context, bot, {
           ifAbsent: input.ifAbsent ?? false,
         });
@@ -1825,7 +1829,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         // approved routine card stay on "Creating…" forever. Taken before the cancel so a
         // waiting_input / queued run is included too.
         const stopping = await deps.prisma.run.findMany({
-          where: { threadId: target.threadId, status: { in: [...ACTIVE_RUN_STATUSES] } },
+          where: {
+            threadId: target.threadId,
+            status: { in: [...ACTIVE_RUN_STATUSES] },
+            ...OUTLIVES_STOP,
+          },
           select: { id: true },
         });
         await stopThreadRuns(deps, context.actor, target);
@@ -4479,6 +4487,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (membership?.status !== "invited") {
             throw new ORPCError("NOT_FOUND");
           }
+          const member = identities.find((identity) => identity.id === membership.identityId);
+          if (input.accept && member) await assertReachableByOthers(deps.prisma, member.botId);
           const { count } = await deps.prisma.messagingChannelMember.updateMany({
             where: { id: membership.id, status: "invited" },
             data: { status: input.accept ? "approved" : "declined" },
@@ -4543,6 +4553,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               })
             : null;
           if (!connection) throw new ORPCError("NOT_FOUND");
+          if (input.accept) {
+            await assertReachableByOthers(deps.prisma, connection.targetBotId);
+            await assertReachableByOthers(deps.prisma, connection.requesterBotId);
+          }
           const { updated, notifyRequester } = await deps.prisma.$transaction(async (tx) => {
             // The claim holds the connection row lock through commit, so a
             // revoke either beats it or waits — it can never interleave with
@@ -4916,6 +4930,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       entries: authed.runs.entries.handler(({ context, input }) =>
         readRunEntries(deps, context.actor, input.runId),
       ),
+      stop: authed.runs.stop.handler(({ context, input }) =>
+        stopBackgroundTask(deps, context.actor, input.runId),
+      ),
     },
     sessions: {
       entries: authed.sessions.entries.handler(({ context, input }) =>
@@ -5180,7 +5197,6 @@ async function spaceNavigationDto(
           shapeSeed: bot.shapeSeed,
           avatarCharacter: bot.avatarCharacter,
           notifyOnFinish: bot.notifyOnFinish,
-          pinned: bot.pinned,
           sectionId: bot.sectionId,
           unread: bot.unread,
           preview: bot.preview,

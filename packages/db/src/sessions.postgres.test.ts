@@ -4,7 +4,8 @@ import type { SessionEntry } from "@tangow/contracts";
 import { SessionId } from "@tangow/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cancelRunsInTransaction, logCancelledRunsInTransaction } from "./cancel-runs.js";
-import { createDb, type PrismaClient } from "./client.js";
+import type { PrismaClient } from "./client.js";
+import { createDb } from "./client.js";
 import { clearThread, finalizeComputerControlRelease } from "./events.js";
 import {
   appendComputerControlInTransaction,

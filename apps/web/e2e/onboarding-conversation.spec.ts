@@ -1,5 +1,6 @@
 import { captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 function slackCard(page: Page) {
   return page.getByRole("group", { name: "Slack connection" });

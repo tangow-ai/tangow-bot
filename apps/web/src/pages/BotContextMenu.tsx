@@ -33,7 +33,7 @@ import { PHONE_MEDIA } from "./shell/layout";
 
 export type ContextMenuPosition = { x: number; y: number };
 
-type ChatMenuTarget = Pick<Bot, "name" | "pinned" | "sectionId" | "unread">;
+type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & { pinned?: boolean };
 
 export function BotContextMenu({
   bot,
@@ -61,7 +61,8 @@ export function BotContextMenu({
   owned?: boolean;
   position: ContextMenuPosition;
   onClose: () => void;
-  onTogglePinned: () => void;
+  /** Groups only: the primary bot is the one bot pinned, and always. */
+  onTogglePinned?: () => void;
   sections: BotSection[];
   onMoveToSection: (sectionId: string | null) => void;
   onCreateSection: () => void;
@@ -142,10 +143,12 @@ export function BotContextMenu({
       >
         {owned ? (
           <>
-            <DropdownMenuItem onClick={onTogglePinned}>
-              <Pin />
-              {bot.pinned ? t`Unpin` : t`Pin`}
-            </DropdownMenuItem>
+            {onTogglePinned ? (
+              <DropdownMenuItem onClick={onTogglePinned}>
+                <Pin />
+                {bot.pinned ? t`Unpin` : t`Pin`}
+              </DropdownMenuItem>
+            ) : null}
             {phone ? (
               <>
                 <DropdownMenuSeparator />

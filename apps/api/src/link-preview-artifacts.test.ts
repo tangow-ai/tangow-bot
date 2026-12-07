@@ -1,6 +1,7 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import type { Actor } from "@tangow/contracts";
-import { IsolationError, type PrismaClient } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { IsolationError } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   getOwnedArtifact,
@@ -8,7 +9,8 @@ import {
   resolveGroupSendAttachments,
   resolveSendAttachments,
 } from "./artifacts.js";
-import { createRouter, type RouterDeps } from "./router.js";
+import type { RouterDeps } from "./router.js";
+import { createRouter } from "./router.js";
 
 const actor = { spaceId: "space-1", userId: "user-1" } as Actor;
 const stranger = { spaceId: "space-2", userId: "user-9" } as Actor;

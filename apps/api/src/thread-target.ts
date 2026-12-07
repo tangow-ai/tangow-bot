@@ -8,19 +8,17 @@ import {
   screenLeaseIdForRun,
   toComputerRef,
 } from "@tangow/adapters";
-import type { SessionEntries } from "@tangow/contracts";
-import {
-  type Actor,
-  botDisplayColor,
-  GROUP_MEMBER_MIN,
-  type GroupMember,
-  type MessageBlock,
-  type MessageReaction,
-  REPLY_QUOTE_MAX_LENGTH,
-  type RunStatus,
-  type SessionId,
-  type ThreadSnapshot,
+import type {
+  Actor,
+  GroupMember,
+  MessageBlock,
+  MessageReaction,
+  RunStatus,
+  SessionEntries,
+  SessionId,
+  ThreadSnapshot,
 } from "@tangow/contracts";
+import { botDisplayColor, GROUP_MEMBER_MIN, REPLY_QUOTE_MAX_LENGTH } from "@tangow/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   blocksToAgentHistoryText,
@@ -31,7 +29,7 @@ import {
   runFailureError,
   stripMentionToken,
 } from "@tangow/core";
-import type { DraftLeft } from "@tangow/db";
+import type { DraftLeft, Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   blocksOf,
   browserApprovalCheckpointOf,
@@ -44,16 +42,14 @@ import {
   groupMembershipFilter,
   groupThreadPeople,
   IsolationError,
+  listBackgroundTasks,
   lockGroupForPerson,
   logCancelledRunsInTransaction,
-  type Prisma,
-  type PrismaClient,
   progressSinceLastEntry,
   resumeAskWithComposerTextInTransaction,
   runsOfMessage,
   sessionEntryFromRow,
   sharedBotThread,
-  type ThreadEvents,
   threadEntryByNonce,
   threadEventSeq,
   threadOfSession,
@@ -551,7 +547,7 @@ export async function threadSnapshot(
       computerSeenBy(deps.prisma, target.bot, viewerId),
       deps.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR SHARE`;
-        const [sessionId, last, waitingRun, busyOrFailed] = await Promise.all([
+        const [sessionId, last, waitingRun, busyOrFailed, backgroundTasks] = await Promise.all([
           threadSessionId(tx, target.threadId),
           tx.event.findFirst({
             where: { threadId: target.threadId },
@@ -586,6 +582,7 @@ export async function threadSnapshot(
             // timestamps, matching the supersession probe below.
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           }),
+          listBackgroundTasks(tx, target.threadId),
         ]);
         const run = waitingRun ?? busyOrFailed;
         // A failed run is only the thread's word while it is still the newest
@@ -622,7 +619,7 @@ export async function threadSnapshot(
           { threadId: target.threadId, sessionId },
           { includePeerRuns: true },
         );
-        return { last, run: currentRun, progress, page };
+        return { last, run: currentRun, progress, page, backgroundTasks };
       }),
     ]);
     const { page } = core;
@@ -634,6 +631,7 @@ export async function threadSnapshot(
       olderCursor: page.olderCursor,
       progress: core.progress,
       run: core.run ? mapRun(core.run) : null,
+      backgroundTasks: core.backgroundTasks,
       computer: toComputerStatus(
         target.botId,
         target.bot.screenGeneration,
@@ -1240,6 +1238,15 @@ export async function reactToThreadMessage(
   });
 }
 
+/**
+ * What Stop leaves running: background tasks and the sync helpers they started. Helpers get no
+ * delegation tools, so a task's helpers sit one level below it.
+ */
+export const OUTLIVES_STOP: Prisma.RunWhereInput = {
+  trigger: { not: "helper" },
+  NOT: { parentRun: { is: { trigger: "helper" } } },
+};
+
 export async function stopThreadRuns(
   deps: {
     prisma: PrismaClient;
@@ -1252,7 +1259,11 @@ export async function stopThreadRuns(
   const { runIds, computers, leases, heldRuns } = await deps.prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
     const active = await tx.run.findMany({
-      where: { threadId: target.threadId, status: { in: [...ACTIVE_RUN_STATUSES] } },
+      where: {
+        threadId: target.threadId,
+        status: { in: [...ACTIVE_RUN_STATUSES] },
+        ...OUTLIVES_STOP,
+      },
       select: { id: true, botId: true, checkpoint: true },
     });
     const ids = active.map((run) => run.id);

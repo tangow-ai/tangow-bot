@@ -151,7 +151,8 @@ function fixture(overrides: RunOverrides = {}, runId = "run-1") {
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
     routine: {
       create: routineCreate,
-      findUnique: vi.fn(async () => ({ inheritedHop: overrides.routineHop ?? null })),
+      findFirst: async () => null,
+      findUnique: vi.fn(async () => ({ inheritedHop: overrides.routineHop ?? null, crons: [] })),
     },
     task: {
       findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Update shared state" })),

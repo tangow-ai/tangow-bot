@@ -387,7 +387,6 @@ model Bot {
   shapeSeed              Int?
   avatarCharacter        String?
   notifyOnFinish         Boolean           @default(true)
-  pinned                 Boolean           @default(false)
   position               Int               @default(0)
   sectionId              String?
   section                BotSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
@@ -441,7 +440,7 @@ model Bot {
   volumes               Volume[]
 
   @@unique([spaceId, userId, spawnKey])
-  @@index([spaceId, userId, archivedAt, pinned, updatedAt])
+  @@index([spaceId, userId, archivedAt, updatedAt])
   @@index([sectionId])
   @@index([computerId])
   @@index([parentBotId])
@@ -819,6 +818,10 @@ model ExternalEffect {
   reviewModel    String?
   // When the user allowed or denied the card: a proposal the user saw counts from it.
   answeredAt     DateTime?
+  // Where "Always" sets its rule, when not the run's space under `kind`: the app's own space and
+  // its plain tool name, for a primary bot's call to an app whose name carries its space.
+  ruleSpaceId    String?
+  ruleToolName   String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -859,6 +862,8 @@ model Routine {
   // The primary bot's wake ("morning", "midday", "evening", "followup"): Tangow writes its prompt,
   // and the person never sees or edits the routine. Null for every routine a person can see.
   internal            String?
+  // What the routine's runs keep between them (routine_state_save), at most ROUTINE_STATE_MAX_LENGTH.
+  state               String?
   lastRunAt           DateTime?
   nextRunAt           DateTime?
   createdAt           DateTime  @default(now())

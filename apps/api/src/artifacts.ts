@@ -9,7 +9,8 @@ import {
   promptTextForAttachments,
   validateAttachmentMimeType,
 } from "@tangow/core";
-import { IsolationError, type PrismaClient } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { IsolationError } from "@tangow/db";
 import { userFileArtifact } from "./user-file-artifact.js";
 
 function adapterContext(actor: Actor, botId: string, operationId: string) {

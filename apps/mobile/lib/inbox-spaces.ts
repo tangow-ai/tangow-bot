@@ -1,14 +1,7 @@
 import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { groupBotsForSidebar } from "@tangow/core";
-import {
-  adoptDeletedSpaceFallback,
-  type MobileBot,
-  type MobileGroup,
-  type MobileSpace,
-  rpc,
-  selectedSpaceId,
-  selectSpace,
-} from "./api";
+import type { MobileBot, MobileGroup, MobileSpace } from "./api";
+import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
 
 export type InboxSpace = Pick<
   MobileSpace,
@@ -57,7 +50,8 @@ export function spaceInboxItems(
     const chats = [
       ...space.bots
         .filter((chat) => chat.id !== primary?.id)
-        .map((chat) => ({ type: "bot" as const, bot: chat, ...chat })),
+        // A server older than this app may still send a bot's `pinned`; only a group pins.
+        .map((chat) => ({ type: "bot" as const, bot: chat, ...chat, pinned: false })),
       ...space.groups.map((chat) => ({ type: "group" as const, group: chat, ...chat })),
     ];
     const items: InboxSpaceItem[] = [];

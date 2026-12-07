@@ -4,6 +4,15 @@ Notable product changes in Tangow, newest first. See GitHub Releases for tagged 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+<!--
+How to write an entry:
+- Entries go under [Unreleased] in a `### YYYY-MM-DD` section for the day the work lands (for a feature branch, the day the feature PR merges), newest day first, split into `#### Added`, `#### Changed`, `#### Fixed` and `#### Reverted`, with only the headings that have content.
+- Write the outcome for the person using Tangow, not the mechanism: what they can now do, on which surfaces, and what it replaces. An Added entry opens with a bold sentence naming the capability, then one or two sentences of concrete detail. Changed and Fixed entries are one sentence.
+- One entry per user-visible outcome, not per commit: a feature built over many commits is a single entry on the day it becomes usable.
+- Leave out what a user cannot observe (docs, plans, tickets, refactors, build and CI work, formatting, dependency bumps), and drop the day heading when nothing user-visible shipped.
+- A feature that shipped and was pulled back goes under Reverted rather than being deleted. Link a relative doc path when the feature needs setup.
+-->
+
 ## [Unreleased]
 
 ### 2026-12-07
@@ -11,6 +20,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 #### Fixed
 
 - A new bot's computer can now be started from its screen before its first message on Docker instead of failing with a server error, and on E2B the files it creates there now stay in its workspace.
+
+### 2026-12-06
+
+#### Added
+
+- **See in the conversation that your bot's background tasks are still running.** On web, desktop and iPhone, a small turning ring with the number of running tasks sits next to the bot's name in the chat header, and each task shows as "name · Running" under the message that started it until it ends. Tapping either opens the bot's Activity, where each task can be stopped.
+
+#### Changed
+
+- On web, desktop and iPhone, tapping a finished routine run in your bot's Activity now opens its full result in a dialog or sheet, with Open in chat inside, instead of expanding it in the list.
+
+### 2026-12-05
+
+#### Added
+
+- **See and stop your bot's background tasks from its Activity tab.** When your bot hands long work to a background task, it now shows under "In progress" in the bot's Activity on web, desktop and iPhone, named by the bot, with a stop button that ends that task only. Once a task finishes, tapping it opens its full report in a sheet on iPhone and a dialog on web and desktop.
+
+#### Changed
+
+- On web, desktop and iPhone, the Stop button in a conversation now stops only the reply in progress; your bot's background tasks keep running until they finish or you stop them from Activity.
+- On web, desktop and iPhone, your bot can reply sooner when you send several photos in one message.
+- Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
+- Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
+- On iPhone, your primary bot now stands apart at the top of your chats, with a bigger avatar marked by a star and a larger name, as on web and desktop.
+- A recurring routine now remembers between runs what it already told you and last saw, so a watch stops re-sending the same alert every time it runs.
+
+#### Fixed
+
+- On iPhone, sheets, menus, alerts and the keyboard now follow the Light or Dark appearance chosen in the app, even when the phone uses the other one.
+- On iPhone in light mode, the badge on a bot whose notifications you silenced now shows its crossed-out bell instead of a plain black dot.
+
+### 2026-12-04
+
+#### Added
+
+- **Signing up now walks you through Tangow, from a welcome to your first bot.** On web, desktop and iPhone, the welcome, sign in, sign up, forgot password and the email check share one frame with a clay scene that changes at each step, and so does an invitation link on the web. After signing up you plug in a model if the server has none shared, then choose your primary bot among the clay characters, name it and land in its conversation.
+- **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside.
+
+#### Changed
+
+- A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
+
+#### Fixed
+
+- On iPhone, a new bot's first question, what to start on, now shows in its chat; picking an answer brings up the apps to connect, as on web and desktop.
+- On web and desktop, a chat that is still loading no longer shows "Select a bot" for a moment, for instance right after you choose your first bot.
+
+### 2026-12-01
+
+#### Added
+
+- **Your primary bot's check-ins read your apps in every space.** When it checks in, it can read the apps and custom apps you connected in any of your spaces, not only your personal one, and names an app from another space with that space, such as Notion (Acme · General). Check-ins still only read.
+- **Your primary bot hands work to any bot you can use.** It can message your bots in every space you belong to, and the bots shared with you there, and each one works in its own space with its usual apps and rules, a shared bot in your own chat with it. Their answers come back to your primary bot's thread on web, desktop and iPhone.
+
+#### Changed
+
+- Your primary bot asks you before each change it makes in one of your apps, until you choose Always allow.
+- When you talk to your primary bot, it now reads the apps you connected in every space, not only the space you are in, and asks before changing anything there until you choose Always allow, which then applies in that app's own space.
+- Your primary bot now talks only to you and your other Tangow bots: it no longer joins group chats, agent connections, webhooks or team chat, and its routines offer only schedules, on web, desktop and iPhone.
+- Your primary bot is now the only bot pinned above your spaces: Pin is gone from other bots' menus on web, desktop and iPhone, and bots you had pinned return to their space; group chats can still be pinned.
+
+#### Fixed
+
+- On a phone-width web window, Reconnect on a mail draft that could not be sent now opens Integrations directly instead of the Customize menu.
 
 ### 2026-11-30
 
