@@ -3,7 +3,8 @@ import { getLogger, redactSensitiveText } from "@tangow/logging";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { ComputerNotFoundError } from "./computer-runtime.js";
-import { type ComputerSession, ScreenCommandError } from "./computer-session.js";
+import type { ComputerSession } from "./computer-session.js";
+import { ScreenCommandError } from "./computer-session.js";
 import {
   screenPorts,
   screenUrlWithToken,
