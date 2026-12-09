@@ -1,9 +1,18 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  browserProfilePathForScreen,
   DEFAULT_DESKTOP_ENV,
   desktopControlCommand,
   desktopUrl,
@@ -16,6 +25,7 @@ import {
   screenPorts,
   shellQuote,
   stopAllDesktopBrowsersCommand,
+  stopBrowserCommand,
   stopExtraScreenCommand,
 } from "./desktop-runtime.js";
 
@@ -224,6 +234,56 @@ describe("shared Linux desktop lifecycle", () => {
       ),
     ).toBe(true);
   });
+
+  it.skipIf(process.platform !== "linux")(
+    "stops a browser whose process title rewrote its command line into one string",
+    async () => {
+      const root = mkdtempSync(path.join(tmpdir(), "desktop-runtime-test-"));
+      roots.push(root);
+      const profiles = { ...env, browserProfilesDir: path.join(root, "profiles") };
+      const profile = browserProfilePathForScreen("bot", profiles);
+      mkdirSync(profile, { recursive: true });
+      const title = `/opt/google/chrome/chrome --test-type --user-data-dir=${profile}`;
+      const browser = spawn(
+        process.execPath,
+        [
+          "-e",
+          `process.title = ${JSON.stringify(title)}; setInterval(() => {}, 1000)`,
+          "x".repeat(512),
+        ],
+        { stdio: "ignore" },
+      );
+      const exited = new Promise((resolve) =>
+        browser.once("exit", (_code, signal) => resolve(signal)),
+      );
+      const cmdline = `/proc/${browser.pid}/cmdline`;
+      for (
+        let i = 0;
+        i < 100 && !(existsSync(cmdline) && readFileSync(cmdline, "utf8").startsWith(title));
+        i++
+      )
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(readFileSync(cmdline, "utf8").split("\0").filter(Boolean)).toHaveLength(1);
+      const key = path.basename(profile).slice("chromium-bot-".length);
+      writeFileSync(path.join(root, `browser-pid-${key}`), String(browser.pid));
+      const result = spawnSync(
+        "bash",
+        [
+          "-eu",
+          "-c",
+          [
+            // Stands in for the debugger close, which a real Chrome answers by exiting.
+            'python3() { kill "$3"; }',
+            stopBrowserCommand("bot", profiles).replaceAll("/tmp/tangow", root),
+          ].join("\n"),
+        ],
+        { encoding: "utf8", timeout: 5000 },
+      );
+      browser.kill("SIGKILL");
+      expect(result.status).toBe(0);
+      expect(await exited).toBe("SIGTERM");
+    },
+  );
 
   it("uses one published gateway and distinct private ports across 1000 desktops", () => {
     const ports = new Set<number>();

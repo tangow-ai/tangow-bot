@@ -106,6 +106,11 @@ function browserRunningFunction(profile: string, pidFile: string) {
     "      candidate=${arg#--user-data-dir=}",
     `      if [ "$candidate" = ${shellQuote(profile)} ] || { [ -d "$candidate" ] && [ -d ${shellQuote(profile)} ] && [ "$candidate" -ef ${shellQuote(profile)} ]; }; then profile_match=1; break; fi`,
     '    done 2>/dev/null <"/proc/$pid/cmdline" || continue',
+    // Chrome can rewrite its process title, leaving every argument in one space-joined string.
+    '    if [ "$profile_match" -eq 0 ]; then',
+    `      cmdline=$(tr '\\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null) || continue`,
+    `      if [[ " $cmdline " == *" --user-data-dir="${shellQuote(profile)}" "* ]]; then profile_match=1; fi`,
+    "    fi",
     '    [ "$profile_match" -eq 1 ] || continue',
     `    printf %s "$pid" >${pidFile}`,
     "    return 0",
