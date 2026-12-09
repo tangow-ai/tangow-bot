@@ -245,7 +245,11 @@ import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../lib/shared-bot";
 import { closeSheet, openSheet } from "../lib/sheet";
-import { setSmartReplyConversation, smartReplyConversation } from "../lib/smart-reply";
+import {
+  setSmartReplyConversation,
+  smartReplyConversation,
+  smartReplySupported,
+} from "../lib/smart-reply";
 import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
@@ -1476,7 +1480,7 @@ function Thread() {
   const smartReplyThreadId = snap?.threadId;
   const smartReply = useMemo(
     () =>
-      smartReplyThreadId
+      smartReplySupported && smartReplyThreadId
         ? JSON.stringify(
             smartReplyConversation(
               rows.map((row) => row.item),
@@ -1485,13 +1489,25 @@ function Thread() {
                 viewerUserId,
                 viewerName,
                 creatorId,
-                botName: (id) => snap?.members?.find((member) => member.botId === id)?.name,
+                botName: (id) =>
+                  snap?.members?.find((member) => member.botId === id)?.name ??
+                  (id === botId ? displayName : undefined),
                 personName: (id) => snap?.people?.find((person) => person.userId === id)?.name,
               },
             ),
           )
         : undefined,
-    [rows, smartReplyThreadId, viewerUserId, viewerName, creatorId, snap?.members, snap?.people],
+    [
+      rows,
+      smartReplyThreadId,
+      viewerUserId,
+      viewerName,
+      creatorId,
+      snap?.members,
+      snap?.people,
+      botId,
+      displayName,
+    ],
   );
   // The keyboard reads the conversation once per focus, so the field gets a fresh one each time
   // it loses focus, and again when dictation ends since that remounts it.

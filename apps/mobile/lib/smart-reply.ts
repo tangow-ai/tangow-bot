@@ -16,6 +16,8 @@ const native = requireOptionalNativeModule<{
   setConversation(viewTag: number, conversation: SmartReplyConversation): Promise<void>;
 }>("TangowSmartReply");
 
+export const smartReplySupported = native != null;
+
 const SELF = "self";
 /** Smart Reply answers the last few lines of a chat; a long history only drowns them. */
 const MAX_ENTRIES = 6;
@@ -24,7 +26,7 @@ const MAX_ENTRY_CHARS = 300;
 
 /** Plain words as a chat message reads: no markdown syntax and no emoji. */
 function smartReplyText(markdown: string): string {
-  const text = plainText(markdown)
+  const text = plainText(markdown.slice(-MAX_ENTRY_CHARS * 4))
     .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -33,8 +35,9 @@ function smartReplyText(markdown: string): string {
 }
 
 /**
- * The thread's last words as the iOS keyboard reads them for Smart Reply. Only finished
- * text is kept: a reply still streaming, images, files and cards would only mislead it.
+ * The thread's last words as the iOS keyboard reads them for Smart Reply. A reply still
+ * streaming is not there yet; when the last finished message has no words (a photo, a card),
+ * there is nothing to answer, so the conversation is empty rather than ending on an older one.
  */
 export function smartReplyConversation(
   items: readonly ThreadItem[],
@@ -50,14 +53,18 @@ export function smartReplyConversation(
 ): SmartReplyConversation {
   const names: Record<string, string> = options.viewerName ? { [SELF]: options.viewerName } : {};
   const entries: SmartReplyEntry[] = [];
-  for (const item of items) {
-    if (item.kind !== "message" || (item.role === "bot" && item.live)) continue;
+  for (let index = items.length - 1; index >= 0 && entries.length < MAX_ENTRIES; index--) {
+    const item = items[index];
+    if (item?.kind !== "message" || (item.role === "bot" && item.live)) continue;
     const text = smartReplyText(
       item.blocks
         .flatMap((block) => (block.kind === "text" || block.kind === "ask" ? [block.text] : []))
         .join("\n"),
     );
-    if (!text) continue;
+    if (!text) {
+      if (entries.length === 0) break;
+      continue;
+    }
     let senderId = SELF;
     let name: string | undefined;
     if (item.role === "bot") {
@@ -71,9 +78,9 @@ export function smartReplyConversation(
       }
     }
     if (name) names[senderId] = name;
-    entries.push({ id: item.id, text, senderId, sentAt: Date.parse(item.ts) });
+    entries.unshift({ id: item.id, text, senderId, sentAt: Date.parse(item.ts) });
   }
-  return { threadId: options.threadId, selfId: SELF, entries: entries.slice(-MAX_ENTRIES), names };
+  return { threadId: options.threadId, selfId: SELF, entries, names };
 }
 
 export function setSmartReplyConversation(

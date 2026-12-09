@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **Reply to your bot in one tap with iPhone's suggested replies.** On iPhones with Apple Intelligence and iOS 18.4 or later, the keyboard now suggests short replies to your bot's last message above the keys, as it does in Messages.
+- **Reply to your bot in one tap with iPhone's suggested replies.** On iPhones with Apple Intelligence and iOS 18.4 or later, the keyboard can now suggest short replies to your bot's last message above the keys, as it does in Messages, when iOS finds one that fits.
 
 ### 2026-12-06
 

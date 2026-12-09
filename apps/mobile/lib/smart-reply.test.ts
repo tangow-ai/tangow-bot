@@ -69,4 +69,42 @@ describe("smartReplyConversation", () => {
     ]);
     expect(conversation.names).toEqual({ self: "Sam", "user:u-ana": "Ana", "bot:b1": "Manta Run" });
   });
+  const options = {
+    threadId: "t1",
+    viewerUserId: "u-me",
+    viewerName: undefined,
+    creatorId: "u-me",
+    botName: () => undefined,
+    personName: () => undefined,
+  };
+  const message = (id: string, role: "user" | "bot", blocks: unknown[]) =>
+    ({
+      kind: "message",
+      role,
+      id,
+      ts,
+      source: "app",
+      botId: "b1",
+      blocks,
+    }) as unknown as ThreadItem;
+
+  it("offers nothing to answer when the last message has no words", () => {
+    const items = [
+      message("e1", "bot", [{ kind: "text", text: "Rouge ou bleu ?" }]),
+      message("e2", "user", [{ kind: "image", url: "https://example.test/a.png" }]),
+    ];
+
+    expect(smartReplyConversation(items, options).entries).toEqual([]);
+  });
+
+  it("keeps the question that ends a long reply", () => {
+    const report = `${"Détail du rapport. ".repeat(400)}On l'envoie ?`;
+
+    const [entry] = smartReplyConversation(
+      [message("e1", "bot", [{ kind: "text", text: report }])],
+      options,
+    ).entries;
+
+    expect(entry?.text.endsWith("On l'envoie ?")).toBe(true);
+  });
 });
