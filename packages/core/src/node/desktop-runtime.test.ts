@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -8,6 +8,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -243,7 +245,14 @@ describe("shared Linux desktop lifecycle", () => {
       const profiles = { ...env, browserProfilesDir: path.join(root, "profiles") };
       const profile = browserProfilePathForScreen("bot", profiles);
       mkdirSync(profile, { recursive: true });
-      const title = `/opt/google/chrome/chrome --test-type --user-data-dir=${profile}`;
+      // Answers the close request like a real Chrome: the browser exits.
+      const debuggerServer = createServer((_request, response) => {
+        browser.kill("SIGTERM");
+        response.destroy();
+      });
+      await new Promise<void>((resolve) => debuggerServer.listen(0, "127.0.0.1", resolve));
+      const port = (debuggerServer.address() as AddressInfo).port;
+      const title = `/opt/google/chrome/chrome --test-type --remote-debugging-port=${port} --user-data-dir=${profile}`;
       const browser = spawn(
         process.execPath,
         [
@@ -259,28 +268,24 @@ describe("shared Linux desktop lifecycle", () => {
       const cmdline = `/proc/${browser.pid}/cmdline`;
       for (
         let i = 0;
-        i < 100 && !(existsSync(cmdline) && readFileSync(cmdline, "utf8").startsWith(title));
+        i < 250 && !(existsSync(cmdline) && readFileSync(cmdline, "utf8").startsWith(title));
         i++
       )
         await new Promise((resolve) => setTimeout(resolve, 20));
       expect(readFileSync(cmdline, "utf8").split("\0").filter(Boolean)).toHaveLength(1);
       const key = path.basename(profile).slice("chromium-bot-".length);
       writeFileSync(path.join(root, `browser-pid-${key}`), String(browser.pid));
-      const result = spawnSync(
-        "bash",
-        [
-          "-eu",
-          "-c",
-          [
-            // Stands in for the debugger close, which a real Chrome answers by exiting.
-            'python3() { kill "$3"; }',
-            stopBrowserCommand("bot", profiles).replaceAll("/tmp/tangow", root),
-          ].join("\n"),
-        ],
-        { encoding: "utf8", timeout: 5000 },
+      const code = await new Promise((resolve) =>
+        execFile(
+          "bash",
+          ["-eu", "-c", stopBrowserCommand("bot", profiles).replaceAll("/tmp/tangow", root)],
+          { timeout: 5000 },
+          (error) => resolve(error ? (error.code ?? error.signal ?? 1) : 0),
+        ),
       );
+      debuggerServer.close();
       browser.kill("SIGKILL");
-      expect(result.status).toBe(0);
+      expect(code).toBe(0);
       expect(await exited).toBe("SIGTERM");
     },
   );

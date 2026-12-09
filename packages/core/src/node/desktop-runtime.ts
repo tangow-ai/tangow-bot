@@ -146,7 +146,7 @@ function browserLauncherCommand(
 // Browser.close flushes cookies and profile databases; SIGTERM alone can discard recent cookies.
 const CLOSE_BROWSER = `import base64, json, os, socket, sys, urllib.request
 pid = sys.argv[1]
-args = open('/proc/' + pid + '/cmdline', 'rb').read().split(b'\\0')
+args = open('/proc/' + pid + '/cmdline', 'rb').read().replace(b'\\0', b' ').split()
 port = next(int(arg.split(b'=')[1]) for arg in reversed(args) if arg.startswith(b'--remote-debugging-port='))
 with urllib.request.urlopen('http://127.0.0.1:' + str(port) + '/json/version', timeout=2) as response:
     endpoint = json.load(response)['webSocketDebuggerUrl']
