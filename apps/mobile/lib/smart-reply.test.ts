@@ -40,7 +40,7 @@ describe("smartReplyConversation", () => {
         id: "e4",
         ts,
         botId: "b1",
-        blocks: [{ kind: "text", text: "Ça te va ?" }],
+        blocks: [{ kind: "text", text: "**Ça te va ?** 👍" }],
       },
       {
         kind: "message",
@@ -56,6 +56,7 @@ describe("smartReplyConversation", () => {
     const conversation = smartReplyConversation(items, {
       threadId: "t1",
       viewerUserId: "u-me",
+      viewerName: "Sam",
       creatorId: "u-me",
       botName: () => "Manta Run",
       personName: () => "Ana",
@@ -66,6 +67,6 @@ describe("smartReplyConversation", () => {
       { id: "e2", senderId: "user:u-ana", text: "Hello all" },
       { id: "e4", senderId: "bot:b1", text: "Ça te va ?" },
     ]);
-    expect(conversation.names).toEqual({ "user:u-ana": "Ana", "bot:b1": "Manta Run" });
+    expect(conversation.names).toEqual({ self: "Sam", "user:u-ana": "Ana", "bot:b1": "Manta Run" });
   });
 });

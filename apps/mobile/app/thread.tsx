@@ -559,9 +559,13 @@ function Thread() {
   );
   // Only the run's owner may edit a Create bot card; until this loads, nobody gets Edit.
   const [viewerUserId, setViewerUserId] = useState<string>();
+  const [viewerName, setViewerName] = useState<string>();
   useEffect(() => {
     rpc<MobileMe>("me")
-      .then((me) => setViewerUserId(me.userId))
+      .then((me) => {
+        setViewerUserId(me.userId);
+        setViewerName(me.name);
+      })
       .catch(() => undefined);
   }, []);
   const showSteps = useDebugMode();
@@ -1479,6 +1483,7 @@ function Thread() {
               {
                 threadId: smartReplyThreadId,
                 viewerUserId,
+                viewerName,
                 creatorId,
                 botName: (id) => snap?.members?.find((member) => member.botId === id)?.name,
                 personName: (id) => snap?.people?.find((person) => person.userId === id)?.name,
@@ -1486,13 +1491,18 @@ function Thread() {
             ),
           )
         : undefined,
-    [rows, smartReplyThreadId, viewerUserId, creatorId, snap?.members, snap?.people],
+    [rows, smartReplyThreadId, viewerUserId, viewerName, creatorId, snap?.members, snap?.people],
   );
+  // The keyboard reads the conversation once per focus, so the field gets a fresh one each time
+  // it loses focus, and again when dictation ends since that remounts it.
+  const sendSmartReply = useCallback(() => {
+    if (smartReply) {
+      setSmartReplyConversation(findNodeHandle(textInputRef.current), JSON.parse(smartReply));
+    }
+  }, [smartReply]);
   useEffect(() => {
-    // The field remounts when dictation ends, and a new field starts without the conversation.
-    if (!smartReply || dictation.dictating) return;
-    setSmartReplyConversation(findNodeHandle(textInputRef.current), JSON.parse(smartReply));
-  }, [smartReply, dictation.dictating]);
+    if (!dictation.dictating) sendSmartReply();
+  }, [sendSmartReply, dictation.dictating]);
 
   function insertDictation() {
     const caret = draft.length;
@@ -3180,7 +3190,10 @@ function Thread() {
                   textAlignVertical="center"
                   blurOnSubmit={false}
                   onFocus={() => setComposerFocused(true)}
-                  onBlur={() => setComposerFocused(false)}
+                  onBlur={() => {
+                    setComposerFocused(false);
+                    sendSmartReply();
+                  }}
                   style={{
                     color: tokens.foreground,
                     // 5 lines max, then the field scrolls internally. iOS's

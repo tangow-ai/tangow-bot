@@ -1,4 +1,5 @@
 import type { ThreadItem } from "@tangow/contracts";
+import { plainText } from "@tangow/core";
 import { requireOptionalNativeModule } from "expo";
 
 type SmartReplyEntry = { id: string; text: string; senderId: string; sentAt: number };
@@ -16,10 +17,23 @@ const native = requireOptionalNativeModule<{
 }>("TangowSmartReply");
 
 const SELF = "self";
-const MAX_ENTRIES = 20;
+/** Smart Reply answers the last few lines of a chat; a long history only drowns them. */
+const MAX_ENTRIES = 6;
+/** A long reply's question usually comes last, so its end is what the keyboard keeps. */
+const MAX_ENTRY_CHARS = 300;
+
+/** Plain words as a chat message reads: no markdown syntax and no emoji. */
+function smartReplyText(markdown: string): string {
+  const text = plainText(markdown)
+    .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const chars = Array.from(text);
+  return chars.length > MAX_ENTRY_CHARS ? `…${chars.slice(-MAX_ENTRY_CHARS + 1).join("")}` : text;
+}
 
 /**
- * The thread's recent words as the iOS keyboard reads them for Smart Reply. Only finished
+ * The thread's last words as the iOS keyboard reads them for Smart Reply. Only finished
  * text is kept: a reply still streaming, images, files and cards would only mislead it.
  */
 export function smartReplyConversation(
@@ -27,20 +41,22 @@ export function smartReplyConversation(
   options: {
     threadId: string;
     viewerUserId: string | undefined;
+    viewerName: string | undefined;
     /** A person's message without an author is the group creator's. */
     creatorId: string | undefined;
     botName: (botId: string) => string | undefined;
     personName: (userId: string) => string | undefined;
   },
 ): SmartReplyConversation {
-  const names: Record<string, string> = {};
+  const names: Record<string, string> = options.viewerName ? { [SELF]: options.viewerName } : {};
   const entries: SmartReplyEntry[] = [];
   for (const item of items) {
     if (item.kind !== "message" || (item.role === "bot" && item.live)) continue;
-    const text = item.blocks
-      .flatMap((block) => (block.kind === "text" || block.kind === "ask" ? [block.text] : []))
-      .join("\n")
-      .trim();
+    const text = smartReplyText(
+      item.blocks
+        .flatMap((block) => (block.kind === "text" || block.kind === "ask" ? [block.text] : []))
+        .join("\n"),
+    );
     if (!text) continue;
     let senderId = SELF;
     let name: string | undefined;

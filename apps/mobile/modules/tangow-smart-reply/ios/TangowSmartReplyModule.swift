@@ -44,21 +44,25 @@ public class TangowSmartReplyModule: Module {
 
   @available(iOS 18.4, *)
   private static func context(_ conversation: Conversation) -> UIMessageConversationContext {
+    let selfId = conversation.selfId
+    // A reply goes to whoever wrote last; the person's own words went to the same people.
+    let others = Set(conversation.entries.map(\.senderId).filter { $0 != selfId })
+    let replyTo = conversation.entries.last { $0.senderId != selfId }.map { Set([$0.senderId]) } ?? others
     let context = UIMessageConversationContext()
     context.threadIdentifier = conversation.threadId
-    context.selfIdentifiers = [conversation.selfId]
+    context.selfIdentifiers = [selfId]
     context.entries = conversation.entries.map { item in
       let entry = UIMessageConversationContext.MessageEntry()
       entry.entryIdentifier = item.id
       entry.text = item.text
       entry.senderIdentifier = item.senderId
+      entry.primaryRecipientIdentifiers = item.senderId == selfId ? others : [selfId]
       entry.sentDate = Date(timeIntervalSince1970: item.sentAt / 1000)
-      entry.wasSentBySelf = item.senderId == conversation.selfId
+      entry.wasSentBySelf = item.senderId == selfId
       entry.dataKind = .text
       return entry
     }
-    context.responsePrimaryRecipientIdentifiers = Set(
-      conversation.entries.map(\.senderId).filter { $0 != conversation.selfId })
+    context.responsePrimaryRecipientIdentifiers = replyTo
     context.participantNameByIdentifier = conversation.names.mapValues { name in
       var components = PersonNameComponents()
       components.givenName = name
