@@ -95,6 +95,7 @@ import {
   Alert,
   AppState,
   FlatList,
+  findNodeHandle,
   Modal,
   Platform,
   Pressable,
@@ -244,6 +245,7 @@ import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../lib/shared-bot";
 import { closeSheet, openSheet } from "../lib/sheet";
+import { setSmartReplyConversation, smartReplyConversation } from "../lib/smart-reply";
 import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
@@ -1464,6 +1466,33 @@ function Thread() {
   useEffect(() => {
     if (dictation.dictating) AccessibilityInfo.announceForAccessibility(t("Dictating"));
   }, [dictation.dictating, t]);
+
+  // iOS Smart Reply: the keyboard reads the thread to suggest replies. A string compares by
+  // content, so the native call only happens when a message lands, not on each streamed token.
+  const smartReplyThreadId = snap?.threadId;
+  const smartReply = useMemo(
+    () =>
+      smartReplyThreadId
+        ? JSON.stringify(
+            smartReplyConversation(
+              rows.map((row) => row.item),
+              {
+                threadId: smartReplyThreadId,
+                viewerUserId,
+                creatorId,
+                botName: (id) => snap?.members?.find((member) => member.botId === id)?.name,
+                personName: (id) => snap?.people?.find((person) => person.userId === id)?.name,
+              },
+            ),
+          )
+        : undefined,
+    [rows, smartReplyThreadId, viewerUserId, creatorId, snap?.members, snap?.people],
+  );
+  useEffect(() => {
+    // The field remounts when dictation ends, and a new field starts without the conversation.
+    if (!smartReply || dictation.dictating) return;
+    setSmartReplyConversation(findNodeHandle(textInputRef.current), JSON.parse(smartReply));
+  }, [smartReply, dictation.dictating]);
 
   function insertDictation() {
     const caret = draft.length;
