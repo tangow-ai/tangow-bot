@@ -63,6 +63,7 @@ How to write an entry:
 #### Changed
 
 - A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
+- When you reopen Tangow on the web or desktop, cached scripts, styles and images can load without another request to the server.
 
 #### Fixed
 
