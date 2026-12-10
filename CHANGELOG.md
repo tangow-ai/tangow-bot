@@ -63,6 +63,7 @@ How to write an entry:
 #### Changed
 
 - A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
+- The sign-in page on web and desktop downloads less data before you open your workspace.
 
 #### Fixed
 
