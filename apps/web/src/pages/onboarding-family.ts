@@ -34,7 +34,7 @@ import vikingMini from "@tangow/avatars/onboarding/famille/viking-mini.webp";
 import emptyPlate800 from "@tangow/avatars/onboarding/plateau-vide-800.webp";
 import emptyPlate1600 from "@tangow/avatars/onboarding/plateau-vide-1600.webp";
 
-import type { AvatarCharacterId } from "@tangow/contracts";
+import type { OnboardingBotId } from "@tangow/contracts";
 import type { Picture } from "./onboarding-screen";
 
 /** The empty clay plate: the family's cut-outs lie on it exactly as the bot sat on the plate's last frame. */
@@ -55,10 +55,10 @@ const family = {
   mariachi: { mini: mariachiMini, layer: [mariachi800, mariachi1600] },
   roi: { mini: roiMini, layer: [roi800, roi1600] },
   "saint-demon": { mini: saintDemonMini, layer: [saintDemon800, saintDemon1600] },
-} as const satisfies Record<AvatarCharacterId, { mini: string; layer: Picture }>;
+} as const satisfies Record<OnboardingBotId, { mini: string; layer: Picture }>;
 
 /** A bot's 128 px strip avatar. */
-export const familyMini = (id: AvatarCharacterId): string => family[id].mini;
+export const familyMini = (id: OnboardingBotId): string => family[id].mini;
 
 /** A bot's cut-out layer, with its contact shadow, framed like the plate. */
-export const familyLayer = (id: AvatarCharacterId): Picture => family[id].layer;
+export const familyLayer = (id: OnboardingBotId): Picture => family[id].layer;

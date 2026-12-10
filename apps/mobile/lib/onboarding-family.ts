@@ -1,4 +1,4 @@
-import type { AvatarCharacterId } from "@tangow/contracts";
+import type { OnboardingBotId } from "@tangow/contracts";
 import type { ImageSourcePropType } from "react-native";
 
 /** The empty clay plate: the family's cut-outs lie on it exactly as the bot sat on the plate's last frame. */
@@ -6,7 +6,7 @@ export const emptyPlate: ImageSourcePropType = require("@tangow/avatars/onboardi
 
 /** A bot's 128 px strip avatar, and its cut-out layer with its contact shadow, framed like the plate. */
 export const family: Record<
-  AvatarCharacterId,
+  OnboardingBotId,
   { mini: ImageSourcePropType; layer: ImageSourcePropType }
 > = {
   atlas: {

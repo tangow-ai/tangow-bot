@@ -19,5 +19,7 @@ export const ONBOARDING_BOTS = [
   { id: "saint-demon", line: /*i18n*/ "Plays nice. Mostly." },
 ] as const satisfies readonly { id: AvatarCharacterId; line: string }[];
 
+export type OnboardingBotId = (typeof ONBOARDING_BOTS)[number]["id"];
+
 /** The primary bot Tangow creates at sign-up (and the one an earlier onboarding left): the picker dresses only this one. */
 export const PRIMARY_BOT_SPAWN_KEY = "onboarding:first";
