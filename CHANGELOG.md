@@ -63,6 +63,7 @@ How to write an entry:
 #### Changed
 
 - A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
+- When your bot takes screenshots or reads image files, its computer sends less data on later model calls by skipping older images the model would no longer see.
 
 #### Fixed
 
