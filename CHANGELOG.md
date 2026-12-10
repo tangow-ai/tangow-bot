@@ -63,6 +63,7 @@ How to write an entry:
 #### Changed
 
 - A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
+- Web and desktop use less data while open by downloading the list of spaces and chats only when it changes during periodic refreshes.
 
 #### Fixed
 

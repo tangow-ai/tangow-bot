@@ -182,6 +182,7 @@ const threadSendInput = threadTarget
     }
   });
 
+const NavigationRevisionSchema = z.hash("sha256");
 const SpaceNameSchema = z.string().trim().min(1).max(60);
 const SpaceInviteTokenSchema = z.string().min(1).max(128);
 
@@ -206,6 +207,13 @@ export const appContract = {
   },
   spaces: {
     list: oc.output(SpaceNavigationSchema),
+    navigationChanges: oc
+      .input(z.object({ revision: NavigationRevisionSchema.optional() }))
+      .output(
+        z
+          .object({ revision: NavigationRevisionSchema, navigation: SpaceNavigationSchema })
+          .nullable(),
+      ),
     create: oc.input(z.object({ name: SpaceNameSchema })).output(SpaceSchema),
     rename: oc.input(z.object({ spaceId: Id, name: SpaceNameSchema })).output(SpaceSchema),
     remove: oc
