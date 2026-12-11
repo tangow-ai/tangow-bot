@@ -15,14 +15,22 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-09
+
+#### Added
+
+- **Reply to your bot in one tap with iPhone's suggested replies.** On iPhones with Apple Intelligence and iOS 18.4 or later, the keyboard can now suggest short replies to your bot's last message above the keys, as it does in Messages, when iOS finds one that fits.
+
 ### 2026-12-06
 
 #### Added
 
+- **Ten new clay characters for your bots.** Gelato, Smith, Lily, Grant, Doc, Pearl, Kenji, Stickie, Vinny and Joy join the appearance picker on a bot's page on web, desktop and iPhone, with their own face and resting expression; a new bot can be given one of them too.
 - **See in the conversation that your bot's background tasks are still running.** On web, desktop and iPhone, a small turning ring with the number of running tasks sits next to the bot's name in the chat header, and each task shows as "name · Running" under the message that started it until it ends. Tapping either opens the bot's Activity, where each task can be stopped.
 
 #### Changed
 
+- The first-bot picker and the bot's appearance picker on web, desktop and iPhone now use the clay characters' final names (Dan, Windsor, Helmut, Ragnarrot, Witchway, Toutânkit, Floppy, Frankenbot, Ufolito, Dunecan, Lucifair), so a new bot is suggested its character's real name; existing bots keep the names you gave them.
 - On web, desktop and iPhone, tapping a finished routine run in your bot's Activity now opens its full result in a dialog or sheet, with Open in chat inside, instead of expanding it in the list.
 
 ### 2026-12-05
