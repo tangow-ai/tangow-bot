@@ -9,6 +9,7 @@ import type {
   JobPublisher,
   MemoryStore,
   SandboxProvider,
+  SecretStore,
   SessionLog,
 } from "@tangow/adapter-kit";
 import {
@@ -272,6 +273,7 @@ import {
   threadSnapshot,
 } from "./thread-target.js";
 import { userFileArtifact } from "./user-file-artifact.js";
+import { listVault, putVaultItem, removeVaultItem, shareVaultItem } from "./vault.js";
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
@@ -484,6 +486,8 @@ export interface RouterDeps {
   memoryProviders: MemoryProviderResolver;
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
+  /** Seals and opens saved API keys (`bot_secrets`); every other secret uses `secrets`. */
+  vaultSecrets: SecretStore;
   oauthLogins: PiOAuthLogins;
   integrationSettings?: IntegrationProviderSettings;
   composio?: ComposioProvider;
@@ -4665,6 +4669,24 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       remove: authed.agentSecrets.remove.handler(async ({ context, input }) =>
         deleteAgentSecret({ prisma: deps.prisma, secrets: deps.secrets }, context.actor, input.id),
+      ),
+    },
+    vault: {
+      list: authed.vault.list.handler(async ({ context }) =>
+        listVault({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor),
+      ),
+      put: authed.vault.put.handler(async ({ context, input }) =>
+        putVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
+      ),
+      remove: authed.vault.remove.handler(async ({ context, input }) =>
+        removeVaultItem(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input.name,
+        ),
+      ),
+      share: authed.vault.share.handler(async ({ context, input }) =>
+        shareVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
       ),
     },
     approvalRules: {

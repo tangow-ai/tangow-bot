@@ -1,10 +1,11 @@
+import type { SecretStore } from "@tangow/adapter-kit";
 import type { BotSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
 import { requestWithBotSecret } from "./bot-secrets.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
-const scope = { userId: "user-1", spaceId: "space-1", botId: "bot-1" };
+const run = { userId: "user-1", spaceId: "space-1" };
 const destination: BotSecretDestination = {
   name: "example_api",
   origin: "https://api.example.test",
@@ -15,35 +16,28 @@ const secret = "fake-key-with+/special=characters";
 const publicResolver = async () => [{ address: "8.8.8.8", family: 4 as const }];
 
 async function fixture(auth = destination.auth) {
-  const encrypted = await secretStore.put(
-    secret,
-    {
-      ...scope,
-      operationId: "test",
-      traceId: "test",
-      signal: new AbortController().signal,
-    },
-    "secret-1",
-  );
-  const row = { ...scope, ...destination, auth, ...encrypted };
-  const findFirst = vi.fn(async ({ where }) =>
-    Object.entries(where).every(([key, value]) => row[key as keyof typeof row] === value)
-      ? row
-      : null,
-  );
-  const prisma = { botSecret: { findFirst } } as unknown as PrismaClient;
+  const id = "secret-1";
+  const ciphertext = await secretStore.seal(secret, id);
+  // Which rows a run may use is usableSecretsWhere's job, covered against Postgres in testkit.
+  const row = { ...run, ...destination, auth, id, ciphertext, createdAt: new Date() };
+  const prisma = {
+    bot: { findFirst: async () => ({ userId: run.userId, visibility: "private", shares: [] }) },
+    spaceMember: { count: async () => 1 },
+    botSecret: { findMany: async () => [row] },
+  } as unknown as PrismaClient;
   const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ ok: true }));
   const registerRedactions = vi.fn();
   const input = {
     prisma,
     secretStore,
-    scope,
+    run,
+    botId: "bot-1",
     request: { name: destination.name, url: `${destination.origin}/v1/items` },
     signal: new AbortController().signal,
     remote: { fetch, resolveHostname: publicResolver },
     registerRedactions,
   };
-  return { input, fetch, findFirst, registerRedactions };
+  return { input, fetch, row, registerRedactions };
 }
 
 describe("authenticated secret requests", () => {
@@ -81,23 +75,6 @@ describe("authenticated secret requests", () => {
     },
   );
 
-  it.each(["userId", "spaceId", "botId"] as const)(
-    "denies a different %s before decrypting or sending",
-    async (key) => {
-      const { input, fetch } = await fixture();
-      const load = vi.spyOn(secretStore, "load");
-      try {
-        expect(
-          await requestWithBotSecret({ ...input, scope: { ...scope, [key]: "other" } }),
-        ).toMatchObject({ error: expect.any(String) });
-        expect(load).not.toHaveBeenCalled();
-        expect(fetch).not.toHaveBeenCalled();
-      } finally {
-        load.mockRestore();
-      }
-    },
-  );
-
   it.each([
     "https://other.example.test/v1",
     "http://api.example.test/v1",
@@ -111,6 +88,24 @@ describe("authenticated secret requests", () => {
       await requestWithBotSecret({ ...input, request: { ...input.request, url } }),
     ).toMatchObject({ error: expect.any(String) });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reports an unreadable credential and unavailable storage distinctly without sending", async () => {
+    const { input, fetch, row, registerRedactions } = await fixture();
+    row.ciphertext = "unknown-format";
+    expect(await requestWithBotSecret(input)).toEqual({
+      error: "Credential could not be opened. Use request_secret to save it again.",
+    });
+
+    const unavailable: SecretStore = {
+      seal: secretStore.seal.bind(secretStore),
+      open: async () => ({ ok: false, reason: "unavailable" }),
+    };
+    expect(await requestWithBotSecret({ ...input, secretStore: unavailable })).toEqual({
+      error: "Credential storage is temporarily unavailable. Try again later.",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(registerRedactions).not.toHaveBeenCalled();
   });
 
   it("rejects private DNS answers without issuing a request", async () => {

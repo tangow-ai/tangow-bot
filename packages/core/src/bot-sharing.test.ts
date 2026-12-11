@@ -9,10 +9,16 @@ import { describe, expect, it } from "vitest";
 import {
   declareApp,
   givableSkills,
+  keyAudienceLabel,
+  keyLockedBySpace,
+  keyName,
+  keySharedWithAudience,
   shareableApps,
+  shareKeyWithAudience,
   shareWithPerson,
   shareWithSpace,
   showsTeamMemory,
+  siteOrigin,
 } from "./bot-sharing.js";
 
 const gmail = { kind: "app", connectorId: "composio", provider: "GMAIL" } as const;
@@ -103,5 +109,74 @@ describe("showsTeamMemory", () => {
     expect(showsTeamMemory({ visibility: "space" }, [])).toBe(true);
     expect(showsTeamMemory({ visibility: "private" }, [{}])).toBe(true);
     expect(showsTeamMemory({ visibility: "private" }, [])).toBe(false);
+  });
+});
+
+describe("a key in a bot's share sheet", () => {
+  const key = { userIds: ["grace"], space: false };
+  const people: Pick<BotSharing, "visibility" | "userIds"> = {
+    visibility: "people",
+    userIds: ["grace", "linus"],
+  };
+  const space: Pick<BotSharing, "visibility" | "userIds"> = { visibility: "space", userIds: [] };
+
+  it("is ticked only when everyone the bot is shared with already has it", () => {
+    expect(keySharedWithAudience(key, people)).toBe(false);
+    expect(
+      keySharedWithAudience({ userIds: ["grace", "linus", "ada"], space: false }, people),
+    ).toBe(true);
+    expect(keySharedWithAudience(key, { visibility: "private", userIds: [] })).toBe(false);
+  });
+
+  it("adds or takes away exactly the bot's people, never the whole Space", () => {
+    expect(shareKeyWithAudience(key, people, true)).toEqual({
+      userIds: ["grace", "linus"],
+      space: false,
+    });
+    expect(
+      shareKeyWithAudience({ userIds: ["grace", "ada"], space: false }, people, false),
+    ).toEqual({
+      userIds: ["ada"],
+      space: false,
+    });
+  });
+
+  it("shows a key shared with the whole Space as ticked and locked for chosen people", () => {
+    const everyone = { userIds: [], space: true };
+    expect(keySharedWithAudience(everyone, people)).toBe(true);
+    expect(keyLockedBySpace(everyone, people)).toBe(true);
+    expect(shareKeyWithAudience(everyone, people, false)).toEqual(everyone);
+  });
+
+  it("follows the whole Space only from the owner's own tick", () => {
+    expect(keySharedWithAudience(key, space)).toBe(false);
+    expect(shareKeyWithAudience(key, space, true)).toEqual({ userIds: ["grace"], space: true });
+    expect(shareKeyWithAudience({ userIds: ["grace"], space: true }, space, false)).toEqual(key);
+  });
+});
+
+describe("vault keys", () => {
+  it("binds what the person typed to an HTTPS origin", () => {
+    expect(siteOrigin(" api.example.com/v1 ")).toBe("https://api.example.com");
+    expect(siteOrigin("http://localhost:8080/x")).toBe("http://localhost:8080");
+    expect(siteOrigin("not a site")).toBe("not a site");
+  });
+
+  it("names a key with lowercase letters, digits and underscores", () => {
+    expect(keyName("My-API Key2")).toBe("my_api_key2");
+  });
+
+  it("labels a key with everyone or the people it is shared with", () => {
+    const people = [
+      { userId: "ada", name: "Ada" },
+      { userId: "grace", name: "Grace" },
+      { userId: "linus", name: "Linus" },
+    ];
+    expect(keyAudienceLabel({ userIds: ["grace", "ada"], space: false }, people, "Everyone")).toBe(
+      "Ada, Grace",
+    );
+    expect(keyAudienceLabel({ userIds: ["ada"], space: true }, people, "Everyone")).toBe(
+      "Everyone",
+    );
   });
 });

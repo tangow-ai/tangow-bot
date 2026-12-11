@@ -1,4 +1,4 @@
-import type { AdapterContext, ManagedConnectorProvider } from "@tangow/adapter-kit";
+import type { AdapterContext, ManagedConnectorProvider, SecretStore } from "@tangow/adapter-kit";
 import { SecretAskPurpose } from "@tangow/contracts";
 import type { PrismaClient, RunSecretWriter } from "@tangow/db";
 import type { ApprovalPausedToolResult } from "./approval-effect.js";
@@ -110,16 +110,24 @@ export async function reconcileManagedConnection(
   return "pending";
 }
 
-export function createRunSecretWriter(secretStore: EncryptedSecretStore): RunSecretWriter {
+export function createRunSecretWriter(
+  secretStore: EncryptedSecretStore,
+  vaultSecretStore: SecretStore,
+): RunSecretWriter {
   return {
     async store({ runId, userId, spaceId, botId, credential, plaintext, tx }) {
       if (credential) {
+        // Only into the run user's own vault, and only from their own bot: a shared bot's run
+        // never saves, replaces or targets anyone's key.
+        const own = await tx.bot.count({ where: { id: botId, userId, spaceId } });
+        if (own !== 1) throw new Error("Saved API keys can only be added on your own bots.");
         await storeBotSecret({
           tx,
-          secretStore,
-          scope: { userId, spaceId, botId },
+          secretStore: vaultSecretStore,
+          scope: { userId, spaceId },
           destination: credential,
           plaintext,
+          createdByBotId: botId,
         });
         return;
       }

@@ -107,6 +107,10 @@ How to write an entry:
 
 ### 2026-11-28
 
+#### Added
+
+- **Save and share API keys in your Vault.** On web, desktop, and mobile, add a key yourself or save it when a bot asks for one, then find it in the Vault. Keep keys private or share them with people in your space without revealing the key values.
+
 #### Fixed
 
 - Bots can now open the terminal, files, or LibreOffice when asked on Docker-backed computers.

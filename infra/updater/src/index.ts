@@ -9,6 +9,7 @@ import { MIGRATION_WAIT_TIMEOUT_S } from "@tangow/contracts";
 import type { ComposeUpdateStep } from "@tangow/core";
 import {
   composeMessagesDroppedArgv,
+  composePullArgv,
   composeStopMigrateArgv,
   composeUpArgv,
   composeUpdatePlan,
@@ -41,6 +42,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { UpdaterConfig } from "./updater-logic.js";
 import {
+  DEFAULT_COMPOSE_FILE,
   readTagState,
   resolveUpdaterConfig,
   truncateOutput,
@@ -590,6 +592,31 @@ export function createUpdaterApp(
       for (const step of gitSteps) {
         if (step.id === "checkout" || step.id === "merge") checkoutNeedsRestore = true;
         if (!(await runStep(record, step))) return record;
+      }
+
+      // Older revisions and alternate stacks have no production vault to prepare.
+      const vaultSetup = path.join(config.deployDir, "scripts/tangow-vault.mjs");
+      if (
+        input.toTag === null &&
+        config.composeFiles.includes(path.join(config.deployDir, DEFAULT_COMPOSE_FILE)) &&
+        (await access(vaultSetup).then(
+          () => true,
+          () => false,
+        ))
+      ) {
+        composeSteps.unshift(
+          {
+            id: "prepare-vault",
+            label: "Prepare production vault credentials",
+            command: "node",
+            args: [vaultSetup],
+          },
+          {
+            id: "pull-vault",
+            label: "Download the production vault image",
+            ...composePullArgv(composeTarget, "openbao"),
+          },
+        );
       }
 
       // An update only knows its tag after the fast-forward, because the tag is the commit.
