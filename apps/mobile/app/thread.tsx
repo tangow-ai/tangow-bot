@@ -97,6 +97,7 @@ import {
   Alert,
   AppState,
   FlatList,
+  findNodeHandle,
   Modal,
   Platform,
   Pressable,
@@ -247,6 +248,11 @@ import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../lib/shared-bot";
 import { closeSheet, openSheet } from "../lib/sheet";
+import {
+  setSmartReplyConversation,
+  smartReplyConversation,
+  smartReplySupported,
+} from "../lib/smart-reply";
 import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
@@ -560,9 +566,13 @@ function Thread() {
   );
   // Only the run's owner may edit a Create bot card; until this loads, nobody gets Edit.
   const [viewerUserId, setViewerUserId] = useState<string>();
+  const [viewerName, setViewerName] = useState<string>();
   useEffect(() => {
     rpc<MobileMe>("me")
-      .then((me) => setViewerUserId(me.userId))
+      .then((me) => {
+        setViewerUserId(me.userId);
+        setViewerName(me.name);
+      })
       .catch(() => undefined);
   }, []);
   const showSteps = useDebugMode();
@@ -1494,6 +1504,51 @@ function Thread() {
   useEffect(() => {
     if (dictation.dictating) AccessibilityInfo.announceForAccessibility(t("Dictating"));
   }, [dictation.dictating, t]);
+
+  // iOS Smart Reply: the keyboard reads the thread to suggest replies. A string compares by
+  // content, so the native call only happens when a message lands, not on each streamed token.
+  const smartReplyThreadId = snap?.threadId;
+  const smartReply = useMemo(
+    () =>
+      smartReplySupported && smartReplyThreadId
+        ? JSON.stringify(
+            smartReplyConversation(
+              rows.map((row) => row.item),
+              {
+                threadId: smartReplyThreadId,
+                viewerUserId,
+                viewerName,
+                creatorId,
+                botName: (id) =>
+                  snap?.members?.find((member) => member.botId === id)?.name ??
+                  (id === botId ? displayName : undefined),
+                personName: (id) => snap?.people?.find((person) => person.userId === id)?.name,
+              },
+            ),
+          )
+        : undefined,
+    [
+      rows,
+      smartReplyThreadId,
+      viewerUserId,
+      viewerName,
+      creatorId,
+      snap?.members,
+      snap?.people,
+      botId,
+      displayName,
+    ],
+  );
+  // The keyboard reads the conversation once per focus, so the field gets a fresh one each time
+  // it loses focus, and again when dictation ends since that remounts it.
+  const sendSmartReply = useCallback(() => {
+    if (smartReply) {
+      setSmartReplyConversation(findNodeHandle(textInputRef.current), JSON.parse(smartReply));
+    }
+  }, [smartReply]);
+  useEffect(() => {
+    if (!dictation.dictating) sendSmartReply();
+  }, [sendSmartReply, dictation.dictating]);
 
   function insertDictation() {
     const caret = draft.length;
@@ -3213,7 +3268,10 @@ function Thread() {
                   textAlignVertical="center"
                   blurOnSubmit={false}
                   onFocus={() => setComposerFocused(true)}
-                  onBlur={() => setComposerFocused(false)}
+                  onBlur={() => {
+                    setComposerFocused(false);
+                    sendSmartReply();
+                  }}
                   style={{
                     color: tokens.foreground,
                     // 5 lines max, then the field scrolls internally. iOS's
