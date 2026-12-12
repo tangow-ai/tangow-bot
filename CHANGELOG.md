@@ -19,8 +19,8 @@ How to write an entry:
 
 #### Fixed
 
-- Your primary bot can no longer be added to a group with other people, and a bot already in one can no longer become your primary bot, since it only answers you.
 - A bot's computer no longer opens a second Chrome on top of the one already running, which used to leave a "Profile error occurred" window and two stacked browsers on its screen.
+- Your primary bot can no longer be added to a group with other people, and a bot already in one can no longer become your primary bot, since it only answers you.
 
 ### 2026-12-09
 
