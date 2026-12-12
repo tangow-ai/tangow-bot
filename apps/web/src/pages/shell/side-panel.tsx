@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type {
+  AvatarCharacterId,
   Bot,
   ComputerMode,
   ComputerReleaseReason,
@@ -105,6 +106,7 @@ export function SidePanel({
     name: string;
     title: string;
     description: string;
+    avatarCharacter: AvatarCharacterId;
     computerMode: ComputerMode;
   }) => Promise<void>;
 }) {
@@ -191,7 +193,6 @@ export function SidePanel({
                     bots={bots}
                     spaceId={spaceId}
                     userId={userId}
-                    onCancel={() => setPanel(null)}
                     onCreate={(input) => createGroup(input)}
                   />
                 ) : null}
@@ -226,7 +227,7 @@ export function SidePanel({
                 ) : null}
                 {panel === "create" ? (
                   <CreateBotForm
-                    onCancel={() => setPanel(null)}
+                    usedCharacters={bots.map((bot) => bot.avatarCharacter)}
                     onCreate={(input) => createBot(input)}
                   />
                 ) : null}
