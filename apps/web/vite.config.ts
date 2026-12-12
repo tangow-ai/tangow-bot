@@ -192,6 +192,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": apiProxy,
         "/rpc": apiProxy,
+        "/.well-known/oauth-": apiProxy,
       },
     },
     preview: {
@@ -201,6 +202,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": apiProxy,
         "/rpc": apiProxy,
+        "/.well-known/oauth-": apiProxy,
       },
     },
   };
