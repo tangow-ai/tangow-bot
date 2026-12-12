@@ -37,7 +37,7 @@ export function modelSummary(catalog: ModelCatalog, modelKey: string): string {
     connectedModelOptions(catalog.credentials, catalog.catalog).find(
       (option) => option.key === modelKey,
     )?.label ??
-    catalogLabel([], selected.provider, selected.modelId) ??
+    catalogLabel([], selected.provider, selected.modelId, catalog.routing) ??
     selected.modelId
   );
 }

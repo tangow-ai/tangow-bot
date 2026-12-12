@@ -349,7 +349,9 @@ import {
   bindHarnesses,
   defaultHarness,
   harnessRegistry,
+  memberModelSelect,
   resolveDirectModel,
+  runModelChoice,
 } from "./harness-registry.js";
 import {
   computerTool,
@@ -390,7 +392,6 @@ import { onOwnBot } from "./memory-provider-factory.js";
 import { selectMemoryTools } from "./memory-tools.js";
 import { resolveModelKey } from "./model-auth.js";
 import { classifyModelRoute } from "./model-route-classification.js";
-import { memberModelSelect, runModelChoice } from "./model-selection.js";
 import {
   filterImageReturningComputerTools,
   IMAGE_RETURNING_COMPUTER_TOOLS,

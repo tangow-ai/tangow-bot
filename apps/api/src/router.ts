@@ -46,12 +46,14 @@ import {
   clearInactiveUserComputerControl,
   computerUpdateView,
   createVoiceProvider,
+  defaultHarness,
   deletePushToken,
   deploymentAutoReviewDefault,
   destroyBot,
   displayBotWorkspacePath,
   enqueueTakeoverContinuation,
   expireComputerControl,
+  harnessCatalog,
   hasActiveComputerControl,
   isAutoReviewCheckerConfigured,
   isComputerScreenUnavailable,
@@ -60,6 +62,8 @@ import {
   listPiCatalog,
   listScratchpadItems,
   McpOAuthBroker,
+  managedHarness,
+  managedModel,
   mapScratchpadItem,
   modelCredentialDto,
   onOwnBot,
@@ -103,11 +107,9 @@ import type {
   SpaceNavigation,
 } from "@tangow/contracts";
 import {
+  AgentHarnessSchema,
   appContract,
   botDisplayColor,
-  CLAUDE_AUTO_REQUIRES_DECISION,
-  CLAUDE_CODE_PROVIDER,
-  ClaudeCodeModelSchema,
   IntegrationProviderIdSchema,
   isUiLocale,
   ModelCategorySchema,
@@ -1068,19 +1070,36 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         scriptedCatalogEntry,
       ]),
       routing: authed.models.routing.handler(async ({ context }) => {
-        const [member, assignments, claudeAutoAvailable] = await Promise.all([
+        const [member, assignments, hasDecision, overrides] = await Promise.all([
           deps.prisma.spaceMember.findUniqueOrThrow({
             where: {
               spaceId_userId: { spaceId: context.actor.spaceId, userId: context.actor.userId },
             },
-            select: { modelAuto: true },
+            select: { agentHarness: true, modelAuto: true },
           }),
           findModelCategories(deps.prisma, context.actor),
-          canUseClaudeAuto(deps, context.actor),
+          hasDecisionModel(deps, context.actor),
+          deps.prisma.bot.findMany({
+            where: {
+              spaceId: context.actor.spaceId,
+              userId: context.actor.userId,
+              archivedAt: null,
+              modelProvider: { in: AgentHarnessSchema.options },
+              modelId: { not: null },
+            },
+            select: { modelProvider: true },
+            distinct: ["modelProvider"],
+          }),
         ]);
         return {
-          auto: member.modelAuto,
-          claudeAutoAvailable,
+          harness: AgentHarnessSchema.parse(member.agentHarness),
+          harnesses: harnessCatalog(
+            hasDecision,
+            new Set(overrides.flatMap((bot) => bot.modelProvider ?? [])),
+          ),
+          // Legacy clients use this flag exclusively for Pi category routing.
+          auto: member.agentHarness === defaultHarness && member.modelAuto,
+          claudeAutoAvailable: hasDecision,
           categories: assignments.map((assignment) => ({
             category: ModelCategorySchema.parse(assignment.category),
             provider: assignment.credential.provider,
@@ -1264,13 +1283,19 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setAuto: authed.models.setAuto.handler(async ({ context, input }) => {
-        await setModelRouting(deps.prisma, context.actor, input.enabled ? "auto" : "pi-native");
+        await setModelRouting(
+          deps.prisma,
+          context.actor,
+          defaultHarness,
+          input.enabled ? "auto" : null,
+        );
         return { ok: true as const };
       }),
       setDefault: authed.models.setDefault.handler(async ({ context, input }) => {
-        if (input.provider === CLAUDE_CODE_PROVIDER) {
-          const claudeCodeModel = await validateClaudeModel(deps, context.actor, input.modelId);
-          await setModelRouting(deps.prisma, context.actor, { claudeCodeModel });
+        const harness = managedHarness(input.provider);
+        if (harness) {
+          await validateManagedModel(deps, context.actor, harness, input.modelId);
+          await setModelRouting(deps.prisma, context.actor, harness, input.modelId);
           return { ok: true as const };
         }
         assertPiProvider(input.provider);
@@ -1287,7 +1312,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 });
               }
               await selectSpaceModelPreference(tx, context.actor, credential.id, input.modelId);
-              await setModelRouting(tx, context.actor, "pi-native");
+              await setModelRouting(tx, context.actor, defaultHarness, null);
             },
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           ),
@@ -1395,8 +1420,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
           if (!section) throw new IsolationError();
         }
-        if (input.modelProvider === CLAUDE_CODE_PROVIDER) {
-          await validateClaudeModel(deps, context.actor, input.modelId);
+        const harness = managedHarness(input.modelProvider);
+        if (harness) {
+          await validateManagedModel(deps, context.actor, harness, input.modelId);
         } else if (input.modelProvider && input.modelId) {
           assertPiProvider(input.modelProvider);
           const credential = await findModelCredential(
@@ -1423,7 +1449,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const me = await meDto(deps, context.actor);
           const effectiveProvider = provider ?? me.defaultProvider;
           const effectiveModelId = modelId ?? me.defaultModel;
-          if (effectiveProvider === CLAUDE_CODE_PROVIDER)
+          if (managedHarness(effectiveProvider))
             throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
@@ -5309,13 +5335,13 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
     defaultProvider:
-      setup.choice.harness === "claude-code"
-        ? CLAUDE_CODE_PROVIDER
+      setup.choice.harness !== defaultHarness
+        ? setup.choice.harness
         : (setup.credential?.provider ??
           setup.settings?.defaultModelProvider ??
           deps.env.defaultProvider),
     defaultModel:
-      setup.choice.harness === "claude-code"
+      setup.choice.harness !== defaultHarness
         ? (setup.choice.model?.modelId ?? "auto")
         : (setup.credential?.defaultModel ??
           setup.settings?.defaultModelId ??
@@ -5356,22 +5382,22 @@ async function onboardingState(
   return { primaryBotId, primarySpaceId, needsOnboarding };
 }
 
-async function canUseClaudeAuto(deps: RouterDeps, actor: Actor) {
+async function hasDecisionModel(deps: RouterDeps, actor: Actor) {
   return Boolean(
     await deps.decisionProviders.resolve(actor.spaceId, actor.userId).catch(() => null),
   );
 }
 
-async function validateClaudeModel(
+async function validateManagedModel(
   deps: RouterDeps,
   actor: Actor,
+  harness: NonNullable<ReturnType<typeof managedHarness>>,
   modelId: string | null | undefined,
 ) {
-  const model = ClaudeCodeModelSchema.safeParse(modelId);
-  if (!model.success) throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
-  if (model.data === "auto" && !(await canUseClaudeAuto(deps, actor)))
-    throw new ORPCError("BAD_REQUEST", { message: CLAUDE_AUTO_REQUIRES_DECISION });
-  return model.data;
+  const selection = modelId && managedModel(harness, modelId);
+  if (!selection) throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+  if (selection.mode === "auto" && !(await hasDecisionModel(deps, actor)))
+    throw new ORPCError("BAD_REQUEST", { message: selection.requiresDecision });
 }
 
 function assertPiProvider(provider: string) {

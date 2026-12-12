@@ -164,6 +164,7 @@ tags:
 - assertVisible: "Fast"
 - assertVisible: "Everyday"
 - assertVisible: "Complex"
+- assertNotVisible: ".*Sign in.*"
 - takeScreenshot: "11-auto-models"
 - tapOn: "Active model"
 - tapOn: "Scripted.*"

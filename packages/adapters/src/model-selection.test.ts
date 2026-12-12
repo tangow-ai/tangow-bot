@@ -1,12 +1,8 @@
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
-import {
-  agentModelChoice,
-  routeModel,
-  runModelChoice,
-  validateConnectedModelChoice,
-} from "./model-selection.js";
+import { agentModelChoice, runModelChoice } from "./harness-registry.js";
+import { routeModel, validateConnectedModelChoice } from "./model-selection.js";
 
 type SelectionInput = Parameters<typeof routeModel>[0];
 
@@ -46,11 +42,15 @@ describe("effective agent model", () => {
     modelId: "anthropic/claude-sonnet",
     thinkingLevel: "high",
   };
-  const auto = { claudeCodeModel: null, modelAuto: true };
+  const auto = { agentHarness: "pi-native", harnessModel: null, modelAuto: true };
 
   it("keeps a gateway override on Pi even when the owner prefers Claude Code", () => {
     expect(
-      agentModelChoice("owner", { claudeCodeModel: "auto", modelAuto: false }, gateway),
+      agentModelChoice(
+        "owner",
+        { agentHarness: "claude-code", harnessModel: null, modelAuto: true },
+        gateway,
+      ),
     ).toMatchObject({
       harness: "pi-native",
       mode: "fixed",
@@ -75,7 +75,11 @@ describe("effective agent model", () => {
 
   it("uses the caller's Claude alias on a shared bot", () => {
     expect(
-      agentModelChoice("caller", { claudeCodeModel: "opus", modelAuto: false }, gateway),
+      agentModelChoice(
+        "caller",
+        { agentHarness: "claude-code", harnessModel: "opus", modelAuto: false },
+        gateway,
+      ),
     ).toMatchObject({
       harness: "claude-code",
       mode: "fixed",

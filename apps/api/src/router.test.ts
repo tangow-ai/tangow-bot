@@ -36,7 +36,9 @@ describe("account preferences", () => {
           primarySpaceId: null,
         }),
       },
-      spaceMember: { findUnique: vi.fn().mockResolvedValue({ claudeCodeModel: null }) },
+      spaceMember: {
+        findUnique: vi.fn().mockResolvedValue({ agentHarness: "pi-native", harnessModel: null }),
+      },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
       deploymentSettings: { findUnique: vi.fn().mockResolvedValue(null) },
     } as unknown as PrismaClient;
@@ -168,9 +170,11 @@ describe("model setup gate", () => {
         }),
       },
       spaceMember: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValue({ claudeCodeModel: null, modelAuto: Boolean(options.autoCategories) }),
+        findUnique: vi.fn().mockResolvedValue({
+          agentHarness: "pi-native",
+          harnessModel: null,
+          modelAuto: Boolean(options.autoCategories),
+        }),
       },
       spaceModelCategory: {
         findMany: vi

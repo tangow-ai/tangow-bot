@@ -12,7 +12,7 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
 } from "@tangow/contracts";
-import { createModelProbe, initialModelProbeState } from "@tangow/core";
+import { createModelProbe, initialModelProbeState, isPiProvider } from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry, ModelCredential } from "../../lib/model-auth";
 import { rpc } from "../../lib/rpc";
@@ -66,7 +66,7 @@ export function useModelSettings() {
       await refresh();
       if (controller.signal.aborted) return;
       setNotice(
-        me?.defaultProvider === "claude-code"
+        me?.defaultProvider && !isPiProvider(me.defaultProvider)
           ? t`Saved.`
           : t`Connected and using ${selectedLabelRef.current ?? "this model"}.`,
       );
@@ -315,7 +315,9 @@ export function useModelSettings() {
       detailScrollRef.current?.scrollTo({ top: 0 });
       detailScrollRef.current?.scrollIntoView({ block: "start" });
       setNotice(
-        isOpenAiCompatible || !connected.isDefault || me?.defaultProvider === "claude-code"
+        isOpenAiCompatible ||
+          !connected.isDefault ||
+          (me?.defaultProvider && !isPiProvider(me.defaultProvider))
           ? t`Saved.`
           : t`Connected and using ${selected.label}.`,
       );

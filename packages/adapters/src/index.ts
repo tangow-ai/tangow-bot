@@ -59,6 +59,10 @@ export * from "./group-handoff.js";
 export {
   agentModelIssue,
   agentModelSetup,
+  defaultHarness,
+  harnessCatalog,
+  managedHarness,
+  managedModel,
   modelConnections,
   resolveRunModel,
 } from "./harness-registry.js";

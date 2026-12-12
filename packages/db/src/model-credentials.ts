@@ -1,4 +1,4 @@
-import type { ClaudeCodeModel, ModelCategory, ModelCategoryAssignment } from "@tangow/contracts";
+import type { AgentHarness, ModelCategory, ModelCategoryAssignment } from "@tangow/contracts";
 import type { PrismaClient } from "./client.js";
 
 export const newestCredentialOrder = [
@@ -168,13 +168,15 @@ export function clearModelCategory(
 export function setModelRouting(
   prisma: Pick<PrismaClient, "spaceMember">,
   scope: ModelCredentialScope,
-  mode: "pi-native" | "auto" | { claudeCodeModel: ClaudeCodeModel },
+  agentHarness: AgentHarness,
+  selection: string | null,
 ) {
   return prisma.spaceMember.update({
     where: { spaceId_userId: { spaceId: scope.spaceId, userId: scope.userId } },
     data: {
-      modelAuto: mode === "auto",
-      claudeCodeModel: typeof mode === "object" ? mode.claudeCodeModel : null,
+      agentHarness,
+      modelAuto: selection === "auto",
+      harnessModel: selection === "auto" ? null : selection,
     },
   });
 }

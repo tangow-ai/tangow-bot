@@ -6,13 +6,7 @@ import type {
   ModelRouting,
   ThinkingLevel,
 } from "@tangow/contracts";
-import {
-  agentModelOptions,
-  catalogLabel,
-  harnessOptions,
-  parseModelOptionKey,
-  thinkingChoices,
-} from "@tangow/core";
+import { catalogLabel, harnessChoices, parseModelOptionKey, thinkingChoices } from "@tangow/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -77,12 +71,11 @@ export default function Models() {
   );
 
   const currentLabel = me?.defaultModel
-    ? catalogLabel(catalog, me.defaultProvider, me.defaultModel)
+    ? catalogLabel(catalog, me.defaultProvider, me.defaultModel, routing)
     : undefined;
 
-  const claude = me?.defaultProvider === "claude-code";
-  const autoUnavailable = claude && !routing.claudeAutoAvailable;
-  const connectedOptions = agentModelOptions(credentials, catalog, me?.defaultProvider, t("Auto"));
+  const choices = harnessChoices({ routing, catalog, credentials, me }, "", t("Auto"));
+  const { options: connectedOptions, autoUnavailable } = choices;
   const categoryLabels: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t("Fast") },
     { category: "everyday", label: t("Everyday") },
@@ -130,20 +123,19 @@ export default function Models() {
             title={t("Harness")}
             accessibilityLabel={t("Harness")}
             disabled={routingBusy}
-            selected={claude ? "claude-code" : "pi-native"}
-            options={[...harnessOptions]}
-            onSelect={(provider) => {
-              if ((provider === "claude-code") === claude) return;
+            selected={choices.active.id}
+            options={choices.harnesses}
+            onSelect={(id) => {
+              if (id === choices.active.id) return;
+              const model = choices.defaultFor(id);
               void saveRouting(() =>
-                provider === "claude-code"
-                  ? rpc("models/setDefault", { provider, modelId: "sonnet" })
-                  : rpc("models/setAuto", { enabled: false }),
+                model ? rpc("models/setDefault", model) : rpc("models/setAuto", { enabled: false }),
               );
             }}
             style={styles.modelRow}
           >
             <Text style={styles.modelLabel}>{t("Harness")}</Text>
-            <Text style={styles.secondary}>{claude ? "Claude Code" : "Pi"}</Text>
+            <Text style={styles.secondary}>{choices.active.label}</Text>
           </NativeMenu>
           <NativeMenu
             title={t("Active model")}
@@ -151,7 +143,9 @@ export default function Models() {
             disabled={routingBusy}
             selected={routing.auto ? "auto" : `${me?.defaultProvider}::${me?.defaultModel}`}
             options={[
-              ...(claude ? [] : [{ value: "auto", label: t("Auto") }]),
+              ...(choices.managed || choices.active.auto !== "available"
+                ? []
+                : [{ value: "auto", label: t("Auto") }]),
               ...connectedOptions
                 .filter(
                   (option) =>
@@ -178,14 +172,14 @@ export default function Models() {
           >
             <Text style={styles.modelLabel}>{t("Active model")}</Text>
             <Text style={styles.secondary}>
-              {claude
+              {choices.managed
                 ? connectedOptions.find((option) => option.modelId === me?.defaultModel)?.label
                 : routing.auto
                   ? t("Auto")
                   : (currentLabel ?? me?.defaultModel ?? t("Deployment default"))}
             </Text>
           </NativeMenu>
-          <ClaudeSignIn />
+          {me && choices.showClaudeLogin ? <ClaudeSignIn /> : null}
           {routing.auto
             ? categoryLabels.map(({ category, label }) => {
                 const assignment = routing.categories.find((item) => item.category === category);

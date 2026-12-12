@@ -1,14 +1,17 @@
 import { CLAUDE_CODE_HARNESS } from "@tangow/adapter-kit";
-import { CLAUDE_AUTO_REQUIRES_DECISION } from "@tangow/contracts";
+import { CLAUDE_AUTO_REQUIRES_DECISION, claudeCodeChoices } from "@tangow/contracts";
 import { claudeProfile, SIGN_IN_REQUIRED } from "./claude-code-auth.js";
 import { createClaudeCodeRuntime } from "./claude-code-runtime.js";
 import type { HarnessAdapter } from "./harness-registry.js";
 
 export const claudeCodeHarness = {
   declaration: CLAUDE_CODE_HARNESS,
+  choices: claudeCodeChoices,
   transport: { kind: "controller", create: createClaudeCodeRuntime },
   models: {
     kind: "managed",
+    provider: "anthropic",
+    auto: { requiresDecision: CLAUDE_AUTO_REQUIRES_DECISION },
     async access(deps, scope, auto) {
       if (!(await claudeProfile(deps.dataDir ?? "./data", scope.userId)))
         return { error: SIGN_IN_REQUIRED };

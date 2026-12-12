@@ -257,7 +257,19 @@ On upgrade, only fixed bot overrides and personal defaults using Anthropic
 directly move to Claude Code. The model family is preserved, with Sonnet for
 unrecognized variants. Sign in through the official CLI in **Models** before
 the next Claude Code run. Existing credentials stay saved so previously
-started Pi runs can resume.
+started Pi runs can resume. With Pi selected, Claude Code sign-in appears
+only if you own an active bot with a Claude Code override in this space.
+Signing in leaves your personal harness unchanged.
+
+For an installation that already applied the Claude choice migration, back
+up the database, stop the API and workers, apply only pending migrations,
+then restart both on the new version. The member migration renames the
+old model column and moves Auto to the shared mode flag. Running older
+servers against that schema will fail. To roll back, restore the matching
+backup and application version together. Do not replay the earlier choice
+migration. Older clients can still use the same provider and model fields.
+Against an older server the apps keep sign-in visible because it cannot
+report which harnesses your bots use.
 
 Pi Auto stays enabled. The upgrade removes direct Anthropic category assignments
 and fallbacks. Defaults, bot overrides and categories from other providers

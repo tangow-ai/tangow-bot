@@ -2,13 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView } from "react-native";
 import { Group, Row, SaveMeta } from "../components/bot-page/kit";
 import type { BotChoiceKind } from "../lib/bot-choices";
-import {
-  claudeAutoUnavailable,
-  harnessChoice,
-  modelChoice,
-  thinkingChoice,
-  useModelFields,
-} from "../lib/bot-choices";
+import { harnessChoice, modelChoice, thinkingChoice, useModelFields } from "../lib/bot-choices";
 import type { BotPageContext } from "../lib/bot-page";
 import { useBotPageContext } from "../lib/bot-page";
 import { useI18n } from "../lib/i18n";
@@ -35,7 +29,7 @@ function ModelChoices({ page }: { page: BotPageContext }) {
   const fields = useModelFields(page);
   const harness = harnessChoice(page, fields);
   const model = modelChoice(page, fields);
-  const autoUnavailable = claudeAutoUnavailable(fields);
+  const autoUnavailable = model.autoUnavailable;
   const thinking = thinkingChoice(page, fields);
   const open = (kind: BotChoiceKind) =>
     router.push({ pathname: "/bot-choice", params: { botId: page.bot.id, kind } });

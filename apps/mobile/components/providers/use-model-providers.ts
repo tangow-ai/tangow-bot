@@ -10,7 +10,12 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
 } from "@tangow/contracts";
-import { createModelProbe, featuredModelProviders, initialModelProbeState } from "@tangow/core";
+import {
+  createModelProbe,
+  featuredModelProviders,
+  initialModelProbeState,
+  isPiProvider,
+} from "@tangow/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
@@ -328,7 +333,9 @@ export function useModelProviders() {
       setApiKey("");
       await load({ provider, modelId });
       setNotice(
-        isOpenAiCompatible || !connected.isDefault || me?.defaultProvider === "claude-code"
+        isOpenAiCompatible ||
+          !connected.isDefault ||
+          (me?.defaultProvider && !isPiProvider(me.defaultProvider))
           ? t("Saved.")
           : t("Connected and using {label}.", { label: selected.label }),
       );
@@ -353,7 +360,7 @@ export function useModelProviders() {
     await load({ provider, modelId });
     if (controller.signal.aborted) return;
     setNotice(
-      !connected.isDefault || me?.defaultProvider === "claude-code"
+      !connected.isDefault || (me?.defaultProvider && !isPiProvider(me.defaultProvider))
         ? t("Saved.")
         : t("Connected and using {label}.", { label: selected?.label ?? t("this model") }),
     );

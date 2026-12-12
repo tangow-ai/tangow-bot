@@ -1141,11 +1141,20 @@ describeWithDatabase("API authorization and resource isolation", () => {
       space,
     );
     await rpc(app, owner, "bots/update", autoBot, space);
+    await expect(rpc(app, owner, "models/routing", {}, space)).resolves.toMatchObject({
+      harness: "pi-native",
+      harnesses: expect.arrayContaining([
+        expect.objectContaining({ id: "claude-code", auto: "available", usedByBot: true }),
+      ]),
+    });
     expect(await (await raw(app, dana.cookie, "models/setDefault", auto, space)).text()).toContain(
       "Decision Model",
     );
     await expect(rpc(app, dana.cookie, "models/routing", {}, space)).resolves.toMatchObject({
       claudeAutoAvailable: false,
+      harnesses: expect.arrayContaining([
+        expect.objectContaining({ id: "claude-code", auto: "requires-decision", usedByBot: false }),
+      ]),
     });
     await expect(
       raw(

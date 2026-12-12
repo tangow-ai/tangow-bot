@@ -43,7 +43,7 @@ it("restores a native call and the user's answer in a new child process without 
   // The explicit Pi bot takes precedence over the member’s Claude default.
   await run.prisma.spaceMember.update({
     where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
-    data: { claudeCodeModel: "sonnet" },
+    data: { agentHarness: "claude-code", harnessModel: "sonnet" },
   });
   const runId = await run.send("Choose a city for my trip.");
   await run.continueRun(runId);

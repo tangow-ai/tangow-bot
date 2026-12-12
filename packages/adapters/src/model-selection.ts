@@ -1,17 +1,11 @@
 import type {
   Actor,
   AgentHarness,
-  ClaudeCodeModel,
   ModelCategory,
   RunModelDecision,
   ThinkingLevel,
 } from "@tangow/contracts";
-import {
-  AgentHarnessSchema,
-  CLAUDE_CODE_PROVIDER,
-  ClaudeCodeModelSchema,
-  ThinkingLevelSchema,
-} from "@tangow/contracts";
+import { ThinkingLevelSchema } from "@tangow/contracts";
 import {
   isPiProvider,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
@@ -66,7 +60,7 @@ type StoredModel = {
   modelId: string | null;
   thinkingLevel: string | null;
 };
-type MemberModel = { claudeCodeModel: string | null; modelAuto: boolean };
+
 export type BotModel = StoredModel & { userId: string };
 type Model = { provider: string; modelId: string };
 type PiPreference = {
@@ -76,15 +70,12 @@ type PiPreference = {
   | { source: "bot"; mode: "fixed"; model: Model }
   | { source: "member"; mode: "fixed" | "auto"; model: null }
 );
-type ClaudePreference = {
+type ManagedPreference = {
   thinkingLevel?: never;
-  harness: "claude-code";
+  harness: Exclude<AgentHarness, "pi-native">;
   source: "bot" | "member";
-} & (
-  | { mode: "auto"; model: null }
-  | { mode: "fixed"; model: { provider: "anthropic"; modelId: Exclude<ClaudeCodeModel, "auto"> } }
-);
-export type AgentModelChoice = PiPreference | ClaudePreference;
+} & ({ mode: "auto"; model: null } | { mode: "fixed"; model: Model });
+export type AgentModelChoice = PiPreference | ManagedPreference;
 
 export const piDefault = {
   source: "member",
@@ -102,67 +93,18 @@ export type RunModelSnapshot = {
   thinkingLevel: ThinkingLevel | null;
 };
 
-export const memberModelSelect = { claudeCodeModel: true, modelAuto: true } as const;
-
-function claudeChoice(source: ClaudePreference["source"], selection: string): ClaudePreference {
-  const modelId = ClaudeCodeModelSchema.parse(selection);
-  return modelId === "auto"
-    ? { source, harness: "claude-code", mode: "auto", model: null }
-    : { source, harness: "claude-code", mode: "fixed", model: { provider: "anthropic", modelId } };
-}
-
-/** Decode the storage markers here. An incomplete or shared bot inherits the caller's choice. */
-export function agentModelChoice(
-  userId: string,
-  member: MemberModel | null | undefined,
-  bot?: BotModel | null,
-): AgentModelChoice {
-  const own = bot?.userId === userId ? bot : null;
+export function piModelChoice(own: StoredModel | null, auto = false): PiPreference {
+  const thinkingLevel = ThinkingLevelSchema.nullable().parse(own?.thinkingLevel ?? null);
   if (own?.modelProvider && own.modelId) {
-    if (own.modelProvider === CLAUDE_CODE_PROVIDER) return claudeChoice("bot", own.modelId);
     return {
       source: "bot",
       harness: "pi-native",
       mode: "fixed",
       model: { provider: own.modelProvider, modelId: own.modelId },
-      thinkingLevel: ThinkingLevelSchema.nullable().parse(own.thinkingLevel ?? null),
+      thinkingLevel,
     };
   }
-  if (member?.claudeCodeModel) return claudeChoice("member", member.claudeCodeModel);
-  // A member's Pi default lives on their credential in this space.
-  return {
-    ...piDefault,
-    mode: member?.modelAuto ? "auto" : "fixed",
-    thinkingLevel: ThinkingLevelSchema.nullable().parse(own?.thinkingLevel ?? null),
-  };
-}
-
-/** A queued helper may have a model before it starts. Older Pi runs have no harness column. */
-export function runModelChoice(
-  run: StoredModel & {
-    userId: string;
-    startedAt: Date | null;
-    agentHarness: string | null;
-    bot: BotModel;
-    space: { memberships: MemberModel[] };
-  },
-): AgentModelChoice | RunModelSnapshot {
-  if (run.modelProvider && run.modelId) {
-    return {
-      source: "snapshot",
-      harness: AgentHarnessSchema.parse(run.agentHarness ?? "pi-native"),
-      mode: "fixed",
-      model: { provider: run.modelProvider, modelId: run.modelId },
-      thinkingLevel: ThinkingLevelSchema.nullable().parse(run.thinkingLevel ?? null),
-    };
-  }
-  const choice = agentModelChoice(run.userId, run.space?.memberships[0], run.bot);
-  // An attempt may have claimed its harness and yielded before resolving a model.
-  const harness = AgentHarnessSchema.parse(
-    run.agentHarness ?? (run.startedAt ? "pi-native" : choice.harness),
-  );
-  if (choice.harness === harness) return choice;
-  return harness === "claude-code" ? claudeChoice("member", "sonnet") : piDefault;
+  return { ...piDefault, mode: auto ? "auto" : "fixed", thinkingLevel };
 }
 
 export type ModelRouteInput = {

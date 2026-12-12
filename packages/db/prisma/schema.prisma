@@ -226,7 +226,8 @@ model SpaceMember {
   createdAt        DateTime
   modelPreferences SpaceModelPreference[]
   modelCategories  SpaceModelCategory[]
-  claudeCodeModel  String?
+  agentHarness     String                 @default("pi-native")
+  harnessModel     String?
   modelAuto        Boolean                @default(false)
   voicePreferences SpaceVoicePreference[]
 

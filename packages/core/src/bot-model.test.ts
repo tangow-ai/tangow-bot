@@ -1,9 +1,9 @@
 import type { ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
-  agentModelOptions,
   connectedModelOptions,
   defaultModelLabel,
+  harnessChoices,
   parseModelOptionKey,
   thinkingChoices,
 } from "./bot-model.js";
@@ -53,13 +53,23 @@ describe("bot model choices", () => {
       credential({ provider: "bedrock", modelId: "us.anthropic.claude-sonnet" }),
       credential({ provider: "local", modelId: "llama" }),
     ];
-    expect(agentModelOptions(connections, catalog, "local", "Auto").map((o) => o.key)).toEqual([
+    expect(
+      harnessChoices(
+        { credentials: connections, catalog, me: null },
+        "local::llama",
+        "Auto",
+      ).options.map((o) => o.key),
+    ).toEqual([
       "openrouter::anthropic/claude-opus-4.6",
       "bedrock::us.anthropic.claude-sonnet",
       "local::llama",
     ]);
     expect(
-      agentModelOptions(connections, catalog, "claude-code", "Auto").map((o) => o.modelId),
+      harnessChoices(
+        { credentials: connections, catalog, me: null },
+        "claude-code::opus",
+        "Auto",
+      ).options.map((o) => o.modelId),
     ).toEqual(["auto", "sonnet", "opus", "haiku"]);
   });
   it("offers the thinking levels of the bot's model, or of the space default", () => {
