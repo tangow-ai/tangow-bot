@@ -23,7 +23,7 @@ Each client registers itself with your server (dynamic client registration), ope
 | --- | --- | --- |
 | [Claude Code](https://code.claude.com/docs/en/mcp) | From your machine | 2026-12-12, no version shown on the manual |
 | [Codex CLI](https://developers.openai.com/codex/mcp/) | From your machine | Not verified, follow the manual |
-| [Cursor desktop](https://cursor.com/docs/context/mcp) | From your machine | Not verified, follow the manual |
+| Cursor desktop | From your machine | Not verified, see Cursor's MCP documentation |
 | [Claude.ai and Claude Desktop](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | From Anthropic's cloud | 2026-12-12, no version shown on the manual |
 
 ### Claude Code
