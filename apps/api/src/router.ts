@@ -165,6 +165,7 @@ import {
   InvalidSpaceNameError,
   IsolationError,
   issueMessagingLinkCode,
+  listPendingForSpaces,
   listSpaceMembers,
   lockGroupForPerson,
   NotBotOwnerError,
@@ -799,6 +800,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           groups: [],
           externalConversations: [],
           botSections: [],
+          pending: [],
         };
       }),
       rename: authed.spaces.rename.handler(async ({ context, input }) => {
@@ -5196,6 +5198,7 @@ async function spaceNavigationDto(
     externalConversations,
     contentBots,
     contentGroups,
+    pending,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -5216,6 +5219,7 @@ async function spaceNavigationDto(
       select: { spaceId: true },
       distinct: ["spaceId"],
     }),
+    listPendingForSpaces(deps.prisma, actor.userId, spaceIds),
   ]);
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -5288,6 +5292,7 @@ async function spaceNavigationDto(
           (conversation) => conversation.spaceId === membership.spaceId,
         ),
         botSections: sectionsFor(membership.spaceId),
+        pending: pending.get(membership.spaceId) ?? [],
       };
     }),
   };

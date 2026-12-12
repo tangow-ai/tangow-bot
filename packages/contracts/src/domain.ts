@@ -329,6 +329,23 @@ export const ExternalConversationSchema = z.object({
 });
 export type ExternalConversation = z.infer<typeof ExternalConversationSchema>;
 
+/** A card a run of the person's is parked on: a question, an approval or a draft to send. */
+export const PendingItemSchema = z.object({
+  threadId: Id,
+  /** The bot that asked. */
+  botId: Id,
+  /** The channel the card is in; null in a conversation with the bot. */
+  groupId: Id.nullable(),
+  runId: Id,
+  /** The card's message: where the thread opens, and what `threads.answer` takes. */
+  entryId: Id,
+  kind: z.enum(["question", "approval", "draft"]),
+  /** The card's question on one line, at most 200 characters. */
+  text: z.string(),
+  createdAt: z.string(),
+});
+export type PendingItem = z.infer<typeof PendingItemSchema>;
+
 export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
@@ -343,6 +360,8 @@ export const SpaceSchema = z.object({
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
   botSections: z.array(BotSectionSchema),
+  /** What waits on the person in this space, newest first. */
+  pending: z.array(PendingItemSchema),
 });
 export type Space = z.infer<typeof SpaceSchema>;
 
