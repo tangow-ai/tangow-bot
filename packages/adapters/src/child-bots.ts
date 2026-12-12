@@ -13,13 +13,13 @@ import type { Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   archiveGroupsLeftWithoutBots,
   assertNotPrimaryBot,
-  cancelRunsInTransaction,
   createRepos,
   createThreadMessageInTransaction,
   dedicatedComputerScopeKey,
   deleteOwnerVolumes,
   expireComputerExecutionLeases,
   logCancelledRunsInTransaction,
+  stopThreadRuns,
   withTransactionRetry,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
@@ -509,38 +509,19 @@ async function detachBotFromGroups(
     .filter((group) => group.userId === bot.userId)
     .map((group) => group.id);
   const closedThreadIds = closedGroups.flatMap((group) => (group.thread ? [group.thread.id] : []));
-  const activeRuns = closedThreadIds.length
-    ? await tx.run.findMany({
-        where: {
-          threadId: { in: closedThreadIds },
-          status: { in: [...ACTIVE_RUN_STATUSES] },
-        },
-        select: {
-          id: true,
-          taskId: true,
-          botId: true,
-          bot: {
-            select: {
-              computer: { select: { homeKey: true, kind: true, providerRef: true } },
-            },
+  const { cancelledRuns } = await stopThreadRuns(tx, closedThreadIds, new Date());
+  const botComputers = new Map(
+    (cancelledRuns.length
+      ? await tx.bot.findMany({
+          where: { id: { in: cancelledRuns.map((run) => run.botId) } },
+          select: {
+            id: true,
+            computer: { select: { homeKey: true, kind: true, providerRef: true } },
           },
-        },
-      })
-    : [];
-  if (activeRuns.length) {
-    const now = new Date();
-    const runIds = activeRuns.map((run) => run.id);
-    await cancelRunsInTransaction(tx, activeRuns, now);
-    await expireComputerExecutionLeases(tx, { runId: { in: runIds } });
-    await tx.computer.updateMany({
-      where: { executionRunId: { in: runIds } },
-      data: {
-        executionRunId: null,
-        executionBotId: null,
-        executionLeaseExpiresAt: null,
-      },
-    });
-  }
+        })
+      : []
+    ).map((row) => [row.id, row.computer]),
+  );
   await tx.chatGroupMember.deleteMany({ where: { botId } });
   const groupArtifacts = dissolvedGroupIds.length
     ? await tx.artifact.findMany({
@@ -553,10 +534,10 @@ async function detachBotFromGroups(
   }
   return {
     artifactKeys: groupArtifacts.map((artifact) => artifact.storageKey),
-    cancelledRuns: activeRuns.map((run) => ({
+    cancelledRuns: cancelledRuns.map((run) => ({
       id: run.id,
       botId: run.botId,
-      computer: run.bot.computer,
+      computer: botComputers.get(run.botId) ?? null,
     })),
   };
 }
