@@ -111,12 +111,13 @@ async function wakeWhileArchived(
 }
 
 it.each([
-  ["an owner's", "owner"],
-  ["a member's", "ana"],
+  ["an owner's", true],
+  ["a member's", false],
 ])(
   "skips %s routine turn while its group is archived, and resumes in the group once restored",
-  async (_who, person) => {
+  async (_who, byOwner) => {
     const ctx = await sharedBotGroup();
+    const person = byOwner ? ctx.owner : "ana";
     const routine = await ctx.routine(person);
     const next = await wakeWhileArchived(ctx, routine.id);
 
