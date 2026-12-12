@@ -9,12 +9,24 @@ vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values);
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
-vi.mock("@tangow/ui-web", () => {
+vi.mock("@tangow/ui-web", async () => {
+  const { useEffect } = await import("react");
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  // Base UI moves focus to `initialFocus` once the dialog opens.
+  const DialogContent = ({
+    children,
+    initialFocus,
+  }: {
+    children?: ReactNode;
+    initialFocus?: { current: HTMLElement | null };
+  }) => {
+    useEffect(() => initialFocus?.current?.focus(), [initialFocus]);
+    return <div>{children}</div>;
+  };
   return {
     cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
     Dialog: Container,
-    DialogContent: Container,
+    DialogContent,
     DialogHeader: Container,
     DialogTitle: Container,
   };
@@ -66,6 +78,7 @@ it("offers the eight objects by name, the current one checked and focused", asyn
 it("moves focus with the arrows without choosing", async () => {
   const onConfirm = vi.fn(async () => {});
   await open(onConfirm);
+  expect(document.activeElement).toBe(radios()[5]);
 
   await act(async () => {
     document.activeElement?.dispatchEvent(

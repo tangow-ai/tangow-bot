@@ -463,7 +463,7 @@ export const sizes = {
   mentionGap: 4,
   /** A section's clay object in the sidebar header, and in the grid where it is chosen. */
   sectionIcon: 20,
-  sectionIconChoice: 44,
+  sectionIconChoice: 56,
   /** Height of a share bar: the usage screen's split of spend. */
   shareBar: 8,
   /** A field with a floating label, and the same on a short phone screen. */

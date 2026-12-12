@@ -236,7 +236,7 @@ text, web and iOS) and `linkMentionGap 5` (between that icon and the label). Ent
 mention: `mentionGlyph 16` (a bot, group, everyone or skill glyph in the text, web and iOS)
 and `mentionGap 4` (between that glyph and the name).
 Section icon: `sectionIcon 20` (a section's clay object before its name in the sidebar) and
-`sectionIconChoice 44` (the same in the grid where it is chosen).
+`sectionIconChoice 56` (the same in the grid where it is chosen).
 Onboarding: `field 56` and `fieldShort 52` (a floating-label field, and on a phone
 under 760 px tall), `primaryButton 52` (the full-width main button), `logo 30` with
 `logoTop 18` and `logoBottom 12` (its clear space at phone width: at least the

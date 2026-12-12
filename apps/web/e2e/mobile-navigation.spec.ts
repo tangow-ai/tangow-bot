@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
@@ -110,6 +111,8 @@ test("on the phone bot list a long press opens a bot's menu, with Move to in the
   await dialog.getByRole("button", { name: "Create" }).click();
   const projects = list.locator('[data-sidebar-group^="section:"]');
   await expect(projects).toContainText("Helper");
+  await expect(list.getByRole("button", { name: "Collapse Projects" }).locator("img")).toBeVisible();
+  await captureBothThemes(page, testInfo, "mobile-bot-section-icon");
 
   // A section's header opens its own menu the same way, without folding the section.
   const header = list.getByRole("button", { name: "Collapse Projects" });

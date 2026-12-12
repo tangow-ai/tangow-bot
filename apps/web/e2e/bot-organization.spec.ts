@@ -1,5 +1,6 @@
 import {
   activeBotId,
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
@@ -53,13 +54,13 @@ test("sidebar sections persist", async ({ page }, testInfo) => {
 
   const header = projects.getByRole("button", { name: "Collapse Delivery" });
   await expect(header.locator("img")).toHaveAttribute("src", /briefcase/);
-  await captureScreenshot(page, testInfo, "bot-section-icon");
+  await captureBothThemes(page, testInfo, "bot-section-icon");
   await header.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Change icon", exact: true }).click();
   const iconDialog = page.getByRole("dialog", { name: "Change icon" });
   const icons = iconDialog.getByRole("radiogroup", { name: "Icon" });
   await expect(icons.getByRole("radio", { name: "Briefcase" })).toBeFocused();
-  await captureScreenshot(page, testInfo, "change-bot-section-icon");
+  await captureBothThemes(page, testInfo, "change-bot-section-icon");
   await icons.getByRole("radio", { name: "Safe" }).click();
   await expect(iconDialog).toBeHidden();
   await expect(header.locator("img")).toHaveAttribute("src", /safe/);

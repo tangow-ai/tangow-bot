@@ -19,8 +19,8 @@ import {
   DialogTitle,
   Input,
 } from "@tangow/ui-web";
-import { Lock, Users } from "lucide-react";
-import { useId, useState } from "react";
+import { Check, Lock, Users } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { SectionIcon, useSectionIconName } from "../../components/section-icon";
 
 /** Each dialog is mounted only while open, so `open` is always true and the
@@ -288,6 +288,7 @@ export function ChangeBotSectionIconDialog({
   const current = sectionIconOrDefault(section.icon);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const currentRef = useRef<HTMLButtonElement>(null);
 
   function choose(icon: SectionIconId) {
     if (saving) return;
@@ -317,7 +318,7 @@ export function ChangeBotSectionIconDialog({
 
   return (
     <Dialog open onOpenChange={closeUnlessBusy(saving, onCancel)}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined} initialFocus={currentRef}>
         <DialogHeader>
           <DialogTitle>
             <Trans>Change icon</Trans>
@@ -327,7 +328,7 @@ export function ChangeBotSectionIconDialog({
           role="radiogroup"
           aria-label={t`Icon`}
           aria-busy={saving}
-          className="grid grid-cols-4 gap-2"
+          className="grid grid-cols-4 gap-y-3.5 py-2"
           onKeyDown={moveFocus}
         >
           {SECTION_ICON_IDS.map((id) => (
@@ -340,12 +341,19 @@ export function ChangeBotSectionIconDialog({
               aria-label={iconName(id)}
               aria-disabled={saving}
               tabIndex={id === current ? 0 : -1}
-              // biome-ignore lint/a11y/noAutofocus: focus starts on the current icon
-              autoFocus={id === current}
+              ref={id === current ? currentRef : undefined}
               onClick={() => choose(id)}
-              className="flex items-center justify-center rounded-card p-2 ring-1 ring-option-ring-hover duration-(--duration-hover) ease-quiet hover:ring-foreground focus-visible:ring-selected focus-visible:ring-foreground aria-checked:ring-selected aria-checked:ring-foreground aria-disabled:opacity-60"
+              className="relative justify-self-center rounded-card p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:opacity-60"
             >
               <SectionIcon id={id} className="size-section-icon-choice" />
+              {id === current ? (
+                <span
+                  aria-hidden
+                  className="absolute end-0 bottom-0 grid size-5 place-items-center rounded-full bg-foreground text-background shadow-row ring-2 ring-sheet"
+                >
+                  <Check className="size-3" strokeWidth={3} />
+                </span>
+              ) : null}
             </button>
           ))}
         </div>
