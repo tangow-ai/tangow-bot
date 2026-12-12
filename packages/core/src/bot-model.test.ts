@@ -1,6 +1,8 @@
-import type { ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
+import type { AgentHarness, ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
+import { piChoices } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  botHarnessOptions,
   connectedModelOptions,
   defaultModelLabel,
   harnessChoices,
@@ -72,6 +74,46 @@ describe("bot model choices", () => {
       ).options.map((o) => o.modelId),
     ).toEqual(["auto", "sonnet", "opus", "haiku"]);
   });
+  it("can switch a bot from a harness added by a newer server back to Pi", () => {
+    const choices = botHarnessOptions(
+      {
+        catalog: [],
+        credentials: [credential({ provider: "local", modelId: "llama" })],
+        me: null,
+        routing: {
+          auto: false,
+          categories: [],
+          claudeAutoAvailable: false,
+          harnesses: [
+            {
+              ...piChoices,
+              id: "pi-native",
+              capabilities: [],
+              auto: "available",
+              usedByBot: false,
+            },
+            {
+              id: "extra" as AgentHarness,
+              label: "Extra",
+              auth: "none",
+              models: {
+                kind: "managed",
+                defaultModel: "small",
+                options: [{ id: "small", label: "Small" }],
+              },
+              auto: "unsupported",
+              capabilities: [],
+              usedByBot: true,
+            },
+          ],
+        },
+      },
+      "extra::small",
+      "Default",
+    );
+    expect(choices.find((item) => item.label === "Pi")?.value).toBe("local::llama");
+  });
+
   it("offers the thinking levels of the bot's model, or of the space default", () => {
     const me = { defaultProvider: "anthropic", defaultModel: "claude-a" };
     expect(thinkingChoices({ credentials: [], catalog, me }, "")).toEqual({

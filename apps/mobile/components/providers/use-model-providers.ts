@@ -1,4 +1,4 @@
-import type { ModelCategoryAssignment, ModelOAuthBegin, ThinkingLevel } from "@tangow/contracts";
+import type { ModelOAuthBegin, ModelRouting, ThinkingLevel } from "@tangow/contracts";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW,
   DEFAULT_MODEL_MAX_TOKENS,
@@ -36,8 +36,9 @@ type ModelSelection = {
 /** Model provider keys: catalog, credentials, the picked provider's form and subscription sign-in. */
 export function useModelProviders() {
   const { t } = useI18n();
-  const [routing, setRouting] = useState<{ auto: boolean; categories: ModelCategoryAssignment[] }>({
+  const [routing, setRouting] = useState<ModelRouting>({
     auto: false,
+    claudeAutoAvailable: false,
     categories: [],
   });
   const [catalog, setCatalog] = useState<MobileModel[]>([]);
@@ -87,7 +88,7 @@ export function useModelProviders() {
       rpc<MobileMe>("me"),
       rpc<MobileModel[]>("models/list"),
       rpc<MobileModelCredential[]>("models/credentials"),
-      rpc<{ auto: boolean; categories: ModelCategoryAssignment[] }>("models/routing"),
+      rpc<ModelRouting>("models/routing"),
     ]);
     const nextProvider =
       (preferred.provider && nextCatalog.some((entry) => entry.provider === preferred.provider)
@@ -335,7 +336,7 @@ export function useModelProviders() {
       setNotice(
         isOpenAiCompatible ||
           !connected.isDefault ||
-          (me?.defaultProvider && !isPiProvider(me.defaultProvider))
+          (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
           ? t("Saved.")
           : t("Connected and using {label}.", { label: selected.label }),
       );
@@ -360,7 +361,7 @@ export function useModelProviders() {
     await load({ provider, modelId });
     if (controller.signal.aborted) return;
     setNotice(
-      !connected.isDefault || (me?.defaultProvider && !isPiProvider(me.defaultProvider))
+      !connected.isDefault || (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
         ? t("Saved.")
         : t("Connected and using {label}.", { label: selected?.label ?? t("this model") }),
     );

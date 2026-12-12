@@ -92,8 +92,12 @@ export function connectedModelOptions(
 const harnessIds = new Set<string>(AgentHarnessSchema.options);
 
 /** Claude through a third party stays on Pi with that provider's credentials. */
-export function isPiProvider(provider: string) {
-  return provider !== "anthropic" && !harnessIds.has(provider);
+export function isPiProvider(provider: string, routing?: ModelRouting) {
+  return (
+    provider !== "anthropic" &&
+    !harnessIds.has(provider) &&
+    !routing?.harnesses?.some((harness) => harness.id === provider)
+  );
 }
 
 function harnessDescriptors(routing?: ModelRouting): HarnessDescriptor[] {
@@ -112,9 +116,9 @@ function harnessDescriptors(routing?: ModelRouting): HarnessDescriptor[] {
   );
 }
 
-function piOptions({ credentials, catalog }: ModelCatalog) {
+function piOptions({ credentials, catalog, routing }: ModelCatalog) {
   return connectedModelOptions(credentials, catalog).filter((option) =>
-    isPiProvider(option.provider),
+    isPiProvider(option.provider, routing),
   );
 }
 
@@ -182,7 +186,7 @@ export function botHarnessOptions(catalog: ModelCatalog, key: string, defaultLab
           ? selected?.provider === id
             ? key
             : modelOptionKey(id, models.defaultModel)
-          : selected && isPiProvider(selected.provider)
+          : selected && isPiProvider(selected.provider, catalog.routing)
             ? key
             : piKey;
       return value ? [{ value, label }] : [];

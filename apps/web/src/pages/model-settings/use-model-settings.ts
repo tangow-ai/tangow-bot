@@ -66,7 +66,7 @@ export function useModelSettings() {
       await refresh();
       if (controller.signal.aborted) return;
       setNotice(
-        me?.defaultProvider && !isPiProvider(me.defaultProvider)
+        me?.defaultProvider && !isPiProvider(me.defaultProvider, routing)
           ? t`Saved.`
           : t`Connected and using ${selectedLabelRef.current ?? "this model"}.`,
       );
@@ -317,7 +317,7 @@ export function useModelSettings() {
       setNotice(
         isOpenAiCompatible ||
           !connected.isDefault ||
-          (me?.defaultProvider && !isPiProvider(me.defaultProvider))
+          (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
           ? t`Saved.`
           : t`Connected and using ${selected.label}.`,
       );

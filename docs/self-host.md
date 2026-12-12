@@ -261,13 +261,24 @@ started Pi runs can resume. With Pi selected, Claude Code sign-in appears
 only if you own an active bot with a Claude Code override in this space.
 Signing in leaves your personal harness unchanged.
 
-For an installation that already applied the Claude choice migration, back
-up the database, stop the API and workers, apply only pending migrations,
-then restart both on the new version. The member migration renames the
-old model column and moves Auto to the shared mode flag. Running older
-servers against that schema will fail. To roll back, restore the matching
-backup and application version together. Do not replay the earlier choice
-migration. Older clients can still use the same provider and model fields.
+If you already applied the earlier Claude choice migration, schedule downtime.
+The next migration renames the member model column and moves Auto to the
+shared mode flag. The previous API and workers cannot use the new schema.
+The source checkout command `./tangow update` runs migrations while the old
+services are still running. Before updating, drain active runs, stop the API
+and all workers, and back up the database. For the default source checkout,
+run this from the repository root to stop the services. Include your usual
+Compose overrides if applicable.
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.yml stop api worker
+```
+
+Apply only pending migrations and restart both services on the new version.
+Do not replay the earlier choice migration. To roll back, restore the matching
+backup and application version together.
+
+Older clients can still use the same provider and model fields.
 Against an older server the apps keep sign-in visible because it cannot
 report which harnesses your bots use.
 
