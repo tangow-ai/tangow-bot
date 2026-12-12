@@ -139,11 +139,28 @@ export async function assertNotPrimaryBot(db: Db, botId: string): Promise<void> 
 }
 
 /**
- * The primary bot talks only to its owner and other Tangow bots: no group chat, agent connection,
- * webhook or team chat reaches it. Refuses connecting one to it.
+ * The primary bot talks only to its owner and other Tangow bots: no agent connection, webhook or
+ * team chat reaches it, and a group chat holds it only with its owner as the one human. Refuses
+ * connecting one to it.
  */
 export async function assertReachableByOthers(db: Db, botId: string): Promise<void> {
   if (await isPrimaryBot(db, botId)) {
+    throw new PrimaryBotError("Your primary bot only talks to you.");
+  }
+}
+
+/** Refuses a group that would hold anyone's primary bot with a human other than its owner. */
+export async function assertPrimaryBotsOnlyWithOwner(
+  db: Db,
+  botIds: readonly string[],
+  humanIds: readonly string[],
+): Promise<void> {
+  if (botIds.length === 0) return;
+  const owners = await db.user.findMany({
+    where: { primaryBotId: { in: [...botIds] } },
+    select: { id: true },
+  });
+  if (owners.some((owner) => humanIds.some((humanId) => humanId !== owner.id))) {
     throw new PrimaryBotError("Your primary bot only talks to you.");
   }
 }
@@ -162,6 +179,11 @@ export async function setPrimaryBot(db: Db, userId: string, botId: string): Prom
       "Only a bot of yours in your personal space can be your primary bot.",
     );
   }
+  const withOthers = await db.chatGroupPerson.findFirst({
+    where: { userId: { not: userId }, group: { members: { some: { botId: bot.id } } } },
+    select: { id: true },
+  });
+  if (withOthers) throw new PrimaryBotError("Your primary bot only talks to you.");
   await db.user.update({ where: { id: userId }, data: { primaryBotId: bot.id } });
   await syncWakeRoutines(db, userId);
 }
