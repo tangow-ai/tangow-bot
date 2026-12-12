@@ -1,5 +1,5 @@
 import { Trans } from "@lingui/react/macro";
-import { Button } from "@tangow/ui-web";
+import { Button, Spinner } from "@tangow/ui-web";
 import { useEffect } from "react";
 import { OnboardingScreen, PlateScene } from "./onboarding-screen";
 
@@ -19,7 +19,11 @@ export function useHeadingFocus(key: unknown, title?: string) {
 }
 
 export function OAuthLoading() {
-  return <OnboardingScreen title={null} scene={scene} actions={null} onSubmit={prevent} />;
+  return (
+    <OnboardingScreen title={null} scene={scene} actions={null} onSubmit={prevent}>
+      <Spinner />
+    </OnboardingScreen>
+  );
 }
 
 /** Nothing the person can do here: the connected app has to start again. */
