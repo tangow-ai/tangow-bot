@@ -331,15 +331,15 @@ export type ExternalConversation = z.infer<typeof ExternalConversationSchema>;
 
 /** A card a run of the person's is parked on: a question, an approval or a draft to send. */
 export const PendingItemSchema = z.object({
-  threadId: Id,
-  /** The bot that asked. */
+  /** The bot that asked, which may be someone else's in a channel. */
   botId: Id,
+  botName: z.string(),
+  avatarCharacter: z.string().nullable(),
   /** The channel the card is in; null in a conversation with the bot. */
   groupId: Id.nullable(),
-  runId: Id,
+  groupName: z.string().nullable(),
   /** The card's message: where the thread opens, and what `threads.answer` takes. */
   entryId: Id,
-  kind: z.enum(["question", "approval", "draft"]),
   /** The card's question on one line, at most 200 characters. */
   text: z.string(),
   createdAt: z.string(),
