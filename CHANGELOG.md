@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-12
+
+#### Fixed
+
+- A bot's computer no longer opens a second Chrome on top of the one already running, which used to leave a "Profile error occurred" window and two stacked browsers on its screen.
+
 ### 2026-12-09
 
 #### Added
