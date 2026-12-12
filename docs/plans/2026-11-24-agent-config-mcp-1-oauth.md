@@ -7,19 +7,19 @@ Implement [MCP authorization](https://modelcontextprotocol.io/specification/2025
 | Term | Meaning |
 | --- | --- |
 | O, A, R, W | O is the origin of `env.authUrl` (BETTER_AUTH_URL defaults to WEB_ORIGIN). A = O + `/api/auth`, R = O + `/mcp`, W = `env.webOrigin` without trailing slash. Never infer these from Host. |
-| Tuple | Registered `OauthClient.clientId` (distinct from its row ID), user ID and space ID, stored as `clientId,userId,referenceId`. |
+| Tuple | Registered `OauthClient.clientId` (distinct from row ID), user ID and space ID, stored as `clientId,userId,referenceId`. An enabled client exists with `disabled IS NOT TRUE`. |
 | Grant | One `OauthConsent` row for a tuple. A live grant is unexpired with `resources=[R]`. It covers a scope set if it contains every member. |
 | Eligible | Exact `SpaceMember(spaceId,userId)` with `Space.deletingAt = null`. Ignore the app's active space and space header throughout OAuth and MCP. |
 | Q | Entire signed browser query without `?`, carried as `oauth_query` between steps. |
 | `ba_pl` | Provider-signed session ID marking completed space selection. |
-| Choice | A stored space selection for one session and authorization request. A claim is the row after one decision wins the atomic update. |
+| Choice | A stored space selection for one session and authorization request. A claim is the four-field result of §4.8’s winning update. |
 | Request store | Per-dispatch memory shared by Tangow’s checks, hooks and Prisma extension. It never spans redirects. |
 | Pin | The request-local object set in §4.3 for code issuance. Its `grantId` binds the code to that particular grant even if the tuple is later reapproved. |
 | H(value) | SHA-256 of UTF-8 bytes, encoded as unpadded base64url, the provider's token digest. |
 
 ## 2. Routing and registration
 
-Mount in Hono (`apps/api/src/app.ts`). Proxy only OAuth discovery paths (`/.well-known/oauth-*`, `/.well-known/openid-configuration*`) to the API before SPA fallback in `infra/compose/Caddyfile.{prod,cloudflare.example}` and `apps/web/vite.config.ts` (dev and preview). Preserve headers, bodies, unrelated well-known files and the outbound `/mcp/oauth/callback` web route.
+Mount in Hono (`apps/api/src/app.ts`). Proxy only OAuth discovery paths (`/.well-known/oauth-*`, `/.well-known/openid-configuration*`) to the API before SPA fallback in `infra/compose/Caddyfile.{prod,cloudflare.example}` and `apps/web/vite.config.ts` (dev and preview). Preserve headers, bodies, unrelated well-known files and the web callback `/mcp/oauth/callback`. Slice 2 alone mounts and proxies R’s exact path.
 
 O always serves discovery and A. Keep the proxies on W even when W differs, returning the same metadata pointing to O. In that case the deployment must also route O to the API. Add `oauthOrigin:O` to the existing `/api/auth/capabilities` response on W so OAuth pages can fetch A with `credentials:"include"`. Use W as the trusted browser Origin and O’s session cookie. Use same-site origins for cookie continuity. If a browser withholds the cookie, fail the session check without falling back to an app session.
 
@@ -30,11 +30,11 @@ O always serves discovery and A. Keep the proxies on W even when W differs, retu
 | Grant lookup and usage | `packages/auth/src/mcp-grants.ts` |
 | Account RPC and screens | `apps/api/src/router.ts` and `apps/web` respectively |
 
-Hono calls the auth package’s request wrapper for the two helper routes and OAuth dispatches. Helpers return directly. For provider endpoints the wrapper passes the filtered request to `auth.handler`. The verification matrix in §8 identifies the provider behavior to test.
+Bind `createMcpOAuthHandler(auth:ReturnType<typeof createAuth>,prisma:PrismaClient,secret:string):(req:Request)=>Promise<Response>` once in Hono. Inside this auth package factory, `getAuthorization` and `saveSpace` have the returned handler’s signature. Dispatch helper requests to them and filtered provider requests to `auth.handler`.
 
 ### 2.1 Provider and discovery
 
-In `packages/auth/src/index.ts`, add [@better-auth/oauth-provider 1.7.20](https://www.npmjs.com/package/@better-auth/oauth-provider/v/1.7.20) alongside `bearer()` and `organization()`. In `createAuth` wire the picker and space reference hooks (§4.3), the verification hook and Prisma query extension for code issuance (§4.9), and the token issuance checks (§4.12).
+In `packages/auth/src/index.ts`, add [@better-auth/oauth-provider 1.7.20](https://www.npmjs.com/package/@better-auth/oauth-provider/v/1.7.20) alongside `bearer()` and `organization()`. Keep Better Auth, core and Prisma adapter at 1.7.20. Set top-level `betterAuth({onAPIError:{errorURL:W + "/oauth/error"},…})` as the instance-wide error redirect default. In `createAuth` wire the picker and space reference hooks (§4.3), the verification hook and Prisma query extension for code issuance (§4.9), and the token issuance checks (§4.12).
 
 ```ts
 // Seconds. The provider also uses codeExpiresIn for signed queries.
@@ -87,12 +87,12 @@ Use ASCII ascending scope order everywhere, including discovery, the DCR ceiling
 
 ### 2.2 Mount boundaries
 
-In Hono apply existing credentialed CORS and body limits (`apps/api/src/request-body-limit.ts`), then mount Tangow’s `A/mcp/authorization` and `A/mcp/authorization/space` before the Better Auth catch-all. Keep ordinary auth and RPC behavior. Never log queries, codes, credentials, tokens or bodies.
+In Hono apply existing credentialed CORS and body limits (`apps/api/src/request-body-limit.ts`), then mount Tangow’s `A/mcp/authorization` and `A/mcp/authorization/space` before the Better Auth catch-all. Unsupported helper methods except OPTIONS return empty 405 with `Allow: GET` or `Allow: POST` respectively. Check the original method including HEAD. Never log queries, codes, credentials, tokens or bodies.
 
-- These OAuth routes, including discovery, accept absent Origin except cookie mutations, which require it. Reject any supplied untrusted Origin with 403 using `isTrustedOrigin` in `apps/api/src/app.ts`. Only trusted origins receive browser CORS access. OPTIONS stays with CORS.
+- Require Origin only on POSTs for sign-in with Q, space save, Continue and consent. GET authorize needs none even when writing. Reject missing required or supplied empty or untrusted Origin with 403 using `isTrustedOrigin` in `apps/api/src/app.ts`. Only trusted origins receive browser CORS access. OPTIONS stays with CORS.
 - Strip Authorization before session lookup and dispatch on authorize, `A/sign-in/email` with `oauth_query`, both helpers, Continue and consent. Strip cookies and Authorization on unauthenticated register so it cannot acquire an owner via `bearer()`. On token and revoke remove cookies and preserve Authorization.
-- Extend `isBlockedAuthPath` in `packages/auth/src/index.ts` after stripping exactly `/api/auth` and normalizing like Better Auth. Under `/oauth2` allow GET authorize and POST register, continue, consent, token and revoke only. Block organization routes as today, `/admin/oauth2`, `/jwks`, `/.well-known/*` under A and encoded, duplicate-slash or trailing-slash aliases. Return existing 404 JSON `{error:"Not available in version 1"}`.
-- Throw typed Better Auth `APIError` for known hook failures. Use JSON `{error,error_description?}` for OAuth failures, with browser channels specified in §4.1. Return 503 JSON `{"error":"temporarily_unavailable"}` for unclassified persistence failures, including failed commits or rollbacks. Suppress internal details.
+- Extend `isBlockedAuthPath` in `packages/auth/src/index.ts` using URL pathname after removing the exact `/api/auth` prefix. Check aliases on the untrimmed path. Under `/oauth2` allow GET authorize and POST register, continue, consent, token and revoke only. Block organization routes as today, `/admin/oauth2`, `/jwks`, `/.well-known/*` under A and encoded, duplicate-slash or trailing-slash aliases. Return existing 404 JSON `{error:"Not available in version 1"}`.
+- Throw typed Better Auth `APIError` for known hook failures. Use JSON `{error,error_description?}` for OAuth failures, with browser channels specified in §4.1. Unmapped Prisma or database failures (including commit or rollback) → 503 JSON `{"error":"temporarily_unavailable"}`. Other unexpected failures → 500 JSON `{"error":"server_error"}`. Suppress details.
 
 ### 2.3 POST A/oauth2/register
 
@@ -112,30 +112,34 @@ In Hono apply existing credentialed CORS and body limits (`apps/api/src/request-
 
 **Code-only registration.** Keep explicit `grant_types:["authorization_code"]` unchanged. The client can receive and redeem refresh tokens because `clientAllowsGrant` in 1.7.20 implicitly permits refresh for code clients. Issuance still depends on §4.10.
 
-**Errors.** 400 `invalid_redirect_uri` for bad or missing callbacks, `invalid_scope` for unsupported scopes, `invalid_software_statement` for malformed software statements and `invalid_client_metadata` for other violations including unsupported grant, response type, application type or authentication method, DPoP or disabled PKCE.
+**Errors.** Use 400. Non-JSON, malformed JSON or non-object → `invalid_client_metadata`. Missing, mistyped or invalid `redirect_uris` → `invalid_redirect_uri`. Unsupported scopes → `invalid_scope`. Malformed software statement string → `invalid_software_statement`. Default to `invalid_client_metadata`, including wrong descriptive types (strings except `contacts:string[]`).
 
 ## 3. Database invariants
 
-Generate the configured PostgreSQL schema, update `packages/db/prisma/schema.prisma`, migrate and regenerate Prisma. Preserve provider fields, JSON, lists, indexes and unique token hashes. Provider models are `OauthClient, OauthResource, OauthClientResource, OauthRefreshToken, OauthAccessToken, OauthConsent, OauthClientAssertion`. Tangow adds `McpOAuthSelection` and `McpOAuthCode`. The plugin seeds R. Existing outbound MCP data stays separate. Use the provider schema as generated except for the changes below. Tangow’s two tables have only the listed columns. IDs and keys are strings and timestamps are Prisma DateTime.
+In a temporary project with §2.1’s packages installed, export `auth=betterAuth({plugins:[…]})` from `auth.ts` using those plugins. Run `npx auth@1.7.20 generate --config ./auth.ts --adapter prisma --dialect postgresql --output ./generated.prisma --yes`. Merge the seven `Oauth*` models and inverse relations into `packages/db/prisma/schema.prisma`. Keep existing core models, datasource and generator. Add `prisma/migrations/<timestamp>_mcp_oauth/migration.sql` under `packages/db` and run `pnpm db:generate`.
 
-| Record | Constraints and lifetime |
-| --- | --- |
-| Grant | Tuple columns NOT NULL and jointly unique. FK `(referenceId,userId)` → existing unique `SpaceMember(spaceId,userId)` ON DELETE CASCADE. Better Auth generates a new ID on insert, including after deletion. Add nullable `lastUsedAt` and required `expiresAt` with SQL default `CURRENT_TIMESTAMP + make_interval(secs => N)` using §2.1’s `refreshTokenExpiresIn`. This also applies without offline access. Only §4.12 step 2 extends expiry. |
-| `McpOAuthSelection` | Primary key `(sessionId,requestKey)`, session delete cascade, required `spaceId,expiresAt`, nullable `decisionAt`. Keep space ID as text without FK so deletion leaves a stale choice to reject rather than silently selecting another space. |
-| `McpOAuthCode` | Primary key `id`, required indexed `grantId` referencing the grant. Both token tables’ indexed `authorizationCodeId` reference this binding. Cascade all three links. Verification expiry or consumption does not remove this binding. Keep it until grant deletion because token descendants still need it. No FK to Verification and no scheduled cleanup. |
-| Tokens | Client FKs target `clientId`. Both have nullable JSON `confirmation` for sender key binding and nullable `sessionId` → `Session.id` ON DELETE SET NULL. Access rows also have nullable `refreshId` → `OauthRefreshToken.id`. |
+Keep all generated columns, names, constraints and indexes except the explicit changes below. Drop no FK. IDs and keys are String, times DateTime, `?` nullable. Grants and both token models already have `id` PK, `createdAt` and String arrays `resources,requestedUserInfoClaims,scopes`. Every FK below uses ON DELETE CASCADE unless marked SET NULL. The plugin seeds R. Existing outbound MCP data stays separate.
+
+| Record | Generated by 1.7.20 | Tangow changes |
+| --- | --- | --- |
+| `OauthConsent` | `clientId` → `OauthClient.clientId`, `userId?` → `User.id`, `referenceId?` without FK. Generated `updatedAt`, separate client and user indexes. | Require user and reference. Add unique tuple in §1 order and FK `(referenceId,userId)` → unique `SpaceMember(spaceId,userId)`. Add `lastUsedAt?` and required `expiresAt` defaulting to SQL `CURRENT_TIMESTAMP + make_interval(secs => N)` with N = §2.1’s `refreshTokenExpiresIn`, even without offline access. Only §4.12 step 2 extends it. |
+| `OauthRefreshToken` and `OauthAccessToken` | Same client and user targets (user optional on access only), `referenceId?`, unique String `token`, `expiresAt`, `revoked DateTime?`, `confirmation Json?`, `sessionId?` → `Session.id` SET NULL, indexed `authorizationCodeId String?` without FK. Access adds indexed `refreshId?` → `OauthRefreshToken.id`. Refresh has `rotatedAt?,rotationReplayExpiresAt?,authTime?` and `rotationReplayResponse String?`. | Make both `authorizationCodeId` required and reference `McpOAuthCode.id`. All tokens descend from a code. |
+| `McpOAuthSelection` | None | PK `(sessionId,requestKey)`, `sessionId` → `Session.id`, required `spaceId,expiresAt`, nullable `decisionAt`. No space FK so deletion leaves a stale choice. |
+| `McpOAuthCode` | None | PK `id`, required indexed `grantId` → `OauthConsent.id`. No Verification FK or separate cleanup. Retain through code consumption until grant deletion. |
+
+Add Prisma relations and inverses for new FKs using lower camel case, plural for lists. Better Auth assigns fresh grant IDs even after deletion.
 
 **Session lifetime**
 
-- Cookie or session expiry alone leaves access tokens and grants intact. Only code exchange checks for a live issuing session.
-- During session deletion through Better Auth, including logout, the provider’s `databaseHooks.session.delete.before` snapshots token IDs in its own `WeakMap` keyed by hook context, then by session ID. After SET NULL the matching `after` hook removes the snapshot and revokes access tokens and only refresh tokens lacking offline access by ID. Grants and offline refresh survive.
+- Expiry alone changes nothing until deletion. Allow normal expired-session cleanup. Only code exchange requires a live issuing session.
+- Whenever Better Auth runs its session deletion hooks, including logout or cleanup, the provider’s `databaseHooks.session.delete.before` snapshots token IDs in its own `WeakMap` keyed by hook context, then by session ID. After SET NULL the matching `after` hook removes the snapshot and revokes access tokens and only refresh tokens lacking offline access by ID. Grants and offline refresh survive.
 - Test these native hooks. Revocation is best effort with failures logged. No extra trigger.
 
 ## 4. Authorization by request
 
-Import `getOAuthProviderState` and `verifyOAuthQueryParams` from the provider. The signing secret is the existing `env.authSecret` passed to `createAuth` as `secret`.
+Import `getOAuthProviderState` and `verifyOAuthQueryParams` from the provider. Pass `env.authSecret` as `secret` to both `createAuth` and §2’s factory.
 
-- Start a fresh `AsyncLocalStorage.run` before request checks and keep the same store through `auth.handler`. Store the verified expiry, choice claim, pin or submitted credential digest only when that step needs them.
+- Use module-private `requests = new AsyncLocalStorage<RequestStore>()`, `requests.run({},handler)` before checks through dispatch and `requests.getStore()` in hooks. Define `RequestStore` with optional verified expiry, claim, pin, checked identifier, credential digest and conflict marker as used below.
 - Capture the original Prisma client. Pass the extended client to `prismaAdapter`. Intercept only `verification.create`, `oauthConsent.create`, `oauthRefreshToken.create` and `oauthAccessToken.create`. Call `query(args)` once except where a transaction on the original client replaces it.
 
 **Scope table.** Require `tangow:configure` in each scope set below. Use the first applicable failure. Registration sets a ceiling only (§2.3).
@@ -150,7 +154,7 @@ Import `getOAuthProviderState` and `verifyOAuthQueryParams` from the provider. T
 ### 4.1 GET A/oauth2/authorize
 
 - **Input.** Query `client_id,redirect_uri,response_type,code_challenge,code_challenge_method`. Optional `state,scope,resource,prompt`.
-- **Checks.** Inspect decoded occurrences with `URLSearchParams.getAll`. Default absent `scope` to the full configured scope list and absent `resource` to R. Silently drop unlisted inputs (including `login_hint,nonce,max_age`) unless explicitly rejected below, even if an ignored key repeats. Forward listed inputs with defaults applied.
+- **Checks.** Use `URLSearchParams.getAll`. First failure wins in listed order (resource, scope, then other inputs). Default absent `scope` to the full configured scope list and absent `resource` to R. Silently drop unlisted inputs (including `login_hint,nonce,max_age`) unless explicitly rejected below, even if an ignored key repeats. Forward listed inputs with defaults applied.
   - For a supplied `resource` require exactly one value equal to R.
   - For a supplied `scope` require exactly one value. Split on ASCII spaces, discard empty pieces, deduplicate and use §2.1 order. Reject unconfigured scopes. Apply §4’s scope table and forward space-joined.
   - Reject duplicate listed inputs, empty state, any supplied `prompt` except exactly `consent` or `none` (no combinations), `dpop_jkt` and reserved `sig,exp,ba_iat,ba_param,ba_pl`.
@@ -158,7 +162,7 @@ Import `getOAuthProviderState` and `verifyOAuthQueryParams` from the provider. T
 - **Writes.** With a session run §4.3. Otherwise none.
 - **Output.** Redirect to login without a session or to §4.3’s destination. Client callbacks carry code or error, supplied state and `iss=A`.
 
-**Browser response channels.** This table governs authorize and all its resumptions. A redirect means 302 Location on top-level GET navigation, or 200 JSON `{redirect:true,url}` on browser fetch (including POST with `Accept: application/json`). Callback means only a provider-verified registered destination. Local means W + `/oauth/error`, configured as `onAPIError.errorURL`. JSON errors never redirect. Apply mount checks first, then provider checks, then Tangow’s selection and issuance hooks. An earlier failure ends processing. A pre-dispatch failure takes priority over a provider redirect.
+**Browser response channels.** For authorize and resumptions, redirects are 200 JSON `{redirect:true,url}` for fetch (GET with `Sec-Fetch-Mode: cors` or Accept containing `application/json`, plus all browser POSTs below), otherwise 302 Location. Callback requires a provider-verified destination. Local means §2.1’s error page. JSON errors never redirect. Stop at first failure in mount, provider and hook execution order.
 
 | Failure | Channel and error |
 | --- | --- |
@@ -167,25 +171,25 @@ Import `getOAuthProviderState` and `verifyOAuthQueryParams` from the provider. T
 | Provider cannot verify client or callback, including on an error path | Local. Do not expose provider details on the page. |
 | Supplied non-code response type with verified callback | Callback `unsupported_response_type` in fragment for types containing token or id_token, otherwise query |
 | Missing response type or invalid PKCE | Callback `invalid_request` |
-| Provider rejects scope or resource | Callback `invalid_scope` or `invalid_target` |
+| Provider independently rejects scope or resource after mount checks (e.g. narrower stored client policy) | Callback `invalid_scope` or `invalid_target` |
 | `prompt=none` without a session | Callback `login_required` |
 | `prompt=none` needs a picker, including zero eligible spaces | Callback `interaction_required` |
 | `prompt=none` needs approval after selection | Callback `consent_required` |
 | Deny | Callback `access_denied` |
 | Tangow selection, claim or pin conflict, including a decided or ineligible choice even with `prompt=none` | Local on navigation, 409 JSON `invalid_request` on fetch. These failures never request interaction. |
 | Pre-dispatch Q, session, enabled-client or phase failure, or ordinary sign-in error | JSON with the step’s status and code. No callback. |
-| Origin, body limit, throttling or storage errors | Direct HTTP 403, 413, 429 or 503 respectively, never a redirect |
+| Origin, body limit, throttling or storage errors | Direct HTTP 403, 413, 429 or 503 respectively. No redirects, including on 500. |
 
 For a hook conflict mark the request store before throwing. The wrapper translates that specific failure to the channel above, including when Better Auth converts the exception into a response. Never redirect an arbitrary 409.
 
 **Signed browser transport for §§4.2–4.8**
 
 1. On login, picker and consent redirects the provider puts the authorization fields directly in the page URL query. It adds Unix expiry `exp` in seconds and `ba_iat` in milliseconds. Only the consent redirect adds `ba_pl=<session.id>`, even after automatic selection. The provider appends repeated signed names `ba_param`, signs the query and appends `sig`.
-2. Pass Q unchanged as JSON string `oauth_query` on POST or as one URL-encoded `oauth_query` value on GET. Thus `ba_pl` travels inside Q. Reject `oauth_query` on other POST routes. Forward only documented JSON fields.
-3. Before dispatch require `await verifyOAuthQueryParams(Q,env.authSecret)` (400 `invalid_signature` if missing, invalid or expired). Retain `exp` in the request store. After login require a cookie session (401 `unauthorized`) and enabled client (409 `invalid_request`). Apply the phase rules below before dispatch.
+2. Pass Q unchanged as JSON string `oauth_query` on POST or as one URL-encoded `oauth_query` value on GET. On any other POST under A reject `oauth_query` with 400 `invalid_request`. For signed flows ignore undocumented JSON fields.
+3. Before dispatch require `await verifyOAuthQueryParams(Q,secret)` (400 `invalid_signature` if missing, invalid or expired). Retain `exp` in the request store. After login require a cookie session (401 `unauthorized`) and enabled client (409 `invalid_request`). Apply the phase rules below before dispatch.
 4. The provider strips `sig,exp,ba_iat,ba_pl` before exposing the query string via `(await getOAuthProviderState())?.query`. Ignore residual `ba_param`. Send browser POSTs with `Accept: application/json` and follow only the redirect shape above.
 
-**Phase rules.** Read `new URLSearchParams(Q).getAll("ba_pl")` from verified Q. No values means pre-consent. Exactly one value matching the current session ID means consent. Reject any other result, a phase mismatch or missing, repeated or unknown helper GET `step` with 409 `invalid_request`. Q alone cannot distinguish the three pre-consent operations. The route and, for helper GETs, `step` select the required rule.
+**Phase rules.** Read `new URLSearchParams(Q).getAll("ba_pl")` from verified Q. No values means pre-consent. Exactly one value matching the current session ID means consent. Return 409 `invalid_request` for any other marker, phase mismatch or helper GET without exactly one recognized `step`. Q alone cannot distinguish the three pre-consent operations. The route and, for helper GETs, `step` select the required rule.
 
 | Rule | Request | Required phase |
 | --- | --- | --- |
@@ -198,9 +202,9 @@ For a hook conflict mark the request store before throwing. The wrapper translat
 
 - **Input.** In `apps/web/src/App.tsx` detect the presence of `sig` in `/sign-in`’s `location.search` before ordinary signed-in navigation. Without it keep normal routing. With it give `AuthPage` in `apps/web/src/pages/Auth.tsx` the entire raw Q, even alongside unrelated parameters. Do not honor `next` or reconstruct Q. Post `{email,password,oauth_query:Q}` to A.
 - **Checks.** Apply §4.1’s sign-in phase rule. Keep ordinary email verification policy. No other login method is configured.
-- **Writes.** Better Auth sets the session cookie. Its after hook resumes authorize under that session.
-- **Output.** Follow the JSON redirect from §4.3 before ordinary app navigation. Keep this OAuth route mounted through session refetch.
-- **Errors.** Keep ordinary sign-in errors for bad credentials. Treat an invalid signed flow as terminal (§7). Open sign-up and password reset in a new tab without Q. Verification email links also omit Q. Return to the original tab to sign in or restart if lost or expired.
+- **Writes.** Better Auth sets the cookie. The provider’s built-in after hook resumes authorize under that session.
+- **Output.** Follow this POST’s §4.1 JSON redirect without another authorize request. Keep this route mounted through session refetch.
+- **Errors.** Use §7 for terminal errors, ordinary sign-in handling otherwise. Open sign-up and password reset in a new tab without Q. Verification email links also omit Q. Return to the original tab to sign in or restart if lost or expired.
 
 ### 4.3 Provider transition after authentication or Continue
 
@@ -214,7 +218,7 @@ For a hook conflict mark the request store before throwing. The wrapper translat
 | Browser helpers and pre-dispatch checks | Parse verified Q as URLSearchParams. |
 | Verification hook | Read the object `JSON.parse(data.value).query` directly. |
 
-For every source use its decoded `client_id,redirect_uri,code_challenge,state,scope,resource`. Use the actual callback port. Normalize `scope` as in §4.1 into the array `sortedScopes`, check the sole resource equals R, and compare hook `scopes` when present as a set. Read `prompt` from the same source only for routing. The provider may remove it, so exclude it and all signing fields from the key.
+For every source use its decoded `client_id,redirect_uri,code_challenge,state,scope,resource`. Use the actual callback port. Normalize `scope` as in §4.1 into the array `sortedScopes`, check the sole resource equals R, and compare hook `scopes` when present as a set. The provider handles `prompt` and may remove it. Exclude it and signing fields from the key.
 
 `requestKey = H(JSON.stringify([client_id, redirect_uri, code_challenge, state ?? null, sortedScopes, R]))`
 
@@ -228,13 +232,13 @@ A **valid choice** matches the session ID and request key, has `expiresAt > now`
 | Valid choice | Return false. |
 | Continue without a choice | Reject. |
 | Initial authorization without a row, exactly one eligible space | Insert it and return false even with `prompt=none`. Automatic selection needs no interaction. |
-| Remaining initial requests (zero or multiple eligible spaces) | Return true. The provider signs a picker URL with Q or uses §4.1’s silent callback. No choice is written yet. |
+| Remaining initial requests (zero or multiple eligible spaces) | Return true without writing. Provider uses §4.1’s picker-required callback for `prompt=none`, signed picker otherwise. |
 
-On insert use `new Date(Number(exp) * 1000)` from verified Q for both automatic selection after sign-in and manual picker POST. Only automatic selection on a direct GET without Q uses now plus `selectionLifetime` seconds. Retrying or re-signing never extends it.
+On insert use `new Date(Number(exp) * 1000)` from verified Q for both automatic selection after sign-in and manual picker POST. Only automatic selection on a direct GET without Q uses now plus `selectionLifetime` seconds. A later consent Q never changes that expiry. Both must remain valid.
 
-**Output.** Returning false proceeds inline. After selection, `prompt=consent` goes directly to signed consent without calling the reference hook yet. Otherwise the provider calls `postLogin.consentReferenceId({user,session,scopes})` before looking up consent.
+**Output.** Returning false proceeds inline. After selection, `prompt=consent` forces signed consent even with full coverage, deferring the reference hook until Allow. Otherwise the provider calls `postLogin.consentReferenceId({user,session,scopes})` before looking up consent.
 
-Each reference call requires a valid choice or the same request’s Allow claim. Return the selected space ID. Before grant lookup delete expired consent for the tuple by ID only where `expiresAt <= now`. This lazy cleanup is sufficient because all uses check expiry. Clear any prior pin. If a live grant covers the requested scopes, set the pin in the request store to the following object.
+Every reference call requires a valid choice or this request’s Allow claim. Clear any pin and delete the tuple’s expired grant by ID where `expiresAt <= now` before lookup. This includes the first Allow call under `prompt=consent`, before provider `findConsent` and insert/update. Before returning the space ID, set this request’s pin only if a live grant covers the requested scopes.
 
 ```ts
 {grantId, clientId, userId, referenceId: spaceId, sessionId,
@@ -281,7 +285,7 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 
 - **Input.** JSON `{accept:boolean,oauth_query:Q}`.
 - **Checks.** Apply §4.1’s consent phase rule and require a valid choice before claiming.
-- **Writes.** Atomically set `decisionAt` to now on the valid choice where `decisionAt IS NULL`. Require one update. Save the returned `sessionId,requestKey,spaceId,decisionAt` as this request’s claim, then dispatch to the provider.
+- **Writes.** One conditional UPDATE sets `decisionAt=now` where session, key and space match, `expiresAt > now` and `decisionAt IS NULL`. Include EXISTS checks for current eligibility and the enabled client in that statement. Require one row. Save the returned `sessionId,requestKey,spaceId,decisionAt` as this request’s claim, then dispatch to the provider.
   - **Deny.** The provider returns before grant lookup. Existing grants stay unchanged even for different requested scopes.
   - **Allow.** Both reference calls repeat the session, key, expiry and eligibility checks. Replace the null check with an exact match on all four claim fields, including the non-null timestamp.
   - The first call supplies the tuple’s space. The provider inserts or updates consent. Its update writes only `scopes,resources,requestedUserInfoClaims,updatedAt`. Tangow’s `expiresAt,lastUsedAt` are outside the provider schema, so no update hook is needed. In-place approval keeps the ID and expiry even near expiration. Narrower scopes immediately invalidate broader credentials through coverage checks.
@@ -295,16 +299,16 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 
 - **Input.** The provider generates a code with lifetime `codeExpiresIn` and calls `databaseHooks.verification.create.before(data,ctx)` with `data.identifier=H(code)`. Only handle parsed `data.value` tagged `type:"authorization_code"`. Leave other verifications alone.
 - **Checks.** Require the final §4.3 pin. Compare `value.query.client_id`, `value.userId`, `value.referenceId` and `value.sessionId` to the pin’s client ID, user, space and session. Compare normalized `value.query.scope` to `pin.scopes` and singular `value.resource` (array) to `pin.resources`. Require the key recomputed from `value.query` to equal `pin.requestKey`. Neither key nor grant ID is a provider field. Record the checked identifier alongside the pin and return `undefined`. Throw on failure because returning false only skips insertion. This hook never writes to the database.
-- **Writes.** Better Auth now calls its adapter once. The Prisma query extension on `verification.create` reads the tag from `args.data.value` and requires the stored identifier to match `args.data.identifier` for codes. In a transaction on the original client recheck live coverage by `pin.grantId` and the pin’s tuple, insert `McpOAuthCode(id=data.identifier,grantId=pin.grantId)`, then return `tx.verification.create(args)`. Do not also call `query(args)`. Roll back both on failure.
+- **Writes.** Better Auth now calls its adapter once. The Prisma query extension on `verification.create` reads the tag from `args.data.value` and requires the stored identifier to match `args.data.identifier` for codes. In one transaction on the original client use `INSERT … SELECT` for `McpOAuthCode(id=data.identifier,grantId=pin.grantId)` conditional on live coverage for the pinned ID and tuple, current eligibility and enabled client in the same statement. Require one row or raise pin conflict, then return `tx.verification.create(args)`. Do not also call `query(args)`. Roll back both on failure.
 - **Output.** Only after commit return the callback code. The provider consumes by this digest and copies it into both token tables’ `authorizationCodeId` through all rotations.
-- **Errors.** Missing or mismatched approval or P2003 on `McpOAuthCode.grantId` → pin conflict under §4.1 without code.
+- **Errors.** Missing or mismatched approval or FK violation on `McpOAuthCode.grantId` → pin conflict under §4.1 without code.
 
 ### 4.10 POST A/oauth2/token (code)
 
 **Form rules for token and revoke**
 
 - Use `application/x-www-form-urlencoded` with the registered credentials in §2.1. No auth method inference from callback type.
-- Inspect before flattening. Reject duplicate parameters, mixed methods, malformed fields and DPoP headers with 400 `invalid_request`. Duplicate token-endpoint `resource` and refresh `scope` instead give 400 `invalid_target` and `invalid_scope` respectively. Drop unlisted keys after validation.
+- Before flattening reject wrong media type, invalid percent escapes or invalid UTF-8, duplicate names, Authorization alongside `client_id` or `client_secret`, `client_assertion`, `client_assertion_type` or DPoP headers with 400 `invalid_request`. Duplicate token-endpoint `resource` or refresh `scope` instead gives 400 `invalid_target` or `invalid_scope` respectively. Drop other unlisted keys. Leave listed values to endpoint checks.
 - With otherwise complete forms, no Basic or form credentials → 400 `invalid_request` at token, 401 `invalid_client` at revoke. Form `client_id` alone is an attempted public authentication. For a confidential client it fails with 400 `invalid_client` at either endpoint. Other failed authentication → `invalid_client`, 401 with `WWW-Authenticate: Basic` for attempted Basic, otherwise 400.
 
 **Both token grants**
@@ -318,7 +322,7 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 - **Input.** Require form `grant_type=authorization_code`, `code,redirect_uri,code_verifier`. Every issued code binds a callback including the actual loopback port.
 - **Checks.** Tangow rejects any `scope` here because the provider would ignore it. The provider authenticates the client before consuming the code.
 - **Writes.** The provider consumes Verification once by H(code), then checks client binding, callback, resource, scopes, PKCE, user and issuing session. Even a wrong verifier or missing bound callback spends the code. On replay the provider attempts to delete both token types by `authorizationCodeId`. No Tangow replay handler.
-- **Output.** Issue under §4.12 with the verified code’s scopes. Issue refresh exactly when they include `offline_access`.
+- **Output.** Issue under §4.12 with the verified code’s scopes. At code exchange issue refresh exactly when those scopes include `offline_access`.
 - **Errors.** Supplied scope, missing code, callback or verifier → 400 `invalid_request`. Preserve the provider’s 400 `invalid_request` for a missing or expired session (`error_description:"session no longer exists"`), since a new login is needed. Invalid, expired or spent code, mismatched callback or wrong verifier → 400 `invalid_grant`. Normalize `error:"invalid_user",error_description:"missing user, user may have been deleted"` to `invalid_grant`.
 
 ### 4.11 POST A/oauth2/token (refresh)
@@ -336,20 +340,22 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
   - **Refresh source.** Reload the unexpired, unrevoked refresh row where `token` equals the saved digest. On both token tables use `clientId,userId,referenceId,resources,scopes,confirmation` and binding ID `authorizationCodeId`.
 - **Identity and coverage checks shared with MCP.** Follow the binding to the live grant by ID. Require exact non-null tuple agreement, enabled client, eligibility, matching user, exactly `[R]` on the source and, for token rows, null `confirmation`. Require grant coverage of both original source and effective scopes. The grant limits rights and never supplies missing scopes.
   - Reject absent users and messaging identities via `isMessagingEmail` in `packages/core/src/signup-policy.ts` (trimmed lowercase address ends in `@messaging.invalid`).
-  - On every issuance and MCP lookup await `resolveSignupPolicy(prisma,{signupsEnabled,signupAllowlist})` from `packages/auth/src/index.ts`. Both options are `string | undefined`. It returns `Promise<{enabled:boolean,allowlist:string[]}>` from initialized deployment settings or environment defaults. Require `emailVerified=true` only when this signup allowlist is nonempty. Existing users need neither list membership nor enabled signup.
+  - Move `resolveSignupPolicy` to `packages/auth/src/signup-policy.ts`, importing it directly and re-exporting via `index.ts` to avoid cycles. At issuance and MCP lookup await `resolveSignupPolicy(prisma,{signupsEnabled,signupAllowlist})`. These existing AppEnv fields are `string | undefined`. It returns effective `{enabled:boolean,allowlist:string[]}` from deployment settings or environment defaults. With a nonempty allowlist, unverified users fail even on existing accounts (§5 returns 401). They need neither enabled signup nor list membership.
 - **Issuance scope check.** Apply §4’s scope table after identity and coverage. Save the checked grant ID, tuple and binding ID in the request store and return `{}`. The hook writes no tokens.
 - **Writes.** The provider performs the following writes through its adapter after the hook. Each numbered step commits separately in order.
   1. On rotation the provider’s `incrementOne` sets `revoked` and `rotatedAt` on the old ID only where `revoked IS NULL`. The Prisma adapter returns the updated row, or null on P2025 (no match). Null makes the provider throw 400 `invalid_grant`. Other database exceptions propagate as failures, never as null.
   2. Apply the grant extension rule on every new refresh row, including the first at code exchange, rotations and narrowed replacements. Its expiry is issuance plus `refreshTokenExpiresIn`. There is no absolute cap. Without a refresh insert, access can end at the existing grant expiry before the access token expires.
-     Intercept the provider’s `oauthRefreshToken.create` with §4.9’s Prisma query extension. In one transaction on the unextended client run `tx.oauthRefreshToken.create(args)` and verify the returned `authorizationCodeId` still links to the stored live grant ID and tuple. Update that grant to `expiresAt=GREATEST(expiresAt,newRefresh.expiresAt)`. Require one match or roll back both. Return the newly created refresh row to the provider.
+     Intercept the provider’s `oauthRefreshToken.create` with §4.9’s Prisma query extension. In one transaction on the unextended client run `tx.oauthRefreshToken.create(args)` and verify the returned `authorizationCodeId` still links to the stored live grant ID and tuple. Update that ID and tuple where `expiresAt > now` to `expiresAt=GREATEST(expiresAt,newRefresh.expiresAt)`. Require one match or roll back both. Return the newly created refresh row to the provider.
   3. The provider sets `refreshId` to step 2’s returned row ID or leaves it unset if no refresh was issued. On `oauthAccessToken.create` the extension passes the insert through unchanged and returns its result, mapping only the binding FK failure below.
 - **Output.** 200 no-store JSON `{access_token,token_type:"Bearer",expires_in,expires_at,scope,refresh_token?}`. The provider computes `expires_in=exp-iat` from §2.1, `expires_at` is Unix seconds, `scope` space-joins effective scopes. Include `refresh_token` only after step 2.
-- **Token endpoint errors.** Failed grant checks, lost rotation, zero matched grants or P2003 on either token’s `authorizationCodeId` → 400 `invalid_grant` after clean rollback of that step. All other storage failures follow §2.2 and take precedence over grant errors. Unexpected non-storage failures → 500 JSON `{"error":"server_error"}`. Withhold both tokens on failure. Earlier commits stand, including old-token revocation and any committed refresh extension. Losing the response undoes nothing. Restart authorization.
+- **Token endpoint errors.** Failed grant checks, lost rotation, zero matched grants or P2003 on either token’s `authorizationCodeId` → 400 `invalid_grant` after clean rollback of that step. §2.2 applies otherwise. Storage failures take precedence over grant errors. Withhold both tokens on failure. Earlier commits stand, including old-token revocation and any committed refresh extension. Losing the response undoes nothing. Restart authorization.
 
 ### 4.13 POST A/oauth2/revoke
 
 - **Input.** §4.10 form with `token` and optional `token_type_hint` ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html)).
-- **Checks.** Before dispatch look up refresh ownership by `H(stripAccessTokenAuthorizationScheme(token))` using `better-auth/oauth2`. Compare to the decoded Basic or form client ID. For a known foreign refresh replace only form field `token` with literal `!` before calling `auth.handler`. This cannot match any token (exactly 32 ASCII letters) and avoids the provider’s replay action before ownership verification. Always authenticate the client.
+- **Checks.** Use `decodeBasicCredentials` and `stripAccessTokenAuthorizationScheme` from `better-auth/oauth2`. If no client ID can be decoded, skip ownership lookup and leave `token` untouched for §4.10 authentication errors. Otherwise compare the Basic or form ID with the refresh owner at `H(stripAccessTokenAuthorizationScheme(token))` for any supplied token (form-decoded, regardless of hint).
+  - Trim the value, strip one case-insensitive Bearer or DPoP prefix matching `/^(?:Bearer|DPoP)\s+(.+)$/i` and trim capture 1. Without a match hash the trimmed whole string (original if entirely whitespace). Preserve case, never strip twice.
+  - For a known foreign refresh replace only `token` with `!` before dispatch. It cannot match a 32-letter token and prevents replay handling before ownership checks. Always let the provider authenticate.
 - **Writes.** The provider compares the access row’s `clientId` before deletion and leaves foreign access untouched. It deletes an owned access row, or marks an owned refresh revoked then separately deletes access rows linked by `refreshId`. A matching previously revoked refresh invokes §4.11 replay handling even after voluntary revocation. Once deleted it is unknown. Unknown and foreign tokens change nothing.
 - **Output.** 200 empty including unknown and foreign tokens.
 - **Errors.** Missing or empty token → 400 `invalid_request`.
@@ -398,24 +404,24 @@ Use `packages/db/prisma/schema.prisma` for model fields. Avoid `requireMembershi
 
 ## 6. Account revocation
 
-Add `oauthGrants` to `appContract` in `packages/contracts/src/rpc.ts` and `authed` in `apps/api/src/router.ts`. Require the existing RPC session actor, from the app cookie or an app session bearer via `sessionHeaders`. An OAuth access token alone cannot authenticate RPC (`UNAUTHORIZED`). These procedures never call `resolveMcpGrant`.
+Add `oauthGrants` to `appContract` in `packages/contracts/src/rpc.ts` and `authed` in `apps/api/src/router.ts`. Require the existing RPC session actor, from the app cookie or an app session bearer via `sessionHeaders` in `apps/api/src/app.ts`. An OAuth access token alone cannot authenticate RPC (`UNAUTHORIZED`). These procedures never call `resolveMcpGrant`.
 
 - `oauthGrants.list()` takes no input and returns `{id:string,clientName:string|null,spaceId:string,spaceName:string,lastUsedAt:string|null}[]` for the actor user’s unexpired grants on eligible spaces across the account. One row per grant ID. Re-registration creates an independent identity even with identical metadata. Sort in PostgreSQL by last use descending (null last), then raw client name (null as empty), space name and grant ID using §4.4’s ascending text order and collation. Serialize timestamps as ISO strings.
-- `oauthGrants.revoke({grantId:Id})` deletes by ID and actor user ID, cascading per §3. Return `{ok:true}` even for absent or foreign IDs. No owner override. Preserve sibling grants and their tokens.
+- `oauthGrants.revoke({grantId:Id})` uses `Id` (nonempty string schema in `packages/contracts/src/ids.ts`) and deletes by ID and actor user ID, cascading per §3. Return `{ok:true}` even for absent or foreign IDs. No owner override. Preserve sibling grants and their tokens.
 
 ## 7. Screens and copy
 
-- `apps/web/index.html`. Put `<meta name="referrer" content="no-referrer">` before assets to protect signed queries from the first request, including sign-in and Electron.
-- `apps/web/src/App.tsx`. Route the picker, consent and local error pages outside the signed-in shell. Keep sign-in in `apps/web/src/pages/Auth.tsx` (§4.2).
-- `apps/web/src/pages/onboarding-screen.tsx`. Reuse this layout with Quiet tokens from `docs/design-system.md` and existing Button, OptionTile, SettingRow, AlertDialog and Shimmer primitives.
+- `apps/web/index.html`. Put `<meta name="referrer" content="no-referrer">` before assets to protect signed queries from the first browser request.
+- `apps/web/src/App.tsx`. Route picker, consent and local error outside the signed-in shell. Login, picker and consent take Q from `location.search.slice(1)`. The error page ignores its query. Keep sign-in in `apps/web/src/pages/Auth.tsx` (§4.2).
+- `apps/web/src/pages/onboarding-screen.tsx`. Reuse this layout with Quiet tokens from `docs/design-system.md` and Button, OptionTile, SettingRow, AlertDialog and Shimmer from `packages/ui-web/src`.
 - `apps/web/src/pages/settings-sections.ts`. Add `connected-apps` after Providers in `ACCOUNT_SETTINGS_SECTIONS` and register its label and Lucide Plug icon in `SETTINGS_NAV`. The palette in `apps/web/src/pages/shell/command-palette.tsx` already reads this list via `accountSettingsSections()`.
 - `apps/web/src/pages/SettingsOverlay.tsx`. Render the Connected apps panel under Settings → Account.
 
-Format ISO last use via `Intl.DateTimeFormat(appLocale,{dateStyle:"medium",timeStyle:"short"})` in the device zone for recognizable local times. Escape client and space names as plain text. No remote logos. Extract English UI strings with `pnpm --filter @tangow/web intl:extract` and use the existing English fallback pending translations. Protocol text stays English.
+Format ISO last use via `Intl.DateTimeFormat(i18n.locale || "en",{dateStyle:"medium",timeStyle:"short"})` in the device zone using `i18n` from `@lingui/core`. Escape client and space names as plain text. No remote logos. Extract English UI strings with `pnpm --filter @tangow/web intl:extract` and use the existing English fallback pending translations. Protocol text stays English.
 
 Show a skeleton while loading, disable controls while submitting, focus the heading on entry and announce and focus inline errors. Return focus to the row or list after confirmation.
 
-Follow an absolute URL only from a successful provider redirect response. Require `new URL(url)` without a base, no credentials and either a configured W OAuth page (including sign-in) or the registered callback for Q, including a private scheme allowed by §2.3. Compare callback protocol, authority and path and retain original query parameters, allowing the provider’s response fields. Never take a destination from a free-standing query parameter.
+For successful JSON redirects require `new URL(url)` without base or credentials. Allow exact W origin with exact path `/sign-in`, `/oauth/space`, `/oauth/consent` or `/oauth/error`. Otherwise compare against `redirect_uri` in the submitted, server-verified Q (including actual port or §2.3 private scheme). Match protocol, authority and path and preserve original query parameters alongside provider response fields. Never navigate from Q alone.
 
 | Context | Exact text and interaction |
 | --- | --- |
@@ -423,7 +429,7 @@ Follow an absolute URL only from a successful provider redirect response. Requir
 | No choices | “You don’t have access to a space.” No action. |
 | Consent | “Allow {clientName} to configure {spaceName}?” · “Can read, create, and update bots, groups, routines, and skills.” · “Deny” · “Allow” |
 | Missing client name | Substitute “Unnamed app” for every null or blank `{clientName}`, including visible names, accessible labels and dialogs. Blank names are rejected at registration. |
-| OAuth terminal failure (takes precedence) | “Start again from your connected app.” Use this sentence alone as the local error page heading and document title. Hide actions on that page, a redirect response missing a usable absolute URL, picker or consent 400/401/403/409, or **any** failed Continue, Allow or Deny, including network errors, 429 and 5xx. Restart from the client with a new PKCE challenge to avoid repeating decisions. Any committed grant follows normal reuse. |
+| OAuth terminal failure (takes precedence) | “Start again from your connected app.” Use this sentence alone as the local error page heading and document title. Hide actions on that page, unusable redirect responses, OAuth sign-in returning `invalid_signature`, `invalid_request` or 409, picker or consent 400/401/403/409, or **any** failed Continue, Allow or Deny, including network errors, 429 and 5xx. Restart from the client with a new PKCE challenge to avoid repeating decisions. Any committed grant follows normal reuse. |
 | OAuth network error, 429 or 5xx on picker GET, consent GET or picker save only | “Couldn’t reach Tangow.” · “Retry” repeats the identical request. Disable Retry until the Retry-After delay in seconds or HTTP date passes. With no valid future delay allow immediate retry. |
 | Navigation and panel | “Connected apps” · client, space, last use or “Never used” · “Revoke” with accessible name “Revoke access for {clientName} in {spaceName}” |
 | Connected apps empty or load failure | “No connected apps.” or “Couldn’t load connected apps.” · “Retry” |
@@ -440,7 +446,7 @@ Automate offline with fake data. The following dependencies were verified in `@b
 | P `registerEndpoint, clientRegistrationRequestSchema, applyOAuthClientRegistrationDefaults, checkOAuthClient, persistOAuthClientRegistration, schemaToOAuth`, U `storeClientSecret` | Check default and explicit grants, method, ceiling, secret storage, 201 payload and no-store header. |
 | P `resolveDynamicRegistrationDefaultApplicationType, validateClientRedirectUri, findRegisteredRedirectUri`, `@better-auth/core/dist/utils/redirect-uri.mjs` `isNativePrivateUseRedirectUri` | Check both private forms, bare authority rejection, host and loopback port rules. |
 | P `schema, backchannelLogoutPlansByContext, prepareBackchannelLogoutPlan, applyBackchannelLogoutPlan` and `oauthProvider.init` session hooks | Check generated columns and FK actions on PostgreSQL, then logout with linked access, offline and narrowed refresh rows. |
-| P `authorizeEndpoint, authorizeRedirectOnError, resolveTrustedRedirectUri, handleRedirect, deriveResponseMode, formatErrorURL, getErrorURL, getIssuer`, U `isPKCERequired` | Check callback validation and navigation versus fetch behavior. Verify state, issuer, PKCE and all silent branches. |
+| P `authorizeEndpoint, authorizeRedirectOnError, resolveTrustedRedirectUri, handleRedirect, deriveResponseMode, formatErrorURL, getErrorURL, getIssuer`, U `isPKCERequired`, `@better-auth/core/dist/utils/fetch-metadata.mjs` `isBrowserFetchRequest` | Check callback validation and navigation versus fetch behavior. Verify state, issuer, PKCE and all silent branches. |
 | P `redirectWithPromptCode, signParams, oauthProvider.hooks, getOAuthProviderState`, QF `canonicalizeOAuthQueryParams, setSignedOAuthQueryParameterNames`, U `verifyOAuthQueryParams` | Assert signed fields, expiry, phase, restored query and sign-in cookie resumption. |
 | P `continueEndpoint, postLogin, consentEndpoint, authorizeEndpoint`, U `getConsentReferenceId, findConsent` | Trace calls and arguments on Continue, reuse, Allow and Deny. Assert the consent update field set and unchanged grant ID and timestamps specific to Tangow. |
 | P `redirectWithAuthorizationCode, verificationValueSchema, checkVerificationValue`, `better-auth/dist/db/with-hooks.mjs` `createWithHooks` | Capture tag, query, user, session, reference, resource array and digest before insertion. Assert throw prevents issuance and success inserts once. |
@@ -448,15 +454,15 @@ Automate offline with fake data. The following dependencies were verified in `@b
 | P `handleAuthorizationCodeGrant, revokeTokensIssuedForAuthorizationCode, handleRefreshTokenGrant, invalidateRefreshFamily` | Check when a code is consumed, missing user and expired session responses, replay deletion and its precise scope. |
 | P `resolveResourcePolicy, resolveResourceGrantIssuance, createUserTokens, createRefreshToken, createOpaqueAccessToken` | Trace customization before writes, effective scopes, lifetimes, token alphabet and length, insertion order, response and binding IDs through narrowing and rotation. |
 | P `createRefreshToken` and `@better-auth/prisma-adapter/dist/index.mjs` `incrementOne` | Race conditional updates. Distinguish no match from storage failure and check extension on initial refresh, rotation and no-refresh exchange. |
-| P `revokeEndpoint, revokeOpaqueAccessToken, revokeRefreshToken` | Assert access ownership check and refresh replay order, then exercise the Tangow guard with foreign active and revoked rows. |
+| P `revokeEndpoint, revokeOpaqueAccessToken, revokeRefreshToken`, `@better-auth/core/dist/oauth2/dpop.mjs` `stripAccessTokenAuthorizationScheme, parseAccessTokenAuthorization` | Assert ownership and replay order. Exercise foreign active and revoked rows with raw, prefixed, mixed-case and whitespace inputs. |
 
 **End-to-end criteria**
 
 1. Exercise aliases, methods including HEAD, CORS, credential isolation and different same-site origins O and W. Check both Caddy files and both Vite maps against local discovery routes. Leave other well-known routes intact.
 2. Register a native HTTP loopback client with explicit `none`. Assert no secret. Complete S256 with login and with an existing cookie, redeem and refresh with client ID alone, then revoke access and refresh. Repeat with confidential HTTPS clients using each secret method.
 3. Exercise zero, one and several spaces, explicit prompts, tampered Q, wrong phases, two tabs with different challenges, decided versus expired keys, concurrent Allow, account changes and re-registration. Assert no second picker or duplicate Verification after Allow.
-4. On PostgreSQL test migration, constraints, expiry without offline access, near-expiry reapproval, pin failure and rollback, omitted and narrowed scopes and surviving writes after each failure.
+4. Use isolated PostgreSQL with `VERIFY_DATABASE=1`, `DATABASE_URL` and `createDb` as in `packages/testkit/src/tangow-setup.postgres.test.ts`. Test migration, constraints, expiry without offline access, forced consent before and after expiry, changed eligibility or disabled client at claim and code insert, rollback, narrowed or omitted scopes and surviving writes.
 5. Exercise the grant contract directly. Cover cross-space replay and linked tokens, foreign clients and users, repeated and account revocation, stale credentials after reapproval, session expiry versus deletion, lost membership, rejoining, space/user deletion, unverified existing users after a policy change, non-null confirmation, last use and §6 ordering.
-6. In Playwright use a local client to approve, exchange, list and revoke. Check denial, automatic selection, duplicate space names and retry behavior. Capture picker, consent and settings at desktop and 390×844 via `captureScreenshot`.
+6. In Playwright register a public client with a temporary HTTP loopback listener. Use S256 to approve and exchange, then list and revoke. Check denial, automatic selection, duplicate space names and retry behavior. Capture picker, consent and settings at desktop and 390×844 via `captureScreenshot`.
 
 **CHANGELOG.** Defer the single product entry to slice 2 because this slice alone cannot configure a space.
