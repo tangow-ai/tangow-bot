@@ -15,8 +15,15 @@ describe.each(caddyfiles)("%s deployment retry", (filename) => {
   });
 
   it("applies the retry policy to every API and web upstream", () => {
-    expect(config.match(/reverse_proxy api:3100 \{\s*import deploy_retry\s*\}/g)).toHaveLength(4);
-    expect(config.match(/reverse_proxy web:5173 \{\s*import deploy_retry\s*\}/g)).toHaveLength(1);
+    for (const upstream of ["api:3100", "web:5173"]) {
+      const all = config.match(new RegExp(`reverse_proxy ${upstream}\\b`, "g")) ?? [];
+      const retried =
+        config.match(
+          new RegExp(`reverse_proxy ${upstream} \\{\\s*import deploy_retry\\s*\\}`, "g"),
+        ) ?? [];
+      expect(all.length).toBeGreaterThan(0);
+      expect(retried).toHaveLength(all.length);
+    }
   });
 
   it("sends OAuth discovery to the API before the web fallback", () => {
