@@ -82,6 +82,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["models/setDefault", { provider: "test", modelId: "test/model" }],
       ["spaces/list"],
       ["spaces/create", { name: "Nope" }],
+      ["spaces/harnessAuth", { action: "status" }],
       ["spaces/setHarness", { spaceId: "missing-space", harness: "claude-code" }],
       ["spaces/rename", { spaceId: "missing-space", name: "Nope" }],
       ["spaces/remove", { spaceId: "missing-space" }],
@@ -2387,6 +2388,38 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(updated.spaces.find((space) => space.id === shared.id)?.agentHarness).toBe(
       "claude-code",
     );
+
+    await expect(rpc(app, memberCookie, "me", {}, shared.id)).resolves.toMatchObject({
+      needsModel: false,
+      defaultProvider: "anthropic",
+      defaultModel: "sonnet",
+      fixedAgentModel: "Claude Sonnet",
+    });
+    const memberBot = await rpc<{ id: string }>(
+      app,
+      memberCookie,
+      "bots/create",
+      botInput("Writer"),
+      shared.id,
+    );
+    const override = await raw(
+      app,
+      memberCookie,
+      "bots/update",
+      { botId: memberBot.id, modelProvider: "scripted", modelId: "scripted" },
+      shared.id,
+    );
+    expect(override.status).toBe(400);
+    expect(await override.text()).toContain("Claude Code controls the model");
+    const blocked = await raw(
+      app,
+      memberCookie,
+      "threads/send",
+      { botId: memberBot.id, text: "Hello" },
+      shared.id,
+    );
+    expect(blocked.status).toBe(400);
+    expect(await blocked.text()).toContain("Sign in to Claude Code");
 
     const intruder = await signup(app, `space-rename-intruder-${stamp}@tangow.test`, "Intruder");
     await expect(

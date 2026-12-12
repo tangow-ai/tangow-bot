@@ -57,9 +57,6 @@ importers:
         specifier: 4.6.2
         version: 4.6.2
     devDependencies:
-      '@anthropic-ai/claude-code':
-        specifier: 2.1.346
-        version: 2.1.346
       '@modelcontextprotocol/sdk':
         specifier: 1.30.0
         version: 1.30.0(@cfworker/json-schema@4.1.1)(zod@4.6.2)
@@ -561,6 +558,9 @@ importers:
 
   packages/adapters:
     dependencies:
+      '@anthropic-ai/claude-code':
+        specifier: 2.1.346
+        version: 2.1.346
       '@chat-adapter/slack':
         specifier: 4.40.0
         version: 4.40.0(zod@4.6.2)
@@ -721,6 +721,9 @@ importers:
       '@ronradtke/react-native-markdown-display':
         specifier: 9.0.3
         version: 9.0.3(@expo/config-plugins@57.0.13(typescript@7.0.2))(@react-native/assets-registry@0.86.3)(expo-font@57.0.4)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
+      '@tangow/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@tangow/core':
         specifier: workspace:*
         version: link:../core
@@ -11762,7 +11765,9 @@ snapshots:
       metro-runtime: 0.84.5
     transitivePeerDependencies:
       - '@babel/core'
+      - bufferutil
       - supports-color
+      - utf-8-validate
 
   '@react-native/normalize-colors@0.74.89': {}
 

@@ -132,7 +132,6 @@ import {
   LIVE_WORKER_STATES,
   MAIN_BOT_BLOCKED_TOOLS,
   MISSING_MODEL_MESSAGE,
-  MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   messagingChannelId,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
@@ -320,6 +319,8 @@ import {
   helperCallOf,
 } from "./builtin-tools.js";
 import { archiveSpawnedBot, spawnBot } from "./child-bots.js";
+import { CLAUDE_CODE_MODEL, claudeProfile } from "./claude-code-auth.js";
+import { createClaudeCodeRuntime } from "./claude-code-runtime.js";
 import type { ConnectionScope, PluginConnectionRow } from "./composio-connector.js";
 import {
   collectLogIds,
@@ -755,13 +756,14 @@ async function routeRun(
   deps: Pick<ExecutorDeps, "runtime" | "workers" | "jobs">,
   run: {
     attemptId: string;
-    harness: AgentHarness;
+    cli?: AgentRuntime;
     tools: ConnectorTool[];
     computerId: string | null;
     computerScope: ComputerMode | null;
   },
   context: AdapterContext,
 ): Promise<RunRoute> {
+  if (run.cli) return { runtime: run.cli, tools: run.tools };
   const inProcess = {
     runtime: deps.runtime,
     tools: withLocalTools(
@@ -797,7 +799,7 @@ async function routeRun(
           : `This bot has no ${plan.refusal.slot} volume on its computer yet, so the run cannot start`,
     };
   }
-  const runtime = deps.workers.runtime(plan, run.harness);
+  const runtime = deps.workers.runtime(plan);
   return {
     runtime,
     tools: withLocalTools(
@@ -1289,9 +1291,8 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
 }
 
 /**
- * What Tangow appends to the system prompt of a harness that keeps its own. The bot's identity
- * takes over from the harness's generic one. It leaves out what the VM cannot honour: managed
- * credentials never reach it, and the harness brings no helpers.
+ * Bot identity and Tangow tool names for native agent loops. Managed credentials
+ * stay with the controller and never appear in the CLI prompt.
  */
 export function buildHarnessAddendum(
   parts: SystemInstructionParts,
@@ -1306,12 +1307,12 @@ export function buildHarnessAddendum(
   return [
     `You are not a general coding assistant here: you are the bot described below, working for its user.${voice} Your own tools do the work in your workspace. When anything below differs from the guidance above, follow what is below.`,
     harness === "claude-code"
-      ? `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. Use the available native tools for workspace files and commands.`
+      ? `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. Run commands and access files only through the Tangow computer tools.`
       : `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. ${EXACT_TOOL_SEARCH_TEXT} Use native read, write, edit and bash for workspace files and commands.`,
     buildSystemInstructions({
       ...parts,
       agentEnvironmentInstruction: undefined,
-      subagentsExposed: false,
+      subagentsExposed: harness === "claude-code",
       toolPrefix: TANGOW_TOOL_PREFIX,
       messageUserName,
     }),
@@ -1319,6 +1320,7 @@ export function buildHarnessAddendum(
 }
 
 export function createRunExecutor(deps: ExecutorDeps) {
+  const claudeRuntime = createClaudeCodeRuntime(deps.dataDir ?? "./data");
   const web = deps.web ?? createWebProvider();
   // Skills live under DATA_DIR/skills; same default as apps/api env + apps/worker.
   const learning = deps.skillLearning ?? DEFAULT_SKILL_LEARNING;
@@ -1426,7 +1428,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
       if (await deferFutureRoutine(deps.jobs, routineId, scheduledAt)) return;
       const bot = await deps.prisma.bot.findUnique({
         where: { id: routine.botId },
-        include: { thread: true },
+        include: { thread: true, space: { select: { agentHarness: true } } },
       });
       if (!bot?.thread) return;
       // A member's routine on a shared bot runs in their own thread, or a group they are in, while
@@ -1488,7 +1490,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
       // person is told once in the primary bot's thread.
       if (
         wake &&
-        !(await selectModel({ userId: routine.userId, spaceId: routine.spaceId, botId: bot.id }))
+        !(bot.space.agentHarness === "claude-code"
+          ? await claudeProfile(deps.dataDir ?? "./data", routine.userId)
+          : await selectModel({ userId: routine.userId, spaceId: routine.spaceId, botId: bot.id }))
       ) {
         const noted = await deps.prisma.$transaction(async (tx) => {
           const skipped = await tx.routine.updateMany({
@@ -1746,6 +1750,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         current.agentHarness ??
           (current.startedAt ? "pi-native" : (current.space?.agentHarness ?? "pi-native")),
       );
+      const usesClaude = harness === "claude-code";
       if (
         current.status === "queued" ||
         current.status === "leased" ||
@@ -1904,6 +1909,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const historySessionOf = (loaded: { sessionId: string | null }) =>
           backgroundHelper ? run.sessionId : (loaded.sessionId ?? run.sessionId);
         const compacts = (owner: { botId: string | null; memberBotId: string | null }) =>
+          !usesClaude &&
           Boolean(owner.botId ?? owner.memberBotId) &&
           deps.runtime.describe().capabilities.compaction;
         const [
@@ -1967,8 +1973,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : Promise.resolve(undefined),
           deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } }),
           allSpacesLoad.then((allSpaces) => loadRunConnections(deps.prisma, run, allSpaces)),
-          findDefaultModelCredential(deps.prisma, run),
-          deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
+          usesClaude ? null : findDefaultModelCredential(deps.prisma, run),
+          usesClaude
+            ? null
+            : deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
           botLoad.then((loaded) =>
             onOwnBot({ userId: run.userId, botUserId: loaded.userId }, () =>
               deps.memoryProviders.resolve(run.spaceId, run.userId),
@@ -1993,34 +2001,37 @@ export function createRunExecutor(deps: ExecutorDeps) {
             },
           }),
           // Optional: a broken decision connection must never fail the run.
-          botLoad.then((loaded) =>
-            onOwnBot(
-              { userId: run.userId, botUserId: loaded.userId },
-              async () =>
-                (await deps.decisionProviders
-                  ?.resolve(run.spaceId, run.userId)
-                  .catch(() => null)) ?? null,
-            ),
-          ),
+          usesClaude
+            ? null
+            : botLoad.then((loaded) =>
+                onOwnBot(
+                  { userId: run.userId, botUserId: loaded.userId },
+                  async () =>
+                    (await deps.decisionProviders
+                      ?.resolve(run.spaceId, run.userId)
+                      .catch(() => null)) ?? null,
+                ),
+              ),
           deps.prisma.spaceMember.findUnique({
             where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
             select: { modelAuto: true },
           }),
-          findModelCategories(deps.prisma, run),
+          usesClaude ? [] : findModelCategories(deps.prisma, run),
           readUserTimeContext(deps.prisma, run.userId),
         ]);
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
         const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
-        const storedModel =
-          run.modelProvider && run.modelId
+        const storedModel = usesClaude
+          ? CLAUDE_CODE_MODEL
+          : run.modelProvider && run.modelId
             ? { provider: run.modelProvider, id: run.modelId }
             : null;
         const modelOwner = storedModel
           ? { modelProvider: storedModel.provider, modelId: storedModel.id }
           : bot;
         const overrideCredential =
-          modelOwner.modelProvider && modelOwner.modelId
+          !usesClaude && modelOwner.modelProvider && modelOwner.modelId
             ? await findModelCredential(
                 deps.prisma,
                 run,
@@ -2352,12 +2363,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
             });
         const routing = routed?.decision;
         const credential = storedModel ? overrideCredential : (routed?.credential ?? null);
-        const thinkingLevel = storedModel
-          ? ThinkingLevelSchema.nullable().parse(run.thinkingLevel ?? null)
-          : routing?.thinkingLevel;
+        const thinkingLevel = usesClaude
+          ? null
+          : storedModel
+            ? ThinkingLevelSchema.nullable().parse(run.thinkingLevel ?? null)
+            : routing?.thinkingLevel;
         const runModelProvider = storedModel?.provider ?? routing?.provider;
         const runModelId = storedModel?.id ?? routing?.modelId;
         const missingStoredConnection =
+          !usesClaude &&
           storedModel &&
           (overrideCredential
             ? !(await deps.prisma.secret.findFirst({
@@ -2426,15 +2440,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           return;
         }
-        const resolved = await resolveModelKey(
-          deps,
-          run.userId,
-          run.spaceId,
-          credential,
-          runModelProvider,
-          runModelId,
-          (values) => runSecrets.push(...values),
-        );
+        const resolved: Awaited<ReturnType<typeof resolveModelKey>> = usesClaude
+          ? { redact: [], acceptsImages: true }
+          : await resolveModelKey(
+              deps,
+              run.userId,
+              run.spaceId,
+              credential,
+              runModelProvider,
+              runModelId,
+              (values) => runSecrets.push(...values),
+            );
         runSecrets.push(...resolved.redact);
         const runtimeModel: AgentRunRequest["model"] = {
           provider: runModelProvider,
@@ -2459,9 +2475,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             status: "running",
             leaseOwner: workerId,
             leaseFence: fence,
-            modelProvider: null,
-            modelId: null,
-            thinkingLevel: null,
+            ...(!usesClaude ? { modelProvider: null, modelId: null, thinkingLevel: null } : {}),
           },
           data: {
             modelProvider: runModelProvider,
@@ -2636,7 +2650,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           deps,
           {
             attemptId: attempt.id,
-            harness,
+            cli: usesClaude ? claudeRuntime : undefined,
             tools: [
               ...builtins,
               ...exposedConnectorTools.toSorted((left, right) =>
@@ -2658,7 +2672,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )
           : routedTools;
         // A worker does file work and commands itself, so its computer starts on first use.
-        if (!refusal && runtime === deps.runtime && storedComputer) {
+        if (!refusal && (runtime === deps.runtime || usesClaude) && storedComputer) {
           await runComputer?.start(context);
         }
         let currentTurnFiles: Awaited<ReturnType<typeof materializeCurrentTurnFiles>>;
@@ -2688,7 +2702,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // runs what was approved, or logs the refusal, before the harness starts. The in-process
         // runtime, and a tool the guest runs itself, still replay an approval through the model.
         const persistence =
-          runtime !== deps.runtime
+          runtime.describe().id === "worker"
             ? await runPersistence(deps.prisma, runId, fence, runSecrets, fence > 1)
             : undefined;
         const settlesApprovals = runtime !== deps.runtime;
@@ -2749,24 +2763,27 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ),
         );
         const computerToolName = (name: string) =>
-          `${runtime.describe().id === "worker" ? TANGOW_TOOL_PREFIX : ""}${name}`;
+          `${runtime.describe().id === "worker" || usesClaude ? TANGOW_TOOL_PREFIX : ""}${name}`;
         // Both worker harnesses delegate these tools to a helper.
         const delegated = new Set(
           delegatedTools(
             tools,
             MAIN_BOT_BLOCKED_TOOLS,
-            runtime.describe().id === "worker" && tools.some((tool) => tool.name === "run_subagent")
+            (runtime.describe().id === "worker" || usesClaude) &&
+              tools.some((tool) => tool.name === "run_subagent")
               ? HELPER_PROFILES
               : [],
           ),
         );
         const offered = (name: string) =>
           tools.some((tool) => tool.name === name) && !delegated.has(name);
-        const terminalInstruction = offered(computerExecTool.name)
-          ? `Your file tools and bash run on a separate machine with its own localhost. Use ${computerToolName("computer_exec")} for commands that need the computer's apps, browser or services.`
-          : delegated.has(computerExecTool.name)
-            ? "Your file tools and bash run in your worker, a separate machine from the computer. Anything on the computer goes through the computer-use helper."
-            : undefined;
+        const terminalInstruction = usesClaude
+          ? undefined
+          : offered(computerExecTool.name)
+            ? `Your file tools and bash run on a separate machine with its own localhost. Use ${computerToolName("computer_exec")} for commands that need the computer's apps, browser or services.`
+            : delegated.has(computerExecTool.name)
+              ? "Your file tools and bash run in your worker, a separate machine from the computer. Anything on the computer goes through the computer-use helper."
+              : undefined;
         const computerInstruction = !storedComputer
           ? ""
           : heldForTakeover
@@ -2883,6 +2900,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (!announcesTools) return;
           await withAbort(toolAnnounced(executionId).promise, context.signal);
           toolAnnouncements.delete(executionId);
+          if (usesClaude && !(await renewRunLease(deps, runId, workerId, fence))) {
+            runAbortController?.abort();
+            throw new Error("Run lease expired");
+          }
         };
         const toolCall = (callId: string, name: string, args: Record<string, unknown>) =>
           ({
@@ -2991,6 +3012,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               trigger: background ? "helper" : "subagent",
               sessionId,
               parentRunId: runId,
+              agentHarness: harness,
               modelProvider: call.model.provider,
               modelId: call.model.id,
               thinkingLevel: call.model.thinkingLevel ?? null,
@@ -3842,9 +3864,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const approvalRules = requiresMandatoryApproval
             ? []
             : await loadApprovalRules(approvalScope?.spaceId);
-          const autoReviewPref = requiresMandatoryApproval
-            ? false
-            : await loadAutoReviewPreference();
+          const autoReviewPref =
+            usesClaude || requiresMandatoryApproval ? false : await loadAutoReviewPreference();
           const checker = requiresMandatoryApproval ? undefined : resolveAutoReviewChecker();
           const checkerConfigured =
             autoReviewPref && checker
@@ -4146,6 +4167,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
 
           let drafted: DraftBinding | undefined;
           if (
+            !usesClaude &&
             viaConnector &&
             gateDecision === "ask" &&
             applied &&
@@ -6244,7 +6266,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const recapInstruction = recapRequested ? RUN_RECAP_INSTRUCTION : "";
           const instructions = buildSystemInstructions(instructionParts) + recapInstruction;
           const harnessAddendum =
-            runtime.describe().id === "worker"
+            runtime.describe().id === "worker" || usesClaude
               ? buildHarnessAddendum(instructionParts, harness) +
                 recapInstruction.replaceAll("message_user", `${TANGOW_TOOL_PREFIX}message_user`)
               : undefined;
@@ -6368,7 +6390,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 profile: run.helper,
               }
             : undefined;
-          if (runtime === deps.runtime) {
+          if (runtime === deps.runtime || usesClaude) {
+            if (usesClaude) guestBegun = true;
             await deps.prisma.attempt.updateMany({
               where: { id: attempt.id, status: "setting_up" },
               data: { status: "running" },
@@ -6622,6 +6645,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
               startSubagent,
               startHelper,
               resolveCategory: async (category) => {
+                if (usesClaude)
+                  return {
+                    model: runtimeModel,
+                    modelDecision: {
+                      mode: "fixed" as const,
+                      provider: CLAUDE_CODE_MODEL.provider,
+                      modelId: CLAUDE_CODE_MODEL.id,
+                    },
+                  };
                 const [rows, defaultCredential, settings] = await Promise.all([
                   findModelCategories(deps.prisma, run),
                   findDefaultModelCredential(deps.prisma, run),

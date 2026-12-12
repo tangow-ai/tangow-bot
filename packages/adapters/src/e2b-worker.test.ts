@@ -290,11 +290,10 @@ describe("E2BWorkerProvider", () => {
   it("carries frames both ways over the guest's stdio and ends when the command does", async () => {
     const e2b = fakeE2B();
     const worker = new E2BWorkerProvider(config, e2b.sdk);
-    const { connections, exited, expectedHarness } = worker.connect(
-      { attemptId: "attempt_1", providerRef: "sbx_1", harness: "claude-code" },
+    const { connections, exited } = worker.connect(
+      { attemptId: "attempt_1", providerRef: "sbx_1" },
       "rkw1.claims.mac",
     );
-    expect(expectedHarness.name).toBe("claude-code");
     const channels = connections[Symbol.asyncIterator]();
     const channel = (await channels.next()).value!;
     const [guest] = e2b.guests;
@@ -313,7 +312,6 @@ describe("E2BWorkerProvider", () => {
       command: "node /opt/tangow/agent-run-worker.mjs",
       envs: {
         TANGOW_WORKER_CAPABILITY: "rkw1.claims.mac",
-        TANGOW_WORKER_HARNESS: "claude-code",
         NODE_COMPILE_CACHE: "/opt/tangow/compile-cache",
       },
     });

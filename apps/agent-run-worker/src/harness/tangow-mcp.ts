@@ -1,7 +1,7 @@
 import type { McpTransportFactory } from "@earendil-works/pi-coding-agent";
 import type { GuestTool } from "@tangow/adapter-kit";
+import { tangowMcpServer } from "@tangow/adapters/tangow-mcp";
 import type { HarnessHost } from "../harness.js";
-import { tangowMcpServer } from "../tangow-mcp.js";
 
 type Transport = ReturnType<McpTransportFactory>;
 

@@ -15,7 +15,7 @@ export type ModelCatalog = {
   routing?: { auto: boolean; categories: ModelCategoryAssignment[] };
   credentials: ModelCredential[];
   catalog: ModelCatalogEntry[];
-  me: Pick<Me, "defaultProvider" | "defaultModel"> | null;
+  me: Pick<Me, "defaultProvider" | "defaultModel" | "fixedAgentModel"> | null;
 };
 
 function modelOptionKey(provider: string, modelId: string): string {

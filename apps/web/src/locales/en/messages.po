@@ -749,6 +749,10 @@ msgstr "Attach file"
 msgid "Attachment"
 msgstr "Attachment"
 
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "Authorization code"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
 msgstr "Authorization code or callback URL"

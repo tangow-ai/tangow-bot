@@ -5,7 +5,6 @@ import type {
   WorkerStartV1,
 } from "@tangow/adapter-kit";
 import { AgentRuntimeBusyError, AgentRuntimeUnavailableError } from "@tangow/adapter-kit";
-import type { AgentHarness } from "@tangow/contracts";
 import type { WorkerLaunch } from "@tangow/core";
 import { LIVE_WORKER_STATES, workerEnsureDeadline } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
@@ -39,7 +38,7 @@ export interface WorkerLauncher {
 /** How the controller reaches a guest in a VM the provider created: P2's local runner, P3's E2B. */
 export interface GuestConnector {
   connect(
-    target: { attemptId: string; providerRef: string; harness?: AgentHarness },
+    target: { attemptId: string; providerRef: string },
     capability: string,
   ): {
     expectedHarness: HarnessDeclaration;
@@ -57,7 +56,6 @@ export function createLifecycleLauncher(deps: {
   lifecycle: WorkerLifecycle;
   connector: GuestConnector;
   launch: WorkerLaunch;
-  harness?: AgentHarness;
 }): WorkerLauncher {
   return {
     async launch(worker, capability) {
@@ -99,7 +97,7 @@ export function createLifecycleLauncher(deps: {
         data: { status: "running" },
       });
       const guest = deps.connector.connect(
-        { attemptId: worker.attemptId, providerRef: started.providerRef, harness: deps.harness },
+        { attemptId: worker.attemptId, providerRef: started.providerRef },
         capability,
       );
       return {

@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { GuestTool } from "@tangow/adapter-kit";
+import type { AgentRuntimeEvent, GuestTool } from "@tangow/adapter-kit";
 import {
   assertConnectorToolArgs,
   clipToolResultContent,
   TOOL_RESULT_TEXT_LIMIT,
-} from "@tangow/adapters/runtime-worker/wire";
-import type { HarnessHost } from "./harness.js";
+} from "./runtime-worker/wire.js";
+
+type McpHost = {
+  emit(event: Extract<AgentRuntimeEvent, { type: "tool" }>): Promise<void>;
+  callTool(
+    agent: string,
+    name: string,
+    args: Record<string, unknown>,
+    id: string,
+  ): Promise<unknown>;
+};
 
 type JsonRpcId = string | number;
 type JsonRpcMessage =
@@ -117,16 +126,16 @@ function screenHints(files: string[], screensDir: string): McpBlock[] {
   return lines.map((text) => ({ type: "text", text }));
 }
 
-export async function mcpResult(output: unknown, screensDir: string) {
+export async function mcpResult(output: unknown, screensDir: string | undefined) {
   const { blocks, isError } = resultBlocks(output);
   const files: string[] = [];
   for (const block of blocks) {
-    if (block.type !== "image") continue;
+    if (!screensDir || block.type !== "image") continue;
     const file = path.join(screensDir, `.tangow-screen-${randomUUID()}.png`);
     await writeFile(file, Buffer.from(String(block.data), "base64"), { flag: "wx" });
     files.push(file);
   }
-  const hints = screenHints(files, screensDir);
+  const hints = screensDir ? screenHints(files, screensDir) : [];
   const hintChars = hints.reduce((sum, hint) => sum + String(hint.text).length, 0);
   return {
     content: [
@@ -155,8 +164,8 @@ const PROTOCOL_VERSION = "2025-06-18";
  */
 export function tangowMcpHandler(
   tools: readonly GuestTool[],
-  host: HarnessHost,
-  screensDir: string,
+  host: McpHost,
+  screensDir: string | undefined,
   options: { nativeToolSearch: boolean; nativeCallId?: () => string | undefined },
 ) {
   const listed = tangowMcpTools(tools, options.nativeToolSearch);

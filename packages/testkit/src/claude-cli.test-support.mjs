@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { text } from "node:stream/consumers";
+
+const args = process.argv.slice(2);
+const home = process.env.CLAUDE_CONFIG_DIR;
+const marker = path.join(home, "signed-in");
+assert.equal(home, process.env.HOME);
+assert(
+  !Object.keys(process.env).some(
+    (k) => k.startsWith("ANTHROPIC_") || k === "CLAUDE_CODE_OAUTH_TOKEN",
+  ),
+);
+if (args[0] === "auth") {
+  switch (args[1]) {
+    case "login":
+      assert(args.includes("--claudeai"));
+      console.log("https://claude.ai/oauth/authorize?fixture");
+      assert.equal((await text(process.stdin)).trim(), "example#state");
+      writeFileSync(marker, "fixture");
+      break;
+    case "status":
+      console.log(JSON.stringify({ loggedIn: existsSync(marker), authMethod: "claude.ai" }));
+      break;
+    case "logout":
+      unlinkSync(marker);
+      break;
+    default:
+      assert.fail();
+  }
+} else {
+  const option = (key) => args[args.indexOf(key) + 1];
+  assert(existsSync(marker));
+  assert(args.includes("--restricted") && !args.includes("--bare"));
+  assert.equal(option("--model"), "sonnet");
+  assert.equal(option("--tools"), "");
+  const url = JSON.parse(option("--mcp-config")).mcpServers.tangow.url;
+  async function rpc(method, params) {
+    const res = await fetch(url, {
+      method: "POST",
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    const { result, error } = await res.json();
+    assert(!error && !result.isError, JSON.stringify(error ?? result));
+    return result;
+  }
+  async function call(name, args) {
+    return rpc("tools/call", { name, arguments: args });
+  }
+  const input = JSON.parse(await text(process.stdin)).message.content[0].text;
+  let result = "Done.";
+  if (input.includes("Check earlier work.")) {
+    await call("search_runs", { query: "earlier" });
+    result = "Checked.";
+  } else if (input.includes("Check with a helper.")) {
+    const answer = await call("run_subagent", {
+      category: "everyday",
+      name: "Checker",
+      task: "Check earlier work.",
+    });
+    assert.equal(answer.content[0].text, "Checked.");
+    await call("message_user", { message: "Finished." });
+  } else if (input.includes("Paris")) {
+    await call("message_user", { message: "Selected." });
+  } else {
+    await call("ask_user", { message: "Which city?", options: ["Paris", "Lyon"] });
+  }
+  console.log(
+    JSON.stringify({
+      type: "result",
+      is_error: false,
+      result,
+      usage: { input_tokens: 10, output_tokens: 1 },
+    }),
+  );
+}

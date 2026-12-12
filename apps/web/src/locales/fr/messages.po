@@ -749,6 +749,10 @@ msgstr "Joindre un fichier"
 msgid "Attachment"
 msgstr "Pièce jointe"
 
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "Code d’autorisation"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
 msgstr "Code d'autorisation ou URL de rappel"

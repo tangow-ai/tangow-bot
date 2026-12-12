@@ -6,7 +6,6 @@ import type {
   WorkerSpec,
 } from "@tangow/adapter-kit";
 import { workerHarness } from "@tangow/adapter-kit";
-import type { AgentHarness } from "@tangow/contracts";
 import { getLogger } from "@tangow/logging";
 import type { ConnectionOpts, SandboxOpts } from "e2b";
 import { CommandExitError, Sandbox, Volume } from "e2b";
@@ -315,7 +314,7 @@ export class E2BWorkerProvider implements WorkerProvider, GuestConnector {
    * the sandbox gone, since the guest may outlive a broken stream.
    */
   connect(
-    target: { attemptId: string; providerRef: string; harness?: AgentHarness },
+    target: { attemptId: string; providerRef: string },
     capability: string,
   ): ReturnType<GuestConnector["connect"]> {
     const stdout = handoff();
@@ -347,14 +346,12 @@ export class E2BWorkerProvider implements WorkerProvider, GuestConnector {
       });
     };
 
-    const expectedHarness = target.harness ? workerHarness(target.harness) : this.expectedHarness;
     const command = this.sdk.startGuest(
       target.providerRef,
       `node ${this.config.guestEntry ?? E2B_WORKER_GUEST_ENTRY}`,
       {
         envs: {
           TANGOW_WORKER_CAPABILITY: capability,
-          TANGOW_WORKER_HARNESS: expectedHarness.name,
           NODE_COMPILE_CACHE: E2B_WORKER_COMPILE_CACHE,
         },
         onStdout: (data) => stdout.push(data),
@@ -405,6 +402,6 @@ export class E2BWorkerProvider implements WorkerProvider, GuestConnector {
         close,
       };
     }
-    return { expectedHarness, connections: connections(), exited };
+    return { expectedHarness: this.expectedHarness, connections: connections(), exited };
   }
 }

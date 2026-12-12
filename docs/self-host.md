@@ -244,21 +244,26 @@ name. The choice applies to new bot runs in that space. A run waiting for input 
 original harness. Claude Code reconstructs the conversation from Tangow history after a pause.
 It does not retain a local CLI session.
 
-The harness controls the agent loop. **Settings → Models** still selects the model and
-connection. Changing the harness does not switch the model or share the owner's credentials.
-The controller handles model requests and tool approvals. The worker runs the CLI with
-an isolated home and receives no provider credentials.
+With Claude Code selected, each member chooses **Sign in** under the selector. Open
+the link to Claude, authorize the official CLI and paste the authorization code if the
+browser cannot return directly to the server. **Disconnect** signs that member out of
+Claude Code across their spaces. Switching the space back to Pi keeps both sign-ins.
 
-Apply the database migration and rebuild the worker image or E2B template before enabling
-Claude Code. Update the Docker supervisor along with the API and worker. The existing E2B
-template name still works. Both images include the CLI.
+Claude Code runs Claude Sonnet through the CLI, including for helpers. Pi model choices,
+automatic routing, deployment keys and Tangow's existing model connections do not apply.
+A missing login stops the run. Tangow still handles tool approvals, with manual review
+for actions that would need a separate model. The CLI has no native shell or file tools.
+Commands and file operations use the bot's computer through Tangow.
+
+Apply the database migration and update the API and worker together. The API starts the
+official sign-in process. The worker runs the pinned CLI with the member's private profile
+under `DATA_DIR/claude-code`. Both processes need the same protected, persistent data
+directory and access to the profile. Keep sign-in requests on one API instance until
+authorization completes. Protect the directory and its backups as credentials.
 
 Review [Anthropic's hosting and authentication requirements](https://code.claude.com/docs/en/legal-and-compliance)
-before distributing the worker image or running it for others. A Claude model selected with
-an existing Pro/Max connection uses Tangow's model relay. Anthropic prohibits third parties
-from routing requests through users' subscriptions. Its exception for signing in directly
-to the official CLI does not cover that relay. For third-party integrations, Anthropic
-recommends API keys or a supported cloud provider.
+before deploying. Claude handles usage under the signed-in member's account. Check the
+account's limits and extra usage settings before starting a run.
 
 ### Learned skills
 

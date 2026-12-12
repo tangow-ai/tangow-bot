@@ -20,6 +20,7 @@ import type {
 import {
   applyMessagingOutboundStatus,
   ChatSdkMessagingSurface,
+  ClaudeCodeLogins,
   ComposioConnector,
   composeInProcessRuntime,
   composeWorkers,
@@ -233,6 +234,7 @@ export async function createApp(
   const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
   const decisionProviders = new SpaceDecisionProviderResolver(prisma, secrets);
   const oauthLogins = new PiOAuthLogins();
+  const harnessLogins = new ClaudeCodeLogins(env.dataDir);
   const home = new LocalAgentHomeStore(env.dataDir);
   const artifacts = new LocalArtifactStore(env.dataDir);
   // Optional trace export of worker runs and the controller's model calls. Without configuration
@@ -369,6 +371,7 @@ export async function createApp(
           .catch((error) => getLogger().error("volume sweep after account deletion", error));
       }
       await rm(pushTokenPath(env.dataDir, userId), { force: true }).catch(() => undefined);
+      await harnessLogins.remove(userId);
       await removeUserSkillDirs(env.dataDir, userId);
     },
   });
@@ -481,6 +484,7 @@ export async function createApp(
     home,
     secrets,
     oauthLogins,
+    harnessLogins,
     integrationSettings,
     mcpOAuth,
     composio: stack.composio,
@@ -870,6 +874,7 @@ export async function createApp(
       // on waitForComputerReady for the full boot-wait window during shared Postgres journeys.
       shutdown.abort();
       oauthLogins.abortAll();
+      harnessLogins.abortAll();
       messagingStopped = true;
       clearMessagingRetryDelay?.();
       clearTeamChatRetryDelay?.();

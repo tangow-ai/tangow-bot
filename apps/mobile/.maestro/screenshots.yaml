@@ -109,6 +109,18 @@ tags:
     visible: "Integrations(, .*)?"
     timeout: 10000
 - takeScreenshot: "10-settings"
+- tapOn: "Agent harness.*"
+- tapOn: "Claude Code"
+- extendedWaitUntil:
+    visible: ".*Sign in.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "10-claude"
+- tapOn: "Agent harness.*"
+- tapOn: "Pi"
+- extendedWaitUntil:
+    notVisible: ".*Sign in.*"
+    timeout: 10000
 - tapOn: "Usage(, .*)?"
 - extendedWaitUntil:
     visible: "Model spend uses your provider keys."

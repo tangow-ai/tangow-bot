@@ -44,7 +44,6 @@ import { startModelEmulator } from "./model-emulator.js";
 import { VolumeComputer } from "./volume-computer.js";
 import { openBenchPostgres } from "./worker-live/database.js";
 
-const SUBSCRIPTION_TOKEN = "sk-ant-oat-offline-fixture";
 const MODEL_KEY = "worker-fixture-model-key";
 
 /** Lets a step call a controller tool by its Tangow name, which Pi native offers over MCP. */
@@ -118,10 +117,10 @@ export async function startWorkerRun<
   /** Values the controller masks wherever the model would see them. */
   secrets?: string[];
   /**
-   * The Anthropic variants route a catalog model to the emulator with a fixture key or
-   * an encrypted offline subscription connection.
+   * Bills a catalog Anthropic model with a plain API key instead of a custom OpenAI-compatible
+   * connection; the catalog entry points at the emulator for the fixture's lifetime.
    */
-  protocol?: "openai" | "anthropic" | "anthropic-oauth";
+  protocol?: "openai" | "anthropic";
   /**
    * Bills this catalog model with a plain API key. Without `apiKey` its catalog entry points at
    * the emulator for the fixture's lifetime; with one, the provider itself answers.
@@ -169,17 +168,15 @@ export async function startWorkerRun<
   const dir = await mkdtemp(path.join(tmpdir(), "tangow-worker-run-"));
   const dataDir = options.dataDir ?? path.join(dir, "data");
   const homesRoot = options.dataDir ?? path.join(dir, "homes");
-  const subscription = options.protocol === "anthropic-oauth";
   const catalog =
     options.catalogModel ??
-    (subscription || options.protocol === "anthropic"
+    (options.protocol === "anthropic"
       ? { provider: "anthropic", id: "claude-haiku-4-5", apiKey: undefined }
       : undefined);
   const entry = catalog && builtinModels().getModel(catalog.provider, catalog.id);
   if (catalog && !entry) throw new Error(`No catalog model ${catalog.provider}/${catalog.id}`);
   const model = await startModelEmulator({
-    apiKey: subscription ? undefined : MODEL_KEY,
-    bearerToken: subscription ? SUBSCRIPTION_TOKEN : undefined,
+    apiKey: MODEL_KEY,
     steps: options.steps.map(offeredToolNames),
     ...(entry
       ? { protocol: entry.api === "anthropic-messages" ? "anthropic" : "openai", modelId: entry.id }
@@ -249,24 +246,17 @@ export async function startWorkerRun<
     },
   });
   const sealed = await secretStore.put(
-    subscription
-      ? JSON.stringify({
-          type: "oauth",
-          access: SUBSCRIPTION_TOKEN,
-          refresh: "offline-refresh",
-          expires: Date.now() + 60 * 60 * 1000,
-        })
-      : catalog
-        ? (catalog.apiKey ?? MODEL_KEY)
-        : JSON.stringify({
-            kind: "openai_compatible",
-            baseUrl: model.baseUrl,
-            apiKey: MODEL_KEY,
-            ...(options.maxImagesPerPrompt && {
-              visionModelIds: [model.model.id],
-              maxImagesPerPrompt: options.maxImagesPerPrompt,
-            }),
+    catalog
+      ? (catalog.apiKey ?? MODEL_KEY)
+      : JSON.stringify({
+          kind: "openai_compatible",
+          baseUrl: model.baseUrl,
+          apiKey: MODEL_KEY,
+          ...(options.maxImagesPerPrompt && {
+            visionModelIds: [model.model.id],
+            maxImagesPerPrompt: options.maxImagesPerPrompt,
           }),
+        }),
     {
       operationId: "fixture",
       traceId: "fixture",
