@@ -1,27 +1,12 @@
-import { AVATAR_CHARACTER_IDS } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import { applyMigration, migrationNames, openPgliteDatabase } from "./pglite.test-support.js";
-import { createRepos, pickFreeCharacter } from "./repos.js";
+import { createRepos } from "./repos.js";
 
 const MIGRATION = "20261115120000_bot_avatar_character";
 
-describe("pickFreeCharacter", () => {
-  it("starts with the first character and walks the catalogue while all are free", () => {
-    expect(pickFreeCharacter([])).toBe("scout");
-    expect(pickFreeCharacter(["scout"])).toBe("atlas");
-    expect(pickFreeCharacter(["scout", "atlas", null])).toBe("ivy");
-  });
-
-  it("reuses the least used character, the earliest on a tie, once all are taken", () => {
-    const all = [...AVATAR_CHARACTER_IDS];
-    expect(pickFreeCharacter([...all, ...all])).toBe("scout");
-    expect(pickFreeCharacter([...all, ...all.filter((id) => id !== "ivy")])).toBe("ivy");
-  });
-});
-
 describe("a bot's avatar character", () => {
-  it("is different for each bot an owner creates", async () => {
+  it("is drawn among the characters the owner uses least, unless one is given", async () => {
     const database = await openPgliteDatabase();
     try {
       const { prisma } = database;
@@ -40,20 +25,22 @@ describe("a bot's avatar character", () => {
         email: "owner@tangow.test",
         isDeploymentOwner: false,
       };
-      const create = (name: string) =>
+      const create = (name: string, avatarCharacter?: "ivy") =>
         createRepos(prisma).createBot(actor, {
           name,
+          avatarCharacter,
           title: "",
           description: "",
           instructions: "",
           notifyOnFinish: false,
         });
 
-      const first = await create("First");
-      const second = await create("Second");
+      const picked = await create("Picked", "ivy");
+      const drawn = await create("Drawn");
 
-      expect([first.avatarCharacter, second.avatarCharacter]).toEqual(["scout", "atlas"]);
-      expect(second.color).toBe("#8287AD");
+      expect(picked.avatarCharacter).toBe("ivy");
+      expect(drawn.avatarCharacter).not.toBeNull();
+      expect(drawn.avatarCharacter).not.toBe("ivy");
     } finally {
       await database.close();
     }
