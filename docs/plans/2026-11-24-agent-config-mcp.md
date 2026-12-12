@@ -4,7 +4,9 @@
 
 Connect Claude Code, Claude.ai, Claude Desktop, Codex or Cursor to self-hosted Tangow. A person approves §5 tools for one space in a browser. Web and Electron share revocation settings. Mobile browsers support approval and revocation. No Expo changes.
 
-Use [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), OAuth 2.1 with dynamic client registration (DCR), S256 PKCE, opaque tokens and stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). No hosted dependency, PATs, read-only grants, delete/archive tools, chat or run APIs, credential or connection management (including `bots.addDeclaredMcp`), REST, enable switch, Activity attribution or SEP-2640 discovery. Leave secret entry to the person in Tangow. Agents must never request secrets. The MCP adapter adds no credential or connection reads and exposes no secret fields.
+Use [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), OAuth 2.1 with dynamic client registration (DCR), S256 PKCE, opaque tokens and stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). No hosted dependency, PATs, read-only grants, delete/archive tools, chat or run APIs, REST, enable switch, Activity attribution or SEP-2640 discovery.
+
+**Access limits.** Tools cannot manage credentials or connections (including `bots.addDeclaredMcp`). The MCP adapter adds no credential, connection, thread or message reads and exposes no secret fields or conversation text. Agents must never request secrets. Leave secret entry to the person in Tangow.
 
 | Term | Meaning |
 | --- | --- |
@@ -74,7 +76,7 @@ In Hono apply body limits and existing credentialed CORS, then mount Tangow’s 
 
 ### 2.3 POST A/oauth2/register
 
-**Input.** Unauthenticated JSON with nonempty `redirect_uris`. Optional descriptive fields are nonblank `client_name`, `client_uri,logo_uri,contacts,tos_uri,policy_uri,software_id,software_version,software_statement`.
+**Input.** Unauthenticated JSON with nonempty `redirect_uris`. Omitting `client_name` leaves the stored name null. If supplied, it must be a nonblank string or return 400 `invalid_client_metadata`. Other optional descriptive fields are `client_uri,logo_uri,contacts,tos_uri,policy_uri,software_id,software_version,software_statement`.
 
 **Checks.** Use provider URI validation. All callbacks must be absolute, without credentials or fragments. Honor explicit `application_type` of web or native. Otherwise infer native for any private scheme or exact HTTP loopback, web for the rest.
 
@@ -129,10 +131,19 @@ Use `packages/auth/src/mcp-oauth.ts` for Tangow hooks. Wrap each `auth.handler` 
 
 **Signed browser transport for §§4.2–4.8**
 
-1. On login, picker and consent redirects the provider puts the authorization fields directly in the page URL query. It adds Unix expiry `exp` in seconds and `ba_iat` in milliseconds. Enforce the provider’s phase rule on every request below. Sign-in, picker GET/POST and Continue require no `ba_pl`. For consent GET/POST the provider signs exactly one `ba_pl=<session.id>` on the consent redirect, even after automatic selection. Require it to match the current cookie session. It appends repeated signed names `ba_param`, signs the query and appends `sig`.
+1. On login, picker and consent redirects the provider puts the authorization fields directly in the page URL query. It adds Unix expiry `exp` in seconds and `ba_iat` in milliseconds. Only the consent redirect adds `ba_pl=<session.id>`, even after automatic selection. The provider appends repeated signed names `ba_param`, signs the query and appends `sig`.
 2. Call the entire search string without `?` **Q**. Pass Q unchanged as JSON string `oauth_query` on POST or as one URL-encoded `oauth_query` value on GET. Thus `ba_pl` travels inside Q. Reject `oauth_query` on other POST routes. Forward only documented JSON fields.
-3. Before dispatch require `await verifyOAuthQueryParams(Q,env.authSecret)` (400 `invalid_signature` if missing, invalid or expired). Retain `exp` in the request store. Check phase on Q itself. Wrong phase or unknown/missing helper GET `step` → 409 `invalid_request`. After login require a cookie session (401 `unauthorized`) and enabled client (409 `invalid_request`).
+3. Before dispatch require `await verifyOAuthQueryParams(Q,env.authSecret)` (400 `invalid_signature` if missing, invalid or expired). Retain `exp` in the request store. After login require a cookie session (401 `unauthorized`) and enabled client (409 `invalid_request`). Apply the phase rules below before dispatch.
 4. The provider strips `sig,exp,ba_iat,ba_pl` before exposing the query string via `(await getOAuthProviderState())?.query`. Ignore residual `ba_param`. Send `Accept: application/json` on browser POSTs and follow only returned `200 {redirect:true,url}` destinations.
+
+**Phase rules.** Read `new URLSearchParams(Q).getAll("ba_pl")` from verified Q. No values means pre-consent. Exactly one value matching the current session ID means consent. Reject any other result, a phase mismatch or missing, repeated or unknown helper GET `step` with 409 `invalid_request`. Q alone cannot distinguish the three pre-consent operations. The route and, for helper GETs, `step` select the required rule.
+
+| Rule | Request | Required phase |
+| --- | --- | --- |
+| Sign-in phase rule | Email sign-in with Q | Pre-consent |
+| Picker phase rule | Helper GET with `step=space` or space save POST | Pre-consent |
+| Continue phase rule | Continue POST | Pre-consent |
+| Consent phase rule | Helper GET with `step=consent` or consent POST | Consent |
 
 ### 4.2 POST A/sign-in/email
 
@@ -144,7 +155,7 @@ Use `packages/auth/src/mcp-oauth.ts` for Tangow hooks. Wrap each `auth.handler` 
 
 ### 4.3 Provider transition after authentication or Continue
 
-**Input.** `postLogin.shouldRedirect({headers,user,session,scopes,isContinuation})` runs after callback verification. Only Continue sets `isContinuation=true`. Always check the saved choice independently.
+**Input.** `postLogin.shouldRedirect({headers,user,session,scopes,isContinuation})` runs after callback verification. **Initial authorization** is this hook’s first pass on direct authorize with a session or on resumption after sign-in (`isContinuation=false`). Only Continue sets `isContinuation=true`. Always check the saved choice independently.
 
 **Checks.** Derive the key from validated provider state or verified Q with identical normalization.
 
@@ -155,7 +166,9 @@ requestKey = H(JSON.stringify([client_id, redirect_uri, code_challenge,
 
 Use the decoded request callback including actual port, never the registration template. `sortedScopes` is §4.1’s string array. Excluding prompt and signing fields keeps the key stable across redirects.
 
-**Writes.** A fresh authorize clears expired rows for that session and treats them as absent. Resuming a signed step never clears or replaces a stale choice. Always match session and request key, check expiry and require current space eligibility. Before a decision require `decisionAt IS NULL`. Only the two reference calls within the claiming Allow POST use the post-claim check in §4.8 instead of the null check.
+A **valid choice** is an `McpOAuthSelection` matching the current session ID and request key with `expiresAt > now`, an eligible space and `decisionAt IS NULL`. Only the two reference calls within the claiming Allow POST substitute §4.8’s claim comparison for the null check.
+
+**Writes.** A fresh authorize clears expired rows for that session and treats them as absent. Resuming a signed step never clears or replaces a stale choice.
 
 - Reuse a valid choice. Only when absent on initial authorization (including resumed sign-in), automatically select and insert the sole eligible space if there is one. For both automatic and manual inserts set `expiresAt` from verified Q’s `exp`, or now plus `selectionLifetime` seconds for direct authorize with an existing cookie and no Q. Never extend on retry or re-signing.
 - Return false in both cases and proceed inline without Continue. If initial authorization still has no choice, return true for the picker.
@@ -176,7 +189,7 @@ When consent already covers the request, issue a code (§4.9) without recording 
 ### 4.4 GET A/mcp/authorization (picker)
 
 - **Input.** Query `step=space&oauth_query=<encoded Q>`.
-- **Checks.** Apply §4.1’s picker phase rule. Validate any existing choice.
+- **Checks.** Apply §4.1’s picker phase rule. If a selection exists, require a valid choice.
 - **Writes.** None.
 - **Output.** 200 `{clientName,spaces:[{id,name}],selectedSpaceId:string|null}`. Return raw registered name or null throughout. List all eligible spaces by name then ID (both ascending, PostgreSQL C collation). Initially select none, or the saved ID on reload. Render the empty list per §7.
 - **Errors.** Stale or decided selection → 409 `invalid_request`.
@@ -192,7 +205,7 @@ When consent already covers the request, issue a code (§4.9) without recording 
 ### 4.6 POST A/oauth2/continue
 
 - **Input.** JSON `{postLogin:true,oauth_query:Q}` from picker.
-- **Checks.** Apply §4.1’s Continue phase rule. Require a valid saved choice before dispatch.
+- **Checks.** Apply §4.1’s Continue phase rule. Require a valid choice before dispatch.
 - **Writes.** Provider resumes §4.3 with that selection.
 - **Output.** JSON redirect to signed consent or client callback.
 - **Errors.** Missing, expired or decided choice → 409 `invalid_request`.
@@ -208,7 +221,7 @@ When consent already covers the request, issue a code (§4.9) without recording 
 ### 4.8 POST A/oauth2/consent
 
 - **Input.** JSON `{accept:boolean,oauth_query:Q}`.
-- **Checks.** Apply §4.1’s consent phase rule and §4.7’s choice check before claiming.
+- **Checks.** Apply §4.1’s consent phase rule and require a valid choice before claiming.
 - **Writes.** For either decision atomically set `decisionAt` to now on the valid session/key row where `decisionAt IS NULL`. Require one update. Save the returned `sessionId,requestKey,spaceId,decisionAt` in this request’s store. Deny stops here, preserving prior grants.
   - On Allow both reference calls repeat §4.3’s session, key, expiry and eligibility checks. Each requires the row to match all four stored claim fields, including the non-null decision timestamp. The first call supplies the space for the provider’s tuple lookup. The provider inserts or updates consent in place, replacing scopes and resources even when narrower. Broader credentials then fail coverage.
   - It removes the consent prompt and resumes authorize, skipping the picker. The second reference call now pins the persisted ID even on first approval. Claim, consent write and code transaction commit separately. Later failures never reopen a decision.
@@ -253,7 +266,7 @@ For both token grants accept optional `resource` per §4.1 (400 `invalid_target`
 - **Issuance scope check.** After identity and coverage, require `tangow:configure` in effective scopes. Return `{}` from the hook on success.
 - **Writes.** After the hook each numbered step commits separately, in order.
   1. On rotation the provider’s `incrementOne` sets `revoked` and `rotatedAt` on the old ID only where `revoked IS NULL`.
-  2. Extend the grant only on refresh issuance or rotation, without an absolute cap. Use §4.9’s extension pattern. In one transaction run `tx.oauthRefreshToken.create(args)` and follow the returned `authorizationCodeId` to the checked live grant. Update that ID and tuple to `expiresAt=GREATEST(expiresAt,newRefresh.expiresAt)`. Require one match or roll back both.
+  2. Extend the grant only on refresh issuance or rotation, without an absolute cap. Use §4.9’s Prisma query extension on `oauthRefreshToken.create`. In one transaction on the unextended client run `tx.oauthRefreshToken.create(args)` and follow the returned `authorizationCodeId` to the checked live grant. Update that ID and tuple to `expiresAt=GREATEST(expiresAt,newRefresh.expiresAt)`. Require one match or roll back both.
   3. Always insert access. Set `refreshId` only if step 2 created a row.
 - **Output.** 200 no-store JSON `{access_token,token_type:"Bearer",expires_in,expires_at,scope,refresh_token?}`. The provider computes `expires_in=exp-iat` from §2.1, `expires_at` is Unix seconds, `scope` space-joins effective scopes. Include `refresh_token` only after step 2.
 - **Token endpoint errors.** Check failure, lost rotation, zero matched grants or P2003 on either token’s `authorizationCodeId` → 400 `invalid_grant` after clean rollback of the failing step. Actual database faults including commit or rollback failure take precedence → 503. Withhold both tokens on failure. Earlier commits stand, including refresh and extension if access insertion fails. Losing the response undoes nothing. Restart authorization.
@@ -286,7 +299,7 @@ For authentication failures send `WWW-Authenticate: Bearer resource_metadata="<O
 
 ## 5. Tool contracts
 
-Add `@modelcontextprotocol/sdk@1.30.0` to `apps/api`. Each tool except the guide calls the indicated procedure on `createRouterClient(router,{context:{actor,signal}})` from `@orpc/server` with the existing `createRouter`. Preserve authorization, validation and side effects. Add no thread or message reads. Respect §1’s access limits. No tool switches space. Omit optional titles and annotations.
+Add `@modelcontextprotocol/sdk@1.30.0` to `apps/api`. Each tool except the guide calls the indicated procedure on `createRouterClient(router,{context:{actor,signal}})` from `@orpc/server` with the existing `createRouter`. Preserve authorization, validation and side effects. Apply §1’s **Access limits**. No tool switches space. Omit optional titles and annotations.
 
 ### 5.1 Registration and errors
 
@@ -294,7 +307,7 @@ Reuse Zod 4.6.2 schemas from `packages/contracts/src/{domain,rpc}.ts`. In `rpc.t
 
 `registerTool` accepts `ZodRawShapeCompat | AnySchema`. Pass each complete object as `inputSchema`. Refined objects remain objects in Zod 4, so discovery sees their fields and `safeParseAsync` runs refinements. Flattening to `.shape` loses checks.
 
-In the tables parentheses mark optional inputs. Each result names the schema inside `outputSchema=z.object({result:…})`. Parse before serialization, including array elements. Return `structuredContent:{result:value}` and `content:[{type:"text",text:JSON.stringify(structuredContent)}]`. Empty lists are `[]`. Omit `preview` from bots and groups to exclude conversation text.
+In the tables parentheses mark optional inputs. Each result names the schema inside `outputSchema=z.object({result:…})`. Parse before serialization, including array elements. Return `structuredContent:{result:value}` and `content:[{type:"text",text:JSON.stringify(structuredContent)}]`. Empty lists are `[]`. Omit `preview` from bots and groups under §1’s **Access limits**.
 
 - Unknown tool or SDK input rejection returns SDK `isError:true` with validation text only, before RPC. See §5.2 for the model validation example.
 - On RPC failure return `isError:true`, `structuredContent:{code,message}` and `content:[{type:"text",text:message}]`. Map `FORBIDDEN` and hidden-resource `IsolationError` to `NOT_FOUND`. Map RPC input validation to `BAD_REQUEST`. Preserve §7 codes, default to `INTERNAL_SERVER_ERROR` and use only §7 messages. Log unexpected failures by tool name without payloads, private URLs or credentials.
@@ -347,7 +360,7 @@ Participants can change their pin and section. Only the creator manages shared f
 | `create_routine` → `routines.create` | CreateRoutineInput `botId, name, prompt (crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval)` | RoutineSchema |
 | `update_routine` → `routines.update` | UpdateRoutineInput `routineId (name, prompt, crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval, runAt)` | RoutineSchema |
 
-`RoutineSchema` returns `id, botId, name, prompt, crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval, lastRunAt, lastRunStatus, lastRunFailureKind, nextRunAt, createdAt`. Both inputs and outputs satisfy §1’s secret exclusion and contain no webhook URL field. No projection is needed, even on create.
+`RoutineSchema` returns `id, botId, name, prompt, crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval, lastRunAt, lastRunStatus, lastRunFailureKind, nextRunAt, createdAt`. Both inputs and outputs satisfy §1’s **Access limits** and contain no webhook URL field. No projection is needed, even on create.
 
 Only owned active bots and owned non-internal routines. Require a schedule or trigger. Defaults are inactive, UTC, notifications and triggers off, approval on. The router validates schedules and timezones, records events and queues or reschedules eligible runs. Replacing the prompt sets internal `untrustedPrompt=false`.
 
@@ -379,7 +392,7 @@ Keep the English guide within 400 words to limit per-call context. Use YAML fron
 1. Ask for outcomes, recipients, cadence or events, constraints and evidence of completion.
 2. List current configuration. Prefer updates. Propose one bot per responsibility with Role, Outcome, Inputs, Definition of done and Escalation. Use routines for schedules or supported events and groups for coordination.
 3. Obtain approval before writes. Never automatically replay writes. After an ambiguous response read back first. For a deliberate bot creation retry follow §5.2.
-4. Summarize changes. Use §7’s two guide hand-off sentences for model setup and connector sign-in. Follow §1 for secret entry.
+4. Summarize changes. Use §7’s two guide hand-off sentences for model setup and connector sign-in. Follow §1’s **Access limits** for secret entry.
 
 ## 6. Account revocation
 
@@ -401,7 +414,7 @@ Show a skeleton while loading, disable controls while submitting, focus the head
 | Picker | “Choose a space” · space names only, selection per §4.4 · “Continue” |
 | No choices | “You don’t have access to a space.” No action. |
 | Consent | “Allow {clientName} to configure {spaceName}?” · “Can read, create, and update bots, groups, routines, and skills.” · “Deny” · “Allow” |
-| Blank or missing client name | Render “Unnamed app” for null or whitespace-only names in the UI |
+| Missing client name | Render “Unnamed app” for null. Use the same fallback defensively for blank stored names. §2.3 rejects blank names at registration. |
 | OAuth terminal failure (takes precedence) | “Start again from your connected app.” Hide actions on the local error page, unusable return, picker or consent 400/401/403/409, or **any** failed Continue, Allow or Deny, including network errors, 429 and 5xx. Restart from the client with a new PKCE challenge to avoid repeating decisions. Any committed grant follows normal reuse. |
 | OAuth network error, 429 or 5xx on picker GET, consent GET or picker save only | “Couldn’t reach Tangow.” · “Retry” repeats the identical request. Respect Retry-After. |
 | Navigation and panel | “Connected apps” · client, space, last use or “Never used” · “Revoke” with accessible name “Revoke access for {clientName} in {spaceName}” |
