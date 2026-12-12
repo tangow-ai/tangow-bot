@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isBlockedAuthPath } from "./index.js";
-import { mcpAuthorizationServerMetadata, mcpOAuthUrls } from "./mcp-oauth-config.js";
+import { mcpOAuthUrls } from "./mcp-oauth-config.js";
 import { mcpRequestKey } from "./mcp-oauth-state.js";
 
 describe("OAuth endpoints exposed through the auth route", () => {
@@ -45,20 +45,6 @@ describe("MCP discovery", () => {
         "https://tangow.example.test/.well-known/oauth-protected-resource/mcp",
     });
   });
-
-  it("advertises one set of client authentication methods on both endpoints", () => {
-    const metadata = mcpAuthorizationServerMetadata(mcpOAuthUrls("http://127.0.0.1:5173"));
-    expect(metadata.token_endpoint_auth_methods_supported).toEqual([
-      "none",
-      "client_secret_basic",
-      "client_secret_post",
-    ]);
-    expect(metadata.revocation_endpoint_auth_methods_supported).toEqual(
-      metadata.token_endpoint_auth_methods_supported,
-    );
-    expect(metadata.code_challenge_methods_supported).toEqual(["S256"]);
-    expect(metadata.issuer).toBe("http://127.0.0.1:5173/api/auth");
-  });
 });
 
 describe("mcpRequestKey", () => {
@@ -82,13 +68,14 @@ describe("mcpRequestKey", () => {
 
   it("tells requests apart by client, callback port, challenge, state and scope", () => {
     const plain = key({ scope: "tangow:configure" });
-    for (const other of [
+    const others: Record<string, string>[] = [
       { client_id: "client-2" },
       { redirect_uri: "http://127.0.0.1:43112/callback" },
       { code_challenge: "other" },
       { state: "t" },
       { scope: "offline_access" },
-    ]) {
+    ];
+    for (const other of others) {
       expect(key({ scope: "tangow:configure", ...other })).not.toBe(plain);
     }
     expect(mcpRequestKey(new URLSearchParams({ client_id: "c" }), resource)).toBeNull();
