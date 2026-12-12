@@ -1775,6 +1775,16 @@ describe("buildSystemInstructions", () => {
     expect(addendum).not.toMatch(/(?<!mcp__tangow__)message_user/);
   });
 
+  it("keeps the CLI prompt on Tangow tools and omits the host environment", () => {
+    const instructions = buildHarnessAddendum(parts, "claude-code");
+    expect(instructions).toContain(
+      "Run commands and access files only through the Tangow computer tools",
+    );
+    expect(instructions).toContain("mcp__tangow__run_subagent");
+    expect(instructions).not.toContain("Use native read, write, edit and bash");
+    expect(instructions).not.toContain(parts.agentEnvironmentInstruction);
+  });
+
   it("is byte-identical across runs when the directory is unchanged", () => {
     vi.useFakeTimers();
     try {

@@ -63,6 +63,14 @@ if (args[0] === "auth") {
     });
     assert.equal(answer.content[0].text, "Checked.");
     await call("message_user", { message: "Finished." });
+  } else if (input.includes("Look up the itinerary.")) {
+    const reply = await call("search_runs", { query: "itinerary" });
+    const { userMessages } = JSON.parse(reply.content[0].text);
+    await call("message_user", {
+      message: userMessages?.some((text) => text.includes("Include the train."))
+        ? "Train included."
+        : "No updates.",
+    });
   } else if (input.includes("Paris")) {
     await call("message_user", { message: "Selected." });
   } else {

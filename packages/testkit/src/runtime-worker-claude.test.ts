@@ -101,6 +101,21 @@ it.each([
   run.model.assertComplete();
 });
 
+it("delivers a follow-up to the running Claude CLI with the next tool result", async () => {
+  const run = await startClaudeRun();
+  const runId = await run.send("Look up the itinerary.");
+  run.resolve.mockImplementationOnce(async () => {
+    await run.send("Include the train.");
+    return run.decision;
+  });
+  await run.continueRun(runId);
+  expect(
+    (await run.runEntries(runId)).flatMap((e) =>
+      e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
+    ),
+  ).toContainEqual(expect.objectContaining({ kind: "text", text: "Train included." }));
+});
+
 it("resumes a question through Claude after switching the personal default to Pi", async () => {
   const run = await startClaudeRun();
   const runId = await run.send("1. Pick a city.\n2. Ask me.\n3. Confirm.");
