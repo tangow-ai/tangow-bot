@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type {
-  AdapterContext,
   AgentHomeStore,
-  AgentModelOAuthCredential,
   AgentRunRequest,
   AgentRuntime,
   AgentRuntimeEvent,
@@ -43,7 +41,6 @@ import {
 } from "@tangow/adapter-kit";
 import type {
   AgentHarness,
-  ComputerMode,
   FactualRunRecap,
   MessageBlock,
   RunModelDecision,
@@ -66,13 +63,10 @@ import {
   FactualRunRecapFactsSchema,
   isAttachmentImageMimeType,
   isHelperPauseResult,
-  ModelCategorySchema,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
   parseRunRecap,
   pausedOutput,
   RunTrigger,
   SessionId,
-  ThinkingLevelSchema,
 } from "@tangow/contracts";
 import type {
   ActionApprovalRule,
@@ -109,7 +103,6 @@ import {
   containsSecret,
   DEFAULT_SKILL_LEARNING,
   delegatedTools,
-  deriveRunNeeds,
   draftSentResult,
   draftWithState,
   endsSentence,
@@ -130,7 +123,6 @@ import {
   isWakeKind,
   LIVE_WORKER_STATES,
   MAIN_BOT_BLOCKED_TOOLS,
-  MISSING_MODEL_MESSAGE,
   messagingChannelId,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
@@ -162,7 +154,6 @@ import {
   routineConfirmationBlock,
   routineStateBlock,
   runStartedByUser,
-  STORED_MODEL_UNAVAILABLE_MESSAGE,
   sandboxCommandTimeoutMs,
   secretRedactor,
   skillsReferencedInPrompt,
@@ -205,8 +196,6 @@ import {
   createBotMessageInTransaction,
   createSpaceForMember,
   effectiveMemoryScope,
-  findDefaultModelCredential,
-  findModelCategories,
   findModelCredential,
   groupMembershipFilter,
   historyGeneration,
@@ -318,7 +307,6 @@ import {
   helperCallOf,
 } from "./builtin-tools.js";
 import { archiveSpawnedBot, spawnBot } from "./child-bots.js";
-import { createClaudeCodeRuntime } from "./claude-code-runtime.js";
 import type { ConnectionScope, PluginConnectionRow } from "./composio-connector.js";
 import {
   collectLogIds,
@@ -327,7 +315,7 @@ import {
   needsLivePluginSync,
   planLiveConnectionSync,
 } from "./composio-connector.js";
-import { BACKGROUND_WORK_LAUNCH, scheduleComputerSleep } from "./computer-idle.js";
+import { BACKGROUND_WORK_LAUNCH } from "./computer-idle.js";
 import { ComputerBusyError, screenLeaseIdForRun } from "./computer-lifecycle.js";
 import { withComputerScreenAvailability } from "./computer-screens.js";
 import {
@@ -355,6 +343,20 @@ import { prepareDraft } from "./draft-preparation.js";
 import { feedbackFromTool } from "./feedback.js";
 import { FILE_TOOL_NAMES, runFileTool } from "./file-tools.js";
 import { handoffToGroupBot, loadGroupContext } from "./group-handoff.js";
+import {
+  agentModelIssue,
+  agentModelSetup,
+  bindHarnesses,
+  defaultHarness,
+  harnessRegistry,
+  resolveDirectModel,
+} from "./harness-registry.js";
+import {
+  computerTool,
+  PAGE_BROWSER_TOOL_NAMES,
+  REMOTE_COMPUTER_TOOLS,
+  routeRun,
+} from "./harness-transport.js";
 import {
   DEFAULT_COMPACTION_SETTINGS,
   estimateHistoryMessageTokens,
@@ -386,35 +388,17 @@ import { loadAgentMemoryContext } from "./memory-context.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
 import { onOwnBot } from "./memory-provider-factory.js";
 import { selectMemoryTools } from "./memory-tools.js";
-import { catalogContextWindow, catalogModel } from "./model-catalog.js";
+import { resolveModelKey } from "./model-auth.js";
 import { classifyModelRoute } from "./model-route-classification.js";
-import {
-  agentModelChoice,
-  agentModelIssue,
-  agentModelSetup,
-  memberModelSelect,
-  modelConnections,
-  piDefault,
-  resolveRunModel,
-  routeModel,
-  runModelChoice,
-} from "./model-selection.js";
+import { memberModelSelect, runModelChoice } from "./model-selection.js";
 import {
   filterImageReturningComputerTools,
   IMAGE_RETURNING_COMPUTER_TOOLS,
   MODEL_CANNOT_SEE_MESSAGE,
   modelAcceptsImageInput,
-  modelIdSupportsImages,
 } from "./model-vision.js";
 import { draftRequest, outboundAskDraft, readSendResult } from "./outbound-gate.js";
-import { toOAuthCredential } from "./pi-credentials.js";
-import {
-  parseModelSecret,
-  resolveModelAuth,
-  secretValuesToRedact,
-  serializeModelSecret,
-} from "./pi-oauth.js";
-import { clipToolResultText, resolveCompletionMaxTokens } from "./pi-runtime-limits.js";
+import { clipToolResultText } from "./pi-runtime-limits.js";
 import {
   assembleWakePrompt,
   noteSkippedWake,
@@ -511,7 +495,8 @@ import { webFetchFromTool, webSearchFromTool } from "./web-tools.js";
 import { inlineWidgetImages, MAX_WIDGET_IMAGE_BYTES } from "./widget-images.js";
 import { indexWorkerSkills } from "./worker-skills.js";
 
-const modelCredentialLocks = new Map<string, Promise<void>>();
+export { PAGE_BROWSER_TOOL_NAMES } from "./harness-transport.js";
+
 const READ_ONLY_AGENT_TOOLS = new Set([
   "search_runs",
   "helper_status",
@@ -733,104 +718,10 @@ export function isProtectedComputerLifecycleCommand(command: string): boolean {
   return false;
 }
 
-/** The computer's shell. In a worker run the guest's bash replaces it. */
-const COMPUTER_SHELL_TOOL = "shell";
-
 class RunComputerRequiredError extends Error {
   constructor() {
     super("This run needs a computer, but the bot has none");
   }
-}
-
-/** The runtime a product run uses and the tools it exposes, or why it cannot start. */
-type RunRoute = { runtime: AgentRuntime; tools: ConnectorTool[]; refusal?: string };
-
-/** A tool the runtime runs locally replaces the computer-backed tool of the same name. */
-function withLocalTools(tools: ConnectorTool[], local: readonly ConnectorTool[]): ConnectorTool[] {
-  const names = new Set(local.map((tool) => tool.name));
-  return [...tools.filter((tool) => !names.has(tool.name)), ...local];
-}
-
-/** The migrate service or the idle job moves the home onto volumes; the run fails until then. */
-const HOME_MOVE_PENDING_MESSAGE =
-  "This computer's home move is pending, so file work can't run yet";
-
-/**
- * One worker start per attempt. A worker run keeps the computer for its explicit computer tools
- * only: file work and commands run in the guest. The scripted test runtime, and any runtime
- * composed without workers, runs in process.
- */
-async function routeRun(
-  deps: Pick<ExecutorDeps, "runtime" | "workers" | "jobs">,
-  run: {
-    attemptId: string;
-    cli?: AgentRuntime;
-    tools: ConnectorTool[];
-    computerId: string | null;
-    computerScope: ComputerMode | null;
-  },
-  context: AdapterContext,
-): Promise<RunRoute> {
-  if (run.cli) return { runtime: run.cli, tools: run.tools };
-  const inProcess = {
-    runtime: deps.runtime,
-    tools: withLocalTools(
-      run.tools,
-      run.computerScope ? (deps.runtime.describe().capabilities.localTools ?? []) : [],
-    ),
-  };
-  if (!deps.workers || deps.runtime.describe().capabilities.scripted) return inProcess;
-  const needs = deriveRunNeeds({
-    guestTools: run.tools.some(
-      (tool) => FILE_TOOL_NAMES.has(tool.name) || tool.name === COMPUTER_SHELL_TOOL,
-    ),
-    computerTools: run.tools.some((tool) => REMOTE_COMPUTER_TOOLS.has(tool.name)),
-    computerScope: run.computerScope,
-  });
-  let plan = await deps.workers.plan({ attemptId: run.attemptId, needs });
-  // A bot attached after its computer moved has no volume until something creates it.
-  if (plan.mode === "refused" && plan.refusal.code === "slot_volume_missing" && run.computerId) {
-    await deps.workers.provisionHomeVolumes(run.computerId, context);
-    plan = await deps.workers.plan({ attemptId: run.attemptId, needs });
-  }
-  if (plan.mode === "busy") throw new AgentRuntimeBusyError("Computer home is moving");
-  if (plan.mode === "refused") {
-    // Its sleep attempt also moves the home, as for a computer an upgrade caught mid-operation.
-    if (plan.refusal.code === "home_move_pending" && run.computerId) {
-      scheduleComputerSleep(deps.jobs, run.computerId);
-    }
-    return {
-      ...inProcess,
-      refusal:
-        plan.refusal.code === "home_move_pending"
-          ? HOME_MOVE_PENDING_MESSAGE
-          : `This bot has no ${plan.refusal.slot} volume on its computer yet, so the run cannot start`,
-    };
-  }
-  const runtime = deps.workers.runtime(plan);
-  return {
-    runtime,
-    tools: withLocalTools(
-      run.tools
-        .filter(
-          (tool) =>
-            !FILE_TOOL_NAMES.has(tool.name) &&
-            ![
-              "skill_read",
-              "skill_search",
-              "skill_create",
-              "skill_update",
-              "skill_delete",
-            ].includes(tool.name),
-        )
-        .map((tool) => (tool.name === COMPUTER_SHELL_TOOL ? computerExecTool : tool)),
-      needs.files.private ? (runtime.describe().capabilities.localTools ?? []) : [],
-    ),
-  };
-}
-
-function runtimeFallbackModel(runtime: AgentRuntime) {
-  return runtime.describe().capabilities.scripted ? { provider: "scripted", id: "scripted" } : null;
 }
 
 export interface ExecutorDeps {
@@ -865,8 +756,7 @@ export interface ExecutorDeps {
   /** The deployed Tangow version, when the deployment knows it. */
   version?: string;
   /**
-   * Runs every non-scripted product run in a worker of its own. Composition always provides it
-   * outside tests.
+   * Plans and launches runs for harnesses hosted in the worker guest.
    */
   workers?: RunWorkers;
   /** Page browser (DOM refs) on the bot computer. Defaults to the sandbox live browser when supported. */
@@ -911,7 +801,7 @@ export function toolCompletionAuditPayload(
   const durationMs = Number.isFinite(completion.durationMs)
     ? Math.max(0, Math.round(completion.durationMs))
     : 0;
-  // Pi hands a tool that returned { error }, rather than threw, over as a wrapped result.
+  // A native loop hands a tool that returned { error }, rather than threw, over as a wrapped result.
   const returned = (completion.result as { details?: unknown } | undefined)?.details;
   const error = completion.error ?? (isFailedToolResult(returned) ? returned.error : undefined);
   const payload: Record<string, unknown> = {
@@ -1304,8 +1194,9 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
  */
 export function buildHarnessAddendum(
   parts: SystemInstructionParts,
-  harness: AgentHarness = "pi-native",
+  harness: AgentHarness = defaultHarness,
 ): string {
+  const { transport, declaration } = harnessRegistry[harness];
   const messageUserName = `${TANGOW_TOOL_PREFIX}message_user`;
   // Up front, ahead of everything the harness's own prompt says about answering.
   const voice =
@@ -1314,13 +1205,14 @@ export function buildHarnessAddendum(
       : "";
   return [
     `You are not a general coding assistant here: you are the bot described below, working for its user.${voice} Your own tools do the work in your workspace. When anything below differs from the guidance above, follow what is below.`,
-    harness === "claude-code"
+    transport.kind === "controller"
       ? `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. Run commands and access files only through the Tangow computer tools.`
       : `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. ${EXACT_TOOL_SEARCH_TEXT} Use native read, write, edit and bash for workspace files and commands.`,
     buildSystemInstructions({
       ...parts,
       agentEnvironmentInstruction: undefined,
-      subagentsExposed: harness === "claude-code",
+      subagentsExposed:
+        transport.kind === "controller" && declaration.capabilities.includes("subagents"),
       toolPrefix: TANGOW_TOOL_PREFIX,
       messageUserName,
     }),
@@ -1328,7 +1220,7 @@ export function buildHarnessAddendum(
 }
 
 export function createRunExecutor(deps: ExecutorDeps) {
-  const claudeRuntime = createClaudeCodeRuntime(deps.dataDir ?? "./data");
+  const bindRun = bindHarnesses(deps);
   const web = deps.web ?? createWebProvider();
   // Skills live under DATA_DIR/skills; same default as apps/api env + apps/worker.
   const learning = deps.skillLearning ?? DEFAULT_SKILL_LEARNING;
@@ -1350,77 +1242,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
       runId,
     ).catch((error) => getLogger().error("skill lines", error));
   const browser = deps.browser ?? createBrowserProvider(undefined, { sandbox: deps.sandbox });
-  // Compaction and the team chat judge need a Pi connection, even for a Claude Code bot.
-  const selectModel = async (scope: { userId: string; spaceId: string; botId?: string }) => {
-    const override = scope.botId
-      ? await deps.prisma.bot.findFirst({
-          where: {
-            id: scope.botId,
-            userId: scope.userId,
-            spaceId: scope.spaceId,
-          },
-          select: { modelProvider: true, modelId: true, thinkingLevel: true },
-        })
-      : null;
-    const choice = agentModelChoice(
-      scope.userId,
-      null,
-      override && { ...override, userId: scope.userId },
-    );
-    const pi = choice.harness === "pi-native" ? choice : piDefault;
-    const selected = routeModel({
-      ...(await modelConnections(deps.prisma, scope, pi)),
-      deployment: deps.deploymentModelKey ? resolveDeploymentModel() : null,
-      routing: { mode: "fixed", model: pi.model, thinkingLevel: pi.thinkingLevel },
-    });
-    let provider = selected?.decision.provider;
-    let id = selected?.decision.modelId;
-    if (!provider || !id) {
-      const runtimeFallback = runtimeFallbackModel(deps.runtime);
-      provider ??= runtimeFallback?.provider;
-      id ??= runtimeFallback?.id;
-    }
-    if (!provider || !id) return null;
-    return {
-      provider,
-      id,
-      credential: selected?.credential ?? null,
-      thinkingLevel: selected?.decision.thinkingLevel,
-    };
-  };
   return {
     async resolveModel(scope: {
       userId: string;
       spaceId: string;
       botId?: string;
     }): Promise<AgentRunRequest["model"]> {
-      const selected = await selectModel(scope);
-      if (!selected) throw new Error(MISSING_MODEL_MESSAGE);
-      const { provider, id, credential, thinkingLevel } = selected;
-      // The key is resolved for the provider that won above, not before it is known.
-      const resolved = await resolveModelKey(
-        deps,
-        scope.userId,
-        scope.spaceId,
-        credential,
-        provider,
-        id,
-      );
-      return {
-        provider,
-        id,
-        apiKey: resolved.oauth ? undefined : resolved.apiKey,
-        baseUrl: resolved.baseUrl,
-        reasoning: resolved.reasoning,
-        maxTokens: resolved.maxTokens,
-        contextWindow: resolved.contextWindow,
-        acceptsImages: resolved.acceptsImages,
-        maxImagesPerPrompt: resolved.maxImagesPerPrompt,
-        thinkingLevel: thinkingLevel ?? resolved.thinkingLevel ?? null,
-        oauth: resolved.oauth
-          ? { credential: resolved.oauth, persist: resolved.persistOAuth }
-          : undefined,
-      };
+      return resolveDirectModel(deps, scope);
     },
 
     async wakeRoutine(routineId: string, scheduledFor: string) {
@@ -1770,7 +1598,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
       });
       const choice = runModelChoice(current);
       const { harness } = choice;
-      const usesClaude = harness === "claude-code";
       if (
         current.status === "queued" ||
         current.status === "leased" ||
@@ -1879,6 +1706,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             { runId, fence },
           );
         }
+        const { transport, declaration, directModel, loadModel } = bindRun(choice);
+        const worker = transport.kind === "worker";
+        const plansWorker = worker && Boolean(transport.workers);
+        const nativeLoop = declaration?.capabilities.includes("native-loop");
+        const helpers = declaration?.capabilities.includes("subagents") ?? true;
         // A follow_up's source message tells whether the user or another bot started it.
         const sourceMessage =
           (run.trigger === "messaging" || run.trigger === "follow_up") && run.sourceMessageId
@@ -1929,9 +1761,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const historySessionOf = (loaded: { sessionId: string | null }) =>
           backgroundHelper ? run.sessionId : (loaded.sessionId ?? run.sessionId);
         const compacts = (owner: { botId: string | null; memberBotId: string | null }) =>
-          !usesClaude &&
           Boolean(owner.botId ?? owner.memberBotId) &&
-          deps.runtime.describe().capabilities.compaction;
+          directModel?.describe().capabilities.compaction;
         const [
           bot,
           thread,
@@ -1939,13 +1770,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
           peerMessage,
           task,
           storedConnections,
-          connections,
+          prepareModel,
           configuredMemory,
           savedSkills,
           agentSkills,
           agentSecretRows,
           decisionProvider,
-          categoryRows,
           personTime,
         ] = await Promise.all([
           botLoad,
@@ -1991,7 +1821,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : Promise.resolve(undefined),
           deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } }),
           allSpacesLoad.then((allSpaces) => loadRunConnections(deps.prisma, run, allSpaces)),
-          modelConnections(deps.prisma, run, choice),
+          loadModel(run),
           botLoad.then((loaded) =>
             onOwnBot({ userId: run.userId, botUserId: loaded.userId }, () =>
               deps.memoryProviders.resolve(run.spaceId, run.userId),
@@ -2016,7 +1846,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             },
           }),
           // Optional: a broken decision connection must never fail the run.
-          usesClaude
+          !directModel
             ? null
             : botLoad.then((loaded) =>
                 onOwnBot(
@@ -2027,7 +1857,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       .catch(() => null)) ?? null,
                 ),
               ),
-          !usesClaude && choice.mode === "auto" ? findModelCategories(deps.prisma, run) : [],
           readUserTimeContext(deps.prisma, run.userId),
         ]);
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
@@ -2195,7 +2024,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const activeStart = !archiveHistory
             ? -1
             : uncompacted.findIndex((turn) => turn.id !== undefined && activeIds.has(turn.id));
-          // Pi removes the source user turn by ID because the prompt already carries it.
+          // The guest removes the source user turn by ID because the prompt already carries it.
           // Find the active boundary first so later steering stays protected on a resumed run.
           return {
             summaryTurn: compaction ? turns[0] : undefined,
@@ -2281,66 +2110,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             getLogger().error("semantic memory recall failed", recalled.error);
           }
         }
-        const runDeployment = deps.deploymentModelKey ? resolveDeploymentModel() : null;
-        const runtimeFallback = runtimeFallbackModel(deps.runtime);
         const hasImages = Boolean(turnBlocks?.some((block) => block.kind === "image"));
-        const { defaultCredential } = connections;
-        const autoApplies = !usesClaude && choice.mode === "auto";
-        const categories = await Promise.all(
-          categoryRows.map(async (row) => {
-            const credential = { ...row.credential, defaultModel: row.modelId, isDefault: false };
-            const capability =
-              hasImages && autoApplies && credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
-                ? await resolveModelKey(
-                    deps,
-                    run.userId,
-                    run.spaceId,
-                    credential,
-                    credential.provider,
-                    row.modelId,
-                    (values) => runSecrets.push(...values),
-                  )
-                : undefined;
-            return {
-              category: ModelCategorySchema.parse(row.category),
-              modelId: row.modelId,
-              thinkingLevel: ThinkingLevelSchema.nullable().parse(row.thinkingLevel),
-              credential,
-              acceptsImages: capability?.acceptsImages,
-            };
-          }),
-        );
-        const defaultCapability =
-          autoApplies &&
-          hasImages &&
-          defaultCredential?.defaultModel &&
-          defaultCredential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
-            ? await resolveModelKey(
-                deps,
-                run.userId,
-                run.spaceId,
-                defaultCredential,
-                defaultCredential.provider,
-                defaultCredential.defaultModel,
-                (values) => runSecrets.push(...values),
-              )
-            : undefined;
-        const selection = await resolveRunModel(
-          deps,
-          run,
-          choice,
-          {
-            ...connections,
-            deployment:
-              runDeployment ??
-              (runtimeFallback
-                ? { provider: runtimeFallback.provider, model: runtimeFallback.id }
-                : null),
-            categories,
-            hasImages,
-            defaultAcceptsImages: defaultCapability?.acceptsImages,
-          },
-          (provider = decisionProvider ?? undefined) =>
+        const selection = await prepareModel({
+          hasImages,
+          secrets: runSecrets,
+          classify: (provider = decisionProvider ?? undefined) =>
             classifyModelRoute({
               provider,
               context,
@@ -2352,22 +2126,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               hasImages,
               secrets: runSecrets,
             }),
-        );
-        const { overrideCredential } = connections;
-        const missingStoredConnection =
-          !usesClaude &&
-          choice.source === "snapshot" &&
-          (overrideCredential
-            ? !(await deps.prisma.secret.findFirst({
-                where: { id: overrideCredential.secretId, userId: run.userId, spaceId: null },
-                select: { id: true },
-              }))
-            : !deploymentKeyFor(deps, choice.model.provider) &&
-              choice.model.provider !== "scripted" &&
-              choice.model.provider !== "local");
-        if ("error" in selection || missingStoredConnection) {
-          const modelError =
-            "error" in selection ? selection.error : STORED_MODEL_UNAVAILABLE_MESSAGE;
+        });
+        if ("error" in selection) {
+          const modelError = selection.error;
           const failed = await deps.events.finalizeRun({
             spaceId: run.spaceId,
             threadId: thread.id,
@@ -2423,38 +2184,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           return;
         }
-        const { credential, routing, thinkingLevel, model } = selection;
-        const { provider: runModelProvider, modelId: runModelId } = model;
-        const resolved: Awaited<ReturnType<typeof resolveModelKey>> = usesClaude
-          ? { redact: [], acceptsImages: true }
-          : await resolveModelKey(
-              deps,
-              run.userId,
-              run.spaceId,
-              credential,
-              runModelProvider,
-              runModelId,
-              (values) => runSecrets.push(...values),
-            );
-        runSecrets.push(...resolved.redact);
-        const runtimeModel: AgentRunRequest["model"] = {
-          provider: runModelProvider,
-          id: runModelId,
-          apiKey: resolved.oauth ? undefined : resolved.apiKey,
-          baseUrl: resolved.baseUrl,
-          reasoning: resolved.reasoning,
-          maxTokens: resolved.maxTokens,
-          contextWindow: resolved.contextWindow,
-          acceptsImages: resolved.acceptsImages,
-          maxImagesPerPrompt: resolved.maxImagesPerPrompt,
-          thinkingLevel:
-            choice.source === "snapshot"
-              ? thinkingLevel
-              : (thinkingLevel ?? resolved.thinkingLevel ?? null),
-          oauth: resolved.oauth
-            ? { credential: resolved.oauth, persist: resolved.persistOAuth }
-            : undefined,
-        };
+        const { credential, routing, model: runtimeModel, resolveCategory } = selection;
+        const { provider: runModelProvider, id: runModelId } = runtimeModel;
         await deps.prisma.run.updateMany({
           where: {
             id: runId,
@@ -2539,12 +2270,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
           approvalHold = null;
         };
         const graphical = Boolean(storedComputer && deps.sandbox.describe().capabilities.graphical);
-        // Gate on the model this run will actually call — the pair written to the run row
-        // above. Deriving it a second time here dropped the deployment fallback, so a
-        // vision-capable default was gated as "scripted" and lost its screenshot tools.
-        const acceptsImages =
-          deps.runtime.describe().capabilities.scripted ||
-          modelAcceptsImageInput(runModelProvider, runModelId, resolved.acceptsImages);
         const groupContext = group?.context;
         const hasMessagingIdentity = deps.messaging
           ? await deps.messaging.hasIdentity(bot.id)
@@ -2567,6 +2292,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ));
           }
         }
+        // Keep the computer tool gate on the selected model, including deployment fallbacks.
+        const acceptsImages =
+          deps.runtime.describe().capabilities.scripted ||
+          modelAcceptsImageInput(runModelProvider, runModelId, runtimeModel.acceptsImages);
         const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
         const pageBrowserAllowed =
           graphical && browser.describe().capabilities.page && !heldForTakeover;
@@ -2635,10 +2364,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           tools: routedTools,
           refusal,
         } = await routeRun(
-          deps,
+          transport,
+          deps.jobs,
           {
             attemptId: attempt.id,
-            cli: usesClaude ? claudeRuntime : undefined,
             tools: [
               ...builtins,
               ...exposedConnectorTools.toSorted((left, right) =>
@@ -2660,7 +2389,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )
           : routedTools;
         // A worker does file work and commands itself, so its computer starts on first use.
-        if (!refusal && (runtime === deps.runtime || usesClaude) && storedComputer) {
+        if (!refusal && !plansWorker && storedComputer) {
           await runComputer?.start(context);
         }
         let currentTurnFiles: Awaited<ReturnType<typeof materializeCurrentTurnFiles>>;
@@ -2690,10 +2419,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // runs what was approved, or logs the refusal, before the harness starts. The in-process
         // runtime, and a tool the guest runs itself, still replay an approval through the model.
         const persistence =
-          runtime.describe().id === "worker"
+          !refusal && declaration?.capabilities.includes("resume")
             ? await runPersistence(deps.prisma, runId, fence, runSecrets, fence > 1)
             : undefined;
-        const settlesApprovals = runtime !== deps.runtime;
+        const settlesApprovals = !refusal && Boolean(nativeLoop);
         const answeredEffects = await deps.prisma.externalEffect.findMany({
           where: {
             runId,
@@ -2750,28 +2479,27 @@ export function createRunExecutor(deps: ExecutorDeps) {
             (effect) => effect.status === "approved",
           ),
         );
-        const computerToolName = (name: string) =>
-          `${runtime.describe().id === "worker" || usesClaude ? TANGOW_TOOL_PREFIX : ""}${name}`;
-        // Both worker harnesses delegate these tools to a helper.
+        const computerToolName = (name: string) => `${nativeLoop ? TANGOW_TOOL_PREFIX : ""}${name}`;
+        // Only delegate tools when this loop can start a helper.
         const delegated = new Set(
           delegatedTools(
             tools,
             MAIN_BOT_BLOCKED_TOOLS,
-            (runtime.describe().id === "worker" || usesClaude) &&
-              tools.some((tool) => tool.name === "run_subagent")
+            declaration && helpers && tools.some((tool) => tool.name === "run_subagent")
               ? HELPER_PROFILES
               : [],
           ),
         );
         const offered = (name: string) =>
           tools.some((tool) => tool.name === name) && !delegated.has(name);
-        const terminalInstruction = usesClaude
-          ? undefined
-          : offered(computerExecTool.name)
-            ? `Your file tools and bash run on a separate machine with its own localhost. Use ${computerToolName("computer_exec")} for commands that need the computer's apps, browser or services.`
-            : delegated.has(computerExecTool.name)
-              ? "Your file tools and bash run in your worker, a separate machine from the computer. Anything on the computer goes through the computer-use helper."
-              : undefined;
+        const terminalInstruction =
+          transport.kind === "controller"
+            ? undefined
+            : offered(computerExecTool.name)
+              ? `Your file tools and bash run on a separate machine with its own localhost. Use ${computerToolName("computer_exec")} for commands that need the computer's apps, browser or services.`
+              : delegated.has(computerExecTool.name)
+                ? "Your file tools and bash run in your worker, a separate machine from the computer. Anything on the computer goes through the computer-use helper."
+                : undefined;
         const computerInstruction = !storedComputer
           ? ""
           : heldForTakeover
@@ -2785,7 +2513,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   : `You have a persistent sandbox filesystem and shell. This backend does not provide model-visible graphical control${terminalInstruction ? `. ${terminalInstruction}` : ", so use the file tools and shell."}`;
         const workspaceInstruction = !storedComputer
           ? ""
-          : runtime.describe().id === "worker"
+          : worker
             ? `Your private home is /workspace/bots/${bot.id}. Relative file paths and shell working directories start there.${computerMode === "team" ? " Put intentionally shared work under /workspace/shared." : ""}`
             : computerMode === "team"
               ? `Your Team Computer home is ${teamBotWorkspaceDirectory(bot.id)}. Relative file paths and shell working directories start there. Put intentionally shared work under shared/. Other bots' folders are visible under bots/; treat them as their working areas.`
@@ -2888,7 +2616,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (!announcesTools) return;
           await withAbort(toolAnnounced(executionId).promise, context.signal);
           toolAnnouncements.delete(executionId);
-          if (usesClaude && !(await renewRunLease(deps, runId, workerId, fence))) {
+          if (
+            transport.kind === "controller" &&
+            !(await renewRunLease(deps, runId, workerId, fence))
+          ) {
             runAbortController?.abort();
             throw new Error("Run lease expired");
           }
@@ -3167,6 +2898,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let draftReopened = false;
         let handedOff = false;
         const scripted = runtime.describe().capabilities.scripted;
+        const canSteer = !scripted && (declaration?.capabilities.includes("steering") ?? true);
         const script = scripted ? inferScript(task.prompt, takeoverResume?.checkpoint) : undefined;
         // Text the model writes outside message_user is never shown: drop what accumulated
         // before a tool call so it cannot reach the final reply either.
@@ -3853,7 +3585,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? []
             : await loadApprovalRules(approvalScope?.spaceId);
           const autoReviewPref =
-            usesClaude || requiresMandatoryApproval ? false : await loadAutoReviewPreference();
+            !directModel || requiresMandatoryApproval ? false : await loadAutoReviewPreference();
           const checker = requiresMandatoryApproval ? undefined : resolveAutoReviewChecker();
           const checkerConfigured =
             autoReviewPref && checker
@@ -4050,7 +3782,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
 
           const runAutoReview = async () => {
-            if (!checker) return;
+            if (!checker || !directModel) return;
             try {
               const reviewCredential =
                 checker.provider === credential?.provider
@@ -4070,7 +3802,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 (values) => runSecrets.push(...values),
               );
               const judge = await runAutoReviewJudge({
-                runtime: deps.runtime,
+                runtime: directModel,
                 checker,
                 apiKey: judgeKey.oauth ? undefined : judgeKey.apiKey,
                 baseUrl: judgeKey.baseUrl,
@@ -4155,7 +3887,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
 
           let drafted: DraftBinding | undefined;
           if (
-            !usesClaude &&
+            directModel &&
             viaConnector &&
             gateDecision === "ask" &&
             applied &&
@@ -4167,7 +3899,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ? await deps.sessionLog.readRun(callLog.runId, { limit: 24 })
               : [];
             const prepared = await prepareDraft({
-              runtime: deps.runtime,
+              runtime: directModel,
               model: runtimeModel,
               tool: {
                 name: ownToolName,
@@ -6012,8 +5744,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   "\n",
                 )}\nWhen the user asks to run a taught skill by name, follow that skill's playbook exactly. The full playbook is included in the user task when they invoke it.`
             : undefined;
-        const workerSkills = runtime.describe().id === "worker";
-        const agentSkillsCatalog = workerSkills
+        const agentSkillsCatalog = worker
           ? undefined
           : formatSkillsCatalogInstruction(agentSkills, learning);
         // ponytail: only docker mounts these; harmless hint elsewhere.
@@ -6025,7 +5756,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           currentTurnImages,
         );
         // A wake's prompt carries untrusted data: nothing in it may activate a skill.
-        const promptSkills = workerSkills || wakeRun ? [] : agentSkills;
+        const promptSkills = worker || wakeRun ? [] : agentSkills;
         const taskPrompt = expandSkillReferencesInPrompt(
           [task.prompt, attachedFilesPrompt, missingImagesInstruction].filter(Boolean).join("\n\n"),
           promptSkills,
@@ -6253,11 +5984,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           };
           const recapInstruction = recapRequested ? RUN_RECAP_INSTRUCTION : "";
           const instructions = buildSystemInstructions(instructionParts) + recapInstruction;
-          const harnessAddendum =
-            runtime.describe().id === "worker" || usesClaude
-              ? buildHarnessAddendum(instructionParts, harness) +
-                recapInstruction.replaceAll("message_user", `${TANGOW_TOOL_PREFIX}message_user`)
-              : undefined;
+          const harnessAddendum = nativeLoop
+            ? buildHarnessAddendum(instructionParts, harness) +
+              recapInstruction.replaceAll("message_user", `${TANGOW_TOOL_PREFIX}message_user`)
+            : undefined;
           const instructionTokens = estimateTextTokens(instructions);
           const toolSchemaTokens = estimateToolSchemaTokens(tools);
           const requiredPromptTokens =
@@ -6270,18 +6000,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const activeTokens = estimateHistoryTokens(activeHistory);
           const outputReserve = Math.max(
             DEFAULT_COMPACTION_SETTINGS.reserveTokens,
-            resolveCompletionMaxTokens(
-              catalogModel(runModelProvider, runModelId)?.maxTokens,
-              resolved.maxTokens,
-            ),
+            selection.completionTokens ?? 0,
           );
           const requiredTokens = requiredPromptTokens + activeTokens + outputReserve;
           if (
             archiveHistory &&
-            resolved.contextWindow !== undefined &&
-            Number.isFinite(resolved.contextWindow) &&
-            resolved.contextWindow > 0 &&
-            requiredTokens > resolved.contextWindow
+            runtimeModel.contextWindow !== undefined &&
+            Number.isFinite(runtimeModel.contextWindow) &&
+            runtimeModel.contextWindow > 0 &&
+            requiredTokens > runtimeModel.contextWindow
           ) {
             throw new Error(
               "Model context cannot fit the fixed prompt, active run, and reply reserve",
@@ -6293,7 +6020,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               Math.max(0, outputReserve - DEFAULT_COMPACTION_SETTINGS.reserveTokens)
             : requiredPromptTokens;
           let historicalBudget =
-            historyBudgetTokens(resolved.contextWindow, activeFixedTokens, policy) ??
+            historyBudgetTokens(runtimeModel.contextWindow, activeFixedTokens, policy) ??
             HISTORY_TOKEN_CEILING;
           // Summary and recall are optional. Reserve active effects first and admit recall only
           // after selecting history, so changing recall cannot move the cached history prefix.
@@ -6306,11 +6033,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
             summary && fits(estimateHistoryMessageTokens(summary)) ? [summary] : [];
           const historicalContextTokens = estimateHistoryTokens(historicalContext);
           const fixedTokens = activeFixedTokens + historicalContextTokens;
-          const historyBudget = historyBudgetTokens(resolved.contextWindow, fixedTokens, policy);
+          const historyBudget = historyBudgetTokens(
+            runtimeModel.contextWindow,
+            fixedTokens,
+            policy,
+          );
           const windowStartedAt = performance.now();
           const window = selectHistoryWindow({
             history: finishedHistory,
-            contextWindow: resolved.contextWindow,
+            contextWindow: runtimeModel.contextWindow,
             nonHistoryTokens: fixedTokens,
             messageWindowSize: HISTORY_COUNT_WINDOW,
             policy,
@@ -6342,7 +6073,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             botId: bot.id,
             provider: runModelProvider,
             model: runModelId,
-            contextWindow: resolved.contextWindow,
+            contextWindow: runtimeModel.contextWindow,
             instructionTokens,
             toolSchemaTokens,
             toolCount: tools.length,
@@ -6378,8 +6109,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 profile: run.helper,
               }
             : undefined;
-          if (runtime === deps.runtime || usesClaude) {
-            if (usesClaude) guestBegun = true;
+          if (!plansWorker) {
+            if (transport.kind === "controller") guestBegun = true;
             await deps.prisma.attempt.updateMany({
               where: { id: attempt.id, status: "setting_up" },
               data: { status: "running" },
@@ -6426,7 +6157,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               currentTurnImages,
               tools,
               blockedTools: MAIN_BOT_BLOCKED_TOOLS,
-              helperProfiles: HELPER_PROFILES,
+              helperProfiles: helpers ? HELPER_PROFILES : [],
               secrets: runSecrets,
               model: runtimeModel,
               ...(persistence
@@ -6630,72 +6361,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   receivedAt,
                 ),
               attempt: { id: attempt.id, fence },
-              startSubagent,
-              startHelper,
-              resolveCategory: async (category) => {
-                if (usesClaude)
-                  return {
-                    model: runtimeModel,
-                    modelDecision: {
-                      mode: "fixed" as const,
-                      provider: runtimeModel.provider,
-                      modelId: runtimeModel.id,
-                    },
-                  };
-                const [rows, defaultCredential, settings] = await Promise.all([
-                  findModelCategories(deps.prisma, run),
-                  findDefaultModelCredential(deps.prisma, run),
-                  deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
-                ]);
-                const fallback = runtimeFallbackModel(deps.runtime);
-                const selected = routeModel({
-                  overrideCredential: null,
-                  defaultCredential,
-                  settings,
-                  deployment: deps.deploymentModelKey
-                    ? resolveDeploymentModel()
-                    : fallback
-                      ? { provider: fallback.provider, model: fallback.id }
-                      : null,
-                  routing: { mode: "category", category },
-                  categories: rows.map((row) => ({
-                    category: ModelCategorySchema.parse(row.category),
-                    modelId: row.modelId,
-                    thinkingLevel: ThinkingLevelSchema.nullable().parse(row.thinkingLevel),
-                    credential: { ...row.credential, defaultModel: row.modelId, isDefault: false },
-                  })),
-                });
-                if (!selected) throw new Error(MISSING_MODEL_MESSAGE);
-                const { provider, modelId, thinkingLevel } = selected.decision;
-                const resolved = await resolveModelKey(
-                  deps,
-                  run.userId,
-                  run.spaceId,
-                  selected.credential,
-                  provider,
-                  modelId,
-                  (values) => runSecrets.push(...values),
-                );
-                const effort = thinkingLevel ?? resolved.thinkingLevel ?? null;
-                return {
-                  model: {
-                    provider,
-                    id: modelId,
-                    baseUrl: resolved.baseUrl,
-                    reasoning: resolved.reasoning,
-                    maxTokens: resolved.maxTokens,
-                    contextWindow: resolved.contextWindow,
-                    acceptsImages: resolved.acceptsImages,
-                    maxImagesPerPrompt: resolved.maxImagesPerPrompt,
-                    apiKey: resolved.oauth ? undefined : resolved.apiKey,
-                    thinkingLevel: effort,
-                    oauth: resolved.oauth
-                      ? { credential: resolved.oauth, persist: resolved.persistOAuth }
-                      : undefined,
-                  },
-                  modelDecision: { ...selected.decision, thinkingLevel: effort },
-                };
-              },
+              ...(helpers ? { startSubagent, startHelper, resolveCategory } : {}),
               onToolCompleted: (completion) =>
                 appendToolCompletionAudit(
                   deps,
@@ -6708,7 +6374,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   completion,
                   runSecrets,
                 ),
-              claimSteering: scripted
+              claimSteering: !canSteer
                 ? undefined
                 : async (seenIds) => {
                     const steering = await deps.events.claimSteering({
@@ -6782,7 +6448,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (event.type === "transcript") {
                 await logHarnessTranscript(deps, runLog, { runId, fence }, event, runSecrets);
               }
-              if (event.type === "done" || runtime.describe().id !== "worker") return;
+              if (event.type === "done" || !worker) return;
               continue;
             }
             if (!leaseValid) return;
@@ -7665,29 +7331,6 @@ function rememberForTeam(tool: ConnectorTool, mode: TeamRemember): ConnectorTool
     },
   };
 }
-
-export const PAGE_BROWSER_TOOL_NAMES = new Set([
-  "browser_navigate",
-  "browser_snapshot",
-  "browser_act",
-  "browser_run",
-]);
-
-function computerTool(name: string): boolean {
-  return (
-    FILE_TOOL_NAMES.has(name) || name === COMPUTER_SHELL_TOOL || REMOTE_COMPUTER_TOOLS.has(name)
-  );
-}
-
-/** Tools that reach the computer even in a worker run. */
-const REMOTE_COMPUTER_TOOLS = new Set([
-  ...IMAGE_RETURNING_COMPUTER_TOOLS,
-  ...PAGE_BROWSER_TOOL_NAMES,
-  "attach_file",
-  "show_widget",
-  "request_takeover",
-  computerExecTool.name,
-]);
 
 export function filterPageBrowserTools<T extends { name: string }>(
   tools: T[],
@@ -9243,168 +8886,6 @@ async function runSandboxCommand(
     if (event.type === "exit") code = event.code;
   }
   return { stdout, stderr, code };
-}
-
-/**
- * The deployment key is a bearer credential for exactly one vendor, so it is handed out
- * only when the provider that won the resolution above is that vendor. A provider named
- * by deployment settings or a bot override gets no key rather than another vendor's.
- */
-function deploymentKeyFor(deps: ExecutorDeps, provider: string): string | undefined {
-  if (!deps.deploymentModelKey) return undefined;
-  return provider === resolveDeploymentModel().provider ? deps.deploymentModelKey : undefined;
-}
-
-/**
- * Only an OpenAI-compatible connection stores a context window, so every other provider would
- * leave history sizing on its message-count fallback. Fill the gap from the model catalog, which
- * already knows the window, and leave it unset for a model the catalog does not carry.
- */
-async function resolveModelKey(
-  ...args: Parameters<typeof resolveCredentialModelKey>
-): Promise<Awaited<ReturnType<typeof resolveCredentialModelKey>>> {
-  const resolved = await resolveCredentialModelKey(...args);
-  if (resolved.contextWindow !== undefined) return resolved;
-  const [, , , , provider, modelId] = args;
-  return { ...resolved, contextWindow: catalogContextWindow(provider, modelId) };
-}
-
-async function resolveCredentialModelKey(
-  deps: ExecutorDeps,
-  userId: string,
-  spaceId: string,
-  credential: {
-    secretId: string;
-    provider: string;
-    defaultModel?: string | null;
-    supportsImages?: boolean;
-  } | null,
-  provider: string,
-  modelId: string,
-  registerSecrets?: (values: string[]) => void,
-): Promise<{
-  apiKey?: string;
-  baseUrl?: string;
-  reasoning?: boolean;
-  maxTokens?: number;
-  contextWindow?: number;
-  thinkingLevel?: AgentRunRequest["model"]["thinkingLevel"];
-  acceptsImages?: boolean;
-  maxImagesPerPrompt?: number;
-  oauth?: AgentModelOAuthCredential;
-  persistOAuth?: (credential: AgentModelOAuthCredential) => Promise<void>;
-  redact: string[];
-}> {
-  if (credential) {
-    return withModelCredentialLock(credential.secretId, async () => {
-      const row = await deps.prisma.secret.findFirst({
-        where: { id: credential.secretId, userId, spaceId: null },
-      });
-      if (!row) return { apiKey: deploymentKeyFor(deps, provider), redact: [] };
-      const plaintext = deps.secretStore.load(row.ciphertext, row.id);
-      registerSecrets?.(secretValuesToRedact(parseModelSecret(plaintext)));
-      const persist = async (next: string) => {
-        const stored = await deps.secretStore.put(
-          next,
-          {
-            operationId: "cred",
-            traceId: "cred-refresh",
-            spaceId,
-            userId,
-            signal: new AbortController().signal,
-          },
-          row.id,
-        );
-        await deps.prisma.secret.update({
-          where: { id: row.id },
-          data: { ciphertext: stored.ciphertext },
-        });
-      };
-      const resolved = await resolveModelAuth(plaintext, credential.provider, {
-        persist,
-      });
-      const oauth = resolved.secret.kind === "oauth" ? resolved.secret.credential : undefined;
-      const baseUrl =
-        resolved.secret.kind === "openai_compatible" ? resolved.secret.baseUrl : undefined;
-      const acceptsImages =
-        credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID &&
-        resolved.secret.kind === "openai_compatible" &&
-        (modelIdSupportsImages(resolved.secret.visionModelIds, modelId) ||
-          // Legacy secrets have no per-model list, so keep their existing
-          // capability scoped to the model saved in the space preference.
-          (resolved.secret.visionModelIds === undefined &&
-            credential.supportsImages === true &&
-            credential.defaultModel?.trim() === modelId.trim()));
-      return {
-        apiKey: resolved.apiKey,
-        baseUrl,
-        reasoning:
-          resolved.secret.kind === "openai_compatible" ? resolved.secret.reasoning : undefined,
-        maxTokens:
-          resolved.secret.kind === "openai_compatible" ? resolved.secret.maxTokens : undefined,
-        contextWindow:
-          resolved.secret.kind === "openai_compatible" ? resolved.secret.contextWindow : undefined,
-        thinkingLevel:
-          resolved.secret.kind === "openai_compatible" ? resolved.secret.thinkingLevel : undefined,
-        acceptsImages,
-        maxImagesPerPrompt:
-          resolved.secret.kind === "openai_compatible"
-            ? resolved.secret.maxImagesPerPrompt
-            : undefined,
-        oauth,
-        persistOAuth: oauth
-          ? async (next) => {
-              await withModelCredentialLock(credential.secretId, async () => {
-                const currentRow = await deps.prisma.secret.findFirst({
-                  where: { id: credential.secretId, userId, spaceId: null },
-                });
-                if (!currentRow) return;
-                const current = parseModelSecret(
-                  deps.secretStore.load(currentRow.ciphertext, currentRow.id),
-                );
-                if (current.kind === "oauth") {
-                  const stored = current.credential;
-                  if (stored.expires > next.expires) return;
-                  if (
-                    stored.access === next.access &&
-                    stored.refresh === next.refresh &&
-                    stored.expires === next.expires
-                  ) {
-                    return;
-                  }
-                }
-                await persist(
-                  serializeModelSecret({ kind: "oauth", credential: toOAuthCredential(next) }),
-                );
-              });
-            }
-          : undefined,
-        redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
-          (value): value is string => Boolean(value),
-        ),
-      };
-    });
-  }
-  return { apiKey: deploymentKeyFor(deps, provider), redact: [] };
-}
-
-async function withModelCredentialLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const previous = modelCredentialLocks.get(key) ?? Promise.resolve();
-  let release!: () => void;
-  const current = previous.then(
-    () =>
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-  );
-  modelCredentialLocks.set(key, current);
-  await previous;
-  try {
-    return await fn();
-  } finally {
-    release();
-    if (modelCredentialLocks.get(key) === current) modelCredentialLocks.delete(key);
-  }
 }
 
 /** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */

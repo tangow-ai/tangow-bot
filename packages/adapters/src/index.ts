@@ -56,6 +56,12 @@ export * from "./feedback.js";
 export * from "./fish-audio-voice.js";
 export * from "./github-webhook-emulator.js";
 export * from "./group-handoff.js";
+export {
+  agentModelIssue,
+  agentModelSetup,
+  modelConnections,
+  resolveRunModel,
+} from "./harness-registry.js";
 export * from "./home.js";
 export * from "./home-volume-migration.js";
 export * from "./integration-provider-settings.js";
