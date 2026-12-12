@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-12
+
+#### Fixed
+
+- Claude and ChatGPT sign-in keep private verification details and token responses out of browser links and error messages, and an incomplete refresh no longer overwrites a saved connection.
+
 ### 2026-12-09
 
 #### Added

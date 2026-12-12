@@ -1,5 +1,5 @@
 import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { PiOAuthBegin } from "./pi-oauth.js";
 import {
   CHATGPT_OAUTH_PROVIDER,
@@ -98,6 +98,35 @@ describe("model secrets", () => {
       kind: "openai_compatible",
       baseUrl: "http://127.0.0.1:8000/v1",
     });
+  });
+
+  it("keeps the stored Claude credential when a refresh returns incomplete tokens", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        access_token: "partial-refresh",
+        expires_in: 3600,
+      }),
+    );
+    onTestFinished(() => {
+      fetch.mockRestore();
+    });
+    const persist = vi.fn();
+    await expect(
+      resolveModelApiKey(JSON.stringify(oauthCred({ expires: 1 })), "anthropic", { persist }),
+    ).rejects.toThrow(/refresh/i);
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("does not include the provider response when Codex refuses a refresh", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ error: "private-refresh-details" }, { status: 401 }));
+    onTestFinished(() => {
+      fetch.mockRestore();
+    });
+    await expect(
+      resolveModelApiKey(JSON.stringify(oauthCred({ expires: 1 })), CHATGPT_OAUTH_PROVIDER),
+    ).rejects.toThrow(/^Subscription refresh failed\. Sign in again\.$/);
   });
 
   it("refreshes expired OAuth tokens and persists them", async () => {
@@ -285,81 +314,72 @@ describe("PiOAuthLogins", () => {
     expect(started).toBe(false);
   });
 
-  it("returns a device code after selecting device_code login", async () => {
-    const logins = new PiOAuthLogins(async (_provider, _type, interaction) => {
-      const method = await interaction.prompt({
-        type: "select",
-        message: "method",
-        options: [
-          { id: "browser", label: "Browser" },
-          { id: "device_code", label: "Device" },
-        ],
-      });
-      expect(method).toBe("device_code");
-      interaction.notify({
-        type: "device_code",
-        userCode: "ABCD-1234",
-        verificationUri: "https://auth.openai.com/codex/device",
-        expiresInSeconds: 900,
-      });
-      await new Promise<never>((_, reject) => {
-        interaction.signal?.addEventListener("abort", () => reject(new Error("aborted")));
-      });
-      throw new Error("unreachable");
+  async function codexDeviceLogin(tokenResponse: object) {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      switch (url.pathname) {
+        case "/api/accounts/deviceauth/usercode":
+          return Response.json({ device_auth_id: "device", user_code: "ABCD-1234", interval: 1 });
+        case "/api/accounts/deviceauth/token":
+          return Response.json({
+            authorization_code: "offline-code",
+            code_verifier: "offline-verifier",
+          });
+        case "/oauth/token":
+          return Response.json(tokenResponse);
+        default:
+          throw new Error("Unexpected request");
+      }
     });
+    const logins = new PiOAuthLogins();
+    onTestFinished(() => {
+      logins.abortAll();
+      fetch.mockRestore();
+    });
+    const actor = { userId: "u", spaceId: "w" };
     const started = await logins.begin({
-      userId: "u",
-      spaceId: "w",
-      provider: CHATGPT_OAUTH_PROVIDER,
-    });
-    expect(deviceCodeResult(started).userCode).toBe("ABCD-1234");
-    expect(started.verificationUri).toContain("auth.openai.com");
-    const pending = await logins.complete(started.loginId, { userId: "u", spaceId: "w" });
-    expect(pending.status).toBe("pending");
-    logins.abortAll();
-  });
-
-  it("returns the OAuth credential when login finishes", async () => {
-    let finish!: (credential: OAuthCredential) => void;
-    const logins = new PiOAuthLogins(async (_provider, _type, interaction) => {
-      await interaction.prompt({
-        type: "select",
-        message: "method",
-        options: [{ id: "device_code", label: "Device" }],
-      });
-      interaction.notify({
-        type: "device_code",
-        userCode: "ZZZZ",
-        verificationUri: "https://auth.openai.com/codex/device",
-        expiresInSeconds: 60,
-      });
-      return new Promise<Credential>((resolve) => {
-        finish = (credential) => resolve(credential);
-      });
-    });
-    const started = await logins.begin({
-      userId: "u",
-      spaceId: "w",
+      ...actor,
       provider: CHATGPT_OAUTH_PROVIDER,
       modelId: "gpt-5.4",
     });
-    finish(oauthCred({ access: "live-access" }));
-    await flushMicrotasks();
-    const done = await logins.complete(started.loginId, { userId: "u", spaceId: "w" });
-    expect(done).toMatchObject({
+    expect(deviceCodeResult(started).userCode).toBe("ABCD-1234");
+    expect(started.verificationUri).toContain("auth.openai.com");
+    const result = await vi.waitUntil(() => {
+      const current = logins.complete(started.loginId, actor);
+      return current.status === "pending" ? undefined : current;
+    });
+    expect(fetch).toHaveBeenCalledWith("https://auth.openai.com/oauth/token", expect.anything());
+    return { logins, actor, loginId: started.loginId, result };
+  }
+
+  it("keeps the Codex device exchange response out of the sign-in error", async () => {
+    const { result } = await codexDeviceLogin({ access_token: "private-fixture-token" });
+    expect(result).toEqual({ status: "error", error: "Subscription sign-in failed. Try again." });
+  });
+
+  it("finishes a Codex device login once and retains the account used by the runtime", async () => {
+    const payload = Buffer.from(
+      JSON.stringify({
+        "https://api.openai.com/auth": { chatgpt_account_id: "fixture-account" },
+      }),
+    ).toString("base64url");
+    const access = `fixture.${payload}.unused`;
+    const { logins, actor, loginId, result } = await codexDeviceLogin({
+      access_token: access,
+      refresh_token: "fixture-refresh",
+      expires_in: 3600,
+    });
+    expect(result).toMatchObject({
       status: "connected",
       provider: CHATGPT_OAUTH_PROVIDER,
       modelId: "gpt-5.4",
     });
-    if (done.status === "connected") expect(done.credential.access).toBe("live-access");
-    const persisted = await logins.finish(
-      started.loginId,
-      { userId: "u", spaceId: "w" },
-      async (result) => result.credential.access,
-    );
-    expect(persisted).toEqual({ status: "connected", value: "live-access" });
-    const gone = await logins.complete(started.loginId, { userId: "u", spaceId: "w" });
-    expect(gone.status).toBe("error");
+    const persisted = await logins.finish(loginId, actor, async (login) => login.credential);
+    expect(persisted).toMatchObject({
+      status: "connected",
+      value: { access, refresh: "fixture-refresh", accountId: "fixture-account" },
+    });
+    expect(logins.complete(loginId, actor).status).toBe("error");
   });
 
   it("only lets the owning user and workspace cancel a login", async () => {

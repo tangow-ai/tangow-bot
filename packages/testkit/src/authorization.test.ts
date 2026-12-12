@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ComposioEmulator, ScriptedVoiceProvider } from "@tangow/adapters";
-import type { appContract, Space, SpaceNavigation } from "@tangow/contracts";
+import type { appContract, ModelOAuthBegin, Space, SpaceNavigation } from "@tangow/contracts";
 import { resolveScreenProxySecret } from "@tangow/core";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
@@ -785,6 +785,36 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expect(
       handles.prisma.userVoiceCredential.count({ where: { userId: actor.userId } }),
     ).resolves.toBe(1);
+  });
+
+  it("finishes an unlabeled Claude login with its own provider name and no public token", async () => {
+    const cookie = await signup(app, `oauth-${stamp}@tangow.test`, "Model login");
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        access_token: "fixture-access",
+        refresh_token: "fixture-refresh",
+        expires_in: 3600,
+      }),
+    );
+    try {
+      const login = await rpc<ModelOAuthBegin>(app, cookie, "models/beginOAuth", {
+        provider: "anthropic",
+        modelId: "claude-haiku-4-5",
+      });
+      const session = { loginId: login.loginId };
+      const state = new URL(login.verificationUri).searchParams.get("state");
+      await rpc(app, cookie, "models/submitOAuthCode", { ...session, code: `test-code#${state}` });
+      await vi.waitFor(async () => {
+        expect(await rpc(app, cookie, "models/completeOAuth", session)).toEqual({
+          status: "ready",
+        });
+      });
+      const saved = await rpc<ModelCredential>(app, cookie, "models/finishOAuth", session);
+      expect(saved).toMatchObject({ provider: "anthropic", label: "Anthropic", isDefault: true });
+      expect(JSON.stringify(saved)).not.toMatch(/fixture-access|fixture-refresh/);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 
   it("shares model credentials while keeping defaults private to each space", async () => {
