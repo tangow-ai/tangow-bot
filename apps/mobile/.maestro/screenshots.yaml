@@ -309,14 +309,14 @@ tags:
 - tapOn: "Model(, .*)?"
 - tapOn: "Harness(, .*)?"
 - tapOn: "Claude Code"
-- tapOn: "Model(, .*)?"
+- tapOn: "Model, Sonnet.*"
 - tapOn: "Haiku"
 - extendedWaitUntil:
     visible: ".*Haiku.*"
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: "17-bot-claude"
-- tapOn: "Harness(, .*)?"
+- tapOn: "Harness, Claude Code.*"
 - tapOn: "Default.*"
 - back
 - tapOn: "Appearance"
