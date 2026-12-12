@@ -830,7 +830,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const providerAAfterRotation = await handles.prisma.userModelCredential.findUniqueOrThrow({
       where: { id: connectedA.id },
     });
-    expect(rotatedA).toMatchObject({ id: connectedA.id, isDefault: true, modelId: "a/one" });
+    expect(rotatedA).toMatchObject({ id: connectedA.id, isDefault: true, modelId: "a/rotated" });
     expect(providerAAfterRotation.secretId).not.toBe(providerABeforeRotation.secretId);
     expect(
       await handles.prisma.secret.findUnique({ where: { id: providerABeforeRotation.secretId } }),
@@ -864,7 +864,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       support.id,
     );
     await expectSpaceModelDefault(support.id, "provider-a", "a/support");
-    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/one");
+    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/rotated");
 
     await rpc(app, cookie, "models/setDefault", { provider: "provider-a", modelId: "a/two" });
     await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/two");

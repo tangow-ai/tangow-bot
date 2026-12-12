@@ -5801,29 +5801,28 @@ async function persistModelCredential(
             agentHarness: true,
             harnessModel: true,
             modelAuto: true,
-            modelPreferences: {
-              where: { isDefault: true },
-              select: { credentialId: true, modelId: true, isDefault: true },
-            },
+            modelPreferences: { where: { isDefault: true }, select: { credentialId: true } },
           },
         });
-        const current = member.modelPreferences[0];
         const isDefault =
           isPiProvider(input.provider) &&
           member.agentHarness === defaultHarness &&
           member.harnessModel === null &&
           !member.modelAuto &&
-          !current;
+          member.modelPreferences.length === 0;
         const key = { ...scope, credentialId: credential.id };
-        const modelId = input.modelId ?? deps.env.defaultModel;
-        const preference =
-          current?.credentialId === credential.id
-            ? current
-            : await tx.spaceModelPreference.upsert({
-                where: { spaceId_userId_credentialId: key },
-                create: { ...key, modelId, isDefault },
-                update: { modelId, isDefault },
-              });
+        const own = await tx.spaceModelPreference.findUnique({
+          where: { spaceId_userId_credentialId: key },
+          select: { modelId: true, isDefault: true },
+        });
+        const preference = await tx.spaceModelPreference.upsert({
+          where: { spaceId_userId_credentialId: key },
+          create: { ...key, modelId: input.modelId ?? deps.env.defaultModel, isDefault },
+          update: {
+            modelId: input.modelId ?? own?.modelId ?? deps.env.defaultModel,
+            isDefault: own?.isDefault || isDefault,
+          },
+        });
         throwIfAborted(input.signal);
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
