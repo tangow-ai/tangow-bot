@@ -519,6 +519,10 @@ msgstr "उन्नत…"
 msgid "Agent connections"
 msgstr "एजेंट कनेक्शन"
 
+#: src/pages/SpaceGeneralSettings.tsx:164
+msgid "Agent harness"
+msgstr "एजेंट इंजन"
+
 #: src/pages/KnowledgeSection.tsx:450
 msgid "Agents"
 msgstr "एजेंट"
@@ -744,6 +748,10 @@ msgstr "फ़ाइल संलग्न करें"
 #: src/pages/shell/message-view.tsx:90
 msgid "Attachment"
 msgstr "अटैचमेंट"
+
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "प्राधिकरण कोड"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
@@ -1346,6 +1354,10 @@ msgstr "इस ऐप को ऑथराइज़ नहीं किया ज
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "पासवर्ड बदला नहीं जा सका"
+
+#: src/pages/SpaceGeneralSettings.tsx:106
+msgid "Could not change the agent harness"
+msgstr "एजेंट इंजन नहीं बदला जा सका"
 
 #: src/pages/model-settings/routing-settings.tsx:30
 #: src/pages/model-settings/use-model-settings.ts:242

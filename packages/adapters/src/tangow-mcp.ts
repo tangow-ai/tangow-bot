@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { GuestTool } from "@tangow/adapter-kit";
+import type { AgentRuntimeEvent, GuestTool } from "@tangow/adapter-kit";
 import {
   assertConnectorToolArgs,
   clipToolResultContent,
   TOOL_RESULT_TEXT_LIMIT,
-} from "@tangow/adapters/runtime-worker/wire";
-import type { HarnessHost } from "./harness.js";
+} from "./runtime-worker/wire.js";
+
+type McpHost = {
+  emit(event: Extract<AgentRuntimeEvent, { type: "tool" }>): Promise<void>;
+  callTool(
+    agent: string,
+    name: string,
+    args: Record<string, unknown>,
+    id: string,
+  ): Promise<unknown>;
+};
 
 type JsonRpcId = string | number;
 type JsonRpcMessage =
@@ -117,16 +126,16 @@ function screenHints(files: string[], screensDir: string): McpBlock[] {
   return lines.map((text) => ({ type: "text", text }));
 }
 
-export async function mcpResult(output: unknown, screensDir: string) {
+export async function mcpResult(output: unknown, screensDir: string | undefined) {
   const { blocks, isError } = resultBlocks(output);
   const files: string[] = [];
   for (const block of blocks) {
-    if (block.type !== "image") continue;
+    if (!screensDir || block.type !== "image") continue;
     const file = path.join(screensDir, `.tangow-screen-${randomUUID()}.png`);
     await writeFile(file, Buffer.from(String(block.data), "base64"), { flag: "wx" });
     files.push(file);
   }
-  const hints = screenHints(files, screensDir);
+  const hints = screensDir ? screenHints(files, screensDir) : [];
   const hintChars = hints.reduce((sum, hint) => sum + String(hint.text).length, 0);
   return {
     content: [
@@ -153,27 +162,14 @@ const PROTOCOL_VERSION = "2025-06-18";
  * transport. Every call is a `tool.call` to the controller, which keeps approval, journal,
  * redaction and budget. It depends on no harness: an adapter hands the transport to its MCP client.
  */
-export function tangowMcpServer(
+export function tangowMcpHandler(
   tools: readonly GuestTool[],
-  host: HarnessHost,
-  screensDir: string,
+  host: McpHost,
+  screensDir: string | undefined,
   options: { nativeToolSearch: boolean; nativeCallId?: () => string | undefined },
-): McpClientTransport {
+) {
   const listed = tangowMcpTools(tools, options.nativeToolSearch);
   const byName = new Map(listed.map((tool) => [tool.name, tool]));
-  const listeners = {
-    message: new Set<(message: JsonRpcMessage) => void>(),
-    error: new Set<(error: Error) => void>(),
-    close: new Set<() => void>(),
-  };
-  let closed = false;
-  const reply = (message: JsonRpcMessage) => {
-    // Delivered on a later tick, as a real transport would.
-    queueMicrotask(() => {
-      if (!closed) for (const listener of listeners.message) listener(message);
-    });
-  };
-
   async function call(params: { name?: unknown; arguments?: unknown }) {
     const tool = byName.get(String(params.name ?? ""));
     if (!tool) throw new McpError(-32602, `Unknown tool ${String(params.name)}`);
@@ -212,7 +208,8 @@ export function tangowMcpServer(
           tools: listed.map(({ name, description, inputSchema, readOnly }) => ({
             name,
             description,
-            inputSchema,
+            // MCP requires an object root even for a union of object schemas.
+            inputSchema: { type: "object", ...inputSchema },
             ...(readOnly === undefined ? {} : { annotations: { readOnlyHint: readOnly } }),
           })),
         };
@@ -223,24 +220,50 @@ export function tangowMcpServer(
     }
   }
 
+  return async (message: JsonRpcMessage): Promise<JsonRpcMessage | undefined> => {
+    if (!("method" in message) || !("id" in message)) return;
+    const { id } = message;
+    try {
+      const result = await answer(
+        message.method,
+        (message.params ?? {}) as Record<string, unknown>,
+      );
+      return { jsonrpc: "2.0", id, result };
+    } catch (error) {
+      return {
+        jsonrpc: "2.0",
+        id,
+        error: {
+          code: error instanceof McpError ? error.code : -32603,
+          message: error instanceof Error ? error.message : String(error),
+        },
+      };
+    }
+  };
+}
+
+export function tangowMcpServer(...args: Parameters<typeof tangowMcpHandler>): McpClientTransport {
+  const handle = tangowMcpHandler(...args);
+  const listeners = {
+    message: new Set<(message: JsonRpcMessage) => void>(),
+    error: new Set<(error: Error) => void>(),
+    close: new Set<() => void>(),
+  };
+  let closed = false;
+  const reply = (message: JsonRpcMessage) => {
+    // Delivered on a later tick, as a real transport would.
+    queueMicrotask(() => {
+      if (!closed) for (const listener of listeners.message) listener(message);
+    });
+  };
+
   return {
     async start() {},
     async send(message) {
-      if (closed || !("method" in message) || !("id" in message)) return;
-      const { id } = message;
-      const params = (message.params ?? {}) as Record<string, unknown>;
-      answer(message.method, params).then(
-        (result) => reply({ jsonrpc: "2.0", id, result }),
-        (error: unknown) =>
-          reply({
-            jsonrpc: "2.0",
-            id,
-            error: {
-              code: error instanceof McpError ? error.code : -32603,
-              message: error instanceof Error ? error.message : String(error),
-            },
-          }),
-      );
+      if (closed) return;
+      void handle(message).then((result) => {
+        if (result) reply(result);
+      });
     },
     async close() {
       if (closed) return;

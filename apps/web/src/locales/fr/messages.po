@@ -519,6 +519,10 @@ msgstr "Avancé..."
 msgid "Agent connections"
 msgstr "Connexions d'agents"
 
+#: src/pages/SpaceGeneralSettings.tsx:164
+msgid "Agent harness"
+msgstr "Moteur des agents"
+
 #: src/pages/KnowledgeSection.tsx:450
 msgid "Agents"
 msgstr "Agents"
@@ -744,6 +748,10 @@ msgstr "Joindre un fichier"
 #: src/pages/shell/message-view.tsx:90
 msgid "Attachment"
 msgstr "Pièce jointe"
+
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "Code d’autorisation"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
@@ -1346,6 +1354,10 @@ msgstr "Impossible d'autoriser cette app"
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "Impossible de changer le mot de passe"
+
+#: src/pages/SpaceGeneralSettings.tsx:106
+msgid "Could not change the agent harness"
+msgstr "Impossible de changer le moteur des agents"
 
 #: src/pages/model-settings/routing-settings.tsx:30
 #: src/pages/model-settings/use-model-settings.ts:242

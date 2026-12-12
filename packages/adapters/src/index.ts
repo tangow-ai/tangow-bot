@@ -12,6 +12,12 @@ export * from "./builtin-tools.js";
 export * from "./cartesia-voice.js";
 export * from "./chat-sdk-surface.js";
 export * from "./child-bots.js";
+export {
+  CLAUDE_CODE_MODEL,
+  ClaudeCodeLogins,
+  claudeProfile,
+  SIGN_IN_REQUIRED,
+} from "./claude-code-auth.js";
 export * from "./composio-catalog-cache.js";
 export * from "./composio-connector.js";
 export * from "./composio-emulator.js";

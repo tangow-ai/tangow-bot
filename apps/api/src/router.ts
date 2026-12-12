@@ -20,6 +20,7 @@ import {
   runJobKey,
 } from "@tangow/adapter-kit";
 import type {
+  ClaudeCodeLogins,
   ComposioProvider,
   ComputerExecutionLease,
   ConnectorRegistry,
@@ -36,9 +37,11 @@ import {
   applyTeachingDesktopInput,
   archiveBot,
   buildModelConnectPlaintext,
+  CLAUDE_CODE_MODEL,
   ComputerBusyError,
   cancelComputerRunWork,
   checkpointAndRecordComputerWorkspace,
+  claudeProfile,
   clearInactiveUserComputerControl,
   computerUpdateView,
   createVoiceProvider,
@@ -69,6 +72,7 @@ import {
   replaceComputer,
   resolveAutoReviewChecker,
   resolveBotWorkspacePath,
+  SIGN_IN_REQUIRED,
   sandboxSkillDir,
   sanitizeComposioError,
   sanitizeConnectorError,
@@ -88,6 +92,7 @@ import {
 import type { Auth } from "@tangow/auth";
 import type {
   Actor,
+  AgentHarness,
   Bot,
   ComputerListItem,
   ComputerMode,
@@ -99,6 +104,7 @@ import type {
   SpaceNavigation,
 } from "@tangow/contracts";
 import {
+  AgentHarnessSchema,
   appContract,
   botDisplayColor,
   IntegrationProviderIdSchema,
@@ -485,6 +491,7 @@ export interface RouterDeps {
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
   oauthLogins: PiOAuthLogins;
+  harnessLogins: ClaudeCodeLogins;
   integrationSettings?: IntegrationProviderSettings;
   composio?: ComposioProvider;
   mcpOAuth?: McpOAuthBroker;
@@ -742,36 +749,27 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           hasContent: false,
           canDelete: true,
           canRename: true,
+          agentHarness: "pi-native" as const,
           bots: [],
           groups: [],
           externalConversations: [],
           botSections: [],
         };
       }),
+      harnessAuth: authed.spaces.harnessAuth.handler(async ({ context, input }) =>
+        deps.harnessLogins.auth(context.actor.userId, input).catch(() => {
+          throw new ORPCError("BAD_REQUEST", { message: "Claude Code authentication failed." });
+        }),
+      ),
+      setHarness: authed.spaces.setHarness.handler(async ({ context, input }) => {
+        await updateOwnedSpace(deps, context.actor.userId, input.spaceId, {
+          agentHarness: input.harness,
+        });
+        return { ok: true as const };
+      }),
       rename: authed.spaces.rename.handler(async ({ context, input }) => {
         const { actor } = context;
-        const membership = await deps.prisma.spaceMember.findUnique({
-          where: { spaceId_userId: { spaceId: input.spaceId, userId: actor.userId } },
-          select: { role: true },
-        });
-        if (!membership) {
-          throw new ORPCError("NOT_FOUND", { message: new SpaceNotFoundError().message });
-        }
-        if (membership.role !== "owner") {
-          throw new ORPCError("FORBIDDEN", { message: "Only the space owner can rename it" });
-        }
-        const staleClaimBefore = new Date(Date.now() - SPACE_DELETION_CLAIM_TIMEOUT_MS);
-        const renamed = await deps.prisma.space.updateMany({
-          where: {
-            id: input.spaceId,
-            memberships: { some: { userId: actor.userId, role: "owner" } },
-            OR: [{ deletingAt: null }, { deletingAt: { lt: staleClaimBefore } }],
-          },
-          data: { name: input.name },
-        });
-        if (renamed.count === 0) {
-          throw new ORPCError("CONFLICT", { message: new SpaceDeletionInProgressError().message });
-        }
+        await updateOwnedSpace(deps, actor.userId, input.spaceId, { name: input.name });
         const navigation = await spaceNavigationDto(deps, actor, repos, groupRepos);
         const space = navigation.spaces.find((item) => item.id === input.spaceId);
         if (!space) throw new ORPCError("NOT_FOUND", { message: new SpaceNotFoundError().message });
@@ -1365,6 +1363,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
           if (!section) throw new IsolationError();
         }
+        if (
+          (input.modelProvider !== undefined ||
+            input.modelId !== undefined ||
+            input.thinkingLevel !== undefined) &&
+          (await modelSetup(deps, context.actor)).cli
+        ) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "Claude Code controls the model for this space.",
+          });
+        }
         if (input.modelProvider && input.modelId) {
           const credential = await findModelCredential(
             deps.prisma,
@@ -1785,7 +1793,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
-        if ((await modelSetup(deps, context.actor)).needsModel) {
+        const setup = await modelSetup(deps, context.actor);
+        if (setup.cli && !(await claudeProfile(deps.dataDir, context.actor.userId)))
+          throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+        if (setup.needsModel) {
           throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
         }
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
@@ -5098,6 +5109,36 @@ function mapUpdaterError(error: unknown): never {
   });
 }
 
+async function updateOwnedSpace(
+  deps: RouterDeps,
+  userId: string,
+  spaceId: string,
+  data: { name: string } | { agentHarness: AgentHarness },
+) {
+  const membership = await deps.prisma.spaceMember.findUnique({
+    where: { spaceId_userId: { spaceId, userId } },
+    select: { role: true },
+  });
+  if (!membership) {
+    throw new ORPCError("NOT_FOUND", { message: new SpaceNotFoundError().message });
+  }
+  if (membership.role !== "owner") {
+    throw new ORPCError("FORBIDDEN", { message: "Only the space owner can change its settings" });
+  }
+  const staleClaimBefore = new Date(Date.now() - SPACE_DELETION_CLAIM_TIMEOUT_MS);
+  const updated = await deps.prisma.space.updateMany({
+    where: {
+      id: spaceId,
+      memberships: { some: { userId, role: "owner" } },
+      OR: [{ deletingAt: null }, { deletingAt: { lt: staleClaimBefore } }],
+    },
+    data,
+  });
+  if (updated.count === 0) {
+    throw new ORPCError("CONFLICT", { message: new SpaceDeletionInProgressError().message });
+  }
+}
+
 async function spaceNavigationDto(
   deps: RouterDeps,
   actor: Actor,
@@ -5109,7 +5150,7 @@ async function spaceNavigationDto(
     select: {
       spaceId: true,
       role: true,
-      space: { select: { name: true, isDefault: true, deletingAt: true } },
+      space: { select: { name: true, agentHarness: true, isDefault: true, deletingAt: true } },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -5185,6 +5226,7 @@ async function spaceNavigationDto(
           !spacesWithContent.has(membership.spaceId) &&
           (membership.space.deletingAt === null || membership.space.deletingAt < staleClaimBefore),
         canRename: membership.role === "owner",
+        agentHarness: AgentHarnessSchema.parse(membership.space.agentHarness),
         bots: spaceBots.map((bot) => ({
           id: bot.id,
           spaceId: bot.spaceId,
@@ -5270,12 +5312,15 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     spaceId: actor.spaceId,
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
-    defaultProvider:
-      setup.credential?.provider ??
-      setup.settings?.defaultModelProvider ??
-      deps.env.defaultProvider,
-    defaultModel:
-      setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
+    ...(setup.cli ? { fixedAgentModel: "Claude Sonnet" } : {}),
+    defaultProvider: setup.cli
+      ? CLAUDE_CODE_MODEL.provider
+      : (setup.credential?.provider ??
+        setup.settings?.defaultModelProvider ??
+        deps.env.defaultProvider),
+    defaultModel: setup.cli
+      ? CLAUDE_CODE_MODEL.id
+      : (setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel),
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
@@ -5313,6 +5358,12 @@ async function onboardingState(
 }
 
 async function modelSetup(deps: RouterDeps, actor: Actor) {
+  const space = await deps.prisma.space.findUnique({
+    where: { id: actor.spaceId },
+    select: { agentHarness: true },
+  });
+  if (space?.agentHarness === "claude-code")
+    return { cli: true, credential: null, settings: null, needsModel: false };
   const [credential, settings] = await Promise.all([
     findDefaultModelCredential(deps.prisma, actor),
     deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
@@ -5321,6 +5372,7 @@ async function modelSetup(deps: RouterDeps, actor: Actor) {
   return {
     credential,
     settings,
+    cli: false,
     needsModel: deps.env.agentRuntime !== "scripted" && !credential && !hasDeployment,
   };
 }

@@ -27,6 +27,12 @@ function ModelChoices({ page }: { page: BotPageContext }) {
   const { t } = useI18n();
   const router = useRouter();
   const fields = useModelFields(page);
+  if (fields.catalog?.me?.fixedAgentModel)
+    return (
+      <Group>
+        <Row label={t("Model")} value={fields.catalog.me.fixedAgentModel} />
+      </Group>
+    );
   const model = modelChoice(page, fields);
   const thinking = thinkingChoice(page, fields);
   const open = (kind: BotChoiceKind) =>

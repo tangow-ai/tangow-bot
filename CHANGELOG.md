@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-12
+
+#### Added
+
+- **Choose Pi or Claude Code for the agents in a space.** Space owners can change the [agent harness](docs/self-host.md#agent-harness) on web, desktop and mobile. Each member signs in through Claude Code to run Claude Sonnet, including for helpers. Work in progress keeps its original harness.
+
 ### 2026-12-09
 
 #### Added

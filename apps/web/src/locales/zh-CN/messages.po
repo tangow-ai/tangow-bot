@@ -519,6 +519,10 @@ msgstr "高级..."
 msgid "Agent connections"
 msgstr "Agent 连接"
 
+#: src/pages/SpaceGeneralSettings.tsx:164
+msgid "Agent harness"
+msgstr "智能体运行引擎"
+
 #: src/pages/KnowledgeSection.tsx:450
 msgid "Agents"
 msgstr "智能体"
@@ -744,6 +748,10 @@ msgstr "附加文件"
 #: src/pages/shell/message-view.tsx:90
 msgid "Attachment"
 msgstr "附件"
+
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "授权码"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
@@ -1346,6 +1354,10 @@ msgstr "无法授权此应用"
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "无法修改密码"
+
+#: src/pages/SpaceGeneralSettings.tsx:106
+msgid "Could not change the agent harness"
+msgstr "无法更改智能体运行引擎"
 
 #: src/pages/model-settings/routing-settings.tsx:30
 #: src/pages/model-settings/use-model-settings.ts:242

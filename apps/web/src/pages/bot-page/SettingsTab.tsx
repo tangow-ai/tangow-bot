@@ -26,13 +26,17 @@ export function SettingsTab({
       <SettingsGroup label={t`How it behaves`}>
         <TextRow page={page} label={t`Instructions`} opens="instructions" onOpen={onOpen} />
         <TextRow page={page} label={t`Description`} opens="description" onOpen={onOpen} />
-        <SettingRow
-          label={t`Model`}
-          subline={modelSummary(catalog, botModelKey(bot))}
-          chevron
-          data-opens="model"
-          onClick={() => onOpen({ kind: "model" })}
-        />
+        {catalog.me?.fixedAgentModel ? (
+          <SettingRow label={t`Model`} subline={catalog.me.fixedAgentModel} />
+        ) : (
+          <SettingRow
+            label={t`Model`}
+            subline={modelSummary(catalog, botModelKey(bot))}
+            chevron
+            data-opens="model"
+            onClick={() => onOpen({ kind: "model" })}
+          />
+        )}
         <SettingRow
           label={t`Voice and replies`}
           subline={voiceLabel ?? t`Account default`}

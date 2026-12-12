@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ComputerListItem, SpaceMemoryConfig } from "@tangow/contracts";
+import type { ComputerListItem, Space, SpaceMemoryConfig } from "@tangow/contracts";
 import {
   Button,
   Dialog,
@@ -46,7 +46,7 @@ type NavItem = {
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
 };
 
-type SettingsSpace = { id: string; name: string; canRename?: boolean };
+type SettingsSpace = Pick<Space, "id" | "name" | "canRename" | "agentHarness">;
 
 export function SettingsOverlay({
   email,
@@ -62,7 +62,7 @@ export function SettingsOverlay({
   spaces,
   currentSpaceId,
   onSwitchSpace,
-  onSpaceRenamed,
+  onSpaceChanged,
   onClose,
   onVoiceStatusMaybeChanged,
 }: {
@@ -79,7 +79,7 @@ export function SettingsOverlay({
   spaces: SettingsSpace[];
   currentSpaceId: string | undefined;
   onSwitchSpace: (spaceId: string) => void;
-  onSpaceRenamed?: () => void | Promise<void>;
+  onSpaceChanged?: () => void | Promise<void>;
   onClose: () => void;
   onVoiceStatusMaybeChanged?: () => void | Promise<void>;
 }) {
@@ -323,7 +323,7 @@ export function SettingsOverlay({
               {section === "space" ? (
                 <SpaceGeneralSettings
                   space={currentSpace}
-                  onSpaceRenamed={onSpaceRenamed}
+                  onSpaceChanged={onSpaceChanged}
                   messagingEnabled={messagingEnabled}
                   onOpenMessaging={
                     onOpenMessaging ? () => leaveSettings(onOpenMessaging) : undefined

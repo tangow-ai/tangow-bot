@@ -156,6 +156,7 @@ model Member {
 }
 
 model Space {
+  agentHarness                String                       @default("pi-native")
   id                          String                       @id
   organizationId              String
   organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -622,6 +623,7 @@ model Task {
 }
 
 model Run {
+  agentHarness         String?
   id                   String              @id @default(cuid())
   spaceId              String
   space                Space               @relation(fields: [spaceId], references: [id], onDelete: Cascade)

@@ -1,13 +1,18 @@
+import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
 import type {
   ActionAutoReviewSettings,
   ComputerListItem,
+  HarnessAuthAction,
+  HarnessAuthState,
   SpaceDecisionConfig,
 } from "@tangow/contracts";
+import { AGENT_HARNESSES } from "@tangow/contracts";
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -28,6 +33,7 @@ import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../lib/a
 import { formatUpdateLabel, getAppVersionInfo } from "../lib/app-version";
 import { mobileTokens } from "../lib/appearance";
 import { confirmDeleteBot } from "../lib/bot-lifecycle";
+import { modelCatalogRead } from "../lib/bot-page-state";
 import { useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
 import { selectInboxSpace } from "../lib/inbox-spaces";
@@ -77,6 +83,21 @@ export default function Account() {
   const updateLabel = formatUpdateLabel(versionInfo.update, t);
   const versionAccessibility = [versionInfo.nativeLabel, updateLabel].filter(Boolean).join(". ");
   const space = spaces.find((item) => item.id === spaceId);
+  const harness =
+    AGENT_HARNESSES.find((item) => item.value === space?.agentHarness) ?? AGENT_HARNESSES[0]!;
+  async function setHarness(value: string) {
+    if (!space || value === harness.value) return;
+    setSwitching(true);
+    try {
+      await rpc("spaces/setHarness", { spaceId: space.id, harness: value });
+      modelCatalogRead(space.id).reset();
+      await load();
+    } catch {
+      Alert.alert(t("Could not change the agent harness"));
+    } finally {
+      setSwitching(false);
+    }
+  }
   const spaceRows: { label: string; href: Href }[] = [
     { label: t("Models"), href: "/models" },
     { label: t("Voice"), href: "/voice" },
@@ -327,6 +348,25 @@ export default function Account() {
               }}
             />
           ) : null}
+          {space ? (
+            <>
+              <View style={styles.separator} />
+              <NativeMenu
+                title={t("Agent harness")}
+                accessibilityLabel={t("Agent harness")}
+                accessibilityValue={harness.label}
+                selected={harness.value}
+                options={AGENT_HARNESSES}
+                disabled={switching || !space.canRename}
+                onSelect={(value) => void setHarness(value)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <Text style={styles.rowLabel}>{t("Agent harness")}</Text>
+                <Text style={styles.email}>{harness.label}</Text>
+              </NativeMenu>
+              {harness.value === "claude-code" ? <ClaudeSignIn key={space.id} /> : null}
+            </>
+          ) : null}
           {spaceRows.map((row, index) => (
             <Fragment key={row.label}>
               {space || index > 0 ? <View style={styles.separator} /> : null}
@@ -473,6 +513,63 @@ export default function Account() {
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+const harnessAuth = (input: HarnessAuthAction) =>
+  rpc<HarnessAuthState>("spaces/harnessAuth", input);
+function ClaudeSignIn() {
+  const { t } = useI18n();
+  const styles = useThemedStyles(createAccountStyles);
+  const tokens = useMobileTokens();
+  const open = (url: string) => void Linking.openURL(url).catch(() => Alert.alert(t("Try again")));
+  const auth = useHarnessAuth(harnessAuth, open);
+  const link = auth.pending?.verificationUri;
+  return (
+    <>
+      <View style={styles.separator} />
+      <Pressable
+        style={styles.row}
+        accessibilityRole="button"
+        disabled={auth.busy}
+        onPress={() => (link ? open(link) : void auth.toggle())}
+      >
+        <Text style={styles.rowLabel}>Claude Code</Text>
+        <Text style={styles.email}>
+          {link ? "claude.ai" : auth.connected ? t("Sign out") : t("Sign in")}
+        </Text>
+      </Pressable>
+      {auth.pending ? (
+        <View style={styles.row}>
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={styles.rowLabel}
+            placeholderTextColor={tokens.mutedForeground}
+            placeholder={t("Authorization code")}
+            accessibilityLabel={t("Authorization code")}
+            value={auth.code}
+            onChangeText={auth.setCode}
+          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={auth.busy || !auth.code.trim()}
+            onPress={() => void auth.submit()}
+          >
+            <Text style={styles.email}>{t("Submit")}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={auth.cancel}>
+            <Text style={styles.email}>{t("Cancel")}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {auth.error ? (
+        <View style={styles.row}>
+          <Text style={styles.email}>{t("Try again")}</Text>
+        </View>
+      ) : null}
+    </>
   );
 }
 

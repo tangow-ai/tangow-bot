@@ -236,6 +236,35 @@ be saved by the deployment owner.
 
 Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) mount when their env credentials are set — see `.env.example`. Point a Feishu/Lark bot event subscription at `/api/v1/messaging/webhook/lark` (webhook/HTTP inbound only; do not enable long connection). Groups stay iMessage-only.
 
+### Agent harness
+
+In **Settings → General → Agent harness**, the space owner can choose **Pi** (the default)
+or **Claude Code**. On mobile, open **Settings** and use **Agent harness** under the space
+name. The choice applies to new bot runs in that space. A run waiting for input keeps its
+original harness. Claude Code reconstructs the conversation from Tangow history after a pause.
+It does not retain a local CLI session.
+
+With Claude Code selected, each member chooses **Sign in** under the selector. Open
+the link to Claude, authorize the official CLI and paste the authorization code if the
+browser cannot return directly to the server. **Disconnect** signs that member out of
+Claude Code across their spaces. Switching the space back to Pi keeps both sign-ins.
+
+Claude Code runs Claude Sonnet through the CLI, including for helpers. Pi model choices,
+automatic routing, deployment keys and Tangow's existing model connections do not apply.
+A missing login stops the run. Tangow still handles tool approvals, with manual review
+for actions that would need a separate model. The CLI has no native shell or file tools.
+Commands and file operations use the bot's computer through Tangow.
+
+Apply the database migration and update the API and worker together. The API starts the
+official sign-in process. The worker runs the pinned CLI with the member's private profile
+under `DATA_DIR/claude-code`. Both processes need the same protected, persistent data
+directory and access to the profile. Keep sign-in requests on one API instance until
+authorization completes. Protect the directory and its backups as credentials.
+
+Review [Anthropic's hosting and authentication requirements](https://code.claude.com/docs/en/legal-and-compliance)
+before deploying. Claude handles usage under the signed-in member's account. Check the
+account's limits and extra usage settings before starting a run.
+
 ### Learned skills
 
 `SKILL_LEARNING` decides whether bots keep and improve their methods as skills on their own. The

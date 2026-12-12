@@ -329,6 +329,13 @@ export const ExternalConversationSchema = z.object({
 });
 export type ExternalConversation = z.infer<typeof ExternalConversationSchema>;
 
+export const AgentHarnessSchema = z.enum(["pi-native", "claude-code"]);
+export type AgentHarness = z.infer<typeof AgentHarnessSchema>;
+export const AGENT_HARNESSES = [
+  { value: "pi-native", label: "Pi" },
+  { value: "claude-code", label: "Claude Code" },
+] satisfies { value: AgentHarness; label: string }[];
+
 export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
@@ -339,6 +346,7 @@ export const SpaceSchema = z.object({
   canDelete: z.boolean().optional(),
   /** True only when the current member owns this space. */
   canRename: z.boolean().optional(),
+  agentHarness: AgentHarnessSchema.optional(),
   bots: z.array(SpaceBotSchema),
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
@@ -1384,6 +1392,7 @@ export const MeSchema = z.object({
   spaceId: Id,
   isDeploymentOwner: z.boolean(),
   needsModel: z.boolean(),
+  fixedAgentModel: z.string().optional(),
   /** The person's primary bot, in their personal space whichever space is active. */
   primaryBotId: Id.nullable(),
   /** The personal space the primary bot lives in. */

@@ -95,6 +95,8 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
       thinkingLevel: level || null,
     }),
   );
+  if (catalog.me?.fixedAgentModel)
+    return <p className="px-6 text-row-name">{catalog.me.fixedAgentModel}</p>;
   const options = connectedModelOptions(catalog.credentials, catalog.catalog);
   const { levels, fallback } = thinkingChoices(catalog, model.value);
 

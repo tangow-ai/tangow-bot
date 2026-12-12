@@ -519,6 +519,10 @@ msgstr "고급..."
 msgid "Agent connections"
 msgstr "Agent 연결"
 
+#: src/pages/SpaceGeneralSettings.tsx:164
+msgid "Agent harness"
+msgstr "에이전트 실행 엔진"
+
 #: src/pages/KnowledgeSection.tsx:450
 msgid "Agents"
 msgstr "에이전트"
@@ -744,6 +748,10 @@ msgstr "파일 첨부"
 #: src/pages/shell/message-view.tsx:90
 msgid "Attachment"
 msgstr "첨부 파일"
+
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "인증 코드"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
@@ -1346,6 +1354,10 @@ msgstr "앱 인증을 완료하지 못했습니다."
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "비밀번호를 변경할 수 없습니다"
+
+#: src/pages/SpaceGeneralSettings.tsx:106
+msgid "Could not change the agent harness"
+msgstr "에이전트 실행 엔진을 변경할 수 없습니다"
 
 #: src/pages/model-settings/routing-settings.tsx:30
 #: src/pages/model-settings/use-model-settings.ts:242
