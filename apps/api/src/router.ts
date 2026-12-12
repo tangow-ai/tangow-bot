@@ -35,14 +35,14 @@ import type {
 } from "@tangow/adapters";
 import {
   acquireComputerExecutionLease,
-  agentModelChoice,
+  agentModelIssue,
+  agentModelSetup,
   applyTeachingDesktopInput,
   archiveBot,
   buildModelConnectPlaintext,
   ComputerBusyError,
   cancelComputerRunWork,
   checkpointAndRecordComputerWorkspace,
-  claudeProfile,
   clearInactiveUserComputerControl,
   computerUpdateView,
   createVoiceProvider,
@@ -73,7 +73,6 @@ import {
   replaceComputer,
   resolveAutoReviewChecker,
   resolveBotWorkspacePath,
-  SIGN_IN_REQUIRED,
   sandboxSkillDir,
   sanitizeComposioError,
   sanitizeConnectorError,
@@ -151,7 +150,6 @@ import {
   createThreadMessageInTransaction,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
-  findDefaultModelCredential,
   findDefaultVoiceCredential,
   findModelCategories,
   findModelCredential,
@@ -1828,15 +1826,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ? [target.bot]
             : await groupSendBots(deps.prisma, context.actor, target, input);
         const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
-        if (
-          setups.some((setup) => setup.cli) &&
-          !(await claudeProfile(deps.dataDir, context.actor.userId))
-        )
-          throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
-        if (setups.some((setup) => setup.cli === "auto"))
-          await validateClaudeModel(deps, context.actor, "auto");
-        if (setups.some((setup) => setup.needsModel))
-          throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
+        const issue = await agentModelIssue(deps, context.actor, setups);
+        if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
         if (target.kind === "bot")
           await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
         const sent = await sendThreadMessage(deps, context.actor, target, input).catch(
@@ -5317,14 +5308,18 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     spaceId: actor.spaceId,
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
-    defaultProvider: setup.cli
-      ? CLAUDE_CODE_PROVIDER
-      : (setup.credential?.provider ??
-        setup.settings?.defaultModelProvider ??
-        deps.env.defaultProvider),
-    defaultModel: setup.cli
-      ? setup.cli
-      : (setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel),
+    defaultProvider:
+      setup.choice.harness === "claude-code"
+        ? CLAUDE_CODE_PROVIDER
+        : (setup.credential?.provider ??
+          setup.settings?.defaultModelProvider ??
+          deps.env.defaultProvider),
+    defaultModel:
+      setup.choice.harness === "claude-code"
+        ? (setup.choice.model?.modelId ?? "auto")
+        : (setup.credential?.defaultModel ??
+          setup.settings?.defaultModelId ??
+          deps.env.defaultModel),
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
@@ -5386,42 +5381,16 @@ function assertPiProvider(provider: string) {
     });
 }
 
-async function modelSetup(
-  deps: RouterDeps,
-  actor: Actor,
-  bot?: Parameters<typeof agentModelChoice>[2],
-) {
-  const member = await deps.prisma.spaceMember.findUnique({
-    where: { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } },
-    select: { claudeCodeModel: true, modelAuto: true },
-  });
-  const choice = agentModelChoice(actor.userId, member, bot);
-  if (choice.claudeCodeModel)
-    return { cli: choice.claudeCodeModel, credential: null, settings: null, needsModel: false };
-  const [credential, settings] = await Promise.all([
-    choice.override?.modelProvider && choice.override.modelId
-      ? findModelCredential(
-          deps.prisma,
-          actor,
-          choice.override.modelProvider,
-          choice.override.modelId,
-        )
-      : findDefaultModelCredential(deps.prisma, actor),
-    deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
-  ]);
-  const hasDeployment =
-    Boolean(deps.env.deploymentModelKey) &&
-    isPiProvider(settings?.defaultModelProvider ?? deps.env.defaultProvider);
-  return {
-    credential,
-    settings,
-    cli: null,
-    needsModel:
-      deps.env.agentRuntime !== "scripted" &&
-      !credential &&
-      !hasDeployment &&
-      !(choice.auto && (await findModelCategories(deps.prisma, actor)).length > 0),
-  };
+function modelSetup(deps: RouterDeps, actor: Actor, bot?: Parameters<typeof agentModelSetup>[3]) {
+  return agentModelSetup(
+    deps.prisma,
+    actor,
+    {
+      scripted: deps.env.agentRuntime === "scripted",
+      deploymentProvider: deps.env.deploymentModelKey ? deps.env.defaultProvider : undefined,
+    },
+    bot,
+  );
 }
 
 function listAccessibleComputers(prisma: PrismaClient, actor: Actor) {

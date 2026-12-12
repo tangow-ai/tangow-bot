@@ -6,11 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunRequest, AgentRuntime, SubagentLog } from "@tangow/adapter-kit";
 import { CLAUDE_CODE_HARNESS, TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
-import {
-  CLAUDE_AUTO_REQUIRES_DECISION,
-  ClaudeCodeAliasSchema,
-  ClaudeCodeModelSchema,
-} from "@tangow/contracts";
+import { ClaudeCodeAliasSchema } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { secretRedactor } from "@tangow/core";
 import { z } from "zod";
@@ -27,7 +23,6 @@ import {
 import { claudeProfile, SIGN_IN_REQUIRED, startClaude } from "./claude-code-auth.js";
 import { redactTranscript } from "./connector-safety.js";
 import { loadCatalogEntry } from "./lazy-tool-catalog.js";
-import type { ModelRouteClassification } from "./model-selection.js";
 import { eventPipe } from "./runtime-worker/event-pipe.js";
 import {
   agentTools,
@@ -39,20 +34,6 @@ import {
 } from "./runtime-worker/guest-input.js";
 import { WORKER_LIMITS } from "./runtime-worker/limits.js";
 import { tangowMcpHandler } from "./tangow-mcp.js";
-
-export function resolveClaudeModel(selection: string, classification?: ModelRouteClassification) {
-  const model = ClaudeCodeModelSchema.parse(selection);
-  if (model !== "auto") return { id: model };
-  if (!classification || classification.fallback === "no_decision_provider")
-    return { error: CLAUDE_AUTO_REQUIRES_DECISION };
-  if (!classification.category)
-    return {
-      error:
-        "The Decision Model could not choose a Claude model. Try again or choose a model manually.",
-    };
-  const aliases = { fast: "haiku", everyday: "sonnet", complex: "opus" } as const;
-  return { id: aliases[classification.category] };
-}
 
 const resultSchema = z.object({
   type: z.literal("result"),

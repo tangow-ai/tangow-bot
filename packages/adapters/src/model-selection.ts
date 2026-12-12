@@ -1,12 +1,29 @@
-import type { Actor, ModelCategory, RunModelDecision } from "@tangow/contracts";
-import { CLAUDE_CODE_PROVIDER, ThinkingLevelSchema } from "@tangow/contracts";
+import type { DecisionProvider } from "@tangow/adapter-kit";
+import type {
+  Actor,
+  AgentHarness,
+  ClaudeCodeModel,
+  ModelCategory,
+  RunModelDecision,
+  ThinkingLevel,
+} from "@tangow/contracts";
+import {
+  AgentHarnessSchema,
+  CLAUDE_AUTO_REQUIRES_DECISION,
+  CLAUDE_CODE_PROVIDER,
+  ClaudeCodeModelSchema,
+  ThinkingLevelSchema,
+} from "@tangow/contracts";
 import {
   isPiProvider,
+  MISSING_MODEL_MESSAGE,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   UNKNOWN_MODEL_MESSAGE,
 } from "@tangow/core";
-import type { findDefaultModelCredential, PrismaClient } from "@tangow/db";
-import { findModelCredential } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { findDefaultModelCredential, findModelCategories, findModelCredential } from "@tangow/db";
+import { claudeProfile, SIGN_IN_REQUIRED } from "./claude-code-auth.js";
+import type { DecisionProviderResolver } from "./decision-provider-factory.js";
 import { modelAcceptsImageInput } from "./model-vision.js";
 import { listPiCatalog, scriptedCatalogEntry } from "./pi-models.js";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "./pi-openai-compatible-provider.js";
@@ -48,19 +65,256 @@ export type ModelRouteClassification =
   | { category: ModelCategory; fallback?: never }
   | { category?: never; fallback: "no_decision_provider" | "decision_failed" };
 
+type Scope = Pick<Actor, "userId" | "spaceId">;
+type StoredModel = {
+  modelProvider: string | null;
+  modelId: string | null;
+  thinkingLevel: string | null;
+};
+type MemberModel = { claudeCodeModel: string | null; modelAuto: boolean };
+type BotModel = StoredModel & { userId: string };
+type Model = { provider: string; modelId: string };
+type PiPreference = {
+  harness: "pi-native";
+  thinkingLevel: ThinkingLevel | null;
+} & (
+  | { source: "bot"; mode: "fixed"; model: Model }
+  | { source: "member"; mode: "fixed" | "auto"; model: null }
+);
+type ClaudePreference = {
+  harness: "claude-code";
+  source: "bot" | "member";
+} & (
+  | { mode: "auto"; model: null }
+  | { mode: "fixed"; model: { provider: "anthropic"; modelId: Exclude<ClaudeCodeModel, "auto"> } }
+);
+export type AgentModelChoice = PiPreference | ClaudePreference;
+
+export const piDefault = {
+  source: "member",
+  harness: "pi-native",
+  mode: "fixed",
+  model: null,
+  thinkingLevel: null,
+} as const satisfies PiPreference;
+
+type RunModelSnapshot = {
+  source: "snapshot";
+  harness: AgentHarness;
+  mode: "fixed";
+  model: Model;
+  thinkingLevel: ThinkingLevel | null;
+};
+
+export const memberModelSelect = { claudeCodeModel: true, modelAuto: true } as const;
+
+function claudeChoice(source: ClaudePreference["source"], selection: string): ClaudePreference {
+  const modelId = ClaudeCodeModelSchema.parse(selection);
+  return modelId === "auto"
+    ? { source, harness: "claude-code", mode: "auto", model: null }
+    : { source, harness: "claude-code", mode: "fixed", model: { provider: "anthropic", modelId } };
+}
+
+/** Decode the storage markers here. An incomplete or shared bot inherits the caller's choice. */
+export function agentModelChoice(
+  userId: string,
+  member: MemberModel | null | undefined,
+  bot?: BotModel | null,
+): AgentModelChoice {
+  const own = bot?.userId === userId ? bot : null;
+  if (own?.modelProvider && own.modelId) {
+    if (own.modelProvider === CLAUDE_CODE_PROVIDER) return claudeChoice("bot", own.modelId);
+    return {
+      source: "bot",
+      harness: "pi-native",
+      mode: "fixed",
+      model: { provider: own.modelProvider, modelId: own.modelId },
+      thinkingLevel: ThinkingLevelSchema.nullable().parse(own.thinkingLevel ?? null),
+    };
+  }
+  if (member?.claudeCodeModel) return claudeChoice("member", member.claudeCodeModel);
+  // A member's Pi default lives on their credential in this space.
+  return {
+    ...piDefault,
+    mode: member?.modelAuto ? "auto" : "fixed",
+    thinkingLevel: ThinkingLevelSchema.nullable().parse(own?.thinkingLevel ?? null),
+  };
+}
+
+/** A queued helper may have a model before it starts. Older Pi runs have no harness column. */
+export function runModelChoice(
+  run: StoredModel & {
+    userId: string;
+    startedAt: Date | null;
+    agentHarness: string | null;
+    bot: BotModel;
+    space: { memberships: MemberModel[] };
+  },
+): AgentModelChoice | RunModelSnapshot {
+  if (run.modelProvider && run.modelId) {
+    return {
+      source: "snapshot",
+      harness: AgentHarnessSchema.parse(run.agentHarness ?? "pi-native"),
+      mode: "fixed",
+      model: { provider: run.modelProvider, modelId: run.modelId },
+      thinkingLevel: ThinkingLevelSchema.nullable().parse(run.thinkingLevel ?? null),
+    };
+  }
+  const choice = agentModelChoice(run.userId, run.space?.memberships[0], run.bot);
+  // An attempt may have claimed its harness and yielded before resolving a model.
+  const harness = AgentHarnessSchema.parse(
+    run.agentHarness ?? (run.startedAt ? "pi-native" : choice.harness),
+  );
+  if (choice.harness === harness) return choice;
+  return harness === "claude-code" ? claudeChoice("member", "sonnet") : piDefault;
+}
+
+export async function modelConnections(
+  prisma: PrismaClient,
+  scope: Scope,
+  choice: AgentModelChoice | RunModelSnapshot,
+) {
+  const pi = choice.harness === "pi-native";
+  const defaults = pi && choice.source !== "snapshot";
+  const [overrideCredential, defaultCredential, settings] = await Promise.all([
+    pi && choice.model
+      ? findModelCredential(prisma, scope, choice.model.provider, choice.model.modelId)
+      : null,
+    defaults ? findDefaultModelCredential(prisma, scope) : null,
+    defaults ? prisma.deploymentSettings.findUnique({ where: { id: "default" } }) : null,
+  ]);
+  return { overrideCredential, defaultCredential, settings };
+}
+
+export async function agentModelSetup(
+  prisma: PrismaClient,
+  scope: Scope,
+  options: { scripted: boolean; deploymentProvider?: string },
+  bot?: BotModel,
+) {
+  const member = await prisma.spaceMember.findUnique({
+    where: { spaceId_userId: { spaceId: scope.spaceId, userId: scope.userId } },
+    select: memberModelSelect,
+  });
+  const choice = agentModelChoice(scope.userId, member, bot);
+  const { overrideCredential, defaultCredential, settings } = await modelConnections(
+    prisma,
+    scope,
+    choice,
+  );
+  const credential = overrideCredential ?? defaultCredential;
+  const needsModel =
+    choice.harness === "pi-native" &&
+    !options.scripted &&
+    !credential &&
+    !(
+      options.deploymentProvider &&
+      isPiProvider(settings?.defaultModelProvider ?? options.deploymentProvider)
+    ) &&
+    !(choice.mode === "auto" && (await findModelCategories(prisma, scope)).length > 0);
+  return { choice, credential, settings, needsModel };
+}
+
+type ModelAccess = { dataDir?: string; decisionProviders?: DecisionProviderResolver };
+
+async function claudeAccess(deps: ModelAccess, scope: Scope, auto: boolean) {
+  if (!(await claudeProfile(deps.dataDir ?? "./data", scope.userId)))
+    return { error: SIGN_IN_REQUIRED };
+  if (!auto) return { provider: undefined };
+  const provider = await deps.decisionProviders
+    ?.resolve(scope.spaceId, scope.userId)
+    .catch(() => null);
+  return provider ? { provider } : { error: CLAUDE_AUTO_REQUIRES_DECISION };
+}
+
+/** Check a whole send (or a single wake) once. Only execution may ask the decision model. */
+export async function agentModelIssue(
+  deps: ModelAccess,
+  scope: Scope,
+  setups: readonly Awaited<ReturnType<typeof agentModelSetup>>[],
+) {
+  const claude = setups.filter(({ choice }) => choice.harness === "claude-code");
+  if (claude.length) {
+    const access = await claudeAccess(
+      deps,
+      scope,
+      claude.some(({ choice }) => choice.mode === "auto"),
+    );
+    if (access.error) return access.error;
+  }
+  return setups.some((setup) => setup.needsModel) ? "Connect a model to start a run." : null;
+}
+
+type RunSelection =
+  | {
+      model: Model;
+      thinkingLevel?: ThinkingLevel | null;
+      credential: ModelCredential;
+      routing?: RunModelDecision;
+    }
+  | { error: string };
+
+/** Snapshots are already resolved, even when the original request used Auto. */
+export async function resolveRunModel(
+  deps: ModelAccess,
+  scope: Scope,
+  choice: AgentModelChoice | RunModelSnapshot,
+  input: Omit<ModelRouteInput, "routing">,
+  classify: (provider?: DecisionProvider) => Promise<ModelRouteClassification>,
+): Promise<RunSelection> {
+  if (choice.source === "snapshot") {
+    return {
+      model: choice.model,
+      credential: input.overrideCredential,
+      thinkingLevel: choice.thinkingLevel,
+    };
+  }
+  if (choice.harness === "claude-code") {
+    if (choice.mode === "fixed") return { model: choice.model, credential: null };
+    const access = await claudeAccess(deps, scope, true);
+    if (access.error) return { error: access.error };
+    const classification = await classify(access.provider);
+    if (!classification.category)
+      return {
+        error:
+          "The Decision Model could not choose a Claude model. Try again or choose a model manually.",
+      };
+    const aliases = { fast: "haiku", everyday: "sonnet", complex: "opus" } as const;
+    const model = { provider: "anthropic", modelId: aliases[classification.category] };
+    return {
+      model,
+      credential: null,
+      routing: { mode: "auto", category: classification.category, ...model },
+    };
+  }
+  const routed = routeModel({
+    ...input,
+    routing:
+      choice.mode === "auto"
+        ? { mode: "auto", classification: await classify(), thinkingLevel: choice.thinkingLevel }
+        : { mode: "fixed", model: choice.model, thinkingLevel: choice.thinkingLevel },
+  });
+  if (!routed) return { error: MISSING_MODEL_MESSAGE };
+  return {
+    model: routed.decision,
+    credential: routed.credential,
+    thinkingLevel: routed.decision.thinkingLevel,
+    routing: routed.decision,
+  };
+}
+
 export type ModelRouteInput = {
-  bot: {
-    modelProvider: string | null;
-    modelId: string | null;
-    thinkingLevel: string | null;
-  } | null;
   overrideCredential: ModelCredential;
   defaultCredential: ModelCredential;
   settings: { defaultModelProvider: string | null; defaultModelId: string | null } | null;
   deployment: { provider: string; model: string } | null;
   routing:
-    | { mode: "fixed" }
-    | { mode: "auto"; classification: ModelRouteClassification }
+    | { mode: "fixed"; model?: Model | null; thinkingLevel?: ThinkingLevel | null }
+    | {
+        mode: "auto";
+        classification: ModelRouteClassification;
+        thinkingLevel?: ThinkingLevel | null;
+      }
     | { mode: "category"; category: ModelCategory };
   categories?: Array<{
     category: ModelCategory;
@@ -73,41 +327,19 @@ export type ModelRouteInput = {
   defaultAcceptsImages?: boolean;
 };
 
-/** Shared bots use the caller's preferences. Only the owner's runs inherit the bot override. */
-export function agentModelChoice(
-  userId: string,
-  member: { claudeCodeModel: string | null; modelAuto: boolean } | null | undefined,
-  bot?: (NonNullable<ModelRouteInput["bot"]> & { userId: string }) | null,
-) {
-  const override = bot?.userId === userId ? bot : null;
-  const fixed = override?.modelProvider && override.modelId;
-  const claudeCodeModel = fixed
-    ? override.modelProvider === CLAUDE_CODE_PROVIDER
-      ? override.modelId
-      : null
-    : member?.claudeCodeModel;
-  return {
-    override,
-    claudeCodeModel,
-    harness: claudeCodeModel ? "claude-code" : "pi-native",
-    auto: !fixed && !claudeCodeModel && member?.modelAuto === true,
-  };
-}
-
 /** Inputs contain only authorized connections; missing configuration remains an explicit failure. */
 export function routeModel(
   input: ModelRouteInput,
 ): { decision: RunModelDecision; credential: ModelCredential } | null {
-  const { bot, overrideCredential, defaultCredential, settings, deployment, routing } = input;
-  const hasOverride = routing.mode !== "category" && Boolean(bot?.modelProvider && bot.modelId);
-  const thinkingLevel = ThinkingLevelSchema.nullable().parse(bot?.thinkingLevel ?? null);
-  if (routing.mode !== "category" && bot?.modelProvider && bot.modelId && overrideCredential) {
+  const { overrideCredential, defaultCredential, settings, deployment, routing } = input;
+  const { mode } = routing;
+  const thinkingLevel = routing.mode === "category" ? null : (routing.thinkingLevel ?? null);
+  if (routing.mode === "fixed" && routing.model && overrideCredential) {
     return {
-      decision: { mode: "fixed", provider: bot.modelProvider, modelId: bot.modelId, thinkingLevel },
+      decision: { mode, ...routing.model, thinkingLevel },
       credential: overrideCredential,
     };
   }
-  const mode = hasOverride ? "fixed" : routing.mode;
   const requestedCategory =
     routing.mode === "category"
       ? routing.category
@@ -115,7 +347,7 @@ export function routeModel(
         ? routing.classification.category
         : undefined;
   let fallback: RunModelDecision["fallback"] =
-    mode === "auto" && routing.mode === "auto" ? routing.classification.fallback : undefined;
+    routing.mode === "auto" ? routing.classification.fallback : undefined;
   const compatible = (provider: string, modelId: string, acceptsImages?: boolean) =>
     !input.hasImages || modelAcceptsImageInput(provider, modelId, acceptsImages);
   if (mode !== "fixed") {
@@ -162,7 +394,7 @@ export function routeModel(
       ...(mode !== "fixed" ? { requestedCategory, ...(fallback ? { fallback } : {}) } : {}),
       provider,
       modelId,
-      thinkingLevel: hasOverride ? null : thinkingLevel,
+      thinkingLevel: routing.mode === "fixed" && routing.model ? null : thinkingLevel,
     },
     credential: defaultCredential,
   };

@@ -53,7 +53,6 @@ import type {
   SessionRunTrigger,
 } from "@tangow/contracts";
 import {
-  AgentHarnessSchema,
   AskBlock,
   ATTACHMENT_MAX_BYTES,
   BOT_DESCRIPTION_MAX_LENGTH,
@@ -319,8 +318,7 @@ import {
   helperCallOf,
 } from "./builtin-tools.js";
 import { archiveSpawnedBot, spawnBot } from "./child-bots.js";
-import { claudeProfile, SIGN_IN_REQUIRED } from "./claude-code-auth.js";
-import { createClaudeCodeRuntime, resolveClaudeModel } from "./claude-code-runtime.js";
+import { createClaudeCodeRuntime } from "./claude-code-runtime.js";
 import type { ConnectionScope, PluginConnectionRow } from "./composio-connector.js";
 import {
   collectLogIds,
@@ -390,7 +388,17 @@ import { onOwnBot } from "./memory-provider-factory.js";
 import { selectMemoryTools } from "./memory-tools.js";
 import { catalogContextWindow, catalogModel } from "./model-catalog.js";
 import { classifyModelRoute } from "./model-route-classification.js";
-import { agentModelChoice, routeModel } from "./model-selection.js";
+import {
+  agentModelChoice,
+  agentModelIssue,
+  agentModelSetup,
+  memberModelSelect,
+  modelConnections,
+  piDefault,
+  resolveRunModel,
+  routeModel,
+  runModelChoice,
+} from "./model-selection.js";
 import {
   filterImageReturningComputerTools,
   IMAGE_RETURNING_COMPUTER_TOOLS,
@@ -1342,7 +1350,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
       runId,
     ).catch((error) => getLogger().error("skill lines", error));
   const browser = deps.browser ?? createBrowserProvider(undefined, { sandbox: deps.sandbox });
-  /** The model a run in this scope would use, before its key is resolved; null when none would. */
+  // Compaction and the team chat judge need a Pi connection, even for a Claude Code bot.
   const selectModel = async (scope: { userId: string; spaceId: string; botId?: string }) => {
     const override = scope.botId
       ? await deps.prisma.bot.findFirst({
@@ -1354,21 +1362,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
           select: { modelProvider: true, modelId: true, thinkingLevel: true },
         })
       : null;
-    const hasOverride = Boolean(override?.modelProvider && override.modelId);
-    const [overrideCredential, defaultCredential, settings] = await Promise.all([
-      hasOverride
-        ? findModelCredential(deps.prisma, scope, override!.modelProvider!, override!.modelId)
-        : Promise.resolve(null),
-      findDefaultModelCredential(deps.prisma, scope),
-      deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
-    ]);
+    const choice = agentModelChoice(
+      scope.userId,
+      null,
+      override && { ...override, userId: scope.userId },
+    );
+    const pi = choice.harness === "pi-native" ? choice : piDefault;
     const selected = routeModel({
-      bot: override,
-      overrideCredential,
-      defaultCredential,
-      settings,
+      ...(await modelConnections(deps.prisma, scope, pi)),
       deployment: deps.deploymentModelKey ? resolveDeploymentModel() : null,
-      routing: { mode: "fixed" },
+      routing: { mode: "fixed", model: pi.model, thinkingLevel: pi.thinkingLevel },
     });
     let provider = selected?.decision.provider;
     let id = selected?.decision.modelId;
@@ -1488,19 +1491,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
       const wake = isWakeKind(routine.internal) ? routine.internal : null;
       // A wake with no model to run on is skipped: its slot passes, no run is made, and the
       // person is told once in the primary bot's thread.
-      if (
+      const setup =
         wake &&
-        !(agentModelChoice(
-          routine.userId,
-          await deps.prisma.spaceMember.findUnique({
-            where: { spaceId_userId: { spaceId: routine.spaceId, userId: routine.userId } },
-            select: { claudeCodeModel: true, modelAuto: true },
-          }),
+        (await agentModelSetup(
+          deps.prisma,
+          routine,
+          {
+            scripted: deps.runtime.describe().capabilities.scripted,
+            deploymentProvider: deps.deploymentModelKey
+              ? resolveDeploymentModel().provider
+              : undefined,
+          },
           bot,
-        ).harness === "claude-code"
-          ? await claudeProfile(deps.dataDir ?? "./data", routine.userId)
-          : await selectModel({ userId: routine.userId, spaceId: routine.spaceId, botId: bot.id }))
-      ) {
+        ));
+      if (setup && (await agentModelIssue(deps, routine, [setup]))) {
         const noted = await deps.prisma.$transaction(async (tx) => {
           const skipped = await tx.routine.updateMany({
             where: { id: routine.id, active: true, nextRunAt: scheduledAt },
@@ -1758,17 +1762,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
             select: {
               memberships: {
                 where: { userId: run.userId },
-                select: { claudeCodeModel: true, modelAuto: true },
+                select: memberModelSelect,
               },
             },
           },
         },
       });
-      const choice = agentModelChoice(run.userId, current.space?.memberships[0], current.bot);
-      // Keep the original loop across approvals and retries, including pre-migration Pi snapshots.
-      const harness = AgentHarnessSchema.parse(
-        current.agentHarness ?? (current.startedAt ? "pi-native" : choice.harness),
-      );
+      const choice = runModelChoice(current);
+      const { harness } = choice;
       const usesClaude = harness === "claude-code";
       if (
         current.status === "queued" ||
@@ -1938,8 +1939,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           peerMessage,
           task,
           storedConnections,
-          defaultCredential,
-          settings,
+          connections,
           configuredMemory,
           savedSkills,
           agentSkills,
@@ -1991,10 +1991,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : Promise.resolve(undefined),
           deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } }),
           allSpacesLoad.then((allSpaces) => loadRunConnections(deps.prisma, run, allSpaces)),
-          usesClaude ? null : findDefaultModelCredential(deps.prisma, run),
-          usesClaude
-            ? null
-            : deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
+          modelConnections(deps.prisma, run, choice),
           botLoad.then((loaded) =>
             onOwnBot({ userId: run.userId, botUserId: loaded.userId }, () =>
               deps.memoryProviders.resolve(run.spaceId, run.userId),
@@ -2030,7 +2027,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       .catch(() => null)) ?? null,
                 ),
               ),
-          usesClaude ? [] : findModelCategories(deps.prisma, run),
+          !usesClaude && choice.mode === "auto" ? findModelCategories(deps.prisma, run) : [],
           readUserTimeContext(deps.prisma, run.userId),
         ]);
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
@@ -2287,28 +2284,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const runDeployment = deps.deploymentModelKey ? resolveDeploymentModel() : null;
         const runtimeFallback = runtimeFallbackModel(deps.runtime);
         const hasImages = Boolean(turnBlocks?.some((block) => block.kind === "image"));
-        const claudeSelection = usesClaude
-          ? current.agentHarness === "claude-code" && current.modelId
-            ? current.modelId
-            : (choice.claudeCodeModel ?? "sonnet")
-          : null;
-        const storedModel =
-          !usesClaude && run.modelProvider && run.modelId
-            ? { provider: run.modelProvider, id: run.modelId }
-            : null;
-        const autoApplies = !usesClaude && !storedModel && choice.auto;
-        const modelOwner = storedModel
-          ? { modelProvider: storedModel.provider, modelId: storedModel.id }
-          : choice.override;
-        const overrideCredential =
-          !usesClaude && modelOwner?.modelProvider && modelOwner.modelId
-            ? await findModelCredential(
-                deps.prisma,
-                run,
-                modelOwner.modelProvider,
-                modelOwner.modelId,
-              )
-            : null;
+        const { defaultCredential } = connections;
+        const autoApplies = !usesClaude && choice.mode === "auto";
         const categories = await Promise.all(
           categoryRows.map(async (row) => {
             const credential = { ...row.credential, defaultModel: row.modelId, isDefault: false };
@@ -2333,33 +2310,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             };
           }),
         );
-        const needsSignIn =
-          claudeSelection === "auto" &&
-          !(await claudeProfile(deps.dataDir ?? "./data", run.userId));
-        const classification =
-          autoApplies || (claudeSelection === "auto" && !needsSignIn)
-            ? await classifyModelRoute({
-                provider:
-                  claudeSelection === "auto"
-                    ? ((await deps.decisionProviders
-                        ?.resolve(run.spaceId, run.userId)
-                        .catch(() => null)) ?? undefined)
-                    : (decisionProvider ?? undefined),
-                context,
-                request: task.prompt,
-                recentTurns: uncompactedHistory.map((turn) => ({
-                  role: turn.role,
-                  text: turn.content,
-                })),
-                hasImages,
-                secrets: runSecrets,
-              })
-            : undefined;
-        const claudeModel = claudeSelection
-          ? needsSignIn
-            ? { error: SIGN_IN_REQUIRED }
-            : resolveClaudeModel(claudeSelection, classification)
-          : null;
         const defaultCapability =
           autoApplies &&
           hasImages &&
@@ -2375,58 +2325,49 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 (values) => runSecrets.push(...values),
               )
             : undefined;
-        const routed =
-          storedModel || usesClaude
-            ? null
-            : routeModel({
-                bot: choice.override,
-                overrideCredential,
-                defaultCredential,
-                settings,
-                deployment:
-                  runDeployment ??
-                  (runtimeFallback
-                    ? { provider: runtimeFallback.provider, model: runtimeFallback.id }
-                    : null),
-                routing: classification ? { mode: "auto", classification } : { mode: "fixed" },
-                categories,
-                hasImages,
-                defaultAcceptsImages: defaultCapability?.acceptsImages,
-              });
-        const routing: RunModelDecision | undefined =
-          claudeModel?.id && classification?.category
-            ? {
-                mode: "auto",
-                category: classification.category,
-                provider: "anthropic",
-                modelId: claudeModel.id,
-              }
-            : routed?.decision;
-        const credential = storedModel ? overrideCredential : (routed?.credential ?? null);
-        const thinkingLevel = usesClaude
-          ? null
-          : storedModel
-            ? ThinkingLevelSchema.nullable().parse(run.thinkingLevel ?? null)
-            : routing?.thinkingLevel;
-        const runModelProvider = usesClaude
-          ? "anthropic"
-          : (storedModel?.provider ?? routing?.provider);
-        const runModelId = claudeModel?.id ?? storedModel?.id ?? routing?.modelId;
+        const selection = await resolveRunModel(
+          deps,
+          run,
+          choice,
+          {
+            ...connections,
+            deployment:
+              runDeployment ??
+              (runtimeFallback
+                ? { provider: runtimeFallback.provider, model: runtimeFallback.id }
+                : null),
+            categories,
+            hasImages,
+            defaultAcceptsImages: defaultCapability?.acceptsImages,
+          },
+          (provider = decisionProvider ?? undefined) =>
+            classifyModelRoute({
+              provider,
+              context,
+              request: task.prompt,
+              recentTurns: uncompactedHistory.map((turn) => ({
+                role: turn.role,
+                text: turn.content,
+              })),
+              hasImages,
+              secrets: runSecrets,
+            }),
+        );
+        const { overrideCredential } = connections;
         const missingStoredConnection =
           !usesClaude &&
-          storedModel &&
+          choice.source === "snapshot" &&
           (overrideCredential
             ? !(await deps.prisma.secret.findFirst({
                 where: { id: overrideCredential.secretId, userId: run.userId, spaceId: null },
                 select: { id: true },
               }))
-            : !deploymentKeyFor(deps, storedModel.provider) &&
-              storedModel.provider !== "scripted" &&
-              storedModel.provider !== "local");
-        const modelError = missingStoredConnection
-          ? STORED_MODEL_UNAVAILABLE_MESSAGE
-          : (claudeModel?.error ?? MISSING_MODEL_MESSAGE);
-        if (missingStoredConnection || !runModelProvider || !runModelId) {
+            : !deploymentKeyFor(deps, choice.model.provider) &&
+              choice.model.provider !== "scripted" &&
+              choice.model.provider !== "local");
+        if ("error" in selection || missingStoredConnection) {
+          const modelError =
+            "error" in selection ? selection.error : STORED_MODEL_UNAVAILABLE_MESSAGE;
           const failed = await deps.events.finalizeRun({
             spaceId: run.spaceId,
             threadId: thread.id,
@@ -2482,6 +2423,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           return;
         }
+        const { credential, routing, thinkingLevel, model } = selection;
+        const { provider: runModelProvider, modelId: runModelId } = model;
         const resolved: Awaited<ReturnType<typeof resolveModelKey>> = usesClaude
           ? { redact: [], acceptsImages: true }
           : await resolveModelKey(
@@ -2504,9 +2447,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           contextWindow: resolved.contextWindow,
           acceptsImages: resolved.acceptsImages,
           maxImagesPerPrompt: resolved.maxImagesPerPrompt,
-          thinkingLevel: storedModel
-            ? thinkingLevel
-            : (thinkingLevel ?? resolved.thinkingLevel ?? null),
+          thinkingLevel:
+            choice.source === "snapshot"
+              ? thinkingLevel
+              : (thinkingLevel ?? resolved.thinkingLevel ?? null),
           oauth: resolved.oauth
             ? { credential: resolved.oauth, persist: resolved.persistOAuth }
             : undefined,
@@ -2517,7 +2461,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             status: "running",
             leaseOwner: workerId,
             leaseFence: fence,
-            ...(!usesClaude ? { modelProvider: null, modelId: null, thinkingLevel: null } : {}),
+            modelProvider: null,
+            modelId: null,
+            thinkingLevel: null,
           },
           data: {
             modelProvider: runModelProvider,
@@ -6703,7 +6649,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ]);
                 const fallback = runtimeFallbackModel(deps.runtime);
                 const selected = routeModel({
-                  bot: null,
                   overrideCredential: null,
                   defaultCredential,
                   settings,
