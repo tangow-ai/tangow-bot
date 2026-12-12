@@ -193,7 +193,6 @@ export function SidePanel({
                     bots={bots}
                     spaceId={spaceId}
                     userId={userId}
-                    onCancel={() => setPanel(null)}
                     onCreate={(input) => createGroup(input)}
                   />
                 ) : null}
@@ -229,7 +228,6 @@ export function SidePanel({
                 {panel === "create" ? (
                   <CreateBotForm
                     usedCharacters={bots.map((bot) => bot.avatarCharacter)}
-                    onCancel={() => setPanel(null)}
                     onCreate={(input) => createBot(input)}
                   />
                 ) : null}

@@ -8,7 +8,6 @@ import {
   pickFreeCharacter,
 } from "@tangow/contracts";
 import { Button, Input, Textarea, Toggle } from "@tangow/ui-web";
-import { X } from "lucide-react";
 import { useId, useState } from "react";
 import { CharacterPicker } from "../bot-page/CharacterPicker";
 
@@ -53,7 +52,6 @@ function ComputerModePicker({
 export function CreateBotForm({
   usedCharacters,
   onCreate,
-  onCancel,
 }: {
   /** The `avatarCharacter` of the roster's bots, so the new bot's draw skips the ones in use. */
   usedCharacters: readonly (string | null)[];
@@ -64,7 +62,6 @@ export function CreateBotForm({
     avatarCharacter: AvatarCharacterId;
     computerMode: ComputerMode;
   }) => Promise<void>;
-  onCancel: () => void;
 }) {
   const { t } = useLingui();
   const ids = useId();
@@ -98,14 +95,9 @@ export function CreateBotForm({
 
   return (
     <div data-testid="create-bot-form">
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-[13.5px] text-muted-foreground">
-          <Trans>New bot</Trans>
-        </span>
-        <Button variant="ghost" size="icon-sm" aria-label={t`Cancel new bot`} onClick={onCancel}>
-          <X size={16} strokeWidth={1.8} />
-        </Button>
-      </div>
+      <p className="mb-4 text-[13.5px] text-muted-foreground">
+        <Trans>New bot</Trans>
+      </p>
       {error ? (
         <p
           role="alert"

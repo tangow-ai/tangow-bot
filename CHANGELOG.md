@@ -24,6 +24,7 @@ How to write an entry:
 #### Fixed
 
 - A bot's computer no longer opens a second Chrome on top of the one already running, which used to leave a "Profile error occurred" window and two stacked browsers on its screen.
+- The New bot and New group panels show a single close button instead of two stacked ones.
 
 ### 2026-12-09
 
