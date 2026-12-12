@@ -19,6 +19,7 @@ export const DELEGATION_TOOL_NAMES = new Set([
   "helper_message",
   "helper_stop",
   "spawn_bot",
+  "create_channel",
   "archive_bot",
   "delete_bot",
   "handoff_to_bot",
@@ -1022,6 +1023,33 @@ that merely narrate internal operations.`,
         },
       },
       required: ["name"],
+    },
+  },
+  {
+    name: "create_channel",
+    description:
+      "Propose a channel for a lasting project: a group chat with the bots you name, filed in one of the user's sections. Shows the user a card with every field; nothing is created until they accept.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Short channel name in the user's language." },
+        bot_ids: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Bot ids from your teammate list, all of one space; the first answers by default.",
+        },
+        section: {
+          type: "string",
+          description: "Optional: the exact name of one of the user's sections in that space.",
+        },
+        brief: {
+          type: "string",
+          description:
+            "The project's goal, constraints and dates, posted as the channel's first message.",
+        },
+      },
+      required: ["name", "bot_ids", "brief"],
     },
   },
   {
