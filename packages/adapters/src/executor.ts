@@ -1432,6 +1432,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
       ) {
         return;
       }
+      // A schedule with no valid parseable cron among its crons (e.g. a
+      // legacy row accepted before cron validation was added) fires the
+      // already-due run once, then nextRunAt stays null and the routine
+      // pauses rather than crash-looping the wakeup job.
+      const nextRunAt = isOneShotRoutineCrons(routine.crons)
+        ? null
+        : nextCronDateAcross(
+            routine.crons,
+            new Date(Math.max(Date.now(), scheduledAt.getTime())),
+            routine.timezone,
+          );
       const targetThread = routine.threadId
         ? await deps.prisma.thread.findFirst({
             where: {
@@ -1451,6 +1462,31 @@ export function createRunExecutor(deps: ExecutorDeps) {
             select: { id: true },
           })
         : null;
+      // A routine in a group that is archived (its person and bot still in it) skips its turn
+      // rather than posting anywhere else: its slot passes and it resumes once the group is restored.
+      if (
+        !targetThread &&
+        routine.threadId &&
+        (await deps.prisma.thread.count({
+          where: {
+            id: routine.threadId,
+            group: {
+              archivedAt: { not: null },
+              members: { some: { botId: bot.id } },
+              people: { some: { userId: routine.userId } },
+            },
+          },
+        }))
+      ) {
+        const skipped = await deps.prisma.routine.updateMany({
+          where: { id: routine.id, active: true, nextRunAt: scheduledAt },
+          data: { nextRunAt, ...(nextRunAt ? {} : { active: false }) },
+        });
+        if (skipped.count !== 1) return;
+        if (nextRunAt) await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
+        else await deps.jobs.cancel(routineJobKey(routine.id)).catch(() => undefined);
+        return;
+      }
       if (memberRoutine && !targetThread) return;
       // Nor does a routine post anywhere once its person has left the group it posted in.
       if (
@@ -1460,29 +1496,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
           where: { id: routine.threadId, group: { people: { none: { userId: routine.userId } } } },
         }))
       ) {
-        return;
-      }
-      // A schedule with no valid parseable cron among its crons (e.g. a
-      // legacy row accepted before cron validation was added) fires the
-      // already-due run once, then nextRunAt stays null and the routine
-      // pauses rather than crash-looping the wakeup job.
-      const nextRunAt = isOneShotRoutineCrons(routine.crons)
-        ? null
-        : nextCronDateAcross(
-            routine.crons,
-            new Date(Math.max(Date.now(), scheduledAt.getTime())),
-            routine.timezone,
-          );
-      // A routine aimed at a group that is archived skips its turn rather than posting in the bot's
-      // own thread: its slot passes and it resumes by itself once the group is restored.
-      if (routine.threadId && !targetThread) {
-        const skipped = await deps.prisma.routine.updateMany({
-          where: { id: routine.id, active: true, nextRunAt: scheduledAt },
-          data: { nextRunAt, ...(nextRunAt ? {} : { active: false }) },
-        });
-        if (skipped.count !== 1) return;
-        if (nextRunAt) await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
-        else await deps.jobs.cancel(routineJobKey(routine.id)).catch(() => undefined);
         return;
       }
       const thread = targetThread ?? bot.thread;

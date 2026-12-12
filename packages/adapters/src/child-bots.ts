@@ -549,6 +549,8 @@ async function detachBotFromGroups(
       })
     : [];
   if (dissolvedGroupIds.length) {
+    // Before the groups go: their routines would otherwise lose the link and post in a bot's chat.
+    await tx.routine.deleteMany({ where: { thread: { groupId: { in: dissolvedGroupIds } } } });
     await tx.chatGroup.deleteMany({ where: { id: { in: dissolvedGroupIds } } });
   }
   return {

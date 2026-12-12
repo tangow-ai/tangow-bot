@@ -1,5 +1,5 @@
 import { createGroupRepos } from "@tangow/db";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -93,19 +93,44 @@ it("deletes a group's routines with the group instead of leaving them to post in
   expect(await run.prisma.routine.count({ where: { id: { in: [owners.id, anas.id] } } })).toBe(0);
 });
 
-it("skips a routine's turn while its group is archived, and resumes in the group once restored", async () => {
-  const { run, owner, group, thread, dueAt, routine, runsOf } = await sharedBotGroup();
-  const owners = await routine(owner);
-  await run.prisma.chatGroup.update({ where: { id: group.id }, data: { archivedAt: new Date() } });
-
-  await run.wakeRoutine(owners.id, dueAt);
-  expect(await runsOf(owners.id)).toEqual([]);
-  const skipped = await run.prisma.routine.findUniqueOrThrow({ where: { id: owners.id } });
+/** Archives the group, wakes the routine, and returns it as left behind. */
+async function wakeWhileArchived(
+  ctx: Awaited<ReturnType<typeof sharedBotGroup>>,
+  routineId: string,
+) {
+  await ctx.run.prisma.chatGroup.update({
+    where: { id: ctx.group.id },
+    data: { archivedAt: new Date() },
+  });
+  await ctx.run.wakeRoutine(routineId, ctx.dueAt);
+  expect(await ctx.runsOf(routineId)).toEqual([]);
+  const skipped = await ctx.run.prisma.routine.findUniqueOrThrow({ where: { id: routineId } });
   expect(skipped.active).toBe(true);
   expect(skipped.nextRunAt!.getTime()).toBeGreaterThan(Date.now());
+  return skipped.nextRunAt!;
+}
 
-  await run.prisma.chatGroup.update({ where: { id: group.id }, data: { archivedAt: null } });
-  await run.prisma.routine.update({ where: { id: owners.id }, data: { nextRunAt: dueAt } });
-  await run.wakeRoutine(owners.id, dueAt);
-  expect(await runsOf(owners.id)).toEqual([{ threadId: thread.id, userId: owner }]);
-});
+it.each([
+  ["an owner's", "owner"],
+  ["a member's", "ana"],
+])(
+  "skips %s routine turn while its group is archived, and resumes in the group once restored",
+  async (_who, person) => {
+    const ctx = await sharedBotGroup();
+    const routine = await ctx.routine(person);
+    const next = await wakeWhileArchived(ctx, routine.id);
+
+    await ctx.run.prisma.chatGroup.update({
+      where: { id: ctx.group.id },
+      data: { archivedAt: null },
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(next.getTime() + 1_000));
+      await ctx.run.wakeRoutine(routine.id, next);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await ctx.runsOf(routine.id)).toEqual([{ threadId: ctx.thread.id, userId: person }]);
+  },
+);
