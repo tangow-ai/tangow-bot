@@ -19,8 +19,8 @@ export type InboxSpaceItem =
 /** What waits for the person in a space. Replaced by the contract's type once it carries `pending`. */
 export type PendingItem = {
   threadId: string;
-  botId?: string | null;
-  groupId?: string | null;
+  botId: string;
+  groupId: string | null;
   runId: string;
   entryId: string;
   kind: "question" | "approval" | "draft";
