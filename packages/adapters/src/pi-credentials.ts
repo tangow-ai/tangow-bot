@@ -7,6 +7,19 @@ import type {
 } from "@earendil-works/pi-ai";
 import type { AgentModelOAuthCredential } from "@tangow/adapter-kit";
 
+/** Provider SDKs may return incomplete data even on a successful HTTP response. */
+export function isUsableOAuthCredential(value: Credential): value is OAuthCredential {
+  return (
+    value.type === "oauth" &&
+    typeof value.access === "string" &&
+    value.access.trim() !== "" &&
+    typeof value.refresh === "string" &&
+    value.refresh.trim() !== "" &&
+    Number.isFinite(value.expires) &&
+    value.expires > 0
+  );
+}
+
 export function toOAuthCredential(value: AgentModelOAuthCredential): OAuthCredential {
   return { ...value, type: "oauth" };
 }
@@ -52,6 +65,8 @@ export class PiRuntimeCredentialStore implements CredentialStore {
       options?.signal?.throwIfAborted();
       if (next !== undefined) {
         if (next.type === "oauth" && next !== current) {
+          if (!isUsableOAuthCredential(next))
+            throw new Error("Subscription refresh returned an invalid credential.");
           await this.persistOAuth?.(next);
         }
         this.credential = next;

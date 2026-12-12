@@ -1195,7 +1195,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             return persistModelCredential(deps, context.actor, {
               provider: login.provider,
               plaintext: serializeModelSecret({ kind: "oauth", credential: login.credential }),
-              label: login.label ?? "ChatGPT Plus/Pro",
+              label: login.label,
               modelId: login.modelId,
               signal: login.signal,
             });
