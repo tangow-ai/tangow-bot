@@ -86,7 +86,6 @@ export async function startModelEmulator(options: {
   steps: ModelEmulatorStep[];
   modelId?: string;
   apiKey?: string;
-  bearerToken?: string;
   /** The wire protocol it serves: OpenAI chat completions by default, or Anthropic messages. */
   protocol?: "openai" | "anthropic";
 }) {
@@ -115,10 +114,7 @@ export async function startModelEmulator(options: {
       if (anthropic) {
         // The SDK's beta client, which pi-ai uses, marks its calls with `?beta=true`.
         assert.equal(request.url?.split("?")[0], "/v1/messages", "Unexpected model endpoint");
-        if (options.bearerToken) {
-          assert.equal(request.headers.authorization, `Bearer ${options.bearerToken}`);
-          assert.equal(request.headers["x-api-key"], undefined);
-        } else assert.equal(request.headers["x-api-key"], options.apiKey ?? "local");
+        assert.equal(request.headers["x-api-key"], options.apiKey ?? "local");
       } else {
         assert.equal(request.url, "/v1/chat/completions", "Unexpected model endpoint");
         assert.equal(request.headers.authorization, `Bearer ${options.apiKey ?? "local"}`);

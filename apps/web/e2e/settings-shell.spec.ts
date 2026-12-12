@@ -1,4 +1,11 @@
-import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  openBotSettings,
+  openUserSettings,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./test";
 
 test("settings shell is two-pane and deep-links Providers Models Memory Decision Model Voice Usage", async ({
@@ -139,6 +146,7 @@ test("settings space switcher moves to another space and keeps the section", asy
   await expect(harness).toHaveValue("pi-native");
   await harness.selectOption("claude-code");
   await expect(harness).toHaveValue("claude-code");
+  await expect(settings.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
   await captureScreenshot(page, testInfo, "settings-space-name");
 
   // At phone width the section stays open with a way back; the switcher heads the space group of the list.
@@ -161,4 +169,19 @@ test("settings space switcher moves to another space and keeps the section", asy
   await expect(settings.getByRole("textbox", { name: "Name" })).toHaveValue("Family");
   await expect(harness).toHaveValue("pi-native");
   expect(await page.evaluate(() => (window as { beforeSwitch?: boolean }).beforeSwitch)).toBe(true);
+});
+
+test("Claude Code fixes the bot model even when Pi has a default", async ({ page }, testInfo) => {
+  await signup(page, `harness-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  const { spaceId } = await rpc<{ spaceId: string }>(page, "me", {});
+  await rpc(page, "spaces/setHarness", { spaceId, harness: "claude-code" });
+  await page.reload();
+  const settings = await openBotSettings(page);
+  await expect(settings.getByText("Claude Sonnet", { exact: true })).toBeVisible();
+  await expect(settings.getByRole("button", { name: /^Model/ })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "bot-claude-model");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(settings.getByText("Claude Sonnet", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "bot-claude-phone");
 });

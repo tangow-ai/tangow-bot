@@ -1,6 +1,9 @@
+import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
 import type {
   ActionAutoReviewSettings,
   ComputerListItem,
+  HarnessAuthAction,
+  HarnessAuthState,
   SpaceDecisionConfig,
 } from "@tangow/contracts";
 import { AGENT_HARNESSES } from "@tangow/contracts";
@@ -9,6 +12,7 @@ import { useRouter } from "expo-router";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   Alert,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -29,6 +33,7 @@ import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../lib/a
 import { formatUpdateLabel, getAppVersionInfo } from "../lib/app-version";
 import { mobileTokens } from "../lib/appearance";
 import { confirmDeleteBot } from "../lib/bot-lifecycle";
+import { modelCatalogRead } from "../lib/bot-page-state";
 import { useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
 import { selectInboxSpace } from "../lib/inbox-spaces";
@@ -85,6 +90,7 @@ export default function Account() {
     setSwitching(true);
     try {
       await rpc("spaces/setHarness", { spaceId: space.id, harness: value });
+      modelCatalogRead(space.id).reset();
       await load();
     } catch {
       Alert.alert(t("Could not change the agent harness"));
@@ -358,6 +364,7 @@ export default function Account() {
                 <Text style={styles.rowLabel}>{t("Agent harness")}</Text>
                 <Text style={styles.email}>{harness.label}</Text>
               </NativeMenu>
+              {harness.value === "claude-code" ? <ClaudeSignIn key={space.id} /> : null}
             </>
           ) : null}
           {spaceRows.map((row, index) => (
@@ -506,6 +513,63 @@ export default function Account() {
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+const harnessAuth = (input: HarnessAuthAction) =>
+  rpc<HarnessAuthState>("spaces/harnessAuth", input);
+function ClaudeSignIn() {
+  const { t } = useI18n();
+  const styles = useThemedStyles(createAccountStyles);
+  const tokens = useMobileTokens();
+  const open = (url: string) => void Linking.openURL(url).catch(() => Alert.alert(t("Try again")));
+  const auth = useHarnessAuth(harnessAuth, open);
+  const link = auth.pending?.verificationUri;
+  return (
+    <>
+      <View style={styles.separator} />
+      <Pressable
+        style={styles.row}
+        accessibilityRole="button"
+        disabled={auth.busy}
+        onPress={() => (link ? open(link) : void auth.toggle())}
+      >
+        <Text style={styles.rowLabel}>Claude Code</Text>
+        <Text style={styles.email}>
+          {link ? "claude.ai" : auth.connected ? t("Sign out") : t("Sign in")}
+        </Text>
+      </Pressable>
+      {auth.pending ? (
+        <View style={styles.row}>
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={styles.rowLabel}
+            placeholderTextColor={tokens.mutedForeground}
+            placeholder={t("Authorization code")}
+            accessibilityLabel={t("Authorization code")}
+            value={auth.code}
+            onChangeText={auth.setCode}
+          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={auth.busy || !auth.code.trim()}
+            onPress={() => void auth.submit()}
+          >
+            <Text style={styles.email}>{t("Submit")}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={auth.cancel}>
+            <Text style={styles.email}>{t("Cancel")}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {auth.error ? (
+        <View style={styles.row}>
+          <Text style={styles.email}>{t("Try again")}</Text>
+        </View>
+      ) : null}
+    </>
   );
 }
 

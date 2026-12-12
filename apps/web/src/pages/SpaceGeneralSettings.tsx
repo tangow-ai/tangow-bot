@@ -1,5 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
 import type { Space, SpaceInvitation, SpaceMembers } from "@tangow/contracts";
 import { AGENT_HARNESSES, AgentHarnessSchema } from "@tangow/contracts";
 import {
@@ -175,12 +176,76 @@ function SpacePreferences({
           ))}
         </NativeSelect>
       </label>
+      {space.agentHarness === "claude-code" ? <ClaudeSignIn /> : null}
       {error ? (
         <p role="alert" className="mt-2 text-[12.5px] text-destructive">
           {error}
         </p>
       ) : null}
     </section>
+  );
+}
+
+const harnessAuth = (input: Parameters<typeof rpc.spaces.harnessAuth>[0]) =>
+  rpc.spaces.harnessAuth(input);
+function ClaudeSignIn() {
+  const { t } = useLingui();
+  const auth = useHarnessAuth(harnessAuth, (url) =>
+    window.open(url, "_blank", "noopener,noreferrer"),
+  );
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-row-name">
+      <span>Claude Code</span>
+      {auth.pending ? (
+        <>
+          <a
+            href={auth.pending.verificationUri}
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            claude.ai
+          </a>
+          <form
+            className="flex w-full items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void auth.submit();
+            }}
+          >
+            <Input
+              type="password"
+              autoComplete="off"
+              aria-label={t`Authorization code`}
+              placeholder={t`Authorization code`}
+              value={auth.code}
+              onChange={(event) => auth.setCode(event.target.value)}
+            />
+            <Button type="submit" size="sm" disabled={auth.busy || !auth.code.trim()}>
+              <Trans>Submit</Trans>
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={auth.cancel}>
+              <Trans>Cancel</Trans>
+            </Button>
+          </form>
+        </>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={auth.busy}
+          onClick={() => void auth.toggle()}
+        >
+          {auth.connected ? <Trans>Disconnect</Trans> : <Trans>Sign in</Trans>}
+        </Button>
+      )}
+      {auth.error ? (
+        <span role="alert" className="w-full text-destructive">
+          <Trans>Try again</Trans>
+        </span>
+      ) : null}
+    </div>
   );
 }
 

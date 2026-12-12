@@ -1392,6 +1392,7 @@ export const MeSchema = z.object({
   spaceId: Id,
   isDeploymentOwner: z.boolean(),
   needsModel: z.boolean(),
+  fixedAgentModel: z.string().optional(),
   /** The person's primary bot, in their personal space whichever space is active. */
   primaryBotId: Id.nullable(),
   /** The personal space the primary bot lives in. */

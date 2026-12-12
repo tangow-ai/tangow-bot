@@ -186,6 +186,34 @@ const threadSendInput = threadTarget
 const SpaceNameSchema = z.string().trim().min(1).max(60);
 const SpaceInviteTokenSchema = z.string().min(1).max(128);
 
+const HarnessAuthActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("status"), loginId: z.string().uuid().optional() }),
+  z.object({ action: z.literal("begin") }),
+  z.object({ action: z.literal("cancel"), loginId: z.string().uuid() }),
+  z.object({
+    action: z.literal("submit"),
+    loginId: z.string().uuid(),
+    code: z
+      .string()
+      .trim()
+      .min(1)
+      .max(8192)
+      .regex(/^[^\r\n]+#[^\r\n]+$/),
+  }),
+  z.object({ action: z.literal("logout") }),
+]);
+const HarnessAuthStateSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("pending"),
+    loginId: z.string().uuid(),
+    verificationUri: z.string().url(),
+  }),
+  z.object({ status: z.literal("connected") }),
+  z.object({ status: z.literal("disconnected") }),
+]);
+export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
+export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
+
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
   aiConsent: {
@@ -208,6 +236,7 @@ export const appContract = {
   spaces: {
     list: oc.output(SpaceNavigationSchema),
     create: oc.input(z.object({ name: SpaceNameSchema })).output(SpaceSchema),
+    harnessAuth: oc.input(HarnessAuthActionSchema).output(HarnessAuthStateSchema),
     setHarness: oc
       .input(z.object({ spaceId: Id, harness: AgentHarnessSchema }))
       .output(z.object({ ok: z.literal(true) })),

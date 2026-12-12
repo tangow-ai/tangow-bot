@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **Choose Pi or Claude Code for the agents in a space.** Space owners can change the [agent harness](docs/self-host.md#agent-harness) on web, desktop and mobile. New runs use the selected harness while work in progress keeps its original one.
+- **Choose Pi or Claude Code for the agents in a space.** Space owners can change the [agent harness](docs/self-host.md#agent-harness) on web, desktop and mobile. Each member signs in through Claude Code to run Claude Sonnet, including for helpers. Work in progress keeps its original harness.
 
 ### 2026-12-09
 

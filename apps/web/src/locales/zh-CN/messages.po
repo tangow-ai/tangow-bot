@@ -749,6 +749,10 @@ msgstr "附加文件"
 msgid "Attachment"
 msgstr "附件"
 
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "授权码"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
 msgstr "授权码或回调 URL"

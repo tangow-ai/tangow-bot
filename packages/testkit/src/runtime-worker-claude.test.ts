@@ -1,109 +1,82 @@
-import { fileURLToPath } from "node:url";
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { ClaudeCodeLogins, SIGN_IN_REQUIRED } from "@tangow/adapters";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
-beforeEach(() => {
-  const bin = fileURLToPath(
-    new URL("../../../apps/agent-run-worker/node_modules/.bin", import.meta.url),
-  );
-  vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
-  onTestFinished(() => vi.unstubAllEnvs());
+vi.mock("node:child_process", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:child_process")>();
+  const { fileURLToPath } = await import("node:url");
+  const stub = fileURLToPath(new URL("./claude-cli.test-support.mjs", import.meta.url));
+  return {
+    ...real,
+    spawn: (file: string, args: string[], options: import("node:child_process").SpawnOptions) =>
+      file.endsWith("claude.exe")
+        ? real.spawn(process.execPath, [stub, ...args], {
+            ...options,
+            stdio: ["pipe", "pipe", "inherit"],
+          })
+        : real.spawn(file, args, options),
+  };
 });
 
-async function startClaudeRun(options: Parameters<typeof startWorkerRun>[0]) {
-  const run = await startWorkerRun(options);
+async function fixture() {
+  const dataDir = await mkdtemp(path.join(tmpdir(), "claude-test-"));
+  const login = new ClaudeCodeLogins(dataDir);
+  onTestFinished(async () => {
+    login.abortAll();
+    await rm(dataDir, { recursive: true, force: true });
+  });
+  return { login, dataDir };
+}
+
+async function signIn(login: ClaudeCodeLogins, userId: string) {
+  const pending = await login.auth(userId, { action: "begin" });
+  if (pending.status !== "pending") throw new Error("Missing CLI authorization link");
+  const { loginId } = pending;
+  const submit = { action: "submit", loginId, code: "example#state" } as const;
+  await expect(login.auth("another-user", submit)).rejects.toThrow();
+  expect(await login.auth(userId, submit)).toEqual({ status: "connected" });
+}
+
+async function startClaudeRun() {
+  const { login, dataDir } = await fixture();
+  const run = await startWorkerRun({ dataDir, steps: [] });
   onTestFinished(() => run.close());
   await run.prisma.space.update({
     where: { id: run.spaceId },
     data: { agentHarness: "claude-code" },
   });
-  return run;
+  await signIn(login, run.userId);
+  return { ...run, login };
 }
 
-it("runs Claude Code through the space's subscription connection and delivers a native tool result", async () => {
-  const run = await startClaudeRun({
-    protocol: "anthropic-oauth",
-    mode: "child",
-    steps: [
-      {
-        expect(request) {
-          const names = request.tools?.map((tool) => tool.function.name);
-          expect(names).toContain("Bash");
-          expect(names).toContain("mcp__tangow__message_user");
-          expect(names).not.toContain("Agent");
-        },
-        response: {
-          type: "tool",
-          id: "toolu_work",
-          name: "Bash",
-          arguments: {
-            command:
-              'test -z "$TANGOW_WORKER_CAPABILITY$CLAUDE_CODE_OAUTH_TOKEN" && printf fixture-result',
-          },
-        },
-      },
-      {
-        expect(request) {
-          expect(JSON.stringify(request.messages.at(-1))).toContain("fixture-result");
-        },
-        response: {
-          type: "tool",
-          id: "toolu_say",
-          name: "message_user",
-          arguments: { message: "Delivered." },
-        },
-      },
-      { expect() {}, response: { type: "text", text: "" } },
-    ],
+it("isolates the CLI account and fails closed after logout even with a configured model", async () => {
+  const run = await startClaudeRun();
+  expect(await run.login.auth("another-user", { action: "status" })).toEqual({
+    status: "disconnected",
   });
-  const runId = await run.send("Check the output.");
+  await run.login.auth(run.userId, { action: "logout" });
+  const runId = await run.send("Check this.");
   await run.continueRun(runId);
-  const completed = await run.prisma.run.findUniqueOrThrow({ where: { id: runId } });
-
+  expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).error).toContain(
+    SIGN_IN_REQUIRED,
+  );
   run.model.assertComplete();
-  expect(completed.error).toBeNull();
-  const entries = await run.runEntries(runId);
-  expect(
-    entries.flatMap((e) =>
-      e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
-    ),
-  ).toEqual([expect.objectContaining({ kind: "text", text: "Delivered." })]);
-  expect(entries.flatMap((e) => (e.type === "tool.call" ? e.payload.name : []))).toContain("bash");
 });
 
-it("resumes a Claude Code question from Tangow history even after the space switches to Pi", async () => {
-  const run = await startClaudeRun({
-    steps: [
-      {
-        expect() {},
-        response: {
-          type: "tool",
-          id: "ask",
-          name: "ask_user",
-          arguments: { message: "Which city?", options: ["Paris", "Lyon"] },
-        },
-      },
-      {
-        expect(req) {
-          expect(req.tools?.some((t) => t.function.name === "Bash")).toBe(true);
-          expect(JSON.stringify(req.messages.at(-1)?.content)).toContain("Paris");
-        },
-        response: {
-          type: "tool",
-          id: "answer",
-          name: "message_user",
-          arguments: { message: "Selected." },
-        },
-      },
-      { expect() {}, response: { type: "text", text: "Done." } },
-    ],
-  });
+it("resumes a question through Claude after switching the space to Pi", async () => {
+  const run = await startClaudeRun();
   const runId = await run.send("Pick a city.");
   await run.continueRun(runId);
-  const paused = await run.prisma.run.findUniqueOrThrow({ where: { id: runId } });
-  expect(paused.error).toBeNull();
-  expect(paused.status).toBe("waiting_input");
+  expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
+    status: "waiting_input",
+    modelProvider: "anthropic",
+    modelId: "sonnet",
+    error: null,
+  });
   await run.prisma.space.update({
     where: { id: run.spaceId },
     data: { agentHarness: "pi-native" },
@@ -119,51 +92,28 @@ it("resumes a Claude Code question from Tangow history even after the space swit
   });
   await run.continueRun(runId);
   run.model.assertComplete();
-  expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe(
-    "completed",
-  );
+  expect(
+    (await run.runEntries(runId)).flatMap((e) =>
+      e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
+    ),
+  ).toContainEqual(expect.objectContaining({ kind: "text", text: "Selected." }));
 });
 
-it("attributes a delegated Tangow tool call to the Claude Code helper", async () => {
-  const run = await startClaudeRun({
-    steps: [
-      {
-        expect() {},
-        response: {
-          type: "tool",
-          id: "delegate",
-          name: "run_subagent",
-          arguments: { category: "everyday", name: "Checker", task: "Check earlier work." },
-        },
-      },
-      {
-        expect() {},
-        response: {
-          type: "tool",
-          id: "history",
-          name: "search_runs",
-          arguments: { query: "earlier" },
-        },
-      },
-      { expect() {}, response: { type: "text", text: "Checked." } },
-      {
-        expect(request) {
-          expect(JSON.stringify(request.messages.at(-1))).toContain("Checked.");
-        },
-        response: {
-          type: "tool",
-          id: "say",
-          name: "message_user",
-          arguments: { message: "Finished." },
-        },
-      },
-      { expect() {}, response: { type: "text", text: "Done." } },
-    ],
-  });
+it("keeps a delegated helper on Claude and attributes its tools to its own run", async () => {
+  const run = await startClaudeRun();
   const runId = await run.send("Check with a helper.");
   await run.continueRun(runId);
   run.model.assertComplete();
+  expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
+    status: "completed",
+    error: null,
+  });
   const helper = await run.prisma.run.findFirstOrThrow({ where: { parentRunId: runId } });
+  expect(helper).toMatchObject({
+    agentHarness: "claude-code",
+    modelProvider: "anthropic",
+    modelId: "sonnet",
+  });
   expect(
     (await run.runEntries(helper.id)).flatMap((e) =>
       e.type === "tool.call" ? e.payload.name : [],

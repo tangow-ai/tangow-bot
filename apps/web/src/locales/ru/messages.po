@@ -749,6 +749,10 @@ msgstr "Прикрепить файл"
 msgid "Attachment"
 msgstr "Вложение"
 
+#: src/pages/SpaceGeneralSettings.tsx
+msgid "Authorization code"
+msgstr "Код авторизации"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
 msgstr "Код авторизации или URL обратного вызова"

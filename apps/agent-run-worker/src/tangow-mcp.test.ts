@@ -5,9 +5,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import type { GuestTool } from "@tangow/adapter-kit";
+import { tangowMcpServer, tangowMcpTools } from "@tangow/adapters/tangow-mcp";
 import { afterEach, describe, expect, it } from "vitest";
 import type { HarnessHost, InformativeBody } from "./harness.js";
-import { tangowMcpServer, tangowMcpTools } from "./tangow-mcp.js";
 
 const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => {

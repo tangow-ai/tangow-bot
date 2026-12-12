@@ -20,6 +20,7 @@ import {
   runJobKey,
 } from "@tangow/adapter-kit";
 import type {
+  ClaudeCodeLogins,
   ComposioProvider,
   ComputerExecutionLease,
   ConnectorRegistry,
@@ -36,9 +37,11 @@ import {
   applyTeachingDesktopInput,
   archiveBot,
   buildModelConnectPlaintext,
+  CLAUDE_CODE_MODEL,
   ComputerBusyError,
   cancelComputerRunWork,
   checkpointAndRecordComputerWorkspace,
+  claudeProfile,
   clearInactiveUserComputerControl,
   computerUpdateView,
   createVoiceProvider,
@@ -69,6 +72,7 @@ import {
   replaceComputer,
   resolveAutoReviewChecker,
   resolveBotWorkspacePath,
+  SIGN_IN_REQUIRED,
   sandboxSkillDir,
   sanitizeComposioError,
   sanitizeConnectorError,
@@ -487,6 +491,7 @@ export interface RouterDeps {
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
   oauthLogins: PiOAuthLogins;
+  harnessLogins: ClaudeCodeLogins;
   integrationSettings?: IntegrationProviderSettings;
   composio?: ComposioProvider;
   mcpOAuth?: McpOAuthBroker;
@@ -751,6 +756,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           botSections: [],
         };
       }),
+      harnessAuth: authed.spaces.harnessAuth.handler(async ({ context, input }) =>
+        deps.harnessLogins.auth(context.actor.userId, input).catch(() => {
+          throw new ORPCError("BAD_REQUEST", { message: "Claude Code authentication failed." });
+        }),
+      ),
       setHarness: authed.spaces.setHarness.handler(async ({ context, input }) => {
         await updateOwnedSpace(deps, context.actor.userId, input.spaceId, {
           agentHarness: input.harness,
@@ -1353,6 +1363,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
           if (!section) throw new IsolationError();
         }
+        if (
+          (input.modelProvider !== undefined ||
+            input.modelId !== undefined ||
+            input.thinkingLevel !== undefined) &&
+          (await modelSetup(deps, context.actor)).cli
+        ) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "Claude Code controls the model for this space.",
+          });
+        }
         if (input.modelProvider && input.modelId) {
           const credential = await findModelCredential(
             deps.prisma,
@@ -1773,7 +1793,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
-        if ((await modelSetup(deps, context.actor)).needsModel) {
+        const setup = await modelSetup(deps, context.actor);
+        if (setup.cli && !(await claudeProfile(deps.dataDir, context.actor.userId)))
+          throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+        if (setup.needsModel) {
           throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
         }
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
@@ -5289,12 +5312,15 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     spaceId: actor.spaceId,
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
-    defaultProvider:
-      setup.credential?.provider ??
-      setup.settings?.defaultModelProvider ??
-      deps.env.defaultProvider,
-    defaultModel:
-      setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
+    ...(setup.cli ? { fixedAgentModel: "Claude Sonnet" } : {}),
+    defaultProvider: setup.cli
+      ? CLAUDE_CODE_MODEL.provider
+      : (setup.credential?.provider ??
+        setup.settings?.defaultModelProvider ??
+        deps.env.defaultProvider),
+    defaultModel: setup.cli
+      ? CLAUDE_CODE_MODEL.id
+      : (setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel),
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
@@ -5332,6 +5358,12 @@ async function onboardingState(
 }
 
 async function modelSetup(deps: RouterDeps, actor: Actor) {
+  const space = await deps.prisma.space.findUnique({
+    where: { id: actor.spaceId },
+    select: { agentHarness: true },
+  });
+  if (space?.agentHarness === "claude-code")
+    return { cli: true, credential: null, settings: null, needsModel: false };
   const [credential, settings] = await Promise.all([
     findDefaultModelCredential(deps.prisma, actor),
     deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
@@ -5340,6 +5372,7 @@ async function modelSetup(deps: RouterDeps, actor: Actor) {
   return {
     credential,
     settings,
+    cli: false,
     needsModel: deps.env.agentRuntime !== "scripted" && !credential && !hasDeployment,
   };
 }

@@ -1002,9 +1002,6 @@ export async function upgradeWorkerGuest(
   }
   const match = /^\/workers\/([A-Za-z0-9]{1,64})\/guest$/.exec(request.url ?? "");
   if (!match) return refuse("404 Not Found");
-  const harness = request.headers["x-tangow-worker-harness"] ?? "pi-native";
-  if (typeof harness !== "string" || !/^[a-z0-9-]{1,64}$/.test(harness))
-    return refuse("400 Bad Request");
   const capability = request.headers["x-tangow-worker-capability"];
   if (typeof capability !== "string" || capability.length === 0) return refuse("400 Bad Request");
   try {
@@ -1019,7 +1016,7 @@ export async function upgradeWorkerGuest(
       Tty: false,
       User: info.Config.User || COMPUTER_USER,
       WorkingDir: "/workspace",
-      Env: [`TANGOW_WORKER_CAPABILITY=${capability}`, `TANGOW_WORKER_HARNESS=${harness}`],
+      Env: [`TANGOW_WORKER_CAPABILITY=${capability}`],
     });
     const stream = await exec.start({ hijack: true, stdin: true });
     // The client left while the exec was starting: closing stdin ends the guest.

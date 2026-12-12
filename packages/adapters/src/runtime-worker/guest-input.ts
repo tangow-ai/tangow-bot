@@ -25,7 +25,6 @@ import piTools from "./pi-tools.json" with { type: "json" };
 export const WORKER_NATIVE_TOOLS: readonly ConnectorTool[] = piTools;
 
 export function nativeToolsForHarness(name: string): readonly ConnectorTool[] {
-  if (name === "claude-code") return WORKER_NATIVE_TOOLS;
   if (name === "pi-native")
     return [
       ...WORKER_NATIVE_TOOLS,
@@ -58,7 +57,7 @@ const catalogOf = (request: AgentRunRequest) =>
   request.tools.flatMap((tool) => [tool, ...(tool.catalog ?? []).map((entry) => entry.tool)]);
 
 /** The helpers the bot can start: its harness runs subagents and the profile has work here. */
-const startable = (request: AgentRunRequest, harness: HarnessDeclaration) =>
+export const startable = (request: AgentRunRequest, harness: HarnessDeclaration) =>
   harness.capabilities.includes("subagents") &&
   request.tools.some((tool) => tool.name === "run_subagent")
     ? startableHelpers(catalogOf(request), request.helperProfiles ?? [])
@@ -84,7 +83,11 @@ export const keepsEntry = (rule: ToolRule) => (entry: CatalogEntry) =>
   selectTools([entry.tool], rule).length > 0;
 
 /** The tools one agent is offered: those its harness can use, selected by `rule`. */
-function agentTools(tools: readonly ConnectorTool[], harness: HarnessDeclaration, rule: ToolRule) {
+export function agentTools(
+  tools: readonly ConnectorTool[],
+  harness: HarnessDeclaration,
+  rule: ToolRule,
+) {
   const nativeNames = new Set(nativeToolsForHarness(harness.name).map((tool) => tool.name));
   return selectTools(
     tools
@@ -101,7 +104,7 @@ function agentTools(tools: readonly ConnectorTool[], harness: HarnessDeclaration
   );
 }
 
-const availableHelpers = (profiles: readonly HelperProfile[]) =>
+export const availableHelpers = (profiles: readonly HelperProfile[]) =>
   [
     "<available_helpers>",
     ...profiles.map(
@@ -111,7 +114,7 @@ const availableHelpers = (profiles: readonly HelperProfile[]) =>
     "</available_helpers>",
   ].join("\n");
 
-const withHelperChoice = (
+export const withHelperChoice = (
   schema: ConnectorTool["inputSchema"],
   profiles: readonly HelperProfile[],
 ): ConnectorTool["inputSchema"] => ({
@@ -241,7 +244,6 @@ export function workerStart(
     };
   };
   const bytes = (message: WorkerStartV1) => encodeMessage(message).byteLength;
-  if (harness.name === "claude-code") return start([]);
   if (input.start?.mode === "resume") {
     const message = start(lazyCatalogs(offered));
     if (bytes(message) > WORKER_LIMITS.controllerFrameBytes)
@@ -291,7 +293,7 @@ export function helperRunInput(
   ).run;
   const index = catalogIndexText(tools);
   // The parent reads the same line in its harness addendum, which only a native-loop harness gets.
-  const search = harness.name === "pi-native" ? `${EXACT_TOOL_SEARCH_TEXT}\n` : "";
+  const search = harness.capabilities.includes("native-loop") ? `${EXACT_TOOL_SEARCH_TEXT}\n` : "";
   return {
     ...(request.helper && parent.resumeEvent ? { resumeEvent: parent.resumeEvent } : {}),
     ...(request.helper && parent.start ? { start: parent.start } : {}),

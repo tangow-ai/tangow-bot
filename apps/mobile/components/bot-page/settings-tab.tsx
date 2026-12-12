@@ -46,7 +46,11 @@ export function SettingsTab({ page }: { page: BotPageContext }) {
           onOpen={() => open("/bot-text", "instructions")}
         />
         <TextRow page={page} field="description" onOpen={() => open("/bot-text", "description")} />
-        <Row label={t("Model")} value={modelLabel} chevron onPress={() => open("/bot-model")} />
+        {catalog?.me?.fixedAgentModel ? (
+          <Row label={t("Model")} value={catalog.me.fixedAgentModel} />
+        ) : (
+          <Row label={t("Model")} value={modelLabel} chevron onPress={() => open("/bot-model")} />
+        )}
         <Row label={t("Voice and replies")} chevron onPress={() => open("/bot-voice")} />
       </Group>
       <Group label={t("How it runs")}>

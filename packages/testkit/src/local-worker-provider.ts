@@ -71,7 +71,7 @@ function isCancel(frame: Uint8Array) {
 export class LocalWorkerProvider implements WorkerProvider, GuestConnector {
   /** Attempt ids whose guest was started, in order. */
   readonly launches: string[] = [];
-
+  private readonly harness: GuestHarness;
   private readonly vms = new Map<string, Vm>();
 
   constructor(
@@ -87,7 +87,9 @@ export class LocalWorkerProvider implements WorkerProvider, GuestConnector {
       /** The harness a `memory` guest runs. Default: Pi native. */
       harness?: GuestHarness;
     },
-  ) {}
+  ) {
+    this.harness = options.harness ?? HARNESSES["pi-native"]!;
+  }
 
   describe(): AdapterDescriptor<WorkerCapabilities> {
     return {
@@ -123,19 +125,18 @@ export class LocalWorkerProvider implements WorkerProvider, GuestConnector {
   async prepare(): Promise<void> {}
 
   connect(
-    target: { attemptId: string; providerRef: string; harness?: string },
+    target: { attemptId: string; providerRef: string },
     capability: string,
   ): ReturnType<GuestConnector["connect"]> {
     const vm = this.vms.get(target.providerRef);
     if (!vm) throw new Error(`No local worker ${target.providerRef}`);
     this.launches.push(target.attemptId);
-    const harness = this.options.harness ?? HARNESSES[target.harness ?? "pi-native"]!;
     const { connections, guest } =
       this.options.mode === "memory"
-        ? this.memoryGuest(vm, capability, harness)
-        : this.childGuest(vm, capability, harness);
+        ? this.memoryGuest(vm, capability)
+        : this.childGuest(vm, capability);
     vm.guest = guest;
-    return { expectedHarness: harness.declaration, connections, exited: guest.exited };
+    return { expectedHarness: this.harness.declaration, connections, exited: guest.exited };
   }
 
   async destroy(
@@ -177,7 +178,7 @@ export class LocalWorkerProvider implements WorkerProvider, GuestConnector {
     this.vms.clear();
   }
 
-  private memoryGuest(vm: Vm, capability: string, harness: GuestHarness) {
+  private memoryGuest(vm: Vm, capability: string) {
     const faults = this.options.faults ?? {};
     const controllerSide = channelQueue();
     let current: ReturnType<typeof memoryChannelPair> | undefined;
@@ -198,7 +199,7 @@ export class LocalWorkerProvider implements WorkerProvider, GuestConnector {
     const exited = runGuest({
       channels: guestSide(),
       capability,
-      harness,
+      harness: this.harness,
       root: vm.root,
       home: path.join(vm.root, "home/user"),
     }).then(
@@ -216,7 +217,7 @@ export class LocalWorkerProvider implements WorkerProvider, GuestConnector {
     return { connections: controllerSide.channels(), guest };
   }
 
-  private childGuest(vm: Vm, capability: string, harness: GuestHarness) {
+  private childGuest(vm: Vm, capability: string) {
     const faults = this.options.faults ?? {};
     const entry = this.options.entry ?? guestEntry();
     const args = this.options.entry ? [entry] : ["--import", "tsx", entry];
@@ -228,7 +229,7 @@ export class LocalWorkerProvider implements WorkerProvider, GuestConnector {
       env: {
         PATH: process.env.PATH,
         TANGOW_WORKER_CAPABILITY: capability,
-        TANGOW_WORKER_HARNESS: harness.declaration.name,
+        TANGOW_WORKER_HARNESS: this.harness.declaration.name,
         TANGOW_WORKER_ROOT: vm.root,
         TANGOW_WORKER_HOME: path.join(vm.root, "home/user"),
       },

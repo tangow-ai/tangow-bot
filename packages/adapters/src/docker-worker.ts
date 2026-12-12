@@ -10,7 +10,6 @@ import type {
   WorkerSpec,
 } from "@tangow/adapter-kit";
 import { WorkerEnsureSettledError, workerHarness } from "@tangow/adapter-kit";
-import type { AgentHarness } from "@tangow/contracts";
 import { getLogger } from "@tangow/logging";
 import type { FrameChannel } from "./runtime-worker/framing.js";
 import { streamChannel } from "./runtime-worker/framing.js";
@@ -177,11 +176,7 @@ export class DockerWorkerProvider implements WorkerProvider, GuestConnector {
   }
 
   /** The guest's stdio: the upgraded socket, or nothing when the supervisor refused. */
-  private openGuest(
-    providerRef: string,
-    capability: string,
-    harness: string,
-  ): Promise<Socket | undefined> {
+  private openGuest(providerRef: string, capability: string): Promise<Socket | undefined> {
     return new Promise((resolve) => {
       const request = http.request(
         new URL(`/workers/${encodeURIComponent(providerRef)}/guest`, this.config.supervisorUrl),
@@ -191,7 +186,6 @@ export class DockerWorkerProvider implements WorkerProvider, GuestConnector {
           headers: {
             authorization: `Bearer ${this.config.supervisorToken}`,
             "x-tangow-worker-capability": capability,
-            "x-tangow-worker-harness": harness,
             connection: "Upgrade",
             upgrade: "tangow-guest",
           },
@@ -217,7 +211,7 @@ export class DockerWorkerProvider implements WorkerProvider, GuestConnector {
    * container gone.
    */
   connect(
-    target: { attemptId: string; providerRef: string; harness?: AgentHarness },
+    target: { attemptId: string; providerRef: string },
     capability: string,
   ): ReturnType<GuestConnector["connect"]> {
     let resolveExited = () => {};
@@ -233,8 +227,7 @@ export class DockerWorkerProvider implements WorkerProvider, GuestConnector {
     };
     guests.add(gone);
 
-    const expectedHarness = target.harness ? workerHarness(target.harness) : this.expectedHarness;
-    const opened = this.openGuest(target.providerRef, capability, expectedHarness.name);
+    const opened = this.openGuest(target.providerRef, capability);
     void opened.then((socket) => {
       socket?.once("end", gone);
       socket?.once("error", (error) =>
@@ -257,6 +250,6 @@ export class DockerWorkerProvider implements WorkerProvider, GuestConnector {
       if (!socket) return;
       yield streamChannel(bytes(socket), socket, WORKER_LIMITS.modelRequestBytes);
     }
-    return { expectedHarness, connections: connections(), exited };
+    return { expectedHarness: this.expectedHarness, connections: connections(), exited };
   }
 }

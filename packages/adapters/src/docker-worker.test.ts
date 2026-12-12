@@ -10,12 +10,7 @@ import { DOCKER_CREATE_MARGIN_MS, DockerWorkerProvider } from "./docker-worker.j
 import { encodeFrameLine } from "./runtime-worker/framing.js";
 
 type Request = { method: string; url: string; authorization?: string; body: unknown };
-type GuestSocket = {
-  socket: Socket;
-  capability?: string;
-  harness?: string | string[];
-  received: () => string;
-};
+type GuestSocket = { socket: Socket; capability?: string; received: () => string };
 
 const TOKEN = "supervisor-test-token";
 
@@ -81,7 +76,6 @@ async function fakeSupervisor() {
     const capability = req.headers["x-tangow-worker-capability"];
     guests.push({
       socket,
-      harness: req.headers["x-tangow-worker-harness"],
       capability: typeof capability === "string" ? capability : undefined,
       received: () => received,
     });
@@ -141,10 +135,7 @@ describe("DockerWorkerProvider", () => {
 
   async function connected() {
     const { providerRef } = await worker.ensure(spec([]));
-    const guest = worker.connect(
-      { attemptId: "attempt_1", providerRef, harness: "claude-code" },
-      "rkw1.claims.mac",
-    );
+    const guest = worker.connect({ attemptId: "attempt_1", providerRef }, "rkw1.claims.mac");
     const channels = guest.connections[Symbol.asyncIterator]();
     const channel = (await channels.next()).value!;
     await until(() => supervisor.guests.length === 1);
@@ -280,7 +271,7 @@ describe("DockerWorkerProvider", () => {
   });
 
   it("carries frames both ways over the upgraded socket and settles exited when it ends", async () => {
-    const { channel, channels, exited, fake, expectedHarness } = await connected();
+    const { channel, channels, exited, fake } = await connected();
     const frames = channel.frames[Symbol.asyncIterator]();
 
     const line = encodeFrameLine(Buffer.from('{"kind":"worker.hello"}'));
@@ -292,8 +283,6 @@ describe("DockerWorkerProvider", () => {
     fake.socket.end();
     await exited;
 
-    expect(expectedHarness.name).toBe("claude-code");
-    expect(fake.harness).toBe("claude-code");
     expect(fake.capability).toBe("rkw1.claims.mac");
     expect(Buffer.from(hello.value!).toString()).toBe('{"kind":"worker.hello"}');
     expect(Buffer.from(fake.received().trim(), "base64").toString()).toBe(
