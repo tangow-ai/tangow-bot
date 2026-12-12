@@ -639,6 +639,8 @@ export function createGroupRepos(prisma: PrismaClient) {
           },
         });
         if (!group) throw new IsolationError();
+        // Before the thread goes: its routines would otherwise lose the link and post in the bot's chat.
+        if (group.thread) await tx.routine.deleteMany({ where: { threadId: group.thread.id } });
         const { cancelledRunIds, computers } = await stopThreadRuns(
           tx,
           group.thread ? [group.thread.id] : [],
