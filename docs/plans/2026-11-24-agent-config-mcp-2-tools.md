@@ -35,7 +35,7 @@ export declare function createMcpGrants(prisma: PrismaClient, config: {
 
 In `apps/api/src/app.ts` add `mcpGrants?: McpGrants` to `createApp` overrides and destructure it before merging environment settings. At startup set `const grants = mcpGrants ?? createMcpGrants(prisma, env)` and inject `grants` and the existing router into the route. Tests can pass a plain object. The factory sets `resourceMetadataUrl` to `new URL(config.authUrl).origin + "/.well-known/oauth-protected-resource/mcp"`. This uses the configured public origin even behind a proxy.
 
-Every lookup requires a current, unrevoked token covered by a live grant for this resource, current user policy eligibility and exact space membership. Only 200 admits. Return 401 for invalid access, 403 for insufficient scope after those checks and 503 for unavailable storage or policy. Refusals are values. Treat a thrown or rejected lookup as 503. Usage records only the grant’s last use for Connected apps, without per-action Activity attribution.
+Every lookup requires a current, unrevoked token covered by a live grant for this resource, current user policy eligibility and exact space membership. Only 200 admits. Refusals are values. See §2 for refusal statuses and lookup exceptions, and §2.1 step 5 for usage recording.
 
 ## 2. HTTP requests
 
@@ -43,7 +43,7 @@ Mount the exact route after request logging and before global CORS in `app.ts`. 
 
 1. **Origin.** Reject a supplied empty or untrusted Origin (`isTrustedOrigin(origin,env)` in `app.ts`) with 403 before CORS, even on OPTIONS. No challenge or CORS headers. Allow absent Origin without CORS headers. For trusted origins use route-local Hono CORS with the exact origin, credentials, `Vary: Origin`, allowed method POST, allowed headers `Authorization, Content-Type, Accept, MCP-Protocol-Version` and exposed `WWW-Authenticate`. Omit max-age. Return 204 on all remaining OPTIONS without lookup.
 2. **Credential.** On every other request, including GET, DELETE, initialize and list, read `c.req.raw.headers.get("authorization")`. Only null means missing. Match the entire Fetch-normalized value against `/^Bearer +([A-Za-z0-9._~+\/-]+=*)$/i`. Duplicate fields arrive comma-joined and fail, as do an empty token and other schemes. Only on a match await `resolveMcpGrant` once with the unchanged capture. This handler never enters the app’s `/rpc/*` middleware or `sessionHeaders`. Ignore cookies, `x-tangow-space-id` and any other space hints.
-3. **Actor.** On 200 use `ActorSchema.safeParse({userId,spaceId,email,isDeploymentOwner})` from `@tangow/contracts` (`packages/contracts/src/ids.ts`). A failed parse or empty grant ID → 503. Use the parsed actor and keep `grantId` separate. Deployment ownership adds no MCP override.
+3. **Actor.** On 200 use `ActorSchema.safeParse({userId,spaceId,email,isDeploymentOwner})` from `@tangow/contracts` (`packages/contracts/src/ids.ts`). A failed parse or empty grant ID means **invalid actor**. Otherwise use the parsed actor and keep `grantId` separate. Deployment ownership adds no MCP override.
 4. **Method and size.** Non-POST → 405 with `Allow: POST`. Then apply `requestBodyLimit(MAX_RPC_REQUEST_BYTES)`, both exports from `apps/api/src/request-body-limit.ts`. Keep its 413 JSON `{"error":"Request body is too large."}`.
 
 Use the [Bearer challenge](https://www.rfc-editor.org/rfc/rfc6750.html) `WWW-Authenticate: Bearer resource_metadata="<resourceMetadataUrl>"` with the injected URL, only as follows.
@@ -51,9 +51,9 @@ Use the [Bearer challenge](https://www.rfc-editor.org/rfc/rfc6750.html) `WWW-Aut
 | Condition | Status | Challenge |
 | --- | --- | --- |
 | Missing Authorization | 401 | Base only |
-| Malformed credential or lookup 401 | 401 | Append `, error="invalid_token"` |
-| Lookup 403 | 403 | Append `, error="insufficient_scope", scope="tangow:configure"` |
-| Unavailable or invalid contract | 503 | None |
+| Malformed credential or lookup 401 (invalid access) | 401 | Append `, error="invalid_token"` |
+| Lookup 403 (insufficient scope after all other grant checks) | 403 | Append `, error="insufficient_scope", scope="tangow:configure"` |
+| Lookup 503 (storage or policy unavailable), thrown or rejected lookup, or invalid actor | 503 | None |
 
 ### 2.1 SDK dispatch
 
@@ -62,8 +62,8 @@ Add `@modelcontextprotocol/sdk@1.30.0` and `zod@4.6.2` as direct dependencies of
 1. Parse once with `await request.json()`. Invalid or empty JSON takes precedence over media checks. Return HTTP 400 JSON `{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error: Invalid JSON"}}`, matching the SDK. For each `tools/call` with non-null, non-array object `params` and **absent** own `arguments` add `arguments:{}`. Do this for a single message or each array element. Leave everything else unchanged.
 2. Per POST reaching dispatch create a fresh `McpServer({name:"tangow",version:apiVersion},{instructions})` with the version in `apps/api/package.json` and §4’s text. Register §3 and connect a fresh `WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})`. Call `transport.handleRequest(request,{parsedBody})`. No SSE, replay or persistent session.
 3. Relay SDK results unchanged. Version 1.30.0 handles negotiation through `2025-11-25`, requires Accept including both `application/json` and `text/event-stream` (406), then JSON Content-Type (415). Its batch and protocol behavior below needs no custom dispatcher.
-4. Race dispatch with `request.signal` abort (client disconnect), including an already aborted signal. In `finally` remove the listener and await `server.close()` once, which closes the connected transport. Close the transport directly if connection failed. Closing alone can leave a pending JSON response unresolved, hence the race. If aborted before handoff, stop without accounting or sending a result. Cancellation cannot undo committed writes.
-5. Immediately before returning HTTP 200 JSON (including errors) or 202, launch `recordMcpUse(grantId)` once per HTTP request. Use `void Promise.resolve().then(() => grants.recordMcpUse(grantId)).catch(() => {})` so throws, rejections and stalled writes never delay or change the response. A later disconnect does not undo accounting.
+4. Race dispatch with `request.signal` abort (client disconnect), including an already aborted signal. In `finally` remove the listener and await `server.close()` once, which closes the connected transport. Close the transport directly if connection failed. Closing alone can leave a pending JSON response unresolved, hence the race. If aborted before handoff, stop before step 5 without sending a result. Cancellation cannot undo committed writes.
+5. **Usage recording.** Update only the grant’s last use for Connected apps, without per-action Activity attribution. Immediately before returning HTTP 200 JSON (including errors) or 202, launch `recordMcpUse(grantId)` once per HTTP request. Use `void Promise.resolve().then(() => grants.recordMcpUse(grantId)).catch(() => {})` so throws, rejections and stalled writes never delay or change the response. A later disconnect does not undo accounting.
 
 | SDK input | HTTP and JSON-RPC behavior |
 | --- | --- |
@@ -92,19 +92,9 @@ Pass complete objects as `registerTool`’s `inputSchema`. Zod 4 keeps the field
 
 **Success.** For RPC tools parse `{result:rpcValue}` through `outputSchema=z.object({result:…})` with the table’s result schema (`[]` means array). Return the parsed object as `structuredContent` and `content:[{type:"text",text:JSON.stringify(structuredContent)}]`. This projects every element before serialization. Keep `threadId,unread` as metadata and return empty lists as `[]`.
 
-**SDK rejection.** A well-formed call with an unknown tool or invalid tool input returns HTTP 200 with a JSON-RPC `result` of `{isError:true,content:[{type:"text",text:message}]}`. No RPC, top-level error or structured content. Assert these exact SDK strings without rewriting them.
+**SDK rejection.** The `arguments:null` row in §2.1 is the exception and takes precedence. For a well-formed call with an unknown tool or invalid tool input, the SDK returns HTTP 200 with a JSON-RPC `result` of `{isError:true,content:[{type:"text",text:message}]}`. No RPC, top-level error or structured content. Assert §4’s SDK messages without rewriting them.
 
-- Unknown tool `x` → `MCP error -32602: Tool x not found`.
-- Partial bot model pair → `MCP error -32602: Input validation error: Invalid arguments for tool update_bot: Model provider and model id must both be set or both cleared at modelId`.
-- Skill ID alone → `MCP error -32602: Input validation error: Invalid arguments for tool update_agent_skill: Provide at least one field to update at content`.
-
-**New adapter mapping.** Catch RPC and output parsing failures inside the callback. Return a tool result with `isError:true`, `structuredContent:{code,message}` and `content:[{type:"text",text:message}]`. Only here use §4’s sanitized messages. Classify the thrown value itself, without traversing `cause` or trusting arbitrary `code` properties.
-
-| Thrown value | Public code |
-| --- | --- |
-| `ORPCError` with `BAD_REQUEST, NOT_FOUND, CONFLICT, UNAUTHORIZED, TOO_MANY_REQUESTS` | Same code. oRPC wraps input validation as `BAD_REQUEST` if reached after SDK validation. Stateful router checks also use it. |
-| `ORPCError("FORBIDDEN")` or hidden-resource error | `NOT_FOUND` to conceal existence. Hidden-resource means `error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND` from `@tangow/db`. Router middleware normally converts this to `NOT_FOUND` already. |
-| Everything else | `INTERNAL_SERVER_ERROR`, including RPC output validation, projection failure, other isolation errors, `NOT_IMPLEMENTED`, unknown codes and non-RPC exceptions. Log only the affected tool name. |
+**New adapter mapping.** Catch RPC and output parsing failures inside the callback. Return a tool result with `isError:true`, `structuredContent:{code,message}` and `content:[{type:"text",text:message}]`. Use §4’s adapter table. Classify the thrown value itself, without traversing `cause` or trusting arbitrary `code` properties.
 
 ### 3.2 Bots
 
@@ -131,7 +121,7 @@ Pass complete objects as `registerTool`’s `inputSchema`. Zod 4 keeps the field
 
 Create also creates a thread. Only `create_bot` supports replay. The same key for the same user and space returns the active bot without comparing other valid inputs. Reusing an archived bot’s key frees it for a new bot. Another space is independent.
 
-Update only active owned bots. Model selection requires a connected provider and a known model or the credential’s default. Failure → `BAD_REQUEST`. Configuration itself needs no default model.
+Update only active owned bots. Model selection requires a connected provider and a known model or the credential’s default. Either failure yields `BAD_REQUEST`. Use §4’s adapter table for the message. Configuration itself needs no default model.
 
 ### 3.3 Groups
 
@@ -213,28 +203,47 @@ Register `get_team_design_guide` with `EmptyInput`. It calls no RPC and returns 
 
 Load `apps/api/src/mcp/skills/team-design/SKILL.md` relative to the MCP module URL at startup. The API image copies source and runs tsx. Fail startup if missing. Keep it outside repository-root `skills/agent/` with no managed catalog registration because only external agents need it.
 
-Write the English file in UTF-8 without BOM, LF endings and exactly one final LF. Limit context to 400 whitespace-separated words including YAML frontmatter (count nonempty runs of non-whitespace). Use `name: team-design` and description “Design a Tangow team and configure it with the person’s approval.” Write the remaining prose around these steps.
+Write the English file in UTF-8 without BOM, LF endings and exactly one final LF. Limit context to 400 whitespace-separated words including YAML frontmatter (count nonempty runs of non-whitespace). Use §4’s guide file rows for the required literals. Write the remaining prose around these steps.
 
 1. Ask for outcomes, recipients, cadence or events, constraints and evidence of completion.
-2. List current configuration. Prefer updates. Propose one bot per responsibility with the literal labels Role, Outcome, Inputs, Definition of done and Escalation. Use routines for schedules or supported events and groups for coordination.
+2. List current configuration. Prefer updates. Propose one bot per responsibility using the proposal labels. Use routines for schedules or supported events and groups for coordination.
 3. Obtain approval before writes. Include a stable `spawnKey` on the first `create_bot` and reuse it for deliberate retries. Never automatically replay writes. Read back first after an ambiguous response.
-4. Summarize changes and apply §1’s access limits. For missing model setup say “Connect a model in Tangow before running the bot.” For a required connector sign-in say “Sign in to the connection in Tangow before running the routine.”
+4. Summarize changes and apply §1’s access limits. Use §4’s guide file instructions for missing model setup and required connector sign-in when applicable.
 
 ## 4. Protocol copy
 
-Use the English strings verbatim here and in the guide, preserving typographic apostrophes but excluding surrounding quotation marks.
+Use the English text verbatim, preserving typographic apostrophes and excluding surrounding quotation marks. Include the literals from all **Guide file** rows in §3.6’s Markdown file. The other strings belong to the protocol only.
 
 | Context | Exact text |
 | --- | --- |
+| Guide file • YAML frontmatter | `name: team-design` and `description` with value “Design a Tangow team and configure it with the person’s approval.” |
+| Guide file • proposal labels | “Role” · “Outcome” · “Inputs” · “Definition of done” · “Escalation” |
+| Guide file • missing model setup | “Connect a model in Tangow before running the bot.” |
+| Guide file • required connector sign-in | “Sign in to the connection in Tangow before running the routine.” |
 | Initialize `instructions` | “Read the team design guide before creating bots or groups.” |
 | Guide tool description | “Read the Tangow team design guide.” |
 | RPC tool descriptions | “List {plural}.” · “Create a {singular}.” · “Update a {singular}.” Use bot, group, routine, skill and regular plurals. Exception “List routines for a bot.” |
-| BAD_REQUEST | “Invalid request.” Only for `bots.update` with error message exactly “Connect that model provider first” (`MODEL_PROVIDER_NOT_CONNECTED_MESSAGE` in `packages/core/src/run-failure.ts`) use “Connect that model provider in Tangow, then retry.” |
-| NOT_FOUND | “Resource not found” |
-| CONFLICT | “Configuration conflict.” |
-| UNAUTHORIZED | “Authorization required.” |
-| TOO_MANY_REQUESTS | “Too many requests. Try again later.” |
-| INTERNAL_SERVER_ERROR | “Tangow couldn’t complete the request.” |
+
+**SDK messages**
+
+| Rejected input | Exact message |
+| --- | --- |
+| Unknown tool `x` | `MCP error -32602: Tool x not found` |
+| Partial bot model pair | `MCP error -32602: Input validation error: Invalid arguments for tool update_bot: Model provider and model id must both be set or both cleared at modelId` |
+| Skill ID alone | `MCP error -32602: Input validation error: Invalid arguments for tool update_agent_skill: Provide at least one field to update at content` |
+
+**Adapter table**
+
+Match `ORPCError` by code. A **hidden-resource** error means `error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND` from `@tangow/db`. Router middleware normally maps it before the callback catches it.
+
+| Thrown value | Public code | Exact message |
+| --- | --- | --- |
+| `ORPCError` with `BAD_REQUEST`, including oRPC input validation and stateful router checks | `BAD_REQUEST` | “Invalid request.” Only for `bots.update` with error message exactly “Connect that model provider first” (`MODEL_PROVIDER_NOT_CONNECTED_MESSAGE` in `packages/core/src/run-failure.ts`) use “Connect that model provider in Tangow, then retry.” |
+| `ORPCError` with `NOT_FOUND` or `FORBIDDEN`, or a hidden-resource error | `NOT_FOUND` to conceal existence | “Resource not found” |
+| `ORPCError` with `CONFLICT` | `CONFLICT` | “Configuration conflict.” |
+| `ORPCError` with `UNAUTHORIZED` | `UNAUTHORIZED` | “Authorization required.” |
+| `ORPCError` with `TOO_MANY_REQUESTS` | `TOO_MANY_REQUESTS` | “Too many requests. Try again later.” |
+| Everything else, including RPC output validation, projection failure, other isolation errors, `NOT_IMPLEMENTED`, unknown codes and non-RPC exceptions. Log only the affected tool name. | `INTERNAL_SERVER_ERROR` | “Tangow couldn’t complete the request.” |
 
 ## 5. Setup documentation
 
@@ -243,14 +252,14 @@ Write `docs/agent-access.md` in English. At PR time consult the linked official 
 - [Claude Code](https://code.claude.com/docs/en/mcp), [Codex CLI](https://developers.openai.com/codex/mcp/) and [Cursor desktop](https://cursor.com/docs/context/mcp) use client-side HTTP connections. Show the public HTTPS Tangow origin plus `/mcp` and the local development example `http://127.0.0.1:5173/mcp` (default web proxy, substitute the configured auth origin).
 - For Claude.ai and Claude Desktop use [Claude remote connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), “Automatic registration (DCR)” and publicly reachable HTTPS on port 443. These optional connectors reach the MCP endpoint through Anthropic’s cloud. Tangow needs no hosted service.
 
-For each client cover dynamic registration, browser sign-in, picking a space when several qualify, Allow and verification via `list_bots`. Explain Settings → Account → Connected apps → Revoke. After revocation or expiry without a usable refresh, reconnect in the client and repeat authorization. At release manually check each path with a fresh test registration, revoke and remove the test connection afterward and correct drift before shipping. Keep external services outside merge checks.
+For each client cover dynamic registration, browser sign-in, picking a space when several qualify, Allow and verification via `list_bots`. Explain Settings → Account → Connected apps → Revoke. After revocation or expiry without a usable refresh, reconnect in the client and repeat authorization. At release manually check each path with a fresh test registration, revoke and remove the test connection afterward and correct drift before shipping.
 
 ## 6. Acceptance and delivery
 
 Use fake data and local clients for merge checks.
 
-1. Inspect both Caddy files for exact match, upstream and ordering without requiring Caddy in CI. Exercise both Vite maps against a local stub, including a query. Keep `/mcp/`, `/mcpx` and `/mcp/oauth/callback` off this API route.
-2. Stub §1.1. Test HTTP precedence, preflight, every challenge, lookup failures, notifications, batches, protocol errors, aborts, cleanup and exactly one nonblocking usage call on eligible responses.
+1. Verify §1’s routing rules by inspecting both Caddy files without requiring Caddy in CI and exercising both Vite maps against a local stub. Include a query and negative cases `/mcp/`, `/mcpx` and `/mcp/oauth/callback`.
+2. Stub §1.1. Test HTTP precedence, preflight, every challenge, lookup failures, notifications, batches, protocol errors, aborts, cleanup and §2.1 step 5’s usage recording rule.
 3. In Playwright with PostgreSQL and the real contract use a local public client with dynamic registration, loopback callback and S256 PKCE. Sign in a two-space user, pick one, approve and exchange the code. Initialize, list and configure with the other space’s header. Assert only the chosen space changes. Revoke through Connected apps and require 401 on the next call with that token, even with app cookies.
 4. Use SDK clients, the real router and fake event, job and model adapters. Assert 13 tools, descriptions, discovery schemas, SDK versus RPC errors, empty lists and projections. Compare UTF-8 bytes of the guide tool’s text to the source file on disk, including the final LF. Seed distinct fake strings in shared bot instructions and bot and group previews. Confirm they reach the relevant source records and appear nowhere in serialized MCP replies, including text and structured content.
 5. Cover bot replay across spaces, partial model input, disconnected model, mixed participant edits, shared-only routine lookup, one-shot transitions, skill precedence, invalid frontmatter, empty update and read-only IDs.
