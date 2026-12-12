@@ -14,6 +14,9 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, organization } from "better-auth/plugins";
 
+export type { McpGrantResult, McpGrants } from "./mcp-grants.js";
+export { createMcpGrants } from "./mcp-grants.js";
+
 export interface AuthEnv {
   secret: string;
   baseURL: string;

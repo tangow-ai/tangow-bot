@@ -78,6 +78,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.1
         version: 2.1.1(hono@4.13.7)
+      '@modelcontextprotocol/sdk':
+        specifier: 1.30.0
+        version: 1.30.0(@cfworker/json-schema@4.1.1)(zod@4.6.2)
       '@orpc/server':
         specifier: 1.15.0
         version: 1.15.0(@opentelemetry/api@1.9.1)(crossws@0.3.5)(ws@8.21.3)
@@ -108,6 +111,9 @@ importers:
       hono:
         specifier: 4.13.7
         version: 4.13.7
+      zod:
+        specifier: 4.6.2
+        version: 4.6.2
     devDependencies:
       '@types/yazl':
         specifier: ^3.3.1
@@ -11688,7 +11694,9 @@ snapshots:
       metro-runtime: 0.84.5
     transitivePeerDependencies:
       - '@babel/core'
+      - bufferutil
       - supports-color
+      - utf-8-validate
 
   '@react-native/normalize-colors@0.74.89': {}
 

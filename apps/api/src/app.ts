@@ -65,7 +65,8 @@ import {
   toTeamChatInbound,
 } from "@tangow/adapters";
 import type { GuestConnector } from "@tangow/adapters/runtime-worker";
-import { createAuth, isBlockedAuthPath } from "@tangow/auth";
+import type { McpGrants } from "@tangow/auth";
+import { createAuth, createMcpGrants, isBlockedAuthPath } from "@tangow/auth";
 import { signupPolicyFromEnv } from "@tangow/core";
 import type { Pool, PrismaClient } from "@tangow/db";
 import {
@@ -91,6 +92,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env.js";
 import { loadEnv } from "./env.js";
+import { mountMcp } from "./mcp/http.js";
 import {
   createMessagingInboundHandler,
   teamChatSenderCanWakeMessageRoutines,
@@ -139,6 +141,7 @@ export async function createApp(
     email?: TransactionalEmailProvider;
     remoteConnectors?: RemoteTransportDependencies;
     logger?: Logger;
+    mcpGrants?: McpGrants;
   } = {},
 ): Promise<AppHandles> {
   const {
@@ -151,6 +154,7 @@ export async function createApp(
     email: emailOverride,
     remoteConnectors,
     logger: loggerOverride,
+    mcpGrants,
     ...envOverrides
   } = overrides;
   const env = { ...loadEnv(process.env), ...envOverrides };
@@ -516,6 +520,12 @@ export async function createApp(
   });
   const app = new Hono();
   app.use("*", requestLogging(logger));
+  // Before the global CORS: /mcp answers its own preflight and never uses cookies.
+  await mountMcp(app, {
+    grants: mcpGrants ?? createMcpGrants(prisma, env),
+    router,
+    trusted: (origin) => isTrustedOrigin(origin, env),
+  });
   app.use(
     "*",
     cors({
