@@ -4,7 +4,7 @@
 
 Connect Claude Code, Claude.ai, Claude Desktop, Codex or Cursor to self-hosted Tangow. A person approves §5 tools for one space in a browser. Web and Electron share revocation settings. Mobile browsers support approval and revocation. No Expo changes.
 
-Use [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), OAuth 2.1 with dynamic client registration (DCR), S256 PKCE, opaque tokens and stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). No hosted dependency, PATs, read-only grants, delete/archive tools, chat or run APIs, credential or connection management (including `bots.addDeclaredMcp`), REST, enable switch, Activity attribution or SEP-2640 discovery.
+Use [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), OAuth 2.1 with dynamic client registration (DCR), S256 PKCE, opaque tokens and stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). No hosted dependency, PATs, read-only grants, delete/archive tools, chat or run APIs, credential or connection management (including `bots.addDeclaredMcp`), REST, enable switch, Activity attribution or SEP-2640 discovery. Leave secret entry to the person in Tangow. Agents must never request secrets. The MCP adapter adds no credential or connection reads and exposes no secret fields.
 
 | Term | Meaning |
 | --- | --- |
@@ -44,12 +44,12 @@ oauthProvider({
 })
 ```
 
-Set Better Auth's `onAPIError.errorURL` to W + `/oauth/error` for OAuth errors. Keep production throttling per minute (5 register, 30 authorize, 20 token, 30 revoke). Exceeding it returns 429 with provider retry headers. No JWT, device flow, client discovery or token prefixes.
+Set Better Auth's `onAPIError.errorURL` to W + `/oauth/error` for OAuth errors. Keep production throttling per minute (5 register, 30 authorize, 20 token, 30 revoke). Exceeding it returns 429 with provider retry headers. No device flow, client discovery or token prefixes.
 
 Discovery GETs return 200 JSON below. Other OAuth or OpenID discovery paths outside A return empty 404.
 
 - `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-protected-resource` return `{resource:R, authorization_servers:[A], bearer_methods_supported:["header"], scopes_supported:scopes}`.
-- `/.well-known/oauth-authorization-server/api/auth` projects `oauthProviderAuthServerMetadata(auth)` to these fields only, avoiding unsupported provider features.
+- `/.well-known/oauth-authorization-server/api/auth` projects `oauthProviderAuthServerMetadata(auth)` to these fields only. Advertise only modes clients can request for the supported `code` flow. The provider’s error transport for rejected response types (§4.1) is not a selectable mode.
 
 ```ts
 ({
@@ -91,11 +91,11 @@ In Hono apply body limits and existing credentialed CORS, then mount Tangow’s 
 
 ## 3. Database invariants
 
-Generate the configured PostgreSQL schema, update `packages/db/prisma/schema.prisma`, migrate and regenerate Prisma. Preserve provider fields, JSON, lists, indexes and unique token hashes. Models are `OauthClient, OauthResource, OauthClientResource, OauthRefreshToken, OauthAccessToken, OauthConsent, OauthClientAssertion`. The plugin seeds R. Existing outbound MCP data stays separate.
+Generate the configured PostgreSQL schema, update `packages/db/prisma/schema.prisma`, migrate and regenerate Prisma. Preserve provider fields, JSON, lists, indexes and unique token hashes. Provider models are `OauthClient, OauthResource, OauthClientResource, OauthRefreshToken, OauthAccessToken, OauthConsent, OauthClientAssertion`. Tangow adds `McpOAuthSelection` and `McpOAuthCode`. The plugin seeds R. Existing outbound MCP data stays separate.
 
 | Record | Constraints and lifetime |
 | --- | --- |
-| Grant | Tuple columns NOT NULL and jointly unique. FK `(referenceId,userId)` → `SpaceMember(spaceId,userId)` ON DELETE CASCADE. Better Auth generates `id` on insert. Keep it on updates. After deletion a new approval gets a new ID. Add nullable `lastUsedAt` and required `expiresAt`. Materialize SQL default `CURRENT_TIMESTAMP + make_interval(secs => N)` with N equal to §2.1’s `refreshTokenExpiresIn`. Only issuing a new refresh can extend the grant, without an absolute cap. |
+| Grant | Tuple columns NOT NULL and jointly unique. FK `(referenceId,userId)` → `SpaceMember(spaceId,userId)` ON DELETE CASCADE. Better Auth generates `id` on insert. Keep it on updates. After deletion a new approval gets a new ID. Add nullable `lastUsedAt` and required `expiresAt`. Materialize SQL default `CURRENT_TIMESTAMP + make_interval(secs => N)` with N equal to §2.1’s `refreshTokenExpiresIn`. See §4.12 step 2 for extensions. |
 | `McpOAuthSelection` | Primary key `(sessionId,requestKey)`, session delete cascade, required `spaceId,expiresAt`, nullable `decisionAt`. Keep space ID as text without FK so deletion leaves a stale choice to reject rather than silently selecting another space. |
 | `McpOAuthCode` | Primary key `id`, required indexed `grantId` referencing the grant. Both token tables’ indexed `authorizationCodeId` reference this binding. Cascade all three links. No FK to Verification because its nonunique identifier is consumed before token issuance. |
 | Tokens | Client FKs target `clientId`. Both have nullable JSON `confirmation` for sender key binding and nullable session FKs with SET NULL. |
@@ -129,7 +129,7 @@ Use `packages/auth/src/mcp-oauth.ts` for Tangow hooks. Wrap each `auth.handler` 
 
 **Signed browser transport for §§4.2–4.8**
 
-1. On login, picker and consent redirects the provider puts the authorization fields directly in the page URL query. It adds Unix expiry `exp` in seconds, `ba_iat` in milliseconds and, **only for consent**, a single `ba_pl=<session.id>` even after automatic selection. It appends repeated signed names `ba_param`, signs the query and appends `sig`.
+1. On login, picker and consent redirects the provider puts the authorization fields directly in the page URL query. It adds Unix expiry `exp` in seconds and `ba_iat` in milliseconds. Enforce the provider’s phase rule on every request below. Sign-in, picker GET/POST and Continue require no `ba_pl`. For consent GET/POST the provider signs exactly one `ba_pl=<session.id>` on the consent redirect, even after automatic selection. Require it to match the current cookie session. It appends repeated signed names `ba_param`, signs the query and appends `sig`.
 2. Call the entire search string without `?` **Q**. Pass Q unchanged as JSON string `oauth_query` on POST or as one URL-encoded `oauth_query` value on GET. Thus `ba_pl` travels inside Q. Reject `oauth_query` on other POST routes. Forward only documented JSON fields.
 3. Before dispatch require `await verifyOAuthQueryParams(Q,env.authSecret)` (400 `invalid_signature` if missing, invalid or expired). Retain `exp` in the request store. Check phase on Q itself. Wrong phase or unknown/missing helper GET `step` → 409 `invalid_request`. After login require a cookie session (401 `unauthorized`) and enabled client (409 `invalid_request`).
 4. The provider strips `sig,exp,ba_iat,ba_pl` before exposing the query string via `(await getOAuthProviderState())?.query`. Ignore residual `ba_param`. Send `Accept: application/json` on browser POSTs and follow only returned `200 {redirect:true,url}` destinations.
@@ -137,7 +137,7 @@ Use `packages/auth/src/mcp-oauth.ts` for Tangow hooks. Wrap each `auth.handler` 
 ### 4.2 POST A/sign-in/email
 
 - **Input.** Standard `AuthPage` JSON `{email,password,oauth_query:Q}` from login.
-- **Checks.** Require absent `ba_pl`. Keep ordinary email verification policy. No other login method is configured.
+- **Checks.** Apply §4.1’s sign-in phase rule. Keep ordinary email verification policy. No other login method is configured.
 - **Writes.** Better Auth sets the session cookie. Its after hook resumes authorize under that session.
 - **Output.** Follow the provider’s JSON redirect from §4.3 before ordinary `App.tsx` navigation.
 - **Errors.** Keep sign-in errors. Run sign-up, reset and verification separately to keep Q out of email. Return to the original tab or restart if lost or expired.
@@ -155,10 +155,10 @@ requestKey = H(JSON.stringify([client_id, redirect_uri, code_challenge,
 
 Use the decoded request callback including actual port, never the registration template. `sortedScopes` is §4.1’s string array. Excluding prompt and signing fields keeps the key stable across redirects.
 
-**Writes.** A fresh authorize clears expired rows for that session and treats them as absent. Resuming a signed step never clears or replaces a stale choice. A valid choice matches session/key, is unexpired, points to an eligible space and has `decisionAt IS NULL`. Only the POST that claimed it can finish with its own decision recorded.
+**Writes.** A fresh authorize clears expired rows for that session and treats them as absent. Resuming a signed step never clears or replaces a stale choice. Always match session and request key, check expiry and require current space eligibility. Before a decision require `decisionAt IS NULL`. Only the two reference calls within the claiming Allow POST use the post-claim check in §4.8 instead of the null check.
 
 - Reuse a valid choice. Only when absent on initial authorization (including resumed sign-in), automatically select and insert the sole eligible space if there is one. For both automatic and manual inserts set `expiresAt` from verified Q’s `exp`, or now plus `selectionLifetime` seconds for direct authorize with an existing cookie and no Q. Never extend on retry or re-signing.
-- Return false in both cases and proceed inline without Continue. With no choice and zero or multiple spaces return true for the picker.
+- Return false in both cases and proceed inline without Continue. If initial authorization still has no choice, return true for the picker.
 
 **Output.** After selection, `prompt=consent` goes directly to signed consent without calling the reference hook yet. Otherwise the provider calls `postLogin.consentReferenceId({user,session,scopes})` before looking up consent.
 
@@ -169,22 +169,22 @@ On every reference call revalidate the choice, return its space ID, and conditio
  requestKey, scopes: sortedScopes, resources: [R]}
 ```
 
-The provider reuses covering consent and issues a code (§4.9). Leave `decisionAt` null because no new decision occurred. Otherwise it redirects to signed consent.
+When consent already covers the request, issue a code (§4.9) without recording a new decision. Otherwise redirect to signed consent.
 
 **Errors.** Reject invalid existing or missing required choices with 409 `invalid_request`. For top-level navigation use the local error page. Silent requests follow §4.1.
 
 ### 4.4 GET A/mcp/authorization (picker)
 
 - **Input.** Query `step=space&oauth_query=<encoded Q>`.
-- **Checks.** No `ba_pl`. Validate any existing choice.
+- **Checks.** Apply §4.1’s picker phase rule. Validate any existing choice.
 - **Writes.** None.
-- **Output.** 200 `{clientName,spaces:[{id,name}],selectedSpaceId:string|null}`. Return raw registered name or null throughout. List all eligible spaces by name then ID (PostgreSQL C collation). Initially select none, or the saved ID on reload. Zero choices means no action.
+- **Output.** 200 `{clientName,spaces:[{id,name}],selectedSpaceId:string|null}`. Return raw registered name or null throughout. List all eligible spaces by name then ID (both ascending, PostgreSQL C collation). Initially select none, or the saved ID on reload. Render the empty list per §7.
 - **Errors.** Stale or decided selection → 409 `invalid_request`.
 
 ### 4.5 POST A/mcp/authorization/space
 
 - **Input.** JSON `{oauth_query:Q,spaceId}` from picker.
-- **Checks.** No `ba_pl`. Check current eligibility.
+- **Checks.** Apply §4.1’s picker phase rule. Check current eligibility.
 - **Writes.** Insert the immutable choice under §4.3, resolving key conflicts against the saved row. Only a valid same-space retry succeeds.
 - **Output.** 200 `{ok:true}`. Keep the saved choice selected and call Continue.
 - **Errors.** Changed, stale or ineligible choice → 409 `invalid_request`.
@@ -192,7 +192,7 @@ The provider reuses covering consent and issues a code (§4.9). Leave `decisionA
 ### 4.6 POST A/oauth2/continue
 
 - **Input.** JSON `{postLogin:true,oauth_query:Q}` from picker.
-- **Checks.** No `ba_pl`. Require a valid saved choice before dispatch.
+- **Checks.** Apply §4.1’s Continue phase rule. Require a valid saved choice before dispatch.
 - **Writes.** Provider resumes §4.3 with that selection.
 - **Output.** JSON redirect to signed consent or client callback.
 - **Errors.** Missing, expired or decided choice → 409 `invalid_request`.
@@ -200,7 +200,7 @@ The provider reuses covering consent and issues a code (§4.9). Leave `decisionA
 ### 4.7 GET A/mcp/authorization (consent)
 
 - **Input.** Query `step=consent&oauth_query=<encoded Q>`.
-- **Checks.** Require exactly one `ba_pl` inside Q equal to the current session ID and a valid choice.
+- **Checks.** Apply §4.1’s consent phase rule and require a valid choice.
 - **Writes.** None.
 - **Output.** Same 200 shape as picker, with only the chosen space and its ID.
 - **Errors.** Account change, invalid choice or reload after either decision → 409 `invalid_request`.
@@ -208,9 +208,9 @@ The provider reuses covering consent and issues a code (§4.9). Leave `decisionA
 ### 4.8 POST A/oauth2/consent
 
 - **Input.** JSON `{accept:boolean,oauth_query:Q}`.
-- **Checks.** Repeat the consent GET checks.
-- **Writes.** For either decision atomically set `decisionAt` to now on the valid session/key row where `decisionAt IS NULL`. Require one update. Record the claim locally. Deny stops here, preserving prior grants.
-  - On Allow the provider invokes the reference hook, finds the tuple, then inserts or updates consent in place, replacing scopes and resources even when narrower. Broader credentials then fail coverage.
+- **Checks.** Apply §4.1’s consent phase rule and §4.7’s choice check before claiming.
+- **Writes.** For either decision atomically set `decisionAt` to now on the valid session/key row where `decisionAt IS NULL`. Require one update. Save the returned `sessionId,requestKey,spaceId,decisionAt` in this request’s store. Deny stops here, preserving prior grants.
+  - On Allow both reference calls repeat §4.3’s session, key, expiry and eligibility checks. Each requires the row to match all four stored claim fields, including the non-null decision timestamp. The first call supplies the space for the provider’s tuple lookup. The provider inserts or updates consent in place, replacing scopes and resources even when narrower. Broader credentials then fail coverage.
   - It removes the consent prompt and resumes authorize, skipping the picker. The second reference call now pins the persisted ID even on first approval. Claim, consent write and code transaction commit separately. Later failures never reopen a decision.
 - **Output.** JSON redirect to callback with `access_denied` on Deny or a code on Allow. Closing the page without submitting makes no decision.
 - **Errors.** Failed claim, stale choice or competing tuple insert (Prisma P2002 at `oauthConsent.create`) → 409 `invalid_request`.
@@ -248,15 +248,15 @@ For both token grants accept optional `resource` per §4.1 (400 `invalid_target`
 - **Input.** The provider calls `customTokenResponseFields({grantType,user,scopes,metadata,verificationValue})` after validation and before any rotation. It supplies effective scopes but no refresh row or client argument.
   - For code, use `verificationValue` from §4.9 and H(code) to find `McpOAuthCode.id`.
   - For refresh, reload the unexpired, unrevoked row by the saved digest. Both token types carry `clientId,userId,referenceId,resources,scopes,confirmation` and `authorizationCodeId` pointing to `McpOAuthCode.id`. Neither carries a request key or grant ID.
-- **Checks shared with MCP.** Follow the binding to the live grant by ID. Require exact non-null tuple agreement, enabled client, eligibility, matching user, exactly `[R]` on the source and null token `confirmation`. Require grant coverage of both original source and effective scopes. The grant limits rights and never supplies missing scopes.
+- **Identity and coverage checks shared with MCP.** Follow the binding to the live grant by ID. Require exact non-null tuple agreement, enabled client, eligibility, matching user, exactly `[R]` on the source and null token `confirmation`. Require grant coverage of both original source and effective scopes. The grant limits rights and never supplies missing scopes.
   - Reject absent users and `isMessagingEmail` identities (trimmed lowercase address ends in `@messaging.invalid`). When `resolveSignupPolicy` returns a nonempty allowlist, require verified email. Existing users need neither list membership nor open signup.
-  - Finally require `tangow:configure` in effective scopes. Return `{}` from the hook on success.
+- **Issuance scope check.** After identity and coverage, require `tangow:configure` in effective scopes. Return `{}` from the hook on success.
 - **Writes.** After the hook each numbered step commits separately, in order.
   1. On rotation the provider’s `incrementOne` sets `revoked` and `rotatedAt` on the old ID only where `revoked IS NULL`.
-  2. On refresh issuance or rotation use §4.9’s extension pattern. In one transaction run `tx.oauthRefreshToken.create(args)` and follow the returned `authorizationCodeId` to the checked live grant. Update that ID and tuple to `expiresAt=GREATEST(expiresAt,newRefresh.expiresAt)`. Require one match or roll back both.
+  2. Extend the grant only on refresh issuance or rotation, without an absolute cap. Use §4.9’s extension pattern. In one transaction run `tx.oauthRefreshToken.create(args)` and follow the returned `authorizationCodeId` to the checked live grant. Update that ID and tuple to `expiresAt=GREATEST(expiresAt,newRefresh.expiresAt)`. Require one match or roll back both.
   3. Always insert access. Set `refreshId` only if step 2 created a row.
 - **Output.** 200 no-store JSON `{access_token,token_type:"Bearer",expires_in,expires_at,scope,refresh_token?}`. The provider computes `expires_in=exp-iat` from §2.1, `expires_at` is Unix seconds, `scope` space-joins effective scopes. Include `refresh_token` only after step 2.
-- **Errors.** Check failure, lost rotation, zero matched grants or P2003 on either token’s `authorizationCodeId` → 400 `invalid_grant` after clean rollback of the failing step. Actual database faults including commit or rollback failure take precedence → 503. Withhold both tokens on failure. Earlier commits stand, including refresh and extension if access insertion fails. Losing the response undoes nothing. Restart authorization.
+- **Token endpoint errors.** Check failure, lost rotation, zero matched grants or P2003 on either token’s `authorizationCodeId` → 400 `invalid_grant` after clean rollback of the failing step. Actual database faults including commit or rollback failure take precedence → 503. Withhold both tokens on failure. Earlier commits stand, including refresh and extension if access insertion fails. Losing the response undoes nothing. Restart authorization.
 
 ### 4.13 POST A/oauth2/revoke
 
@@ -269,7 +269,7 @@ For both token grants accept optional `resource` per §4.1 (400 `invalid_target`
 ### 4.14 POST R
 
 - **Input.** One `Authorization: Bearer <token>`, JSON-RPC body. Apply `requestBodyLimit(MAX_RPC_REQUEST_BYTES)` before parsing. Ignore cookies. Existing `sessionHeaders` in the API converts app bearer credentials to cookies on app routes only. MCP credentials cannot open an app session.
-- **Checks.** On every request including initialize and list require unexpired `OauthAccessToken.token=H(token)` with `revoked=null`. Apply §4.12 checks with the access row’s own scopes.
+- **Checks.** On every request including initialize and list require unexpired `OauthAccessToken.token=H(token)` with `revoked=null`. Apply only §4.12’s shared identity and coverage checks with the access row’s own scopes. Then check scope separately using the table below.
   - Build `Actor={userId,spaceId,email,isDeploymentOwner}` from the exact membership’s user. Set owner only when `DeploymentSettings["default"].ownerUserId === userId`, without exception to authorization. Avoid `requireMembership` because it can fall back to another space.
   - Create a fresh `McpServer({name:"tangow",version:apiVersion},{instructions})` using `apps/api/package.json` and §7. Register §5, connect `WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})` and call `handleRequest`. In `parsedBody` default only omitted `tools/call` arguments to `{}`, including each batch element. Leave invalid values, envelopes, media types and protocol negotiation through `2025-11-25` to the SDK.
 - **Writes.** An admitted request may finish after removal. On 200 or 202, including list and tool errors, advance `lastUsedAt` monotonically by admitted grant ID. Ignore missing rows and accounting failures.
@@ -282,11 +282,11 @@ For authentication failures send `WWW-Authenticate: Bearer resource_metadata="<O
 | --- | --- | --- |
 | Missing credential | 401 | Nothing |
 | Malformed or invalid token, including failed identity or coverage | 401 | `, error="invalid_token"` |
-| Otherwise valid but lacks configure (defensive check) | 403 | `, error="insufficient_scope", scope="tangow:configure"` |
+| Otherwise valid but lacks `tangow:configure` (defensive check) | 403 | `, error="insufficient_scope", scope="tangow:configure"` |
 
 ## 5. Tool contracts
 
-Add `@modelcontextprotocol/sdk@1.30.0` to `apps/api`. Each tool except the guide calls the indicated procedure on `createRouterClient(router,{context:{actor,signal}})` from `@orpc/server` with the existing `createRouter`. Preserve authorization, validation and side effects. Add no thread, message, connection or credential reads. No tool switches space. Omit optional titles and annotations.
+Add `@modelcontextprotocol/sdk@1.30.0` to `apps/api`. Each tool except the guide calls the indicated procedure on `createRouterClient(router,{context:{actor,signal}})` from `@orpc/server` with the existing `createRouter`. Preserve authorization, validation and side effects. Add no thread or message reads. Respect §1’s access limits. No tool switches space. Omit optional titles and annotations.
 
 ### 5.1 Registration and errors
 
@@ -296,7 +296,7 @@ Reuse Zod 4.6.2 schemas from `packages/contracts/src/{domain,rpc}.ts`. In `rpc.t
 
 In the tables parentheses mark optional inputs. Each result names the schema inside `outputSchema=z.object({result:…})`. Parse before serialization, including array elements. Return `structuredContent:{result:value}` and `content:[{type:"text",text:JSON.stringify(structuredContent)}]`. Empty lists are `[]`. Omit `preview` from bots and groups to exclude conversation text.
 
-- Unknown tool or SDK input rejection returns SDK `isError:true` with validation text only, before RPC. For example, an otherwise valid `update_bot` with just one model field yields `MCP error -32602: Input validation error: Invalid arguments for tool update_bot: Model provider and model id must both be set or both cleared at modelId`.
+- Unknown tool or SDK input rejection returns SDK `isError:true` with validation text only, before RPC. See §5.2 for the model validation example.
 - On RPC failure return `isError:true`, `structuredContent:{code,message}` and `content:[{type:"text",text:message}]`. Map `FORBIDDEN` and hidden-resource `IsolationError` to `NOT_FOUND`. Map RPC input validation to `BAD_REQUEST`. Preserve §7 codes, default to `INTERNAL_SERVER_ERROR` and use only §7 messages. Log unexpected failures by tool name without payloads, private URLs or credentials.
 
 ### 5.2 Bots
@@ -318,9 +318,9 @@ In the tables parentheses mark optional inputs. Each result names the schema ins
 | isOwner, notifyOnFinish, autoSpeak, chattyReplies, teamChatAmbientEnabled, webhookConfigured | false |
 | sectionId, archivedAt, parentBotId, memoryScope, voiceId, modelProvider, modelId, thinkingLevel, spawnKey | null |
 
-Create also creates a thread. Instructions allow 20,000 characters. Computer mode (team or dedicated) is creation-only. Only this create supports replay. Reusing a 1–120 character key for this user and space returns the active bot unchanged without comparing other valid inputs. Archiving frees the key.
+Create also creates a thread. Instructions allow 20,000 characters. Computer mode (team or dedicated) is creation-only. Only `create_bot` supports replay. Reuse the same 1–120 character `spawnKey` on a deliberate retry. For the same user and space this returns the active bot unchanged without comparing other valid inputs. Archiving frees the key.
 
-Update owned active bots only. Set both model fields to select a connected model or clear both with null. Configuration needs no default model and writes no credentials.
+Update owned active bots only. Set both model fields to select a connected model or clear both with null. Configuration needs no default model. For example, an otherwise valid `update_bot` with just one model field yields `MCP error -32602: Input validation error: Invalid arguments for tool update_bot: Model provider and model id must both be set or both cleared at modelId`.
 
 ### 5.3 Groups
 
@@ -347,7 +347,7 @@ Participants can change their pin and section. Only the creator manages shared f
 | `create_routine` → `routines.create` | CreateRoutineInput `botId, name, prompt (crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval)` | RoutineSchema |
 | `update_routine` → `routines.update` | UpdateRoutineInput `routineId (name, prompt, crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval, runAt)` | RoutineSchema |
 
-`RoutineSchema` returns `id, botId, name, prompt, crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval, lastRunAt, lastRunStatus, lastRunFailureKind, nextRunAt, createdAt`. Neither inputs nor outputs define a trigger secret or webhook URL field. Use the same DTO even on create.
+`RoutineSchema` returns `id, botId, name, prompt, crons, timezone, active, notify, webhookEnabled, githubEnabled, messageProvider, requireToolApproval, lastRunAt, lastRunStatus, lastRunFailureKind, nextRunAt, createdAt`. Both inputs and outputs satisfy §1’s secret exclusion and contain no webhook URL field. No projection is needed, even on create.
 
 Only owned active bots and owned non-internal routines. Require a schedule or trigger. Defaults are inactive, UTC, notifications and triggers off, approval on. The router validates schedules and timezones, records events and queues or reschedules eligible runs. Replacing the prompt sets internal `untrustedPrompt=false`.
 
@@ -378,14 +378,14 @@ Keep the English guide within 400 words to limit per-call context. Use YAML fron
 
 1. Ask for outcomes, recipients, cadence or events, constraints and evidence of completion.
 2. List current configuration. Prefer updates. Propose one bot per responsibility with Role, Outcome, Inputs, Definition of done and Escalation. Use routines for schedules or supported events and groups for coordination.
-3. Obtain approval before writes. Never automatically replay writes. After an ambiguous response read back first. For a deliberate `create_bot` retry reuse the same `spawnKey` to avoid duplicates.
-4. Summarize changes. Hand model setup, connector sign-in and secret entry back to the person in Tangow (§7). Never ask for secrets.
+3. Obtain approval before writes. Never automatically replay writes. After an ambiguous response read back first. For a deliberate bot creation retry follow §5.2.
+4. Summarize changes. Use §7’s two guide hand-off sentences for model setup and connector sign-in. Follow §1 for secret entry.
 
 ## 6. Account revocation
 
 Add `oauthGrants` to `appContract` and `authed` in `apps/api/src/router.ts`, app session only.
 
-- `list()` returns `{id,clientName:string|null,spaceId,spaceName,lastUsedAt:string|null}[]` for the actor user’s unexpired grants on eligible spaces across the account. One row per grant ID. Re-registration creates an independent identity even with identical metadata. Sort by last use descending (null last), then raw client name (null as empty), space name and ID ascending with PostgreSQL C collation. Serialize timestamps as ISO strings.
+- `list()` returns `{id,clientName:string|null,spaceId,spaceName,lastUsedAt:string|null}[]` for the actor user’s unexpired grants on eligible spaces across the account. One row per grant ID. Re-registration creates an independent identity even with identical metadata. Sort by last use descending (null last), then raw client name (null as empty), space name and grant ID using §4.4’s ascending text order and collation. Serialize timestamps as ISO strings.
 - `revoke({grantId:Id})` deletes by ID and actor user ID, cascading per §3. Return `{ok:true}` even for absent or foreign IDs. No owner override. Preserve sibling grants and their tokens.
 
 ## 7. Screens and copy
@@ -402,12 +402,12 @@ Show a skeleton while loading, disable controls while submitting, focus the head
 | No choices | “You don’t have access to a space.” No action. |
 | Consent | “Allow {clientName} to configure {spaceName}?” · “Can read, create, and update bots, groups, routines, and skills.” · “Deny” · “Allow” |
 | Blank or missing client name | Render “Unnamed app” for null or whitespace-only names in the UI |
-| Terminal browser failure | “Start again from your connected app.” For picker and consent hide actions on local error, any 400, 401, 403, 409, unusable return or failed Continue/decision. Restart from the client with a new PKCE challenge to avoid repeating decisions. Any committed grant follows normal reuse. |
-| Network error, 429 or 5xx | “Couldn’t reach Tangow.” · “Retry” only for loading or repeating the identical space save. Respect Retry-After. |
+| OAuth terminal failure (takes precedence) | “Start again from your connected app.” Hide actions on the local error page, unusable return, picker or consent 400/401/403/409, or **any** failed Continue, Allow or Deny, including network errors, 429 and 5xx. Restart from the client with a new PKCE challenge to avoid repeating decisions. Any committed grant follows normal reuse. |
+| OAuth network error, 429 or 5xx on picker GET, consent GET or picker save only | “Couldn’t reach Tangow.” · “Retry” repeats the identical request. Respect Retry-After. |
 | Navigation and panel | “Connected apps” · client, space, last use or “Never used” · “Revoke” with accessible name “Revoke access for {clientName} in {spaceName}” |
-| Empty or load failure | “No connected apps.” or “Couldn’t load connected apps.” · “Retry” |
-| Confirmation | “Revoke access for {clientName} in {spaceName}?” · “Cancel” · “Revoke”. Refresh without toast on success. On failure retain row and dialog, show “Couldn’t revoke access.” and allow retry. |
-| Initialize / guide tool / frontmatter description | “Read the team design guide before creating bots or groups.” / “Read the Tangow team design guide.” / “Design a Tangow team and configure it with the person’s approval.” |
+| Connected apps empty or load failure | “No connected apps.” or “Couldn’t load connected apps.” · “Retry” |
+| Connected apps confirmation | “Revoke access for {clientName} in {spaceName}?” · “Cancel” · “Revoke”. Refresh without toast on success. On failure retain row and dialog, show “Couldn’t revoke access.” and allow retry. |
+| Initialize `instructions` / guide tool description / frontmatter description | “Read the team design guide before creating bots or groups.” / “Read the Tangow team design guide.” / “Design a Tangow team and configure it with the person’s approval.” |
 | Other tools | “List {plural}.” · “Create a {singular}.” · “Update a {singular}.” Use bot, group, routine, skill and regular plurals. Exception “List routines for a bot.” |
 | BAD_REQUEST | “Invalid request.” Only for `bots.update` with error message exactly “Connect that model provider first” (`MODEL_PROVIDER_NOT_CONNECTED_MESSAGE` in `packages/core/src/run-failure.ts`) use “Connect that model provider in Tangow, then retry.” |
 | NOT_FOUND | “Resource not found” (intentionally no final period) |
