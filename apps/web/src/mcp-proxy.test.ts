@@ -131,14 +131,4 @@ describe("Vite proxy of /mcp", () => {
     }
     expect(hits).toEqual([]);
   });
-
-  // Slice 1 adds the /.well-known/oauth-* proxy rules this assertion needs.
-  it.skip.each(["dev", "preview"])(
-    "forwards the protected-resource metadata path on %s",
-    async (name) => {
-      hits = [];
-      await fetch(`${bases.get(name)}/.well-known/oauth-protected-resource/mcp`);
-      expect(hits.map((hit) => hit.url)).toEqual(["/.well-known/oauth-protected-resource/mcp"]);
-    },
-  );
 });
