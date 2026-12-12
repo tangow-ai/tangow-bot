@@ -147,6 +147,8 @@ describe("people in a group", () => {
       IsolationError,
     );
     await expect(groups.removeGroup(actor("creator"), lone.id)).resolves.toEqual({
+      cancelledRunIds: [],
+      computers: [],
       contextBotId: undefined,
       artifactStorageKeys: [],
     });

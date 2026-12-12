@@ -227,3 +227,73 @@ describe("archiveGroup", () => {
     expect(groupUpdate).not.toHaveBeenCalled();
   });
 });
+
+describe("removeGroup", () => {
+  const actor = {
+    spaceId: "workspace-1",
+    userId: "user-1",
+    email: "user@example.com",
+    isDeploymentOwner: true,
+  };
+
+  it("cancels the thread's active runs and releases their computers before deleting", async () => {
+    const calls: string[] = [];
+    const runUpdateMany = vi.fn(async () => void calls.push("cancel"));
+    const computerUpdateMany = vi.fn(async () => void calls.push("release"));
+    const groupDelete = vi.fn(async () => void calls.push("delete"));
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "group-1" }]),
+      chatGroup: {
+        findUnique: vi.fn().mockResolvedValue({
+          artifacts: [],
+          members: [{ botId: "bot-1" }],
+          thread: { id: "thread-1" },
+        }),
+        delete: groupDelete,
+      },
+      run: {
+        findMany: vi.fn().mockResolvedValue([{ id: "run-1", taskId: "task-1" }]),
+        updateMany: runUpdateMany,
+      },
+      attempt: { updateMany: vi.fn() },
+      task: { updateMany: vi.fn() },
+      computerExecutionLease: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([{ computerId: "computer-1", runId: "run-1", fence: 3 }]),
+        updateMany: vi.fn(),
+      },
+      computer: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "computer-1",
+            homeKey: "home-1",
+            kind: "fake",
+            providerRef: "computer-1",
+            executionBotId: "bot-1",
+            executionRunId: "run-1",
+          },
+        ]),
+        updateMany: computerUpdateMany,
+      },
+      event: { deleteMany: vi.fn() },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    } as unknown as PrismaClient;
+
+    await expect(createGroupRepos(prisma).removeGroup(actor, "group-1")).resolves.toMatchObject({
+      cancelledRunIds: ["run-1"],
+      computers: [{ id: "computer-1", executionRunId: "run-1", executionFence: 3 }],
+    });
+
+    expect(tx.run.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ threadId: "thread-1" }) }),
+    );
+    expect(tx.computerExecutionLease.updateMany).toHaveBeenCalledWith({
+      where: { runId: { in: ["run-1"] } },
+      data: { expiresAt: new Date(0) },
+    });
+    expect(calls).toEqual(["cancel", "release", "delete"]);
+  });
+});
