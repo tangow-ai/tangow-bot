@@ -148,7 +148,10 @@ export function SidebarRoster({
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
                     {group.showLock ? <Lock size={11} strokeWidth={2} aria-hidden="true" /> : null}
-                    {section ? <SectionIcon id={section.icon} /> : null}
+                    {section ? (
+                      // Centred on the avatars below, 8 px before the name.
+                      <SectionIcon id={section.icon} className="ms-1 me-0.5" />
+                    ) : null}
                     <span className="truncate">{group.title}</span>
                   </span>
                   {group.emptySpaceId ? null : (

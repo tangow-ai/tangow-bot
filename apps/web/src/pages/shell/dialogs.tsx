@@ -343,7 +343,7 @@ export function ChangeBotSectionIconDialog({
               tabIndex={id === current ? 0 : -1}
               ref={id === current ? currentRef : undefined}
               onClick={() => choose(id)}
-              className="relative justify-self-center rounded-card p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:opacity-60"
+              className="relative justify-self-center rounded-card p-1 outline-none duration-(--duration-hover) ease-quiet hover:bg-pressed focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:opacity-60"
             >
               <SectionIcon id={id} className="size-section-icon-choice" />
               {id === current ? (
