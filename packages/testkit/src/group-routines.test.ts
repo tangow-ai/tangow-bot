@@ -1,3 +1,4 @@
+import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import { createGroupRepos } from "@tangow/db";
 import { afterEach, expect, it, vi } from "vitest";
 import { startWorkerRun } from "./worker-run-fixture.js";
@@ -34,7 +35,7 @@ async function sharedBotGroup() {
     data: { spaceId: space.id, userId: owner, groupId: group.id },
   });
   const dueAt = new Date(Date.now() - 1_000);
-  const routine = (userId: string) =>
+  const routine = (userId: string, crons = ["0 9 * * *"]) =>
     prisma.routine.create({
       data: {
         spaceId: space.id,
@@ -43,7 +44,7 @@ async function sharedBotGroup() {
         threadId: thread.id,
         name: "Digest",
         prompt: "Post the digest",
-        crons: ["0 9 * * *"],
+        crons,
         timezone: "UTC",
         active: true,
         nextRunAt: dueAt,
@@ -93,7 +94,7 @@ it("deletes a group's routines with the group instead of leaving them to post in
   expect(await run.prisma.routine.count({ where: { id: { in: [owners.id, anas.id] } } })).toBe(0);
 });
 
-/** Archives the group, wakes the routine, and returns it as left behind. */
+/** Archives the group, wakes the routine, and returns its next slot. */
 async function wakeWhileArchived(
   ctx: Awaited<ReturnType<typeof sharedBotGroup>>,
   routineId: string,
@@ -135,3 +136,20 @@ it.each([
     expect(await ctx.runsOf(routine.id)).toEqual([{ threadId: ctx.thread.id, userId: person }]);
   },
 );
+
+it("turns off a one-time routine whose slot passes while its group is archived", async () => {
+  const ctx = await sharedBotGroup();
+  const once = await ctx.routine(ctx.owner, [ONCE_ROUTINE_CRON]);
+  await ctx.run.prisma.chatGroup.update({
+    where: { id: ctx.group.id },
+    data: { archivedAt: new Date() },
+  });
+
+  await ctx.run.wakeRoutine(once.id, ctx.dueAt);
+
+  expect(await ctx.runsOf(once.id)).toEqual([]);
+  expect(await ctx.run.prisma.routine.findUniqueOrThrow({ where: { id: once.id } })).toMatchObject({
+    active: false,
+    nextRunAt: null,
+  });
+});

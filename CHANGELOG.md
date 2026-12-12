@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Fixed
 
-- Routines of an archived group now pause instead of posting in the bot's own chat, and pick up again when the group is restored; deleting a group deletes its routines.
+- Routines of an archived group now pause instead of posting in the bot's own chat, and repeating ones pick up again when the group is restored, while a one-time routine whose time passes in the meantime is turned off; deleting a group deletes its routines.
 - A bot's computer no longer opens a second Chrome on top of the one already running, which used to leave a "Profile error occurred" window and two stacked browsers on its screen.
 
 ### 2026-12-09
