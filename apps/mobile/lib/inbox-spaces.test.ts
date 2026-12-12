@@ -271,58 +271,31 @@ describe("unreadConversationCount", () => {
 
 describe("pendingInbox", () => {
   const pending = (overrides: Record<string, unknown>) => ({
-    threadId: "thread-1",
     botId: "bot-1",
+    botName: "Helper",
+    avatarCharacter: null,
     groupId: null,
-    runId: "run-1",
+    groupName: null,
     entryId: "entry-1",
-    kind: "question",
     text: "Which day?",
     createdAt: "2026-01-02T00:00:00.000Z",
     ...overrides,
   });
-  const withPending = (id: string, items: unknown[], extra: Partial<InboxSpace> = {}) =>
-    ({ ...space({ id, ...extra }), pending: items }) as InboxSpace;
+  const withPending = (id: string, items: unknown[]) =>
+    ({ ...space({ id }), pending: items }) as InboxSpace;
 
-  it("lists the newest first and resolves the chat in its own space", () => {
+  it("merges every space, newest first, keeping the space each item opens in", () => {
     const rows = pendingInbox([
-      withPending(
-        "space-a",
-        [
-          pending({ entryId: "old", createdAt: "2026-01-01T00:00:00.000Z" }),
-          pending({ entryId: "new", createdAt: "2026-01-03T00:00:00.000Z" }),
-        ],
-        { bots: [bot] },
-      ),
+      withPending("space-a", [pending({ entryId: "a", createdAt: "2026-01-01T00:00:00.000Z" })]),
+      withPending("space-b", [pending({ entryId: "b", createdAt: "2026-01-05T00:00:00.000Z" })]),
     ]);
-    expect(rows.map((row) => row.key)).toEqual(["run-1:new", "run-1:old"]);
-    expect(rows[0]?.bot?.name).toBe("Helper");
-    expect(rows[0]?.spaceId).toBe("space-a");
+    expect(rows.map((row) => [row.entryId, row.spaceId])).toEqual([
+      ["b", "space-b"],
+      ["a", "space-a"],
+    ]);
   });
 
-  it("drops an item whose bot or group is not in its space", () => {
-    const rows = pendingInbox([
-      withPending("space-a", [pending({ botId: "missing" }), pending({ groupId: "nope" })], {
-        bots: [bot],
-      }),
-      withPending("space-b", [pending({ entryId: "wrong-space" })]),
-    ]);
-    expect(rows).toEqual([]);
-  });
-
-  it("is empty for a space without pending", () => {
+  it("is empty for a server that sends no pending", () => {
     expect(pendingInbox([space({ bots: [bot] })])).toEqual([]);
-  });
-
-  it("merges several spaces by date", () => {
-    const rows = pendingInbox([
-      withPending("space-a", [pending({ entryId: "a", createdAt: "2026-01-01T00:00:00.000Z" })], {
-        bots: [bot],
-      }),
-      withPending("space-b", [pending({ entryId: "b", createdAt: "2026-01-05T00:00:00.000Z" })], {
-        bots: [bot],
-      }),
-    ]);
-    expect(rows.map((row) => row.spaceId)).toEqual(["space-b", "space-a"]);
   });
 });

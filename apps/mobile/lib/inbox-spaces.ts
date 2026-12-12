@@ -18,26 +18,18 @@ export type InboxSpaceItem =
 
 /** What waits for the person in a space. Replaced by the contract's type once it carries `pending`. */
 export type PendingItem = {
-  threadId: string;
   botId: string;
+  botName: string;
+  avatarCharacter: string | null;
   groupId: string | null;
-  runId: string;
+  groupName: string | null;
   entryId: string;
-  kind: "question" | "approval" | "draft";
   text: string;
   createdAt: string;
 };
 
-/** A line of the Your turn list: the chat that waits, resolved from its own space. */
-export type PendingRow = {
-  key: string;
-  spaceId: string;
-  text: string;
-  createdAt: string;
-} & (
-  | { bot: MobileBot | SpaceBot; group?: undefined }
-  | { group: MobileGroup | SpaceGroup; bot?: undefined }
-);
+/** A line of the Your turn list, with the space it opens in. */
+export type PendingRow = PendingItem & { spaceId: string };
 
 export function canDeleteInboxSpace(
   space: Pick<InboxSpace, "isDefault" | "hasContent" | "canDelete">,
@@ -92,27 +84,16 @@ export function spaceInboxItems(
   return primary ? [{ type: "bot", bot: primary }, ...spaceItems] : spaceItems;
 }
 
-/** Everything waiting for the person across spaces, newest first; items whose chat is gone are dropped. */
-export function pendingInbox(
-  spaces: ReadonlyArray<Pick<InboxSpace, "id" | "bots" | "groups">>,
-): PendingRow[] {
-  const rows = spaces.flatMap((space) =>
-    ((space as { pending?: PendingItem[] }).pending ?? []).flatMap((item): PendingRow[] => {
-      const base = {
-        key: `${item.runId}:${item.entryId}`,
+/** Everything waiting for the person across spaces, newest first. */
+export function pendingInbox(spaces: ReadonlyArray<Pick<InboxSpace, "id">>): PendingRow[] {
+  return spaces
+    .flatMap((space) =>
+      ((space as { pending?: PendingItem[] }).pending ?? []).map((item) => ({
+        ...item,
         spaceId: space.id,
-        text: item.text,
-        createdAt: item.createdAt,
-      };
-      const group = item.groupId
-        ? space.groups.find((chat) => chat.id === item.groupId)
-        : undefined;
-      if (group) return [{ ...base, group }];
-      const bot = item.botId ? space.bots.find((chat) => chat.id === item.botId) : undefined;
-      return bot && !item.groupId ? [{ ...base, bot }] : [];
-    }),
-  );
-  return rows.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      })),
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
 export async function selectInboxSpace(spaceId: string, refresh: () => Promise<void>) {

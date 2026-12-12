@@ -9,10 +9,8 @@ import { useTabBarClearance } from "../../components/home/tab-bar";
 import { NativeSymbol } from "../../components/native-symbol";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { useI18n } from "../../lib/i18n";
-import { userInitials } from "../../lib/inbox";
 import { native, useThemedStyles } from "../../lib/native";
 import { openMobileSpace } from "../../lib/open-space";
-import { useProfilePhoto } from "../../lib/profile-photo";
 
 export default function YourTurn() {
   const tokens = mobileTokens();
@@ -22,9 +20,7 @@ export default function YourTurn() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const { pending, me, refreshing, refreshBots, spaceActionRef } = useInbox();
-  const initials = userInitials(me?.name ?? "");
-  const userImage = useProfilePhoto();
+  const { pending, refreshing, refreshBots, spaceActionRef } = useInbox();
 
   return (
     <View style={styles.screen}>
@@ -36,7 +32,7 @@ export default function YourTurn() {
       </View>
       <FlatList
         data={pending}
-        keyExtractor={(row) => row.key}
+        keyExtractor={(row) => row.entryId}
         indicatorStyle={appearance === "dark" ? "white" : "black"}
         contentContainerStyle={[styles.list, { flexGrow: 1, paddingBottom: clearance }]}
         refreshControl={
@@ -62,21 +58,22 @@ export default function YourTurn() {
         renderItem={({ item }) => (
           <PendingChatRow
             row={item}
-            userId={me?.userId}
-            userInitials={initials}
-            userImage={userImage}
             onPress={() => {
               if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
               void openMobileSpace(item.spaceId, () =>
                 router.push(
-                  item.group
+                  item.groupId
                     ? {
                         pathname: "/group-thread",
-                        params: { groupId: item.group.id, name: item.group.name },
+                        params: {
+                          groupId: item.groupId,
+                          name: item.groupName ?? "",
+                          messageId: item.entryId,
+                        },
                       }
                     : {
                         pathname: "/thread",
-                        params: { botId: item.bot.id, name: item.bot.name },
+                        params: { botId: item.botId, name: item.botName, messageId: item.entryId },
                       },
                 ),
               );

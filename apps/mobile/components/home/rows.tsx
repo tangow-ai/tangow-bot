@@ -289,21 +289,8 @@ export function GroupRow({
   );
 }
 
-export function PendingChatRow({
-  row,
-  userId,
-  userInitials,
-  userImage,
-  onPress,
-}: {
-  row: PendingRow;
-  userId: string | undefined;
-  userInitials: string;
-  userImage: string | null;
-  onPress: () => void;
-}) {
-  const { bot, group } = row;
-  const title = (bot ?? group).name;
+export function PendingChatRow({ row, onPress }: { row: PendingRow; onPress: () => void }) {
+  const title = row.groupName ?? row.botName;
   const time = formatThreadTime(row.createdAt);
   return (
     <ConversationRow
@@ -313,21 +300,7 @@ export function PendingChatRow({
       time={time}
       accessibilityLabel={[title, time, row.text].filter(Boolean).join(", ")}
       onPress={onPress}
-      avatar={
-        bot ? (
-          <BotAvatar character={bot.avatarCharacter} status={bot.status} size={sizes.mobileStack} />
-        ) : (
-          <GroupAvatar
-            members={group.members}
-            people={(group.people ?? [])
-              .filter((person) => person.userId !== userId)
-              .map((person) => ({ initials: initialsOf(person.name), image: person.image }))}
-            size={sizes.mobileStack}
-            userInitials={userInitials}
-            userImage={userImage}
-          />
-        )
-      }
+      avatar={<BotAvatar character={row.avatarCharacter} size={sizes.mobileStack} />}
     />
   );
 }
