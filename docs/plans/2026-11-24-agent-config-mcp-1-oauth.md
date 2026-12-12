@@ -12,7 +12,7 @@ Implement [MCP authorization](https://modelcontextprotocol.io/specification/2025
 | Eligible | Exact `SpaceMember(spaceId,userId)` with `Space.deletingAt = null`. Ignore the app's active space and space header throughout OAuth and MCP. |
 | `ba_pl` | Provider-signed session ID marking completed space selection. |
 | Request store | Per-dispatch memory shared by Tangow’s checks, hooks and Prisma extension. It never spans redirects. |
-| Pin | The specific grant ID selected for code issuance. It prevents an old code from acquiring a replacement grant. |
+| Pin | The request-local object set in §4.3 for code issuance. Its `grantId` binds the code to that particular grant even if the tuple is later reapproved. |
 | H(value) | SHA-256 of UTF-8 bytes, encoded as unpadded base64url, the provider's token digest. |
 
 ## 2. Routing and registration
@@ -21,7 +21,7 @@ Mount in Hono (`apps/api/src/app.ts`). Proxy only OAuth discovery paths (`/.well
 
 ### 2.1 Provider and discovery
 
-In `packages/auth/src/index.ts`, add [@better-auth/oauth-provider 1.7.20](https://www.npmjs.com/package/@better-auth/oauth-provider/v/1.7.20) alongside `bearer()` and `organization()`. In `createAuth` wire Tangow’s picker decision and space reference hooks (§4.3) and pre-issuance checks (§4.12) as follows.
+In `packages/auth/src/index.ts`, add [@better-auth/oauth-provider 1.7.20](https://www.npmjs.com/package/@better-auth/oauth-provider/v/1.7.20) alongside `bearer()` and `organization()`. In `createAuth` wire the picker and space reference hooks (§4.3), the verification hook and Prisma query extension for code issuance (§4.9), and the token issuance checks (§4.12).
 
 ```ts
 // Seconds. The provider also uses codeExpiresIn for signed queries.
@@ -116,12 +116,21 @@ Put Tangow hooks in `packages/auth/src/mcp-oauth.ts`. Import `getOAuthProviderSt
 - Start a fresh `AsyncLocalStorage.run` before request checks and keep the same store through `auth.handler`. Store the verified expiry, choice claim, pin or submitted credential digest only when that step needs them.
 - Capture the original Prisma client. Pass the extended client to `prismaAdapter`. Intercept only `verification.create`, `oauthConsent.create`, `oauthRefreshToken.create` and `oauthAccessToken.create`. Call `query(args)` once except where a transaction on the original client replaces it.
 
+**Scope table.** Require `tangow:configure` in each scope set below. Use the first applicable failure. Registration sets a ceiling only (§2.3).
+
+| Check | Scope set | If missing |
+| --- | --- | --- |
+| Authorize before provider dispatch | Requested or defaulted scopes | 400 JSON `invalid_scope` |
+| Refresh before provider dispatch | Explicit `scope` only | 400 JSON `invalid_scope` |
+| Code exchange or refresh after identity and coverage checks | Effective scopes, including inherited scopes | 400 JSON `invalid_grant` |
+| Grant lookup after identity and coverage checks | Access row’s scopes | Return `{status:403}` |
+
 ### 4.1 GET A/oauth2/authorize
 
 - **Input.** Query `client_id,redirect_uri,response_type,code_challenge,code_challenge_method`. Optional `state,scope,resource,prompt`.
 - **Checks.** Inspect decoded occurrences with `URLSearchParams.getAll`. Default absent `scope` to both configured scopes in ASCII order and absent `resource` to R. Silently drop unlisted inputs (including `login_hint,nonce,max_age`) except explicitly forbidden keys below. Forward listed inputs with defaults applied.
   - For a supplied `resource` require exactly one value equal to R.
-  - For a supplied `scope` require exactly one value. Split on ASCII spaces, discard empty pieces, deduplicate and sort ASCII ascending. Require `tangow:configure`. Only `offline_access` may accompany it. Forward space-joined.
+  - For a supplied `scope` require exactly one value. Split on ASCII spaces, discard empty pieces, deduplicate and sort ASCII ascending. Reject unconfigured scopes. Apply §4’s scope table and forward space-joined.
   - Reject duplicate listed inputs, empty state, any supplied `prompt` except exactly `consent` or `none` (no combinations), `dpop_jkt` and reserved `sig,exp,ba_iat,ba_param,ba_pl`.
   - Leave `response_type=code` validation to the provider. It verifies enabled client, registered callback, scope, resource and S256 PKCE before post-login. Native HTTP loopback matching allows a different port.
 - **Writes.** With a session run §4.3. Otherwise none.
@@ -193,7 +202,7 @@ On insert fix `expiresAt` to verified Q’s `exp` or now plus `selectionLifetime
 
 **Output.** Returning false proceeds inline. After selection, `prompt=consent` goes directly to signed consent without calling the reference hook yet. Otherwise the provider calls `postLogin.consentReferenceId({user,session,scopes})` before looking up consent.
 
-Each reference call requires a valid choice or the same request’s Allow claim. Return the selected space ID. Before grant lookup delete expired consent for the tuple by ID only where `expiresAt <= now`. This lazy cleanup is sufficient because all uses check expiry. Clear any prior pin. If a live grant covers the requested scopes, save the following approved context in this request’s store.
+Each reference call requires a valid choice or the same request’s Allow claim. Return the selected space ID. Before grant lookup delete expired consent for the tuple by ID only where `expiresAt <= now`. This lazy cleanup is sufficient because all uses check expiry. Clear any prior pin. If a live grant covers the requested scopes, set the pin in the request store to the following object.
 
 ```ts
 {grantId, clientId, userId, referenceId: spaceId, sessionId,
@@ -209,7 +218,7 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 - **Input.** Query `step=space&oauth_query=<encoded Q>`.
 - **Checks.** Apply §4.1’s picker phase rule. If a selection exists, require a valid choice.
 - **Writes.** None.
-- **Output.** 200 `{clientName,spaces:[{id,name}],selectedSpaceId:string|null}`. Return raw registered name or null throughout. List all eligible spaces by name then ID (both ascending, PostgreSQL C collation). Initially select none, or the saved ID on reload. Render the empty list per §7.
+- **Output.** 200 `{clientName,spaces:[{id,name}],selectedSpaceId:string|null}`. Return the raw registered name or null for both picker and consent. The picker receives `clientName` but does not display it. List all eligible spaces by name then ID (both ascending, PostgreSQL C collation). Initially select none, or the saved ID on reload. Render the empty list per §7.
 - **Errors.** Stale or decided selection → 409 `invalid_request`.
 
 ### 4.5 POST A/mcp/authorization/space
@@ -243,8 +252,8 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 - **Writes.** Atomically set `decisionAt` to now on the valid choice where `decisionAt IS NULL`. Require one update. Save the returned `sessionId,requestKey,spaceId,decisionAt` as this request’s claim, then dispatch to the provider.
   - **Deny.** The provider returns before grant lookup. Existing grants stay unchanged even for different requested scopes.
   - **Allow.** Both reference calls repeat the session, key, expiry and eligibility checks. Replace the null check with an exact match on all four claim fields, including the non-null timestamp.
-  - The first call supplies the space for tuple lookup. The provider inserts or updates consent in place, replacing scopes and resources even when narrower. Broader credentials then fail coverage.
-  - The provider removes the consent prompt and resumes authorize with `postLogin:true` because the signed session marker matches. It skips `shouldRedirect` entirely, so there is no `isContinuation` value or picker. The second reference call pins the persisted ID even on first approval.
+  - The first call supplies the space for tuple lookup. The provider inserts consent or updates it in place, replacing scopes and resources even when narrower. Broader credentials then fail coverage. On `oauthConsent.create` the extension passes the insert through unchanged and returns its result, mapping only the tuple conflict below. Updates bypass the extension.
+  - The provider removes the consent prompt and resumes authorize with `postLogin:true` because the signed session marker matches. It skips `shouldRedirect` entirely, so there is no `isContinuation` value or picker. The second reference call sets the §4.3 pin from the persisted grant even on first approval.
   - Claim, grant write and code transaction commit separately. Later failures never reopen a decision.
 - **Output.** The provider returns a JSON redirect to the callback with state if supplied, `iss` and either `access_denied` or the code. Closing without submitting makes no decision.
 - **Errors.** Failed claim, stale choice or competing tuple insert (Prisma P2002 at `oauthConsent.create`) → 409 `invalid_request`.
@@ -252,8 +261,8 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 ### 4.9 Issue the code internally
 
 - **Input.** The provider generates a code with lifetime `codeExpiresIn` and calls `databaseHooks.verification.create.before(data,ctx)` with `data.identifier=H(code)`. Only handle parsed `data.value` tagged `type:"authorization_code"`. Leave other verifications alone.
-- **Checks.** Require the final request-local pin. Compare `value.query.client_id`, `value.userId`, `value.referenceId`, `value.sessionId`, normalized `value.query.scope` and `value.resource` against §4.3’s context. Recompute the key from `value.query`. Neither key nor grant ID is a provider field. On success record the checked identifier alongside the pin in request-local storage and return `undefined`. Throw on failure because returning false only skips insertion. The hook never writes to the database.
-- **Writes.** Better Auth now calls its adapter once. The Prisma query extension on `verification.create` reads the tag from `args.data.value` and requires the stored identifier to match `args.data.identifier` for codes. In a transaction on the original client recheck live coverage by pinned ID and tuple, insert `McpOAuthCode(id=data.identifier,grantId=pin.grantId)`, then return `tx.verification.create(args)`. Do not also call `query(args)`. Roll back both on failure.
+- **Checks.** Require the final §4.3 pin. Compare `value.query.client_id`, `value.userId`, `value.referenceId`, `value.sessionId`, normalized `value.query.scope` and `value.resource` against the corresponding pin fields. Recompute the key from `value.query` and require equality with `pin.requestKey`. Neither key nor grant ID is a provider field. On success record the checked identifier alongside the pin in request-local storage and return `undefined`. Throw on failure because returning false only skips insertion. The hook never writes to the database.
+- **Writes.** Better Auth now calls its adapter once. The Prisma query extension on `verification.create` reads the tag from `args.data.value` and requires the stored identifier to match `args.data.identifier` for codes. In a transaction on the original client recheck live coverage by `pin.grantId` and the pin’s tuple, insert `McpOAuthCode(id=data.identifier,grantId=pin.grantId)`, then return `tx.verification.create(args)`. Do not also call `query(args)`. Roll back both on failure.
 - **Output.** Only after commit return the callback code. The provider consumes by this digest and copies it into both token tables’ `authorizationCodeId` through all rotations.
 - **Errors.** Missing or mismatched approval or P2003 on `McpOAuthCode.grantId` → 409 `invalid_request` without code, local error page on navigation.
 
@@ -282,10 +291,10 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 ### 4.11 POST A/oauth2/token (refresh)
 
 - **Input.** Form `grant_type=refresh_token`, `refresh_token` and optional `scope`.
-- **Checks.** Apply §4.10 form rules. Absent scope inherits the refresh row’s scopes. A supplied scope must satisfy §4.1 and be a subset of that row. The provider authenticates the client, finds `OauthRefreshToken.token=H(refresh_token)`, checks ownership, expiry, resource and subset, handles replay, then loads the user.
+- **Checks.** Apply §4.10 form rules. Absent scope inherits the refresh row’s scopes. Normalize supplied `scope` as in §4.1 and apply §4’s scope table. Require a subset of that row. The provider authenticates the client, finds `OauthRefreshToken.token=H(refresh_token)`, checks ownership, expiry, resource and subset, handles replay, then loads the user.
 - **Writes.** Authenticated replay of a revoked refresh invalidates all refresh families and linked access tokens for this client and user across spaces. Grants survive. This provider response to replay is separate from revoking one space.
-- **Output.** Issue under §4.12 with the requested or inherited scopes. Rotate if old or effective scopes include `offline_access`. Dropping it therefore produces one replacement with only `tangow:configure`. Using that replacement returns access alone. The replacement remains reusable until expiry or revocation and cannot regain offline access.
-- **Errors.** Invalid scope including expansion or dropping `tangow:configure` → 400 `invalid_scope`. Unknown, foreign, expired or replayed refresh → 400 `invalid_grant`. Normalize `invalid_request` with `error_description:"user not found"` to the same error.
+- **Output.** Issue under §4.12 with the requested or inherited scopes. Rotate if old or effective scopes include `offline_access`. Dropping it therefore produces one replacement with the narrowed scopes. Using that replacement returns access alone. The replacement remains reusable until expiry or revocation and cannot regain offline access.
+- **Errors.** Unsupported scopes or scope expansion → 400 `invalid_scope`. Unknown, foreign, expired or replayed refresh → 400 `invalid_grant`. Normalize `invalid_request` with `error_description:"user not found"` to the same error.
 
 ### 4.12 Issue tokens internally
 
@@ -295,12 +304,12 @@ For the lookup following `shouldRedirect`, reuse covering consent by issuing a c
 - **Identity and coverage checks shared with MCP.** Follow the binding to the live grant by ID. Require exact non-null tuple agreement, enabled client, eligibility, matching user, exactly `[R]` on the source and, for token rows, null `confirmation`. Require grant coverage of both original source and effective scopes. The grant limits rights and never supplies missing scopes.
   - Reject absent users and messaging identities via `isMessagingEmail` in `packages/core/src/signup-policy.ts` (trimmed lowercase address ends in `@messaging.invalid`).
   - On every issuance and every MCP lookup, including existing users, call `resolveSignupPolicy` (`packages/auth/src/index.ts`). A nonempty allowlist requires `emailVerified=true`. Existing users need neither list membership nor open signup. An empty list adds no verification requirement.
-- **Issuance scope check.** After identity and coverage, require `tangow:configure` in effective scopes. Save the checked grant ID, tuple and binding ID in the request store and return `{}`. The hook writes no tokens.
+- **Issuance scope check.** Apply §4’s scope table after identity and coverage. Save the checked grant ID, tuple and binding ID in the request store and return `{}`. The hook writes no tokens.
 - **Writes.** The provider performs the following writes through its adapter after the hook. Each numbered step commits separately in order.
   1. On rotation the provider’s `incrementOne` sets `revoked` and `rotatedAt` on the old ID only where `revoked IS NULL`. The Prisma adapter returns the updated row, or null on P2025 (no match). Null makes the provider throw 400 `invalid_grant`. Other database exceptions propagate as failures, never as null.
   2. Extend the grant only on refresh issuance or rotation, without an absolute cap. Every new refresh, including a narrowed replacement, expires at issuance plus `refreshTokenExpiresIn`.
      Intercept the provider’s `oauthRefreshToken.create` with §4.9’s Prisma query extension. In one transaction on the unextended client run `tx.oauthRefreshToken.create(args)` and verify the returned `authorizationCodeId` still links to the stored live grant ID and tuple. Update that grant to `expiresAt=GREATEST(expiresAt,newRefresh.expiresAt)`. Require one match or roll back both. Return the newly created refresh row to the provider.
-  3. The provider inserts access once via `oauthAccessToken.create`, setting `refreshId` to step 2’s returned row ID or leaving it unset if no refresh was issued.
+  3. The provider sets `refreshId` to step 2’s returned row ID or leaves it unset if no refresh was issued. On `oauthAccessToken.create` the extension passes the insert through unchanged and returns its result, mapping only the binding FK failure below.
 - **Output.** 200 no-store JSON `{access_token,token_type:"Bearer",expires_in,expires_at,scope,refresh_token?}`. The provider computes `expires_in=exp-iat` from §2.1, `expires_at` is Unix seconds, `scope` space-joins effective scopes. Include `refresh_token` only after step 2.
 - **Token endpoint errors.** Check failure, lost rotation, zero matched grants or P2003 on either token’s `authorizationCodeId` → 400 `invalid_grant` after clean rollback of the failing step. Actual database faults including commit or rollback failure take precedence → 503. Withhold both tokens on failure. Earlier commits stand, including refresh and extension if access insertion fails. Losing the response undoes nothing. Restart authorization.
 
@@ -321,7 +330,7 @@ Export two asynchronous functions from `@tangow/auth`, implemented in `packages/
 | Result | Condition |
 | --- | --- |
 | `{status:401}` | No `OauthAccessToken.token=H(token)`, expired, revoked or any §4.12 identity or coverage failure using that row’s own scopes. |
-| `{status:403}` | All prior checks pass but the access row lacks `tangow:configure`. |
+| `{status:403}` | Required scope check fails under §4’s scope table. |
 | `{status:503}` | Storage or policy lookup unavailable. |
 | `{status:200,grantId,userId,spaceId,email,isDeploymentOwner}` | Admitted. Use the linked grant ID, exact membership and its user, with string IDs and email. The boolean compares `DeploymentSettings["default"].ownerUserId` to the user ID. |
 
@@ -338,15 +347,19 @@ Add `oauthGrants` to `appContract` in `packages/contracts/src/rpc.ts` and `authe
 
 ## 7. Screens and copy
 
-In `apps/web/src/App.tsx` put the OAuth pages outside the signed-in shell. Put `<meta name="referrer" content="no-referrer">` before assets in `apps/web/index.html`. This protects signed queries from the first request across SPA routes, including sign-in and Electron. The following component files live under `apps/web/src/pages/`. Use `onboarding-screen.tsx`, Quiet tokens from `docs/design-system.md` and existing Button, OptionTile, SettingRow, AlertDialog and Shimmer primitives.
+- `apps/web/index.html`. Put `<meta name="referrer" content="no-referrer">` before assets to protect signed queries from the first request, including sign-in and Electron.
+- `apps/web/src/App.tsx`. Route the picker, consent and local error pages outside the signed-in shell. Keep sign-in in `apps/web/src/pages/Auth.tsx` (§4.2).
+- `apps/web/src/pages/onboarding-screen.tsx`. Reuse this layout with Quiet tokens from `docs/design-system.md` and existing Button, OptionTile, SettingRow, AlertDialog and Shimmer primitives.
+- `apps/web/src/pages/settings-sections.ts`. Add `connected-apps` after Providers in `ACCOUNT_SETTINGS_SECTIONS` and register its label and Lucide Plug icon in `SETTINGS_NAV`. The palette in `apps/web/src/pages/shell/command-palette.tsx` already reads this list via `accountSettingsSections()`.
+- `apps/web/src/pages/SettingsOverlay.tsx`. Render the Connected apps panel under Settings → Account.
 
-In `settings-sections.ts` and `SettingsOverlay.tsx` add `connected-apps` after Providers in Settings → Account and the command palette. Use Lucide Plug to identify integrations. Format ISO last use via `Intl.DateTimeFormat(appLocale,{dateStyle:"medium",timeStyle:"short"})` in the device zone for recognizable local times. Escape client and space names as plain text. No remote logos. Extract English UI strings with `pnpm --filter @tangow/web intl:extract` and use the existing English fallback pending translations. Protocol text stays English.
+Format ISO last use via `Intl.DateTimeFormat(appLocale,{dateStyle:"medium",timeStyle:"short"})` in the device zone for recognizable local times. Escape client and space names as plain text. No remote logos. Extract English UI strings with `pnpm --filter @tangow/web intl:extract` and use the existing English fallback pending translations. Protocol text stays English.
 
 Show a skeleton while loading, disable controls while submitting, focus the heading on entry and announce and focus inline errors. Return focus to the row or list after confirmation.
 
 | Context | Exact text and interaction |
 | --- | --- |
-| Picker | “Choose a space” · selection per §4.4 · “Continue” disabled without selection. Append the space ID only for duplicate names. Reserve client identity for consent to keep the picker focused. |
+| Picker | “Choose a space” · selection and client name handling per §4.4 · “Continue” disabled without selection. Append the space ID only for duplicate names. |
 | No choices | “You don’t have access to a space.” No action. |
 | Consent | “Allow {clientName} to configure {spaceName}?” · “Can read, create, and update bots, groups, routines, and skills.” · “Deny” · “Allow” |
 | Missing client name | Render “Unnamed app” for null. Use the same fallback defensively for blank stored names. §2.3 rejects blank names at registration. |
