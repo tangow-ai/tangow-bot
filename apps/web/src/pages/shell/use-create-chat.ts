@@ -1,4 +1,4 @@
-import type { ComputerMode } from "@tangow/contracts";
+import type { AvatarCharacterId, ComputerMode } from "@tangow/contracts";
 import { normalizeCreateBotProfile } from "@tangow/contracts";
 import type { Dispatch, SetStateAction } from "react";
 import type { NavigateFunction } from "react-router-dom";
@@ -35,11 +35,13 @@ export function useCreateChat({
     name: string;
     title: string;
     description: string;
+    avatarCharacter: AvatarCharacterId;
     computerMode: ComputerMode;
   }) {
     const bot = await rpc.bots.create({
       ...normalizeCreateBotProfile(input),
       notifyOnFinish: true,
+      avatarCharacter: input.avatarCharacter,
       computerMode: input.computerMode,
     });
     setBots((current) =>
