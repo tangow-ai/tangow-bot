@@ -1397,9 +1397,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const provider =
             input.modelProvider !== undefined ? input.modelProvider : existing.modelProvider;
           const modelId = input.modelId !== undefined ? input.modelId : existing.modelId;
-          const me = await meDto(deps, context.actor);
-          const effectiveProvider = provider ?? me.defaultProvider;
-          const effectiveModelId = modelId ?? me.defaultModel;
+          const defaults = modelDefaults(deps, await modelSetup(deps, context.actor));
+          const effectiveProvider = provider ?? defaults.defaultProvider;
+          const effectiveModelId = modelId ?? defaults.defaultModel;
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
               (item) => item.provider === effectiveProvider && item.id === effectiveModelId,
@@ -5280,16 +5280,23 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     spaceId: actor.spaceId,
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
+    ...modelDefaults(deps, setup),
+    sandboxProvider: deps.env.sandboxProvider,
+    avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
+    timezone: user.timezone,
+    locale: user.locale,
+  };
+}
+
+/** The provider and model a bot without its own falls back to, in the actor's space. */
+function modelDefaults(deps: RouterDeps, setup: Awaited<ReturnType<typeof modelSetup>>) {
+  return {
     defaultProvider:
       setup.credential?.provider ??
       setup.settings?.defaultModelProvider ??
       deps.env.defaultProvider,
     defaultModel:
       setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
-    sandboxProvider: deps.env.sandboxProvider,
-    avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
-    timezone: user.timezone,
-    locale: user.locale,
   };
 }
 
