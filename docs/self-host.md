@@ -257,7 +257,30 @@ On upgrade, only fixed bot overrides and personal defaults using Anthropic
 directly move to Claude Code. The model family is preserved, with Sonnet for
 unrecognized variants. Sign in through the official CLI in **Models** before
 the next Claude Code run. Existing credentials stay saved so previously
-started Pi runs can resume.
+started Pi runs can resume. With Pi selected, Claude Code sign-in appears
+only if you own an active bot with a Claude Code override in this space.
+Signing in leaves your personal harness unchanged.
+
+If you already applied the earlier Claude choice migration, schedule downtime.
+The next migration renames the member model column and moves Auto to the
+shared mode flag. The previous API and workers cannot use the new schema.
+The source checkout command `./tangow update` runs migrations while the old
+services are still running. Before updating, drain active runs, stop the API
+and all workers, and back up the database. For the default source checkout,
+run this from the repository root to stop the services. Include your usual
+Compose overrides if applicable.
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.yml stop api worker
+```
+
+Apply only pending migrations and restart both services on the new version.
+Do not replay the earlier choice migration. To roll back, restore the matching
+backup and application version together.
+
+Older clients can still use the same provider and model fields.
+Against an older server the apps keep sign-in visible because it cannot
+report which harnesses your bots use.
 
 Pi Auto stays enabled. The upgrade removes direct Anthropic category assignments
 and fallbacks. Defaults, bot overrides and categories from other providers

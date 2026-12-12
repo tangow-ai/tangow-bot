@@ -329,14 +329,6 @@ export const ExternalConversationSchema = z.object({
 });
 export type ExternalConversation = z.infer<typeof ExternalConversationSchema>;
 
-export const AgentHarnessSchema = z.enum(["pi-native", "claude-code"]);
-export type AgentHarness = z.infer<typeof AgentHarnessSchema>;
-export const ClaudeCodeAliasSchema = z.enum(["sonnet", "opus", "haiku"]);
-export const ClaudeCodeModelSchema = z.enum(["auto", ...ClaudeCodeAliasSchema.options]);
-export type ClaudeCodeModel = z.infer<typeof ClaudeCodeModelSchema>;
-export const CLAUDE_CODE_PROVIDER = "claude-code";
-export const CLAUDE_AUTO_REQUIRES_DECISION = "Claude Code Auto requires a Decision Model.";
-
 export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),

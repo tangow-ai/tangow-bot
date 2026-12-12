@@ -5,7 +5,13 @@ import type {
   DecisionProvider,
   HarnessDeclaration,
 } from "@tangow/adapter-kit";
-import type { AgentHarness, RunModelDecision, ThinkingLevel } from "@tangow/contracts";
+import type {
+  AgentHarness,
+  HarnessDescriptor,
+  RunModelDecision,
+  ThinkingLevel,
+} from "@tangow/contracts";
+import { AgentHarnessSchema, ThinkingLevelSchema } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { claudeCodeHarness } from "./claude-code-harness.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
@@ -19,7 +25,7 @@ import type {
   ModelScope,
   RunModelSnapshot,
 } from "./model-selection.js";
-import { agentModelChoice, memberModelSelect, piDefault } from "./model-selection.js";
+import { piDefault, piModelChoice } from "./model-selection.js";
 import { piHarness } from "./pi-harness.js";
 import type { RunWorkers } from "./runtime-worker/runtime.js";
 import type { EncryptedSecretStore } from "./secrets.js";
@@ -63,11 +69,14 @@ export type PrepareModel = (input: {
 /** Managed sessions own their authentication. Only connected models use Tangow credentials. */
 export type HarnessAdapter = {
   declaration: HarnessDeclaration;
+  choices: Pick<HarnessDescriptor, "auth" | "label" | "models">;
   transport: { kind: "worker" } | { kind: "controller"; create(dataDir: string): AgentRuntime };
   models:
     | typeof piHarness.models
     | {
         kind: "managed";
+        provider: string;
+        auto: { requiresDecision: string } | null;
         access(
           deps: ModelAccess,
           scope: ModelScope,
@@ -91,6 +100,104 @@ export const harnessRegistry: {
 };
 
 export const defaultHarness = piDefault.harness;
+
+export const memberModelSelect = {
+  agentHarness: true,
+  harnessModel: true,
+  modelAuto: true,
+} as const;
+type MemberModel = { agentHarness: string; harnessModel: string | null; modelAuto: boolean };
+
+export function harnessCatalog(hasDecision: boolean, owned: Set<string>): HarnessDescriptor[] {
+  return Object.values(harnessRegistry).map(({ declaration, choices, models }) => ({
+    ...choices,
+    id: declaration.name,
+    capabilities: declaration.capabilities,
+    auto:
+      models.kind === "connected"
+        ? "available"
+        : !models.auto
+          ? "unsupported"
+          : hasDecision
+            ? "available"
+            : "requires-decision",
+    usedByBot: owned.has(declaration.name),
+  }));
+}
+
+/** Managed harness IDs double as the legacy provider marker on bots and the wire. */
+export function managedHarness(provider: string | null | undefined) {
+  const id = AgentHarnessSchema.safeParse(provider).data;
+  return id && id !== defaultHarness ? id : null;
+}
+
+type ManagedHarness = Exclude<AgentHarness, "pi-native">;
+
+export function managedModel(harness: ManagedHarness, selection: string | null) {
+  const { models, choices } = harnessRegistry[harness];
+  if (models.kind !== "managed" || choices.models.kind !== "managed")
+    throw new Error("Expected a managed harness");
+  const modelId = selection ?? choices.models.defaultModel;
+  if (modelId === "auto" && models.auto)
+    return { mode: "auto", model: null, requiresDecision: models.auto.requiresDecision } as const;
+  if (!choices.models.options.some((option) => option.id === modelId)) return null;
+  return { mode: "fixed", model: { provider: models.provider, modelId } } as const;
+}
+
+function managedChoice(
+  source: "bot" | "member",
+  harness: ManagedHarness,
+  selection: string | null,
+): AgentModelChoice {
+  const resolved = managedModel(harness, selection);
+  if (!resolved) throw new Error("Unknown harness model");
+  return resolved.mode === "auto"
+    ? { source, harness, mode: "auto", model: null }
+    : { source, harness, ...resolved };
+}
+
+export function agentModelChoice(
+  userId: string,
+  member: MemberModel | null | undefined,
+  bot?: BotModel | null,
+): AgentModelChoice {
+  const own = bot?.userId === userId ? bot : null;
+  if (own?.modelProvider && own.modelId) {
+    const harness = managedHarness(own.modelProvider);
+    return harness ? managedChoice("bot", harness, own.modelId) : piModelChoice(own);
+  }
+  const harness = AgentHarnessSchema.parse(member?.agentHarness ?? defaultHarness);
+  return harness === defaultHarness
+    ? piModelChoice(own, member?.modelAuto)
+    : managedChoice("member", harness, member?.modelAuto ? "auto" : (member?.harnessModel ?? null));
+}
+
+/** A queued helper may have a model before it starts. Older Pi runs have no harness column. */
+export function runModelChoice(
+  run: BotModel & {
+    startedAt: Date | null;
+    agentHarness: string | null;
+    bot: BotModel;
+    space: { memberships: MemberModel[] };
+  },
+): AgentModelChoice | RunModelSnapshot {
+  if (run.modelProvider && run.modelId) {
+    return {
+      source: "snapshot",
+      harness: AgentHarnessSchema.parse(run.agentHarness ?? "pi-native"),
+      mode: "fixed",
+      model: { provider: run.modelProvider, modelId: run.modelId },
+      thinkingLevel: ThinkingLevelSchema.nullable().parse(run.thinkingLevel ?? null),
+    };
+  }
+  const choice = agentModelChoice(run.userId, run.space?.memberships[0], run.bot);
+  // An attempt may have claimed its harness and yielded before resolving a model.
+  const harness = AgentHarnessSchema.parse(
+    run.agentHarness ?? (run.startedAt ? "pi-native" : choice.harness),
+  );
+  if (choice.harness === harness) return choice;
+  return harness === defaultHarness ? piDefault : managedChoice("member", harness, null);
+}
 
 /** A worker may already have its launcher, in which case it needs no planning service. */
 function workerTransport({ runtime, workers }: HarnessDeps): HarnessTransport {

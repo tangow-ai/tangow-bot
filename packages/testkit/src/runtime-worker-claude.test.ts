@@ -64,7 +64,7 @@ async function startClaudeRun(override = false) {
   if (!override)
     await run.prisma.spaceMember.update({
       where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
-      data: { claudeCodeModel: "auto" },
+      data: { agentHarness: "claude-code", modelAuto: true },
     });
   await signIn(login, run.userId);
   return { ...run, login, decision, resolve };
@@ -128,7 +128,7 @@ it("resumes a question through Claude after switching the personal default to Pi
   });
   await run.prisma.spaceMember.update({
     where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
-    data: { claudeCodeModel: null },
+    data: { agentHarness: "pi-native", harnessModel: null, modelAuto: false },
   });
   run.resolve.mockResolvedValue(null);
   const card = await latestCard(run.prisma, runId);

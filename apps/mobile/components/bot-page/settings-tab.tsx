@@ -33,7 +33,7 @@ export function SettingsTab({ page }: { page: BotPageContext }) {
         connectedModelOptions(catalog.credentials, catalog.catalog).find(
           (option) => option.key === modelKey,
         )?.label) ??
-      catalogLabel([], model.provider, model.modelId) ??
+      catalogLabel([], model.provider, model.modelId, catalog?.routing) ??
       model.modelId);
   const open = (pathname: "/bot-text" | "/bot-model" | "/bot-voice", field?: string) =>
     router.push({ pathname, params: { botId: bot.id, ...(field ? { field } : {}) } });

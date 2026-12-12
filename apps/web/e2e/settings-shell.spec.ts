@@ -182,6 +182,13 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   const active = settings.getByLabel("Active model", { exact: true });
   const harness = settings.getByLabel("Harness", { exact: true });
   await expect(active.getByRole("option", { name: "Opus", exact: true })).toHaveCount(0);
+  const signIn = settings.getByRole("button", { name: "Sign in", exact: true });
+  await expect(harness).toBeEnabled();
+  await expect(signIn).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "models-pi");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "models-pi-phone");
+  await page.setViewportSize(desktop);
   await harness.selectOption("claude-code");
   await expect(active.getByRole("option")).toHaveText(["Auto", "Sonnet", "Opus", "Haiku"]);
   const key = "claude-code::auto";
@@ -202,7 +209,7 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", false);
   await active.selectOption(key);
   await expect(active).toHaveValue(key);
-  await expect(settings.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await expect(signIn).toBeEnabled();
   await captureScreenshot(page, testInfo, "models-claude");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(active).toHaveValue(key);
@@ -228,4 +235,13 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(model).toBeVisible();
   await captureScreenshot(page, testInfo, "bot-claude-phone");
+  await page.setViewportSize(desktop);
+  await page.getByRole("button", { name: "Close panel", exact: true }).click();
+  await openUserSettings(page, "models");
+  await harness.selectOption("pi-native");
+  await expect(harness).toHaveValue("pi-native");
+  await expect(signIn).toBeEnabled();
+  await captureScreenshot(page, testInfo, "models-pi-claude-bot");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "models-pi-claude-bot-phone");
 });

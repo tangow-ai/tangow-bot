@@ -1,9 +1,9 @@
 import type { ComputerMode, ThinkingLevel } from "@tangow/contracts";
 import {
-  agentModelOptions,
   botHarnessOptions,
   botModelKey,
   defaultModelLabel,
+  harnessChoices,
   parseModelOptionKey,
   thinkingChoices,
 } from "@tangow/core";
@@ -156,27 +156,21 @@ export function harnessChoice(page: BotPageContext, { catalog, load, model }: Mo
   );
 }
 
-export function claudeAutoUnavailable({ catalog, model }: ModelFields) {
-  const provider = parseModelOptionKey(model.value)?.provider ?? catalog?.me?.defaultProvider;
-  return provider === "claude-code" && catalog?.routing?.claudeAutoAvailable === false;
-}
-
-export function modelChoice(page: BotPageContext, fields: ModelFields): BotChoice {
+export function modelChoice(page: BotPageContext, fields: ModelFields) {
   const { catalog, load, model } = fields;
-  const autoUnavailable = claudeAutoUnavailable(fields);
-  const provider = parseModelOptionKey(model.value)?.provider ?? catalog?.me?.defaultProvider;
-  const options = catalog
-    ? agentModelOptions(catalog.credentials, catalog.catalog, provider, t("Auto")).filter(
-        (option) => !autoUnavailable || option.modelId !== "auto" || model.value === option.key,
-      )
-    : [];
+  const choices = catalog ? harnessChoices(catalog, model.value, t("Auto")) : null;
+  const options =
+    choices?.options.filter(
+      (option) =>
+        !choices.autoUnavailable || option.modelId !== "auto" || model.value === option.key,
+    ) ?? [];
   const spaceDefault = catalog
     ? defaultModelLabel(catalog, {
         default: t("Default"),
         auto: t("Auto"),
       })
     : t("Default");
-  return choiceOf(
+  const choice = choiceOf(
     t("Model"),
     model,
     [
@@ -191,6 +185,7 @@ export function modelChoice(page: BotPageContext, fields: ModelFields): BotChoic
       load: load.kind === "failed" ? { ...load, reason: t("Could not load model settings") } : load,
     },
   );
+  return { ...choice, autoUnavailable: choices?.autoUnavailable };
 }
 
 /** `null` once the catalog is read and the model offers no thinking levels. */

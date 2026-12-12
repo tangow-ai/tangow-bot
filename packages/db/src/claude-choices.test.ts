@@ -31,19 +31,28 @@ it("moves only direct Anthropic choices to the CLI and preserves gateway Claude 
         ('first','s','b','First','#111111',now(),now(),'anthropic','claude-3-5-haiku','low'),
         ('second','s','a','Second','#111111',now(),now(),'openrouter','anthropic/claude-3-5-haiku','high');
     `);
-    for (const name of names.filter((name) => name >= migration)) await applyMigration(db, name);
+    await applyMigration(db, migration);
+    // A choice made after the original rollout, alongside a saved Pi fallback.
+    await db.exec(`
+      INSERT INTO space_members (id,"spaceId","organizationId","userId","createdAt","claudeCodeModel")
+        VALUES ('d','t','org','b',now(),'auto');
+      INSERT INTO space_model_preferences (id,"spaceId","userId","credentialId","modelId","isDefault","updatedAt")
+        VALUES ('p4','t','b','cb','gateway-model',true,now());
+    `);
+    for (const name of names.filter((name) => name > migration)) await applyMigration(db, name);
   });
   try {
     const { prisma } = database;
     expect(
       await prisma.spaceMember.findMany({
         orderBy: { id: "asc" },
-        select: { claudeCodeModel: true, modelAuto: true },
+        select: { agentHarness: true, harnessModel: true, modelAuto: true },
       }),
     ).toEqual([
-      { claudeCodeModel: "opus", modelAuto: false },
-      { claudeCodeModel: null, modelAuto: false },
-      { claudeCodeModel: null, modelAuto: true },
+      { agentHarness: "claude-code", harnessModel: "opus", modelAuto: false },
+      { agentHarness: "pi-native", harnessModel: null, modelAuto: false },
+      { agentHarness: "pi-native", harnessModel: null, modelAuto: true },
+      { agentHarness: "claude-code", harnessModel: null, modelAuto: true },
     ]);
     expect(
       await prisma.bot.findMany({
@@ -57,9 +66,13 @@ it("moves only direct Anthropic choices to the CLI and preserves gateway Claude 
     expect(
       await prisma.spaceModelPreference.findMany({
         where: { isDefault: true },
+        orderBy: { id: "asc" },
         select: { userId: true, modelId: true },
       }),
-    ).toEqual([{ userId: "b", modelId: "anthropic/claude-opus-4.6" }]);
+    ).toEqual([
+      { userId: "b", modelId: "anthropic/claude-opus-4.6" },
+      { userId: "b", modelId: "gateway-model" },
+    ]);
     expect(
       await prisma.spaceModelCategory.findMany({
         orderBy: { category: "asc" },

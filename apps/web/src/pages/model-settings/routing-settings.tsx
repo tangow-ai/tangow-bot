@@ -1,12 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
 import type { ModelCategory, ThinkingLevel } from "@tangow/contracts";
-import {
-  agentModelOptions,
-  harnessOptions,
-  parseModelOptionKey,
-  thinkingChoices,
-} from "@tangow/core";
+import { harnessChoices, parseModelOptionKey, thinkingChoices } from "@tangow/core";
 import {
   Button,
   Input,
@@ -25,9 +20,8 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
   const id = useId();
   const [saving, setSaving] = useState(false);
   const { routing, catalog, credentials, me } = settings;
-  const claude = me?.defaultProvider === "claude-code";
-  const autoUnavailable = claude && !routing.claudeAutoAvailable;
-  const options = agentModelOptions(credentials, catalog, me?.defaultProvider, t`Auto`);
+  const choices = harnessChoices({ routing, catalog, credentials, me }, "", t`Auto`);
+  const { options, autoUnavailable } = choices;
   const categories: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t`Fast` },
     { category: "everyday", label: t`Everyday` },
@@ -72,17 +66,15 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
         <NativeSelect
           id={`${id}-harness`}
           aria-label={t`Harness`}
-          value={claude ? "claude-code" : "pi-native"}
+          value={choices.active.id}
           onChange={(event) => {
-            const provider = event.target.value;
+            const model = choices.defaultFor(event.target.value);
             void save(() =>
-              provider === "claude-code"
-                ? rpc.models.setDefault({ provider, modelId: "sonnet" })
-                : rpc.models.setAuto({ enabled: false }),
+              model ? rpc.models.setDefault(model) : rpc.models.setAuto({ enabled: false }),
             );
           }}
         >
-          {harnessOptions.map(({ value, label }) => (
+          {choices.harnesses.map(({ value, label }) => (
             <NativeSelectOption key={value} value={value}>
               {label}
             </NativeSelectOption>
@@ -109,7 +101,9 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
             });
           }}
         >
-          {!claude ? <NativeSelectOption value="auto">{t`Auto`}</NativeSelectOption> : null}
+          {!choices.managed && choices.active.auto === "available" ? (
+            <NativeSelectOption value="auto">{t`Auto`}</NativeSelectOption>
+          ) : null}
           {!options.some(
             (option) => option.key === `${me?.defaultProvider}::${me?.defaultModel}`,
           ) ? (
@@ -134,7 +128,7 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
           className="text-sm text-destructive"
         >{t`Claude Code Auto requires a Decision Model.`}</p>
       ) : null}
-      <ClaudeSignIn />
+      {me && choices.showClaudeLogin ? <ClaudeSignIn /> : null}
       {routing.auto ? (
         <div className="rounded-card bg-group shadow-group">
           {categories.map(({ category, label }) => {

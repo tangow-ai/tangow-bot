@@ -2,10 +2,10 @@ import { useLingui } from "@lingui/react/macro";
 import type { ThinkingLevel } from "@tangow/contracts";
 import { BOT_DESCRIPTION_MAX_LENGTH, BOT_INSTRUCTIONS_MAX_LENGTH } from "@tangow/contracts";
 import {
-  agentModelOptions,
   botHarnessOptions,
   botModelKey,
   defaultModelLabel,
+  harnessChoices,
   parseModelOptionKey,
   thinkingChoices,
 } from "@tangow/core";
@@ -96,10 +96,7 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
       thinkingLevel: level || null,
     }),
   );
-  const provider = parseModelOptionKey(model.value)?.provider ?? catalog.me?.defaultProvider;
-  const autoUnavailable =
-    provider === "claude-code" && catalog.routing?.claudeAutoAvailable === false;
-  const options = agentModelOptions(catalog.credentials, catalog.catalog, provider, t`Auto`);
+  const { autoUnavailable, options } = harnessChoices(catalog, model.value, t`Auto`);
   const { levels, fallback } = thinkingChoices(catalog, model.value);
 
   return (

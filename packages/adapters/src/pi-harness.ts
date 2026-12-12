@@ -3,6 +3,7 @@ import { PI_NATIVE_HARNESS } from "@tangow/adapter-kit";
 import {
   ModelCategorySchema,
   OPENAI_COMPATIBLE_PROVIDER_ID,
+  piChoices,
   ThinkingLevelSchema,
 } from "@tangow/contracts";
 import {
@@ -28,11 +29,12 @@ import type {
   ModelRouteInput,
   ModelScope,
 } from "./model-selection.js";
-import { agentModelChoice, piDefault, routeModel } from "./model-selection.js";
+import { piDefault, piModelChoice, routeModel } from "./model-selection.js";
 import { resolveCompletionMaxTokens } from "./pi-runtime-limits.js";
 
 export const piHarness = {
   declaration: PI_NATIVE_HARNESS,
+  choices: piChoices,
   transport: { kind: "worker" },
   models: {
     kind: "connected",
@@ -152,12 +154,10 @@ export async function resolveDirectModel(
         select: { modelProvider: true, modelId: true, thinkingLevel: true },
       })
     : null;
-  const choice = agentModelChoice(
-    scope.userId,
-    null,
-    override && { ...override, userId: scope.userId },
-  );
-  const pi = choice.harness === piDefault.harness ? choice : piDefault;
+  const pi =
+    override?.modelProvider && !isPiProvider(override.modelProvider)
+      ? piDefault
+      : piModelChoice(override);
   const selected = routeModel({
     ...(await readConnections(deps.prisma, scope, pi)),
     deployment: deps.deploymentModelKey ? resolveDeploymentModel() : null,

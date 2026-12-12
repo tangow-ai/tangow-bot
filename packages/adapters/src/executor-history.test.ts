@@ -200,7 +200,11 @@ function fixture(
       findUniqueOrThrow: vi.fn(async () => ({
         ...run,
         bot: { userId: "user-1", ...options.botModel },
-        space: { memberships: [{ modelAuto: options.auto ?? false, claudeCodeModel: null }] },
+        space: {
+          memberships: [
+            { modelAuto: options.auto ?? false, agentHarness: "pi-native", harnessModel: null },
+          ],
+        },
       })),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         Object.assign(run, data);
