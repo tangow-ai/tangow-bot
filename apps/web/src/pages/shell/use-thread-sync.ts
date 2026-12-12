@@ -82,6 +82,9 @@ export function useThreadSync({
   // effect below, which should only restart when the active bot changes).
   const searchParamsRef = useRef(searchParams);
   searchParamsRef.current = searchParams;
+  // Read per event, so silencing the open group takes effect without resubscribing.
+  const activeGroupMuted = useRef(false);
+  activeGroupMuted.current = activeGroup?.muted ?? false;
   const threadRefreshEpoch = useRef(0);
   const groupRefreshEpoch = useRef(0);
   const readVisibleGroups = useRef(new Set<string>());
@@ -334,7 +337,7 @@ export function useThreadSync({
           initial.cursor,
           true,
           eventBot?.name ?? activeGroup.name,
-          true,
+          !activeGroupMuted.current,
           true,
         );
         if (botWordsOf(event).length > 0) {

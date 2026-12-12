@@ -645,7 +645,6 @@ export const FR_MESSAGES: Record<string, string> = {
   primary: "principal",
   "Long press to pin, move, or silence notifications":
     "Appui long pour épingler, déplacer ou couper les notifications",
-  "Long press to pin or move to a section": "Appui long pour épingler ou déplacer vers une section",
   "Could not load this file.": "Impossible de charger ce fichier.",
   "Could not share file": "Impossible de partager le fichier",
   "Close preview": "Fermer l'aperçu",

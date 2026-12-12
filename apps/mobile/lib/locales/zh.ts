@@ -375,7 +375,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Loading preview…": "正在加载预览…",
   "Loading tools…": "正在加载工具…",
   "Loading…": "正在加载…",
-  "Long press to pin or move to a section": "长按可置顶或移动到分组",
   "Long press to pin, move, or silence notifications": "长按可置顶、移动或静音通知",
   "Leave group": "退出群组",
   "Lead bot": "主导机器人",

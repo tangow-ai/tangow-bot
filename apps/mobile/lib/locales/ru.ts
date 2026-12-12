@@ -382,8 +382,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Loading preview…": "Загрузка предварительного просмотра…",
   "Loading tools…": "Загрузка инструментов…",
   "Loading…": "Загрузка…",
-  "Long press to pin or move to a section":
-    "Нажмите и удерживайте, чтобы закрепить или переместить в раздел",
   "Long press to pin, move, or silence notifications":
     "Длительное нажатие, чтобы закрепить, переместить или отключить уведомления",
   "Leave group": "Покинуть группу",

@@ -120,6 +120,9 @@ export function createHomeStyles() {
     nameUnread: {
       fontWeight: "600",
     },
+    nameMuted: {
+      color: tokens.mutedForeground,
+    },
     status: {
       color: tokens.foregroundSubtle,
       ...nativeTextStyle("rowStatus", { size: 15 }),

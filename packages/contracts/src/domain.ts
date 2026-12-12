@@ -168,6 +168,8 @@ export const GroupSchema = z.object({
   name: z.string(),
   description: z.string(),
   pinned: z.boolean(),
+  /** The actor silenced its notifications for themselves; its unread badge still shows. */
+  muted: z.boolean(),
   sectionId: Id.nullable(),
   archivedAt: z.string().nullable(),
   members: z.array(GroupMemberSchema),
@@ -214,6 +216,7 @@ export const UpdateGroupInput = z.object({
   userIds: GroupUserIds.optional(),
   leadBotId: Id.nullable().optional(),
   pinned: z.boolean().optional(),
+  muted: z.boolean().optional(),
   sectionId: Id.nullable().optional(),
 });
 export type UpdateGroupInput = z.infer<typeof UpdateGroupInput>;
@@ -254,6 +257,7 @@ export const SpaceGroupSchema = GroupSchema.pick({
   spaceId: true,
   name: true,
   pinned: true,
+  muted: true,
   sectionId: true,
   members: true,
   people: true,

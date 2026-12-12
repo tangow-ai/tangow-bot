@@ -137,6 +137,16 @@ export function ShellOverlays({
                   }
                 : undefined
             }
+            onToggleMuted={
+              contextGroup
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.groups
+                      .update({ groupId: contextGroup.id, muted: !contextGroup.muted })
+                      .then(() => refreshBots());
+                  }
+                : undefined
+            }
             onToggleUnread={() => {
               const unread = !contextChat.unread;
               setBotMenu(null);
