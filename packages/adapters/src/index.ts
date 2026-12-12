@@ -12,6 +12,11 @@ export * from "./builtin-tools.js";
 export * from "./cartesia-voice.js";
 export * from "./chat-sdk-surface.js";
 export * from "./child-bots.js";
+export {
+  ClaudeCodeLogins,
+  claudeProfile,
+  SIGN_IN_REQUIRED,
+} from "./claude-code-auth.js";
 export * from "./composio-catalog-cache.js";
 export * from "./composio-connector.js";
 export * from "./composio-emulator.js";
@@ -51,6 +56,16 @@ export * from "./feedback.js";
 export * from "./fish-audio-voice.js";
 export * from "./github-webhook-emulator.js";
 export * from "./group-handoff.js";
+export {
+  agentModelIssue,
+  agentModelSetup,
+  defaultHarness,
+  harnessCatalog,
+  managedHarness,
+  managedModel,
+  modelConnections,
+  resolveRunModel,
+} from "./harness-registry.js";
 export * from "./home.js";
 export * from "./home-volume-migration.js";
 export * from "./integration-provider-settings.js";

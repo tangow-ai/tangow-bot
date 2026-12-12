@@ -1,4 +1,4 @@
-import type { ModelCategoryAssignment, ModelOAuthBegin, ThinkingLevel } from "@tangow/contracts";
+import type { ModelOAuthBegin, ModelRouting, ThinkingLevel } from "@tangow/contracts";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW,
   DEFAULT_MODEL_MAX_TOKENS,
@@ -10,7 +10,12 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
 } from "@tangow/contracts";
-import { createModelProbe, featuredModelProviders, initialModelProbeState } from "@tangow/core";
+import {
+  createModelProbe,
+  featuredModelProviders,
+  initialModelProbeState,
+  isPiProvider,
+} from "@tangow/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
@@ -31,8 +36,9 @@ type ModelSelection = {
 /** Model provider keys: catalog, credentials, the picked provider's form and subscription sign-in. */
 export function useModelProviders() {
   const { t } = useI18n();
-  const [routing, setRouting] = useState<{ auto: boolean; categories: ModelCategoryAssignment[] }>({
+  const [routing, setRouting] = useState<ModelRouting>({
     auto: false,
+    claudeAutoAvailable: false,
     categories: [],
   });
   const [catalog, setCatalog] = useState<MobileModel[]>([]);
@@ -82,12 +88,12 @@ export function useModelProviders() {
       rpc<MobileMe>("me"),
       rpc<MobileModel[]>("models/list"),
       rpc<MobileModelCredential[]>("models/credentials"),
-      rpc<{ auto: boolean; categories: ModelCategoryAssignment[] }>("models/routing"),
+      rpc<ModelRouting>("models/routing"),
     ]);
     const nextProvider =
       (preferred.provider && nextCatalog.some((entry) => entry.provider === preferred.provider)
         ? preferred.provider
-        : nextMe.defaultProvider) ??
+        : nextCatalog.find((entry) => entry.provider === nextMe.defaultProvider)?.provider) ??
       nextCatalog[0]?.provider ??
       "";
     const nextCredential = nextCredentials.find((entry) => entry.provider === nextProvider);
@@ -252,7 +258,6 @@ export function useModelProviders() {
     setNotice(null);
     setPending("default");
     try {
-      await rpc("models/setAuto", { enabled: false });
       await rpc("models/setDefault", { provider: selected.provider, modelId: activeModelId });
       await load({ provider, modelId: activeModelId });
       setNotice(t("Model updated."));
@@ -303,7 +308,7 @@ export function useModelProviders() {
     setNotice(null);
     setPending("connect");
     try {
-      await rpc(
+      const connected = await rpc<MobileModelCredential>(
         "models/connect",
         isOpenAiCompatible
           ? {
@@ -329,7 +334,9 @@ export function useModelProviders() {
       setApiKey("");
       await load({ provider, modelId });
       setNotice(
-        isOpenAiCompatible
+        isOpenAiCompatible ||
+          !connected.isDefault ||
+          (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
           ? t("Saved.")
           : t("Connected and using {label}.", { label: selected.label }),
       );
@@ -343,13 +350,21 @@ export function useModelProviders() {
   async function finishSubscriptionSignIn(loginId: string, controller: AbortController) {
     await waitForModelOAuth(loginId, controller.signal);
     if (controller.signal.aborted) return;
-    await rpc("models/finishOAuth", { loginId }, { signal: controller.signal });
+    const connected = await rpc<MobileModelCredential>(
+      "models/finishOAuth",
+      { loginId },
+      { signal: controller.signal },
+    );
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
     await load({ provider, modelId });
     if (controller.signal.aborted) return;
-    setNotice(t("Connected and using {label}.", { label: selected?.label ?? t("this model") }));
+    setNotice(
+      !connected.isDefault || (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
+        ? t("Saved.")
+        : t("Connected and using {label}.", { label: selected?.label ?? t("this model") }),
+    );
   }
 
   async function startSubscriptionSignIn() {

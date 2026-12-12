@@ -76,6 +76,10 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "updated-model-catalog-phone");
 
+  await modelSearch.fill("claude");
+  await expect(modelOptions.getByRole("option").first()).toContainText(/claude/i);
+  await captureScreenshot(page, testInfo, "model-picker-dropdown-filtered-phone");
+
   await modelSearch.fill("no-model-matches-this");
   await expect(page.getByText("No matching models")).toBeVisible();
   await expect(modelOptions.getByRole("option")).toHaveCount(0);

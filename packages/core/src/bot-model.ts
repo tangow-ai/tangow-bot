@@ -1,18 +1,20 @@
 import type {
   Bot,
+  HarnessDescriptor,
   Me,
   ModelCatalogEntry,
-  ModelCategoryAssignment,
   ModelCredential,
+  ModelRouting,
   ThinkingLevel,
 } from "@tangow/contracts";
+import { AgentHarnessSchema, claudeCodeChoices, piChoices } from "@tangow/contracts";
 
 /** A model a bot can run, keyed `provider::modelId` so one picker value names both. */
 export type ModelOption = { key: string; provider: string; modelId: string; label: string };
 
 /** What a bot's model choice is read against: the connections, the catalog and the space default. */
 export type ModelCatalog = {
-  routing?: { auto: boolean; categories: ModelCategoryAssignment[] };
+  routing?: ModelRouting;
   credentials: ModelCredential[];
   catalog: ModelCatalogEntry[];
   me: Pick<Me, "defaultProvider" | "defaultModel"> | null;
@@ -37,8 +39,14 @@ export function catalogLabel(
   catalog: ModelCatalogEntry[],
   provider: string | null | undefined,
   modelId: string,
+  routing?: ModelRouting,
 ): string | undefined {
   if (!provider) return undefined;
+  const harness = harnessDescriptors(routing).find((item) => item.id === provider);
+  if (harness?.models.kind === "managed") {
+    const label = harness.models.options.find((item) => item.id === modelId)?.label;
+    return `${harness.label} · ${label ?? (modelId === "auto" ? "Auto" : modelId)}`;
+  }
   return catalog.find((entry) => entry.provider === provider && entry.id === modelId)?.label;
 }
 
@@ -81,6 +89,111 @@ export function connectedModelOptions(
   return options;
 }
 
+const harnessIds = new Set<string>(AgentHarnessSchema.options);
+
+/** Claude through a third party stays on Pi with that provider's credentials. */
+export function isPiProvider(provider: string, routing?: ModelRouting) {
+  return (
+    provider !== "anthropic" &&
+    !harnessIds.has(provider) &&
+    !routing?.harnesses?.some((harness) => harness.id === provider)
+  );
+}
+
+function harnessDescriptors(routing?: ModelRouting): HarnessDescriptor[] {
+  return (
+    routing?.harnesses ?? [
+      { ...piChoices, id: "pi-native", capabilities: [], auto: "available", usedByBot: false },
+      {
+        ...claudeCodeChoices,
+        id: "claude-code",
+        capabilities: [],
+        auto: routing?.claudeAutoAvailable ? "available" : "requires-decision",
+        // Older servers cannot report owned overrides. Keep their sign-in reachable.
+        usedByBot: Boolean(routing),
+      },
+    ]
+  );
+}
+
+function piOptions({ credentials, catalog, routing }: ModelCatalog) {
+  return connectedModelOptions(credentials, catalog).filter((option) =>
+    isPiProvider(option.provider, routing),
+  );
+}
+
+/** The empty bot key inherits the member's harness. A managed ID is its wire provider. */
+export function harnessChoices(catalog: ModelCatalog, modelKey: string, autoLabel: string) {
+  const harnesses = harnessDescriptors(catalog.routing);
+  const marker = parseModelOptionKey(modelKey)?.provider;
+  const selected = marker ?? catalog.routing?.harness ?? catalog.me?.defaultProvider;
+  const active =
+    harnesses.find((item) => item.id === selected) ??
+    harnesses.find((item) => item.models.kind === "connected");
+  if (!active) throw new Error("Missing default harness");
+  const managed = active.models.kind === "managed";
+  const options =
+    active.models.kind === "connected"
+      ? piOptions(catalog)
+      : [
+          ...(active.auto === "unsupported" ? [] : [{ id: "auto", label: autoLabel }]),
+          ...active.models.options,
+        ].map(({ id, label }) => ({
+          key: modelOptionKey(active.id, id),
+          provider: active.id,
+          modelId: id,
+          label,
+        }));
+  return {
+    active,
+    managed,
+    options,
+    harnesses: harnesses.map(({ id, label }) => ({ value: id, label })),
+    autoUnavailable: active.auto === "requires-decision",
+    showClaudeLogin: harnesses.some(
+      (item) => item.auth === "claude-cli" && (item === active || item.usedByBot),
+    ),
+    // Returning to Pi restores the last provider preference without rewriting it.
+    defaultFor(id: string) {
+      const item = harnesses.find((entry) => entry.id === id);
+      return item?.models.kind === "managed"
+        ? { provider: item.id, modelId: item.models.defaultModel }
+        : null;
+    },
+  };
+}
+
+/** A bot override always stores a complete model. Without a Pi connection it can still inherit. */
+export function botHarnessOptions(catalog: ModelCatalog, key: string, defaultLabel: string) {
+  const selected = parseModelOptionKey(key);
+  const pi = piOptions(catalog);
+  const previous = catalog.credentials.find((entry) => entry.isDefault);
+  const piKey =
+    pi.find(
+      (option) =>
+        option.provider === catalog.me?.defaultProvider &&
+        option.modelId === catalog.me?.defaultModel,
+    )?.key ??
+    pi.find(
+      (option) => option.provider === previous?.provider && option.modelId === previous.modelId,
+    )?.key ??
+    pi[0]?.key;
+  return [
+    { value: "", label: defaultLabel },
+    ...harnessDescriptors(catalog.routing).flatMap(({ id, label, models }) => {
+      const value =
+        models.kind === "managed"
+          ? selected?.provider === id
+            ? key
+            : modelOptionKey(id, models.defaultModel)
+          : selected && isPiProvider(selected.provider, catalog.routing)
+            ? key
+            : piKey;
+      return value ? [{ value, label }] : [];
+    }),
+  ];
+}
+
 /** The thinking levels the model a bot would run offers, and the level it uses by default. */
 export function thinkingChoices(
   { credentials, catalog, me }: ModelCatalog,
@@ -104,11 +217,11 @@ export function thinkingChoices(
 
 export function defaultModelLabel(
   catalog: ModelCatalog,
-  labels: { default: string; auto: string; fixed: string },
+  labels: { default: string; auto: string },
 ): string {
   if (catalog.routing?.auto) return `${labels.default} (${labels.auto})`;
   const me = catalog.me;
   return me?.defaultModel
-    ? `${labels.fixed} (${catalogLabel(catalog.catalog, me.defaultProvider, me.defaultModel) ?? me.defaultModel})`
-    : labels.fixed;
+    ? `${labels.default} (${catalogLabel(catalog.catalog, me.defaultProvider, me.defaultModel, catalog.routing) ?? me.defaultModel})`
+    : labels.default;
 }

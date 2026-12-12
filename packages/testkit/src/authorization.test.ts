@@ -80,6 +80,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["models/finishOAuth", { loginId: "missing-login" }],
       ["models/cancelOAuth", { loginId: "missing-login" }],
       ["models/setDefault", { provider: "test", modelId: "test/model" }],
+      ["models/harnessAuth", { action: "status" }],
       ["spaces/list"],
       ["spaces/create", { name: "Nope" }],
       ["spaces/rename", { spaceId: "missing-space", name: "Nope" }],
@@ -1123,6 +1124,172 @@ describeWithDatabase("API authorization and resource isolation", () => {
       );
     return { owner, space, dana, sam, bot, listed };
   }
+
+  it("keeps Claude Code personal to a member and space and respects only owned bot overrides", async () => {
+    const { owner, space, dana, bot } = await sharedBotSpace("model-routing");
+    const claude = { provider: "claude-code", modelId: "opus" };
+    const auto = { ...claude, modelId: "auto" };
+    const autoBot = { botId: bot.id, modelProvider: claude.provider, modelId: "auto" };
+    expect(await (await raw(app, owner, "bots/update", autoBot, space)).text()).toContain(
+      "Decision Model",
+    );
+    await rpc(
+      app,
+      owner,
+      "decision/connectProvider",
+      { provider: "openrouter", settings: {}, credentials: { apiKey: "fake-decision-key" } },
+      space,
+    );
+    await rpc(app, owner, "bots/update", autoBot, space);
+    await expect(rpc(app, owner, "models/routing", {}, space)).resolves.toMatchObject({
+      harness: "pi-native",
+      harnesses: expect.arrayContaining([
+        expect.objectContaining({ id: "claude-code", auto: "available", usedByBot: true }),
+      ]),
+    });
+    expect(await (await raw(app, dana.cookie, "models/setDefault", auto, space)).text()).toContain(
+      "Decision Model",
+    );
+    await expect(rpc(app, dana.cookie, "models/routing", {}, space)).resolves.toMatchObject({
+      claudeAutoAvailable: false,
+      harnesses: expect.arrayContaining([
+        expect.objectContaining({ id: "claude-code", auto: "requires-decision", usedByBot: false }),
+      ]),
+    });
+    await expect(
+      raw(
+        app,
+        dana.cookie,
+        "models/setDefault",
+        { provider: "anthropic", modelId: "claude-opus-4-6" },
+        space,
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+    const pi = { provider: "openrouter", modelId: "anthropic/claude-opus-4.6" };
+    await rpc(app, dana.cookie, "models/connect", { ...pi, apiKey: "fake-model-key" }, space);
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+    await rpc(app, dana.cookie, "models/setCategory", { ...pi, category: "complex" }, space);
+    await rpc(
+      app,
+      owner,
+      "bots/share",
+      { botId: bot.id, visibility: "people", userIds: [dana.userId] },
+      space,
+    );
+    const send = (cookie: string, botId: string) =>
+      raw(app, cookie, "threads/send", { botId, text: "Hello" }, space);
+    await expect(
+      raw(
+        app,
+        owner,
+        "bots/update",
+        { botId: bot.id, modelProvider: claude.provider, modelId: "other" },
+        space,
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: bot.id, modelProvider: claude.provider, modelId: claude.modelId },
+      space,
+    );
+    expect(await (await send(owner, bot.id)).text()).toContain("Sign in to Claude Code");
+    expect((await send(dana.cookie, bot.id)).ok).toBe(true);
+    await rpc(app, dana.cookie, "models/setAuto", { enabled: true }, space);
+    await rpc(app, dana.cookie, "models/setDefault", claude, space);
+    await expect(rpc(app, dana.cookie, "models/routing", {}, space)).resolves.toMatchObject({
+      auto: false,
+    });
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: claude.provider,
+      defaultModel: claude.modelId,
+    });
+    for (const [cookie, id] of [
+      [owner, space],
+      [dana.cookie, undefined],
+    ] as const) {
+      expect(
+        (await rpc<{ defaultProvider: string }>(app, cookie, "me", {}, id)).defaultProvider,
+      ).not.toBe(claude.provider);
+    }
+    const mine = await rpc<{ id: string }>(
+      app,
+      dana.cookie,
+      "bots/create",
+      botInput("Writer"),
+      space,
+    );
+    expect(await (await send(dana.cookie, mine.id)).text()).toContain("Sign in to Claude Code");
+    await rpc(
+      app,
+      dana.cookie,
+      "bots/update",
+      { botId: mine.id, modelProvider: pi.provider, modelId: pi.modelId },
+      space,
+    );
+    expect((await send(dana.cookie, mine.id)).ok).toBe(true);
+    await rpc(app, dana.cookie, "models/setAuto", { enabled: true }, space);
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+    });
+  });
+
+  it("checks only the bots a group message wakes, before saving any part of the send", async () => {
+    const { owner, space, bot } = await sharedBotSpace("group-models");
+    const writer = await rpc<{ id: string }>(app, owner, "bots/create", botInput("Writer"), space);
+    await rpc(
+      app,
+      owner,
+      "models/connect",
+      { provider: "scripted", modelId: "scripted", apiKey: "fake-key" },
+      space,
+    );
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: bot.id, modelProvider: "scripted", modelId: "scripted" },
+      space,
+    );
+    await rpc(
+      app,
+      owner,
+      "models/setDefault",
+      { provider: "claude-code", modelId: "sonnet" },
+      space,
+    );
+    const group = await rpc<{ id: string }>(
+      app,
+      owner,
+      "groups/create",
+      { name: "Crew", botIds: [bot.id, writer.id] },
+      space,
+    );
+    const send = (text: string) =>
+      raw(app, owner, "threads/send", { groupId: group.id, text }, space);
+    const rejected = await send("@everyone check this");
+    expect(rejected.status).toBe(400);
+    expect(await rejected.text()).toContain("Sign in to Claude Code");
+    expect(
+      await handles.prisma.sessionEntry.count({
+        where: { session: { thread: { groupId: group.id } }, type: "user.message" },
+      }),
+    ).toBe(0);
+    expect((await send("@Notes check this")).ok).toBe(true);
+    await rpc(app, owner, "models/setAuto", { enabled: false }, space);
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: writer.id, modelProvider: "claude-code", modelId: "opus" },
+      space,
+    );
+    expect(await (await send("@Writer check this")).text()).toContain("Sign in to Claude Code");
+  });
 
   it("speaks a shared bot's messages in its own voice for a member, and for nobody else", async () => {
     const { owner, space, dana, sam, bot } = await sharedBotSpace("bot-voice");
@@ -2659,8 +2826,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
     const disconnected = await raw(app, cookie, "bots/update", {
       botId: bot.id,
-      modelProvider: "anthropic",
-      modelId: "claude-opus-4-6",
+      modelProvider: "unconnected",
+      modelId: "unconnected-model",
     });
     expect(disconnected.status).toBeGreaterThanOrEqual(400);
     expect(await disconnected.text()).toMatch(/connect/i);

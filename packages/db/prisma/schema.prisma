@@ -226,6 +226,8 @@ model SpaceMember {
   createdAt        DateTime
   modelPreferences SpaceModelPreference[]
   modelCategories  SpaceModelCategory[]
+  agentHarness     String                 @default("pi-native")
+  harnessModel     String?
   modelAuto        Boolean                @default(false)
   voicePreferences SpaceVoicePreference[]
 
@@ -623,6 +625,7 @@ model Task {
 }
 
 model Run {
+  agentHarness         String?
   id                   String              @id @default(cuid())
   spaceId              String
   space                Space               @relation(fields: [spaceId], references: [id], onDelete: Cascade)

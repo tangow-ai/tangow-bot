@@ -1,0 +1,206 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { ClaudeCodeLogins, FakeDecisionProvider, SIGN_IN_REQUIRED } from "@tangow/adapters";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { latestCard } from "./index.js";
+import { startWorkerRun } from "./worker-run-fixture.js";
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:child_process")>();
+  const { fileURLToPath } = await import("node:url");
+  const stub = fileURLToPath(new URL("./claude-cli.test-support.mjs", import.meta.url));
+  return {
+    ...real,
+    spawn: (file: string, args: string[], options: import("node:child_process").SpawnOptions) =>
+      file.endsWith("claude.exe")
+        ? real.spawn(process.execPath, [stub, ...args], {
+            ...options,
+            stdio: ["pipe", "pipe", "inherit"],
+          })
+        : real.spawn(file, args, options),
+  };
+});
+
+async function fixture() {
+  const dataDir = await mkdtemp(path.join(tmpdir(), "claude-test-"));
+  const login = new ClaudeCodeLogins(dataDir);
+  onTestFinished(async () => {
+    login.abortAll();
+    await rm(dataDir, { recursive: true, force: true });
+  });
+  return { login, dataDir };
+}
+
+async function signIn(login: ClaudeCodeLogins, userId: string) {
+  const pending = await login.auth(userId, { action: "begin" });
+  if (pending.status !== "pending") throw new Error("Missing CLI authorization link");
+  const { loginId } = pending;
+  const submit = { action: "submit", loginId, code: "example#state" } as const;
+  await expect(login.auth("another-user", submit)).rejects.toThrow();
+  expect(await login.auth(userId, submit)).toEqual({ status: "connected" });
+}
+
+async function startClaudeRun(override = false) {
+  const { login, dataDir } = await fixture();
+  const decision = new FakeDecisionProvider({
+    script: [
+      {
+        answers: {
+          category: { type: "choice", choice: "fast", confidence: 1, probabilities: { fast: 1 } },
+        },
+      },
+    ],
+  });
+  const resolve = vi.fn(async (): Promise<FakeDecisionProvider | null> => decision);
+  const run = await startWorkerRun({ dataDir, steps: [], decisionProviders: { resolve } });
+  onTestFinished(() => run.close());
+  await run.prisma.bot.update({
+    where: { id: run.bot.id },
+    data: override
+      ? { modelProvider: "claude-code", modelId: "opus" }
+      : { modelProvider: null, modelId: null },
+  });
+  if (!override)
+    await run.prisma.spaceMember.update({
+      where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
+      data: { agentHarness: "claude-code", modelAuto: true },
+    });
+  await signIn(login, run.userId);
+  return { ...run, login, decision, resolve };
+}
+
+it("isolates the CLI account and fails closed after logout even with a configured model", async () => {
+  const run = await startClaudeRun();
+  expect(await run.login.auth("another-user", { action: "status" })).toEqual({
+    status: "disconnected",
+  });
+  await run.login.auth(run.userId, { action: "logout" });
+  const runId = await run.send("Check this.");
+  await run.continueRun(runId);
+  expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).error).toContain(
+    SIGN_IN_REQUIRED,
+  );
+  expect(run.decision.calls).toHaveLength(0);
+  run.model.assertComplete();
+});
+
+it.each([
+  ["disconnected", "requires a Decision Model"],
+  ["unavailable", "choose a model manually"],
+])("stops Claude Auto when the Decision Model is %s", async (state, message) => {
+  const run = await startClaudeRun();
+  if (state === "disconnected") run.resolve.mockResolvedValue(null);
+  else run.decision.decideError = new Error("unavailable");
+  const runId = await run.send("Pick a city.");
+  await run.continueRun(runId);
+  expect(await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining(message),
+  });
+  run.model.assertComplete();
+});
+
+it("delivers a follow-up to the running Claude CLI with the next tool result", async () => {
+  const run = await startClaudeRun();
+  const runId = await run.send("Look up the itinerary.");
+  run.resolve.mockImplementationOnce(async () => {
+    await run.send("Include the train.");
+    return run.decision;
+  });
+  await run.continueRun(runId);
+  expect(
+    (await run.runEntries(runId)).flatMap((e) =>
+      e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
+    ),
+  ).toContainEqual(expect.objectContaining({ kind: "text", text: "Train included." }));
+});
+
+it("resumes a question through Claude after switching the personal default to Pi", async () => {
+  const run = await startClaudeRun();
+  const runId = await run.send("1. Pick a city.\n2. Ask me.\n3. Confirm.");
+  await run.continueRun(runId);
+  expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
+    status: "waiting_input",
+    modelProvider: "anthropic",
+    modelId: "haiku",
+    error: null,
+  });
+  await run.prisma.spaceMember.update({
+    where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
+    data: { agentHarness: "pi-native", harnessModel: null, modelAuto: false },
+  });
+  run.resolve.mockResolvedValue(null);
+  const card = await latestCard(run.prisma, runId);
+  await run.events.answerRunInput({
+    spaceId: run.spaceId,
+    threadId: run.thread.id,
+    runId,
+    messageId: card.id,
+    answeredByUserId: run.userId,
+    answer: "choice-1",
+  });
+  await run.continueRun(runId);
+  run.model.assertComplete();
+  expect(run.resolve.mock.calls).toEqual([[run.spaceId, run.userId]]);
+  expect(
+    (await run.runEntries(runId)).flatMap((e) =>
+      e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
+    ),
+  ).toContainEqual(expect.objectContaining({ kind: "text", text: "Selected." }));
+});
+
+it("runs a Claude bot and its helper on Claude even with a Pi default", async () => {
+  const run = await startClaudeRun(true);
+  const runId = await run.send("Check with a helper.");
+  await run.continueRun(runId);
+  run.model.assertComplete();
+  expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
+    status: "completed",
+    error: null,
+  });
+  expect(run.decision.calls).toHaveLength(0);
+  const helper = await run.prisma.run.findFirstOrThrow({ where: { parentRunId: runId } });
+  expect(helper).toMatchObject({
+    agentHarness: "claude-code",
+    modelProvider: "anthropic",
+    modelId: "opus",
+  });
+  expect(
+    (await run.runEntries(helper.id)).flatMap((e) =>
+      e.type === "tool.call" ? e.payload.name : [],
+    ),
+  ).toContain("search_runs");
+});
+
+it("checks Claude Auto availability at wake time without classifying the run", async () => {
+  const run = await startClaudeRun();
+  const due = new Date(Date.now() - 1_000);
+  const routine = await run.prisma.routine.create({
+    data: {
+      spaceId: run.spaceId,
+      userId: run.userId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+      internal: "morning",
+      name: "morning",
+      prompt: "",
+      crons: ["0 8 * * *"],
+      timezone: "UTC",
+      active: true,
+      nextRunAt: due,
+    },
+  });
+  const where = { routineId: routine.id };
+  run.resolve.mockResolvedValueOnce(null);
+  await run.wakeRoutine(routine.id, due);
+  expect(await run.prisma.run.count({ where })).toBe(0);
+
+  await run.prisma.routine.update({ where: { id: routine.id }, data: { nextRunAt: due } });
+  await run.wakeRoutine(routine.id, due);
+  expect(await run.prisma.run.findFirst({ where })).toMatchObject({
+    status: "queued",
+    modelId: null,
+  });
+  expect(run.decision.calls).toHaveLength(0);
+});
