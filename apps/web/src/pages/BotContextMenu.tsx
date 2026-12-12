@@ -30,6 +30,7 @@ import {
   Trash2,
   UserPlus,
 } from "lucide-react";
+import { SectionIcon } from "../components/section-icon";
 import { useMediaQuery } from "../lib/use-media-query";
 import { PHONE_MEDIA } from "./shell/layout";
 
@@ -100,7 +101,7 @@ export function BotContextMenu({
     <>
       {sections.map((section) => (
         <DropdownMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
-          <Folder />
+          <SectionIcon id={section.icon} />
           <span dir="auto">{section.name}</span>
           {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
         </DropdownMenuItem>

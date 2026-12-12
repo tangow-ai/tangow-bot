@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, BotSection } from "@tangow/contracts";
+import type { Bot, BotSection, SectionIconId } from "@tangow/contracts";
+import { SECTION_ICON_IDS, sectionIconOrDefault } from "@tangow/contracts";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +21,7 @@ import {
 } from "@tangow/ui-web";
 import { Lock, Users } from "lucide-react";
 import { useId, useState } from "react";
+import { SectionIcon, useSectionIconName } from "../../components/section-icon";
 
 /** Each dialog is mounted only while open, so `open` is always true and the
  * parent unmounts it from `onCancel`. Escape and backdrop presses are ignored
@@ -267,6 +269,87 @@ export function RenameBotSectionDialog({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ChangeBotSectionIconDialog({
+  section,
+  onCancel,
+  onConfirm,
+}: {
+  section: Pick<BotSection, "icon">;
+  onCancel: () => void;
+  onConfirm: (icon: SectionIconId) => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const iconName = useSectionIconName();
+  const current = sectionIconOrDefault(section.icon);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function choose(icon: SectionIconId) {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    void onConfirm(icon).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : t`Could not change icon`);
+      setSaving(false);
+    });
+  }
+
+  // Arrows only move focus; Enter and Space choose, so a stray arrow never saves.
+  function moveFocus(event: React.KeyboardEvent<HTMLDivElement>) {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (!step) return;
+    const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const index = radios.indexOf(document.activeElement as HTMLElement);
+    if (index < 0) return;
+    event.preventDefault();
+    radios[(index + step + radios.length) % radios.length]?.focus();
+  }
+
+  return (
+    <Dialog open onOpenChange={closeUnlessBusy(saving, onCancel)}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>
+            <Trans>Change icon</Trans>
+          </DialogTitle>
+        </DialogHeader>
+        <div
+          role="radiogroup"
+          aria-label={t`Icon`}
+          aria-busy={saving}
+          className="grid grid-cols-4 gap-2"
+          onKeyDown={moveFocus}
+        >
+          {SECTION_ICON_IDS.map((id) => (
+            // biome-ignore lint/a11y/useSemanticElements: arrows must move focus without choosing, which native radios cannot do
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={id === current}
+              aria-label={iconName(id)}
+              aria-disabled={saving}
+              tabIndex={id === current ? 0 : -1}
+              // biome-ignore lint/a11y/noAutofocus: focus starts on the current icon
+              autoFocus={id === current}
+              onClick={() => choose(id)}
+              className="flex items-center justify-center rounded-card p-2 ring-1 ring-option-ring-hover duration-(--duration-hover) ease-quiet hover:ring-foreground focus-visible:ring-selected focus-visible:ring-foreground aria-checked:ring-selected aria-checked:ring-foreground aria-disabled:opacity-60"
+            >
+              <SectionIcon id={id} className="size-section-icon-choice" />
+            </button>
+          ))}
+        </div>
+        {error ? <p className="text-meta text-destructive">{error}</p> : null}
       </DialogContent>
     </Dialog>
   );
