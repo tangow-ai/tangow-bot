@@ -1,4 +1,24 @@
-import type { ModelCatalogEntry } from "@tangow/contracts";
+import type { ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
+
+/** Reconnecting should reuse the space's choice. A custom server has no catalog fallback. */
+export function providerModelId(
+  catalog: readonly ModelCatalogEntry[],
+  provider: string,
+  savedId?: string | null,
+): string {
+  if (provider === OPENAI_COMPATIBLE_PROVIDER_ID) return savedId ?? "";
+  const entries = catalog.filter((entry) => entry.provider === provider);
+  return entries.find((entry) => entry.id === savedId)?.id ?? entries[0]?.id ?? "";
+}
+
+/** Models lists only the saved server ID. A new ID can be used without editing the shared connection. */
+export function canSwitchServerModel(credential: ModelCredential | undefined, modelId: string) {
+  const id = modelId.trim();
+  return (
+    credential?.provider === OPENAI_COMPATIBLE_PROVIDER_ID && id !== "" && id !== credential.modelId
+  );
+}
 
 export const POPULAR_MODEL_PROVIDER_IDS = [
   "openrouter",

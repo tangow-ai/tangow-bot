@@ -189,6 +189,11 @@ tags:
     # Each swipe takes about four seconds; the full list needs more than the default 20.
     timeout: 40000
 - takeScreenshot: "11b-all-providers"
+- tapOn: "Show less"
+- scrollUntilVisible:
+    element: "Replace API key"
+    direction: DOWN
+- takeScreenshot: "11d-provider-detail"
 
 - runFlow:
     file: subflows/open-link.yaml

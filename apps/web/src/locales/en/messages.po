@@ -1244,10 +1244,6 @@ msgstr "Connect API key"
 msgid "Connect MCP server “{name}”"
 msgstr "Connect MCP server “{name}”"
 
-#: src/pages/model-settings/model-detail.tsx:260
-msgid "Connect this provider to use it as your personal model."
-msgstr "Connect this provider to use it as your personal model."
-
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:98
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1258,11 +1254,6 @@ msgstr "Connect this provider to use it as your personal model."
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Connected"
-
-#. placeholder {0}: credential.label
-#: src/pages/model-settings/model-detail.tsx:251
-msgid "Connected · {0}"
-msgstr "Connected · {0}"
 
 #. placeholder {0}: selectedVoice.name
 #: src/pages/ProvidersSettings.tsx:90
@@ -2351,10 +2342,6 @@ msgstr "Fixed"
 msgid "Forgot password?"
 msgstr "Forgot password?"
 
-#: src/pages/model-settings/model-picker.tsx:311
-msgid "Free"
-msgstr "Free"
-
 #: src/components/DraftCard.tsx:338
 msgid "From"
 msgstr "From"
@@ -2929,8 +2916,6 @@ msgstr "minutes"
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
-#: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:198
 #: src/pages/Onboarding.tsx:492
 #: src/pages/Onboarding.tsx:510
 #: src/pages/Onboarding.tsx:539
@@ -3194,10 +3179,6 @@ msgstr "No usage in this period."
 msgid "None yet"
 msgstr "None yet"
 
-#: src/pages/model-settings/model-detail.tsx:253
-msgid "Not connected"
-msgstr "Not connected"
-
 #: src/pages/PluginsOverlay.tsx:228
 msgid "Not in the plugin catalog"
 msgstr "Not in the plugin catalog"
@@ -3246,11 +3227,6 @@ msgstr "Notify me"
 #: src/pages/ActivityList.tsx:72
 msgid "Now"
 msgstr "Now"
-
-#. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:240
-msgid "Now using {0}."
-msgstr "Now using {0}."
 
 #: src/pages/McpOAuthCallback.tsx:24
 msgid "OAuth authorization was cancelled."
@@ -3430,10 +3406,6 @@ msgstr "People"
 #: src/pages/usage-settings.tsx:95
 msgid "Period"
 msgstr "Period"
-
-#: src/pages/model-settings/model-detail.tsx:247
-msgid "Personal credential"
-msgstr "Personal credential"
 
 #: src/pages/BotContextMenu.tsx:157
 msgid "Pin"
@@ -4302,10 +4274,6 @@ msgstr "Stopped."
 #: src/pages/custom-apps/CustomApps.tsx:226
 msgid "Stored encrypted"
 msgstr "Stored encrypted"
-
-#: src/pages/model-settings/model-detail.tsx:258
-msgid "Stored securely. Never shown here."
-msgstr "Stored securely. Never shown here."
 
 #: src/components/DraftCard.tsx:378
 #: src/components/DraftCard.tsx:385

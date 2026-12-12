@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-13
+
+#### Changed
+
+- On web, desktop and iPhone, manage provider connections in Providers and choose your space’s default model in Models, with a shortcut in Providers only for a new custom server model ID.
+
 ### 2026-12-12
 
 #### Added

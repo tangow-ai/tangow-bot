@@ -323,12 +323,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Maximum output tokens": "Tokens de sortie maximum",
   "Supports images": "Prend en charge les images",
   "Maximum images per request": "Nombre maximal d'images par requête",
-  "Personal credential": "Identifiant personnel",
-  "Connected · {label}": "Connecté · {label}",
-  "Not connected": "Non connecté",
-  "Stored securely. Never shown here.": "Stocké de façon sécurisée. Jamais affiché ici.",
-  "Connect this provider to use it as your personal model.":
-    "Connectez ce fournisseur pour l'utiliser comme modèle personnel.",
   Optional: "Facultatif",
   "Replace API key": "Remplacer la clé API",
   "Or connect an API key": "Ou connecter une clé API",

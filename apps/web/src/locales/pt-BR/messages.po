@@ -1244,10 +1244,6 @@ msgstr "Conecte-se com a chave API"
 msgid "Connect MCP server “{name}”"
 msgstr "Conecte o servidor MCP “{name}”"
 
-#: src/pages/model-settings/model-detail.tsx:260
-msgid "Connect this provider to use it as your personal model."
-msgstr "Conecte este provedor para usá-lo como seu modelo pessoal."
-
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:98
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1258,11 +1254,6 @@ msgstr "Conecte este provedor para usá-lo como seu modelo pessoal."
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Conectado"
-
-#. placeholder {0}: credential.label
-#: src/pages/model-settings/model-detail.tsx:251
-msgid "Connected · {0}"
-msgstr "Conectado · {0}"
 
 #. placeholder {0}: selectedVoice.name
 #: src/pages/ProvidersSettings.tsx:90
@@ -2351,10 +2342,6 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "Esqueceu a senha?"
 
-#: src/pages/model-settings/model-picker.tsx:311
-msgid "Free"
-msgstr "Grátis"
-
 #: src/components/DraftCard.tsx:338
 msgid "From"
 msgstr ""
@@ -2929,8 +2916,6 @@ msgstr "minutos"
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
-#: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:198
 #: src/pages/Onboarding.tsx:492
 #: src/pages/Onboarding.tsx:510
 #: src/pages/Onboarding.tsx:539
@@ -3194,10 +3179,6 @@ msgstr ""
 msgid "None yet"
 msgstr "Nenhuma ainda"
 
-#: src/pages/model-settings/model-detail.tsx:253
-msgid "Not connected"
-msgstr "Não Conectado"
-
 #: src/pages/PluginsOverlay.tsx:228
 msgid "Not in the plugin catalog"
 msgstr "Não está no catálogo de plugins"
@@ -3246,11 +3227,6 @@ msgstr "Notificar-me"
 #: src/pages/ActivityList.tsx:72
 msgid "Now"
 msgstr "Agora"
-
-#. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:240
-msgid "Now using {0}."
-msgstr "Agora usando {0}."
 
 #: src/pages/McpOAuthCallback.tsx:24
 msgid "OAuth authorization was cancelled."
@@ -3430,10 +3406,6 @@ msgstr "Pessoas"
 #: src/pages/usage-settings.tsx:95
 msgid "Period"
 msgstr ""
-
-#: src/pages/model-settings/model-detail.tsx:247
-msgid "Personal credential"
-msgstr "Senha Pessoal"
 
 #: src/pages/BotContextMenu.tsx:157
 msgid "Pin"
@@ -4302,10 +4274,6 @@ msgstr "Interrompido."
 #: src/pages/custom-apps/CustomApps.tsx:226
 msgid "Stored encrypted"
 msgstr "Armazenado criptografado"
-
-#: src/pages/model-settings/model-detail.tsx:258
-msgid "Stored securely. Never shown here."
-msgstr "Armazenado com segurança. Nunca mostrado aqui."
 
 #: src/components/DraftCard.tsx:378
 #: src/components/DraftCard.tsx:385

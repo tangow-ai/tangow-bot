@@ -12,7 +12,13 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
 } from "@tangow/contracts";
-import { createModelProbe, initialModelProbeState, isPiProvider } from "@tangow/core";
+import {
+  canSwitchServerModel,
+  createModelProbe,
+  initialModelProbeState,
+  isPiProvider,
+  providerModelId,
+} from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry, ModelCredential } from "../../lib/model-auth";
 import { rpc } from "../../lib/rpc";
@@ -90,18 +96,6 @@ export function useModelSettings() {
           nextCatalog[0]?.provider ??
           "");
     const nextCredential = nextCredentials.find((entry) => entry.provider === nextProvider);
-    const nextModel =
-      nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID
-        ? (nextCredential?.modelId ??
-          (nextMe.defaultProvider === OPENAI_COMPATIBLE_PROVIDER_ID ? nextMe.defaultModel : "") ??
-          "")
-        : (nextCatalog.find((entry) => entry.provider === nextProvider && entry.id === modelId)
-            ?.id ??
-          nextCatalog.find(
-            (entry) => entry.provider === nextProvider && entry.id === nextMe.defaultModel,
-          )?.id ??
-          nextCatalog.find((entry) => entry.provider === nextProvider)?.id ??
-          "");
     setCatalog(nextCatalog);
     setCredentials(nextCredentials);
     setMe(nextMe);
@@ -109,7 +103,14 @@ export function useModelSettings() {
     if (selectionRevision === selectionRevisionRef.current) {
       resetOpenAiCompatibleProbe();
       setProvider(nextProvider);
-      setModelId(nextModel);
+      setModelId(
+        providerModelId(
+          nextCatalog,
+          nextProvider,
+          nextCredential?.modelId ??
+            (nextMe.defaultProvider === nextProvider ? nextMe.defaultModel : null),
+        ),
+      );
       if (nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
         setBaseUrl(nextCredential?.baseUrl ?? "");
         setReasoning(nextCredential?.reasoning ?? false);
@@ -157,18 +158,12 @@ export function useModelSettings() {
         .includes(query),
     );
   }, [groups, providerQuery]);
-  const modelsForProvider = catalog.filter((entry) => entry.provider === provider);
-  const selected = modelsForProvider.find((entry) => entry.id === modelId) ?? modelsForProvider[0];
-  selectedLabelRef.current = selected?.label;
   const isOpenAiCompatible = provider === OPENAI_COMPATIBLE_PROVIDER_ID;
   const credential = credentials.find((entry) => entry.provider === provider);
-  const currentEntry = catalog.find(
-    (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
-  );
-  const isActive =
-    !routing.auto &&
-    me?.defaultProvider === selected?.provider &&
-    me?.defaultModel === (isOpenAiCompatible ? modelId.trim() : selected?.id);
+  const entries = groups.find((group) => group.id === provider)?.entries;
+  const selected = entries?.find((entry) => entry.id === modelId) ?? entries?.[0];
+  selectedLabelRef.current = selected?.label;
+  const canSwitchModel = canSwitchServerModel(credential, modelId);
   const acceptsKey = selected?.auth !== "oauth";
   const subscriptionSignIn = selected?.signIn !== undefined;
   const busy = pending !== null || oauthPending;
@@ -201,11 +196,7 @@ export function useModelSettings() {
     setContextWindow(String(nextCredential?.contextWindow ?? DEFAULT_MODEL_CONTEXT_WINDOW));
     setSupportsImages(nextCredential?.supportsImages ?? false);
     setMaxImagesPerPrompt(String(nextCredential?.maxImagesPerPrompt ?? ""));
-    setModelId(
-      nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID
-        ? (nextCredential?.modelId ?? "")
-        : (catalog.find((entry) => entry.provider === nextProvider)?.id ?? ""),
-    );
+    setModelId(providerModelId(catalog, nextProvider, nextCredential?.modelId));
     setBaseUrl(
       nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID ? (nextCredential?.baseUrl ?? "") : "",
     );
@@ -234,16 +225,14 @@ export function useModelSettings() {
   }
 
   async function setModelDefault() {
-    if (!selected || !credential) return;
-    const activeModelId = isOpenAiCompatible ? modelId.trim() : selected.id;
-    if (isOpenAiCompatible && !activeModelId) return;
+    if (!selected || !canSwitchModel) return;
     setError(null);
     setNotice(null);
     setPending("default");
     try {
-      await rpc.models.setDefault({ provider: selected.provider, modelId: activeModelId });
+      await rpc.models.setDefault({ provider: selected.provider, modelId: modelId.trim() });
       await refresh();
-      setNotice(isOpenAiCompatible ? t`Model updated.` : t`Now using ${selected.label}.`);
+      setNotice(t`Model updated.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Could not change the default model`);
     } finally {
@@ -344,7 +333,6 @@ export function useModelSettings() {
     refresh,
     loading,
     me,
-    currentEntry,
     providerQuery,
     setProviderQuery,
     filteredGroups,
@@ -357,10 +345,9 @@ export function useModelSettings() {
     notice,
     setNotice,
     selected,
-    modelsForProvider,
     isOpenAiCompatible,
     credential,
-    isActive,
+    canSwitchModel,
     acceptsKey,
     subscriptionSignIn,
     busy,

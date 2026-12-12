@@ -19,12 +19,6 @@ export function createProvidersStyles() {
       gap: 12,
       paddingBottom: 40,
     },
-    eyebrow: {
-      color: native.tertiaryLabel,
-      fontSize: 12,
-      textTransform: "uppercase",
-      letterSpacing: 1,
-    },
     secondary: {
       color: native.secondaryLabel,
       fontSize: 14,
@@ -114,18 +108,6 @@ export function createProvidersStyles() {
       fontSize: 13,
       marginTop: 8,
       textDecorationLine: "underline",
-    },
-    credentialCard: {
-      borderRadius: 14,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: native.fillPressed,
-      padding: 16,
-      marginTop: 8,
-    },
-    credentialTitle: {
-      color: native.label,
-      fontSize: 16,
-      marginTop: 6,
     },
     oauthCard: {
       borderRadius: 14,

@@ -10,7 +10,7 @@ export function ModelPicker({
   onChange,
   ariaLabel,
 }: {
-  ariaLabel?: string;
+  ariaLabel: string;
   options: ModelCatalogEntry[];
   value: string;
   onChange: (value: string) => void;
@@ -195,7 +195,7 @@ export function ModelPicker({
         ref={triggerRef}
         type="button"
         role="combobox"
-        aria-label={ariaLabel ?? t`Model`}
+        aria-label={ariaLabel}
         aria-controls={listboxId}
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -289,7 +289,6 @@ function ModelOption({
   choose: (index: number) => void;
   onOptionKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => void;
 }) {
-  const { t } = useLingui();
   return (
     <button
       id={optionDomId}
@@ -307,9 +306,6 @@ function ModelOption({
       onKeyDown={(event) => onOptionKeyDown(event, index)}
     >
       <span className="min-w-0 truncate">{option.label}</span>
-      {option.billing.toLowerCase().includes("free") ? (
-        <span className="shrink-0 text-[12px] text-muted-foreground">{t`Free`}</span>
-      ) : null}
     </button>
   );
 }

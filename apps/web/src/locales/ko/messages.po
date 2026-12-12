@@ -1244,10 +1244,6 @@ msgstr "API 키 연결"
 msgid "Connect MCP server “{name}”"
 msgstr "MCP 서버 ‘{name}’ 연결"
 
-#: src/pages/model-settings/model-detail.tsx:260
-msgid "Connect this provider to use it as your personal model."
-msgstr "이 AI 서비스를 연결하면 내 기본 모델로 사용할 수 있습니다."
-
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:98
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1258,11 +1254,6 @@ msgstr "이 AI 서비스를 연결하면 내 기본 모델로 사용할 수 있�
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "연결됨"
-
-#. placeholder {0}: credential.label
-#: src/pages/model-settings/model-detail.tsx:251
-msgid "Connected · {0}"
-msgstr "연결됨 · {0}"
 
 #. placeholder {0}: selectedVoice.name
 #: src/pages/ProvidersSettings.tsx:90
@@ -2351,10 +2342,6 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "비밀번호를 잊으셨나요?"
 
-#: src/pages/model-settings/model-picker.tsx:311
-msgid "Free"
-msgstr "무료"
-
 #: src/components/DraftCard.tsx:338
 msgid "From"
 msgstr ""
@@ -2929,8 +2916,6 @@ msgstr "분"
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
-#: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:198
 #: src/pages/Onboarding.tsx:492
 #: src/pages/Onboarding.tsx:510
 #: src/pages/Onboarding.tsx:539
@@ -3194,10 +3179,6 @@ msgstr ""
 msgid "None yet"
 msgstr "아직 없음"
 
-#: src/pages/model-settings/model-detail.tsx:253
-msgid "Not connected"
-msgstr "연결되지 않음"
-
 #: src/pages/PluginsOverlay.tsx:228
 msgid "Not in the plugin catalog"
 msgstr "플러그인 카탈로그에 없음"
@@ -3246,11 +3227,6 @@ msgstr "알림 받기"
 #: src/pages/ActivityList.tsx:72
 msgid "Now"
 msgstr "지금"
-
-#. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:240
-msgid "Now using {0}."
-msgstr "이제 {0} 모델을 사용합니다."
 
 #: src/pages/McpOAuthCallback.tsx:24
 msgid "OAuth authorization was cancelled."
@@ -3430,10 +3406,6 @@ msgstr "사람"
 #: src/pages/usage-settings.tsx:95
 msgid "Period"
 msgstr ""
-
-#: src/pages/model-settings/model-detail.tsx:247
-msgid "Personal credential"
-msgstr "내 인증 정보"
 
 #: src/pages/BotContextMenu.tsx:157
 msgid "Pin"
@@ -4302,10 +4274,6 @@ msgstr "중지되었습니다."
 #: src/pages/custom-apps/CustomApps.tsx:226
 msgid "Stored encrypted"
 msgstr "암호화해 저장"
-
-#: src/pages/model-settings/model-detail.tsx:258
-msgid "Stored securely. Never shown here."
-msgstr "안전하게 저장됩니다. 이 화면에 표시되지 않습니다."
 
 #: src/components/DraftCard.tsx:378
 #: src/components/DraftCard.tsx:385
