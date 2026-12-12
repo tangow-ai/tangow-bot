@@ -133,6 +133,7 @@ import {
   notificationsEnabled,
   PENDING_CARD_EFFECT_KINDS,
   PROPOSAL_EFFECT_KINDS,
+  PROPOSAL_EFFECTS,
   PROPOSAL_KEY_FIELD,
   PROPOSAL_PENDING_ERROR,
   PROPOSAL_WINDOW_MS,
@@ -142,7 +143,9 @@ import {
   planActionGate,
   projectInferenceTurns,
   promptInvokesSkill,
+  proposalEffect,
   proposalKey,
+  proposalKindOf,
   proposalPlaceError,
   proposalRefusal,
   proposalShown,
@@ -3429,8 +3432,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const nextApprovedRequest = approvedEffectReplays.nextRequest();
           const nextApprovedKey = approvedEffectReplays.nextKey();
           const viaConnector = !BUILTIN_AGENT_TOOL_NAMES.has(name) && !localTools.has(name);
-          const proposed =
-            !viaConnector && name === "schedule_create" ? parseProposed(args) : false;
+          const proposalKind = viaConnector ? undefined : proposalKindOf(name);
+          const proposed = proposalKind ? parseProposed(args) : false;
           if (typeof proposed === "object") return proposed;
           const replaysApproval =
             nextApprovedTool !== undefined &&
@@ -3460,9 +3463,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (skillRefusal) return { error: skillRefusal };
           const effectName = replaysApproval
             ? nextApprovedTool
-            : proposal
-              ? ("routine_proposal" satisfies ProposalEffectKind)
-              : name;
+            : (proposal && proposalKind) || name;
           const liveRoute =
             connectorCall.route?.resourceId &&
             connectorCall.route.connectorId &&
@@ -3777,9 +3778,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             effectRequest = withProposalKey(prepared.args, prepared.routine.name);
             routineCard = { routine: prepared.routine, ...question };
           }
-          if (firstCard && routineCard) {
+          if (firstCard && proposalKind && routineCard) {
             const refusal = await proposalPreflight(deps, run, {
-              kind: "routine_proposal",
+              kind: proposalKind,
               name: routineCard.routine.name,
               effectKey,
             });
@@ -8420,7 +8421,9 @@ async function proposalPreflight(
         where: {
           kind: card.kind,
           run: { botId: run.botId, userId: run.userId },
-          request: { path: [PROPOSAL_KEY_FIELD], equals: proposalKey(card.name) },
+          ...(PROPOSAL_EFFECTS[card.kind].declineScope === "same"
+            ? { request: { path: [PROPOSAL_KEY_FIELD], equals: proposalKey(card.name) } }
+            : {}),
           answeredAt: { gte: new Date(now.getTime() - PROPOSAL_WINDOW_MS) },
           ...SAID_NOT_NOW,
         },
@@ -8500,11 +8503,6 @@ async function proposalRaceLoss(
   return result;
 }
 
-/** What the model and the guards read for a routine card approved but never created. */
-const ROUTINE_NOT_CREATED_RESULT = {
-  error: "The run ended before this routine was created.",
-} as const;
-
 /**
  * A run that ends with a routine card the user approved but never created, or a draft the user
  * sent that never left, settles it as failed: only this run ever replays that approval, so the
@@ -8521,6 +8519,7 @@ async function failStrandedRoutineCards(
   const unsentDrafts: string[] = [];
   for (const { id, kind, status, draft } of stranded) {
     const unsent = readDraft(status, draft);
+    const proposal = proposalEffect(kind);
     if (!unsent && status !== "approved") continue;
     const settled = unsent
       ? (
@@ -8529,8 +8528,8 @@ async function failStrandedRoutineCards(
             data: { status: "denied", draft: draftWithState(unsent, { state: "unsent" }) },
           })
         ).count === 1
-      : (PROPOSAL_EFFECT_KINDS as string[]).includes(kind) &&
-        (await completeExternalEffect(deps.prisma, id, "approved", ROUTINE_NOT_CREATED_RESULT));
+      : proposal !== undefined &&
+        (await completeExternalEffect(deps.prisma, id, "approved", { error: proposal.notCreated }));
     // A draft stopped mid-send may have left: the card asks the user to check, never resends.
     if (settled && unsent) unsentDrafts.push(id);
     if (settled) {
