@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-12
+
+#### Added
+
+- **New bots start with a random clay character and its name.** On web and desktop, the New bot form draws a character among the ones you use least and prefills the name; tap the avatar to pick another, and the name follows until you type your own. Bots created without a choice (by another bot, duplicated) get the same draw.
+
 ### 2026-12-09
 
 #### Added

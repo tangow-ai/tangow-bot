@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type {
+  AvatarCharacterId,
   Bot,
   ComputerMode,
   ComputerReleaseReason,
@@ -105,6 +106,7 @@ export function SidePanel({
     name: string;
     title: string;
     description: string;
+    avatarCharacter: AvatarCharacterId;
     computerMode: ComputerMode;
   }) => Promise<void>;
 }) {
@@ -226,6 +228,7 @@ export function SidePanel({
                 ) : null}
                 {panel === "create" ? (
                   <CreateBotForm
+                    usedCharacters={bots.map((bot) => bot.avatarCharacter)}
                     onCancel={() => setPanel(null)}
                     onCreate={(input) => createBot(input)}
                   />

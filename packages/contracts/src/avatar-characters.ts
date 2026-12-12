@@ -237,6 +237,17 @@ export const AVATAR_CHARACTER_IDS = AVATAR_CHARACTERS.map((character) => charact
 /** Strict, for writes. Reads stay `z.string()` so an app older than the server still parses. */
 export const AvatarCharacterIdSchema = z.enum(AVATAR_CHARACTER_IDS);
 
+/** A character drawn at random among those the owner uses least (`random` is injectable for tests). */
+export function pickFreeCharacter(
+  usedIds: readonly (string | null)[],
+  random: () => number = Math.random,
+): AvatarCharacterId {
+  const uses = (id: string) => usedIds.filter((used) => used === id).length;
+  const fewest = Math.min(...AVATAR_CHARACTER_IDS.map(uses));
+  const ties = AVATAR_CHARACTER_IDS.filter((id) => uses(id) === fewest);
+  return ties[Math.floor(random() * ties.length)] ?? AVATAR_CHARACTER_IDS[0];
+}
+
 export function characterById(id: string | null | undefined): AvatarCharacter {
   return AVATAR_CHARACTERS.find((character) => character.id === id) ?? AVATAR_CHARACTERS[0];
 }

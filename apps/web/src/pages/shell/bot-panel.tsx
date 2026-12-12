@@ -1,13 +1,16 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ComputerMode } from "@tangow/contracts";
+import type { AvatarCharacterId, ComputerMode } from "@tangow/contracts";
 import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
+  characterById,
+  pickFreeCharacter,
 } from "@tangow/contracts";
 import { Button, Input, Textarea, Toggle } from "@tangow/ui-web";
 import { X } from "lucide-react";
 import { useId, useState } from "react";
+import { CharacterPicker } from "../bot-page/CharacterPicker";
 
 const fieldLabelClass = "mt-4 block text-[14px] text-muted-foreground";
 
@@ -48,20 +51,26 @@ function ComputerModePicker({
 }
 
 export function CreateBotForm({
+  usedCharacters,
   onCreate,
   onCancel,
 }: {
+  /** The `avatarCharacter` of the roster's bots, so the new bot's draw skips the ones in use. */
+  usedCharacters: readonly (string | null)[];
   onCreate: (input: {
     name: string;
     title: string;
     description: string;
+    avatarCharacter: AvatarCharacterId;
     computerMode: ComputerMode;
   }) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useLingui();
   const ids = useId();
-  const [name, setName] = useState("");
+  const [character, setCharacter] = useState(() => pickFreeCharacter(usedCharacters));
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const name = typedName ?? characterById(character).name;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [computerMode, setComputerMode] = useState<ComputerMode>("team");
@@ -77,6 +86,7 @@ export function CreateBotForm({
         name: name.trim(),
         title: title.trim(),
         description: description.trim(),
+        avatarCharacter: character,
         computerMode,
       });
     } catch (err) {
@@ -105,13 +115,16 @@ export function CreateBotForm({
           {error}
         </p>
       ) : null}
-      <label htmlFor={`${ids}-name`} className="mt-6 block text-[14px] text-muted-foreground">
+      <div className="mb-2 flex flex-col items-center">
+        <CharacterPicker character={character} disabled={false} onCharacter={setCharacter} />
+      </div>
+      <label htmlFor={`${ids}-name`} className="mt-4 block text-[14px] text-muted-foreground">
         <Trans>Name</Trans>
         <Input
           id={`${ids}-name`}
           value={name}
           maxLength={BOT_NAME_MAX_LENGTH}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setTypedName(e.target.value)}
           placeholder={t`Name this bot`}
           className="mt-2"
         />
