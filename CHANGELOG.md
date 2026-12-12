@@ -27,6 +27,12 @@ How to write an entry:
 
 - **Reply to your bot in one tap with iPhone's suggested replies.** On iPhones with Apple Intelligence and iOS 18.4 or later, the keyboard can now suggest short replies to your bot's last message above the keys, as it does in Messages, when iOS finds one that fits.
 
+### 2026-12-07
+
+#### Fixed
+
+- A new bot's computer can now be started from its screen before its first message on Docker instead of failing with a server error, and on E2B the files it creates there now stay in its workspace.
+
 ### 2026-12-06
 
 #### Added
