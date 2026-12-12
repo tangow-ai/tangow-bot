@@ -190,7 +190,7 @@ describe("a primary bot in groups", () => {
     const { ana, bobInAna, primary, other } = await setup();
 
     await expect(create(ana, [primary.id, other.id], [bobInAna.userId])).rejects.toThrow(
-      "Your primary bot only talks to you.",
+      "A primary bot only talks to its owner.",
     );
   }, 30_000);
 

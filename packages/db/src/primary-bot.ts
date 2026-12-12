@@ -170,7 +170,7 @@ export async function assertPrimaryBotsOnlyWithOwner(
     select: { id: true },
   });
   if (owners.some((owner) => humanIds.some((humanId) => humanId !== owner.id))) {
-    throw new PrimaryBotError("Your primary bot only talks to you.");
+    throw new PrimaryBotError("A primary bot only talks to its owner.");
   }
 }
 
