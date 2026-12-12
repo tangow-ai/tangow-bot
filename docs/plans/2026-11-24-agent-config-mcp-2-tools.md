@@ -71,7 +71,7 @@ Pin `@modelcontextprotocol/sdk@1.30.0` and `zod@4.6.2` in `apps/api`. Use the li
 
 | Schema source | Work |
 | --- | --- |
-| Existing `packages/contracts/src/domain.ts` | Reuse `CreateBotInput, UpdateBotInput, CreateGroupInput, UpdateGroupInput, CreateRoutineInput, CreateAgentSkillInput, UpdateAgentSkillInput` and `BotSchema, GroupSchema, GroupMemberSchema, GroupPersonSchema, RoutineSchema, AgentSkillCatalogEntrySchema, AgentSkillSchema`. |
+| Existing `packages/contracts/src/domain.ts` | Reuse `CreateBotInput, UpdateBotInput, CreateGroupInput, UpdateGroupInput, CreateRoutineInput, CreateAgentSkillInput, UpdateAgentSkillInput` and `BotSchema, GroupSchema, RoutineSchema, AgentSkillCatalogEntrySchema, AgentSkillSchema`. |
 | New exports in `packages/contracts/src/rpc.ts` | Name the existing `botId` object `ListRoutinesInput`, and extract the inline routine update and skill list objects as `UpdateRoutineInput` and `ListAgentSkillsInput`. Reuse these objects in RPC. Register `list_agent_skills` with `inputSchema:ListAgentSkillsInput`. Only RPC wraps it in `.optional()`. No validation changes. |
 | New `apps/api/src/mcp/schemas.ts` | Define `EmptyInput=z.object({})`, `McpBotSchema`, `McpGroupSchema` and the result wrappers below. |
 
@@ -172,7 +172,7 @@ Write `docs/agent-access.md` in English. The PR author verifies commands and pat
 - [Claude Code](https://code.claude.com/docs/en/mcp), [Codex CLI](https://developers.openai.com/codex/mcp/) and [Cursor desktop](https://cursor.com/docs/context/mcp) use client-side HTTP connections. Use the same public origin for `WEB_ORIGIN`, `BETTER_AUTH_URL`, discovery and `/mcp`. Show `https://tangow.example.com/mcp` with the instance origin substituted, or `http://127.0.0.1:5173/mcp` for local development. A different host or port fails the SDK resource check.
 - For Claude.ai and Claude Desktop use [Claude remote connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), “Automatic registration (DCR)” and publicly reachable HTTPS on port 443. These optional connectors reach the MCP endpoint through Anthropic’s cloud. Tangow needs no hosted service.
 
-For each client cover dynamic registration, browser sign-in, picking a space when several qualify, Allow and verification via `list_bots`. Explain Settings → Account → Connected apps → Revoke. Reconnecting may register a new client. Revoke unused connections separately. Explain that approval is interactive, and that replaying a rotated refresh outside the provider’s grace window can disconnect the same client across spaces. Before shipping, the release owner checks each path with a fresh registration (public HTTPS for cloud clients), revokes, removes the test connection and corrects drift.
+For each client cover dynamic registration, browser sign-in, picking a space when several qualify, Allow and verification via `list_bots`. Explain Settings → Account → Connected apps → Revoke. Reconnecting may register a new client. Revoke unused connections separately. Explain that approval is interactive, and that replaying a rotated refresh outside the reuse interval (slice 1 §2.1) can disconnect the same client across spaces. Before shipping, the release owner checks each path with a fresh registration (public HTTPS for cloud clients), revokes, removes the test connection and corrects drift.
 
 ## 6. Acceptance and delivery
 

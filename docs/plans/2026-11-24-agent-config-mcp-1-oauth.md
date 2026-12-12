@@ -120,7 +120,7 @@ Use decoded values, actual callback port and sorted distinct scopes. Ignore sign
 
 - `GET A/mcp/authorization?step=consent&oauth_query=…` requires a usable choice. Return `{clientName:string|null,space:{id,name}}` from the registered client and selected space.
 - `POST A/oauth2/consent` takes `{accept:boolean,spaceId,oauth_query:Q}`. Check the displayed ID against the usable choice, save the ID for this request and forward only `accept,oauth_query`. Deny returns `access_denied` to the callback without changing grants.
-- On Allow, `postLogin.consentReferenceId({user,session,scopes})` uses §4.3’s key to check the saved choice against the displayed ID on each call and returns that ID. This prevents a second tab changing the space approved on screen. The provider inserts or updates consent by tuple, removes the consent prompt and resumes authorization. Later saves and approvals win. No decision lock.
+- On Allow, `postLogin.consentReferenceId({user,session,scopes})` uses §4.3’s key to check the saved choice against the displayed ID on each call and returns that ID. This prevents a second tab changing the space approved on screen. The provider inserts or updates consent by tuple, removes the consent prompt and resumes authorization. Later saves and approvals win.
 - The provider issues a single-use PKCE-bound code via `Verification` and returns the registered callback with code, issuer and supplied state. Leave writes and replay handling to the provider.
 
 ### 4.5 POST A/oauth2/token and A/oauth2/revoke
@@ -212,7 +212,7 @@ Follow a successful §4.1 JSON redirect unchanged only to O’s `/sign-in`, `/oa
 | Picker | “Choose a space” · selection per §4.3 · “Continue” disabled without selection. For duplicate names only, render “{spaceName} ({spaceId})” with the full ID. |
 | No choices | “You don’t have access to a space.” No action. |
 | Consent | “Allow {clientName} to configure {spaceName}?” · “Can read, create, and update bots, groups, routines, and skills.” · “Deny” · “Allow” |
-| Missing client name | Substitute “Unnamed app” for every null or blank `{clientName}`, including visible names, accessible labels and dialogs. Blank names are rejected at registration. |
+| Missing client name | Substitute “Unnamed app” for every null or blank `{clientName}`, including visible names, accessible labels and dialogs. |
 | OAuth terminal failure | “Start again from your connected app.” Hide actions on `/oauth/error`, invalid redirects, sign-in Q errors and all other OAuth failures except ordinary login errors and the retry cases below. |
 | Network error, 429 or 5xx on picker GET, consent GET or picker save | “Couldn’t reach Tangow.” · “Retry” repeats the request with the current selection. |
 | Navigation and panel | “Connected apps” · one row with client above space, unlabelled date or “Never used” beside them · “Revoke” with accessible name “Revoke access for {clientName} in {spaceName}” |
@@ -224,7 +224,7 @@ Follow a successful §4.1 JSON redirect unchanged only to O’s `/sign-in`, `/oa
 Use local clients, fake data and isolated PostgreSQL as in `packages/testkit/src/tangow-setup.postgres.test.ts`. Repeat the browser flow on provider or SDK upgrades.
 
 1. Exercise discovery through the proxies, DCR with public and confidential clients, S256, trusted Origin and resource and scope refusal. Verify the migration and membership cascade.
-2. In Playwright use a public SDK client and temporary loopback callback. Request both scopes including `offline_access`. Sign in, choose a space, Allow, exchange, refresh and repeat the same refresh within the tolerance window. Check access with §5. Cover Deny, automatic selection, no spaces and a changed selection before consent.
+2. In Playwright use a public SDK client and temporary loopback callback. Request both scopes including `offline_access`. Sign in, choose a space, Allow, exchange, refresh and repeat the same refresh within the reuse interval (§2.1). Check access with §5. Cover Deny, automatic selection, no spaces and a changed selection before consent.
 3. Re-register, verify §6 hides stale registrations and revoke from Connected apps. Confirm old credentials fail after revocation and after reapproval in a later second, while a sibling grant works. Check lost membership and verified versus unverified users under an allowlist.
 4. Capture picker, consent and settings at desktop and 390×844 via `captureScreenshot`.
 
