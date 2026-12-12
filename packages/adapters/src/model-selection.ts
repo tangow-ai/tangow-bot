@@ -202,7 +202,7 @@ export async function agentModelSetup(
     scope,
     choice,
   );
-  const credential = overrideCredential ?? defaultCredential;
+  const credential = choice.source === "bot" ? overrideCredential : defaultCredential;
   const needsModel =
     choice.harness === "pi-native" &&
     !options.scripted &&

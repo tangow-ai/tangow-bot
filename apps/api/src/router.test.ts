@@ -150,6 +150,8 @@ describe("model setup gate", () => {
     deploymentModelKey?: string;
     deploymentModelCredentialCipher?: string;
     autoCategories?: string[];
+    botModel?: { modelProvider: string; modelId: string };
+    personalDefault?: { provider: string; modelId: string };
   }) {
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([]),
@@ -175,11 +177,24 @@ describe("model setup gate", () => {
           .fn()
           .mockResolvedValue(options.autoCategories?.map((category) => ({ category }))),
       },
-      spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
+      spaceModelPreference: {
+        findFirst: async ({ where }: { where: { isDefault?: boolean } }) =>
+          where.isDefault && options.personalDefault
+            ? {
+                credential: { provider: options.personalDefault.provider },
+                modelId: options.personalDefault.modelId,
+                isDefault: true,
+              }
+            : null,
+      },
+      userModelCredential: { findFirst: async () => null },
       bot: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({ id: "bot-1", userId: "user-1", thread: { id: "thread-1" } }),
+        findFirst: vi.fn().mockResolvedValue({
+          id: "bot-1",
+          userId: "user-1",
+          thread: { id: "thread-1" },
+          ...options.botModel,
+        }),
       },
       deploymentSettings: {
         findUnique: vi
@@ -225,8 +240,17 @@ describe("model setup gate", () => {
     return response;
   }
 
-  it("refuses to start a run when no model is configured", async () => {
-    const { actor, handler } = modelGateDeps({ agentRuntime: "worker" });
+  it.each([
+    { reason: "no model is configured", options: {} },
+    {
+      reason: "a bot's fixed provider is disconnected despite another personal default",
+      options: {
+        botModel: { modelProvider: "openrouter", modelId: "anthropic/claude-sonnet" },
+        personalDefault: { provider: "openai", modelId: "gpt-4o" },
+      },
+    },
+  ])("refuses to start a run when $reason", async ({ options }) => {
+    const { actor, handler } = modelGateDeps({ agentRuntime: "worker", ...options });
 
     const response = await call(handler, actor, "threads/send", {
       botId: "bot-1",
