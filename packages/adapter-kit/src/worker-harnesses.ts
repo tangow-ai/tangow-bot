@@ -1,9 +1,14 @@
 import type { HarnessDeclaration } from "./worker-protocol.js";
 
-export const PI_NATIVE_HARNESS: HarnessDeclaration = {
-  name: "pi-native",
+export const PI_NATIVE_HARNESS = {
+  name: "pi-native" as const,
   capabilities: ["native-loop", "steering", "subagents", "resume"],
-};
+} satisfies HarnessDeclaration;
+
+export const CLAUDE_CODE_HARNESS = {
+  name: "claude-code" as const,
+  capabilities: ["native-loop", "steering", "subagents"],
+} satisfies HarnessDeclaration;
 
 /** What a worker harness calls a Tangow tool: the controller's MCP server is named `tangow`. */
 export const TANGOW_TOOL_PREFIX = "mcp__tangow__";

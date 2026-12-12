@@ -1,13 +1,23 @@
-import type { Actor, ModelCategory, RunModelDecision } from "@tangow/contracts";
+import type {
+  Actor,
+  AgentHarness,
+  ModelCategory,
+  RunModelDecision,
+  ThinkingLevel,
+} from "@tangow/contracts";
 import { ThinkingLevelSchema } from "@tangow/contracts";
-import { MODEL_PROVIDER_NOT_CONNECTED_MESSAGE, UNKNOWN_MODEL_MESSAGE } from "@tangow/core";
+import {
+  isPiProvider,
+  MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
+  UNKNOWN_MODEL_MESSAGE,
+} from "@tangow/core";
 import type { findDefaultModelCredential, PrismaClient } from "@tangow/db";
 import { findModelCredential } from "@tangow/db";
 import { modelAcceptsImageInput } from "./model-vision.js";
 import { listPiCatalog, scriptedCatalogEntry } from "./pi-models.js";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "./pi-openai-compatible-provider.js";
 
-type ModelCredential = Awaited<ReturnType<typeof findDefaultModelCredential>>;
+export type ModelCredential = Awaited<ReturnType<typeof findDefaultModelCredential>>;
 
 export function isCatalogModelChoice(provider: string, modelId: string) {
   return [...listPiCatalog(), scriptedCatalogEntry].some(
@@ -44,19 +54,71 @@ export type ModelRouteClassification =
   | { category: ModelCategory; fallback?: never }
   | { category?: never; fallback: "no_decision_provider" | "decision_failed" };
 
+export type ModelScope = Pick<Actor, "userId" | "spaceId">;
+type StoredModel = {
+  modelProvider: string | null;
+  modelId: string | null;
+  thinkingLevel: string | null;
+};
+
+export type BotModel = StoredModel & { userId: string };
+type Model = { provider: string; modelId: string };
+type PiPreference = {
+  harness: "pi-native";
+  thinkingLevel: ThinkingLevel | null;
+} & (
+  | { source: "bot"; mode: "fixed"; model: Model }
+  | { source: "member"; mode: "fixed" | "auto"; model: null }
+);
+type ManagedPreference = {
+  thinkingLevel?: never;
+  harness: Exclude<AgentHarness, "pi-native">;
+  source: "bot" | "member";
+} & ({ mode: "auto"; model: null } | { mode: "fixed"; model: Model });
+export type AgentModelChoice = PiPreference | ManagedPreference;
+
+export const piDefault = {
+  source: "member",
+  harness: "pi-native",
+  mode: "fixed",
+  model: null,
+  thinkingLevel: null,
+} as const satisfies PiPreference;
+
+export type RunModelSnapshot = {
+  source: "snapshot";
+  harness: AgentHarness;
+  mode: "fixed";
+  model: Model;
+  thinkingLevel: ThinkingLevel | null;
+};
+
+export function piModelChoice(own: StoredModel | null, auto = false): PiPreference {
+  const thinkingLevel = ThinkingLevelSchema.nullable().parse(own?.thinkingLevel ?? null);
+  if (own?.modelProvider && own.modelId) {
+    return {
+      source: "bot",
+      harness: "pi-native",
+      mode: "fixed",
+      model: { provider: own.modelProvider, modelId: own.modelId },
+      thinkingLevel,
+    };
+  }
+  return { ...piDefault, mode: auto ? "auto" : "fixed", thinkingLevel };
+}
+
 export type ModelRouteInput = {
-  bot: {
-    modelProvider: string | null;
-    modelId: string | null;
-    thinkingLevel: string | null;
-  } | null;
   overrideCredential: ModelCredential;
   defaultCredential: ModelCredential;
   settings: { defaultModelProvider: string | null; defaultModelId: string | null } | null;
   deployment: { provider: string; model: string } | null;
   routing:
-    | { mode: "fixed" }
-    | { mode: "auto"; classification: ModelRouteClassification }
+    | { mode: "fixed"; model?: Model | null; thinkingLevel?: ThinkingLevel | null }
+    | {
+        mode: "auto";
+        classification: ModelRouteClassification;
+        thinkingLevel?: ThinkingLevel | null;
+      }
     | { mode: "category"; category: ModelCategory };
   categories?: Array<{
     category: ModelCategory;
@@ -73,16 +135,15 @@ export type ModelRouteInput = {
 export function routeModel(
   input: ModelRouteInput,
 ): { decision: RunModelDecision; credential: ModelCredential } | null {
-  const { bot, overrideCredential, defaultCredential, settings, deployment, routing } = input;
-  const hasOverride = routing.mode !== "category" && Boolean(bot?.modelProvider && bot.modelId);
-  const thinkingLevel = ThinkingLevelSchema.nullable().parse(bot?.thinkingLevel ?? null);
-  if (routing.mode !== "category" && bot?.modelProvider && bot.modelId && overrideCredential) {
+  const { overrideCredential, defaultCredential, settings, deployment, routing } = input;
+  const { mode } = routing;
+  const thinkingLevel = routing.mode === "category" ? null : (routing.thinkingLevel ?? null);
+  if (routing.mode === "fixed" && routing.model && overrideCredential) {
     return {
-      decision: { mode: "fixed", provider: bot.modelProvider, modelId: bot.modelId, thinkingLevel },
+      decision: { mode, ...routing.model, thinkingLevel },
       credential: overrideCredential,
     };
   }
-  const mode = hasOverride ? "fixed" : routing.mode;
   const requestedCategory =
     routing.mode === "category"
       ? routing.category
@@ -90,7 +151,7 @@ export function routeModel(
         ? routing.classification.category
         : undefined;
   let fallback: RunModelDecision["fallback"] =
-    mode === "auto" && routing.mode === "auto" ? routing.classification.fallback : undefined;
+    routing.mode === "auto" ? routing.classification.fallback : undefined;
   const compatible = (provider: string, modelId: string, acceptsImages?: boolean) =>
     !input.hasImages || modelAcceptsImageInput(provider, modelId, acceptsImages);
   if (mode !== "fixed") {
@@ -127,6 +188,7 @@ export function routeModel(
   if (
     !provider ||
     !modelId ||
+    (!defaultCredential && !isPiProvider(provider)) ||
     (mode !== "fixed" && !compatible(provider, modelId, input.defaultAcceptsImages))
   )
     return null;
@@ -136,7 +198,7 @@ export function routeModel(
       ...(mode !== "fixed" ? { requestedCategory, ...(fallback ? { fallback } : {}) } : {}),
       provider,
       modelId,
-      thinkingLevel: hasOverride ? null : thinkingLevel,
+      thinkingLevel: routing.mode === "fixed" && routing.model ? null : thinkingLevel,
     },
     credential: defaultCredential,
   };

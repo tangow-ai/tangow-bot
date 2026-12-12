@@ -753,6 +753,20 @@ msgstr "Datei anhängen"
 msgid "Attachment"
 msgstr "Anhang"
 
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Claude Code Auto erfordert ein Entscheidungsmodell."
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
+msgid "Harness"
+msgstr "Laufzeitumgebung"
+
+#: src/pages/model-settings/routing-settings.tsx
+msgid "Authorization code"
+msgstr "Autorisierungscode"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
 msgstr "Autorisierungscode oder Callback-URL"

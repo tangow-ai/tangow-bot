@@ -753,6 +753,20 @@ msgstr "附加文件"
 msgid "Attachment"
 msgstr "附件"
 
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Claude Code 自动模式需要决策模型。"
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
+msgid "Harness"
+msgstr "运行环境"
+
+#: src/pages/model-settings/routing-settings.tsx
+msgid "Authorization code"
+msgstr "授权码"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
 msgstr "授权码或回调 URL"

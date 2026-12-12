@@ -20,9 +20,11 @@ import {
   runJobKey,
 } from "@tangow/adapter-kit";
 import type {
+  ClaudeCodeLogins,
   ComposioProvider,
   ComputerExecutionLease,
   ConnectorRegistry,
+  DecisionProviderResolver,
   EncryptedSecretStore,
   IntegrationProviderSettings,
   MemoryProviderResolver,
@@ -33,6 +35,8 @@ import type {
 } from "@tangow/adapters";
 import {
   acquireComputerExecutionLease,
+  agentModelIssue,
+  agentModelSetup,
   applyTeachingDesktopInput,
   archiveBot,
   buildModelConnectPlaintext,
@@ -42,12 +46,14 @@ import {
   clearInactiveUserComputerControl,
   computerUpdateView,
   createVoiceProvider,
+  defaultHarness,
   deletePushToken,
   deploymentAutoReviewDefault,
   destroyBot,
   displayBotWorkspacePath,
   enqueueTakeoverContinuation,
   expireComputerControl,
+  harnessCatalog,
   hasActiveComputerControl,
   isAutoReviewCheckerConfigured,
   isComputerScreenUnavailable,
@@ -56,6 +62,8 @@ import {
   listPiCatalog,
   listScratchpadItems,
   McpOAuthBroker,
+  managedHarness,
+  managedModel,
   mapScratchpadItem,
   modelCredentialDto,
   onOwnBot,
@@ -99,6 +107,7 @@ import type {
   SpaceNavigation,
 } from "@tangow/contracts";
 import {
+  AgentHarnessSchema,
   appContract,
   botDisplayColor,
   IntegrationProviderIdSchema,
@@ -115,6 +124,7 @@ import {
   groupLeadBotId,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
+  isPiProvider,
   isValidTimezone,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   nextCronDateAcrossStrict,
@@ -142,7 +152,6 @@ import {
   createThreadMessageInTransaction,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
-  findDefaultModelCredential,
   findDefaultVoiceCredential,
   findModelCategories,
   findModelCredential,
@@ -184,8 +193,8 @@ import {
   selectSpaceModelPreference,
   selectSpaceVoicePreference,
   setBotSharing,
-  setModelAuto,
   setModelCategory,
+  setModelRouting,
   setPrimaryBot,
   sharedBotThread,
   syncWakeRoutines,
@@ -261,6 +270,7 @@ import {
 import type { ThreadTarget } from "./thread-target.js";
 import {
   enqueueLinkPreview,
+  groupSendBots,
   OUTLIVES_STOP,
   reactToThreadMessage,
   readSessionEntries,
@@ -485,6 +495,8 @@ export interface RouterDeps {
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
   oauthLogins: PiOAuthLogins;
+  harnessLogins: ClaudeCodeLogins;
+  decisionProviders: DecisionProviderResolver;
   integrationSettings?: IntegrationProviderSettings;
   composio?: ComposioProvider;
   mcpOAuth?: McpOAuthBroker;
@@ -1089,19 +1101,46 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     models: {
-      list: authed.models.list.handler(async () => [...listPiCatalog(), scriptedCatalogEntry]),
+      harnessAuth: authed.models.harnessAuth.handler(async ({ context, input }) =>
+        deps.harnessLogins.auth(context.actor.userId, input).catch(() => {
+          throw new ORPCError("BAD_REQUEST", { message: "Claude Code authentication failed." });
+        }),
+      ),
+      list: authed.models.list.handler(async () => [
+        ...listPiCatalog().filter((entry) => isPiProvider(entry.provider)),
+        scriptedCatalogEntry,
+      ]),
       routing: authed.models.routing.handler(async ({ context }) => {
-        const [member, assignments] = await Promise.all([
+        const [member, assignments, hasDecision, overrides] = await Promise.all([
           deps.prisma.spaceMember.findUniqueOrThrow({
             where: {
               spaceId_userId: { spaceId: context.actor.spaceId, userId: context.actor.userId },
             },
-            select: { modelAuto: true },
+            select: { agentHarness: true, modelAuto: true },
           }),
           findModelCategories(deps.prisma, context.actor),
+          hasDecisionModel(deps, context.actor),
+          deps.prisma.bot.findMany({
+            where: {
+              spaceId: context.actor.spaceId,
+              userId: context.actor.userId,
+              archivedAt: null,
+              modelProvider: { in: AgentHarnessSchema.options },
+              modelId: { not: null },
+            },
+            select: { modelProvider: true },
+            distinct: ["modelProvider"],
+          }),
         ]);
         return {
-          auto: member.modelAuto,
+          harness: AgentHarnessSchema.parse(member.agentHarness),
+          harnesses: harnessCatalog(
+            hasDecision,
+            new Set(overrides.flatMap((bot) => bot.modelProvider ?? [])),
+          ),
+          // Legacy clients use this flag exclusively for Pi category routing.
+          auto: member.agentHarness === defaultHarness && member.modelAuto,
+          claudeAutoAvailable: hasDecision,
           categories: assignments.map((assignment) => ({
             category: ModelCategorySchema.parse(assignment.category),
             provider: assignment.credential.provider,
@@ -1149,6 +1188,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         });
       }),
       connect: authed.models.connect.handler(async ({ context, input }) => {
+        assertPiProvider(input.provider);
         let plaintext: string;
         try {
           let previousPlaintext: string | undefined;
@@ -1208,6 +1248,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         },
       ),
       beginOAuth: authed.models.beginOAuth.handler(async ({ context, input }) => {
+        assertPiProvider(input.provider);
         return deps.oauthLogins.begin({
           userId: context.actor.userId,
           spaceId: context.actor.spaceId,
@@ -1255,6 +1296,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setCategory: authed.models.setCategory.handler(async ({ context, input }) => {
+        assertPiProvider(input.provider);
         const validationError = await validateConnectedModelChoice(
           deps.prisma,
           context.actor,
@@ -1282,10 +1324,22 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setAuto: authed.models.setAuto.handler(async ({ context, input }) => {
-        await setModelAuto(deps.prisma, context.actor, input.enabled);
+        await setModelRouting(
+          deps.prisma,
+          context.actor,
+          defaultHarness,
+          input.enabled ? "auto" : null,
+        );
         return { ok: true as const };
       }),
       setDefault: authed.models.setDefault.handler(async ({ context, input }) => {
+        const harness = managedHarness(input.provider);
+        if (harness) {
+          await validateManagedModel(deps, context.actor, harness, input.modelId);
+          await setModelRouting(deps.prisma, context.actor, harness, input.modelId);
+          return { ok: true as const };
+        }
+        assertPiProvider(input.provider);
         await withSerializableRetry(() =>
           deps.prisma.$transaction(
             async (tx) => {
@@ -1299,6 +1353,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 });
               }
               await selectSpaceModelPreference(tx, context.actor, credential.id, input.modelId);
+              await setModelRouting(tx, context.actor, defaultHarness, null);
             },
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           ),
@@ -1406,7 +1461,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
           if (!section) throw new IsolationError();
         }
-        if (input.modelProvider && input.modelId) {
+        const harness = managedHarness(input.modelProvider);
+        if (harness) {
+          await validateManagedModel(deps, context.actor, harness, input.modelId);
+        } else if (input.modelProvider && input.modelId) {
+          assertPiProvider(input.modelProvider);
           const credential = await findModelCredential(
             deps.prisma,
             context.actor,
@@ -1431,6 +1490,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const me = await meDto(deps, context.actor);
           const effectiveProvider = provider ?? me.defaultProvider;
           const effectiveModelId = modelId ?? me.defaultModel;
+          if (managedHarness(effectiveProvider))
+            throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
               (item) => item.provider === effectiveProvider && item.id === effectiveModelId,
@@ -1793,13 +1854,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
-        if ((await modelSetup(deps, context.actor)).needsModel) {
-          throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
-        }
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        if (target.kind === "bot") {
+        const bots =
+          target.kind === "bot"
+            ? [target.bot]
+            : await groupSendBots(deps.prisma, context.actor, target, input);
+        const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
+        const issue = await agentModelIssue(deps, context.actor, setups);
+        if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
+        if (target.kind === "bot")
           await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
-        }
         const sent = await sendThreadMessage(deps, context.actor, target, input).catch(
           (error: unknown) => {
             // A replaced draft's recipients the server refused: the reply goes back to the composer.
@@ -5279,11 +5343,17 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
     defaultProvider:
-      setup.credential?.provider ??
-      setup.settings?.defaultModelProvider ??
-      deps.env.defaultProvider,
+      setup.choice.harness !== defaultHarness
+        ? setup.choice.harness
+        : (setup.credential?.provider ??
+          setup.settings?.defaultModelProvider ??
+          deps.env.defaultProvider),
     defaultModel:
-      setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
+      setup.choice.harness !== defaultHarness
+        ? (setup.choice.model?.modelId ?? "auto")
+        : (setup.credential?.defaultModel ??
+          setup.settings?.defaultModelId ??
+          deps.env.defaultModel),
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
@@ -5320,17 +5390,41 @@ async function onboardingState(
   return { primaryBotId, primarySpaceId, needsOnboarding };
 }
 
-async function modelSetup(deps: RouterDeps, actor: Actor) {
-  const [credential, settings] = await Promise.all([
-    findDefaultModelCredential(deps.prisma, actor),
-    deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
-  ]);
-  const hasDeployment = Boolean(deps.env.deploymentModelKey);
-  return {
-    credential,
-    settings,
-    needsModel: deps.env.agentRuntime !== "scripted" && !credential && !hasDeployment,
-  };
+async function hasDecisionModel(deps: RouterDeps, actor: Actor) {
+  return Boolean(
+    await deps.decisionProviders.resolve(actor.spaceId, actor.userId).catch(() => null),
+  );
+}
+
+async function validateManagedModel(
+  deps: RouterDeps,
+  actor: Actor,
+  harness: NonNullable<ReturnType<typeof managedHarness>>,
+  modelId: string | null | undefined,
+) {
+  const selection = modelId && managedModel(harness, modelId);
+  if (!selection) throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+  if (selection.mode === "auto" && !(await hasDecisionModel(deps, actor)))
+    throw new ORPCError("BAD_REQUEST", { message: selection.requiresDecision });
+}
+
+function assertPiProvider(provider: string) {
+  if (!isPiProvider(provider))
+    throw new ORPCError("BAD_REQUEST", {
+      message: "For direct Anthropic access, sign in to Claude Code in Models.",
+    });
+}
+
+function modelSetup(deps: RouterDeps, actor: Actor, bot?: Parameters<typeof agentModelSetup>[3]) {
+  return agentModelSetup(
+    deps.prisma,
+    actor,
+    {
+      scripted: deps.env.agentRuntime === "scripted",
+      deploymentProvider: deps.env.deploymentModelKey ? deps.env.defaultProvider : undefined,
+    },
+    bot,
+  );
 }
 
 function listAccessibleComputers(prisma: PrismaClient, actor: Actor) {
@@ -5700,7 +5794,8 @@ async function persistModelCredential(
             });
         throwIfAborted(input.signal);
         const defaultModel = input.modelId ?? deps.env.defaultModel;
-        await selectSpaceModelPreference(tx, actor, credential.id, defaultModel);
+        const isDefault = isPiProvider(input.provider);
+        if (isDefault) await selectSpaceModelPreference(tx, actor, credential.id, defaultModel);
         throwIfAborted(input.signal);
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
@@ -5710,7 +5805,7 @@ async function persistModelCredential(
           });
           throwIfAborted(input.signal);
         }
-        return { ...credential, isDefault: true, defaultModel };
+        return { ...credential, isDefault, defaultModel };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),

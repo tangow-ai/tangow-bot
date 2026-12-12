@@ -12,6 +12,62 @@ export const ModelCategoryAssignmentSchema = z.object({
 });
 export type ModelCategoryAssignment = z.infer<typeof ModelCategoryAssignmentSchema>;
 
+export const AgentHarnessSchema = z.enum(["pi-native", "claude-code"]);
+export type AgentHarness = z.infer<typeof AgentHarnessSchema>;
+export const ClaudeCodeAliasSchema = z.enum(["sonnet", "opus", "haiku"]);
+export const ClaudeCodeModelSchema = z.enum(["auto", ...ClaudeCodeAliasSchema.options]);
+export type ClaudeCodeModel = z.infer<typeof ClaudeCodeModelSchema>;
+export const CLAUDE_CODE_PROVIDER = "claude-code";
+export const CLAUDE_AUTO_REQUIRES_DECISION = "Claude Code Auto requires a Decision Model.";
+
+const HarnessDescriptorSchema = z.object({
+  id: AgentHarnessSchema,
+  label: z.string(),
+  auth: z.enum(["connections", "claude-cli", "none"]),
+  capabilities: z.array(z.string()),
+  // Connected harnesses expand the caller's existing provider catalog.
+  models: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("connected") }),
+    z.object({
+      kind: z.literal("managed"),
+      defaultModel: z.string(),
+      options: z.array(z.object({ id: z.string(), label: z.string() })),
+    }),
+  ]),
+  auto: z.enum(["available", "requires-decision", "unsupported"]),
+  usedByBot: z.boolean(),
+});
+export type HarnessDescriptor = z.infer<typeof HarnessDescriptorSchema>;
+
+// The previous routing response only supplied the Claude Auto flag.
+export const piChoices = {
+  label: "Pi",
+  auth: "connections",
+  models: { kind: "connected" },
+} satisfies Pick<HarnessDescriptor, "label" | "auth" | "models">;
+
+export const claudeCodeChoices = {
+  label: "Claude Code",
+  auth: "claude-cli",
+  models: {
+    kind: "managed",
+    defaultModel: "sonnet",
+    options: ClaudeCodeAliasSchema.options.map((id) => ({
+      id,
+      label: id.charAt(0).toUpperCase() + id.slice(1),
+    })),
+  },
+} satisfies Pick<HarnessDescriptor, "label" | "auth" | "models">;
+
+export const ModelRoutingSchema = z.object({
+  harnesses: z.array(HarnessDescriptorSchema).optional(),
+  harness: AgentHarnessSchema.optional(),
+  auto: z.boolean(),
+  claudeAutoAvailable: z.boolean(),
+  categories: z.array(ModelCategoryAssignmentSchema),
+});
+export type ModelRouting = z.infer<typeof ModelRoutingSchema>;
+
 export const RunModelDecisionSchema = z.object({
   mode: z.enum(["fixed", "auto", "category"]),
   requestedCategory: ModelCategorySchema.optional(),

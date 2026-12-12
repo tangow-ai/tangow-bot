@@ -1,4 +1,11 @@
-import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  openBotSettings,
+  openUserSettings,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./test";
 
 test("settings shell is two-pane and deep-links Providers Models Memory Decision Model Voice Usage", async ({
@@ -40,7 +47,14 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   const providers = settings.getByTestId("providers-settings");
   await expect(providers.getByRole("region", { name: "Models", exact: true })).toBeVisible();
   await expect(providers.getByRole("region", { name: "Voice", exact: true })).toBeVisible();
+  await expect(providers.getByRole("button", { name: /ChatGPT Plus\/Pro/ }).first()).toBeVisible();
+  await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "settings-shell-providers");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(providers).toBeVisible();
+  await captureScreenshot(page, testInfo, "settings-shell-providers-phone");
+  await page.setViewportSize(desktop);
 
   await settings.getByTestId("settings-nav-space").click();
   await expect(settings).toHaveAttribute("data-settings-section", "space");
@@ -156,4 +170,78 @@ test("settings space switcher moves to another space and keeps the section", asy
   await settings.getByTestId("settings-list-space").click();
   await expect(settings.getByRole("textbox", { name: "Name" })).toHaveValue("Family");
   expect(await page.evaluate(() => (window as { beforeSwitch?: boolean }).beforeSwitch)).toBe(true);
+});
+
+test("Claude Code can be the personal default or a single bot's model", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `harness-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  const desktop = page.viewportSize()!;
+  const settings = await openUserSettings(page, "models");
+  const active = settings.getByLabel("Active model", { exact: true });
+  const harness = settings.getByLabel("Harness", { exact: true });
+  await expect(active.getByRole("option", { name: "Opus", exact: true })).toHaveCount(0);
+  const signIn = settings.getByRole("button", { name: "Sign in", exact: true });
+  await expect(harness).toBeEnabled();
+  await expect(signIn).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "models-pi");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "models-pi-phone");
+  await page.setViewportSize(desktop);
+  await harness.selectOption("claude-code");
+  await expect(active.getByRole("option")).toHaveText(["Auto", "Sonnet", "Opus", "Haiku"]);
+  const key = "claude-code::auto";
+  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", true);
+  await expect(settings.getByRole("alert")).toContainText(
+    "Claude Code Auto requires a Decision Model.",
+  );
+  await captureScreenshot(page, testInfo, "models-claude-warning");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "models-claude-warning-phone");
+  await page.setViewportSize(desktop);
+  await settings.getByTestId("settings-nav-decision-model").click();
+  const decision = settings.getByTestId("decision-model-settings");
+  await decision.getByLabel("OpenRouter API key").fill("test-key-not-real");
+  await decision.getByRole("button", { name: "Connect" }).click();
+  await expect(decision.getByText("Connected", { exact: true })).toBeVisible();
+  await settings.getByTestId("settings-nav-models").click();
+  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", false);
+  await active.selectOption(key);
+  await expect(active).toHaveValue(key);
+  await expect(signIn).toBeEnabled();
+  await captureScreenshot(page, testInfo, "models-claude");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(active).toHaveValue(key);
+  await captureScreenshot(page, testInfo, "models-claude-phone");
+  await page.setViewportSize(desktop);
+  await page.getByRole("button", { name: "Close model settings" }).click();
+  const bot = await openBotSettings(page);
+  const row = bot.getByRole("button", { name: /^Model/ });
+  await expect(row).toContainText("Default (Claude Code · Auto)");
+  await row.click();
+  const model = page.getByTestId("bot-page").getByRole("combobox", { name: "Model", exact: true });
+  const botHarness = page
+    .getByTestId("bot-page")
+    .getByRole("combobox", { name: "Harness", exact: true });
+  const saved = () =>
+    page.waitForResponse(
+      (response) => response.url().includes("/rpc/bots/update") && response.ok(),
+    );
+  await Promise.all([saved(), botHarness.selectOption({ label: "Claude Code" })]);
+  await Promise.all([saved(), model.selectOption({ label: "Opus" })]);
+  await expect(model).toHaveValue("claude-code::opus");
+  await captureScreenshot(page, testInfo, "bot-claude");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(model).toBeVisible();
+  await captureScreenshot(page, testInfo, "bot-claude-phone");
+  await page.setViewportSize(desktop);
+  await page.getByRole("button", { name: "Close panel", exact: true }).click();
+  await openUserSettings(page, "models");
+  await harness.selectOption("pi-native");
+  await expect(harness).toHaveValue("pi-native");
+  await expect(signIn).toBeEnabled();
+  await captureScreenshot(page, testInfo, "models-pi-claude-bot");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "models-pi-claude-bot-phone");
 });
