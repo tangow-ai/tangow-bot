@@ -18,7 +18,7 @@ import {
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { Hono } from "hono";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
 import { mountMcp } from "./http.js";
@@ -262,5 +262,35 @@ describe("MCP configuration tools", () => {
       isError: true,
       content: [{ type: "text", text: "Connect that model provider in Tangow, then retry." }],
     });
+  });
+
+  it("resolves a thinking level from the granted space only", async () => {
+    await client.listTools();
+    const { prisma } = database;
+    const { createRepos } = await import("@tangow/db");
+    const homeId = (
+      await prisma.spaceMember.findFirstOrThrow({
+        where: { userId: "dana", spaceId: { not: actor.spaceId } },
+      })
+    ).spaceId;
+    const primary = await createRepos(prisma).createBot(
+      { ...actor, spaceId: homeId },
+      { name: "Primary", title: "", description: "", instructions: "", notifyOnFinish: false },
+    );
+    await prisma.user.update({ where: { id: "dana" }, data: { primaryBotId: primary.id } });
+    const preferences = vi.spyOn(prisma.spaceModelPreference, "findFirst");
+    const entries = vi.spyOn(prisma.sessionEntry, "count");
+    try {
+      const updated = await tool("update_bot", { botId: ownBotId, thinkingLevel: "high" });
+      expect(updated.isError).toBeUndefined();
+      expect(preferences).toHaveBeenCalled();
+      for (const [query] of preferences.mock.calls) {
+        expect(query?.where?.spaceId).toBe(actor.spaceId);
+      }
+      expect(entries).not.toHaveBeenCalled();
+    } finally {
+      preferences.mockRestore();
+      entries.mockRestore();
+    }
   });
 });

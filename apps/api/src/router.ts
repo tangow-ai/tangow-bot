@@ -1541,9 +1541,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const provider =
             input.modelProvider !== undefined ? input.modelProvider : existing.modelProvider;
           const modelId = input.modelId !== undefined ? input.modelId : existing.modelId;
-          const me = await meDto(deps, context.actor);
-          const effectiveProvider = provider ?? me.defaultProvider;
-          const effectiveModelId = modelId ?? me.defaultModel;
+          const defaults = modelDefaults(deps, await modelSetup(deps, context.actor));
+          const effectiveProvider = provider ?? defaults.defaultProvider;
+          const effectiveModelId = modelId ?? defaults.defaultModel;
           const harness = managedHarness(effectiveProvider);
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
@@ -5492,18 +5492,7 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     spaceId: actor.spaceId,
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
-    defaultProvider:
-      setup.choice.harness !== defaultHarness
-        ? setup.choice.harness
-        : (setup.credential?.provider ??
-          setup.settings?.defaultModelProvider ??
-          deps.env.defaultProvider),
-    defaultModel:
-      setup.choice.harness !== defaultHarness
-        ? (setup.choice.model?.modelId ?? "auto")
-        : (setup.credential?.defaultModel ??
-          setup.settings?.defaultModelId ??
-          deps.env.defaultModel),
+    ...modelDefaults(deps, setup),
     dreamOn: user.dreamOn,
     nightStartedAt: user.nightStartedAt?.toISOString() ?? null,
     nightEndedAt: user.nightEndedAt?.toISOString() ?? null,
@@ -5520,6 +5509,24 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
     locale: user.locale,
+  };
+}
+
+/** The provider and model a bot without its own falls back to, in the actor's space. */
+function modelDefaults(deps: RouterDeps, setup: Awaited<ReturnType<typeof modelSetup>>) {
+  return {
+    defaultProvider:
+      setup.choice.harness !== defaultHarness
+        ? setup.choice.harness
+        : (setup.credential?.provider ??
+          setup.settings?.defaultModelProvider ??
+          deps.env.defaultProvider),
+    defaultModel:
+      setup.choice.harness !== defaultHarness
+        ? (setup.choice.model?.modelId ?? "auto")
+        : (setup.credential?.defaultModel ??
+          setup.settings?.defaultModelId ??
+          deps.env.defaultModel),
   };
 }
 
