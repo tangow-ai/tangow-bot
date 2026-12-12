@@ -15,7 +15,7 @@ import {
   Textarea,
   UserAvatar,
 } from "@tangow/ui-web";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { rpc } from "../lib/rpc";
@@ -190,13 +190,11 @@ export function CreateGroupForm({
   bots,
   spaceId,
   userId,
-  onCancel,
   onCreate,
 }: {
   bots: Bot[];
   spaceId: string | undefined;
   userId: string;
-  onCancel: () => void;
   onCreate: (input: GroupInput) => Promise<void>;
 }) {
   const { t } = useLingui();
@@ -231,20 +229,9 @@ export function CreateGroupForm({
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-[13.5px] text-muted-foreground">
-          <Trans>New group</Trans>
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t`Cancel new group`}
-          onClick={onCancel}
-          className="text-muted-foreground"
-        >
-          <X />
-        </Button>
-      </div>
+      <p className="mb-4 text-[13.5px] text-muted-foreground">
+        <Trans>New group</Trans>
+      </p>
       {error ? (
         <p role="alert" className="mb-3 text-[13px] text-destructive">
           {error}
