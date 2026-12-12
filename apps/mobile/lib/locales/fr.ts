@@ -221,6 +221,10 @@ export const FR_MESSAGES: Record<string, string> = {
   "Search conversations, files, and routines": "Rechercher conversations, fichiers et routines",
   "Tap + to create a bot": "Touchez + pour créer un bot",
   "Space actions for {name}": "Actions de l'espace {name}",
+  Home: "Accueil",
+  "Your turn": "À toi",
+  "Your turn, things are waiting": "À toi, des choses t'attendent",
+  "Nothing is waiting for you": "Rien ne t'attend",
   Search: "Rechercher",
   "Could not load integrations": "Impossible de charger les intégrations",
   "Could not verify or save these credentials":

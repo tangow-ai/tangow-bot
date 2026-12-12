@@ -8,6 +8,7 @@ import { activityStatusLabel, formatActivityRelativeTime } from "../../lib/activ
 import type { MobileBot, MobileGroup } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { botTag, formatThreadTime, userInitials as initialsOf } from "../../lib/inbox";
+import type { PendingRow } from "../../lib/inbox-spaces";
 import { useThemedStyles } from "../../lib/native";
 import { previewSnippet } from "../../lib/preview";
 import { rosterMuted } from "../../lib/shared-bot";
@@ -101,6 +102,7 @@ function ActivityRow({
 function ConversationRow({
   title,
   preview,
+  previewLines = 1,
   avatar,
   tag,
   time,
@@ -113,6 +115,7 @@ function ConversationRow({
 }: {
   title: string;
   preview: string;
+  previewLines?: number;
   avatar: ReactNode;
   tag?: string | null;
   time?: string | null;
@@ -153,7 +156,7 @@ function ConversationRow({
             </Text>
           ) : null}
         </View>
-        <Text style={styles.status} numberOfLines={1}>
+        <Text style={styles.status} numberOfLines={previewLines}>
           {status}
         </Text>
       </View>
@@ -281,6 +284,49 @@ export function GroupRow({
           userInitials={userInitials}
           userImage={userImage}
         />
+      }
+    />
+  );
+}
+
+export function PendingChatRow({
+  row,
+  userId,
+  userInitials,
+  userImage,
+  onPress,
+}: {
+  row: PendingRow;
+  userId: string | undefined;
+  userInitials: string;
+  userImage: string | null;
+  onPress: () => void;
+}) {
+  const { bot, group } = row;
+  const title = (bot ?? group).name;
+  const time = formatThreadTime(row.createdAt);
+  return (
+    <ConversationRow
+      title={title}
+      preview={row.text}
+      previewLines={2}
+      time={time}
+      accessibilityLabel={[title, time, row.text].filter(Boolean).join(", ")}
+      onPress={onPress}
+      avatar={
+        bot ? (
+          <BotAvatar character={bot.avatarCharacter} status={bot.status} size={sizes.mobileStack} />
+        ) : (
+          <GroupAvatar
+            members={group.members}
+            people={(group.people ?? [])
+              .filter((person) => person.userId !== userId)
+              .map((person) => ({ initials: initialsOf(person.name), image: person.image }))}
+            size={sizes.mobileStack}
+            userInitials={userInitials}
+            userImage={userImage}
+          />
+        )
       }
     />
   );

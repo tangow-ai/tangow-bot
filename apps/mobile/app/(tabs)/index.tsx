@@ -1,54 +1,38 @@
 import { normalizeCreateBotProfile } from "@tangow/contracts";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AmbientBackground, ThreadScrollEdge } from "../components/ambient-background";
-import { BotOrganizeSheet } from "../components/bot-organize-sheet";
-import { GlassBackdrop } from "../components/glass";
-import { CircleButton } from "../components/home/circle-button";
-import { ActivitySection, BotRow, GroupRow, SearchRow } from "../components/home/rows";
-import { createHomeStyles } from "../components/home/styles";
-import { NativeMenu } from "../components/native-menu";
-import { NativeSymbol } from "../components/native-symbol";
-import { UserAvatar } from "../components/user-avatar";
-import type { MobileBot } from "../lib/api";
-import { currentApiBase, loadSessionToken, rpc, selectedSpaceId, selectSpace } from "../lib/api";
-import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
-import { selectionHaptic } from "../lib/haptics";
-import { t, useI18n } from "../lib/i18n";
-import { userInitials } from "../lib/inbox";
-import type { InboxSpace } from "../lib/inbox-spaces";
-import { canDeleteInboxSpace } from "../lib/inbox-spaces";
-import { dismissThreadNotifications, resumeLiveNotifications } from "../lib/live-notifications";
-import { native, useThemedStyles } from "../lib/native";
-import type { MenuAction } from "../lib/native-menu";
-import { useProfilePhoto } from "../lib/profile-photo";
-import { mobileSearchDestination } from "../lib/search-destination";
-import { sharedWithMe } from "../lib/shared-bot";
-import { openSheet } from "../lib/sheet";
-import type { InboxItem } from "../lib/use-home-inbox";
-import { useHomeInbox } from "../lib/use-home-inbox";
+import { AmbientBackground, ThreadScrollEdge } from "../../components/ambient-background";
+import { BotOrganizeSheet } from "../../components/bot-organize-sheet";
+import { GlassBackdrop } from "../../components/glass";
+import { CircleButton } from "../../components/home/circle-button";
+import { useInbox } from "../../components/home/inbox-provider";
+import { ActivitySection, BotRow, GroupRow } from "../../components/home/rows";
+import { createHomeStyles } from "../../components/home/styles";
+import { useTabBarClearance } from "../../components/home/tab-bar";
+import { useHomeList } from "../../components/home/use-home-list";
+import { NativeMenu } from "../../components/native-menu";
+import { NativeSymbol } from "../../components/native-symbol";
+import { UserAvatar } from "../../components/user-avatar";
+import type { MobileBot } from "../../lib/api";
+import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../../lib/api";
+import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
+import { selectionHaptic } from "../../lib/haptics";
+import { useI18n } from "../../lib/i18n";
+import { userInitials } from "../../lib/inbox";
+import type { InboxSpace, InboxSpaceItem } from "../../lib/inbox-spaces";
+import { canDeleteInboxSpace } from "../../lib/inbox-spaces";
+import { dismissThreadNotifications, resumeLiveNotifications } from "../../lib/live-notifications";
+import { native, useThemedStyles } from "../../lib/native";
+import type { MenuAction } from "../../lib/native-menu";
+import { openMobileSpace } from "../../lib/open-space";
+import { useProfilePhoto } from "../../lib/profile-photo";
+import { sharedWithMe } from "../../lib/shared-bot";
+import { openSheet } from "../../lib/sheet";
 
-function isSpaceHeading(item: InboxItem | undefined) {
+function isSpaceHeading(item: InboxSpaceItem | undefined) {
   return item?.type === "heading" && Boolean(item.space);
-}
-
-async function openMobileSpace(spaceId: string | undefined, open: () => void) {
-  if (spaceId && !(await selectSpace(spaceId))) {
-    Alert.alert(t("Could not switch spaces"), t("Try again."));
-    return;
-  }
-  open();
 }
 
 export default function Home() {
@@ -63,28 +47,17 @@ export default function Home() {
     me,
     error,
     setError,
-    ready,
-    hasSession,
     refreshing,
-    query,
-    setQuery,
-    searching,
-    setSearching,
-    setSearchHits,
-    searchLoading,
-    activityMode,
-    toggleActivityMode,
-    activity,
     spaceActionRef,
     spaceBusy,
     spaceRecoveryId,
     loadBots,
     refreshBots,
-    loadActivity,
-    listData,
     chooseInboxSpace,
     deleteInboxSpace,
-  } = useHomeInbox();
+  } = useInbox();
+  const { activityMode, toggleActivityMode, activity, loadActivity, listData } = useHomeList();
+  const clearance = useTabBarClearance();
   const creatingBotRef = useRef(false);
   const initials = userInitials(me?.name ?? "");
   const userImage = useProfilePhoto();
@@ -204,31 +177,20 @@ export default function Home() {
     { label: t("New space"), onPress: () => router.push("/new-space") },
   ];
 
-  if (!ready) {
-    return (
-      <View style={[styles.screen, styles.centered]}>
-        <ActivityIndicator color={native.secondaryLabel} />
-      </View>
-    );
-  }
-  if (!hasSession) return <Redirect href="/sign-in" />;
-
   return (
     <View style={styles.screen}>
       <AmbientBackground />
-      <FlatList<InboxItem>
+      <FlatList<InboxSpaceItem>
         data={listData}
         keyExtractor={(item) => {
           if (item.type === "heading") return `heading-${item.key}`;
           if (item.type === "bot") return item.bot.id;
-          if (item.type === "group") return `group-${item.group.id}`;
-          const hit = item.hit;
-          return `${hit.kind}-${hit.botId ?? hit.groupId}-${hit.messageId ?? hit.artifactId ?? hit.routineId ?? hit.url}`;
+          return `group-${item.group.id}`;
         }}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         indicatorStyle={appearance === "dark" ? "white" : "black"}
-        contentContainerStyle={[styles.list, { paddingTop: topHeight }]}
+        contentContainerStyle={[styles.list, { paddingTop: topHeight, paddingBottom: clearance }]}
         scrollIndicatorInsets={{ top: topHeight }}
         // iOS would add the safe area on top, which `topHeight` already holds.
         automaticallyAdjustsScrollIndicatorInsets={false}
@@ -246,42 +208,13 @@ export default function Home() {
           />
         }
         ListHeaderComponent={
-          activityMode &&
-          !searching &&
-          !query.trim() &&
-          (activity.active.length > 0 || activity.recent.length > 0) ? (
+          activityMode && (activity.active.length > 0 || activity.recent.length > 0) ? (
             <ActivitySection activity={activity} bots={bots} />
           ) : null
         }
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            {query.trim() && searching
-              ? searchLoading
-                ? t("Searching…")
-                : t("No results")
-              : query.trim()
-                ? t("No matching bots")
-                : searching
-                  ? t("Search conversations, files, and routines")
-                  : t("Tap + to create a bot")}
-          </Text>
-        }
+        ListEmptyComponent={<Text style={styles.empty}>{t("Tap + to create a bot")}</Text>}
         renderItem={({ item, index }) =>
-          item.type === "search" ? (
-            <SearchRow
-              hit={item.hit}
-              onPress={() => {
-                setQuery("");
-                setSearchHits([]);
-                router.push(
-                  mobileSearchDestination(
-                    item.hit,
-                    sharedWithMe(bots.find((bot) => bot.id === item.hit.botId)),
-                  ),
-                );
-              }}
-            />
-          ) : item.type === "heading" ? (
+          item.type === "heading" ? (
             item.space ? (
               <View style={styles.spaceHeading}>
                 <Pressable
@@ -409,18 +342,6 @@ export default function Home() {
                 color={activityMode ? tokens.primaryForeground : tokens.foreground}
               />
             </CircleButton>
-            <CircleButton
-              accessibilityLabel={t("Search")}
-              active={searching}
-              onPress={() =>
-                setSearching((open) => {
-                  if (open) setQuery("");
-                  return !open;
-                })
-              }
-            >
-              <NativeSymbol ios="magnifyingglass" android="search" size={17} />
-            </CircleButton>
             <NativeMenu
               compact
               title={t("Create")}
@@ -435,22 +356,6 @@ export default function Home() {
             </NativeMenu>
           </View>
         </View>
-
-        {searching ? (
-          <TextInput
-            autoFocus
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t("Search")}
-            placeholderTextColor={tokens.mutedForeground}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            keyboardAppearance={appearance}
-            clearButtonMode="while-editing"
-            style={styles.searchField}
-          />
-        ) : null}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {spaceRecoveryId ? (
