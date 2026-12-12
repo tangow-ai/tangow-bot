@@ -25,6 +25,7 @@ import piTools from "./pi-tools.json" with { type: "json" };
 export const WORKER_NATIVE_TOOLS: readonly ConnectorTool[] = piTools;
 
 export function nativeToolsForHarness(name: string): readonly ConnectorTool[] {
+  if (name === "claude-code") return WORKER_NATIVE_TOOLS;
   if (name === "pi-native")
     return [
       ...WORKER_NATIVE_TOOLS,
@@ -240,6 +241,7 @@ export function workerStart(
     };
   };
   const bytes = (message: WorkerStartV1) => encodeMessage(message).byteLength;
+  if (harness.name === "claude-code") return start([]);
   if (input.start?.mode === "resume") {
     const message = start(lazyCatalogs(offered));
     if (bytes(message) > WORKER_LIMITS.controllerFrameBytes)
@@ -289,7 +291,7 @@ export function helperRunInput(
   ).run;
   const index = catalogIndexText(tools);
   // The parent reads the same line in its harness addendum, which only a native-loop harness gets.
-  const search = harness.capabilities.includes("native-loop") ? `${EXACT_TOOL_SEARCH_TEXT}\n` : "";
+  const search = harness.name === "pi-native" ? `${EXACT_TOOL_SEARCH_TEXT}\n` : "";
   return {
     ...(request.helper && parent.resumeEvent ? { resumeEvent: parent.resumeEvent } : {}),
     ...(request.helper && parent.start ? { start: parent.start } : {}),

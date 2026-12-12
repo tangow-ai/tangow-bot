@@ -49,7 +49,7 @@ export interface HarnessHost {
 
 /**
  * An agent harness the guest can run. It turns its own loop into neutral frames through the host
- * and holds no key: its model calls go through `host.model`. One is implemented, in `harness/`.
+ * and holds no key: its model calls go through `host.model`.
  */
 export interface GuestHarness {
   readonly declaration: HarnessDeclaration;

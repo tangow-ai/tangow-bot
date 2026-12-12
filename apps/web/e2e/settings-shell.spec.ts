@@ -135,6 +135,10 @@ test("settings space switcher moves to another space and keeps the section", asy
   await nameInput.fill("Home");
   await nameInput.press("Enter");
   await expect(switcher).toContainText("Home");
+  const harness = settings.getByRole("combobox", { name: "Agent harness" });
+  await expect(harness).toHaveValue("pi-native");
+  await harness.selectOption("claude-code");
+  await expect(harness).toHaveValue("claude-code");
   await captureScreenshot(page, testInfo, "settings-space-name");
 
   // At phone width the section stays open with a way back; the switcher heads the space group of the list.
@@ -155,5 +159,6 @@ test("settings space switcher moves to another space and keeps the section", asy
   await expect(phoneSwitcher).toContainText("Family");
   await settings.getByTestId("settings-list-space").click();
   await expect(settings.getByRole("textbox", { name: "Name" })).toHaveValue("Family");
+  await expect(harness).toHaveValue("pi-native");
   expect(await page.evaluate(() => (window as { beforeSwitch?: boolean }).beforeSwitch)).toBe(true);
 });
