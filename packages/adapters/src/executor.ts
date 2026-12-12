@@ -1071,7 +1071,7 @@ export type SystemInstructionParts = {
   subagentsExposed?: boolean;
   /** Someone may be waiting on this run's reply: false for a routine's run. */
   interactive?: boolean;
-  /** The bot is its owner's primary bot, and this run is theirs. */
+  /** The bot is its owner's primary bot, and this run is theirs, outside a group. */
   primaryBot?: boolean;
   /** create_channel is offered: the primary bot's id, and where a channel can go. */
   channelOffer?: { botId: string; places: readonly ChannelPlace[] };
@@ -1941,6 +1941,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           connectedComposio.map((connection) => connection.provider),
         );
         const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
+        // Wakes report in the primary bot's own thread, so a group never offers or describes them.
+        const schedulesWakes = primaryBot && !thread.groupId;
         // The one place a channel may be proposed: the tool, its rule and the call's own check.
         const proposeChannel = primaryBot && thread.botId === bot.id && run.trigger === "user";
         const context = {
@@ -2357,7 +2359,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             messageUserExposed,
             feedbackAvailable: Boolean(deps.feedback),
             teamRemember,
-            primaryBot,
+            primaryBot: schedulesWakes,
             proposeChannel,
             wake: wakeRun,
             routineState: routineStateId !== null,
@@ -6052,7 +6054,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             offerProposals: isUserOpenedTrigger(run.trigger) && !thread.groupId,
             messageUserExposed,
             interactive: !routineRun,
-            primaryBot,
+            primaryBot: schedulesWakes,
             channelOffer: proposeChannel
               ? { botId: bot.id, places: await channelPlaces(deps.prisma, run.userId) }
               : undefined,
@@ -7346,7 +7348,7 @@ export function selectBuiltinToolsForRun(options: {
   feedbackAvailable?: boolean;
   /** On a shared bot, how `remember` saves for its team. */
   teamRemember?: TeamRemember;
-  /** The run is the primary bot's, for its owner: it may schedule its own checks. */
+  /** The run is the primary bot's, for its owner, outside a group: it may schedule its own checks. */
   primaryBot?: boolean;
   /** The primary bot may propose a channel here (see proposeChannel). */
   proposeChannel?: boolean;
