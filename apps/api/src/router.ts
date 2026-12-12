@@ -85,7 +85,7 @@ import {
   updateRoutine,
   validateConnectedModelChoice,
 } from "@tangow/adapters";
-import type { Auth } from "@tangow/auth";
+import type { Auth, ConnectedApps } from "@tangow/auth";
 import type {
   Actor,
   Bot,
@@ -477,6 +477,8 @@ export interface RouterDeps {
   events: ThreadEvents;
   sessionLog: SessionLog<Prisma.TransactionClient>;
   auth: Auth;
+  /** Apps authorized over OAuth to configure a space. */
+  connectedApps: ConnectedApps;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
@@ -963,6 +965,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           token: input.token,
           userId: context.actor.userId,
         }).catch(mapSpaceMembershipError),
+      ),
+    },
+    oauthGrants: {
+      list: authed.oauthGrants.list.handler(({ context }) =>
+        deps.connectedApps.list(context.actor.userId),
+      ),
+      revoke: authed.oauthGrants.revoke.handler(({ context, input }) =>
+        deps.connectedApps.revoke(context.actor.userId, input.grantId),
       ),
     },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {

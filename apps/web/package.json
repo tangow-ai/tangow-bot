@@ -39,6 +39,7 @@
     "@lingui/cli": "6.6.0",
     "@lingui/conf": "6.6.0",
     "@lingui/vite-plugin": "6.6.0",
+    "@modelcontextprotocol/sdk": "1.30.0",
     "@playwright/test": "1.63.0",
     "@rolldown/plugin-babel": "0.2.4",
     "@tailwindcss/vite": "4.3.3",

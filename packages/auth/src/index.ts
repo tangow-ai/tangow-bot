@@ -1,18 +1,30 @@
+import { oauthProvider } from "@better-auth/oauth-provider";
 import type { TransactionalEmail, TransactionalEmailProvider } from "@tangow/adapter-kit";
 import type { AuthErrorCode } from "@tangow/core";
-import {
-  decodeAttachmentBase64,
-  emailAllowed,
-  isMessagingEmail,
-  parseAllowlist,
-  signupPolicyFromEnv,
-} from "@tangow/core";
+import { decodeAttachmentBase64, emailAllowed, isMessagingEmail } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { bootstrapUserSpace } from "@tangow/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, organization } from "better-auth/plugins";
+import {
+  MCP_ACCESS_TOKEN_EXPIRES_IN,
+  MCP_CODE_EXPIRES_IN,
+  MCP_GRANT_TYPES,
+  MCP_REFRESH_REUSE_INTERVAL,
+  MCP_REFRESH_TOKEN_EXPIRES_IN,
+  MCP_SCOPES,
+  mcpOAuthUrls,
+} from "./mcp-oauth-config.js";
+import { createMcpOAuthHooks } from "./mcp-oauth-hooks.js";
+import { resolveSignupPolicy } from "./signup-policy.js";
+
+export * from "./mcp-connected-apps.js";
+export * from "./mcp-grants.js";
+export * from "./mcp-oauth.js";
+export * from "./mcp-oauth-config.js";
+export { resolveSignupPolicy } from "./signup-policy.js";
 
 export type { McpGrantResult, McpGrants } from "./mcp-grants.js";
 export { createMcpGrants } from "./mcp-grants.js";
@@ -31,23 +43,6 @@ export interface AuthEnv {
     userId: string,
     removed: { personalOrganizationIds: string[] },
   ) => Promise<void>;
-}
-
-export async function resolveSignupPolicy(
-  prisma: Pick<PrismaClient, "deploymentSettings">,
-  env: Pick<AuthEnv, "signupsEnabled" | "signupAllowlist">,
-): Promise<{ enabled: boolean; allowlist: string[] }> {
-  const settings = await prisma.deploymentSettings.findUnique({
-    where: { id: "default" },
-    select: { signupsEnabled: true, signupAllowlist: true, signupPolicyInitialized: true },
-  });
-  if (settings?.signupPolicyInitialized) {
-    return {
-      enabled: settings.signupsEnabled,
-      allowlist: parseAllowlist(settings.signupAllowlist),
-    };
-  }
-  return signupPolicyFromEnv(env);
 }
 
 // `user.image` is a self-service field on a public endpoint and it rides in every
@@ -85,10 +80,17 @@ function signupRefusal(code: AuthErrorCode, message: string) {
 }
 
 export function createAuth(prisma: PrismaClient, env: AuthEnv) {
+  const urls = mcpOAuthUrls(env.baseURL);
+  const hooks = createMcpOAuthHooks(prisma, {
+    authUrl: env.baseURL,
+    signupsEnabled: env.signupsEnabled,
+    signupAllowlist: env.signupAllowlist,
+  });
   return betterAuth({
     appName: "Tangow",
     secret: env.secret,
     baseURL: env.baseURL,
+    onAPIError: { errorURL: `${urls.origin}/oauth/error` },
     trustedOrigins: buildTrustedOrigins(env),
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
@@ -166,6 +168,32 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       organization({
         allowUserToCreateOrganization: false,
         creatorRole: "owner",
+      }),
+      oauthProvider({
+        scopes: [...MCP_SCOPES],
+        grantTypes: [...MCP_GRANT_TYPES],
+        codeExpiresIn: MCP_CODE_EXPIRES_IN,
+        // Prisma cannot store the provider's default null list, so the row names the scopes it allows.
+        resources: [{ identifier: urls.resource, allowedScopes: [...MCP_SCOPES] }],
+        enforcePerClientResources: false,
+        accessTokenExpiresIn: MCP_ACCESS_TOKEN_EXPIRES_IN,
+        refreshTokenExpiresIn: MCP_REFRESH_TOKEN_EXPIRES_IN,
+        refreshTokenReuseInterval: MCP_REFRESH_REUSE_INTERVAL,
+        disableJwtPlugin: true,
+        storeTokens: "hashed",
+        storeClientSecret: "encrypted",
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationRequirePKCE: true,
+        clientRegistrationDefaultApplicationType: "infer",
+        loginPage: `${urls.origin}/sign-in`,
+        consentPage: `${urls.origin}/oauth/consent`,
+        postLogin: {
+          page: `${urls.origin}/oauth/space`,
+          shouldRedirect: hooks.shouldRedirect,
+          consentReferenceId: hooks.consentReferenceId,
+        },
+        customTokenResponseFields: hooks.customTokenResponseFields,
       }),
     ],
     hooks: {
@@ -338,6 +366,29 @@ function loopbackTwinOrigins(origin: string): string[] {
 }
 
 /** Space membership goes through the app; these endpoints would leak member emails and bypass it. */
-export function isBlockedAuthPath(path: string): boolean {
-  return path.startsWith("/organization/");
+export function isBlockedAuthPath(path: string, method: string): boolean {
+  return path.startsWith("/organization/") || isBlockedOAuthPath(path, method);
+}
+
+/** The only method each exposed OAuth endpoint answers: `POST /oauth2/authorize` would skip the checks of the GET. */
+const OAUTH_ENDPOINTS = new Map([
+  ["/oauth2/authorize", "GET"],
+  ["/oauth2/register", "POST"],
+  ["/oauth2/token", "POST"],
+  ["/oauth2/revoke", "POST"],
+  ["/oauth2/consent", "POST"],
+  ["/oauth2/continue", "POST"],
+  ["/mcp/authorization", "GET"],
+  ["/mcp/authorization/space", "POST"],
+]);
+
+/** Expose only the OAuth endpoints a client or the consent screens use, never provider management, introspection or keys. */
+function isBlockedOAuthPath(path: string, method: string): boolean {
+  const normalized = path.replace(/\/{2,}/g, "/").toLowerCase();
+  const guarded =
+    normalized === "/oauth2" ||
+    normalized.startsWith("/oauth2/") ||
+    normalized === "/mcp" ||
+    normalized.startsWith("/mcp/");
+  return guarded && OAUTH_ENDPOINTS.get(path) !== method.toUpperCase();
 }

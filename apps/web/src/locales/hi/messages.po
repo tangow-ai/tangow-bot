@@ -268,7 +268,7 @@ msgid "{failures, plural, one {# failure since {since}} other {# failures since 
 msgstr ""
 
 #: src/pages/shell/message-view.tsx:387
-#: src/pages/shell/thread-row.tsx:369
+#: src/pages/shell/thread-row.tsx:364
 msgid "{from} handed the thread to {to}"
 msgstr ""
 
@@ -354,7 +354,7 @@ msgstr ""
 msgid "7d"
 msgstr ""
 
-#: src/pages/Auth.tsx:214
+#: src/pages/Auth.tsx:248
 msgid "A new key is on its way."
 msgstr "नई चाबी रास्ते में है।"
 
@@ -532,6 +532,10 @@ msgstr "सभी"
 msgid "All integrations"
 msgstr "सभी इंटीग्रेशन"
 
+#: src/pages/OAuthConsent.tsx:81
+msgid "Allow"
+msgstr ""
+
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
 msgid "Allow {0} actions without asking"
@@ -546,6 +550,10 @@ msgstr "{0} कनेक्टर को बिना पूछे अनुम�
 #: src/components/ApprovalRulesSettings.tsx:24
 msgid "Allow {0} without asking"
 msgstr "{0} को बिना पूछे अनुमति दें"
+
+#: src/pages/OAuthConsent.tsx:50
+msgid "Allow {clientName} to configure {spaceName}?"
+msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx:19
 msgid "Allow email actions without asking"
@@ -567,7 +575,7 @@ msgstr ""
 msgid "Allowed once"
 msgstr "एक बार अनुमति दी गई"
 
-#: src/pages/Auth.tsx:308
+#: src/pages/Auth.tsx:342
 #: src/pages/Invite.tsx:111
 msgid "Already have an account?"
 msgstr "पहले से खाता है?"
@@ -795,9 +803,9 @@ msgstr "वापस"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/Auth.tsx:230
-#: src/pages/Auth.tsx:402
-#: src/pages/Auth.tsx:411
+#: src/pages/Auth.tsx:264
+#: src/pages/Auth.tsx:436
+#: src/pages/Auth.tsx:445
 msgid "Back to sign in"
 msgstr "साइन इन पर वापस जाएँ"
 
@@ -825,8 +833,8 @@ msgstr "{0} का कंप्यूटर शुरू हो रहा है
 
 #: src/pages/shell/message-view.tsx:375
 #: src/pages/shell/message-view.tsx:376
-#: src/pages/shell/thread-row.tsx:360
-#: src/pages/shell/thread-row.tsx:361
+#: src/pages/shell/thread-row.tsx:355
+#: src/pages/shell/thread-row.tsx:356
 msgid "bot"
 msgstr "बॉट"
 
@@ -834,7 +842,7 @@ msgstr "बॉट"
 #: src/pages/onboarding-picker.tsx:273
 #: src/pages/shell/message-view.tsx:266
 #: src/pages/shell/message-view.tsx:479
-#: src/pages/shell/thread-row.tsx:328
+#: src/pages/shell/thread-row.tsx:323
 #: src/pages/shell/use-composer-draft.ts:53
 msgid "Bot"
 msgstr "बॉट"
@@ -897,7 +905,11 @@ msgstr ""
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:181
+#: src/pages/OAuthConsent.tsx:95
+msgid "Can read, create, and update bots, groups, routines, and skills."
+msgstr ""
+
+#: src/App.tsx:197
 msgid "Can't reach the server."
 msgstr "सर्वर तक नहीं पहुंचा जा सका।"
 
@@ -907,6 +919,7 @@ msgstr "सर्वर तक नहीं पहुंचा जा सका�
 #: src/lib/approval-labels.ts:14
 #: src/pages/bot-page/page-kit.tsx:150
 #: src/pages/bot-page/RoutineTriggers.tsx:305
+#: src/pages/ConnectedAppsSettings.tsx:188
 #: src/pages/custom-apps/AppEditor.tsx:157
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
@@ -1006,7 +1019,7 @@ msgstr "अपडेट जाँचें"
 msgid "Check in."
 msgstr "जांच करें।"
 
-#: src/pages/Auth.tsx:260
+#: src/pages/Auth.tsx:294
 msgid "Check your email.<0/>The clay will keep."
 msgstr "अपना ईमेल देखें।<0/>मिट्टी सूखेगी नहीं।"
 
@@ -1022,6 +1035,10 @@ msgstr "चेकआउट में स्थानीय बदलाव ह�
 #: src/pages/MessagingSettingsOverlay.tsx:169
 msgid "Choose a bot…"
 msgstr "एक बॉट चुनें…"
+
+#: src/pages/OAuthSpace.tsx:58
+msgid "Choose a space"
+msgstr ""
 
 #: src/pages/ModelSettingsOverlay.tsx:35
 msgid "Choose which connected model Tangow uses."
@@ -1085,7 +1102,7 @@ msgid "Close integrations"
 msgstr "इंटीग्रेशन बंद करें"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:149
+#: src/pages/SettingsOverlay.tsx:150
 msgid "Close memory settings"
 msgstr "मेमोरी सेटिंग्स बंद करें"
 
@@ -1094,7 +1111,7 @@ msgid "Close messaging settings"
 msgstr "मैसेजिंग सेटिंग्स बंद करें"
 
 #: src/pages/ModelSettingsOverlay.tsx:51
-#: src/pages/SettingsOverlay.tsx:147
+#: src/pages/SettingsOverlay.tsx:148
 msgid "Close model settings"
 msgstr "मॉडल सेटिंग्स बंद करें"
 
@@ -1111,11 +1128,11 @@ msgstr "प्रीव्यू बंद करें"
 msgid "Close skills"
 msgstr "स्किल्स बंद करें"
 
-#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:153
 msgid "Close user settings"
 msgstr "उपयोगकर्ता सेटिंग्स बंद करें"
 
-#: src/pages/SettingsOverlay.tsx:151
+#: src/pages/SettingsOverlay.tsx:152
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "आवाज़ सेटिंग्स बंद करें"
@@ -1158,7 +1175,7 @@ msgstr "जटिल"
 
 #: src/pages/bot-page/SettingsTab.tsx:110
 #: src/pages/bot-page/SettingsTab.tsx:119
-#: src/pages/settings-sections.ts:47
+#: src/pages/settings-sections.ts:54
 #: src/pages/shell/block-views.tsx:136
 #: src/pages/shell/bot-panel.tsx:28
 msgid "Computer"
@@ -1198,7 +1215,7 @@ msgid "Confirm delete"
 msgstr "डिलीट की पुष्टि करें"
 
 #: src/pages/AccountProfileSettings.tsx:206
-#: src/pages/Auth.tsx:448
+#: src/pages/Auth.tsx:482
 msgid "Confirm password"
 msgstr "पासवर्ड की पुष्टि करें"
 
@@ -1262,6 +1279,10 @@ msgstr "{0} कनेक्ट किया गया।"
 msgid "Connected and using {0}."
 msgstr "{0} कनेक्ट किया गया और उपयोग में है।"
 
+#: src/pages/settings-sections.ts:47
+msgid "Connected apps"
+msgstr ""
+
 #: src/pages/shell/message-cards.tsx:309
 msgid "Connected. Its tools are available from your next message."
 msgstr "कनेक्टेड। इसके टूल आपके अगले संदेश से उपलब्ध हैं।"
@@ -1294,6 +1315,7 @@ msgstr "कॉन्टेक्स्ट सीमा"
 
 #: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/Invite.tsx:83
+#: src/pages/OAuthSpace.tsx:115
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
 #: src/pages/Onboarding.tsx:389
@@ -1304,7 +1326,7 @@ msgstr "जारी रखें"
 msgid "Continue in Background"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:446
+#: src/pages/shell/thread-row.tsx:441
 msgid "Conversation cleared"
 msgstr ""
 
@@ -1403,7 +1425,7 @@ msgstr "यह आवाज़ प्रोवाइडर कनेक्ट �
 msgid "Could not connect to the computer screen"
 msgstr "कंप्यूटर स्क्रीन से कनेक्ट नहीं हो सका"
 
-#: src/pages/Auth.tsx:138
+#: src/pages/Auth.tsx:170
 #: src/pages/shell/use-computer-control.ts:203
 msgid "Could not continue"
 msgstr "जारी नहीं रखा जा सका"
@@ -1594,7 +1616,7 @@ msgstr ""
 msgid "Could not rename section"
 msgstr ""
 
-#: src/pages/Auth.tsx:379
+#: src/pages/Auth.tsx:413
 msgid "Could not reset password"
 msgstr "पासवर्ड रीसेट नहीं किया जा सका"
 
@@ -1646,7 +1668,7 @@ msgstr "वह आवाज़ सहेजी नहीं जा सकी"
 msgid "Could not save this choice"
 msgstr "यह विकल्प सहेजा नहीं जा सका"
 
-#: src/pages/Auth.tsx:104
+#: src/pages/Auth.tsx:136
 msgid "Could not send reset email"
 msgstr "रीसेट ईमेल नहीं भेजा जा सका"
 
@@ -1715,6 +1737,10 @@ msgstr ""
 msgid "Couldn't load"
 msgstr ""
 
+#: src/pages/ConnectedAppsSettings.tsx:105
+msgid "Couldn't load connected apps."
+msgstr ""
+
 #: src/pages/SpaceGeneralSettings.tsx:162
 msgid "Couldn't load members"
 msgstr ""
@@ -1723,8 +1749,12 @@ msgstr ""
 msgid "Couldn't load messaging settings"
 msgstr "मैसेजिंग सेटिंग्स लोड नहीं हो सकीं"
 
-#: src/pages/Auth.tsx:130
-#: src/pages/Auth.tsx:382
+#: src/pages/OAuthScreens.tsx:43
+msgid "Couldn't reach Tangow."
+msgstr ""
+
+#: src/pages/Auth.tsx:162
+#: src/pages/Auth.tsx:416
 msgid "Couldn't reach the server."
 msgstr "सर्वर से संपर्क नहीं हो सका।"
 
@@ -1736,6 +1766,10 @@ msgstr ""
 #: src/pages/SpaceGeneralSettings.tsx:102
 msgid "Couldn't rename the space"
 msgstr "स्पेस का नाम नहीं बदला जा सका"
+
+#: src/pages/ConnectedAppsSettings.tsx:183
+msgid "Couldn't revoke access."
+msgstr ""
 
 #: src/pages/SpaceGeneralSettings.tsx:277
 msgid "Couldn't revoke the invite link"
@@ -1766,7 +1800,7 @@ msgstr "बनाएं"
 msgid "Create a section and move {0} into it."
 msgstr "एक सेक्शन बनाएं और {0} को उसमें ले जाएं।"
 
-#: src/pages/Auth.tsx:305
+#: src/pages/Auth.tsx:339
 #: src/pages/Invite.tsx:108
 msgid "Create account"
 msgstr "खाता बनाएं"
@@ -1867,7 +1901,7 @@ msgstr "दिन"
 msgid "Debug mode"
 msgstr "डीबग मोड"
 
-#: src/pages/settings-sections.ts:46
+#: src/pages/settings-sections.ts:53
 msgid "Decision Model"
 msgstr ""
 
@@ -1954,6 +1988,7 @@ msgid "Denied"
 msgstr "अस्वीकृत"
 
 #: src/lib/approval-labels.ts:29
+#: src/pages/OAuthConsent.tsx:89
 msgid "Deny"
 msgstr "अस्वीकार करें"
 
@@ -2040,7 +2075,7 @@ msgstr "खारिज किया गया। MCP सेटिंग्स �
 msgid "Do not type passwords into the demo. Use Take control for credentials."
 msgstr "डेमो में पासवर्ड टाइप न करें। क्रेडेंशियल्स के लिए 'टेक कंट्रोल' (Take control) का इस्तेमाल करें।"
 
-#: src/pages/Auth.tsx:173
+#: src/pages/Auth.tsx:207
 msgid "Don’t have an account?"
 msgstr "खाता नहीं है?"
 
@@ -2096,7 +2131,7 @@ msgstr "डुप्लिकेट"
 msgid "Earlier message"
 msgstr "पुराना संदेश"
 
-#: src/pages/shell/thread-row.tsx:443
+#: src/pages/shell/thread-row.tsx:438
 msgid "Earlier messages summarized"
 msgstr ""
 
@@ -2135,9 +2170,9 @@ msgstr "{rewindTime} का संदेश संपादित किया �
 msgid "Effort"
 msgstr "प्रयास"
 
-#: src/pages/Auth.tsx:184
-#: src/pages/Auth.tsx:243
-#: src/pages/Auth.tsx:327
+#: src/pages/Auth.tsx:218
+#: src/pages/Auth.tsx:277
+#: src/pages/Auth.tsx:361
 msgid "Email"
 msgstr "ईमेल"
 
@@ -2329,7 +2364,7 @@ msgstr "MCP कनेक्शन पूरा हो रहा है…"
 msgid "Fixed"
 msgstr ""
 
-#: src/pages/Auth.tsx:169
+#: src/pages/Auth.tsx:203
 msgid "Forgot password?"
 msgstr "पासवर्ड भूल गए?"
 
@@ -2345,11 +2380,11 @@ msgstr ""
 msgid "Fullscreen"
 msgstr "फ़ुलस्क्रीन"
 
-#: src/pages/shell/thread-row.tsx:395
+#: src/pages/shell/thread-row.tsx:390
 msgid "FYI"
 msgstr ""
 
-#: src/pages/settings-sections.ts:42
+#: src/pages/settings-sections.ts:49
 msgid "General"
 msgstr "सामान्य"
 
@@ -2372,11 +2407,11 @@ msgstr "Git इवेंट"
 msgid "Global"
 msgstr "वैश्विक"
 
-#: src/pages/Auth.tsx:159
+#: src/pages/Auth.tsx:193
 msgid "Got the key?"
 msgstr "चाबी है?"
 
-#: src/pages/Auth.tsx:299
+#: src/pages/Auth.tsx:333
 msgid "Grab some clay."
 msgstr "थोड़ी मिट्टी उठाइए।"
 
@@ -2436,7 +2471,7 @@ msgstr "बॉट छिपाएँ"
 msgid "Hide key"
 msgstr ""
 
-#: src/pages/Auth.tsx:147
+#: src/pages/Auth.tsx:179
 msgid "Hide password"
 msgstr "पासवर्ड छिपाएँ"
 
@@ -2478,7 +2513,7 @@ msgstr "जांच कैसे करें"
 msgid "I’m done"
 msgstr "मेरा काम हो गया"
 
-#: src/pages/Auth.tsx:237
+#: src/pages/Auth.tsx:271
 msgid "If {sentTo} has an account, the link is in its inbox."
 msgstr "अगर {sentTo} का खाता है, तो लिंक उसके इनबॉक्स में है।"
 
@@ -2721,7 +2756,7 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "आवाज़ प्रोवाइडर्स लोड हो रहे हैं…"
 
-#: src/App.tsx:71
+#: src/App.tsx:81
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
@@ -2737,7 +2772,7 @@ msgstr "लोकल"
 msgid "Log out"
 msgstr "लॉग आउट"
 
-#: src/pages/Auth.tsx:214
+#: src/pages/Auth.tsx:248
 msgid "Lost the key?"
 msgstr "चाबी खो गई?"
 
@@ -2809,7 +2844,7 @@ msgstr "सदस्य ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} चुनें
 
 #: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/MemorySettingsOverlay.tsx:159
-#: src/pages/settings-sections.ts:45
+#: src/pages/settings-sections.ts:52
 msgid "Memory"
 msgstr "मेमोरी"
 
@@ -2850,7 +2885,7 @@ msgstr ""
 msgid "Message composer"
 msgstr "संदेश रचयिता"
 
-#: src/pages/shell/thread-row.tsx:445
+#: src/pages/shell/thread-row.tsx:440
 msgid "Message edited"
 msgstr ""
 
@@ -2858,8 +2893,8 @@ msgstr ""
 msgid "Message event"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:397
-#: src/pages/shell/thread-row.tsx:436
+#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/thread-row.tsx:431
 msgid "Message from {peer}"
 msgstr "{peer} का संदेश"
 
@@ -2867,8 +2902,8 @@ msgstr "{peer} का संदेश"
 msgid "Message…"
 msgstr "संदेश…"
 
-#: src/pages/shell/thread-row.tsx:397
-#: src/pages/shell/thread-row.tsx:436
+#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/thread-row.tsx:431
 msgid "Messaged {peer}"
 msgstr "{peer} को संदेश भेजा"
 
@@ -2943,7 +2978,7 @@ msgstr "मॉडल अपडेट किया गया।"
 #: src/pages/ModelSettingsOverlay.tsx:44
 #: src/pages/ProvidersSettings.tsx:140
 #: src/pages/ProvidersSettings.tsx:142
-#: src/pages/settings-sections.ts:43
+#: src/pages/settings-sections.ts:50
 #: src/pages/usage-settings.tsx:67
 msgid "Models"
 msgstr "मॉडल्स"
@@ -2983,7 +3018,7 @@ msgstr ""
 
 #: src/components/AskCard.tsx:351
 #: src/components/teach/SkillDraftCard.tsx:79
-#: src/pages/Auth.tsx:319
+#: src/pages/Auth.tsx:353
 #: src/pages/bot-page/BotHero.tsx:46
 #: src/pages/bot-page/RoutineCreateForm.tsx:76
 #: src/pages/bot-page/RoutineDetail.tsx:112
@@ -3021,6 +3056,10 @@ msgstr "आपकी ज़रूरत है"
 msgid "Needs your call"
 msgstr ""
 
+#: src/pages/ConnectedAppsSettings.tsx:142
+msgid "Never used"
+msgstr ""
+
 #: src/pages/shell/bot-panel.tsx:93
 msgid "New bot"
 msgstr "नया बॉट"
@@ -3034,7 +3073,7 @@ msgid "New open-work item"
 msgstr "नया खुला-कार्य आइटम"
 
 #: src/pages/AccountProfileSettings.tsx:200
-#: src/pages/Auth.tsx:437
+#: src/pages/Auth.tsx:471
 msgid "New password"
 msgstr "नया पासवर्ड"
 
@@ -3092,6 +3131,10 @@ msgstr "अभी कोई चैट ऐप नहीं जुड़ा।"
 
 #: src/pages/ComputerSettingsPanel.tsx:103
 msgid "No computers"
+msgstr ""
+
+#: src/pages/ConnectedAppsSettings.tsx:129
+msgid "No connected apps."
 msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx:119
@@ -3293,7 +3336,7 @@ msgstr "फ़ुल स्क्रीन में खोलें"
 msgid "Open in full window"
 msgstr "पूरी विंडो में खोलें"
 
-#: src/pages/Auth.tsx:286
+#: src/pages/Auth.tsx:320
 msgid "Open the link sent to <0>{checkEmail}</0>."
 msgstr "<0>{checkEmail}</0> पर भेजा गया लिंक खोलें।"
 
@@ -3309,7 +3352,7 @@ msgstr "OpenAI-संगत सर्वर URL"
 msgid "Opened its thread."
 msgstr "इसका थ्रेड खोला।"
 
-#: src/App.tsx:223
+#: src/App.tsx:239
 msgid "Opening your Space…"
 msgstr "आपका वर्कस्पेस खुल रहा है…"
 
@@ -3366,22 +3409,22 @@ msgstr "पार्क करें"
 
 #: src/components/AskCard.tsx:122
 #: src/pages/AccountProfileSettings.tsx:180
-#: src/pages/Auth.tsx:194
-#: src/pages/Auth.tsx:338
+#: src/pages/Auth.tsx:228
+#: src/pages/Auth.tsx:372
 msgid "Password"
 msgstr "पासवर्ड"
 
-#: src/pages/Auth.tsx:96
+#: src/pages/Auth.tsx:128
 msgid "Password recovery is not configured for this server"
 msgstr "इस सर्वर के लिए पासवर्ड पुनर्प्राप्ति कॉन्फ़िगर नहीं है"
 
 #: src/pages/AccountProfileSettings.tsx:225
-#: src/pages/Auth.tsx:426
+#: src/pages/Auth.tsx:460
 msgid "Password updated"
 msgstr "पासवर्ड अपडेट हो गया"
 
 #: src/pages/AccountProfileSettings.tsx:150
-#: src/pages/Auth.tsx:371
+#: src/pages/Auth.tsx:405
 msgid "Passwords do not match"
 msgstr "पासवर्ड मेल नहीं खाते"
 
@@ -3459,7 +3502,7 @@ msgstr ""
 msgid "Private workspace with its own bots and groups."
 msgstr ""
 
-#: src/pages/settings-sections.ts:39
+#: src/pages/settings-sections.ts:45
 msgid "Profile"
 msgstr "प्रोफ़ाइल"
 
@@ -3472,12 +3515,12 @@ msgstr ""
 msgid "Provider"
 msgstr "प्रोवाइडर"
 
-#: src/pages/settings-sections.ts:40
+#: src/pages/settings-sections.ts:46
 #: src/pages/VoiceSettingsOverlay.tsx:154
 msgid "Providers"
 msgstr "प्रोवाइडर्स"
 
-#: src/pages/shell/thread-row.tsx:393
+#: src/pages/shell/thread-row.tsx:388
 msgid "Question"
 msgstr ""
 
@@ -3540,7 +3583,7 @@ msgstr ""
 msgid "Reconnect needed"
 msgstr "फिर से कनेक्ट करना ज़रूरी है"
 
-#: src/App.tsx:179
+#: src/App.tsx:195
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3709,7 +3752,7 @@ msgstr "कई छोटे संदेशों में उत्तर द�
 msgid "Replying to {replyName}"
 msgstr "{replyName} को उत्तर दे रहे हैं"
 
-#: src/pages/shell/thread-row.tsx:391
+#: src/pages/shell/thread-row.tsx:386
 msgid "Request"
 msgstr ""
 
@@ -3729,11 +3772,11 @@ msgstr "कंप्यूटर रीसेट करें"
 msgid "Reset computer?"
 msgstr "कंप्यूटर रीसेट करें?"
 
-#: src/pages/Auth.tsx:408
+#: src/pages/Auth.tsx:442
 msgid "Reset password"
 msgstr "पासवर्ड रीसेट करें"
 
-#: src/pages/Auth.tsx:419
+#: src/pages/Auth.tsx:453
 msgid "Reset your password"
 msgstr "अपना पासवर्ड रीसेट करें"
 
@@ -3765,19 +3808,21 @@ msgstr "बिना सहेजा टेक्स्ट बहाल कर�
 msgid "Restoring your workspace"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/thread-row.tsx:387
 msgid "Result"
 msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
+#: src/pages/ConnectedAppsSettings.tsx:115
+#: src/pages/OAuthScreens.tsx:47
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
 msgid "Retry"
 msgstr "फिर से कोशिश करें"
 
-#: src/App.tsx:193
+#: src/App.tsx:209
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -3796,10 +3841,20 @@ msgstr "Tangow पर लौटें"
 msgid "rev {0}"
 msgstr "रिवीज़न {0}"
 
+#: src/pages/ConnectedAppsSettings.tsx:157
+#: src/pages/ConnectedAppsSettings.tsx:197
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "रद्द करें"
+
+#: src/pages/ConnectedAppsSettings.tsx:150
+msgid "Revoke access for {clientName} in {spaceName}"
+msgstr ""
+
+#: src/pages/ConnectedAppsSettings.tsx:173
+msgid "Revoke access for {revokingName} in {revokingSpace}?"
+msgstr ""
 
 #: src/pages/ExternalConversationSettings.tsx:125
 msgid "Room guidance"
@@ -3889,7 +3944,7 @@ msgstr "सहेजें"
 msgid "Saved"
 msgstr "सहेजा गया"
 
-#: src/pages/shell/thread-row.tsx:501
+#: src/pages/shell/thread-row.tsx:496
 msgid "Saved for the team"
 msgstr ""
 
@@ -3981,15 +4036,15 @@ msgstr "भेजें"
 msgid "Send <0>{linkCode}</0> to the line from your chat app within 10 minutes. You'll get a confirmation reply once linked."
 msgstr "10 मिनट के भीतर अपने चैट ऐप से उस लाइन पर <0>{linkCode}</0> भेजें। जुड़ते ही आपको पुष्टि का उत्तर मिलेगा।"
 
-#: src/pages/Auth.tsx:399
+#: src/pages/Auth.tsx:433
 msgid "Send a new link"
 msgstr "नया लिंक भेजें"
 
-#: src/pages/Auth.tsx:277
+#: src/pages/Auth.tsx:311
 msgid "Send again"
 msgstr "फिर से भेजें"
 
-#: src/pages/Auth.tsx:226
+#: src/pages/Auth.tsx:260
 msgid "Send reset link"
 msgstr "रीसेट लिंक भेजें"
 
@@ -3999,7 +4054,7 @@ msgid "Sending…"
 msgstr "भेजा जा रहा है…"
 
 #: src/components/DraftSent.tsx:22
-#: src/pages/Auth.tsx:277
+#: src/pages/Auth.tsx:311
 msgid "Sent"
 msgstr "भेजा गया"
 
@@ -4032,9 +4087,9 @@ msgstr "सेट करें"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:143
-#: src/pages/SettingsOverlay.tsx:218
-#: src/pages/SettingsOverlay.tsx:269
+#: src/pages/SettingsOverlay.tsx:144
+#: src/pages/SettingsOverlay.tsx:219
+#: src/pages/SettingsOverlay.tsx:270
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/sidebar-footer.tsx:205
 #: src/pages/shell/sidebar-footer.tsx:212
@@ -4106,14 +4161,14 @@ msgstr ""
 msgid "Show more"
 msgstr "और दिखाएँ"
 
-#: src/pages/Auth.tsx:147
+#: src/pages/Auth.tsx:179
 msgid "Show password"
 msgstr "पासवर्ड दिखाएँ"
 
 #: src/lib/localized-provider-hint.ts:7
-#: src/pages/Auth.tsx:165
-#: src/pages/Auth.tsx:310
-#: src/pages/Auth.tsx:391
+#: src/pages/Auth.tsx:199
+#: src/pages/Auth.tsx:344
+#: src/pages/Auth.tsx:425
 #: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:138
@@ -4121,7 +4176,7 @@ msgstr "पासवर्ड दिखाएँ"
 msgid "Sign in"
 msgstr "साइन इन करें"
 
-#: src/pages/Auth.tsx:175
+#: src/pages/Auth.tsx:209
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "साइन अप करें"
@@ -4214,6 +4269,10 @@ msgstr "यह उत्तर बोलकर सुनाएं"
 msgid "Specific agents"
 msgstr "विशिष्ट एजेंट"
 
+#: src/pages/OAuthScreens.tsx:30
+msgid "Start again from your connected app."
+msgstr ""
+
 #: src/components/teach/TeachComputerOverlay.tsx:261
 msgid "Start recording"
 msgstr "रिकॉर्डिंग शुरू करें"
@@ -4231,7 +4290,7 @@ msgstr "शुरू हो रहा है"
 msgid "Starting…"
 msgstr "शुरू हो रहा है…"
 
-#: src/pages/shell/thread-row.tsx:394
+#: src/pages/shell/thread-row.tsx:389
 msgid "Status"
 msgstr ""
 
@@ -4293,7 +4352,7 @@ msgstr "छवियों का समर्थन"
 msgid "Supports thinking"
 msgstr "सोचने की क्षमता का समर्थन करता है"
 
-#: src/pages/SettingsOverlay.tsx:514
+#: src/pages/SettingsOverlay.tsx:516
 msgid "Switch space"
 msgstr "स्पेस बदलें"
 
@@ -4315,7 +4374,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "कोई कार्य सिखाएं"
 
-#: src/pages/shell/shell-main.tsx:288
+#: src/pages/shell/shell-main.tsx:290
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "सिखाना जारी है। नया संदेश भेजने से पहले सिखाना रोकें।"
 
@@ -4399,7 +4458,7 @@ msgstr "यह फ़ाइल मान्य UTF-8 Markdown नहीं ह�
 msgid "This invite is for {email}."
 msgstr "यह आमंत्रण {email} के लिए है।"
 
-#: src/pages/Auth.tsx:430
+#: src/pages/Auth.tsx:464
 #: src/pages/Invite.tsx:75
 msgid "This link has expired or was already used."
 msgstr "यह लिंक समाप्त हो चुका है या पहले ही इस्तेमाल हो चुका है।"
@@ -4444,7 +4503,7 @@ msgstr "प्रति:"
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:164
-#: src/pages/shell/thread-row.tsx:124
+#: src/pages/shell/thread-row.tsx:119
 msgid "Today"
 msgstr "आज"
 
@@ -4498,6 +4557,11 @@ msgstr ""
 msgid "Unlink"
 msgstr "अनलिंक करें"
 
+#: src/pages/ConnectedAppsSettings.tsx:39
+#: src/pages/OAuthConsent.tsx:48
+msgid "Unnamed app"
+msgstr ""
+
 #: src/pages/BotContextMenu.tsx:149
 msgid "Unpin"
 msgstr "पिन हटाएं"
@@ -4522,8 +4586,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:409
-#: src/pages/SettingsOverlay.tsx:409
+#: src/pages/SettingsOverlay.tsx:411
+#: src/pages/SettingsOverlay.tsx:411
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "अपडेट उपलब्ध"
@@ -4551,7 +4615,7 @@ msgstr ""
 msgid "Updated"
 msgstr "अपडेट किया गया"
 
-#: src/pages/settings-sections.ts:41
+#: src/pages/settings-sections.ts:48
 msgid "Updates"
 msgstr "अपडेट"
 
@@ -4579,7 +4643,7 @@ msgstr ""
 msgid "Updating…"
 msgstr "अपडेट हो रहा है…"
 
-#: src/pages/settings-sections.ts:48
+#: src/pages/settings-sections.ts:55
 #: src/pages/shell/sidebar-footer.tsx:217
 #: src/pages/shell/sidebar-footer.tsx:224
 msgid "Usage"
@@ -4594,7 +4658,7 @@ msgstr "मिला हुआ मॉडल उपयोग करें"
 msgid "Use another account"
 msgstr "दूसरा खाता इस्तेमाल करें"
 
-#: src/pages/Auth.tsx:280
+#: src/pages/Auth.tsx:314
 msgid "Use another email"
 msgstr "दूसरा ईमेल इस्तेमाल करें"
 
@@ -4611,7 +4675,7 @@ msgstr "यह मॉडल उपयोग करें"
 #: src/pages/bot-page/SettingDetails.tsx:189
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
-#: src/pages/settings-sections.ts:44
+#: src/pages/settings-sections.ts:51
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/VoiceSettingsOverlay.tsx:137
@@ -4726,7 +4790,7 @@ msgstr "हर साल {date} को {time} बजे"
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:165
-#: src/pages/shell/thread-row.tsx:125
+#: src/pages/shell/thread-row.tsx:120
 msgid "Yesterday"
 msgstr "कल"
 
@@ -4744,6 +4808,10 @@ msgstr "अगर यह अपने आप रीडायरेक्ट न 
 #: src/pages/McpOAuthCallback.tsx:67
 msgid "You can close this window."
 msgstr "आप यह विंडो बंद कर सकते हैं।"
+
+#: src/pages/OAuthSpace.tsx:94
+msgid "You don't have access to a space."
+msgstr ""
 
 #: src/pages/ComputerSettingsPanel.tsx:121
 #: src/pages/shell/side-panel.tsx:349

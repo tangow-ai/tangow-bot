@@ -84,6 +84,11 @@ export interface AppEnv {
   imageTag: string | undefined;
 }
 
+/** The OAuth screens and the MCP resource live on the web origin: another auth origin cannot serve them. */
+export function mcpOAuthEnabled(env: Pick<AppEnv, "authUrl" | "webOrigin">): boolean {
+  return new URL(env.authUrl).origin === new URL(env.webOrigin).origin;
+}
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const authSecret = resolveAuthSecret(source);
   const sandboxProvider = resolveSandboxProvider(source);
