@@ -134,6 +134,57 @@ describe("people in a group", () => {
     expect(people.map((person) => person.userId)).toEqual(["creator", "person", "outsider"]);
   });
 
+  it("stops a deleted group's runs and frees the computer they held", async () => {
+    const groups = createGroupRepos(prisma);
+    const doomed = await groups.createGroup(actor("creator"), { name: "Doomed", botIds: [botId] });
+    const thread = await prisma.thread.findUniqueOrThrow({ where: { groupId: doomed.id } });
+    const owned = { spaceId: space, botId, threadId: thread.id, userId: "creator" };
+    const task = await prisma.task.create({
+      data: { ...owned, prompt: "Work", status: "running" },
+    });
+    const run = await prisma.run.create({
+      data: { ...owned, taskId: task.id, status: "running", trigger: "user" },
+    });
+    const computer = await prisma.computer.create({
+      data: {
+        spaceId: space,
+        userId: "creator",
+        scopeKey: "doomed-scope",
+        homeKey: "doomed-home",
+        kind: "fake",
+        executionRunId: run.id,
+        executionBotId: botId,
+        executionLeaseExpiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await prisma.computerExecutionLease.create({
+      data: {
+        computerId: computer.id,
+        botId,
+        runId: run.id,
+        fence: 4,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    const removed = await groups.removeGroup(actor("creator"), doomed.id);
+
+    expect(removed.cancelledRunIds).toEqual([run.id]);
+    expect(removed.computers).toMatchObject([{ id: computer.id, executionFence: 4 }]);
+    expect(await prisma.chatGroup.findUnique({ where: { id: doomed.id } })).toBeNull();
+    const lease = await prisma.computerExecutionLease.findFirstOrThrow({
+      where: { runId: run.id },
+    });
+    expect(lease.expiresAt.getTime()).toBeLessThanOrEqual(Date.now());
+    await expect(
+      prisma.computer.findUniqueOrThrow({ where: { id: computer.id } }),
+    ).resolves.toMatchObject({
+      executionRunId: null,
+      executionBotId: null,
+      executionLeaseExpiresAt: null,
+    });
+  });
+
   it("keeps an archived group whose last bot was deleted for its creator to delete", async () => {
     const groups = createGroupRepos(prisma);
     const lone = await groups.createGroup(actor("creator"), { name: "Orphan", botIds: [botId] });

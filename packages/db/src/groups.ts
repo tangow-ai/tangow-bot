@@ -573,12 +573,12 @@ export function createGroupRepos(prisma: PrismaClient) {
         if (!current?.thread) throw new IsolationError();
 
         const now = new Date();
-        const stopped = await stopThreadRuns(tx, current.thread.id, now);
+        const stopped = await stopThreadRuns(tx, [current.thread.id], now);
 
         await tx.chatGroup.update({ where: { id: groupId }, data: { archivedAt: now } });
         await tx.chatGroupPerson.updateMany({ where: { groupId }, data: { pinned: false } });
 
-        return stopped;
+        return { cancelledRunIds: stopped.cancelledRunIds, computers: stopped.computers };
       });
     },
 
@@ -626,12 +626,15 @@ export function createGroupRepos(prisma: PrismaClient) {
           },
         });
         if (!group) throw new IsolationError();
-        const stopped = group.thread
-          ? await stopThreadRuns(tx, group.thread.id, new Date())
-          : { cancelledRunIds: [], computers: [] };
+        const { cancelledRunIds, computers } = await stopThreadRuns(
+          tx,
+          group.thread ? [group.thread.id] : [],
+          new Date(),
+        );
         await tx.chatGroup.delete({ where: { id: groupId } });
         return {
-          ...stopped,
+          cancelledRunIds,
+          computers,
           // None when its last bot was deleted.
           contextBotId: group.members[0]?.botId,
           artifactStorageKeys: group.artifacts.map((artifact) => artifact.storageKey),
@@ -647,13 +650,14 @@ export function createGroupRepos(prisma: PrismaClient) {
  * Cancels the thread's active runs, expires their computer leases and frees their computers.
  * The caller cancels the run jobs and stops the computers' work, from the returned values.
  */
-async function stopThreadRuns(tx: Prisma.TransactionClient, threadId: string, now: Date) {
+export async function stopThreadRuns(tx: Prisma.TransactionClient, threadIds: string[], now: Date) {
+  if (!threadIds.length) return { cancelledRunIds: [], cancelledRuns: [], computers: [] };
   const activeRuns = await tx.run.findMany({
-    where: { threadId, status: { in: activeRunStatuses } },
-    select: { id: true, taskId: true },
+    where: { threadId: { in: threadIds }, status: { in: activeRunStatuses } },
+    select: { id: true, taskId: true, botId: true },
   });
   const runIds = activeRuns.map((run) => run.id);
-  if (!runIds.length) return { cancelledRunIds: runIds, computers: [] };
+  if (!runIds.length) return { cancelledRunIds: runIds, cancelledRuns: activeRuns, computers: [] };
   const computers = await tx.computer.findMany({
     where: { executionRunId: { in: runIds } },
     select: {
@@ -682,7 +686,7 @@ async function stopThreadRuns(tx: Prisma.TransactionClient, threadId: string, no
     data: { executionRunId: null, executionBotId: null, executionLeaseExpiresAt: null },
   });
   await tx.event.deleteMany({ where: { type: "thread.progress", runId: { in: runIds } } });
-  return { cancelledRunIds: runIds, computers: computersWithLease };
+  return { cancelledRunIds: runIds, cancelledRuns: activeRuns, computers: computersWithLease };
 }
 
 /** The groups `userId` is a person in, the creator among them. */
