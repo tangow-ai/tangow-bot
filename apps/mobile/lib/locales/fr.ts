@@ -41,6 +41,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "Rename space": "Renommer l'espace",
   Cancel: "Annuler",
   Save: "Enregistrer",
+  "Agent harness": "Moteur des agents",
+  "Could not change the agent harness": "Impossible de changer le moteur des agents",
   "Could not rename space": "Impossible de renommer l'espace",
   "Could not restore bot": "Impossible de restaurer le bot",
   "Could not save Auto Review": "Impossible d'enregistrer la vérification automatique",

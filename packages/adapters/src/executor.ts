@@ -42,6 +42,7 @@ import {
   TANGOW_TOOL_PREFIX,
 } from "@tangow/adapter-kit";
 import type {
+  AgentHarness,
   ComputerMode,
   FactualRunRecap,
   MessageBlock,
@@ -52,6 +53,7 @@ import type {
   SessionRunTrigger,
 } from "@tangow/contracts";
 import {
+  AgentHarnessSchema,
   AskBlock,
   ATTACHMENT_MAX_BYTES,
   BOT_DESCRIPTION_MAX_LENGTH,
@@ -753,6 +755,7 @@ async function routeRun(
   deps: Pick<ExecutorDeps, "runtime" | "workers" | "jobs">,
   run: {
     attemptId: string;
+    harness: AgentHarness;
     tools: ConnectorTool[];
     computerId: string | null;
     computerScope: ComputerMode | null;
@@ -794,7 +797,7 @@ async function routeRun(
           : `This bot has no ${plan.refusal.slot} volume on its computer yet, so the run cannot start`,
     };
   }
-  const runtime = deps.workers.runtime(plan);
+  const runtime = deps.workers.runtime(plan, run.harness);
   return {
     runtime,
     tools: withLocalTools(
@@ -1290,7 +1293,10 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
  * takes over from the harness's generic one. It leaves out what the VM cannot honour: managed
  * credentials never reach it, and the harness brings no helpers.
  */
-export function buildHarnessAddendum(parts: SystemInstructionParts): string {
+export function buildHarnessAddendum(
+  parts: SystemInstructionParts,
+  harness: AgentHarness = "pi-native",
+): string {
   const messageUserName = `${TANGOW_TOOL_PREFIX}message_user`;
   // Up front, ahead of everything the harness's own prompt says about answering.
   const voice =
@@ -1299,7 +1305,9 @@ export function buildHarnessAddendum(parts: SystemInstructionParts): string {
       : "";
   return [
     `You are not a general coding assistant here: you are the bot described below, working for its user.${voice} Your own tools do the work in your workspace. When anything below differs from the guidance above, follow what is below.`,
-    `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. ${EXACT_TOOL_SEARCH_TEXT} Use native read, write, edit and bash for workspace files and commands.`,
+    harness === "claude-code"
+      ? `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. Use the available native tools for workspace files and commands.`
+      : `Call Tangow tools as ${TANGOW_TOOL_PREFIX}<name>. ${EXACT_TOOL_SEARCH_TEXT} Use native read, write, edit and bash for workspace files and commands.`,
     buildSystemInstructions({
       ...parts,
       agentEnvironmentInstruction: undefined,
@@ -1729,7 +1737,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
             approvalHold,
           })
         : undefined;
-      const current = await deps.prisma.run.findUniqueOrThrow({ where: { id: runId } });
+      const current = await deps.prisma.run.findUniqueOrThrow({
+        where: { id: runId },
+        include: { space: { select: { agentHarness: true } } },
+      });
+      // Keep the original loop across approvals and retries, including pre-migration Pi snapshots.
+      const harness = AgentHarnessSchema.parse(
+        current.agentHarness ??
+          (current.startedAt ? "pi-native" : (current.space?.agentHarness ?? "pi-native")),
+      );
       if (
         current.status === "queued" ||
         current.status === "leased" ||
@@ -1740,7 +1756,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
       }
       const started = await deps.prisma.run.updateMany({
         where: { id: runId, status: "leased", leaseOwner: workerId, leaseFence: fence },
-        data: { status: "running", startedAt: current.startedAt ?? new Date() },
+        data: {
+          status: "running",
+          agentHarness: harness,
+          startedAt: current.startedAt ?? new Date(),
+        },
       });
       if (started.count !== 1) return;
       const { computerId: associatedComputerId, computerSwitching } =
@@ -2616,6 +2636,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           deps,
           {
             attemptId: attempt.id,
+            harness,
             tools: [
               ...builtins,
               ...exposedConnectorTools.toSorted((left, right) =>
@@ -2729,9 +2750,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         );
         const computerToolName = (name: string) =>
           `${runtime.describe().id === "worker" ? TANGOW_TOOL_PREFIX : ""}${name}`;
-        // The guest hands these to a helper, so the bot's prompt leaves them out. The guest decides
-        // by its harness's subagents capability, which matches the runtime here only because
-        // pi-native, which runs subagents, is the only worker harness today.
+        // Both worker harnesses delegate these tools to a helper.
         const delegated = new Set(
           delegatedTools(
             tools,
@@ -6226,7 +6245,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const instructions = buildSystemInstructions(instructionParts) + recapInstruction;
           const harnessAddendum =
             runtime.describe().id === "worker"
-              ? buildHarnessAddendum(instructionParts) +
+              ? buildHarnessAddendum(instructionParts, harness) +
                 recapInstruction.replaceAll("message_user", `${TANGOW_TOOL_PREFIX}message_user`)
               : undefined;
           const instructionTokens = estimateTextTokens(instructions);

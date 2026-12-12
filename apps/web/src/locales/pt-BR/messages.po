@@ -519,6 +519,10 @@ msgstr "Avançado…"
 msgid "Agent connections"
 msgstr "Conexões de agentes"
 
+#: src/pages/SpaceGeneralSettings.tsx:164
+msgid "Agent harness"
+msgstr "Motor dos agentes"
+
 #: src/pages/KnowledgeSection.tsx:450
 msgid "Agents"
 msgstr "Agentes"
@@ -1346,6 +1350,10 @@ msgstr "Não foi possível autorizar este aplicativo"
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "Não foi possível alterar a senha"
+
+#: src/pages/SpaceGeneralSettings.tsx:106
+msgid "Could not change the agent harness"
+msgstr "Não foi possível alterar o motor dos agentes"
 
 #: src/pages/model-settings/routing-settings.tsx:30
 #: src/pages/model-settings/use-model-settings.ts:242

@@ -82,6 +82,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["models/setDefault", { provider: "test", modelId: "test/model" }],
       ["spaces/list"],
       ["spaces/create", { name: "Nope" }],
+      ["spaces/setHarness", { spaceId: "missing-space", harness: "claude-code" }],
       ["spaces/rename", { spaceId: "missing-space", name: "Nope" }],
       ["spaces/remove", { spaceId: "missing-space" }],
       ["spaces/members", { spaceId: "missing-space" }],
@@ -2321,7 +2322,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     });
   });
 
-  it("renames a space only for its owner", async () => {
+  it("lets only the owner change a space name and agent harness", async () => {
     const cookie = await signup(app, `space-rename-${stamp}@tangow.test`, "Space Rename");
     const actor = await rpc<Actor>(app, cookie, "me");
     const renamedDefault = await rpc<Space>(app, cookie, "spaces/rename", {
@@ -2373,6 +2374,19 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expect(
       raw(app, memberCookie, "spaces/rename", { spaceId: shared.id, name: "Taken" }, shared.id),
     ).resolves.toMatchObject({ status: 403 });
+
+    const change = { spaceId: shared.id, harness: "claude-code" };
+    await expect(
+      raw(app, memberCookie, "spaces/setHarness", change, shared.id),
+    ).resolves.toMatchObject({ status: 403 });
+    await expect(
+      raw(app, cookie, "spaces/setHarness", { ...change, harness: "unknown" }),
+    ).resolves.toMatchObject({ status: 400 });
+    await rpc(app, cookie, "spaces/setHarness", change);
+    const updated = await rpc<SpaceNavigation>(app, memberCookie, "spaces/list", {}, shared.id);
+    expect(updated.spaces.find((space) => space.id === shared.id)?.agentHarness).toBe(
+      "claude-code",
+    );
 
     const intruder = await signup(app, `space-rename-intruder-${stamp}@tangow.test`, "Intruder");
     await expect(

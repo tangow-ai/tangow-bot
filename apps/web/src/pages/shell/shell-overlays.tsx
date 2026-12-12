@@ -566,7 +566,7 @@ export function ShellOverlays({
             spaces={spaces}
             currentSpaceId={bootstrapMe?.spaceId}
             onSwitchSpace={(spaceId) => openSpaceChat(spaceId, "/app")}
-            onSpaceRenamed={() => refreshBots()}
+            onSpaceChanged={() => refreshBots()}
             onVoiceStatusMaybeChanged={voice.refreshVoiceStatus}
             onClose={() => {
               overlays.setSettingsOpen(false);

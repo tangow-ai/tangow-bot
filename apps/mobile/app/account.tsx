@@ -3,6 +3,7 @@ import type {
   ComputerListItem,
   SpaceDecisionConfig,
 } from "@tangow/contracts";
+import { AGENT_HARNESSES } from "@tangow/contracts";
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import { Fragment, useCallback, useEffect, useState } from "react";
@@ -77,6 +78,20 @@ export default function Account() {
   const updateLabel = formatUpdateLabel(versionInfo.update, t);
   const versionAccessibility = [versionInfo.nativeLabel, updateLabel].filter(Boolean).join(". ");
   const space = spaces.find((item) => item.id === spaceId);
+  const harness =
+    AGENT_HARNESSES.find((item) => item.value === space?.agentHarness) ?? AGENT_HARNESSES[0]!;
+  async function setHarness(value: string) {
+    if (!space || value === harness.value) return;
+    setSwitching(true);
+    try {
+      await rpc("spaces/setHarness", { spaceId: space.id, harness: value });
+      await load();
+    } catch {
+      Alert.alert(t("Could not change the agent harness"));
+    } finally {
+      setSwitching(false);
+    }
+  }
   const spaceRows: { label: string; href: Href }[] = [
     { label: t("Models"), href: "/models" },
     { label: t("Voice"), href: "/voice" },
@@ -326,6 +341,24 @@ export default function Account() {
                 void renameSpace(name);
               }}
             />
+          ) : null}
+          {space ? (
+            <>
+              <View style={styles.separator} />
+              <NativeMenu
+                title={t("Agent harness")}
+                accessibilityLabel={t("Agent harness")}
+                accessibilityValue={harness.label}
+                selected={harness.value}
+                options={AGENT_HARNESSES}
+                disabled={switching || !space.canRename}
+                onSelect={(value) => void setHarness(value)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <Text style={styles.rowLabel}>{t("Agent harness")}</Text>
+                <Text style={styles.email}>{harness.label}</Text>
+              </NativeMenu>
+            </>
           ) : null}
           {spaceRows.map((row, index) => (
             <Fragment key={row.label}>

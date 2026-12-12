@@ -519,6 +519,10 @@ msgstr "Erweitert …"
 msgid "Agent connections"
 msgstr "Agent-Verbindungen"
 
+#: src/pages/SpaceGeneralSettings.tsx:164
+msgid "Agent harness"
+msgstr "Agentenlaufzeit"
+
 #: src/pages/KnowledgeSection.tsx:450
 msgid "Agents"
 msgstr "Agenten"
@@ -1346,6 +1350,10 @@ msgstr "App konnte nicht autorisiert werden"
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "Passwort konnte nicht geändert werden"
+
+#: src/pages/SpaceGeneralSettings.tsx:106
+msgid "Could not change the agent harness"
+msgstr "Die Agentenlaufzeit konnte nicht geändert werden"
 
 #: src/pages/model-settings/routing-settings.tsx:30
 #: src/pages/model-settings/use-model-settings.ts:242

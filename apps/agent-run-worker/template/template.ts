@@ -1,7 +1,9 @@
 import path from "node:path";
+import { workerHarness } from "@tangow/adapter-kit";
 import { E2B_WORKER_COMPILE_CACHE, E2B_WORKER_GUEST_ENTRY } from "@tangow/adapters/e2b-worker";
 import type { TemplateBuilder } from "e2b";
 import { Template } from "e2b";
+import manifest from "../package.json" with { type: "json" };
 
 /** The worker VM's starting profile: whole vCPUs, to be measured before it is trusted. */
 export const WORKER_PROFILE = { cpuCount: 1, memoryMB: 1024 } as const;
@@ -22,20 +24,16 @@ function base(bundle: string): TemplateBuilder {
   );
 }
 
-/** What each harness adds to the base, by the name it registers in `HARNESSES`. */
-// Pi accepts Debian's fdfind binary for native find.
-const piLayer = (template: TemplateBuilder) => template.aptInstall(["ripgrep", "fd-find"]);
-
-const HARNESS_LAYERS: Readonly<Record<string, (template: TemplateBuilder) => TemplateBuilder>> = {
-  "pi-native": piLayer,
-};
-
 export function workerTemplate(harness: string, bundle: string): TemplateBuilder {
-  const layer = HARNESS_LAYERS[harness];
-  if (!layer) throw new Error(`No worker template layer for the harness "${harness}"`);
+  workerHarness(harness);
   // Keep the installed bundle and its compile cache after the shared layers.
   return (
-    layer(base(bundle))
+    base(bundle)
+      .aptInstall(["ripgrep", "fd-find"])
+      .runCmd(
+        `npm install --global @anthropic-ai/claude-code@${manifest.devDependencies["@anthropic-ai/claude-code"]} && claude --version`,
+        { user: "root" },
+      )
       .setEnvs({ TANGOW_WORKER_HARNESS: harness })
       .copy("managed-skills", "/managed-skills", { user: "root" })
       .runCmd("chown -R root:root /managed-skills && chmod -R a+rX,a-w /managed-skills", {

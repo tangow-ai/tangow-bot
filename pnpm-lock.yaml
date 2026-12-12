@@ -57,6 +57,9 @@ importers:
         specifier: 4.6.2
         version: 4.6.2
     devDependencies:
+      '@anthropic-ai/claude-code':
+        specifier: 2.1.346
+        version: 2.1.346
       '@modelcontextprotocol/sdk':
         specifier: 1.30.0
         version: 1.30.0(@cfworker/json-schema@4.1.1)(zod@4.6.2)
@@ -998,6 +1001,46 @@ importers:
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.5.0)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.0(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.13)(yaml@2.9.0))
 
 packages:
+
+  '@anthropic-ai/claude-code-darwin-arm64@2.1.346':
+    resolution: {integrity: sha512-y5SNU2NyjJZ3Qsmy9wlaxRe2QC0j1EsEM9KZnzMeCSehVSzCDb0tP1c9LOW1gJ1hhkzPDnnTQWSAXkq10ut/pg==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@anthropic-ai/claude-code-darwin-x64@2.1.346':
+    resolution: {integrity: sha512-84VyzRXCuqWOJc4DLc6m9fD8XTWx4jtY0YHA+3ni/fXqLg0KwNB4FtSWTtG2v8wCK3Yx5WoUnSyqawaQyAgY9g==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.346':
+    resolution: {integrity: sha512-VpilL1Xw31Qhr4LjbvZHbF9dEPTnD2wiLN6QgKhH8F+dnMYefv3kJ6Lhh896kdm9d6YdMCGDIieWollh63y6JA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@anthropic-ai/claude-code-linux-arm64@2.1.346':
+    resolution: {integrity: sha512-iQs5/P0ZcPgI3pkT8wN3m1eQFGrIO9YotOAGJic7Zsx5YNJzMxi2oBroNsj1SJgcY7f2nyQeDj5T/qaYw+lYcA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.346':
+    resolution: {integrity: sha512-MifTTcPNn1HhQCB/syJtJzXbHc9fgZi8wuFSjMHTe/SSHynT7BhYCJ1O2kmku8bAqSUbWQAmb1h+TkDgps4Gkw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@anthropic-ai/claude-code-linux-x64@2.1.346':
+    resolution: {integrity: sha512-Q6rFxBhRL4snF1iEsAVkDXGYQbSEDjgkbDmmtCBhFHYt1N3v0k7AB0R6MZFbqkUBvRclX5RD9lDNfYMqrPrM8w==}
+    cpu: [x64]
+    os: [linux]
+
+  '@anthropic-ai/claude-code-win32-x64@2.1.346':
+    resolution: {integrity: sha512-lsfQLcDdCNeVx1go8Xz7u8ubi+d99wdUvFEKoj2DIY2AspCXSvQe4T1TR1wp1mhw3Fg2VJ7sbGpCPuN0+WmQVQ==}
+    cpu: [x64]
+    os: [win32]
+
+  '@anthropic-ai/claude-code@2.1.346':
+    resolution: {integrity: sha512-V43QT4ASZlnSE5Jo0gUkg/JDWcjUS2OhQNuNp5d2ULYUj+NuvWg5LRCc4jizUSTnt63Pci6E+4aZOMDSX5whVA==}
+    engines: {node: '>=18.0.0'}
+    hasBin: true
 
   '@anthropic-ai/sdk@0.129.0':
     resolution: {integrity: sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw==}
@@ -8736,6 +8779,37 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  '@anthropic-ai/claude-code-darwin-arm64@2.1.346':
+    optional: true
+
+  '@anthropic-ai/claude-code-darwin-x64@2.1.346':
+    optional: true
+
+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.346':
+    optional: true
+
+  '@anthropic-ai/claude-code-linux-arm64@2.1.346':
+    optional: true
+
+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.346':
+    optional: true
+
+  '@anthropic-ai/claude-code-linux-x64@2.1.346':
+    optional: true
+
+  '@anthropic-ai/claude-code-win32-x64@2.1.346':
+    optional: true
+
+  '@anthropic-ai/claude-code@2.1.346':
+    optionalDependencies:
+      '@anthropic-ai/claude-code-darwin-arm64': 2.1.346
+      '@anthropic-ai/claude-code-darwin-x64': 2.1.346
+      '@anthropic-ai/claude-code-linux-arm64': 2.1.346
+      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.346
+      '@anthropic-ai/claude-code-linux-x64': 2.1.346
+      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.346
+      '@anthropic-ai/claude-code-win32-x64': 2.1.346
 
   '@anthropic-ai/sdk@0.129.0(zod@4.6.2)':
     dependencies:

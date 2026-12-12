@@ -1,5 +1,5 @@
 # The Docker worker image, tangow/worker: what the E2B template (template/template.ts) installs, for
-# the pi-native harness. Build context is the repository root:
+# both agent harnesses. Build context is the repository root:
 #   docker build -f apps/agent-run-worker/Dockerfile -t tangow/worker:local .
 FROM node:24-bookworm AS bundle
 ENV COREPACK_HOME=/usr/local/share/corepack
@@ -30,6 +30,8 @@ LABEL org.opencontainers.image.revision=$GIT_SHA
 ENV TANGOW_WORKER_HOME=/home/user TANGOW_WORKER_HARNESS=pi-native
 ENV NODE_COMPILE_CACHE=/opt/tangow/compile-cache
 
+COPY --from=bundle /app/apps/agent-run-worker/node_modules/@anthropic-ai/claude-code/bin/claude.exe /usr/local/bin/claude
+RUN claude --version
 COPY --from=bundle /app/apps/agent-run-worker/dist/managed-skills /managed-skills
 RUN chown -R root:root /managed-skills && chmod -R a+rX,a-w /managed-skills
 COPY --from=bundle /app/apps/agent-run-worker/dist/agent-run-worker.mjs /opt/tangow/agent-run-worker.mjs

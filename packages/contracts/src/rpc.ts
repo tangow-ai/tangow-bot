@@ -4,6 +4,7 @@ import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachment
 import {
   ActionApprovalRuleSchema,
   ActionAutoReviewSettingsSchema,
+  AgentHarnessSchema,
   AgentSecretInputSchema,
   AgentSecretSchema,
   AgentSkillCatalogEntrySchema,
@@ -207,6 +208,9 @@ export const appContract = {
   spaces: {
     list: oc.output(SpaceNavigationSchema),
     create: oc.input(z.object({ name: SpaceNameSchema })).output(SpaceSchema),
+    setHarness: oc
+      .input(z.object({ spaceId: Id, harness: AgentHarnessSchema }))
+      .output(z.object({ ok: z.literal(true) })),
     rename: oc.input(z.object({ spaceId: Id, name: SpaceNameSchema })).output(SpaceSchema),
     remove: oc
       .input(z.object({ spaceId: Id }))

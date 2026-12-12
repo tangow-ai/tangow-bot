@@ -45,6 +45,11 @@ it("restores a native call and the user's answer in a new child process without 
   expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe(
     "waiting_input",
   );
+  // A change of harness only applies to new runs. This pending question owns a Pi snapshot.
+  await run.prisma.space.update({
+    where: { id: run.spaceId },
+    data: { agentHarness: "claude-code" },
+  });
   const card = await latestCard(run.prisma, runId);
   await run.events.answerRunInput({
     spaceId: run.spaceId,

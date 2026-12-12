@@ -88,6 +88,7 @@ import {
 import type { Auth } from "@tangow/auth";
 import type {
   Actor,
+  AgentHarness,
   Bot,
   ComputerListItem,
   ComputerMode,
@@ -99,6 +100,7 @@ import type {
   SpaceNavigation,
 } from "@tangow/contracts";
 import {
+  AgentHarnessSchema,
   appContract,
   botDisplayColor,
   IntegrationProviderIdSchema,
@@ -742,36 +744,22 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           hasContent: false,
           canDelete: true,
           canRename: true,
+          agentHarness: "pi-native" as const,
           bots: [],
           groups: [],
           externalConversations: [],
           botSections: [],
         };
       }),
+      setHarness: authed.spaces.setHarness.handler(async ({ context, input }) => {
+        await updateOwnedSpace(deps, context.actor.userId, input.spaceId, {
+          agentHarness: input.harness,
+        });
+        return { ok: true as const };
+      }),
       rename: authed.spaces.rename.handler(async ({ context, input }) => {
         const { actor } = context;
-        const membership = await deps.prisma.spaceMember.findUnique({
-          where: { spaceId_userId: { spaceId: input.spaceId, userId: actor.userId } },
-          select: { role: true },
-        });
-        if (!membership) {
-          throw new ORPCError("NOT_FOUND", { message: new SpaceNotFoundError().message });
-        }
-        if (membership.role !== "owner") {
-          throw new ORPCError("FORBIDDEN", { message: "Only the space owner can rename it" });
-        }
-        const staleClaimBefore = new Date(Date.now() - SPACE_DELETION_CLAIM_TIMEOUT_MS);
-        const renamed = await deps.prisma.space.updateMany({
-          where: {
-            id: input.spaceId,
-            memberships: { some: { userId: actor.userId, role: "owner" } },
-            OR: [{ deletingAt: null }, { deletingAt: { lt: staleClaimBefore } }],
-          },
-          data: { name: input.name },
-        });
-        if (renamed.count === 0) {
-          throw new ORPCError("CONFLICT", { message: new SpaceDeletionInProgressError().message });
-        }
+        await updateOwnedSpace(deps, actor.userId, input.spaceId, { name: input.name });
         const navigation = await spaceNavigationDto(deps, actor, repos, groupRepos);
         const space = navigation.spaces.find((item) => item.id === input.spaceId);
         if (!space) throw new ORPCError("NOT_FOUND", { message: new SpaceNotFoundError().message });
@@ -5098,6 +5086,36 @@ function mapUpdaterError(error: unknown): never {
   });
 }
 
+async function updateOwnedSpace(
+  deps: RouterDeps,
+  userId: string,
+  spaceId: string,
+  data: { name: string } | { agentHarness: AgentHarness },
+) {
+  const membership = await deps.prisma.spaceMember.findUnique({
+    where: { spaceId_userId: { spaceId, userId } },
+    select: { role: true },
+  });
+  if (!membership) {
+    throw new ORPCError("NOT_FOUND", { message: new SpaceNotFoundError().message });
+  }
+  if (membership.role !== "owner") {
+    throw new ORPCError("FORBIDDEN", { message: "Only the space owner can change its settings" });
+  }
+  const staleClaimBefore = new Date(Date.now() - SPACE_DELETION_CLAIM_TIMEOUT_MS);
+  const updated = await deps.prisma.space.updateMany({
+    where: {
+      id: spaceId,
+      memberships: { some: { userId, role: "owner" } },
+      OR: [{ deletingAt: null }, { deletingAt: { lt: staleClaimBefore } }],
+    },
+    data,
+  });
+  if (updated.count === 0) {
+    throw new ORPCError("CONFLICT", { message: new SpaceDeletionInProgressError().message });
+  }
+}
+
 async function spaceNavigationDto(
   deps: RouterDeps,
   actor: Actor,
@@ -5109,7 +5127,7 @@ async function spaceNavigationDto(
     select: {
       spaceId: true,
       role: true,
-      space: { select: { name: true, isDefault: true, deletingAt: true } },
+      space: { select: { name: true, agentHarness: true, isDefault: true, deletingAt: true } },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -5185,6 +5203,7 @@ async function spaceNavigationDto(
           !spacesWithContent.has(membership.spaceId) &&
           (membership.space.deletingAt === null || membership.space.deletingAt < staleClaimBefore),
         canRename: membership.role === "owner",
+        agentHarness: AgentHarnessSchema.parse(membership.space.agentHarness),
         bots: spaceBots.map((bot) => ({
           id: bot.id,
           spaceId: bot.spaceId,

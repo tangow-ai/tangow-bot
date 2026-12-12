@@ -231,6 +231,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not delete bot": "无法删除 Bot",
   "Could not delete group": "无法删除群组",
   "Could not delete space": "无法删除空间",
+  "Agent harness": "智能体运行引擎",
+  "Could not change the agent harness": "无法更改智能体运行引擎",
   "Could not rename space": "无法重命名空间",
   "Could not finish sign-in": "无法完成登录",
   "Could not get a push token: {reason}": "无法获取推送令牌：{reason}",

@@ -236,6 +236,30 @@ be saved by the deployment owner.
 
 Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) mount when their env credentials are set — see `.env.example`. Point a Feishu/Lark bot event subscription at `/api/v1/messaging/webhook/lark` (webhook/HTTP inbound only; do not enable long connection). Groups stay iMessage-only.
 
+### Agent harness
+
+In **Settings → General → Agent harness**, the space owner can choose **Pi** (the default)
+or **Claude Code**. On mobile, open **Settings** and use **Agent harness** under the space
+name. The choice applies to new bot runs in that space. A run waiting for input keeps its
+original harness. Claude Code reconstructs the conversation from Tangow history after a pause.
+It does not retain a local CLI session.
+
+The harness controls the agent loop. **Settings → Models** still selects the model and
+connection. Changing the harness does not switch the model or share the owner's credentials.
+The controller handles model requests and tool approvals. The worker runs the CLI with
+an isolated home and receives no provider credentials.
+
+Apply the database migration and rebuild the worker image or E2B template before enabling
+Claude Code. Update the Docker supervisor along with the API and worker. The existing E2B
+template name still works. Both images include the CLI.
+
+Review [Anthropic's hosting and authentication requirements](https://code.claude.com/docs/en/legal-and-compliance)
+before distributing the worker image or running it for others. A Claude model selected with
+an existing Pro/Max connection uses Tangow's model relay. Anthropic prohibits third parties
+from routing requests through users' subscriptions. Its exception for signing in directly
+to the official CLI does not cover that relay. For third-party integrations, Anthropic
+recommends API keys or a supported cloud provider.
+
 ### Learned skills
 
 `SKILL_LEARNING` decides whether bots keep and improve their methods as skills on their own. The

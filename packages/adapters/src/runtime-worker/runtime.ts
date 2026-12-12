@@ -1,4 +1,5 @@
 import type { AdapterContext, AgentRuntime } from "@tangow/adapter-kit";
+import type { AgentHarness } from "@tangow/contracts";
 import type { LaunchPlan, RunNeeds, WorkerLaunch } from "@tangow/core";
 import { redactSecrets } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
@@ -128,7 +129,7 @@ export function createWorkerAgentRuntime(options: {
 /** What the executor needs to run a product run in a worker: a plan, then a runtime bound to it. */
 export interface RunWorkers {
   plan(input: { attemptId: string; needs: RunNeeds }): Promise<LaunchPlan>;
-  runtime(launch: WorkerLaunch): AgentRuntime;
+  runtime(launch: WorkerLaunch, harness?: AgentHarness): AgentRuntime;
   /** Creates the volumes a computer whose home is on volumes lacks, before it mounts them. */
   provisionHomeVolumes(computerId: string, context: AdapterContext): Promise<void>;
 }
@@ -146,9 +147,9 @@ export function createRunWorkers(deps: {
     plan: (input) => deps.lifecycle.plan(input),
     provisionHomeVolumes: (computerId, context) =>
       deps.lifecycle.provisionHomeVolumes(computerId, context),
-    runtime: (launch) =>
+    runtime: (launch, harness) =>
       createWorkerAgentRuntime({
-        launcher: createLifecycleLauncher({ ...deps, launch }),
+        launcher: createLifecycleLauncher({ ...deps, launch, harness }),
         stops,
         clock: deps.clock,
         screensByPath: deps.screensByPath,
