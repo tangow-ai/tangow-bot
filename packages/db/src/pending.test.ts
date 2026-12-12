@@ -5,11 +5,7 @@ import type { PrismaClient } from "./client.js";
 import { listPendingForSpaces } from "./pending.js";
 import type { PgliteDatabase } from "./pglite.test-support.js";
 import { openPgliteDatabase } from "./pglite.test-support.js";
-import {
-  acceptSpaceInvitation,
-  createSpaceForMember,
-  createSpaceInvitations,
-} from "./spaces.js";
+import { acceptSpaceInvitation, createSpaceForMember, createSpaceInvitations } from "./spaces.js";
 
 const env = { signupsEnabled: "true", signupAllowlist: undefined };
 
@@ -52,7 +48,6 @@ describe("listPendingForSpaces", () => {
     return { botId: bot.id, threadId: thread.id, sessionId: thread.sessionId };
   }
 
-  /** Each session's last entry, which the next one hangs from. */
   const heads = new Map<string, { seq: number; id: string }>();
   async function entry(
     sessionId: string,
@@ -81,7 +76,6 @@ describe("listPendingForSpaces", () => {
     return id;
   }
 
-  /** A run of `userId` in the thread, parked with `status`. */
   async function run(
     target: { botId: string; threadId: string },
     { userId = "ada", status = "waiting_input", spaceId = space } = {},
@@ -125,20 +119,21 @@ describe("listPendingForSpaces", () => {
 
   it("lists a question its run is parked on (A1)", async () => {
     const target = await botThread();
-    const { runId, entryId } = await askCard(target, { text: "Which city should I use?" });
+    const { entryId } = await askCard(target, { text: "Which city should I use?" });
+    const bot = await prisma.bot.findUniqueOrThrow({ where: { id: target.botId } });
     expect(await pending("ada")).toContainEqual({
-      threadId: target.threadId,
       botId: target.botId,
+      botName: bot.name,
+      avatarCharacter: null,
       groupId: null,
-      runId,
+      groupName: null,
       entryId,
-      kind: "question",
       text: "Which city should I use?",
       createdAt: expect.any(String),
     });
   });
 
-  it("names approvals, proposals and drafts by their kind (A2)", async () => {
+  it("lists approvals, proposals and drafts too (A2)", async () => {
     const target = await botThread();
     const approval = await effectCard(target, {
       text: "Run the deploy?",
@@ -156,10 +151,10 @@ describe("listPendingForSpaces", () => {
       },
     });
     const proposal = await askCard(target, { text: "Set up a daily digest?", proposal: "routine" });
-    const kinds = new Map((await pending("ada")).map((item) => [item.entryId, item.kind]));
-    expect(kinds.get(approval.entryId)).toBe("approval");
-    expect(kinds.get(draft.entryId)).toBe("draft");
-    expect(kinds.get(proposal.entryId)).toBe("approval");
+    const texts = new Map((await pending("ada")).map((item) => [item.entryId, item.text]));
+    expect(texts.get(approval.entryId)).toBe("Run the deploy?");
+    expect(texts.get(draft.entryId)).toBe("Send this email?");
+    expect(texts.get(proposal.entryId)).toBe("Set up a daily digest?");
   });
 
   it("leaves out runs that do not wait for an answer (A3)", async () => {
@@ -184,7 +179,6 @@ describe("listPendingForSpaces", () => {
       effectId: approval.effectId,
       decision: "approved",
     });
-    // A draft that failed to send is asked again under the same effect.
     const sent = await effectCard(target, { text: "Old draft" });
     await entry(target.sessionId, sent.runId, target.botId, "effect.resolved", {
       effectId: sent.effectId,
@@ -211,7 +205,7 @@ describe("listPendingForSpaces", () => {
     expect((await pending("ada")).map((item) => item.text)).not.toContain("From an archived bot");
   });
 
-  it("shows a channel's card only to the person whose run it is (A6, A8)", async () => {
+  it("shows a channel's card only to the person whose run it is, naming someone else's bot (A6, A8)", async () => {
     const bot = await prisma.bot.create({
       data: { spaceId: space, userId: "ada", name: "Lead", color: "#00C46A" },
     });
@@ -231,7 +225,9 @@ describe("listPendingForSpaces", () => {
     expect((await pending("ada")).map((item) => item.entryId)).not.toContain(entryId);
     expect((await pending("bea")).find((item) => item.entryId === entryId)).toMatchObject({
       botId: bot.id,
+      botName: "Lead",
       groupId: group.id,
+      groupName: "Kitchen",
     });
     await prisma.chatGroupPerson.deleteMany({ where: { groupId: group.id, userId: "bea" } });
     expect((await pending("bea")).map((item) => item.entryId)).not.toContain(entryId);
@@ -270,14 +266,14 @@ describe("listPendingForSpaces", () => {
   it("shows the card's words as plain text on one line, at most 200 characters (A9)", async () => {
     const target = await botThread();
     const short = await askCard(target, { text: "**Pick**\n\na  city" });
-    const long = await askCard(target, { text: "x".repeat(300) });
+    const long = await askCard(target, { text: `${"x".repeat(198)}${"🙂".repeat(5)}` });
     const stepper = await askCard(target, {
       text: "",
       questions: [{ id: "q1", question: "Which fridge do you have?" }],
     });
     const texts = new Map((await pending("ada")).map((item) => [item.entryId, item.text]));
     expect(texts.get(short.entryId)).toBe("Pick a city");
-    expect(texts.get(long.entryId)).toBe(`${"x".repeat(199)}…`);
+    expect(texts.get(long.entryId)).toBe(`${"x".repeat(198)}🙂…`);
     expect(texts.get(stepper.entryId)).toBe("Which fridge do you have?");
   });
 

@@ -1,16 +1,12 @@
 import type { PendingItem } from "@tangow/contracts";
-import { plainText } from "@tangow/core";
+import { clipText, plainText } from "@tangow/core";
 import { sharedWithFilter } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
 import type { SessionEntryRow } from "./sessions.js";
-import { sessionEntryFromRow } from "./sessions.js";
+import { askBlockOf, sessionEntryFromRow } from "./sessions.js";
 
 const PENDING_TEXT_MAX = 200;
 
-/**
- * What waits on the person, by space: the card each run of theirs is parked on, in a bot or group
- * conversation they still have. Newest first.
- */
 export async function listPendingForSpaces(
   prisma: PrismaClient,
   userId: string,
@@ -34,36 +30,29 @@ export async function listPendingForSpaces(
     select: {
       id: true,
       spaceId: true,
-      botId: true,
-      threadId: true,
-      thread: { select: { groupId: true } },
+      bot: { select: { id: true, name: true, avatarCharacter: true } },
+      thread: { select: { group: { select: { id: true, name: true } } } },
     },
   });
   if (runs.length === 0) return bySpace;
   const runById = new Map(runs.map((run) => [run.id, run]));
-  const cards = await pendingCards(prisma, [...runById.keys()]);
-  for (const entry of cards.flatMap(decodedCard)) {
+  const cards = await unansweredLatestCards(prisma, [...runById.keys()]);
+  for (const entry of cards.flatMap(readableEntries)) {
     const run = entry.runId ? runById.get(entry.runId) : undefined;
-    const block =
-      entry.type === "assistant.ask"
-        ? entry.payload.block
-        : entry.type === "effect.requested"
-          ? entry.payload.card
-          : undefined;
+    const block = askBlockOf(entry);
     if (!run || !block) continue;
     const list = bySpace.get(run.spaceId) ?? [];
     list.push({
-      threadId: run.threadId,
-      botId: run.botId,
-      groupId: run.thread.groupId,
-      runId: run.id,
+      botId: run.bot.id,
+      botName: run.bot.name,
+      avatarCharacter: run.bot.avatarCharacter,
+      groupId: run.thread.group?.id ?? null,
+      groupName: run.thread.group?.name ?? null,
       entryId: entry.id,
-      kind: block.draft
-        ? "draft"
-        : block.approvalEffectId || block.proposal || block.spawnBot
-          ? "approval"
-          : "question",
-      text: oneLine(block.text || block.questions?.[0]?.question || ""),
+      text: clipText(
+        plainText(block.text || block.questions?.[0]?.question || ""),
+        PENDING_TEXT_MAX,
+      ),
       createdAt: entry.ts,
     });
     bySpace.set(run.spaceId, list);
@@ -72,12 +61,7 @@ export async function listPendingForSpaces(
   return bySpace;
 }
 
-/**
- * Each run's newest card, as `latestRunAsk` reads it, unless it was answered: a question by its
- * `card.answered`, an approval or a draft by a later `effect.resolved` of its effect. A helper back
- * to waiting on its bot keeps an answered card as its newest; a reopened draft asks anew.
- */
-function pendingCards(prisma: PrismaClient, runIds: string[]) {
+function unansweredLatestCards(prisma: PrismaClient, runIds: string[]) {
   return prisma.$queryRaw<SessionEntryRow[]>`
     WITH card AS (
       SELECT DISTINCT ON (e."runId") e.* FROM session_entries e
@@ -95,16 +79,10 @@ function pendingCards(prisma: PrismaClient, runIds: string[]) {
           card.payload ->> 'effectId', card.payload -> 'block' ->> 'approvalEffectId'))`;
 }
 
-/** A card this server cannot read is left out of the list, never failing the navigation. */
-function decodedCard(row: SessionEntryRow) {
+function readableEntries(row: SessionEntryRow) {
   try {
     return [sessionEntryFromRow(row)];
   } catch {
     return [];
   }
-}
-
-function oneLine(markdown: string): string {
-  const text = plainText(markdown).replace(/\s+/g, " ").trim();
-  return text.length > PENDING_TEXT_MAX ? `${text.slice(0, PENDING_TEXT_MAX - 1)}…` : text;
 }

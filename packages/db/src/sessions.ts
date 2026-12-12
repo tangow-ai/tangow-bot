@@ -407,13 +407,14 @@ export async function latestRunAsk(
     orderBy: { seq: "desc" },
   });
   const entry = row && sessionEntryFromRow(row);
-  const block =
-    entry?.type === "assistant.ask"
-      ? entry.payload.block
-      : entry?.type === "effect.requested"
-        ? entry.payload.card
-        : undefined;
+  const block = entry && askBlockOf(entry);
   return entry && block ? { entryId: entry.id, block } : undefined;
+}
+
+export function askBlockOf(entry: SessionEntry): BlockOf<"ask"> | undefined {
+  if (entry.type === "assistant.ask") return entry.payload.block;
+  if (entry.type === "effect.requested") return entry.payload.card;
+  return undefined;
 }
 
 /** The blocks of a person's message entry, none for any other entry. */
