@@ -362,6 +362,7 @@ describe("destroyBot", () => {
 
   it("dissolves its owner's groups left with no active members, and archives others'", async () => {
     const deleteGroups = vi.fn().mockResolvedValue({ count: 1 });
+    const deleteRoutines = vi.fn().mockResolvedValue({ count: 0 });
     const archiveGroups = vi.fn().mockResolvedValue({ count: 1 });
     const deleteMemberships = vi.fn().mockResolvedValue({ count: 1 });
     const cancel = vi.fn().mockResolvedValue(undefined);
@@ -430,6 +431,7 @@ describe("destroyBot", () => {
           updateMany: archiveGroups,
         },
         chatGroupPerson: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        routine: { deleteMany: deleteRoutines },
         run: {
           findMany: findRuns,
           updateMany: cancelRuns,
@@ -489,6 +491,12 @@ describe("destroyBot", () => {
     );
 
     expect(deleteGroups).toHaveBeenCalledWith({ where: { id: { in: ["group-1", "group-3"] } } });
+    expect(deleteRoutines).toHaveBeenCalledWith({
+      where: { thread: { groupId: { in: ["group-1", "group-3"] } } },
+    });
+    expect(deleteRoutines.mock.invocationCallOrder[0]!).toBeLessThan(
+      deleteGroups.mock.invocationCallOrder[0]!,
+    );
     expect(archiveGroups).toHaveBeenCalledWith({
       where: { id: { in: ["group-4"] }, archivedAt: null },
       data: { archivedAt: expect.any(Date) },

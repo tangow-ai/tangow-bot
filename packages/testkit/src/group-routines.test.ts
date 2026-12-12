@@ -1,5 +1,5 @@
 import { createGroupRepos } from "@tangow/db";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -82,3 +82,56 @@ it("posts nowhere a routine of someone no longer in its group", async () => {
   await run.wakeRoutine(owners.id, dueAt);
   expect(await runsOf(owners.id)).toEqual([]);
 });
+
+it("deletes a group's routines with the group instead of leaving them to post in the bot's chat", async () => {
+  const { run, owner, group, routine, actor } = await sharedBotGroup();
+  const owners = await routine(owner);
+  const anas = await routine("ana");
+
+  await createGroupRepos(run.prisma).removeGroup(actor(owner), group.id);
+
+  expect(await run.prisma.routine.count({ where: { id: { in: [owners.id, anas.id] } } })).toBe(0);
+});
+
+/** Archives the group, wakes the routine, and returns it as left behind. */
+async function wakeWhileArchived(
+  ctx: Awaited<ReturnType<typeof sharedBotGroup>>,
+  routineId: string,
+) {
+  await ctx.run.prisma.chatGroup.update({
+    where: { id: ctx.group.id },
+    data: { archivedAt: new Date() },
+  });
+  await ctx.run.wakeRoutine(routineId, ctx.dueAt);
+  expect(await ctx.runsOf(routineId)).toEqual([]);
+  const skipped = await ctx.run.prisma.routine.findUniqueOrThrow({ where: { id: routineId } });
+  expect(skipped.active).toBe(true);
+  expect(skipped.nextRunAt!.getTime()).toBeGreaterThan(Date.now());
+  return skipped.nextRunAt!;
+}
+
+it.each([
+  ["an owner's", true],
+  ["a member's", false],
+])(
+  "skips %s routine turn while its group is archived, and resumes in the group once restored",
+  async (_who, byOwner) => {
+    const ctx = await sharedBotGroup();
+    const person = byOwner ? ctx.owner : "ana";
+    const routine = await ctx.routine(person);
+    const next = await wakeWhileArchived(ctx, routine.id);
+
+    await ctx.run.prisma.chatGroup.update({
+      where: { id: ctx.group.id },
+      data: { archivedAt: null },
+    });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(next.getTime() + 1_000));
+      await ctx.run.wakeRoutine(routine.id, next);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await ctx.runsOf(routine.id)).toEqual([{ threadId: ctx.thread.id, userId: person }]);
+  },
+);
