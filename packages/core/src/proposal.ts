@@ -4,7 +4,8 @@ import { botNameKey, hasHiddenText, LINK_LIKE_NAME } from "./spawn-bot.js";
 
 /**
  * A card a bot shows on its own initiative, one row per effect kind: the tool its approval
- * replays as, the card it shows, and what the model is told when the user says no.
+ * replays as, the card it shows, and what the model is told when the user says no, types a reply
+ * instead, or the run ends before it was created.
  */
 type ProposalEffect = {
   tool: string;
@@ -13,6 +14,10 @@ type ProposalEffect = {
   allowLabel: string;
   declined: string;
   declinedBefore: string;
+  /** Which Not now of the last day holds a new card back: one to the same proposal, or any of its kind. */
+  declineScope: "same" | "any";
+  dismissed: string;
+  notCreated: string;
 };
 
 export const PROPOSAL_EFFECTS = {
@@ -24,6 +29,10 @@ export const PROPOSAL_EFFECTS = {
     declined: "The user declined this routine. Do not propose it again within a day.",
     declinedBefore:
       "The user said Not now to this routine in the last day. Do not propose it again today unless they ask.",
+    declineScope: "same",
+    dismissed:
+      "The user typed a reply instead of tapping the card. If they agreed to it, create the routine now: call schedule_create with the same arguments, without proposed. If they asked for a change, propose the corrected version now, however many times they ask. If the reply was about something else, do not propose again.",
+    notCreated: "The run ended before this routine was created.",
   },
 } as const satisfies Record<string, ProposalEffect>;
 
@@ -34,6 +43,11 @@ export function proposalEffect(kind: string): ProposalEffect | undefined {
   return Object.hasOwn(PROPOSAL_EFFECTS, kind)
     ? PROPOSAL_EFFECTS[kind as ProposalEffectKind]
     : undefined;
+}
+
+/** The proposal kind a tool's card is recorded as, if that tool can propose. */
+export function proposalKindOf(tool: string): ProposalEffectKind | undefined {
+  return PROPOSAL_EFFECT_KINDS.find((kind) => PROPOSAL_EFFECTS[kind].tool === tool);
 }
 
 /** Cards that make a conversation wait on the user: a proposal is not added next to one. */
@@ -157,18 +171,13 @@ export function routineCardSettlement(block: {
   return outcome === "created" ? "creating" : "answered";
 }
 
-/** What the model is told for a card the user answered by typing instead. */
-export const DISMISSED_PROPOSAL_RESULT = {
-  ok: false,
-  dismissed: true,
-  note: "The user typed a reply instead of tapping the card. If they agreed to it, create the routine now: call schedule_create with the same arguments, without proposed. If they asked for a change, propose the corrected version now, however many times they ask. If the reply was about something else, do not propose again.",
-} as const;
-
 /** The non-error result a resumed call gets for a refused or put-away proposal card. */
 export function refusedProposalResult(kind: string, effectResult: unknown): unknown | undefined {
   const proposal = proposalEffect(kind);
   if (!proposal) return undefined;
-  if (isDismissedEffectResult(effectResult)) return { ...DISMISSED_PROPOSAL_RESULT };
+  if (isDismissedEffectResult(effectResult)) {
+    return { ok: false, dismissed: true, note: proposal.dismissed };
+  }
   return { ok: false, declined: true, note: proposal.declined };
 }
 
@@ -374,15 +383,16 @@ const PROPOSAL_GUARDS: ReadonlyArray<{
   {
     appliesToCorrections: true,
     check: ({ input }) => {
+      const proposal: ProposalEffect = PROPOSAL_EFFECTS[input.kind];
       const key = proposalKey(input.name);
       return input.records.some(
         (r) =>
           r.kind === input.kind &&
           said(r) &&
-          proposalKey(r.name) === key &&
+          (proposal.declineScope === "any" || proposalKey(r.name) === key) &&
           input.now.getTime() - (r.answeredAt ?? r.createdAt).getTime() < PROPOSAL_WINDOW_MS,
       )
-        ? { error: PROPOSAL_EFFECTS[input.kind].declinedBefore }
+        ? { error: proposal.declinedBefore }
         : undefined;
     },
   },
