@@ -7,7 +7,7 @@ export const PI_NATIVE_HARNESS = {
 
 export const CLAUDE_CODE_HARNESS = {
   name: "claude-code" as const,
-  capabilities: ["native-loop", "subagents"],
+  capabilities: ["native-loop", "steering", "subagents"],
 } satisfies HarnessDeclaration;
 
 /** What a worker harness calls a Tangow tool: the controller's MCP server is named `tangow`. */
