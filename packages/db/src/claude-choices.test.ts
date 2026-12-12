@@ -1,0 +1,65 @@
+import { expect, it } from "vitest";
+import { applyMigration, migrationNames, openPgliteDatabase } from "./pglite.test-support.js";
+
+const migration = "20261212010000_migrate_claude_choices";
+
+it("moves Claude defaults and bot overrides to the CLI without redirecting another member's Pi tasks", async () => {
+  const database = await openPgliteDatabase(async (db) => {
+    const names = await migrationNames();
+    for (const name of names.filter((name) => name < migration)) await applyMigration(db, name);
+    await db.exec(`
+      INSERT INTO "user" (id, name, email, "updatedAt") VALUES
+        ('a','A','a@example.test',now()), ('b','B','b@example.test',now());
+      INSERT INTO organization (id,name,slug,"createdAt") VALUES ('org','Org','org',now());
+      INSERT INTO spaces (id,"organizationId",name) VALUES ('s','org','Space');
+      INSERT INTO member (id,"organizationId","userId",role,"createdAt") VALUES
+        ('a','org','a','owner',now()), ('b','org','b','member',now());
+      INSERT INTO space_members (id,"spaceId","organizationId","userId","createdAt","modelAuto") VALUES
+        ('a','s','org','a',now(),false), ('b','s','org','b',now(),true);
+      INSERT INTO user_model_credentials (id,"userId",provider,label,"secretId","updatedAt") VALUES
+        ('ca','a','openrouter','Router','sa',now()), ('cb','b','openrouter','Router','sb',now());
+      INSERT INTO space_model_preferences (id,"spaceId","userId","credentialId","modelId","isDefault","updatedAt") VALUES
+        ('p1','s','a','ca','anthropic/claude-opus-4.6',true,now()),
+        ('p2','s','b','cb','other',true,now());
+      INSERT INTO space_model_categories (id,"spaceId","userId","credentialId",category,"modelId","updatedAt") VALUES
+        ('fast','s','b','cb','fast','other',now()),('complex','s','b','cb','complex','anthropic/claude-sonnet',now());
+      INSERT INTO bots (id,"spaceId","userId",name,color,"createdAt","updatedAt","modelProvider","modelId","thinkingLevel") VALUES
+        ('first','s','b','First','#111111',now(),now(),'anthropic','claude-3-5-haiku','low'),
+        ('second','s','a','Second','#111111',now(),now(),'openrouter','other','high');
+    `);
+    for (const name of names.filter((name) => name >= migration)) await applyMigration(db, name);
+  });
+  try {
+    const { prisma } = database;
+    expect(
+      await prisma.spaceMember.findMany({
+        orderBy: { userId: "asc" },
+        select: { claudeCodeModel: true, modelAuto: true },
+      }),
+    ).toEqual([
+      { claudeCodeModel: "opus", modelAuto: false },
+      { claudeCodeModel: null, modelAuto: true },
+    ]);
+    expect(
+      await prisma.bot.findMany({
+        orderBy: { id: "asc" },
+        select: { modelProvider: true, modelId: true, thinkingLevel: true },
+      }),
+    ).toEqual([
+      { modelProvider: "claude-code", modelId: "haiku", thinkingLevel: null },
+      { modelProvider: "openrouter", modelId: "other", thinkingLevel: "high" },
+    ]);
+    expect(
+      await prisma.spaceModelPreference.findMany({
+        where: { isDefault: true },
+        select: { userId: true },
+      }),
+    ).toEqual([{ userId: "b" }]);
+    expect(await prisma.spaceModelCategory.findMany({ select: { category: true } })).toEqual([
+      { category: "fast" },
+    ]);
+    expect(await prisma.userModelCredential.count()).toBe(2);
+  } finally {
+    await database.close();
+  }
+}, 60_000);

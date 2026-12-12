@@ -97,6 +97,8 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
     }),
   );
   const provider = parseModelOptionKey(model.value)?.provider ?? catalog.me?.defaultProvider;
+  const autoUnavailable =
+    provider === "claude-code" && catalog.routing?.claudeAutoAvailable === false;
   const options = agentModelOptions(catalog.credentials, catalog.catalog, provider, t`Auto`);
   const { levels, fallback } = thinkingChoices(catalog, model.value);
 
@@ -146,11 +148,21 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             </NativeSelectOption>
           ) : null}
           {options.map((option) => (
-            <NativeSelectOption key={option.key} value={option.key}>
+            <NativeSelectOption
+              key={option.key}
+              value={option.key}
+              disabled={autoUnavailable && option.modelId === "auto"}
+            >
               {option.label}
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        {autoUnavailable ? (
+          <p
+            role="alert"
+            className="text-sm text-destructive"
+          >{t`Claude Code Auto requires a Decision Model.`}</p>
+        ) : null}
       </div>
       {levels.length ? (
         <div className="flex flex-col gap-1.5">

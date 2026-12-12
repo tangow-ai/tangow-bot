@@ -747,6 +747,11 @@ msgstr "Вложение"
 
 #: src/pages/model-settings/routing-settings.tsx
 #: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Для режима «Авто» в Claude Code нужна модель принятия решений."
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
 msgid "Harness"
 msgstr "Среда выполнения"
 

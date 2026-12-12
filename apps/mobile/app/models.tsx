@@ -3,7 +3,7 @@ import type {
   HarnessAuthAction,
   HarnessAuthState,
   ModelCategory,
-  ModelCategoryAssignment,
+  ModelRouting,
   ThinkingLevel,
 } from "@tangow/contracts";
 import {
@@ -40,8 +40,9 @@ import { thinkingLevelLabel } from "../lib/thinking-level";
 export default function Models() {
   const styles = useThemedStyles(createModelsStyles);
   const { t } = useI18n();
-  const [routing, setRouting] = useState<{ auto: boolean; categories: ModelCategoryAssignment[] }>({
+  const [routing, setRouting] = useState<ModelRouting>({
     auto: false,
+    claudeAutoAvailable: false,
     categories: [],
   });
   const [routingBusy, setRoutingBusy] = useState(false);
@@ -57,7 +58,7 @@ export default function Models() {
       rpc<MobileMe>("me"),
       rpc<MobileModel[]>("models/list"),
       rpc<MobileModelCredential[]>("models/credentials"),
-      rpc<{ auto: boolean; categories: ModelCategoryAssignment[] }>("models/routing"),
+      rpc<ModelRouting>("models/routing"),
     ]);
     setMe(nextMe);
     setRouting(nextRouting);
@@ -80,6 +81,7 @@ export default function Models() {
     : undefined;
 
   const claude = me?.defaultProvider === "claude-code";
+  const autoUnavailable = claude && !routing.claudeAutoAvailable;
   const connectedOptions = agentModelOptions(credentials, catalog, me?.defaultProvider, t("Auto"));
   const categoryLabels: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t("Fast") },
@@ -150,10 +152,15 @@ export default function Models() {
             selected={routing.auto ? "auto" : `${me?.defaultProvider}::${me?.defaultModel}`}
             options={[
               ...(claude ? [] : [{ value: "auto", label: t("Auto") }]),
-              ...connectedOptions.map((option) => ({
-                value: option.key,
-                label: option.label,
-              })),
+              ...connectedOptions
+                .filter(
+                  (option) =>
+                    !autoUnavailable || option.modelId !== "auto" || me?.defaultModel === "auto",
+                )
+                .map((option) => ({
+                  value: option.key,
+                  label: option.label,
+                })),
             ]}
             onSelect={(key) =>
               void saveRouting(async () => {
@@ -244,7 +251,11 @@ export default function Models() {
             : null}
         </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error || autoUnavailable ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error || t("Claude Code Auto requires a Decision Model.")}
+          </Text>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

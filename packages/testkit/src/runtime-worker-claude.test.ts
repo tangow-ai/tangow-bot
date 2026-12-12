@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ClaudeCodeLogins, SIGN_IN_REQUIRED } from "@tangow/adapters";
+import { ClaudeCodeLogins, FakeDecisionProvider, SIGN_IN_REQUIRED } from "@tangow/adapters";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
@@ -43,7 +43,17 @@ async function signIn(login: ClaudeCodeLogins, userId: string) {
 
 async function startClaudeRun(override = false) {
   const { login, dataDir } = await fixture();
-  const run = await startWorkerRun({ dataDir, steps: [] });
+  const decision = new FakeDecisionProvider({
+    script: [
+      {
+        answers: {
+          category: { type: "choice", choice: "fast", confidence: 1, probabilities: { fast: 1 } },
+        },
+      },
+    ],
+  });
+  const resolve = vi.fn(async (): Promise<FakeDecisionProvider | null> => decision);
+  const run = await startWorkerRun({ dataDir, steps: [], decisionProviders: { resolve } });
   onTestFinished(() => run.close());
   await run.prisma.bot.update({
     where: { id: run.bot.id },
@@ -57,7 +67,7 @@ async function startClaudeRun(override = false) {
       data: { claudeCodeModel: "auto" },
     });
   await signIn(login, run.userId);
-  return { ...run, login };
+  return { ...run, login, decision, resolve };
 }
 
 it("isolates the CLI account and fails closed after logout even with a configured model", async () => {
@@ -71,12 +81,29 @@ it("isolates the CLI account and fails closed after logout even with a configure
   expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).error).toContain(
     SIGN_IN_REQUIRED,
   );
+  expect(run.decision.calls).toHaveLength(0);
+  run.model.assertComplete();
+});
+
+it.each([
+  ["disconnected", "requires a Decision Model"],
+  ["unavailable", "choose a model manually"],
+])("stops Claude Auto when the Decision Model is %s", async (state, message) => {
+  const run = await startClaudeRun();
+  if (state === "disconnected") run.resolve.mockResolvedValue(null);
+  else run.decision.decideError = new Error("unavailable");
+  const runId = await run.send("Pick a city.");
+  await run.continueRun(runId);
+  expect(await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining(message),
+  });
   run.model.assertComplete();
 });
 
 it("resumes a question through Claude after switching the personal default to Pi", async () => {
   const run = await startClaudeRun();
-  const runId = await run.send("Pick a city.");
+  const runId = await run.send("1. Pick a city.\n2. Ask me.\n3. Confirm.");
   await run.continueRun(runId);
   expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
     status: "waiting_input",
@@ -88,6 +115,7 @@ it("resumes a question through Claude after switching the personal default to Pi
     where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
     data: { claudeCodeModel: null },
   });
+  run.resolve.mockResolvedValue(null);
   const card = await latestCard(run.prisma, runId);
   await run.events.answerRunInput({
     spaceId: run.spaceId,
@@ -99,6 +127,7 @@ it("resumes a question through Claude after switching the personal default to Pi
   });
   await run.continueRun(runId);
   run.model.assertComplete();
+  expect(run.resolve.mock.calls).toEqual([[run.spaceId, run.userId]]);
   expect(
     (await run.runEntries(runId)).flatMap((e) =>
       e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
@@ -115,6 +144,7 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
     status: "completed",
     error: null,
   });
+  expect(run.decision.calls).toHaveLength(0);
   const helper = await run.prisma.run.findFirstOrThrow({ where: { parentRunId: runId } });
   expect(helper).toMatchObject({
     agentHarness: "claude-code",

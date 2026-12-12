@@ -747,6 +747,11 @@ msgstr "अटैचमेंट"
 
 #: src/pages/model-settings/routing-settings.tsx
 #: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Claude Code के ऑटो मोड के लिए निर्णय मॉडल ज़रूरी है।"
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
 msgid "Harness"
 msgstr "हार्नेस"
 

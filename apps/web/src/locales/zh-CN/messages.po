@@ -747,6 +747,11 @@ msgstr "附件"
 
 #: src/pages/model-settings/routing-settings.tsx
 #: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Claude Code 自动模式需要决策模型。"
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
 msgid "Harness"
 msgstr "运行环境"
 

@@ -319,7 +319,7 @@ import {
   helperCallOf,
 } from "./builtin-tools.js";
 import { archiveSpawnedBot, spawnBot } from "./child-bots.js";
-import { claudeProfile } from "./claude-code-auth.js";
+import { claudeProfile, SIGN_IN_REQUIRED } from "./claude-code-auth.js";
 import { createClaudeCodeRuntime, resolveClaudeModel } from "./claude-code-runtime.js";
 import type { ConnectionScope, PluginConnectionRow } from "./composio-connector.js";
 import {
@@ -2287,20 +2287,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const runDeployment = deps.deploymentModelKey ? resolveDeploymentModel() : null;
         const runtimeFallback = runtimeFallbackModel(deps.runtime);
         const hasImages = Boolean(turnBlocks?.some((block) => block.kind === "image"));
-        const storedModel = usesClaude
-          ? {
-              provider: "anthropic",
-              id: resolveClaudeModel(
-                current.agentHarness === "claude-code" && current.modelId
-                  ? current.modelId
-                  : (choice.claudeCodeModel ?? "sonnet"),
-                task.prompt,
-                hasImages,
-              ),
-            }
-          : run.modelProvider && run.modelId
+        const claudeSelection = usesClaude
+          ? current.agentHarness === "claude-code" && current.modelId
+            ? current.modelId
+            : (choice.claudeCodeModel ?? "sonnet")
+          : null;
+        const storedModel =
+          !usesClaude && run.modelProvider && run.modelId
             ? { provider: run.modelProvider, id: run.modelId }
             : null;
+        const autoApplies = !usesClaude && !storedModel && choice.auto;
         const modelOwner = storedModel
           ? { modelProvider: storedModel.provider, modelId: storedModel.id }
           : choice.override;
@@ -2313,7 +2309,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 modelOwner.modelId,
               )
             : null;
-        const autoApplies = !storedModel && choice.auto;
         const categories = await Promise.all(
           categoryRows.map(async (row) => {
             const credential = { ...row.credential, defaultModel: row.modelId, isDefault: false };
@@ -2338,19 +2333,33 @@ export function createRunExecutor(deps: ExecutorDeps) {
             };
           }),
         );
-        const classification = autoApplies
-          ? await classifyModelRoute({
-              provider: decisionProvider ?? undefined,
-              context,
-              request: task.prompt,
-              recentTurns: uncompactedHistory.map((turn) => ({
-                role: turn.role,
-                text: turn.content,
-              })),
-              hasImages,
-              secrets: runSecrets,
-            })
-          : undefined;
+        const needsSignIn =
+          claudeSelection === "auto" &&
+          !(await claudeProfile(deps.dataDir ?? "./data", run.userId));
+        const classification =
+          autoApplies || (claudeSelection === "auto" && !needsSignIn)
+            ? await classifyModelRoute({
+                provider:
+                  claudeSelection === "auto"
+                    ? ((await deps.decisionProviders
+                        ?.resolve(run.spaceId, run.userId)
+                        .catch(() => null)) ?? undefined)
+                    : (decisionProvider ?? undefined),
+                context,
+                request: task.prompt,
+                recentTurns: uncompactedHistory.map((turn) => ({
+                  role: turn.role,
+                  text: turn.content,
+                })),
+                hasImages,
+                secrets: runSecrets,
+              })
+            : undefined;
+        const claudeModel = claudeSelection
+          ? needsSignIn
+            ? { error: SIGN_IN_REQUIRED }
+            : resolveClaudeModel(claudeSelection, classification)
+          : null;
         const defaultCapability =
           autoApplies &&
           hasImages &&
@@ -2366,32 +2375,43 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 (values) => runSecrets.push(...values),
               )
             : undefined;
-        const routed = storedModel
-          ? null
-          : routeModel({
-              bot: choice.override,
-              overrideCredential,
-              defaultCredential,
-              settings,
-              deployment:
-                runDeployment ??
-                (runtimeFallback
-                  ? { provider: runtimeFallback.provider, model: runtimeFallback.id }
-                  : null),
-              routing: classification ? { mode: "auto", classification } : { mode: "fixed" },
-              categories,
-              hasImages,
-              defaultAcceptsImages: defaultCapability?.acceptsImages,
-            });
-        const routing = routed?.decision;
+        const routed =
+          storedModel || usesClaude
+            ? null
+            : routeModel({
+                bot: choice.override,
+                overrideCredential,
+                defaultCredential,
+                settings,
+                deployment:
+                  runDeployment ??
+                  (runtimeFallback
+                    ? { provider: runtimeFallback.provider, model: runtimeFallback.id }
+                    : null),
+                routing: classification ? { mode: "auto", classification } : { mode: "fixed" },
+                categories,
+                hasImages,
+                defaultAcceptsImages: defaultCapability?.acceptsImages,
+              });
+        const routing: RunModelDecision | undefined =
+          claudeModel?.id && classification?.category
+            ? {
+                mode: "auto",
+                category: classification.category,
+                provider: "anthropic",
+                modelId: claudeModel.id,
+              }
+            : routed?.decision;
         const credential = storedModel ? overrideCredential : (routed?.credential ?? null);
         const thinkingLevel = usesClaude
           ? null
           : storedModel
             ? ThinkingLevelSchema.nullable().parse(run.thinkingLevel ?? null)
             : routing?.thinkingLevel;
-        const runModelProvider = storedModel?.provider ?? routing?.provider;
-        const runModelId = storedModel?.id ?? routing?.modelId;
+        const runModelProvider = usesClaude
+          ? "anthropic"
+          : (storedModel?.provider ?? routing?.provider);
+        const runModelId = claudeModel?.id ?? storedModel?.id ?? routing?.modelId;
         const missingStoredConnection =
           !usesClaude &&
           storedModel &&
@@ -2405,7 +2425,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               storedModel.provider !== "local");
         const modelError = missingStoredConnection
           ? STORED_MODEL_UNAVAILABLE_MESSAGE
-          : MISSING_MODEL_MESSAGE;
+          : (claudeModel?.error ?? MISSING_MODEL_MESSAGE);
         if (missingStoredConnection || !runModelProvider || !runModelId) {
           const failed = await deps.events.finalizeRun({
             spaceId: run.spaceId,

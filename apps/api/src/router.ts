@@ -24,6 +24,7 @@ import type {
   ComposioProvider,
   ComputerExecutionLease,
   ConnectorRegistry,
+  DecisionProviderResolver,
   EncryptedSecretStore,
   IntegrationProviderSettings,
   MemoryProviderResolver,
@@ -105,6 +106,7 @@ import type {
 import {
   appContract,
   botDisplayColor,
+  CLAUDE_AUTO_REQUIRES_DECISION,
   CLAUDE_CODE_PROVIDER,
   ClaudeCodeModelSchema,
   IntegrationProviderIdSchema,
@@ -493,6 +495,7 @@ export interface RouterDeps {
   secrets: EncryptedSecretStore;
   oauthLogins: PiOAuthLogins;
   harnessLogins: ClaudeCodeLogins;
+  decisionProviders: DecisionProviderResolver;
   integrationSettings?: IntegrationProviderSettings;
   composio?: ComposioProvider;
   mcpOAuth?: McpOAuthBroker;
@@ -1063,7 +1066,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       list: authed.models.list.handler(async () => [...listPiCatalog(), scriptedCatalogEntry]),
       routing: authed.models.routing.handler(async ({ context }) => {
-        const [member, assignments] = await Promise.all([
+        const [member, assignments, claudeAutoAvailable] = await Promise.all([
           deps.prisma.spaceMember.findUniqueOrThrow({
             where: {
               spaceId_userId: { spaceId: context.actor.spaceId, userId: context.actor.userId },
@@ -1071,9 +1074,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             select: { modelAuto: true },
           }),
           findModelCategories(deps.prisma, context.actor),
+          canUseClaudeAuto(deps, context.actor),
         ]);
         return {
           auto: member.modelAuto,
+          claudeAutoAvailable,
           categories: assignments.map((assignment) => ({
             category: ModelCategorySchema.parse(assignment.category),
             provider: assignment.credential.provider,
@@ -1262,10 +1267,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       setDefault: authed.models.setDefault.handler(async ({ context, input }) => {
         if (input.provider === CLAUDE_CODE_PROVIDER) {
-          const selected = ClaudeCodeModelSchema.safeParse(input.modelId);
-          if (!selected.success)
-            throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
-          await setModelRouting(deps.prisma, context.actor, { claudeCodeModel: selected.data });
+          const claudeCodeModel = await validateClaudeModel(deps, context.actor, input.modelId);
+          await setModelRouting(deps.prisma, context.actor, { claudeCodeModel });
           return { ok: true as const };
         }
         assertPiModel(input.provider, input.modelId);
@@ -1391,8 +1394,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (!section) throw new IsolationError();
         }
         if (input.modelProvider === CLAUDE_CODE_PROVIDER) {
-          if (!ClaudeCodeModelSchema.safeParse(input.modelId).success)
-            throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+          await validateClaudeModel(deps, context.actor, input.modelId);
         } else if (input.modelProvider && input.modelId) {
           assertPiModel(input.modelProvider, input.modelId);
           const credential = await findModelCredential(
@@ -1821,6 +1823,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const setup = await modelSetup(deps, context.actor, target.bot);
           if (setup.cli && !(await claudeProfile(deps.dataDir, context.actor.userId)))
             throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+          if (setup.cli) await validateClaudeModel(deps, context.actor, setup.cli);
           if (setup.needsModel) {
             throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
           }
@@ -5346,6 +5349,24 @@ async function onboardingState(
     (await deps.prisma.sessionEntry.count({ where: { sessionId: primary.thread.sessionId } })) ===
       0;
   return { primaryBotId, primarySpaceId, needsOnboarding };
+}
+
+async function canUseClaudeAuto(deps: RouterDeps, actor: Actor) {
+  return Boolean(
+    await deps.decisionProviders.resolve(actor.spaceId, actor.userId).catch(() => null),
+  );
+}
+
+async function validateClaudeModel(
+  deps: RouterDeps,
+  actor: Actor,
+  modelId: string | null | undefined,
+) {
+  const model = ClaudeCodeModelSchema.safeParse(modelId);
+  if (!model.success) throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+  if (model.data === "auto" && !(await canUseClaudeAuto(deps, actor)))
+    throw new ORPCError("BAD_REQUEST", { message: CLAUDE_AUTO_REQUIRES_DECISION });
+  return model.data;
 }
 
 function assertPiModel(provider: string, modelId: string) {

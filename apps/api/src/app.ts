@@ -485,6 +485,7 @@ export async function createApp(
     secrets,
     oauthLogins,
     harnessLogins,
+    decisionProviders,
     integrationSettings,
     mcpOAuth,
     composio: stack.composio,

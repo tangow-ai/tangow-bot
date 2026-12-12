@@ -26,6 +26,7 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
   const [saving, setSaving] = useState(false);
   const { routing, catalog, credentials, me } = settings;
   const claude = me?.defaultProvider === "claude-code";
+  const autoUnavailable = claude && !routing.claudeAutoAvailable;
   const options = agentModelOptions(credentials, catalog, me?.defaultProvider, t`Auto`);
   const categories: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t`Fast` },
@@ -117,12 +118,22 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
             </NativeSelectOption>
           ) : null}
           {options.map((option) => (
-            <NativeSelectOption key={option.key} value={option.key}>
+            <NativeSelectOption
+              key={option.key}
+              value={option.key}
+              disabled={autoUnavailable && option.modelId === "auto"}
+            >
               {option.label}
             </NativeSelectOption>
           ))}
         </NativeSelect>
       </label>
+      {autoUnavailable ? (
+        <p
+          role="alert"
+          className="text-sm text-destructive"
+        >{t`Claude Code Auto requires a Decision Model.`}</p>
+      ) : null}
       <ClaudeSignIn />
       {routing.auto ? (
         <div className="rounded-card bg-group shadow-group">

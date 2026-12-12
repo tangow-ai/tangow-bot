@@ -335,6 +335,7 @@ export const ClaudeCodeAliasSchema = z.enum(["sonnet", "opus", "haiku"]);
 export const ClaudeCodeModelSchema = z.enum(["auto", ...ClaudeCodeAliasSchema.options]);
 export type ClaudeCodeModel = z.infer<typeof ClaudeCodeModelSchema>;
 export const CLAUDE_CODE_PROVIDER = "claude-code";
+export const CLAUDE_AUTO_REQUIRES_DECISION = "Claude Code Auto requires a Decision Model.";
 
 export const SpaceSchema = z.object({
   id: Id,

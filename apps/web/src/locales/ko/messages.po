@@ -747,6 +747,11 @@ msgstr "첨부 파일"
 
 #: src/pages/model-settings/routing-settings.tsx
 #: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Claude Code 자동 모드를 사용하려면 의사 결정 모델이 필요합니다."
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
 msgid "Harness"
 msgstr "실행 환경"
 

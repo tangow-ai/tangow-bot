@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **Choose a [harness](docs/self-host.md#agent-harness) and model for each bot on web, desktop and mobile.** Set your own default in each space and override it for individual bots. Sign in through Claude Code to use Sonnet, Opus, Haiku or Auto.
+- **Choose a [harness](docs/self-host.md#agent-harness) and model for each bot on web, desktop and mobile.** Set your own default per space and let your Decision Model choose between Sonnet, Opus and Haiku in Claude Code Auto. Existing Claude choices move to Claude Code and require its official sign-in.
 - **New bots start with a random clay character and its name.** On web and desktop, the New bot form draws a character among the ones you use least and prefills the name; tap the avatar to pick another, and the name follows until you type your own. Bots created without a choice (by another bot, duplicated) get the same draw.
 
 #### Fixed

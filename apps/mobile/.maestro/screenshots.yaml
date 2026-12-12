@@ -147,6 +147,9 @@ tags:
     timeout: 10000
 - tapOn: "Harness"
 - tapOn: "Claude Code"
+- extendedWaitUntil:
+    visible: ".*Claude Code Auto requires a Decision Model.*"
+    timeout: 10000
 - tapOn: "Active model"
 - tapOn: "Opus"
 - extendedWaitUntil:
@@ -309,7 +312,10 @@ tags:
 - tapOn: "Model(, .*)?"
 - tapOn: "Harness(, .*)?"
 - tapOn: "Claude Code"
-- tapOn: "Model, Sonnet.*"
+- extendedWaitUntil:
+    visible: ".*Claude Code Auto requires a Decision Model.*"
+    timeout: 10000
+- tapOn: "Model, .*Sonnet.*"
 - tapOn: "Haiku"
 - extendedWaitUntil:
     visible: ".*Haiku.*"

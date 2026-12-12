@@ -747,6 +747,11 @@ msgstr "Anexo"
 
 #: src/pages/model-settings/routing-settings.tsx
 #: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "O modo automático do Claude Code requer um modelo de decisão."
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
 msgid "Harness"
 msgstr "Motor"
 

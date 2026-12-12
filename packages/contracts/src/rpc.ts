@@ -99,7 +99,11 @@ import {
   LinkPreviewDraftSchema,
 } from "./link-preview.js";
 import { McpHeadersSchema } from "./mcp.js";
-import { ModelCategoryAssignmentSchema, ModelCategorySchema } from "./model-routing.js";
+import {
+  ModelCategoryAssignmentSchema,
+  ModelCategorySchema,
+  ModelRoutingSchema,
+} from "./model-routing.js";
 import { MessageReactionSchema } from "./reactions.js";
 import {
   BotActivityInputSchema,
@@ -292,9 +296,7 @@ export const appContract = {
   models: {
     harnessAuth: oc.input(HarnessAuthActionSchema).output(HarnessAuthStateSchema),
     list: oc.output(z.array(ModelCatalogEntrySchema)),
-    routing: oc.output(
-      z.object({ auto: z.boolean(), categories: z.array(ModelCategoryAssignmentSchema) }),
-    ),
+    routing: oc.output(ModelRoutingSchema),
     credentials: oc.output(z.array(ModelCredentialSchema)),
     connect: oc.input(ModelConnectInputSchema).output(ModelCredentialSchema),
     probeOpenAiCompatible: oc

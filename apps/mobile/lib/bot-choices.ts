@@ -156,13 +156,19 @@ export function harnessChoice(page: BotPageContext, { catalog, load, model }: Mo
   );
 }
 
-export function modelChoice(
-  page: BotPageContext,
-  { catalog, load, model }: ModelFields,
-): BotChoice {
+export function claudeAutoUnavailable({ catalog, model }: ModelFields) {
+  const provider = parseModelOptionKey(model.value)?.provider ?? catalog?.me?.defaultProvider;
+  return provider === "claude-code" && catalog?.routing?.claudeAutoAvailable === false;
+}
+
+export function modelChoice(page: BotPageContext, fields: ModelFields): BotChoice {
+  const { catalog, load, model } = fields;
+  const autoUnavailable = claudeAutoUnavailable(fields);
   const provider = parseModelOptionKey(model.value)?.provider ?? catalog?.me?.defaultProvider;
   const options = catalog
-    ? agentModelOptions(catalog.credentials, catalog.catalog, provider, t("Auto"))
+    ? agentModelOptions(catalog.credentials, catalog.catalog, provider, t("Auto")).filter(
+        (option) => !autoUnavailable || option.modelId !== "auto" || model.value === option.key,
+      )
     : [];
   const spaceDefault = catalog
     ? defaultModelLabel(catalog, {

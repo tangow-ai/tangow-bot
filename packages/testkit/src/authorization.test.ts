@@ -1127,7 +1127,26 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
   it("keeps Claude Code personal to a member and space and respects only owned bot overrides", async () => {
     const { owner, space, dana, bot } = await sharedBotSpace("model-routing");
-    const claude = { provider: "claude-code", modelId: "auto" };
+    const claude = { provider: "claude-code", modelId: "opus" };
+    const auto = { ...claude, modelId: "auto" };
+    const autoBot = { botId: bot.id, modelProvider: claude.provider, modelId: "auto" };
+    expect(await (await raw(app, owner, "bots/update", autoBot, space)).text()).toContain(
+      "Decision Model",
+    );
+    await rpc(
+      app,
+      owner,
+      "decision/connectProvider",
+      { provider: "openrouter", settings: {}, credentials: { apiKey: "fake-decision-key" } },
+      space,
+    );
+    await rpc(app, owner, "bots/update", autoBot, space);
+    expect(await (await raw(app, dana.cookie, "models/setDefault", auto, space)).text()).toContain(
+      "Decision Model",
+    );
+    await expect(rpc(app, dana.cookie, "models/routing", {}, space)).resolves.toMatchObject({
+      claudeAutoAvailable: false,
+    });
     await expect(
       raw(
         app,

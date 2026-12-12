@@ -2,7 +2,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView } from "react-native";
 import { Group, Row, SaveMeta } from "../components/bot-page/kit";
 import type { BotChoiceKind } from "../lib/bot-choices";
-import { harnessChoice, modelChoice, thinkingChoice, useModelFields } from "../lib/bot-choices";
+import {
+  claudeAutoUnavailable,
+  harnessChoice,
+  modelChoice,
+  thinkingChoice,
+  useModelFields,
+} from "../lib/bot-choices";
 import type { BotPageContext } from "../lib/bot-page";
 import { useBotPageContext } from "../lib/bot-page";
 import { useI18n } from "../lib/i18n";
@@ -29,6 +35,7 @@ function ModelChoices({ page }: { page: BotPageContext }) {
   const fields = useModelFields(page);
   const harness = harnessChoice(page, fields);
   const model = modelChoice(page, fields);
+  const autoUnavailable = claudeAutoUnavailable(fields);
   const thinking = thinkingChoice(page, fields);
   const open = (kind: BotChoiceKind) =>
     router.push({ pathname: "/bot-choice", params: { botId: page.bot.id, kind } });
@@ -43,7 +50,15 @@ function ModelChoices({ page }: { page: BotPageContext }) {
       />
       <Row
         label={model.title}
-        subline={fields.load.kind === "failed" ? t("Could not load model settings") : null}
+        subline={
+          fields.load.kind === "failed"
+            ? t("Could not load model settings")
+            : autoUnavailable
+              ? t("Claude Code Auto requires a Decision Model.")
+              : null
+        }
+        sublineLines={3}
+        sublineTone={autoUnavailable ? "destructive" : "muted"}
         value={model.selected?.label}
         meta={<SaveMeta state={model.save.state} onRetry={() => void model.save.retry()} />}
         chevron

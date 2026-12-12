@@ -22,6 +22,7 @@ export function useModelSettings() {
   const { t } = useLingui();
   const [routing, setRouting] = useState<Awaited<ReturnType<typeof rpc.models.routing>>>({
     auto: false,
+    claudeAutoAvailable: false,
     categories: [],
   });
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);

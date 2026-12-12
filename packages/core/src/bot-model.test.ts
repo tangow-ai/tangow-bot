@@ -84,11 +84,17 @@ it("names the inherited Auto default without replacing the fixed fallback label"
     credentials: [],
     me: { defaultProvider: "anthropic", defaultModel: "claude-a" },
   };
-  expect(defaultModelLabel({ ...settings, routing: { auto: true, categories: [] } }, labels)).toBe(
-    "Default (Auto)",
-  );
-  expect(defaultModelLabel({ ...settings, routing: { auto: false, categories: [] } }, labels)).toBe(
-    "Default (Claude A)",
-  );
+  expect(
+    defaultModelLabel(
+      { ...settings, routing: { claudeAutoAvailable: false, auto: true, categories: [] } },
+      labels,
+    ),
+  ).toBe("Default (Auto)");
+  expect(
+    defaultModelLabel(
+      { ...settings, routing: { claudeAutoAvailable: false, auto: false, categories: [] } },
+      labels,
+    ),
+  ).toBe("Default (Claude A)");
   expect(defaultModelLabel({ ...settings, me: null }, labels)).toBe("Default");
 });

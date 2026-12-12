@@ -12,6 +12,13 @@ export const ModelCategoryAssignmentSchema = z.object({
 });
 export type ModelCategoryAssignment = z.infer<typeof ModelCategoryAssignmentSchema>;
 
+export const ModelRoutingSchema = z.object({
+  auto: z.boolean(),
+  claudeAutoAvailable: z.boolean(),
+  categories: z.array(ModelCategoryAssignmentSchema),
+});
+export type ModelRouting = z.infer<typeof ModelRoutingSchema>;
+
 export const RunModelDecisionSchema = z.object({
   mode: z.enum(["fixed", "auto", "category"]),
   requestedCategory: ModelCategorySchema.optional(),

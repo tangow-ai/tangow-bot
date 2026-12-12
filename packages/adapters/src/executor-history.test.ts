@@ -197,7 +197,11 @@ function fixture(
           : [],
       ),
       findUnique: vi.fn(async () => run),
-      findUniqueOrThrow: vi.fn(async () => run),
+      findUniqueOrThrow: vi.fn(async () => ({
+        ...run,
+        bot: { userId: "user-1", ...options.botModel },
+        space: { memberships: [{ modelAuto: options.auto ?? false, claudeCodeModel: null }] },
+      })),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         Object.assign(run, data);
         return { count: 1 };
@@ -251,7 +255,6 @@ function fixture(
     routine: { findUnique: vi.fn(async () => null), findFirst: async () => null },
     connection: { findMany: vi.fn(async () => []) },
     user: { findUnique: async () => null },
-    spaceMember: { findUnique: async () => ({ modelAuto: options.auto ?? false }) },
     spaceModelCategory: { findMany: async () => options.categories ?? [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
     userModelCredential: {
@@ -1239,7 +1242,10 @@ describe("interactive executor sessions with durable history", () => {
       },
       update: {},
     });
-    await database.prisma.bot.update({ where: { id: BOT }, data: { parentBotId: null } });
+    await database.prisma.bot.update({
+      where: { id: BOT },
+      data: { parentBotId: null, modelProvider: null, modelId: null, thinkingLevel: null },
+    });
   });
 
   async function conversation(trigger: "user" | "follow_up" = "user") {
@@ -1352,11 +1358,12 @@ describe("interactive executor sessions with durable history", () => {
             thinkingLevel: "high",
           },
         });
+      } else {
+        await c.prisma.bot.update({ where: { id: BOT }, data: original });
       }
       const first = await fixture({
         database: c.prisma,
         run: c.run,
-        botModel: connection === "Auto" ? undefined : original,
         decision,
         runtime,
       }).request();
@@ -1391,13 +1398,15 @@ describe("interactive executor sessions with durable history", () => {
       } else if (connection === "secret deleted") {
         await c.prisma.secret.delete({ where: { id: secret.id } });
       }
+      await c.prisma.bot.update({
+        where: { id: BOT },
+        data: { modelProvider: "xai", modelId: "grok-4.6", thinkingLevel: "low" },
+      });
       const resumed = await fixture({
         database: c.prisma,
-        auto: true,
         decision,
         runtime,
         run: c.run,
-        botModel: { modelProvider: "xai", modelId: "grok-4.6", thinkingLevel: "low" },
         model: { provider: "scripted", id: "different-default" },
       }).execute();
       expect(decision.calls).toHaveLength(connection === "Auto" ? 1 : 0);

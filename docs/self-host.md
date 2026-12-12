@@ -244,12 +244,18 @@ a harness and model for that bot or **Default** to follow your preference.
 When someone else uses a bot you shared, their own default applies.
 
 - **Pi** offers connected models other than Claude. Its **Auto** setting uses
-  your category assignments. Existing Pi choices keep working until changed.
-- **Claude Code** offers **Sonnet**, **Opus**, **Haiku** and **Auto**. Switching
-  to Claude Code selects Sonnet initially. Auto uses local rules and makes
-  no extra model call. It selects Opus for requests over 4,000 characters or
-  with at least three list items, Haiku for a single line of up to 160
-  characters without lists or images, and Sonnet otherwise.
+  your category assignments.
+- **Claude Code** starts with **Sonnet**. You can also pick **Opus**, **Haiku**
+  or **Auto**. Auto requires a **Decision Model** connected by you in this space.
+  Only the space owner can currently configure one. After Claude Code sign-in,
+  Auto sends the request and recent conversation excerpts to the Decision Model
+  for classification. Fast tasks use Haiku, everyday tasks use Sonnet and
+  complex tasks use Opus. If classification fails, retry or pick a fixed model.
+
+On upgrade, Claude bot overrides and personal defaults move to Claude Code.
+The model family is preserved, with Sonnet for unrecognized Claude variants.
+Sign in to Claude Code before the next run. Existing credentials stay saved.
+Pi Auto loses its Claude category assignments and keeps the others.
 
 The selected model stays with the run, including helpers and resumes. Claude Code
 reconstructs the conversation from Tangow history after a pause.

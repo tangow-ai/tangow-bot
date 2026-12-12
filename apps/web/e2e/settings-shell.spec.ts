@@ -178,6 +178,21 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await harness.selectOption("claude-code");
   await expect(active.getByRole("option")).toHaveText(["Auto", "Sonnet", "Opus", "Haiku"]);
   const key = "claude-code::auto";
+  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", true);
+  await expect(settings.getByRole("alert")).toContainText(
+    "Claude Code Auto requires a Decision Model.",
+  );
+  await captureScreenshot(page, testInfo, "models-claude-warning");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "models-claude-warning-phone");
+  await page.setViewportSize(desktop);
+  await settings.getByTestId("settings-nav-decision-model").click();
+  const decision = settings.getByTestId("decision-model-settings");
+  await decision.getByLabel("OpenRouter API key").fill("test-key-not-real");
+  await decision.getByRole("button", { name: "Connect" }).click();
+  await expect(decision.getByText("Connected", { exact: true })).toBeVisible();
+  await settings.getByTestId("settings-nav-models").click();
+  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", false);
   await active.selectOption(key);
   await expect(active).toHaveValue(key);
   await expect(settings.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();

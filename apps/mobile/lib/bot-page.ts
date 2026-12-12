@@ -3,8 +3,8 @@ import type {
   ComputerMode,
   Me,
   ModelCatalogEntry,
-  ModelCategoryAssignment,
   ModelCredential,
+  ModelRouting,
   Routine,
   VoiceInfo,
 } from "@tangow/contracts";
@@ -222,7 +222,7 @@ export function loadModelCatalog(): Promise<ModelCatalog> {
     rpc<ModelCredential[]>("models/credentials"),
     rpc<ModelCatalogEntry[]>("models/list"),
     rpc<Me>("me"),
-    rpc<{ auto: boolean; categories: ModelCategoryAssignment[] }>("models/routing"),
+    rpc<ModelRouting>("models/routing"),
   ]).then(([credentials, catalog, me, routing]) => ({ credentials, catalog, me, routing }));
 }
 

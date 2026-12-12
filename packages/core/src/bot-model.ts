@@ -2,8 +2,8 @@ import type {
   Bot,
   Me,
   ModelCatalogEntry,
-  ModelCategoryAssignment,
   ModelCredential,
+  ModelRouting,
   ThinkingLevel,
 } from "@tangow/contracts";
 import { CLAUDE_CODE_PROVIDER, ClaudeCodeModelSchema } from "@tangow/contracts";
@@ -13,7 +13,7 @@ export type ModelOption = { key: string; provider: string; modelId: string; labe
 
 /** What a bot's model choice is read against: the connections, the catalog and the space default. */
 export type ModelCatalog = {
-  routing?: { auto: boolean; categories: ModelCategoryAssignment[] };
+  routing?: ModelRouting;
   credentials: ModelCredential[];
   catalog: ModelCatalogEntry[];
   me: Pick<Me, "defaultProvider" | "defaultModel"> | null;
