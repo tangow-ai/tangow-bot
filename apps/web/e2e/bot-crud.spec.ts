@@ -150,7 +150,7 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   await captureScreenshot(page, testInfo, "27b-settings-tab");
   await settings.getByRole("button", { name: /^Model/ }).click();
   await expect(botPage.getByRole("combobox", { name: "Model", exact: true })).toContainText(
-    "Space default",
+    "Default",
   );
   await captureScreenshot(page, testInfo, "27c-bot-settings-model");
   // Escape outside a field goes back to the tab, and focus lands on the row that opened it.

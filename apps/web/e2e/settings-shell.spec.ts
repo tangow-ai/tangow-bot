@@ -142,11 +142,6 @@ test("settings space switcher moves to another space and keeps the section", asy
   await nameInput.fill("Home");
   await nameInput.press("Enter");
   await expect(switcher).toContainText("Home");
-  const harness = settings.getByRole("combobox", { name: "Agent harness" });
-  await expect(harness).toHaveValue("pi-native");
-  await harness.selectOption("claude-code");
-  await expect(harness).toHaveValue("claude-code");
-  await expect(settings.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
   await captureScreenshot(page, testInfo, "settings-space-name");
 
   // At phone width the section stays open with a way back; the switcher heads the space group of the list.
@@ -167,21 +162,48 @@ test("settings space switcher moves to another space and keeps the section", asy
   await expect(phoneSwitcher).toContainText("Family");
   await settings.getByTestId("settings-list-space").click();
   await expect(settings.getByRole("textbox", { name: "Name" })).toHaveValue("Family");
-  await expect(harness).toHaveValue("pi-native");
   expect(await page.evaluate(() => (window as { beforeSwitch?: boolean }).beforeSwitch)).toBe(true);
 });
 
-test("Claude Code fixes the bot model even when Pi has a default", async ({ page }, testInfo) => {
+test("Claude Code can be the personal default or a single bot's model", async ({
+  page,
+}, testInfo) => {
   await signup(page, `harness-${Date.now()}@tangow.test`, "password12", "Alex");
   await completeOnboarding(page);
-  const { spaceId } = await rpc<{ spaceId: string }>(page, "me", {});
-  await rpc(page, "spaces/setHarness", { spaceId, harness: "claude-code" });
-  await page.reload();
-  const settings = await openBotSettings(page);
-  await expect(settings.getByText("Claude Sonnet", { exact: true })).toBeVisible();
-  await expect(settings.getByRole("button", { name: /^Model/ })).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "bot-claude-model");
+  const desktop = page.viewportSize()!;
+  const settings = await openUserSettings(page, "models");
+  const active = settings.getByLabel("Active model", { exact: true });
+  const harness = settings.getByLabel("Harness", { exact: true });
+  await expect(active.getByRole("option", { name: "Opus", exact: true })).toHaveCount(0);
+  await harness.selectOption("claude-code");
+  await expect(active.getByRole("option")).toHaveText(["Auto", "Sonnet", "Opus", "Haiku"]);
+  const key = "claude-code::auto";
+  await active.selectOption(key);
+  await expect(active).toHaveValue(key);
+  await expect(settings.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await captureScreenshot(page, testInfo, "models-claude");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(settings.getByText("Claude Sonnet", { exact: true })).toBeVisible();
+  await expect(active).toHaveValue(key);
+  await captureScreenshot(page, testInfo, "models-claude-phone");
+  await page.setViewportSize(desktop);
+  await page.getByRole("button", { name: "Close model settings" }).click();
+  const bot = await openBotSettings(page);
+  const row = bot.getByRole("button", { name: /^Model/ });
+  await expect(row).toContainText("Default (Claude Code · Auto)");
+  await row.click();
+  const model = page.getByTestId("bot-page").getByRole("combobox", { name: "Model", exact: true });
+  const botHarness = page
+    .getByTestId("bot-page")
+    .getByRole("combobox", { name: "Harness", exact: true });
+  const saved = () =>
+    page.waitForResponse(
+      (response) => response.url().includes("/rpc/bots/update") && response.ok(),
+    );
+  await Promise.all([saved(), botHarness.selectOption({ label: "Claude Code" })]);
+  await Promise.all([saved(), model.selectOption({ label: "Opus" })]);
+  await expect(model).toHaveValue("claude-code::opus");
+  await captureScreenshot(page, testInfo, "bot-claude");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(model).toBeVisible();
   await captureScreenshot(page, testInfo, "bot-claude-phone");
 });

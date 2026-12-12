@@ -80,10 +80,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["models/finishOAuth", { loginId: "missing-login" }],
       ["models/cancelOAuth", { loginId: "missing-login" }],
       ["models/setDefault", { provider: "test", modelId: "test/model" }],
+      ["models/harnessAuth", { action: "status" }],
       ["spaces/list"],
       ["spaces/create", { name: "Nope" }],
-      ["spaces/harnessAuth", { action: "status" }],
-      ["spaces/setHarness", { spaceId: "missing-space", harness: "claude-code" }],
       ["spaces/rename", { spaceId: "missing-space", name: "Nope" }],
       ["spaces/remove", { spaceId: "missing-space" }],
       ["spaces/members", { spaceId: "missing-space" }],
@@ -1125,6 +1124,86 @@ describeWithDatabase("API authorization and resource isolation", () => {
       );
     return { owner, space, dana, sam, bot, listed };
   }
+
+  it("keeps Claude Code personal to a member and space and respects only owned bot overrides", async () => {
+    const { owner, space, dana, bot } = await sharedBotSpace("model-routing");
+    const claude = { provider: "claude-code", modelId: "auto" };
+    await expect(
+      raw(
+        app,
+        dana.cookie,
+        "models/setDefault",
+        { provider: "openrouter", modelId: "anthropic/claude-opus-4.6" },
+        space,
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+    const pi = { provider: "scripted", modelId: "scripted" };
+    await rpc(app, dana.cookie, "models/connect", { ...pi, apiKey: "fake-model-key" }, space);
+    await rpc(
+      app,
+      owner,
+      "bots/share",
+      { botId: bot.id, visibility: "people", userIds: [dana.userId] },
+      space,
+    );
+    const send = (cookie: string, botId: string) =>
+      raw(app, cookie, "threads/send", { botId, text: "Hello" }, space);
+    await expect(
+      raw(
+        app,
+        owner,
+        "bots/update",
+        { botId: bot.id, modelProvider: claude.provider, modelId: "other" },
+        space,
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: bot.id, modelProvider: claude.provider, modelId: claude.modelId },
+      space,
+    );
+    expect(await (await send(owner, bot.id)).text()).toContain("Sign in to Claude Code");
+    expect((await send(dana.cookie, bot.id)).ok).toBe(true);
+    await rpc(app, dana.cookie, "models/setAuto", { enabled: true }, space);
+    await rpc(app, dana.cookie, "models/setDefault", claude, space);
+    await expect(rpc(app, dana.cookie, "models/routing", {}, space)).resolves.toMatchObject({
+      auto: false,
+    });
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: claude.provider,
+      defaultModel: claude.modelId,
+    });
+    for (const [cookie, id] of [
+      [owner, space],
+      [dana.cookie, undefined],
+    ] as const) {
+      expect(
+        (await rpc<{ defaultProvider: string }>(app, cookie, "me", {}, id)).defaultProvider,
+      ).not.toBe(claude.provider);
+    }
+    const mine = await rpc<{ id: string }>(
+      app,
+      dana.cookie,
+      "bots/create",
+      botInput("Writer"),
+      space,
+    );
+    expect(await (await send(dana.cookie, mine.id)).text()).toContain("Sign in to Claude Code");
+    await rpc(
+      app,
+      dana.cookie,
+      "bots/update",
+      { botId: mine.id, modelProvider: pi.provider, modelId: pi.modelId },
+      space,
+    );
+    expect((await send(dana.cookie, mine.id)).ok).toBe(true);
+    await rpc(app, dana.cookie, "models/setAuto", { enabled: true }, space);
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+    });
+  });
 
   it("speaks a shared bot's messages in its own voice for a member, and for nobody else", async () => {
     const { owner, space, dana, sam, bot } = await sharedBotSpace("bot-voice");
@@ -2323,7 +2402,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     });
   });
 
-  it("lets only the owner change a space name and agent harness", async () => {
+  it("renames a space only for its owner", async () => {
     const cookie = await signup(app, `space-rename-${stamp}@tangow.test`, "Space Rename");
     const actor = await rpc<Actor>(app, cookie, "me");
     const renamedDefault = await rpc<Space>(app, cookie, "spaces/rename", {
@@ -2375,51 +2454,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expect(
       raw(app, memberCookie, "spaces/rename", { spaceId: shared.id, name: "Taken" }, shared.id),
     ).resolves.toMatchObject({ status: 403 });
-
-    const change = { spaceId: shared.id, harness: "claude-code" };
-    await expect(
-      raw(app, memberCookie, "spaces/setHarness", change, shared.id),
-    ).resolves.toMatchObject({ status: 403 });
-    await expect(
-      raw(app, cookie, "spaces/setHarness", { ...change, harness: "unknown" }),
-    ).resolves.toMatchObject({ status: 400 });
-    await rpc(app, cookie, "spaces/setHarness", change);
-    const updated = await rpc<SpaceNavigation>(app, memberCookie, "spaces/list", {}, shared.id);
-    expect(updated.spaces.find((space) => space.id === shared.id)?.agentHarness).toBe(
-      "claude-code",
-    );
-
-    await expect(rpc(app, memberCookie, "me", {}, shared.id)).resolves.toMatchObject({
-      needsModel: false,
-      defaultProvider: "anthropic",
-      defaultModel: "sonnet",
-      fixedAgentModel: "Claude Sonnet",
-    });
-    const memberBot = await rpc<{ id: string }>(
-      app,
-      memberCookie,
-      "bots/create",
-      botInput("Writer"),
-      shared.id,
-    );
-    const override = await raw(
-      app,
-      memberCookie,
-      "bots/update",
-      { botId: memberBot.id, modelProvider: "scripted", modelId: "scripted" },
-      shared.id,
-    );
-    expect(override.status).toBe(400);
-    expect(await override.text()).toContain("Claude Code controls the model");
-    const blocked = await raw(
-      app,
-      memberCookie,
-      "threads/send",
-      { botId: memberBot.id, text: "Hello" },
-      shared.id,
-    );
-    expect(blocked.status).toBe(400);
-    expect(await blocked.text()).toContain("Sign in to Claude Code");
 
     const intruder = await signup(app, `space-rename-intruder-${stamp}@tangow.test`, "Intruder");
     await expect(
@@ -2706,8 +2740,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
     const disconnected = await raw(app, cookie, "bots/update", {
       botId: bot.id,
-      modelProvider: "anthropic",
-      modelId: "claude-opus-4-6",
+      modelProvider: "unconnected",
+      modelId: "unconnected-model",
     });
     expect(disconnected.status).toBeGreaterThanOrEqual(400);
     expect(await disconnected.text()).toMatch(/connect/i);

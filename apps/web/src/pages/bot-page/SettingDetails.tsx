@@ -2,8 +2,9 @@ import { useLingui } from "@lingui/react/macro";
 import type { ThinkingLevel } from "@tangow/contracts";
 import { BOT_DESCRIPTION_MAX_LENGTH, BOT_INSTRUCTIONS_MAX_LENGTH } from "@tangow/contracts";
 import {
+  agentModelOptions,
+  botHarnessOptions,
   botModelKey,
-  connectedModelOptions,
   defaultModelLabel,
   parseModelOptionKey,
   thinkingChoices,
@@ -95,13 +96,31 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
       thinkingLevel: level || null,
     }),
   );
-  if (catalog.me?.fixedAgentModel)
-    return <p className="px-6 text-row-name">{catalog.me.fixedAgentModel}</p>;
-  const options = connectedModelOptions(catalog.credentials, catalog.catalog);
+  const provider = parseModelOptionKey(model.value)?.provider ?? catalog.me?.defaultProvider;
+  const options = agentModelOptions(catalog.credentials, catalog.catalog, provider, t`Auto`);
   const { levels, fallback } = thinkingChoices(catalog, model.value);
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-1 pb-4">
+      <div className="flex flex-col gap-3">
+        <label
+          htmlFor={`${ids}-harness`}
+          className="text-title text-foreground"
+        >{t`Harness`}</label>
+        <NativeSelect
+          id={`${ids}-harness`}
+          value={model.value}
+          disabled={!catalog.ready}
+          className="w-full"
+          onChange={(event) => void model.save(event.target.value)}
+        >
+          {botHarnessOptions(catalog, model.value, t`Default`).map(({ value, label }) => (
+            <NativeSelectOption key={value} value={value}>
+              {label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
       <div className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
           <label htmlFor={`${ids}-model`} className="text-title text-foreground">
@@ -119,7 +138,6 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             {defaultModelLabel(catalog, {
               default: t`Default`,
               auto: t`Auto`,
-              fixed: t`Space default`,
             })}
           </NativeSelectOption>
           {model.value && !options.some((option) => option.key === model.value) ? (

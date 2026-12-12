@@ -173,6 +173,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Attach: "Вложение",
   "Attach file": "Прикрепить файл",
   Authorize: "Авторизовать",
+  Harness: "Среда выполнения",
   "Authorization code": "Код авторизации",
   "Authorization timed out. Please try again.":
     "Время авторизации истекло. Пожалуйста, попробуйте еще раз.",
@@ -240,8 +241,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not delete bot": "Не удалось удалить бота",
   "Could not delete group": "Не удалось удалить группу",
   "Could not delete space": "Не удалось удалить пространство",
-  "Agent harness": "Среда агентов",
-  "Could not change the agent harness": "Не удалось изменить среду агентов",
   "Could not rename space": "Не удалось переименовать пространство",
   "Could not finish sign-in": "Не удалось завершить вход",
   "Could not get a push token: {reason}": "Не удалось получить push-токен: {reason}",

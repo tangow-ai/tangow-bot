@@ -41,8 +41,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Rename space": "Renommer l'espace",
   Cancel: "Annuler",
   Save: "Enregistrer",
-  "Agent harness": "Moteur des agents",
-  "Could not change the agent harness": "Impossible de changer le moteur des agents",
   "Could not rename space": "Impossible de renommer l'espace",
   "Could not restore bot": "Impossible de restaurer le bot",
   "Could not save Auto Review": "Impossible d'enregistrer la vérification automatique",
@@ -646,6 +644,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Finish signing in in your browser:": "Terminez la connexion dans votre navigateur :",
   "The final page may not load. Paste its URL or code here.":
     "La dernière page peut ne pas se charger. Collez son URL ou son code ici.",
+  Harness: "Moteur",
   "Authorization code": "Code d'autorisation",
   "http://localhost:53692/callback?code=…": "http://localhost:53692/callback?code=…",
   Submit: "Valider",

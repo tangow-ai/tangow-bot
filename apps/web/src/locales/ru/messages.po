@@ -519,10 +519,6 @@ msgstr "Расширенные..."
 msgid "Agent connections"
 msgstr "Подключения агента"
 
-#: src/pages/SpaceGeneralSettings.tsx:164
-msgid "Agent harness"
-msgstr "Среда агентов"
-
 #: src/pages/KnowledgeSection.tsx:450
 msgid "Agents"
 msgstr ""
@@ -749,7 +745,12 @@ msgstr "Прикрепить файл"
 msgid "Attachment"
 msgstr "Вложение"
 
-#: src/pages/SpaceGeneralSettings.tsx
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
+msgid "Harness"
+msgstr "Среда выполнения"
+
+#: src/pages/model-settings/routing-settings.tsx
 msgid "Authorization code"
 msgstr "Код авторизации"
 
@@ -1354,10 +1355,6 @@ msgstr "Не удалось авторизовать это приложение
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "Не удалось изменить пароль"
-
-#: src/pages/SpaceGeneralSettings.tsx:106
-msgid "Could not change the agent harness"
-msgstr "Не удалось изменить среду агентов"
 
 #: src/pages/model-settings/routing-settings.tsx:30
 #: src/pages/model-settings/use-model-settings.ts:242

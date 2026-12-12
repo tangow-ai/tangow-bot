@@ -47,7 +47,7 @@ describe("a model picked from its list", () => {
   it("checks the current model and goes back without saving when it is picked again", async () => {
     const model = field("anthropic::claude-test", { kind: "idle" });
     const choice = choiceFor(model);
-    expect(choice.options.map((option) => option.label)).toEqual(["Space default", "claude-test"]);
+    expect(choice.options.map((option) => option.label)).toEqual(["Default", "claude-test"]);
     expect(choice.selected?.label).toBe("claude-test");
 
     expect(await choice.choose("1")).toBe(true);
@@ -89,7 +89,7 @@ describe("a model picked from its list", () => {
     });
   });
 
-  it("keeps Space default on a failed catalog read and says so, while Thinking waits for Retry", () => {
+  it("keeps Default on a failed catalog read and says so, while Thinking waits for Retry", () => {
     const retry = vi.fn();
     const fields = {
       catalog: null,
@@ -99,7 +99,7 @@ describe("a model picked from its list", () => {
     } as const;
 
     const model = modelChoice(PAGE, fields);
-    expect(model.options.map((option) => option.label)).toEqual(["Space default"]);
+    expect(model.options.map((option) => option.label)).toEqual(["Default"]);
     expect(model.load).toEqual({ kind: "failed", reason: "Could not load model settings", retry });
 
     const thinking = thinkingChoice(PAGE, fields);

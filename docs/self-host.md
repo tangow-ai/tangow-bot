@@ -238,19 +238,30 @@ Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) 
 
 ### Agent harness
 
-In **Settings → General → Agent harness**, the space owner can choose **Pi** (the default)
-or **Claude Code**. On mobile, open **Settings** and use **Agent harness** under the space
-name. The choice applies to new bot runs in that space. A run waiting for input keeps its
-original harness. Claude Code reconstructs the conversation from Tangow history after a pause.
-It does not retain a local CLI session.
+In **Settings → Models**, choose a **Harness** and then an **Active model**.
+The default is yours in this space. In a bot's **Settings → Model**, select
+a harness and model for that bot or **Default** to follow your preference.
+When someone else uses a bot you shared, their own default applies.
 
-With Claude Code selected, each member chooses **Sign in** under the selector. Open
-the link to Claude, authorize the official CLI and paste the authorization code if the
-browser cannot return directly to the server. **Disconnect** signs that member out of
-Claude Code across their spaces. Switching the space back to Pi keeps both sign-ins.
+- **Pi** offers connected models other than Claude. Its **Auto** setting uses
+  your category assignments. Existing Pi choices keep working until changed.
+- **Claude Code** offers **Sonnet**, **Opus**, **Haiku** and **Auto**. Switching
+  to Claude Code selects Sonnet initially. Auto uses local rules and makes
+  no extra model call. It selects Opus for requests over 4,000 characters or
+  with at least three list items, Haiku for a single line of up to 160
+  characters without lists or images, and Sonnet otherwise.
 
-Claude Code runs Claude Sonnet through the CLI, including for helpers. Pi model choices,
-automatic routing, deployment keys and Tangow's existing model connections do not apply.
+The selected model stays with the run, including helpers and resumes. Claude Code
+reconstructs the conversation from Tangow history after a pause.
+
+Use **Sign in** beside **Claude Code** in **Models**, even if you only use
+Claude Code for one bot. Open the link to Claude, authorize the official CLI
+and paste the authorization code if the browser cannot return directly to
+the server. **Disconnect** signs you out of Claude Code across your spaces.
+Switching models keeps your sign-ins.
+
+Claude Code uses the official CLI. Pi routing, deployment keys and Tangow's
+existing model connections do not apply.
 A missing login stops the run. Tangow still handles tool approvals, with manual review
 for actions that would need a separate model. The CLI has no native shell or file tools.
 Commands and file operations use the bot's computer through Tangow.

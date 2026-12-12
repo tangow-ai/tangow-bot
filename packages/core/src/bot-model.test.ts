@@ -1,6 +1,7 @@
 import type { ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  agentModelOptions,
   connectedModelOptions,
   defaultModelLabel,
   parseModelOptionKey,
@@ -45,6 +46,19 @@ describe("bot model choices", () => {
     ]);
   });
 
+  it("keeps direct and gateway Claude IDs out of Pi and unrelated providers out of Claude Code", () => {
+    const connections = [
+      credential({}),
+      credential({ provider: "openrouter", modelId: "anthropic/claude-opus-4.6" }),
+      credential({ provider: "local", modelId: "llama" }),
+    ];
+    expect(agentModelOptions(connections, catalog, "local", "Auto").map((o) => o.key)).toEqual([
+      "local::llama",
+    ]);
+    expect(
+      agentModelOptions(connections, catalog, "claude-code", "Auto").map((o) => o.modelId),
+    ).toEqual(["auto", "sonnet", "opus", "haiku"]);
+  });
   it("offers the thinking levels of the bot's model, or of the space default", () => {
     const me = { defaultProvider: "anthropic", defaultModel: "claude-a" };
     expect(thinkingChoices({ credentials: [], catalog, me }, "")).toEqual({
@@ -64,7 +78,7 @@ describe("bot model choices", () => {
 });
 
 it("names the inherited Auto default without replacing the fixed fallback label", () => {
-  const labels = { default: "Default", auto: "Auto", fixed: "Space default" };
+  const labels = { default: "Default", auto: "Auto" };
   const settings = {
     catalog,
     credentials: [],
@@ -74,7 +88,7 @@ it("names the inherited Auto default without replacing the fixed fallback label"
     "Default (Auto)",
   );
   expect(defaultModelLabel({ ...settings, routing: { auto: false, categories: [] } }, labels)).toBe(
-    "Space default (Claude A)",
+    "Default (Claude A)",
   );
-  expect(defaultModelLabel({ ...settings, me: null }, labels)).toBe("Space default");
+  expect(defaultModelLabel({ ...settings, me: null }, labels)).toBe("Default");
 });

@@ -1,5 +1,5 @@
 import type { Actor, ModelCategory, RunModelDecision } from "@tangow/contracts";
-import { ThinkingLevelSchema } from "@tangow/contracts";
+import { CLAUDE_CODE_PROVIDER, ThinkingLevelSchema } from "@tangow/contracts";
 import { MODEL_PROVIDER_NOT_CONNECTED_MESSAGE, UNKNOWN_MODEL_MESSAGE } from "@tangow/core";
 import type { findDefaultModelCredential, PrismaClient } from "@tangow/db";
 import { findModelCredential } from "@tangow/db";
@@ -68,6 +68,27 @@ export type ModelRouteInput = {
   hasImages?: boolean;
   defaultAcceptsImages?: boolean;
 };
+
+/** Shared bots use the caller's preferences. Only the owner's runs inherit the bot override. */
+export function agentModelChoice(
+  userId: string,
+  member: { claudeCodeModel: string | null; modelAuto: boolean } | null | undefined,
+  bot?: (NonNullable<ModelRouteInput["bot"]> & { userId: string }) | null,
+) {
+  const override = bot?.userId === userId ? bot : null;
+  const fixed = override?.modelProvider && override.modelId;
+  const claudeCodeModel = fixed
+    ? override.modelProvider === CLAUDE_CODE_PROVIDER
+      ? override.modelId
+      : null
+    : member?.claudeCodeModel;
+  return {
+    override,
+    claudeCodeModel,
+    harness: claudeCodeModel ? "claude-code" : "pi-native",
+    auto: !fixed && !claudeCodeModel && member?.modelAuto === true,
+  };
+}
 
 /** Inputs contain only authorized connections; missing configuration remains an explicit failure. */
 export function routeModel(

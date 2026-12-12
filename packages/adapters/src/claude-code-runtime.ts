@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunRequest, AgentRuntime, SubagentLog } from "@tangow/adapter-kit";
 import { CLAUDE_CODE_HARNESS, TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
+import { ClaudeCodeAliasSchema, ClaudeCodeModelSchema } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { secretRedactor } from "@tangow/core";
 import { z } from "zod";
@@ -19,12 +20,7 @@ import {
   isBackgroundHelperTool,
   isHelperTool,
 } from "./builtin-tools.js";
-import {
-  CLAUDE_CODE_MODEL,
-  claudeProfile,
-  SIGN_IN_REQUIRED,
-  startClaude,
-} from "./claude-code-auth.js";
+import { claudeProfile, SIGN_IN_REQUIRED, startClaude } from "./claude-code-auth.js";
 import { redactTranscript } from "./connector-safety.js";
 import { loadCatalogEntry } from "./lazy-tool-catalog.js";
 import { eventPipe } from "./runtime-worker/event-pipe.js";
@@ -39,6 +35,16 @@ import {
 import { WORKER_LIMITS } from "./runtime-worker/limits.js";
 import { tangowMcpHandler } from "./tangow-mcp.js";
 
+/** Auto stays inside the selected account and does not send the prompt to a separate judge. */
+export function resolveClaudeModel(selection: string, prompt: string, hasImages: boolean) {
+  const model = ClaudeCodeModelSchema.parse(selection);
+  if (model !== "auto") return model;
+  const steps = prompt.match(/^\s*(?:[-*]|\d+[.)])\s+/gm)?.length ?? 0;
+  if (steps >= 3 || prompt.length > 4000) return "opus";
+  if (!hasImages && steps === 0 && prompt.length <= 160 && !prompt.includes("\n")) return "haiku";
+  return "sonnet";
+}
+
 const resultSchema = z.object({
   type: z.literal("result"),
   is_error: z.literal(false),
@@ -52,8 +58,7 @@ const resultSchema = z.object({
     })
     .optional(),
 });
-const failed =
-  "Claude Code could not complete the run. Check your Claude Code sign-in in space settings.";
+const failed = "Claude Code could not complete the run. Check your Claude Code sign-in in Models.";
 
 type Agent = { task: string; instructions: string; profile?: HelperProfile; log?: SubagentLog };
 
@@ -74,8 +79,8 @@ export function createClaudeCodeRuntime(dataDir: string): AgentRuntime {
     async *run(request, context) {
       if (
         !context?.userId ||
-        request.model.provider !== CLAUDE_CODE_MODEL.provider ||
-        request.model.id !== CLAUDE_CODE_MODEL.id
+        request.model.provider !== "anthropic" ||
+        !ClaudeCodeAliasSchema.safeParse(request.model.id).success
       )
         throw new Error(SIGN_IN_REQUIRED);
       const home = await claudeProfile(dataDir, context.userId);
@@ -319,7 +324,7 @@ async function execute(
           "--permission-mode",
           "dontAsk",
           "--model",
-          CLAUDE_CODE_MODEL.id,
+          request.model.id,
           "--max-turns",
           String(
             helper ? WORKER_LIMITS.modelRequestsPerHelper : WORKER_LIMITS.modelRequestsPerAttempt,
@@ -362,8 +367,8 @@ async function execute(
           await events.push({
             type: "usage",
             ...usage,
-            provider: CLAUDE_CODE_MODEL.provider,
-            model: CLAUDE_CODE_MODEL.id,
+            provider: request.model.provider,
+            model: request.model.id,
             cacheReadTokens: u.cache_read_input_tokens,
             cacheWriteTokens: u.cache_creation_input_tokens,
           });

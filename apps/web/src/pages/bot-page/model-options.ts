@@ -1,7 +1,12 @@
 import { t } from "@lingui/core/macro";
 import type { ThinkingLevel, VoiceInfo } from "@tangow/contracts";
 import type { ModelCatalog as CoreModelCatalog } from "@tangow/core";
-import { connectedModelOptions, defaultModelLabel, parseModelOptionKey } from "@tangow/core";
+import {
+  catalogLabel,
+  connectedModelOptions,
+  defaultModelLabel,
+  parseModelOptionKey,
+} from "@tangow/core";
 import { useEffect, useState } from "react";
 import { rpc } from "../../lib/rpc";
 
@@ -27,12 +32,13 @@ export function modelSummary(catalog: ModelCatalog, modelKey: string): string {
     return defaultModelLabel(catalog, {
       default: t`Default`,
       auto: t`Auto`,
-      fixed: t`Space default`,
     });
   return (
     connectedModelOptions(catalog.credentials, catalog.catalog).find(
       (option) => option.key === modelKey,
-    )?.label ?? selected.modelId
+    )?.label ??
+    catalogLabel([], selected.provider, selected.modelId) ??
+    selected.modelId
   );
 }
 

@@ -33,7 +33,6 @@ if (args[0] === "auth") {
   const option = (key) => args[args.indexOf(key) + 1];
   assert(existsSync(marker));
   assert(args.includes("--restricted") && !args.includes("--bare"));
-  assert.equal(option("--model"), "sonnet");
   assert.equal(option("--tools"), "");
   const url = JSON.parse(option("--mcp-config")).mcpServers.tangow.url;
   async function rpc(method, params) {
@@ -49,6 +48,9 @@ if (args[0] === "auth") {
     return rpc("tools/call", { name, arguments: args });
   }
   const input = JSON.parse(await text(process.stdin)).message.content[0].text;
+  const helperTask =
+    input.includes("Check with a helper.") || input.includes("Check earlier work.");
+  assert.equal(option("--model"), helperTask ? "opus" : "haiku");
   let result = "Done.";
   if (input.includes("Check earlier work.")) {
     await call("search_runs", { query: "earlier" });

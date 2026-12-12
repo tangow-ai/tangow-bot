@@ -156,7 +156,6 @@ model Member {
 }
 
 model Space {
-  agentHarness                String                       @default("pi-native")
   id                          String                       @id
   organizationId              String
   organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -227,6 +226,7 @@ model SpaceMember {
   createdAt        DateTime
   modelPreferences SpaceModelPreference[]
   modelCategories  SpaceModelCategory[]
+  claudeCodeModel  String?
   modelAuto        Boolean                @default(false)
   voicePreferences SpaceVoicePreference[]
 

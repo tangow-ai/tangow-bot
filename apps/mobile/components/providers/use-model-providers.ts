@@ -87,7 +87,7 @@ export function useModelProviders() {
     const nextProvider =
       (preferred.provider && nextCatalog.some((entry) => entry.provider === preferred.provider)
         ? preferred.provider
-        : nextMe.defaultProvider) ??
+        : nextCatalog.find((entry) => entry.provider === nextMe.defaultProvider)?.provider) ??
       nextCatalog[0]?.provider ??
       "";
     const nextCredential = nextCredentials.find((entry) => entry.provider === nextProvider);
@@ -252,7 +252,6 @@ export function useModelProviders() {
     setNotice(null);
     setPending("default");
     try {
-      await rpc("models/setAuto", { enabled: false });
       await rpc("models/setDefault", { provider: selected.provider, modelId: activeModelId });
       await load({ provider, modelId: activeModelId });
       setNotice(t("Model updated."));
@@ -303,7 +302,7 @@ export function useModelProviders() {
     setNotice(null);
     setPending("connect");
     try {
-      await rpc(
+      const connected = await rpc<MobileModelCredential>(
         "models/connect",
         isOpenAiCompatible
           ? {
@@ -329,7 +328,7 @@ export function useModelProviders() {
       setApiKey("");
       await load({ provider, modelId });
       setNotice(
-        isOpenAiCompatible
+        isOpenAiCompatible || !connected.isDefault || me?.defaultProvider === "claude-code"
           ? t("Saved.")
           : t("Connected and using {label}.", { label: selected.label }),
       );
@@ -343,13 +342,21 @@ export function useModelProviders() {
   async function finishSubscriptionSignIn(loginId: string, controller: AbortController) {
     await waitForModelOAuth(loginId, controller.signal);
     if (controller.signal.aborted) return;
-    await rpc("models/finishOAuth", { loginId }, { signal: controller.signal });
+    const connected = await rpc<MobileModelCredential>(
+      "models/finishOAuth",
+      { loginId },
+      { signal: controller.signal },
+    );
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
     await load({ provider, modelId });
     if (controller.signal.aborted) return;
-    setNotice(t("Connected and using {label}.", { label: selected?.label ?? t("this model") }));
+    setNotice(
+      !connected.isDefault || me?.defaultProvider === "claude-code"
+        ? t("Saved.")
+        : t("Connected and using {label}.", { label: selected?.label ?? t("this model") }),
+    );
   }
 
   async function startSubscriptionSignIn() {

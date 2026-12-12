@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **Choose Pi or Claude Code for the agents in a space.** Space owners can change the [agent harness](docs/self-host.md#agent-harness) on web, desktop and mobile. Each member signs in through Claude Code to run Claude Sonnet, including for helpers. Work in progress keeps its original harness.
+- **Choose a [harness](docs/self-host.md#agent-harness) and model for each bot on web, desktop and mobile.** Set your own default in each space and override it for individual bots. Sign in through Claude Code to use Sonnet, Opus, Haiku or Auto.
 - **New bots start with a random clay character and its name.** On web and desktop, the New bot form draws a character among the ones you use least and prefills the name; tap the avatar to pick another, and the name follows until you type your own. Bots created without a choice (by another bot, duplicated) get the same draw.
 
 #### Fixed

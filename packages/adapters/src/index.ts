@@ -13,7 +13,6 @@ export * from "./cartesia-voice.js";
 export * from "./chat-sdk-surface.js";
 export * from "./child-bots.js";
 export {
-  CLAUDE_CODE_MODEL,
   ClaudeCodeLogins,
   claudeProfile,
   SIGN_IN_REQUIRED,

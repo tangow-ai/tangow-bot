@@ -1,15 +1,39 @@
-import type { ModelCategory, ModelCategoryAssignment, ThinkingLevel } from "@tangow/contracts";
-import { connectedModelOptions, parseModelOptionKey, thinkingChoices } from "@tangow/core";
+import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
+import type {
+  HarnessAuthAction,
+  HarnessAuthState,
+  ModelCategory,
+  ModelCategoryAssignment,
+  ThinkingLevel,
+} from "@tangow/contracts";
+import {
+  agentModelOptions,
+  catalogLabel,
+  harnessOptions,
+  parseModelOptionKey,
+  thinkingChoices,
+} from "@tangow/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeMenu } from "../components/native-menu";
 import type { MobileMe, MobileModel, MobileModelCredential } from "../lib/api";
-import { rpc } from "../lib/api";
+import { rpc, selectedSpaceId } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { modelCatalogRead } from "../lib/bot-page-state";
 import { useI18n } from "../lib/i18n";
-import { native, useThemedStyles } from "../lib/native";
+import { native, useMobileTokens, useThemedStyles } from "../lib/native";
 import { thinkingLevelLabel } from "../lib/thinking-level";
 
 /** The space's model choice; keys are connected once in Providers. */
@@ -51,11 +75,12 @@ export default function Models() {
     }, [load]),
   );
 
-  const currentEntry = catalog.find(
-    (entry) => entry.provider === me?.defaultProvider && entry.id === me?.defaultModel,
-  );
+  const currentLabel = me?.defaultModel
+    ? catalogLabel(catalog, me.defaultProvider, me.defaultModel)
+    : undefined;
 
-  const connectedOptions = connectedModelOptions(credentials, catalog);
+  const claude = me?.defaultProvider === "claude-code";
+  const connectedOptions = agentModelOptions(credentials, catalog, me?.defaultProvider, t("Auto"));
   const categoryLabels: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t("Fast") },
     { category: "everyday", label: t("Everyday") },
@@ -66,6 +91,7 @@ export default function Models() {
     setError(null);
     try {
       await action();
+      modelCatalogRead(selectedSpaceId() ?? "").reset();
       await load();
     } catch (error) {
       setError(error instanceof Error ? error.message : t("Could not change the default model"));
@@ -99,13 +125,35 @@ export default function Models() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <NativeMenu
+            title={t("Harness")}
+            accessibilityLabel={t("Harness")}
+            disabled={routingBusy}
+            selected={claude ? "claude-code" : "pi-native"}
+            options={[...harnessOptions]}
+            onSelect={(provider) => {
+              if ((provider === "claude-code") === claude) return;
+              void saveRouting(() =>
+                provider === "claude-code"
+                  ? rpc("models/setDefault", { provider, modelId: "sonnet" })
+                  : rpc("models/setAuto", { enabled: false }),
+              );
+            }}
+            style={styles.modelRow}
+          >
+            <Text style={styles.modelLabel}>{t("Harness")}</Text>
+            <Text style={styles.secondary}>{claude ? "Claude Code" : "Pi"}</Text>
+          </NativeMenu>
+          <NativeMenu
             title={t("Active model")}
             accessibilityLabel={t("Active model")}
             disabled={routingBusy}
             selected={routing.auto ? "auto" : `${me?.defaultProvider}::${me?.defaultModel}`}
             options={[
-              { value: "auto", label: t("Auto") },
-              ...connectedOptions.map((option) => ({ value: option.key, label: option.label })),
+              ...(claude ? [] : [{ value: "auto", label: t("Auto") }]),
+              ...connectedOptions.map((option) => ({
+                value: option.key,
+                label: option.label,
+              })),
             ]}
             onSelect={(key) =>
               void saveRouting(async () => {
@@ -115,7 +163,6 @@ export default function Models() {
                 }
                 const model = parseModelOptionKey(key);
                 if (model) {
-                  await rpc("models/setAuto", { enabled: false });
                   await rpc("models/setDefault", model);
                 }
               })
@@ -124,11 +171,14 @@ export default function Models() {
           >
             <Text style={styles.modelLabel}>{t("Active model")}</Text>
             <Text style={styles.secondary}>
-              {routing.auto
-                ? t("Auto")
-                : (currentEntry?.label ?? me?.defaultModel ?? t("Deployment default"))}
+              {claude
+                ? connectedOptions.find((option) => option.modelId === me?.defaultModel)?.label
+                : routing.auto
+                  ? t("Auto")
+                  : (currentLabel ?? me?.defaultModel ?? t("Deployment default"))}
             </Text>
           </NativeMenu>
+          <ClaudeSignIn />
           {routing.auto
             ? categoryLabels.map(({ category, label }) => {
                 const assignment = routing.categories.find((item) => item.category === category);
@@ -248,4 +298,60 @@ function createModelsStyles() {
       marginTop: 4,
     },
   });
+}
+
+const harnessAuth = (input: HarnessAuthAction) =>
+  rpc<HarnessAuthState>("models/harnessAuth", input);
+function ClaudeSignIn() {
+  const { t } = useI18n();
+  const styles = useThemedStyles(createModelsStyles);
+  const tokens = useMobileTokens();
+  const open = (url: string) => void Linking.openURL(url).catch(() => Alert.alert(t("Try again")));
+  const auth = useHarnessAuth(harnessAuth, open);
+  const link = auth.pending?.verificationUri;
+  return (
+    <>
+      <Pressable
+        style={styles.modelRow}
+        accessibilityRole="button"
+        disabled={auth.busy}
+        onPress={() => (link ? open(link) : void auth.toggle())}
+      >
+        <Text style={styles.modelLabel}>Claude Code</Text>
+        <Text style={styles.secondary}>
+          {link ? "claude.ai" : auth.connected ? t("Sign out") : t("Sign in")}
+        </Text>
+      </Pressable>
+      {auth.pending ? (
+        <View style={styles.modelRow}>
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={styles.modelLabel}
+            placeholderTextColor={tokens.mutedForeground}
+            placeholder={t("Authorization code")}
+            accessibilityLabel={t("Authorization code")}
+            value={auth.code}
+            onChangeText={auth.setCode}
+          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={auth.busy || !auth.code.trim()}
+            onPress={() => void auth.submit()}
+          >
+            <Text style={styles.secondary}>{t("Submit")}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={auth.cancel}>
+            <Text style={styles.secondary}>{t("Cancel")}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {auth.error ? (
+        <View style={styles.modelRow}>
+          <Text style={styles.secondary}>{t("Try again")}</Text>
+        </View>
+      ) : null}
+    </>
+  );
 }

@@ -109,18 +109,6 @@ tags:
     visible: "Integrations(, .*)?"
     timeout: 10000
 - takeScreenshot: "10-settings"
-- tapOn: "Agent harness.*"
-- tapOn: "Claude Code"
-- extendedWaitUntil:
-    visible: ".*Sign in.*"
-    timeout: 10000
-- waitForAnimationToEnd
-- takeScreenshot: "10-claude"
-- tapOn: "Agent harness.*"
-- tapOn: "Pi"
-- extendedWaitUntil:
-    notVisible: ".*Sign in.*"
-    timeout: 10000
 - tapOn: "Usage(, .*)?"
 - extendedWaitUntil:
     visible: "Model spend uses your provider keys."
@@ -157,6 +145,17 @@ tags:
 - extendedWaitUntil:
     visible: "Active model"
     timeout: 10000
+- tapOn: "Harness"
+- tapOn: "Claude Code"
+- tapOn: "Active model"
+- tapOn: "Opus"
+- extendedWaitUntil:
+    visible: ".*Sign in.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "11-claude"
+- tapOn: "Harness"
+- tapOn: "Pi"
 - tapOn: "Active model"
 - tapOn: "Auto"
 - assertVisible: "Fast"
@@ -305,8 +304,21 @@ tags:
     timeout: 10000
 - assertVisible: "Voice and replies(, .*)?"
 - assertVisible: "Model(, .*)?"
-- assertVisible: "(.*, )?Space default.*"
+- assertVisible: "(.*, )?Default.*"
 - takeScreenshot: "17-bot-settings"
+- tapOn: "Model(, .*)?"
+- tapOn: "Harness(, .*)?"
+- tapOn: "Claude Code"
+- tapOn: "Model(, .*)?"
+- tapOn: "Haiku"
+- extendedWaitUntil:
+    visible: ".*Haiku.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-claude"
+- tapOn: "Harness(, .*)?"
+- tapOn: "Default.*"
+- back
 - tapOn: "Appearance"
 - extendedWaitUntil:
     visible: "Floppy"

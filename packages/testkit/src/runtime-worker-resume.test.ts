@@ -40,15 +40,20 @@ it("restores a native call and the user's answer in a new child process without 
     ],
   });
   cleanups.push(() => run.close());
+  // The explicit Pi bot takes precedence over the member’s Claude default.
+  await run.prisma.spaceMember.update({
+    where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
+    data: { claudeCodeModel: "sonnet" },
+  });
   const runId = await run.send("Choose a city for my trip.");
   await run.continueRun(runId);
   expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe(
     "waiting_input",
   );
   // A change of harness only applies to new runs. This pending question owns a Pi snapshot.
-  await run.prisma.space.update({
-    where: { id: run.spaceId },
-    data: { agentHarness: "claude-code" },
+  await run.prisma.bot.update({
+    where: { id: run.bot.id },
+    data: { modelProvider: "claude-code", modelId: "sonnet" },
   });
   const card = await latestCard(run.prisma, runId);
   await run.events.answerRunInput({

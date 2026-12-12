@@ -1,5 +1,6 @@
 import {
   botModelKey,
+  catalogLabel,
   connectedModelOptions,
   defaultModelLabel,
   parseModelOptionKey,
@@ -26,13 +27,13 @@ export function SettingsTab({ page }: { page: BotPageContext }) {
       ? defaultModelLabel(catalog, {
           default: t("Default"),
           auto: t("Auto"),
-          fixed: t("Space default"),
         })
-      : t("Space default")
+      : t("Default")
     : ((catalog &&
         connectedModelOptions(catalog.credentials, catalog.catalog).find(
           (option) => option.key === modelKey,
         )?.label) ??
+      catalogLabel([], model.provider, model.modelId) ??
       model.modelId);
   const open = (pathname: "/bot-text" | "/bot-model" | "/bot-voice", field?: string) =>
     router.push({ pathname, params: { botId: bot.id, ...(field ? { field } : {}) } });
@@ -46,11 +47,7 @@ export function SettingsTab({ page }: { page: BotPageContext }) {
           onOpen={() => open("/bot-text", "instructions")}
         />
         <TextRow page={page} field="description" onOpen={() => open("/bot-text", "description")} />
-        {catalog?.me?.fixedAgentModel ? (
-          <Row label={t("Model")} value={catalog.me.fixedAgentModel} />
-        ) : (
-          <Row label={t("Model")} value={modelLabel} chevron onPress={() => open("/bot-model")} />
-        )}
+        <Row label={t("Model")} value={modelLabel} chevron onPress={() => open("/bot-model")} />
         <Row label={t("Voice and replies")} chevron onPress={() => open("/bot-voice")} />
       </Group>
       <Group label={t("How it runs")}>

@@ -1,16 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
-import type { Space, SpaceInvitation, SpaceMembers } from "@tangow/contracts";
-import { AGENT_HARNESSES, AgentHarnessSchema } from "@tangow/contracts";
-import {
-  Button,
-  Input,
-  NativeSelect,
-  NativeSelectOption,
-  SettingRow,
-  UserAvatar,
-} from "@tangow/ui-web";
+import type { SpaceInvitation, SpaceMembers } from "@tangow/contracts";
+import { Button, Input, SettingRow, UserAvatar } from "@tangow/ui-web";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ApprovalRulesSettings } from "../components/ApprovalRulesSettings";
@@ -18,24 +9,24 @@ import { AutoReviewSettings } from "../components/AutoReviewSettings";
 import { rpc } from "../lib/rpc";
 import { userInitials } from "../lib/user-initials";
 
-type GeneralSpace = Pick<Space, "id" | "name" | "canRename" | "agentHarness">;
+type GeneralSpace = { id: string; name: string; canRename?: boolean };
 
 export function SpaceGeneralSettings({
   space,
-  onSpaceChanged,
+  onSpaceRenamed,
   messagingEnabled = false,
   onOpenMessaging,
   onOpenDecisionModel,
 }: {
   space?: GeneralSpace;
-  onSpaceChanged?: () => void | Promise<void>;
+  onSpaceRenamed?: () => void | Promise<void>;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
   onOpenDecisionModel?: () => void;
 }) {
   return (
     <div className="space-y-5">
-      {space ? <SpacePreferences key={space.id} space={space} onChanged={onSpaceChanged} /> : null}
+      {space ? <SpaceNameRow key={space.id} space={space} onRenamed={onSpaceRenamed} /> : null}
       {space ? (
         <SpaceMembersSection key={space.id} spaceId={space.id} isOwner={space.canRename === true} />
       ) : null}
@@ -79,16 +70,15 @@ export function SpaceGeneralSettings({
 }
 
 /** Saves on blur or Enter; an empty or unchanged name puts the saved one back. */
-function SpacePreferences({
+function SpaceNameRow({
   space,
-  onChanged,
+  onRenamed,
 }: {
   space: GeneralSpace;
-  onChanged?: () => void | Promise<void>;
+  onRenamed?: () => void | Promise<void>;
 }) {
   const { t } = useLingui();
   const inputId = useId();
-  const harnessId = useId();
   const [value, setValue] = useState(space.name);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,19 +86,6 @@ function SpacePreferences({
   useEffect(() => {
     setValue(space.name);
   }, [space.name]);
-
-  async function changeHarness(value: string) {
-    setPending(true);
-    setError(null);
-    try {
-      await rpc.spaces.setHarness({ spaceId: space.id, harness: AgentHarnessSchema.parse(value) });
-      await onChanged?.();
-    } catch {
-      setError(t`Could not change the agent harness`);
-    } finally {
-      setPending(false);
-    }
-  }
 
   async function commit() {
     const name = value.trim();
@@ -128,7 +105,7 @@ function SpacePreferences({
       setPending(false);
     }
     setValue(name);
-    await onChanged?.();
+    await onRenamed?.();
   }
 
   return (
@@ -158,94 +135,12 @@ function SpacePreferences({
           <span className="min-w-0 truncate text-row-name text-muted-foreground">{space.name}</span>
         )}
       </div>
-      <label
-        htmlFor={harnessId}
-        className="mt-2 flex min-h-9 items-center justify-between gap-4 text-row-name text-foreground"
-      >
-        <Trans>Agent harness</Trans>
-        <NativeSelect
-          id={harnessId}
-          disabled={!space.canRename || pending}
-          value={space.agentHarness ?? "pi-native"}
-          onChange={(event) => void changeHarness(event.target.value)}
-        >
-          {AGENT_HARNESSES.map(({ value, label }) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
-      {space.agentHarness === "claude-code" ? <ClaudeSignIn /> : null}
       {error ? (
         <p role="alert" className="mt-2 text-[12.5px] text-destructive">
           {error}
         </p>
       ) : null}
     </section>
-  );
-}
-
-const harnessAuth = (input: Parameters<typeof rpc.spaces.harnessAuth>[0]) =>
-  rpc.spaces.harnessAuth(input);
-function ClaudeSignIn() {
-  const { t } = useLingui();
-  const auth = useHarnessAuth(harnessAuth, (url) =>
-    window.open(url, "_blank", "noopener,noreferrer"),
-  );
-  return (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-row-name">
-      <span>Claude Code</span>
-      {auth.pending ? (
-        <>
-          <a
-            href={auth.pending.verificationUri}
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            claude.ai
-          </a>
-          <form
-            className="flex w-full items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void auth.submit();
-            }}
-          >
-            <Input
-              type="password"
-              autoComplete="off"
-              aria-label={t`Authorization code`}
-              placeholder={t`Authorization code`}
-              value={auth.code}
-              onChange={(event) => auth.setCode(event.target.value)}
-            />
-            <Button type="submit" size="sm" disabled={auth.busy || !auth.code.trim()}>
-              <Trans>Submit</Trans>
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={auth.cancel}>
-              <Trans>Cancel</Trans>
-            </Button>
-          </form>
-        </>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={auth.busy}
-          onClick={() => void auth.toggle()}
-        >
-          {auth.connected ? <Trans>Disconnect</Trans> : <Trans>Sign in</Trans>}
-        </Button>
-      )}
-      {auth.error ? (
-        <span role="alert" className="w-full text-destructive">
-          <Trans>Try again</Trans>
-        </span>
-      ) : null}
-    </div>
   );
 }
 

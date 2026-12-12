@@ -41,14 +41,21 @@ async function signIn(login: ClaudeCodeLogins, userId: string) {
   expect(await login.auth(userId, submit)).toEqual({ status: "connected" });
 }
 
-async function startClaudeRun() {
+async function startClaudeRun(override = false) {
   const { login, dataDir } = await fixture();
   const run = await startWorkerRun({ dataDir, steps: [] });
   onTestFinished(() => run.close());
-  await run.prisma.space.update({
-    where: { id: run.spaceId },
-    data: { agentHarness: "claude-code" },
+  await run.prisma.bot.update({
+    where: { id: run.bot.id },
+    data: override
+      ? { modelProvider: "claude-code", modelId: "opus" }
+      : { modelProvider: null, modelId: null },
   });
+  if (!override)
+    await run.prisma.spaceMember.update({
+      where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
+      data: { claudeCodeModel: "auto" },
+    });
   await signIn(login, run.userId);
   return { ...run, login };
 }
@@ -67,19 +74,19 @@ it("isolates the CLI account and fails closed after logout even with a configure
   run.model.assertComplete();
 });
 
-it("resumes a question through Claude after switching the space to Pi", async () => {
+it("resumes a question through Claude after switching the personal default to Pi", async () => {
   const run = await startClaudeRun();
   const runId = await run.send("Pick a city.");
   await run.continueRun(runId);
   expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
     status: "waiting_input",
     modelProvider: "anthropic",
-    modelId: "sonnet",
+    modelId: "haiku",
     error: null,
   });
-  await run.prisma.space.update({
-    where: { id: run.spaceId },
-    data: { agentHarness: "pi-native" },
+  await run.prisma.spaceMember.update({
+    where: { spaceId_userId: { spaceId: run.spaceId, userId: run.userId } },
+    data: { claudeCodeModel: null },
   });
   const card = await latestCard(run.prisma, runId);
   await run.events.answerRunInput({
@@ -99,8 +106,8 @@ it("resumes a question through Claude after switching the space to Pi", async ()
   ).toContainEqual(expect.objectContaining({ kind: "text", text: "Selected." }));
 });
 
-it("keeps a delegated helper on Claude and attributes its tools to its own run", async () => {
-  const run = await startClaudeRun();
+it("runs a Claude bot and its helper on Claude even with a Pi default", async () => {
+  const run = await startClaudeRun(true);
   const runId = await run.send("Check with a helper.");
   await run.continueRun(runId);
   run.model.assertComplete();
@@ -112,7 +119,7 @@ it("keeps a delegated helper on Claude and attributes its tools to its own run",
   expect(helper).toMatchObject({
     agentHarness: "claude-code",
     modelProvider: "anthropic",
-    modelId: "sonnet",
+    modelId: "opus",
   });
   expect(
     (await run.runEntries(helper.id)).flatMap((e) =>

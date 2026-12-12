@@ -1,7 +1,8 @@
 import type { ComputerMode, ThinkingLevel } from "@tangow/contracts";
 import {
+  agentModelOptions,
+  botHarnessOptions,
   botModelKey,
-  connectedModelOptions,
   defaultModelLabel,
   parseModelOptionKey,
   thinkingChoices,
@@ -38,7 +39,7 @@ export type BotChoice = {
 };
 
 /**
- * A failed read with a `reason` still lists what it can (the Model list keeps Space default);
+ * A failed read with a `reason` still lists what it can (the Model list keeps Default);
  * without one, there is nothing to pick until Retry.
  */
 export type ChoiceLoad =
@@ -79,7 +80,14 @@ function choiceOf<V>(
   };
 }
 
-export const BOT_CHOICE_KINDS = ["computer", "model", "thinking", "voice", "memoryScope"] as const;
+export const BOT_CHOICE_KINDS = [
+  "computer",
+  "harness",
+  "model",
+  "thinking",
+  "voice",
+  "memoryScope",
+] as const;
 export type BotChoiceKind = (typeof BOT_CHOICE_KINDS)[number];
 
 export function isBotChoiceKind(value: unknown): value is BotChoiceKind {
@@ -136,18 +144,32 @@ export function useModelFields(page: BotPageContext) {
 
 type ModelFields = ReturnType<typeof useModelFields>;
 
+export function harnessChoice(page: BotPageContext, { catalog, load, model }: ModelFields) {
+  return choiceOf(
+    t("Harness"),
+    model,
+    catalog ? botHarnessOptions(catalog, model.value, t("Default")) : [],
+    {
+      disabled: page.readOnly || !catalog,
+      load,
+    },
+  );
+}
+
 export function modelChoice(
   page: BotPageContext,
   { catalog, load, model }: ModelFields,
 ): BotChoice {
-  const options = catalog ? connectedModelOptions(catalog.credentials, catalog.catalog) : [];
+  const provider = parseModelOptionKey(model.value)?.provider ?? catalog?.me?.defaultProvider;
+  const options = catalog
+    ? agentModelOptions(catalog.credentials, catalog.catalog, provider, t("Auto"))
+    : [];
   const spaceDefault = catalog
     ? defaultModelLabel(catalog, {
         default: t("Default"),
         auto: t("Auto"),
-        fixed: t("Space default"),
       })
-    : t("Space default");
+    : t("Default");
   return choiceOf(
     t("Model"),
     model,
@@ -223,6 +245,10 @@ export function useMemoryScopeChoice(page: BotPageContext): BotChoice {
   );
 }
 
+function useHarnessChoice(page: BotPageContext) {
+  return harnessChoice(page, useModelFields(page));
+}
+
 function useModelChoice(page: BotPageContext): BotChoice {
   return modelChoice(page, useModelFields(page));
 }
@@ -234,6 +260,7 @@ function useThinkingChoice(page: BotPageContext): BotChoice | null {
 /** Each list screen's choice, by the `kind` it is opened with. */
 export const BOT_CHOICES: Record<BotChoiceKind, (page: BotPageContext) => BotChoice | null> = {
   computer: useComputerChoice,
+  harness: useHarnessChoice,
   model: useModelChoice,
   thinking: useThinkingChoice,
   voice: useVoiceChoice,
