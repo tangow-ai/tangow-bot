@@ -600,6 +600,47 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   };
   const mcpOAuth = deps.mcpOAuth ?? new McpOAuthBroker(deps.prisma, deps.secrets);
   const groupRepos = createGroupRepos(deps.prisma);
+  /** Cancels the jobs and stops the computers of the runs a group archive or delete just cancelled. */
+  const stopGroupWork = async (
+    actor: Actor,
+    stopped: Awaited<ReturnType<typeof groupRepos.archiveGroup>>,
+  ) => {
+    await Promise.all(
+      stopped.cancelledRunIds.map((runId) =>
+        deps.jobs.cancel(runJobKey(runId)).catch(() => undefined),
+      ),
+    );
+    await Promise.all(
+      stopped.computers.map(async (computer) => {
+        if (!computer.providerRef || !computer.executionBotId || !computer.executionRunId) {
+          return;
+        }
+        const adapterContext = {
+          operationId: "stop",
+          traceId: "stop",
+          spaceId: actor.spaceId,
+          userId: actor.userId,
+          botId: computer.executionBotId,
+          runId: computer.executionRunId,
+          screenLeaseId: screenLeaseIdForRun(
+            { runId: computer.executionRunId, fence: computer.executionFence },
+            computer.executionRunId,
+          ),
+          cancelRunWork: true,
+          signal: new AbortController().signal,
+        };
+        const ref = toComputerRef(computer);
+        await cancelComputerRunWork(
+          deps.sandbox,
+          ref,
+          computer.id,
+          computer.executionRunId,
+          adapterContext,
+        );
+        await releaseBotScreen(deps, ref, adapterContext);
+      }),
+    );
+  };
   const taughtSkills = createTaughtSkillsService({
     prisma: deps.prisma,
     events: deps.events,
@@ -1649,41 +1690,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       archive: authed.groups.archive.handler(async ({ context, input }) => {
         const archived = await groupRepos.archiveGroup(context.actor, input.groupId);
-        await Promise.all(
-          archived.cancelledRunIds.map((runId) =>
-            deps.jobs.cancel(runJobKey(runId)).catch(() => undefined),
-          ),
-        );
-        await Promise.all(
-          archived.computers.map(async (computer) => {
-            if (!computer.providerRef || !computer.executionBotId || !computer.executionRunId) {
-              return;
-            }
-            const adapterContext = {
-              operationId: "stop",
-              traceId: "stop",
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
-              botId: computer.executionBotId,
-              runId: computer.executionRunId,
-              screenLeaseId: screenLeaseIdForRun(
-                { runId: computer.executionRunId, fence: computer.executionFence },
-                computer.executionRunId,
-              ),
-              cancelRunWork: true,
-              signal: new AbortController().signal,
-            };
-            const ref = toComputerRef(computer);
-            await cancelComputerRunWork(
-              deps.sandbox,
-              ref,
-              computer.id,
-              computer.executionRunId,
-              adapterContext,
-            );
-            await releaseBotScreen(deps, ref, adapterContext);
-          }),
-        );
+        await stopGroupWork(context.actor, archived);
         return { ok: true as const };
       }),
       restore: authed.groups.restore.handler(async ({ context, input }) => {
@@ -1706,6 +1713,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       remove: authed.groups.remove.handler(async ({ context, input }) => {
         const removed = await groupRepos.removeGroup(context.actor, input.groupId);
+        await stopGroupWork(context.actor, removed);
         const cleanup = await Promise.allSettled(
           removed.artifactStorageKeys.map((storageKey) =>
             deps.artifacts.remove(

@@ -6,7 +6,7 @@ import type {
   MessageBlock,
   SpaceBot,
 } from "@tangow/contracts";
-import { AVATAR_CHARACTER_IDS, BOT_COLORS, botDisplayColor } from "@tangow/contracts";
+import { BOT_COLORS, botDisplayColor, pickFreeCharacter } from "@tangow/contracts";
 import { ensureMemberThreads, sharedWithFilter } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
 import type { ComputerMode } from "./computers.js";
@@ -37,12 +37,6 @@ function isSpawnKeyConflict(error: unknown): boolean {
   if (target == null) return true;
   const fields = Array.isArray(target) ? target : [target];
   return fields.some((field) => field === "spawnKey" || field.includes("spawnKey"));
-}
-
-/** The catalogue character the owner has the fewest of, the earliest in the catalogue on a tie. */
-export function pickFreeCharacter(usedIds: readonly (string | null)[]): AvatarCharacterId {
-  const uses = (id: string) => usedIds.filter((used) => used === id).length;
-  return AVATAR_CHARACTER_IDS.reduce((best, id) => (uses(id) < uses(best) ? id : best));
 }
 
 function mapBot(
@@ -423,6 +417,7 @@ export function createRepos(prisma: PrismaClient) {
         instructions: string;
         notifyOnFinish: boolean;
         color?: string;
+        avatarCharacter?: AvatarCharacterId;
         parentBotId?: string | null;
         computerMode?: ComputerMode;
         spawnKey?: string;
@@ -476,14 +471,16 @@ export function createRepos(prisma: PrismaClient) {
             // A new home starts on volumes, so its runs go to workers with no move.
             homeStorage: kind === "e2b" || kind === "docker" ? "volumes" : "snapshot",
           });
-          const avatarCharacter = pickFreeCharacter(
-            (
-              await tx.bot.findMany({
-                where: { spaceId: actor.spaceId, userId: actor.userId },
-                select: { avatarCharacter: true },
-              })
-            ).map((row) => row.avatarCharacter),
-          );
+          const avatarCharacter =
+            input.avatarCharacter ??
+            pickFreeCharacter(
+              (
+                await tx.bot.findMany({
+                  where: { spaceId: actor.spaceId, userId: actor.userId },
+                  select: { avatarCharacter: true },
+                })
+              ).map((row) => row.avatarCharacter),
+            );
           const created = await tx.bot.create({
             data: {
               spaceId: actor.spaceId,
