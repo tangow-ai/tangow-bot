@@ -46,6 +46,18 @@ const TOKEN_FIELDS = [
 ] as const;
 const REVOKE_FIELDS = ["token", "token_type_hint", "client_id", "client_secret"] as const;
 const AUTH_BASE_PATH = "/api/auth";
+const REFRESH_SCOPE = "offline_access";
+
+const OAUTH_ROUTES = new Set([
+  "/oauth2/authorize",
+  "/oauth2/register",
+  "/oauth2/token",
+  "/oauth2/revoke",
+  "/oauth2/continue",
+  "/oauth2/consent",
+  "/mcp/authorization",
+  "/mcp/authorization/space",
+]);
 
 type Fields = Record<string, unknown>;
 
@@ -105,8 +117,10 @@ export function createMcpOAuthHandler(
     return headers;
   };
 
-  const requireTrustedOrigin = async (request: Request) => {
+  /** A supplied Origin, even an empty one, must be trusted. Browser POSTs must supply one. */
+  const requireTrustedOrigin = async (request: Request, required = true) => {
     const origin = request.headers.get("origin");
+    if (origin === null && !required) return;
     const context = await auth.$context;
     if (!origin || !context.isTrustedOrigin(origin)) throw new HttpError(403, "forbidden");
   };
@@ -193,6 +207,7 @@ export function createMcpOAuthHandler(
 
   const register = async (request: Request) => {
     const body = await readJson(request);
+    if ("oauth_query" in body) throw invalidRequest();
     const method = body.token_endpoint_auth_method;
     if (
       method !== undefined &&
@@ -209,6 +224,7 @@ export function createMcpOAuthHandler(
     const contentType = request.headers.get("content-type") ?? "";
     if (!contentType.includes("x-www-form-urlencoded")) throw invalidRequest();
     const received = new URLSearchParams(await request.clone().text());
+    if (received.has("oauth_query")) throw invalidRequest();
     const forwarded = new URLSearchParams();
     for (const field of fields) {
       const value = received.get(field);
@@ -220,6 +236,15 @@ export function createMcpOAuthHandler(
     const state: OAuthRequestState = {};
     if (source) {
       const grant = forwarded.get("grant_type");
+      // A narrower refresh would rotate into a token that cannot rotate again.
+      const narrowed = forwarded.get("scope");
+      if (
+        grant === "refresh_token" &&
+        narrowed !== null &&
+        !narrowed.split(/\s+/).includes(REFRESH_SCOPE)
+      ) {
+        throw new HttpError(400, "invalid_scope");
+      }
       const code = forwarded.get("code");
       const refreshToken = forwarded.get("refresh_token");
       if (grant === "authorization_code") {
@@ -340,6 +365,7 @@ export function createMcpOAuthHandler(
     const path = url.pathname.startsWith(AUTH_BASE_PATH)
       ? url.pathname.slice(AUTH_BASE_PATH.length)
       : url.pathname;
+    if (OAUTH_ROUTES.has(path)) await requireTrustedOrigin(request, false);
     if (request.method === "GET") {
       if (path === "/oauth2/authorize") return authorize(request, url);
       if (path === "/mcp/authorization") return authorizationStep(request, url);

@@ -228,7 +228,12 @@ export function createHarness(
     return new URL((await json(decision)).url);
   }
 
-  function tokenRequest(client: Registered, fields: Record<string, string>, post = false) {
+  function tokenRequest(
+    client: Registered,
+    fields: Record<string, string>,
+    post = false,
+    path = "/api/auth/oauth2/token",
+  ) {
     const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded" };
     const form = new URLSearchParams(fields);
     if (client.clientSecret && !post) {
@@ -237,7 +242,7 @@ export function createHarness(
       form.set("client_id", client.clientId);
       if (client.clientSecret) form.set("client_secret", client.clientSecret);
     }
-    return new Agent(handler).request("/api/auth/oauth2/token", {
+    return new Agent(handler).request(path, {
       method: "POST",
       headers,
       body: form.toString(),

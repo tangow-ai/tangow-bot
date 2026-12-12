@@ -100,7 +100,7 @@ import { MarkdownMemoryStore } from "@tangow/memory";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env.js";
-import { loadEnv } from "./env.js";
+import { loadEnv, mcpOAuthEnabled } from "./env.js";
 import {
   createMessagingInboundHandler,
   teamChatSenderCanWakeMessageRoutines,
@@ -566,16 +566,24 @@ export async function createApp(
     new Response(JSON.stringify(body), {
       headers: { "cache-control": "no-store", "content-type": "application/json" },
     });
-  const protectedResource = discovery(mcpProtectedResourceMetadata(mcpUrls));
-  app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
-  app.get("/.well-known/oauth-protected-resource", protectedResource);
-  app.get(
-    "/.well-known/oauth-authorization-server/api/auth",
-    discovery(mcpAuthorizationServerMetadata(mcpUrls)),
-  );
+  if (mcpOAuthEnabled(env)) {
+    const protectedResource = discovery(mcpProtectedResourceMetadata(mcpUrls));
+    const authorizationServer = discovery(mcpAuthorizationServerMetadata(mcpUrls));
+    app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
+    app.get("/.well-known/oauth-protected-resource", protectedResource);
+    app.get("/.well-known/oauth-authorization-server/api/auth", authorizationServer);
+    // Better Auth serves its own, wider metadata at these two paths.
+    app.get("/api/auth/.well-known/oauth-authorization-server", authorizationServer);
+    app.get("/api/auth/.well-known/openid-configuration", authorizationServer);
+  } else {
+    app.get("/api/auth/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
+    logger.warn(
+      "MCP OAuth discovery is off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for connected apps to work",
+    );
+  }
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
     const path = new URL(c.req.url).pathname.replace("/api/auth", "");
-    if (isBlockedAuthPath(path)) {
+    if (isBlockedAuthPath(path, c.req.method)) {
       return c.json({ error: "Not available in version 1" }, 404);
     }
     return oauthHandler(c.req.raw);

@@ -363,28 +363,29 @@ function loopbackTwinOrigins(origin: string): string[] {
 }
 
 /** Space membership goes through the app; these endpoints would leak member emails and bypass it. */
-export function isBlockedAuthPath(path: string): boolean {
-  return path.startsWith("/organization/") || isBlockedOAuthPath(path);
+export function isBlockedAuthPath(path: string, method: string): boolean {
+  return path.startsWith("/organization/") || isBlockedOAuthPath(path, method);
 }
 
-const OAUTH_ENDPOINTS = new Set([
-  "/oauth2/authorize",
-  "/oauth2/register",
-  "/oauth2/token",
-  "/oauth2/revoke",
-  "/oauth2/consent",
-  "/oauth2/continue",
+/** The only method each exposed OAuth endpoint answers: `POST /oauth2/authorize` would skip the checks of the GET. */
+const OAUTH_ENDPOINTS = new Map([
+  ["/oauth2/authorize", "GET"],
+  ["/oauth2/register", "POST"],
+  ["/oauth2/token", "POST"],
+  ["/oauth2/revoke", "POST"],
+  ["/oauth2/consent", "POST"],
+  ["/oauth2/continue", "POST"],
+  ["/mcp/authorization", "GET"],
+  ["/mcp/authorization/space", "POST"],
 ]);
-const MCP_AUTHORIZATION_ENDPOINTS = new Set(["/mcp/authorization", "/mcp/authorization/space"]);
 
 /** Expose only the OAuth endpoints a client or the consent screens use, never provider management, introspection or keys. */
-function isBlockedOAuthPath(path: string): boolean {
+function isBlockedOAuthPath(path: string, method: string): boolean {
   const normalized = path.replace(/\/{2,}/g, "/").toLowerCase();
-  if (normalized.startsWith("/oauth2/") || normalized === "/oauth2") {
-    return !OAUTH_ENDPOINTS.has(path);
-  }
-  if (normalized.startsWith("/mcp/") || normalized === "/mcp") {
-    return !MCP_AUTHORIZATION_ENDPOINTS.has(path);
-  }
-  return false;
+  const guarded =
+    normalized === "/oauth2" ||
+    normalized.startsWith("/oauth2/") ||
+    normalized === "/mcp" ||
+    normalized.startsWith("/mcp/");
+  return guarded && OAUTH_ENDPOINTS.get(path) !== method.toUpperCase();
 }

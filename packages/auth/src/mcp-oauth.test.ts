@@ -5,33 +5,38 @@ import { mcpRequestKey } from "./mcp-oauth-state.js";
 
 describe("OAuth endpoints exposed through the auth route", () => {
   it.each([
-    "/oauth2/authorize",
-    "/oauth2/register",
-    "/oauth2/token",
-    "/oauth2/revoke",
-    "/oauth2/consent",
-    "/oauth2/continue",
-    "/mcp/authorization",
-    "/mcp/authorization/space",
-    "/sign-in/email",
-    "/get-session",
-  ])("serves %s", (path) => {
-    expect(isBlockedAuthPath(path)).toBe(false);
+    ["GET", "/oauth2/authorize"],
+    ["POST", "/oauth2/register"],
+    ["POST", "/oauth2/token"],
+    ["POST", "/oauth2/revoke"],
+    ["POST", "/oauth2/consent"],
+    ["POST", "/oauth2/continue"],
+    ["GET", "/mcp/authorization"],
+    ["POST", "/mcp/authorization/space"],
+    ["POST", "/sign-in/email"],
+    ["GET", "/get-session"],
+  ])("serves %s %s", (method, path) => {
+    expect(isBlockedAuthPath(path, method)).toBe(false);
   });
 
   it.each([
-    "/oauth2/introspect",
-    "/oauth2/userinfo",
-    "/oauth2/clients",
-    "/oauth2/create-client",
-    "/oauth2/get-consents",
-    "/oauth2/authorize/",
-    "/OAuth2/introspect",
-    "//oauth2/introspect",
-    "/mcp/other",
-    "/organization/list-members",
-  ])("blocks %s", (path) => {
-    expect(isBlockedAuthPath(path)).toBe(true);
+    ["POST", "/oauth2/authorize"],
+    ["GET", "/oauth2/token"],
+    ["GET", "/oauth2/consent"],
+    ["GET", "/mcp/authorization/space"],
+    ["POST", "/oauth2/introspect"],
+    ["GET", "/oauth2/introspect"],
+    ["GET", "/oauth2/userinfo"],
+    ["GET", "/oauth2/clients"],
+    ["POST", "/oauth2/create-client"],
+    ["GET", "/oauth2/get-consents"],
+    ["GET", "/oauth2/authorize/"],
+    ["GET", "/OAuth2/introspect"],
+    ["GET", "//oauth2/introspect"],
+    ["GET", "/mcp/other"],
+    ["GET", "/organization/list-members"],
+  ])("blocks %s %s", (method, path) => {
+    expect(isBlockedAuthPath(path, method)).toBe(true);
   });
 });
 

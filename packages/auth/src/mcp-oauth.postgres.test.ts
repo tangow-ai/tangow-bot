@@ -165,6 +165,77 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     expect(await json(elsewhere)).toEqual({ error: "invalid_request" });
   });
 
+  it("refuses a refresh that narrows scopes below offline_access and accepts one that keeps it", async () => {
+    const user = await h.signUp("narrow");
+    const client = await h.register();
+    const { tokens } = await h.connect(user, client);
+    const narrowed = await h.tokenRequest(client, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      scope: "tangow:configure",
+    });
+    expect(narrowed.status).toBe(400);
+    expect(await json(narrowed)).toEqual({ error: "invalid_scope" });
+    const kept = await h.tokenRequest(client, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      scope: SCOPE,
+    });
+    expect(kept.status).toBe(200);
+    expect((await json(kept)).refresh_token).toBeTruthy();
+  });
+
+  it("answers an empty or untrusted Origin with 403 on every OAuth route and keeps cookies out of other loopback ports", async () => {
+    const user = await h.signUp("helpers");
+    await h.addSpace(user, "Private space");
+    const client = await h.register();
+    const location = await h.startAndSignIn(user.agent, client, user.email, pkce().challenge);
+    const picker = `/api/auth/mcp/authorization?${new URLSearchParams({ step: "space", oauth_query: queryOf(location) })}`;
+    for (const origin of ["", "http://evil.test", "http://127.0.0.1:9"]) {
+      const response = await user.agent.request(picker, { headers: { origin } });
+      expect(response.status, `picker with Origin ${JSON.stringify(origin)}`).toBe(403);
+      expect(await response.text()).not.toContain("Private space");
+    }
+    expect((await user.agent.request(picker, { headers: { origin: ORIGIN } })).status).toBe(200);
+    const withoutOrigin = await user.agent.request(picker);
+    expect(withoutOrigin.status).toBe(200);
+
+    const authorize = `/api/auth/oauth2/authorize?${h.authorizeParams(client, pkce().challenge)}`;
+    const register = {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "" },
+      body: JSON.stringify({ redirect_uris: [CALLBACK] }),
+    };
+    expect(
+      (await new Agent(h.handler).request(authorize, { headers: { origin: "" } })).status,
+    ).toBe(403);
+    expect((await new Agent(h.handler).request("/api/auth/oauth2/register", register)).status).toBe(
+      403,
+    );
+    const token = await new Agent(h.handler).request("/api/auth/oauth2/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: "http://evil.test" },
+      body: "grant_type=refresh_token&refresh_token=x",
+    });
+    expect(token.status).toBe(403);
+  });
+
+  it("rejects an oauth_query smuggled into register, token and revoke", async () => {
+    const client = await h.register();
+    const anonymous = new Agent(h.handler);
+    const registered = await anonymous.post("/api/auth/oauth2/register", {
+      redirect_uris: [CALLBACK],
+      oauth_query: "x",
+    });
+    expect(registered.status).toBe(400);
+    expect(await json(registered)).toEqual({ error: "invalid_request" });
+    for (const path of ["/api/auth/oauth2/token", "/api/auth/oauth2/revoke"]) {
+      const response = await h.tokenRequest(client, { oauth_query: "x" }, false, path);
+      expect(response.status, path).toBe(400);
+      expect(await json(response)).toEqual({ error: "invalid_request" });
+    }
+  });
+
   it("shows the picker for several spaces and refuses a consent for a space that is no longer chosen", async () => {
     const user = await h.signUp("picker");
     const second = await h.addSpace(user, "Second");
