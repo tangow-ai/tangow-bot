@@ -23,6 +23,13 @@
 		}
 	}
 
+	# OAuth discovery for MCP clients. Other well-known paths stay with the web app.
+	handle /.well-known/oauth-* {
+		reverse_proxy api:3100 {
+			import deploy_retry
+		}
+	}
+
 	handle /rpc/* {
 		reverse_proxy api:3100 {
 			import deploy_retry

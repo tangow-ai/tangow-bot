@@ -193,6 +193,7 @@ export default defineConfig(({ mode }) => {
         "/api": apiProxy,
         "/rpc": apiProxy,
         "^/mcp(?:\\?|$)": apiProxy,
+        "/.well-known/oauth-": apiProxy,
       },
     },
     preview: {
@@ -203,6 +204,7 @@ export default defineConfig(({ mode }) => {
         "/api": apiProxy,
         "/rpc": apiProxy,
         "^/mcp(?:\\?|$)": apiProxy,
+        "/.well-known/oauth-": apiProxy,
       },
     },
   };
