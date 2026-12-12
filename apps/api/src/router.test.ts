@@ -36,6 +36,7 @@ describe("account preferences", () => {
           primarySpaceId: null,
         }),
       },
+      space: { findUnique: vi.fn().mockResolvedValue({ agentHarness: "pi-native" }) },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
       deploymentSettings: { findUnique: vi.fn().mockResolvedValue(null) },
     } as unknown as PrismaClient;
@@ -163,6 +164,7 @@ describe("model setup gate", () => {
           primarySpaceId: null,
         }),
       },
+      space: { findUnique: vi.fn().mockResolvedValue({ agentHarness: "pi-native" }) },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
       deploymentSettings: {
         findUnique: vi
