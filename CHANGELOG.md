@@ -15,11 +15,17 @@ How to write an entry:
 
 ## [Unreleased]
 
-### 2026-12-09
+### 2026-12-12
 
 #### Fixed
 
 - A bot's computer no longer opens a second Chrome on top of the one already running, which used to leave a "Profile error occurred" window and two stacked browsers on its screen.
+
+### 2026-12-09
+
+#### Added
+
+- **Reply to your bot in one tap with iPhone's suggested replies.** On iPhones with Apple Intelligence and iOS 18.4 or later, the keyboard can now suggest short replies to your bot's last message above the keys, as it does in Messages, when iOS finds one that fits.
 
 ### 2026-12-06
 
