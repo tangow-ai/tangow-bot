@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMigration, migrationNames, openPgliteDatabase } from "./pglite.test-support.js";
 
-const MIGRATION = "20261212030000_section_icons";
+const MIGRATION = "20261213010000_section_icons";
 
 describe("section icons migration", () => {
   it("gives each person's existing sections distinct icons in display order, wrapping after eight", async () => {
