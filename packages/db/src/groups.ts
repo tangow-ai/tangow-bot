@@ -669,9 +669,12 @@ export function createGroupRepos(prisma: PrismaClient) {
           select: {
             artifacts: { select: { storageKey: true } },
             members: { orderBy: { createdAt: "asc" }, take: 1, select: { botId: true } },
+            thread: { select: { id: true } },
           },
         });
         if (!group) throw new IsolationError();
+        // Before the thread goes: its routines would otherwise lose the link and post in the bot's chat.
+        if (group.thread) await tx.routine.deleteMany({ where: { threadId: group.thread.id } });
         await tx.chatGroup.delete({ where: { id: groupId } });
         return {
           // None when its last bot was deleted.

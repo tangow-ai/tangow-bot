@@ -82,3 +82,30 @@ it("posts nowhere a routine of someone no longer in its group", async () => {
   await run.wakeRoutine(owners.id, dueAt);
   expect(await runsOf(owners.id)).toEqual([]);
 });
+
+it("deletes a group's routines with the group instead of leaving them to post in the bot's chat", async () => {
+  const { run, owner, group, routine, actor } = await sharedBotGroup();
+  const owners = await routine(owner);
+  const anas = await routine("ana");
+
+  await createGroupRepos(run.prisma).removeGroup(actor(owner), group.id);
+
+  expect(await run.prisma.routine.count({ where: { id: { in: [owners.id, anas.id] } } })).toBe(0);
+});
+
+it("skips a routine's turn while its group is archived, and resumes in the group once restored", async () => {
+  const { run, owner, group, thread, dueAt, routine, runsOf } = await sharedBotGroup();
+  const owners = await routine(owner);
+  await run.prisma.chatGroup.update({ where: { id: group.id }, data: { archivedAt: new Date() } });
+
+  await run.wakeRoutine(owners.id, dueAt);
+  expect(await runsOf(owners.id)).toEqual([]);
+  const skipped = await run.prisma.routine.findUniqueOrThrow({ where: { id: owners.id } });
+  expect(skipped.active).toBe(true);
+  expect(skipped.nextRunAt!.getTime()).toBeGreaterThan(Date.now());
+
+  await run.prisma.chatGroup.update({ where: { id: group.id }, data: { archivedAt: null } });
+  await run.prisma.routine.update({ where: { id: owners.id }, data: { nextRunAt: dueAt } });
+  await run.wakeRoutine(owners.id, dueAt);
+  expect(await runsOf(owners.id)).toEqual([{ threadId: thread.id, userId: owner }]);
+});

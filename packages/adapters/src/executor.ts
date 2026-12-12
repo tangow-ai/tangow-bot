@@ -1462,7 +1462,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
       ) {
         return;
       }
-      const thread = targetThread ?? bot.thread;
       // A schedule with no valid parseable cron among its crons (e.g. a
       // legacy row accepted before cron validation was added) fires the
       // already-due run once, then nextRunAt stays null and the routine
@@ -1474,6 +1473,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
             new Date(Math.max(Date.now(), scheduledAt.getTime())),
             routine.timezone,
           );
+      // A routine aimed at a group that is archived skips its turn rather than posting in the bot's
+      // own thread: its slot passes and it resumes by itself once the group is restored.
+      if (routine.threadId && !targetThread) {
+        const skipped = await deps.prisma.routine.updateMany({
+          where: { id: routine.id, active: true, nextRunAt: scheduledAt },
+          data: { nextRunAt, ...(nextRunAt ? {} : { active: false }) },
+        });
+        if (skipped.count !== 1) return;
+        if (nextRunAt) await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
+        else await deps.jobs.cancel(routineJobKey(routine.id)).catch(() => undefined);
+        return;
+      }
+      const thread = targetThread ?? bot.thread;
       const previousLastRunAt = routine.lastRunAt;
       const wake = isWakeKind(routine.internal) ? routine.internal : null;
       // A wake with no model to run on is skipped: its slot passes, no run is made, and the
