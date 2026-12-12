@@ -51,6 +51,7 @@ export interface BotCommands {
   openRun(row: Pick<RunActivityRow, "botId" | "groupId" | "sourceMessageId">): void;
   /** Opens the run's whole log in a dialog over the shell. */
   viewRun(run: RunView): void;
+  openProviders(): void;
   /** Re-reads the composer's skill catalog after a skill write the server has confirmed. */
   skillsChanged(): void;
 }
@@ -72,6 +73,7 @@ export interface BotCommandDeps {
   panelCoversThread: RefObject<boolean>;
   closePanel: () => void;
   viewRun: BotCommands["viewRun"];
+  openProviders: () => void;
   activityEpoch: number;
   refreshSkills: () => void;
 }
@@ -207,6 +209,7 @@ export function useBotCommands(deps: BotCommandDeps): BotCommands {
         );
       },
       viewRun: (run) => depsRef.current.viewRun(run),
+      openProviders: () => depsRef.current.openProviders(),
       skillsChanged: () => depsRef.current.refreshSkills(),
     };
   }, [order, activityEpoch]);

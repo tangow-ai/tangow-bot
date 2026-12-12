@@ -91,19 +91,28 @@ function ChoiceBody({ choice }: { choice: BotChoice }) {
     if ((await choice.choose(id)) && navigation.isFocused()) router.back();
   };
 
+  const sections = new Map<string, BotChoice["options"]>();
+  for (const option of choice.options) {
+    const group = option.group ?? "";
+    const section = sections.get(group);
+    if (section) section.push(option);
+    else sections.set(group, [option]);
+  }
   return (
     <>
-      <Group>
-        {choice.options.map((option) => (
-          <Row
-            key={option.id}
-            label={option.label}
-            checked={option.id === choice.selected?.id}
-            disabled={choice.disabled}
-            onPress={() => void choose(option.id)}
-          />
-        ))}
-      </Group>
+      {[...sections].map(([group, options]) => (
+        <Group key={group} label={group}>
+          {options.map((option) => (
+            <Row
+              key={option.id}
+              label={option.label}
+              checked={option.id === choice.selected?.id}
+              disabled={choice.disabled}
+              onPress={() => void choose(option.id)}
+            />
+          ))}
+        </Group>
+      ))}
       <View style={styles.footer}>
         {choice.note ? <Text style={styles.note}>{choice.note}</Text> : null}
         {load.kind === "failed" ? (

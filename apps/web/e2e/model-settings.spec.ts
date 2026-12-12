@@ -90,13 +90,12 @@ test("custom connections persist reasoning support and bot thinking", async ({
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-detail", "model");
   const model = botPage.getByRole("combobox", { name: "Model", exact: true });
   await expect(model).toBeVisible();
-  await expect(model).toContainText("arbitrary-model");
+  await model.click();
   // Each choice saves on its own the moment it changes; there is no Save button.
   const modelSaved = page.waitForResponse(
     (response) => response.url().includes("/rpc/bots/update") && response.ok(),
   );
-  // Value key — not a /arbitrary-model/ label match, which also hits "Space default (arbitrary-model)".
-  await model.selectOption("openai-compatible::arbitrary-model");
+  await botPage.getByRole("option", { name: "arbitrary-model", exact: true }).click();
   await modelSaved;
   const thinking = botPage.getByRole("combobox", { name: "Thinking", exact: true });
   await expect(thinking).toBeVisible();
@@ -111,6 +110,8 @@ test("custom connections persist reasoning support and bot thinking", async ({
   const reloaded = await openBotSettings(page);
   await reloaded.getByRole("button", { name: /^Model/ }).click();
   await expect(thinking).toHaveValue("low");
+  await botPage.getByRole("button", { name: "Add connection" }).click();
+  await expect(page.getByTestId("providers-settings")).toBeVisible();
 });
 
 test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, testInfo) => {

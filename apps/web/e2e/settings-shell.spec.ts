@@ -177,6 +177,12 @@ test("Claude Code can be the personal default or a single bot's model", async ({
 }, testInfo) => {
   await signup(page, `harness-${Date.now()}@tangow.test`, "password12", "Alex");
   await completeOnboarding(page);
+  await rpc(page, "models/connect", {
+    provider: "scripted",
+    apiKey: "fake-scripted-key",
+    modelId: "scripted",
+    label: "Scripted",
+  });
   const desktop = page.viewportSize()!;
   const settings = await openUserSettings(page, "models");
   const active = settings.getByLabel("Active model", { exact: true });
@@ -216,31 +222,54 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await captureScreenshot(page, testInfo, "models-claude-phone");
   await page.setViewportSize(desktop);
   await page.getByRole("button", { name: "Close model settings" }).click();
+  // A real CLI login is unavailable offline. Delay only its status to exercise a picker
+  // already in use when it arrives. This flow does not depend on HTTP caching.
+  let connected!: () => void;
+  const status = new Promise<void>((resolve) => {
+    connected = resolve;
+  });
+  let checks = 0;
+  await page.route("**/rpc/models/harnessAuth", async (route) => {
+    checks++;
+    await status;
+    await route.fulfill({ json: { json: { status: "connected" } } });
+  });
+  await page.reload();
   const bot = await openBotSettings(page);
   const row = bot.getByRole("button", { name: /^Model/ });
-  await expect(row).toContainText("Default (Claude Code · Auto)");
+  await expect(row).toContainText("Default · Auto");
   await row.click();
   const model = page.getByTestId("bot-page").getByRole("combobox", { name: "Model", exact: true });
-  const botHarness = page
-    .getByTestId("bot-page")
-    .getByRole("combobox", { name: "Harness", exact: true });
   const saved = () =>
     page.waitForResponse(
       (response) => response.url().includes("/rpc/bots/update") && response.ok(),
     );
-  await Promise.all([saved(), botHarness.selectOption({ label: "Claude Code" })]);
-  await Promise.all([saved(), model.selectOption({ label: "Opus" })]);
-  await expect(model).toHaveValue("claude-code::opus");
-  await captureScreenshot(page, testInfo, "bot-claude");
+  await model.click();
+  const list = page.getByRole("listbox", { name: "Model options" });
+  await Promise.all([saved(), list.getByRole("option", { name: /Scripted runtime/ }).click()]);
+  await model.click();
+  connected();
+  const opus = list.getByRole("option", { name: "Opus", exact: true });
+  await expect(opus).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Search models" })).toHaveAttribute(
+    "aria-activedescendant",
+    (await list.getByRole("option", { selected: true }).getAttribute("id"))!,
+  );
+  await captureScreenshot(page, testInfo, "bot-model-picker");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(model).toBeVisible();
-  await captureScreenshot(page, testInfo, "bot-claude-phone");
+  await expect(opus).toBeVisible();
+  await captureScreenshot(page, testInfo, "bot-model-picker-phone");
+  await Promise.all([saved(), opus.click()]);
+  await expect(model).toHaveText("Opus");
+  await captureScreenshot(page, testInfo, "bot-model-phone");
   await page.setViewportSize(desktop);
+  await captureScreenshot(page, testInfo, "bot-model");
   await page.getByRole("button", { name: "Close panel", exact: true }).click();
   await openUserSettings(page, "models");
   await harness.selectOption("pi-native");
   await expect(harness).toHaveValue("pi-native");
-  await expect(signIn).toBeEnabled();
+  await expect(settings.getByRole("button", { name: "Disconnect", exact: true })).toBeEnabled();
+  expect(checks).toBe(1);
   await captureScreenshot(page, testInfo, "models-pi-claude-bot");
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "models-pi-claude-bot-phone");

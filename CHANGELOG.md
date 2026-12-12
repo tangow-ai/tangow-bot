@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-13
+
+#### Changed
+
+- On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
+
 ### 2026-12-12
 
 #### Added

@@ -208,6 +208,7 @@ export function ShellPage() {
     panelCoversThread: panels.panelCoversThread,
     closePanel: () => setPanel(null),
     viewRun: overlays.setRunView,
+    openProviders: () => overlays.openSettings("providers"),
     activityEpoch: sync.activityEpoch,
     refreshSkills: refreshAgentSkills,
   });
@@ -290,7 +291,12 @@ export function ShellPage() {
       />
 
       <SidePanel
-        panel={panel}
+        // Reopen the picker with the latest connections when Settings closes.
+        panel={
+          panel === "bot" && panels.botPage.detail?.kind === "model" && overlays.settingsOpen
+            ? null
+            : panel
+        }
         setPanel={setPanel}
         size={panels.panelSize}
         botPage={panels.botPage}

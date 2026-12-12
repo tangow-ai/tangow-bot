@@ -397,6 +397,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Model: "Модель",
   "Model id": "Идентификатор модели",
   "Model updated.": "Модель обновлена.",
+  Unavailable: "Недоступно",
   Models: "Модели",
   "Move to": "Переместить в",
   Name: "Имя",

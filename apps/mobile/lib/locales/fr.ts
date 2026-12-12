@@ -16,6 +16,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Change password": "Changer le mot de passe",
   "Edit message": "Modifier le message",
   Providers: "Fournisseurs",
+  Unavailable: "Indisponible",
   Models: "Modèles",
   Usage: "Utilisation",
   Computer: "Ordinateur",

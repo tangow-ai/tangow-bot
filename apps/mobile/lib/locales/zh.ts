@@ -392,6 +392,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Model: "模型",
   "Model id": "模型 ID",
   "Model updated.": "模型已更新。",
+  Unavailable: "不可用",
   Models: "模型",
   "Move to": "移动到",
   Name: "名称",
