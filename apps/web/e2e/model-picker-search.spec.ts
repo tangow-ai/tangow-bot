@@ -28,13 +28,18 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
 
   await captureScreenshot(page, testInfo, "model-picker-dropdown-groups");
 
-  await modelSearch.fill("deepseek");
+  await modelSearch.fill("claude");
   const optionTexts = await modelOptions.getByRole("option").allTextContents();
   expect(optionTexts.length).toBeGreaterThan(0);
-  expect(optionTexts.every((text) => /deepseek/i.test(text))).toBe(true);
+  expect(optionTexts.every((text) => /claude/i.test(text))).toBe(true);
   await expect(page.getByText("No matching models")).toBeHidden();
 
   await captureScreenshot(page, testInfo, "model-picker-dropdown-filtered");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(modelOptions).toBeVisible();
+  await captureScreenshot(page, testInfo, "model-picker-dropdown-filtered-phone");
+  await page.setViewportSize(desktop);
 
   const firstActive = await modelSearch.getAttribute("aria-activedescendant");
   expect(firstActive).toBeTruthy();
@@ -76,7 +81,7 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "updated-model-catalog-phone");
 
-  await modelSearch.fill("claude");
+  await modelSearch.fill("no-model-matches-this");
   await expect(page.getByText("No matching models")).toBeVisible();
   await expect(modelOptions.getByRole("option")).toHaveCount(0);
 });

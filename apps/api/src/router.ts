@@ -122,8 +122,8 @@ import {
   expandSkillReferencesInPrompt,
   groupLeadBotId,
   hasMixedOneShotSchedule,
-  isClaudeModel,
   isOneShotRoutineCrons,
+  isPiProvider,
   isValidTimezone,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   nextCronDateAcrossStrict,
@@ -1066,7 +1066,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }),
       ),
       list: authed.models.list.handler(async () => [
-        ...listPiCatalog().filter((entry) => !isClaudeModel(entry.provider, entry.id)),
+        ...listPiCatalog().filter((entry) => isPiProvider(entry.provider)),
         scriptedCatalogEntry,
       ]),
       routing: authed.models.routing.handler(async ({ context }) => {
@@ -1130,7 +1130,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         });
       }),
       connect: authed.models.connect.handler(async ({ context, input }) => {
-        assertPiModel(input.provider, input.modelId ?? "");
+        assertPiProvider(input.provider);
         let plaintext: string;
         try {
           let previousPlaintext: string | undefined;
@@ -1181,9 +1181,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         async ({ context, input }) => {
           try {
             const models = await probeOpenAiCompatibleModels(input, undefined, context.signal);
-            return {
-              models: models.filter((id) => !isClaudeModel(OPENAI_COMPATIBLE_PROVIDER_ID, id)),
-            };
+            return { models };
           } catch (error) {
             throw new ORPCError("BAD_REQUEST", {
               message: error instanceof Error ? error.message : "Could not list models",
@@ -1192,7 +1190,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         },
       ),
       beginOAuth: authed.models.beginOAuth.handler(async ({ context, input }) => {
-        assertPiModel(input.provider, input.modelId ?? "");
+        assertPiProvider(input.provider);
         return deps.oauthLogins.begin({
           userId: context.actor.userId,
           spaceId: context.actor.spaceId,
@@ -1240,7 +1238,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setCategory: authed.models.setCategory.handler(async ({ context, input }) => {
-        assertPiModel(input.provider, input.modelId);
+        assertPiProvider(input.provider);
         const validationError = await validateConnectedModelChoice(
           deps.prisma,
           context.actor,
@@ -1277,7 +1275,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           await setModelRouting(deps.prisma, context.actor, { claudeCodeModel });
           return { ok: true as const };
         }
-        assertPiModel(input.provider, input.modelId);
+        assertPiProvider(input.provider);
         await withSerializableRetry(() =>
           deps.prisma.$transaction(
             async (tx) => {
@@ -1402,7 +1400,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (input.modelProvider === CLAUDE_CODE_PROVIDER) {
           await validateClaudeModel(deps, context.actor, input.modelId);
         } else if (input.modelProvider && input.modelId) {
-          assertPiModel(input.modelProvider, input.modelId);
+          assertPiProvider(input.modelProvider);
           const credential = await findModelCredential(
             deps.prisma,
             context.actor,
@@ -5381,9 +5379,11 @@ async function validateClaudeModel(
   return model.data;
 }
 
-function assertPiModel(provider: string, modelId: string) {
-  if (isClaudeModel(provider, modelId))
-    throw new ORPCError("BAD_REQUEST", { message: "Connect Claude Code in Models to use Claude." });
+function assertPiProvider(provider: string) {
+  if (!isPiProvider(provider))
+    throw new ORPCError("BAD_REQUEST", {
+      message: "For direct Anthropic access, sign in to Claude Code in Models.",
+    });
 }
 
 async function modelSetup(
@@ -5411,10 +5411,7 @@ async function modelSetup(
   ]);
   const hasDeployment =
     Boolean(deps.env.deploymentModelKey) &&
-    !isClaudeModel(
-      settings?.defaultModelProvider ?? deps.env.defaultProvider,
-      settings?.defaultModelId ?? deps.env.defaultModel,
-    );
+    isPiProvider(settings?.defaultModelProvider ?? deps.env.defaultProvider);
   return {
     credential,
     settings,
@@ -5794,7 +5791,7 @@ async function persistModelCredential(
             });
         throwIfAborted(input.signal);
         const defaultModel = input.modelId ?? deps.env.defaultModel;
-        const isDefault = !isClaudeModel(input.provider, defaultModel);
+        const isDefault = isPiProvider(input.provider);
         if (isDefault) await selectSpaceModelPreference(tx, actor, credential.id, defaultModel);
         throwIfAborted(input.signal);
         if (existing) {

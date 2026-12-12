@@ -259,10 +259,6 @@ describe("model setup gate", () => {
     for (const [path, input] of [
       ["models/beginOAuth", { provider: "anthropic" }],
       ["models/connect", { provider: "anthropic", apiKey: "fake-key" }],
-      [
-        "models/connect",
-        { provider: "openrouter", modelId: "anthropic/claude-sonnet", apiKey: "fake-key" },
-      ],
     ] as const) {
       const response = await call(handler, actor, path, input);
       expect(response.status).toBe(400);

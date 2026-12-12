@@ -46,13 +46,16 @@ describe("bot model choices", () => {
     ]);
   });
 
-  it("keeps direct and gateway Claude IDs out of Pi and unrelated providers out of Claude Code", () => {
+  it("keeps third-party Claude models on Pi and direct Anthropic access on Claude Code", () => {
     const connections = [
       credential({}),
       credential({ provider: "openrouter", modelId: "anthropic/claude-opus-4.6" }),
+      credential({ provider: "bedrock", modelId: "us.anthropic.claude-sonnet" }),
       credential({ provider: "local", modelId: "llama" }),
     ];
     expect(agentModelOptions(connections, catalog, "local", "Auto").map((o) => o.key)).toEqual([
+      "openrouter::anthropic/claude-opus-4.6",
+      "bedrock::us.anthropic.claude-sonnet",
       "local::llama",
     ]);
     expect(

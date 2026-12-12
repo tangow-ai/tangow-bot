@@ -243,8 +243,9 @@ The default is yours in this space. In a bot's **Settings → Model**, select
 a harness and model for that bot or **Default** to follow your preference.
 When someone else uses a bot you shared, their own default applies.
 
-- **Pi** offers connected models other than Claude. Its **Auto** setting uses
-  your category assignments.
+- **Pi** uses your connected providers, including Claude through OpenRouter
+  or another third party. These requests use that provider’s credentials and
+  billing. Its **Auto** setting uses your category assignments.
 - **Claude Code** starts with **Sonnet**. You can also pick **Opus**, **Haiku**
   or **Auto**. Auto requires a **Decision Model** connected by you in this space.
   Only the space owner can currently configure one. After Claude Code sign-in,
@@ -252,13 +253,15 @@ When someone else uses a bot you shared, their own default applies.
   for classification. Fast tasks use Haiku, everyday tasks use Sonnet and
   complex tasks use Opus. If classification fails, retry or pick a fixed model.
 
-On upgrade, Claude bot overrides and personal defaults move to Claude Code.
-The model family is preserved, with Sonnet for unrecognized Claude variants.
-Sign in to Claude Code before the next run. New Claude connections use the
-official CLI in **Models**. Existing credentials stay saved so previously
-started Pi runs can resume. Pi Auto stays enabled if Claude was its fallback.
-It keeps its other category assignments and drops the Claude assignments and
-fallback. Choose a new Pi fallback for categories that have no usable model.
+On upgrade, only fixed bot overrides and personal defaults using Anthropic
+directly move to Claude Code. The model family is preserved, with Sonnet for
+unrecognized variants. Sign in through the official CLI in **Models** before
+the next Claude Code run. Existing credentials stay saved so previously
+started Pi runs can resume.
+
+Pi Auto stays enabled. The upgrade removes direct Anthropic category assignments
+and fallbacks. Defaults, bot overrides and categories from other providers
+stay on Pi, including Claude models. Choose a new Pi fallback if needed.
 
 In group chats, Tangow checks the models of the bots the message will wake.
 A message that needs a missing Claude Code login is rejected before delivery.

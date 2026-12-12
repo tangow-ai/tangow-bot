@@ -1,7 +1,7 @@
 import type { Actor, ModelCategory, RunModelDecision } from "@tangow/contracts";
 import { CLAUDE_CODE_PROVIDER, ThinkingLevelSchema } from "@tangow/contracts";
 import {
-  isClaudeModel,
+  isPiProvider,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   UNKNOWN_MODEL_MESSAGE,
 } from "@tangow/core";
@@ -152,7 +152,7 @@ export function routeModel(
   if (
     !provider ||
     !modelId ||
-    (!defaultCredential && isClaudeModel(provider, modelId)) ||
+    (!defaultCredential && !isPiProvider(provider)) ||
     (mode !== "fixed" && !compatible(provider, modelId, input.defaultAcceptsImages))
   )
     return null;

@@ -1152,12 +1152,17 @@ describeWithDatabase("API authorization and resource isolation", () => {
         app,
         dana.cookie,
         "models/setDefault",
-        { provider: "openrouter", modelId: "anthropic/claude-opus-4.6" },
+        { provider: "anthropic", modelId: "claude-opus-4-6" },
         space,
       ),
     ).resolves.toMatchObject({ status: 400 });
-    const pi = { provider: "scripted", modelId: "scripted" };
+    const pi = { provider: "openrouter", modelId: "anthropic/claude-opus-4.6" };
     await rpc(app, dana.cookie, "models/connect", { ...pi, apiKey: "fake-model-key" }, space);
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+    await rpc(app, dana.cookie, "models/setCategory", { ...pi, category: "complex" }, space);
     await rpc(
       app,
       owner,

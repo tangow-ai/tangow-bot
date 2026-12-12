@@ -103,24 +103,28 @@ describe("configured model selection", () => {
       },
     },
     {
-      name: "does not route an unassigned Pi Auto category to a deployment Claude model",
+      name: "does not route an unassigned Pi Auto category to Anthropic directly",
       input: {
         defaultCredential: null,
         settings: null,
-        deployment: { provider: "openrouter", model: "anthropic/claude-sonnet" },
+        deployment: { provider: "anthropic", model: "claude-sonnet" },
         routing: { mode: "auto", classification: { category: "fast" } },
       },
       expected: null,
     },
     {
-      name: "uses deployment defaults when no stored configuration exists",
-      input: { defaultCredential: null, settings: null },
+      name: "uses a gateway Claude deployment when no stored configuration exists",
+      input: {
+        defaultCredential: null,
+        settings: null,
+        deployment: { provider: "openrouter", model: "anthropic/claude-sonnet" },
+      },
       expected: {
         credential: null,
         decision: {
           mode: "fixed",
-          provider: "deployment-provider",
-          modelId: "deployment-model",
+          provider: "openrouter",
+          modelId: "anthropic/claude-sonnet",
           thinkingLevel: null,
         },
       },

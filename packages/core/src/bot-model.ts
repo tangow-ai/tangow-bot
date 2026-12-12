@@ -84,13 +84,9 @@ export function connectedModelOptions(
   return options;
 }
 
-/** Also covers Claude IDs exposed through gateways such as OpenRouter and Bedrock. */
-export function isClaudeModel(provider: string, modelId: string) {
-  return (
-    provider === CLAUDE_CODE_PROVIDER ||
-    provider === "anthropic" ||
-    /(^|[.:/_-])claude(?:$|[.:/_-])/i.test(modelId)
-  );
+/** Claude through a third party stays on Pi with that provider's credentials. */
+export function isPiProvider(provider: string) {
+  return provider !== CLAUDE_CODE_PROVIDER && provider !== "anthropic";
 }
 
 export const harnessOptions = [
@@ -112,8 +108,8 @@ export function agentModelOptions(
       label: modelId === "auto" ? autoLabel : modelId.charAt(0).toUpperCase() + modelId.slice(1),
     }));
   }
-  return connectedModelOptions(credentials, catalog).filter(
-    (option) => !isClaudeModel(option.provider, option.modelId),
+  return connectedModelOptions(credentials, catalog).filter((option) =>
+    isPiProvider(option.provider),
   );
 }
 

@@ -3,7 +3,7 @@ import { applyMigration, migrationNames, openPgliteDatabase } from "./pglite.tes
 
 const migration = "20261212010000_migrate_claude_choices";
 
-it("moves Claude defaults and bot overrides to the CLI without redirecting another member's Pi tasks", async () => {
+it("moves only direct Anthropic choices to the CLI and preserves gateway Claude on Pi", async () => {
   const database = await openPgliteDatabase(async (db) => {
     const names = await migrationNames();
     for (const name of names.filter((name) => name < migration)) await applyMigration(db, name);
@@ -15,20 +15,21 @@ it("moves Claude defaults and bot overrides to the CLI without redirecting anoth
       INSERT INTO member (id,"organizationId","userId",role,"createdAt") VALUES
         ('a','org','a','owner',now()), ('b','org','b','member',now());
       INSERT INTO space_members (id,"spaceId","organizationId","userId","createdAt","modelAuto") VALUES
-        ('a','s','org','a',now(),false), ('b','s','org','b',now(),true),
+        ('a','s','org','a',now(),false), ('b','s','org','b',now(),false),
         ('c','t','org','a',now(),true);
       INSERT INTO user_model_credentials (id,"userId",provider,label,"secretId","updatedAt") VALUES
-        ('ca','a','openrouter','Router','sa',now()), ('cb','b','openrouter','Router','sb',now());
+        ('ca','a','anthropic','Direct','sa',now()), ('cg','a','openrouter','Router','sg',now()), ('cb','b','openrouter','Router','sb',now());
       INSERT INTO space_model_preferences (id,"spaceId","userId","credentialId","modelId","isDefault","updatedAt") VALUES
-        ('p1','s','a','ca','anthropic/claude-opus-4.6',true,now()),
-        ('p2','s','b','cb','other',true,now()),
-        ('p3','t','a','ca','anthropic/claude-sonnet',true,now());
+        ('p1','s','a','ca','claude-opus-4-6',true,now()),
+        ('p2','s','b','cb','anthropic/claude-opus-4.6',true,now()),
+        ('p3','t','a','ca','claude-sonnet',true,now());
       INSERT INTO space_model_categories (id,"spaceId","userId","credentialId",category,"modelId","updatedAt") VALUES
-        ('everyday','t','a','ca','everyday','other',now()),
+        ('everyday','t','a','cg','everyday','anthropic/claude-sonnet',now()),
+        ('retired','t','a','ca','complex','claude-opus-4-6',now()),
         ('fast','s','b','cb','fast','other',now()),('complex','s','b','cb','complex','anthropic/claude-sonnet',now());
       INSERT INTO bots (id,"spaceId","userId",name,color,"createdAt","updatedAt","modelProvider","modelId","thinkingLevel") VALUES
         ('first','s','b','First','#111111',now(),now(),'anthropic','claude-3-5-haiku','low'),
-        ('second','s','a','Second','#111111',now(),now(),'openrouter','other','high');
+        ('second','s','a','Second','#111111',now(),now(),'openrouter','anthropic/claude-3-5-haiku','high');
     `);
     for (const name of names.filter((name) => name >= migration)) await applyMigration(db, name);
   });
@@ -41,7 +42,7 @@ it("moves Claude defaults and bot overrides to the CLI without redirecting anoth
       }),
     ).toEqual([
       { claudeCodeModel: "opus", modelAuto: false },
-      { claudeCodeModel: null, modelAuto: true },
+      { claudeCodeModel: null, modelAuto: false },
       { claudeCodeModel: null, modelAuto: true },
     ]);
     expect(
@@ -51,21 +52,21 @@ it("moves Claude defaults and bot overrides to the CLI without redirecting anoth
       }),
     ).toEqual([
       { modelProvider: "claude-code", modelId: "haiku", thinkingLevel: null },
-      { modelProvider: "openrouter", modelId: "other", thinkingLevel: "high" },
+      { modelProvider: "openrouter", modelId: "anthropic/claude-3-5-haiku", thinkingLevel: "high" },
     ]);
     expect(
       await prisma.spaceModelPreference.findMany({
         where: { isDefault: true },
-        select: { userId: true },
+        select: { userId: true, modelId: true },
       }),
-    ).toEqual([{ userId: "b" }]);
+    ).toEqual([{ userId: "b", modelId: "anthropic/claude-opus-4.6" }]);
     expect(
       await prisma.spaceModelCategory.findMany({
         orderBy: { category: "asc" },
-        select: { category: true },
+        select: { id: true },
       }),
-    ).toEqual([{ category: "everyday" }, { category: "fast" }]);
-    expect(await prisma.userModelCredential.count()).toBe(2);
+    ).toEqual([{ id: "complex" }, { id: "everyday" }, { id: "fast" }]);
+    expect(await prisma.userModelCredential.count()).toBe(3);
   } finally {
     await database.close();
   }

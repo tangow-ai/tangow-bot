@@ -12,7 +12,7 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
 } from "@tangow/contracts";
-import { createModelProbe, initialModelProbeState, isClaudeModel } from "@tangow/core";
+import { createModelProbe, initialModelProbeState } from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry, ModelCredential } from "../../lib/model-auth";
 import { rpc } from "../../lib/rpc";
@@ -66,7 +66,7 @@ export function useModelSettings() {
       await refresh();
       if (controller.signal.aborted) return;
       setNotice(
-        me?.defaultProvider === "claude-code" || isClaudeModel(provider, modelId)
+        me?.defaultProvider === "claude-code"
           ? t`Saved.`
           : t`Connected and using ${selectedLabelRef.current ?? "this model"}.`,
       );
