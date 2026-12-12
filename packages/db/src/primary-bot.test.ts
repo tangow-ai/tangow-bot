@@ -221,6 +221,14 @@ describe("a primary bot in groups", () => {
     expect(await pointer(ana)).toBe(primary.id);
   }, 30_000);
 
+  it("is not adopted by ensurePrimaryBot while in a group with another person", async () => {
+    const { ana, bobInAna, primary, other } = await setup();
+    await prisma.user.update({ where: { id: ana.userId }, data: { primaryBotId: null } });
+    await create(ana, [primary.id], [bobInAna.userId]);
+
+    expect(await repos.ensurePrimaryBot(ana)).toBe(other.id);
+  }, 30_000);
+
   it("can become primary while only in groups of its owner alone", async () => {
     const { ana, other } = await setup();
     await create(ana, [other.id]);

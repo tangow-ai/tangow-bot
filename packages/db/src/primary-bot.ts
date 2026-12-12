@@ -44,9 +44,18 @@ export async function personSpaces(db: Db, userId: string): Promise<PersonSpace[
   }));
 }
 
-/** The bots that may be a person's primary: their own top-level, live bots in their personal space. */
+/**
+ * The bots that may be a person's primary: their own top-level, live bots in their personal space,
+ * in no group (archived included) that has another person.
+ */
 export function eligiblePrimaryBots(userId: string, spaceId: string) {
-  return { userId, spaceId, parentBotId: null, archivedAt: null } satisfies Prisma.BotWhereInput;
+  return {
+    userId,
+    spaceId,
+    parentBotId: null,
+    archivedAt: null,
+    groupMembers: { none: { group: { people: { some: { userId: { not: userId } } } } } },
+  } satisfies Prisma.BotWhereInput;
 }
 
 /** Points the person at `botId` only while they have no primary bot yet. */
@@ -179,11 +188,6 @@ export async function setPrimaryBot(db: Db, userId: string, botId: string): Prom
       "Only a bot of yours in your personal space can be your primary bot.",
     );
   }
-  const withOthers = await db.chatGroupPerson.findFirst({
-    where: { userId: { not: userId }, group: { members: { some: { botId: bot.id } } } },
-    select: { id: true },
-  });
-  if (withOthers) throw new PrimaryBotError("Your primary bot only talks to you.");
   await db.user.update({ where: { id: userId }, data: { primaryBotId: bot.id } });
   await syncWakeRoutines(db, userId);
 }
