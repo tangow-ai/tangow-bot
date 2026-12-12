@@ -135,27 +135,29 @@ export function ConnectedAppsSettings() {
             const { spaceName } = app;
             return (
               <SettingRow key={app.id} label={clientName} subline={spaceName}>
-                <span className="text-meta text-muted-foreground">
-                  {app.lastUsedAt ? (
-                    dates.format(new Date(app.lastUsedAt))
-                  ) : (
-                    <Trans>Never used</Trans>
-                  )}
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={submitting}
-                  aria-label={t`Revoke access for ${clientName} in ${spaceName}`}
-                  ref={(node) => {
-                    if (node) buttons.current.set(app.id, node);
-                    else buttons.current.delete(app.id);
-                  }}
-                  onClick={() => setRevoking(app)}
-                >
-                  <Trans>Revoke</Trans>
-                </Button>
+                <div className="flex items-center gap-3">
+                  <span className="text-meta text-muted-foreground">
+                    {app.lastUsedAt ? (
+                      dates.format(new Date(app.lastUsedAt))
+                    ) : (
+                      <Trans>Never used</Trans>
+                    )}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={submitting}
+                    aria-label={t`Revoke access for ${clientName} in ${spaceName}`}
+                    ref={(node) => {
+                      if (node) buttons.current.set(app.id, node);
+                      else buttons.current.delete(app.id);
+                    }}
+                    onClick={() => setRevoking(app)}
+                  >
+                    <Trans>Revoke</Trans>
+                  </Button>
+                </div>
               </SettingRow>
             );
           })}
