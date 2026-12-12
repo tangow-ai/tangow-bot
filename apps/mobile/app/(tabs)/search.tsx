@@ -39,8 +39,8 @@ export default function SearchTab() {
       return;
     }
     const abort = new AbortController();
+    setLoading(true);
     const timer = setTimeout(() => {
-      setLoading(true);
       void querySpaceSearch(trimmed)
         .then((found) => {
           if (!abort.signal.aborted) setHits(found);

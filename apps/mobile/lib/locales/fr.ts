@@ -217,7 +217,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Delete space": "Supprimer l'espace",
   "Searching…": "Recherche…",
   "No results": "Aucun résultat",
-  "No matching bots": "Aucun bot correspondant",
   "Search conversations, files, and routines": "Rechercher conversations, fichiers et routines",
   "Tap + to create a bot": "Touchez + pour créer un bot",
   "Space actions for {name}": "Actions de l'espace {name}",

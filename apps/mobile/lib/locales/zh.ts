@@ -416,7 +416,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "New space": "新建空间",
   "No apps match your search.": "没有符合搜索条件的应用。",
   "No tools available.": "暂无可用工具。",
-  "No matching bots": "没有匹配的 Bot",
   "No messages with {peer} yet.": "还没有与 {peer} 的消息。",
   "No messages yet": "还没有消息",
   "No results": "没有结果",

@@ -2,7 +2,8 @@ import type { Tabs } from "expo-router";
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -26,7 +27,8 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 
 const BAR_HEIGHT = 54;
 const BAR_PADDING = 4;
-const SLIDE = { duration: 250, easing: Easing.bezier(0.77, 0, 0.175, 1) };
+// The design system's one curve, `ease-quiet`.
+const SLIDE = { duration: 250, easing: Easing.bezier(0.32, 0.72, 0, 1) };
 
 /** Where the bar's bottom edge sits: just above the home indicator, as the iOS 26 bar does. */
 function useTabBarBottom() {
@@ -37,24 +39,6 @@ function useTabBarBottom() {
 /** How far a list must pad its end so its last row clears the bar. */
 export function useTabBarClearance() {
   return useTabBarBottom() + BAR_HEIGHT + 12;
-}
-
-function useKeyboardVisible() {
-  const [visible, setVisible] = useState(Keyboard.isVisible());
-  useEffect(() => {
-    const ios = Platform.OS === "ios";
-    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", () =>
-      setVisible(true),
-    );
-    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () =>
-      setVisible(false),
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return visible;
 }
 
 function createTabBarStyles() {
@@ -76,6 +60,11 @@ function createTabBarStyles() {
       alignItems: "center",
       justifyContent: "center",
       boxShadow: shadow,
+    },
+    principalHit: {
+      ...StyleSheet.absoluteFill,
+      alignItems: "center",
+      justifyContent: "center",
     },
     capsule: {
       flex: 1,
@@ -121,9 +110,9 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   const tokens = useMobileTokens();
   const { t } = useI18n();
   const router = useRouter();
-  const { me, spaces, pending, spaceBusy } = useInbox();
+  const { me, spaces, pending, spaceActionRef } = useInbox();
   const bottom = useTabBarBottom();
-  const keyboardVisible = useKeyboardVisible();
+  const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const reduced = useReducedMotion();
   const [capsuleWidth, setCapsuleWidth] = useState(0);
   const x = useSharedValue(0);
@@ -173,7 +162,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
             accessibilityRole="button"
             accessibilityLabel={principal.name}
             onPress={() => {
-              if (spaceBusy) return;
+              if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
               void openMobileSpace(principal.spaceId, () =>
                 router.push({
                   pathname: "/thread",
@@ -181,7 +170,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
                 }),
               );
             }}
-            style={({ pressed }) => pressed && styles.pressed}
+            style={({ pressed }) => [styles.principalHit, pressed && styles.pressed]}
           >
             <BotAvatar character={principal.avatarCharacter} status={principal.status} size={42} />
           </Pressable>
@@ -205,7 +194,6 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
               accessibilityRole="tab"
               accessibilityLabel={tab.label}
               accessibilityState={{ selected }}
-              onPressIn={selectionHaptic}
               onPress={() => {
                 const event = navigation.emit({
                   type: "tabPress",
@@ -213,6 +201,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
                   canPreventDefault: true,
                 });
                 if (!selected && !event.defaultPrevented) {
+                  selectionHaptic();
                   navigation.navigate(route.name, route.params);
                 }
               }}

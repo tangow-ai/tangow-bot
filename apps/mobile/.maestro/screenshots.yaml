@@ -56,6 +56,13 @@ tags:
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
+- tapOn: "Your turn.*"
+- extendedWaitUntil:
+    visible: "Nothing is waiting for you"
+    timeout: 10000
+- takeScreenshot: "04b-your-turn"
+- tapOn: "Home"
+
 - tapOn: "Activity"
 - extendedWaitUntil:
     visible: "Recent"

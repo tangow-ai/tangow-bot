@@ -422,7 +422,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "New space": "Новое пространство",
   "No apps match your search.": "Нет приложений, соответствующих вашему запросу.",
   "No tools available.": "Нет доступных инструментов.",
-  "No matching bots": "Нет подходящих ботов",
   "No messages yet": "Сообщений пока нет",
   "No results": "Нет результатов",
   "Not connected": "Не подключено",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botTag, filterBots, formatThreadTime, userInitials } from "./inbox.js";
+import { botTag, formatThreadTime, userInitials } from "./inbox.js";
 
 const now = new Date(2026, 7, 13, 21, 53, 0);
 
@@ -18,23 +18,6 @@ describe("formatThreadTime", () => {
 
   it("returns nothing for an invalid timestamp", () => {
     expect(formatThreadTime("not-a-date", now)).toBe("");
-  });
-});
-
-describe("filterBots", () => {
-  const bots = [
-    bot("seo", "SEO Bot", "Improves SEO", "tracking-pixel page"),
-    bot("inbox", "Inbox Triage", "Inbox Zero", "draft replies"),
-  ];
-
-  it("returns the full list when the query is empty", () => {
-    expect(filterBots(bots, "  ")).toEqual(bots);
-  });
-
-  it("matches name, title, or preview", () => {
-    expect(filterBots(bots, "seo").map((item) => item.id)).toEqual(["seo"]);
-    expect(filterBots(bots, "zero").map((item) => item.id)).toEqual(["inbox"]);
-    expect(filterBots(bots, "PIXEL").map((item) => item.id)).toEqual(["seo"]);
   });
 });
 
@@ -64,22 +47,4 @@ function local(base: Date, daysAgo: number, hours: number, minutes: number) {
   date.setDate(date.getDate() - daysAgo);
   date.setHours(hours, minutes, 0, 0);
   return date.toISOString();
-}
-
-function bot(id: string, name: string, title: string, preview: string) {
-  return {
-    id,
-    name,
-    computerMode: "team" as const,
-    title,
-    preview,
-    color: "#9B5CF6",
-    notifyOnFinish: true,
-    threadId: `thread-${id}`,
-    status: "idle",
-    sectionId: null,
-    archivedAt: null,
-    unread: false,
-    updatedAt: now.toISOString(),
-  };
 }

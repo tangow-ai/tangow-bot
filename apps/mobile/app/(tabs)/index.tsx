@@ -62,7 +62,7 @@ export default function Home() {
   const initials = userInitials(me?.name ?? "");
   const userImage = useProfilePhoto();
   const insets = useSafeAreaInsets();
-  // The header and search field's height, measured: the list starts below it and runs under it.
+  // The header's height, measured: the list starts below it and runs under it.
   const [topHeight, setTopHeight] = useState(Math.max(insets.top, 20) + 62);
   const router = useRouter();
 
@@ -187,8 +187,6 @@ export default function Home() {
           if (item.type === "bot") return item.bot.id;
           return `group-${item.group.id}`;
         }}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
         indicatorStyle={appearance === "dark" ? "white" : "black"}
         contentContainerStyle={[styles.list, { paddingTop: topHeight, paddingBottom: clearance }]}
         scrollIndicatorInsets={{ top: topHeight }}
