@@ -5,6 +5,7 @@ import { cancelRunsInTransaction } from "./cancel-runs.js";
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
+import { assertPrimaryBotsOnlyWithOwner } from "./primary-bot.js";
 import { IsolationError } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
 import { activeRunStatuses, ownerRunSelection, sessionPreviews } from "./thread-listing.js";
@@ -399,6 +400,11 @@ export function createGroupRepos(prisma: PrismaClient) {
           spaceId: actor.spaceId,
           userId: actor.userId,
         });
+        await assertPrimaryBotsOnlyWithOwner(
+          tx,
+          members.map((member) => member.botId),
+          [actor.userId, ...people],
+        );
         const group = await tx.chatGroup.create({
           data: {
             spaceId: actor.spaceId,
@@ -481,6 +487,13 @@ export function createGroupRepos(prisma: PrismaClient) {
         const nextBotIds = new Set(
           members?.map((member) => member.botId) ?? current.members.map((member) => member.botId),
         );
+        if (members || people) {
+          await assertPrimaryBotsOnlyWithOwner(
+            tx,
+            [...nextBotIds],
+            people ? [current.userId, ...people] : current.people.map((person) => person.userId),
+          );
+        }
         const removedBotIds = current.members
           .map((member) => member.botId)
           .filter((botId) => !nextBotIds.has(botId));
