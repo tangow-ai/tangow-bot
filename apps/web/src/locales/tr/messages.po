@@ -99,7 +99,7 @@ msgstr ""
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-pinned.tsx:78
-#: src/pages/shell/sidebar-roster.tsx:281
+#: src/pages/shell/sidebar-roster.tsx:283
 msgid " (unread)"
 msgstr " (okunmadı)"
 
@@ -405,14 +405,14 @@ msgstr "İşlem onayları"
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:139
+#: src/pages/BotContextMenu.tsx:147
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:449
+#: src/pages/shell/shell-overlays.tsx:459
 #: src/pages/shell/sidebar-roster.tsx:161
 msgid "Actions for {0}"
 msgstr "{0} için işlemler"
 
-#: src/pages/shell/shell-overlays.tsx:310
+#: src/pages/shell/shell-overlays.tsx:320
 msgid "Actions for space"
 msgstr ""
 
@@ -663,7 +663,7 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:211
+#: src/pages/BotContextMenu.tsx:225
 msgid "Archive"
 msgstr "Arşivle"
 
@@ -865,7 +865,7 @@ msgid "Bot screen preview"
 msgstr "Bot ekranı önizlemesi"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:185
+#: src/pages/shell/shell-overlays.tsx:195
 #: src/pages/shell/thread-header.tsx:198
 #: src/pages/shell/thread-header.tsx:199
 msgid "Bot settings"
@@ -1038,8 +1038,8 @@ msgid "Clear {0}’s conversation?"
 msgstr "{0} sohbeti temizlensin mi?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:205
-#: src/pages/BotContextMenu.tsx:236
+#: src/pages/BotContextMenu.tsx:219
+#: src/pages/BotContextMenu.tsx:250
 msgid "Clear conversation"
 msgstr "Sohbeti temizle"
 
@@ -1898,7 +1898,7 @@ msgid "Default scope"
 msgstr "Varsayılan kapsam"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:217
+#: src/pages/BotContextMenu.tsx:231
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:409
@@ -1934,7 +1934,7 @@ msgstr "Hafızayı da sil"
 msgid "Delete routine"
 msgstr "Rutini sil"
 
-#: src/pages/shell/shell-overlays.tsx:324
+#: src/pages/shell/shell-overlays.tsx:334
 msgid "Delete space"
 msgstr ""
 
@@ -2092,7 +2092,7 @@ msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:192
+#: src/pages/BotContextMenu.tsx:206
 msgid "Duplicate"
 msgstr "Çoğalt"
 
@@ -2118,7 +2118,7 @@ msgstr "Düzenle ve yeniden gönder"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:185
+#: src/pages/shell/shell-overlays.tsx:195
 msgid "Edit Profile"
 msgstr "Profili Düzenle"
 
@@ -2654,7 +2654,7 @@ msgstr ""
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:223
+#: src/pages/BotContextMenu.tsx:237
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Gruptan ayrıl"
@@ -2763,13 +2763,13 @@ msgstr "Mesajlaşma ayarlarını yönet"
 msgid "Manage the Space semantic memory provider."
 msgstr "Çalışma alanının semantik hafıza sağlayıcısını yönet."
 
-#: src/pages/BotContextMenu.tsx:174
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:188
+#: src/pages/BotContextMenu.tsx:245
 msgid "Mark as Read"
 msgstr "Okundu olarak işaretle"
 
-#: src/pages/BotContextMenu.tsx:174
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:188
+#: src/pages/BotContextMenu.tsx:245
 msgid "Mark as Unread"
 msgstr "Okunmadı olarak işaretle"
 
@@ -2976,8 +2976,8 @@ msgstr "Diğer bilgisayar eylemleri"
 msgid "Move them to your shared memory."
 msgstr "Bunları ortak hafızana taşı."
 
-#: src/pages/BotContextMenu.tsx:156
-#: src/pages/BotContextMenu.tsx:165
+#: src/pages/BotContextMenu.tsx:170
+#: src/pages/BotContextMenu.tsx:179
 msgid "Move to"
 msgstr "Taşı"
 
@@ -3048,7 +3048,7 @@ msgstr "Yeni parola"
 msgid "New routine"
 msgstr "Yeni rutin"
 
-#: src/pages/BotContextMenu.tsx:108
+#: src/pages/BotContextMenu.tsx:116
 #: src/pages/shell/dialogs.tsx:180
 msgid "New section"
 msgstr "Yeni bölüm"
@@ -3261,7 +3261,7 @@ msgstr "her ayın 1'inde saat {0}"
 msgid "One-time"
 msgstr "Tek seferlik"
 
-#: src/pages/shell/shell-overlays.tsx:375
+#: src/pages/shell/shell-overlays.tsx:385
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3421,7 +3421,7 @@ msgstr ""
 msgid "Personal credential"
 msgstr "Kişisel kimlik bilgisi"
 
-#: src/pages/BotContextMenu.tsx:149
+#: src/pages/BotContextMenu.tsx:157
 msgid "Pin"
 msgstr "Sabitle"
 
@@ -3675,9 +3675,9 @@ msgstr "Kaldırıldı ama liste yenilenemedi"
 msgid "Removing…"
 msgstr "Kaldırılıyor…"
 
-#: src/pages/BotContextMenu.tsx:113
+#: src/pages/BotContextMenu.tsx:121
 #: src/pages/shell/dialogs.tsx:246
-#: src/pages/shell/shell-overlays.tsx:464
+#: src/pages/shell/shell-overlays.tsx:474
 msgid "Rename section"
 msgstr ""
 
@@ -3778,6 +3778,10 @@ msgstr ""
 
 #: src/pages/shell/thread-row.tsx:387
 msgid "Result"
+msgstr ""
+
+#: src/pages/BotContextMenu.tsx:163
+msgid "Resume notifications"
 msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:54
@@ -4033,7 +4037,7 @@ msgstr "Sunucu adı"
 msgid "Server URL"
 msgstr "Sunucu URL'si"
 
-#: src/pages/BotContextMenu.tsx:198
+#: src/pages/BotContextMenu.tsx:212
 msgid "Set as primary bot"
 msgstr ""
 
@@ -4066,7 +4070,7 @@ msgid "Setup help"
 msgstr "Kurulum yardımı"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:186
+#: src/pages/BotContextMenu.tsx:200
 msgid "Share"
 msgstr ""
 
@@ -4136,6 +4140,10 @@ msgstr "Oturum aç"
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "Kaydol"
+
+#: src/pages/BotContextMenu.tsx:163
+msgid "Silence notifications"
+msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:428
 msgid "Since {time}"
@@ -4489,7 +4497,7 @@ msgstr "Tekrar dene"
 msgid "Type your answer"
 msgstr "Yanıtını yaz"
 
-#: src/pages/BotContextMenu.tsx:102
+#: src/pages/BotContextMenu.tsx:110
 msgid "Unassigned"
 msgstr "Atanmamış"
 
@@ -4509,7 +4517,7 @@ msgstr ""
 msgid "Unlink"
 msgstr "Bağlantıyı kaldır"
 
-#: src/pages/BotContextMenu.tsx:149
+#: src/pages/BotContextMenu.tsx:157
 msgid "Unpin"
 msgstr "Sabitlemeyi kaldır"
 

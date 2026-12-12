@@ -138,6 +138,7 @@ import {
   nextFence,
   normalizeSpawnBotArgs,
   notificationBody,
+  notificationsEnabled,
   PENDING_CARD_EFFECT_KINDS,
   PROPOSAL_EFFECT_KINDS,
   PROPOSAL_KEY_FIELD,
@@ -7424,7 +7425,6 @@ export async function runNotificationsEnabled(
     forceEnabled?: boolean;
   },
 ): Promise<boolean> {
-  if (opts?.forceEnabled) return true;
   const source = await prisma.run.findFirst({
     where: {
       botId: run.botId,
@@ -7434,10 +7434,22 @@ export async function runNotificationsEnabled(
     },
     select: {
       bot: { select: { notifyOnFinish: true } },
-      thread: { select: { groupId: true } },
+      thread: {
+        select: {
+          groupId: true,
+          group: {
+            select: { people: { where: { userId: run.userId }, select: { muted: true } } },
+          },
+        },
+      },
     },
   });
-  return Boolean(source && (source.thread.groupId || source.bot.notifyOnFinish));
+  // A group its person silenced stays quiet, even for a routine they subscribed to.
+  return notificationsEnabled({
+    groupId: source?.thread.groupId ?? null,
+    notifyOnFinish: Boolean(opts?.forceEnabled || source?.bot.notifyOnFinish),
+    muted: source?.thread.group?.people[0]?.muted ?? false,
+  });
 }
 
 /**

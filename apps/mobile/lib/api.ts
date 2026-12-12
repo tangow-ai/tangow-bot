@@ -799,6 +799,7 @@ export type MobileGroup = Pick<
   | "description"
   | "preview"
   | "pinned"
+  | "muted"
   | "sectionId"
   | "archivedAt"
   | "unread"
@@ -808,11 +809,11 @@ export type MobileGroup = Pick<
   | "canManage"
   | "leadBotId"
 > &
-  Partial<Pick<Group, "spaceId" | "creatorId">>;
+  Partial<Pick<Group, "spaceId" | "creatorId" | "threadId">>;
 
 /** A group as an older server sends it, from before groups held people. */
-type ServerGroup = Omit<MobileGroup, "people" | "canManage" | "leadBotId" | "members"> &
-  Partial<Pick<MobileGroup, "people" | "canManage" | "leadBotId">> & {
+type ServerGroup = Omit<MobileGroup, "people" | "canManage" | "leadBotId" | "members" | "muted"> &
+  Partial<Pick<MobileGroup, "people" | "canManage" | "leadBotId" | "muted">> & {
     members: (Omit<MobileGroup["members"][number], "canUse"> & { canUse?: boolean })[];
   };
 
@@ -824,6 +825,7 @@ export async function listGroups(): Promise<MobileGroup[]> {
     people: group.people ?? [],
     canManage: group.canManage ?? true,
     leadBotId: group.leadBotId ?? null,
+    muted: group.muted ?? false,
     // A server from before it said who made a group lists them first.
     creatorId: group.creatorId ?? group.people?.[0]?.userId,
   }));

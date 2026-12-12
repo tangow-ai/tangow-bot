@@ -525,6 +525,7 @@ model ChatGroupPerson {
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   unread    Boolean     @default(false)
   pinned    Boolean     @default(false)
+  muted     Boolean     @default(false)
   sectionId String?
   section   BotSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   createdAt DateTime    @default(now())

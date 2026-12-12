@@ -271,9 +271,11 @@ export function SidebarRoster({
                           data-roster-bot-name={item.kind === "bot" ? "" : undefined}
                           // The type token sets a weight that does not inherit,
                           // so the selected bump belongs on the name itself.
-                          className={`truncate text-row-name text-foreground ${
-                            selected ? "font-medium" : ""
-                          }`}
+                          className={`truncate text-row-name ${
+                            item.kind === "group" && item.chat.muted
+                              ? "text-muted-foreground"
+                              : "text-foreground"
+                          } ${selected ? "font-medium" : ""}`}
                         >
                           {item.chat.name}
                           {item.chat.unread ? (

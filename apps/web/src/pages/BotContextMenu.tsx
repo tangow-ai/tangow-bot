@@ -15,13 +15,15 @@ import {
 import {
   Archive,
   Bell,
-  BellDot,
+  BellOff,
   Check,
   Copy,
   Eraser,
   Folder,
   FolderPlus,
   LogOut,
+  Mail,
+  MailOpen,
   Pencil,
   Pin,
   Star,
@@ -33,7 +35,10 @@ import { PHONE_MEDIA } from "./shell/layout";
 
 export type ContextMenuPosition = { x: number; y: number };
 
-type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & { pinned?: boolean };
+type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & {
+  pinned?: boolean;
+  muted?: boolean;
+};
 
 export function BotContextMenu({
   bot,
@@ -41,6 +46,7 @@ export function BotContextMenu({
   position,
   onClose,
   onTogglePinned,
+  onToggleMuted,
   sections,
   onMoveToSection,
   onCreateSection,
@@ -63,6 +69,8 @@ export function BotContextMenu({
   onClose: () => void;
   /** Groups only: the primary bot is the one bot pinned, and always. */
   onTogglePinned?: () => void;
+  /** Groups only: silences their notifications for this person. */
+  onToggleMuted?: () => void;
   sections: BotSection[];
   onMoveToSection: (sectionId: string | null) => void;
   onCreateSection: () => void;
@@ -149,6 +157,12 @@ export function BotContextMenu({
                 {bot.pinned ? t`Unpin` : t`Pin`}
               </DropdownMenuItem>
             ) : null}
+            {onToggleMuted ? (
+              <DropdownMenuItem onClick={onToggleMuted}>
+                {bot.muted ? <Bell /> : <BellOff />}
+                {bot.muted ? t`Resume notifications` : t`Silence notifications`}
+              </DropdownMenuItem>
+            ) : null}
             {phone ? (
               <>
                 <DropdownMenuSeparator />
@@ -170,7 +184,7 @@ export function BotContextMenu({
               </DropdownMenuSub>
             )}
             <DropdownMenuItem onClick={onToggleUnread}>
-              {bot.unread ? <BellDot /> : <Bell />}
+              {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
             </DropdownMenuItem>
             {manages ? <DropdownMenuSeparator /> : null}
@@ -227,7 +241,7 @@ export function BotContextMenu({
         ) : (
           <>
             <DropdownMenuItem onClick={onToggleUnread}>
-              {bot.unread ? <BellDot /> : <Bell />}
+              {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
             </DropdownMenuItem>
             {onClear ? (

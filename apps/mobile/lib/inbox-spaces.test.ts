@@ -60,6 +60,7 @@ const group = {
   description: "",
   preview: "",
   pinned: false,
+  muted: false,
   sectionId: null,
   archivedAt: null,
   unread: false,

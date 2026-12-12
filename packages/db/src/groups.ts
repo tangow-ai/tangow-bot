@@ -38,6 +38,7 @@ type PersonRecord = {
   userId: string;
   unread: boolean;
   pinned: boolean;
+  muted: boolean;
   sectionId: string | null;
   user: { name: string; image: string | null };
 };
@@ -49,11 +50,16 @@ type SpaceGroupRecord = Pick<
   thread: { sessionId: string } | null;
 };
 
-/** The actor's own read, pin and section state in a group they are a person in. */
+/** The actor's own read, pin, mute and section state in a group they are a person in. */
 function personState(people: PersonRecord[], userId: string) {
   const person = people.find((row) => row.userId === userId);
   if (!person) throw new IsolationError();
-  return { pinned: person.pinned, sectionId: person.sectionId, unread: person.unread };
+  return {
+    pinned: person.pinned,
+    muted: person.muted,
+    sectionId: person.sectionId,
+    unread: person.unread,
+  };
 }
 
 /** Pinned first, then the most recently active. */
@@ -224,6 +230,7 @@ const peopleSelection = {
     userId: true,
     unread: true,
     pinned: true,
+    muted: true,
     sectionId: true,
     user: { select: { name: true, image: true } },
   },
@@ -445,13 +452,14 @@ export function createGroupRepos(prisma: PrismaClient) {
         userIds?: string[];
         leadBotId?: string | null;
         pinned?: boolean;
+        muted?: boolean;
         sectionId?: string | null;
       },
     ): Promise<{ group: Group; cancelledRunIds: string[] }> {
       const people = input.userIds
         ? await assertSpacePeople(prisma, actor, input.userIds)
         : undefined;
-      // Anyone in the group pins and files it for themselves; only its creator changes it.
+      // Anyone in the group pins, mutes and files it for themselves; only its creator changes it.
       const manages = [input.name, input.description, input.botIds, people, input.leadBotId].some(
         (value) => value !== undefined,
       );
@@ -553,10 +561,10 @@ export function createGroupRepos(prisma: PrismaClient) {
             data: { updatedAt: new Date(), description: input.description?.trim(), leadBotId },
           });
         }
-        if (input.pinned !== undefined || input.sectionId !== undefined) {
+        if ([input.pinned, input.muted, input.sectionId].some((value) => value !== undefined)) {
           await tx.chatGroupPerson.update({
             where: { groupId_userId: { groupId: input.groupId, userId: actor.userId } },
-            data: { pinned: input.pinned, sectionId: input.sectionId },
+            data: { pinned: input.pinned, muted: input.muted, sectionId: input.sectionId },
           });
         }
         return tx.chatGroup

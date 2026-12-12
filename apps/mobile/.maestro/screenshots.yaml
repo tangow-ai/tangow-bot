@@ -640,3 +640,18 @@ tags:
 - takeScreenshot: "30-computer-updated"
 - tapOn: "Done"
 - assertNotVisible: "Computer updated"
+
+# A group silenced for this person: the long-press sheet's item, then its dimmer name.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///"
+- scrollUntilVisible:
+    element: "Launch team.*"
+    timeout: 20000
+- longPressOn: "Launch team.*"
+- assertVisible: "(.*, )?Silence notifications"
+- takeScreenshot: "04b-group-organize"
+- tapOn: "(.*, )?Silence notifications"
+- assertNotVisible: "(.*, )?Silence notifications"
+- takeScreenshot: "04c-group-silenced"

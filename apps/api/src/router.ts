@@ -5213,6 +5213,7 @@ async function spaceNavigationDto(
           spaceId: group.spaceId,
           name: group.name,
           pinned: group.pinned,
+          muted: group.muted,
           sectionId: group.sectionId,
           members: group.members,
           people: group.people,

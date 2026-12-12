@@ -99,7 +99,7 @@ msgstr ""
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-pinned.tsx:78
-#: src/pages/shell/sidebar-roster.tsx:281
+#: src/pages/shell/sidebar-roster.tsx:283
 msgid " (unread)"
 msgstr " (읽지 않음)"
 
@@ -405,14 +405,14 @@ msgstr "작업 실행 전 확인"
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:139
+#: src/pages/BotContextMenu.tsx:147
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:449
+#: src/pages/shell/shell-overlays.tsx:459
 #: src/pages/shell/sidebar-roster.tsx:161
 msgid "Actions for {0}"
 msgstr "{0} 작업 메뉴"
 
-#: src/pages/shell/shell-overlays.tsx:310
+#: src/pages/shell/shell-overlays.tsx:320
 msgid "Actions for space"
 msgstr ""
 
@@ -663,7 +663,7 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:211
+#: src/pages/BotContextMenu.tsx:225
 msgid "Archive"
 msgstr "보관"
 
@@ -865,7 +865,7 @@ msgid "Bot screen preview"
 msgstr "Bot 화면 미리보기"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:185
+#: src/pages/shell/shell-overlays.tsx:195
 #: src/pages/shell/thread-header.tsx:198
 #: src/pages/shell/thread-header.tsx:199
 msgid "Bot settings"
@@ -1038,8 +1038,8 @@ msgid "Clear {0}’s conversation?"
 msgstr "{0}와의 대화 내용을 비울까요?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:205
-#: src/pages/BotContextMenu.tsx:236
+#: src/pages/BotContextMenu.tsx:219
+#: src/pages/BotContextMenu.tsx:250
 msgid "Clear conversation"
 msgstr "대화 내용 비우기"
 
@@ -1898,7 +1898,7 @@ msgid "Default scope"
 msgstr "기본 기억 범위"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:217
+#: src/pages/BotContextMenu.tsx:231
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:409
@@ -1934,7 +1934,7 @@ msgstr "기억도 함께 삭제"
 msgid "Delete routine"
 msgstr "자동 실행 삭제"
 
-#: src/pages/shell/shell-overlays.tsx:324
+#: src/pages/shell/shell-overlays.tsx:334
 msgid "Delete space"
 msgstr ""
 
@@ -2092,7 +2092,7 @@ msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:192
+#: src/pages/BotContextMenu.tsx:206
 msgid "Duplicate"
 msgstr "복제"
 
@@ -2118,7 +2118,7 @@ msgstr "편집 후 다시 보내기"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:185
+#: src/pages/shell/shell-overlays.tsx:195
 msgid "Edit Profile"
 msgstr "Bot 정보 수정"
 
@@ -2654,7 +2654,7 @@ msgstr ""
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:223
+#: src/pages/BotContextMenu.tsx:237
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "그룹 나가기"
@@ -2763,13 +2763,13 @@ msgstr "메시징 설정 관리"
 msgid "Manage the Space semantic memory provider."
 msgstr "작업공간에서 사용할 장기 기억 서비스를 관리합니다."
 
-#: src/pages/BotContextMenu.tsx:174
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:188
+#: src/pages/BotContextMenu.tsx:245
 msgid "Mark as Read"
 msgstr "읽음으로 표시"
 
-#: src/pages/BotContextMenu.tsx:174
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:188
+#: src/pages/BotContextMenu.tsx:245
 msgid "Mark as Unread"
 msgstr "읽지 않음으로 표시"
 
@@ -2976,8 +2976,8 @@ msgstr "컴퓨터 작업 더보기"
 msgid "Move them to your shared memory."
 msgstr "공용 기억으로 옮깁니다."
 
-#: src/pages/BotContextMenu.tsx:156
-#: src/pages/BotContextMenu.tsx:165
+#: src/pages/BotContextMenu.tsx:170
+#: src/pages/BotContextMenu.tsx:179
 msgid "Move to"
 msgstr "섹션으로 이동"
 
@@ -3048,7 +3048,7 @@ msgstr "새 비밀번호"
 msgid "New routine"
 msgstr "새 자동 실행"
 
-#: src/pages/BotContextMenu.tsx:108
+#: src/pages/BotContextMenu.tsx:116
 #: src/pages/shell/dialogs.tsx:180
 msgid "New section"
 msgstr "새 섹션"
@@ -3261,7 +3261,7 @@ msgstr "매월 1일 {0}에"
 msgid "One-time"
 msgstr "한 번"
 
-#: src/pages/shell/shell-overlays.tsx:375
+#: src/pages/shell/shell-overlays.tsx:385
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3421,7 +3421,7 @@ msgstr ""
 msgid "Personal credential"
 msgstr "내 인증 정보"
 
-#: src/pages/BotContextMenu.tsx:149
+#: src/pages/BotContextMenu.tsx:157
 msgid "Pin"
 msgstr "고정"
 
@@ -3675,9 +3675,9 @@ msgstr "삭제했지만 목록을 새로고침하지 못했습니다."
 msgid "Removing…"
 msgstr "삭제 중…"
 
-#: src/pages/BotContextMenu.tsx:113
+#: src/pages/BotContextMenu.tsx:121
 #: src/pages/shell/dialogs.tsx:246
-#: src/pages/shell/shell-overlays.tsx:464
+#: src/pages/shell/shell-overlays.tsx:474
 msgid "Rename section"
 msgstr ""
 
@@ -3778,6 +3778,10 @@ msgstr ""
 
 #: src/pages/shell/thread-row.tsx:387
 msgid "Result"
+msgstr ""
+
+#: src/pages/BotContextMenu.tsx:163
+msgid "Resume notifications"
 msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:54
@@ -4033,7 +4037,7 @@ msgstr "서버 이름"
 msgid "Server URL"
 msgstr "서버 URL"
 
-#: src/pages/BotContextMenu.tsx:198
+#: src/pages/BotContextMenu.tsx:212
 msgid "Set as primary bot"
 msgstr ""
 
@@ -4066,7 +4070,7 @@ msgid "Setup help"
 msgstr "설정 도움말"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:186
+#: src/pages/BotContextMenu.tsx:200
 msgid "Share"
 msgstr ""
 
@@ -4136,6 +4140,10 @@ msgstr "로그인"
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "가입하기"
+
+#: src/pages/BotContextMenu.tsx:163
+msgid "Silence notifications"
+msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:428
 msgid "Since {time}"
@@ -4489,7 +4497,7 @@ msgstr "다시 시도"
 msgid "Type your answer"
 msgstr "답변을 입력하세요"
 
-#: src/pages/BotContextMenu.tsx:102
+#: src/pages/BotContextMenu.tsx:110
 msgid "Unassigned"
 msgstr "섹션 없음"
 
@@ -4509,7 +4517,7 @@ msgstr ""
 msgid "Unlink"
 msgstr "연결 해제"
 
-#: src/pages/BotContextMenu.tsx:149
+#: src/pages/BotContextMenu.tsx:157
 msgid "Unpin"
 msgstr "고정 해제"
 

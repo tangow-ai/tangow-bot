@@ -218,6 +218,7 @@ test("group chats share every context-menu action", async ({ page }, testInfo) =
   await group.click({ button: "right" });
   for (const action of [
     "Pin",
+    "Silence notifications",
     "Move to",
     "Mark as Unread",
     "Edit Profile",
@@ -287,4 +288,43 @@ test("group chats share every context-menu action", async ({ page }, testInfo) =
   await group.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Edit Profile", exact: true }).click();
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "group-settings");
+});
+
+test("silencing a group dims its name until notifications resume", async ({ page }, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `group-mute-${stamp}@tangow.test`, "password12", "Group Mute");
+  await completeOnboarding(page);
+  await page.goto("/app");
+  await page.waitForURL(/\/app\/[^/]+$/);
+  const chiefId = activeBotId(page);
+  const partnerId = await createNamedBot(page, "Partner");
+  await rpc(page, "groups/create", { name: "Quiet crew", botIds: [chiefId, partnerId] });
+  await page.reload();
+
+  const sidebar = page.locator("aside").first();
+  const group = sidebar.getByRole("button", { name: /^Quiet crew/ });
+  const name = group.getByText("Quiet crew", { exact: true });
+  await expect(name).toHaveClass(/text-foreground/);
+
+  await group.click({ button: "right" });
+  const silenceItem = page.getByRole("menuitem", { name: "Silence notifications", exact: true });
+  await expect(silenceItem).toBeVisible();
+  await captureScreenshot(page, testInfo, "group-mute-menu");
+  await silenceItem.click();
+  await expect(name).toHaveClass(/text-muted-foreground/);
+  await captureScreenshot(page, testInfo, "group-muted-desktop");
+  // On a phone the list is its own screen, behind the open chat.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(name).toHaveClass(/text-muted-foreground/);
+  await captureScreenshot(page, testInfo, "group-muted-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await group.click({ button: "right" });
+  const resumeItem = page.getByRole("menuitem", { name: "Resume notifications", exact: true });
+  await expect(resumeItem).toBeVisible();
+  await captureScreenshot(page, testInfo, "group-resume-menu");
+  await resumeItem.click();
+  await expect(name).toHaveClass(/text-foreground/);
+  await expect(name).not.toHaveClass(/text-muted-foreground/);
 });
