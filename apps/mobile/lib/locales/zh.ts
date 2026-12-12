@@ -158,6 +158,12 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Archive keeps everything and can be undone. Delete is permanent.":
     "归档会保留全部内容，可以撤销。删除不可恢复。",
   "Archived bots": "已归档的 Bot",
+  "Archive group": "归档群组",
+  "Archived groups": "已归档的群组",
+  "Could not archive group": "无法归档群组",
+  "Could not leave group": "无法退出群组",
+  "Could not restore group": "无法恢复群组",
+  Leave: "退出",
   "Archived. Chat, memory, and files kept.": "已归档。对话、记忆和文件均已保留。",
   Asleep: "已休眠",
   Attach: "附件",

@@ -3,10 +3,12 @@ import {
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
 } from "@tangow/contracts";
+
 import { applyPicks, groupLeadBotId } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, TextInput } from "react-native";
+import { Fragment, useEffect, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bot-avatar";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
 import { NativeMenu } from "../components/native-menu";
@@ -14,7 +16,7 @@ import { NativeSymbol } from "../components/native-symbol";
 import type { MobileBot, MobileGroup } from "../lib/api";
 import { listGroups, rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { useMobileTokens } from "../lib/native";
+import { native, useMobileTokens } from "../lib/native";
 import { serverMessage } from "../lib/server-error";
 
 /**
@@ -44,6 +46,7 @@ function sameIds(left: readonly string[], right: readonly string[]) {
 
 export default function GroupSettingsScreen() {
   const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   const tokens = useMobileTokens();
   const router = useRouter();
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
@@ -136,6 +139,15 @@ export default function GroupSettingsScreen() {
     }
   }
 
+  function archive() {
+    if (!groupId || pending) return;
+    setPending(true);
+    rpc("groups/archive", { groupId })
+      .then(() => router.replace("/"))
+      .catch((err) => setError(serverMessage(err) || t("Could not archive group")))
+      .finally(() => setPending(false));
+  }
+
   function remove() {
     if (!groupId || !group) return;
     Alert.alert(group.name, t("Delete this group? Bots and their solo threads are kept."), [
@@ -221,19 +233,7 @@ export default function GroupSettingsScreen() {
             bots={group.members.map((member) => ({ ...member, id: member.botId }))}
           />
           {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
-          <Pressable
-            onPress={leave}
-            style={{
-              marginTop: 24,
-              borderRadius: 11,
-              borderWidth: 1,
-              borderColor: tokens.border,
-              padding: 14,
-              alignItems: "center",
-            }}
-          >
-            <Text style={{ color: tokens.destructive, fontSize: 16 }}>{t("Leave group")}</Text>
-          </Pressable>
+          <ActionRows rows={[{ label: t("Leave group"), destructive: true, onPress: leave }]} />
         </ScrollView>
       </>
     );
@@ -245,7 +245,8 @@ export default function GroupSettingsScreen() {
       <ScrollView
         testID="group-settings"
         style={{ flex: 1, backgroundColor: tokens.background }}
-        contentContainerStyle={{ padding: 24 }}
+        // The last button clears the home indicator.
+        contentContainerStyle={{ padding: 24, paddingBottom: 24 + insets.bottom }}
       >
         <Text style={{ color: tokens.mutedForeground, fontSize: 14 }}>{t("Name")}</Text>
         <TextInput
@@ -341,20 +342,56 @@ export default function GroupSettingsScreen() {
             {pending ? t("Saving…") : t("Save")}
           </Text>
         </Pressable>
-        <Pressable
-          onPress={remove}
-          style={{
-            marginTop: 16,
-            borderRadius: 11,
-            borderWidth: 1,
-            borderColor: tokens.border,
-            padding: 14,
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ color: tokens.destructive, fontSize: 16 }}>{t("Delete group")}</Text>
-        </Pressable>
+        <ActionRows
+          rows={[
+            { label: t("Archive group"), disabled: pending, onPress: archive },
+            { label: t("Delete group"), destructive: true, onPress: remove },
+          ]}
+        />
       </ScrollView>
     </>
+  );
+}
+
+type ActionRow = { label: string; destructive?: boolean; disabled?: boolean; onPress: () => void };
+
+/** What happens to the whole group, apart from the form: one inset group of rows, as in Settings. */
+function ActionRows({ rows }: { rows: ActionRow[] }) {
+  const tokens = useMobileTokens();
+  return (
+    <View
+      style={{ marginTop: 32, borderRadius: 16, backgroundColor: native.fill, overflow: "hidden" }}
+    >
+      {rows.map((row, index) => (
+        <Fragment key={row.label}>
+          {index > 0 ? (
+            <View
+              style={{
+                height: StyleSheet.hairlineWidth,
+                marginLeft: 16,
+                backgroundColor: native.tertiaryLabel,
+              }}
+            />
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={row.disabled}
+            onPress={row.onPress}
+            style={({ pressed }) => ({
+              minHeight: 50,
+              paddingHorizontal: 16,
+              justifyContent: "center",
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Text
+              style={{ color: row.destructive ? tokens.destructive : native.label, fontSize: 17 }}
+            >
+              {row.label}
+            </Text>
+          </Pressable>
+        </Fragment>
+      ))}
+    </View>
   );
 }

@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Archive a group from its settings instead of only deleting it.** On web, desktop and iPhone, a group's settings now offer Archive group next to Delete group. Archived groups wait in the sidebar's Archived list on web and in a new Archived groups section of Settings on iPhone, where you can restore or delete them.
 - **New bots start with a random clay character and its name.** On web and desktop, the New bot form draws a character among the ones you use least and prefills the name; tap the avatar to pick another, and the name follows until you type your own. Bots created without a choice (by another bot, duplicated) get the same draw.
 
 #### Fixed

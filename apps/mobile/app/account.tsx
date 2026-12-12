@@ -23,7 +23,7 @@ import { NativeMenu } from "../components/native-menu";
 import { NativeSymbol } from "../components/native-symbol";
 import { SettingSwitch } from "../components/setting-switch";
 import { UserAvatar } from "../components/user-avatar";
-import type { MobileBot, MobileMe, MobileSpaceNavigation } from "../lib/api";
+import type { MobileBot, MobileGroup, MobileMe, MobileSpaceNavigation } from "../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../lib/api";
 import { formatUpdateLabel, getAppVersionInfo } from "../lib/app-version";
 import { mobileTokens } from "../lib/appearance";
@@ -66,6 +66,7 @@ export default function Account() {
   const [notificationPending, setNotificationPending] = useState(false);
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const [archivedBots, setArchivedBots] = useState<MobileBot[]>([]);
+  const [archivedGroups, setArchivedGroups] = useState<MobileGroup[]>([]);
   const [autoReview, setAutoReview] = useState<ActionAutoReviewSettings | null>(null);
   const [autoReviewPending, setAutoReviewPending] = useState(false);
   // undefined while loading or unreadable: the decision-model hint stays hidden.
@@ -101,6 +102,9 @@ export default function Account() {
         .catch(() => undefined),
       rpc<MobileBot[]>("bots/listArchived")
         .then(setArchivedBots)
+        .catch(() => undefined),
+      rpc<MobileGroup[]>("groups/listArchived")
+        .then(setArchivedGroups)
         .catch(() => undefined),
       rpc<ActionAutoReviewSettings>("autoReview/get")
         .then(setAutoReview)
@@ -178,6 +182,45 @@ export default function Account() {
         restoreError instanceof Error ? restoreError.message : t("Try again."),
       );
     }
+  }
+
+  async function restoreGroup(groupId: string) {
+    try {
+      await rpc("groups/restore", { groupId });
+      setArchivedGroups((groups) => groups.filter((group) => group.id !== groupId));
+    } catch (restoreError) {
+      Alert.alert(
+        t("Could not restore group"),
+        restoreError instanceof Error ? restoreError.message : t("Try again."),
+      );
+    }
+  }
+
+  /** Deletes an archived group its creator made, or leaves one someone else made. */
+  function confirmGroupExit(group: MobileGroup, action: "remove" | "leave") {
+    const remove = action === "remove";
+    Alert.alert(
+      group.name,
+      remove ? t("Delete this group? Bots and their solo threads are kept.") : undefined,
+      [
+        { text: t("Cancel"), style: "cancel" },
+        {
+          text: remove ? t("Delete") : t("Leave group"),
+          style: "destructive",
+          onPress: () =>
+            void rpc(`groups/${action}`, { groupId: group.id })
+              .then(() =>
+                setArchivedGroups((groups) => groups.filter((item) => item.id !== group.id)),
+              )
+              .catch((err) =>
+                Alert.alert(
+                  remove ? t("Could not delete group") : t("Could not leave group"),
+                  err instanceof Error ? err.message : t("Try again."),
+                ),
+              ),
+        },
+      ],
+    );
   }
 
   async function toggleAutoReview(enabled: boolean) {
@@ -459,6 +502,33 @@ export default function Account() {
           </View>
         ) : null}
 
+        {archivedGroups.length > 0 ? (
+          <View style={styles.archivedSection}>
+            <Text style={styles.sectionTitle}>{t("Archived groups")}</Text>
+            {archivedGroups.map((group) => (
+              <View key={group.id} style={styles.archivedRow}>
+                <Text numberOfLines={2} style={styles.archivedName}>
+                  {group.name}
+                </Text>
+                {group.canManage ? (
+                  <>
+                    <Pressable onPress={() => void restoreGroup(group.id)} hitSlop={8}>
+                      <Text style={styles.restoreLabel}>{t("Restore")}</Text>
+                    </Pressable>
+                    <Pressable onPress={() => confirmGroupExit(group, "remove")} hitSlop={8}>
+                      <Text style={styles.archivedDeleteLabel}>{t("Delete")}</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable onPress={() => confirmGroupExit(group, "leave")} hitSlop={8}>
+                    <Text style={styles.archivedDeleteLabel}>{t("Leave")}</Text>
+                  </Pressable>
+                )}
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {versionInfo.nativeLabel || updateLabel ? (
           <View
             accessibilityLabel={versionAccessibility}
@@ -648,11 +718,12 @@ function createAccountStyles() {
     restoreLabel: {
       color: native.label,
       fontSize: 14,
-      fontWeight: "600",
+      fontWeight: "500",
     },
     archivedDeleteLabel: {
       color: tokens.destructive,
       fontSize: 14,
+      fontWeight: "500",
     },
     settingsTitle: {
       color: native.label,

@@ -128,9 +128,7 @@ it("opens an archived bot's page from its row", () => {
 
 it("restores an archived bot from its row without opening its page", () => {
   const props = renderSidebar();
-  const restore = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Restore",
-  )!;
+  const restore = container.querySelector<HTMLButtonElement>('button[aria-label="Restore Scout"]')!;
 
   act(() => restore.click());
 
