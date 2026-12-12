@@ -123,6 +123,19 @@ describe("Vite proxy of /mcp", () => {
     },
   );
 
+  it.each(["dev", "preview"])("forwards OAuth discovery to the API on %s", async (name) => {
+    hits = [];
+    const base = bases.get(name)!;
+    const paths = [
+      "/.well-known/oauth-protected-resource/mcp",
+      "/.well-known/oauth-authorization-server/api/auth",
+    ];
+    for (const target of paths) {
+      expect(await fetch(`${base}${target}`).then((response) => response.text())).toBe("api");
+    }
+    expect(hits.map((hit) => hit.url)).toEqual(paths);
+  });
+
   it.each(["dev", "preview"])("keeps other /mcp paths on the web app on %s", async (name) => {
     hits = [];
     const base = bases.get(name)!;

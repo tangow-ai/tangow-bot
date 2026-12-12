@@ -8,6 +8,8 @@ import {
   registerClient,
   startAuthorization,
 } from "@modelcontextprotocol/sdk/client/auth.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Page, TestInfo } from "@playwright/test";
 import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
@@ -81,6 +83,16 @@ async function startClient(origin: string, redirectUrl: string) {
   return { authorizationUrl, tokens, refresh };
 }
 
+/** The bots of one space, read through the app's own session and the space header. */
+async function botNames(page: Page, spaceId: string): Promise<string[]> {
+  const response = await page.request.post("/rpc/spaces/list", {
+    data: {},
+    headers: { "x-tangow-space-id": spaceId },
+  });
+  const body = (await response.json()) as { json: { current: { bots: { name: string }[] } } };
+  return body.json.current.bots.map((bot) => bot.name);
+}
+
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await captureScreenshot(page, testInfo, `${name}-desktop`);
   const desktop = page.viewportSize();
@@ -146,6 +158,30 @@ test("an MCP client is authorized for a chosen space, then revoked from Connecte
     await expect(settings.getByText("Never used")).toBeVisible();
     await capture(page, testInfo, "03-connected-apps");
 
+    // The agent configures the consented space, whatever space the request header names.
+    const { spaces } = await rpc<{ spaces: { id: string; name: string }[] }>(
+      page,
+      "spaces/list",
+      undefined,
+    );
+    const studio = spaces.find((space) => space.name === "Studio")!.id;
+    const other = spaces.find((space) => space.id !== studio)!.id;
+    const bearer = `Bearer ${refreshed.access_token}`;
+    const mcp = new Client({ name: "e2e", version: "1.0.0" });
+    await mcp.connect(
+      new StreamableHTTPClientTransport(new URL("/mcp", baseURL), {
+        requestInit: { headers: { authorization: bearer, "x-tangow-space-id": other } },
+      }),
+    );
+    const created = await mcp.callTool({
+      name: "create_bot",
+      arguments: { name: "Agent Made", spawnKey: "e2e-agent" },
+    });
+    expect(created.isError).toBeFalsy();
+    await mcp.close();
+    expect(await botNames(page, studio)).toContain("Agent Made");
+    expect(await botNames(page, other)).not.toContain("Agent Made");
+
     await page
       .getByRole("button", { name: "Revoke access for Local MCP client in Studio" })
       .click();
@@ -155,6 +191,12 @@ test("an MCP client is authorized for a chosen space, then revoked from Connecte
     await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
     await expect(settings.getByText("No connected apps.")).toBeVisible();
     await expect(client.refresh(refreshed.refresh_token!)).rejects.toThrow();
+    // The same bearer is refused at once, even with the app's cookies on the request.
+    const afterRevoke = await page.request.post("/mcp", {
+      headers: { authorization: bearer, accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    });
+    expect(afterRevoke.status()).toBe(401);
   } finally {
     await listener.close();
   }
