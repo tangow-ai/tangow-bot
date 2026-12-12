@@ -13,6 +13,7 @@ export function useHeadingFocus(key: unknown, title?: string) {
     const heading = document.querySelector<HTMLElement>("h1");
     if (!heading) return;
     heading.tabIndex = -1;
+    heading.classList.add("outline-none");
     heading.focus({ preventScroll: true });
   }, [key, title]);
 }
