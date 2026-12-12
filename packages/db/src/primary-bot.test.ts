@@ -3,6 +3,7 @@ import { nextCronDate } from "@tangow/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import type { PrismaClient } from "./client.js";
+import { createGroupRepos } from "./groups.js";
 import type { PgliteDatabase } from "./pglite.test-support.js";
 import { openPgliteDatabase } from "./pglite.test-support.js";
 import {
@@ -158,6 +159,82 @@ describe("choosing and keeping the primary bot", () => {
     await expect(setPrimaryBot(prisma, ana.userId, child.id)).rejects.toThrow(PrimaryBotError);
     await expect(setPrimaryBot(prisma, ana.userId, bobs.id)).rejects.toThrow(PrimaryBotError);
     expect(await pointer(ana)).toBe(second.id);
+  }, 30_000);
+});
+
+describe("a primary bot in groups", () => {
+  const groups = () => createGroupRepos(prisma);
+  /** Ana, her primary bot and a second bot, with Bob in her space. */
+  async function setup() {
+    const ana = await person();
+    const bob = await person();
+    const bobInAna = await joinSpaceOf(bob, ana);
+    const primary = await createBot(ana, "Primary");
+    const other = await createBot(ana, "Other");
+    return { ana, bobInAna, bob, primary, other };
+  }
+  const create = (actor: Actor, botIds: string[], userIds: string[] = []) =>
+    groups().createGroup(actor, { name: "Crew", botIds, userIds });
+
+  it("may sit in a group whose only human is its owner", async () => {
+    const { ana, bobInAna, primary, other } = await setup();
+
+    const group = await create(ana, [primary.id, other.id]);
+    await groups().updateGroup(ana, { groupId: group.id, botIds: [primary.id] });
+    await expect(
+      groups().updateGroup(ana, { groupId: group.id, userIds: [bobInAna.userId] }),
+    ).rejects.toThrow(PrimaryBotError);
+  }, 30_000);
+
+  it("is refused in a new group with another person", async () => {
+    const { ana, bobInAna, primary, other } = await setup();
+
+    await expect(create(ana, [primary.id, other.id], [bobInAna.userId])).rejects.toThrow(
+      "Your primary bot only talks to you.",
+    );
+  }, 30_000);
+
+  it("is refused when added to a group that has another person", async () => {
+    const { ana, bobInAna, primary, other } = await setup();
+    const group = await create(ana, [other.id], [bobInAna.userId]);
+
+    await expect(
+      groups().updateGroup(ana, { groupId: group.id, botIds: [other.id, primary.id] }),
+    ).rejects.toThrow(PrimaryBotError);
+  }, 30_000);
+
+  it("is refused when another person's primary bot is shared into a group", async () => {
+    const { ana, bobInAna, bob, primary } = await setup();
+    await prisma.bot.update({ where: { id: primary.id }, data: { visibility: "space" } });
+    const bobsOwn = await createBot(bobInAna, "Bob's own");
+
+    await expect(create(bobInAna, [primary.id, bobsOwn.id])).rejects.toThrow(PrimaryBotError);
+    expect(await pointer(ana)).toBe(primary.id);
+    expect(await pointer(bob)).not.toBe(primary.id);
+  }, 30_000);
+
+  it("cannot become primary while in a group with another person", async () => {
+    const { ana, bobInAna, primary, other } = await setup();
+    await create(ana, [other.id], [bobInAna.userId]);
+
+    await expect(setPrimaryBot(prisma, ana.userId, other.id)).rejects.toThrow(PrimaryBotError);
+    expect(await pointer(ana)).toBe(primary.id);
+  }, 30_000);
+
+  it("is not adopted by ensurePrimaryBot while in a group with another person", async () => {
+    const { ana, bobInAna, primary, other } = await setup();
+    await prisma.user.update({ where: { id: ana.userId }, data: { primaryBotId: null } });
+    await create(ana, [primary.id], [bobInAna.userId]);
+
+    expect(await repos.ensurePrimaryBot(ana)).toBe(other.id);
+  }, 30_000);
+
+  it("can become primary while only in groups of its owner alone", async () => {
+    const { ana, other } = await setup();
+    await create(ana, [other.id]);
+
+    await setPrimaryBot(prisma, ana.userId, other.id);
+    expect(await pointer(ana)).toBe(other.id);
   }, 30_000);
 });
 

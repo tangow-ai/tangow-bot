@@ -44,9 +44,18 @@ export async function personSpaces(db: Db, userId: string): Promise<PersonSpace[
   }));
 }
 
-/** The bots that may be a person's primary: their own top-level, live bots in their personal space. */
+/**
+ * The bots that may be a person's primary: their own top-level, live bots in their personal space,
+ * in no group (archived included) that has another person.
+ */
 export function eligiblePrimaryBots(userId: string, spaceId: string) {
-  return { userId, spaceId, parentBotId: null, archivedAt: null } satisfies Prisma.BotWhereInput;
+  return {
+    userId,
+    spaceId,
+    parentBotId: null,
+    archivedAt: null,
+    groupMembers: { none: { group: { people: { some: { userId: { not: userId } } } } } },
+  } satisfies Prisma.BotWhereInput;
 }
 
 /** Points the person at `botId` only while they have no primary bot yet. */
@@ -139,11 +148,28 @@ export async function assertNotPrimaryBot(db: Db, botId: string): Promise<void> 
 }
 
 /**
- * The primary bot talks only to its owner and other Tangow bots: no group chat, agent connection,
- * webhook or team chat reaches it. Refuses connecting one to it.
+ * The primary bot talks only to its owner and other Tangow bots: no agent connection, webhook or
+ * team chat reaches it, and a group chat holds it only with its owner as the one human. Refuses
+ * connecting one to it.
  */
 export async function assertReachableByOthers(db: Db, botId: string): Promise<void> {
   if (await isPrimaryBot(db, botId)) {
+    throw new PrimaryBotError("Your primary bot only talks to you.");
+  }
+}
+
+/** Refuses a group that would hold anyone's primary bot with a human other than its owner. */
+export async function assertPrimaryBotsOnlyWithOwner(
+  db: Db,
+  botIds: readonly string[],
+  humanIds: readonly string[],
+): Promise<void> {
+  if (botIds.length === 0) return;
+  const owners = await db.user.findMany({
+    where: { primaryBotId: { in: [...botIds] } },
+    select: { id: true },
+  });
+  if (owners.some((owner) => humanIds.some((humanId) => humanId !== owner.id))) {
     throw new PrimaryBotError("Your primary bot only talks to you.");
   }
 }
