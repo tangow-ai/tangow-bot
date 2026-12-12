@@ -117,13 +117,13 @@ export function SidePanel({
     [onBotPage, botPage.tab],
   );
   const closePanel = useCallback(() => setPanel(null), [setPanel]);
-  /** The group is gone for this person, deleted or left: open their next thread. */
-  async function closeGroup(groupId: string) {
+  /** The group is gone for this person, archived, deleted or left: open their next thread. */
+  async function closeGroup(groupId: string, archived = false) {
     const remainingGroups = groups.filter((group) => group.id !== groupId);
     setGroups(remainingGroups);
     setPanel(null);
     navigate(firstThreadRoute(bots, remainingGroups), { replace: true });
-    await refreshBots().catch(() => undefined);
+    await refreshBots(archived).catch(() => undefined);
   }
   usePanelEscape({
     enabled: open && escapeCloses,
@@ -175,7 +175,7 @@ export function SidePanel({
                   </Button>
                 </div>
               </div>
-              <div className="rk-scroll min-h-0 w-full flex-1 overflow-y-auto px-5 pb-4">
+              <div className="rk-scroll min-h-0 w-full flex-1 overflow-y-auto px-5 pb-5">
                 {panel === "computer" && active ? (
                   <ComputerPreview
                     bot={active}
@@ -214,6 +214,10 @@ export function SidePanel({
                       await Promise.all([refreshBots(), refreshGroupThread(activeGroup.id)]).catch(
                         () => undefined,
                       );
+                    }}
+                    onArchive={async () => {
+                      await rpc.groups.archive({ groupId: activeGroup.id });
+                      await closeGroup(activeGroup.id, true);
                     }}
                     onRemove={async () => {
                       await rpc.groups.remove({ groupId: activeGroup.id });
