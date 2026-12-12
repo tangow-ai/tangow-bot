@@ -383,9 +383,6 @@ describe("destroyBot", () => {
           id: "group-run",
           taskId: "group-task",
           botId: "bot-2",
-          bot: {
-            computer: { homeKey: "team-home", kind: "fake", providerRef: "screen-1" },
-          },
         },
       ])
       .mockResolvedValue([]);
@@ -442,13 +439,26 @@ describe("destroyBot", () => {
           deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
         computerExecutionLease: {
+          findMany: vi.fn().mockResolvedValue([]),
           deleteMany: deleteExecutionLeases,
           updateMany: expireExecutionLeases,
         },
-        computer: { updateMany: clearExecution },
+        computer: {
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: clearExecution,
+        },
+        event: { deleteMany: vi.fn() },
         $executeRaw: vi.fn(),
         botDeletion: { create: vi.fn() },
-        bot: { delete: vi.fn() },
+        bot: {
+          delete: vi.fn(),
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: "bot-2",
+              computer: { homeKey: "team-home", kind: "fake", providerRef: "screen-1" },
+            },
+          ]),
+        },
       }),
     );
     const prisma = {
