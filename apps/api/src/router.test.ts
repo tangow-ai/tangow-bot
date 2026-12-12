@@ -1,6 +1,10 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { RPCHandler } from "@orpc/server/fetch";
 import {
   COMPUTER_SCREEN_UNAVAILABLE,
+  ComputerCapacityError,
   ComputerScreenUnavailableError,
   createSkillLineSweep,
 } from "@tangow/adapters";
@@ -748,14 +752,27 @@ describe("computer screen url", () => {
     controlRunId: null,
   };
 
-  const callScreenUrl = async (connectScreen: () => Promise<unknown>, updateMany = vi.fn()) => {
+  const callScreenUrl = async (
+    connectScreen: (row: typeof computerRow) => Promise<unknown>,
+    state = "running",
+  ) => {
+    const row = { ...computerRow, state };
+    const updateMany = vi.fn(
+      async ({ where, data }: { where: Partial<typeof row>; data: object }) => {
+        if (!Object.entries(where).every(([key, value]) => Reflect.get(row, key) === value)) {
+          return { count: 0 };
+        }
+        Object.assign(row, data);
+        return { count: 1 };
+      },
+    );
     const prisma = {
       bot: {
         findFirst: vi.fn().mockResolvedValue({
           id: "bot-1",
           screenGeneration: 2,
           thread: { id: "thread-1" },
-          computer: computerRow,
+          computer: { ...row },
         }),
       },
       computer: { updateMany },
@@ -763,7 +780,7 @@ describe("computer screen url", () => {
     } as unknown as PrismaClient;
     const deps = {
       prisma,
-      sandbox: { connectScreen },
+      sandbox: { connectScreen: () => connectScreen(row) },
       jobs: { enqueue: vi.fn().mockResolvedValue(undefined) },
       env: {
         defaultProvider: "fake",
@@ -783,7 +800,7 @@ describe("computer screen url", () => {
       }),
       { prefix: "/rpc", context: { actor } },
     );
-    return { response, updateMany };
+    return { response, row, updateMany };
   };
 
   it("issues lifecycle-bound capabilities for managed-provider screens too", async () => {
@@ -817,20 +834,30 @@ describe("computer screen url", () => {
   });
 
   it("clears the row instead of 500ing when the provider says the sandbox is gone", async () => {
-    const { response, updateMany } = await callScreenUrl(() =>
-      Promise.reject(
-        Object.assign(new Error("Sandbox is probably not running anymore"), {
-          name: "SandboxNotFoundError",
-        }),
-      ),
-    );
+    const { response, row } = await callScreenUrl(async () => {
+      throw Object.assign(new Error("Sandbox is gone"), { name: "SandboxNotFoundError" });
+    });
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ json: { url: null } });
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { id: "computer-1", providerRef: "sandbox-ref-1" },
-      data: { state: "stopped", providerRef: null },
-    });
+    expect(row).toMatchObject({ state: "stopped", providerRef: null });
   });
+
+  it.each([
+    { initialState: "running", stateAtFailure: "suspending" },
+    { initialState: "booting", stateAtFailure: "booting" },
+  ])(
+    "preserves a $stateAtFailure computer when the sandbox is gone",
+    async ({ initialState, stateAtFailure }) => {
+      const { response, row } = await callScreenUrl(async (row) => {
+        row.state = stateAtFailure;
+        throw Object.assign(new Error("Sandbox is gone"), { name: "SandboxNotFoundError" });
+      }, initialState);
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ json: { url: null } });
+      expect(row).toMatchObject({ state: stateAtFailure, providerRef: "sandbox-ref-1" });
+    },
+  );
 
   it("keeps a transport blip an error and leaves the row alone", async () => {
     const { response, updateMany } = await callScreenUrl(() =>
@@ -1218,6 +1245,61 @@ describe("integration setup authorization", () => {
     expect(response.status).toBe(403);
     expect(save).not.toHaveBeenCalled();
   });
+});
+
+it("returns retry guidance when a computer boot reaches provider capacity", async () => {
+  const dataDir = await mkdtemp(path.join(tmpdir(), "computer-capacity-"));
+  try {
+    const computer = {
+      id: "computer-1",
+      kind: "fake",
+      scope: "dedicated",
+      state: "stopped",
+      homeKey: "bot-1",
+      updatedAt: new Date(),
+      providerRef: null,
+    };
+    const prisma = {
+      bot: { findFirst: vi.fn().mockResolvedValueOnce({ id: "bot-1", computer }) },
+      computer: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue(computer),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const handler = new RPCHandler(
+      createRouter({
+        dataDir,
+        prisma,
+        env: { sandboxProvider: "fake" },
+        sandbox: { provision: vi.fn().mockRejectedValue(new ComputerCapacityError()) },
+      } as unknown as RouterDeps),
+    );
+    const { response } = await handler.handle(
+      new Request("https://tangow.test/rpc/computer/boot", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json: { botId: "bot-1" } }),
+      }),
+      {
+        prefix: "/rpc",
+        context: {
+          actor: {
+            spaceId: "workspace-1",
+            userId: "user-1",
+            email: "user@tangow.test",
+            isDeploymentOwner: true,
+          },
+        },
+      },
+    );
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({
+      json: { message: "No room right now. Try again in a moment." },
+    });
+  } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
 });
 
 describe("interrupted computer reservation release", () => {

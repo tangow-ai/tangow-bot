@@ -1,12 +1,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { hasActiveComputerControl } from "@tangow/adapters";
-import type { ScreenCapabilityScope } from "@tangow/core/node/screen-capability";
+import type {
+  ScreenCapabilityRefusal,
+  ScreenCapabilityScope,
+} from "@tangow/core/node/screen-capability";
 import {
-  openScreenCapability,
+  inspectScreenCapability,
   SCREEN_TARGET_ENDPOINT,
   sealScreenCapability,
 } from "@tangow/core/node/screen-capability";
 import type { PrismaClient } from "@tangow/db";
+import { getLogger } from "@tangow/logging";
 import type { Hono } from "hono";
 import { requestBodyLimit } from "./request-body-limit.js";
 
@@ -25,17 +29,30 @@ export function addScreenProxyCapability(
   return sealScreenCapability(url, secret, origin, scope, now, host);
 }
 
+type ScreenTargetRefusal =
+  | ScreenCapabilityRefusal
+  | "bearer"
+  | "path"
+  | "bot"
+  | "generation"
+  | "computer_state"
+  | "lease";
+
 export function mountScreenTarget(app: Hono, prisma: PrismaClient, secret: string) {
   app.post(SCREEN_TARGET_ENDPOINT, requestBodyLimit(16 * 1024), async (c) => {
     c.header("cache-control", "no-store");
+    const refuse = (reason: ScreenTargetRefusal) => {
+      getLogger().warn("screen target refused", { reason });
+      return c.body(null, 403);
+    };
     const supplied = Buffer.from(c.req.header("authorization") ?? "");
     const expected = Buffer.from(`Bearer ${secret}`);
     if (!secret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
-      return c.body(null, 403);
+      return refuse("bearer");
     const body = await c.req.json().catch(() => null);
-    if (typeof body?.path !== "string") return c.body(null, 403);
-    const capability = openScreenCapability(body.path, secret);
-    if (!capability) return c.body(null, 403);
+    if (typeof body?.path !== "string") return refuse("path");
+    const capability = inspectScreenCapability(body.path, secret);
+    if (typeof capability === "string") return refuse(capability);
     const { scope, target } = capability;
     const bot = await prisma.bot.findFirst({
       where: {
@@ -58,19 +75,20 @@ export function mountScreenTarget(app: Hono, prisma: PrismaClient, secret: strin
         },
       },
     });
-    const computer = bot?.computer;
+    if (!bot) return refuse("bot");
+    const computer = bot.computer;
+    if (!computer) return refuse("computer_state");
+    if (computer.screenGeneration !== scope.computerGeneration) return refuse("generation");
+    if (!computer.providerRef || !["running", "booting"].includes(computer.state))
+      return refuse("computer_state");
     if (
-      !computer ||
-      computer.screenGeneration !== scope.computerGeneration ||
-      !computer.providerRef ||
-      !["running", "booting"].includes(computer.state) ||
-      (target.interactive &&
-        (!hasActiveComputerControl(computer) ||
-          !scope.controlLeaseId ||
-          computer.controlLeaseId !== scope.controlLeaseId ||
-          computer.controlBotId !== scope.botId))
+      target.interactive &&
+      (!hasActiveComputerControl(computer) ||
+        !scope.controlLeaseId ||
+        computer.controlLeaseId !== scope.controlLeaseId ||
+        computer.controlBotId !== scope.botId)
     )
-      return c.body(null, 403);
+      return refuse("lease");
     return c.json(target);
   });
 }
