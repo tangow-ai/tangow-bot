@@ -157,3 +157,35 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
     ),
   ).toContain("search_runs");
 });
+
+it("checks Claude Auto availability at wake time without classifying the run", async () => {
+  const run = await startClaudeRun();
+  const due = new Date(Date.now() - 1_000);
+  const routine = await run.prisma.routine.create({
+    data: {
+      spaceId: run.spaceId,
+      userId: run.userId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+      internal: "morning",
+      name: "morning",
+      prompt: "",
+      crons: ["0 8 * * *"],
+      timezone: "UTC",
+      active: true,
+      nextRunAt: due,
+    },
+  });
+  const where = { routineId: routine.id };
+  run.resolve.mockResolvedValueOnce(null);
+  await run.wakeRoutine(routine.id, due);
+  expect(await run.prisma.run.count({ where })).toBe(0);
+
+  await run.prisma.routine.update({ where: { id: routine.id }, data: { nextRunAt: due } });
+  await run.wakeRoutine(routine.id, due);
+  expect(await run.prisma.run.findFirst({ where })).toMatchObject({
+    status: "queued",
+    modelId: null,
+  });
+  expect(run.decision.calls).toHaveLength(0);
+});
