@@ -26,9 +26,6 @@ export * from "./mcp-oauth.js";
 export * from "./mcp-oauth-config.js";
 export { resolveSignupPolicy } from "./signup-policy.js";
 
-export type { McpGrantResult, McpGrants } from "./mcp-grants.js";
-export { createMcpGrants } from "./mcp-grants.js";
-
 export interface AuthEnv {
   secret: string;
   baseURL: string;
