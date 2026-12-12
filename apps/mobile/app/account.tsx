@@ -512,15 +512,30 @@ export default function Account() {
                 </Text>
                 {group.canManage ? (
                   <>
-                    <Pressable onPress={() => void restoreGroup(group.id)} hitSlop={8}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("Restore {name}", { name: group.name })}
+                      onPress={() => void restoreGroup(group.id)}
+                      hitSlop={8}
+                    >
                       <Text style={styles.restoreLabel}>{t("Restore")}</Text>
                     </Pressable>
-                    <Pressable onPress={() => confirmGroupExit(group, "remove")} hitSlop={8}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("Delete {name}", { name: group.name })}
+                      onPress={() => confirmGroupExit(group, "remove")}
+                      hitSlop={8}
+                    >
                       <Text style={styles.archivedDeleteLabel}>{t("Delete")}</Text>
                     </Pressable>
                   </>
                 ) : (
-                  <Pressable onPress={() => confirmGroupExit(group, "leave")} hitSlop={8}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("Leave {name}", { name: group.name })}
+                    onPress={() => confirmGroupExit(group, "leave")}
+                    hitSlop={8}
+                  >
                     <Text style={styles.archivedDeleteLabel}>{t("Leave")}</Text>
                   </Pressable>
                 )}

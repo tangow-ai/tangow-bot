@@ -266,8 +266,15 @@ async function seedFixture(app: App, prisma: PrismaClient) {
 
   const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
     name: "Launch team",
-    botIds: [researcher.id, writer.id, support.id],
+    // Researcher is the primary bot: it stays out of a group the teammate joins.
+    botIds: [writer.id, support.id],
   });
+  // An archived group, so Settings shows its Archived groups section.
+  const archivedGroup = await rpc<{ id: string }>(app, cookie, "groups/create", {
+    name: "Spring offsite",
+    botIds: [researcher.id, support.id],
+  });
+  await rpc(app, cookie, "groups/archive", { groupId: archivedGroup.id });
   const routine = await rpc<{ id: string }>(app, cookie, "routines/create", {
     botId: researcher.id,
     name: "Weekly fixture review",

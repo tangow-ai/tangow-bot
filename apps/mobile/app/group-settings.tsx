@@ -59,7 +59,8 @@ export default function GroupSettingsScreen() {
   const [userIds, setUserIds] = useState<string[]>([]);
   const [leadBotId, setLeadBotId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"save" | "archive" | null>(null);
+  const busy = pending !== null;
 
   useEffect(() => {
     if (!groupId) return;
@@ -101,8 +102,8 @@ export default function GroupSettingsScreen() {
   const leadBot = selectable.find((bot) => bot.id === lead);
 
   async function save() {
-    if (!groupId || !group || pending) return;
-    setPending(true);
+    if (!groupId || !group || busy) return;
+    setPending("save");
     setError(null);
     try {
       const input: {
@@ -135,17 +136,18 @@ export default function GroupSettingsScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not save group"));
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
   function archive() {
-    if (!groupId || pending) return;
-    setPending(true);
+    if (!groupId || busy) return;
+    setPending("archive");
+    setError(null);
     rpc("groups/archive", { groupId })
       .then(() => router.replace("/"))
       .catch((err) => setError(serverMessage(err) || t("Could not archive group")))
-      .finally(() => setPending(false));
+      .finally(() => setPending(null));
   }
 
   function remove() {
@@ -273,7 +275,7 @@ export default function GroupSettingsScreen() {
               people={people}
               selected={userIds}
               onChange={setUserIds}
-              disabled={pending}
+              disabled={busy}
             />
           </>
         ) : null}
@@ -282,7 +284,7 @@ export default function GroupSettingsScreen() {
           bots={selectable}
           selected={selected}
           onChange={setSelected}
-          disabled={pending}
+          disabled={busy}
         />
         {nextBotIds.length > 1 && lead ? (
           <>
@@ -292,7 +294,7 @@ export default function GroupSettingsScreen() {
               title={t("Lead bot")}
               accessibilityLabel={t("Lead bot")}
               accessibilityValue={leadBot?.name}
-              disabled={pending}
+              disabled={busy}
               options={nextBotIds.flatMap((id) => {
                 const bot = selectable.find((candidate) => candidate.id === id);
                 return bot ? [{ value: bot.id, label: bot.name }] : [];
@@ -321,7 +323,7 @@ export default function GroupSettingsScreen() {
             !name.trim() ||
             selected.length < GROUP_MEMBER_MIN ||
             selected.length > GROUP_MEMBER_MAX ||
-            pending
+            busy
           }
           style={{
             marginTop: 24,
@@ -330,7 +332,7 @@ export default function GroupSettingsScreen() {
               !name.trim() ||
               selected.length < GROUP_MEMBER_MIN ||
               selected.length > GROUP_MEMBER_MAX ||
-              pending
+              busy
                 ? 0.5
                 : 1,
             borderRadius: 11,
@@ -339,13 +341,13 @@ export default function GroupSettingsScreen() {
           }}
         >
           <Text style={{ color: tokens.primaryForeground, fontSize: 16, fontWeight: "600" }}>
-            {pending ? t("Saving…") : t("Save")}
+            {pending === "save" ? t("Saving…") : t("Save")}
           </Text>
         </Pressable>
         <ActionRows
           rows={[
-            { label: t("Archive group"), disabled: pending, onPress: archive },
-            { label: t("Delete group"), destructive: true, onPress: remove },
+            { label: t("Archive group"), disabled: busy, onPress: archive },
+            { label: t("Delete group"), destructive: true, disabled: busy, onPress: remove },
           ]}
         />
       </ScrollView>
@@ -375,13 +377,14 @@ function ActionRows({ rows }: { rows: ActionRow[] }) {
           ) : null}
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: row.disabled }}
             disabled={row.disabled}
             onPress={row.onPress}
             style={({ pressed }) => ({
               minHeight: 50,
               paddingHorizontal: 16,
               justifyContent: "center",
-              opacity: pressed ? 0.7 : 1,
+              opacity: row.disabled ? 0.5 : pressed ? 0.7 : 1,
             })}
           >
             <Text
