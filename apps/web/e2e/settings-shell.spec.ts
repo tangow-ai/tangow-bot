@@ -47,7 +47,14 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   const providers = settings.getByTestId("providers-settings");
   await expect(providers.getByRole("region", { name: "Models", exact: true })).toBeVisible();
   await expect(providers.getByRole("region", { name: "Voice", exact: true })).toBeVisible();
+  await expect(providers.getByRole("button", { name: /ChatGPT Plus\/Pro/ }).first()).toBeVisible();
+  await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "settings-shell-providers");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(providers).toBeVisible();
+  await captureScreenshot(page, testInfo, "settings-shell-providers-phone");
+  await page.setViewportSize(desktop);
 
   await settings.getByTestId("settings-nav-space").click();
   await expect(settings).toHaveAttribute("data-settings-section", "space");

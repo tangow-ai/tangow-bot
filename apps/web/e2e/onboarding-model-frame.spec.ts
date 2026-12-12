@@ -122,9 +122,10 @@ for (const viewport of viewports) {
         json: {
           json: {
             loginId: "fake-login",
-            provider: "anthropic",
-            mode: "auth-url",
-            verificationUri: "https://claude.example.test/oauth/authorize?state=fake",
+            provider: "github-copilot",
+            mode: "device-code",
+            verificationUri: "https://example.test/device",
+            userCode: "TEST-CODE",
             expiresInSeconds: 900,
           },
         },
@@ -195,13 +196,13 @@ for (const viewport of viewports) {
     await record("error");
 
     const provider = page.getByRole("combobox", { name: "Provider" });
-    await provider.selectOption({ label: "Anthropic" });
-    const signIn = page.getByRole("button", { name: "Sign in with Claude Pro/Max" });
+    await provider.selectOption({ label: "GitHub Copilot" });
+    const signIn = page.getByRole("button", { name: "Sign in with GitHub Copilot" });
     await expect(apiKey).toBeHidden();
     await record("subscription");
     await signIn.click();
     await expect(page.getByText("Waiting for sign-in…")).toBeVisible();
-    await expect(page.getByLabel("Code or URL")).toBeVisible();
+    await expect(page.getByText("TEST-CODE")).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Model" })).toBeHidden();
     await record("waiting");
     await page.getByRole("button", { name: "Or paste an API key" }).click();

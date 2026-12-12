@@ -25,10 +25,10 @@ WITH retired AS (
     AND pg_temp.claude_code_alias(c.provider, p."modelId") IS NOT NULL
   RETURNING p."spaceId", p."userId", pg_temp.claude_code_alias(c.provider, p."modelId") AS alias
 )
-UPDATE "space_members" m SET "claudeCodeModel" = retired.alias, "modelAuto" = false
+UPDATE "space_members" m SET "claudeCodeModel" = retired.alias
 FROM retired
 WHERE m."userId" = retired."userId" AND m."spaceId" = retired."spaceId"
-  AND m."claudeCodeModel" IS NULL;
+  AND NOT m."modelAuto" AND m."claudeCodeModel" IS NULL;
 
 -- Preserve non-Claude assignments in mixed Pi Auto configurations.
 DELETE FROM "space_model_categories" a USING "user_model_credentials" c

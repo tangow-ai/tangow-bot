@@ -270,6 +270,7 @@ import {
 import type { ThreadTarget } from "./thread-target.js";
 import {
   enqueueLinkPreview,
+  groupSendBots,
   OUTLIVES_STOP,
   reactToThreadMessage,
   readSessionEntries,
@@ -1064,7 +1065,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw new ORPCError("BAD_REQUEST", { message: "Claude Code authentication failed." });
         }),
       ),
-      list: authed.models.list.handler(async () => [...listPiCatalog(), scriptedCatalogEntry]),
+      list: authed.models.list.handler(async () => [
+        ...listPiCatalog().filter((entry) => !isClaudeModel(entry.provider, entry.id)),
+        scriptedCatalogEntry,
+      ]),
       routing: authed.models.routing.handler(async ({ context }) => {
         const [member, assignments, claudeAutoAvailable] = await Promise.all([
           deps.prisma.spaceMember.findUniqueOrThrow({
@@ -1126,8 +1130,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         });
       }),
       connect: authed.models.connect.handler(async ({ context, input }) => {
-        if (input.provider === CLAUDE_CODE_PROVIDER)
-          throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+        assertPiModel(input.provider, input.modelId ?? "");
         let plaintext: string;
         try {
           let previousPlaintext: string | undefined;
@@ -1178,7 +1181,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         async ({ context, input }) => {
           try {
             const models = await probeOpenAiCompatibleModels(input, undefined, context.signal);
-            return { models };
+            return {
+              models: models.filter((id) => !isClaudeModel(OPENAI_COMPATIBLE_PROVIDER_ID, id)),
+            };
           } catch (error) {
             throw new ORPCError("BAD_REQUEST", {
               message: error instanceof Error ? error.message : "Could not list models",
@@ -1187,6 +1192,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         },
       ),
       beginOAuth: authed.models.beginOAuth.handler(async ({ context, input }) => {
+        assertPiModel(input.provider, input.modelId ?? "");
         return deps.oauthLogins.begin({
           userId: context.actor.userId,
           spaceId: context.actor.spaceId,
@@ -1819,16 +1825,22 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        if (target.kind === "bot") {
-          const setup = await modelSetup(deps, context.actor, target.bot);
-          if (setup.cli && !(await claudeProfile(deps.dataDir, context.actor.userId)))
-            throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
-          if (setup.cli) await validateClaudeModel(deps, context.actor, setup.cli);
-          if (setup.needsModel) {
-            throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
-          }
+        const bots =
+          target.kind === "bot"
+            ? [target.bot]
+            : await groupSendBots(deps.prisma, context.actor, target, input);
+        const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
+        if (
+          setups.some((setup) => setup.cli) &&
+          !(await claudeProfile(deps.dataDir, context.actor.userId))
+        )
+          throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+        if (setups.some((setup) => setup.cli === "auto"))
+          await validateClaudeModel(deps, context.actor, "auto");
+        if (setups.some((setup) => setup.needsModel))
+          throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
+        if (target.kind === "bot")
           await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
-        }
         const sent = await sendThreadMessage(deps, context.actor, target, input).catch(
           (error: unknown) => {
             // A replaced draft's recipients the server refused: the reply goes back to the composer.
@@ -5397,12 +5409,21 @@ async function modelSetup(
       : findDefaultModelCredential(deps.prisma, actor),
     deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
   ]);
-  const hasDeployment = Boolean(deps.env.deploymentModelKey);
+  const hasDeployment =
+    Boolean(deps.env.deploymentModelKey) &&
+    !isClaudeModel(
+      settings?.defaultModelProvider ?? deps.env.defaultProvider,
+      settings?.defaultModelId ?? deps.env.defaultModel,
+    );
   return {
     credential,
     settings,
     cli: null,
-    needsModel: deps.env.agentRuntime !== "scripted" && !credential && !hasDeployment,
+    needsModel:
+      deps.env.agentRuntime !== "scripted" &&
+      !credential &&
+      !hasDeployment &&
+      !(choice.auto && (await findModelCategories(deps.prisma, actor)).length > 0),
   };
 }
 

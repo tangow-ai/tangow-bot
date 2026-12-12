@@ -254,8 +254,14 @@ When someone else uses a bot you shared, their own default applies.
 
 On upgrade, Claude bot overrides and personal defaults move to Claude Code.
 The model family is preserved, with Sonnet for unrecognized Claude variants.
-Sign in to Claude Code before the next run. Existing credentials stay saved.
-Pi Auto loses its Claude category assignments and keeps the others.
+Sign in to Claude Code before the next run. New Claude connections use the
+official CLI in **Models**. Existing credentials stay saved so previously
+started Pi runs can resume. Pi Auto stays enabled if Claude was its fallback.
+It keeps its other category assignments and drops the Claude assignments and
+fallback. Choose a new Pi fallback for categories that have no usable model.
+
+In group chats, Tangow checks the models of the bots the message will wake.
+A message that needs a missing Claude Code login is rejected before delivery.
 
 The selected model stays with the run, including helpers and resumes. Claude Code
 reconstructs the conversation from Tangow history after a pause.

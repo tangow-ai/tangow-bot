@@ -31,15 +31,15 @@ test("onboarding uses compact model selects without misleading latest labels", a
   await page.getByLabel("API key").fill("openrouter-only-key");
   await expect(provider.getByRole("option", { name: "ChatGPT" })).toBeAttached();
   await expect(provider.getByRole("option", { name: "Vercel AI Gateway" })).toBeAttached();
-  await provider.selectOption({ label: "Anthropic" });
-  await page.getByRole("button", { name: "Or paste an API key" }).click();
+  await expect(provider.getByRole("option", { name: "Anthropic", exact: true })).toHaveCount(0);
+  await provider.selectOption({ label: "Google" });
   await expect(page.getByLabel("API key")).toHaveValue("");
 
   const models = page.getByRole("combobox", { name: "Model", exact: true });
   const aliasOption = models.getByRole("option", { name: /\(auto-updates\)$/ }).first();
   await expect(aliasOption).toBeAttached();
   const labels = await models.getByRole("option").allTextContents();
-  // "latest" is an upstream alias marker, so it lands on families like Claude Opus 4.5 while
+  // "latest" is an upstream alias marker, so it lands on older models while
   // newer models carry no marker. Rendered as-is it tells the user the opposite of the truth.
   expect(labels.filter((label) => /\blatest\b/i.test(label))).toEqual([]);
 

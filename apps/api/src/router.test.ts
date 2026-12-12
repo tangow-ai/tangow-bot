@@ -149,6 +149,7 @@ describe("model setup gate", () => {
     agentRuntime: string;
     deploymentModelKey?: string;
     deploymentModelCredentialCipher?: string;
+    autoCategories?: string[];
   }) {
     const prisma = {
       $queryRaw: vi.fn().mockResolvedValue([]),
@@ -164,7 +165,16 @@ describe("model setup gate", () => {
           primarySpaceId: null,
         }),
       },
-      spaceMember: { findUnique: vi.fn().mockResolvedValue({ claudeCodeModel: null }) },
+      spaceMember: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValue({ claudeCodeModel: null, modelAuto: Boolean(options.autoCategories) }),
+      },
+      spaceModelCategory: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue(options.autoCategories?.map((category) => ({ category }))),
+      },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
       bot: {
         findFirst: vi
@@ -230,6 +240,34 @@ describe("model setup gate", () => {
         message: "Connect a model to start a run.",
       }),
     });
+  });
+
+  it.each([
+    { autoCategories: ["everyday"], needsModel: false },
+    { autoCategories: [], needsModel: true },
+  ])(
+    "reports needsModel=$needsModel for Pi Auto without a fallback",
+    async ({ autoCategories, needsModel }) => {
+      const { actor, handler } = modelGateDeps({ agentRuntime: "worker", autoCategories });
+      const response = await call(handler, actor, "me", null);
+      expect((await response.json()).json.needsModel).toBe(needsModel);
+    },
+  );
+
+  it("rejects legacy Claude login and key submissions from older clients", async () => {
+    const { actor, handler } = modelGateDeps({ agentRuntime: "worker" });
+    for (const [path, input] of [
+      ["models/beginOAuth", { provider: "anthropic" }],
+      ["models/connect", { provider: "anthropic", apiKey: "fake-key" }],
+      [
+        "models/connect",
+        { provider: "openrouter", modelId: "anthropic/claude-sonnet", apiKey: "fake-key" },
+      ],
+    ] as const) {
+      const response = await call(handler, actor, path, input);
+      expect(response.status).toBe(400);
+      expect((await response.json()).json.message).toContain("Claude Code");
+    }
   });
 
   it("does not require a model credential for the scripted test runtime", async () => {

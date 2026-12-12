@@ -1,6 +1,10 @@
 import type { Actor, ModelCategory, RunModelDecision } from "@tangow/contracts";
 import { CLAUDE_CODE_PROVIDER, ThinkingLevelSchema } from "@tangow/contracts";
-import { MODEL_PROVIDER_NOT_CONNECTED_MESSAGE, UNKNOWN_MODEL_MESSAGE } from "@tangow/core";
+import {
+  isClaudeModel,
+  MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
+  UNKNOWN_MODEL_MESSAGE,
+} from "@tangow/core";
 import type { findDefaultModelCredential, PrismaClient } from "@tangow/db";
 import { findModelCredential } from "@tangow/db";
 import { modelAcceptsImageInput } from "./model-vision.js";
@@ -148,6 +152,7 @@ export function routeModel(
   if (
     !provider ||
     !modelId ||
+    (!defaultCredential && isClaudeModel(provider, modelId)) ||
     (mode !== "fixed" && !compatible(provider, modelId, input.defaultAcceptsImages))
   )
     return null;

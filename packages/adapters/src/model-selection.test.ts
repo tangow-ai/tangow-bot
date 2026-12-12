@@ -103,6 +103,16 @@ describe("configured model selection", () => {
       },
     },
     {
+      name: "does not route an unassigned Pi Auto category to a deployment Claude model",
+      input: {
+        defaultCredential: null,
+        settings: null,
+        deployment: { provider: "openrouter", model: "anthropic/claude-sonnet" },
+        routing: { mode: "auto", classification: { category: "fast" } },
+      },
+      expected: null,
+    },
+    {
       name: "uses deployment defaults when no stored configuration exists",
       input: { defaultCredential: null, settings: null },
       expected: {

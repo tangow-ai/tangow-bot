@@ -1224,6 +1224,59 @@ describeWithDatabase("API authorization and resource isolation", () => {
     });
   });
 
+  it("checks only the bots a group message wakes, before saving any part of the send", async () => {
+    const { owner, space, bot } = await sharedBotSpace("group-models");
+    const writer = await rpc<{ id: string }>(app, owner, "bots/create", botInput("Writer"), space);
+    await rpc(
+      app,
+      owner,
+      "models/connect",
+      { provider: "scripted", modelId: "scripted", apiKey: "fake-key" },
+      space,
+    );
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: bot.id, modelProvider: "scripted", modelId: "scripted" },
+      space,
+    );
+    await rpc(
+      app,
+      owner,
+      "models/setDefault",
+      { provider: "claude-code", modelId: "sonnet" },
+      space,
+    );
+    const group = await rpc<{ id: string }>(
+      app,
+      owner,
+      "groups/create",
+      { name: "Crew", botIds: [bot.id, writer.id] },
+      space,
+    );
+    const send = (text: string) =>
+      raw(app, owner, "threads/send", { groupId: group.id, text }, space);
+    const rejected = await send("@everyone check this");
+    expect(rejected.status).toBe(400);
+    expect(await rejected.text()).toContain("Sign in to Claude Code");
+    expect(
+      await handles.prisma.sessionEntry.count({
+        where: { session: { thread: { groupId: group.id } }, type: "user.message" },
+      }),
+    ).toBe(0);
+    expect((await send("@Notes check this")).ok).toBe(true);
+    await rpc(app, owner, "models/setAuto", { enabled: false }, space);
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: writer.id, modelProvider: "claude-code", modelId: "opus" },
+      space,
+    );
+    expect(await (await send("@Writer check this")).text()).toContain("Sign in to Claude Code");
+  });
+
   it("speaks a shared bot's messages in its own voice for a member, and for nobody else", async () => {
     const { owner, space, dana, sam, bot } = await sharedBotSpace("bot-voice");
     await rpc(app, owner, "bots/update", { botId: bot.id, voiceId: "owner-picked-voice" }, space);

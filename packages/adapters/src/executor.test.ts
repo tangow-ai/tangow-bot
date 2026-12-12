@@ -1596,8 +1596,8 @@ description: Prepare standup notes
       userModelCredential: { findFirst: vi.fn(async () => null) },
       deploymentSettings: {
         findUnique: vi.fn(async () => ({
-          defaultModelProvider: "anthropic",
-          defaultModelId: "claude-sonnet-5",
+          defaultModelProvider: "google",
+          defaultModelId: "gemini-2.5-flash",
         })),
       },
       secret: { findFirst: vi.fn(async () => null), findUnique: vi.fn(async () => null) },
@@ -1611,7 +1611,7 @@ description: Prepare standup notes
 
     const model = await executor.resolveModel({ userId: "user-1", spaceId: "ws-1" });
 
-    expect(model.provider).toBe("anthropic");
+    expect(model.provider).toBe("google");
     expect(model.apiKey).toBeUndefined();
   });
 

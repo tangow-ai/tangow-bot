@@ -11,17 +11,20 @@ it("moves Claude defaults and bot overrides to the CLI without redirecting anoth
       INSERT INTO "user" (id, name, email, "updatedAt") VALUES
         ('a','A','a@example.test',now()), ('b','B','b@example.test',now());
       INSERT INTO organization (id,name,slug,"createdAt") VALUES ('org','Org','org',now());
-      INSERT INTO spaces (id,"organizationId",name) VALUES ('s','org','Space');
+      INSERT INTO spaces (id,"organizationId",name) VALUES ('s','org','Space'), ('t','org','Other');
       INSERT INTO member (id,"organizationId","userId",role,"createdAt") VALUES
         ('a','org','a','owner',now()), ('b','org','b','member',now());
       INSERT INTO space_members (id,"spaceId","organizationId","userId","createdAt","modelAuto") VALUES
-        ('a','s','org','a',now(),false), ('b','s','org','b',now(),true);
+        ('a','s','org','a',now(),false), ('b','s','org','b',now(),true),
+        ('c','t','org','a',now(),true);
       INSERT INTO user_model_credentials (id,"userId",provider,label,"secretId","updatedAt") VALUES
         ('ca','a','openrouter','Router','sa',now()), ('cb','b','openrouter','Router','sb',now());
       INSERT INTO space_model_preferences (id,"spaceId","userId","credentialId","modelId","isDefault","updatedAt") VALUES
         ('p1','s','a','ca','anthropic/claude-opus-4.6',true,now()),
-        ('p2','s','b','cb','other',true,now());
+        ('p2','s','b','cb','other',true,now()),
+        ('p3','t','a','ca','anthropic/claude-sonnet',true,now());
       INSERT INTO space_model_categories (id,"spaceId","userId","credentialId",category,"modelId","updatedAt") VALUES
+        ('everyday','t','a','ca','everyday','other',now()),
         ('fast','s','b','cb','fast','other',now()),('complex','s','b','cb','complex','anthropic/claude-sonnet',now());
       INSERT INTO bots (id,"spaceId","userId",name,color,"createdAt","updatedAt","modelProvider","modelId","thinkingLevel") VALUES
         ('first','s','b','First','#111111',now(),now(),'anthropic','claude-3-5-haiku','low'),
@@ -33,11 +36,12 @@ it("moves Claude defaults and bot overrides to the CLI without redirecting anoth
     const { prisma } = database;
     expect(
       await prisma.spaceMember.findMany({
-        orderBy: { userId: "asc" },
+        orderBy: { id: "asc" },
         select: { claudeCodeModel: true, modelAuto: true },
       }),
     ).toEqual([
       { claudeCodeModel: "opus", modelAuto: false },
+      { claudeCodeModel: null, modelAuto: true },
       { claudeCodeModel: null, modelAuto: true },
     ]);
     expect(
@@ -55,9 +59,12 @@ it("moves Claude defaults and bot overrides to the CLI without redirecting anoth
         select: { userId: true },
       }),
     ).toEqual([{ userId: "b" }]);
-    expect(await prisma.spaceModelCategory.findMany({ select: { category: true } })).toEqual([
-      { category: "fast" },
-    ]);
+    expect(
+      await prisma.spaceModelCategory.findMany({
+        orderBy: { category: "asc" },
+        select: { category: true },
+      }),
+    ).toEqual([{ category: "everyday" }, { category: "fast" }]);
     expect(await prisma.userModelCredential.count()).toBe(2);
   } finally {
     await database.close();
