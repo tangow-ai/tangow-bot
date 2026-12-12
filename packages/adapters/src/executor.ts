@@ -1063,7 +1063,7 @@ export type SystemInstructionParts = {
   subagentsExposed?: boolean;
   /** Someone may be waiting on this run's reply: false for a routine's run. */
   interactive?: boolean;
-  /** The bot is its owner's primary bot, and this run is theirs. */
+  /** The bot is its owner's primary bot, and this run is theirs, outside a group. */
   primaryBot?: boolean;
 };
 
@@ -1928,6 +1928,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           connectedComposio.map((connection) => connection.provider),
         );
         const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
+        // Wakes report in the primary bot's own thread, so a group never offers or describes them.
+        const schedulesWakes = primaryBot && !thread.groupId;
         const context = {
           operationId: runId,
           traceId: runId,
@@ -2342,7 +2344,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             messageUserExposed,
             feedbackAvailable: Boolean(deps.feedback),
             teamRemember,
-            primaryBot,
+            primaryBot: schedulesWakes,
             wake: wakeRun,
             routineState: routineStateId !== null,
           }),
@@ -6008,7 +6010,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             offerProposals: isUserOpenedTrigger(run.trigger) && !thread.groupId,
             messageUserExposed,
             interactive: !routineRun,
-            primaryBot,
+            primaryBot: schedulesWakes,
           };
           const recapInstruction = recapRequested ? RUN_RECAP_INSTRUCTION : "";
           const instructions = buildSystemInstructions(instructionParts) + recapInstruction;
@@ -7299,7 +7301,7 @@ export function selectBuiltinToolsForRun(options: {
   feedbackAvailable?: boolean;
   /** On a shared bot, how `remember` saves for its team. */
   teamRemember?: TeamRemember;
-  /** The run is the primary bot's, for its owner: it may schedule its own checks. */
+  /** The run is the primary bot's, for its owner, outside a group: it may schedule its own checks. */
   primaryBot?: boolean;
   /** The run is one of the primary bot's wakes, which neither pauses nor delegates. */
   wake?: boolean;
