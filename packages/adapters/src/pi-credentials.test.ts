@@ -1,6 +1,6 @@
 import type { OAuthCredential } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PiRuntimeCredentialStore } from "./pi-credentials.js";
 
 function credential(overrides: Partial<OAuthCredential> = {}): OAuthCredential {
@@ -26,6 +26,17 @@ describe("PiRuntimeCredentialStore", () => {
 
     expect(auth?.auth.apiKey).toBe("access-token");
     expect(await store.list()).toEqual([{ providerId: "openai-codex", type: "oauth" }]);
+  });
+
+  it("keeps the previous credential when the runtime gets a malformed OAuth refresh", async () => {
+    const current = credential();
+    const persist = vi.fn();
+    const store = new PiRuntimeCredentialStore("anthropic", current, persist);
+    await expect(
+      store.modify("anthropic", async () => credential({ expires: Number.NaN })),
+    ).rejects.toThrow(/refresh/i);
+    expect(await store.read("anthropic")).toEqual(current);
+    expect(persist).not.toHaveBeenCalled();
   });
 
   it("serializes refresh publication without exposing credential values in metadata", async () => {
