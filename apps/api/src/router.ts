@@ -5794,9 +5794,36 @@ async function persistModelCredential(
               },
             });
         throwIfAborted(input.signal);
-        const defaultModel = input.modelId ?? deps.env.defaultModel;
-        const isDefault = isPiProvider(input.provider);
-        if (isDefault) await selectSpaceModelPreference(tx, actor, credential.id, defaultModel);
+        const scope = { spaceId: actor.spaceId, userId: actor.userId };
+        const member = await tx.spaceMember.findUniqueOrThrow({
+          where: { spaceId_userId: scope },
+          select: {
+            agentHarness: true,
+            harnessModel: true,
+            modelAuto: true,
+            modelPreferences: {
+              where: { isDefault: true },
+              select: { credentialId: true, modelId: true, isDefault: true },
+            },
+          },
+        });
+        const current = member.modelPreferences[0];
+        const isDefault =
+          isPiProvider(input.provider) &&
+          member.agentHarness === defaultHarness &&
+          member.harnessModel === null &&
+          !member.modelAuto &&
+          !current;
+        const key = { ...scope, credentialId: credential.id };
+        const modelId = input.modelId ?? deps.env.defaultModel;
+        const preference =
+          current?.credentialId === credential.id
+            ? current
+            : await tx.spaceModelPreference.upsert({
+                where: { spaceId_userId_credentialId: key },
+                create: { ...key, modelId, isDefault },
+                update: { modelId, isDefault },
+              });
         throwIfAborted(input.signal);
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
@@ -5806,7 +5833,7 @@ async function persistModelCredential(
           });
           throwIfAborted(input.signal);
         }
-        return { ...credential, isDefault, defaultModel };
+        return { ...credential, isDefault: preference.isDefault, defaultModel: preference.modelId };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),

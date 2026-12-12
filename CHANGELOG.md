@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-13
+
+#### Fixed
+
+- Adding a model connection no longer changes your default model in that space.
+
 ### 2026-12-12
 
 #### Added
