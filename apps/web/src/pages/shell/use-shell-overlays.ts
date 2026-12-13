@@ -1,4 +1,5 @@
 import type { Bot, BotSection, Group, Space, SpaceMemoryConfig } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
@@ -37,6 +38,7 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
   }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
+  const [settingsAccount, setSettingsAccount] = useState<MissingModelAccount | null>(null);
   const [messagingSettingsOpen, setMessagingSettingsOpen] = useState(false);
   const [messagingSurfaceEnabled, setMessagingSurfaceEnabled] = useState(false);
   const [messagingProviders, setMessagingProviders] = useState<string[]>([]);
@@ -153,8 +155,13 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  function openSettings(section: SettingsSection | null = null) {
+  /** `account` opens Connections straight on the account a model needs. */
+  function openSettings(
+    section: SettingsSection | null = null,
+    account: MissingModelAccount | null = null,
+  ) {
     setSettingsSection(section);
+    setSettingsAccount(account);
     setSettingsOpen(true);
   }
 
@@ -172,6 +179,7 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setSettingsOpen,
     settingsSection,
     setSettingsSection,
+    settingsAccount,
     openSettings,
     messagingSettingsOpen,
     setMessagingSettingsOpen,

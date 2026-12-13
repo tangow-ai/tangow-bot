@@ -15,7 +15,7 @@ function readStatus(userId: string, call: HarnessCall) {
   return status;
 }
 
-function useHarnessStatus(userId: string | undefined, call: HarnessCall) {
+function useHarnessStatus(userId: string | undefined, call: HarnessCall, reload?: unknown) {
   const [state, setState] = useState<HarnessAuthState>();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -32,12 +32,13 @@ function useHarnessStatus(userId: string | undefined, call: HarnessCall) {
     return () => {
       active = false;
     };
-  }, [call, userId]);
+  }, [call, userId, reload]);
   return { state, setState, error, setError };
 }
 
-export function useHarnessSignedIn(userId: string, call: HarnessCall) {
-  const { state, error } = useHarnessStatus(userId, call);
+/** Asks again whenever `reload` changes. */
+export function useHarnessSignedIn(userId: string, call: HarnessCall, reload?: unknown) {
+  const { state, error } = useHarnessStatus(userId, call, reload);
   return state || error ? state?.status === "connected" : undefined;
 }
 

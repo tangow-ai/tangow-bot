@@ -122,7 +122,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:191
+#: src/pages/ProvidersSettings.tsx:208
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# modelo} other {# modelos}}"
 
@@ -166,6 +166,17 @@ msgstr ""
 #. placeholder {0}: tokens(totals.outputTokens)
 #: src/pages/usage-settings.tsx:126
 msgid "{0} <0>out</0>"
+msgstr ""
+
+#. placeholder {0}: bot.name
+#. placeholder {1}: missing.name
+#: src/pages/bot-page/SettingDetails.tsx:143
+msgid "{0} can't reply until {1} is connected."
+msgstr ""
+
+#. placeholder {0}: bot.name
+#: src/pages/bot-page/SettingDetails.tsx:144
+msgid "{0} can't reply until its model's account is connected."
 msgstr ""
 
 #. placeholder {0}: block.name
@@ -381,10 +392,11 @@ msgid "Access token"
 msgstr "Token de acesso"
 
 #: src/pages/AccountSettingsOverlay.tsx:54
+#: src/pages/SettingsOverlay.tsx:102
 msgid "Account"
 msgstr "Conta"
 
-#: src/pages/bot-page/SettingDetails.tsx:192
+#: src/pages/bot-page/SettingDetails.tsx:218
 #: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "Padrão da conta"
@@ -467,10 +479,6 @@ msgstr ""
 #: src/pages/Onboarding.tsx:439
 msgid "Add API key"
 msgstr "Adicionar chave de API"
-
-#: src/pages/bot-page/SettingDetails.tsx:130
-msgid "Add connection"
-msgstr "Adicionar conexão"
 
 #: src/pages/ScratchpadSection.tsx:185
 msgid "Add item"
@@ -609,7 +617,7 @@ msgstr "Respondido: {0}"
 msgid "Answered: {answer}"
 msgstr "Respondido: {answer}"
 
-#: src/pages/model-settings/use-model-settings.ts:141
+#: src/pages/model-settings/use-model-settings.ts:142
 msgid "Anthropic API key"
 msgstr "Chave de API da Anthropic"
 
@@ -624,7 +632,7 @@ msgstr "A API voltou, mas a atualização não terminou. Verifique os logs do ho
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:271
+#: src/pages/ProvidersSettings.tsx:288
 msgid "API key"
 msgstr "Chave de API"
 
@@ -756,8 +764,8 @@ msgid "Attachment"
 msgstr "Anexo"
 
 #: src/pages/Onboarding.tsx:473
-#: src/pages/ProvidersSettings.tsx:344
-#: src/pages/ProvidersSettings.tsx:345
+#: src/pages/ProvidersSettings.tsx:361
+#: src/pages/ProvidersSettings.tsx:362
 msgid "Authorization code"
 msgstr "Código de autorização"
 
@@ -779,7 +787,7 @@ msgid "Authorize this server so agents can use its tools. A popup opens."
 msgstr "Autorize este servidor para que os agentes usem suas ferramentas. Uma janela pop-up será aberta."
 
 #: src/pages/bot-page/model-options.ts:34
-#: src/pages/bot-page/SettingDetails.tsx:99
+#: src/pages/bot-page/SettingDetails.tsx:108
 #: src/pages/model-settings/routing-settings.tsx:17
 msgid "Auto"
 msgstr "Automático"
@@ -834,7 +842,7 @@ msgstr ""
 msgid "Bearer token"
 msgstr "Token portador"
 
-#: src/pages/model-settings/use-model-settings.ts:142
+#: src/pages/model-settings/use-model-settings.ts:143
 msgid "Billed to your Anthropic account."
 msgstr "A cobrança é feita na sua conta da Anthropic."
 
@@ -945,7 +953,7 @@ msgstr "Não é possível acessar o servidor."
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
-#: src/pages/ProvidersSettings.tsx:353
+#: src/pages/ProvidersSettings.tsx:370
 #: src/pages/shell/dialogs.tsx:90
 #: src/pages/shell/dialogs.tsx:201
 #: src/pages/shell/dialogs.tsx:265
@@ -1059,7 +1067,7 @@ msgid "Choose models for Claude Auto and help classify actions for approvals and
 msgstr "Escolha modelos para o Claude Auto e ajude a classificar ações para aprovações e revisão automática."
 
 #: src/pages/Onboarding.tsx:451
-#: src/pages/ProvidersSettings.tsx:78
+#: src/pages/ProvidersSettings.tsx:95
 msgid "Claude subscription"
 msgstr "Assinatura do Claude"
 
@@ -1083,11 +1091,11 @@ msgstr "Limpar a conversa do {0}?"
 msgid "Clear conversation"
 msgstr "Limpar conversa"
 
-#: src/pages/bot-page/SettingDetails.tsx:60
+#: src/pages/bot-page/SettingDetails.tsx:67
 msgid "Clear description?"
 msgstr "Limpar a descrição?"
 
-#: src/pages/bot-page/SettingDetails.tsx:60
+#: src/pages/bot-page/SettingDetails.tsx:67
 msgid "Clear instructions?"
 msgstr "Limpar as instruções?"
 
@@ -1125,7 +1133,7 @@ msgid "Close integrations"
 msgstr "Fechar integrações"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:148
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Close memory settings"
 msgstr "Fechar configurações de memória"
 
@@ -1133,7 +1141,7 @@ msgstr "Fechar configurações de memória"
 msgid "Close messaging settings"
 msgstr "Fechar as configurações de mensagens"
 
-#: src/pages/SettingsOverlay.tsx:146
+#: src/pages/SettingsOverlay.tsx:154
 msgid "Close model settings"
 msgstr "Fechar configurações do modelo"
 
@@ -1150,11 +1158,11 @@ msgstr "Fechar pré-visualização"
 msgid "Close skills"
 msgstr "Fechar skills"
 
-#: src/pages/SettingsOverlay.tsx:151
+#: src/pages/SettingsOverlay.tsx:159
 msgid "Close user settings"
 msgstr "Fechar configurações do usuário"
 
-#: src/pages/SettingsOverlay.tsx:150
+#: src/pages/SettingsOverlay.tsx:158
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Fechar configurações de voz"
@@ -1249,9 +1257,14 @@ msgstr "Confirmar senha"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:293
+#: src/pages/ProvidersSettings.tsx:310
 msgid "Connect"
 msgstr "Conectar"
+
+#. placeholder {0}: missing.name
+#: src/pages/bot-page/SettingDetails.tsx:154
+msgid "Connect {0}"
+msgstr ""
 
 #: src/pages/onboarding-integrations.tsx:138
 msgid "Connect {name}"
@@ -1259,6 +1272,10 @@ msgstr "Conectar {name}"
 
 #: src/pages/VoiceSettingsOverlay.tsx:205
 msgid "Connect a voice provider"
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:154
+msgid "Connect account"
 msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:293
@@ -1274,22 +1291,22 @@ msgstr "Conecte o servidor MCP “{name}”"
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
-#: src/pages/ProvidersSettings.tsx:169
-#: src/pages/ProvidersSettings.tsx:197
-#: src/pages/ProvidersSettings.tsx:247
+#: src/pages/ProvidersSettings.tsx:186
+#: src/pages/ProvidersSettings.tsx:214
+#: src/pages/ProvidersSettings.tsx:264
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Conectado"
 
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:97
+#: src/pages/ProvidersSettings.tsx:114
 msgid "Connected {0}."
 msgstr "Conectado {0}."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:79
-#: src/pages/model-settings/use-model-settings.ts:310
+#: src/pages/model-settings/use-model-settings.ts:80
+#: src/pages/model-settings/use-model-settings.ts:311
 msgid "Connected and using {0}."
 msgstr "Conectado e usando {0}."
 
@@ -1304,7 +1321,7 @@ msgstr "Conectado. Suas ferramentas estão disponíveis na sua próxima mensagem
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:289
+#: src/pages/ProvidersSettings.tsx:306
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1393,7 +1410,7 @@ msgid "Could not change password"
 msgstr "Não foi possível alterar a senha"
 
 #: src/pages/model-settings/routing-settings.tsx:31
-#: src/pages/model-settings/use-model-settings.ts:236
+#: src/pages/model-settings/use-model-settings.ts:237
 msgid "Could not change the default model"
 msgstr "Não foi possível alterar o modelo padrão"
 
@@ -1435,11 +1452,11 @@ msgstr "Não foi possível conectar o {0}"
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:313
+#: src/pages/model-settings/use-model-settings.ts:314
 msgid "Could not connect this provider"
 msgstr "Não foi possível conectar este provedor"
 
-#: src/pages/ProvidersSettings.tsx:99
+#: src/pages/ProvidersSettings.tsx:116
 msgid "Could not connect this voice provider"
 msgstr "Não foi possível conectar este provedor de voz"
 
@@ -1497,7 +1514,7 @@ msgstr "Não foi possível desconectar o provedor de memória"
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:115
+#: src/pages/ProvidersSettings.tsx:132
 msgid "Could not disconnect this voice provider"
 msgstr ""
 
@@ -1563,7 +1580,7 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "Não foi possível carregar as integrações"
 
-#: src/pages/model-settings/use-model-settings.ts:132
+#: src/pages/model-settings/use-model-settings.ts:133
 #: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Não foi possível carregar as configurações do modelo"
@@ -1591,7 +1608,7 @@ msgstr "Não foi possível carregar este arquivo."
 msgid "Could not load update status"
 msgstr "Não foi possível carregar o status da atualização"
 
-#: src/pages/ProvidersSettings.tsx:73
+#: src/pages/ProvidersSettings.tsx:90
 #: src/pages/VoiceSettingsOverlay.tsx:82
 #: src/pages/VoiceSettingsOverlay.tsx:170
 msgid "Could not load voice settings"
@@ -1611,7 +1628,7 @@ msgstr "Não foi possível reproduzir um clipe de teste"
 msgid "Could not reach the server"
 msgstr "Não foi possível acessar o servidor"
 
-#: src/pages/model-settings/use-model-settings.ts:222
+#: src/pages/model-settings/use-model-settings.ts:223
 #: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Não foi possível acessar este servidor modelo"
@@ -1923,7 +1940,8 @@ msgid "Decline"
 msgstr "Recusar"
 
 #: src/pages/bot-page/model-options.ts:33
-#: src/pages/bot-page/SettingDetails.tsx:98
+#: src/pages/bot-page/SettingDetails.tsx:107
+#: src/pages/bot-page/SettingDetails.tsx:174
 #: src/pages/model-settings/model-detail.tsx:185
 #: src/pages/model-settings/routing-settings.tsx:94
 #: src/pages/model-settings/routing-settings.tsx:121
@@ -1931,7 +1949,7 @@ msgid "Default"
 msgstr "Padrão"
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:148
+#: src/pages/bot-page/SettingDetails.tsx:174
 msgid "Default ({0})"
 msgstr ""
 
@@ -2011,7 +2029,7 @@ msgstr "Padrão de implantação"
 msgid "Describe what this bot does"
 msgstr "Descreva o que este bot faz"
 
-#: src/pages/bot-page/SettingDetails.tsx:51
+#: src/pages/bot-page/SettingDetails.tsx:58
 #: src/pages/bot-page/SettingsTab.tsx:28
 #: src/pages/GroupPanel.tsx:251
 #: src/pages/GroupPanel.tsx:448
@@ -2057,14 +2075,14 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:306
-#: src/pages/ProvidersSettings.tsx:365
+#: src/pages/ProvidersSettings.tsx:323
+#: src/pages/ProvidersSettings.tsx:382
 msgid "Disconnect"
 msgstr "Desconectar"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:304
+#: src/pages/ProvidersSettings.tsx:321
 msgid "Disconnecting…"
 msgstr "Desconectando…"
 
@@ -2200,15 +2218,15 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:270
+#: src/pages/model-settings/use-model-settings.ts:271
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Digite um número inteiro de 1 a {MAX_MODEL_CONTEXT_WINDOW} para o limite de contexto."
 
-#: src/pages/model-settings/use-model-settings.ts:263
+#: src/pages/model-settings/use-model-settings.ts:264
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Digite um número inteiro de 1 a {MAX_MODEL_MAX_TOKENS} para o máximo de tokens de saída."
 
-#: src/pages/model-settings/use-model-settings.ts:254
+#: src/pages/model-settings/use-model-settings.ts:255
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Digite um número inteiro de 1 a 1000 para o limite de imagens."
 
@@ -2516,7 +2534,7 @@ msgstr "Como ele roda"
 msgid "How often"
 msgstr "Com que frequência"
 
-#: src/pages/bot-page/SettingDetails.tsx:61
+#: src/pages/bot-page/SettingDetails.tsx:68
 msgid "How this bot should behave"
 msgstr "Como este bot deve se comportar"
 
@@ -2598,7 +2616,7 @@ msgid "Instruction"
 msgstr "Instrução"
 
 #: src/components/AskCard.tsx:370
-#: src/pages/bot-page/SettingDetails.tsx:51
+#: src/pages/bot-page/SettingDetails.tsx:58
 #: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "Instruções"
@@ -2961,7 +2979,7 @@ msgstr "minuto"
 msgid "minutes"
 msgstr "minutos"
 
-#: src/pages/bot-page/SettingDetails.tsx:108
+#: src/pages/bot-page/SettingDetails.tsx:118
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:158
 #: src/pages/model-settings/model-detail.tsx:109
@@ -2989,12 +3007,12 @@ msgstr "Opções do modelo"
 msgid "Model spend uses your provider keys."
 msgstr "O modelo de gasto usa suas chaves de provedor."
 
-#: src/pages/model-settings/use-model-settings.ts:234
+#: src/pages/model-settings/use-model-settings.ts:235
 msgid "Model updated."
 msgstr "Modelo Atualizado"
 
-#: src/pages/ProvidersSettings.tsx:147
-#: src/pages/ProvidersSettings.tsx:149
+#: src/pages/ProvidersSettings.tsx:164
+#: src/pages/ProvidersSettings.tsx:166
 #: src/pages/settings-sections.ts:41
 #: src/pages/usage-settings.tsx:67
 msgid "Models"
@@ -3146,7 +3164,7 @@ msgstr "Ainda não há apps de chat vinculados."
 msgid "No computers"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:204
+#: src/pages/ProvidersSettings.tsx:221
 msgid "No connections found."
 msgstr "Nenhuma conexão encontrada."
 
@@ -3428,7 +3446,7 @@ msgstr "Senha atualizada"
 msgid "Passwords do not match"
 msgstr "As senhas não coincidem"
 
-#: src/pages/ProvidersSettings.tsx:279
+#: src/pages/ProvidersSettings.tsx:296
 msgid "Paste a replacement key"
 msgstr "Cole uma chave de substituição"
 
@@ -3440,7 +3458,7 @@ msgstr "Cole a URL MCP de um app para disponibilizá-lo aos seus agentes."
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Cole o endereço compatível com OpenAI do seu servidor. Tangow adiciona /v1 se necessário."
 
-#: src/pages/ProvidersSettings.tsx:279
+#: src/pages/ProvidersSettings.tsx:296
 msgid "Paste your API key"
 msgstr "Cole sua chave API"
 
@@ -3533,8 +3551,8 @@ msgstr "Reagir"
 msgid "Reactions"
 msgstr "Reações"
 
-#: src/pages/bot-page/SettingDetails.tsx:202
-#: src/pages/bot-page/SettingDetails.tsx:206
+#: src/pages/bot-page/SettingDetails.tsx:228
+#: src/pages/bot-page/SettingDetails.tsx:232
 msgid "Read replies aloud"
 msgstr "Leia as respostas em voz alta"
 
@@ -3726,7 +3744,7 @@ msgstr "Reabrir"
 msgid "Replace API key"
 msgstr "Substituir chave de API"
 
-#: src/pages/ProvidersSettings.tsx:291
+#: src/pages/ProvidersSettings.tsx:308
 msgid "Replace key"
 msgstr "Substituir chave"
 
@@ -3739,8 +3757,8 @@ msgstr ""
 msgid "Reply"
 msgstr "Responder"
 
-#: src/pages/bot-page/SettingDetails.tsx:212
-#: src/pages/bot-page/SettingDetails.tsx:216
+#: src/pages/bot-page/SettingDetails.tsx:238
+#: src/pages/bot-page/SettingDetails.tsx:242
 msgid "Reply in several short messages"
 msgstr "Responder em várias mensagens curtas"
 
@@ -3952,8 +3970,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Salvo, mas a atualização da lista falhou"
 
-#: src/pages/model-settings/use-model-settings.ts:78
-#: src/pages/model-settings/use-model-settings.ts:309
+#: src/pages/model-settings/use-model-settings.ts:79
+#: src/pages/model-settings/use-model-settings.ts:310
 msgid "Saved."
 msgstr "Salvo."
 
@@ -4003,8 +4021,8 @@ msgstr "Pesquisar apps"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:137
-#: src/pages/ProvidersSettings.tsx:143
+#: src/pages/ProvidersSettings.tsx:154
+#: src/pages/ProvidersSettings.tsx:160
 msgid "Search connections"
 msgstr "Pesquisar conexões"
 
@@ -4087,9 +4105,9 @@ msgstr "Configurar"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:142
-#: src/pages/SettingsOverlay.tsx:218
-#: src/pages/SettingsOverlay.tsx:269
+#: src/pages/SettingsOverlay.tsx:150
+#: src/pages/SettingsOverlay.tsx:226
+#: src/pages/SettingsOverlay.tsx:277
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/sidebar-footer.tsx:249
 #: src/pages/shell/sidebar-footer.tsx:256
@@ -4172,7 +4190,7 @@ msgstr "Mostrar senha"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
-#: src/pages/ProvidersSettings.tsx:365
+#: src/pages/ProvidersSettings.tsx:382
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Entrar"
@@ -4246,12 +4264,12 @@ msgstr "Atualização de software"
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:239
+#: src/pages/ProvidersSettings.tsx:256
 #: src/pages/VoiceSettingsOverlay.tsx:183
 msgid "Speak + transcribe"
 msgstr "Falar + transcrever"
 
-#: src/pages/ProvidersSettings.tsx:241
+#: src/pages/ProvidersSettings.tsx:258
 #: src/pages/VoiceSettingsOverlay.tsx:185
 msgid "Speak only"
 msgstr "Falar apenas"
@@ -4329,7 +4347,7 @@ msgstr ""
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
-#: src/pages/ProvidersSettings.tsx:350
+#: src/pages/ProvidersSettings.tsx:367
 msgid "Submit"
 msgstr "Enviar"
 
@@ -4346,7 +4364,7 @@ msgstr "Suporta imagens"
 msgid "Supports thinking"
 msgstr "Suporta raciocínio"
 
-#: src/pages/SettingsOverlay.tsx:510
+#: src/pages/SettingsOverlay.tsx:519
 msgid "Switch space"
 msgstr "Trocar de espaço"
 
@@ -4419,7 +4437,7 @@ msgstr "A API não voltou. Atualize esta página."
 msgid "The selected memory provider is not available in this build."
 msgstr "O provedor de memória selecionado não está disponível nesta compilação."
 
-#: src/pages/bot-page/SettingDetails.tsx:137
+#: src/pages/bot-page/SettingDetails.tsx:163
 msgid "Thinking"
 msgstr "Pensando"
 
@@ -4525,7 +4543,7 @@ msgstr "Gatilho"
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:370
+#: src/pages/ProvidersSettings.tsx:387
 msgid "Try again"
 msgstr "Tentar novamente"
 
@@ -4538,7 +4556,7 @@ msgid "Unassigned"
 msgstr "Não atribuído"
 
 #: src/components/SoftwareUpdateSection.tsx:272
-#: src/pages/bot-page/SettingDetails.tsx:100
+#: src/pages/bot-page/SettingDetails.tsx:109
 msgid "Unavailable"
 msgstr "Indisponível"
 
@@ -4578,8 +4596,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:405
-#: src/pages/SettingsOverlay.tsx:405
+#: src/pages/SettingsOverlay.tsx:414
+#: src/pages/SettingsOverlay.tsx:414
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Atualização disponível"
@@ -4663,10 +4681,10 @@ msgstr ""
 msgid "Use this model"
 msgstr "Use este modelo"
 
-#: src/pages/bot-page/SettingDetails.tsx:183
-#: src/pages/bot-page/SettingDetails.tsx:187
-#: src/pages/ProvidersSettings.tsx:210
-#: src/pages/ProvidersSettings.tsx:212
+#: src/pages/bot-page/SettingDetails.tsx:209
+#: src/pages/bot-page/SettingDetails.tsx:213
+#: src/pages/ProvidersSettings.tsx:227
+#: src/pages/ProvidersSettings.tsx:229
 #: src/pages/settings-sections.ts:42
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167
@@ -4675,7 +4693,7 @@ msgstr "Use este modelo"
 msgid "Voice"
 msgstr "Voz"
 
-#: src/pages/bot-page/SettingDetails.tsx:179
+#: src/pages/bot-page/SettingDetails.tsx:205
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Voz e respostas"
@@ -4740,7 +4758,7 @@ msgstr "Que resultado você demonstrará?"
 msgid "What should this routine do each time it runs?"
 msgstr "O que esta rotina deve fazer a cada execução?"
 
-#: src/pages/bot-page/SettingDetails.tsx:61
+#: src/pages/bot-page/SettingDetails.tsx:68
 #: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "Para que serve este bot"

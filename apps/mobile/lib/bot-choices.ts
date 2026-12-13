@@ -115,11 +115,14 @@ export function modelPatch(key: string): BotPatch {
   };
 }
 
-/** The model and thinking level, read together: a new model has its own levels. */
-export function useModelFields(page: BotPageContext) {
+/**
+ * The model and thinking level, read together: a new model has its own levels.
+ * A change of `reload` asks the Claude sign-in again.
+ */
+export function useModelFields(page: BotPageContext, reload?: unknown) {
   const { bot } = page;
   const { state, retry } = useModelCatalog();
-  const signedIn = useHarnessSignedIn(page.userId, harnessAuth);
+  const signedIn = useHarnessSignedIn(page.userId, harnessAuth, reload);
   const catalog = state.kind === "ready" ? state.value : null;
   const model = useBotField(page, "model", botModelKey(bot), (key) =>
     updateBot(bot.id, modelPatch(key)),

@@ -1,6 +1,8 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
 import type { VoiceCatalogEntry, VoiceCredential } from "@tangow/contracts";
+import { CLAUDE_CODE_PROVIDER } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
 import { connectedFirst } from "@tangow/core";
 import { Button, Field, FieldLabel, Input } from "@tangow/ui-web";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -11,6 +13,17 @@ import { useModelSettings } from "./model-settings/use-model-settings";
 /** A provider pushed over the list at phone width: `key` names the row that opened it. */
 export type ProviderDetail = { key: string; title: string };
 
+/** The row a model's missing account opens: the Claude sign-in, else its provider. */
+export function providerDetailOf(
+  { provider, name }: MissingModelAccount,
+  unnamed: string,
+): ProviderDetail {
+  return {
+    key: provider === CLAUDE_CODE_PROVIDER ? "claude" : `model:${provider}`,
+    title: name ?? unnamed,
+  };
+}
+
 /**
  * Model and voice keys belong to the account: the same keys serve every space.
  * When `stacked` (phone width) the list and the chosen provider are separate pages,
@@ -18,24 +31,28 @@ export type ProviderDetail = { key: string; title: string };
  */
 export function ProvidersSettings({
   onBusyChange,
+  initialProvider,
   stacked = false,
   detailOpen = false,
   onOpenDetail,
 }: {
   onBusyChange?: (busy: boolean) => void;
+  /** Opens on this provider's row, `claude-code` being the Claude sign-in. */
+  initialProvider?: string;
   stacked?: boolean;
   detailOpen?: boolean;
   onOpenDetail?: (detail: ProviderDetail) => void;
 }) {
   const { t } = useLingui();
   const rootRef = useRef<HTMLDivElement>(null);
-  const settings = useModelSettings();
+  const claudeFirst = initialProvider === CLAUDE_CODE_PROVIDER;
+  const settings = useModelSettings(claudeFirst ? undefined : initialProvider);
   const { providerQuery, setProviderQuery, filteredGroups, provider, chooseProvider } = settings;
   const auth = useHarnessAuth(settings.me?.userId, harnessAuth, (url) =>
     window.open(url, "_blank", "noopener,noreferrer"),
   );
   const apiKeyId = useId();
-  const [kind, setKind] = useState<"model" | "voice" | "claude">("model");
+  const [kind, setKind] = useState<"model" | "voice" | "claude">(claudeFirst ? "claude" : "model");
   const [voiceCatalog, setVoiceCatalog] = useState<VoiceCatalogEntry[]>([]);
   const [voiceCredentials, setVoiceCredentials] = useState<VoiceCredential[]>([]);
   const [voiceProvider, setVoiceProvider] = useState("");
