@@ -4,8 +4,8 @@ import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { Star } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { runStatusLabel } from "../ActivityList";
 import type { ContextMenuPosition } from "../BotContextMenu";
+import { runStatusLabel } from "../run-status-label";
 import { useLongPress } from "./use-long-press";
 
 export type SidebarPinnedProps = {

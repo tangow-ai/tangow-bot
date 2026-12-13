@@ -179,6 +179,7 @@ export default function Layout() {
               <Stack.Screen name="integrations" options={{ title: t("Integrations") }} />
               <Stack.Screen name="custom-apps" options={{ title: t("Custom apps") }} />
               <Stack.Screen name="skills" options={{ title: t("Skills") }} />
+              <Stack.Screen name="sections" options={{ title: t("Sections") }} />
               <Stack.Screen
                 name="new"
                 options={{
