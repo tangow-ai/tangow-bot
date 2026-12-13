@@ -137,6 +137,8 @@ tags:
 - tapOn: "Change password(, .*)?"
 - assertVisible: "Current password"
 - takeScreenshot: "10b-change-password"
+# A deep link over the iOS password sheet would leave the model picker without a Back button.
+- runFlow: subflows/restart-app.yaml
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -176,8 +178,20 @@ tags:
     visible: "Your default, Scripted runtime.*"
     timeout: 10000
 - assertNotVisible: "How Auto chooses(, .*)?"
-- assertVisible: "Set up on the web"
+- extendedWaitUntil:
+    visible: "Not set up"
+    timeout: 10000
+- assertVisible: "Space owner only\\s+Set up on the web"
 - takeScreenshot: "11-models"
+- runScript: subflows/configure-decision-model.js
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "typesafe/jev-1[.]13"
+    timeout: 10000
+- assertVisible: "Space owner only"
+- assertNotVisible: "(?s).*Set up on the web.*"
+- takeScreenshot: "11-models-configured"
 
 - runFlow:
     file: subflows/open-link.yaml

@@ -1,5 +1,10 @@
 import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
-import type { ModelCategory, ModelRouting, ThinkingLevel } from "@tangow/contracts";
+import type {
+  ModelCategory,
+  ModelRouting,
+  SpaceDecisionConfig,
+  ThinkingLevel,
+} from "@tangow/contracts";
 import { parseModelOptionKey, spaceModelChoices, thinkingChoices } from "@tangow/core";
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -16,6 +21,7 @@ import type {
 import { harnessAuth, rpc, selectedSpaceId } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { modelCatalogRead } from "../lib/bot-page-state";
+import { decisionModelValue } from "../lib/decision-model";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 import { thinkingLevelLabel } from "../lib/thinking-level";
@@ -115,15 +121,24 @@ function ModelRows({
   const navigation = useNavigation();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const { routing, routingBusy, saveRouting } = settings;
-  const [isOwner, setIsOwner] = useState(false);
+  const [ownerDecision, setOwnerDecision] = useState<SpaceDecisionConfig | null>();
   useFocusEffect(
     useCallback(() => {
       if (view) return;
-      void rpc<MobileSpaceNavigation>("spaces/list")
-        .then(({ spaces, current }) =>
-          setIsOwner(spaces.find((space) => space.id === current.id)?.canRename === true),
-        )
-        .catch(() => setIsOwner(false));
+      setOwnerDecision(undefined);
+      let active = true;
+      void Promise.all([
+        rpc<MobileSpaceNavigation>("spaces/list"),
+        rpc<SpaceDecisionConfig | null>("decision/providerConfig"),
+      ])
+        .then(([{ spaces, current }, decision]) => {
+          const isOwner = spaces.find((space) => space.id === current.id)?.canRename;
+          if (active && isOwner) setOwnerDecision(decision);
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
     }, [view]),
   );
   const signedIn = useHarnessSignedIn(userId, harnessAuth);
@@ -175,7 +190,18 @@ function ModelRows({
           onPress={() => router.push({ pathname: "/models", params: { view: "auto" } })}
         />
       ) : null}
-      {isOwner ? <Row label={t("Decision model")} subline={t("Set up on the web")} /> : null}
+      {ownerDecision !== undefined ? (
+        <Row
+          label={t("Decision model")}
+          value={decisionModelValue(ownerDecision, settings.catalog)}
+          subline={
+            ownerDecision
+              ? t("Space owner only")
+              : `${t("Space owner only")}\n${t("Set up on the web")}`
+          }
+          sublineLines={3}
+        />
+      ) : null}
     </Group>
   );
 }

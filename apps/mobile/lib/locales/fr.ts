@@ -268,6 +268,8 @@ export const FR_MESSAGES: Record<string, string> = {
   Complex: "Complexe",
   "Could not change the default model": "Impossible de changer le modèle par défaut",
   "Decision model": "Modèle de décision",
+  "Space owner only": "Réservé au propriétaire de l’espace",
+  "Not set up": "Non configuré",
   "Set up on the web": "À configurer sur le web",
   "Your default": "Votre modèle par défaut",
   "How Auto chooses": "Comment le mode Auto choisit",
