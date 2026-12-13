@@ -42,9 +42,12 @@ export function ThreadScrollEdge({ height }: { height: number }) {
 /** The page fading into the ambient under a floating bottom bar, so content doesn't read in the gap. */
 export function BottomScrollEdge({
   height,
+  fade,
   style,
 }: {
   height: number;
+  /** How tall the fade is, from the top; below it the edge is solid. Defaults to 70% of the height. */
+  fade?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const appearance = useResolvedAppearance();
@@ -59,7 +62,7 @@ export function BottomScrollEdge({
           right: 0,
           bottom: 0,
           height,
-          experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(floor, 0)} 0%, ${hexWithAlpha(floor, 0.95)} 70%)`,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(floor, 0)} 0%, ${hexWithAlpha(floor, 0.95)} ${fade === undefined ? "70%" : `${fade}px`})`,
         },
         style,
       ]}

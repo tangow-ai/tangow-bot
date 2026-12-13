@@ -67,7 +67,7 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
   await answerBox.fill("Lisbon");
   await answerBox.press("Enter");
   await expect(items).toHaveCount(0, { timeout: 15_000 });
-  await expect(feed).toContainText("Nothing is waiting on you.");
+  await expect(feed).toContainText("Nothing on your plate.");
   await expect(dot).toHaveCount(0);
   await captureBothThemes(page, testInfo, "your-turn-empty-1440");
 

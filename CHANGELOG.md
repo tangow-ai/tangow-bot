@@ -15,13 +15,19 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Fixed
+
+- A Claude Code bot no longer asks the same question again after you answer or skip its card.
+
 ### 2026-12-13
 
 #### Added
 
 - **A tab bar at the bottom of the iPhone app.** Home, Your turn and Search are one tap apart, with your primary bot's button beside them to open its conversation over the tabs. Your turn lists what waits for you across your spaces in one queue, longest wait first, with a dot on its tab; Search is now its own screen instead of a field on Home.
 - **Manage your sections on iPhone.** Edit sections, from a conversation's organize sheet, lists your sections with their clay objects: drag them into order, swipe one away to delete it (its conversations go back to Other), add an empty section, or tap one to rename it or pick another object. The organize sheet also shows each section's object, and Unassigned is now Other.
-- **Answer every bot that waits on you from one place on web and desktop.** **Your turn** on the sidebar's rail lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
+- **Answer every bot that waits on you from one place on web, desktop and iPhone.** **Your turn**, on the sidebar's rail or its iPhone tab, lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
 - **Move around Tangow from a rail on web and desktop.** Beside your conversations, a narrow rail holds your primary bot, Home and Your turn, Search, Customize and your account, like the iPhone's tab bar turned on its side; at phone width the same controls sit in a bar at the bottom of the list. Each place keeps its own spot, as on the iPhone: Home returns to the last conversation you opened, and clicked again it hides or shows the list while the rail stays, replacing the Minimize bots and Show bots buttons and the sidebar's edge drag.
 - **Your primary bot proposes a channel when you start a project that will last.** Planning a trip or looking for a freelancer in its chat now brings a Create channel? card with the channel's name, section, bots and the brief it will post there, on web, desktop and iPhone. A tap or a typed yes creates the channel with those bots in that section, the brief as its first message, and the first bot starts on it; the card then opens the channel.
 - **See when a model account needs reconnecting on web, desktop and iPhone.** When a Claude sign-in expires or a ChatGPT or other OAuth connection stops refreshing, a bot's Model setting says it can't reply until you reconnect that account and opens it in **Settings → Connections**, where its row shows Reconnect.
@@ -32,6 +38,7 @@ How to write an entry:
 
 #### Changed
 
+- On iPhone, the tab bar now stays under every conversation, so your primary bot, Home, Your turn and Search are one tap away from any chat. A conversation opens in the tab you came from and is still there when you come back; tapping the tab again returns to its list.
 - Space owners can set the Decision model in **Models** on web and desktop and see the chosen model or provider on iPhone, with web setup instructions only when it’s missing.
 - On web, desktop and iPhone, sign in to your Claude subscription in **Settings → Connections** (formerly **Providers**), where connected providers now appear first.
 - On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.

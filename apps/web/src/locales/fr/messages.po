@@ -3258,8 +3258,8 @@ msgid "Nothing is still running"
 msgstr "Plus rien n'est en cours"
 
 #: src/pages/shell/your-turn.tsx:201
-msgid "Nothing is waiting on you."
-msgstr "Rien ne t'attend."
+msgid "Nothing on your plate."
+msgstr "Rien sur le feu."
 
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58

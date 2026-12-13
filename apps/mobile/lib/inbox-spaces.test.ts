@@ -1,11 +1,9 @@
-import type { PendingItem } from "@tangow/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MobileBot } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
 import type { InboxSpace } from "./inbox-spaces";
 import {
   canDeleteInboxSpace,
-  pendingInbox,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
@@ -269,58 +267,5 @@ describe("unreadConversationCount", () => {
       ]),
     ).toBe(3);
     expect(unreadConversationCount([])).toBe(0);
-  });
-});
-
-describe("pendingInbox", () => {
-  const t = (key: string) => `[${key}]`;
-  const pending = (overrides: Partial<PendingItem>): PendingItem => ({
-    botId: "bot-1",
-    botName: "Helper",
-    avatarCharacter: null,
-    groupId: null,
-    groupName: null,
-    runId: "run-1",
-    entryId: "entry-1",
-    card: { kind: "ask", text: "Which **day**?" },
-    createdAt: "2026-01-02T00:00:00.000Z",
-    ...overrides,
-  });
-
-  it("sums each card up in plain text, falling back to its first question", () => {
-    const rows = pendingInbox(
-      [
-        {
-          id: "space-a",
-          name: "Personal",
-          pending: [
-            pending({ entryId: "text" }),
-            pending({
-              entryId: "stepper",
-              card: {
-                kind: "ask",
-                text: "",
-                questions: [{ id: "time", question: "Pick a *time*" }],
-              },
-              createdAt: "2026-01-03T00:00:00.000Z",
-            }),
-          ],
-        },
-      ],
-      t,
-    );
-    expect(rows.map((row) => row.summary)).toEqual(["Which day?", "Pick a time"]);
-  });
-
-  it("shows a channel proposal by its translated title, not the server's English one", () => {
-    const proposal = pending({
-      card: {
-        kind: "ask",
-        text: "Create channel?",
-        channel: { name: "Lisbon trip", bots: [], brief: "Plan the trip." },
-      },
-    });
-    const rows = pendingInbox([{ id: "space-a", name: "Personal", pending: [proposal] }], t);
-    expect(rows.map((row) => row.summary)).toEqual(["[Create channel?]"]);
   });
 });
