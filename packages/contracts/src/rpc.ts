@@ -418,12 +418,20 @@ export const appContract = {
   },
   botSections: {
     list: oc.output(z.array(BotSectionSchema)),
+    // Without a target the section starts empty; a name already taken is then a CONFLICT.
     create: oc
       .input(
-        threadTarget.safeExtend({
-          name: SectionNameSchema,
-          icon: SectionIconIdSchema.optional(),
-        }),
+        z
+          .object({
+            botId: Id.optional(),
+            groupId: Id.optional(),
+            name: SectionNameSchema,
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => !(input.botId && input.groupId), {
+            message: "Provide at most one of botId or groupId",
+            path: ["botId"],
+          }),
       )
       .output(BotSectionSchema),
     update: oc
@@ -439,6 +447,18 @@ export const appContract = {
           }),
       )
       .output(BotSectionSchema),
+    // The person's full list of sections in the space, in the new order.
+    reorder: oc
+      .input(
+        z.object({
+          sectionIds: z
+            .array(Id)
+            .refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate section" }),
+        }),
+      )
+      .output(z.array(BotSectionSchema)),
+    // Its conversations go back to no section.
+    remove: oc.input(z.object({ sectionId: Id })).output(z.object({ ok: z.literal(true) })),
   },
   threads: {
     head: oc.input(threadTarget).output(
