@@ -1,4 +1,5 @@
 import type { ChannelProposal } from "@tangow/core";
+import { CHANNEL_OPENED_BY_YOU_PROMPT } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { createBotMessageInTransaction, groupThreadAuthorBots, IsolationError } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
@@ -96,7 +97,7 @@ describe("creating the channel a card proposed", () => {
       }),
     ]);
     const lead = await prisma.run.findUniqueOrThrow({
-      where: { id: created.leadRunId! },
+      where: { id: created.leadRunId },
       include: { task: true },
     });
     expect(lead).toMatchObject({
@@ -116,7 +117,7 @@ describe("creating the channel a card proposed", () => {
     expect(await counts()).toEqual(before);
   });
 
-  it("starts no run when the primary bot leads, and files it nowhere once its section is gone", async () => {
+  it("starts the primary bot when it leads, and files it nowhere once its section is gone", async () => {
     const before = await counts();
     const effect = await card("effect-typed", "denied");
     const alone = proposal({
@@ -124,18 +125,34 @@ describe("creating the channel a card proposed", () => {
       section: { id: "gone", name: "Old" },
     });
     const created = await createChannelFromProposal(prisma, effect, alone, owner);
-    await expect(createChannelFromProposal(prisma, effect, alone, owner)).rejects.toThrow(
-      "already settled",
-    );
-    expect(created.leadRunId).toBeNull();
+    await expect(createChannelFromProposal(prisma, effect, alone, owner)).rejects.toThrow();
+    const lead = await prisma.run.findUniqueOrThrow({
+      where: { id: created.leadRunId },
+      include: { task: true },
+    });
+    expect(lead).toMatchObject({ botId: "chief", trigger: "bot_message", status: "queued" });
+    expect(lead.task.prompt).toBe(CHANNEL_OPENED_BY_YOU_PROMPT);
     expect(await counts()).toEqual({
-      ...before,
       groups: before.groups + 1,
+      leadRuns: before.leadRuns + 1,
       briefs: before.briefs + 1,
     });
     expect(
       await prisma.chatGroupPerson.findFirst({ where: { groupId: created.result.groupId } }),
     ).toMatchObject({ sectionId: null });
+  });
+
+  it("creates nothing for a card a failed attempt already settled", async () => {
+    const effect = await card("effect-failed");
+    await prisma.externalEffect.update({
+      where: { id: effect.id },
+      data: { status: "completed", result: { error: "The channel could not be created." } },
+    });
+    const before = await counts();
+    await expect(createChannelFromProposal(prisma, effect, proposal(), owner)).rejects.toThrow(
+      "already settled",
+    );
+    expect(await counts()).toEqual(before);
   });
 
   it("names the primary bot on its brief when it is not in the channel", async () => {
