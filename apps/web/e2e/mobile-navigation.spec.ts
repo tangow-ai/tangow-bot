@@ -210,22 +210,12 @@ test("phone Providers pushes a provider's setup over the list and pops back to i
   await expect(apiKey).toBeInViewport();
   expect((await apiKey.boundingBox())?.height).toBeGreaterThan(0);
   expect(await scrollers(settings)).toBeLessThanOrEqual(1);
-  await captureScreenshot(page, testInfo, "mobile-provider-detail");
-
-  // The model list unfolds in the page with a 16 px search field, so iOS does not zoom.
-  await settings.getByRole("combobox", { name: "Model", exact: true }).click();
-  const search = settings.getByRole("combobox", { name: "Search models" });
-  await expect(search).toHaveCSS("font-size", "16px");
-  const option = await settings.getByRole("option").first().boundingBox();
-  expect(option?.height).toBeGreaterThanOrEqual(44);
-  expect(await scrollers(settings)).toBeLessThanOrEqual(1);
-  await captureScreenshot(page, testInfo, "mobile-provider-model-picker");
-  await search.press("Escape");
-
   await apiKey.fill("fake-scripted-key-one");
   await settings.getByRole("button", { name: "Connect API key" }).click();
   await expect(settings.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
+  await expect(settings.getByLabel("Replace API key")).toBeInViewport();
+  await captureScreenshot(page, testInfo, "mobile-provider-detail");
   await back.click();
   await expect(settings.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
   await expect(scripted).toBeFocused();

@@ -503,7 +503,7 @@ msgid "Adding…"
 msgstr "Ajout…"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
-#: src/pages/model-settings/model-detail.tsx:171
+#: src/pages/model-settings/model-detail.tsx:168
 #: src/pages/model-settings/routing-settings.tsx:108
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
@@ -616,9 +616,9 @@ msgstr "L'API répond à nouveau, mais la mise à jour n'a pas abouti. Consultez
 #: src/components/AskCard.tsx:123
 #: src/components/integrations/IntegrationSetup.tsx:124
 #: src/lib/localized-provider-hint.ts:9
-#: src/pages/model-settings/model-detail.tsx:284
-#: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/model-settings/model-detail.tsx:306
+#: src/pages/model-settings/model-detail.tsx:241
+#: src/pages/model-settings/model-detail.tsx:244
+#: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:247
@@ -1229,17 +1229,13 @@ msgstr "Connecter {name}"
 msgid "Connect a voice provider"
 msgstr "Connecter un fournisseur de voix"
 
-#: src/pages/model-settings/model-detail.tsx:336
+#: src/pages/model-settings/model-detail.tsx:293
 msgid "Connect API key"
 msgstr "Connecter une clé API"
 
 #: src/pages/shell/message-cards.tsx:277
 msgid "Connect MCP server “{name}”"
 msgstr "Connecter le serveur MCP « {name} »"
-
-#: src/pages/model-settings/model-detail.tsx:260
-msgid "Connect this provider to use it as your personal model."
-msgstr "Connectez ce fournisseur pour l'utiliser comme modèle personnel."
 
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:98
@@ -1252,11 +1248,6 @@ msgstr "Connectez ce fournisseur pour l'utiliser comme modèle personnel."
 msgid "Connected"
 msgstr "Connecté"
 
-#. placeholder {0}: credential.label
-#: src/pages/model-settings/model-detail.tsx:251
-msgid "Connected · {0}"
-msgstr "Connecté · {0}"
-
 #. placeholder {0}: selectedVoice.name
 #: src/pages/ProvidersSettings.tsx:90
 msgid "Connected {0}."
@@ -1264,8 +1255,8 @@ msgstr "{0} connecté."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:71
-#: src/pages/model-settings/use-model-settings.ts:322
+#: src/pages/model-settings/use-model-settings.ts:77
+#: src/pages/model-settings/use-model-settings.ts:311
 msgid "Connected and using {0}."
 msgstr "Connecté, utilise {0}."
 
@@ -1295,7 +1286,7 @@ msgstr "La connexion à {0} est toujours en attente. Vous pouvez fermer et véri
 msgid "Content lives on the shared volume."
 msgstr "Le contenu se trouve sur le volume partagé."
 
-#: src/pages/model-settings/model-detail.tsx:202
+#: src/pages/model-settings/model-detail.tsx:199
 msgid "Context limit"
 msgstr "Limite de contexte"
 
@@ -1360,7 +1351,7 @@ msgid "Could not change password"
 msgstr "Impossible de changer le mot de passe"
 
 #: src/pages/model-settings/routing-settings.tsx:33
-#: src/pages/model-settings/use-model-settings.ts:248
+#: src/pages/model-settings/use-model-settings.ts:237
 msgid "Could not change the default model"
 msgstr "Impossible de changer le modèle par défaut"
 
@@ -1402,7 +1393,7 @@ msgstr "Impossible de connecter {0}"
 msgid "Could not connect OpenRouter"
 msgstr "Impossible de connecter OpenRouter"
 
-#: src/pages/model-settings/use-model-settings.ts:325
+#: src/pages/model-settings/use-model-settings.ts:314
 msgid "Could not connect this provider"
 msgstr "Impossible de connecter ce fournisseur"
 
@@ -1530,7 +1521,7 @@ msgstr "Impossible de charger les réglages du modèle de décision"
 msgid "Could not load integrations"
 msgstr "Impossible de charger les intégrations"
 
-#: src/pages/model-settings/use-model-settings.ts:128
+#: src/pages/model-settings/use-model-settings.ts:129
 msgid "Could not load model settings"
 msgstr "Impossible de charger les réglages de modèle"
 
@@ -1577,7 +1568,7 @@ msgstr "Impossible de lire un extrait de test"
 msgid "Could not reach the server"
 msgstr "Impossible de joindre le serveur"
 
-#: src/pages/model-settings/use-model-settings.ts:232
+#: src/pages/model-settings/use-model-settings.ts:223
 #: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Impossible de joindre ce serveur de modèles"
@@ -1890,7 +1881,7 @@ msgstr "Refuser"
 
 #: src/pages/bot-page/model-options.ts:33
 #: src/pages/bot-page/SettingDetails.tsx:98
-#: src/pages/model-settings/model-detail.tsx:188
+#: src/pages/model-settings/model-detail.tsx:185
 #: src/pages/model-settings/routing-settings.tsx:96
 #: src/pages/model-settings/routing-settings.tsx:123
 msgid "Default"
@@ -2166,15 +2157,15 @@ msgstr "Raccrocher"
 msgid "Engage when... Ignore..."
 msgstr "Intervenir quand... Ignorer..."
 
-#: src/pages/model-settings/use-model-settings.ts:282
+#: src/pages/model-settings/use-model-settings.ts:271
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Saisissez un nombre entier de 1 à {MAX_MODEL_CONTEXT_WINDOW} pour la limite de contexte."
 
-#: src/pages/model-settings/use-model-settings.ts:275
+#: src/pages/model-settings/use-model-settings.ts:264
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Saisissez un nombre entier de 1 à {MAX_MODEL_MAX_TOKENS} pour le nombre maximal de tokens de sortie."
 
-#: src/pages/model-settings/use-model-settings.ts:266
+#: src/pages/model-settings/use-model-settings.ts:255
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Saisissez un nombre entier de 1 à 1000 pour la limite d'images."
 
@@ -2252,7 +2243,7 @@ msgid "External conversation"
 msgstr "Conversation externe"
 
 #: src/pages/bot-page/model-options.ts:19
-#: src/pages/model-settings/model-detail.tsx:184
+#: src/pages/model-settings/model-detail.tsx:181
 msgid "Extra high"
 msgstr "Très élevé"
 
@@ -2304,12 +2295,12 @@ msgstr "Fichiers"
 msgid "Filter skills"
 msgstr "Filtrer les compétences"
 
-#: src/pages/model-settings/model-detail.tsx:107
+#: src/pages/model-settings/model-detail.tsx:104
 #: src/pages/Onboarding.tsx:546
 msgid "Find models"
 msgstr "Rechercher des modèles"
 
-#: src/pages/model-settings/model-detail.tsx:107
+#: src/pages/model-settings/model-detail.tsx:104
 #: src/pages/Onboarding.tsx:543
 msgid "Finding…"
 msgstr "Recherche…"
@@ -2449,7 +2440,7 @@ msgid "Hide password"
 msgstr "Masquer le mot de passe"
 
 #: src/pages/bot-page/model-options.ts:22
-#: src/pages/model-settings/model-detail.tsx:183
+#: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
 msgstr "Élevé"
 
@@ -2712,7 +2703,7 @@ msgstr "Chargement des intégrations…"
 msgid "Loading memory settings…"
 msgstr "Chargement des réglages de mémoire…"
 
-#: src/pages/model-settings/model-detail.tsx:369
+#: src/pages/model-settings/model-detail.tsx:325
 #: src/pages/ModelSettingsOverlay.tsx:32
 msgid "Loading model catalog…"
 msgstr "Chargement du catalogue de modèles…"
@@ -2754,7 +2745,7 @@ msgid "Lost the key?"
 msgstr "Clé perdue ?"
 
 #: src/pages/bot-page/model-options.ts:20
-#: src/pages/model-settings/model-detail.tsx:181
+#: src/pages/model-settings/model-detail.tsx:178
 msgid "Low"
 msgstr "Faible"
 
@@ -2782,15 +2773,15 @@ msgid "Mark as Unread"
 msgstr "Marquer comme non lu"
 
 #: src/pages/bot-page/model-options.ts:24
-#: src/pages/model-settings/model-detail.tsx:185
+#: src/pages/model-settings/model-detail.tsx:182
 msgid "Max"
 msgstr "Max"
 
-#: src/pages/model-settings/model-detail.tsx:216
+#: src/pages/model-settings/model-detail.tsx:213
 msgid "Maximum images per request"
 msgstr "Nombre maximal d'images par requête"
 
-#: src/pages/model-settings/model-detail.tsx:195
+#: src/pages/model-settings/model-detail.tsx:192
 msgid "Maximum output tokens"
 msgstr "Tokens de sortie maximum"
 
@@ -2799,7 +2790,7 @@ msgid "MCP endpoint"
 msgstr "Point de terminaison MCP"
 
 #: src/pages/bot-page/model-options.ts:21
-#: src/pages/model-settings/model-detail.tsx:182
+#: src/pages/model-settings/model-detail.tsx:179
 msgid "Medium"
 msgstr "Moyen"
 
@@ -2898,7 +2889,7 @@ msgid "Microphone failed"
 msgstr "Échec du micro"
 
 #: src/pages/bot-page/model-options.ts:23
-#: src/pages/model-settings/model-detail.tsx:180
+#: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
 msgstr "Minimal"
 
@@ -2922,8 +2913,7 @@ msgstr "minutes"
 #: src/pages/bot-page/SettingDetails.tsx:108
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
-#: src/pages/model-settings/model-detail.tsx:112
-#: src/pages/model-settings/model-detail.tsx:222
+#: src/pages/model-settings/model-detail.tsx:109
 #: src/pages/model-settings/model-picker.tsx:195
 #: src/pages/Onboarding.tsx:554
 #: src/pages/Onboarding.tsx:572
@@ -2936,7 +2926,7 @@ msgstr "Modèle"
 msgid "Model error"
 msgstr "Erreur de modèle"
 
-#: src/pages/model-settings/model-detail.tsx:146
+#: src/pages/model-settings/model-detail.tsx:143
 msgid "Model id"
 msgstr "ID du modèle"
 
@@ -2948,7 +2938,7 @@ msgstr "Options du modèle"
 msgid "Model spend uses your provider keys."
 msgstr "Les dépenses de modèle utilisent vos clés de fournisseur."
 
-#: src/pages/model-settings/use-model-settings.ts:246
+#: src/pages/model-settings/use-model-settings.ts:235
 msgid "Model updated."
 msgstr "Modèle mis à jour."
 
@@ -2960,7 +2950,7 @@ msgstr "Modèle mis à jour."
 msgid "Models"
 msgstr "Modèles"
 
-#: src/pages/model-settings/model-detail.tsx:125
+#: src/pages/model-settings/model-detail.tsx:122
 msgid "Models from server"
 msgstr "Modèles du serveur"
 
@@ -3140,7 +3130,7 @@ msgstr "Aucun modèle correspondant"
 msgid "No messages with {peerBotName} yet."
 msgstr "Aucun message avec {peerBotName} pour l'instant."
 
-#: src/pages/model-settings/model-detail.tsx:373
+#: src/pages/model-settings/model-detail.tsx:329
 msgid "No model catalog is available."
 msgstr "Aucun catalogue de modèles n'est disponible."
 
@@ -3187,10 +3177,6 @@ msgstr "Aucune utilisation sur cette période."
 #: src/pages/ScratchpadSection.tsx:110
 msgid "None yet"
 msgstr "Rien pour l'instant"
-
-#: src/pages/model-settings/model-detail.tsx:253
-msgid "Not connected"
-msgstr "Non connecté"
 
 #: src/pages/PluginsOverlay.tsx:228
 msgid "Not in the plugin catalog"
@@ -3240,11 +3226,6 @@ msgstr "Me notifier"
 #: src/pages/ActivityList.tsx:72
 msgid "Now"
 msgstr "Maintenant"
-
-#. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:246
-msgid "Now using {0}."
-msgstr "{0} est maintenant utilisé."
 
 #: src/pages/McpOAuthCallback.tsx:24
 msgid "OAuth authorization was cancelled."
@@ -3313,7 +3294,7 @@ msgstr "Ouvrez le lien envoyé à <0>{checkEmail}</0>."
 msgid "Open work"
 msgstr "Travail en cours"
 
-#: src/pages/model-settings/model-detail.tsx:85
+#: src/pages/model-settings/model-detail.tsx:82
 msgid "OpenAI-compatible server URL"
 msgstr "URL du serveur compatible OpenAI"
 
@@ -3329,7 +3310,7 @@ msgstr "Ouverture de votre espace…"
 msgid "OpenRouter API key"
 msgstr "Clé API OpenRouter"
 
-#: src/pages/model-settings/model-detail.tsx:290
+#: src/pages/model-settings/model-detail.tsx:247
 msgid "Optional"
 msgstr "Facultatif"
 
@@ -3337,7 +3318,7 @@ msgstr "Facultatif"
 msgid "Optional controls most people never need"
 msgstr "Options facultatives dont la plupart des gens n'ont jamais besoin"
 
-#: src/pages/model-settings/model-detail.tsx:304
+#: src/pages/model-settings/model-detail.tsx:261
 msgid "Or connect an API key"
 msgstr "Ou connecter une clé API"
 
@@ -3353,7 +3334,7 @@ msgstr "Clé API de l'organisation"
 msgid "Other answer"
 msgstr "Autre réponse"
 
-#: src/pages/model-settings/model-detail.tsx:133
+#: src/pages/model-settings/model-detail.tsx:130
 #: src/pages/Onboarding.tsx:567
 msgid "Other model…"
 msgstr "Autre modèle…"
@@ -3405,7 +3386,7 @@ msgstr "Coller une clé de remplacement"
 msgid "Paste an app's MCP URL to give it to your agents."
 msgstr "Collez l'URL MCP d'une app pour la donner à vos agents."
 
-#: src/pages/model-settings/model-detail.tsx:96
+#: src/pages/model-settings/model-detail.tsx:93
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Collez l'adresse compatible OpenAI de votre serveur. Tangow ajoute /v1 si nécessaire."
 
@@ -3424,10 +3405,6 @@ msgstr "Personnes"
 #: src/pages/usage-settings.tsx:95
 msgid "Period"
 msgstr "Période"
-
-#: src/pages/model-settings/model-detail.tsx:247
-msgid "Personal credential"
-msgstr "Identifiant personnel"
 
 #: src/pages/BotContextMenu.tsx:157
 msgid "Pin"
@@ -3520,7 +3497,7 @@ msgstr "Lire les réponses à voix haute"
 msgid "read-only"
 msgstr "lecture seule"
 
-#: src/pages/model-settings/model-detail.tsx:187
+#: src/pages/model-settings/model-detail.tsx:184
 #: src/pages/model-settings/routing-settings.tsx:122
 msgid "Reasoning effort"
 msgstr "Effort de raisonnement"
@@ -3699,8 +3676,8 @@ msgstr "Renommer la section"
 msgid "Reopen"
 msgstr "Rouvrir"
 
-#: src/pages/model-settings/model-detail.tsx:302
-#: src/pages/model-settings/model-detail.tsx:334
+#: src/pages/model-settings/model-detail.tsx:259
+#: src/pages/model-settings/model-detail.tsx:291
 msgid "Replace API key"
 msgstr "Remplacer la clé API"
 
@@ -3905,7 +3882,7 @@ msgstr "S'exécute quand ce bot reçoit un message vérifié de ce fournisseur."
 #: src/pages/GroupPanel.tsx:499
 #: src/pages/KnowledgeSection.tsx:235
 #: src/pages/KnowledgeSection.tsx:706
-#: src/pages/model-settings/model-detail.tsx:332
+#: src/pages/model-settings/model-detail.tsx:289
 #: src/pages/shell/dialogs.tsx:266
 msgid "Save"
 msgstr "Enregistrer"
@@ -3926,8 +3903,8 @@ msgstr "Enregistré pour l'équipe"
 msgid "Saved, but list refresh failed"
 msgstr "Enregistré, mais impossible d'actualiser la liste"
 
-#: src/pages/model-settings/use-model-settings.ts:70
-#: src/pages/model-settings/use-model-settings.ts:321
+#: src/pages/model-settings/use-model-settings.ts:76
+#: src/pages/model-settings/use-model-settings.ts:310
 msgid "Saved."
 msgstr "Enregistré."
 
@@ -3943,7 +3920,7 @@ msgstr "Enregistrement..."
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:499
-#: src/pages/model-settings/model-detail.tsx:330
+#: src/pages/model-settings/model-detail.tsx:287
 #: src/pages/shell/dialogs.tsx:266
 msgid "Saving…"
 msgstr "Enregistrement…"
@@ -4045,7 +4022,7 @@ msgstr "Nom du serveur"
 
 #: src/components/integrations/IntegrationSetup.tsx:166
 #: src/components/integrations/IntegrationSetup.tsx:183
-#: src/pages/model-settings/model-detail.tsx:80
+#: src/pages/model-settings/model-detail.tsx:77
 #: src/pages/onboarding-integrations.tsx:168
 #: src/pages/Onboarding.tsx:529
 msgid "Server URL"
@@ -4079,7 +4056,7 @@ msgid "Settings: Usage"
 msgstr "Réglages : Utilisation"
 
 #: src/components/integrations/IntegrationSetup.tsx:211
-#: src/pages/model-settings/model-detail.tsx:93
+#: src/pages/model-settings/model-detail.tsx:90
 msgid "Setup help"
 msgstr "Aide à la configuration"
 
@@ -4300,10 +4277,6 @@ msgstr "Arrêté."
 msgid "Stored encrypted"
 msgstr "Stocké chiffré"
 
-#: src/pages/model-settings/model-detail.tsx:258
-msgid "Stored securely. Never shown here."
-msgstr "Stocké de façon sécurisée. Jamais affiché ici."
-
 #: src/components/DraftCard.tsx:378
 #: src/components/DraftCard.tsx:385
 msgid "Subject"
@@ -4316,11 +4289,11 @@ msgstr "Objet"
 msgid "Submit"
 msgstr "Valider"
 
-#: src/pages/model-settings/model-detail.tsx:209
+#: src/pages/model-settings/model-detail.tsx:206
 msgid "Supports images"
 msgstr "Prend en charge les images"
 
-#: src/pages/model-settings/model-detail.tsx:172
+#: src/pages/model-settings/model-detail.tsx:169
 #: src/pages/model-settings/routing-settings.tsx:109
 msgid "Supports thinking"
 msgstr "Prend en charge la réflexion"
@@ -4329,7 +4302,7 @@ msgstr "Prend en charge la réflexion"
 msgid "Switch space"
 msgstr "Changer d'espace"
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Switching…"
 msgstr "Changement…"
 
@@ -4444,7 +4417,7 @@ msgstr "Cela supprime définitivement tous les messages et arrête le travail en
 msgid "This server cannot be assigned without a bot."
 msgstr "Ce serveur ne peut pas être attribué sans bot."
 
-#: src/pages/model-settings/model-detail.tsx:344
+#: src/pages/model-settings/model-detail.tsx:301
 msgid "This subscription sign-in is not available in Tangow yet. Use a deployment credential or choose another provider."
 msgstr "Cette connexion par abonnement n'est pas encore disponible dans Tangow. Utilisez un identifiant de déploiement ou choisissez un autre fournisseur."
 
@@ -4620,7 +4593,7 @@ msgstr "Mise à jour…"
 msgid "Usage"
 msgstr "Utilisation"
 
-#: src/pages/model-settings/model-detail.tsx:158
+#: src/pages/model-settings/model-detail.tsx:155
 #: src/pages/Onboarding.tsx:589
 msgid "Use a found model"
 msgstr "Utiliser un modèle détecté"
@@ -4638,7 +4611,7 @@ msgstr "Utiliser un autre e-mail"
 msgid "Use default guidance"
 msgstr "Utiliser les consignes par défaut"
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
 msgstr "Utiliser ce modèle"
 
