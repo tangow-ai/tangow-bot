@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Use Claude with an Anthropic API key on web, desktop and iPhone.** Add your key in **Settings → Connections** to choose Claude without a subscription. Keys saved before the Claude Code migration work again, and a signed-in subscription takes priority.
 - **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.
 
 #### Changed

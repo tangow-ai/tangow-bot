@@ -182,6 +182,8 @@ export const RU_MESSAGES: Record<string, string> = {
   Attach: "Вложение",
   "Attach file": "Прикрепить файл",
   Authorize: "Авторизовать",
+  "Anthropic API key": "API-ключ Anthropic",
+  "Billed to your Anthropic account.": "Оплата списывается с вашего аккаунта Anthropic.",
   "Claude subscription": "Подписка Claude",
   "Authorization code": "Код авторизации",
   "Authorization timed out. Please try again.":

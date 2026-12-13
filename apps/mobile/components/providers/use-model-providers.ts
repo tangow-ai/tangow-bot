@@ -11,6 +11,7 @@ import {
   parseModelMaxTokens,
 } from "@tangow/contracts";
 import {
+  anthropicKeyConnection,
   canSwitchServerModel,
   createModelProbe,
   featuredModelProviders,
@@ -89,7 +90,9 @@ export function useModelProviders() {
       rpc<ModelRouting>("models/routing"),
     ]);
     const nextProvider =
-      (preferredProvider && nextCatalog.some((entry) => entry.provider === preferredProvider)
+      (preferredProvider &&
+      (preferredProvider === "anthropic" ||
+        nextCatalog.some((entry) => entry.provider === preferredProvider))
         ? preferredProvider
         : nextCatalog.find((entry) => entry.provider === nextMe.defaultProvider)?.provider) ??
       nextCatalog[0]?.provider ??
@@ -153,7 +156,15 @@ export function useModelProviders() {
   }, [groups, provider]);
   const isOpenAiCompatible = provider === OPENAI_COMPATIBLE_PROVIDER_ID;
   const credential = credentials.find((entry) => entry.provider === provider);
-  const modelsForProvider = catalog.filter((entry) => entry.provider === provider);
+  const anthropic = anthropicKeyConnection(
+    credentials,
+    t("Anthropic API key"),
+    t("Billed to your Anthropic account."),
+  );
+  const modelsForProvider =
+    provider === anthropic.id
+      ? anthropic.entries
+      : catalog.filter((entry) => entry.provider === provider);
   const selected = modelsForProvider.find((entry) => entry.id === modelId) ?? modelsForProvider[0];
   const canSwitchModel = canSwitchServerModel(credential, modelId);
   const acceptsKey = selected?.auth !== "oauth";
@@ -474,6 +485,6 @@ export function useModelProviders() {
     thinkingLevel,
     updateApiKey,
     updateBaseUrl,
-    visibleGroups: showAllProviders ? groups : featuredProviders,
+    visibleGroups: [anthropic, ...(showAllProviders ? groups : featuredProviders)],
   };
 }

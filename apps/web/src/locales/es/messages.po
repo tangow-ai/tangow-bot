@@ -122,7 +122,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:190
+#: src/pages/ProvidersSettings.tsx:191
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# modelo} other {# modelos}}"
 
@@ -609,6 +609,10 @@ msgstr "Respondido: {0}"
 msgid "Answered: {answer}"
 msgstr "Respondido: {answer}"
 
+#: src/pages/model-settings/use-model-settings.ts:141
+msgid "Anthropic API key"
+msgstr "Clave de API de Anthropic"
+
 #: src/components/SoftwareUpdateSection.tsx:205
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "La API volvió, pero la actualización no terminó. Revisa los logs del host."
@@ -620,7 +624,7 @@ msgstr "La API volvió, pero la actualización no terminó. Revisa los logs del 
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:269
+#: src/pages/ProvidersSettings.tsx:271
 msgid "API key"
 msgstr "Clave de API"
 
@@ -752,8 +756,8 @@ msgid "Attachment"
 msgstr "Archivo adjunto"
 
 #: src/pages/Onboarding.tsx:473
-#: src/pages/ProvidersSettings.tsx:342
-#: src/pages/ProvidersSettings.tsx:343
+#: src/pages/ProvidersSettings.tsx:344
+#: src/pages/ProvidersSettings.tsx:345
 msgid "Authorization code"
 msgstr "Código de autorización"
 
@@ -825,6 +829,10 @@ msgstr ""
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:48
 msgid "Bearer token"
 msgstr "Token Bearer"
+
+#: src/pages/model-settings/use-model-settings.ts:142
+msgid "Billed to your Anthropic account."
+msgstr "Se factura a tu cuenta de Anthropic."
 
 #: src/pages/shell/computer-preview.tsx:90
 msgid "Booting live desktop…"
@@ -925,7 +933,7 @@ msgstr "No se puede alcanzar el servidor."
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
-#: src/pages/ProvidersSettings.tsx:351
+#: src/pages/ProvidersSettings.tsx:353
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -1217,7 +1225,7 @@ msgstr "Confirmar contraseña"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:291
+#: src/pages/ProvidersSettings.tsx:293
 msgid "Connect"
 msgstr "Conectar"
 
@@ -1243,8 +1251,8 @@ msgstr "Conectar servidor MCP “{name}”"
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:169
-#: src/pages/ProvidersSettings.tsx:195
-#: src/pages/ProvidersSettings.tsx:245
+#: src/pages/ProvidersSettings.tsx:197
+#: src/pages/ProvidersSettings.tsx:247
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Conectado"
@@ -1256,8 +1264,8 @@ msgstr "Se conectó {0}."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:78
-#: src/pages/model-settings/use-model-settings.ts:300
+#: src/pages/model-settings/use-model-settings.ts:79
+#: src/pages/model-settings/use-model-settings.ts:310
 msgid "Connected and using {0}."
 msgstr "Conectado y usando {0}."
 
@@ -1272,7 +1280,7 @@ msgstr "Conectado: sus herramientas estarán disponibles desde tu próximo mensa
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:287
+#: src/pages/ProvidersSettings.tsx:289
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1357,7 +1365,7 @@ msgid "Could not change password"
 msgstr "No se pudo cambiar la contraseña"
 
 #: src/pages/model-settings/routing-settings.tsx:31
-#: src/pages/model-settings/use-model-settings.ts:226
+#: src/pages/model-settings/use-model-settings.ts:236
 msgid "Could not change the default model"
 msgstr "No se pudo cambiar el modelo predeterminado"
 
@@ -1399,7 +1407,7 @@ msgstr "No se pudo conectar {0}"
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:303
+#: src/pages/model-settings/use-model-settings.ts:313
 msgid "Could not connect this provider"
 msgstr "No se pudo conectar este proveedor"
 
@@ -1527,7 +1535,7 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "No se pudieron cargar las integraciones"
 
-#: src/pages/model-settings/use-model-settings.ts:130
+#: src/pages/model-settings/use-model-settings.ts:132
 msgid "Could not load model settings"
 msgstr "No se pudo cargar la configuración de modelos"
 
@@ -1574,7 +1582,7 @@ msgstr "No se pudo reproducir un clip de prueba"
 msgid "Could not reach the server"
 msgstr "No se pudo alcanzar el servidor"
 
-#: src/pages/model-settings/use-model-settings.ts:212
+#: src/pages/model-settings/use-model-settings.ts:222
 #: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "No se pudo alcanzar este servidor de modelos"
@@ -2020,14 +2028,14 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:304
-#: src/pages/ProvidersSettings.tsx:363
+#: src/pages/ProvidersSettings.tsx:306
+#: src/pages/ProvidersSettings.tsx:365
 msgid "Disconnect"
 msgstr "Desconectar"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:302
+#: src/pages/ProvidersSettings.tsx:304
 msgid "Disconnecting…"
 msgstr "Desconectando…"
 
@@ -2163,15 +2171,15 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:260
+#: src/pages/model-settings/use-model-settings.ts:270
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Introduce un número entero del 1 al {MAX_MODEL_CONTEXT_WINDOW} para el límite de contexto."
 
-#: src/pages/model-settings/use-model-settings.ts:253
+#: src/pages/model-settings/use-model-settings.ts:263
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Introduce un número entero del 1 al {MAX_MODEL_MAX_TOKENS} para el máximo de tokens de salida."
 
-#: src/pages/model-settings/use-model-settings.ts:244
+#: src/pages/model-settings/use-model-settings.ts:254
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Introduce un número entero del 1 al 1000 para el límite de imágenes."
 
@@ -2944,7 +2952,7 @@ msgstr "Opciones del modelo"
 msgid "Model spend uses your provider keys."
 msgstr "El gasto del modelo usa tus claves de proveedor."
 
-#: src/pages/model-settings/use-model-settings.ts:224
+#: src/pages/model-settings/use-model-settings.ts:234
 msgid "Model updated."
 msgstr "Modelo actualizado."
 
@@ -3102,7 +3110,7 @@ msgstr "Aún no hay apps de chat vinculadas."
 msgid "No computers"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:202
+#: src/pages/ProvidersSettings.tsx:204
 msgid "No connections found."
 msgstr "No se encontraron conexiones."
 
@@ -3384,7 +3392,7 @@ msgstr "Contraseña actualizada"
 msgid "Passwords do not match"
 msgstr "Las contraseñas no coinciden"
 
-#: src/pages/ProvidersSettings.tsx:277
+#: src/pages/ProvidersSettings.tsx:279
 msgid "Paste a replacement key"
 msgstr "Pega una clave de reemplazo"
 
@@ -3396,7 +3404,7 @@ msgstr "Pega la URL MCP de una app para dársela a tus agentes."
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Pega la dirección compatible con OpenAI de tu servidor. Tangow agrega /v1 si es necesario."
 
-#: src/pages/ProvidersSettings.tsx:277
+#: src/pages/ProvidersSettings.tsx:279
 msgid "Paste your API key"
 msgstr "Pega tu clave de API"
 
@@ -3682,7 +3690,7 @@ msgstr "Reabrir"
 msgid "Replace API key"
 msgstr "Reemplazar clave de API"
 
-#: src/pages/ProvidersSettings.tsx:289
+#: src/pages/ProvidersSettings.tsx:291
 msgid "Replace key"
 msgstr "Reemplazar clave"
 
@@ -3904,8 +3912,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Guardado, pero falló la actualización de la lista"
 
-#: src/pages/model-settings/use-model-settings.ts:77
-#: src/pages/model-settings/use-model-settings.ts:299
+#: src/pages/model-settings/use-model-settings.ts:78
+#: src/pages/model-settings/use-model-settings.ts:309
 msgid "Saved."
 msgstr "Guardado."
 
@@ -4124,7 +4132,7 @@ msgstr "Mostrar contraseña"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
-#: src/pages/ProvidersSettings.tsx:363
+#: src/pages/ProvidersSettings.tsx:365
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Iniciar sesión"
@@ -4198,12 +4206,12 @@ msgstr "Actualización de software"
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:237
+#: src/pages/ProvidersSettings.tsx:239
 #: src/pages/VoiceSettingsOverlay.tsx:183
 msgid "Speak + transcribe"
 msgstr "Hablar + transcribir"
 
-#: src/pages/ProvidersSettings.tsx:239
+#: src/pages/ProvidersSettings.tsx:241
 #: src/pages/VoiceSettingsOverlay.tsx:185
 msgid "Speak only"
 msgstr "Solo hablar"
@@ -4281,7 +4289,7 @@ msgstr ""
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
-#: src/pages/ProvidersSettings.tsx:348
+#: src/pages/ProvidersSettings.tsx:350
 msgid "Submit"
 msgstr "Enviar"
 
@@ -4473,7 +4481,7 @@ msgstr "Disparador"
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:368
+#: src/pages/ProvidersSettings.tsx:370
 msgid "Try again"
 msgstr "Intentarlo de nuevo"
 
@@ -4613,8 +4621,8 @@ msgstr "Usar este modelo"
 
 #: src/pages/bot-page/SettingDetails.tsx:183
 #: src/pages/bot-page/SettingDetails.tsx:187
-#: src/pages/ProvidersSettings.tsx:208
 #: src/pages/ProvidersSettings.tsx:210
+#: src/pages/ProvidersSettings.tsx:212
 #: src/pages/settings-sections.ts:44
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167

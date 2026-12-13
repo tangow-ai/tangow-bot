@@ -648,6 +648,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "Finish signing in in your browser:": "Terminez la connexion dans votre navigateur :",
   "The final page may not load. Paste its URL or code here.":
     "La dernière page peut ne pas se charger. Collez son URL ou son code ici.",
+  "Anthropic API key": "Clé API Anthropic",
+  "Billed to your Anthropic account.": "Facturé sur votre compte Anthropic.",
   "Claude subscription": "Abonnement Claude",
   "Authorization code": "Code d'autorisation",
   "http://localhost:53692/callback?code=…": "http://localhost:53692/callback?code=…",

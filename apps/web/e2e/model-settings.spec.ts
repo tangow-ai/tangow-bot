@@ -12,6 +12,38 @@ import { expect, test } from "./test";
 
 const LOCAL_MODEL_ID = "tangow-e2e-local";
 
+test("an Anthropic key unlocks Claude in Your default without a subscription", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `claude-key-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  const settings = await openUserSettings(page, "providers");
+  const desktop = page.viewportSize()!;
+  const phone = { width: 390, height: 844 };
+  const key = settings.getByRole("button", { name: "Anthropic API key", exact: true });
+  await expect(settings.getByRole("button", { name: "Claude subscription" })).toBeVisible();
+  await key.click();
+  await expect(settings.getByText("Billed to your Anthropic account.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "anthropic-connections-desktop");
+  await settings.getByLabel("API key", { exact: true }).fill("sk-ant-test-settings");
+  await settings.getByRole("button", { name: "Connect API key" }).click();
+  const connected = settings.getByRole("button", { name: "Anthropic API key Connected" });
+  await expect(connected).toBeVisible();
+  await page.setViewportSize(phone);
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
+  await expect(connected).toBeVisible();
+  await captureScreenshot(page, testInfo, "anthropic-connections-phone");
+  await page.setViewportSize(desktop);
+  await settings.getByTestId("settings-nav-models").click();
+  await settings.getByRole("combobox", { name: "Your default" }).click();
+  const group = settings.getByRole("group", { name: "Claude Code" });
+  await expect(group.getByRole("option")).toHaveText(["Sonnet", "Opus", "Haiku"]);
+  await captureScreenshot(page, testInfo, "anthropic-default-desktop");
+  await page.setViewportSize(phone);
+  await expect(group).toBeVisible();
+  await captureScreenshot(page, testInfo, "anthropic-default-phone");
+});
+
 test("custom connections persist reasoning support and bot thinking", async ({
   page,
 }, testInfo) => {
@@ -181,8 +213,9 @@ test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, tes
     await openUserSettings(page, "providers");
     const rows = page.getByRole("region", { name: "Models", exact: true }).getByRole("button");
     await expect(rows.first()).toHaveAccessibleName("Claude subscription");
-    await expect(rows.nth(1)).toHaveAccessibleName(/OpenAI-compatible 1 model Connected/);
-    await rows.nth(1).click();
+    await expect(rows.nth(1)).toHaveAccessibleName("Anthropic API key");
+    await expect(rows.nth(2)).toHaveAccessibleName(/OpenAI-compatible 1 model Connected/);
+    await rows.nth(2).click();
     await expect(page.getByLabel("Model id")).toHaveValue(LOCAL_MODEL_ID);
     const useModel = page.getByRole("button", { name: "Use this model" });
     await expect(useModel).toHaveCount(0);

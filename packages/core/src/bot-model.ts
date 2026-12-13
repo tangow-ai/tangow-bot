@@ -6,7 +6,8 @@ import type {
   ModelRouting,
   ThinkingLevel,
 } from "@tangow/contracts";
-import { AgentHarnessSchema, claudeCodeChoices } from "@tangow/contracts";
+import { AgentHarnessSchema, CLAUDE_CODE_PROVIDER, claudeCodeChoices } from "@tangow/contracts";
+import { hasAnthropicKey } from "./model-providers.js";
 
 /** A model a bot can run, keyed `provider::modelId` so one picker value names both. */
 export type ModelOption = {
@@ -163,7 +164,8 @@ function connectedChoices(
 ): ModelChoice[] {
   const choices: ModelChoice[] = [];
   for (const { id, label: group, models, auto } of catalog.routing?.harnesses ?? []) {
-    if (models.kind !== "managed" || !signedIn) continue;
+    const hasKey = id === CLAUDE_CODE_PROVIDER && hasAnthropicKey(catalog.credentials);
+    if (models.kind !== "managed" || (!signedIn && !hasKey)) continue;
     if (auto === "available") {
       choices.push({ value: modelOptionKey(id, "auto"), group, label: autoLabel });
     }

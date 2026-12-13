@@ -49,7 +49,7 @@ const resultSchema = z.object({
     .optional(),
 });
 const failed =
-  "Claude Code could not complete the run. Check your Claude Code sign-in in Connections.";
+  "Claude Code could not complete the run. Check your Claude connection in Connections.";
 
 type Agent = { task: string; instructions: string; profile?: HelperProfile; log?: SubagentLog };
 
@@ -74,8 +74,8 @@ export function createClaudeCodeRuntime(dataDir: string): AgentRuntime {
         !ClaudeCodeAliasSchema.safeParse(request.model.id).success
       )
         throw new Error(SIGN_IN_REQUIRED);
-      const home = await claudeProfile(dataDir, context.userId);
-      if (!home) throw new Error(SIGN_IN_REQUIRED);
+      const home = request.model.apiKey ? null : await claudeProfile(dataDir, context.userId);
+      if (!home && !request.model.apiKey) throw new Error(SIGN_IN_REQUIRED);
       const stop = new AbortController();
       const signal = context.signal ? AbortSignal.any([stop.signal, context.signal]) : stop.signal;
       running.set(request.runId, stop);
@@ -101,7 +101,7 @@ export function createClaudeCodeRuntime(dataDir: string): AgentRuntime {
 }
 
 async function execute(
-  home: string,
+  home: string | null,
   request: AgentRunRequest,
   events: ReturnType<typeof eventPipe>,
   stop: AbortController,
@@ -297,7 +297,7 @@ async function execute(
           });
       signal.throwIfAborted();
       const child = startClaude(
-        home,
+        home ?? cwd,
         [
           "--print",
           "--restricted",
@@ -329,6 +329,7 @@ async function execute(
           "--verbose",
         ],
         cwd,
+        request.model.apiKey,
       );
       const cancel = () => child.kill("SIGKILL");
       signal.addEventListener("abort", cancel, { once: true });

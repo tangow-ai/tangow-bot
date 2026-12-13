@@ -13,6 +13,7 @@ import {
   parseModelMaxTokens,
 } from "@tangow/contracts";
 import {
+  anthropicKeyConnection,
   canSwitchServerModel,
   createModelProbe,
   initialModelProbeState,
@@ -91,7 +92,8 @@ export function useModelSettings() {
     ]);
     if (refreshRevision !== refreshRevisionRef.current) return;
     const nextProvider =
-      provider && nextCatalog.some((entry) => entry.provider === provider)
+      provider &&
+      (provider === "anthropic" || nextCatalog.some((entry) => entry.provider === provider))
         ? provider
         : (nextCatalog.find((entry) => entry.provider === nextMe.defaultProvider)?.provider ??
           nextCatalog[0]?.provider ??
@@ -136,7 +138,15 @@ export function useModelSettings() {
     };
   }, []);
 
-  const groups = useMemo(() => modelProviderGroups(catalog, credentials), [catalog, credentials]);
+  const keyTitle = t`Anthropic API key`;
+  const billing = t`Billed to your Anthropic account.`;
+  const groups = useMemo(
+    () => [
+      ...(me ? [anthropicKeyConnection(credentials, keyTitle, billing)] : []),
+      ...modelProviderGroups(catalog, credentials),
+    ],
+    [catalog, credentials, keyTitle, billing, me],
+  );
   const filteredGroups = useMemo(() => {
     const query = providerQuery.trim().toLowerCase();
     if (!query) return groups;

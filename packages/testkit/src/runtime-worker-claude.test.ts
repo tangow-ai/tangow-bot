@@ -1,7 +1,12 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ClaudeCodeLogins, FakeDecisionProvider, SIGN_IN_REQUIRED } from "@tangow/adapters";
+import {
+  ClaudeCodeLogins,
+  claudeProfile,
+  FakeDecisionProvider,
+  SIGN_IN_REQUIRED,
+} from "@tangow/adapters";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
@@ -41,7 +46,7 @@ async function signIn(login: ClaudeCodeLogins, userId: string) {
   expect(await login.auth(userId, submit)).toEqual({ status: "connected" });
 }
 
-async function startClaudeRun(override = false) {
+async function startClaudeRun(override = false, withKey = false) {
   const { login, dataDir } = await fixture();
   const decision = new FakeDecisionProvider({
     script: [
@@ -53,7 +58,14 @@ async function startClaudeRun(override = false) {
     ],
   });
   const resolve = vi.fn(async (): Promise<FakeDecisionProvider | null> => decision);
-  const run = await startWorkerRun({ dataDir, steps: [], decisionProviders: { resolve } });
+  const run = await startWorkerRun({
+    dataDir,
+    steps: [],
+    decisionProviders: { resolve },
+    catalogModel: withKey
+      ? { provider: "anthropic", id: "claude-haiku-4-5", apiKey: "sk-ant-test-member" }
+      : undefined,
+  });
   onTestFinished(() => run.close());
   await run.prisma.bot.update({
     where: { id: run.bot.id },
@@ -67,7 +79,7 @@ async function startClaudeRun(override = false) {
       data: { agentHarness: "claude-code", modelAuto: true },
     });
   await signIn(login, run.userId);
-  return { ...run, login, decision, resolve };
+  return { ...run, login, decision, resolve, dataDir };
 }
 
 it("isolates the CLI account and fails closed after logout even with a configured model", async () => {
@@ -83,6 +95,18 @@ it("isolates the CLI account and fails closed after logout even with a configure
   );
   expect(run.decision.calls).toHaveLength(0);
   run.model.assertComplete();
+});
+
+it("stops when the subscription expires instead of billing a saved key", async () => {
+  const run = await startClaudeRun(true, true);
+  const home = await claudeProfile(run.dataDir, run.userId);
+  await rm(path.join(home!, "signed-in"));
+  const runId = await run.send("Check with a helper.");
+  await run.continueRun(runId);
+  expect(await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining(SIGN_IN_REQUIRED),
+  });
 });
 
 it.each([
@@ -117,7 +141,8 @@ it("delivers a follow-up to the running Claude CLI with the next tool result", a
 });
 
 it("resumes a question through Claude after switching the personal default to Pi", async () => {
-  const run = await startClaudeRun();
+  const run = await startClaudeRun(false, true);
+  await run.login.auth(run.userId, { action: "logout" });
   const runId = await run.send("1. Pick a city.\n2. Ask me.\n3. Confirm.");
   await run.continueRun(runId);
   expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
@@ -151,7 +176,7 @@ it("resumes a question through Claude after switching the personal default to Pi
 });
 
 it("runs a Claude bot and its helper on Claude even with a Pi default", async () => {
-  const run = await startClaudeRun(true);
+  const run = await startClaudeRun(true, true);
   const runId = await run.send("Check with a helper.");
   await run.continueRun(runId);
   run.model.assertComplete();
