@@ -20,6 +20,7 @@ How to write an entry:
 #### Fixed
 
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
+- On iPhone, a bot's question card now shows bold, italic and code in its question as on web, instead of the raw `**` and backtick markers.
 
 ### 2026-12-13
 
