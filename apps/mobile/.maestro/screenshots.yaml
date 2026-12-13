@@ -56,12 +56,18 @@ tags:
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
-# The fixture leaves one channel proposal waiting, so Your turn lists it.
+# The fixture leaves a channel proposal, a question and a mail draft waiting, so Your turn lists
+# them; the question is answered where it is listed.
 - tapOn: "Your turn.*"
 - extendedWaitUntil:
     visible: ".*Create channel.*"
     timeout: 10000
+- assertVisible: ".*Which mood should the references follow.*"
 - takeScreenshot: "04b-your-turn"
+- tapOn: "Calm and airy.*"
+- extendedWaitUntil:
+    notVisible: "Bold and graphic.*"
+    timeout: 10000
 - tapOn: "Home"
 
 - tapOn: "Activity"

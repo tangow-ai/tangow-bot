@@ -799,7 +799,7 @@ msgstr "{0} boştayken kullanılabilir"
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
 #: src/pages/shell/thread-header.tsx:98
-#: src/pages/shell/your-turn.tsx:202
+#: src/pages/shell/your-turn.tsx:191
 msgid "Back"
 msgstr "Geri"
 
@@ -3260,9 +3260,9 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Hâlâ çalışan bir şey yok"
 
-#: src/pages/shell/your-turn.tsx:229
-msgid "Nothing is waiting on you."
-msgstr ""
+#: src/pages/shell/your-turn.tsx:218
+msgid "Nothing on your plate."
+msgstr "Masanda bir şey yok."
 
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
@@ -3349,7 +3349,7 @@ msgstr "Tam ekranda aç"
 msgid "Open in full window"
 msgstr "Tam pencerede aç"
 
-#: src/pages/shell/your-turn.tsx:302
+#: src/pages/shell/your-turn.tsx:291
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -4814,7 +4814,7 @@ msgid "Yesterday"
 msgstr "Dün"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:165
+#: src/pages/Shell.tsx:166
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4847,7 +4847,7 @@ msgid "Your default"
 msgstr "Varsayılan modeliniz"
 
 #: src/pages/shell/sidebar-your-turn.tsx:37
-#: src/pages/shell/your-turn.tsx:216
+#: src/pages/shell/your-turn.tsx:205
 msgid "Your turn"
 msgstr ""
 

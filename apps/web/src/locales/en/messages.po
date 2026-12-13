@@ -799,7 +799,7 @@ msgstr "Available when {0} is idle"
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
 #: src/pages/shell/thread-header.tsx:98
-#: src/pages/shell/your-turn.tsx:202
+#: src/pages/shell/your-turn.tsx:191
 msgid "Back"
 msgstr "Back"
 
@@ -3260,9 +3260,9 @@ msgstr "Not sent"
 msgid "Nothing is still running"
 msgstr "Nothing is still running"
 
-#: src/pages/shell/your-turn.tsx:229
-msgid "Nothing is waiting on you."
-msgstr "Nothing is waiting on you."
+#: src/pages/shell/your-turn.tsx:218
+msgid "Nothing on your plate."
+msgstr "Nothing on your plate."
 
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
@@ -3349,7 +3349,7 @@ msgstr "Open in full screen"
 msgid "Open in full window"
 msgstr "Open in full window"
 
-#: src/pages/shell/your-turn.tsx:302
+#: src/pages/shell/your-turn.tsx:291
 msgid "Open the conversation with {where}"
 msgstr "Open the conversation with {where}"
 
@@ -4814,7 +4814,7 @@ msgid "Yesterday"
 msgstr "Yesterday"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:165
+#: src/pages/Shell.tsx:166
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4847,7 +4847,7 @@ msgid "Your default"
 msgstr "Your default"
 
 #: src/pages/shell/sidebar-your-turn.tsx:37
-#: src/pages/shell/your-turn.tsx:216
+#: src/pages/shell/your-turn.tsx:205
 msgid "Your turn"
 msgstr "Your turn"
 
