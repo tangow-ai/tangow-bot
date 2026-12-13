@@ -87,6 +87,19 @@ describe("effective agent model", () => {
     });
   });
 
+  it("runs a ChatGPT model pinned as codex on the Codex harness, which has no Auto", () => {
+    const codex = { ...gateway, modelProvider: "codex", modelId: "gpt-6-sol" };
+    expect(agentModelChoice("owner", auto, codex)).toEqual({
+      source: "bot",
+      harness: "codex",
+      mode: "fixed",
+      model: { provider: "openai-codex", modelId: "gpt-6-sol" },
+    });
+    expect(() => agentModelChoice("owner", auto, { ...codex, modelId: "auto" })).toThrow(
+      "Unknown harness model",
+    );
+  });
+
   it("keeps a pre-migration queued helper on its saved Pi model after a switch to Claude", () => {
     expect(
       runModelChoice({

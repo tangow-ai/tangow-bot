@@ -12,6 +12,67 @@ import { expect, test } from "./test";
 
 const LOCAL_MODEL_ID = "tangow-e2e-local";
 
+test("an Anthropic key unlocks Claude in Your default without a subscription", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `claude-key-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  const settings = await openUserSettings(page, "providers");
+  const desktop = page.viewportSize()!;
+  const phone = { width: 390, height: 844 };
+  const key = settings.getByRole("button", { name: "Anthropic API key", exact: true });
+  await expect(settings.getByRole("button", { name: "Claude subscription" })).toBeVisible();
+  await key.click();
+  await expect(settings.getByText("Billed to your Anthropic account.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "anthropic-connections-desktop");
+  await settings.getByLabel("API key", { exact: true }).fill("sk-ant-test-settings");
+  await settings.getByRole("button", { name: "Connect API key" }).click();
+  const connected = settings.getByRole("button", { name: "Anthropic API key Connected" });
+  await expect(connected).toBeVisible();
+  await page.setViewportSize(phone);
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
+  await expect(connected).toBeVisible();
+  await captureScreenshot(page, testInfo, "anthropic-connections-phone");
+  await page.setViewportSize(desktop);
+  await settings.getByTestId("settings-nav-models").click();
+  await settings.getByRole("combobox", { name: "Your default" }).click();
+  const group = settings.getByRole("group", { name: "Claude Code" });
+  await expect(group.getByRole("option")).toHaveText(["Sonnet", "Opus", "Haiku"]);
+  await captureScreenshot(page, testInfo, "anthropic-default-desktop");
+  await page.setViewportSize(phone);
+  await expect(group).toBeVisible();
+  await captureScreenshot(page, testInfo, "anthropic-default-phone");
+});
+
+test("a ChatGPT connection lists its models under ChatGPT/Codex only", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `codex-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  // The picker reads only the connection list, so a listed ChatGPT connection stands in for a real sign-in.
+  await page.route("**/rpc/models/credentials", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const chatgpt = {
+      id: "fake-chatgpt",
+      provider: "openai-codex",
+      label: "ChatGPT Plus/Pro",
+      hasKey: true,
+      isDefault: false,
+    };
+    await route.fulfill({ response, json: { ...body, json: [...body.json, chatgpt] } });
+  });
+  const settings = await openUserSettings(page, "models");
+  await settings.getByRole("combobox", { name: "Your default" }).click();
+  const group = settings.getByRole("group", { name: "ChatGPT/Codex" });
+  await expect(group.getByRole("option", { name: "GPT-6 Sol", exact: true })).toBeVisible();
+  await expect(settings.getByRole("group", { name: "OpenAI Codex" })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "codex-default-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(group).toBeVisible();
+  await captureScreenshot(page, testInfo, "codex-default-phone");
+});
+
 test("custom connections persist reasoning support and bot thinking", async ({
   page,
 }, testInfo) => {
@@ -20,7 +81,7 @@ test("custom connections persist reasoning support and bot thinking", async ({
   await signup(page, `reasoning-model-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
   await openUserSettings(page, "providers");
-  await page.getByPlaceholder("Search providers").fill("openai-compatible");
+  await page.getByPlaceholder("Search connections").fill("openai-compatible");
   await page.getByRole("button", { name: /OpenAI-compatible/ }).click();
   await page.getByLabel("OpenAI-compatible server URL").fill("http://127.0.0.1:8090/v1");
   await page.getByLabel("Model id").fill("arbitrary-model");
@@ -111,7 +172,7 @@ test("custom connections persist reasoning support and bot thinking", async ({
   await reloaded.getByRole("button", { name: /^Model/ }).click();
   await expect(thinking).toHaveValue("low");
   await botPage.getByRole("button", { name: "Add connection" }).click();
-  await expect(page.getByTestId("providers-settings")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
 });
 
 test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, testInfo) => {
@@ -138,7 +199,7 @@ test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, tes
     await completeOnboarding(page);
 
     await openUserSettings(page, "providers");
-    const providerSearch = page.getByPlaceholder("Search providers");
+    const providerSearch = page.getByPlaceholder("Search connections");
     await providerSearch.fill("openai-compatible");
     await page.getByRole("button", { name: /OpenAI-compatible/ }).click();
     await expect(
@@ -175,6 +236,24 @@ test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, tes
     );
     await captureScreenshot(page, testInfo, "openai-compatible-connected");
 
+    // Models offers the saved ID even while Auto is on. Only a new ID needs a shortcut.
+    await rpc(page, "models/setAuto", { enabled: true });
+    await page.reload();
+    await openUserSettings(page, "providers");
+    const rows = page.getByRole("region", { name: "Models", exact: true }).getByRole("button");
+    await expect(rows.first()).toHaveAccessibleName("Claude subscription");
+    await expect(rows.nth(1)).toHaveAccessibleName("Anthropic API key");
+    await expect(rows.nth(2)).toHaveAccessibleName(/OpenAI-compatible 1 model Connected/);
+    await rows.nth(2).click();
+    await expect(page.getByLabel("Model id")).toHaveValue(LOCAL_MODEL_ID);
+    const useModel = page.getByRole("button", { name: "Use this model" });
+    await expect(useModel).toHaveCount(0);
+    await page.getByLabel("Model id").fill("other-local-model");
+    await useModel.click();
+    await expect(page.getByText("Model updated.")).toBeVisible();
+    await expect(page.getByLabel("Model id")).toHaveValue("other-local-model");
+    await expect(useModel).toHaveCount(0);
+
     await page.getByLabel("OpenAI-compatible server URL").fill("");
     await expect(page.getByRole("button", { name: "Find models" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -196,24 +275,24 @@ test("model settings connect, replace, and cancel provider authentication", asyn
   await openUserSettings(page, "providers");
   await expect(page.getByRole("button", { name: "Close user settings" })).toBeVisible();
 
-  const providerSearch = page.getByPlaceholder("Search providers");
+  const providerSearch = page.getByPlaceholder("Search connections");
   const modelProviders = page.getByRole("region", { name: "Models", exact: true });
   await providerSearch.fill("scripted");
   await modelProviders.getByRole("button", { name: /Scripted/ }).click();
-  await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveText(
-    /Scripted runtime/,
-  );
   const apiKeyInput = page.getByLabel("API key");
   await expect(apiKeyInput).toHaveAttribute("autocomplete", "new-password");
-  await captureScreenshot(page, testInfo, "desktop-provider-detail");
   await apiKeyInput.fill("fake-scripted-key-one");
   await page.getByRole("button", { name: "Connect API key" }).click();
   await expect(page.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
+  await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Personal credential")).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "desktop-provider-detail");
   await page.getByLabel("Replace API key").fill("fake-scripted-key-two");
   await page.getByRole("button", { name: "Replace API key" }).click();
   await expect(page.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
+  // Hold sign-in open without a real subscription so switching providers can cancel it.
   await page.route("**/rpc/models/beginOAuth", async (route) => {
     await route.fulfill({
       contentType: "application/json",
@@ -245,7 +324,7 @@ test("model settings connect, replace, and cancel provider authentication", asyn
 
   await providerSearch.fill("openai-codex");
   await page
-    .getByRole("button", { name: /ChatGPT Plus\/Pro/ })
+    .getByRole("button", { name: /OpenAI Codex/ })
     .first()
     .click();
   await page.getByRole("button", { name: /Sign in with ChatGPT Plus\/Pro/ }).click();

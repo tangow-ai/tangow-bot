@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import type { MessageBlock } from "@tangow/contracts";
+import { CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
 import { BOT_DELEGATION_GUIDANCE, BOT_OFFER_DEDICATED_BOT, ONCE_ROUTINE_CRON } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
@@ -1554,6 +1555,53 @@ description: Prepare standup notes
     bot.modelId = "tangow-test/unknown-future-model";
     const unknown = await executor.resolveModel(scope);
     expect(unknown.contextWindow).toBeUndefined();
+  });
+
+  it("runs a Codex bot's direct calls on its ChatGPT connection and never falls back", async () => {
+    let chatgpt = true;
+    const findFirst = vi.fn(
+      async (args: { where: { credential?: { provider?: string }; isDefault?: boolean } }) => {
+        if (args.where.credential?.provider === "openai-codex" && chatgpt) {
+          const chatgpt = { secretId: "secret-chatgpt", modelId: "gpt-6-luna", isDefault: false };
+          return modelPreference({ provider: "openai-codex", ...chatgpt });
+        }
+        if (args.where.isDefault) {
+          const openrouter = {
+            secretId: "secret-or",
+            modelId: "openrouter/model",
+            isDefault: true,
+          };
+          return modelPreference({ provider: "openrouter", ...openrouter });
+        }
+        return null;
+      },
+    );
+    const prisma = {
+      bot: {
+        findFirst: vi.fn(async () => ({
+          modelProvider: "codex",
+          modelId: "gpt-6-sol",
+          thinkingLevel: null,
+        })),
+      },
+      spaceModelPreference: { findFirst },
+      userModelCredential: { findFirst: vi.fn(async () => null) },
+      deploymentSettings: { findUnique: vi.fn(async () => null) },
+      secret: { findFirst: vi.fn(async () => null), findUnique: vi.fn(async () => null) },
+    } as unknown as PrismaClient;
+    const executor = createRunExecutor({
+      prisma,
+      secretStore: { load: vi.fn(), put: vi.fn() },
+      deploymentModelKey: "deployment-openrouter-key",
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
+    const scope = { userId: "user-1", spaceId: "ws-1", botId: "bot-1" };
+
+    await expect(executor.resolveModel(scope)).resolves.toMatchObject({
+      provider: "openai-codex",
+      id: "gpt-6-sol",
+    });
+    chatgpt = false;
+    await expect(executor.resolveModel(scope)).rejects.toThrow(CODEX_SIGN_IN_REQUIRED);
   });
 
   it("falls back to the Space default when the override provider has no credential", async () => {

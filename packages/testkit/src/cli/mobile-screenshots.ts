@@ -11,6 +11,7 @@ import {
   ComposioEmulator,
   EmailEmulator,
   LocalArtifactStore,
+  PiOAuthLogins,
   ThirdPartyConnectorEmulator,
 } from "@tangow/adapters";
 import type { EntryId, MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
@@ -203,6 +204,30 @@ function configureEnvironment() {
   });
 }
 
+/** Stands in for the ChatGPT device-code sign-in, then persists through the real completion path. */
+async function signInToChatGpt(app: App, cookie: string) {
+  const finish = PiOAuthLogins.prototype.finish;
+  PiOAuthLogins.prototype.finish = async (_loginId, _actor, persist) => ({
+    status: "connected",
+    value: await persist({
+      status: "connected",
+      provider: "openai-codex",
+      credential: {
+        type: "oauth",
+        access: "fake-chatgpt",
+        refresh: "fake-refresh",
+        expires: Date.now() + 3_600_000,
+      } as never,
+      signal: new AbortController().signal,
+    }),
+  });
+  try {
+    await rpc(app, cookie, "models/finishOAuth", { loginId: "fixture-login" });
+  } finally {
+    PiOAuthLogins.prototype.finish = finish;
+  }
+}
+
 async function seedFixture(app: App, prisma: PrismaClient) {
   const cookie = await signup(app);
   // A connected model, so the models screen can switch from Auto to a fixed model.
@@ -212,6 +237,11 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     modelId: "scripted",
     label: "Scripted",
   });
+  await rpc(app, cookie, "models/connect", {
+    provider: "anthropic",
+    apiKey: "sk-ant-test-screenshots",
+  });
+  await signInToChatGpt(app, cookie);
   const researcher = await rpc<{ id: string }>(app, cookie, "bots/create", {
     name: "Researcher",
     title: "Product research",

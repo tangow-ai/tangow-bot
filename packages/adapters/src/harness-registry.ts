@@ -14,6 +14,7 @@ import type {
 import { AgentHarnessSchema, ThinkingLevelSchema } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { claudeCodeHarness } from "./claude-code-harness.js";
+import { codexHarness } from "./codex-harness.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
 import type { HarnessTransport } from "./harness-transport.js";
 import type {
@@ -32,10 +33,13 @@ import type { EncryptedSecretStore } from "./secrets.js";
 
 export { resolveDirectModel } from "./pi-harness.js";
 
-export type ModelAccess = { dataDir?: string; decisionProviders?: DecisionProviderResolver };
-export type HarnessDeps = ModelAccess & {
+export type ModelAccess = {
+  dataDir?: string;
+  decisionProviders?: DecisionProviderResolver;
   prisma: PrismaClient;
   secretStore: EncryptedSecretStore;
+};
+export type HarnessDeps = ModelAccess & {
   deploymentModelKey?: string;
   runtime: AgentRuntime;
   workers?: RunWorkers;
@@ -66,7 +70,6 @@ export type PrepareModel = (input: {
   | { error: string }
 >;
 
-/** Managed sessions own their authentication. Only connected models use Tangow credentials. */
 export type HarnessAdapter = {
   declaration: HarnessDeclaration;
   choices: Pick<HarnessDescriptor, "auth" | "label" | "models">;
@@ -80,8 +83,8 @@ export type HarnessAdapter = {
         access(
           deps: ModelAccess,
           scope: ModelScope,
-          auto: boolean,
-        ): Promise<{ error?: string; provider?: DecisionProvider }>;
+          choice: Pick<RunChoice, "mode" | "model">,
+        ): Promise<{ error?: string; provider?: DecisionProvider; apiKey?: string }>;
         select(
           deps: ModelAccess,
           scope: ModelScope,
@@ -97,6 +100,7 @@ export const harnessRegistry: {
 } = {
   "pi-native": piHarness,
   "claude-code": claudeCodeHarness,
+  codex: codexHarness,
 };
 
 export const defaultHarness = piDefault.harness;
@@ -231,12 +235,15 @@ export function bindHarnesses(deps: HarnessDeps) {
         if (models.kind === "connected")
           return models.load(deps, scope, choice, connections, select);
         const input = { ...(await connections), deployment: null };
-        return async ({ classify }) => {
-          const selection = await select(input, classify);
+        return async ({ classify, secrets }) => {
+          const access = await models.access(deps, scope, choice);
+          if (access.error) return { error: access.error };
+          if (access.apiKey) secrets.push(access.apiKey);
+          const selection = await select(input, () => classify(access.provider));
           if ("error" in selection) return selection;
           const model = models.prepare(selection);
           return {
-            model,
+            model: access.apiKey ? { ...model, apiKey: access.apiKey } : model,
             credential: null,
             routing: selection.routing,
             resolveCategory: async () => ({
@@ -279,11 +286,13 @@ export async function agentModelIssue(
   scope: ModelScope,
   setups: readonly Awaited<ReturnType<typeof agentModelSetup>>[],
 ) {
-  for (const id of new Set(setups.map(({ choice }) => choice.harness))) {
-    const { models } = harnessRegistry[id];
-    if (models.kind !== "managed") continue;
-    const auto = setups.some(({ choice }) => choice.harness === id && choice.mode === "auto");
-    const access = await models.access(deps, scope, auto);
+  const checked = new Set<string>();
+  for (const { choice } of setups) {
+    const { models } = harnessRegistry[choice.harness];
+    const key = `${choice.harness}:${choice.mode}:${choice.model?.modelId ?? ""}`;
+    if (models.kind !== "managed" || checked.has(key)) continue;
+    checked.add(key);
+    const access = await models.access(deps, scope, choice);
     if (access.error) return access.error;
   }
   return setups.some((setup) => setup.needsModel) ? "Connect a model to start a run." : null;

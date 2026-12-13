@@ -1,8 +1,8 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
+import { useLingui } from "@lingui/react/macro";
+import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
 import type { ModelCategory, ThinkingLevel } from "@tangow/contracts";
 import { parseModelOptionKey, spaceModelChoices, thinkingChoices } from "@tangow/core";
-import { Button, Input, ModelThinkingOptions } from "@tangow/ui-web";
+import { ModelThinkingOptions } from "@tangow/ui-web";
 import { useState } from "react";
 import { harnessAuth, rpc } from "../../lib/rpc";
 import { thinkingLevelLabel } from "../bot-page/model-options";
@@ -13,10 +13,8 @@ export function RoutingSettings({ settings, userId }: { settings: ModelSettings;
   const { t } = useLingui();
   const [saving, setSaving] = useState(false);
   const { routing, catalog, credentials, me } = settings;
-  const auth = useHarnessAuth(userId, harnessAuth, (url) =>
-    window.open(url, "_blank", "noopener,noreferrer"),
-  );
-  const choices = spaceModelChoices(settings, auth.connected, t`Auto`);
+  const signedIn = useHarnessSignedIn(userId, harnessAuth);
+  const choices = spaceModelChoices(settings, signedIn ?? false, t`Auto`);
   const categories: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t`Quick` },
     { category: "everyday", label: t`Everyday` },
@@ -129,65 +127,6 @@ export function RoutingSettings({ settings, userId }: { settings: ModelSettings;
           </div>
         </details>
       ) : null}
-      <ClaudeSignIn auth={auth} />
     </fieldset>
-  );
-}
-
-function ClaudeSignIn({ auth }: { auth: ReturnType<typeof useHarnessAuth> }) {
-  const { t } = useLingui();
-  return (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-row-name">
-      <span>Claude Code</span>
-      {auth.pending ? (
-        <>
-          <a
-            href={auth.pending.verificationUri}
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            claude.ai
-          </a>
-          <form
-            className="flex w-full items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void auth.submit();
-            }}
-          >
-            <Input
-              type="password"
-              autoComplete="off"
-              aria-label={t`Authorization code`}
-              placeholder={t`Authorization code`}
-              value={auth.code}
-              onChange={(event) => auth.setCode(event.target.value)}
-            />
-            <Button type="submit" size="sm" disabled={auth.busy || !auth.code.trim()}>
-              <Trans>Submit</Trans>
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={auth.cancel}>
-              <Trans>Cancel</Trans>
-            </Button>
-          </form>
-        </>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={auth.busy}
-          onClick={() => void auth.toggle()}
-        >
-          {auth.connected ? <Trans>Disconnect</Trans> : <Trans>Sign in</Trans>}
-        </Button>
-      )}
-      {auth.error ? (
-        <span role="alert" className="w-full text-destructive">
-          <Trans>Try again</Trans>
-        </span>
-      ) : null}
-    </div>
   );
 }

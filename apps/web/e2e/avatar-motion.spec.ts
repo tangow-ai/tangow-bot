@@ -1,11 +1,12 @@
 // Needs the Vite dev server: the fixture is served from source and is not a build entry.
 
 import type { Page } from "@playwright/test";
+import { AVATAR_CHARACTERS } from "@tangow/contracts";
 import { captureScreenshot } from "./helpers";
 import { expect, test } from "./test";
 
 const FIXTURE = "/e2e/fixtures/avatar-motion.html";
-const CHARACTERS = 11;
+const CHARACTERS = AVATAR_CHARACTERS.length;
 
 const liveFaces = (page: Page, column: "still" | "live") =>
   page.locator(`[data-face="${column}"] .tangow-clay-face`);
@@ -80,7 +81,7 @@ test("all live faces share one frame loop, and none runs while no face is live",
   await page.goto(FIXTURE);
   await expect(liveFaces(page, "live")).toHaveCount(CHARACTERS);
   const frames = await framesDuring(1000);
-  // About 60 for one loop; eleven loops would ask for some 660.
+  // About 60 for one loop; a loop per face would ask for some 60 per face.
   expect(frames).toBeGreaterThan(20);
   expect(frames).toBeLessThan(90);
 });

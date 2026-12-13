@@ -10,6 +10,11 @@ export const CLAUDE_CODE_HARNESS = {
   capabilities: ["native-loop", "steering", "subagents"],
 } satisfies HarnessDeclaration;
 
+export const CODEX_HARNESS = {
+  name: "codex" as const,
+  capabilities: ["native-loop", "steering", "subagents"],
+} satisfies HarnessDeclaration;
+
 /** What a worker harness calls a Tangow tool: the controller's MCP server is named `tangow`. */
 export const TANGOW_TOOL_PREFIX = "mcp__tangow__";
 

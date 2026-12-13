@@ -19,12 +19,17 @@ How to write an entry:
 
 #### Added
 
+- **Run ChatGPT models on the Codex harness on web, desktop and iPhone.** With your ChatGPT connection, bots now run through OpenAI's Codex CLI with your Tangow tools, listed as ChatGPT/Codex in the model pickers. Codex becomes your default when you connect ChatGPT without a default, and bots or defaults already on a ChatGPT model move to it.
+- **Use Claude with an Anthropic API key on web, desktop and iPhone.** Add your key in **Settings → Connections** to choose Claude without a subscription. Keys saved before the Claude Code migration work again, and a signed-in subscription takes priority.
 - **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.
 
 #### Changed
 
+- Space owners can set the Decision model in **Models** on web and desktop and see the chosen model or provider on iPhone, with web setup instructions only when it’s missing.
+- On web, desktop and iPhone, sign in to your Claude subscription in **Settings → Connections** (formerly **Providers**), where connected providers now appear first.
 - On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
 - On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
+- A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
 
 #### Fixed
 
