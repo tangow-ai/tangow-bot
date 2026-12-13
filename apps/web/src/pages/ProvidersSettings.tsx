@@ -185,6 +185,10 @@ export function ProvidersSettings({
                     <span className="text-meta text-success">
                       <Trans>Connected</Trans>
                     </span>
+                  ) : auth.expired ? (
+                    <span className="text-meta text-destructive">
+                      <Trans>Reconnect</Trans>
+                    </span>
                   ) : null}
                 </button>
               ) : null}
@@ -209,8 +213,12 @@ export function ProvidersSettings({
                       </span>
                     ) : null}
                   </span>
-                  {group.connected ? (
-                    <span className="text-[12px] text-success">
+                  {group.needsReconnect ? (
+                    <span className="text-meta text-destructive">
+                      <Trans>Reconnect</Trans>
+                    </span>
+                  ) : group.connected ? (
+                    <span className="text-meta text-success">
                       <Trans>Connected</Trans>
                     </span>
                   ) : null}

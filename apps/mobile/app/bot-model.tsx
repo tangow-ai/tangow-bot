@@ -1,13 +1,16 @@
+import { useHarnessSignIn } from "@tangow/chat-ui/harness-auth";
+import type { MissingModelAccount } from "@tangow/core";
 import { missingModelAccount } from "@tangow/core";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ScrollView } from "react-native";
 import { Group, Row, SaveMeta } from "../components/bot-page/kit";
+import { harnessAuth } from "../lib/api";
 import type { BotChoiceKind } from "../lib/bot-choices";
 import { modelChoice, thinkingChoice, useModelFields } from "../lib/bot-choices";
 import type { BotPageContext } from "../lib/bot-page";
 import { useBotPageContext, useModelCatalog } from "../lib/bot-page";
-import { useI18n } from "../lib/i18n";
+import { t, useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 
 /** The model the bot runs and how hard it thinks; each opens its list, which saves when picked. */
@@ -23,6 +26,30 @@ export default function BotModelScreen() {
       {page ? <ModelChoices page={page} /> : null}
     </ScrollView>
   );
+}
+
+/** What the Model row says when the model's account is missing or needs reconnecting. */
+function accountCopy(bot: string, { name, reason }: MissingModelAccount) {
+  if (reason === "reconnect") {
+    return name
+      ? {
+          sentence: t("{bot} can't reply until you reconnect {account}.", { bot, account: name }),
+          action: t("Reconnect {account}", { account: name }),
+        }
+      : {
+          sentence: t("{bot} can't reply until you reconnect its model's account.", { bot }),
+          action: t("Reconnect account"),
+        };
+  }
+  return name
+    ? {
+        sentence: t("{bot} can't reply until {account} is connected.", { bot, account: name }),
+        action: t("Connect {account}", { account: name }),
+      }
+    : {
+        sentence: t("{bot} can't reply until its model's account is connected.", { bot }),
+        action: t("Connect account"),
+      };
 }
 
 function ModelChoices({ page }: { page: BotPageContext }) {
@@ -45,9 +72,11 @@ function ModelChoices({ page }: { page: BotPageContext }) {
     }, []),
   );
   const model = modelChoice(page, fields);
+  const { expired } = useHarnessSignIn(page.userId, harnessAuth, focus);
   const missing = fields.catalog
-    ? missingModelAccount(fields.catalog, fields.signedIn, fields.model.value)
+    ? missingModelAccount(fields.catalog, fields.signedIn, fields.model.value, expired)
     : null;
+  const copy = missing ? accountCopy(page.bot.name, missing) : null;
   const thinking = thinkingChoice(page, fields);
   const open = (kind: BotChoiceKind) =>
     router.push({ pathname: "/bot-choice", params: { botId: page.bot.id, kind } });
@@ -58,16 +87,7 @@ function ModelChoices({ page }: { page: BotPageContext }) {
         subline={
           fields.load.kind === "failed"
             ? t("Could not load model settings")
-            : missing?.name
-              ? t("{bot} can't reply until {account} is connected.", {
-                  bot: page.bot.name,
-                  account: missing.name,
-                })
-              : missing
-                ? t("{bot} can't reply until its model's account is connected.", {
-                    bot: page.bot.name,
-                  })
-                : null
+            : (copy?.sentence ?? null)
         }
         sublineTone={missing && fields.load.kind !== "failed" ? "destructive" : "muted"}
         sublineLines={4}
@@ -77,11 +97,9 @@ function ModelChoices({ page }: { page: BotPageContext }) {
         disabled={model.disabled}
         onPress={() => open("model")}
       />
-      {missing ? (
+      {missing && copy ? (
         <Row
-          label={
-            missing.name ? t("Connect {account}", { account: missing.name }) : t("Connect account")
-          }
+          label={copy.action}
           chevron
           onPress={() =>
             router.push({ pathname: "/providers", params: { provider: missing.provider } })

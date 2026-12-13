@@ -5818,6 +5818,7 @@ async function persistModelCredential(
           : await tx.userModelCredential.update({
               where: { id: existing.id },
               data: {
+                authFailedAt: null,
                 label: input.label ?? input.provider,
                 secretId: secret.id,
                 ...(input.supportsImages !== undefined
