@@ -464,7 +464,7 @@ msgstr "Ajoutez un déclencheur : planification, webhook, GitHub ou message"
 msgid "Add another"
 msgstr "Ajouter un autre"
 
-#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:439
 msgid "Add API key"
 msgstr "Ajouter une clé API"
 
@@ -620,7 +620,7 @@ msgstr "L'API répond à nouveau, mais la mise à jour n'a pas abouti. Consultez
 #: src/pages/model-settings/model-detail.tsx:287
 #: src/pages/model-settings/model-detail.tsx:306
 #: src/pages/onboarding-integrations.tsx:148
-#: src/pages/Onboarding.tsx:324
+#: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:247
 msgid "API key"
 msgstr "Clé API"
@@ -754,6 +754,7 @@ msgstr "Pièce jointe"
 
 #: src/pages/model-settings/routing-settings.tsx:162
 #: src/pages/model-settings/routing-settings.tsx:163
+#: src/pages/Onboarding.tsx:473
 msgid "Authorization code"
 msgstr "Code d’autorisation"
 
@@ -924,7 +925,8 @@ msgstr "Impossible de joindre le serveur."
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/model-settings/routing-settings.tsx:171
-#: src/pages/Onboarding.tsx:396
+#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:434
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -1028,6 +1030,10 @@ msgstr "La copie locale contient des modifications. Nettoyez-la avant de mettre 
 msgid "Choose a bot…"
 msgstr "Choisir un bot…"
 
+#: src/pages/Onboarding.tsx:451
+msgid "Claude subscription"
+msgstr "Abonnement Claude"
+
 #: src/pages/bot-page/page-kit.tsx:152
 #: src/pages/shell/dialogs.tsx:319
 msgid "Clear"
@@ -1129,7 +1135,7 @@ msgstr "Cloud"
 msgid "Code"
 msgstr "Code"
 
-#: src/pages/Onboarding.tsx:436
+#: src/pages/Onboarding.tsx:498
 msgid "Code or URL"
 msgstr "Code ou URL"
 
@@ -1273,7 +1279,7 @@ msgstr "Connecté. Ses outils sont disponibles dès votre prochain message."
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
-#: src/pages/Onboarding.tsx:355
+#: src/pages/Onboarding.tsx:375
 #: src/pages/ProvidersSettings.tsx:265
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
@@ -1297,7 +1303,8 @@ msgstr "Limite de contexte"
 #: src/pages/Invite.tsx:83
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
-#: src/pages/Onboarding.tsx:389
+#: src/pages/Onboarding.tsx:396
+#: src/pages/Onboarding.tsx:427
 msgid "Continue"
 msgstr "Continuer"
 
@@ -1556,8 +1563,8 @@ msgstr "Impossible de charger l'état de la mise à jour"
 msgid "Could not load voice settings"
 msgstr "Impossible de charger les réglages de voix"
 
-#: src/pages/Onboarding.tsx:287
-#: src/pages/Onboarding.tsx:300
+#: src/pages/Onboarding.tsx:305
+#: src/pages/Onboarding.tsx:318
 msgid "Could not open your bot"
 msgstr "Impossible d'ouvrir votre bot"
 
@@ -1571,7 +1578,7 @@ msgid "Could not reach the server"
 msgstr "Impossible de joindre le serveur"
 
 #: src/pages/model-settings/use-model-settings.ts:232
-#: src/pages/Onboarding.tsx:207
+#: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Impossible de joindre ce serveur de modèles"
 
@@ -1627,7 +1634,7 @@ msgstr "Impossible d'enregistrer la vérification automatique"
 msgid "Could not save group"
 msgstr "Impossible d'enregistrer le groupe"
 
-#: src/pages/Onboarding.tsx:239
+#: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
 msgstr "Impossible d'enregistrer le modèle"
 
@@ -2173,7 +2180,7 @@ msgstr "Saisissez un nombre entier de 1 à 1000 pour la limite d'images."
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
-#: src/pages/Onboarding.tsx:447
+#: src/pages/Onboarding.tsx:509
 msgid "Enter this code at <0>{0}</0>"
 msgstr "Saisissez ce code sur <0>{0}</0>"
 
@@ -2298,17 +2305,17 @@ msgid "Filter skills"
 msgstr "Filtrer les compétences"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:484
+#: src/pages/Onboarding.tsx:546
 msgid "Find models"
 msgstr "Rechercher des modèles"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:481
+#: src/pages/Onboarding.tsx:543
 msgid "Finding…"
 msgstr "Recherche…"
 
 #. placeholder {0}: new URL(oauth.verificationUri).hostname
-#: src/pages/Onboarding.tsx:421
+#: src/pages/Onboarding.tsx:483
 msgid "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
 msgstr "Terminez la connexion sur <0>{0}</0>, puis collez ici le code ou l’adresse de la page."
 
@@ -2918,9 +2925,9 @@ msgstr "minutes"
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
 #: src/pages/model-settings/model-picker.tsx:195
-#: src/pages/Onboarding.tsx:492
-#: src/pages/Onboarding.tsx:510
-#: src/pages/Onboarding.tsx:539
+#: src/pages/Onboarding.tsx:554
+#: src/pages/Onboarding.tsx:572
+#: src/pages/Onboarding.tsx:601
 #: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "Modèle"
@@ -3334,7 +3341,7 @@ msgstr "Options facultatives dont la plupart des gens n'ont jamais besoin"
 msgid "Or connect an API key"
 msgstr "Ou connecter une clé API"
 
-#: src/pages/Onboarding.tsx:393
+#: src/pages/Onboarding.tsx:431
 msgid "Or paste an API key"
 msgstr "Ou coller une clé API"
 
@@ -3347,7 +3354,7 @@ msgid "Other answer"
 msgstr "Autre réponse"
 
 #: src/pages/model-settings/model-detail.tsx:133
-#: src/pages/Onboarding.tsx:505
+#: src/pages/Onboarding.tsx:567
 msgid "Other model…"
 msgstr "Autre modèle…"
 
@@ -3430,7 +3437,7 @@ msgstr "Épingler"
 msgid "Playing…"
 msgstr "Lecture…"
 
-#: src/pages/Onboarding.tsx:342
+#: src/pages/Onboarding.tsx:360
 msgid "Plug in a brain."
 msgstr "Branchez un cerveau."
 
@@ -3473,7 +3480,7 @@ msgid "Profile photo"
 msgstr "Photo de profil"
 
 #: src/pages/MemorySettingsOverlay.tsx:219
-#: src/pages/Onboarding.tsx:407
+#: src/pages/Onboarding.tsx:445
 msgid "Provider"
 msgstr "Fournisseur"
 
@@ -4040,7 +4047,7 @@ msgstr "Nom du serveur"
 #: src/components/integrations/IntegrationSetup.tsx:183
 #: src/pages/model-settings/model-detail.tsx:80
 #: src/pages/onboarding-integrations.tsx:168
-#: src/pages/Onboarding.tsx:467
+#: src/pages/Onboarding.tsx:529
 msgid "Server URL"
 msgstr "URL du serveur"
 
@@ -4139,7 +4146,8 @@ msgstr "Afficher le mot de passe"
 #: src/pages/Invite.tsx:113
 #: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:138
+#: src/pages/Onboarding.tsx:150
+#: src/pages/Onboarding.tsx:398
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Se connecter"
@@ -4303,7 +4311,8 @@ msgstr "Objet"
 
 #: src/pages/model-settings/routing-settings.tsx:168
 #: src/pages/model-settings/subscription-sign-in.tsx:62
-#: src/pages/Onboarding.tsx:380
+#: src/pages/Onboarding.tsx:394
+#: src/pages/Onboarding.tsx:418
 msgid "Submit"
 msgstr "Valider"
 
@@ -4494,7 +4503,8 @@ msgstr "Déclencheur"
 #: src/components/DraftCard.tsx:329
 #: src/pages/model-settings/routing-settings.tsx:188
 #: src/pages/onboarding-picker.tsx:253
-#: src/pages/Onboarding.tsx:581
+#: src/pages/Onboarding.tsx:370
+#: src/pages/Onboarding.tsx:643
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -4611,7 +4621,7 @@ msgid "Usage"
 msgstr "Utilisation"
 
 #: src/pages/model-settings/model-detail.tsx:158
-#: src/pages/Onboarding.tsx:527
+#: src/pages/Onboarding.tsx:589
 msgid "Use a found model"
 msgstr "Utiliser un modèle détecté"
 
@@ -4662,7 +4672,7 @@ msgstr "En attente de {waitingOn}"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:66
 #: src/pages/model-settings/subscription-sign-in.tsx:88
-#: src/pages/Onboarding.tsx:359
+#: src/pages/Onboarding.tsx:379
 msgid "Waiting for sign-in…"
 msgstr "En attente de connexion…"
 

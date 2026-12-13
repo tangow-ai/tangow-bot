@@ -173,6 +173,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Attach: "附件",
   "Attach file": "添加附件",
   Authorize: "授权",
+  "Claude subscription": "Claude 订阅",
   "Authorization code": "授权码",
   "Authorization timed out. Please try again.": "授权超时，请重试。",
   "Authorize {name}": "授权 {name}",

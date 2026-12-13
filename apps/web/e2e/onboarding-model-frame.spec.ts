@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { captureScreenshot } from "./helpers";
+import { requireModel, skipIntegrationSetup } from "./onboarding-model";
 import { expect, test } from "./test";
 
 const viewports = [
@@ -7,36 +8,6 @@ const viewports = [
   { name: "phone", width: 390, height: 844 },
   { name: "short-phone", width: 393, height: 694 },
 ];
-
-async function needModel(page: Page) {
-  await page.route("**/rpc/me", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { json: Record<string, unknown> };
-    await route.fulfill({
-      response,
-      json: {
-        json: {
-          ...body.json,
-          needsModel: true,
-          defaultProvider: "openrouter",
-          defaultModel: "openai/gpt-5.6-luna",
-        },
-      },
-    });
-  });
-  await page.route("**/rpc/integrationSetup/get", (route) =>
-    route.fulfill({
-      json: {
-        json: {
-          canConfigure: false,
-          needsSetup: false,
-          webUrl: "https://example.test/integrations/setup",
-          providers: [],
-        },
-      },
-    }),
-  );
-}
 
 /** Signs up from the sign-up page, recording each plate frame shown on top as it changes. */
 async function signUpWatchingThePlate(page: Page, email: string) {
@@ -89,7 +60,8 @@ const longestBlank = (page: Page) =>
 test("signing up plays the clay toward the model step, and a connected model opens its eyes", async ({
   page,
 }, testInfo) => {
-  await needModel(page);
+  await requireModel(page);
+  await skipIntegrationSetup(page);
   await page.route("**/rpc/models/connect", (route) => route.fulfill({ json: { json: {} } }));
   await signUpWatchingThePlate(page, `model-plate-${Date.now()}@tangow.test`);
   await expect(page.getByRole("heading", { name: "Plug in a brain." })).toBeVisible({
@@ -113,10 +85,8 @@ for (const viewport of viewports) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await needModel(page);
-    await page.addInitScript(() => {
-      window.open = () => null;
-    });
+    await requireModel(page, "code");
+    await skipIntegrationSetup(page);
     await page.route("**/rpc/models/beginOAuth", (route) =>
       route.fulfill({
         json: {
@@ -185,6 +155,24 @@ for (const viewport of viewports) {
     const apiKey = page.getByLabel("API key", { exact: true });
 
     await expect.poll(() => plateFrames(page)).toContain(11);
+    const provider = page.getByRole("combobox", { name: "Provider" });
+    await expect(provider.locator("option").first()).toHaveText("Claude subscription");
+    await expect(provider.locator("option:checked")).toHaveText("Claude subscription");
+    await expect(page.getByRole("combobox", { name: "Model", exact: true })).toBeHidden();
+    await expect(apiKey).toBeHidden();
+    await record("claude");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByLabel("Authorization code")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Submit" })).toBeDisabled();
+    await record("claude-sign-in");
+    const canceled = page.waitForRequest(
+      (request) =>
+        request.url().endsWith("/rpc/models/harnessAuth") &&
+        request.postDataJSON().json.action === "cancel",
+    );
+    await provider.selectOption({ label: "OpenRouter" });
+    await canceled;
+    await expect(apiKey).toBeVisible();
     await record("empty");
     await apiKey.fill("fake-test-key");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -195,7 +183,6 @@ for (const viewport of viewports) {
     await expect(apiKey).toHaveAttribute("aria-invalid", "true");
     await record("error");
 
-    const provider = page.getByRole("combobox", { name: "Provider" });
     await provider.selectOption({ label: "GitHub Copilot" });
     const signIn = page.getByRole("button", { name: "Sign in with GitHub Copilot" });
     await expect(apiKey).toBeHidden();
