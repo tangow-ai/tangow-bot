@@ -119,7 +119,7 @@ describe("listPendingForSpaces", () => {
 
   it("lists a question its run is parked on (A1)", async () => {
     const target = await botThread();
-    const { entryId } = await askCard(target, { text: "Which city should I use?" });
+    const { runId, entryId } = await askCard(target, { text: "Which city should I use?" });
     const bot = await prisma.bot.findUniqueOrThrow({ where: { id: target.botId } });
     expect(await pending("ada")).toContainEqual({
       botId: target.botId,
@@ -127,8 +127,10 @@ describe("listPendingForSpaces", () => {
       avatarCharacter: null,
       groupId: null,
       groupName: null,
+      runId,
       entryId,
       text: "Which city should I use?",
+      card: { kind: "ask", text: "Which city should I use?" },
       createdAt: expect.any(String),
     });
   });
@@ -277,10 +279,10 @@ describe("listPendingForSpaces", () => {
     expect(texts.get(stepper.entryId)).toBe("Which fridge do you have?");
   });
 
-  it("orders newest first and is empty when nothing waits (A10)", async () => {
+  it("orders oldest first and is empty when nothing waits (A10)", async () => {
     const listed = await pending("ada");
     expect(listed.map((item) => item.createdAt)).toEqual(
-      [...listed.map((item) => item.createdAt)].sort().reverse(),
+      [...listed.map((item) => item.createdAt)].sort(),
     );
     expect(await listPendingForSpaces(prisma, "nobody", [space])).toEqual(new Map());
   });

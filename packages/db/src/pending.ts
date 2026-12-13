@@ -48,16 +48,19 @@ export async function listPendingForSpaces(
       avatarCharacter: run.bot.avatarCharacter,
       groupId: run.thread.group?.id ?? null,
       groupName: run.thread.group?.name ?? null,
+      runId: run.id,
       entryId: entry.id,
       text: clipText(
         plainText(block.text || block.questions?.[0]?.question || ""),
         PENDING_TEXT_MAX,
       ),
+      card: block,
       createdAt: entry.ts,
     });
     bySpace.set(run.spaceId, list);
   }
-  for (const list of bySpace.values()) list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Oldest first: the bot that has waited longest leads, and a new card joins the end.
+  for (const list of bySpace.values()) list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return bySpace;
 }
 

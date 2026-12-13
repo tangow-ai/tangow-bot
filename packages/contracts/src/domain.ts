@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { AvatarCharacterIdSchema } from "./avatar-characters.js";
-import { ProductEventSchema } from "./events.js";
+import { AskBlock, ProductEventSchema } from "./events.js";
 import {
   AVATAR_SHAPE_COUNT,
   Id,
@@ -342,10 +342,14 @@ export const PendingItemSchema = z.object({
   /** The channel the card is in; null in a conversation with the bot. */
   groupId: Id.nullable(),
   groupName: z.string().nullable(),
+  /** The run the card holds up: `threads.answer` takes it with `entryId`. */
+  runId: Id,
   /** The card's message: where the thread opens, and what `threads.answer` takes. */
   entryId: Id,
   /** The card's question on one line, at most 200 characters. */
   text: z.string(),
+  /** The card itself, so it can be answered where it is listed. */
+  card: AskBlock,
   createdAt: z.string(),
 });
 export type PendingItem = z.infer<typeof PendingItemSchema>;
