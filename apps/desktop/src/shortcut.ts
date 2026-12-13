@@ -10,8 +10,9 @@ const MODIFIERS = ["Control", "Alt", "Shift", "Command"];
 const KEY = /^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|20)|Space|Return|Tab|Up|Down|Left|Right)$/;
 
 /**
- * A combination the settings row can record: modifiers in macOS order, at least one of
- * them besides Shift so typing is never caught, then one key.
+ * A combination the settings row can record: modifiers in macOS order, then one key. It needs a
+ * modifier besides Shift, so typing is never caught, and more than ⌘ alone, which every app
+ * uses for its own commands (⌘C, ⌘V, ⌘W).
  */
 export function isShortcut(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 40) return false;
@@ -24,7 +25,7 @@ export function isShortcut(value: unknown): value is string {
     if (index <= previous) return false;
     previous = index;
   }
-  return parts.some((part) => part !== "Shift");
+  return parts.some((part) => part !== "Shift") && parts.join("+") !== "Command";
 }
 
 function shortcutFile(userDataDir: string) {

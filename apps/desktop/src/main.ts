@@ -917,11 +917,15 @@ function bringToFront(): boolean {
   return false;
 }
 
+/** A press that had to open the app again, kept until its page listens. */
+let openPrimaryPending = false;
+
 /** The global shortcut: Tangow comes forward on the primary bot's conversation. */
 function openPrimaryFromShortcut() {
   // A shortcut pressed in another app must take the focus from it, unlike a dock click.
   app.focus({ steal: true });
   if (bringToFront()) mainWindow?.webContents.send("desktop.shortcut.openPrimary");
+  else openPrimaryPending = true;
 }
 
 app.whenReady().then(async () => {
@@ -1047,14 +1051,21 @@ app.whenReady().then(async () => {
     shortcut.start(savedShortcut);
     app.on("will-quit", () => shortcut.stop());
   }
-  ipcMain.handle("desktop.shortcut.state", (event) => {
-    if (!shortcut || !fromMainWindow(event)) return null;
-    return shortcut.state();
-  });
-  ipcMain.handle("desktop.shortcut.set", (event, accelerator: unknown) => {
+  const shortcutFor = (event: Electron.IpcMainInvokeEvent) => {
     if (!shortcut || !fromMainWindow(event) || event.senderFrame !== event.sender.mainFrame) {
       throw new Error("Invalid shortcut request.");
     }
+    return shortcut;
+  };
+  ipcMain.handle("desktop.shortcut.state", (event) => shortcutFor(event).state());
+  ipcMain.handle("desktop.shortcut.takePending", (event) => {
+    shortcutFor(event);
+    const pending = openPrimaryPending;
+    openPrimaryPending = false;
+    return pending;
+  });
+  ipcMain.handle("desktop.shortcut.set", (event, accelerator: unknown) => {
+    const shortcut = shortcutFor(event);
     if (accelerator !== null && !isShortcut(accelerator)) throw new Error("Invalid shortcut.");
     return shortcut.set(accelerator);
   });

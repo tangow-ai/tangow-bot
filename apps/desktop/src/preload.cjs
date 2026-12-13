@@ -36,6 +36,14 @@ contextBridge.exposeInMainWorld("tangowDesktop", {
           onOpenPrimary: (listener) => {
             const handler = () => listener();
             ipcRenderer.on("desktop.shortcut.openPrimary", handler);
+            // A press that opened the app came before this page could listen. It reaches the
+            // listener even if a development re-subscription already let it go: taken once only.
+            ipcRenderer.invoke("desktop.shortcut.takePending").then(
+              (pending) => {
+                if (pending) listener();
+              },
+              () => undefined,
+            );
             return () => ipcRenderer.off("desktop.shortcut.openPrimary", handler);
           },
         },

@@ -19,12 +19,16 @@ describe("shortcutFromKeyPress", () => {
     expect(shortcutFromKeyPress(press("KeyK", { meta: true, shift: true, ctrl: true }))).toBe(
       "Control+Shift+Command+K",
     );
-    expect(shortcutFromKeyPress(press("Digit1", { meta: true }))).toBe("Command+1");
+    expect(shortcutFromKeyPress(press("Digit1", { meta: true, ctrl: true }))).toBe(
+      "Control+Command+1",
+    );
   });
 
   it("ignores lone modifiers, Shift alone and keys a shortcut cannot use", () => {
     expect(shortcutFromKeyPress(press("AltLeft", { alt: true }))).toBeNull();
     expect(shortcutFromKeyPress(press("KeyK", { shift: true }))).toBeNull();
+    // ⌘V belongs to every app's paste.
+    expect(shortcutFromKeyPress(press("KeyV", { meta: true }))).toBeNull();
     expect(shortcutFromKeyPress(press("KeyK", {}))).toBeNull();
     expect(shortcutFromKeyPress(press("Backquote", { meta: true }))).toBeNull();
   });

@@ -380,6 +380,7 @@ export function ShellPage() {
         refreshAgentSkills={refreshAgentSkills}
         openSpaceChat={sidebar.openSpaceChat}
         sidebarGroups={sidebar.chatGroups}
+        primaryBotName={sidebar.primaryBot?.name}
         userName={userName}
         initials={initials}
         userImage={userImage}

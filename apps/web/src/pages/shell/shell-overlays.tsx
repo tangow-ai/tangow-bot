@@ -65,6 +65,7 @@ export function ShellOverlays({
   refreshAgentSkills,
   openSpaceChat,
   sidebarGroups,
+  primaryBotName,
   userName,
   initials,
   userImage,
@@ -81,6 +82,8 @@ export function ShellOverlays({
   refreshAgentSkills: () => void;
   openSpaceChat: (spaceId: string, path: string) => void;
   sidebarGroups: SidebarGroup[];
+  /** Names the desktop shortcut row in Settings. */
+  primaryBotName: string | undefined;
   userName: string;
   initials: string;
   userImage: string | null;
@@ -596,11 +599,7 @@ export function ShellOverlays({
             initialSection={overlays.settingsSection}
             initialAccount={overlays.settingsAccount}
             isDeploymentOwner={bootstrapMe?.isDeploymentOwner === true}
-            primaryBotName={
-              [...bots, ...spaces.flatMap((space) => space.bots)].find(
-                (bot) => bot.id === primaryBotId,
-              )?.name
-            }
+            primaryBotName={primaryBotName}
             messagingEnabled={overlays.messagingSurfaceEnabled}
             onOpenMessaging={() => {
               overlays.setSettingsOpen(false);

@@ -18,12 +18,14 @@ function registry(taken: string[] = []) {
 }
 
 describe("isShortcut", () => {
-  it("takes a key behind at least one modifier other than Shift, in macOS order", () => {
+  it("takes a key behind a modifier other than Shift or a lone ⌘, in macOS order", () => {
     expect(isShortcut("Alt+Space")).toBe(true);
     expect(isShortcut("Control+Alt+Shift+Command+K")).toBe(true);
-    expect(isShortcut("Command+F12")).toBe(true);
+    expect(isShortcut("Control+Command+F12")).toBe(true);
     expect(isShortcut("Space")).toBe(false);
     expect(isShortcut("Shift+K")).toBe(false);
+    expect(isShortcut("Command+V")).toBe(false);
+    expect(isShortcut("Shift+Command+K")).toBe(true);
     expect(isShortcut("Command+Alt+K")).toBe(false);
     expect(isShortcut("Alt+Alt+K")).toBe(false);
     expect(isShortcut("Alt+k")).toBe(false);
@@ -41,8 +43,8 @@ describe("shortcut file", () => {
   it("defaults to ⌥Space, keeps a choice and an off switch, and ignores a bad file", async () => {
     dir = await mkdtemp(path.join(tmpdir(), "tangow-shortcut-"));
     expect(await readShortcut(dir)).toBe("Alt+Space");
-    await writeShortcut(dir, "Command+K");
-    expect(await readShortcut(dir)).toBe("Command+K");
+    await writeShortcut(dir, "Alt+K");
+    expect(await readShortcut(dir)).toBe("Alt+K");
     await writeShortcut(dir, null);
     expect(await readShortcut(dir)).toBeNull();
     await writeFile(path.join(dir, "shortcut.json"), '{"accelerator":"K"}');
@@ -57,21 +59,21 @@ describe("DesktopShortcut", () => {
     const shortcut = new DesktopShortcut(keys, () => undefined, save);
     shortcut.start("Alt+Space");
 
-    expect(await shortcut.set("Command+K")).toEqual({ accelerator: "Command+K", active: true });
-    expect([...keys.held]).toEqual(["Command+K"]);
-    expect(save).toHaveBeenCalledWith("Command+K");
+    expect(await shortcut.set("Alt+K")).toEqual({ accelerator: "Alt+K", active: true });
+    expect([...keys.held]).toEqual(["Alt+K"]);
+    expect(save).toHaveBeenCalledWith("Alt+K");
 
     expect(await shortcut.set(null)).toEqual({ accelerator: null, active: false });
     expect([...keys.held]).toEqual([]);
   });
 
   it("keeps the old combination when another app holds the new one", async () => {
-    const keys = registry(["Command+Space"]);
+    const keys = registry(["Control+Space"]);
     const save = vi.fn(async () => undefined);
     const shortcut = new DesktopShortcut(keys, () => undefined, save);
     shortcut.start("Alt+Space");
 
-    expect(await shortcut.set("Command+Space")).toEqual({
+    expect(await shortcut.set("Control+Space")).toEqual({
       accelerator: "Alt+Space",
       active: true,
       taken: true,
@@ -106,7 +108,7 @@ describe("DesktopShortcut", () => {
     );
     shortcut.start("Alt+Space");
 
-    await expect(shortcut.set("Command+K")).rejects.toThrow("disk full");
+    await expect(shortcut.set("Alt+K")).rejects.toThrow("disk full");
     expect(shortcut.state()).toEqual({ accelerator: "Alt+Space", active: true });
     expect([...keys.held]).toEqual(["Alt+Space"]);
   });

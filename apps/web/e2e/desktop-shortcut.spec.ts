@@ -3,6 +3,7 @@ import {
   captureBothThemes,
   completeOnboarding,
   openUserSettings,
+  rpc,
   signup,
 } from "./helpers";
 import { expect, test } from "./test";
@@ -10,7 +11,7 @@ import { expect, test } from "./test";
 test("the Mac app's shortcut is recorded in settings and opens the primary bot", async ({
   page,
 }, testInfo) => {
-  // The macOS bridge, as the desktop preload would expose it; another app holds ⌘Space.
+  // The macOS bridge, as the desktop preload would expose it; another app holds ⌃Space.
   await page.addInitScript(() => {
     let state = { accelerator: "Alt+Space" as string | null, active: true };
     const listeners = new Set<() => void>();
@@ -37,12 +38,17 @@ test("the Mac app's shortcut is recorded in settings and opens the primary bot",
         shortcut: {
           state: async () => state,
           set: async (accelerator: string | null) => {
-            if (accelerator === "Command+Space") return { ...state, taken: true };
+            if (accelerator === "Control+Space") return { ...state, taken: true };
             state = { accelerator, active: accelerator !== null };
             return state;
           },
           onOpenPrimary: (listener: () => void) => {
             listeners.add(listener);
+            // As the preload does: a press that opened the app reaches the page once it listens.
+            if (sessionStorage.getItem("pendingPress")) {
+              sessionStorage.removeItem("pendingPress");
+              void Promise.resolve().then(listener);
+            }
             return () => listeners.delete(listener);
           },
         },
@@ -79,8 +85,8 @@ test("the Mac app's shortcut is recorded in settings and opens the primary bot",
   await expect(row.getByRole("button", { name: "⇧⌘K" })).toBeVisible();
 
   await row.getByRole("button", { name: "⇧⌘K" }).click();
-  await page.keyboard.press("Meta+Space");
-  await expect(row.getByText("Another app uses ⌘Space")).toBeVisible();
+  await page.keyboard.press("Control+Space");
+  await expect(row.getByText("Another app uses ⌃Space")).toBeVisible();
   await expect(row.getByRole("button", { name: "⇧⌘K" })).toBeVisible();
   await captureBothThemes(page, testInfo, "desktop-shortcut-taken");
 
@@ -94,5 +100,21 @@ test("the Mac app's shortcut is recorded in settings and opens the primary bot",
   );
   await expect(settings).toHaveCount(0);
   expect(activeBotId(page)).toBe(primaryId);
+  await expect(page.getByTestId("composer-bar").locator("textarea")).toBeFocused();
+
+  // A press that had to open the app again lands on the primary bot, not the last conversation.
+  const other = await rpc<{ id: string }>(page, "bots/create", {
+    name: "Other",
+    title: "",
+    description: "",
+    instructions: "",
+    notifyOnFinish: true,
+    computerMode: "team",
+  });
+  await page.goto(`/app/${other.id}`);
+  await expect(page.getByTestId("composer-bar")).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem("pendingPress", "1"));
+  await page.reload();
+  await expect.poll(() => activeBotId(page)).toBe(primaryId);
   await expect(page.getByTestId("composer-bar").locator("textarea")).toBeFocused();
 });

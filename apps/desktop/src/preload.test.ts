@@ -125,22 +125,27 @@ describe("macOS shortcut bridge", () => {
       listeners.push(handler);
     });
     const off = vi.fn();
-    const { invoke, exposeInMainWorld } = runPreload("preload.cjs", { on, off }, "darwin");
+    const invoke = vi.fn(async (channel: string) => channel === "desktop.shortcut.takePending");
+    const { exposeInMainWorld } = runPreload("preload.cjs", { invoke, on, off }, "darwin");
     const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
 
     await bridge.shortcut?.state();
-    await bridge.shortcut?.set("Command+K");
+    await bridge.shortcut?.set("Alt+K");
     await bridge.shortcut?.set(null);
     expect(invoke.mock.calls).toEqual([
       ["desktop.shortcut.state"],
-      ["desktop.shortcut.set", "Command+K"],
+      ["desktop.shortcut.set", "Alt+K"],
       ["desktop.shortcut.set", null],
     ]);
 
+    // The press that opened the app reaches the page once it listens, then each later press.
     const opened = vi.fn();
     const unsubscribe = bridge.shortcut?.onOpenPrimary(opened);
+    expect(invoke).toHaveBeenLastCalledWith("desktop.shortcut.takePending");
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
     listeners[0]?.({ sender: "ipc-event" });
-    expect(opened).toHaveBeenCalledWith();
+    expect(opened).toHaveBeenCalledTimes(2);
+    expect(opened).toHaveBeenLastCalledWith();
     unsubscribe?.();
     expect(off).toHaveBeenCalledWith("desktop.shortcut.openPrimary", listeners[0]);
   });

@@ -39,14 +39,15 @@ function acceleratorKey(code: string): string | null {
 }
 
 /**
- * The accelerator a key press makes, or null while only modifiers are down or when nothing but
- * Shift is held, so a shortcut never catches plain typing. Reads the physical key: on a Mac,
- * ⌥ changes the character typed.
+ * The accelerator a key press makes, or null while only modifiers are down, when nothing but
+ * Shift is held (plain typing), or when ⌘ is alone (every app's own commands). Reads the
+ * physical key: on a Mac, ⌥ changes the character typed.
  */
 export function shortcutFromKeyPress(press: KeyPress): string | null {
   const key = acceleratorKey(press.code);
   const modifiers = MODIFIERS.filter(([, flag]) => press[flag]).map(([name]) => name);
   if (!key || !modifiers.some((name) => name !== "Shift")) return null;
+  if (modifiers.join("+") === "Command") return null;
   return [...modifiers, key].join("+");
 }
 
