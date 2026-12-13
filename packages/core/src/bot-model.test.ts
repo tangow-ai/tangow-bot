@@ -3,6 +3,7 @@ import type {
   HarnessDescriptor,
   ModelCatalogEntry,
   ModelCredential,
+  ThinkingLevel,
 } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
@@ -160,6 +161,39 @@ describe("bot model choices", () => {
       fallback: "medium",
     });
     expect(thinkingChoices({ credentials: [], catalog, me }, "local::llama").levels).toEqual([]);
+  });
+
+  it("offers a managed harness's thinking levels for every model it runs", () => {
+    const harness = (id: AgentHarness, thinkingLevels?: ThinkingLevel[]): HarnessDescriptor => ({
+      id,
+      label: id,
+      auth: "none",
+      models: {
+        kind: "managed",
+        defaultModel: "small",
+        options: [{ id: "small", label: "Small" }],
+        thinkingLevels,
+      },
+      auto: "available",
+      capabilities: [],
+      usedByBot: false,
+    });
+    const settings = {
+      catalog,
+      credentials: [],
+      me: { defaultProvider: "claude-code", defaultModel: "auto" },
+      routing: {
+        auto: false,
+        categories: [],
+        claudeAutoAvailable: true,
+        harnesses: [harness("claude-code", ["off", "low", "max"]), harness("codex")],
+      },
+    };
+    const levels = (key: string) => thinkingChoices(settings, key).levels;
+    expect(levels("claude-code::small")).toEqual(["low", "max"]);
+    expect(levels("claude-code::auto")).toEqual(["low", "max"]);
+    expect(thinkingChoices(settings, "")).toEqual({ levels: ["low", "max"], fallback: "medium" });
+    expect(levels("codex::small")).toEqual([]);
   });
 
   it("splits a key at its first separator only", () => {

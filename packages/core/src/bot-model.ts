@@ -197,7 +197,7 @@ function managedVisible(id: string, credentials: ModelCredential[], signedIn: bo
 
 /** The thinking levels the model a bot would run offers, and the level it uses by default. */
 export function thinkingChoices(
-  { credentials, catalog, me }: ModelCatalog,
+  { credentials, catalog, me, routing }: ModelCatalog,
   modelKey: string,
 ): { levels: ThinkingLevel[]; fallback: ThinkingLevel } {
   const selected = modelKey ? parseModelOptionKey(modelKey) : null;
@@ -210,9 +210,13 @@ export function thinkingChoices(
   const credential = credentials.find(
     (item) => item.provider === provider && item.modelId === modelId,
   );
-  const levels = (credential?.thinkingLevels ?? entry?.thinkingLevels ?? []).filter(
-    (level) => level !== "off",
-  );
+  // A managed harness offers the same levels for every model it runs, Auto included.
+  const harness = routing?.harnesses?.find((item) => item.id === provider)?.models;
+  const offered =
+    harness?.kind === "managed"
+      ? (harness.thinkingLevels ?? [])
+      : (credential?.thinkingLevels ?? entry?.thinkingLevels ?? []);
+  const levels = offered.filter((level) => level !== "off");
   return { levels, fallback: credential?.thinkingLevel ?? "medium" };
 }
 
