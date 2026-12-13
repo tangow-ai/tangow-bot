@@ -5,10 +5,12 @@ import type {
   ModelCredential,
   ThinkingLevel,
 } from "@tangow/contracts";
+import { claudeCodeChoices } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
   connectedModelOptions,
   defaultModelLabel,
+  missingModelAccount,
   modelChoiceGroups,
   parseModelOptionKey,
   spaceModelChoices,
@@ -211,6 +213,106 @@ describe("bot model choices", () => {
       modelId: "meta/llama::free",
     });
     expect(parseModelOptionKey("::x")).toBeNull();
+  });
+});
+
+describe("missing model account", () => {
+  const settings = { catalog: [], credentials: [], me: null };
+
+  it("asks for Claude only after sign-in resolves and neither sign-in nor a key is available", () => {
+    const key = "claude-code::sonnet";
+    expect(missingModelAccount(settings, undefined, key)).toBeNull();
+    expect(missingModelAccount(settings, false, key)).toEqual({
+      provider: "claude-code",
+      name: "Claude",
+      reason: "missing",
+    });
+    expect(missingModelAccount(settings, true, key)).toBeNull();
+    const withKey = { ...settings, credentials: [credential({})] };
+    expect(missingModelAccount(withKey, false, key)).toBeNull();
+  });
+
+  it("asks for the ChatGPT connection for Codex even when Claude is signed in", () => {
+    const key = "codex::gpt-a";
+    expect(missingModelAccount(settings, true, key)).toEqual({
+      provider: "openai-codex",
+      name: "ChatGPT",
+      reason: "missing",
+    });
+    const connected = { ...settings, credentials: [credential({ provider: "openai-codex" })] };
+    expect(missingModelAccount(connected, false, key)).toBeNull();
+  });
+
+  it("ignores the fixed default in Auto but still checks a pinned Pi provider by its brand", () => {
+    const claude: HarnessDescriptor = {
+      ...claudeCodeChoices,
+      label: "Claude CLI",
+      id: "claude-code",
+      auto: "available",
+      capabilities: [],
+      usedByBot: false,
+    };
+    const fixed = {
+      me: { defaultProvider: "claude-code", defaultModel: "auto" },
+      routing: { auto: false, categories: [], claudeAutoAvailable: true, harnesses: [claude] },
+      credentials: [],
+      catalog: [
+        { provider: "local", providerName: "Box", id: "llama", label: "Llama", billing: "api" },
+      ],
+    };
+    expect(missingModelAccount(fixed, false, "")).toEqual({
+      provider: "claude-code",
+      name: "Claude",
+      reason: "missing",
+    });
+    const auto = { ...fixed, routing: { ...fixed.routing, auto: true } };
+    expect(missingModelAccount(auto, false, "")).toBeNull();
+    expect(missingModelAccount(auto, false, "local::llama")).toEqual({
+      provider: "local",
+      name: "Box",
+      reason: "missing",
+    });
+    const connected = {
+      ...auto,
+      credentials: [credential({ provider: "local", modelId: "other" })],
+    };
+    expect(missingModelAccount(connected, false, "local::llama")).toBeNull();
+    // A custom endpoint's protocol is no name a person would recognise.
+    expect(missingModelAccount(auto, false, "openai-compatible::my-model")).toEqual({
+      provider: "openai-compatible",
+      name: null,
+      reason: "missing",
+    });
+  });
+
+  it("asks to reconnect an account that is there but no longer signs in", () => {
+    const broken = (provider: string) => credential({ provider, needsReconnect: true });
+    const chatgpt = { ...settings, credentials: [broken("openai-codex")] };
+    expect(missingModelAccount(chatgpt, true, "codex::gpt-a")).toEqual({
+      provider: "openai-codex",
+      name: "ChatGPT",
+      reason: "reconnect",
+    });
+    // One working connection to the provider is enough.
+    const oneWorks = {
+      ...chatgpt,
+      credentials: [...chatgpt.credentials, credential({ provider: "openai-codex" })],
+    };
+    expect(missingModelAccount(oneWorks, true, "codex::gpt-a")).toBeNull();
+
+    const key = "claude-code::opus";
+    expect(missingModelAccount(settings, false, key, true)).toEqual({
+      provider: "claude-code",
+      name: "Claude",
+      reason: "reconnect",
+    });
+    const revoked = { ...settings, credentials: [broken("anthropic")] };
+    expect(missingModelAccount(revoked, false, key)).toEqual({
+      provider: "anthropic",
+      name: "Claude",
+      reason: "reconnect",
+    });
+    expect(missingModelAccount(revoked, true, key)).toBeNull();
   });
 });
 

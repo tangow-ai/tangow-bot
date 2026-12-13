@@ -1,5 +1,5 @@
 import type { Bot, ComputerMode, Routine, RunActivityRow } from "@tangow/contracts";
-import type { RoutinePayload } from "@tangow/core";
+import type { MissingModelAccount, RoutinePayload } from "@tangow/core";
 import { createAnswerOrder } from "@tangow/core";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useMemo, useRef } from "react";
@@ -47,11 +47,14 @@ export interface BotCommands {
   refreshRoutines(botId: string): Promise<void>;
   /** Changes whenever a run of the open bot ends. */
   readonly activityEpoch: number;
+  /** Whether Settings is open over the page; closing it may have changed the connections. */
+  readonly settingsOpen: boolean;
   /** Opens the run's thread on the message that started it, closing the panel if it hides that thread. */
   openRun(row: Pick<RunActivityRow, "botId" | "groupId" | "sourceMessageId">): void;
   /** Opens the run's whole log in a dialog over the shell. */
   viewRun(run: RunView): void;
-  openProviders(): void;
+  /** Opens Connections, on `account` when a model needs one. */
+  openProviders(account?: MissingModelAccount): void;
   /** Re-reads the composer's skill catalog after a skill write the server has confirmed. */
   skillsChanged(): void;
 }
@@ -73,8 +76,9 @@ export interface BotCommandDeps {
   panelCoversThread: RefObject<boolean>;
   closePanel: () => void;
   viewRun: BotCommands["viewRun"];
-  openProviders: () => void;
+  openProviders: (account?: MissingModelAccount) => void;
   activityEpoch: number;
+  settingsOpen: boolean;
   refreshSkills: () => void;
 }
 
@@ -83,7 +87,7 @@ export function useBotCommands(deps: BotCommandDeps): BotCommands {
   depsRef.current = deps;
   // Per bot and per routine, what a late answer may still put back.
   const order = useRef(createAnswerOrder()).current;
-  const { activityEpoch } = deps;
+  const { activityEpoch, settingsOpen } = deps;
 
   return useMemo<BotCommands>(() => {
     async function writeBot(
@@ -134,6 +138,7 @@ export function useBotCommands(deps: BotCommandDeps): BotCommands {
 
     return {
       activityEpoch,
+      settingsOpen,
       updateBot: (botId, patch) =>
         writeBot(botId, Object.keys(patch), () => rpc.bots.update({ botId, ...patch })),
       setComputer: (botId, mode) =>
@@ -209,10 +214,10 @@ export function useBotCommands(deps: BotCommandDeps): BotCommands {
         );
       },
       viewRun: (run) => depsRef.current.viewRun(run),
-      openProviders: () => depsRef.current.openProviders(),
+      openProviders: (account) => depsRef.current.openProviders(account),
       skillsChanged: () => depsRef.current.refreshSkills(),
     };
-  }, [order, activityEpoch]);
+  }, [order, activityEpoch, settingsOpen]);
 }
 
 /** Saves the bot's export manifest as a JSON file. */

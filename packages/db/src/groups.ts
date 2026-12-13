@@ -1,4 +1,11 @@
-import type { Actor, Group, GroupMember, GroupPerson, SpaceGroup } from "@tangow/contracts";
+import type {
+  Actor,
+  Group,
+  GroupAuthorBot,
+  GroupMember,
+  GroupPerson,
+  SpaceGroup,
+} from "@tangow/contracts";
 import { botDisplayColor, GROUP_MEMBER_MAX, GROUP_MEMBER_MIN } from "@tangow/contracts";
 import { usableBotIds } from "./bot-sharing.js";
 import { cancelRunsInTransaction } from "./cancel-runs.js";
@@ -160,7 +167,7 @@ function hasMinimumActiveMembers(members: readonly unknown[]) {
  */
 async function assertUsableBots(
   db: Pick<Prisma.TransactionClient, "bot">,
-  actor: Actor,
+  actor: Pick<Actor, "userId" | "spaceId">,
   botIds: string[],
   kept: readonly string[] = [],
 ) {
@@ -177,10 +184,14 @@ async function assertUsableBots(
 }
 
 /** The Space's other people a creator puts in a group: each must still be in the Space. */
-async function assertSpacePeople(prisma: PrismaClient, actor: Actor, userIds: string[]) {
+async function assertSpacePeople(
+  db: Pick<Prisma.TransactionClient, "spaceMember">,
+  actor: Pick<Actor, "userId" | "spaceId">,
+  userIds: string[],
+) {
   const others = [...new Set(userIds)].filter((userId) => userId !== actor.userId);
   const members = others.length
-    ? await prisma.spaceMember.count({ where: { spaceId: actor.spaceId, userId: { in: others } } })
+    ? await db.spaceMember.count({ where: { spaceId: actor.spaceId, userId: { in: others } } })
     : 0;
   if (members !== others.length) throw new IsolationError();
   return others;
@@ -400,46 +411,9 @@ export function createGroupRepos(prisma: PrismaClient) {
       actor: Actor,
       input: { name: string; description?: string; botIds: string[]; userIds?: string[] },
     ): Promise<Group> {
-      const members = await assertUsableBots(prisma, actor, input.botIds);
-      const people = await assertSpacePeople(prisma, actor, input.userIds ?? []);
-      const created = await prisma.$transaction(async (tx) => {
-        await lockSpaceForContentCreation(tx, {
-          spaceId: actor.spaceId,
-          userId: actor.userId,
-        });
-        await assertPrimaryBotsOnlyWithOwner(
-          tx,
-          members.map((member) => member.botId),
-          [actor.userId, ...people],
-        );
-        const group = await tx.chatGroup.create({
-          data: {
-            spaceId: actor.spaceId,
-            userId: actor.userId,
-            name: input.name.trim(),
-            description: input.description?.trim() ?? "",
-          },
-        });
-        await tx.chatGroupMember.createMany({
-          data: members.map((member) => ({ groupId: group.id, botId: member.botId })),
-        });
-        await tx.chatGroupPerson.createMany({
-          data: [actor.userId, ...people].map((userId) => ({ groupId: group.id, userId })),
-        });
-        await tx.thread.create({
-          data: {
-            spaceId: actor.spaceId,
-            groupId: group.id,
-            userId: actor.userId,
-          },
-        });
-        return tx.chatGroup.findFirstOrThrow({
-          where: { id: group.id },
-          include: groupInclude,
-        });
-      });
+      const created = await prisma.$transaction((tx) => createGroupInTransaction(tx, actor, input));
       // The creator can use every bot they put in it.
-      return mapGroup(created, "", actor.userId, new Set(members.map((member) => member.botId)));
+      return mapGroup(created, "", actor.userId, new Set(input.botIds));
     },
 
     async updateGroup(
@@ -667,6 +641,61 @@ export function createGroupRepos(prisma: PrismaClient) {
 
     mapGroup: presentGroup,
   };
+}
+
+/**
+ * Creates a group with its bots, people and thread. `leadBotId`, one of the bots, answers by
+ * default; the creator files it in `sectionId` while that section is still theirs there.
+ */
+export async function createGroupInTransaction(
+  tx: Prisma.TransactionClient,
+  actor: Pick<Actor, "userId" | "spaceId">,
+  input: {
+    name: string;
+    description?: string;
+    botIds: string[];
+    userIds?: string[];
+    leadBotId?: string;
+    sectionId?: string | null;
+  },
+) {
+  const members = await assertUsableBots(tx, actor, input.botIds);
+  const people = await assertSpacePeople(tx, actor, input.userIds ?? []);
+  await lockSpaceForContentCreation(tx, { spaceId: actor.spaceId, userId: actor.userId });
+  await assertPrimaryBotsOnlyWithOwner(
+    tx,
+    members.map((member) => member.botId),
+    [actor.userId, ...people],
+  );
+  const section = input.sectionId
+    ? await tx.botSection.findFirst({
+        where: { id: input.sectionId, spaceId: actor.spaceId, userId: actor.userId },
+        select: { id: true },
+      })
+    : null;
+  const group = await tx.chatGroup.create({
+    data: {
+      spaceId: actor.spaceId,
+      userId: actor.userId,
+      name: input.name.trim(),
+      description: input.description?.trim() ?? "",
+      leadBotId: input.leadBotId ?? null,
+    },
+  });
+  await tx.chatGroupMember.createMany({
+    data: members.map((member) => ({ groupId: group.id, botId: member.botId })),
+  });
+  await tx.chatGroupPerson.createMany({
+    data: [actor.userId, ...people].map((userId) => ({
+      groupId: group.id,
+      userId,
+      sectionId: userId === actor.userId ? (section?.id ?? null) : null,
+    })),
+  });
+  await tx.thread.create({
+    data: { spaceId: actor.spaceId, groupId: group.id, userId: actor.userId },
+  });
+  return tx.chatGroup.findFirstOrThrow({ where: { id: group.id }, include: groupInclude });
 }
 
 /**
@@ -904,4 +933,25 @@ export async function groupThreadPeople(
     name: user.name,
     image: user.image,
   }));
+}
+
+/** The bots that wrote in a group thread without being in the group, by name. */
+export async function groupThreadAuthorBots(
+  prisma: Pick<PrismaClient, "$queryRaw">,
+  group: { groupId: string; sessionId: string },
+): Promise<GroupAuthorBot[]> {
+  return prisma.$queryRaw<GroupAuthorBot[]>`
+    SELECT b.id AS "botId", b.name, b."avatarCharacter"
+    FROM bots b
+    WHERE b.id IN (
+      SELECT e."botId" FROM session_entries e
+      WHERE e."sessionId" = ${group.sessionId}
+        AND e.type IN ('bot.text', 'assistant.text', 'assistant.ask', 'assistant.choice')
+        AND e."botId" IS NOT NULL
+    )
+      AND NOT EXISTS (
+        SELECT 1 FROM chat_group_members m WHERE m."groupId" = ${group.groupId} AND m."botId" = b.id
+      )
+    ORDER BY b.name
+  `;
 }

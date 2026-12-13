@@ -42,7 +42,8 @@ export function modelSummary(catalog: ModelCatalog, modelKey: string): string {
   );
 }
 
-export function useModelCatalog(): ModelCatalog {
+/** Read again whenever `reload` changes, keeping the last answer meanwhile. */
+export function useModelCatalog(reload?: unknown): ModelCatalog {
   const [state, setState] = useState<ModelCatalog>({
     credentials: [],
     catalog: [],
@@ -59,7 +60,7 @@ export function useModelCatalog(): ModelCatalog {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reload]);
   return state;
 }
 

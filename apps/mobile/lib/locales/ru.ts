@@ -485,6 +485,11 @@ export const RU_MESSAGES: Record<string, string> = {
   "Return to inbox": "Вернуться во входящие",
   Routine: "Задача",
   "Routine created": "Задача создана",
+  "Create channel": "Создать канал",
+  "Create channel?": "Создать канал?",
+  "Channel created": "Канал создан",
+  "Open channel": "Открыть канал",
+  Section: "Раздел",
   "Routine updated": "Задача обновлена",
   Running: "Выполняется",
   Save: "Сохранить",
@@ -953,7 +958,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "{name}, 1 task running": "{name}, 1 задача выполняется",
   "{name}, {count} tasks running": "{name}, задач выполняется: {count}",
   Sections: "Разделы",
-  Section: "Раздел",
   "Edit sections": "Изменить разделы",
   Other: "Другое",
   "Delete section": "Удалить раздел",
@@ -969,4 +973,16 @@ export const RU_MESSAGES: Record<string, string> = {
   Book: "Книга",
   "Light bulb": "Лампочка",
   Clay: "Пластилин",
+  "{bot} can't reply until {account} is connected.":
+    "{bot} не сможет отвечать, пока не подключён {account}.",
+  "Connect {account}": "Подключить {account}",
+  "{bot} can't reply until its model's account is connected.":
+    "{bot} не сможет отвечать, пока не подключён аккаунт его модели.",
+  "Connect account": "Подключить аккаунт",
+  "{bot} can't reply until you reconnect {account}.":
+    "{bot} не сможет отвечать, пока вы не переподключите {account}.",
+  "Reconnect {account}": "Переподключить {account}",
+  "{bot} can't reply until you reconnect its model's account.":
+    "{bot} не сможет отвечать, пока вы не переподключите аккаунт его модели.",
+  "Reconnect account": "Переподключить аккаунт",
 };

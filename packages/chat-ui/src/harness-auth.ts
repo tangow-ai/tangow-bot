@@ -15,7 +15,7 @@ function readStatus(userId: string, call: HarnessCall) {
   return status;
 }
 
-function useHarnessStatus(userId: string | undefined, call: HarnessCall) {
+function useHarnessStatus(userId: string | undefined, call: HarnessCall, reload?: unknown) {
   const [state, setState] = useState<HarnessAuthState>();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -32,13 +32,22 @@ function useHarnessStatus(userId: string | undefined, call: HarnessCall) {
     return () => {
       active = false;
     };
-  }, [call, userId]);
+  }, [call, userId, reload]);
   return { state, setState, error, setError };
 }
 
-export function useHarnessSignedIn(userId: string, call: HarnessCall) {
-  const { state, error } = useHarnessStatus(userId, call);
-  return state || error ? state?.status === "connected" : undefined;
+/** Asks again whenever `reload` changes. */
+export function useHarnessSignedIn(userId: string, call: HarnessCall, reload?: unknown) {
+  return useHarnessSignIn(userId, call, reload).signedIn;
+}
+
+/** Whether the CLI is signed in (undefined until known), and whether a sign-in made here expired. */
+export function useHarnessSignIn(userId: string, call: HarnessCall, reload?: unknown) {
+  const { state, error } = useHarnessStatus(userId, call, reload);
+  return {
+    signedIn: state || error ? state?.status === "connected" : undefined,
+    expired: state?.status === "disconnected" && state.expired === true,
+  };
 }
 
 /** The CLI may complete via its local browser callback or request a pasted code. */
@@ -81,6 +90,12 @@ export function useHarnessAuth(
       clearInterval(timer);
     };
   }, [call, pending, busy]);
+  // A dropped sign-in falls back to what the server says, so an expired one still reads expired.
+  function settle() {
+    setState({ status: "disconnected" });
+    cached = undefined;
+    void call({ action: "status" }).then(setState, () => undefined);
+  }
   async function act(input: HarnessAuthAction) {
     setBusy(true);
     setError(false);
@@ -92,7 +107,7 @@ export function useHarnessAuth(
       if (next.status === "pending") open(next.verificationUri);
     } catch {
       setError(true);
-      if (input.action === "submit") setState({ status: "disconnected" });
+      if (input.action === "submit") settle();
     } finally {
       setBusy(false);
     }
@@ -101,6 +116,8 @@ export function useHarnessAuth(
     available: state ? true : error ? false : undefined,
     pending,
     connected,
+    /** A sign-in made here no longer works. */
+    expired: state?.status === "disconnected" && state.expired === true,
     busy: busy || (!state && !error),
     error,
     code,
@@ -109,7 +126,7 @@ export function useHarnessAuth(
     cancel: () => {
       setCode("");
       setError(false);
-      setState({ status: "disconnected" });
+      settle();
     },
     submit: () => pending && act({ action: "submit", loginId: pending.loginId, code: code.trim() }),
   };

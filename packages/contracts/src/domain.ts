@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { AvatarCharacterIdSchema } from "./avatar-characters.js";
-import { ProductEventSchema } from "./events.js";
+import { AskBlock, ProductEventSchema } from "./events.js";
 import {
   AVATAR_SHAPE_COUNT,
   Id,
@@ -146,6 +146,14 @@ export const GroupMemberSchema = z.object({
   canUse: z.boolean(),
 });
 export type GroupMember = z.infer<typeof GroupMemberSchema>;
+
+/** A bot that wrote in a group without being in it, as its messages are signed. */
+export const GroupAuthorBotSchema = GroupMemberSchema.pick({
+  botId: true,
+  name: true,
+  avatarCharacter: true,
+});
+export type GroupAuthorBot = z.infer<typeof GroupAuthorBotSchema>;
 
 /** A person in a group, or one who wrote in its thread, as a group's people are shown. */
 export const GroupPersonSchema = z.object({
@@ -335,6 +343,25 @@ export const ExternalConversationSchema = z.object({
 });
 export type ExternalConversation = z.infer<typeof ExternalConversationSchema>;
 
+/** A card a run of the person's is parked on: a question, an approval or a draft to send. */
+export const PendingItemSchema = z.object({
+  /** The bot that asked, which may be someone else's in a channel. */
+  botId: Id,
+  botName: z.string(),
+  avatarCharacter: z.string().nullable(),
+  /** The channel the card is in; null in a conversation with the bot. */
+  groupId: Id.nullable(),
+  groupName: z.string().nullable(),
+  /** The run the card holds up: `threads.answer` takes it with `entryId`. */
+  runId: Id,
+  /** The card's message: where the thread opens, and what `threads.answer` takes. */
+  entryId: Id,
+  /** The card itself, so it can be answered where it is listed. */
+  card: AskBlock,
+  createdAt: z.string(),
+});
+export type PendingItem = z.infer<typeof PendingItemSchema>;
+
 export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
@@ -349,6 +376,8 @@ export const SpaceSchema = z.object({
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
   botSections: z.array(BotSectionSchema),
+  /** What waits on the person in this space, oldest first. */
+  pending: z.array(PendingItemSchema),
 });
 export type Space = z.infer<typeof SpaceSchema>;
 
@@ -1067,6 +1096,8 @@ export const ThreadSnapshotSchema = z.object({
   members: z.array(GroupMemberSchema).optional(),
   /** A group's people and anyone who wrote in it since leaving, for its messages' `authorId`. */
   people: z.array(GroupPersonSchema).optional(),
+  /** Bots that wrote in a group and are not in it, such as the primary bot that briefed it. */
+  authorBots: z.array(GroupAuthorBotSchema).optional(),
   run: RunSchema.nullable(),
   activeRuns: z.array(RunSchema).optional(),
   computer: ComputerStatusSchema.optional(),
@@ -1127,6 +1158,8 @@ export const ModelCredentialSchema = z.object({
   supportsImages: z.boolean().optional(),
   maxImagesPerPrompt: z.number().int().min(1).max(1000).optional(),
   thinkingLevels: z.array(ThinkingLevelSchema).optional(),
+  /** The account no longer signs in (refresh refused, key revoked) and needs reconnecting. */
+  needsReconnect: z.boolean().optional(),
 });
 export type ModelCredential = z.infer<typeof ModelCredentialSchema>;
 

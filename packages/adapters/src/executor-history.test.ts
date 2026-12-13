@@ -251,7 +251,9 @@ function fixture(
         })),
         people: [],
       })),
+      findMany: async () => [],
     },
+    botSection: { findMany: async () => [] },
     task: {
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
@@ -1839,6 +1841,32 @@ describe("interactive executor sessions with durable history", () => {
       expect(request.instructions).toContain("message_user is the only way to reach the user");
     },
   );
+
+  it("holds a sourceless bot_message run, like a channel's lead, to message_user", async () => {
+    const c = await conversation();
+    const run = await c.prisma.run.update({
+      where: { id: c.run.id },
+      data: { trigger: "bot_message", sourceMessageId: null },
+    });
+    const request = await fixture({
+      database: c.prisma,
+      run,
+      runtime: async function* (request) {
+        await request.executeTool!("message_user", { message: "First step: the plan." }, "say");
+        yield { type: "text", text: "Private closing words" };
+        yield { type: "done", text: "Private closing words" };
+      },
+    }).request();
+    expect(
+      projectThreadItems(await c.parent()).filter(
+        (item) => item.kind === "message" && item.role === "bot",
+      ),
+    ).toEqual([
+      expect.objectContaining({ blocks: [{ kind: "text", text: "First step: the plan." }] }),
+    ]);
+    expect(JSON.stringify(await c.parent())).not.toContain("Private closing words");
+    expect(request.freeTextIsPrivate).toBe(true);
+  });
 
   it.each([
     [

@@ -1,12 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AgentModelOAuthCredential, AgentRuntime } from "@tangow/adapter-kit";
 import type { EncryptedSecretStore } from "@tangow/adapters";
-import {
-  formatCurrentTimeInstruction,
-  resolveModelAuth,
-  serializeModelSecret,
-  toOAuthCredential,
-} from "@tangow/adapters";
+import { formatCurrentTimeInstruction, resolveModelKey } from "@tangow/adapters";
 import { CODEX_PROVIDER, directModelProvider } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { findDefaultModelCredential, findModelCredential } from "@tangow/db";
@@ -228,61 +223,24 @@ export class ModelTeamChatEngagementJudge implements TeamChatEngagementJudge {
       return { model: { provider, id: modelId, ...(apiKey ? { apiKey } : {}) } };
     }
 
-    const secret = await this.deps.prisma.secret.findFirst({
-      where: { id: credential.secretId, userId: bot.userId, spaceId: null },
-    });
-    if (!secret) return null;
-    const persist = async (plaintext: string) => {
-      const stored = await this.deps.secrets.put(
-        plaintext,
-        {
-          operationId: "team-chat-judge-credential",
-          traceId: "team-chat-judge-credential",
-          spaceId: bot.spaceId,
-          userId: bot.userId,
-          botId: bot.id,
-          signal: new AbortController().signal,
-        },
-        secret.id,
-      );
-      await this.deps.prisma.secret.update({
-        where: { id: secret.id },
-        data: { ciphertext: stored.ciphertext },
-      });
+    const auth = await resolveModelKey(
+      { prisma: this.deps.prisma, secretStore: this.deps.secrets },
+      bot.userId,
+      bot.spaceId,
+      credential,
+      provider,
+      modelId,
+    );
+    if (auth.apiKey === undefined) return null;
+    return {
+      model: {
+        provider,
+        id: modelId,
+        ...(auth.oauth
+          ? { oauth: { credential: auth.oauth, persist: auth.persistOAuth } }
+          : { apiKey: auth.apiKey || undefined, baseUrl: auth.baseUrl }),
+      },
     };
-    const plaintext = this.deps.secrets.load(secret.ciphertext, secret.id);
-    const auth = await resolveModelAuth(plaintext, provider, { persist });
-    const parsed = auth.secret;
-    if (parsed.kind === "oauth") {
-      return {
-        model: {
-          provider,
-          id: modelId,
-          oauth: {
-            credential: { ...parsed.credential },
-            persist: async (credential) => {
-              await persist(
-                serializeModelSecret({
-                  kind: "oauth",
-                  credential: toOAuthCredential(credential),
-                }),
-              );
-            },
-          },
-        },
-      };
-    }
-    if (parsed.kind === "openai_compatible") {
-      return {
-        model: {
-          provider,
-          id: modelId,
-          apiKey: parsed.apiKey,
-          baseUrl: parsed.baseUrl,
-        },
-      };
-    }
-    return { model: { provider, id: modelId, apiKey: auth.apiKey } };
   }
 }
 

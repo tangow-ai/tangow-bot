@@ -16,7 +16,7 @@ export function RoutineCardPreview({
   routine: { name: string; schedule: string; prompt: string; notify: boolean };
 }) {
   const { t } = useI18n();
-  const styles = useThemedStyles(createStyles);
+  const styles = useThemedStyles(proposalCardStyles);
   const tokens = useMobileTokens();
   return (
     <View style={styles.box}>
@@ -24,14 +24,14 @@ export function RoutineCardPreview({
         <NativeSymbol ios="repeat" android="repeat" size={13} color={tokens.foreground} />
         <Text style={styles.name}>{routine.name}</Text>
       </View>
-      <Text style={styles.schedule}>{routine.schedule}</Text>
-      <Text style={styles.prompt}>{routine.prompt}</Text>
+      <Text style={styles.meta}>{routine.schedule}</Text>
+      <Text style={styles.body}>{routine.prompt}</Text>
       {routine.notify ? <Text style={styles.notify}>{t("Notifies you each run")}</Text> : null}
     </View>
   );
 }
 
-function createStyles() {
+export function proposalCardStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     box: {
@@ -45,8 +45,8 @@ function createStyles() {
     },
     nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     name: { flexShrink: 1, color: tokens.foreground, ...nativeTextStyle("label") },
-    schedule: { color: tokens.mutedForeground, ...nativeTextStyle("meta") },
-    prompt: { marginTop: 4, color: tokens.foreground, ...nativeTextStyle("meta") },
+    meta: { color: tokens.mutedForeground, ...nativeTextStyle("meta") },
+    body: { marginTop: 4, color: tokens.foreground, ...nativeTextStyle("meta") },
     notify: { marginTop: 4, color: tokens.mutedForeground, ...nativeTextStyle("meta") },
   });
 }

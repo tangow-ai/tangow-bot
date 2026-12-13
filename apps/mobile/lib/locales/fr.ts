@@ -442,6 +442,11 @@ export const FR_MESSAGES: Record<string, string> = {
   "Not now": "Pas maintenant",
   "Routine updated": "Routine mise à jour",
   "Routine created": "Routine créée",
+  "Create channel": "Créer le canal",
+  "Create channel?": "Créer le canal ?",
+  "Channel created": "Canal créé",
+  "Open channel": "Ouvrir le canal",
+  Section: "Section",
   "No longer active": "Plus actif",
   "{from} messaged {to}": "{from} a écrit à {to}",
   "Earlier messages summarized": "Messages précédents résumés",
@@ -892,7 +897,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "{name}, 1 task running": "{name}, 1 tâche en cours",
   "{name}, {count} tasks running": "{name}, {count} tâches en cours",
   Sections: "Sections",
-  Section: "Section",
   "Edit sections": "Modifier les sections",
   Other: "Autres",
   "Delete section": "Supprimer la section",
@@ -908,4 +912,16 @@ export const FR_MESSAGES: Record<string, string> = {
   Book: "Livre",
   "Light bulb": "Ampoule",
   Clay: "Pâte",
+  "{bot} can't reply until {account} is connected.":
+    "{bot} ne peut pas répondre tant que {account} n'est pas connecté.",
+  "Connect {account}": "Connecter {account}",
+  "{bot} can't reply until its model's account is connected.":
+    "{bot} ne peut pas répondre tant que le compte de son modèle n'est pas connecté.",
+  "Connect account": "Connecter le compte",
+  "{bot} can't reply until you reconnect {account}.":
+    "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté {account}.",
+  "Reconnect {account}": "Reconnecter {account}",
+  "{bot} can't reply until you reconnect its model's account.":
+    "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté le compte de son modèle.",
+  "Reconnect account": "Reconnecter le compte",
 };
