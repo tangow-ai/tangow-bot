@@ -59,6 +59,7 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
 
   await items.first().getByTestId("your-turn-open").click();
   await expect(page).toHaveURL(new RegExp(`/app/${scoutId}`));
+  await expect(conversation.getByPlaceholder("Type your answer")).toBeVisible();
   await captureBothThemes(page, testInfo, "your-turn-beside-1440");
 
   // Answered in the conversation, the card leaves the queue too.

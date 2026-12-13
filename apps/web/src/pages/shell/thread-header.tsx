@@ -159,7 +159,7 @@ export function ThreadHeader({
         </button>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {!inGroup && active && !shared ? (
+        {!inGroup && active && !shared && !onClose ? (
           <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
             {onVoice ? (
               <Button
