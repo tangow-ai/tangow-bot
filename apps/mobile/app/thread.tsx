@@ -129,6 +129,7 @@ import { BackgroundTaskRing } from "../components/background-task-ring";
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
+import { ChannelCardPreview } from "../components/channel-card-preview";
 import { ChoiceCard } from "../components/choice-card";
 import { ComposerAttachment } from "../components/composer-attachment";
 import { ComposerLinkPreview } from "../components/composer-link-preview";
@@ -4133,9 +4134,11 @@ function ApprovalCard({
   }
   const approval = isApprovalAskBlock(block);
   const routineCard = approval ? block.routine : undefined;
-  const header = approval && !routineCard ? { who: t("Needs your call") } : undefined;
+  const channelCard = approval ? block.channel : undefined;
+  const proposalCard = Boolean(routineCard || channelCard);
+  const header = approval && !proposalCard ? { who: t("Needs your call") } : undefined;
   const created = block.created;
-  const routineSettled = (): ReactNode => {
+  const proposalSettled = (): ReactNode => {
     if (!created) {
       switch (routineCardSettlement(block)) {
         case "failed":
@@ -4148,22 +4151,28 @@ function ApprovalCard({
           return t("Answered");
       }
     }
+    const channel = created.kind === "channel";
     const line = (
       <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("meta") }}>
-        {block.confirms === "updated" ? t("Routine updated") : t("Routine created")} ·{" "}
-        <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
+        {channel
+          ? t("Channel created")
+          : block.confirms === "updated"
+            ? t("Routine updated")
+            : t("Routine created")}{" "}
+        · <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
       </Text>
     );
     // A shared bot's routine screen is its owner's: the routine is managed by asking the bot.
-    if (!routineLinks) return line;
+    if (!channel && !routineLinks) return line;
     return (
       <Pressable
         accessibilityRole="link"
         onPress={() =>
-          router.push({
-            pathname: "/bot-routine",
-            params: { botId: cardBotId, routineId: created.id },
-          })
+          router.push(
+            channel
+              ? { pathname: "/group-thread", params: { groupId: created.id, name: created.label } }
+              : { pathname: "/bot-routine", params: { botId: cardBotId, routineId: created.id } },
+          )
         }
         style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}
       >
@@ -4179,8 +4188,8 @@ function ApprovalCard({
   };
   const answeredLine =
     block.status === "answered"
-      ? routineCard
-        ? routineSettled()
+      ? proposalCard
+        ? proposalSettled()
         : formatApprovalAnswer(block.answer, block.actions, approval)
       : !canAnswer
         ? t("No longer active")
@@ -4189,13 +4198,13 @@ function ApprovalCard({
     <FramedBlock
       header={header ? { ...header, dot: answeredLine === undefined } : undefined}
       question={<Text {...actionProps}>{block.text}</Text>}
-      consequence={routineCard ? undefined : block.detail}
+      consequence={proposalCard ? undefined : block.detail}
       answered={answeredLine}
       actions={
         answeredLine === undefined && approval ? (
           <AskActions
             actions={block.actions ?? []}
-            consequential={!routineCard}
+            consequential={!proposalCard}
             accessibilityActions={actionProps.accessibilityActions}
             onAccessibilityAction={actionProps.onAccessibilityAction}
             onAnswer={(answer) => onAnswer(answer)}
@@ -4215,6 +4224,9 @@ function ApprovalCard({
     >
       {routineCard && answeredLine === undefined ? (
         <RoutineCardPreview routine={routineCard} />
+      ) : null}
+      {channelCard && answeredLine === undefined ? (
+        <ChannelCardPreview channel={channelCard} />
       ) : null}
     </FramedBlock>
   );
