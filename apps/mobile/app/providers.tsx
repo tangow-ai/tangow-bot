@@ -135,6 +135,9 @@ export default function Providers() {
 
         {kind === "model" && selected ? (
           <>
+            {!isOpenAiCompatible ? (
+              <Text style={styles.sectionTitle}>{selected.providerName ?? selected.provider}</Text>
+            ) : null}
             {isOpenAiCompatible ? (
               <>
                 <Text style={styles.sectionTitle}>{t("Server URL")}</Text>

@@ -2342,6 +2342,10 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "비밀번호를 잊으셨나요?"
 
+#: src/pages/model-settings/model-picker.tsx:311
+msgid "Free"
+msgstr "무료"
+
 #: src/components/DraftCard.tsx:338
 msgid "From"
 msgstr ""

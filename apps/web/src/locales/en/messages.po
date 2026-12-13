@@ -2342,6 +2342,10 @@ msgstr "Fixed"
 msgid "Forgot password?"
 msgstr "Forgot password?"
 
+#: src/pages/model-settings/model-picker.tsx:311
+msgid "Free"
+msgstr "Free"
+
 #: src/components/DraftCard.tsx:338
 msgid "From"
 msgstr "From"

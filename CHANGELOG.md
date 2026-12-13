@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Changed
 
-- On web, desktop and iPhone, manage provider connections in Providers and choose your space’s default model in Models, with a shortcut in Providers only for a new custom server model ID.
+- A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
 
 ### 2026-12-12
 
