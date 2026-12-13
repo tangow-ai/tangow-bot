@@ -35,6 +35,19 @@ describeWithDatabase("MCP when the auth origin is not the web origin", () => {
     rmSync(dataDir, { recursive: true, force: true });
   });
 
+  it("does not register MCP clients", async () => {
+    const response = await handles.app.request("/api/auth/oauth2/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: "Local test client",
+        redirect_uris: ["http://127.0.0.1:43111/callback"],
+        token_endpoint_auth_method: "none",
+      }),
+    });
+    expect(response.status).toBe(404);
+  });
+
   it("advertises neither the MCP resource nor its discovery", async () => {
     const mcp = await handles.app.request("/mcp", { method: "POST" });
     const discovery = await handles.app.request("/.well-known/oauth-protected-resource/mcp");

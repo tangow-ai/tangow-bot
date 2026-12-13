@@ -102,6 +102,7 @@ export function createMcpOAuthHandler(
   auth: Auth,
   prisma: PrismaClient,
   secret: string,
+  enabled = true,
 ): (request: Request) => Promise<Response> {
   const { resource } = mcpOAuthUrls(String(auth.options.baseURL));
   const resourceOnly = (values: string[]) => values.every((value) => value === resource);
@@ -365,7 +366,10 @@ export function createMcpOAuthHandler(
     const path = url.pathname.startsWith(AUTH_BASE_PATH)
       ? url.pathname.slice(AUTH_BASE_PATH.length)
       : url.pathname;
-    if (OAUTH_ROUTES.has(path)) await requireTrustedOrigin(request, false);
+    if (OAUTH_ROUTES.has(path)) {
+      if (!enabled) throw new HttpError(404, "not_found");
+      await requireTrustedOrigin(request, false);
+    }
     if (request.method === "GET") {
       if (path === "/oauth2/authorize") return authorize(request, url);
       if (path === "/mcp/authorization") return authorizationStep(request, url);
@@ -390,6 +394,7 @@ export function createMcpOAuthHandler(
     const contentType = request.headers.get("content-type") ?? "";
     const text = await request.clone().text();
     if (!hasOAuthQueryField(contentType, text)) return auth.handler(request);
+    if (!enabled) throw new HttpError(404, "not_found");
     if (path === "/sign-in/email") return signInWithQuery(request, await readJson(request));
     throw invalidRequest();
   };

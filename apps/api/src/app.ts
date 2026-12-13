@@ -483,7 +483,8 @@ export async function createApp(
   reconciler?.start();
 
   const grants = mcpGrants ?? createMcpGrants(prisma, env);
-  const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret);
+  const oauthEnabled = mcpOAuthEnabled(env);
+  const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret, oauthEnabled);
   const connectedApps = createConnectedApps(prisma, env);
   const router = createRouter({
     prisma,
@@ -537,7 +538,7 @@ export async function createApp(
   app.use("*", requestLogging(logger));
   // Before the global CORS: /mcp answers its own preflight and never uses cookies.
   // It shares the web origin with OAuth discovery, so neither is served when that origin is split.
-  if (mcpOAuthEnabled(env)) {
+  if (oauthEnabled) {
     await mountMcp(app, {
       grants,
       router,
@@ -576,7 +577,7 @@ export async function createApp(
     new Response(JSON.stringify(body), {
       headers: { "cache-control": "no-store", "content-type": "application/json" },
     });
-  if (mcpOAuthEnabled(env)) {
+  if (oauthEnabled) {
     const protectedResource = discovery(mcpProtectedResourceMetadata(mcpUrls));
     const authorizationServer = discovery(mcpAuthorizationServerMetadata(mcpUrls));
     app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
@@ -588,7 +589,7 @@ export async function createApp(
   } else {
     app.get("/api/auth/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
     logger.warn(
-      "MCP OAuth discovery and /mcp are off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for connected apps to work",
+      "MCP OAuth and /mcp are off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for connected apps to work",
     );
   }
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {

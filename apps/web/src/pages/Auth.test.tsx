@@ -58,6 +58,17 @@ async function type(input: HTMLInputElement, value: string) {
   });
 }
 
+it.each([
+  ["/sign-in?sig=signed", "_blank"],
+  ["/sign-in", ""],
+])("keeps signup and recovery separate only during authorization at %s", async (url, target) => {
+  vi.stubGlobal("fetch", async () => Response.json({ passwordReset: true }));
+  const container = await render(<AuthPage mode="in" />, url);
+  for (const href of ["/sign-up", "/forgot-password"]) {
+    expect(container.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)?.target).toBe(target);
+  }
+});
+
 async function renderForgot(capabilities: Promise<Response>) {
   vi.stubGlobal("fetch", () => capabilities);
   const container = await render(<AuthPage mode="forgot" />);
