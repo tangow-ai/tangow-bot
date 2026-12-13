@@ -358,6 +358,21 @@ tags:
 - waitForAnimationToEnd
 - takeScreenshot: "17-bot-model"
 - tapOn: "Model, Scripted runtime.*"
+- tapOn: "Opus"
+- extendedWaitUntil:
+    visible: "Thinking, Default \\(Medium\\)"
+    timeout: 10000
+- tapOn: "Thinking, Default \\(Medium\\)"
+- extendedWaitUntil:
+    visible: "Extra high"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-thinking-claude-code"
+- tapOn: "Max"
+- extendedWaitUntil:
+    visible: "Thinking, Max"
+    timeout: 10000
+- tapOn: "Model, Opus.*"
 - tapOn: "Default.*"
 - assertVisible: "Model, Default.*"
 - waitForAnimationToEnd
