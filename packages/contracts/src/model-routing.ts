@@ -19,6 +19,10 @@ export const ClaudeCodeModelSchema = z.enum(["auto", ...ClaudeCodeAliasSchema.op
 export type ClaudeCodeModel = z.infer<typeof ClaudeCodeModelSchema>;
 export const CLAUDE_CODE_PROVIDER = "claude-code";
 export const CLAUDE_AUTO_REQUIRES_DECISION = "Claude Code Auto requires a Decision Model.";
+/** The Codex harness runs on the member's ChatGPT connection, which Pi signs in as `openai-codex`. */
+export const CODEX_PROVIDER = "codex";
+export const CODEX_CONNECTION_PROVIDER = "openai-codex";
+export const CODEX_SIGN_IN_REQUIRED = "Connect ChatGPT in Connections.";
 
 const HarnessDescriptorSchema = z.object({
   id: AgentHarnessSchema,

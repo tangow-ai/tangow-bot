@@ -594,6 +594,9 @@ importers:
       '@mozilla/readability':
         specifier: 0.6.0
         version: 0.6.0
+      '@openai/codex':
+        specifier: 0.177.4
+        version: 0.177.4
       '@tangow/adapter-kit':
         specifier: workspace:*
         version: link:../adapter-kit
@@ -1034,6 +1037,11 @@ packages:
     resolution: {integrity: sha512-Q6rFxBhRL4snF1iEsAVkDXGYQbSEDjgkbDmmtCBhFHYt1N3v0k7AB0R6MZFbqkUBvRclX5RD9lDNfYMqrPrM8w==}
     cpu: [x64]
     os: [linux]
+
+  '@anthropic-ai/claude-code-win32-arm64@2.1.346':
+    resolution: {integrity: sha512-4apOcE688BBSRJ1TmrOqYVQ71Rgye7t6Adbd3jy7N9wpxvdDrgMZKkg6sSV5brUMt1foRii3ungLjjyRrgJ7ww==}
+    cpu: [arm64]
+    os: [win32]
 
   '@anthropic-ai/claude-code-win32-x64@2.1.346':
     resolution: {integrity: sha512-lsfQLcDdCNeVx1go8Xz7u8ubi+d99wdUvFEKoj2DIY2AspCXSvQe4T1TR1wp1mhw3Fg2VJ7sbGpCPuN0+WmQVQ==}
@@ -2771,6 +2779,47 @@ packages:
 
   '@novnc/novnc@1.7.0':
     resolution: {integrity: sha512-ucEJOx4T2avIRCleodk7YobZj5O2Ga2AeLfQ69A/yjG9HHba2+PDgwSkN3FttrmG+70ZGx21sElNFouK13RzyA==}
+
+  '@openai/codex@0.177.4':
+    resolution: {integrity: sha512-lfogbYX9uDPAxBbIsVx1RbkYqwmi3Ir8EtY5O/yc3C2/lw0wFT91gNxh52Pv3jAymVjG67t5xByWEms3IX7rpw==}
+    engines: {node: '>=16'}
+    hasBin: true
+
+  '@openai/codex@0.177.4-darwin-arm64':
+    resolution: {integrity: sha512-3oTLmYi96o82dAFaxdxj0k1csY1Jw4if54aIrYUB1rE5UWNPv/mLzCQW9R4HjsVkuAOn4PUltYc41IJMDBh/9Q==}
+    engines: {node: '>=16'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@openai/codex@0.177.4-darwin-x64':
+    resolution: {integrity: sha512-bOV0V5q7fUYrZngA2WTbhifGigA1OR4ihub5oBkiokG8uBtoeBoZm7cg4icYQPhqpcB/tuR2doKMa9xZKSFpuQ==}
+    engines: {node: '>=16'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@openai/codex@0.177.4-linux-arm64':
+    resolution: {integrity: sha512-vjnkpPe0ZsQRgJSin3gjQ7pxkwXwjNKl6JCVna1aATurelz76ezktRGvjhkZY+T8GK/bGsjFiBgVAtOXt1nM1Q==}
+    engines: {node: '>=16'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@openai/codex@0.177.4-linux-x64':
+    resolution: {integrity: sha512-DRvCCqRt4krDATyxcEYVHHniCshGkSlDOAyZXp0APe1y9F3ZFlDnNKZSnGVtQVUPhjR/h5t4GeT8jCp/kUnfFw==}
+    engines: {node: '>=16'}
+    cpu: [x64]
+    os: [linux]
+
+  '@openai/codex@0.177.4-win32-arm64':
+    resolution: {integrity: sha512-c4edkyME8PO+dq1lz5W9KsEqjcnGG3YpOS/lHKqgw0G9N9YMiRkAxHGlXVcA8xpVyl1rO3hYeLrN4vDWHNdAhg==}
+    engines: {node: '>=16'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@openai/codex@0.177.4-win32-x64':
+    resolution: {integrity: sha512-DYswDG//5F6E1/a5g16ymZV5lx5/zdhiY0tIMGqj2mYOD2/LO3/ymubqjP/HFdMfYv3Lx30mYrz8Fx/YscL+dg==}
+    engines: {node: '>=16'}
+    cpu: [x64]
+    os: [win32]
 
   '@opentelemetry/api@1.9.1':
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
@@ -8801,6 +8850,9 @@ snapshots:
   '@anthropic-ai/claude-code-linux-x64@2.1.346':
     optional: true
 
+  '@anthropic-ai/claude-code-win32-arm64@2.1.346':
+    optional: true
+
   '@anthropic-ai/claude-code-win32-x64@2.1.346':
     optional: true
 
@@ -8812,6 +8864,7 @@ snapshots:
       '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.346
       '@anthropic-ai/claude-code-linux-x64': 2.1.346
       '@anthropic-ai/claude-code-linux-x64-musl': 2.1.346
+      '@anthropic-ai/claude-code-win32-arm64': 2.1.346
       '@anthropic-ai/claude-code-win32-x64': 2.1.346
 
   '@anthropic-ai/sdk@0.129.0(zod@4.6.2)':
@@ -11007,6 +11060,33 @@ snapshots:
   '@noble/hashes@2.3.0': {}
 
   '@novnc/novnc@1.7.0': {}
+
+  '@openai/codex@0.177.4':
+    optionalDependencies:
+      '@openai/codex-darwin-arm64': '@openai/codex@0.177.4-darwin-arm64'
+      '@openai/codex-darwin-x64': '@openai/codex@0.177.4-darwin-x64'
+      '@openai/codex-linux-arm64': '@openai/codex@0.177.4-linux-arm64'
+      '@openai/codex-linux-x64': '@openai/codex@0.177.4-linux-x64'
+      '@openai/codex-win32-arm64': '@openai/codex@0.177.4-win32-arm64'
+      '@openai/codex-win32-x64': '@openai/codex@0.177.4-win32-x64'
+
+  '@openai/codex@0.177.4-darwin-arm64':
+    optional: true
+
+  '@openai/codex@0.177.4-darwin-x64':
+    optional: true
+
+  '@openai/codex@0.177.4-linux-arm64':
+    optional: true
+
+  '@openai/codex@0.177.4-linux-x64':
+    optional: true
+
+  '@openai/codex@0.177.4-win32-arm64':
+    optional: true
+
+  '@openai/codex@0.177.4-win32-x64':
+    optional: true
 
   '@opentelemetry/api@1.9.1':
     optional: true
