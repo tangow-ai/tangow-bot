@@ -3389,7 +3389,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               getLogger().error("channel lead enqueue", error);
             });
           }
-          await settleRoutineCard(deps, target, card.id, { groupId: created.result.groupId });
+          await settleRoutineCard(deps, target, card.id, {
+            groupId: created.result.groupId,
+            spaceId: (card.request as ChannelProposal).space.id,
+          });
           return created.result;
         };
 
@@ -8763,7 +8766,7 @@ export async function logDraftOutcomes(
 
 type RoutineCardOutcome =
   | { routine: CreatedRoutine; change: "created" | "updated"; failed?: never }
-  | { groupId: string; failed?: never }
+  | { groupId: string; spaceId: string; failed?: never }
   | { failed: true; interrupted?: true };
 
 /**
@@ -8818,7 +8821,7 @@ async function settleRoutineCard(
                   ...(outcome.interrupted ? { failure: interruptedSend(app ?? "the app") } : {}),
                 }
               : "groupId" in outcome
-                ? { groupId: outcome.groupId }
+                ? { groupId: outcome.groupId, spaceId: outcome.spaceId }
                 : { routineId: outcome.routine.id, change: outcome.change }),
           },
         },

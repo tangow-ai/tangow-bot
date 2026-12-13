@@ -2215,7 +2215,9 @@ function Thread() {
    * first, the bot list second, the route name last. */
   function messageBot(id: string | undefined) {
     const member = snap?.members?.find((candidate) => candidate.botId === id);
-    const bot = mentionBots.find((candidate) => candidate.id === id);
+    const bot =
+      mentionBots.find((candidate) => candidate.id === id) ??
+      snap?.authorBots?.find((candidate) => candidate.botId === id);
     return {
       name: member?.name ?? bot?.name ?? displayName ?? t("Bot"),
       avatarCharacter: member ? member.avatarCharacter : bot?.avatarCharacter,

@@ -1,4 +1,11 @@
-import type { Actor, Group, GroupMember, GroupPerson, SpaceGroup } from "@tangow/contracts";
+import type {
+  Actor,
+  Group,
+  GroupAuthorBot,
+  GroupMember,
+  GroupPerson,
+  SpaceGroup,
+} from "@tangow/contracts";
 import { botDisplayColor, GROUP_MEMBER_MAX, GROUP_MEMBER_MIN } from "@tangow/contracts";
 import { usableBotIds } from "./bot-sharing.js";
 import { cancelRunsInTransaction } from "./cancel-runs.js";
@@ -926,4 +933,25 @@ export async function groupThreadPeople(
     name: user.name,
     image: user.image,
   }));
+}
+
+/** The bots that wrote in a group thread without being in the group, by name. */
+export async function groupThreadAuthorBots(
+  prisma: Pick<PrismaClient, "$queryRaw">,
+  group: { groupId: string; sessionId: string },
+): Promise<GroupAuthorBot[]> {
+  return prisma.$queryRaw<GroupAuthorBot[]>`
+    SELECT b.id AS "botId", b.name, b."avatarCharacter"
+    FROM bots b
+    WHERE b.id IN (
+      SELECT e."botId" FROM session_entries e
+      WHERE e."sessionId" = ${group.sessionId}
+        AND e.type IN ('bot.text', 'assistant.text', 'assistant.ask', 'assistant.choice')
+        AND e."botId" IS NOT NULL
+    )
+      AND NOT EXISTS (
+        SELECT 1 FROM chat_group_members m WHERE m."groupId" = ${group.groupId} AND m."botId" = b.id
+      )
+    ORDER BY b.name
+  `;
 }

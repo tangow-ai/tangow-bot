@@ -1246,7 +1246,9 @@ describe("a channel the primary bot proposes", () => {
       expect(f.results).toEqual([done, done]);
       expect(f.queued()).toContainEqual(runContinueJob("run-lead"));
       expect(f.applied()).toEqual([
-        expect.objectContaining({ payload: { target: "m2", groupId: "group-new" } }),
+        expect.objectContaining({
+          payload: { target: "m2", groupId: "group-new", spaceId: "space-1" },
+        }),
       ]);
     });
 
@@ -1284,7 +1286,9 @@ describe("a channel the primary bot proposes", () => {
       expect(f.results).toEqual([done, done]);
       expect(f.effects).toHaveLength(1);
       expect(f.applied()).toEqual([
-        expect.objectContaining({ payload: { target: "m2", groupId: "group-new" } }),
+        expect.objectContaining({
+          payload: { target: "m2", groupId: "group-new", spaceId: "space-1" },
+        }),
       ]);
     });
 
