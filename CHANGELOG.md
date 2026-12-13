@@ -21,13 +21,17 @@ How to write an entry:
 
 - On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
 
+#### Fixed
+
+- A Claude Code bot no longer asks the same question again after you answer or skip its card.
+
 ### 2026-12-13
 
 #### Added
 
 - **A tab bar at the bottom of the iPhone app.** Home, Your turn and Search are one tap apart, with your primary bot's button beside them to open its conversation over the tabs. Your turn lists what waits for you across your spaces in one queue, longest wait first, with a dot on its tab; Search is now its own screen instead of a field on Home.
 - **Manage your sections on iPhone.** Edit sections, from a conversation's organize sheet, lists your sections with their clay objects: drag them into order, swipe one away to delete it (its conversations go back to Other), add an empty section, or tap one to rename it or pick another object. The organize sheet also shows each section's object, and Unassigned is now Other.
-- **Answer every bot that waits on you from one place on web and desktop.** **Your turn** in the sidebar lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
+- **Answer every bot that waits on you from one place on web, desktop and iPhone.** **Your turn**, in the sidebar or its iPhone tab, lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
 - **Your primary bot proposes a channel when you start a project that will last.** Planning a trip or looking for a freelancer in its chat now brings a Create channel? card with the channel's name, section, bots and the brief it will post there, on web, desktop and iPhone. A tap or a typed yes creates the channel with those bots in that section, the brief as its first message, and the first bot starts on it; the card then opens the channel.
 - **See when a model account needs reconnecting on web, desktop and iPhone.** When a Claude sign-in expires or a ChatGPT or other OAuth connection stops refreshing, a bot's Model setting says it can't reply until you reconnect that account and opens it in **Settings → Connections**, where its row shows Reconnect.
 - **Set how hard Claude Code and Codex bots think on web, desktop and iPhone.** A bot's Thinking setting now offers Low to Max on Claude Code and ChatGPT/Codex models, Claude Auto included, and the runs use it; Default keeps each model's own level.
