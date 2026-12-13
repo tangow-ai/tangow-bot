@@ -21,6 +21,10 @@ How to write an entry:
 
 - **Reach your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut brings Tangow forward on your primary bot's conversation, ready to type. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
 
+#### Fixed
+
+- A Claude Code bot no longer asks the same question again after you answer or skip its card.
+
 ### 2026-12-13
 
 #### Added
