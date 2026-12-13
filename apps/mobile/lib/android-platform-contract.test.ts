@@ -35,7 +35,7 @@ describe("Android mobile platform contract", () => {
     expect(thread).not.toContain("automaticOffset");
     expect(thread).not.toContain("KeyboardStickyView");
     // The footer clears the tab bar, which sits above the device safe area.
-    expect(thread).toContain("useTabBarClearance");
+    expect(thread).toContain("useTabBarTop");
     expect(thread).toContain("useKeyboardState");
   });
 

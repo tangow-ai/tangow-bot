@@ -38,9 +38,14 @@ function useTabBarBottom() {
   return Math.max(bottom - 13, 12);
 }
 
+/** Where the bar's top edge sits, from the screen's bottom. */
+export function useTabBarTop() {
+  return useTabBarBottom() + BAR_HEIGHT;
+}
+
 /** How far a list must pad its end so its last row clears the bar. */
 export function useTabBarClearance() {
-  return useTabBarBottom() + BAR_HEIGHT + 12;
+  return useTabBarTop() + 12;
 }
 
 function createTabBarStyles() {

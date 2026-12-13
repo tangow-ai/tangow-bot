@@ -135,7 +135,7 @@ import { ComputerCard } from "../../../components/computer-card";
 import { DictationPreview } from "../../../components/dictation-preview";
 import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
-import { useTabBarClearance } from "../../../components/home/tab-bar";
+import { useTabBarTop } from "../../../components/home/tab-bar";
 import { ImageStack } from "../../../components/image-stack";
 import { HandoffDivider, Interstitial } from "../../../components/interstitial";
 import { LinkMentionIcon } from "../../../components/link-mention-icon";
@@ -425,8 +425,8 @@ function Thread() {
   const barTransparent = !useReduceTransparency();
   // Under an opaque bar, iOS left a band painted over the thread after the slide: that case resizes.
   const keyboardSlides = Platform.OS === "ios" && barTransparent;
-  // The composer rests just above the tab bar; with the keyboard up the bar hides and it follows the keyboard.
-  const closedBottomInset = useTabBarClearance();
+  // The composer rests 10 pt above the tab bar; with the keyboard up the bar hides and it follows the keyboard.
+  const closedBottomInset = useTabBarTop() + 10;
   // The slide keeps the closed inset and stops 12 pt above the keyboard: swapping the inset only
   // once the keyboard had hidden dropped the composer to the bottom, then bumped it back up.
   const composerBottomInset = keyboardVisible && !keyboardSlides ? 8 : closedBottomInset;
@@ -3017,9 +3017,7 @@ function Thread() {
           <View
             style={{
               marginTop: COMPOSER_GAP,
-              // 20 pt from the screen's edges: off the bubbles' 14 pt edge, so the
-              // composer reads as its own control rather than continuing their line.
-              marginHorizontal: 6,
+              // On the tab bar's 14 pt edges: the composer and the bar under it read as one column.
               flexDirection: "row",
               alignItems: "flex-end",
               gap: 8,
