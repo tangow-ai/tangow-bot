@@ -424,11 +424,6 @@ msgstr ""
 msgid "Active"
 msgstr "Ativo"
 
-#: src/pages/model-settings/routing-settings.tsx:85
-#: src/pages/model-settings/routing-settings.tsx:88
-msgid "Active model"
-msgstr "Modelo ativo"
-
 #. placeholder {0}: routine.name
 #: src/pages/bot-page/RoutinesTab.tsx:130
 msgid "Active: {0}"
@@ -509,7 +504,7 @@ msgstr "Adicionando"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:161
+#: src/pages/model-settings/routing-settings.tsx:108
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -757,8 +752,8 @@ msgstr "Escolher arquivo"
 msgid "Attachment"
 msgstr "Anexo"
 
-#: src/pages/model-settings/routing-settings.tsx:216
-#: src/pages/model-settings/routing-settings.tsx:217
+#: src/pages/model-settings/routing-settings.tsx:162
+#: src/pages/model-settings/routing-settings.tsx:163
 #: src/pages/Onboarding.tsx:473
 msgid "Authorization code"
 msgstr "Código de autorização"
@@ -782,8 +777,7 @@ msgstr "Autorize este servidor para que os agentes usem suas ferramentas. Uma ja
 
 #: src/pages/bot-page/model-options.ts:34
 #: src/pages/bot-page/SettingDetails.tsx:99
-#: src/pages/model-settings/routing-settings.tsx:23
-#: src/pages/model-settings/routing-settings.tsx:105
+#: src/pages/model-settings/routing-settings.tsx:19
 msgid "Auto"
 msgstr "Automático"
 
@@ -930,7 +924,7 @@ msgstr "Não é possível acessar o servidor."
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/model-settings/routing-settings.tsx:225
+#: src/pages/model-settings/routing-settings.tsx:171
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
 #: src/pages/shell/dialogs.tsx:88
@@ -1036,14 +1030,6 @@ msgstr "O checkout tem alterações locais. Limpe-o antes de atualizar."
 msgid "Choose a bot…"
 msgstr "Escolha um bot…"
 
-#: src/pages/ModelSettingsOverlay.tsx:35
-msgid "Choose which connected model Tangow uses."
-msgstr "Escolha qual modelo conectado a Tangow usa."
-
-#: src/pages/model-settings/routing-settings.tsx:129
-msgid "Claude Code Auto requires a Decision Model."
-msgstr "O modo automático do Claude Code requer um modelo de decisão."
-
 #: src/pages/Onboarding.tsx:451
 msgid "Claude subscription"
 msgstr "Assinatura do Claude"
@@ -1114,7 +1100,7 @@ msgstr "Fechar configurações de memória"
 msgid "Close messaging settings"
 msgstr "Fechar as configurações de mensagens"
 
-#: src/pages/ModelSettingsOverlay.tsx:51
+#: src/pages/ModelSettingsOverlay.tsx:49
 #: src/pages/SettingsOverlay.tsx:147
 msgid "Close model settings"
 msgstr "Fechar configurações do modelo"
@@ -1172,7 +1158,7 @@ msgstr ""
 msgid "Complete"
 msgstr "Concluir"
 
-#: src/pages/model-settings/routing-settings.tsx:28
+#: src/pages/model-settings/routing-settings.tsx:23
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "Complexo"
@@ -1373,7 +1359,7 @@ msgstr "Não foi possível autorizar este aplicativo"
 msgid "Could not change password"
 msgstr "Não foi possível alterar a senha"
 
-#: src/pages/model-settings/routing-settings.tsx:38
+#: src/pages/model-settings/routing-settings.tsx:33
 #: src/pages/model-settings/use-model-settings.ts:248
 msgid "Could not change the default model"
 msgstr "Não foi possível alterar o modelo padrão"
@@ -1905,8 +1891,8 @@ msgstr "Recusar"
 #: src/pages/bot-page/model-options.ts:33
 #: src/pages/bot-page/SettingDetails.tsx:98
 #: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:149
-#: src/pages/model-settings/routing-settings.tsx:176
+#: src/pages/model-settings/routing-settings.tsx:96
+#: src/pages/model-settings/routing-settings.tsx:123
 msgid "Default"
 msgstr "Padrão"
 
@@ -1983,7 +1969,7 @@ msgstr "Negado"
 msgid "Deny"
 msgstr "Negar"
 
-#: src/pages/model-settings/routing-settings.tsx:111
+#: src/pages/model-settings/routing-settings.tsx:61
 msgid "Deployment default"
 msgstr "Padrão de implantação"
 
@@ -2037,7 +2023,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/model-settings/routing-settings.tsx:237
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/ProvidersSettings.tsx:282
 msgid "Disconnect"
 msgstr "Desconectar"
@@ -2233,7 +2219,7 @@ msgstr "A cada mês"
 msgid "Every week"
 msgstr "A cada semana"
 
-#: src/pages/model-settings/routing-settings.tsx:27
+#: src/pages/model-settings/routing-settings.tsx:22
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "Cotidiano"
@@ -2305,11 +2291,6 @@ msgstr "Tratamento de falhas"
 msgid "Fallback"
 msgstr "Alternativa"
 
-#: src/pages/model-settings/routing-settings.tsx:26
-#: src/pages/usage-settings.tsx:44
-msgid "Fast"
-msgstr "Rápido"
-
 #: src/pages/PluginsOverlay.tsx:194
 msgid "Featured"
 msgstr "Em destaque"
@@ -2360,7 +2341,7 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "Esqueceu a senha?"
 
-#: src/pages/model-settings/model-picker.tsx:308
+#: src/pages/model-settings/model-picker.tsx:313
 msgid "Free"
 msgstr "Grátis"
 
@@ -2438,11 +2419,6 @@ msgstr "Desligue primeiro e depois digite o código na tela."
 msgid "Hang up, then enter the code on screen."
 msgstr "Desligue e depois digite o código na tela."
 
-#: src/pages/model-settings/routing-settings.tsx:65
-#: src/pages/model-settings/routing-settings.tsx:68
-msgid "Harness"
-msgstr "Motor"
-
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
 msgid "header"
@@ -2485,6 +2461,10 @@ msgstr "hora"
 #: src/pages/RoutineSchedule.tsx:57
 msgid "hours"
 msgstr "horas"
+
+#: src/pages/model-settings/routing-settings.tsx:79
+msgid "How Auto chooses"
+msgstr "Como o modo automático escolhe"
 
 #: src/pages/bot-page/SettingsTab.tsx:26
 msgid "How it behaves"
@@ -2733,7 +2713,7 @@ msgid "Loading memory settings…"
 msgstr "Carregando configurações de memória..."
 
 #: src/pages/model-settings/model-detail.tsx:369
-#: src/pages/ModelSettingsOverlay.tsx:33
+#: src/pages/ModelSettingsOverlay.tsx:32
 msgid "Loading model catalog…"
 msgstr "Carregando catálogo de modelos..."
 
@@ -2944,7 +2924,7 @@ msgstr "minutos"
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:193
+#: src/pages/model-settings/model-picker.tsx:195
 #: src/pages/Onboarding.tsx:554
 #: src/pages/Onboarding.tsx:572
 #: src/pages/Onboarding.tsx:601
@@ -2960,7 +2940,7 @@ msgstr "Erro do modelo"
 msgid "Model id"
 msgstr "ID do modelo"
 
-#: src/pages/model-settings/model-picker.tsx:230
+#: src/pages/model-settings/model-picker.tsx:232
 msgid "Model options"
 msgstr "Opções do modelo"
 
@@ -2972,7 +2952,7 @@ msgstr "O modelo de gasto usa suas chaves de provedor."
 msgid "Model updated."
 msgstr "Modelo Atualizado"
 
-#: src/pages/ModelSettingsOverlay.tsx:44
+#: src/pages/ModelSettingsOverlay.tsx:40
 #: src/pages/ProvidersSettings.tsx:140
 #: src/pages/ProvidersSettings.tsx:142
 #: src/pages/settings-sections.ts:43
@@ -3152,7 +3132,7 @@ msgstr "Não está mais ativo"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "Nenhum catálogo de aplicativos gerenciados está configurado nesta implantação."
 
-#: src/pages/model-settings/model-picker.tsx:260
+#: src/pages/model-settings/model-picker.tsx:265
 msgid "No matching models"
 msgstr "Nenhum modelo corresponde"
 
@@ -3517,6 +3497,11 @@ msgstr ""
 msgid "Queued"
 msgstr "Na fila"
 
+#: src/pages/model-settings/routing-settings.tsx:21
+#: src/pages/usage-settings.tsx:44
+msgid "Quick"
+msgstr "Rápido"
+
 #: src/pages/shell/message-hover-actions.tsx:71
 msgid "React"
 msgstr "Reagir"
@@ -3536,7 +3521,7 @@ msgid "read-only"
 msgstr "somente leitura"
 
 #: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:175
+#: src/pages/model-settings/routing-settings.tsx:122
 msgid "Reasoning effort"
 msgstr "Esforço de raciocínio"
 
@@ -3973,7 +3958,7 @@ msgstr "Diga sim ou não, ou responda em uma frase."
 msgid "Screen"
 msgstr "Tela"
 
-#: src/pages/model-settings/model-picker.tsx:219
+#: src/pages/model-settings/model-picker.tsx:221
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
@@ -3992,7 +3977,7 @@ msgstr "Pesquisar apps"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/model-settings/model-picker.tsx:214
+#: src/pages/model-settings/model-picker.tsx:216
 msgid "Search models"
 msgstr "Buscar modelos"
 
@@ -4159,7 +4144,7 @@ msgstr "Mostrar senha"
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
-#: src/pages/model-settings/routing-settings.tsx:237
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
@@ -4324,7 +4309,7 @@ msgstr "Armazenado com segurança. Nunca mostrado aqui."
 msgid "Subject"
 msgstr ""
 
-#: src/pages/model-settings/routing-settings.tsx:222
+#: src/pages/model-settings/routing-settings.tsx:168
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
@@ -4336,7 +4321,7 @@ msgid "Supports images"
 msgstr "Suporta imagens"
 
 #: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:162
+#: src/pages/model-settings/routing-settings.tsx:109
 msgid "Supports thinking"
 msgstr "Suporta raciocínio"
 
@@ -4516,7 +4501,7 @@ msgid "Trigger"
 msgstr "Gatilho"
 
 #: src/components/DraftCard.tsx:329
-#: src/pages/model-settings/routing-settings.tsx:242
+#: src/pages/model-settings/routing-settings.tsx:188
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
@@ -4807,3 +4792,8 @@ msgstr "Você precisará confirmar as ações marcadas como perigosas."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/model-settings/routing-settings.tsx:57
+#: src/pages/model-settings/routing-settings.tsx:59
+msgid "Your default"
+msgstr "Seu modelo padrão"

@@ -9,8 +9,10 @@ export function ModelPicker({
   value,
   onChange,
   ariaLabel,
+  selectedLabel,
 }: {
   ariaLabel?: string;
+  selectedLabel?: string;
   options: ModelCatalogEntry[];
   value: string;
   onChange: (value: string) => void;
@@ -198,7 +200,7 @@ export function ModelPicker({
         onClick={() => setOpen((current) => !current)}
         onKeyDown={onTriggerKeyDown}
       >
-        <span className="min-w-0 truncate">{options[selectedIndex]?.label}</span>
+        <span className="min-w-0 truncate">{selectedLabel ?? options[selectedIndex]?.label}</span>
         <span className="ml-3 shrink-0 text-muted-foreground" aria-hidden="true">
           <ChevronDown size={16} strokeWidth={1.8} />
         </span>
@@ -231,7 +233,10 @@ export function ModelPicker({
             className="rk-scroll py-1 md:max-h-64 md:overflow-y-auto"
           >
             {groupRanges.map((group) => (
-              <div key={group.name}>
+              <div
+                key={group.name}
+                {...(group.name && { role: "group", "aria-label": group.name })}
+              >
                 {group.name ? (
                   <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
                     {group.name}

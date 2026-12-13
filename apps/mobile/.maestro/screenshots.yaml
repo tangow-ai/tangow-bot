@@ -143,31 +143,38 @@ tags:
     env:
       LINK: "tangow:///models"
 - extendedWaitUntil:
-    visible: "Active model"
+    visible: "Your default.*"
     timeout: 10000
-- tapOn: "Harness"
-- tapOn: "Claude Code"
+- assertVisible: ".*Sign in.*"
+- tapOn: "Your default.*"
 - extendedWaitUntil:
-    visible: ".*Claude Code Auto requires a Decision Model.*"
-    timeout: 10000
-- tapOn: "Active model"
-- tapOn: "Opus"
-- extendedWaitUntil:
-    visible: ".*Sign in.*"
+    visible: "Scripted runtime.*"
     timeout: 10000
 - waitForAnimationToEnd
-- takeScreenshot: "11-claude"
-- tapOn: "Harness"
-- tapOn: "Pi"
-- tapOn: "Active model"
-- tapOn: "Auto"
-- assertVisible: "Fast"
+- takeScreenshot: "11-model-picker"
+- tapOn: "Auto(, .*)?"
+- tapOn: "How Auto chooses(, .*)?"
+- assertVisible: "Quick"
 - assertVisible: "Everyday"
 - assertVisible: "Complex"
-- assertNotVisible: ".*Sign in.*"
+- waitForAnimationToEnd
 - takeScreenshot: "11-auto-models"
-- tapOn: "Active model"
-- tapOn: "Scripted.*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Models"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "Your default, Scripted runtime.*"
+    timeout: 10000
+- assertNotVisible: "How Auto chooses(, .*)?"
 - takeScreenshot: "11-models"
 
 - runFlow:

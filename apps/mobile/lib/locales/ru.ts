@@ -40,7 +40,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "1 run": "1 запуск",
   "1 compaction": "1 сжатие",
   "{count} compactions": "Сжатий: {count}",
-  Fast: "Быстро",
+  Quick: "Быстро",
   Everyday: "Повседневно",
   Complex: "Сложно",
   "Private Computer": "Личный компьютер",
@@ -143,7 +143,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "No model connected": "Модель не подключена",
   "Computer unavailable": "Компьютер недоступен",
   "Model error": "Ошибка модели",
-  "Active model": "Активная модель",
+  "Your default": "Ваша модель по умолчанию",
+  "How Auto chooses": "Как выбирает авторежим",
   "Add {name}": "Добавить {name}",
   "Account label": "Ярлык аккаунта",
   Accounts: "Аккаунты",
@@ -183,9 +184,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Attach file": "Прикрепить файл",
   Authorize: "Авторизовать",
   "Claude subscription": "Подписка Claude",
-  "Claude Code Auto requires a Decision Model.":
-    "Для режима «Авто» в Claude Code нужна модель принятия решений.",
-  Harness: "Среда выполнения",
   "Authorization code": "Код авторизации",
   "Authorization timed out. Please try again.":
     "Время авторизации истекло. Пожалуйста, попробуйте еще раз.",

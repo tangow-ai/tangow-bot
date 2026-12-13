@@ -10,6 +10,7 @@ import {
   defaultModelLabel,
   modelChoiceGroups,
   parseModelOptionKey,
+  spaceModelChoices,
   thinkingChoices,
 } from "./bot-model.js";
 
@@ -91,15 +92,21 @@ describe("bot model choices", () => {
       };
       const inherit = { value: "", group: "", label: "Default · Auto" };
       const local = { value: "local::llama", group: "Box", label: "llama" };
-      expect(modelChoiceGroups(settings, true)).toEqual([
-        inherit,
+      const connected = [
         ...(auto === "available"
           ? [{ value: "extra::auto", group: "Subscription", label: "Auto" }]
           : []),
         { value: "extra::small", group: "Subscription", label: "Small" },
         local,
-      ]);
+      ];
+      expect(modelChoiceGroups(settings, true)).toEqual([inherit, ...connected]);
       expect(modelChoiceGroups(settings, false)).toEqual([inherit, local]);
+
+      const autoChoice = { value: "auto", group: "", label: "Auto" };
+      const space = spaceModelChoices(settings, true, "Auto");
+      expect(space.options).toEqual([autoChoice, ...connected]);
+      expect(space.categoryOptions.map((option) => option.key)).toEqual(["local::llama"]);
+      expect(spaceModelChoices(settings, false, "Auto").options).toEqual([autoChoice, local]);
     },
   );
 
