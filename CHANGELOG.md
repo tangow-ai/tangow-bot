@@ -20,6 +20,7 @@ How to write an entry:
 #### Added
 
 - **Manage your sections on iPhone.** Edit sections, from a conversation's organize sheet, lists your sections with their clay objects: drag them into order, swipe one away to delete it (its conversations go back to Other), add an empty section, or tap one to rename it or pick another object. The organize sheet also shows each section's object, and Unassigned is now Other.
+- **Set how hard Claude Code and Codex bots think on web, desktop and iPhone.** A bot's Thinking setting now offers Low to Max on Claude Code and ChatGPT/Codex models, Claude Auto included, and the runs use it; Default keeps each model's own level.
 - **Run ChatGPT models on the Codex harness on web, desktop and iPhone.** With your ChatGPT connection, bots now run through OpenAI's Codex CLI with your Tangow tools, listed as ChatGPT/Codex in the model pickers. Codex becomes your default when you connect ChatGPT without a default, and bots or defaults already on a ChatGPT model move to it.
 - **Use Claude with an Anthropic API key on web, desktop and iPhone.** Add your key in **Settings → Connections** to choose Claude without a subscription. Keys saved before the Claude Code migration work again, and a signed-in subscription takes priority.
 - **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.

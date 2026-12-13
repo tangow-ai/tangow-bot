@@ -44,6 +44,64 @@ test("an Anthropic key unlocks Claude in Your default without a subscription", a
   await captureScreenshot(page, testInfo, "anthropic-default-phone");
 });
 
+test("a bot on Claude Code or Codex offers their thinking levels", async ({ page }, testInfo) => {
+  await signup(page, `cli-thinking-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  await rpc(page, "models/connect", { provider: "anthropic", apiKey: "sk-ant-test-thinking" });
+  // A listed ChatGPT connection stands in for a real sign-in, which a pasted key cannot make.
+  await page.route("**/rpc/models/credentials", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const chatgpt = {
+      id: "fake-chatgpt",
+      provider: "openai-codex",
+      label: "ChatGPT Plus/Pro",
+      hasKey: true,
+      isDefault: false,
+    };
+    await route.fulfill({ response, json: { ...body, json: [...body.json, chatgpt] } });
+  });
+  const settings = await openBotSettings(page);
+  await settings.getByRole("button", { name: /^Model/ }).click();
+  const botPage = page.getByTestId("bot-page");
+  const model = botPage.getByRole("combobox", { name: "Model", exact: true });
+  const thinking = botPage.getByRole("combobox", { name: "Thinking", exact: true });
+  const saved = () =>
+    page.waitForResponse(
+      (response) => response.url().includes("/rpc/bots/update") && response.ok(),
+    );
+  const pick = async (group: string, option: string) => {
+    await model.click();
+    const done = saved();
+    await botPage.getByRole("group", { name: group }).getByRole("option", { name: option }).click();
+    await done;
+  };
+  await pick("Claude Code", "Opus");
+  await expect(thinking.getByRole("option")).toHaveText([
+    "Default (Medium)",
+    "Low",
+    "Medium",
+    "High",
+    "Extra high",
+    "Max",
+  ]);
+  const done = saved();
+  await thinking.selectOption("max");
+  await done;
+  await captureScreenshot(page, testInfo, "claude-code-thinking-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(thinking).toHaveValue("max");
+  await captureScreenshot(page, testInfo, "claude-code-thinking-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Each Codex model has its own default level, so Default names none.
+  await pick("ChatGPT/Codex", "GPT-6 Sol");
+  await expect(thinking).toHaveValue("");
+  await expect(thinking.getByRole("option").first()).toHaveText("Default");
+  await captureScreenshot(page, testInfo, "codex-thinking-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "codex-thinking-phone");
+});
+
 test("a ChatGPT connection lists its models under ChatGPT/Codex only", async ({
   page,
 }, testInfo) => {

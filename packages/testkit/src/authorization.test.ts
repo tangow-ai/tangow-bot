@@ -2907,6 +2907,13 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(
       await rpc(app, cookie, "bots/update", { ...update, thinkingLevel: "off" }),
     ).toMatchObject({ thinkingLevel: "off" });
+    const claude = { botId: bot.id, modelProvider: "claude-code", modelId: "sonnet" };
+    expect(
+      await rpc(app, cookie, "bots/update", { ...claude, thinkingLevel: "max" }),
+    ).toMatchObject({ thinkingLevel: "max" });
+    expect(
+      (await raw(app, cookie, "bots/update", { ...claude, thinkingLevel: "minimal" })).status,
+    ).toBe(400);
   });
 
   it("validates per-bot model overrides against connected providers and catalog", async () => {
