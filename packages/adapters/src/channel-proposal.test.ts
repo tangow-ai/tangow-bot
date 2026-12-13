@@ -1,6 +1,6 @@
 import type { ChannelProposal } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { IsolationError } from "@tangow/db";
+import { createBotMessageInTransaction, groupThreadAuthorBots, IsolationError } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -136,6 +136,29 @@ describe("creating the channel a card proposed", () => {
     expect(
       await prisma.chatGroupPerson.findFirst({ where: { groupId: created.result.groupId } }),
     ).toMatchObject({ sectionId: null });
+  });
+
+  it("names the primary bot on its brief when it is not in the channel", async () => {
+    const created = await createChannelFromProposal(
+      prisma,
+      await card("effect-outside"),
+      proposal({ bots: [{ id: "planner", name: "Planner" }] }),
+      owner,
+    );
+    const { sessionId } = await prisma.thread.findUniqueOrThrow({
+      where: { id: created.threadId },
+    });
+    await prisma.$transaction((tx) =>
+      createBotMessageInTransaction(tx, {
+        threadId: created.threadId,
+        botId: "planner",
+        blocks: [{ kind: "text", text: "On it." }],
+      }),
+    );
+
+    expect(
+      await groupThreadAuthorBots(prisma, { groupId: created.result.groupId, sessionId }),
+    ).toEqual([{ botId: "chief", name: "chief", avatarCharacter: null }]);
   });
 
   it("creates nothing when a bot is no longer one the user can use", async () => {

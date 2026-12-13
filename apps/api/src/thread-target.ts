@@ -40,6 +40,7 @@ import {
   dismissProposalWithTextInTransaction,
   expireComputerExecutionLeases,
   groupMembershipFilter,
+  groupThreadAuthorBots,
   groupThreadPeople,
   IsolationError,
   listBackgroundTasks,
@@ -703,6 +704,10 @@ export async function threadSnapshot(
     groupName: target.groupName,
     members: target.members,
     people: await groupThreadPeople(deps.prisma, {
+      groupId: target.groupId,
+      sessionId: core.sessionId,
+    }),
+    authorBots: await groupThreadAuthorBots(deps.prisma, {
       groupId: target.groupId,
       sessionId: core.sessionId,
     }),
