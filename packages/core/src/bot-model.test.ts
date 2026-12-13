@@ -110,6 +110,38 @@ describe("bot model choices", () => {
     },
   );
 
+  it("moves ChatGPT models to Codex only on a server with that harness, keeping them in space Auto", () => {
+    const codex: HarnessDescriptor = {
+      id: "codex",
+      label: "ChatGPT/Codex",
+      auth: "connections",
+      models: {
+        kind: "managed",
+        defaultModel: "gpt-a",
+        options: [{ id: "gpt-a", label: "GPT A" }],
+      },
+      auto: "unsupported",
+      capabilities: [],
+      usedByBot: false,
+    };
+    const chatgpt = { provider: "openai-codex", providerName: "ChatGPT", billing: "plan" };
+    const settings = {
+      catalog: [{ ...chatgpt, id: "gpt-a", label: "GPT A" }],
+      credentials: [credential({ provider: "openai-codex", label: "ChatGPT" })],
+      me: null,
+      routing: { auto: false, categories: [], claudeAutoAvailable: false, harnesses: [codex] },
+    };
+    const values = (choices: { value: string }[]) => choices.map((choice) => choice.value);
+    expect(values(modelChoiceGroups(settings, false))).toEqual(["", "codex::gpt-a"]);
+    const space = spaceModelChoices(settings, false, "Auto");
+    expect(values(space.options)).toEqual(["auto", "codex::gpt-a"]);
+    expect(space.categoryOptions.map((option) => option.key)).toEqual(["openai-codex::gpt-a"]);
+
+    const older = { ...settings, routing: { ...settings.routing, harnesses: undefined } };
+    expect(values(modelChoiceGroups(older, false))).toEqual(["", "openai-codex::gpt-a"]);
+    expect(values(modelChoiceGroups({ ...settings, credentials: [] }, true))).toEqual([""]);
+  });
+
   it("keeps a disconnected override selected until the owner replaces it", () => {
     const choices = modelChoiceGroups(
       { credentials: [], catalog, me: null },

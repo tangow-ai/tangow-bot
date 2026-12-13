@@ -113,6 +113,8 @@ import {
   appContract,
   botDisplayColor,
   CLAUDE_CODE_PROVIDER,
+  CODEX_CONNECTION_PROVIDER,
+  CODEX_PROVIDER,
   claudeCodeChoices,
   IntegrationProviderIdSchema,
   isUiLocale,
@@ -5846,6 +5848,13 @@ async function persistModelCredential(
               claudeCodeChoices.models.defaultModel,
             );
           return { ...credential, isDefault: false, defaultModel: null };
+        }
+        if (isDefault && input.provider === CODEX_CONNECTION_PROVIDER) {
+          // Unlike Claude, the Pi preference below stays: direct-model features still run on Pi.
+          const codex =
+            managedModel(CODEX_PROVIDER, input.modelId ?? null) ??
+            managedModel(CODEX_PROVIDER, null);
+          await setModelRouting(tx, scope, CODEX_PROVIDER, codex?.model?.modelId ?? null);
         }
         const key = { ...scope, credentialId: credential.id };
         const own = await tx.spaceModelPreference.findUnique({

@@ -12,7 +12,7 @@ export const ModelCategoryAssignmentSchema = z.object({
 });
 export type ModelCategoryAssignment = z.infer<typeof ModelCategoryAssignmentSchema>;
 
-export const AgentHarnessSchema = z.enum(["pi-native", "claude-code"]);
+export const AgentHarnessSchema = z.enum(["pi-native", "claude-code", "codex"]);
 export type AgentHarness = z.infer<typeof AgentHarnessSchema>;
 export const ClaudeCodeAliasSchema = z.enum(["sonnet", "opus", "haiku"]);
 export const ClaudeCodeModelSchema = z.enum(["auto", ...ClaudeCodeAliasSchema.options]);

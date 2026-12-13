@@ -908,6 +908,32 @@ describeWithDatabase("API authorization and resource isolation", () => {
     });
   });
 
+  it("defaults a first ChatGPT connection to Codex and keeps its Pi default for direct models", async () => {
+    const chatgpt = {
+      provider: "openai-codex",
+      apiKey: "fake-chatgpt-token",
+      modelId: "gpt-6-sol",
+    };
+    const first = await signup(app, `codex-${stamp}@tangow.test`, "Model Settings");
+    await rpc(app, first, "models/connect", chatgpt);
+    await expect(rpc(app, first, "me")).resolves.toMatchObject({
+      defaultProvider: "codex",
+      defaultModel: "gpt-6-sol",
+    });
+    await expect(rpc(app, first, "models/credentials")).resolves.toMatchObject([
+      { provider: "openai-codex", isDefault: true },
+    ]);
+
+    const chosen = await signup(app, `codex-chosen-${stamp}@tangow.test`, "Model Settings");
+    const pi = { provider: "scripted", modelId: "scripted" };
+    await rpc(app, chosen, "models/connect", { ...pi, apiKey: "fake-scripted-key" });
+    await rpc(app, chosen, "models/connect", chatgpt);
+    await expect(rpc(app, chosen, "me")).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+  });
+
   it.each(["claude-code", "auto"])(
     "connect keeps %s without creating a Pi default",
     async (choice) => {

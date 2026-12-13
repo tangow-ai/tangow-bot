@@ -14,6 +14,7 @@ import type {
 import { AgentHarnessSchema, ThinkingLevelSchema } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { claudeCodeHarness } from "./claude-code-harness.js";
+import { codexHarness } from "./codex-harness.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
 import type { HarnessTransport } from "./harness-transport.js";
 import type {
@@ -99,6 +100,7 @@ export const harnessRegistry: {
 } = {
   "pi-native": piHarness,
   "claude-code": claudeCodeHarness,
+  codex: codexHarness,
 };
 
 export const defaultHarness = piDefault.harness;
