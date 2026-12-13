@@ -382,10 +382,8 @@ describeJourneys("required product journeys", () => {
     );
     expect(
       (await raw(app, bob, "botSections/reorder", { sectionIds: [...ids].reverse() })).status,
-    ).toBeGreaterThanOrEqual(400);
-    expect(
-      (await raw(app, bob, "botSections/remove", { sectionId: empty.id })).status,
-    ).toBeGreaterThanOrEqual(400);
+    ).toBe(404);
+    expect((await raw(app, bob, "botSections/remove", { sectionId: empty.id })).status).toBe(404);
     const reordered = await rpc<Array<{ id: string }>>(app, ada, "botSections/reorder", {
       sectionIds: [...ids].reverse(),
     });

@@ -75,10 +75,14 @@ export default function Sections() {
   }, [load]);
 
   async function reorder(next: BotSection[]) {
+    const previous = latest.current;
     setSections(next);
     try {
       await rpc("botSections/reorder", { sectionIds: next.map((section) => section.id) });
-    } catch {
+    } catch (reason) {
+      setSections(previous);
+      setListKey((key) => key + 1);
+      Alert.alert(errorMessage(reason, t("Could not update sections")));
       await load();
     }
   }
@@ -104,7 +108,7 @@ export default function Sections() {
       setEditing(null);
       setSections((current) => current?.filter((item) => item.id !== section.id) ?? current);
     } catch (reason) {
-      Alert.alert(errorMessage(reason, t("Could not update chat")));
+      Alert.alert(errorMessage(reason, t("Could not update sections")));
       setListKey((key) => key + 1);
       await load();
     }
@@ -265,7 +269,7 @@ function SectionEditor({
         );
       }
     } catch (reason) {
-      setError(errorMessage(reason, t("Could not update chat")));
+      setError(errorMessage(reason, t("Could not save")));
       setSaving(false);
     }
   }
