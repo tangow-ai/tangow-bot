@@ -56,6 +56,14 @@ tags:
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
+# The fixture leaves one channel proposal waiting, so Your turn lists it.
+- tapOn: "Your turn.*"
+- extendedWaitUntil:
+    visible: ".*Create channel.*"
+    timeout: 10000
+- takeScreenshot: "04b-your-turn"
+- tapOn: "Home"
+
 - tapOn: "Activity"
 - extendedWaitUntil:
     visible: "Recent"

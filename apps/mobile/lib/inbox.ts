@@ -2,17 +2,6 @@ import { dateLocaleForUi } from "./i18n";
 
 const DAY_MS = 86_400_000;
 
-export function filterBots<T extends { name: string; title: string; preview: string }>(
-  bots: T[],
-  query: string,
-): T[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return bots;
-  return bots.filter((bot) =>
-    `${bot.name} ${bot.title} ${bot.preview}`.toLowerCase().includes(needle),
-  );
-}
-
 export function botTag(title: string, name: string, maxLength = 22) {
   const tag = title.trim();
   if (!tag || tag.toLowerCase() === name.trim().toLowerCase()) return "";

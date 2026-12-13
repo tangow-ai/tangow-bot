@@ -8,6 +8,7 @@ import { activityStatusLabel, formatActivityRelativeTime } from "../../lib/activ
 import type { MobileBot, MobileGroup } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { botTag, formatThreadTime, userInitials as initialsOf } from "../../lib/inbox";
+import type { PendingRow } from "../../lib/inbox-spaces";
 import { useThemedStyles } from "../../lib/native";
 import { previewSnippet } from "../../lib/preview";
 import { rosterMuted } from "../../lib/shared-bot";
@@ -101,6 +102,7 @@ function ActivityRow({
 function ConversationRow({
   title,
   preview,
+  previewLines = 1,
   avatar,
   tag,
   time,
@@ -114,6 +116,7 @@ function ConversationRow({
 }: {
   title: string;
   preview: string;
+  previewLines?: number;
   avatar: ReactNode;
   tag?: string | null;
   time?: string | null;
@@ -161,7 +164,7 @@ function ConversationRow({
             </Text>
           ) : null}
         </View>
-        <Text style={styles.status} numberOfLines={1}>
+        <Text style={styles.status} numberOfLines={previewLines}>
           {status}
         </Text>
       </View>
@@ -293,6 +296,22 @@ export function GroupRow({
           userImage={userImage}
         />
       }
+    />
+  );
+}
+
+export function PendingChatRow({ row, onPress }: { row: PendingRow; onPress: () => void }) {
+  const title = row.groupName ?? row.botName;
+  const time = formatThreadTime(row.createdAt);
+  return (
+    <ConversationRow
+      title={title}
+      preview={row.summary}
+      previewLines={2}
+      time={time}
+      accessibilityLabel={[title, time, row.summary].filter(Boolean).join(", ")}
+      onPress={onPress}
+      avatar={<BotAvatar character={row.avatarCharacter} size={sizes.mobileStack} />}
     />
   );
 }

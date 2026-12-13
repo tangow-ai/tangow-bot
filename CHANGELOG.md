@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **A tab bar at the bottom of the iPhone app.** Home, Your turn and Search are one tap apart, with your primary bot's button beside them to open its conversation over the tabs. Your turn lists what waits for you across your spaces in one queue, longest wait first, with a dot on its tab; Search is now its own screen instead of a field on Home.
 - **Manage your sections on iPhone.** Edit sections, from a conversation's organize sheet, lists your sections with their clay objects: drag them into order, swipe one away to delete it (its conversations go back to Other), add an empty section, or tap one to rename it or pick another object. The organize sheet also shows each section's object, and Unassigned is now Other.
 - **Answer every bot that waits on you from one place on web and desktop.** **Your turn** in the sidebar lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
 - **Your primary bot proposes a channel when you start a project that will last.** Planning a trip or looking for a freelancer in its chat now brings a Create channel? card with the channel's name, section, bots and the brief it will post there, on web, desktop and iPhone. A tap or a typed yes creates the channel with those bots in that section, the brief as its first message, and the first bot starts on it; the card then opens the channel.

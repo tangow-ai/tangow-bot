@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { yourTurnItems } from "@tangow/core";
 import { preloadClayBodies } from "@tangow/ui-web";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -34,7 +35,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
-import { useYourTurnView, YourTurnFeed, yourTurnItems } from "./shell/your-turn";
+import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 import { WindowChrome } from "./WindowChrome";
 
 export function ShellPage() {

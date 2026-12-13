@@ -1,5 +1,6 @@
 import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
-import { groupBotsForSidebar } from "@tangow/core";
+import type { YourTurnItem } from "@tangow/core";
+import { clipText, groupBotsForSidebar, plainText, yourTurnItems } from "@tangow/core";
 import type { MobileBot, MobileGroup, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
 
@@ -15,6 +16,9 @@ export type InboxSpaceItem =
   | { type: "bot"; bot: MobileBot | SpaceBot }
   | { type: "group"; group: MobileGroup | SpaceGroup }
   | { type: "heading"; key: string; title: string; space?: InboxSpace };
+
+/** A line of the Your turn list: the space it opens in and the card's one-line summary. */
+export type PendingRow = YourTurnItem & { summary: string };
 
 export function canDeleteInboxSpace(
   space: Pick<InboxSpace, "isDefault" | "hasContent" | "canDelete">,
@@ -67,6 +71,20 @@ export function spaceInboxItems(
     return items;
   });
   return primary ? [{ type: "bot", bot: primary }, ...spaceItems] : spaceItems;
+}
+
+/** Everything waiting for the person across spaces, in the shared queue order, each card summed up in one line. */
+export function pendingInbox(
+  spaces: ReadonlyArray<Pick<MobileSpace, "id" | "name" | "pending">>,
+  t: (key: string) => string,
+): PendingRow[] {
+  return yourTurnItems(spaces).map((item) => ({
+    ...item,
+    // A channel proposal's text is the server's English title; the thread shows it translated.
+    summary: item.card.channel
+      ? t("Create channel?")
+      : clipText(plainText(item.card.text || item.card.questions?.[0]?.question || ""), 200),
+  }));
 }
 
 export async function selectInboxSpace(spaceId: string, refresh: () => Promise<void>) {
