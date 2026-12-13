@@ -25,7 +25,7 @@ export const claudeCodeHarness = {
     async select(_deps, _scope, choice, classify) {
       if (choice.mode === "fixed") {
         if (!choice.model) return { error: SIGN_IN_REQUIRED };
-        return { model: choice.model, credential: null };
+        return { model: choice.model, thinkingLevel: choice.thinkingLevel, credential: null };
       }
       const classification = await classify();
       if (!classification.category)
@@ -37,6 +37,8 @@ export const claudeCodeHarness = {
       const model = { provider: "anthropic", modelId: aliases[classification.category] };
       return {
         model,
+        // The bot's level applies to whichever alias the Decision Model picks.
+        thinkingLevel: choice.thinkingLevel,
         credential: null,
         routing: { mode: "auto", category: classification.category, ...model },
       };

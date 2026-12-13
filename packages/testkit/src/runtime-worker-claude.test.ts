@@ -152,6 +152,7 @@ it("delivers a follow-up to the running Claude CLI with the next tool result", a
 
 it("resumes a question through Claude after switching the personal default to Pi", async () => {
   const run = await startClaudeRun(false, true);
+  await run.prisma.bot.update({ where: { id: run.bot.id }, data: { thinkingLevel: "high" } });
   await run.login.auth(run.userId, { action: "logout" });
   const runId = await run.send("1. Pick a city.\n2. Ask me.\n3. Confirm.");
   await run.continueRun(runId);
@@ -159,6 +160,7 @@ it("resumes a question through Claude after switching the personal default to Pi
     status: "waiting_input",
     modelProvider: "anthropic",
     modelId: "haiku",
+    thinkingLevel: "high",
     error: null,
   });
   await run.prisma.spaceMember.update({
@@ -187,6 +189,7 @@ it("resumes a question through Claude after switching the personal default to Pi
 
 it("runs a Claude bot and its helper on Claude even with a Pi default", async () => {
   const run = await startClaudeRun(true, true);
+  await run.prisma.bot.update({ where: { id: run.bot.id }, data: { thinkingLevel: "minimal" } });
   const runId = await run.send("Check with a helper.");
   await run.continueRun(runId);
   run.model.assertComplete();

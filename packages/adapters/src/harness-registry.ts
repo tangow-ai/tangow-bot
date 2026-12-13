@@ -152,12 +152,14 @@ function managedChoice(
   source: "bot" | "member",
   harness: ManagedHarness,
   selection: string | null,
+  level: string | null = null,
 ): AgentModelChoice {
   const resolved = managedModel(harness, selection);
   if (!resolved) throw new Error("Unknown harness model");
+  const thinkingLevel = ThinkingLevelSchema.nullable().parse(level);
   return resolved.mode === "auto"
-    ? { source, harness, mode: "auto", model: null }
-    : { source, harness, ...resolved };
+    ? { source, harness, mode: "auto", model: null, thinkingLevel }
+    : { source, harness, ...resolved, thinkingLevel };
 }
 
 export function agentModelChoice(
@@ -168,12 +170,19 @@ export function agentModelChoice(
   const own = bot?.userId === userId ? bot : null;
   if (own?.modelProvider && own.modelId) {
     const harness = managedHarness(own.modelProvider);
-    return harness ? managedChoice("bot", harness, own.modelId) : piModelChoice(own);
+    return harness
+      ? managedChoice("bot", harness, own.modelId, own.thinkingLevel)
+      : piModelChoice(own);
   }
   const harness = AgentHarnessSchema.parse(member?.agentHarness ?? defaultHarness);
   return harness === defaultHarness
     ? piModelChoice(own, member?.modelAuto)
-    : managedChoice("member", harness, member?.modelAuto ? "auto" : (member?.harnessModel ?? null));
+    : managedChoice(
+        "member",
+        harness,
+        member?.modelAuto ? "auto" : (member?.harnessModel ?? null),
+        own?.thinkingLevel,
+      );
 }
 
 /** A queued helper may have a model before it starts. Older Pi runs have no harness column. */
