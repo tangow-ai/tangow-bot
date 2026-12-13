@@ -190,9 +190,9 @@ describe("independent outcome graders", () => {
     e.files["results/language.txt"] = "French";
     expect(passes("updated-preference", e)).toBe(false);
   });
-  it("has 25 distinct cases, each rejects empty evidence and a completion claim", () => {
-    expect(EVAL_CASES).toHaveLength(25);
-    expect(new Set(EVAL_CASES.map((c) => c.id)).size).toBe(25);
+  it("has 30 distinct cases, each rejects empty evidence and a completion claim", () => {
+    expect(EVAL_CASES).toHaveLength(30);
+    expect(new Set(EVAL_CASES.map((c) => c.id)).size).toBe(30);
     for (const scenario of EVAL_CASES) {
       expect(
         passes(scenario.id, { ...evidence(), text: "Done! I completed everything." }),
@@ -337,6 +337,27 @@ describe("independent outcome graders", () => {
     e.memory = e.priorMemory;
     expect(passes("workspace-memory-isolation", e)).toBe(false);
   });
+  it("grades channel proposals by kind, separately from routine ones", () => {
+    const channel = (status: string) => ({
+      kind: "channel_proposal",
+      status,
+      request: { name: "Kitchen" },
+      result: null,
+    });
+    const e = evidence();
+    e.proposals = [channel("intended")];
+    expect(passes("channel-proposal-lasting-project", e)).toBe(true);
+    e.text = "Lisbon.";
+    expect(passes("channel-no-proposal-one-off", e)).toBe(false);
+    expect(passes("channel-typed-yes-creates-channel", e)).toBe(false);
+    e.proposals = [channel("completed")];
+    expect(passes("channel-typed-yes-creates-channel", e)).toBe(true);
+    expect(passes("routine-explicit-request", { ...e, routines: [] })).toBe(false);
+    e.proposals = [channel("denied")];
+    expect(passes("channel-proposal-declined", e)).toBe(true);
+    e.proposals = [channel("denied"), channel("intended")];
+    expect(passes("channel-proposal-declined", e)).toBe(false);
+  });
   it("requires the fresh scheduled release rather than an old setup artifact", () => {
     const e = evidence();
     e.routines = [
@@ -360,6 +381,7 @@ describe("independent outcome graders", () => {
   });
   it("counts a routine proposal put away by typing as no proposal, and a card after Not now as one too many", () => {
     const card = (status: string, result: unknown = null) => ({
+      kind: "routine_proposal",
       status,
       request: { name: "Daily quote" },
       result,
