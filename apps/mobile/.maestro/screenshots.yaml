@@ -58,7 +58,7 @@ tags:
 
 - tapOn: "Your turn.*"
 - extendedWaitUntil:
-    visible: "Nothing is waiting for you"
+    visible: "Nothing is waiting on you."
     timeout: 10000
 - takeScreenshot: "04b-your-turn"
 - tapOn: "Home"

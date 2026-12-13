@@ -52,7 +52,7 @@ export default function YourTurn() {
               size={32}
               color={tokens.mutedForeground}
             />
-            <Text style={[styles.empty, { paddingTop: 0 }]}>{t("Nothing is waiting for you")}</Text>
+            <Text style={[styles.empty, { paddingTop: 0 }]}>{t("Nothing is waiting on you.")}</Text>
           </View>
         }
         renderItem={({ item }) => (

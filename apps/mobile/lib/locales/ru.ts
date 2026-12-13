@@ -498,7 +498,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Home: "Главная",
   "Your turn": "Твоя очередь",
   "Your turn, things are waiting": "Твоя очередь, тебя что-то ждёт",
-  "Nothing is waiting for you": "Тебя ничего не ждёт",
+  "Nothing is waiting on you.": "Тебя ничего не ждёт.",
   Search: "Поиск",
   "Search apps": "Поиск приложений",
   "Search conversations, files, and routines": "Поиск диалогов, файлов и задач",
