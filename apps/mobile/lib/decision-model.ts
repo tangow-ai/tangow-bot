@@ -6,7 +6,7 @@ export function decisionModelValue(
   catalog: readonly ModelCatalogEntry[],
 ): string {
   if (!config) return t("Not set up");
-  const model = config.settings.modelId?.trim() || config.settings.model?.trim();
+  const model = config.settings.modelId?.trim();
   if (model) return model;
   return (
     catalog.find((entry) => entry.provider === config.provider)?.providerName ?? config.provider

@@ -7,9 +7,10 @@ const catalog = [
 const config = { provider: "openrouter", updatedAt: "2026-12-13T00:00:00Z" };
 
 describe("decision model value", () => {
-  it.each(["modelId", "model"])("shows the model saved under %s", (key) => {
-    const settings = { [key]: "chosen" };
-    expect(decisionModelValue({ ...config, settings }, catalog)).toBe("chosen");
+  it("shows the chosen model", () => {
+    expect(decisionModelValue({ ...config, settings: { modelId: "chosen" } }, catalog)).toBe(
+      "chosen",
+    );
   });
 
   it("uses the provider name when the space has no explicit model", () => {
