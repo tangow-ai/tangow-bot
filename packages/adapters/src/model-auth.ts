@@ -50,8 +50,11 @@ async function resolveCredentialModelKey(
   userId: string,
   spaceId: string,
   credential: {
+    id: string;
     secretId: string;
     provider: string;
+    updatedAt: Date;
+    authFailedAt?: Date | null;
     defaultModel?: string | null;
     supportsImages?: boolean;
   } | null,
@@ -96,10 +99,26 @@ async function resolveCredentialModelKey(
           data: { ciphertext: stored.ciphertext },
         });
       };
-      const resolved = await resolveModelAuth(plaintext, credential.provider, {
-        persist,
-      });
+      // Reconnecting swaps the secret. An old resolve must not flag its replacement
+      // or change which account is newest for this provider.
+      const recordAuth = (authFailedAt: Date | null) =>
+        deps.prisma.userModelCredential.updateMany({
+          where: {
+            id: credential.id,
+            userId,
+            secretId: row.id,
+            ...(authFailedAt ? {} : { authFailedAt: { not: null } }),
+          },
+          data: { authFailedAt, updatedAt: credential.updatedAt },
+        });
+      const resolved = await resolveModelAuth(plaintext, credential.provider, { persist }).catch(
+        async (error) => {
+          await recordAuth(new Date());
+          throw error;
+        },
+      );
       const oauth = resolved.secret.kind === "oauth" ? resolved.secret.credential : undefined;
+      if (oauth || credential.authFailedAt) await recordAuth(null);
       const baseUrl =
         resolved.secret.kind === "openai_compatible" ? resolved.secret.baseUrl : undefined;
       const acceptsImages =
@@ -152,6 +171,7 @@ async function resolveCredentialModelKey(
                 await persist(
                   serializeModelSecret({ kind: "oauth", credential: toOAuthCredential(next) }),
                 );
+                await recordAuth(null);
               });
             }
           : undefined,

@@ -3,6 +3,7 @@ import { searchHitThreadTarget, threadEntriesOf } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
 import { prependThreadMessagePage } from "../../lib/thread-events";
 import type { BotPageView } from "./layout";
@@ -39,6 +40,10 @@ export function useTranscriptWindow({
   const routineRefetched = useRef(new Set<string>());
   // The `?m=` jump already started: a re-render before the link is stripped (new routines) must not repeat it.
   const linkJump = useRef<string | null>(null);
+  // Stripping a link's parameters keeps the entry's state, such as Your turn open beside it.
+  const location = useLocation();
+  const entryState = useRef(location.state);
+  entryState.current = location.state;
 
   async function loadOlderMessages() {
     const targetBotId = inGroup ? undefined : active?.id;
@@ -145,7 +150,7 @@ export function useTranscriptWindow({
         // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
         const next = new URLSearchParams(searchParams);
         next.delete("m");
-        setSearchParams(next, { replace: true });
+        setSearchParams(next, { replace: true, state: entryState.current });
       });
       return;
     }
@@ -164,14 +169,14 @@ export function useTranscriptWindow({
       });
       const next = new URLSearchParams(searchParams);
       next.delete("routine");
-      setSearchParams(next, { replace: true });
+      setSearchParams(next, { replace: true, state: entryState.current });
     }
     if (messageId && linkJump.current !== messageId) {
       linkJump.current = messageId;
       void jumpToMessage({ botId: active.id, messageId }).finally(() => {
         const next = new URLSearchParams(searchParams);
         next.delete("m");
-        setSearchParams(next, { replace: true });
+        setSearchParams(next, { replace: true, state: entryState.current });
       });
     }
   }, [

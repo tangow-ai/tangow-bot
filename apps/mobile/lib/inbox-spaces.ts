@@ -1,4 +1,4 @@
-import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
+import type { PendingItem, SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { clipText, groupBotsForSidebar, plainText } from "@tangow/core";
 import type { MobileBot, MobileGroup, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
@@ -15,19 +15,6 @@ export type InboxSpaceItem =
   | { type: "bot"; bot: MobileBot | SpaceBot }
   | { type: "group"; group: MobileGroup | SpaceGroup }
   | { type: "heading"; key: string; title: string; space?: InboxSpace };
-
-/** What waits for the person in a space. Replaced by the contract's type once it carries `pending`. */
-export type PendingItem = {
-  botId: string;
-  botName: string;
-  avatarCharacter: string | null;
-  groupId: string | null;
-  groupName: string | null;
-  runId: string;
-  entryId: string;
-  card: { text: string; questions?: ReadonlyArray<{ question: string }> };
-  createdAt: string;
-};
 
 /** A line of the Your turn list: the space it opens in and the card's one-line summary. */
 export type PendingRow = PendingItem & { spaceId: string; summary: string };
@@ -86,10 +73,12 @@ export function spaceInboxItems(
 }
 
 /** Everything waiting for the person across spaces, one queue: the longest wait first. */
-export function pendingInbox(spaces: ReadonlyArray<Pick<InboxSpace, "id">>): PendingRow[] {
+export function pendingInbox(
+  spaces: ReadonlyArray<Pick<MobileSpace, "id" | "pending">>,
+): PendingRow[] {
   return spaces
     .flatMap((space) =>
-      ((space as { pending?: PendingItem[] }).pending ?? []).map((item) => ({
+      space.pending.map((item) => ({
         ...item,
         spaceId: space.id,
         summary: clipText(

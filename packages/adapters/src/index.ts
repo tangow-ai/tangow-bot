@@ -61,6 +61,7 @@ export {
   agentModelSetup,
   defaultHarness,
   harnessCatalog,
+  harnessRegistry,
   managedHarness,
   managedModel,
   modelConnections,
@@ -83,6 +84,7 @@ export * from "./messaging-context.js";
 export * from "./messaging-delivery.js";
 export * from "./messaging-platforms.js";
 export * from "./messaging-team-chat-emulator.js";
+export { resolveModelKey } from "./model-auth.js";
 export * from "./model-call-runtime.js";
 export * from "./model-connect.js";
 export { classifyModelRoute, MODEL_ROUTE_TIMEOUT_MS } from "./model-route-classification.js";

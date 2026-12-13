@@ -108,7 +108,7 @@ export type AskOutcome = z.infer<typeof AskOutcome>;
 /** The `answer` of a proposal card the user put away by typing instead of tapping. */
 export const ASK_DISMISSED_ANSWER = "dismissed";
 /** What a card a bot shows on its own initiative proposes to create. */
-export const ProposalKind = z.enum(["routine"]);
+export const ProposalKind = z.enum(["routine", "channel"]);
 export type ProposalKind = z.infer<typeof ProposalKind>;
 
 /** The longest message body a draft card sends. */
@@ -235,8 +235,29 @@ export const AskBlock = z.object({
   routine: z
     .object({ name: z.string(), schedule: z.string(), prompt: z.string(), notify: z.boolean() })
     .optional(),
-  /** Written once the routine exists: the card links to it. */
-  created: z.object({ kind: ProposalKind, id: z.string(), label: z.string() }).optional(),
+  /**
+   * A channel card: the group it creates, as resolved when the bot proposed it. `space` is set only
+   * when it is not the person's personal space; the first bot answers by default.
+   */
+  channel: z
+    .object({
+      name: z.string(),
+      space: z.string().optional(),
+      section: z.string().optional(),
+      bots: z.array(z.object({ id: z.string(), name: z.string() })),
+      brief: z.string(),
+    })
+    .optional(),
+  /** Written once what the card proposes exists: the card links to it. */
+  created: z
+    .object({
+      kind: ProposalKind,
+      id: z.string(),
+      label: z.string(),
+      /** The space the created channel lives in, which may not be the one open. */
+      spaceId: z.string().optional(),
+    })
+    .optional(),
   /** The proposal was approved but could not be created. */
   failed: z.literal(true).optional(),
   /**

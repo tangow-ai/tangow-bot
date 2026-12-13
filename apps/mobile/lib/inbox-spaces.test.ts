@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MobileBot } from "./api";
+import type { MobileBot, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
 import type { InboxSpace } from "./inbox-spaces";
 import {
@@ -61,6 +61,7 @@ const group = {
   description: "",
   preview: "",
   pinned: false,
+  muted: false,
   sectionId: null,
   archivedAt: null,
   unread: false,
@@ -95,6 +96,7 @@ describe("spaceInboxItems", () => {
         {
           id: "section-1",
           name: "Research",
+          icon: "briefcase",
           position: 0,
           createdAt: "2026-01-01T00:00:00.000Z",
           updatedAt: "2026-01-01T00:00:00.000Z",
@@ -283,7 +285,7 @@ describe("pendingInbox", () => {
     ...overrides,
   });
   const withPending = (id: string, items: unknown[]) =>
-    ({ ...space({ id }), pending: items }) as InboxSpace;
+    ({ id, pending: items }) as Pick<MobileSpace, "id" | "pending">;
 
   it("merges every space into one queue, the longest wait first", () => {
     const rows = pendingInbox([
@@ -308,9 +310,5 @@ describe("pendingInbox", () => {
       ]),
     ]);
     expect(rows.map((row) => row.summary)).toEqual(["Which day?", "Pick a time"]);
-  });
-
-  it("is empty for a server that sends no pending", () => {
-    expect(pendingInbox([space({ bots: [bot] })])).toEqual([]);
   });
 });

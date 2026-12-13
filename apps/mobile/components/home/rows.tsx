@@ -107,6 +107,7 @@ function ConversationRow({
   tag,
   time,
   unread,
+  muted,
   primary,
   onPress,
   onLongPress,
@@ -120,6 +121,8 @@ function ConversationRow({
   tag?: string | null;
   time?: string | null;
   unread?: boolean;
+  /** Its notifications are silenced for this person: the name reads quieter. */
+  muted?: boolean;
   primary?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
@@ -143,7 +146,12 @@ function ConversationRow({
       <View style={styles.rowBody}>
         <View style={styles.titleRow}>
           <Text
-            style={[styles.name, primary && styles.namePrimary, unread && styles.nameUnread]}
+            style={[
+              styles.name,
+              primary && styles.namePrimary,
+              unread && styles.nameUnread,
+              muted && styles.nameMuted,
+            ]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -267,10 +275,13 @@ export function GroupRow({
       preview={preview}
       time={time}
       unread={group.unread}
+      muted={group.muted}
       accessibilityLabel={[group.name, group.unread ? t("unread") : null, time, preview]
         .filter(Boolean)
         .join(", ")}
-      accessibilityHint={onLongPress ? t("Long press to pin or move to a section") : undefined}
+      accessibilityHint={
+        onLongPress ? t("Long press to pin, move, or silence notifications") : undefined
+      }
       onPress={onPress}
       onLongPress={onLongPress}
       avatar={

@@ -294,6 +294,7 @@ model UserModelCredential {
   label          String
   secretId       String
   supportsImages Boolean                @default(false)
+  authFailedAt   DateTime?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
   preferences    SpaceModelPreference[]
@@ -470,6 +471,7 @@ model BotSection {
   userId    String
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
+  icon      String            @default("briefcase")
   position  Int               @default(0)
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
@@ -527,6 +529,7 @@ model ChatGroupPerson {
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   unread    Boolean     @default(false)
   pinned    Boolean     @default(false)
+  muted     Boolean     @default(false)
   sectionId String?
   section   BotSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   createdAt DateTime    @default(now())

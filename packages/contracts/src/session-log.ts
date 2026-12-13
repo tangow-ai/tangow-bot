@@ -355,12 +355,15 @@ const EntryShapes = z.discriminatedUnion("type", [
       dismissed: z.literal(true).optional(),
     }),
   ),
-  /** What came of an approved card that creates a routine: the routine, or a failure. */
+  /** What came of an approved card that creates a routine or a channel: it, or a failure. */
   entry(
     "effect.applied",
     z.object({
       ...target,
       routineId: Id.optional(),
+      groupId: Id.optional(),
+      /** The created channel's space. */
+      spaceId: Id.optional(),
       change: z.enum(["created", "updated"]).optional(),
       failed: z.literal(true).optional(),
       /** A mail draft left: when, and whether the user changed its text. */

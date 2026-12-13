@@ -75,19 +75,26 @@ export default function Home() {
       router,
       (close) => (
         <BotOrganizeSheet
-          bot={chat}
+          // A group is silenced for this person alone, through the same item as a bot.
+          bot={group ? { ...group, notifyOnFinish: !group.muted } : chat}
           pinned={group?.pinned}
           sections={botSections}
           onClose={close}
-          onUpdate={async (update) => {
-            await rpc(`${kind}s/update`, { [`${kind}Id`]: chat.id, ...update });
-            if (kind === "bot" && update.notifyOnFinish !== undefined) {
+          onUpdate={async ({ notifyOnFinish, ...update }) => {
+            const notify =
+              notifyOnFinish === undefined
+                ? {}
+                : group
+                  ? { muted: !notifyOnFinish }
+                  : { notifyOnFinish };
+            await rpc(`${kind}s/update`, { [`${kind}Id`]: chat.id, ...update, ...notify });
+            if (notifyOnFinish !== undefined) {
               await resumeLiveNotifications(
                 currentApiBase(),
                 await loadSessionToken(),
                 selectedSpaceId() ?? "",
               ).catch(() => undefined);
-              if (!update.notifyOnFinish && "threadId" in chat) {
+              if (!notifyOnFinish && "threadId" in chat) {
                 await dismissThreadNotifications({ threadId: chat.threadId }).catch(
                   () => undefined,
                 );

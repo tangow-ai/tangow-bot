@@ -2,8 +2,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { BotAvatar, Button, GroupAvatar } from "@tangow/ui-web";
-import { ChevronDown, Lock, MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import { SectionIcon } from "../../components/section-icon";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { userInitials } from "../../lib/user-initials";
 import { runStatusLabel } from "../ActivityList";
@@ -73,6 +74,15 @@ export function SidebarRoster({
   const phone = useMediaQuery(PHONE_MEDIA);
   const longPress = useLongPress();
 
+  const sectionOf = (group: SidebarGroup): BotSection | undefined => {
+    if (!group.sectionId) return undefined;
+    const sections =
+      group.spaceId === bootstrapMe?.spaceId
+        ? botSections
+        : (spaces.find((space) => space.id === group.spaceId)?.botSections ?? []);
+    return sections.find((item) => item.id === group.sectionId);
+  };
+
   const openGroupMenu = (
     group: SidebarGroup,
     target: HTMLElement,
@@ -81,11 +91,7 @@ export function SidebarRoster({
     if (group.sectionId) {
       // Prefer section rename over delete-space when both apply;
       // the dedicated space-actions button still opens the space menu.
-      const sections =
-        group.spaceId === bootstrapMe?.spaceId
-          ? botSections
-          : (spaces.find((space) => space.id === group.spaceId)?.botSections ?? []);
-      const section = sections.find((item) => item.id === group.sectionId);
+      const section = sectionOf(group);
       if (!section) return false;
       sectionMenuAnchor.current = target;
       setSectionMenu({ section, spaceId: group.spaceId, position });
@@ -112,6 +118,7 @@ export function SidebarRoster({
     <>
       {sidebarGroups.map((group) => {
         const collapsed = Boolean(group.title) && collapsedSidebarSections.has(group.key);
+        const section = sectionOf(group);
         const groupBotIds = group.bots.flatMap((item) =>
           item.kind === "bot" ? [item.chat.id] : [],
         );
@@ -140,7 +147,10 @@ export function SidebarRoster({
                   }
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    {group.showLock ? <Lock size={11} strokeWidth={2} aria-hidden="true" /> : null}
+                    {section ? (
+                      // Centred on the avatars below, 8 px before the name.
+                      <SectionIcon id={section.icon} className="ms-1 me-0.5" />
+                    ) : null}
                     <span className="truncate">{group.title}</span>
                   </span>
                   {group.emptySpaceId ? null : (
@@ -271,9 +281,11 @@ export function SidebarRoster({
                           data-roster-bot-name={item.kind === "bot" ? "" : undefined}
                           // The type token sets a weight that does not inherit,
                           // so the selected bump belongs on the name itself.
-                          className={`truncate text-row-name text-foreground ${
-                            selected ? "font-medium" : ""
-                          }`}
+                          className={`truncate text-row-name ${
+                            item.kind === "group" && item.chat.muted
+                              ? "text-muted-foreground"
+                              : "text-foreground"
+                          } ${selected ? "font-medium" : ""}`}
                         >
                           {item.chat.name}
                           {item.chat.unread ? (

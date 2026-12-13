@@ -31,12 +31,13 @@ function field<V>(
   };
 }
 
-const PAGE = { readOnly: false } as BotPageContext;
+const PAGE = { readOnly: false, bot: { isOwner: true } } as BotPageContext;
 const CATALOG = { credentials: [], catalog: [], me: null };
 
-function choiceFor(model: FieldSave<string>) {
-  return modelChoice(PAGE, {
+function choiceFor(model: FieldSave<string>, page = PAGE) {
+  return modelChoice(page, {
     catalog: CATALOG,
+    signedIn: false,
     load: { kind: "ready" },
     model,
     thinking: field<ThinkingLevel | "">("", { kind: "idle" }),
@@ -47,11 +48,16 @@ describe("a model picked from its list", () => {
   it("checks the current model and goes back without saving when it is picked again", async () => {
     const model = field("anthropic::claude-test", { kind: "idle" });
     const choice = choiceFor(model);
-    expect(choice.options.map((option) => option.label)).toEqual(["Default", "claude-test"]);
-    expect(choice.selected?.label).toBe("claude-test");
+    expect(choice.selected?.label).toBe("claude-test · Unavailable");
 
     expect(await choice.choose("1")).toBe(true);
     expect(model.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps a shared bot’s model read-only even when its choice route opens directly", () => {
+    const model = field("", { kind: "idle" });
+    expect(choiceFor(model).disabled).toBe(false);
+    expect(choiceFor(model, { ...PAGE, bot: { ...PAGE.bot, isOwner: false } }).disabled).toBe(true);
   });
 
   it("saves another model, and stays when the save failed", async () => {
@@ -93,6 +99,7 @@ describe("a model picked from its list", () => {
     const retry = vi.fn();
     const fields = {
       catalog: null,
+      signedIn: false,
       load: { kind: "failed", reason: null, retry },
       model: field("", { kind: "idle" }),
       thinking: field<ThinkingLevel | "">("", { kind: "idle" }),

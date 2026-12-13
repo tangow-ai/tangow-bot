@@ -178,6 +178,22 @@ describe("a group's people, bots and lead", () => {
     expect(listed?.members.map((member) => member.canUse)).toEqual([false, true]);
   });
 
+  it("silences a group only for the person who muted it", async () => {
+    const groups = createGroupRepos(prisma);
+    const { id: groupId } = await newGroup(["ana"]);
+    const muted = await groups.updateGroup(actor("ana"), { groupId, muted: true });
+    expect(muted.group.muted).toBe(true);
+    const [listed] = (await groups.listSpaceGroupsForSpaces(actor("ana"), [space])).filter(
+      (group) => group.id === groupId,
+    );
+    expect(listed?.muted).toBe(true);
+    const seen = await groups.mapGroup(await groups.getGroup(actor("creator"), groupId), "creator");
+    expect(seen.muted).toBe(false);
+
+    const resumed = await groups.updateGroup(actor("ana"), { groupId, muted: false });
+    expect(resumed.group.muted).toBe(false);
+  });
+
   it("keeps the lead among the group's bots, and drops it when its bot leaves", async () => {
     const groups = createGroupRepos(prisma);
     const { id: groupId } = await newGroup([]);

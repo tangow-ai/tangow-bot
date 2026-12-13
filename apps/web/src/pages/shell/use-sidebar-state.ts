@@ -124,7 +124,6 @@ export function useSidebarState({
             ? `${space.name} · ${group.title}`
             : space.name
           : group.title,
-        showLock: showSpaceNames,
         emptySpaceId: undefined as string | undefined,
         spaceId: space.id,
         spaceName: space.name,
@@ -139,7 +138,6 @@ export function useSidebarState({
           title: space.name,
           bots: [],
           sectionId: null,
-          showLock: true,
           emptySpaceId: space.id,
           spaceId: space.id,
           spaceName: space.name,
@@ -157,7 +155,6 @@ export function useSidebarState({
       title: null,
       bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
-      showLock: false,
       emptySpaceId: undefined,
       spaceId: primaryBot.spaceId,
       spaceName: "",
@@ -167,20 +164,22 @@ export function useSidebarState({
   }, [primaryBot, sidebarGroups]);
 
   const openSpaceChat = useCallback(
-    (spaceId: string, path: string) => {
+    (spaceId: string, path: string, state?: object) => {
       const previousSpaceId = selectedSpaceId();
       // Persist the active space (including primary) so voice/RPC headers match the chat.
       const selectionStored = selectSpace(spaceId);
       if (!selectionStored) return;
       const previousEffective = previousSpaceId ?? bootstrapMe?.spaceId;
       // Opened from the phone's bot list: the chat's Back returns to it by popping this entry.
-      const open = (target: string) =>
+      const open = (target: string) => {
+        const listed = window.location.pathname === "/app" && target !== "/app";
         navigate(
           target,
-          window.location.pathname === "/app" && target !== "/app"
-            ? { state: { fromList: true } }
+          listed || state
+            ? { state: { ...(listed ? { fromList: true } : {}), ...state } }
             : undefined,
         );
+      };
       if (previousEffective === spaceId) {
         open(path);
         return;
