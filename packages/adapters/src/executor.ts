@@ -2001,12 +2001,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
         // Text the model writes outside message_user is private scratch, and a turn that never
         // calls it stays silent. A delegated run's text is its result for the ordering bot, but a
-        // peer's result or status answers nobody: what the user reads of it goes by message_user.
+        // peer's result or status answers nobody, and a run no peer sent, such as a channel's lead,
+        // has no ordering bot: what the user reads of either goes by message_user.
         const freeTextIsPrivate =
           messageUserExposed &&
           (run.trigger !== "bot_message" ||
-            peerMessage?.intent === "result" ||
-            peerMessage?.intent === "status");
+            !peerMessage ||
+            peerMessage.intent === "result" ||
+            peerMessage.intent === "status");
         const recapRequested =
           freeTextIsPrivate && run.trigger !== "messaging" && !messagingChannelRun;
         // A routine's name heads the push of its run, and its "Notify me" pages every run end

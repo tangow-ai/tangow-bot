@@ -142,6 +142,19 @@ describe("creating the channel a card proposed", () => {
     ).toMatchObject({ sectionId: null });
   });
 
+  it("creates nothing for a card a failed attempt already settled", async () => {
+    const effect = await card("effect-failed");
+    await prisma.externalEffect.update({
+      where: { id: effect.id },
+      data: { status: "completed", result: { error: "The channel could not be created." } },
+    });
+    const before = await counts();
+    await expect(createChannelFromProposal(prisma, effect, proposal(), owner)).rejects.toThrow(
+      "already settled",
+    );
+    expect(await counts()).toEqual(before);
+  });
+
   it("names the primary bot on its brief when it is not in the channel", async () => {
     const created = await createChannelFromProposal(
       prisma,
