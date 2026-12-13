@@ -29,6 +29,7 @@ How to write an entry:
 - On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
 - On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
 - A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
+- The sidebar on web and desktop no longer has the Activity bell and its list of recent runs; each conversation still shows its unread dot and run status, and a bot's runs stay under Activity on its page.
 
 #### Fixed
 

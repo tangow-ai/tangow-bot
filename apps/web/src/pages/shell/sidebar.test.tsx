@@ -60,8 +60,6 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
   const props = {
     botsSidebarCollapsed: false,
     mobileSidebarOpen: true,
-    activityMode: false,
-    toggleActivityMode: vi.fn(),
     setBotsSidebarCollapsedPref: vi.fn(),
     createMenuOpen: false,
     setCreateMenuOpen: vi.fn(),
