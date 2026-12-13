@@ -16,6 +16,7 @@ import type {
   SubagentLog,
 } from "@tangow/adapter-kit";
 import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
+import type { ThinkingLevel } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { secretRedactor } from "@tangow/core";
 import { stripModelControlTokens } from "./agent-text-policy.js";
@@ -68,6 +69,10 @@ type Cli<Auth> = {
 };
 
 type Agent = { task: string; instructions: string; profile?: HelperProfile; log?: SubagentLog };
+
+export function cliEffort({ thinkingLevel }: AgentRunModel, levels: readonly ThinkingLevel[]) {
+  return thinkingLevel && levels.includes(thinkingLevel) ? thinkingLevel : null;
+}
 
 /** The CLI runs the model loop. Only the controller can execute Tangow tools. */
 export function createCliRuntime<Auth>(cli: Cli<Auth>): AgentRuntime {
