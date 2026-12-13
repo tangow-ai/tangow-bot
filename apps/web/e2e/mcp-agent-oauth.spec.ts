@@ -4,6 +4,7 @@ import {
   discoverAuthorizationServerMetadata,
   discoverOAuthProtectedResourceMetadata,
   exchangeAuthorization,
+  extractWWWAuthenticateParams,
   refreshAuthorization,
   registerClient,
   startAuthorization,
@@ -40,7 +41,15 @@ async function listenForCallback() {
 /** What a public MCP client does before it opens the browser: discover, register, build the URL. */
 async function startClient(origin: string, redirectUrl: string) {
   const serverUrl = new URL("/mcp", origin);
-  const resource = await discoverOAuthProtectedResourceMetadata(serverUrl);
+  const challenge = await fetch(serverUrl, {
+    method: "POST",
+    headers: { accept: "application/json, text/event-stream", "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  expect(challenge.status).toBe(401);
+  const { resourceMetadataUrl } = extractWWWAuthenticateParams(challenge);
+  expect(resourceMetadataUrl?.origin).toBe(serverUrl.origin);
+  const resource = await discoverOAuthProtectedResourceMetadata(serverUrl, { resourceMetadataUrl });
   // The SDK refuses a server whose advertised resource is not the URL it was given.
   expect(resource.resource).toBe(serverUrl.href);
   const issuer = resource.authorization_servers![0]!;
@@ -173,6 +182,8 @@ test("an MCP client is authorized for a chosen space, then revoked from Connecte
         requestInit: { headers: { authorization: bearer, "x-tangow-space-id": other } },
       }),
     );
+    const listed = await mcp.callTool({ name: "list_bots" });
+    expect(listed.structuredContent).toEqual({ result: [] });
     const created = await mcp.callTool({
       name: "create_bot",
       arguments: { name: "Agent Made", spawnKey: "e2e-agent" },
