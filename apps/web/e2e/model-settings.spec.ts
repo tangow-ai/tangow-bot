@@ -48,7 +48,19 @@ test("a bot on Claude Code or Codex offers their thinking levels", async ({ page
   await signup(page, `cli-thinking-${Date.now()}@tangow.test`, "password12", "Alex");
   await completeOnboarding(page);
   await rpc(page, "models/connect", { provider: "anthropic", apiKey: "sk-ant-test-thinking" });
-  await rpc(page, "models/connect", { provider: "openai-codex", apiKey: "fake-chatgpt-token" });
+  // A listed ChatGPT connection stands in for a real sign-in, which a pasted key cannot make.
+  await page.route("**/rpc/models/credentials", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const chatgpt = {
+      id: "fake-chatgpt",
+      provider: "openai-codex",
+      label: "ChatGPT Plus/Pro",
+      hasKey: true,
+      isDefault: false,
+    };
+    await route.fulfill({ response, json: { ...body, json: [...body.json, chatgpt] } });
+  });
   const settings = await openBotSettings(page);
   await settings.getByRole("button", { name: /^Model/ }).click();
   const botPage = page.getByTestId("bot-page");
