@@ -1088,6 +1088,32 @@ describe("a channel the primary bot proposes", () => {
     expect(f.send).not.toHaveBeenCalled();
   });
 
+  it("names a shared space first and masks a run secret in the brief", async () => {
+    const f = fixture({ primary: true, secrets: ["hunter2-secret"] });
+    await f.play([
+      [propose({ bot_ids: ["bot-3"], section: "Clients", brief: "Use key hunter2-secret." })],
+    ]);
+    expect(f.effects).toEqual([
+      expect.objectContaining({
+        request: expect.objectContaining({
+          brief: "Use key [redacted].",
+          space: { id: "space-2", name: "Acme · Team" },
+        }),
+      }),
+    ]);
+    expect(f.askBlock()).toMatchObject({
+      detail: [
+        "space: Acme · Team",
+        "name: Lisbon trip",
+        "section: Clients",
+        "bots: Ops",
+        "brief:",
+        "  Use key [redacted].",
+      ].join("\n"),
+      channel: { space: "Acme · Team", brief: "Use key [redacted]." },
+    });
+  });
+
   it.each([
     ["in a group", { primary: true, groupId: "group-1" }],
     ["for a bot that is not the primary", {}],
