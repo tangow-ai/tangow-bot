@@ -116,25 +116,25 @@ async function runCli<Auth>(cli: Cli<Auth>, auth: Auth, turn: CliTurn) {
   signal.addEventListener("abort", cancel, { once: true });
   try {
     const read = cli.createReader();
-    let result: CliResult | null = null;
+    let result = null as CliResult | null;
     let stdout = "";
-    const consume = (line: string): CliResult | null => {
-      if (!line.trim()) return result;
+    // Progress or log lines after the result must not erase it.
+    const consume = (line: string) => {
+      if (!line.trim()) return;
       try {
-        return read(JSON.parse(line));
-      } catch {
-        return null;
-      }
+        result = read(JSON.parse(line)) ?? result;
+      } catch {}
     };
     child.stdout.setEncoding("utf8").on("data", (part) => {
       stdout += part;
       const lines = stdout.split("\n");
       stdout = lines.pop() ?? "";
-      for (const line of lines) result = consume(line);
+      for (const line of lines) consume(line);
       if (stdout.length > WORKER_LIMITS.modelRequestBytes) cancel();
     });
     const [exit] = await once(child, "close");
-    return exit === 0 ? consume(stdout) : null;
+    consume(stdout);
+    return exit === 0 ? result : null;
   } finally {
     signal.removeEventListener("abort", cancel);
   }

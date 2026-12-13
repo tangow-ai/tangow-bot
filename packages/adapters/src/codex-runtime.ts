@@ -39,7 +39,6 @@ const eventSchema = z.discriminatedUnion("type", [
       })
       .optional(),
   }),
-  z.object({ type: z.enum(["turn.failed", "error"]) }),
 ]);
 
 /** Spawn the native process so cancellation kills the model loop itself. */
@@ -156,29 +155,20 @@ export function createCodexRuntime(
       return child;
     },
     createReader() {
+      // Codex reports transient reconnects as `error` events; only a completed turn counts.
       let text = "";
-      let failed = false;
       return (event) => {
         const { data } = eventSchema.safeParse(event);
-        if (!data || failed) return null;
-        switch (data.type) {
-          case "item.completed":
-            text = data.item.text;
-            return null;
-          case "error":
-          case "turn.failed":
-            failed = true;
-            return null;
-          case "turn.completed":
-            return {
-              text,
-              usage: data.usage && {
-                inputTokens: data.usage.input_tokens,
-                outputTokens: data.usage.output_tokens,
-                cacheReadTokens: data.usage.cached_input_tokens,
-              },
-            };
-        }
+        if (data?.type === "item.completed") text = data.item.text;
+        if (data?.type !== "turn.completed") return null;
+        return {
+          text,
+          usage: data.usage && {
+            inputTokens: data.usage.input_tokens,
+            outputTokens: data.usage.output_tokens,
+            cacheReadTokens: data.usage.cached_input_tokens,
+          },
+        };
       };
     },
   });
