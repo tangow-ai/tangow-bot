@@ -1,23 +1,24 @@
 import { CODEX_HARNESS } from "@tangow/adapter-kit";
 import type { HarnessDescriptor } from "@tangow/contracts";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
-import { findNewestUserModelCredential } from "@tangow/db";
+import { findModelCredential } from "@tangow/db";
 import { createCodexRuntime } from "./codex-runtime.js";
 import type { HarnessAdapter } from "./harness-registry.js";
 import { resolveModelKey } from "./model-auth.js";
 import { listPiCatalog } from "./pi-models.js";
 
-/** Codex runs the same ChatGPT models Pi lists for the connection, so Pi's catalog stays the source. */
-const options = listPiCatalog()
-  .filter((entry) => entry.provider === CODEX_CONNECTION_PROVIDER && !entry.placeholder)
-  .map(({ id, label }) => ({ id, label }));
-const [defaultModel] = options;
-if (!defaultModel) throw new Error("The model catalog has no ChatGPT models for Codex.");
-
 const codexChoices = {
   label: "ChatGPT/Codex",
   auth: "connections",
-  models: { kind: "managed", defaultModel: defaultModel.id, options },
+  /** Codex runs the ChatGPT models Pi lists, read on use so the catalog sees the loaded env. */
+  get models() {
+    const options = listPiCatalog()
+      .filter((entry) => entry.provider === CODEX_CONNECTION_PROVIDER && !entry.placeholder)
+      .map(({ id, label }) => ({ id, label }));
+    const [defaultModel] = options;
+    if (!defaultModel) throw new Error("The model catalog has no ChatGPT models for Codex.");
+    return { kind: "managed", defaultModel: defaultModel.id, options } as const;
+  },
 } satisfies Pick<HarnessDescriptor, "label" | "auth" | "models">;
 
 export const codexHarness = {
@@ -28,11 +29,14 @@ export const codexHarness = {
     kind: "managed",
     provider: CODEX_CONNECTION_PROVIDER,
     auto: null,
-    async access({ prisma, secretStore }, scope) {
-      const credential = await findNewestUserModelCredential(
+    async access({ prisma, secretStore }, scope, choice) {
+      const modelId = choice.model?.modelId ?? codexChoices.models.defaultModel;
+      // The same ChatGPT account Pi would pick for this model in this Space.
+      const credential = await findModelCredential(
         prisma,
-        scope.userId,
+        scope,
         CODEX_CONNECTION_PROVIDER,
+        modelId,
       );
       if (!credential) return { error: CODEX_SIGN_IN_REQUIRED };
       // Only the member's own ChatGPT sign-in, refreshed and persisted under its lock. Never a deployment key.
@@ -42,7 +46,7 @@ export const codexHarness = {
         scope.spaceId,
         credential,
         CODEX_CONNECTION_PROVIDER,
-        defaultModel.id,
+        modelId,
       ).catch(() => null);
       if (!resolved?.oauth || !resolved.apiKey) return { error: CODEX_SIGN_IN_REQUIRED };
       return { apiKey: resolved.apiKey };

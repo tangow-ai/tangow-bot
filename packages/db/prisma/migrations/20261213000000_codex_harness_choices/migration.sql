@@ -13,17 +13,12 @@ UPDATE "bots" SET "modelProvider" = 'codex'
 WHERE "modelProvider" = 'openai-codex' AND pg_temp.codex_model("modelId");
 
 -- The Pi default stays: direct-model features such as compaction still run on it.
-WITH defaults AS (
-  SELECT DISTINCT ON (p."spaceId", p."userId") p."spaceId", p."userId", p."modelId", c.provider
-  FROM "space_model_preferences" p
-  JOIN "user_model_credentials" c ON c.id = p."credentialId" AND c."userId" = p."userId"
-  WHERE p."isDefault"
-  ORDER BY p."spaceId", p."userId", p."updatedAt" DESC, p.id DESC
-)
-UPDATE "space_members" m SET "agentHarness" = 'codex', "harnessModel" = d."modelId"
-FROM defaults d
-WHERE m."spaceId" = d."spaceId" AND m."userId" = d."userId"
-  AND d.provider = 'openai-codex' AND pg_temp.codex_model(d."modelId")
+-- A member has at most one default per Space, and Codex resolves the same ChatGPT account from it.
+UPDATE "space_members" m SET "agentHarness" = 'codex', "harnessModel" = p."modelId"
+FROM "space_model_preferences" p
+JOIN "user_model_credentials" c ON c.id = p."credentialId" AND c."userId" = p."userId"
+WHERE p."isDefault" AND m."spaceId" = p."spaceId" AND m."userId" = p."userId"
+  AND c.provider = 'openai-codex' AND pg_temp.codex_model(p."modelId")
   AND m."agentHarness" = 'pi-native' AND m."harnessModel" IS NULL AND NOT m."modelAuto";
 
 DROP FUNCTION pg_temp.codex_model(TEXT);
