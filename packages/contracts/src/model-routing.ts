@@ -36,8 +36,10 @@ const HarnessDescriptorSchema = z.object({
       kind: z.literal("managed"),
       defaultModel: z.string(),
       options: z.array(z.object({ id: z.string(), label: z.string() })),
-      /** Levels the harness CLI accepts; it lowers one a model lacks to the nearest it offers. */
+      /** Levels the harness CLI accepts. */
       thinkingLevels: z.array(ThinkingLevelSchema).optional(),
+      /** What the CLI uses when no level is set; absent when it depends on the model. */
+      defaultThinkingLevel: ThinkingLevelSchema.optional(),
     }),
   ]),
   auto: z.enum(["available", "requires-decision", "unsupported"]),
@@ -62,6 +64,7 @@ export const claudeCodeChoices = {
     kind: "managed",
     defaultModel: "sonnet",
     thinkingLevels: [...CLAUDE_CODE_THINKING_LEVELS],
+    defaultThinkingLevel: "medium",
     options: ClaudeCodeAliasSchema.options.map((id) => ({
       id,
       label: id.charAt(0).toUpperCase() + id.slice(1),
