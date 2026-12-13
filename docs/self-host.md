@@ -252,6 +252,17 @@ When someone else uses a bot you shared, their own default applies.
   Auto sends the request and recent conversation excerpts to the Decision Model
   for classification. Fast tasks use Haiku, everyday tasks use Sonnet and
   complex tasks use Opus. If classification fails, retry or pick a fixed model.
+- **Codex** (listed as **ChatGPT/Codex**) runs the ChatGPT models of your
+  ChatGPT connection through OpenAI's Codex CLI, pinned in the API image. It
+  uses that connection's subscription; Tangow refreshes the sign-in and passes
+  it to each run without writing it to disk. The CLI's shell, web, image,
+  plugin and sub-agent tools are turned off and its sandbox is read-only, so
+  commands and files still go through the bot's computer. Codex has no Auto
+  yet. Connecting ChatGPT makes Codex your default only when you have none.
+  On upgrade, bots and personal defaults using a ChatGPT model move to Codex;
+  unrecognized model IDs stay on Pi. Earlier versions cannot read the moved
+  choices, so rolling back past this upgrade needs the database backup taken
+  before it.
 
 On upgrade, only fixed bot overrides and personal defaults using Anthropic
 directly move to Claude Code. The model family is preserved, with Sonnet for

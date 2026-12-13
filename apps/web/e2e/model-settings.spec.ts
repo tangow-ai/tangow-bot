@@ -44,6 +44,35 @@ test("an Anthropic key unlocks Claude in Your default without a subscription", a
   await captureScreenshot(page, testInfo, "anthropic-default-phone");
 });
 
+test("a ChatGPT connection lists its models under ChatGPT/Codex only", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `codex-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  // The picker reads only the connection list, so a listed ChatGPT connection stands in for a real sign-in.
+  await page.route("**/rpc/models/credentials", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const chatgpt = {
+      id: "fake-chatgpt",
+      provider: "openai-codex",
+      label: "ChatGPT Plus/Pro",
+      hasKey: true,
+      isDefault: false,
+    };
+    await route.fulfill({ response, json: { ...body, json: [...body.json, chatgpt] } });
+  });
+  const settings = await openUserSettings(page, "models");
+  await settings.getByRole("combobox", { name: "Your default" }).click();
+  const group = settings.getByRole("group", { name: "ChatGPT/Codex" });
+  await expect(group.getByRole("option", { name: "GPT-6 Sol", exact: true })).toBeVisible();
+  await expect(settings.getByRole("group", { name: "OpenAI Codex" })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "codex-default-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(group).toBeVisible();
+  await captureScreenshot(page, testInfo, "codex-default-phone");
+});
+
 test("custom connections persist reasoning support and bot thinking", async ({
   page,
 }, testInfo) => {
