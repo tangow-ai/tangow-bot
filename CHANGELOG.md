@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **A tab bar at the bottom of the iPhone app.** Home, Your turn and Search are one tap apart, with your primary bot's button beside them to open its conversation over the tabs. Your turn lists what waits for you across your spaces in one queue, longest wait first, with a dot on its tab; Search is now its own screen instead of a field on Home.
 - **Manage your sections on iPhone.** Edit sections, from a conversation's organize sheet, lists your sections with their clay objects: drag them into order, swipe one away to delete it (its conversations go back to Other), add an empty section, or tap one to rename it or pick another object. The organize sheet also shows each section's object, and Unassigned is now Other.
 - **Answer every bot that waits on you from one place on web and desktop.** **Your turn** on the sidebar's rail lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
 - **Move around Tangow from a rail on web and desktop.** Beside your conversations, a narrow rail holds your primary bot, Home and Your turn, Search, Customize and your account, like the iPhone's tab bar turned on its side; at phone width the same controls sit in a bar at the bottom of the list. Home hides or shows the list of conversations while the rail stays, replacing the Minimize bots and Show bots buttons and the sidebar's edge drag.

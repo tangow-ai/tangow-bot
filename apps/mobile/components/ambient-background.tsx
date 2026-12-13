@@ -1,4 +1,5 @@
-import { ambient } from "@tangow/ui-tokens";
+import { ambient, ambientFloor } from "@tangow/ui-tokens";
+import type { StyleProp, ViewStyle } from "react-native";
 import { StyleSheet, View } from "react-native";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { hexWithAlpha } from "../lib/stop-contour-math";
@@ -34,6 +35,34 @@ export function ThreadScrollEdge({ height }: { height: number }) {
         height,
         experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(tokens.background, 0.96)} 0%, ${hexWithAlpha(tokens.background, 0.9)} 65%, ${hexWithAlpha(tokens.background, 0)} 100%)`,
       }}
+    />
+  );
+}
+
+/** The page fading into the ambient under a floating bottom bar, so content doesn't read in the gap. */
+export function BottomScrollEdge({
+  height,
+  style,
+}: {
+  height: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const appearance = useResolvedAppearance();
+  const floor = ambientFloor[appearance];
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        {
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(floor, 0)} 0%, ${hexWithAlpha(floor, 0.95)} 70%)`,
+        },
+        style,
+      ]}
     />
   );
 }

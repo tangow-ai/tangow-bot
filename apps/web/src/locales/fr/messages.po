@@ -95,6 +95,7 @@ msgstr "L'envoi d'e-mails n'est pas configuré sur ce serveur."
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:36
+#: src/pages/shell/sidebar-rail.tsx:112
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (non lu)"
@@ -1903,8 +1904,8 @@ msgstr "Support client"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:105
-#: src/pages/shell/sidebar.tsx:114
+#: src/pages/shell/sidebar.tsx:107
+#: src/pages/shell/sidebar.tsx:116
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Personnaliser"
@@ -3256,7 +3257,7 @@ msgstr "Non envoyé"
 msgid "Nothing is still running"
 msgstr "Plus rien n'est en cours"
 
-#: src/pages/shell/your-turn.tsx:212
+#: src/pages/shell/your-turn.tsx:204
 msgid "Nothing is waiting on you."
 msgstr "Rien ne t'attend."
 
@@ -3345,7 +3346,7 @@ msgstr "Ouvrir en plein écran"
 msgid "Open in full window"
 msgstr "Ouvrir en pleine fenêtre"
 
-#: src/pages/shell/your-turn.tsx:285
+#: src/pages/shell/your-turn.tsx:277
 msgid "Open the conversation with {where}"
 msgstr "Ouvrir la conversation avec {where}"
 
@@ -3365,7 +3366,7 @@ msgstr "URL du serveur compatible OpenAI"
 msgid "Opened its thread."
 msgstr "Son fil a été ouvert."
 
-#: src/App.tsx:223
+#: src/App.tsx:225
 msgid "Opening your Space…"
 msgstr "Ouverture de votre espace…"
 
@@ -4007,8 +4008,8 @@ msgstr "Écran"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:199
-#: src/pages/shell/sidebar-rail.tsx:209
+#: src/pages/shell/sidebar-rail.tsx:212
+#: src/pages/shell/sidebar-rail.tsx:222
 msgid "Search"
 msgstr "Rechercher"
 
@@ -4804,7 +4805,7 @@ msgid "Yesterday"
 msgstr "Hier"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:207
+#: src/pages/Shell.tsx:216
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4837,6 +4838,6 @@ msgid "Your default"
 msgstr "Votre modèle par défaut"
 
 #: src/pages/shell/sidebar-rail.tsx:81
-#: src/pages/shell/your-turn.tsx:199
+#: src/pages/shell/your-turn.tsx:191
 msgid "Your turn"
 msgstr "À toi"

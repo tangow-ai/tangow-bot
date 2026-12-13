@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { PendingItem, Space } from "@tangow/contracts";
+import type { YourTurnItem } from "@tangow/core";
 import { askFormOf } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
 import { BotAvatar } from "@tangow/ui-web";
@@ -12,17 +12,6 @@ import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { threadJumpLocation } from "./layout";
-
-export type YourTurnItem = PendingItem & { spaceId: string; spaceName: string };
-
-/** Every space's cards in one queue: the bot that has waited longest leads. */
-export function yourTurnItems(spaces: readonly Space[]): YourTurnItem[] {
-  return spaces
-    .flatMap((space) =>
-      space.pending.map((item) => ({ ...item, spaceId: space.id, spaceName: space.name })),
-    )
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
 
 /** Your turn rides on the history entry, so Back returns to it and any other navigation leaves. */
 export type YourTurnState = { yourTurn: true; peek?: string };

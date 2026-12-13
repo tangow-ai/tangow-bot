@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { yourTurnItems } from "@tangow/core";
 import { preloadClayBodies } from "@tangow/ui-web";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -39,7 +40,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
-import { useYourTurnView, YourTurnFeed, yourTurnItems } from "./shell/your-turn";
+import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 
 /** Home was chosen on this history entry: the rail no longer marks the primary bot's thread. */
 type RailHomeState = { railHome?: true };

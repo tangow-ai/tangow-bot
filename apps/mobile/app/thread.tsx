@@ -71,7 +71,7 @@ import {
   unshownRunReport,
   waitingAnswerTarget,
 } from "@tangow/core";
-import { ambientFloor, botAccentOn, motion, radii, sizes } from "@tangow/ui-tokens";
+import { botAccentOn, motion, radii, sizes } from "@tangow/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
@@ -117,7 +117,11 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppConnectCard } from "../components/AppConnectCard";
 import { AgentSteps } from "../components/agent-steps";
-import { AmbientBackground, ThreadScrollEdge } from "../components/ambient-background";
+import {
+  AmbientBackground,
+  BottomScrollEdge,
+  ThreadScrollEdge,
+} from "../components/ambient-background";
 import { AnimatedMessageBubble, MessageArrival } from "../components/animated-message-bubble";
 import { ApprovalCard } from "../components/approval-card";
 import { BackgroundTaskRing } from "../components/background-task-ring";
@@ -2790,16 +2794,9 @@ function Thread() {
           }}
         >
           {/* Under the bar, the thread fades into the ambient: nothing reads in that gap. */}
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              left: -THREAD_GUTTER,
-              right: -THREAD_GUTTER,
-              bottom: 0,
-              height: composerBottomInset + 12,
-              experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(ambientFloor[colorScheme], 0)} 0%, ${hexWithAlpha(ambientFloor[colorScheme], 0.95)} 70%)`,
-            }}
+          <BottomScrollEdge
+            height={composerBottomInset + 12}
+            style={{ left: -THREAD_GUTTER, right: -THREAD_GUTTER }}
           />
           {shownError ? (
             <View

@@ -95,6 +95,7 @@ msgstr "이 서버에는 이메일이 설정되어 있지 않아요."
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:36
+#: src/pages/shell/sidebar-rail.tsx:112
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (읽지 않음)"
@@ -1903,8 +1904,8 @@ msgstr "고객 지원"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:105
-#: src/pages/shell/sidebar.tsx:114
+#: src/pages/shell/sidebar.tsx:107
+#: src/pages/shell/sidebar.tsx:116
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "사용자 지정"
@@ -3256,7 +3257,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "실행 중인 작업 없음"
 
-#: src/pages/shell/your-turn.tsx:212
+#: src/pages/shell/your-turn.tsx:204
 msgid "Nothing is waiting on you."
 msgstr ""
 
@@ -3345,7 +3346,7 @@ msgstr "전체 화면으로 열기"
 msgid "Open in full window"
 msgstr "전체 창으로 열기"
 
-#: src/pages/shell/your-turn.tsx:285
+#: src/pages/shell/your-turn.tsx:277
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3365,7 +3366,7 @@ msgstr "OpenAI 호환 서버 주소"
 msgid "Opened its thread."
 msgstr "대화가 만들어졌습니다."
 
-#: src/App.tsx:223
+#: src/App.tsx:225
 msgid "Opening your Space…"
 msgstr "작업공간을 여는 중…"
 
@@ -4007,8 +4008,8 @@ msgstr "화면"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:199
-#: src/pages/shell/sidebar-rail.tsx:209
+#: src/pages/shell/sidebar-rail.tsx:212
+#: src/pages/shell/sidebar-rail.tsx:222
 msgid "Search"
 msgstr "검색"
 
@@ -4804,7 +4805,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:207
+#: src/pages/Shell.tsx:216
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4837,6 +4838,6 @@ msgid "Your default"
 msgstr "내 기본 모델"
 
 #: src/pages/shell/sidebar-rail.tsx:81
-#: src/pages/shell/your-turn.tsx:199
+#: src/pages/shell/your-turn.tsx:191
 msgid "Your turn"
 msgstr ""

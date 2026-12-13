@@ -110,7 +110,7 @@ export default function Layout() {
                 contentStyle: { backgroundColor: String(native.page) },
               }}
             >
-              <Stack.Screen name="index" options={{ headerShown: false, title: "Tangow" }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Tangow" }} />
               <Stack.Screen name="sign-in" options={{ headerShown: false }} />
               <Stack.Screen
                 name="onboarding"
