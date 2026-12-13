@@ -203,7 +203,9 @@ describe("listPendingForSpaces", () => {
     const target = await botThread();
     await askCard(target, { text: "From an archived bot" });
     await prisma.bot.update({ where: { id: target.botId }, data: { archivedAt: new Date() } });
-    expect((await pending("ada")).map((item) => item.card.text)).not.toContain("From an archived bot");
+    expect((await pending("ada")).map((item) => item.card.text)).not.toContain(
+      "From an archived bot",
+    );
   });
 
   it("shows a channel's card only to the person whose run it is, naming someone else's bot (A6, A8)", async () => {
@@ -239,7 +241,9 @@ describe("listPendingForSpaces", () => {
     await askCard(target, { text: "In Bea's own space" }, { userId: "bea", spaceId: otherSpace });
     const bySpace = await listPendingForSpaces(prisma, "bea", [space, otherSpace]);
     expect(bySpace.get(otherSpace)?.map((item) => item.card.text)).toContain("In Bea's own space");
-    expect(bySpace.get(space)?.map((item) => item.card.text) ?? []).not.toContain("In Bea's own space");
+    expect(bySpace.get(space)?.map((item) => item.card.text) ?? []).not.toContain(
+      "In Bea's own space",
+    );
     const elsewhere = await listPendingForSpaces(prisma, "bea", [space]);
     expect([...elsewhere.keys()]).not.toContain(otherSpace);
   });
