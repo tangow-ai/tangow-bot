@@ -384,7 +384,7 @@ msgstr "Jeton d'accès"
 msgid "Account"
 msgstr "Compte"
 
-#: src/pages/bot-page/SettingDetails.tsx:194
+#: src/pages/bot-page/SettingDetails.tsx:223
 #: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "Par défaut du compte"
@@ -424,8 +424,8 @@ msgstr "Actions de l'espace"
 msgid "Active"
 msgstr "Active"
 
-#: src/pages/model-settings/routing-settings.tsx:54
-#: src/pages/model-settings/routing-settings.tsx:57
+#: src/pages/model-settings/routing-settings.tsx:85
+#: src/pages/model-settings/routing-settings.tsx:88
 msgid "Active model"
 msgstr "Modèle actif"
 
@@ -505,7 +505,7 @@ msgstr "Ajout…"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:118
+#: src/pages/model-settings/routing-settings.tsx:161
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -551,7 +551,7 @@ msgstr "Autoriser {0} sans demander"
 msgid "Allow email actions without asking"
 msgstr "Autoriser les actions e-mail sans demander"
 
-#: src/lib/approval-labels.ts:27
+#: src/lib/approval-labels.ts:29
 msgid "Allow once"
 msgstr "Autoriser une fois"
 
@@ -576,7 +576,7 @@ msgstr "Vous avez déjà un compte ?"
 msgid "Always act"
 msgstr "Toujours agir"
 
-#: src/lib/approval-labels.ts:28
+#: src/lib/approval-labels.ts:30
 msgid "Always allow this tool"
 msgstr "Toujours autoriser cet outil"
 
@@ -597,7 +597,7 @@ msgid "Answer in text"
 msgstr "Répondre par écrit"
 
 #: src/components/AskCard.tsx:47
-#: src/components/AskCard.tsx:67
+#: src/components/AskCard.tsx:74
 msgid "Answered"
 msgstr "Répondu"
 
@@ -614,7 +614,7 @@ msgstr "Réponse : {answer}"
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "L'API répond à nouveau, mais la mise à jour n'a pas abouti. Consultez les journaux de l'hôte."
 
-#: src/components/AskCard.tsx:123
+#: src/components/AskCard.tsx:170
 #: src/components/integrations/IntegrationSetup.tsx:124
 #: src/lib/localized-provider-hint.ts:9
 #: src/pages/model-settings/model-detail.tsx:284
@@ -753,17 +753,8 @@ msgstr "Joindre un fichier"
 msgid "Attachment"
 msgstr "Pièce jointe"
 
-#: src/pages/model-settings/routing-settings.tsx
-#: src/pages/bot-page/SettingDetails.tsx
-msgid "Claude Code Auto requires a Decision Model."
-msgstr "Le mode Auto de Claude Code nécessite un modèle de décision."
-
-#: src/pages/model-settings/routing-settings.tsx
-#: src/pages/bot-page/SettingDetails.tsx
-msgid "Harness"
-msgstr "Moteur"
-
-#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/model-settings/routing-settings.tsx:218
+#: src/pages/model-settings/routing-settings.tsx:219
 msgid "Authorization code"
 msgstr "Code d’autorisation"
 
@@ -784,9 +775,11 @@ msgstr "Autoriser"
 msgid "Authorize this server so agents can use its tools. A popup opens."
 msgstr "Autorisez ce serveur pour que les agents puissent utiliser ses outils. Une fenêtre s'ouvre."
 
-#: src/pages/bot-page/model-options.ts:29
-#: src/pages/bot-page/SettingDetails.tsx:119
-#: src/pages/model-settings/routing-settings.tsx:74
+#: src/pages/bot-page/model-options.ts:34
+#: src/pages/bot-page/SettingDetails.tsx:99
+#: src/pages/bot-page/SettingDetails.tsx:139
+#: src/pages/model-settings/routing-settings.tsx:23
+#: src/pages/model-settings/routing-settings.tsx:105
 msgid "Auto"
 msgstr "Auto"
 
@@ -889,6 +882,7 @@ msgstr "Réglages du bot"
 msgid "Bot to link"
 msgstr "Bot à associer"
 
+#: src/components/AskCard.tsx:142
 #: src/pages/shell/command-palette.tsx:241
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
@@ -933,6 +927,7 @@ msgstr "Impossible de joindre le serveur."
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
+#: src/pages/model-settings/routing-settings.tsx:227
 #: src/pages/Onboarding.tsx:396
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
@@ -985,6 +980,10 @@ msgstr "Changer la photo"
 #: src/pages/AccountProfileSettings.tsx:223
 msgid "Changing…"
 msgstr "Modification…"
+
+#: src/components/AskCard.tsx:85
+msgid "Channel created"
+msgstr ""
 
 #: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
@@ -1041,6 +1040,11 @@ msgstr "Choisir un bot…"
 msgid "Choose which connected model Tangow uses."
 msgstr "Choisissez le modèle connecté utilisé par Tangow."
 
+#: src/pages/bot-page/SettingDetails.tsx:161
+#: src/pages/model-settings/routing-settings.tsx:129
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Le mode Auto de Claude Code nécessite un modèle de décision."
+
 #: src/pages/bot-page/page-kit.tsx:152
 #: src/pages/shell/dialogs.tsx:319
 msgid "Clear"
@@ -1057,11 +1061,11 @@ msgstr "Effacer la conversation de {0} ?"
 msgid "Clear conversation"
 msgstr "Effacer la conversation"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:63
 msgid "Clear description?"
 msgstr "Effacer la description ?"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:63
 msgid "Clear instructions?"
 msgstr "Effacer les instructions ?"
 
@@ -1138,7 +1142,7 @@ msgstr "Fermer les réglages de voix"
 msgid "Cloud"
 msgstr "Cloud"
 
-#: src/components/AskCard.tsx:124
+#: src/components/AskCard.tsx:171
 msgid "Code"
 msgstr "Code"
 
@@ -1165,7 +1169,7 @@ msgstr "Compaction"
 msgid "Complete"
 msgstr "Terminer"
 
-#: src/pages/model-settings/routing-settings.tsx:20
+#: src/pages/model-settings/routing-settings.tsx:28
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "Complexe"
@@ -1271,8 +1275,8 @@ msgstr "{0} connecté."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:67
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:71
+#: src/pages/model-settings/use-model-settings.ts:322
 msgid "Connected and using {0}."
 msgstr "Connecté, utilise {0}."
 
@@ -1365,8 +1369,8 @@ msgstr "Impossible d'autoriser cette app"
 msgid "Could not change password"
 msgstr "Impossible de changer le mot de passe"
 
-#: src/pages/model-settings/routing-settings.tsx:30
-#: src/pages/model-settings/use-model-settings.ts:242
+#: src/pages/model-settings/routing-settings.tsx:38
+#: src/pages/model-settings/use-model-settings.ts:248
 msgid "Could not change the default model"
 msgstr "Impossible de changer le modèle par défaut"
 
@@ -1408,7 +1412,7 @@ msgstr "Impossible de connecter {0}"
 msgid "Could not connect OpenRouter"
 msgstr "Impossible de connecter OpenRouter"
 
-#: src/pages/model-settings/use-model-settings.ts:313
+#: src/pages/model-settings/use-model-settings.ts:325
 msgid "Could not connect this provider"
 msgstr "Impossible de connecter ce fournisseur"
 
@@ -1536,7 +1540,7 @@ msgstr "Impossible de charger les réglages du modèle de décision"
 msgid "Could not load integrations"
 msgstr "Impossible de charger les intégrations"
 
-#: src/pages/model-settings/use-model-settings.ts:121
+#: src/pages/model-settings/use-model-settings.ts:128
 msgid "Could not load model settings"
 msgstr "Impossible de charger les réglages de modèle"
 
@@ -1583,7 +1587,7 @@ msgstr "Impossible de lire un extrait de test"
 msgid "Could not reach the server"
 msgstr "Impossible de joindre le serveur"
 
-#: src/pages/model-settings/use-model-settings.ts:225
+#: src/pages/model-settings/use-model-settings.ts:232
 #: src/pages/Onboarding.tsx:207
 msgid "Could not reach this model server"
 msgstr "Impossible de joindre ce serveur de modèles"
@@ -1677,7 +1681,7 @@ msgstr "Impossible d'envoyer ce message"
 msgid "Could not start teaching"
 msgstr "Impossible de démarrer l'apprentissage"
 
-#: src/components/AskCard.tsx:202
+#: src/components/AskCard.tsx:249
 #: src/components/DraftCard.tsx:160
 #: src/components/DraftCard.tsx:173
 msgid "Could not submit this answer"
@@ -1720,7 +1724,7 @@ msgstr "Impossible de mettre à jour votre photo"
 msgid "Couldn't copy the link"
 msgstr "Impossible de copier le lien"
 
-#: src/components/AskCard.tsx:61
+#: src/components/AskCard.tsx:68
 #: src/pages/bot-page/RoutineTriggers.tsx:342
 msgid "Couldn't create"
 msgstr "Impossible de créer"
@@ -1793,9 +1797,17 @@ msgstr "Créer un compte"
 msgid "Create bot"
 msgstr "Créer un bot"
 
-#: src/components/AskCard.tsx:428
+#: src/components/AskCard.tsx:480
 msgid "Create bot?"
 msgstr "Créer le bot ?"
+
+#: src/lib/approval-labels.ts:18
+msgid "Create channel"
+msgstr ""
+
+#: src/components/AskCard.tsx:475
+msgid "Create channel?"
+msgstr ""
 
 #: src/pages/GroupPanel.tsx:281
 msgid "Create group"
@@ -1827,7 +1839,7 @@ msgstr "Créer un espace"
 msgid "Created"
 msgstr "Créé"
 
-#: src/components/AskCard.tsx:65
+#: src/components/AskCard.tsx:72
 #: src/pages/GroupPanel.tsx:281
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:91
@@ -1894,16 +1906,17 @@ msgstr "Modèle de décision"
 msgid "Decline"
 msgstr "Refuser"
 
-#: src/pages/bot-page/model-options.ts:28
-#: src/pages/bot-page/SettingDetails.tsx:118
+#: src/pages/bot-page/model-options.ts:33
+#: src/pages/bot-page/SettingDetails.tsx:116
+#: src/pages/bot-page/SettingDetails.tsx:138
 #: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:106
-#: src/pages/model-settings/routing-settings.tsx:133
+#: src/pages/model-settings/routing-settings.tsx:149
+#: src/pages/model-settings/routing-settings.tsx:176
 msgid "Default"
 msgstr "Par défaut"
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:150
+#: src/pages/bot-page/SettingDetails.tsx:179
 msgid "Default ({0})"
 msgstr "Par défaut ({0})"
 
@@ -1971,11 +1984,11 @@ msgstr "Suppression…"
 msgid "Denied"
 msgstr "Refusé"
 
-#: src/lib/approval-labels.ts:29
+#: src/lib/approval-labels.ts:31
 msgid "Deny"
 msgstr "Refuser"
 
-#: src/pages/model-settings/routing-settings.tsx:79
+#: src/pages/model-settings/routing-settings.tsx:111
 msgid "Deployment default"
 msgstr "Valeur par défaut du déploiement"
 
@@ -1983,7 +1996,7 @@ msgstr "Valeur par défaut du déploiement"
 msgid "Describe what this bot does"
 msgstr "Décrivez ce que fait ce bot"
 
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/pages/bot-page/SettingDetails.tsx:54
 #: src/pages/bot-page/SettingsTab.tsx:28
 #: src/pages/GroupPanel.tsx:251
 #: src/pages/GroupPanel.tsx:448
@@ -2029,6 +2042,7 @@ msgstr "Abandonné"
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
+#: src/pages/model-settings/routing-settings.tsx:239
 #: src/pages/ProvidersSettings.tsx:282
 msgid "Disconnect"
 msgstr "Déconnecter"
@@ -2118,7 +2132,7 @@ msgstr "Message précédent"
 msgid "Earlier messages summarized"
 msgstr "Messages précédents résumés"
 
-#: src/components/AskCard.tsx:332
+#: src/components/AskCard.tsx:381
 #: src/pages/custom-apps/CustomApps.tsx:315
 msgid "Edit"
 msgstr "Modifier"
@@ -2171,15 +2185,15 @@ msgstr "Raccrocher"
 msgid "Engage when... Ignore..."
 msgstr "Intervenir quand... Ignorer..."
 
-#: src/pages/model-settings/use-model-settings.ts:276
+#: src/pages/model-settings/use-model-settings.ts:282
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Saisissez un nombre entier de 1 à {MAX_MODEL_CONTEXT_WINDOW} pour la limite de contexte."
 
-#: src/pages/model-settings/use-model-settings.ts:269
+#: src/pages/model-settings/use-model-settings.ts:275
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Saisissez un nombre entier de 1 à {MAX_MODEL_MAX_TOKENS} pour le nombre maximal de tokens de sortie."
 
-#: src/pages/model-settings/use-model-settings.ts:260
+#: src/pages/model-settings/use-model-settings.ts:266
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Saisissez un nombre entier de 1 à 1000 pour la limite d'images."
 
@@ -2224,7 +2238,7 @@ msgstr "Tous les mois"
 msgid "Every week"
 msgstr "Toutes les semaines"
 
-#: src/pages/model-settings/routing-settings.tsx:19
+#: src/pages/model-settings/routing-settings.tsx:27
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "Courant"
@@ -2256,7 +2270,7 @@ msgstr "Exporter la liste de cette semaine depuis le CRM et la déposer dans le 
 msgid "External conversation"
 msgstr "Conversation externe"
 
-#: src/pages/bot-page/model-options.ts:14
+#: src/pages/bot-page/model-options.ts:19
 #: src/pages/model-settings/model-detail.tsx:184
 msgid "Extra high"
 msgstr "Très élevé"
@@ -2296,7 +2310,7 @@ msgstr "Gestion des échecs"
 msgid "Fallback"
 msgstr "Repli"
 
-#: src/pages/model-settings/routing-settings.tsx:18
+#: src/pages/model-settings/routing-settings.tsx:26
 #: src/pages/usage-settings.tsx:44
 msgid "Fast"
 msgstr "Rapide"
@@ -2429,6 +2443,12 @@ msgstr "Raccrochez d'abord, puis saisissez le code affiché."
 msgid "Hang up, then enter the code on screen."
 msgstr "Raccrochez, puis saisissez le code affiché."
 
+#: src/pages/bot-page/SettingDetails.tsx:108
+#: src/pages/model-settings/routing-settings.tsx:65
+#: src/pages/model-settings/routing-settings.tsx:68
+msgid "Harness"
+msgstr "Moteur"
+
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
 msgid "header"
@@ -2458,7 +2478,7 @@ msgstr "Masquer la clé"
 msgid "Hide password"
 msgstr "Masquer le mot de passe"
 
-#: src/pages/bot-page/model-options.ts:17
+#: src/pages/bot-page/model-options.ts:22
 #: src/pages/model-settings/model-detail.tsx:183
 msgid "High"
 msgstr "Élevé"
@@ -2484,7 +2504,7 @@ msgstr "Exécution"
 msgid "How often"
 msgstr "Fréquence"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:64
 msgid "How this bot should behave"
 msgstr "Comment ce bot doit se comporter"
 
@@ -2561,8 +2581,8 @@ msgstr "Clé API de l'instance"
 msgid "Instruction"
 msgstr "Instruction"
 
-#: src/components/AskCard.tsx:370
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/components/AskCard.tsx:420
+#: src/pages/bot-page/SettingDetails.tsx:54
 #: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "Instructions"
@@ -2759,7 +2779,7 @@ msgstr "Se déconnecter"
 msgid "Lost the key?"
 msgstr "Clé perdue ?"
 
-#: src/pages/bot-page/model-options.ts:15
+#: src/pages/bot-page/model-options.ts:20
 #: src/pages/model-settings/model-detail.tsx:181
 msgid "Low"
 msgstr "Faible"
@@ -2787,7 +2807,7 @@ msgstr "Marquer comme lu"
 msgid "Mark as Unread"
 msgstr "Marquer comme non lu"
 
-#: src/pages/bot-page/model-options.ts:19
+#: src/pages/bot-page/model-options.ts:24
 #: src/pages/model-settings/model-detail.tsx:185
 msgid "Max"
 msgstr "Max"
@@ -2804,7 +2824,7 @@ msgstr "Tokens de sortie maximum"
 msgid "MCP endpoint"
 msgstr "Point de terminaison MCP"
 
-#: src/pages/bot-page/model-options.ts:16
+#: src/pages/bot-page/model-options.ts:21
 #: src/pages/model-settings/model-detail.tsx:182
 msgid "Medium"
 msgstr "Moyen"
@@ -2903,7 +2923,7 @@ msgstr "Messagerie"
 msgid "Microphone failed"
 msgstr "Échec du micro"
 
-#: src/pages/bot-page/model-options.ts:18
+#: src/pages/bot-page/model-options.ts:23
 #: src/pages/model-settings/model-detail.tsx:180
 msgid "Minimal"
 msgstr "Minimal"
@@ -2925,7 +2945,7 @@ msgstr "minute"
 msgid "minutes"
 msgstr "minutes"
 
-#: src/pages/bot-page/SettingDetails.tsx:106
+#: src/pages/bot-page/SettingDetails.tsx:126
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
@@ -2954,7 +2974,7 @@ msgstr "Options du modèle"
 msgid "Model spend uses your provider keys."
 msgstr "Les dépenses de modèle utilisent vos clés de fournisseur."
 
-#: src/pages/model-settings/use-model-settings.ts:240
+#: src/pages/model-settings/use-model-settings.ts:246
 msgid "Model updated."
 msgstr "Modèle mis à jour."
 
@@ -2999,7 +3019,7 @@ msgstr "Déplacer vers"
 msgid "Mute"
 msgstr "Couper le micro"
 
-#: src/components/AskCard.tsx:351
+#: src/components/AskCard.tsx:401
 #: src/components/teach/SkillDraftCard.tsx:79
 #: src/pages/Auth.tsx:319
 #: src/pages/bot-page/BotHero.tsx:38
@@ -3035,7 +3055,7 @@ msgstr "Intervention requise"
 msgid "Needs you"
 msgstr "À traiter"
 
-#: src/components/AskCard.tsx:244
+#: src/components/AskCard.tsx:293
 msgid "Needs your call"
 msgstr "Votre décision est requise"
 
@@ -3129,7 +3149,7 @@ msgid "No integrations installed yet."
 msgstr "Aucune intégration installée pour l'instant."
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:267
+#: src/components/AskCard.tsx:316
 #: src/components/DraftCard.tsx:242
 msgid "No longer active"
 msgstr "Plus actif"
@@ -3202,8 +3222,8 @@ msgstr "Non connecté"
 msgid "Not in the plugin catalog"
 msgstr "Absent du catalogue de plugins"
 
-#: src/components/AskCard.tsx:63
-#: src/lib/approval-labels.ts:18
+#: src/components/AskCard.tsx:70
+#: src/lib/approval-labels.ts:20
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/shell/message-cards.tsx:302
 msgid "Not now"
@@ -3232,7 +3252,7 @@ msgstr "Rien en mémoire pour l'instant"
 msgid "Notifications"
 msgstr "Notifications"
 
-#: src/components/AskCard.tsx:101
+#: src/components/AskCard.tsx:112
 msgid "Notifies you each run"
 msgstr "Vous notifie à chaque exécution"
 
@@ -3248,7 +3268,7 @@ msgid "Now"
 msgstr "Maintenant"
 
 #. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:240
+#: src/pages/model-settings/use-model-settings.ts:246
 msgid "Now using {0}."
 msgstr "{0} est maintenant utilisé."
 
@@ -3382,7 +3402,7 @@ msgstr "Propriétaire"
 msgid "Park"
 msgstr "Mettre de côté"
 
-#: src/components/AskCard.tsx:122
+#: src/components/AskCard.tsx:169
 #: src/pages/AccountProfileSettings.tsx:180
 #: src/pages/Auth.tsx:194
 #: src/pages/Auth.tsx:338
@@ -3512,8 +3532,8 @@ msgstr "Réagir"
 msgid "Reactions"
 msgstr "Réactions"
 
-#: src/pages/bot-page/SettingDetails.tsx:204
-#: src/pages/bot-page/SettingDetails.tsx:208
+#: src/pages/bot-page/SettingDetails.tsx:233
+#: src/pages/bot-page/SettingDetails.tsx:237
 msgid "Read replies aloud"
 msgstr "Lire les réponses à voix haute"
 
@@ -3522,7 +3542,7 @@ msgid "read-only"
 msgstr "lecture seule"
 
 #: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:132
+#: src/pages/model-settings/routing-settings.tsx:175
 msgid "Reasoning effort"
 msgstr "Effort de raisonnement"
 
@@ -3718,8 +3738,8 @@ msgstr "Remplacé"
 msgid "Reply"
 msgstr "Répondre"
 
-#: src/pages/bot-page/SettingDetails.tsx:214
-#: src/pages/bot-page/SettingDetails.tsx:218
+#: src/pages/bot-page/SettingDetails.tsx:243
+#: src/pages/bot-page/SettingDetails.tsx:247
 msgid "Reply in several short messages"
 msgstr "Répondre en plusieurs messages courts"
 
@@ -3851,7 +3871,7 @@ msgstr "Renouveler la clé ?"
 msgid "Routine"
 msgstr "Routine"
 
-#: src/components/AskCard.tsx:78
+#: src/components/AskCard.tsx:88
 #: src/pages/bot-page/BotActivity.tsx:343
 msgid "Routine created"
 msgstr "Routine créée"
@@ -3860,7 +3880,7 @@ msgstr "Routine créée"
 msgid "Routine created by {by}"
 msgstr "Routine créée par {by}"
 
-#: src/components/AskCard.tsx:78
+#: src/components/AskCard.tsx:87
 msgid "Routine updated"
 msgstr "Routine mise à jour"
 
@@ -3899,7 +3919,7 @@ msgstr "Exécution…"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "S'exécute quand ce bot reçoit un message vérifié de ce fournisseur."
 
-#: src/components/AskCard.tsx:412
+#: src/components/AskCard.tsx:462
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/ExternalConversationSettings.tsx:255
@@ -3927,7 +3947,8 @@ msgstr "Enregistré pour l'équipe"
 msgid "Saved, but list refresh failed"
 msgstr "Enregistré, mais impossible d'actualiser la liste"
 
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:70
+#: src/pages/model-settings/use-model-settings.ts:321
 msgid "Saved."
 msgstr "Enregistré."
 
@@ -3939,7 +3960,7 @@ msgstr "Enregistrement de votre espace de travail"
 msgid "Saving..."
 msgstr "Enregistrement..."
 
-#: src/components/AskCard.tsx:412
+#: src/components/AskCard.tsx:462
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:499
@@ -3995,6 +4016,10 @@ msgstr "Rechercher des compétences"
 msgid "Searching…"
 msgstr "Recherche…"
 
+#: src/components/AskCard.tsx:138
+msgid "Section"
+msgstr ""
+
 #: src/pages/shell/thread-header.tsx:141
 msgid "Select a bot"
 msgstr "Sélectionner un bot"
@@ -4022,7 +4047,7 @@ msgstr "Renvoyer"
 msgid "Send reset link"
 msgstr "Envoyer le lien de réinitialisation"
 
-#: src/components/AskCard.tsx:311
+#: src/components/AskCard.tsx:360
 #: src/components/DraftCard.tsx:329
 msgid "Sending…"
 msgstr "Envoi…"
@@ -4144,6 +4169,7 @@ msgstr "Afficher le mot de passe"
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
+#: src/pages/model-settings/routing-settings.tsx:239
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:138
 #: src/pages/Welcome.tsx:33
@@ -4218,11 +4244,6 @@ msgstr "Message Slack"
 #: src/components/SoftwareUpdateSection.tsx:235
 msgid "Software update"
 msgstr "Mise à jour logicielle"
-
-#: src/pages/bot-page/model-options.ts:30
-#: src/pages/bot-page/SettingDetails.tsx:120
-msgid "Space default"
-msgstr "Par défaut de l'espace"
 
 #: src/pages/shell/dialogs.tsx:131
 msgid "Spaces"
@@ -4312,6 +4333,7 @@ msgstr "Stocké de façon sécurisée. Jamais affiché ici."
 msgid "Subject"
 msgstr "Objet"
 
+#: src/pages/model-settings/routing-settings.tsx:224
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:380
 msgid "Submit"
@@ -4322,7 +4344,7 @@ msgid "Supports images"
 msgstr "Prend en charge les images"
 
 #: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:119
+#: src/pages/model-settings/routing-settings.tsx:162
 msgid "Supports thinking"
 msgstr "Prend en charge la réflexion"
 
@@ -4399,7 +4421,7 @@ msgstr "L'API n'est pas revenue. Actualisez cette page."
 msgid "The selected memory provider is not available in this build."
 msgstr "Le fournisseur de mémoire sélectionné n'est pas disponible dans cette version."
 
-#: src/pages/bot-page/SettingDetails.tsx:139
+#: src/pages/bot-page/SettingDetails.tsx:168
 msgid "Thinking"
 msgstr "Réflexion"
 
@@ -4502,6 +4524,7 @@ msgid "Trigger"
 msgstr "Déclencheur"
 
 #: src/components/DraftCard.tsx:329
+#: src/pages/model-settings/routing-settings.tsx:244
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:581
 msgid "Try again"
@@ -4640,8 +4663,8 @@ msgstr "Utiliser les consignes par défaut"
 msgid "Use this model"
 msgstr "Utiliser ce modèle"
 
-#: src/pages/bot-page/SettingDetails.tsx:185
-#: src/pages/bot-page/SettingDetails.tsx:189
+#: src/pages/bot-page/SettingDetails.tsx:214
+#: src/pages/bot-page/SettingDetails.tsx:218
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
 #: src/pages/settings-sections.ts:44
@@ -4652,7 +4675,7 @@ msgstr "Utiliser ce modèle"
 msgid "Voice"
 msgstr "Voix"
 
-#: src/pages/bot-page/SettingDetails.tsx:181
+#: src/pages/bot-page/SettingDetails.tsx:210
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Voix et réponses"
@@ -4662,7 +4685,7 @@ msgid "Waiting"
 msgstr "En attente"
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:265
+#: src/components/AskCard.tsx:314
 #: src/components/DraftCard.tsx:242
 #: src/pages/shell/block-views.tsx:161
 msgid "Waiting for {waitingOn}"
@@ -4717,7 +4740,7 @@ msgstr "Quel résultat allez-vous démontrer ?"
 msgid "What should this routine do each time it runs?"
 msgstr "Que doit faire cette routine à chaque exécution ?"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:64
 #: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "À quoi sert ce bot"
