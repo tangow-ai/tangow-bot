@@ -1,25 +1,10 @@
 import { CODEX_HARNESS } from "@tangow/adapter-kit";
-import type { HarnessDescriptor } from "@tangow/contracts";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
 import { findModelCredential } from "@tangow/db";
+import { codexChoices } from "./codex-choices.js";
 import { createCodexRuntime } from "./codex-runtime.js";
 import type { HarnessAdapter } from "./harness-registry.js";
 import { resolveModelKey } from "./model-auth.js";
-import { listPiCatalog } from "./pi-models.js";
-
-const codexChoices = {
-  label: "ChatGPT/Codex",
-  auth: "connections",
-  /** Codex runs the ChatGPT models Pi lists, read on use so the catalog sees the loaded env. */
-  get models() {
-    const options = listPiCatalog()
-      .filter((entry) => entry.provider === CODEX_CONNECTION_PROVIDER && !entry.placeholder)
-      .map(({ id, label }) => ({ id, label }));
-    const [defaultModel] = options;
-    if (!defaultModel) throw new Error("The model catalog has no ChatGPT models for Codex.");
-    return { kind: "managed", defaultModel: defaultModel.id, options } as const;
-  },
-} satisfies Pick<HarnessDescriptor, "label" | "auth" | "models">;
 
 export const codexHarness = {
   declaration: CODEX_HARNESS,
@@ -53,14 +38,14 @@ export const codexHarness = {
     },
     async select(_deps, _scope, choice) {
       if (choice.mode !== "fixed" || !choice.model) return { error: CODEX_SIGN_IN_REQUIRED };
-      return { model: choice.model, credential: null };
+      return { model: choice.model, thinkingLevel: choice.thinkingLevel, credential: null };
     },
-    prepare({ model }) {
+    prepare({ model, thinkingLevel }) {
       return {
         provider: model.provider,
         id: model.modelId,
         acceptsImages: true,
-        thinkingLevel: null,
+        thinkingLevel: thinkingLevel ?? null,
       };
     },
   },
