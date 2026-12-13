@@ -137,6 +137,8 @@ tags:
 - tapOn: "Change password(, .*)?"
 - assertVisible: "Current password"
 - takeScreenshot: "10b-change-password"
+# A deep link over the iOS password sheet would leave the model picker without a Back button.
+- runFlow: subflows/restart-app.yaml
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -145,13 +147,22 @@ tags:
 - extendedWaitUntil:
     visible: "Your default.*"
     timeout: 10000
-- assertVisible: ".*Sign in.*"
+- assertNotVisible: ".*Sign in.*"
 - tapOn: "Your default.*"
 - extendedWaitUntil:
     visible: "Scripted runtime.*"
     timeout: 10000
 - waitForAnimationToEnd
+- assertVisible: "Sonnet.*"
 - takeScreenshot: "11-model-picker"
+- scrollUntilVisible:
+    element: "ChatGPT/Codex"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: "11-model-picker-codex"
+- scrollUntilVisible:
+    element: "Auto(, .*)?"
+    direction: UP
 - tapOn: "Auto(, .*)?"
 - tapOn: "How Auto chooses(, .*)?"
 - assertVisible: "Quick"
@@ -163,7 +174,7 @@ tags:
     when:
       platform: iOS
     commands:
-      - tapOn: "Models"
+      - tapOn: "Back"
 - runFlow:
     when:
       platform: Android
@@ -175,17 +186,36 @@ tags:
     visible: "Your default, Scripted runtime.*"
     timeout: 10000
 - assertNotVisible: "How Auto chooses(, .*)?"
+- extendedWaitUntil:
+    visible: "Not set up"
+    timeout: 10000
+- assertVisible: "Space owner only\\s+Set up on the web"
 - takeScreenshot: "11-models"
+- runScript: subflows/configure-decision-model.js
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "typesafe/jev-1[.]13"
+    timeout: 10000
+- assertVisible: "Space owner only"
+- assertNotVisible: "(?s).*Set up on the web.*"
+- takeScreenshot: "11-models-configured"
 
 - runFlow:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///account"
-- tapOn: "Providers(, .*)?"
+- tapOn: "Connections(, .*)?"
 - extendedWaitUntil:
     visible: "Models"
     timeout: 10000
-- takeScreenshot: "11c-providers"
+- assertVisible: "Claude subscription.*"
+- assertVisible: "Anthropic API key.*Connected.*"
+- takeScreenshot: "11c-connections"
+- tapOn: "Claude subscription.*"
+- assertVisible: ".*Claude Code.*Sign in.*"
+- takeScreenshot: "11e-claude-subscription"
+- tapOn: "Claude subscription.*"
 - scrollUntilVisible:
     element: "Show more"
     direction: DOWN
@@ -196,6 +226,11 @@ tags:
     # Each swipe takes about four seconds; the full list needs more than the default 20.
     timeout: 40000
 - takeScreenshot: "11b-all-providers"
+- tapOn: "Show less"
+- scrollUntilVisible:
+    element: "Replace API key"
+    direction: DOWN
+- takeScreenshot: "11d-provider-detail"
 
 - runFlow:
     file: subflows/open-link.yaml

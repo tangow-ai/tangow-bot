@@ -1,31 +1,32 @@
-import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
-import type { ModelCategory, ModelRouting, ThinkingLevel } from "@tangow/contracts";
+import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
+import type {
+  ModelCategory,
+  ModelRouting,
+  SpaceDecisionConfig,
+  ThinkingLevel,
+} from "@tangow/contracts";
 import { parseModelOptionKey, spaceModelChoices, thinkingChoices } from "@tangow/core";
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChoiceSections, Group, Row } from "../components/bot-page/kit";
 import { NativeMenu } from "../components/native-menu";
-import type { MobileMe, MobileModel, MobileModelCredential } from "../lib/api";
+import type {
+  MobileMe,
+  MobileModel,
+  MobileModelCredential,
+  MobileSpaceNavigation,
+} from "../lib/api";
 import { harnessAuth, rpc, selectedSpaceId } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { modelCatalogRead } from "../lib/bot-page-state";
+import { decisionModelValue } from "../lib/decision-model";
 import { useI18n } from "../lib/i18n";
-import { native, useMobileTokens, useThemedStyles } from "../lib/native";
+import { native, useThemedStyles } from "../lib/native";
 import { thinkingLevelLabel } from "../lib/thinking-level";
 
-/** The space's model choice; keys are connected once in Providers. */
+/** The space's model choice; keys are connected once in Connections. */
 function useModels() {
   const { t } = useI18n();
   const [routing, setRouting] = useState<ModelRouting>({
@@ -120,9 +121,28 @@ function ModelRows({
   const navigation = useNavigation();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const { routing, routingBusy, saveRouting } = settings;
-  const open = (url: string) => void Linking.openURL(url).catch(() => Alert.alert(t("Try again")));
-  const auth = useHarnessAuth(userId, harnessAuth, open);
-  const choices = spaceModelChoices(settings, auth.connected, t("Auto"));
+  const [ownerDecision, setOwnerDecision] = useState<SpaceDecisionConfig | null>();
+  useFocusEffect(
+    useCallback(() => {
+      if (view) return;
+      setOwnerDecision(undefined);
+      let active = true;
+      void Promise.all([
+        rpc<MobileSpaceNavigation>("spaces/list"),
+        rpc<SpaceDecisionConfig | null>("decision/providerConfig"),
+      ])
+        .then(([{ spaces, current }, decision]) => {
+          const isOwner = spaces.find((space) => space.id === current.id)?.canRename;
+          if (active && isOwner) setOwnerDecision(decision);
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [view]),
+  );
+  const signedIn = useHarnessSignedIn(userId, harnessAuth);
+  const choices = spaceModelChoices(settings, signedIn ?? false, t("Auto"));
   if (view === "default") {
     async function choose(key: string) {
       const model = parseModelOptionKey(key);
@@ -156,24 +176,33 @@ function ModelRows({
     );
   }
   return (
-    <>
-      <Group>
+    <Group>
+      <Row
+        label={t("Your default")}
+        value={choices.label ?? t("Deployment default")}
+        chevron
+        onPress={() => router.push({ pathname: "/models", params: { view: "default" } })}
+      />
+      {routing.auto ? (
         <Row
-          label={t("Your default")}
-          value={choices.label ?? t("Deployment default")}
+          label={t("How Auto chooses")}
           chevron
-          onPress={() => router.push({ pathname: "/models", params: { view: "default" } })}
+          onPress={() => router.push({ pathname: "/models", params: { view: "auto" } })}
         />
-        {routing.auto ? (
-          <Row
-            label={t("How Auto chooses")}
-            chevron
-            onPress={() => router.push({ pathname: "/models", params: { view: "auto" } })}
-          />
-        ) : null}
-      </Group>
-      <ClaudeSignIn auth={auth} open={open} />
-    </>
+      ) : null}
+      {ownerDecision !== undefined ? (
+        <Row
+          label={t("Decision model")}
+          value={decisionModelValue(ownerDecision, settings.catalog)}
+          subline={
+            ownerDecision
+              ? t("Space owner only")
+              : `${t("Space owner only")}\n${t("Set up on the web")}`
+          }
+          sublineLines={3}
+        />
+      ) : null}
+    </Group>
   );
 }
 
@@ -320,62 +349,4 @@ function createModelsStyles() {
       marginTop: 4,
     },
   });
-}
-
-function ClaudeSignIn({
-  auth,
-  open,
-}: {
-  auth: ReturnType<typeof useHarnessAuth>;
-  open: (url: string) => void;
-}) {
-  const { t } = useI18n();
-  const styles = useThemedStyles(createModelsStyles);
-  const tokens = useMobileTokens();
-  const link = auth.pending?.verificationUri;
-  return (
-    <>
-      <Pressable
-        style={styles.modelRow}
-        accessibilityRole="button"
-        disabled={auth.busy}
-        onPress={() => (link ? open(link) : void auth.toggle())}
-      >
-        <Text style={styles.modelLabel}>Claude Code</Text>
-        <Text style={styles.secondary}>
-          {link ? "claude.ai" : auth.connected ? t("Sign out") : t("Sign in")}
-        </Text>
-      </Pressable>
-      {auth.pending ? (
-        <View style={styles.modelRow}>
-          <TextInput
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            style={styles.modelLabel}
-            placeholderTextColor={tokens.mutedForeground}
-            placeholder={t("Authorization code")}
-            accessibilityLabel={t("Authorization code")}
-            value={auth.code}
-            onChangeText={auth.setCode}
-          />
-          <Pressable
-            accessibilityRole="button"
-            disabled={auth.busy || !auth.code.trim()}
-            onPress={() => void auth.submit()}
-          >
-            <Text style={styles.secondary}>{t("Submit")}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={auth.cancel}>
-            <Text style={styles.secondary}>{t("Cancel")}</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {auth.error ? (
-        <View style={styles.modelRow}>
-          <Text style={styles.secondary}>{t("Try again")}</Text>
-        </View>
-      ) : null}
-    </>
-  );
 }

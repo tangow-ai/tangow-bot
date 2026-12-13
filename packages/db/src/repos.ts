@@ -4,9 +4,10 @@ import type {
   Bot,
   BotSection,
   MessageBlock,
+  SectionIconId,
   SpaceBot,
 } from "@tangow/contracts";
-import { BOT_COLORS, botDisplayColor, pickFreeCharacter } from "@tangow/contracts";
+import { BOT_COLORS, botDisplayColor, pickFreeCharacter, pickSectionIcon } from "@tangow/contracts";
 import { ensureMemberThreads, sharedWithFilter } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
 import type { ComputerMode } from "./computers.js";
@@ -26,6 +27,24 @@ import {
 import { BotSectionNameConflictError, IsolationError } from "./scope.js";
 import { lockSpaceForContentCreation } from "./spaces.js";
 import { activeRunSelection, ownerRunSelection, sessionPreviews } from "./thread-listing.js";
+
+function toBotSection(section: {
+  id: string;
+  name: string;
+  icon: string;
+  position: number;
+  createdAt: Date;
+  updatedAt: Date;
+}): BotSection {
+  return {
+    id: section.id,
+    name: section.name,
+    icon: section.icon,
+    position: section.position,
+    createdAt: section.createdAt.toISOString(),
+    updatedAt: section.updatedAt.toISOString(),
+  };
+}
 
 function isUniqueViolation(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
@@ -177,14 +196,7 @@ export function createRepos(prisma: PrismaClient) {
       where: { spaceId: { in: spaceIds }, userId: actor.userId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     });
-    return sections.map((section) => ({
-      id: section.id,
-      spaceId: section.spaceId,
-      name: section.name,
-      position: section.position,
-      createdAt: section.createdAt.toISOString(),
-      updatedAt: section.updatedAt.toISOString(),
-    }));
+    return sections.map((section) => ({ ...toBotSection(section), spaceId: section.spaceId }));
   }
 
   async function listSpaceBotsForSpaces(actor: Actor, spaceIds: string[]): Promise<SpaceBot[]> {
@@ -249,7 +261,7 @@ export function createRepos(prisma: PrismaClient) {
 
     async createBotSection(
       actor: Actor,
-      input: { botId?: string; groupId?: string; name: string },
+      input: { botId?: string; groupId?: string; name: string; icon?: SectionIconId },
     ) {
       const { name } = input;
       return prisma.$transaction(async (tx) => {
@@ -273,16 +285,17 @@ export function createRepos(prisma: PrismaClient) {
             });
         if (!target) throw new IsolationError();
 
-        const aggregate = await tx.botSection.aggregate({
+        const siblings = await tx.botSection.findMany({
           where: { spaceId: actor.spaceId, userId: actor.userId },
-          _max: { position: true },
+          select: { icon: true, position: true },
         });
         await tx.botSection.createMany({
           data: {
             spaceId: actor.spaceId,
             userId: actor.userId,
             name,
-            position: (aggregate._max.position ?? -1) + 1,
+            icon: input.icon ?? pickSectionIcon(siblings.map((sibling) => sibling.icon)),
+            position: Math.max(-1, ...siblings.map((sibling) => sibling.position)) + 1,
           },
           skipDuplicates: true,
         });
@@ -303,17 +316,14 @@ export function createRepos(prisma: PrismaClient) {
             data: { sectionId: section.id },
           });
         }
-        return {
-          id: section.id,
-          name: section.name,
-          position: section.position,
-          createdAt: section.createdAt.toISOString(),
-          updatedAt: section.updatedAt.toISOString(),
-        } satisfies BotSection;
+        return toBotSection(section);
       });
     },
 
-    async updateBotSection(actor: Actor, input: { sectionId: string; name: string }) {
+    async updateBotSection(
+      actor: Actor,
+      input: { sectionId: string; name?: string; icon?: SectionIconId },
+    ) {
       const existing = await prisma.botSection.findFirst({
         where: {
           id: input.sectionId,
@@ -322,27 +332,15 @@ export function createRepos(prisma: PrismaClient) {
         },
       });
       if (!existing) throw new IsolationError();
-      if (existing.name === input.name) {
-        return {
-          id: existing.id,
-          name: existing.name,
-          position: existing.position,
-          createdAt: existing.createdAt.toISOString(),
-          updatedAt: existing.updatedAt.toISOString(),
-        } satisfies BotSection;
-      }
+      const name = input.name === existing.name ? undefined : input.name;
+      const icon = input.icon === existing.icon ? undefined : input.icon;
+      if (name === undefined && icon === undefined) return toBotSection(existing);
       try {
         const section = await prisma.botSection.update({
           where: { id: existing.id },
-          data: { name: input.name },
+          data: { name, icon },
         });
-        return {
-          id: section.id,
-          name: section.name,
-          position: section.position,
-          createdAt: section.createdAt.toISOString(),
-          updatedAt: section.updatedAt.toISOString(),
-        } satisfies BotSection;
+        return toBotSection(section);
       } catch (error) {
         if (isUniqueViolation(error)) throw new BotSectionNameConflictError();
         throw error;

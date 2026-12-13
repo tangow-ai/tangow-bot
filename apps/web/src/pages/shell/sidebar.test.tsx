@@ -154,7 +154,6 @@ it("reads a bot waiting on the person as Waiting for you, with its avatar at res
         title: null,
         bots: [{ kind: "bot", chat: waiting, sectionId: null }],
         sectionId: null,
-        showLock: false,
         emptySpaceId: undefined,
         spaceId: "space-1",
         spaceName: "Home",
@@ -184,4 +183,42 @@ it("floats on the chrome glass at desktop width and sits on the page as the phon
   renderSidebar({ mobileSidebarOpen: false });
   expect(paneClass()).toContain("rk-glass-chrome");
   expect(paneClass()).not.toContain("bg-background");
+});
+
+it("shows each real section's object before its name, and none on the other zones", () => {
+  const group = (key: string, title: string | null, sectionId: string | null) => ({
+    key,
+    title,
+    bots: [],
+    sectionId,
+    emptySpaceId: undefined,
+    spaceId: "space-1",
+    spaceName: "Home",
+    canDeleteSpace: false,
+  });
+  const section = (id: string, icon: string) =>
+    ({ id, name: id, icon, position: 0, createdAt: "", updatedAt: "" }) as const;
+  renderSidebar({
+    archivedBots: [],
+    bootstrapMe: { spaceId: "space-1" } as never,
+    botSections: [section("s1", "bulb"), section("s2", "from-a-newer-server")],
+    sidebarGroups: [
+      group("pinned", "Pinned", null),
+      group("s1", "Planning", "s1"),
+      group("s2", "Travel", "s2"),
+      group("unassigned", "Unassigned", null),
+    ],
+  });
+
+  const source = (key: string) =>
+    container.querySelector(`[data-sidebar-group="${key}"] img`)?.getAttribute("src") ?? null;
+  expect(source("s1")).toMatch(/bulb\.webp$/);
+  expect(source("s2")).toMatch(/briefcase\.webp$/);
+  expect(source("pinned")).toBeNull();
+  expect(source("unassigned")).toBeNull();
+  expect(
+    container
+      .querySelector<HTMLButtonElement>('[data-sidebar-group="s1"] button')
+      ?.getAttribute("aria-label"),
+  ).toBe("Collapse Planning");
 });

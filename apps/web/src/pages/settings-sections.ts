@@ -8,7 +8,6 @@ import {
   Gauge,
   KeyRound,
   Monitor,
-  Signpost,
   SlidersHorizontal,
   UserRound,
   Volume2,
@@ -24,7 +23,6 @@ export const SPACE_SETTINGS_SECTIONS = [
   "models",
   "voice",
   "memory",
-  "decision-model",
   "computer",
   "usage",
 ] as const;
@@ -37,13 +35,12 @@ export type SettingsSection =
 export const SETTINGS_NAV: Record<SettingsSection, { label: MessageDescriptor; icon: LucideIcon }> =
   {
     profile: { label: msg`Profile`, icon: UserRound },
-    providers: { label: msg`Providers`, icon: KeyRound },
+    providers: { label: msg`Connections`, icon: KeyRound },
     updates: { label: msg`Updates`, icon: CloudDownload },
     space: { label: msg`General`, icon: SlidersHorizontal },
     models: { label: msg`Models`, icon: Cpu },
     voice: { label: msg`Voice`, icon: Volume2 },
     memory: { label: msg`Memory`, icon: Brain },
-    "decision-model": { label: msg`Decision Model`, icon: Signpost },
     computer: { label: msg`Computer`, icon: Monitor },
     usage: { label: msg`Usage`, icon: Gauge },
   };
