@@ -1,9 +1,9 @@
 import type { AgentRuntime } from "@tangow/adapter-kit";
 import { CLAUDE_CODE_HARNESS } from "@tangow/adapter-kit";
-import { ClaudeCodeAliasSchema } from "@tangow/contracts";
+import { ClaudeCodeAliasSchema, claudeCodeChoices } from "@tangow/contracts";
 import { z } from "zod";
 import { claudeProfile, SIGN_IN_REQUIRED, startClaude } from "./claude-code-auth.js";
-import { createCliRuntime } from "./cli-runtime.js";
+import { cliEffort, createCliRuntime } from "./cli-runtime.js";
 import { base64Images } from "./runtime-worker/guest-input.js";
 
 const resultSchema = z.object({
@@ -37,6 +37,7 @@ export function createClaudeCodeRuntime(dataDir: string): AgentRuntime {
       return home;
     },
     async start(home, { cwd, mcpUrl, instructions, prompt, images, model, maxTurns }) {
+      const effort = cliEffort(model, claudeCodeChoices.models.thinkingLevels);
       const content = [
         { type: "text", text: prompt },
         ...base64Images(images).map(({ mimeType, data }) => ({
@@ -64,6 +65,7 @@ export function createClaudeCodeRuntime(dataDir: string): AgentRuntime {
           "dontAsk",
           "--model",
           model.id,
+          ...(effort ? ["--effort", effort] : []),
           "--max-turns",
           String(maxTurns),
           "--system-prompt-file",

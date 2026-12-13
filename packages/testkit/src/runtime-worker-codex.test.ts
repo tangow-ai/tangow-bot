@@ -31,6 +31,29 @@ const claims = { "https://api.openai.com/auth": { chatgpt_account_id: account } 
 const token = `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
 const model = { provider: CODEX_CONNECTION_PROVIDER, id: "gpt-6-sol", apiKey: token };
 
+it.each(["max", null, "minimal"] as const)(
+  "passes only listed Codex effort (%s)",
+  async (thinkingLevel) => {
+    launched.mockClear();
+    const events = codexRuntimeAt("http://127.0.0.1:1").run({
+      runId: "effort",
+      threadId: "thread",
+      botId: "bot",
+      model: { ...model, thinkingLevel },
+      prompt: "Loop 0",
+      instructions: "",
+      history: [],
+      tools: [],
+    });
+    await Array.fromAsync(events);
+    const [args] = launched.mock.calls[0]!;
+    const flags = args.flatMap((arg: string, index: number) =>
+      arg.startsWith("model_reasoning_effort=") ? [args[index - 1], arg] : [],
+    );
+    expect(flags).toEqual(thinkingLevel === "max" ? ["-c", "model_reasoning_effort=max"] : []);
+  },
+);
+
 it("isolates ChatGPT credentials and delivers Codex messages and usage through the bot", async () => {
   launched.mockClear();
   for (const key of ["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"])
