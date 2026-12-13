@@ -308,6 +308,10 @@ msgstr "{name} finished"
 msgid "{name} stopped"
 msgstr "{name} stopped"
 
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "{primaryBotName} shortcut"
+msgstr "{primaryBotName} shortcut"
+
 #: src/components/teach/TeachRecordingChrome.tsx:46
 #: src/components/teach/TeachRecordingChrome.tsx:64
 msgid "{remaining} left · bot is watching, not acting"
@@ -380,8 +384,8 @@ msgstr "About spaces"
 msgid "Access token"
 msgstr "Access token"
 
-#: src/pages/AccountSettingsOverlay.tsx:54
-#: src/pages/SettingsOverlay.tsx:102
+#: src/pages/AccountSettingsOverlay.tsx:58
+#: src/pages/SettingsOverlay.tsx:104
 msgid "Account"
 msgstr "Account"
 
@@ -578,6 +582,10 @@ msgstr "Always allow this tool"
 msgid "Always allowed"
 msgstr "Always allowed"
 
+#: src/pages/DesktopShortcutRow.tsx:62
+msgid "Another app uses {combo}"
+msgstr "Another app uses {combo}"
+
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Answer"
 msgstr "Answer"
@@ -629,8 +637,8 @@ msgstr "API key"
 msgid "App URL"
 msgstr "App URL"
 
-#: src/pages/AccountSettingsOverlay.tsx:65
-#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/AccountSettingsOverlay.tsx:69
+#: src/pages/AccountSettingsOverlay.tsx:153
 #: src/pages/bot-page/CharacterPicker.tsx:44
 #: src/pages/bot-page/CharacterPicker.tsx:68
 msgid "Appearance"
@@ -1128,7 +1136,7 @@ msgid "Close integrations"
 msgstr "Close integrations"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:156
+#: src/pages/SettingsOverlay.tsx:158
 msgid "Close memory settings"
 msgstr "Close memory settings"
 
@@ -1136,7 +1144,7 @@ msgstr "Close memory settings"
 msgid "Close messaging settings"
 msgstr "Close messaging settings"
 
-#: src/pages/SettingsOverlay.tsx:154
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Close model settings"
 msgstr "Close model settings"
 
@@ -1153,11 +1161,11 @@ msgstr "Close preview"
 msgid "Close skills"
 msgstr "Close skills"
 
-#: src/pages/SettingsOverlay.tsx:159
+#: src/pages/SettingsOverlay.tsx:161
 msgid "Close user settings"
 msgstr "Close user settings"
 
-#: src/pages/SettingsOverlay.tsx:158
+#: src/pages/SettingsOverlay.tsx:160
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Close voice settings"
@@ -1800,6 +1808,10 @@ msgstr "Couldn't revoke the invite link"
 msgid "Couldn't save"
 msgstr "Couldn't save"
 
+#: src/pages/DesktopShortcutRow.tsx:60
+msgid "Couldn't save the shortcut"
+msgstr "Couldn't save the shortcut"
+
 #: src/pages/onboarding-picker.tsx:245
 msgid "Couldn't set up {name}."
 msgstr "Couldn't set up {name}."
@@ -1912,7 +1924,7 @@ msgstr "Customer support"
 msgid "Customize"
 msgstr "Customize"
 
-#: src/pages/AccountSettingsOverlay.tsx:142
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Dark"
 msgstr "Dark"
 
@@ -1924,8 +1936,8 @@ msgstr "day"
 msgid "days"
 msgstr "days"
 
-#: src/pages/AccountSettingsOverlay.tsx:80
-#: src/pages/AccountSettingsOverlay.tsx:88
+#: src/pages/AccountSettingsOverlay.tsx:86
+#: src/pages/AccountSettingsOverlay.tsx:94
 msgid "Debug mode"
 msgstr "Debug mode"
 
@@ -2679,9 +2691,9 @@ msgstr "key"
 msgid "Knowledge"
 msgstr "Knowledge"
 
-#: src/pages/AccountSettingsOverlay.tsx:100
-#: src/pages/AccountSettingsOverlay.tsx:263
-#: src/pages/AccountSettingsOverlay.tsx:280
+#: src/pages/AccountSettingsOverlay.tsx:106
+#: src/pages/AccountSettingsOverlay.tsx:269
+#: src/pages/AccountSettingsOverlay.tsx:286
 msgid "Language"
 msgstr "Language"
 
@@ -2727,7 +2739,7 @@ msgstr "Leave group"
 msgid "Leaving…"
 msgstr "Leaving…"
 
-#: src/pages/AccountSettingsOverlay.tsx:141
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
 msgstr "Light"
 
@@ -3489,6 +3501,10 @@ msgstr "Plug in a brain."
 msgid "POST to"
 msgstr "POST to"
 
+#: src/pages/DesktopShortcutRow.tsx:91
+msgid "Press keys…"
+msgstr "Press keys…"
+
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:67
 msgid "Preview {0}"
@@ -4086,7 +4102,7 @@ msgid "Sent"
 msgstr "Sent"
 
 #: src/components/integrations/IntegrationSetup.tsx:91
-#: src/pages/AccountSettingsOverlay.tsx:110
+#: src/pages/AccountSettingsOverlay.tsx:116
 msgid "Server integrations"
 msgstr "Server integrations"
 
@@ -4114,9 +4130,9 @@ msgstr "Set up"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:150
-#: src/pages/SettingsOverlay.tsx:226
-#: src/pages/SettingsOverlay.tsx:277
+#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:228
+#: src/pages/SettingsOverlay.tsx:279
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/sidebar-footer.tsx:249
 #: src/pages/shell/sidebar-footer.tsx:256
@@ -4159,7 +4175,11 @@ msgstr "Shared chat with 2-6 bots. They all reply in the same thread."
 msgid "Shared documents"
 msgstr "Shared documents"
 
-#: src/pages/AccountSettingsOverlay.tsx:83
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "Shortcut"
+msgstr "Shortcut"
+
+#: src/pages/AccountSettingsOverlay.tsx:89
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Show agent steps, and every run in a bot's activity."
 
@@ -4373,7 +4393,7 @@ msgstr "Supports images"
 msgid "Supports thinking"
 msgstr "Supports thinking"
 
-#: src/pages/SettingsOverlay.tsx:519
+#: src/pages/SettingsOverlay.tsx:522
 msgid "Switch space"
 msgstr "Switch space"
 
@@ -4381,7 +4401,7 @@ msgstr "Switch space"
 msgid "Switching…"
 msgstr "Switching…"
 
-#: src/pages/AccountSettingsOverlay.tsx:140
+#: src/pages/AccountSettingsOverlay.tsx:146
 msgid "System"
 msgstr "System"
 
@@ -4605,8 +4625,8 @@ msgstr "Update all computers"
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:414
-#: src/pages/SettingsOverlay.tsx:414
+#: src/pages/SettingsOverlay.tsx:417
+#: src/pages/SettingsOverlay.tsx:417
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Update available"
@@ -4814,7 +4834,7 @@ msgid "Yesterday"
 msgstr "Yesterday"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:166
+#: src/pages/Shell.tsx:173
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"

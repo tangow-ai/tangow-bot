@@ -36,6 +36,7 @@ import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
+import { usePrimaryShortcut } from "./use-primary-shortcut";
 import { WindowChrome } from "./WindowChrome";
 
 export function ShellPage() {
@@ -62,6 +63,12 @@ export function ShellPage() {
   const { panel, setPanel, pageBot, pickedBotId } = panels;
   const yourTurn = useYourTurnView({ openSpaceChat: sidebar.openSpaceChat });
   const yourTurnList = useMemo(() => yourTurnItems(roster.spaces), [roster.spaces]);
+  usePrimaryShortcut({
+    primaryBot: sidebar.primaryBot,
+    activeBotId: active?.id,
+    openSpaceChat: sidebar.openSpaceChat,
+    closeSettings: () => overlays.setSettingsOpen(false),
+  });
   // Your turn takes the conversation's place: the bot page or screen beside it closes.
   useEffect(() => {
     if (yourTurn.open) setPanel(null);

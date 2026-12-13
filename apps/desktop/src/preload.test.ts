@@ -4,7 +4,11 @@ import vm from "node:vm";
 import type { TangowDesktop, TangowSetup } from "@tangow/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-function runPreload(file: string, ipc: { invoke?: unknown; on?: unknown; off?: unknown } = {}) {
+function runPreload(
+  file: string,
+  ipc: { invoke?: unknown; on?: unknown; off?: unknown } = {},
+  platform = "linux",
+) {
   const invoke =
     (ipc.invoke as ReturnType<typeof vi.fn>) ?? vi.fn(async (channel: string) => ({ channel }));
   const on = (ipc.on as ReturnType<typeof vi.fn>) ?? vi.fn();
@@ -13,7 +17,7 @@ function runPreload(file: string, ipc: { invoke?: unknown; on?: unknown; off?: u
   const source = readFileSync(path.join(import.meta.dirname, file), "utf8");
 
   vm.runInNewContext(source, {
-    process: { platform: "linux" },
+    process: { platform },
     require(moduleName: string) {
       if (moduleName !== "electron") throw new Error(`Unexpected preload import: ${moduleName}`);
       return { contextBridge: { exposeInMainWorld }, ipcRenderer: { invoke, on, off } };
@@ -111,6 +115,34 @@ describe("desktop preload bridge", () => {
 
     unsubscribe();
     expect(off).toHaveBeenCalledWith("desktop.oauth.callback", expect.any(Function));
+  });
+});
+
+describe("macOS shortcut bridge", () => {
+  it("reads, sets, and forwards the open-primary event without the IPC event", async () => {
+    const listeners: Array<(event: unknown) => void> = [];
+    const on = vi.fn((_channel: string, handler: (event: unknown) => void) => {
+      listeners.push(handler);
+    });
+    const off = vi.fn();
+    const { invoke, exposeInMainWorld } = runPreload("preload.cjs", { on, off }, "darwin");
+    const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
+
+    await bridge.shortcut?.state();
+    await bridge.shortcut?.set("Command+K");
+    await bridge.shortcut?.set(null);
+    expect(invoke.mock.calls).toEqual([
+      ["desktop.shortcut.state"],
+      ["desktop.shortcut.set", "Command+K"],
+      ["desktop.shortcut.set", null],
+    ]);
+
+    const opened = vi.fn();
+    const unsubscribe = bridge.shortcut?.onOpenPrimary(opened);
+    listeners[0]?.({ sender: "ipc-event" });
+    expect(opened).toHaveBeenCalledWith();
+    unsubscribe?.();
+    expect(off).toHaveBeenCalledWith("desktop.shortcut.openPrimary", listeners[0]);
   });
 });
 

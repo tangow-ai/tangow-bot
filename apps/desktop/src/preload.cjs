@@ -28,4 +28,17 @@ contextBridge.exposeInMainWorld("tangowDesktop", {
       return () => ipcRenderer.off("desktop.oauth.callback", handler);
     },
   },
+  ...(process.platform === "darwin"
+    ? {
+        shortcut: {
+          state: () => ipcRenderer.invoke("desktop.shortcut.state"),
+          set: (accelerator) => ipcRenderer.invoke("desktop.shortcut.set", accelerator),
+          onOpenPrimary: (listener) => {
+            const handler = () => listener();
+            ipcRenderer.on("desktop.shortcut.openPrimary", handler);
+            return () => ipcRenderer.off("desktop.shortcut.openPrimary", handler);
+          },
+        },
+      }
+    : {}),
 });
