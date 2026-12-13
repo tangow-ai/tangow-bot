@@ -130,6 +130,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "No model connected": "未连接模型",
   "Computer unavailable": "电脑不可用",
   "Model error": "模型错误",
+  "Decision model": "决策模型",
+  "Set up on the web": "请在网页版中设置",
   "Your default": "你的默认模型",
   "How Auto chooses": "自动模式如何选择",
   "Add {name}": "添加 {name}",

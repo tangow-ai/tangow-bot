@@ -502,7 +502,7 @@ msgstr "Ajouté"
 msgid "Adding…"
 msgstr "Ajout…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:132
+#: src/pages/DecisionModelSettingsPanel.tsx:134
 #: src/pages/model-settings/model-detail.tsx:168
 #: src/pages/model-settings/routing-settings.tsx:106
 #: src/pages/RoutineSchedule.tsx:45
@@ -817,7 +817,7 @@ msgstr "Retour à toute l'utilisation"
 msgid "Back to sign in"
 msgstr "Retour à la connexion"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:144
+#: src/pages/DecisionModelSettingsPanel.tsx:146
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:47
 msgid "Base URL"
 msgstr "URL de base"
@@ -1037,6 +1037,10 @@ msgstr "La copie locale contient des modifications. Nettoyez-la avant de mettre 
 msgid "Choose a bot…"
 msgstr "Choisir un bot…"
 
+#: src/pages/DecisionModelSettingsPanel.tsx:91
+msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
+msgstr "Choisissez les modèles pour Claude Auto et aidez à classer les actions pour les approbations et la vérification automatique."
+
 #: src/pages/Onboarding.tsx:451
 #: src/pages/ProvidersSettings.tsx:78
 msgid "Claude subscription"
@@ -1100,7 +1104,7 @@ msgid "Close integrations"
 msgstr "Fermer les intégrations"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:149
+#: src/pages/SettingsOverlay.tsx:148
 msgid "Close memory settings"
 msgstr "Fermer les réglages de mémoire"
 
@@ -1108,8 +1112,7 @@ msgstr "Fermer les réglages de mémoire"
 msgid "Close messaging settings"
 msgstr "Fermer les réglages de messagerie"
 
-#: src/pages/ModelSettingsOverlay.tsx:49
-#: src/pages/SettingsOverlay.tsx:147
+#: src/pages/SettingsOverlay.tsx:146
 msgid "Close model settings"
 msgstr "Fermer les réglages de modèle"
 
@@ -1126,11 +1129,11 @@ msgstr "Fermer l'aperçu"
 msgid "Close skills"
 msgstr "Fermer les compétences"
 
-#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:151
 msgid "Close user settings"
 msgstr "Fermer les réglages utilisateur"
 
-#: src/pages/SettingsOverlay.tsx:151
+#: src/pages/SettingsOverlay.tsx:150
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Fermer les réglages de voix"
@@ -1173,7 +1176,7 @@ msgstr "Complexe"
 
 #: src/pages/bot-page/SettingsTab.tsx:110
 #: src/pages/bot-page/SettingsTab.tsx:119
-#: src/pages/settings-sections.ts:47
+#: src/pages/settings-sections.ts:44
 #: src/pages/shell/block-views.tsx:136
 #: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
@@ -1220,7 +1223,7 @@ msgstr "Confirmer le mot de passe"
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:175
 #: src/components/integrations/IntegrationSetup.tsx:207
-#: src/pages/DecisionModelSettingsPanel.tsx:176
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
@@ -1246,7 +1249,7 @@ msgid "Connect MCP server “{name}”"
 msgstr "Connecter le serveur MCP « {name} »"
 
 #: src/components/integrations/IntegrationSetup.tsx:118
-#: src/pages/DecisionModelSettingsPanel.tsx:98
+#: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
@@ -1275,7 +1278,7 @@ msgstr "Connecté. Ses outils sont disponibles dès votre prochain message."
 
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:241
-#: src/pages/DecisionModelSettingsPanel.tsx:176
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
@@ -1291,7 +1294,7 @@ msgstr "Connexion…"
 msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "La connexion à {0} est toujours en attente. Vous pouvez fermer et vérifier plus tard."
 
-#: src/pages/settings-sections.ts:40
+#: src/pages/settings-sections.ts:38
 #: src/pages/VoiceSettingsOverlay.tsx:154
 msgid "Connections"
 msgstr "Connexions"
@@ -1403,7 +1406,7 @@ msgstr "Impossible de se connecter"
 msgid "Could not connect {0}"
 msgstr "Impossible de connecter {0}"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:66
+#: src/pages/DecisionModelSettingsPanel.tsx:68
 msgid "Could not connect OpenRouter"
 msgstr "Impossible de connecter OpenRouter"
 
@@ -1465,7 +1468,7 @@ msgstr "Impossible de supprimer l'espace"
 msgid "Could not disconnect memory provider"
 msgstr "Impossible de déconnecter le fournisseur de mémoire"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:79
+#: src/pages/DecisionModelSettingsPanel.tsx:82
 msgid "Could not disconnect OpenRouter"
 msgstr "Impossible de déconnecter OpenRouter"
 
@@ -1526,7 +1529,7 @@ msgstr "Impossible de charger les bots. Rechargez pour réessayer."
 msgid "Could not load computers"
 msgstr "Impossible de charger les ordinateurs"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:37
+#: src/pages/DecisionModelSettingsPanel.tsx:38
 msgid "Could not load decision model settings"
 msgstr "Impossible de charger les réglages du modèle de décision"
 
@@ -1536,6 +1539,7 @@ msgid "Could not load integrations"
 msgstr "Impossible de charger les intégrations"
 
 #: src/pages/model-settings/use-model-settings.ts:132
+#: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Impossible de charger les réglages de modèle"
 
@@ -1884,8 +1888,8 @@ msgstr "jours"
 msgid "Debug mode"
 msgstr "Mode débogage"
 
-#: src/pages/settings-sections.ts:46
-msgid "Decision Model"
+#: src/pages/ModelSettingsPanel.tsx:39
+msgid "Decision model"
 msgstr "Modèle de décision"
 
 #: src/pages/MessagingSettingsOverlay.tsx:250
@@ -2026,14 +2030,14 @@ msgid "Discarded"
 msgstr "Abandonné"
 
 #: src/pages/custom-apps/CustomApps.tsx:327
-#: src/pages/DecisionModelSettingsPanel.tsx:111
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:306
 #: src/pages/ProvidersSettings.tsx:365
 msgid "Disconnect"
 msgstr "Déconnecter"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:111
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:304
 msgid "Disconnecting…"
@@ -2362,7 +2366,7 @@ msgstr "Plein écran"
 msgid "FYI"
 msgstr "Pour info"
 
-#: src/pages/settings-sections.ts:42
+#: src/pages/settings-sections.ts:40
 msgid "General"
 msgstr "Général"
 
@@ -2677,10 +2681,6 @@ msgstr "Quitter le groupe"
 msgid "Leaving…"
 msgstr "Départ…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:91
-msgid "Let bots complete multi-step web page tasks faster."
-msgstr "Permettez aux bots d'accomplir plus vite les tâches web en plusieurs étapes."
-
 #: src/pages/AccountSettingsOverlay.tsx:141
 msgid "Light"
 msgstr "Clair"
@@ -2718,7 +2718,7 @@ msgid "Loading memory settings…"
 msgstr "Chargement des réglages de mémoire…"
 
 #: src/pages/model-settings/model-detail.tsx:325
-#: src/pages/ModelSettingsOverlay.tsx:32
+#: src/pages/ModelSettingsPanel.tsx:30
 msgid "Loading model catalog…"
 msgstr "Chargement du catalogue de modèles…"
 
@@ -2826,7 +2826,7 @@ msgstr "Membres (choisir {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/MemorySettingsOverlay.tsx:159
-#: src/pages/settings-sections.ts:45
+#: src/pages/settings-sections.ts:43
 msgid "Memory"
 msgstr "Mémoire"
 
@@ -2926,7 +2926,7 @@ msgstr "minutes"
 
 #: src/pages/bot-page/SettingDetails.tsx:108
 #: src/pages/bot-page/SettingsTab.tsx:30
-#: src/pages/DecisionModelSettingsPanel.tsx:156
+#: src/pages/DecisionModelSettingsPanel.tsx:158
 #: src/pages/model-settings/model-detail.tsx:109
 #: src/pages/model-settings/model-picker.tsx:195
 #: src/pages/Onboarding.tsx:554
@@ -2956,10 +2956,9 @@ msgstr "Les dépenses de modèle utilisent vos clés de fournisseur."
 msgid "Model updated."
 msgstr "Modèle mis à jour."
 
-#: src/pages/ModelSettingsOverlay.tsx:40
 #: src/pages/ProvidersSettings.tsx:147
 #: src/pages/ProvidersSettings.tsx:149
-#: src/pages/settings-sections.ts:43
+#: src/pages/settings-sections.ts:41
 #: src/pages/usage-settings.tsx:67
 msgid "Models"
 msgstr "Modèles"
@@ -3320,7 +3319,7 @@ msgstr "Son fil a été ouvert."
 msgid "Opening your Space…"
 msgstr "Ouverture de votre espace…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:118
+#: src/pages/DecisionModelSettingsPanel.tsx:120
 msgid "OpenRouter API key"
 msgstr "Clé API OpenRouter"
 
@@ -3462,7 +3461,7 @@ msgstr "Ordinateur privé"
 msgid "Private workspace with its own bots and groups."
 msgstr "Espace de travail privé avec ses propres bots et groupes."
 
-#: src/pages/settings-sections.ts:39
+#: src/pages/settings-sections.ts:37
 msgid "Profile"
 msgstr "Profil"
 
@@ -4041,13 +4040,13 @@ msgstr "URL du serveur"
 msgid "Set as primary bot"
 msgstr "Définir comme bot principal"
 
-#: src/components/AutoReviewSettings.tsx:99
+#: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
 msgstr "Configurer"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:143
+#: src/pages/SettingsOverlay.tsx:142
 #: src/pages/SettingsOverlay.tsx:218
 #: src/pages/SettingsOverlay.tsx:269
 #: src/pages/shell/command-palette.tsx:281
@@ -4302,7 +4301,7 @@ msgstr "Prend en charge les images"
 msgid "Supports thinking"
 msgstr "Prend en charge la réflexion"
 
-#: src/pages/SettingsOverlay.tsx:514
+#: src/pages/SettingsOverlay.tsx:510
 msgid "Switch space"
 msgstr "Changer d'espace"
 
@@ -4534,8 +4533,8 @@ msgstr "Mettre à jour tous les ordinateurs"
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:409
-#: src/pages/SettingsOverlay.tsx:409
+#: src/pages/SettingsOverlay.tsx:405
+#: src/pages/SettingsOverlay.tsx:405
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Mise à jour disponible"
@@ -4563,7 +4562,7 @@ msgstr "Progression de la mise à jour"
 msgid "Updated"
 msgstr "Mis à jour"
 
-#: src/pages/settings-sections.ts:41
+#: src/pages/settings-sections.ts:39
 msgid "Updates"
 msgstr "Mises à jour"
 
@@ -4591,7 +4590,7 @@ msgstr "Mise à jour de l'ordinateur d'équipe"
 msgid "Updating…"
 msgstr "Mise à jour…"
 
-#: src/pages/settings-sections.ts:48
+#: src/pages/settings-sections.ts:45
 #: src/pages/shell/sidebar-footer.tsx:261
 #: src/pages/shell/sidebar-footer.tsx:268
 msgid "Usage"
@@ -4623,7 +4622,7 @@ msgstr "Utiliser ce modèle"
 #: src/pages/bot-page/SettingDetails.tsx:187
 #: src/pages/ProvidersSettings.tsx:210
 #: src/pages/ProvidersSettings.tsx:212
-#: src/pages/settings-sections.ts:44
+#: src/pages/settings-sections.ts:42
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/VoiceSettingsOverlay.tsx:137

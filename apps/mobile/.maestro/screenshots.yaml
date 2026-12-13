@@ -176,6 +176,7 @@ tags:
     visible: "Your default, Scripted runtime.*"
     timeout: 10000
 - assertNotVisible: "How Auto chooses(, .*)?"
+- assertVisible: "Set up on the web"
 - takeScreenshot: "11-models"
 
 - runFlow:
