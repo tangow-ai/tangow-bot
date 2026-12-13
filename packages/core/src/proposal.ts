@@ -549,6 +549,9 @@ export function settleRoutineAsk(
 export const PROPOSE_CHANNEL_PLACE_ERROR =
   "Propose a channel only as the user's primary bot, in your direct conversation, on a message they typed.";
 
+export const CONFIRM_CHANNEL_ERROR =
+  "confirmed: true creates only the channel of your latest card the user answered by typing, within a day, called with its same name. Propose the channel instead.";
+
 export const CHANNEL_NAME_MAX_LENGTH = 80;
 export const CHANNEL_BRIEF_MAX_LENGTH = 2000;
 

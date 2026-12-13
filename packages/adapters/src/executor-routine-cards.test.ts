@@ -11,6 +11,7 @@ import { runContinueJob } from "@tangow/adapter-kit";
 import {
   BOT_MESSAGE_MAX_HOPS,
   BOT_OFFER_PROPOSALS,
+  CONFIRM_CHANNEL_ERROR,
   PROPOSAL_EFFECTS,
   PROPOSE_CHANNEL_PLACE_ERROR,
   withProposalKey,
@@ -1202,6 +1203,11 @@ describe("a channel the primary bot proposes", () => {
       answeredAt: new Date(),
       ...changes,
     });
+    const typed = (hoursAgo = 1) =>
+      card("denied", {
+        result: { outcome: "dismissed" },
+        answeredAt: new Date(Date.now() - hoursAgo * 60 * 60 * 1000),
+      });
     const done = { ok: true as const, groupId: "group-new", name: "Lisbon trip" };
     const create = vi.mocked(createChannelFromProposal);
     const owner = { userId: "user-1", primaryBot: { id: "bot-1", name: "Assistant" } };
@@ -1256,6 +1262,50 @@ describe("a channel the primary bot proposes", () => {
         expect.objectContaining({ payload: { target: "m2", failed: true } }),
       ]);
     });
+
+    it("creates what a typed yes agreed to, once, and the card reads created", async () => {
+      const f = fixture({ primary: true, effects: [typed()] });
+      f.showCard("m2", "effect-card");
+      await f.play([[propose({ confirmed: true })], [propose({ confirmed: true })]]);
+      expect(create).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        { id: "effect-card", status: "denied" },
+        stored,
+        owner,
+      );
+      expect(f.results).toEqual([done, done]);
+      expect(f.effects).toHaveLength(1);
+      expect(f.applied()).toEqual([
+        expect.objectContaining({ payload: { target: "m2", groupId: "group-new" } }),
+      ]);
+    });
+
+    it.each([
+      ["with no card put away by typing", {}, [], {}, CONFIRM_CHANNEL_ERROR],
+      ["after a Not now", {}, [card("denied")], {}, CONFIRM_CHANNEL_ERROR],
+      ["for another channel", {}, [typed()], { name: "Porto trip" }, CONFIRM_CHANNEL_ERROR],
+      ["a day after the reply", {}, [typed(25)], {}, CONFIRM_CHANNEL_ERROR],
+      ["in a group", { groupId: "group-1" }, [typed()], {}, PROPOSE_CHANNEL_PLACE_ERROR],
+      [
+        "on a run the user did not type",
+        { trigger: "follow_up" },
+        [typed()],
+        {},
+        PROPOSE_CHANNEL_PLACE_ERROR,
+      ],
+    ])(
+      "refuses confirmed: true %s, creating nothing",
+      async (_case, options, effects, args, error) => {
+        const f = fixture({ primary: true, ...options, effects });
+        f.showCard("m2", "effect-card");
+        await f.play([[propose({ ...args, confirmed: true })]]);
+        expect(f.results).toEqual([{ error }]);
+        expect(create).not.toHaveBeenCalled();
+        expect(f.effects).toEqual(effects);
+        expect(f.applied()).toEqual([]);
+        expect(f.askBlock()).toBeUndefined();
+      },
+    );
   });
 });
 
