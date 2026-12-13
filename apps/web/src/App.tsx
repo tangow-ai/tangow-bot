@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, Skeleton } from "@tangow/ui-web";
+import type { ComponentType } from "react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoadingState } from "./components/ai/primitives";
@@ -13,9 +14,6 @@ import {
   sessionRetryDelayMs,
   showSessionUnavailable,
 } from "./lib/session-gate";
-import { IntegrationSetupPage } from "./pages/IntegrationSetup";
-import { McpOAuthCallbackPage } from "./pages/McpOAuthCallback";
-import { ShellPage } from "./pages/Shell";
 
 const AuthPage = lazy(() =>
   import("./pages/Auth").then((module) => ({ default: module.AuthPage })),
@@ -32,8 +30,17 @@ const InvitePage = lazy(() =>
 const WelcomePage = lazy(() =>
   import("./pages/Welcome").then((module) => ({ default: module.WelcomePage })),
 );
+const IntegrationSetupPage = lazy(() =>
+  import("./pages/IntegrationSetup").then((module) => ({ default: module.IntegrationSetupPage })),
+);
+const McpOAuthCallbackPage = lazy(() =>
+  import("./pages/McpOAuthCallback").then((module) => ({ default: module.McpOAuthCallbackPage })),
+);
+export const loadShellPage = () =>
+  import("./pages/Shell").then((module) => ({ default: module.ShellPage }));
+const LazyShellPage = lazy(loadShellPage);
 
-export function App() {
+export function App({ ShellPage = LazyShellPage }: { ShellPage?: ComponentType }) {
   const [searchParams] = useSearchParams();
   const signInDestination =
     searchParams.get("next") === "/integrations/setup" ? "/integrations/setup" : "/app";
@@ -78,7 +85,15 @@ export function App() {
   const afterAuth = (destination: string) => (invite ? invitePath(invite) : destination);
   return (
     <div className="h-full" data-tangow-app-state="ready">
-      <Suspense fallback={<div className="h-full bg-background" />}>
+      <Suspense
+        fallback={
+          window.location.pathname.startsWith("/app") ? (
+            <ShellSkeleton />
+          ) : (
+            <div className="h-full bg-background" />
+          )
+        }
+      >
         <Routes>
           <Route path="/" element={user ? <Navigate to="/app" replace /> : <WelcomePage />} />
           <Route
