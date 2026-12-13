@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Fixed
+
+- A conversation no longer stays blank when it holds a card or block from a newer release, such as a channel proposal read by a server that predates channels: the card shows as a plain question and a block of an unknown kind is left out, on web, desktop and iPhone.
+
 ### 2026-12-13
 
 #### Added
