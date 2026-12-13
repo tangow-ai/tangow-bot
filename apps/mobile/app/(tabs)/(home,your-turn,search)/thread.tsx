@@ -243,6 +243,7 @@ import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/nat
 import type { MenuAction } from "../../../lib/native-menu";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import { pickDocuments, pickFromLibrary, takePhoto } from "../../../lib/pick-attachments";
+import { pinnedJumpOffset } from "../../../lib/pinned-jump";
 import { reactionPopKey, useReactionPops } from "../../../lib/reaction-pop";
 import { threadRefreshDelayMs } from "../../../lib/refresh";
 import { isViewedRunLine, originSession } from "../../../lib/session-sheet";
@@ -2205,13 +2206,11 @@ function Thread() {
     return row ? routineMessage(row) : undefined;
   }
 
-  // Scrolls once the target row, the viewport and content reaching past the composer are all known:
-  // the row's top lands just under the header, and the end of the page stops above the composer, so
-  // a short card shows whole above the composer and the tab bar, and a tall one shows its top.
+  // Scrolls to the held row once `pinnedJumpOffset` has all it needs.
   function scrollToPinnedTarget() {
-    const { rowId, rowY, rowHeight, viewport, content } = pinnedJump.current;
-    if (!rowId || !viewport || content < rowY + rowHeight + composerHeight) return;
-    const y = Math.min(Math.max(0, rowY - underBar - 8), Math.max(0, content - viewport));
+    if (!pinnedJump.current.rowId) return;
+    const y = pinnedJumpOffset(pinnedJump.current, composerHeight, underBar + 8);
+    if (y === null) return;
     // Only the first move animates; later ones keep the row still while what is above it grows.
     const animated = Boolean(jumpScrollTarget.current) && !reducedMotion;
     jumpScrollTarget.current = null;

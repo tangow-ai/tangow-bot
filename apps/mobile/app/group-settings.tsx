@@ -5,7 +5,7 @@ import {
 } from "@tangow/contracts";
 
 import { applyPicks, groupLeadBotId } from "@tangow/core";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { Fragment, useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +18,7 @@ import { listGroups, rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens } from "../lib/native";
 import { serverMessage } from "../lib/server-error";
+import { backToTabList } from "../lib/tab-navigation";
 
 /**
  * The lead the creator picked while it is still in the group, else the group's own, else its first
@@ -49,6 +50,7 @@ export default function GroupSettingsScreen() {
   const insets = useSafeAreaInsets();
   const tokens = useMobileTokens();
   const router = useRouter();
+  const navigation = useNavigation();
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const [group, setGroup] = useState<MobileGroup | null>(null);
   const [bots, setBots] = useState<MobileBot[]>([]);
@@ -145,7 +147,7 @@ export default function GroupSettingsScreen() {
     setPending("archive");
     setError(null);
     rpc("groups/archive", { groupId })
-      .then(() => router.replace("/"))
+      .then(() => backToTabList(router, navigation.getState()))
       .catch((err) => setError(serverMessage(err) || t("Could not archive group")))
       .finally(() => setPending(null));
   }
@@ -159,7 +161,7 @@ export default function GroupSettingsScreen() {
         style: "destructive",
         onPress: () =>
           void rpc("groups/remove", { groupId })
-            .then(() => router.replace("/"))
+            .then(() => backToTabList(router, navigation.getState()))
             .catch((err) =>
               Alert.alert(
                 t("Could not delete group"),
@@ -179,7 +181,7 @@ export default function GroupSettingsScreen() {
         style: "destructive",
         onPress: () =>
           void rpc("groups/leave", { groupId })
-            .then(() => router.replace("/"))
+            .then(() => backToTabList(router, navigation.getState()))
             .catch((err) => setError(serverMessage(err) || t("Try again."))),
       },
     ]);

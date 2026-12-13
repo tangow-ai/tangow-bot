@@ -5,6 +5,7 @@ import {
   ThemeProvider,
   useGlobalSearchParams,
   usePathname,
+  useRootNavigationState,
   useRouter,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -26,6 +27,8 @@ import {
 } from "../lib/live-notifications";
 import { useResolvedAppearance } from "../lib/native";
 import { stackScreenOptions } from "../lib/stack-screen-options";
+import type { NavState } from "../lib/tab-navigation";
+import { openChat } from "../lib/tab-navigation";
 
 configureForegroundNotifications();
 
@@ -79,6 +82,8 @@ export default function Layout() {
   // route is read through a ref so navigating does not rerun this for the same tap.
   const currentRoute = useRef({ pathname, params });
   currentRoute.current = { pathname, params };
+  const rootState = useRef<NavState | undefined>(undefined);
+  rootState.current = useRootNavigationState() as NavState | undefined;
   useEffect(() => {
     if (!ready || !notificationResponse) return;
     if (notificationResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -88,7 +93,7 @@ export default function Layout() {
     );
     const { pathname: onScreen, params: onScreenParams } = currentRoute.current;
     if (destination && !destinationIsOnScreen(destination, onScreen, onScreenParams)) {
-      router.push(destination);
+      openChat(router, rootState.current, destination);
     }
   }, [notificationResponse, ready, router]);
 

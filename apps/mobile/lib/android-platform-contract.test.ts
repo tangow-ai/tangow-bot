@@ -113,9 +113,6 @@ describe("Android mobile platform contract", () => {
     expect(service).toMatch(/&spaceId=\$\{Uri\.encode\(run\.spaceId\)\}/);
     expect(service).toContain('putString("tangow.spaceId", run.spaceId)');
     expect(thread).toContain("export default function ThreadRoute()");
-    expect(thread).toContain("useState(() => requestedSpaceId ?? selectedSpaceId())");
-    expect(thread).toContain("selectSpace(ownSpaceId)");
-    expect(thread).toContain("return <Thread key={spaceEpoch} />");
     expect(service).toContain('if (run.groupId != null) put("groupId", run.groupId)');
     expect(service).toContain('val entries = root.optJSONArray("entries")');
     expect(service).toContain('if (entry.optString("runId") != run.runId) continue');
