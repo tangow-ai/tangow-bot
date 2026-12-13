@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "./env.js";
+import { loadEnv, mcpOAuthEnabled } from "./env.js";
 
 const base = {
   DATABASE_URL: "postgres://tangow:tangow@127.0.0.1:5433/tangow",
@@ -33,5 +33,14 @@ describe("loadEnv", () => {
     expect(env.agentRuntime).toBe("scripted");
     expect(env.sandboxProvider).toBe("fake");
     expect(env.wakeupDriver).toBe("memory");
+  });
+});
+
+describe("mcpOAuthEnabled", () => {
+  it("needs the auth and web origins to be the same", () => {
+    const web = "https://tangow.example.test";
+    expect(mcpOAuthEnabled({ authUrl: `${web}/`, webOrigin: web })).toBe(true);
+    expect(mcpOAuthEnabled({ authUrl: "https://api.example.test", webOrigin: web })).toBe(false);
+    expect(mcpOAuthEnabled(loadEnv(base))).toBe(true);
   });
 });

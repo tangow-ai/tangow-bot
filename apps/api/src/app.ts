@@ -65,7 +65,17 @@ import {
   toTeamChatInbound,
 } from "@tangow/adapters";
 import type { GuestConnector } from "@tangow/adapters/runtime-worker";
-import { createAuth, isBlockedAuthPath } from "@tangow/auth";
+import type { McpGrants } from "@tangow/auth";
+import {
+  createAuth,
+  createConnectedApps,
+  createMcpGrants,
+  createMcpOAuthHandler,
+  isBlockedAuthPath,
+  mcpAuthorizationServerMetadata,
+  mcpOAuthUrls,
+  mcpProtectedResourceMetadata,
+} from "@tangow/auth";
 import { signupPolicyFromEnv } from "@tangow/core";
 import type { Pool, PrismaClient } from "@tangow/db";
 import {
@@ -90,7 +100,7 @@ import { MarkdownMemoryStore } from "@tangow/memory";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env.js";
-import { loadEnv } from "./env.js";
+import { loadEnv, mcpOAuthEnabled } from "./env.js";
 import {
   createMessagingInboundHandler,
   teamChatSenderCanWakeMessageRoutines,
@@ -123,6 +133,8 @@ export interface AppHandles {
   connectors: ConnectorRegistry;
   messaging?: MessagingSurface;
   email?: TransactionalEmailProvider;
+  /** Resolves an OAuth access token to the one space it configures. */
+  mcpGrants: McpGrants;
   executor: ReturnType<typeof createRunExecutor>;
   runtime: AgentRuntime;
   stop: () => Promise<void>;
@@ -138,6 +150,7 @@ export async function createApp(
     messaging?: MessagingSurface;
     email?: TransactionalEmailProvider;
     remoteConnectors?: RemoteTransportDependencies;
+    mcpGrants?: McpGrants;
     logger?: Logger;
   } = {},
 ): Promise<AppHandles> {
@@ -150,6 +163,7 @@ export async function createApp(
     messaging: messagingOverride,
     email: emailOverride,
     remoteConnectors,
+    mcpGrants,
     logger: loggerOverride,
     ...envOverrides
   } = overrides;
@@ -467,6 +481,10 @@ export async function createApp(
     : undefined;
   reconciler?.start();
 
+  const grants = mcpGrants ?? createMcpGrants(prisma, env);
+  const oauthEnabled = mcpOAuthEnabled(env);
+  const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret, oauthEnabled);
+  const connectedApps = createConnectedApps(prisma, env);
   const router = createRouter({
     prisma,
     workerLifecycle: workers.lifecycle,
@@ -474,6 +492,7 @@ export async function createApp(
     events,
     sessionLog,
     auth,
+    connectedApps,
     jobs,
     sandbox,
     memory,
@@ -543,12 +562,32 @@ export async function createApp(
   }
   mountApiRequestBodyLimits(app);
   mountScreenTarget(app, prisma, env.screenProxySecret);
+  const mcpUrls = mcpOAuthUrls(env.authUrl);
+  const discovery = (body: unknown) => () =>
+    new Response(JSON.stringify(body), {
+      headers: { "cache-control": "no-store", "content-type": "application/json" },
+    });
+  if (oauthEnabled) {
+    const protectedResource = discovery(mcpProtectedResourceMetadata(mcpUrls));
+    const authorizationServer = discovery(mcpAuthorizationServerMetadata(mcpUrls));
+    app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
+    app.get("/.well-known/oauth-protected-resource", protectedResource);
+    app.get("/.well-known/oauth-authorization-server/api/auth", authorizationServer);
+    // Better Auth serves its own, wider metadata at these two paths.
+    app.get("/api/auth/.well-known/oauth-authorization-server", authorizationServer);
+    app.get("/api/auth/.well-known/openid-configuration", authorizationServer);
+  } else {
+    app.get("/api/auth/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
+    logger.warn(
+      "MCP OAuth is off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for connected apps to work",
+    );
+  }
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
     const path = new URL(c.req.url).pathname.replace("/api/auth", "");
-    if (isBlockedAuthPath(path)) {
+    if (isBlockedAuthPath(path, c.req.method)) {
       return c.json({ error: "Not available in version 1" }, 404);
     }
-    return auth.handler(c.req.raw);
+    return oauthHandler(c.req.raw);
   });
   app.use("/rpc/*", async (c, next) => {
     const session = await auth.api.getSession({ headers: sessionHeaders(c.req.raw) });
@@ -863,6 +902,7 @@ export async function createApp(
     connectors: stack.connector,
     messaging,
     email,
+    mcpGrants: grants,
     executor,
     runtime,
     stop: async () => {
