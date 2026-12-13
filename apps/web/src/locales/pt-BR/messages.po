@@ -122,7 +122,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:166
+#: src/pages/ProvidersSettings.tsx:190
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# modelo} other {# modelos}}"
 
@@ -504,7 +504,7 @@ msgstr "Adicionando"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:168
-#: src/pages/model-settings/routing-settings.tsx:108
+#: src/pages/model-settings/routing-settings.tsx:106
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -615,13 +615,12 @@ msgstr "A API voltou, mas a atualização não terminou. Verifique os logs do ho
 
 #: src/components/AskCard.tsx:123
 #: src/components/integrations/IntegrationSetup.tsx:124
-#: src/lib/localized-provider-hint.ts:9
 #: src/pages/model-settings/model-detail.tsx:241
 #: src/pages/model-settings/model-detail.tsx:244
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:247
+#: src/pages/ProvidersSettings.tsx:269
 msgid "API key"
 msgstr "Chave de API"
 
@@ -752,9 +751,9 @@ msgstr "Escolher arquivo"
 msgid "Attachment"
 msgstr "Anexo"
 
-#: src/pages/model-settings/routing-settings.tsx:162
-#: src/pages/model-settings/routing-settings.tsx:163
 #: src/pages/Onboarding.tsx:473
+#: src/pages/ProvidersSettings.tsx:342
+#: src/pages/ProvidersSettings.tsx:343
 msgid "Authorization code"
 msgstr "Código de autorização"
 
@@ -777,7 +776,7 @@ msgstr "Autorize este servidor para que os agentes usem suas ferramentas. Uma ja
 
 #: src/pages/bot-page/model-options.ts:34
 #: src/pages/bot-page/SettingDetails.tsx:99
-#: src/pages/model-settings/routing-settings.tsx:19
+#: src/pages/model-settings/routing-settings.tsx:17
 msgid "Auto"
 msgstr "Automático"
 
@@ -924,9 +923,9 @@ msgstr "Não é possível acessar o servidor."
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/model-settings/routing-settings.tsx:171
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
+#: src/pages/ProvidersSettings.tsx:351
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -1031,6 +1030,7 @@ msgid "Choose a bot…"
 msgstr "Escolha um bot…"
 
 #: src/pages/Onboarding.tsx:451
+#: src/pages/ProvidersSettings.tsx:78
 msgid "Claude subscription"
 msgstr "Assinatura do Claude"
 
@@ -1158,7 +1158,7 @@ msgstr ""
 msgid "Complete"
 msgstr "Concluir"
 
-#: src/pages/model-settings/routing-settings.tsx:23
+#: src/pages/model-settings/routing-settings.tsx:21
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "Complexo"
@@ -1217,7 +1217,7 @@ msgstr "Confirmar senha"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:269
+#: src/pages/ProvidersSettings.tsx:291
 msgid "Connect"
 msgstr "Conectar"
 
@@ -1242,21 +1242,22 @@ msgstr "Conecte o servidor MCP “{name}”"
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
-#: src/pages/ProvidersSettings.tsx:173
-#: src/pages/ProvidersSettings.tsx:225
+#: src/pages/ProvidersSettings.tsx:169
+#: src/pages/ProvidersSettings.tsx:195
+#: src/pages/ProvidersSettings.tsx:245
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Conectado"
 
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:90
+#: src/pages/ProvidersSettings.tsx:97
 msgid "Connected {0}."
 msgstr "Conectado {0}."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:77
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:78
+#: src/pages/model-settings/use-model-settings.ts:300
 msgid "Connected and using {0}."
 msgstr "Conectado e usando {0}."
 
@@ -1271,7 +1272,7 @@ msgstr "Conectado. Suas ferramentas estão disponíveis na sua próxima mensagem
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:265
+#: src/pages/ProvidersSettings.tsx:287
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1281,6 +1282,11 @@ msgstr "Conectando…"
 #: src/pages/plugins/use-integrations.ts:195
 msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "A conexão com o {0} ainda está pendente. Você pode fechar isso e verificar novamente."
+
+#: src/pages/settings-sections.ts:40
+#: src/pages/VoiceSettingsOverlay.tsx:154
+msgid "Connections"
+msgstr "Conexões"
 
 #: src/pages/KnowledgeSection.tsx:658
 msgid "Content lives on the shared volume."
@@ -1350,8 +1356,8 @@ msgstr "Não foi possível autorizar este aplicativo"
 msgid "Could not change password"
 msgstr "Não foi possível alterar a senha"
 
-#: src/pages/model-settings/routing-settings.tsx:33
-#: src/pages/model-settings/use-model-settings.ts:237
+#: src/pages/model-settings/routing-settings.tsx:31
+#: src/pages/model-settings/use-model-settings.ts:226
 msgid "Could not change the default model"
 msgstr "Não foi possível alterar o modelo padrão"
 
@@ -1393,11 +1399,11 @@ msgstr "Não foi possível conectar o {0}"
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:314
+#: src/pages/model-settings/use-model-settings.ts:303
 msgid "Could not connect this provider"
 msgstr "Não foi possível conectar este provedor"
 
-#: src/pages/ProvidersSettings.tsx:92
+#: src/pages/ProvidersSettings.tsx:99
 msgid "Could not connect this voice provider"
 msgstr "Não foi possível conectar este provedor de voz"
 
@@ -1455,7 +1461,7 @@ msgstr "Não foi possível desconectar o provedor de memória"
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:108
+#: src/pages/ProvidersSettings.tsx:115
 msgid "Could not disconnect this voice provider"
 msgstr ""
 
@@ -1521,7 +1527,7 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "Não foi possível carregar as integrações"
 
-#: src/pages/model-settings/use-model-settings.ts:129
+#: src/pages/model-settings/use-model-settings.ts:130
 msgid "Could not load model settings"
 msgstr "Não foi possível carregar as configurações do modelo"
 
@@ -1548,7 +1554,7 @@ msgstr "Não foi possível carregar este arquivo."
 msgid "Could not load update status"
 msgstr "Não foi possível carregar o status da atualização"
 
-#: src/pages/ProvidersSettings.tsx:70
+#: src/pages/ProvidersSettings.tsx:73
 #: src/pages/VoiceSettingsOverlay.tsx:82
 #: src/pages/VoiceSettingsOverlay.tsx:170
 msgid "Could not load voice settings"
@@ -1568,7 +1574,7 @@ msgstr "Não foi possível reproduzir um clipe de teste"
 msgid "Could not reach the server"
 msgstr "Não foi possível acessar o servidor"
 
-#: src/pages/model-settings/use-model-settings.ts:223
+#: src/pages/model-settings/use-model-settings.ts:212
 #: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Não foi possível acessar este servidor modelo"
@@ -1882,8 +1888,8 @@ msgstr "Recusar"
 #: src/pages/bot-page/model-options.ts:33
 #: src/pages/bot-page/SettingDetails.tsx:98
 #: src/pages/model-settings/model-detail.tsx:185
-#: src/pages/model-settings/routing-settings.tsx:96
-#: src/pages/model-settings/routing-settings.tsx:123
+#: src/pages/model-settings/routing-settings.tsx:94
+#: src/pages/model-settings/routing-settings.tsx:121
 msgid "Default"
 msgstr "Padrão"
 
@@ -1960,7 +1966,7 @@ msgstr "Negado"
 msgid "Deny"
 msgstr "Negar"
 
-#: src/pages/model-settings/routing-settings.tsx:61
+#: src/pages/model-settings/routing-settings.tsx:59
 msgid "Deployment default"
 msgstr "Padrão de implantação"
 
@@ -2014,14 +2020,14 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/model-settings/routing-settings.tsx:183
-#: src/pages/ProvidersSettings.tsx:282
+#: src/pages/ProvidersSettings.tsx:304
+#: src/pages/ProvidersSettings.tsx:363
 msgid "Disconnect"
 msgstr "Desconectar"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:280
+#: src/pages/ProvidersSettings.tsx:302
 msgid "Disconnecting…"
 msgstr "Desconectando…"
 
@@ -2157,15 +2163,15 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:271
+#: src/pages/model-settings/use-model-settings.ts:260
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Digite um número inteiro de 1 a {MAX_MODEL_CONTEXT_WINDOW} para o limite de contexto."
 
-#: src/pages/model-settings/use-model-settings.ts:264
+#: src/pages/model-settings/use-model-settings.ts:253
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Digite um número inteiro de 1 a {MAX_MODEL_MAX_TOKENS} para o máximo de tokens de saída."
 
-#: src/pages/model-settings/use-model-settings.ts:255
+#: src/pages/model-settings/use-model-settings.ts:244
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Digite um número inteiro de 1 a 1000 para o limite de imagens."
 
@@ -2210,7 +2216,7 @@ msgstr "A cada mês"
 msgid "Every week"
 msgstr "A cada semana"
 
-#: src/pages/model-settings/routing-settings.tsx:22
+#: src/pages/model-settings/routing-settings.tsx:20
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "Cotidiano"
@@ -2453,7 +2459,7 @@ msgstr "hora"
 msgid "hours"
 msgstr "horas"
 
-#: src/pages/model-settings/routing-settings.tsx:79
+#: src/pages/model-settings/routing-settings.tsx:77
 msgid "How Auto chooses"
 msgstr "Como o modo automático escolhe"
 
@@ -2938,13 +2944,13 @@ msgstr "Opções do modelo"
 msgid "Model spend uses your provider keys."
 msgstr "O modelo de gasto usa suas chaves de provedor."
 
-#: src/pages/model-settings/use-model-settings.ts:235
+#: src/pages/model-settings/use-model-settings.ts:224
 msgid "Model updated."
 msgstr "Modelo Atualizado"
 
 #: src/pages/ModelSettingsOverlay.tsx:40
-#: src/pages/ProvidersSettings.tsx:140
-#: src/pages/ProvidersSettings.tsx:142
+#: src/pages/ProvidersSettings.tsx:147
+#: src/pages/ProvidersSettings.tsx:149
 #: src/pages/settings-sections.ts:43
 #: src/pages/usage-settings.tsx:67
 msgid "Models"
@@ -3096,6 +3102,10 @@ msgstr "Ainda não há apps de chat vinculados."
 msgid "No computers"
 msgstr ""
 
+#: src/pages/ProvidersSettings.tsx:202
+msgid "No connections found."
+msgstr "Nenhuma conexão encontrada."
+
 #: src/components/ApprovalRulesSettings.tsx:119
 msgid "No exceptions. Actions run automatically."
 msgstr "Sem exceções. As ações são executadas automaticamente."
@@ -3137,10 +3147,6 @@ msgstr "Nenhum catálogo de modelos está disponível."
 #: src/pages/bot-page/routine-copy.ts:39
 msgid "No model connected"
 msgstr "Nenhum modelo conectado"
-
-#: src/pages/ProvidersSettings.tsx:181
-msgid "No providers found."
-msgstr "Nenhum provedor encontrado"
 
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
@@ -3378,7 +3384,7 @@ msgstr "Senha atualizada"
 msgid "Passwords do not match"
 msgstr "As senhas não coincidem"
 
-#: src/pages/ProvidersSettings.tsx:255
+#: src/pages/ProvidersSettings.tsx:277
 msgid "Paste a replacement key"
 msgstr "Cole uma chave de substituição"
 
@@ -3390,7 +3396,7 @@ msgstr "Cole a URL MCP de um app para disponibilizá-lo aos seus agentes."
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Cole o endereço compatível com OpenAI do seu servidor. Tangow adiciona /v1 se necessário."
 
-#: src/pages/ProvidersSettings.tsx:255
+#: src/pages/ProvidersSettings.tsx:277
 msgid "Paste your API key"
 msgstr "Cole sua chave API"
 
@@ -3461,11 +3467,6 @@ msgstr ""
 msgid "Provider"
 msgstr "Provedor"
 
-#: src/pages/settings-sections.ts:40
-#: src/pages/VoiceSettingsOverlay.tsx:154
-msgid "Providers"
-msgstr "Provedores"
-
 #: src/pages/shell/thread-row.tsx:388
 msgid "Question"
 msgstr ""
@@ -3474,7 +3475,7 @@ msgstr ""
 msgid "Queued"
 msgstr "Na fila"
 
-#: src/pages/model-settings/routing-settings.tsx:21
+#: src/pages/model-settings/routing-settings.tsx:19
 #: src/pages/usage-settings.tsx:44
 msgid "Quick"
 msgstr "Rápido"
@@ -3498,7 +3499,7 @@ msgid "read-only"
 msgstr "somente leitura"
 
 #: src/pages/model-settings/model-detail.tsx:184
-#: src/pages/model-settings/routing-settings.tsx:122
+#: src/pages/model-settings/routing-settings.tsx:120
 msgid "Reasoning effort"
 msgstr "Esforço de raciocínio"
 
@@ -3681,7 +3682,7 @@ msgstr "Reabrir"
 msgid "Replace API key"
 msgstr "Substituir chave de API"
 
-#: src/pages/ProvidersSettings.tsx:267
+#: src/pages/ProvidersSettings.tsx:289
 msgid "Replace key"
 msgstr "Substituir chave"
 
@@ -3903,8 +3904,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Salvo, mas a atualização da lista falhou"
 
-#: src/pages/model-settings/use-model-settings.ts:76
-#: src/pages/model-settings/use-model-settings.ts:310
+#: src/pages/model-settings/use-model-settings.ts:77
+#: src/pages/model-settings/use-model-settings.ts:299
 msgid "Saved."
 msgstr "Salvo."
 
@@ -3954,14 +3955,14 @@ msgstr "Pesquisar apps"
 msgid "Search bots, chats, settings"
 msgstr ""
 
+#: src/pages/ProvidersSettings.tsx:137
+#: src/pages/ProvidersSettings.tsx:143
+msgid "Search connections"
+msgstr "Pesquisar conexões"
+
 #: src/pages/model-settings/model-picker.tsx:216
 msgid "Search models"
 msgstr "Buscar modelos"
-
-#: src/pages/ProvidersSettings.tsx:130
-#: src/pages/ProvidersSettings.tsx:136
-msgid "Search providers"
-msgstr "Pesquisar provedores"
 
 #: src/pages/KnowledgeSection.tsx:433
 #: src/pages/KnowledgeSection.tsx:434
@@ -4116,15 +4117,14 @@ msgstr "Mostrar mais"
 msgid "Show password"
 msgstr "Mostrar senha"
 
-#: src/lib/localized-provider-hint.ts:7
 #: src/pages/Auth.tsx:165
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
-#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
+#: src/pages/ProvidersSettings.tsx:363
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Entrar"
@@ -4175,10 +4175,6 @@ msgstr ""
 msgid "Skip"
 msgstr "Pular"
 
-#: src/lib/localized-provider-hint.ts:8
-msgid "Skip or deploy key"
-msgstr "Ignorar ou implantar chave"
-
 #: src/components/ask/AskSettled.tsx:20
 #: src/components/ask/QuestionCard.tsx:221
 msgid "Skipped"
@@ -4202,12 +4198,12 @@ msgstr "Atualização de software"
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:217
+#: src/pages/ProvidersSettings.tsx:237
 #: src/pages/VoiceSettingsOverlay.tsx:183
 msgid "Speak + transcribe"
 msgstr "Falar + transcrever"
 
-#: src/pages/ProvidersSettings.tsx:219
+#: src/pages/ProvidersSettings.tsx:239
 #: src/pages/VoiceSettingsOverlay.tsx:185
 msgid "Speak only"
 msgstr "Falar apenas"
@@ -4282,10 +4278,10 @@ msgstr "Armazenado criptografado"
 msgid "Subject"
 msgstr ""
 
-#: src/pages/model-settings/routing-settings.tsx:168
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
+#: src/pages/ProvidersSettings.tsx:348
 msgid "Submit"
 msgstr "Enviar"
 
@@ -4294,7 +4290,7 @@ msgid "Supports images"
 msgstr "Suporta imagens"
 
 #: src/pages/model-settings/model-detail.tsx:169
-#: src/pages/model-settings/routing-settings.tsx:109
+#: src/pages/model-settings/routing-settings.tsx:107
 msgid "Supports thinking"
 msgstr "Suporta raciocínio"
 
@@ -4474,10 +4470,10 @@ msgid "Trigger"
 msgstr "Gatilho"
 
 #: src/components/DraftCard.tsx:329
-#: src/pages/model-settings/routing-settings.tsx:188
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
+#: src/pages/ProvidersSettings.tsx:368
 msgid "Try again"
 msgstr "Tentar novamente"
 
@@ -4617,8 +4613,8 @@ msgstr "Use este modelo"
 
 #: src/pages/bot-page/SettingDetails.tsx:183
 #: src/pages/bot-page/SettingDetails.tsx:187
-#: src/pages/ProvidersSettings.tsx:187
-#: src/pages/ProvidersSettings.tsx:189
+#: src/pages/ProvidersSettings.tsx:208
+#: src/pages/ProvidersSettings.tsx:210
 #: src/pages/settings-sections.ts:44
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167
@@ -4766,7 +4762,7 @@ msgstr "Você precisará confirmar as ações marcadas como perigosas."
 msgid "Your answer: {answer}"
 msgstr ""
 
+#: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57
-#: src/pages/model-settings/routing-settings.tsx:59
 msgid "Your default"
 msgstr "Seu modelo padrão"

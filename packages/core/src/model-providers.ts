@@ -1,6 +1,32 @@
 import type { ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 
+export function connectedFirst<T extends { id: string }>(
+  entries: readonly T[],
+  credentials: readonly { provider: string }[],
+) {
+  const connected = new Set(credentials.map((credential) => credential.provider));
+  return entries
+    .map((entry) => ({ ...entry, connected: connected.has(entry.id) }))
+    .sort((a, b) => Number(b.connected) - Number(a.connected));
+}
+
+export function modelProviderGroups(
+  catalog: readonly ModelCatalogEntry[],
+  credentials: readonly ModelCredential[],
+) {
+  const grouped = new Map<string, ModelCatalogEntry[]>();
+  for (const entry of catalog) {
+    const entries = grouped.get(entry.provider) ?? [];
+    entries.push(entry);
+    grouped.set(entry.provider, entries);
+  }
+  return connectedFirst(
+    [...grouped].map(([id, entries]) => ({ id, name: entries[0]?.providerName ?? id, entries })),
+    credentials,
+  );
+}
+
 /** Reconnecting should reuse the space's choice. A custom server has no catalog fallback. */
 export function providerModelId(
   catalog: readonly ModelCatalogEntry[],

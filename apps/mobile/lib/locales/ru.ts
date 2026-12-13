@@ -447,7 +447,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Point this app at your self-hosted Tangow origin, the same HTTPS URL you open in a browser.":
     "Направьте это приложение на свой собственный источник Tangow, тот же URL-адрес HTTPS, который вы открываете в браузере.",
   Private: "Личный",
-  Providers: "Провайдеры",
+  Connections: "Подключения",
   "Public servers need https://. HTTP only works on your local network.":
     "Публичным серверам требуется https://. HTTP работает только в вашей локальной сети.",
   "Questions, approvals, takeover": "Вопросы, подтверждения, передача управления",

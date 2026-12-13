@@ -13,9 +13,8 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
     modelId: "minimax/minimax-m3.1-flash:free",
     label: "OpenRouter",
   });
+  await rpc(page, "models/setAuto", { enabled: true });
   await openUserSettings(page, "models");
-  await page.getByRole("combobox", { name: "Your default", exact: true }).click();
-  await page.getByRole("option", { name: "Auto", exact: true }).first().click();
   await page.getByText("How Auto chooses", { exact: true }).click();
   const modelCombobox = page.getByRole("combobox", { name: "Quick", exact: true });
   await modelCombobox.click();

@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance";
 import { native } from "../../lib/native";
 
-/** Shared look of the Providers screen and its parts. */
+/** Shared look of the Connections screen and its parts. */
 export function createProvidersStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
