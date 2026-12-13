@@ -10,8 +10,11 @@ import type { SidebarPinnedProps } from "./sidebar-pinned";
 import { SidebarPinned } from "./sidebar-pinned";
 import type { SidebarRosterProps } from "./sidebar-roster";
 import { SidebarRoster } from "./sidebar-roster";
+import type { SidebarYourTurnProps } from "./sidebar-your-turn";
+import { SidebarYourTurn } from "./sidebar-your-turn";
 
 type BotsSidebarProps = SidebarHeaderProps &
+  SidebarYourTurnProps &
   SidebarPinnedProps &
   SidebarRosterProps &
   SidebarArchivedProps &
@@ -59,6 +62,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
         >
           <SidebarHeader {...props} />
           <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
+            <SidebarYourTurn {...props} />
             <SidebarPinned {...props} />
             <SidebarRoster {...props} />
             <SidebarArchived {...props} />

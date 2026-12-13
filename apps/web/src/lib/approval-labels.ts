@@ -14,6 +14,8 @@ function serverLabel(label: string): string {
       return t`Cancel`;
     case "Create routine":
       return t`Create routine`;
+    case "Create channel":
+      return t`Create channel`;
     case "Not now":
       return t`Not now`;
     default:

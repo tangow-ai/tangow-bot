@@ -54,6 +54,7 @@ import {
   enqueueTakeoverContinuation,
   expireComputerControl,
   harnessCatalog,
+  harnessRegistry,
   hasActiveComputerControl,
   isAutoReviewCheckerConfigured,
   isComputerScreenUnavailable,
@@ -113,6 +114,9 @@ import {
   appContract,
   botDisplayColor,
   CLAUDE_CODE_PROVIDER,
+  CODEX_CONNECTION_PROVIDER,
+  CODEX_PROVIDER,
+  CODEX_SIGN_IN_REQUIRED,
   claudeCodeChoices,
   IntegrationProviderIdSchema,
   isUiLocale,
@@ -169,6 +173,7 @@ import {
   InvalidSpaceNameError,
   IsolationError,
   issueMessagingLinkCode,
+  listPendingForSpaces,
   listSpaceMembers,
   lockGroupForPerson,
   NotBotOwnerError,
@@ -803,6 +808,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           groups: [],
           externalConversations: [],
           botSections: [],
+          pending: [],
         };
       }),
       rename: authed.spaces.rename.handler(async ({ context, input }) => {
@@ -1242,6 +1248,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         if (input.provider === "anthropic" && parseModelSecret(plaintext).kind !== "api_key")
           throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+        // Codex runs only on a ChatGPT sign-in, so a pasted key would route the member to a harness it cannot start.
+        if (
+          input.provider === CODEX_CONNECTION_PROVIDER &&
+          parseModelSecret(plaintext).kind !== "oauth"
+        )
+          throw new ORPCError("BAD_REQUEST", { message: CODEX_SIGN_IN_REQUIRED });
         return persistModelCredential(deps, context.actor, {
           provider: input.provider,
           plaintext,
@@ -1506,14 +1518,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const me = await meDto(deps, context.actor);
           const effectiveProvider = provider ?? me.defaultProvider;
           const effectiveModelId = modelId ?? me.defaultModel;
-          if (managedHarness(effectiveProvider))
-            throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+          const harness = managedHarness(effectiveProvider);
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
               (item) => item.provider === effectiveProvider && item.id === effectiveModelId,
             );
             let allowed = entry?.thinkingLevels;
-            if (effectiveProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
+            if (harness) {
+              const { models } = harnessRegistry[harness].choices;
+              allowed = models.kind === "managed" ? (models.thinkingLevels ?? []) : [];
+            } else if (effectiveProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
               allowed = ["off"];
               const credential = await findModelCredential(
                 deps.prisma,
@@ -5216,6 +5230,7 @@ async function spaceNavigationDto(
     externalConversations,
     contentBots,
     contentGroups,
+    pending,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -5236,6 +5251,7 @@ async function spaceNavigationDto(
       select: { spaceId: true },
       distinct: ["spaceId"],
     }),
+    listPendingForSpaces(deps.prisma, actor.userId, spaceIds),
   ]);
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -5309,6 +5325,7 @@ async function spaceNavigationDto(
           (conversation) => conversation.spaceId === membership.spaceId,
         ),
         botSections: sectionsFor(membership.spaceId),
+        pending: pending.get(membership.spaceId) ?? [],
       };
     }),
   };
@@ -5806,6 +5823,7 @@ async function persistModelCredential(
           : await tx.userModelCredential.update({
               where: { id: existing.id },
               data: {
+                authFailedAt: null,
                 label: input.label ?? input.provider,
                 secretId: secret.id,
                 ...(input.supportsImages !== undefined
@@ -5852,13 +5870,19 @@ async function persistModelCredential(
           where: { spaceId_userId_credentialId: key },
           select: { modelId: true, isDefault: true },
         });
+        const chosen = input.modelId ?? own?.modelId ?? null;
+        // A ChatGPT model runs on Codex. Any other id, explicit or kept, stays on Pi.
+        const codex =
+          input.provider === CODEX_CONNECTION_PROVIDER
+            ? managedModel(CODEX_PROVIDER, chosen)?.model
+            : undefined;
+        const modelId = codex?.modelId ?? chosen ?? deps.env.defaultModel;
+        // Unlike Claude, the Pi preference below stays: direct-model features still run on Pi.
+        if (isDefault && codex) await setModelRouting(tx, scope, CODEX_PROVIDER, codex.modelId);
         const preference = await tx.spaceModelPreference.upsert({
           where: { spaceId_userId_credentialId: key },
-          create: { ...key, modelId: input.modelId ?? deps.env.defaultModel, isDefault },
-          update: {
-            modelId: input.modelId ?? own?.modelId ?? deps.env.defaultModel,
-            isDefault: own?.isDefault || isDefault,
-          },
+          create: { ...key, modelId, isDefault },
+          update: { modelId, isDefault: own?.isDefault || isDefault },
         });
         throwIfAborted(input.signal);
         return { ...credential, isDefault: preference.isDefault, defaultModel: preference.modelId };

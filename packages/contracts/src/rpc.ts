@@ -112,7 +112,10 @@ import {
   RunsListOutputSchema,
 } from "./runs.js";
 import { SearchQueryOutputSchema } from "./search.js";
+import { SectionIconIdSchema } from "./section-icons.js";
 import { EntryId, SessionEntrySchema, SessionId } from "./session-log.js";
+
+const SectionNameSchema = z.string().trim().min(1).max(60);
 
 const botId = z.object({ botId: Id });
 const groupId = z.object({ groupId: Id });
@@ -212,7 +215,8 @@ const HarnessAuthStateSchema = z.discriminatedUnion("status", [
     verificationUri: z.string().url(),
   }),
   z.object({ status: z.literal("connected") }),
-  z.object({ status: z.literal("disconnected") }),
+  /** `expired`: a sign-in made here no longer works, so it needs signing in again. */
+  z.object({ status: z.literal("disconnected"), expired: z.boolean().optional() }),
 ]);
 export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
 export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
@@ -416,10 +420,25 @@ export const appContract = {
   botSections: {
     list: oc.output(z.array(BotSectionSchema)),
     create: oc
-      .input(threadTarget.safeExtend({ name: z.string().trim().min(1).max(60) }))
+      .input(
+        threadTarget.safeExtend({
+          name: SectionNameSchema,
+          icon: SectionIconIdSchema.optional(),
+        }),
+      )
       .output(BotSectionSchema),
     update: oc
-      .input(z.object({ sectionId: Id, name: z.string().trim().min(1).max(60) }))
+      .input(
+        z
+          .object({
+            sectionId: Id,
+            name: SectionNameSchema.optional(),
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => input.name !== undefined || input.icon !== undefined, {
+            message: "Provide a name or an icon",
+          }),
+      )
       .output(BotSectionSchema),
   },
   threads: {

@@ -21,9 +21,19 @@ export const ANTHROPIC_OAUTH_PROVIDER = "anthropic";
 
 export const SUBSCRIPTION_SIGN_IN_PROVIDERS: Record<
   string,
-  { mode: ModelOAuthSignInMode; loginLabel: string; hint: string; billing: string }
+  {
+    mode: ModelOAuthSignInMode;
+    loginLabel: string;
+    hint: string;
+    billing: string;
+    /** The account people sign in to, when Pi's provider name says something else. */
+    name?: string;
+  }
 > = {
   [CHATGPT_OAUTH_PROVIDER]: {
+    // Pi calls this provider "OpenAI Codex (legacy)" next to its own newer OpenAI sign-in,
+    // which Tangow does not offer: here it is the ChatGPT sign-in the Codex harness runs on.
+    name: "ChatGPT",
     mode: "device-code",
     loginLabel: "Sign in with ChatGPT Plus/Pro",
     hint: "ChatGPT Plus/Pro",

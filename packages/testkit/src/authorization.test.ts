@@ -1,9 +1,16 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ComposioEmulator, ScriptedVoiceProvider } from "@tangow/adapters";
+import {
+  agentModelIssue,
+  agentModelSetup,
+  ComposioEmulator,
+  EncryptedSecretStore,
+  PiOAuthLogins,
+  ScriptedVoiceProvider,
+} from "@tangow/adapters";
 import type { appContract, Space, SpaceNavigation } from "@tangow/contracts";
-import { resolveScreenProxySecret } from "@tangow/core";
+import { resolveEncryptionKey, resolveScreenProxySecret } from "@tangow/core";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
   claimEmptySpaceDeletionForMember,
@@ -903,6 +910,72 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await rpc(app, cookie, "models/setDefault", pi);
     await rpc(app, cookie, "models/connect", { ...key, apiKey: "sk-ant-test-replacement" });
     await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+  });
+
+  it("defaults a first ChatGPT sign-in to Codex and keeps its Pi default for direct models", async () => {
+    // Stands in for the device-code sign-in, then persists through the real completion path.
+    const signIn = async (cookie: string, modelId?: string) => {
+      const credential = {
+        access: "fake-chatgpt",
+        refresh: "fake-refresh",
+        expires: Date.now() + 3_600_000,
+      };
+      const finish = vi
+        .spyOn(PiOAuthLogins.prototype, "finish")
+        .mockImplementationOnce(async (_loginId, _actor, persist) => ({
+          status: "connected",
+          value: await persist({
+            status: "connected",
+            provider: "openai-codex",
+            modelId,
+            credential: { type: "oauth", ...credential } as never,
+            signal: new AbortController().signal,
+          }),
+        }));
+      await rpc(app, cookie, "models/finishOAuth", { loginId: "fake-login" });
+      finish.mockRestore();
+    };
+    const first = await signup(app, `codex-${stamp}@tangow.test`, "Model Settings");
+    await signIn(first);
+    const me = await rpc<Actor & { defaultProvider: string; defaultModel: string }>(
+      app,
+      first,
+      "me",
+    );
+    expect(me.defaultProvider).toBe("codex");
+    await expect(rpc(app, first, "models/credentials")).resolves.toMatchObject([
+      { provider: "openai-codex", isDefault: true, modelId: me.defaultModel },
+    ]);
+    const deps = {
+      prisma: handles.prisma,
+      secretStore: new EncryptedSecretStore(resolveEncryptionKey()),
+    };
+    const setup = await agentModelSetup(handles.prisma, me, { scripted: true });
+    expect(setup.choice).toMatchObject({ harness: "codex", model: { modelId: me.defaultModel } });
+    await expect(agentModelIssue(deps, me, [setup])).resolves.toBeNull();
+
+    const pasted = await raw(app, first, "models/connect", {
+      provider: "openai-codex",
+      apiKey: "fake-chatgpt-token",
+    });
+    expect(pasted.status).toBe(400);
+    expect(await pasted.text()).toContain("Connect ChatGPT in Connections.");
+
+    const retired = await signup(app, `codex-retired-${stamp}@tangow.test`, "Model Settings");
+    await signIn(retired, "gpt-retired");
+    await expect(rpc(app, retired, "me")).resolves.toMatchObject({
+      defaultProvider: "openai-codex",
+      defaultModel: "gpt-retired",
+    });
+
+    const chosen = await signup(app, `codex-chosen-${stamp}@tangow.test`, "Model Settings");
+    const pi = { provider: "scripted", modelId: "scripted" };
+    await rpc(app, chosen, "models/connect", { ...pi, apiKey: "fake-scripted-key" });
+    await signIn(chosen, "gpt-6-sol");
+    await expect(rpc(app, chosen, "me")).resolves.toMatchObject({
       defaultProvider: pi.provider,
       defaultModel: pi.modelId,
     });
@@ -2832,6 +2905,13 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(
       await rpc(app, cookie, "bots/update", { ...update, thinkingLevel: "off" }),
     ).toMatchObject({ thinkingLevel: "off" });
+    const claude = { botId: bot.id, modelProvider: "claude-code", modelId: "sonnet" };
+    expect(
+      await rpc(app, cookie, "bots/update", { ...claude, thinkingLevel: "max" }),
+    ).toMatchObject({ thinkingLevel: "max" });
+    expect(
+      (await raw(app, cookie, "bots/update", { ...claude, thinkingLevel: "minimal" })).status,
+    ).toBe(400);
   });
 
   it("validates per-bot model overrides against connected providers and catalog", async () => {

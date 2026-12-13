@@ -5,6 +5,7 @@ import type {
   ComputerMode,
   EntryId,
   Group,
+  GroupAuthorBot,
   GroupPerson,
   HarnessAuthAction,
   HarnessAuthState,
@@ -884,6 +885,8 @@ export type MobileSnapshot = {
   members?: MobileGroup["members"];
   /** A group's people, and those who wrote in it before leaving, for each message's author. */
   people?: GroupPerson[];
+  /** Bots that wrote in a group and are not in it, such as the primary bot that briefed it. */
+  authorBots?: GroupAuthorBot[];
   computer?: {
     state: string;
     controlHolder: string;
@@ -972,7 +975,7 @@ export function keepUnchangedRows(
 }
 
 /** Deep equality for JSON-shaped values (what the API returns). */
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (a instanceof Map || b instanceof Map) {

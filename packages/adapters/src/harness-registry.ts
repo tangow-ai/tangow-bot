@@ -14,6 +14,7 @@ import type {
 import { AgentHarnessSchema, ThinkingLevelSchema } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { claudeCodeHarness } from "./claude-code-harness.js";
+import { codexHarness } from "./codex-harness.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
 import type { HarnessTransport } from "./harness-transport.js";
 import type {
@@ -82,7 +83,7 @@ export type HarnessAdapter = {
         access(
           deps: ModelAccess,
           scope: ModelScope,
-          auto: boolean,
+          choice: Pick<RunChoice, "mode" | "model">,
         ): Promise<{ error?: string; provider?: DecisionProvider; apiKey?: string }>;
         select(
           deps: ModelAccess,
@@ -99,6 +100,7 @@ export const harnessRegistry: {
 } = {
   "pi-native": piHarness,
   "claude-code": claudeCodeHarness,
+  codex: codexHarness,
 };
 
 export const defaultHarness = piDefault.harness;
@@ -150,12 +152,14 @@ function managedChoice(
   source: "bot" | "member",
   harness: ManagedHarness,
   selection: string | null,
+  level: string | null = null,
 ): AgentModelChoice {
   const resolved = managedModel(harness, selection);
   if (!resolved) throw new Error("Unknown harness model");
+  const thinkingLevel = ThinkingLevelSchema.nullable().parse(level);
   return resolved.mode === "auto"
-    ? { source, harness, mode: "auto", model: null }
-    : { source, harness, ...resolved };
+    ? { source, harness, mode: "auto", model: null, thinkingLevel }
+    : { source, harness, ...resolved, thinkingLevel };
 }
 
 export function agentModelChoice(
@@ -166,12 +170,19 @@ export function agentModelChoice(
   const own = bot?.userId === userId ? bot : null;
   if (own?.modelProvider && own.modelId) {
     const harness = managedHarness(own.modelProvider);
-    return harness ? managedChoice("bot", harness, own.modelId) : piModelChoice(own);
+    return harness
+      ? managedChoice("bot", harness, own.modelId, own.thinkingLevel)
+      : piModelChoice(own);
   }
   const harness = AgentHarnessSchema.parse(member?.agentHarness ?? defaultHarness);
   return harness === defaultHarness
     ? piModelChoice(own, member?.modelAuto)
-    : managedChoice("member", harness, member?.modelAuto ? "auto" : (member?.harnessModel ?? null));
+    : managedChoice(
+        "member",
+        harness,
+        member?.modelAuto ? "auto" : (member?.harnessModel ?? null),
+        own?.thinkingLevel,
+      );
 }
 
 /** A queued helper may have a model before it starts. Older Pi runs have no harness column. */
@@ -198,7 +209,9 @@ export function runModelChoice(
     run.agentHarness ?? (run.startedAt ? "pi-native" : choice.harness),
   );
   if (choice.harness === harness) return choice;
-  return harness === defaultHarness ? piDefault : managedChoice("member", harness, null);
+  return harness === defaultHarness
+    ? piDefault
+    : managedChoice("member", harness, null, choice.thinkingLevel);
 }
 
 /** A worker may already have its launcher, in which case it needs no planning service. */
@@ -234,7 +247,7 @@ export function bindHarnesses(deps: HarnessDeps) {
           return models.load(deps, scope, choice, connections, select);
         const input = { ...(await connections), deployment: null };
         return async ({ classify, secrets }) => {
-          const access = await models.access(deps, scope, choice.mode === "auto");
+          const access = await models.access(deps, scope, choice);
           if (access.error) return { error: access.error };
           if (access.apiKey) secrets.push(access.apiKey);
           const selection = await select(input, () => classify(access.provider));
@@ -284,11 +297,13 @@ export async function agentModelIssue(
   scope: ModelScope,
   setups: readonly Awaited<ReturnType<typeof agentModelSetup>>[],
 ) {
-  for (const id of new Set(setups.map(({ choice }) => choice.harness))) {
-    const { models } = harnessRegistry[id];
-    if (models.kind !== "managed") continue;
-    const auto = setups.some(({ choice }) => choice.harness === id && choice.mode === "auto");
-    const access = await models.access(deps, scope, auto);
+  const checked = new Set<string>();
+  for (const { choice } of setups) {
+    const { models } = harnessRegistry[choice.harness];
+    const key = `${choice.harness}:${choice.mode}:${choice.model?.modelId ?? ""}`;
+    if (models.kind !== "managed" || checked.has(key)) continue;
+    checked.add(key);
+    const access = await models.access(deps, scope, choice);
     if (access.error) return access.error;
   }
   return setups.some((setup) => setup.needsModel) ? "Connect a model to start a run." : null;

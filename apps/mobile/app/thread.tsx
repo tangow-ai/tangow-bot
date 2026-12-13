@@ -97,7 +97,6 @@ import {
   Alert,
   AppState,
   FlatList,
-  findNodeHandle,
   Modal,
   Platform,
   Pressable,
@@ -129,6 +128,7 @@ import { BackgroundTaskRing } from "../components/background-task-ring";
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
+import { ChannelCardPreview } from "../components/channel-card-preview";
 import { ChoiceCard } from "../components/choice-card";
 import { ComposerAttachment } from "../components/composer-attachment";
 import { ComposerLinkPreview } from "../components/composer-link-preview";
@@ -248,11 +248,6 @@ import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../lib/shared-bot";
 import { closeSheet, openSheet } from "../lib/sheet";
-import {
-  setSmartReplyConversation,
-  smartReplyConversation,
-  smartReplySupported,
-} from "../lib/smart-reply";
 import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
@@ -261,6 +256,7 @@ import { ThreadScrollBehavior } from "../lib/thread-scroll";
 import { nativeTextStyle } from "../lib/typography";
 import { useComposerDictation } from "../lib/use-composer-dictation";
 import { useComposerLinkPreview } from "../lib/use-composer-link-preview";
+import { useSmartReply } from "../lib/use-smart-reply";
 import { speakText } from "../lib/voice";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
@@ -565,14 +561,11 @@ function Thread() {
     [t],
   );
   // Only the run's owner may edit a Create bot card; until this loads, nobody gets Edit.
-  const [viewerUserId, setViewerUserId] = useState<string>();
-  const [viewerName, setViewerName] = useState<string>();
+  const [viewer, setViewer] = useState<Pick<MobileMe, "userId" | "name">>();
+  const viewerUserId = viewer?.userId;
   useEffect(() => {
     rpc<MobileMe>("me")
-      .then((me) => {
-        setViewerUserId(me.userId);
-        setViewerName(me.name);
-      })
+      .then(({ userId, name }) => setViewer({ userId, name }))
       .catch(() => undefined);
   }, []);
   const showSteps = useDebugMode();
@@ -1505,50 +1498,15 @@ function Thread() {
     if (dictation.dictating) AccessibilityInfo.announceForAccessibility(t("Dictating"));
   }, [dictation.dictating, t]);
 
-  // iOS Smart Reply: the keyboard reads the thread to suggest replies. A string compares by
-  // content, so the native call only happens when a message lands, not on each streamed token.
-  const smartReplyThreadId = snap?.threadId;
-  const smartReply = useMemo(
-    () =>
-      smartReplySupported && smartReplyThreadId
-        ? JSON.stringify(
-            smartReplyConversation(
-              rows.map((row) => row.item),
-              {
-                threadId: smartReplyThreadId,
-                viewerUserId,
-                viewerName,
-                creatorId,
-                botName: (id) =>
-                  snap?.members?.find((member) => member.botId === id)?.name ??
-                  (id === botId ? displayName : undefined),
-                personName: (id) => snap?.people?.find((person) => person.userId === id)?.name,
-              },
-            ),
-          )
-        : undefined,
-    [
-      rows,
-      smartReplyThreadId,
-      viewerUserId,
-      viewerName,
-      creatorId,
-      snap?.members,
-      snap?.people,
-      botId,
-      displayName,
-    ],
-  );
-  // The keyboard reads the conversation once per focus, so the field gets a fresh one each time
-  // it loses focus, and again when dictation ends since that remounts it.
-  const sendSmartReply = useCallback(() => {
-    if (smartReply) {
-      setSmartReplyConversation(findNodeHandle(textInputRef.current), JSON.parse(smartReply));
-    }
-  }, [smartReply]);
-  useEffect(() => {
-    if (!dictation.dictating) sendSmartReply();
-  }, [sendSmartReply, dictation.dictating]);
+  const refreshSmartReply = useSmartReply(textInputRef, {
+    rows,
+    snapshot: snap,
+    viewer,
+    creatorId,
+    botId,
+    displayName,
+    dictating: dictation.dictating,
+  });
 
   function insertDictation() {
     const caret = draft.length;
@@ -2214,7 +2172,9 @@ function Thread() {
    * first, the bot list second, the route name last. */
   function messageBot(id: string | undefined) {
     const member = snap?.members?.find((candidate) => candidate.botId === id);
-    const bot = mentionBots.find((candidate) => candidate.id === id);
+    const bot =
+      mentionBots.find((candidate) => candidate.id === id) ??
+      snap?.authorBots?.find((candidate) => candidate.botId === id);
     return {
       name: member?.name ?? bot?.name ?? displayName ?? t("Bot"),
       avatarCharacter: member ? member.avatarCharacter : bot?.avatarCharacter,
@@ -3270,7 +3230,7 @@ function Thread() {
                   onFocus={() => setComposerFocused(true)}
                   onBlur={() => {
                     setComposerFocused(false);
-                    sendSmartReply();
+                    refreshSmartReply();
                   }}
                   style={{
                     color: tokens.foreground,
@@ -4133,9 +4093,11 @@ function ApprovalCard({
   }
   const approval = isApprovalAskBlock(block);
   const routineCard = approval ? block.routine : undefined;
-  const header = approval && !routineCard ? { who: t("Needs your call") } : undefined;
+  const channelCard = approval ? block.channel : undefined;
+  const proposalCard = Boolean(routineCard || channelCard);
+  const header = approval && !proposalCard ? { who: t("Needs your call") } : undefined;
   const created = block.created;
-  const routineSettled = (): ReactNode => {
+  const proposalSettled = (): ReactNode => {
     if (!created) {
       switch (routineCardSettlement(block)) {
         case "failed":
@@ -4148,14 +4110,20 @@ function ApprovalCard({
           return t("Answered");
       }
     }
+    const channel = created.kind === "channel";
     const line = (
       <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("meta") }}>
-        {block.confirms === "updated" ? t("Routine updated") : t("Routine created")} ·{" "}
-        <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
+        {channel
+          ? t("Channel created")
+          : block.confirms === "updated"
+            ? t("Routine updated")
+            : t("Routine created")}{" "}
+        · <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
       </Text>
     );
-    // A shared bot's routine screen is its owner's: the routine is managed by asking the bot.
-    if (!routineLinks) return line;
+    // A channel opens from its own button; a shared bot's routine screen is its owner's, so the
+    // routine is managed by asking the bot.
+    if (channel || !routineLinks) return line;
     return (
       <Pressable
         accessibilityRole="link"
@@ -4179,8 +4147,8 @@ function ApprovalCard({
   };
   const answeredLine =
     block.status === "answered"
-      ? routineCard
-        ? routineSettled()
+      ? proposalCard
+        ? proposalSettled()
         : formatApprovalAnswer(block.answer, block.actions, approval)
       : !canAnswer
         ? t("No longer active")
@@ -4188,14 +4156,36 @@ function ApprovalCard({
   return (
     <FramedBlock
       header={header ? { ...header, dot: answeredLine === undefined } : undefined}
-      question={<Text {...actionProps}>{block.text}</Text>}
-      consequence={routineCard ? undefined : block.detail}
+      question={<Text {...actionProps}>{channelCard ? t("Create channel?") : block.text}</Text>}
+      consequence={proposalCard ? undefined : block.detail}
       answered={answeredLine}
+      answeredAction={
+        answeredLine !== undefined && created?.kind === "channel" ? (
+          <CapsuleButton
+            kind="secondary"
+            height={sizes.capsule}
+            hitSlop={OPEN_CHANNEL_HIT_SLOP}
+            label={t("Open channel")}
+            // The primary bot's thread runs in the personal space; a channel the card put in
+            // another space opens there.
+            onPress={() =>
+              router.push({
+                pathname: "/group-thread",
+                params: {
+                  groupId: created.id,
+                  name: created.label,
+                  ...(created.spaceId ? { spaceId: created.spaceId } : {}),
+                },
+              })
+            }
+          />
+        ) : undefined
+      }
       actions={
         answeredLine === undefined && approval ? (
           <AskActions
             actions={block.actions ?? []}
-            consequential={!routineCard}
+            consequential={!proposalCard}
             accessibilityActions={actionProps.accessibilityActions}
             onAccessibilityAction={actionProps.onAccessibilityAction}
             onAnswer={(answer) => onAnswer(answer)}
@@ -4216,9 +4206,15 @@ function ApprovalCard({
       {routineCard && answeredLine === undefined ? (
         <RoutineCardPreview routine={routineCard} />
       ) : null}
+      {channelCard && answeredLine === undefined ? (
+        <ChannelCardPreview channel={channelCard} />
+      ) : null}
     </FramedBlock>
   );
 }
+
+/** Extends the 36 pt "Open channel" capsule to the 44 pt touch target. */
+const OPEN_CHANNEL_HIT_SLOP = { top: 4, bottom: 4 };
 
 const NO_ACTIONS: MessageActionProps = { onLongPress: () => {} };
 

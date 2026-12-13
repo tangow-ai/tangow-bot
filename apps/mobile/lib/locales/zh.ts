@@ -486,6 +486,11 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Return to inbox": "返回收件箱",
   Routine: "例行任务",
   "Routine created": "例行任务已创建",
+  "Create channel": "创建频道",
+  "Create channel?": "创建频道？",
+  "Channel created": "频道已创建",
+  "Open channel": "打开频道",
+  Section: "分组",
   "Routine updated": "例行任务已更新",
   Running: "运行中",
   Save: "保存",
@@ -933,4 +938,14 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Bot name": "Bot 名称",
   "{name}, 1 task running": "{name}，1 个任务进行中",
   "{name}, {count} tasks running": "{name}，{count} 个任务进行中",
+  "{bot} can't reply until {account} is connected.": "{bot} 需要先连接 {account} 才能回复。",
+  "Connect {account}": "连接 {account}",
+  "{bot} can't reply until its model's account is connected.":
+    "{bot} 需要先连接其模型的账号才能回复。",
+  "Connect account": "连接账号",
+  "{bot} can't reply until you reconnect {account}.": "{bot} 需要你重新连接 {account} 才能回复。",
+  "Reconnect {account}": "重新连接 {account}",
+  "{bot} can't reply until you reconnect its model's account.":
+    "{bot} 需要你重新连接其模型的账号才能回复。",
+  "Reconnect account": "重新连接账号",
 };

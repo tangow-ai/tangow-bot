@@ -19,6 +19,11 @@ How to write an entry:
 
 #### Added
 
+- **Answer every bot that waits on you from one place on web and desktop.** **Your turn** in the sidebar lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
+- **Your primary bot proposes a channel when you start a project that will last.** Planning a trip or looking for a freelancer in its chat now brings a Create channel? card with the channel's name, section, bots and the brief it will post there, on web, desktop and iPhone. A tap or a typed yes creates the channel with those bots in that section, the brief as its first message, and the first bot starts on it; the card then opens the channel.
+- **See when a model account needs reconnecting on web, desktop and iPhone.** When a Claude sign-in expires or a ChatGPT or other OAuth connection stops refreshing, a bot's Model setting says it can't reply until you reconnect that account and opens it in **Settings → Connections**, where its row shows Reconnect.
+- **Set how hard Claude Code and Codex bots think on web, desktop and iPhone.** A bot's Thinking setting now offers Low to Max on Claude Code and ChatGPT/Codex models, Claude Auto included, and the runs use it; Default keeps each model's own level.
+- **Run ChatGPT models on the Codex harness on web, desktop and iPhone.** With your ChatGPT connection, bots now run through OpenAI's Codex CLI with your Tangow tools, listed as ChatGPT/Codex in the model pickers. Codex becomes your default when you connect ChatGPT without a default, and bots or defaults already on a ChatGPT model move to it.
 - **Use Claude with an Anthropic API key on web, desktop and iPhone.** Add your key in **Settings → Connections** to choose Claude without a subscription. Keys saved before the Claude Code migration work again, and a signed-in subscription takes priority.
 - **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.
 
@@ -28,6 +33,7 @@ How to write an entry:
 - On web, desktop and iPhone, sign in to your Claude subscription in **Settings → Connections** (formerly **Providers**), where connected providers now appear first.
 - On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
 - On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
+- On web, desktop and iPhone, a bot's Model setting now says when its model's account isn't connected and opens that connection in **Settings → Connections**, instead of always showing Add connection.
 - A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
 - The sidebar on web and desktop no longer has the Activity bell and its list of recent runs; each conversation still shows its unread dot and run status, and a bot's runs stay under Activity on its page.
 
@@ -39,6 +45,7 @@ How to write an entry:
 
 #### Added
 
+- **Every section in the sidebar has its own clay object, and you can change it.** On web and desktop, each section shows one of eight clay objects before its name, and Change icon in the section's menu lets you pick another. New sections take the first object you are not using yet, existing ones get distinct objects, and the Move to menu shows them too.
 - **Silence a group's notifications for yourself.** On web and desktop, a group's menu in the sidebar now has Silence notifications next to Pin, and on iPhone the same item sits in the sheet a long press on the group opens. A silenced group sends you no push, live or browser notification, its routines included, and its name reads dimmer in the list while its unread mark still shows; the group's other people are not affected.
 - **Choose a [harness](docs/self-host.md#agent-harness) and model for each bot on web, desktop and mobile.** Set your own default per space and let your Decision Model choose between Sonnet, Opus and Haiku in Claude Code Auto. Direct Anthropic choices move to Claude Code and require its official sign-in, shown when you or one of your bots uses it. Claude through OpenRouter or another third party stays on Pi.
 - **Archive a group from its settings instead of only deleting it.** On web, desktop and iPhone, a group's settings now offer Archive group next to Delete group. Archived groups wait in the sidebar's Archived list on web and in a new Archived groups section of Settings on iPhone, where you can restore or delete them.
