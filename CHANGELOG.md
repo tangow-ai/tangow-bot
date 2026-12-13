@@ -21,6 +21,10 @@ How to write an entry:
 
 - Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
 
+#### Fixed
+
+- A Claude Code bot no longer asks the same question again after you answer or skip its card.
+
 ### 2026-12-13
 
 #### Added

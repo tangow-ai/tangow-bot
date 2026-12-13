@@ -396,6 +396,45 @@ describe("projectInferenceTurns", () => {
     ]);
   });
 
+  it("records an answered question card as a card, with its options, in the assistant's own turn", () => {
+    const chain = linkEntries("ask-record", [
+      {
+        type: "user.message",
+        payload: { blocks: text("Ask me which day suits me."), source: "app" },
+      },
+      {
+        botId: "bot_ada",
+        runId: "run_1",
+        type: "assistant.ask",
+        payload: {
+          block: {
+            kind: "ask",
+            text: "Which day suits you?",
+            status: "pending",
+            questions: [
+              {
+                id: "q1",
+                question: "Which day suits you?",
+                options: [
+                  { id: "mon", label: "Monday" },
+                  { id: "tue", label: "Tuesday" },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      { type: "card.answered", payload: { target: "ask-record-1", answer: "Tuesday" } },
+      { type: "user.message", payload: { blocks: text("Tuesday"), source: "app" } },
+    ]);
+
+    const turns = turnsOf(chain, ada);
+    expect(turns[1]).toEqual({
+      role: "assistant",
+      content: "[ask_user card] Which day suits you? (Monday | Tuesday)",
+    });
+  });
+
   it("replays a routine as the line where it started and its final words, or how it ended by name, where it finished", () => {
     const routine = (runId: string, name: string, trigger: "routine" | "webhook") => ({
       botId: "bot_ada",
