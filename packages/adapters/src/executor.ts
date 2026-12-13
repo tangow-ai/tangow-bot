@@ -70,6 +70,8 @@ import {
 } from "@tangow/contracts";
 import type {
   ActionApprovalRule,
+  ChannelPlace,
+  ChannelProposal,
   CreatedRoutine,
   DraftBinding,
   DraftFailure,
@@ -99,6 +101,7 @@ import {
   botMessageRelaysToUser,
   browserTabsInstruction,
   cardFitsArguments,
+  channelOfferInstructions,
   connectorKindFromToolName,
   containsSecret,
   DEFAULT_SKILL_LEARNING,
@@ -138,7 +141,9 @@ import {
   PROPOSAL_PENDING_ERROR,
   PROPOSAL_WINDOW_MS,
   PROPOSE_CHANGE_ERROR,
+  PROPOSE_CHANNEL_PLACE_ERROR,
   parseCardQuestion,
+  parseChannelArgs,
   parseProposed,
   planActionGate,
   projectInferenceTurns,
@@ -154,6 +159,7 @@ import {
   readOutboundCall,
   redactSecrets,
   resolveActionApprovalDetail,
+  resolveChannelProposal,
   routineCardSizeError,
   routineConfirmationBlock,
   routineStateBlock,
@@ -197,6 +203,7 @@ import {
   browserApprovalCheckpointOf,
   cancelHelperRuns,
   cancelRunsInTransaction,
+  channelPlaces,
   createBotMessageInTransaction,
   createSpaceForMember,
   effectiveMemoryScope,
@@ -219,6 +226,7 @@ import {
   sessionEntryFromRow,
   sharedWithFilter,
   threadEventSeq,
+  usableBots,
   withoutWakes,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
@@ -1065,6 +1073,8 @@ export type SystemInstructionParts = {
   interactive?: boolean;
   /** The bot is its owner's primary bot, and this run is theirs, outside a group. */
   primaryBot?: boolean;
+  /** create_channel is offered: the primary bot's id, and where a channel can go. */
+  channelOffer?: { botId: string; places: readonly ChannelPlace[] };
 };
 
 /** Human conversation uses message_user; delegated work returns its final reply. */
@@ -1186,6 +1196,9 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
           "schedule_list",
           tool("schedule_list"),
         )
+      : undefined,
+    parts.channelOffer
+      ? channelOfferInstructions(tool("create_channel"), parts.channelOffer)
       : undefined,
     parts.botDirectory,
   ]
@@ -1930,6 +1943,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
         // Wakes report in the primary bot's own thread, so a group never offers or describes them.
         const schedulesWakes = primaryBot && !thread.groupId;
+        // The one place a channel may be proposed: the tool, its rule and the call's own check.
+        const proposeChannel = primaryBot && thread.botId === bot.id && run.trigger === "user";
         const context = {
           operationId: runId,
           traceId: runId,
@@ -2345,6 +2360,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             feedbackAvailable: Boolean(deps.feedback),
             teamRemember,
             primaryBot: schedulesWakes,
+            proposeChannel,
             wake: wakeRun,
             routineState: routineStateId !== null,
           }),
@@ -3309,6 +3325,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return occurrence;
         };
 
+        // What a first channel card shows, resolved among the places and bots the person has now.
+        const resolveChannelCard = async (
+          args: Record<string, unknown>,
+        ): Promise<ChannelProposal | { error: string }> => {
+          const parsed = parseChannelArgs(args);
+          if ("error" in parsed) return parsed;
+          const places = await channelPlaces(deps.prisma, run.userId);
+          const spaceId = { in: places.map((place) => place.space.id) };
+          const bots = await usableBots(deps.prisma, run.userId, spaceId, parsed.botIds);
+          return resolveChannelProposal(parsed, places, bots);
+        };
+
         const applyTool = async (
           name: string,
           args: Record<string, unknown>,
@@ -3435,13 +3463,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const nextApprovedKey = approvedEffectReplays.nextKey();
           const viaConnector = !BUILTIN_AGENT_TOOL_NAMES.has(name) && !localTools.has(name);
           const proposalKind = viaConnector ? undefined : proposalKindOf(name);
-          const proposed = proposalKind ? parseProposed(args) : false;
+          // A channel is only ever proposed; a routine is when the bot says so.
+          const proposed =
+            proposalKind === "routine_proposal" ? parseProposed(args) : Boolean(proposalKind);
           if (typeof proposed === "object") return proposed;
           const replaysApproval =
             nextApprovedTool !== undefined &&
             approvedReplayCall(nextApprovedTool, nextApprovedRequest).tool === name;
           const proposal = proposed && !replaysApproval;
-          if (proposal) {
+          if (proposal && proposalKind === "channel_proposal" && !proposeChannel) {
+            return { error: PROPOSE_CHANNEL_PLACE_ERROR };
+          }
+          if (proposal && proposalKind === "routine_proposal") {
             if (args.routineId !== undefined) return { error: PROPOSE_CHANGE_ERROR };
             const placeError = proposalPlaceError(
               { trigger: run.trigger, sourceRole },
@@ -3763,12 +3796,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
               })
             : undefined;
           const firstCard = proposal && !existingCard;
-          if (firstCard) {
+          const showsCard = proposal && (!existingCard || existingCard.status === "intended");
+          if (firstCard && proposalKind === "routine_proposal") {
             const tooLarge = routineCardSizeError(args);
             if (tooLarge) return { error: tooLarge };
           }
           let routineCard: RoutineCard | undefined;
-          if (proposal && (!existingCard || existingCard.status === "intended")) {
+          if (showsCard && proposalKind === "routine_proposal") {
             const question = parseCardQuestion(args.question);
             if ("error" in question) return question;
             const prepared = prepareRoutineCard(
@@ -3780,10 +3814,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
             effectRequest = withProposalKey(prepared.args, prepared.routine.name);
             routineCard = { routine: prepared.routine, ...question };
           }
-          if (firstCard && proposalKind && routineCard) {
+          let channelCard: ChannelProposal | undefined;
+          if (showsCard && proposalKind === "channel_proposal") {
+            const resolved = existingCard
+              ? (existingCard.request as ChannelProposal)
+              : await resolveChannelCard(args);
+            if ("error" in resolved) return resolved;
+            effectRequest = channelCard = resolved;
+          }
+          const cardName = routineCard?.routine.name ?? channelCard?.name;
+          if (firstCard && proposalKind && cardName !== undefined) {
             const refusal = await proposalPreflight(deps, run, {
               kind: proposalKind,
-              name: routineCard.routine.name,
+              name: cardName,
               effectKey,
             });
             if (refusal) return "error" in refusal ? refusal : refusal.result;
@@ -3806,7 +3849,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const lost = await spawnBotRaceLoss(deps, run, applied.effect.id);
             if (lost) return lost;
           }
-          if (routineCard && applied && !applied.duplicate) {
+          if ((routineCard || channelCard) && applied && !applied.duplicate) {
             const lost = await proposalRaceLoss(deps, run, applied.effect.id);
             if (lost) return lost;
           }
@@ -4104,6 +4147,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               {
                 reviewReason,
                 routineCard,
+                channelCard,
                 runUserId: run.userId,
                 ...(owner?.name ? { runUserName: owner.name } : {}),
                 draft,
@@ -4140,7 +4184,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
             // The user just wrote: a card the bot proposes on its own waits without a push.
             // A wake's one push carries its message, which the card follows.
-            if (!routineCard) {
+            if (!routineCard && !channelCard) {
               await notifyRun(deps, run, {
                 kind: "help",
                 title: shownWakeMessage ? bot.name : `${bot.name} needs approval`,
@@ -6011,6 +6055,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             messageUserExposed,
             interactive: !routineRun,
             primaryBot: schedulesWakes,
+            channelOffer: proposeChannel
+              ? { botId: bot.id, places: await channelPlaces(deps.prisma, run.userId) }
+              : undefined,
           };
           const recapInstruction = recapRequested ? RUN_RECAP_INSTRUCTION : "";
           const instructions = buildSystemInstructions(instructionParts) + recapInstruction;
@@ -7303,6 +7350,8 @@ export function selectBuiltinToolsForRun(options: {
   teamRemember?: TeamRemember;
   /** The run is the primary bot's, for its owner, outside a group: it may schedule its own checks. */
   primaryBot?: boolean;
+  /** The primary bot may propose a channel here (see proposeChannel). */
+  proposeChannel?: boolean;
   /** The run is one of the primary bot's wakes, which neither pauses nor delegates. */
   wake?: boolean;
   /** The run is a recurring routine's, which keeps notes for its next run. */
@@ -7328,6 +7377,7 @@ export function selectBuiltinToolsForRun(options: {
       (tool.name !== "message_user" || options.messageUserExposed !== false) &&
       (tool.name !== "report_issue" || Boolean(options.feedbackAvailable)) &&
       (tool.name !== "wake_me_at" || options.primaryBot === true) &&
+      (tool.name !== "create_channel" || options.proposeChannel === true) &&
       (tool.name !== "routine_state_save" || options.routineState === true) &&
       !(options.wake && WAKE_HIDDEN_TOOLS.has(tool.name)) &&
       // Only a background helper has a parent free to answer: a sync one's waits on its result.
@@ -8165,6 +8215,7 @@ const BOT_TEXT_ARGS: Record<string, readonly string[]> = {
   spawn_bot: ["name", "title", "instructions", "prompt"],
   update_bot: ["name", "title", "description"],
   schedule_create: ["name", "prompt", "question"],
+  create_channel: ["name", "brief"],
   report_issue: ["summary", "expected", "tool", "reproduction"],
 };
 

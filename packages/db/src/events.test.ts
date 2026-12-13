@@ -3455,7 +3455,11 @@ describe("dismissProposalWithTextInTransaction", () => {
     });
     expect(tx.$queryRaw).toHaveBeenCalledBefore(tx.run.findFirst);
     expect(tx.externalEffect.updateMany).toHaveBeenCalledWith({
-      where: { id: "effect-1", status: "intended", kind: { in: ["routine_proposal"] } },
+      where: {
+        id: "effect-1",
+        status: "intended",
+        kind: { in: ["routine_proposal", "channel_proposal"] },
+      },
       data: { status: "denied", answeredAt: expect.any(Date), result: { outcome: "dismissed" } },
     });
     expect(tx.run.updateMany).toHaveBeenCalledWith({
