@@ -38,7 +38,6 @@ import {
   backgroundTasksByMessage,
   botWordsOf,
   buildComposerMentionOptions,
-  canEditSpawnBotCard,
   caretAfterEdit,
   composerSegments,
   drawsNothing,
@@ -47,7 +46,6 @@ import {
   groupLeadBotId,
   imagesOf,
   insertMentionToken,
-  isApprovalAskBlock,
   isAsideOnlyMessage,
   isRunTerminalEvent,
   isSecretAskBlock,
@@ -60,10 +58,8 @@ import {
   mentionsInDraft,
   projectThreadView,
   resolveComposerSendPlan,
-  routineCardSettlement,
   routineResultMessage,
   SLASH_ACTIONS,
-  selectedAskActionLabel,
   serializeComposerPrompt,
   skillInDraft,
   skillSourcesOf,
@@ -90,7 +86,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { NativeScrollEvent, NativeSyntheticEvent, TextProps } from "react-native";
+import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -120,23 +116,20 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppConnectCard } from "../components/AppConnectCard";
-import { AskActions, CapsuleButton } from "../components/AskActions";
 import { AgentSteps } from "../components/agent-steps";
 import { AmbientBackground, ThreadScrollEdge } from "../components/ambient-background";
 import { AnimatedMessageBubble, MessageArrival } from "../components/animated-message-bubble";
+import { ApprovalCard } from "../components/approval-card";
 import { BackgroundTaskRing } from "../components/background-task-ring";
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
-import { ChannelCardPreview } from "../components/channel-card-preview";
 import { ChoiceCard } from "../components/choice-card";
 import { ComposerAttachment } from "../components/composer-attachment";
 import { ComposerLinkPreview } from "../components/composer-link-preview";
 import { ComposerAttachBubble, ComposerShell } from "../components/composer-shell";
 import { ComputerCard } from "../components/computer-card";
 import { DictationPreview } from "../components/dictation-preview";
-import { DraftCard } from "../components/draft-card";
-import { FramedBlock } from "../components/framed-block";
 import { useReduceTransparency } from "../components/glass";
 import { GroupAvatar } from "../components/group-avatar";
 import { ImageStack } from "../components/image-stack";
@@ -153,7 +146,7 @@ import { NativeSymbol } from "../components/native-symbol";
 import { PreviewSheet } from "../components/preview-sheet";
 import { QuestionCard } from "../components/question-card";
 import { ReactionPill } from "../components/reaction-pill";
-import { RoutineCardPreview } from "../components/routine-card-preview";
+import { SecretAskBlock } from "../components/secret-ask-block";
 import { StackedAvatars } from "../components/stacked-avatars";
 import { StopContour } from "../components/stop-contour";
 import { Surface } from "../components/surface";
@@ -192,6 +185,7 @@ import {
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
 import { openMobileArtifact } from "../lib/artifact-open";
+import type { MessageActionProps } from "../lib/ask-card";
 import { composerName, questionCardOf } from "../lib/ask-card";
 import { presentAttachSheet } from "../lib/attach-sheet";
 import { failureReason } from "../lib/bot-activity";
@@ -248,7 +242,7 @@ import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../lib/shared-bot";
 import { closeSheet, openSheet } from "../lib/sheet";
-import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
+import { syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
 import type { ThreadScrollAction, ThreadScrollState } from "../lib/thread-scroll";
@@ -263,7 +257,6 @@ type PendingAttachment = PickedAttachment & { threadKey: string };
 type ReplyTarget = { message: MobileMessage; messageId: EntryId };
 type NoteItem = Extract<ThreadItem, { kind: "note" }>;
 type CardTarget = { runId: string; entryId: string };
-type AskAction = NonNullable<Extract<MessageBlock, { kind: "ask" }>["actions"]>[number];
 
 /**
  * How the thread frames a message, derived from the blocks it is about to draw
@@ -302,24 +295,6 @@ function newClientNonce(): string {
     return webCrypto.randomUUID();
   }
   return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function formatApprovalAnswer(
-  answer: string | undefined,
-  actions: AskAction[] | undefined,
-  approval: boolean,
-): string {
-  if (!answer) return t("Answered");
-  const selectedAction = actions?.find((action) => action.id === answer);
-  const outcome = selectedAction?.outcome;
-  if (approval && outcome === "created") return t("Created");
-  if (approval && outcome === "cancelled") return t("Cancelled");
-  if (approval && answer === "allow") return t("Allowed once");
-  if (approval && answer === "always") return t("Always allowed");
-  if (approval && answer === "deny") return t("Denied");
-  return t("Answered: {answer}", {
-    answer: selectedAskActionLabel(answer, actions),
-  });
 }
 
 function formatAttachmentSkip(item: { name: string; reason: string }): string {
@@ -3547,14 +3522,6 @@ async function speakMessage(botId: string, message: MobileMessage) {
   }
 }
 
-type MessageActionProps = Pick<TextProps, "accessibilityActions" | "onAccessibilityAction"> & {
-  // Plain `() => void`, not `TextProps["onLongPress"]`'s `(event) => void`:
-  // every implementation ignores the event, and this shape assigns cleanly
-  // both to a `Pressable`'s `onLongPress` (a card's untouched wrapper) and to
-  // `AnimatedMessageBubble`'s RNGH-driven `onLongPress` (a plain callback).
-  onLongPress: () => void;
-};
-
 const MessageBubble = memo(function MessageBubble({
   botId,
   groupId,
@@ -4049,172 +4016,6 @@ const MessageBubble = memo(function MessageBubble({
     </View>
   );
 });
-
-function ApprovalCard({
-  threadKey,
-  block,
-  cardId,
-  cardBotId,
-  routineLinks,
-  canAnswer,
-  viewerUserId,
-  actionProps,
-  onAnswer,
-}: {
-  /** The thread the card shows in: a draft's Edit message sheet belongs to it. */
-  threadKey: string;
-  block: Extract<MessageBlock, { kind: "ask" }>;
-  cardId: string;
-  cardBotId: string;
-  /** False on a bot shared with you: its routine screens are its owner's. */
-  routineLinks: boolean;
-  canAnswer: boolean;
-  viewerUserId?: string;
-  actionProps: MessageActionProps;
-  onAnswer: (answer: string, edits?: CardEdits) => Promise<void>;
-}) {
-  const tokens = mobileTokens();
-  const { t } = useI18n();
-  const router = useRouter();
-  if (block.draft) {
-    return (
-      <DraftCard
-        key={cardId}
-        threadKey={threadKey}
-        block={block}
-        draft={block.draft}
-        messageId={cardId}
-        canAnswer={canAnswer}
-        viewerUserId={viewerUserId}
-        onAnswer={onAnswer}
-        onReconnect={() => router.push("/integrations")}
-      />
-    );
-  }
-  const approval = isApprovalAskBlock(block);
-  const routineCard = approval ? block.routine : undefined;
-  const channelCard = approval ? block.channel : undefined;
-  const proposalCard = Boolean(routineCard || channelCard);
-  const header = approval && !proposalCard ? { who: t("Needs your call") } : undefined;
-  const created = block.created;
-  const proposalSettled = (): ReactNode => {
-    if (!created) {
-      switch (routineCardSettlement(block)) {
-        case "failed":
-          return t("Couldn't create");
-        case "not_now":
-          return t("Not now");
-        case "creating":
-          return t("Creating…");
-        default:
-          return t("Answered");
-      }
-    }
-    const channel = created.kind === "channel";
-    const line = (
-      <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("meta") }}>
-        {channel
-          ? t("Channel created")
-          : block.confirms === "updated"
-            ? t("Routine updated")
-            : t("Routine created")}{" "}
-        · <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
-      </Text>
-    );
-    // A channel opens from its own button; a shared bot's routine screen is its owner's, so the
-    // routine is managed by asking the bot.
-    if (channel || !routineLinks) return line;
-    return (
-      <Pressable
-        accessibilityRole="link"
-        onPress={() =>
-          router.push({
-            pathname: "/bot-routine",
-            params: { botId: cardBotId, routineId: created.id },
-          })
-        }
-        style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}
-      >
-        {line}
-        <NativeSymbol
-          ios="chevron.right"
-          android="chevron-forward"
-          size={11}
-          color={tokens.mutedForeground}
-        />
-      </Pressable>
-    );
-  };
-  const answeredLine =
-    block.status === "answered"
-      ? proposalCard
-        ? proposalSettled()
-        : formatApprovalAnswer(block.answer, block.actions, approval)
-      : !canAnswer
-        ? t("No longer active")
-        : undefined;
-  return (
-    <FramedBlock
-      header={header ? { ...header, dot: answeredLine === undefined } : undefined}
-      question={<Text {...actionProps}>{channelCard ? t("Create channel?") : block.text}</Text>}
-      consequence={proposalCard ? undefined : block.detail}
-      answered={answeredLine}
-      answeredAction={
-        answeredLine !== undefined && created?.kind === "channel" ? (
-          <CapsuleButton
-            kind="secondary"
-            height={sizes.capsule}
-            hitSlop={OPEN_CHANNEL_HIT_SLOP}
-            label={t("Open channel")}
-            // The primary bot's thread runs in the personal space; a channel the card put in
-            // another space opens there.
-            onPress={() =>
-              router.push({
-                pathname: "/group-thread",
-                params: {
-                  groupId: created.id,
-                  name: created.label,
-                  ...(created.spaceId ? { spaceId: created.spaceId } : {}),
-                },
-              })
-            }
-          />
-        ) : undefined
-      }
-      actions={
-        answeredLine === undefined && approval ? (
-          <AskActions
-            actions={block.actions ?? []}
-            consequential={!proposalCard}
-            accessibilityActions={actionProps.accessibilityActions}
-            onAccessibilityAction={actionProps.onAccessibilityAction}
-            onAnswer={(answer) => onAnswer(answer)}
-            onEdit={
-              block.spawnBot && canAnswer && canEditSpawnBotCard(block.spawnBot, viewerUserId)
-                ? () =>
-                    openSpawnBotEdit(router, {
-                      messageId: cardId,
-                      spawnBot: block.spawnBot!,
-                      submit: (edits) => onAnswer("allow", edits),
-                    })
-                : undefined
-            }
-          />
-        ) : undefined
-      }
-    >
-      {routineCard && answeredLine === undefined ? (
-        <RoutineCardPreview routine={routineCard} />
-      ) : null}
-      {channelCard && answeredLine === undefined ? (
-        <ChannelCardPreview channel={channelCard} />
-      ) : null}
-    </FramedBlock>
-  );
-}
-
-/** Extends the 36 pt "Open channel" capsule to the 44 pt touch target. */
-const OPEN_CHANNEL_HIT_SLOP = { top: 4, bottom: 4 };
 
 const NO_ACTIONS: MessageActionProps = { onLongPress: () => {} };
 
@@ -5006,102 +4807,5 @@ function RoutineBubble({
         </MessageArrival>
       ) : null}
     </View>
-  );
-}
-
-function SecretAskBlock({
-  ask,
-  canAnswer,
-  onAnswer,
-  actionProps,
-}: {
-  ask: Extract<MobileMessage["blocks"][number], { kind: "ask" }>;
-  canAnswer: boolean;
-  onAnswer: (answer: string) => Promise<void>;
-  actionProps: MessageActionProps;
-}) {
-  const tokens = useMobileTokens();
-  const { t } = useI18n();
-  const [answer, setAnswer] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const secretLabel =
-    ask.purpose === "password"
-      ? t("Password")
-      : ask.purpose === "api_key"
-        ? t("API key")
-        : t("Code");
-
-  async function submit() {
-    if (submitting || answer.length === 0) return;
-    const submitValue = answer;
-    setSubmitting(true);
-    setError(null);
-    setAnswer("");
-    try {
-      await onAnswer(submitValue);
-    } catch {
-      setError(t("Could not send answer"));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const answeredLine =
-    ask.status === "answered"
-      ? t("Saved")
-      : !canAnswer
-        ? t("Waiting for this bot’s response.")
-        : undefined;
-
-  return (
-    <FramedBlock
-      question={<Text {...actionProps}>{ask.text}</Text>}
-      consequence={ask.credential?.origin}
-      answered={answeredLine}
-      actions={
-        answeredLine === undefined ? (
-          <CapsuleButton
-            kind="primary"
-            height={sizes.mobileStack}
-            label={submitting ? t("Saving…") : t("Save")}
-            disabled={answer.length === 0 || submitting}
-            onPress={() => void submit()}
-          />
-        ) : undefined
-      }
-    >
-      {answeredLine === undefined ? (
-        <View style={{ gap: 10 }}>
-          <TextInput
-            accessibilityLabel={secretLabel}
-            value={answer}
-            onChangeText={setAnswer}
-            placeholder={secretLabel}
-            placeholderTextColor={tokens.mutedForeground}
-            secureTextEntry
-            autoComplete="off"
-            autoCorrect={false}
-            autoCapitalize="none"
-            editable={!submitting}
-            onSubmitEditing={() => void submit()}
-            style={{
-              minHeight: 44,
-              borderRadius: radii.card,
-              borderWidth: 1,
-              borderColor: tokens.outline,
-              backgroundColor: tokens.surface,
-              color: tokens.foreground,
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              ...nativeTextStyle("body"),
-            }}
-          />
-          {error ? (
-            <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>{error}</Text>
-          ) : null}
-        </View>
-      ) : null}
-    </FramedBlock>
   );
 }

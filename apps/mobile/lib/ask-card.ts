@@ -1,6 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
 import type { AnswerValue, AskCardBlock, AskForm, AskSettledView, FormOption } from "@tangow/core";
 import { askFormOf } from "@tangow/core";
+import type { TextProps } from "react-native";
 
 type Translate = (message: string, values?: Record<string, string | number>) => string;
 
@@ -50,3 +51,14 @@ export function interruptWhenAway(appState: AppStateLike, interrupt: () => void)
   });
   return () => subscription.remove();
 }
+
+export type MessageActionProps = Pick<
+  TextProps,
+  "accessibilityActions" | "onAccessibilityAction"
+> & {
+  // Plain `() => void`, not `TextProps["onLongPress"]`'s `(event) => void`:
+  // every implementation ignores the event, and this shape assigns cleanly
+  // both to a `Pressable`'s `onLongPress` (a card's untouched wrapper) and to
+  // `AnimatedMessageBubble`'s RNGH-driven `onLongPress` (a plain callback).
+  onLongPress: () => void;
+};
