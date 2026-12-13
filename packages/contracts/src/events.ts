@@ -494,7 +494,7 @@ export function unknownPayloadKinds(payload: unknown): string[] {
   const isProposal = (kind: unknown) => ProposalKind.safeParse(kind).success;
   const card = (value: unknown) => {
     const ask = asRecord(value);
-    if (!ask || ask.kind !== "ask") return;
+    if (ask?.kind !== "ask") return;
     note(ask.proposal, isProposal);
     note(asRecord(ask.created)?.kind, isProposal);
   };
