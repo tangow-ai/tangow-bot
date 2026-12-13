@@ -51,10 +51,12 @@ if (args[0] === "auth") {
   }
   const input = JSON.parse(await text(process.stdin)).message.content[0].text;
   if (input.includes("Pick a city.") || input.includes("Paris")) {
+    assert.equal(option("--effort"), "high");
     assert.equal(key, "sk-ant-test-member");
     assert.equal(realpathSync(home), process.cwd());
     assert(!existsSync(marker));
   } else {
+    assert(!args.includes("--effort"));
     assert.equal(key, undefined);
     assert.notEqual(realpathSync(home), process.cwd());
     assert(existsSync(marker));

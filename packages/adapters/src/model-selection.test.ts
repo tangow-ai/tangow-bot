@@ -84,6 +84,7 @@ describe("effective agent model", () => {
       harness: "claude-code",
       mode: "fixed",
       model: { provider: "anthropic", modelId: "opus" },
+      thinkingLevel: null,
     });
   });
 
@@ -94,6 +95,7 @@ describe("effective agent model", () => {
       harness: "codex",
       mode: "fixed",
       model: { provider: "openai-codex", modelId: "gpt-6-sol" },
+      thinkingLevel: "high",
     });
     expect(() => agentModelChoice("owner", auto, { ...codex, modelId: "auto" })).toThrow(
       "Unknown harness model",
