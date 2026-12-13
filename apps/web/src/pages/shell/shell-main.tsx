@@ -54,6 +54,8 @@ export function ShellMain({
   agentSkills,
   refreshAgentSkills,
   onOpenComputer,
+  yourTurn,
+  onCloseBeside,
   onOpenSpaceChat,
 }: {
   roster: Roster;
@@ -74,6 +76,12 @@ export function ShellMain({
   recording: boolean;
   mentionTargets: ComposerMention[];
   agentSkills: AgentSkillCatalogEntry[];
+  /**
+   * While Your turn is open the conversation is hidden behind it, or, on a wide screen, open
+   * beside it on the card the person picked.
+   */
+  yourTurn?: "hidden" | "beside";
+  onCloseBeside?: () => void;
   refreshAgentSkills: () => void;
   /** Opens the bot's screen from its live Needs you card. */
   onOpenComputer: () => void;
@@ -131,8 +139,12 @@ export function ShellMain({
         // the header and thread column reflow into what is left, so the header
         // button and the composer stay reachable. Narrower than that the panel
         // covers the thread instead, and closes with Escape or its X.
-        className={`relative flex min-w-0 flex-1 flex-col ${
-          panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""
+        className={`relative flex min-w-0 flex-col ${
+          yourTurn === "hidden"
+            ? "hidden"
+            : yourTurn === "beside"
+              ? "flex-1 lg:m-2 lg:w-panel lg:flex-none xl:w-panel-wide lg:overflow-hidden lg:rounded-pane lg:bg-sheet lg:shadow-sheet"
+              : `flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
         }`}
       >
         {callOpen && active ? (
@@ -196,6 +208,7 @@ export function ShellMain({
             onOpenBotPage={showBotPage}
             refreshThread={sync.refreshThread}
             disabled={recording}
+            onClose={yourTurn === "beside" ? onCloseBeside : undefined}
             onVoice={
               !inGroup && active
                 ? () => {

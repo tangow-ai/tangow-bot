@@ -127,7 +127,7 @@ msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {모델 #개} other {모델 #개}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:75
+#: src/pages/bot-page/routine-copy.ts:63
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {자동 실행 #개} other {자동 실행 #개}}"
 
@@ -226,7 +226,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:125
+#: src/pages/shell/thread-header.tsx:128
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -263,7 +263,7 @@ msgstr ""
 msgid "{botName}’s computer"
 msgstr "{botName}의 컴퓨터"
 
-#: src/pages/bot-page/routine-copy.ts:83
+#: src/pages/bot-page/routine-copy.ts:71
 msgid "{count} · next {next}"
 msgstr "{count} · 다음 실행 {next}"
 
@@ -325,7 +325,7 @@ msgstr "{name} 중지됨"
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "남은 시간 {remaining} · Bot은 화면만 보고 직접 조작하지 않습니다"
 
-#: src/pages/bot-page/routine-copy.ts:70
+#: src/pages/bot-page/routine-copy.ts:58
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · 다음 실행 {next}"
 
@@ -345,7 +345,7 @@ msgstr "{title}, {label}"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:55
+#: src/pages/bot-page/routine-copy.ts:43
 msgid "{what} · paused"
 msgstr "{what} · 일시 중지됨"
 
@@ -469,11 +469,11 @@ msgstr "추가"
 msgid "Add a model in Settings to use this."
 msgstr "이 기능을 사용하려면 설정에서 모델을 추가하세요."
 
-#: src/pages/bot-page/routine-copy.ts:99
+#: src/pages/bot-page/routine-copy.ts:87
 msgid "Add a run time for this one-shot."
 msgstr "이 일회성 실행의 시간을 추가하세요."
 
-#: src/pages/bot-page/routine-copy.ts:97
+#: src/pages/bot-page/routine-copy.ts:85
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -816,7 +816,8 @@ msgstr "{0}이(가) 쉬고 있을 때 사용 가능"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:95
+#: src/pages/shell/thread-header.tsx:98
+#: src/pages/shell/your-turn.tsx:202
 msgid "Back"
 msgstr "뒤로"
 
@@ -899,8 +900,8 @@ msgstr "Bot 화면 미리보기"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:197
-#: src/pages/shell/thread-header.tsx:198
-#: src/pages/shell/thread-header.tsx:199
+#: src/pages/shell/thread-header.tsx:202
+#: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
 msgstr ""
 
@@ -1121,6 +1122,8 @@ msgstr "비우는 중…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
+#: src/pages/shell/thread-header.tsx:220
+#: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1241,7 +1244,7 @@ msgstr "컴퓨터가 중지됨"
 msgid "Computer recovered"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:40
+#: src/pages/bot-page/routine-copy.ts:28
 msgid "Computer unavailable"
 msgstr "컴퓨터를 사용할 수 없음"
 
@@ -1861,7 +1864,7 @@ msgid "Create group"
 msgstr "그룹 만들기"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:222
+#: src/pages/shell/shell-main.tsx:235
 msgid "Create new Bot"
 msgstr "새 Bot 만들기"
 
@@ -2162,7 +2165,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "작업 기술 초안"
 
-#: src/pages/shell/shell-main.tsx:178
+#: src/pages/shell/shell-main.tsx:190
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2324,12 +2327,12 @@ msgstr "매우 높음"
 
 #: src/pages/ActivityList.tsx:160
 #: src/pages/bot-page/BotActivity.tsx:375
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:47
 #: src/pages/shell/routine-run-line.tsx:48
 msgid "Failed"
 msgstr "실패"
 
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:47
 msgid "Failed {when}"
 msgstr "{when} 실패"
 
@@ -2436,7 +2439,7 @@ msgstr "자격 증명 받기"
 msgid "Getting ready"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:34
+#: src/pages/bot-page/routine-copy.ts:22
 #: src/pages/bot-page/RoutineTriggers.tsx:136
 #: src/pages/bot-page/RoutineTriggers.tsx:218
 msgid "Git event"
@@ -2455,7 +2458,7 @@ msgid "Grab some clay."
 msgstr "점토를 한 줌 집으세요."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:140
+#: src/pages/shell/thread-header.tsx:143
 msgid "Group"
 msgstr "그룹"
 
@@ -2502,7 +2505,7 @@ msgstr "샘플 듣기"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "안녕하세요. 답변을 소리 내어 읽을 때 이런 목소리로 들립니다."
 
-#: src/pages/shell/sidebar.tsx:84
+#: src/pages/shell/sidebar.tsx:88
 msgid "Hide bots"
 msgstr "봇 숨기기"
 
@@ -2584,7 +2587,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:181
+#: src/pages/shell/shell-main.tsx:193
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2940,7 +2943,7 @@ msgstr "메시지 작성기"
 msgid "Message edited"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:29
+#: src/pages/bot-page/routine-copy.ts:17
 msgid "Message event"
 msgstr ""
 
@@ -3005,7 +3008,7 @@ msgstr "분"
 msgid "Model"
 msgstr "모델"
 
-#: src/pages/bot-page/routine-copy.ts:41
+#: src/pages/bot-page/routine-copy.ts:29
 msgid "Model error"
 msgstr "모델 오류"
 
@@ -3220,7 +3223,7 @@ msgstr "{peerBotName}와의 메시지가 아직 없습니다."
 msgid "No model catalog is available."
 msgstr "사용 가능한 모델 목록이 없습니다."
 
-#: src/pages/bot-page/routine-copy.ts:39
+#: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "연결된 모델 없음"
 
@@ -3248,7 +3251,7 @@ msgstr ""
 msgid "No tools available."
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:49
+#: src/pages/bot-page/routine-copy.ts:37
 msgid "No trigger"
 msgstr "트리거 없음"
 
@@ -3282,6 +3285,10 @@ msgstr ""
 #: src/components/ComputerUpdateProgress.tsx:277
 msgid "Nothing is still running"
 msgstr "실행 중인 작업 없음"
+
+#: src/pages/shell/your-turn.tsx:229
+msgid "Nothing is waiting on you."
+msgstr ""
 
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
@@ -3317,7 +3324,7 @@ msgstr "OAuth 인증이 취소되었습니다."
 msgid "OAuth connection failed"
 msgstr "OAuth 연결 실패"
 
-#: src/pages/bot-page/routine-copy.ts:89
+#: src/pages/bot-page/routine-copy.ts:77
 #: src/pages/bot-page/RoutineTriggers.tsx:104
 #: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
@@ -3371,6 +3378,10 @@ msgstr "전체 화면으로 열기"
 #: src/pages/shell/computer-preview.tsx:38
 msgid "Open in full window"
 msgstr "전체 창으로 열기"
+
+#: src/pages/shell/your-turn.tsx:302
+msgid "Open the conversation with {where}"
+msgstr ""
 
 #: src/pages/Auth.tsx:286
 msgid "Open the link sent to <0>{checkEmail}</0>."
@@ -3948,7 +3959,7 @@ msgstr "실행"
 msgid "Run at"
 msgstr "실행 시간"
 
-#: src/pages/bot-page/routine-copy.ts:101
+#: src/pages/bot-page/routine-copy.ts:89
 msgid "Run time must be in the future."
 msgstr "실행 시간은 미래여야 합니다."
 
@@ -4025,8 +4036,8 @@ msgstr "저장 중…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "예 또는 아니요로 답하거나 문장으로 답해 주세요."
 
-#: src/pages/shell/thread-header.tsx:179
-#: src/pages/shell/thread-header.tsx:180
+#: src/pages/shell/thread-header.tsx:183
+#: src/pages/shell/thread-header.tsx:184
 msgid "Screen"
 msgstr "화면"
 
@@ -4071,7 +4082,7 @@ msgstr "검색 중…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/thread-header.tsx:141
+#: src/pages/shell/thread-header.tsx:144
 msgid "Select a bot"
 msgstr "대화할 Bot을 선택하세요"
 
@@ -4186,9 +4197,9 @@ msgstr "공유 문서"
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "에이전트 단계와 봇 활동의 모든 실행을 표시합니다."
 
-#: src/pages/shell/sidebar.tsx:84
-#: src/pages/shell/thread-header.tsx:111
-#: src/pages/shell/thread-header.tsx:112
+#: src/pages/shell/sidebar.tsx:88
+#: src/pages/shell/thread-header.tsx:114
+#: src/pages/shell/thread-header.tsx:115
 msgid "Show bots"
 msgstr "봇 표시"
 
@@ -4283,7 +4294,7 @@ msgstr ""
 msgid "Skipped {0}"
 msgstr "{0} 건너뜀"
 
-#: src/pages/bot-page/routine-copy.ts:27
+#: src/pages/bot-page/routine-copy.ts:15
 msgid "Slack message"
 msgstr "Slack 메시지"
 
@@ -4418,7 +4429,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "작업 가르치기"
 
-#: src/pages/shell/shell-main.tsx:294
+#: src/pages/shell/shell-main.tsx:307
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼저 가르치기를 종료하세요."
 
@@ -4441,7 +4452,7 @@ msgstr ""
 msgid "Team memory"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:28
+#: src/pages/bot-page/routine-copy.ts:16
 msgid "Teams message"
 msgstr "Teams 메시지"
 
@@ -4718,8 +4729,8 @@ msgstr "이 모델 사용"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:166
-#: src/pages/shell/thread-header.tsx:167
+#: src/pages/shell/thread-header.tsx:170
+#: src/pages/shell/thread-header.tsx:171
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4804,7 +4815,7 @@ msgstr "이 그룹의 용도를 적어주세요"
 msgid "What to return"
 msgstr "완료 후 전달할 결과"
 
-#: src/pages/bot-page/routine-copy.ts:33
+#: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
 msgstr "웹훅이 실행될 때"
@@ -4837,7 +4848,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:156
+#: src/pages/Shell.tsx:165
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4868,3 +4879,12 @@ msgstr ""
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "내 기본 모델"
+
+#: src/pages/shell/sidebar-your-turn.tsx:37
+#: src/pages/shell/your-turn.tsx:216
+msgid "Your turn"
+msgstr ""
+
+#: src/pages/shell/sidebar-your-turn.tsx:24
+msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
+msgstr ""

@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { AvatarCharacterIdSchema } from "./avatar-characters.js";
-import { ProductEventSchema } from "./events.js";
+import { AskBlock, ProductEventSchema } from "./events.js";
 import {
   AVATAR_SHAPE_COUNT,
   Id,
@@ -343,6 +343,25 @@ export const ExternalConversationSchema = z.object({
 });
 export type ExternalConversation = z.infer<typeof ExternalConversationSchema>;
 
+/** A card a run of the person's is parked on: a question, an approval or a draft to send. */
+export const PendingItemSchema = z.object({
+  /** The bot that asked, which may be someone else's in a channel. */
+  botId: Id,
+  botName: z.string(),
+  avatarCharacter: z.string().nullable(),
+  /** The channel the card is in; null in a conversation with the bot. */
+  groupId: Id.nullable(),
+  groupName: z.string().nullable(),
+  /** The run the card holds up: `threads.answer` takes it with `entryId`. */
+  runId: Id,
+  /** The card's message: where the thread opens, and what `threads.answer` takes. */
+  entryId: Id,
+  /** The card itself, so it can be answered where it is listed. */
+  card: AskBlock,
+  createdAt: z.string(),
+});
+export type PendingItem = z.infer<typeof PendingItemSchema>;
+
 export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
@@ -357,6 +376,8 @@ export const SpaceSchema = z.object({
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
   botSections: z.array(BotSectionSchema),
+  /** What waits on the person in this space, oldest first. */
+  pending: z.array(PendingItemSchema),
 });
 export type Space = z.infer<typeof SpaceSchema>;
 

@@ -127,7 +127,7 @@ msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# modelo} other {# modelos}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:75
+#: src/pages/bot-page/routine-copy.ts:63
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# rotina} other {# rotinas}}"
 
@@ -226,7 +226,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:125
+#: src/pages/shell/thread-header.tsx:128
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -263,7 +263,7 @@ msgstr ""
 msgid "{botName}’s computer"
 msgstr "Computador do {botName}"
 
-#: src/pages/bot-page/routine-copy.ts:83
+#: src/pages/bot-page/routine-copy.ts:71
 msgid "{count} · next {next}"
 msgstr "{count} · próxima {next}"
 
@@ -325,7 +325,7 @@ msgstr "{name} foi interrompido"
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "{remaining} restantes · o bot está observando, não agindo"
 
-#: src/pages/bot-page/routine-copy.ts:70
+#: src/pages/bot-page/routine-copy.ts:58
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · próxima {next}"
 
@@ -345,7 +345,7 @@ msgstr "{title}, {label}"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:55
+#: src/pages/bot-page/routine-copy.ts:43
 msgid "{what} · paused"
 msgstr "{what} · pausado"
 
@@ -469,11 +469,11 @@ msgstr "Adicionar"
 msgid "Add a model in Settings to use this."
 msgstr "Adicione um modelo em Configurações para usar isto."
 
-#: src/pages/bot-page/routine-copy.ts:99
+#: src/pages/bot-page/routine-copy.ts:87
 msgid "Add a run time for this one-shot."
 msgstr "Defina um horário de execução para esta execução única."
 
-#: src/pages/bot-page/routine-copy.ts:97
+#: src/pages/bot-page/routine-copy.ts:85
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -816,7 +816,8 @@ msgstr "Disponível quando {0} estiver livre"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:95
+#: src/pages/shell/thread-header.tsx:98
+#: src/pages/shell/your-turn.tsx:202
 msgid "Back"
 msgstr "Voltar"
 
@@ -899,8 +900,8 @@ msgstr "Pré-visualização da tela"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:197
-#: src/pages/shell/thread-header.tsx:198
-#: src/pages/shell/thread-header.tsx:199
+#: src/pages/shell/thread-header.tsx:202
+#: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
 msgstr ""
 
@@ -1121,6 +1122,8 @@ msgstr "Limpeza"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
+#: src/pages/shell/thread-header.tsx:220
+#: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1241,7 +1244,7 @@ msgstr "O computador está parado"
 msgid "Computer recovered"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:40
+#: src/pages/bot-page/routine-copy.ts:28
 msgid "Computer unavailable"
 msgstr "Computador indisponível"
 
@@ -1861,7 +1864,7 @@ msgid "Create group"
 msgstr "Criar grupo"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:222
+#: src/pages/shell/shell-main.tsx:235
 msgid "Create new Bot"
 msgstr "Criar novo bot"
 
@@ -2162,7 +2165,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Habilidade de rascunho"
 
-#: src/pages/shell/shell-main.tsx:178
+#: src/pages/shell/shell-main.tsx:190
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2324,12 +2327,12 @@ msgstr "Extra alta"
 
 #: src/pages/ActivityList.tsx:160
 #: src/pages/bot-page/BotActivity.tsx:375
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:47
 #: src/pages/shell/routine-run-line.tsx:48
 msgid "Failed"
 msgstr "Falha"
 
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:47
 msgid "Failed {when}"
 msgstr "Falhou {when}"
 
@@ -2436,7 +2439,7 @@ msgstr "Obter credenciais"
 msgid "Getting ready"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:34
+#: src/pages/bot-page/routine-copy.ts:22
 #: src/pages/bot-page/RoutineTriggers.tsx:136
 #: src/pages/bot-page/RoutineTriggers.tsx:218
 msgid "Git event"
@@ -2455,7 +2458,7 @@ msgid "Grab some clay."
 msgstr "Pegue a massinha."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:140
+#: src/pages/shell/thread-header.tsx:143
 msgid "Group"
 msgstr "Grupo"
 
@@ -2502,7 +2505,7 @@ msgstr "Ouvir uma amostra"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Olá, é assim que vou soar quando ler as respostas em voz alta."
 
-#: src/pages/shell/sidebar.tsx:84
+#: src/pages/shell/sidebar.tsx:88
 msgid "Hide bots"
 msgstr "Ocultar bots"
 
@@ -2584,7 +2587,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:181
+#: src/pages/shell/shell-main.tsx:193
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2940,7 +2943,7 @@ msgstr "Editor de mensagens"
 msgid "Message edited"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:29
+#: src/pages/bot-page/routine-copy.ts:17
 msgid "Message event"
 msgstr ""
 
@@ -3005,7 +3008,7 @@ msgstr "minutos"
 msgid "Model"
 msgstr "Modelo"
 
-#: src/pages/bot-page/routine-copy.ts:41
+#: src/pages/bot-page/routine-copy.ts:29
 msgid "Model error"
 msgstr "Erro do modelo"
 
@@ -3220,7 +3223,7 @@ msgstr "Ainda sem mensagens com {peerBotName}."
 msgid "No model catalog is available."
 msgstr "Nenhum catálogo de modelos está disponível."
 
-#: src/pages/bot-page/routine-copy.ts:39
+#: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "Nenhum modelo conectado"
 
@@ -3248,7 +3251,7 @@ msgstr ""
 msgid "No tools available."
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:49
+#: src/pages/bot-page/routine-copy.ts:37
 msgid "No trigger"
 msgstr "Sem gatilho"
 
@@ -3282,6 +3285,10 @@ msgstr ""
 #: src/components/ComputerUpdateProgress.tsx:277
 msgid "Nothing is still running"
 msgstr "Nada ainda está em execução"
+
+#: src/pages/shell/your-turn.tsx:229
+msgid "Nothing is waiting on you."
+msgstr ""
 
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
@@ -3317,7 +3324,7 @@ msgstr "A autorização OAuth foi cancelada."
 msgid "OAuth connection failed"
 msgstr "Falha na conexão OAuth"
 
-#: src/pages/bot-page/routine-copy.ts:89
+#: src/pages/bot-page/routine-copy.ts:77
 #: src/pages/bot-page/RoutineTriggers.tsx:104
 #: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
@@ -3371,6 +3378,10 @@ msgstr "Abrir em tela cheia"
 #: src/pages/shell/computer-preview.tsx:38
 msgid "Open in full window"
 msgstr "Abrir em janela cheia"
+
+#: src/pages/shell/your-turn.tsx:302
+msgid "Open the conversation with {where}"
+msgstr ""
 
 #: src/pages/Auth.tsx:286
 msgid "Open the link sent to <0>{checkEmail}</0>."
@@ -3948,7 +3959,7 @@ msgstr "Execução"
 msgid "Run at"
 msgstr "Executar às"
 
-#: src/pages/bot-page/routine-copy.ts:101
+#: src/pages/bot-page/routine-copy.ts:89
 msgid "Run time must be in the future."
 msgstr "O horário de execução deve estar no futuro."
 
@@ -4025,8 +4036,8 @@ msgstr "Salvando..."
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Diga sim ou não, ou responda em uma frase."
 
-#: src/pages/shell/thread-header.tsx:179
-#: src/pages/shell/thread-header.tsx:180
+#: src/pages/shell/thread-header.tsx:183
+#: src/pages/shell/thread-header.tsx:184
 msgid "Screen"
 msgstr "Tela"
 
@@ -4071,7 +4082,7 @@ msgstr "Pesquisando…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/thread-header.tsx:141
+#: src/pages/shell/thread-header.tsx:144
 msgid "Select a bot"
 msgstr "Selecione um bot"
 
@@ -4186,9 +4197,9 @@ msgstr "Documentos compartilhados"
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Mostra as etapas do agente e cada execução na atividade de um bot."
 
-#: src/pages/shell/sidebar.tsx:84
-#: src/pages/shell/thread-header.tsx:111
-#: src/pages/shell/thread-header.tsx:112
+#: src/pages/shell/sidebar.tsx:88
+#: src/pages/shell/thread-header.tsx:114
+#: src/pages/shell/thread-header.tsx:115
 msgid "Show bots"
 msgstr "Mostrar bots"
 
@@ -4283,7 +4294,7 @@ msgstr ""
 msgid "Skipped {0}"
 msgstr "{0} ignorado"
 
-#: src/pages/bot-page/routine-copy.ts:27
+#: src/pages/bot-page/routine-copy.ts:15
 msgid "Slack message"
 msgstr "Mensagem do Slack"
 
@@ -4418,7 +4429,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Ensinar uma tarefa"
 
-#: src/pages/shell/shell-main.tsx:294
+#: src/pages/shell/shell-main.tsx:307
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Ensino em andamento. Pare de ensinar antes de enviar uma nova mensagem."
 
@@ -4441,7 +4452,7 @@ msgstr ""
 msgid "Team memory"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:28
+#: src/pages/bot-page/routine-copy.ts:16
 msgid "Teams message"
 msgstr "Mensagem do Teams"
 
@@ -4718,8 +4729,8 @@ msgstr "Use este modelo"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:166
-#: src/pages/shell/thread-header.tsx:167
+#: src/pages/shell/thread-header.tsx:170
+#: src/pages/shell/thread-header.tsx:171
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4804,7 +4815,7 @@ msgstr "Para que serve este grupo"
 msgid "What to return"
 msgstr "O que devolver"
 
-#: src/pages/bot-page/routine-copy.ts:33
+#: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
 msgstr "Quando um webhook é disparado"
@@ -4837,7 +4848,7 @@ msgid "Yesterday"
 msgstr "Ontem"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:156
+#: src/pages/Shell.tsx:165
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4868,3 +4879,12 @@ msgstr ""
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "Seu modelo padrão"
+
+#: src/pages/shell/sidebar-your-turn.tsx:37
+#: src/pages/shell/your-turn.tsx:216
+msgid "Your turn"
+msgstr ""
+
+#: src/pages/shell/sidebar-your-turn.tsx:24
+msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
+msgstr ""

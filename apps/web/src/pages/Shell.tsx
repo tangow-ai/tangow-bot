@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import { preloadClayBodies } from "@tangow/ui-web";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
+import { desktopBridge } from "../lib/desktop";
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { rpc } from "../lib/rpc";
 import { canTakeComputerControl } from "../lib/thread-events";
@@ -33,6 +34,8 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
+import { useYourTurnView, YourTurnFeed, yourTurnItems } from "./shell/your-turn";
+import { WindowChrome } from "./WindowChrome";
 
 export function ShellPage() {
   const { t } = useLingui();
@@ -56,9 +59,15 @@ export function ShellPage() {
   const sidebar = useSidebarState({ userId, roster, navigate });
   const panels = usePanels(roster);
   const { panel, setPanel, pageBot, pickedBotId } = panels;
+  const yourTurn = useYourTurnView({ openSpaceChat: sidebar.openSpaceChat });
+  const yourTurnList = useMemo(() => yourTurnItems(roster.spaces), [roster.spaces]);
+  // Your turn takes the conversation's place: the bot page or screen beside it closes.
+  useEffect(() => {
+    if (yourTurn.open) setPanel(null);
+  }, [yourTurn.open, setPanel]);
   const mobileSidebarOpen = useMobileSidebar({
     listRoute: !botId && !groupId,
-    panelOpen: panels.panelOpen,
+    panelOpen: panels.panelOpen || yourTurn.open,
   });
   const thread = useThreadView(store.snapshot, roster);
   // The computer the window opens: the bot's own, or in a group the bot whose run waits for you,
@@ -232,6 +241,9 @@ export function ShellPage() {
         createMenuOpen={overlays.createMenuOpen}
         setCreateMenuOpen={overlays.setCreateMenuOpen}
         bots={bots}
+        yourTurnCount={yourTurnList.length}
+        yourTurnOpen={yourTurn.open}
+        toggleYourTurn={yourTurn.open ? yourTurn.hide : yourTurn.show}
         setPanel={setPanel}
         navigate={navigate}
         setNewSpaceOpen={overlays.setNewSpaceOpen}
@@ -247,8 +259,9 @@ export function ShellPage() {
         botMenuAnchor={overlays.botMenuAnchor}
         setBotMenu={overlays.setBotMenu}
         inGroup={inGroup}
-        active={active}
-        activeGroup={activeGroup}
+        // Your turn on its own holds no conversation: no chat row reads as open.
+        active={yourTurn.open && !yourTurn.peek ? undefined : active}
+        activeGroup={yourTurn.open && !yourTurn.peek ? undefined : activeGroup}
         activeSnapshot={activeSnapshot}
         initials={initials}
         userImage={userImage}
@@ -267,6 +280,20 @@ export function ShellPage() {
         openSettings={overlays.openSettings}
         openSearch={() => overlays.setCommandPaletteOpen(true)}
       />
+
+      {yourTurn.open ? (
+        <YourTurnFeed
+          items={yourTurnList}
+          viewerUserId={userId}
+          showSpace={roster.spaces.length > 1}
+          onAnswered={() => void refreshBots()}
+          chrome={sidebar.botsSidebarCollapsed && desktopBridge() ? <WindowChrome /> : null}
+          openEntryId={yourTurn.peek}
+          onOpen={yourTurn.openItem}
+          onBack={yourTurn.hide}
+          className={yourTurn.peek ? "max-lg:hidden" : ""}
+        />
+      ) : null}
 
       <ShellMain
         roster={roster}
@@ -289,6 +316,8 @@ export function ShellPage() {
         agentSkills={agentSkills}
         refreshAgentSkills={refreshAgentSkills}
         onOpenComputer={openComputerFromThread}
+        yourTurn={yourTurn.open ? (yourTurn.peek ? "beside" : "hidden") : undefined}
+        onCloseBeside={yourTurn.closePeek}
         onOpenSpaceChat={sidebar.openSpaceChat}
       />
 
