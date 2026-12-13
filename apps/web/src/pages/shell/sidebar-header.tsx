@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, SpaceBot } from "@tangow/contracts";
+import type { Bot } from "@tangow/contracts";
 import {
   Button,
   Kbd,
@@ -10,17 +10,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@tangow/ui-web";
-import { Bell, PanelLeftClose, Plus, Search } from "lucide-react";
+import { PanelLeftClose, Plus, Search } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { WindowChrome } from "../WindowChrome";
 import { BotCreatePicker } from "./bot-picker";
 import { commandModifierKey } from "./command-palette-hotkey";
-import type { Panel, SidebarGroup } from "./layout";
+import type { Panel } from "./layout";
 
 export type SidebarHeaderProps = {
-  activityMode: boolean;
-  toggleActivityMode: () => void;
   setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   createMenuOpen: boolean;
   setCreateMenuOpen: Dispatch<SetStateAction<boolean>>;
@@ -29,14 +27,10 @@ export type SidebarHeaderProps = {
   navigate: (path: string) => void;
   setNewSpaceOpen: Dispatch<SetStateAction<boolean>>;
   setPickerInfoTopic: Dispatch<SetStateAction<"group" | "space" | null>>;
-  sidebarGroups: SidebarGroup[];
-  primaryBot: SpaceBot | undefined;
   openSearch: () => void;
 };
 
 export function SidebarHeader({
-  activityMode,
-  toggleActivityMode,
   setBotsSidebarCollapsedPref,
   createMenuOpen,
   setCreateMenuOpen,
@@ -45,15 +39,10 @@ export function SidebarHeader({
   navigate,
   setNewSpaceOpen,
   setPickerInfoTopic,
-  sidebarGroups,
-  primaryBot,
   openSearch,
 }: SidebarHeaderProps) {
   const { t } = useLingui();
   const modKey = commandModifierKey();
-  const hasUnread =
-    Boolean(primaryBot?.unread) ||
-    sidebarGroups.some((group) => group.bots.some((item) => item.chat.unread));
   return (
     <div className="app-drag flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
       <div className="flex min-w-0 items-center gap-1">
@@ -92,24 +81,6 @@ export function SidebarHeader({
             <Kbd>{modKey}K</Kbd>
           </TooltipContent>
         </Tooltip>
-        <Button
-          variant="roundIcon"
-          size="roundIconSm"
-          className="app-no-drag relative"
-          aria-label={t`Activity`}
-          aria-pressed={activityMode}
-          title={t`Activity`}
-          data-activity-mode={activityMode ? "on" : "off"}
-          onClick={toggleActivityMode}
-        >
-          <Bell size={16} strokeWidth={1.8} aria-hidden="true" />
-          {hasUnread ? (
-            <span
-              aria-hidden="true"
-              className="absolute end-1 top-1 size-1.25 rounded-full bg-foreground ring-2 ring-sidebar"
-            />
-          ) : null}
-        </Button>
         <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
           <PopoverTrigger
             className="app-no-drag grid size-hover-icon place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"

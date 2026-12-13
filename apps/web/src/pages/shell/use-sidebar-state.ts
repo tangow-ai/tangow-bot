@@ -1,7 +1,6 @@
 import { groupBotsForSidebar } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
-import { readActivityMode, writeActivityMode } from "../../lib/activity-mode";
 import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/bots-sidebar-pref";
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { SidebarGroup } from "./layout";
@@ -28,7 +27,7 @@ function readCollapsedSidebarSections(userId: string | null | undefined): Set<st
 
 /**
  * The sidebar's own state: its sections across spaces, which are collapsed,
- * whether it is hidden, and the activity list toggle.
+ * and whether it is hidden.
  */
 export function useSidebarState({
   userId,
@@ -54,14 +53,6 @@ export function useSidebarState({
   useEffect(() => {
     setBotsSidebarCollapsed(readBotsSidebarCollapsed(userId));
   }, [userId]);
-  const [activityMode, setActivityMode] = useState(readActivityMode);
-  const toggleActivityMode = useCallback(() => {
-    setActivityMode((on) => {
-      const next = !on;
-      writeActivityMode(next);
-      return next;
-    });
-  }, []);
 
   // Above every space: the primary bot, wherever it lives.
   const primaryBotId = bootstrapMe?.primaryBotId ?? null;
@@ -227,8 +218,6 @@ export function useSidebarState({
     botsSidebarEdgeDragRef,
     draggedBotId,
     setDraggedBotId,
-    activityMode,
-    toggleActivityMode,
     primaryBot,
     sidebarGroups,
     chatGroups,

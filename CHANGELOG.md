@@ -35,6 +35,7 @@ How to write an entry:
 - On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
 - On web, desktop and iPhone, a bot's Model setting now says when its model's account isn't connected and opens that connection in **Settings → Connections**, instead of always showing Add connection.
 - A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
+- The sidebar on web and desktop no longer has the Activity bell and its list of recent runs; each conversation still shows its unread dot and run status, and a bot's runs stay under Activity on its page.
 
 #### Fixed
 

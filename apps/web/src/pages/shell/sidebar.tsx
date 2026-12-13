@@ -2,7 +2,6 @@ import { useLingui } from "@lingui/react/macro";
 import type { RefObject } from "react";
 import { BOTS_SIDEBAR_EDGE_DRAG_PX } from "../../lib/bots-sidebar-pref";
 import { useMediaQuery } from "../../lib/use-media-query";
-import { ActivityList } from "../ActivityList";
 import type { SidebarArchivedProps, SidebarFooterProps } from "./sidebar-footer";
 import { SidebarArchived, SidebarFooter } from "./sidebar-footer";
 import type { SidebarHeaderProps } from "./sidebar-header";
@@ -29,9 +28,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
   const {
     botsSidebarCollapsed,
     mobileSidebarOpen,
-    activityMode,
     setBotsSidebarCollapsedPref,
-    navigate,
     botsSidebarEdgeDragRef,
   } = props;
   const { t } = useLingui();
@@ -67,14 +64,6 @@ export function BotsSidebar(props: BotsSidebarProps) {
           <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
             <SidebarYourTurn {...props} />
             <SidebarPinned {...props} />
-            {activityMode ? (
-              <ActivityList
-                onOpenRun={(run) => {
-                  if (run.groupId) navigate(`/app/g/${run.groupId}`);
-                  else navigate(`/app/${run.botId}`);
-                }}
-              />
-            ) : null}
             <SidebarRoster {...props} />
             <SidebarArchived {...props} />
           </div>
