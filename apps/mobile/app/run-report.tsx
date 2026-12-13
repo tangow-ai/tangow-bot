@@ -1,6 +1,7 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
 import { recapView } from "@tangow/core";
 import { sizes } from "@tangow/ui-tokens";
+import type { Href } from "expo-router";
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { CapsuleButton } from "../components/AskActions";
@@ -10,7 +11,7 @@ import { mobileTokens } from "../lib/appearance";
 import { runOpening } from "../lib/bot-activity";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
-import { openChat as openChatInTab, selectedTabRoutes } from "../lib/tab-navigation";
+import { inSelectedTab, openChat as openChatInTab, selectedTabRoutes } from "../lib/tab-navigation";
 import { nativeTextStyle } from "../lib/typography";
 import { useRunRecap } from "../lib/use-run-recap";
 
@@ -64,7 +65,7 @@ export default function RunReport() {
     else {
       // Back down to the chat already open in this tab: close the screens over the tabs first.
       router.dismissAll();
-      router.dismissTo(to);
+      router.dismissTo(inSelectedTab(root, to) as Href);
     }
   };
   return (
