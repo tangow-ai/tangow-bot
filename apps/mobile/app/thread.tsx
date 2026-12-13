@@ -4199,7 +4199,7 @@ function ApprovalCard({
   return (
     <FramedBlock
       header={header ? { ...header, dot: answeredLine === undefined } : undefined}
-      question={<Text {...actionProps}>{block.text}</Text>}
+      question={<Text {...actionProps}>{channelCard ? t("Create channel?") : block.text}</Text>}
       consequence={proposalCard ? undefined : block.detail}
       answered={answeredLine}
       answeredAction={

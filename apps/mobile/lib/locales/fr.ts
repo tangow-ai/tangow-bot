@@ -443,6 +443,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Routine updated": "Routine mise à jour",
   "Routine created": "Routine créée",
   "Create channel": "Créer le canal",
+  "Create channel?": "Créer le canal ?",
   "Channel created": "Canal créé",
   "Open channel": "Ouvrir le canal",
   Section: "Section",
