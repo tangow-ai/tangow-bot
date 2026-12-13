@@ -3260,6 +3260,10 @@ msgstr "Non envoyé"
 msgid "Nothing is still running"
 msgstr "Plus rien n'est en cours"
 
+#: src/pages/shell/your-turn.tsx:218
+msgid "Nothing on your plate."
+msgstr "Rien sur le feu."
+
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
 #: src/pages/KnowledgeSection.tsx:42
@@ -4836,10 +4840,6 @@ msgstr "Vous devrez confirmer les actions signalées comme dangereuses."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr "Votre réponse : {answer}"
-
-#: src/pages/shell/your-turn.tsx:218
-msgid "Your bots have what they need."
-msgstr "Tes bots ont tout ce qu'il leur faut."
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57

@@ -3260,6 +3260,10 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Hâlâ çalışan bir şey yok"
 
+#: src/pages/shell/your-turn.tsx:218
+msgid "Nothing on your plate."
+msgstr "Masanda bir şey yok."
+
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
 #: src/pages/KnowledgeSection.tsx:42
@@ -4836,10 +4840,6 @@ msgstr "Tehlikeli olarak işaretlenen eylemler için onayınız istenir."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
-
-#: src/pages/shell/your-turn.tsx:218
-msgid "Your bots have what they need."
-msgstr "Botlarının ihtiyacı olan her şey var."
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57

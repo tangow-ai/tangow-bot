@@ -3260,6 +3260,10 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "कुछ भी नहीं चल रहा"
 
+#: src/pages/shell/your-turn.tsx:218
+msgid "Nothing on your plate."
+msgstr "अभी कुछ बाकी नहीं।"
+
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
 #: src/pages/KnowledgeSection.tsx:42
@@ -4836,10 +4840,6 @@ msgstr "खतरनाक चिह्नित क्रियाओं के
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
-
-#: src/pages/shell/your-turn.tsx:218
-msgid "Your bots have what they need."
-msgstr "आपके बॉट के पास वह सब है जो उन्हें चाहिए।"
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57

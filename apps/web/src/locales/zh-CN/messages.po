@@ -3260,6 +3260,10 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "没有仍在运行的任务"
 
+#: src/pages/shell/your-turn.tsx:218
+msgid "Nothing on your plate."
+msgstr "手头没事儿。"
+
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
 #: src/pages/KnowledgeSection.tsx:42
@@ -4836,10 +4840,6 @@ msgstr "被标记为危险的操作需要你确认。"
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
-
-#: src/pages/shell/your-turn.tsx:218
-msgid "Your bots have what they need."
-msgstr "你的机器人需要的都有了。"
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57
