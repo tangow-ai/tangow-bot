@@ -9,19 +9,22 @@ export type RailView = { tab: RailTab; collapsed: boolean; primaryMarked: boolea
 
 export type RailCommand = "home" | "your-turn" | "primary";
 
-/** What a click changes: Your turn's history entry, and the column's saved preference. */
-export type RailEffect = { yourTurn?: "show" | "hide"; collapsed?: boolean };
+/**
+ * What a click changes: Your turn's history entry, a return to Home's last conversation, and the
+ * column's saved preference.
+ */
+export type RailEffect = { yourTurn?: "show"; home?: true; collapsed?: boolean };
 
 /**
- * A click on a tab at desktop width. Home leaves Your turn, or toggles the column; while the rail
- * marks the primary bot it only brings the thumb back. The primary bot's command opens its thread
+ * A click on a tab at desktop width. Each tab keeps its own place, like the iPhone's: away from
+ * Home (Your turn, or the primary bot's thread) Home returns to the last conversation opened
+ * there; on Home it hides or shows the column. The primary bot's command opens its thread
  * whatever the view, so it is not here.
  */
 export function railEffect(view: RailView, command: Exclude<RailCommand, "primary">): RailEffect {
   if (command === "your-turn") return view.tab === "your-turn" ? {} : { yourTurn: "show" };
-  if (view.tab === "your-turn") return { yourTurn: "hide" };
-  if (view.collapsed) return { collapsed: false };
-  return view.primaryMarked ? {} : { collapsed: true };
+  if (view.tab === "your-turn" || view.primaryMarked) return { home: true };
+  return { collapsed: !view.collapsed };
 }
 
 /** The thumb sits under the active tab, unless the rail marks the primary bot instead. */

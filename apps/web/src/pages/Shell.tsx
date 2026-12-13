@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
+import { readRailHomeRoute, writeRailHomeRoute } from "../lib/bots-sidebar-pref";
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { rpc } from "../lib/rpc";
 import { canTakeComputerControl } from "../lib/thread-events";
@@ -41,9 +42,6 @@ import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
-
-/** Home was chosen on this history entry: the rail no longer marks the primary bot's thread. */
-type RailHomeState = { railHome?: true };
 
 export function ShellPage() {
   const { t } = useLingui();
@@ -172,15 +170,37 @@ export function ShellPage() {
     [],
   );
 
-  // The rail marks the primary bot while its thread is open, until Home is chosen on this entry.
+  // The rail marks the primary bot while its thread is open.
   const { primaryBot } = sidebar;
   const primaryOpen =
     Boolean(primaryBot) && botId === primaryBot?.id && !(yourTurn.open && !yourTurn.peek);
   const railView: RailView = {
     tab: yourTurn.open ? "your-turn" : "home",
     collapsed: sidebar.botsSidebarCollapsed,
-    primaryMarked: primaryOpen && !(location.state as RailHomeState | null)?.railHome,
+    primaryMarked: primaryOpen,
   };
+  // Home keeps its own place: the last conversation opened from the list, saved like the column.
+  const homeRoute = groupId
+    ? `/app/g/${groupId}`
+    : botId && roster.initialBotsLoaded && botId !== primaryBot?.id
+      ? `/app/${botId}`
+      : null;
+  useEffect(() => {
+    if (homeRoute && !yourTurn.open) writeRailHomeRoute(userId, homeRoute);
+  }, [homeRoute, yourTurn.open, userId]);
+  /** Home's conversation: the saved one while the list still shows it, else the list's first. */
+  function homeChat() {
+    const chats = sidebar.sidebarGroups.flatMap((group) =>
+      group.bots
+        .filter(({ chat }) => chat.id !== primaryBot?.id)
+        .map(({ kind, chat }) => ({
+          spaceId: group.spaceId,
+          path: kind === "group" ? `/app/g/${chat.id}` : `/app/${chat.id}`,
+        })),
+    );
+    const saved = readRailHomeRoute(userId);
+    return chats.find((chat) => chat.path === saved) ?? chats[0];
+  }
   function runRail(command: RailCommand) {
     if (command === "primary") {
       if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
@@ -194,13 +214,12 @@ export function ShellPage() {
     }
     const effect = railEffect(railView, command);
     if (effect.yourTurn === "show") yourTurn.show();
-    // Home marks the entry it lands on, so the thumb stays under it on the primary's thread.
-    if (effect.yourTurn === "hide") yourTurn.hide({ railHome: true });
-    else if (command === "home" && railView.primaryMarked) {
-      navigate(`${location.pathname}${location.search}`, {
-        replace: true,
-        state: { ...(location.state as object | null), railHome: true },
-      });
+    if (effect.home) {
+      const chat = homeChat();
+      // Already under Your turn's queue: leaving it is enough. With no other chat, only leave it.
+      if (!chat || (yourTurn.open && chat.path === location.pathname)) {
+        if (yourTurn.open) yourTurn.hide();
+      } else sidebar.openSpaceChat(chat.spaceId, chat.path);
     }
     if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
   }

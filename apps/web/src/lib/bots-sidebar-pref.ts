@@ -28,3 +28,24 @@ export function writeBotsSidebarCollapsed(
     // Ignore quota / private-mode failures; in-memory state still applies.
   }
 }
+
+const HOME_ROUTE_PREFIX = "tangow:rail-home-route:";
+
+/** The last conversation opened from the list, which the rail's Home returns to. */
+export function readRailHomeRoute(userId: string | null | undefined): string | null {
+  if (!userId) return null;
+  try {
+    return window.localStorage.getItem(`${HOME_ROUTE_PREFIX}${userId}`);
+  } catch {
+    return null;
+  }
+}
+
+export function writeRailHomeRoute(userId: string | null | undefined, route: string): void {
+  if (!userId) return;
+  try {
+    window.localStorage.setItem(`${HOME_ROUTE_PREFIX}${userId}`, route);
+  } catch {
+    // Ignore quota / private-mode failures; Home then opens the list's first conversation.
+  }
+}

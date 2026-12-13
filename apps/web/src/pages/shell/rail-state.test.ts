@@ -7,19 +7,17 @@ const hidden: RailView = { tab: "home", collapsed: true, primaryMarked: false };
 const primary: RailView = { tab: "home", collapsed: false, primaryMarked: true };
 const yourTurn: RailView = { tab: "your-turn", collapsed: false, primaryMarked: false };
 
-// The gesture table of the spec, row by row: Home with the column open, Home with it hidden,
-// and Your turn.
 // The click rows of the spec's gesture table: Home with the column open, Home with it hidden,
-// and Your turn.
+// away from Home, and Your turn.
 const table: [string, Parameters<typeof railEffect>, RailEffect][] = [
   ["Home hides an open column", [open, "home"], { collapsed: true }],
   ["Home shows a hidden column", [hidden, "home"], { collapsed: false }],
-  ["Home leaves Your turn", [yourTurn, "home"], { yourTurn: "hide" }],
-  ["Home on the primary's thread keeps the column", [primary, "home"], {}],
+  ["Home leaves Your turn for its last conversation", [yourTurn, "home"], { home: true }],
+  ["Home leaves the primary's thread for its last conversation", [primary, "home"], { home: true }],
   [
-    "Home on the primary's thread shows a hidden column",
+    "Home leaves the primary's thread with the column still hidden",
     [{ ...primary, collapsed: true }, "home"],
-    { collapsed: false },
+    { home: true },
   ],
   ["Your turn opens from Home", [open, "your-turn"], { yourTurn: "show" }],
   ["Your turn opens with the column hidden", [hidden, "your-turn"], { yourTurn: "show" }],

@@ -57,7 +57,12 @@ test("the rail moves between Home and Your turn beside the list column", async (
   await askAndWait(page, scoutId, "which city should I use?");
   const oldId = await createNamedBot(page, "Old");
   await rpc(page, "bots/archive", { botId: oldId });
-  await page.goto(`/app/${chiefId}`);
+  const anaId = await createNamedBot(page, "Ana");
+  // Scout is the last conversation opened from the list, then the primary bot's thread.
+  await column.getByRole("button", { name: /^Scout/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}$`));
+  await primary.click();
+  await expect(page).toHaveURL(new RegExp(`/app/${chiefId}$`));
 
   // A 56 rail beside the 264 column: the primary bot, Home, Your turn, Search, Customize, account.
   expect(await width(pane)).toBe(320);
@@ -86,9 +91,11 @@ test("the rail moves between Home and Your turn beside the list column", async (
   // The primary bot's thread is open: the rail marks its avatar, not a tab.
   await expect(primary).toHaveAttribute("aria-current", "page");
   await expect(thumb).toHaveCount(0);
-  // Home brings the thumb back and keeps the column.
+  // Home keeps its own place: it returns to the last conversation opened there, Scout.
   await home.click();
+  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}$`));
   await thumbUnder(home);
+  await expect(primary).not.toHaveAttribute("aria-current", "page");
   await expect(sidebar).toHaveAttribute("data-collapsed", "false");
   await expect(home).toHaveAttribute("aria-selected", "true");
   await expect(column.getByRole("button", { name: /^Scout/ })).toBeVisible();
@@ -140,19 +147,30 @@ test("the rail moves between Home and Your turn beside the list column", async (
   await expect(feed).toHaveCount(0);
   await expect(home).toHaveAttribute("aria-selected", "true");
 
-  // The primary bot opens its thread and the rail marks it again.
+  // Open Ana from the list, then the primary bot: the rail marks its avatar.
+  await column.getByRole("button", { name: /^Ana/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/${anaId}$`));
   await primary.click();
   await expect(page).toHaveURL(new RegExp(`/app/${chiefId}$`));
   await expect(thumb).toHaveCount(0);
-  // Through Your turn and back Home on the primary's thread, the thumb returns under Home.
+  // The primary bot's thread opens beside the list: the column stays.
+  await expect(column).toBeVisible();
+  await expect(column.getByRole("button", { name: /^Chief/ })).toHaveCount(0);
+  // Home brings Ana back, even after a reload and through Your turn, and keeps the column.
+  await page.reload();
+  await expect(primary).toHaveAttribute("aria-current", "page");
+  await home.click();
+  await expect(page).toHaveURL(new RegExp(`/app/${anaId}$`));
+  await thumbUnder(home);
+  await expect(column).toBeVisible();
+  await primary.click();
   await yourTurn.click();
   await thumbUnder(yourTurn);
   await home.click();
   await expect(feed).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/app/${anaId}$`));
   await thumbUnder(home);
-  await expect(primary).toHaveAttribute("aria-current", "page");
-  await primary.click();
-  await expect(thumb).toHaveCount(0);
+  await expect(sidebar).toHaveAttribute("data-collapsed", "false");
 
   // The tabs move with the arrow keys, and focus shows.
   await home.focus();
