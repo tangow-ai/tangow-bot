@@ -346,7 +346,11 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     widget: true,
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
-  await seedChannelCards(app, cookie, prisma, { primary: researcher.id, lead: writer.id });
+  const { scoutId } = await seedChannelCards(app, cookie, prisma, {
+    primary: researcher.id,
+    lead: writer.id,
+  });
+  await seedWaitingCards(prisma, scoutId);
   // A group the teammate created with the user: its settings are hers to change.
   const { userId } = await rpc<{ userId: string }>(app, cookie, "me");
   const memberGroup = await rpc<{ id: string }>(
@@ -470,6 +474,53 @@ async function seedChannelCards(
         "Find a freelance designer for the new site by March.\nShortlist three portfolios.",
         "Work",
       ),
+    },
+  });
+  return { scoutId: scout.id };
+}
+
+/** A question and a mail draft Scout still waits on, so Your turn lists more than a proposal. */
+async function seedWaitingCards(prisma: PrismaClient, scoutId: string) {
+  const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: scoutId } });
+  await seedExchange(prisma, thread, {
+    botId: scoutId,
+    question: "Find references for the spring launch.",
+    reply: "I found twelve references; before I narrow them down:",
+    waiting: {
+      kind: "ask",
+      text: "",
+      status: "pending",
+      questions: [
+        {
+          id: "mood",
+          question: "Which **mood** should the references follow?",
+          options: [
+            { id: "calm", label: "Calm and airy", description: "Soft light, open space" },
+            { id: "bold", label: "Bold and graphic", description: "Strong colour, big type" },
+          ],
+        },
+      ],
+    },
+  });
+  await seedExchange(prisma, thread, {
+    botId: scoutId,
+    question: "Ask the photographer about the shoot date.",
+    reply: "Here is the email, ready to send.",
+    waiting: {
+      kind: "ask",
+      approvalEffectId: randomUUID(),
+      text: "Send this email?",
+      status: "pending",
+      actions: [
+        { id: "allow", label: "Send" },
+        { id: "deny", label: "Discard" },
+      ],
+      draft: {
+        app: { name: "Mail", logo: null, account: "studio@example.com" },
+        recipients: [{ role: "to", address: "lena@example.com" }],
+        subject: "Spring shoot date",
+        body: "Hi Lena,\n\nCould we move the spring shoot to Thursday the 12th? The light is better in the morning.\n\nThanks!",
+      },
     },
   });
 }
@@ -696,6 +747,8 @@ async function seedExchange(
     cards?: MessageBlock[];
     /** Saved for the team after the reply, as a shared bot's `remember` does. */
     teamFacts?: string[];
+    /** A card the run still waits on after the reply: a question, or an approval such as a draft. */
+    waiting?: Extract<MessageBlock, { kind: "ask" }>;
     /** A proposal card after the reply: created as `groupId` when given, else still waiting. */
     proposal?: {
       card: Extract<MessageBlock, { kind: "ask" }>;
@@ -813,6 +866,20 @@ async function seedExchange(
   await publish([{ kind: "text", text: exchange.reply }]);
   if (exchange.teamFacts) {
     await append({ type: "memory.revised", payload: { facts: exchange.teamFacts, team: true } });
+  }
+  if (exchange.waiting) {
+    const card = exchange.waiting;
+    if (card.approvalEffectId) {
+      await append({
+        type: "effect.requested",
+        payload: { effectId: card.approvalEffectId, effectKind: "draft", proposal: {}, card },
+      });
+    } else await publish([card]);
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { status: "waiting_input", completedAt: null },
+    });
+    return;
   }
   if (exchange.proposal) {
     const { card, groupId, spaceId } = exchange.proposal;

@@ -157,6 +157,16 @@ export function blocksToAgentHistoryText(
       if (LINK_BLOCK_KINDS.has(block.kind)) return "";
       // Without this the next turn cannot tell which tools it already ran, and repeats them.
       if (block.kind === "steps") return toolStepsToHistoryText(block.steps);
+      // The card is the only record of the pause: without the marker the next turn reads its own
+      // question as plain text and posts the card again after the answer.
+      if (block.kind === "ask" && block.questions?.length) {
+        return block.questions
+          .map((q) => {
+            const options = q.options?.map((option) => option.label).join(" | ");
+            return `[ask_user card] ${q.question}${options ? ` (${options})` : ""}`;
+          })
+          .join("\n");
+      }
       if (block.kind === "widget") return `[widget: ${block.title}]`;
       if (block.kind === "image") return `[image: ${block.name}]`;
       if (block.kind === "file") {
