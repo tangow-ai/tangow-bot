@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Fixed
+
+- A Claude Code bot no longer asks the same question again after you answer or skip its card.
+
 ### 2026-12-13
 
 #### Added
