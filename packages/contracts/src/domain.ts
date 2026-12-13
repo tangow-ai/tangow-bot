@@ -147,6 +147,14 @@ export const GroupMemberSchema = z.object({
 });
 export type GroupMember = z.infer<typeof GroupMemberSchema>;
 
+/** A bot that wrote in a group without being in it, as its messages are signed. */
+export const GroupAuthorBotSchema = GroupMemberSchema.pick({
+  botId: true,
+  name: true,
+  avatarCharacter: true,
+});
+export type GroupAuthorBot = z.infer<typeof GroupAuthorBotSchema>;
+
 /** A person in a group, or one who wrote in its thread, as a group's people are shown. */
 export const GroupPersonSchema = z.object({
   userId: Id,
@@ -1065,6 +1073,8 @@ export const ThreadSnapshotSchema = z.object({
   members: z.array(GroupMemberSchema).optional(),
   /** A group's people and anyone who wrote in it since leaving, for its messages' `authorId`. */
   people: z.array(GroupPersonSchema).optional(),
+  /** Bots that wrote in a group and are not in it, such as the primary bot that briefed it. */
+  authorBots: z.array(GroupAuthorBotSchema).optional(),
   run: RunSchema.nullable(),
   activeRuns: z.array(RunSchema).optional(),
   computer: ComputerStatusSchema.optional(),
