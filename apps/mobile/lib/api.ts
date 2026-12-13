@@ -5,6 +5,7 @@ import type {
   ComputerMode,
   EntryId,
   Group,
+  GroupAuthorBot,
   GroupPerson,
   HarnessAuthAction,
   HarnessAuthState,
@@ -884,6 +885,8 @@ export type MobileSnapshot = {
   members?: MobileGroup["members"];
   /** A group's people, and those who wrote in it before leaving, for each message's author. */
   people?: GroupPerson[];
+  /** Bots that wrote in a group and are not in it, such as the primary bot that briefed it. */
+  authorBots?: GroupAuthorBot[];
   computer?: {
     state: string;
     controlHolder: string;

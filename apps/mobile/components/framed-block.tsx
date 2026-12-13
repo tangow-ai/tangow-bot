@@ -50,6 +50,8 @@ export interface FramedBlockProps extends Omit<ViewProps, "children"> {
    * leaves nothing in front, for an answer that draws its own.
    */
   answeredMark?: ReactNode;
+  /** A way onward from what the answer made, such as opening a created channel, under its line. */
+  answeredAction?: ReactNode;
 }
 
 /**
@@ -75,6 +77,7 @@ export function FramedBlock({
   actions,
   answered,
   answeredMark,
+  answeredAction,
   style,
   ...props
 }: FramedBlockProps) {
@@ -138,18 +141,21 @@ export function FramedBlock({
                 )
               : undefined
           }
-          style={styles.answered}
+          style={styles.settled}
         >
-          {answeredMark === undefined ? (
-            <AnsweredCheck color={tokens.foreground} animate={didTransition && !reducedMotion} />
-          ) : (
-            answeredMark
-          )}
-          {typeof answered === "string" ? (
-            <Text style={styles.answeredText}>{answered}</Text>
-          ) : (
-            answered
-          )}
+          <View style={styles.answered}>
+            {answeredMark === undefined ? (
+              <AnsweredCheck color={tokens.foreground} animate={didTransition && !reducedMotion} />
+            ) : (
+              answeredMark
+            )}
+            {typeof answered === "string" ? (
+              <Text style={styles.answeredText}>{answered}</Text>
+            ) : (
+              answered
+            )}
+          </View>
+          {answeredAction ? <View style={styles.answeredAction}>{answeredAction}</View> : null}
         </Animated.View>
       ) : children || actions ? (
         <Animated.View exiting={FadeOut.duration(collapseMs)} style={styles.open}>
@@ -210,6 +216,8 @@ function createFramedBlockStyles() {
       color: tokens.mutedForeground,
       ...nativeTextStyle("meta"),
     },
+    settled: { gap: 10 },
+    answeredAction: { alignSelf: "flex-end" },
     answered: {
       flexDirection: "row",
       alignItems: "center",

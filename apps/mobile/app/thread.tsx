@@ -128,6 +128,7 @@ import { BackgroundTaskRing } from "../components/background-task-ring";
 import { BotAvatar } from "../components/bot-avatar";
 import type { BotBubbleMeta } from "../components/bot-bubble";
 import { BotBubble, BubbleMeta } from "../components/bot-bubble";
+import { ChannelCardPreview } from "../components/channel-card-preview";
 import { ChoiceCard } from "../components/choice-card";
 import { ComposerAttachment } from "../components/composer-attachment";
 import { ComposerLinkPreview } from "../components/composer-link-preview";
@@ -2171,7 +2172,9 @@ function Thread() {
    * first, the bot list second, the route name last. */
   function messageBot(id: string | undefined) {
     const member = snap?.members?.find((candidate) => candidate.botId === id);
-    const bot = mentionBots.find((candidate) => candidate.id === id);
+    const bot =
+      mentionBots.find((candidate) => candidate.id === id) ??
+      snap?.authorBots?.find((candidate) => candidate.botId === id);
     return {
       name: member?.name ?? bot?.name ?? displayName ?? t("Bot"),
       avatarCharacter: member ? member.avatarCharacter : bot?.avatarCharacter,
@@ -4090,9 +4093,11 @@ function ApprovalCard({
   }
   const approval = isApprovalAskBlock(block);
   const routineCard = approval ? block.routine : undefined;
-  const header = approval && !routineCard ? { who: t("Needs your call") } : undefined;
+  const channelCard = approval ? block.channel : undefined;
+  const proposalCard = Boolean(routineCard || channelCard);
+  const header = approval && !proposalCard ? { who: t("Needs your call") } : undefined;
   const created = block.created;
-  const routineSettled = (): ReactNode => {
+  const proposalSettled = (): ReactNode => {
     if (!created) {
       switch (routineCardSettlement(block)) {
         case "failed":
@@ -4105,14 +4110,20 @@ function ApprovalCard({
           return t("Answered");
       }
     }
+    const channel = created.kind === "channel";
     const line = (
       <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("meta") }}>
-        {block.confirms === "updated" ? t("Routine updated") : t("Routine created")} ·{" "}
-        <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
+        {channel
+          ? t("Channel created")
+          : block.confirms === "updated"
+            ? t("Routine updated")
+            : t("Routine created")}{" "}
+        · <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
       </Text>
     );
-    // A shared bot's routine screen is its owner's: the routine is managed by asking the bot.
-    if (!routineLinks) return line;
+    // A channel opens from its own button; a shared bot's routine screen is its owner's, so the
+    // routine is managed by asking the bot.
+    if (channel || !routineLinks) return line;
     return (
       <Pressable
         accessibilityRole="link"
@@ -4136,8 +4147,8 @@ function ApprovalCard({
   };
   const answeredLine =
     block.status === "answered"
-      ? routineCard
-        ? routineSettled()
+      ? proposalCard
+        ? proposalSettled()
         : formatApprovalAnswer(block.answer, block.actions, approval)
       : !canAnswer
         ? t("No longer active")
@@ -4145,14 +4156,36 @@ function ApprovalCard({
   return (
     <FramedBlock
       header={header ? { ...header, dot: answeredLine === undefined } : undefined}
-      question={<Text {...actionProps}>{block.text}</Text>}
-      consequence={routineCard ? undefined : block.detail}
+      question={<Text {...actionProps}>{channelCard ? t("Create channel?") : block.text}</Text>}
+      consequence={proposalCard ? undefined : block.detail}
       answered={answeredLine}
+      answeredAction={
+        answeredLine !== undefined && created?.kind === "channel" ? (
+          <CapsuleButton
+            kind="secondary"
+            height={sizes.capsule}
+            hitSlop={OPEN_CHANNEL_HIT_SLOP}
+            label={t("Open channel")}
+            // The primary bot's thread runs in the personal space; a channel the card put in
+            // another space opens there.
+            onPress={() =>
+              router.push({
+                pathname: "/group-thread",
+                params: {
+                  groupId: created.id,
+                  name: created.label,
+                  ...(created.spaceId ? { spaceId: created.spaceId } : {}),
+                },
+              })
+            }
+          />
+        ) : undefined
+      }
       actions={
         answeredLine === undefined && approval ? (
           <AskActions
             actions={block.actions ?? []}
-            consequential={!routineCard}
+            consequential={!proposalCard}
             accessibilityActions={actionProps.accessibilityActions}
             onAccessibilityAction={actionProps.onAccessibilityAction}
             onAnswer={(answer) => onAnswer(answer)}
@@ -4173,9 +4206,15 @@ function ApprovalCard({
       {routineCard && answeredLine === undefined ? (
         <RoutineCardPreview routine={routineCard} />
       ) : null}
+      {channelCard && answeredLine === undefined ? (
+        <ChannelCardPreview channel={channelCard} />
+      ) : null}
     </FramedBlock>
   );
 }
+
+/** Extends the 36 pt "Open channel" capsule to the 44 pt touch target. */
+const OPEN_CHANNEL_HIT_SLOP = { top: 4, bottom: 4 };
 
 const NO_ACTIONS: MessageActionProps = { onLongPress: () => {} };
 

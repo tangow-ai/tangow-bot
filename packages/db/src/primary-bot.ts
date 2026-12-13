@@ -1,4 +1,4 @@
-import type { PersonSpace } from "@tangow/core";
+import type { ChannelPlace, PersonSpace } from "@tangow/core";
 import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
 import type { Prisma, PrismaClient } from "./client.js";
 
@@ -41,6 +41,33 @@ export async function personSpaces(db: Db, userId: string): Promise<PersonSpace[
     name: space.name,
     organizationName: space.organization.name,
     personal: space.id === homeId,
+  }));
+}
+
+/** The person's live spaces with their own sections and live channels in each. */
+export async function channelPlaces(db: Db, userId: string): Promise<ChannelPlace[]> {
+  const spaces = await personSpaces(db, userId);
+  const spaceId = { in: spaces.map((space) => space.id) };
+  const [sections, channels] = await Promise.all([
+    db.botSection.findMany({
+      where: { userId, spaceId },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, spaceId: true },
+    }),
+    db.chatGroup.findMany({
+      where: { spaceId, archivedAt: null, people: { some: { userId } } },
+      orderBy: { updatedAt: "desc" },
+      // The latest ones, so a person with many channels cannot flood the prompt.
+      take: 40,
+      select: { name: true, spaceId: true },
+    }),
+  ]);
+  return spaces.map((space) => ({
+    space,
+    sections: sections
+      .filter((section) => section.spaceId === space.id)
+      .map(({ id, name }) => ({ id, name })),
+    channels: channels.filter((group) => group.spaceId === space.id).map((group) => group.name),
   }));
 }
 
