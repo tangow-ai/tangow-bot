@@ -81,7 +81,7 @@ export function AutoReviewSettings({ onOpenDecisionModel }: { onOpenDecisionMode
               <Trans>You'll be asked to confirm actions flagged as dangerous.</Trans>
             )}
           </p>
-          {decisionMissing ? (
+          {decisionMissing && onOpenDecisionModel ? (
             <p
               data-testid="auto-review-decision-hint"
               className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground"
@@ -90,15 +90,13 @@ export function AutoReviewSettings({ onOpenDecisionModel }: { onOpenDecisionMode
               <span>
                 <Trans>Improve accuracy by setting up a decision model.</Trans>
               </span>
-              {onOpenDecisionModel ? (
-                <button
-                  type="button"
-                  onClick={onOpenDecisionModel}
-                  className="font-medium text-foreground underline underline-offset-2"
-                >
-                  <Trans>Set up</Trans>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={onOpenDecisionModel}
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                <Trans>Set up</Trans>
+              </button>
             </p>
           ) : null}
         </div>

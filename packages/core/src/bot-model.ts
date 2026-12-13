@@ -6,7 +6,14 @@ import type {
   ModelRouting,
   ThinkingLevel,
 } from "@tangow/contracts";
-import { AgentHarnessSchema, claudeCodeChoices } from "@tangow/contracts";
+import {
+  AgentHarnessSchema,
+  CLAUDE_CODE_PROVIDER,
+  CODEX_CONNECTION_PROVIDER,
+  CODEX_PROVIDER,
+  claudeCodeChoices,
+} from "@tangow/contracts";
+import { hasAnthropicKey } from "./model-providers.js";
 
 /** A model a bot can run, keyed `provider::modelId` so one picker value names both. */
 export type ModelOption = {
@@ -162,8 +169,9 @@ function connectedChoices(
   connected: ModelOption[],
 ): ModelChoice[] {
   const choices: ModelChoice[] = [];
-  for (const { id, label: group, models, auto } of catalog.routing?.harnesses ?? []) {
-    if (models.kind !== "managed" || !signedIn) continue;
+  const harnesses = catalog.routing?.harnesses ?? [];
+  for (const { id, label: group, models, auto } of harnesses) {
+    if (models.kind !== "managed" || !managedVisible(id, catalog.credentials, signedIn)) continue;
     if (auto === "available") {
       choices.push({ value: modelOptionKey(id, "auto"), group, label: autoLabel });
     }
@@ -171,10 +179,20 @@ function connectedChoices(
       choices.push({ value: modelOptionKey(id, model.id), group, label: model.label });
     }
   }
-  for (const { key, group, name: label } of connected) {
+  // A server with the Codex harness runs ChatGPT models there, so they are not offered twice.
+  const codex = harnesses.some((harness) => harness.id === CODEX_PROVIDER);
+  for (const { key, provider, group, name: label } of connected) {
+    if (codex && provider === CODEX_CONNECTION_PROVIDER) continue;
     choices.push({ value: key, group, label });
   }
   return choices;
+}
+
+/** Codex needs the member's ChatGPT connection. Claude needs its CLI sign-in or an Anthropic key. */
+function managedVisible(id: string, credentials: ModelCredential[], signedIn: boolean | undefined) {
+  if (id === CODEX_PROVIDER)
+    return credentials.some((credential) => credential.provider === CODEX_CONNECTION_PROVIDER);
+  return Boolean(signedIn) || (id === CLAUDE_CODE_PROVIDER && hasAnthropicKey(credentials));
 }
 
 /** The thinking levels the model a bot would run offers, and the level it uses by default. */

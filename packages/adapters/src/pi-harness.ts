@@ -1,6 +1,9 @@
 import type { AgentRunModel } from "@tangow/adapter-kit";
 import { PI_NATIVE_HARNESS } from "@tangow/adapter-kit";
 import {
+  CODEX_PROVIDER,
+  CODEX_SIGN_IN_REQUIRED,
+  directModelProvider,
   ModelCategorySchema,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   piChoices,
@@ -154,12 +157,18 @@ export async function resolveDirectModel(
         select: { modelProvider: true, modelId: true, thinkingLevel: true },
       })
     : null;
+  const own = override && {
+    ...override,
+    modelProvider: override.modelProvider && directModelProvider(override.modelProvider),
+  };
   const pi =
-    override?.modelProvider && !isPiProvider(override.modelProvider)
-      ? piDefault
-      : piModelChoice(override);
+    own?.modelProvider && !isPiProvider(own.modelProvider) ? piDefault : piModelChoice(own);
+  const connections = await readConnections(deps.prisma, scope, pi);
+  // Codex never falls back to another connection or a deployment key, and neither do its direct calls.
+  if (override?.modelProvider === CODEX_PROVIDER && !connections.overrideCredential)
+    throw new Error(CODEX_SIGN_IN_REQUIRED);
   const selected = routeModel({
-    ...(await readConnections(deps.prisma, scope, pi)),
+    ...connections,
     deployment: deps.deploymentModelKey ? resolveDeploymentModel() : null,
     routing: { mode: "fixed", model: pi.model, thinkingLevel: pi.thinkingLevel },
   });

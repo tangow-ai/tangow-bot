@@ -185,7 +185,7 @@ function scrollers(root: Locator) {
   );
 }
 
-test("phone Providers pushes a provider's setup over the list and pops back to it", async ({
+test("phone Connections pushes a provider's setup over the list and pops back to it", async ({
   page,
 }, testInfo) => {
   await startOnBotList(page, `mobile-providers-${Date.now()}@tangow.test`);
@@ -198,36 +198,33 @@ test("phone Providers pushes a provider's setup over the list and pops back to i
   await expect(models).toBeVisible();
   await expect(settings.getByLabel("API key")).toHaveCount(0);
   await expect.poll(() => scrollers(settings)).toBe(1);
-  await captureScreenshot(page, testInfo, "mobile-providers-list");
+  await captureScreenshot(page, testInfo, "mobile-connections-list");
 
+  const subscription = models.getByRole("button", { name: "Claude subscription" });
+  await subscription.click();
+  await expect(settings.getByRole("heading", { name: "Claude subscription" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await captureScreenshot(page, testInfo, "mobile-claude-subscription");
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
+  await expect(subscription).toBeFocused();
   const scripted = models.getByRole("button", { name: /Scripted/ });
   await scripted.click();
   await expect(settings.getByRole("heading", { name: "Scripted", exact: true })).toBeVisible();
   await expect(models).toBeHidden();
-  const back = settings.getByRole("button", { name: "Providers", exact: true });
+  const back = settings.getByRole("button", { name: "Connections", exact: true });
   await expect(back).toBeFocused();
   const apiKey = settings.getByLabel("API key");
   await expect(apiKey).toBeInViewport();
   expect((await apiKey.boundingBox())?.height).toBeGreaterThan(0);
   expect(await scrollers(settings)).toBeLessThanOrEqual(1);
-  await captureScreenshot(page, testInfo, "mobile-provider-detail");
-
-  // The model list unfolds in the page with a 16 px search field, so iOS does not zoom.
-  await settings.getByRole("combobox", { name: "Model", exact: true }).click();
-  const search = settings.getByRole("combobox", { name: "Search models" });
-  await expect(search).toHaveCSS("font-size", "16px");
-  const option = await settings.getByRole("option").first().boundingBox();
-  expect(option?.height).toBeGreaterThanOrEqual(44);
-  expect(await scrollers(settings)).toBeLessThanOrEqual(1);
-  await captureScreenshot(page, testInfo, "mobile-provider-model-picker");
-  await search.press("Escape");
-
   await apiKey.fill("fake-scripted-key-one");
   await settings.getByRole("button", { name: "Connect API key" }).click();
   await expect(settings.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
+  await expect(settings.getByLabel("Replace API key")).toBeInViewport();
+  await captureScreenshot(page, testInfo, "mobile-provider-detail");
   await back.click();
-  await expect(settings.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   await expect(scripted).toBeFocused();
   await settings.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(settings.getByTestId("settings-list-providers")).toBeFocused();

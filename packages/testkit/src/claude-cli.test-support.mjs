@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
-import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 
 const args = process.argv.slice(2);
 const home = process.env.CLAUDE_CONFIG_DIR;
 const marker = path.join(home, "signed-in");
+const key = process.env.ANTHROPIC_API_KEY;
 assert.equal(home, process.env.HOME);
 assert(
   !Object.keys(process.env).some(
-    (k) => k.startsWith("ANTHROPIC_") || k === "CLAUDE_CODE_OAUTH_TOKEN",
+    (k) =>
+      (k.startsWith("ANTHROPIC_") && k !== "ANTHROPIC_API_KEY") || k === "CLAUDE_CODE_OAUTH_TOKEN",
   ),
 );
 if (args[0] === "auth") {
+  assert.equal(key, undefined);
   switch (args[1]) {
     case "login":
       assert(args.includes("--claudeai"));
@@ -31,7 +34,6 @@ if (args[0] === "auth") {
   }
 } else {
   const option = (key) => args[args.indexOf(key) + 1];
-  assert(existsSync(marker));
   assert(args.includes("--restricted") && !args.includes("--bare"));
   assert.equal(option("--tools"), "");
   const url = JSON.parse(option("--mcp-config")).mcpServers.tangow.url;
@@ -48,6 +50,15 @@ if (args[0] === "auth") {
     return rpc("tools/call", { name, arguments: args });
   }
   const input = JSON.parse(await text(process.stdin)).message.content[0].text;
+  if (input.includes("Pick a city.") || input.includes("Paris")) {
+    assert.equal(key, "sk-ant-test-member");
+    assert.equal(realpathSync(home), process.cwd());
+    assert(!existsSync(marker));
+  } else {
+    assert.equal(key, undefined);
+    assert.notEqual(realpathSync(home), process.cwd());
+    assert(existsSync(marker));
+  }
   const helperTask =
     input.includes("Check with a helper.") || input.includes("Check earlier work.");
   assert.equal(option("--model"), helperTask ? "opus" : "haiku");
