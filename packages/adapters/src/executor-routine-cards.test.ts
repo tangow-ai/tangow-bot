@@ -11,6 +11,7 @@ import { runContinueJob } from "@tangow/adapter-kit";
 import {
   BOT_MESSAGE_MAX_HOPS,
   BOT_OFFER_PROPOSALS,
+  CONFIRM_CHANNEL_ERROR,
   PROPOSAL_EFFECTS,
   PROPOSE_CHANNEL_PLACE_ERROR,
   withProposalKey,
@@ -190,11 +191,11 @@ function fixture(
   const effects: Effect[] = [...(options.effects ?? [])];
   const log = recordingSessionLog();
   const appended: Row[] = [...(options.events ?? [])];
-  if (options.userSource) {
-    log.sessionEntry.findUnique.mockImplementation((async () => ({
-      type: "user.message",
-      payload: { blocks: [{ kind: "text", text: "Plan Lisbon" }] },
-    })) as never);
+  const userSource = options.userSource
+    ? { type: "user.message", payload: { blocks: [{ kind: "text", text: "Plan Lisbon" }] } }
+    : null;
+  if (userSource) {
+    log.sessionEntry.findUnique.mockImplementation((async () => userSource) as never);
   }
   const results: unknown[] = [];
   const run: Row = {
@@ -229,10 +230,16 @@ function fixture(
     findMany: vi.fn(async ({ where }: { where?: EffectWhere } = {}) =>
       effects.filter((effect) => effectMatches(effect, where)).map(inThread),
     ),
-    findFirst: vi.fn(async ({ where }: { where: EffectWhere }) => {
-      const found = effects.find((effect) => effectMatches(effect, where));
-      return found ? inThread(found) : null;
-    }),
+    findFirst: vi.fn(
+      async ({ where, orderBy }: { where: EffectWhere; orderBy?: { createdAt?: "desc" }[] }) => {
+        const matching = effects.filter((effect) => effectMatches(effect, where));
+        // Like Prisma, newest first when asked.
+        if (orderBy?.[0]?.createdAt === "desc") {
+          matching.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+        }
+        return matching[0] ? inThread(matching[0]) : null;
+      },
+    ),
     findUnique: vi.fn(
       async ({ where }: { where: { id?: string; idempotencyKey?: string } }) =>
         effects.find((effect) =>
@@ -522,7 +529,7 @@ function fixture(
           ? { id: cardId }
           : null) as never);
       log.sessionEntry.findUnique.mockImplementation((async ({ where }: { where: Row }) =>
-        where.id === cardId ? { sessionId: "session-main" } : null) as never);
+        where.id === cardId ? { sessionId: "session-main" } : userSource) as never);
     },
     send,
     /** The accounts the run's tools were discovered with. */
@@ -1202,6 +1209,13 @@ describe("a channel the primary bot proposes", () => {
       answeredAt: new Date(),
       ...changes,
     });
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
+    const typed = (answered = 1, created = 0) =>
+      card("denied", {
+        result: { outcome: "dismissed" },
+        answeredAt: hoursAgo(answered),
+        createdAt: hoursAgo(created),
+      });
     const done = { ok: true as const, groupId: "group-new", name: "Lisbon trip" };
     const create = vi.mocked(createChannelFromProposal);
     const owner = { userId: "user-1", primaryBot: { id: "bot-1", name: "Assistant" } };
@@ -1256,6 +1270,64 @@ describe("a channel the primary bot proposes", () => {
         expect.objectContaining({ payload: { target: "m2", failed: true } }),
       ]);
     });
+
+    it("creates what a typed yes agreed to, once, and the card reads created", async () => {
+      const f = fixture({ primary: true, effects: [typed()] });
+      f.showCard("m2", "effect-card");
+      await f.play([[propose({ confirmed: true })], [propose({ confirmed: true })]]);
+      expect(create).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        { id: "effect-card", status: "denied" },
+        stored,
+        owner,
+      );
+      expect(f.results).toEqual([done, done]);
+      expect(f.effects).toHaveLength(1);
+      expect(f.applied()).toEqual([
+        expect.objectContaining({ payload: { target: "m2", groupId: "group-new" } }),
+      ]);
+    });
+
+    it.each([
+      ["with no card put away by typing", {}, [], {}, CONFIRM_CHANNEL_ERROR],
+      ["after a Not now", {}, [card("denied")], {}, CONFIRM_CHANNEL_ERROR],
+      ["for another channel", {}, [typed()], { name: "Porto trip" }, CONFIRM_CHANNEL_ERROR],
+      ["a day after the reply", {}, [typed(25)], {}, CONFIRM_CHANNEL_ERROR],
+      [
+        "for a card the thread has since moved past",
+        {},
+        [
+          typed(2, 3),
+          card("denied", {
+            id: "effect-newer",
+            idempotencyKey: "newer-key",
+            request: { ...stored, name: "Porto trip", proposalKey: "porto trip" },
+          }),
+        ],
+        {},
+        CONFIRM_CHANNEL_ERROR,
+      ],
+      ["in a group", { groupId: "group-1" }, [typed()], {}, PROPOSE_CHANNEL_PLACE_ERROR],
+      [
+        "on a run the user did not type",
+        { trigger: "follow_up", userSource: true },
+        [typed()],
+        {},
+        PROPOSE_CHANNEL_PLACE_ERROR,
+      ],
+    ])(
+      "refuses confirmed: true %s, creating nothing",
+      async (_case, options, effects, args, error) => {
+        const f = fixture({ primary: true, ...options, effects });
+        f.showCard("m2", "effect-card");
+        await f.play([[propose({ ...args, confirmed: true })]]);
+        expect(f.results).toEqual([{ error }]);
+        expect(create).not.toHaveBeenCalled();
+        expect(f.effects).toEqual(effects);
+        expect(f.applied()).toEqual([]);
+        expect(f.askBlock()).toBeUndefined();
+      },
+    );
   });
 });
 
