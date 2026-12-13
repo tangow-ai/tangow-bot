@@ -28,7 +28,7 @@ import type {
 } from "./model-selection.js";
 import { piDefault, piModelChoice } from "./model-selection.js";
 import { piHarness } from "./pi-harness.js";
-import type { RunWorkers } from "./runtime-worker/runtime.js";
+import type { RunWorkers, WorkerTrace } from "./runtime-worker/runtime.js";
 import type { EncryptedSecretStore } from "./secrets.js";
 
 export { resolveDirectModel } from "./pi-harness.js";
@@ -43,6 +43,8 @@ export type HarnessDeps = ModelAccess & {
   deploymentModelKey?: string;
   runtime: AgentRuntime;
   workers?: RunWorkers;
+  /** Exports each run of a controller-hosted harness. */
+  trace?: WorkerTrace;
 };
 export type RunChoice = AgentModelChoice | RunModelSnapshot;
 type Model = RunModelSnapshot["model"];
@@ -73,7 +75,9 @@ export type PrepareModel = (input: {
 export type HarnessAdapter = {
   declaration: HarnessDeclaration;
   choices: Pick<HarnessDescriptor, "auth" | "label" | "models">;
-  transport: { kind: "worker" } | { kind: "controller"; create(dataDir: string): AgentRuntime };
+  transport:
+    | { kind: "worker" }
+    | { kind: "controller"; create(dataDir: string, trace?: WorkerTrace): AgentRuntime };
   models:
     | typeof piHarness.models
     | {
@@ -227,7 +231,7 @@ export function bindHarnesses(deps: HarnessDeps) {
   const controllers = new Map<AgentHarness, AgentRuntime>();
   for (const { declaration, transport } of Object.values(harnessRegistry)) {
     if (transport.kind === "controller")
-      controllers.set(declaration.name, transport.create(deps.dataDir ?? "./data"));
+      controllers.set(declaration.name, transport.create(deps.dataDir ?? "./data", deps.trace));
   }
   return (choice: RunChoice) => {
     const { declaration, models } = harnessRegistry[choice.harness];

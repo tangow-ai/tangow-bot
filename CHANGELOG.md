@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Fixed
+
+- Bot runs on Claude Code and ChatGPT/Codex now appear in a deployment's optional trace export, with their tool calls, and Claude Code runs also show each model response with its model and token usage.
+
 ### 2026-12-13
 
 #### Added
