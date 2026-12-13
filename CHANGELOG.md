@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-14
 
+#### Added
+
+- **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the desktop app shows them in the rail's tooltips. In a browser, ⌘1, ⌘2 and ⌘J stay the browser's own.
+
 #### Fixed
 
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
