@@ -45,9 +45,12 @@ export default function YourTurn() {
           />
         }
         ListEmptyComponent={
-          // Nothing loaded yet: an empty list would claim nothing waits, so say why instead.
-          error && spaces.length === 0 ? (
-            <Text style={styles.error}>{error}</Text>
+          // Every account has a space, so none means nothing has loaded yet: an empty
+          // state would claim nothing waits. Say why if the load failed, else show nothing.
+          spaces.length === 0 ? (
+            error ? (
+              <Text style={styles.error}>{error}</Text>
+            ) : null
           ) : (
             <View style={[styles.emptyCentered, styles.emptyRaised]}>
               <NativeSymbol
