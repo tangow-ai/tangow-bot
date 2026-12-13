@@ -854,7 +854,7 @@ msgstr "Bot"
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:70
 msgid "Bot"
-msgstr ""
+msgstr "Bot"
 
 #: src/pages/onboarding-picker.tsx:310
 msgid "Bot name"
