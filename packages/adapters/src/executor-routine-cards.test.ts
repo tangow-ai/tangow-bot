@@ -191,11 +191,11 @@ function fixture(
   const effects: Effect[] = [...(options.effects ?? [])];
   const log = recordingSessionLog();
   const appended: Row[] = [...(options.events ?? [])];
-  if (options.userSource) {
-    log.sessionEntry.findUnique.mockImplementation((async () => ({
-      type: "user.message",
-      payload: { blocks: [{ kind: "text", text: "Plan Lisbon" }] },
-    })) as never);
+  const userSource = options.userSource
+    ? { type: "user.message", payload: { blocks: [{ kind: "text", text: "Plan Lisbon" }] } }
+    : null;
+  if (userSource) {
+    log.sessionEntry.findUnique.mockImplementation((async () => userSource) as never);
   }
   const results: unknown[] = [];
   const run: Row = {
@@ -230,10 +230,16 @@ function fixture(
     findMany: vi.fn(async ({ where }: { where?: EffectWhere } = {}) =>
       effects.filter((effect) => effectMatches(effect, where)).map(inThread),
     ),
-    findFirst: vi.fn(async ({ where }: { where: EffectWhere }) => {
-      const found = effects.find((effect) => effectMatches(effect, where));
-      return found ? inThread(found) : null;
-    }),
+    findFirst: vi.fn(
+      async ({ where, orderBy }: { where: EffectWhere; orderBy?: { createdAt?: "desc" }[] }) => {
+        const matching = effects.filter((effect) => effectMatches(effect, where));
+        // Like Prisma, newest first when asked.
+        if (orderBy?.[0]?.createdAt === "desc") {
+          matching.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+        }
+        return matching[0] ? inThread(matching[0]) : null;
+      },
+    ),
     findUnique: vi.fn(
       async ({ where }: { where: { id?: string; idempotencyKey?: string } }) =>
         effects.find((effect) =>
@@ -523,7 +529,7 @@ function fixture(
           ? { id: cardId }
           : null) as never);
       log.sessionEntry.findUnique.mockImplementation((async ({ where }: { where: Row }) =>
-        where.id === cardId ? { sessionId: "session-main" } : null) as never);
+        where.id === cardId ? { sessionId: "session-main" } : userSource) as never);
     },
     send,
     /** The accounts the run's tools were discovered with. */
@@ -1203,10 +1209,12 @@ describe("a channel the primary bot proposes", () => {
       answeredAt: new Date(),
       ...changes,
     });
-    const typed = (hoursAgo = 1) =>
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
+    const typed = (answered = 1, created = 0) =>
       card("denied", {
         result: { outcome: "dismissed" },
-        answeredAt: new Date(Date.now() - hoursAgo * 60 * 60 * 1000),
+        answeredAt: hoursAgo(answered),
+        createdAt: hoursAgo(created),
       });
     const done = { ok: true as const, groupId: "group-new", name: "Lisbon trip" };
     const create = vi.mocked(createChannelFromProposal);
@@ -1285,10 +1293,24 @@ describe("a channel the primary bot proposes", () => {
       ["after a Not now", {}, [card("denied")], {}, CONFIRM_CHANNEL_ERROR],
       ["for another channel", {}, [typed()], { name: "Porto trip" }, CONFIRM_CHANNEL_ERROR],
       ["a day after the reply", {}, [typed(25)], {}, CONFIRM_CHANNEL_ERROR],
+      [
+        "for a card the thread has since moved past",
+        {},
+        [
+          typed(2, 3),
+          card("denied", {
+            id: "effect-newer",
+            idempotencyKey: "newer-key",
+            request: { ...stored, name: "Porto trip", proposalKey: "porto trip" },
+          }),
+        ],
+        {},
+        CONFIRM_CHANNEL_ERROR,
+      ],
       ["in a group", { groupId: "group-1" }, [typed()], {}, PROPOSE_CHANNEL_PLACE_ERROR],
       [
         "on a run the user did not type",
-        { trigger: "follow_up" },
+        { trigger: "follow_up", userSource: true },
         [typed()],
         {},
         PROPOSE_CHANNEL_PLACE_ERROR,
