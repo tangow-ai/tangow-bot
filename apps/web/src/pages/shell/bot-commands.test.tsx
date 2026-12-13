@@ -59,6 +59,7 @@ function Harness() {
     panelCoversThread,
     closePanel,
     viewRun: vi.fn(),
+    openProviders: vi.fn(),
     activityEpoch: 0,
     refreshSkills: vi.fn(),
   });

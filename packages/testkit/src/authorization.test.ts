@@ -793,11 +793,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const actor = await rpc<Actor>(app, cookie, "me");
     const support = await rpc<Space>(app, cookie, "spaces/create", { name: "Support models" });
     const expectSpaceModelDefault = async (spaceId: string, provider: string, modelId: string) => {
-      const preference = await handles.prisma.spaceModelPreference.findFirst({
-        where: { userId: actor.userId, spaceId, isDefault: true },
-        include: { credential: true },
+      await expect(rpc(app, cookie, "me", {}, spaceId)).resolves.toMatchObject({
+        defaultProvider: provider,
+        defaultModel: modelId,
       });
-      expect(preference).toMatchObject({ modelId, credential: { provider } });
     };
 
     const connectedA = await rpc<ModelCredential>(app, cookie, "models/connect", {
@@ -807,6 +806,17 @@ describeWithDatabase("API authorization and resource isolation", () => {
       modelId: "a/one",
     });
     expect(connectedA.isDefault).toBe(true);
+    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/one");
+
+    const connectedB = await rpc<ModelCredential>(app, cookie, "models/connect", {
+      provider: "provider-b",
+      apiKey: "fake-provider-b-key",
+      label: "Provider B",
+      modelId: "b/one",
+    });
+    expect(connectedB.isDefault).toBe(false);
+    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/one");
+
     const providerABeforeRotation = await handles.prisma.userModelCredential.findUniqueOrThrow({
       where: { id: connectedA.id },
     });
@@ -820,7 +830,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const providerAAfterRotation = await handles.prisma.userModelCredential.findUniqueOrThrow({
       where: { id: connectedA.id },
     });
-    expect(rotatedA.id).toBe(connectedA.id);
+    expect(rotatedA).toMatchObject({ id: connectedA.id, isDefault: true, modelId: "a/rotated" });
     expect(providerAAfterRotation.secretId).not.toBe(providerABeforeRotation.secretId);
     expect(
       await handles.prisma.secret.findUnique({ where: { id: providerABeforeRotation.secretId } }),
@@ -856,15 +866,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expectSpaceModelDefault(support.id, "provider-a", "a/support");
     await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/rotated");
 
-    const connectedB = await rpc<ModelCredential>(app, cookie, "models/connect", {
-      provider: "provider-b",
-      apiKey: "fake-provider-b-key",
-      label: "Provider B",
-      modelId: "b/one",
-    });
-    expect(connectedB.isDefault).toBe(true);
-    await expectSpaceModelDefault(actor.spaceId, "provider-b", "b/one");
-
     await rpc(app, cookie, "models/setDefault", { provider: "provider-a", modelId: "a/two" });
     await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/two");
 
@@ -885,6 +886,32 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(missing.status).toBeGreaterThanOrEqual(400);
     expect(await missing.text()).toMatch(/credential/i);
   });
+
+  it.each(["claude-code", "auto"])(
+    "connect keeps %s without creating a Pi default",
+    async (choice) => {
+      const cookie = await signup(app, `model-${choice}-${stamp}@tangow.test`, "Model Settings");
+      if (choice === "auto") await rpc(app, cookie, "models/setAuto", { enabled: true });
+      else await rpc(app, cookie, "models/setDefault", { provider: choice, modelId: "opus" });
+
+      await rpc(app, cookie, "models/connect", {
+        provider: "provider-b",
+        apiKey: "fake-provider-b-key",
+        modelId: "b/one",
+      });
+      await expect(rpc(app, cookie, "models/credentials")).resolves.toMatchObject([
+        { provider: "provider-b", modelId: "b/one", isDefault: false },
+      ]);
+      if (choice === "auto") {
+        await expect(rpc(app, cookie, "models/routing")).resolves.toMatchObject({ auto: true });
+      } else {
+        await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+          defaultProvider: choice,
+          defaultModel: "opus",
+        });
+      }
+    },
+  );
 
   it("deletes only empty, non-default spaces", async () => {
     const cookie = await signup(app, `space-delete-${stamp}@tangow.test`, "Space Delete");

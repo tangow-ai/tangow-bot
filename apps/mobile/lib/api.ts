@@ -6,6 +6,8 @@ import type {
   EntryId,
   Group,
   GroupPerson,
+  HarnessAuthAction,
+  HarnessAuthState,
   Me,
   ModelCatalogEntry,
   ModelCredential,
@@ -769,6 +771,9 @@ export type MobileBot = Pick<
   Partial<Pick<Bot, "parentBotId" | "spaceId">>;
 
 export type MobileBotSection = BotSection;
+
+export const harnessAuth = (input: HarnessAuthAction) =>
+  rpc<HarnessAuthState>("models/harnessAuth", input);
 
 export type MobileMe = Pick<
   Me,
