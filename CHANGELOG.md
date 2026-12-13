@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Changed
 
-- On iPhone, the Activity bell and its Now/Recent run list leave the Home header, as on web and desktop: each row shows its own unread dot and status, and a bot's runs stay on its page under Activity.
+- On iPhone, the Activity bell and its Now/Recent run list leave the Home header, as on web and desktop: each row shows its own unread dot and status, and a bot's runs stay on its page under Activity. The account disc beside it turns light grey, like the web rail's.
 
 ### 2026-12-13
 

@@ -324,7 +324,7 @@ export default function Home() {
             hitSlop={4}
             style={({ pressed }) => pressed && styles.avatarPressed}
           >
-            <UserAvatar initials={initials} image={userImage} size={40} fontSize={15} />
+            <UserAvatar initials={initials} image={userImage} size={40} fontSize={15} quiet />
           </Pressable>
           <View style={styles.headerActions}>
             <GlassBackdrop radius={22} />
