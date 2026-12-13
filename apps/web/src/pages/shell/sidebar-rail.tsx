@@ -96,45 +96,51 @@ export function SidebarRail({
     <nav
       aria-label={t`Navigation`}
       data-testid="sidebar-rail"
-      className={`flex shrink-0 items-center gap-2 ${vertical ? "flex-col pt-2 pb-3" : ""} ${className}`}
+      className={`flex shrink-0 gap-2 ${vertical ? "flex-col items-center pb-3" : "items-end"} ${className}`}
     >
       {primaryBot ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                data-testid="sidebar-pinned-bot"
-                data-primary
-                aria-label={primaryBot.name}
-                aria-current={primaryOpen ? "page" : undefined}
-                onClick={() => onCommand("primary")}
-                {...longPress((target, point) => {
-                  botMenuAnchor.current = target;
-                  setBotMenu({ kind: "bot", id: primaryBot.id, position: point });
-                  return true;
-                })}
-                className={`app-no-drag max-md:touch-callout-none relative grid size-rail-avatar shrink-0 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                  primaryOpen ? "ring-selected ring-foreground" : ""
-                }`}
+        // At phone width the avatar rides in its own glass disc beside the capsule.
+        <div className={vertical ? "mb-0.5" : "rk-glass-control rounded-full p-0.5"}>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  data-testid="sidebar-pinned-bot"
+                  data-primary
+                  aria-label={primaryBot.name}
+                  aria-current={primaryOpen ? "page" : undefined}
+                  onClick={() => onCommand("primary")}
+                  {...longPress((target, point) => {
+                    botMenuAnchor.current = target;
+                    setBotMenu({ kind: "bot", id: primaryBot.id, position: point });
+                    return true;
+                  })}
+                  className={`app-no-drag max-md:touch-callout-none relative grid shrink-0 ${vertical ? "size-rail-avatar" : "size-rail-tab"} place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                    primaryOpen ? "ring-selected ring-foreground" : ""
+                  }`}
+                />
+              }
+            >
+              <BotAvatar
+                character={primaryBot.avatarCharacter}
+                size={sizes.railFace}
+                status={primaryBot.status}
+                live
               />
-            }
-          >
-            <BotAvatar
-              character={primaryBot.avatarCharacter}
-              size={sizes.railAvatar}
-              status={primaryBot.status}
-              live
-            />
-            {primaryBot.unread ? <Dot /> : null}
-          </TooltipTrigger>
-          <TooltipContent side={side}>{primaryBot.name}</TooltipContent>
-        </Tooltip>
+              {primaryBot.unread ? <Dot /> : null}
+            </TooltipTrigger>
+            <TooltipContent side={side}>{primaryBot.name}</TooltipContent>
+          </Tooltip>
+        </div>
       ) : primaryReserved ? (
-        <span aria-hidden="true" className="size-rail-avatar shrink-0" />
+        <span aria-hidden="true" className="mb-0.5 size-rail-avatar shrink-0" />
       ) : null}
 
-      <div className={`rk-glass-control flex rounded-full p-0.5 ${vertical ? "flex-col" : ""}`}>
+      {/* A filled track on the rail's glass; at phone width, over the list, glass of its own. */}
+      <div
+        className={`flex rounded-full p-0.5 ${vertical ? "flex-col bg-muted" : "rk-glass-control"}`}
+      >
         <div
           role="tablist"
           aria-orientation={orientation}
@@ -144,7 +150,7 @@ export function SidebarRail({
             <span
               aria-hidden="true"
               data-testid="rail-thumb"
-              className={`absolute start-0 top-0 size-rail-tab rounded-full bg-sidebar-accent transition-transform motion-reduce:transition-none ${
+              className={`absolute start-0 top-0 size-rail-tab rounded-full bg-surface shadow-row transition-transform motion-reduce:transition-none ${
                 thumb === "home"
                   ? ""
                   : vertical

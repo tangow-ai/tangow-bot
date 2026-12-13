@@ -436,8 +436,14 @@ export const sizes = {
   capsule: 36,
   /** The rail: the primary bot's avatar, a tab, and the account. */
   railAvatar: 44,
+  /** The primary bot's face inside that hit box, as wide as a tab. */
+  railFace: 40,
   railTab: 40,
   railAccount: 32,
+  /** A hairline between panes: the rail and the list column. */
+  hairline: 0.5,
+  /** How far a list fades out under a bar floating over its foot. */
+  fadeFoot: 48,
   mobileStack: 44,
   /** Mobile: the primary bot's avatar, pinned above every space in the inbox. */
   mobilePrimary: 56,

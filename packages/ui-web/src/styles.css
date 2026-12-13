@@ -219,6 +219,24 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* A hairline on a pane's leading edge, drawn by a pseudo-element so a `before:top-*` can start it lower. */
+@utility rk-hairline-start {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-start: var(--size-hairline) solid var(--border);
+    pointer-events: none;
+  }
+}
+
+/* A scrolling list that fades out under a bar floating over its foot. */
+@utility rk-fade-foot {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--size-fade-foot)), transparent);
+}
+
 /* Clear of the home indicator at the bottom of a phone's screen. */
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);

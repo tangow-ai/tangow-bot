@@ -74,6 +74,11 @@ test("the rail moves between Home and Your turn beside the list column", async (
   const tops = await Promise.all(stack.map(async (item) => (await box(item)).y));
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
   await expect(page.getByTestId("sidebar-pinned-bot")).toHaveCount(1);
+  // The avatar keeps clear of the pane's rounded corner.
+  const paneBox = await box(pane);
+  const avatarBox = await box(primary);
+  console.log("rail avatar inset", avatarBox.x - paneBox.x, avatarBox.y - paneBox.y);
+  expect(avatarBox.y - paneBox.y).toBeGreaterThanOrEqual(12);
   await expect(primary).toHaveAccessibleName("Chief");
   await expect(rail.getByTestId("user-menu-trigger")).toHaveAccessibleName("Rail");
   await expect(tabs).toHaveAttribute("aria-orientation", "vertical");
@@ -177,6 +182,21 @@ test("at phone width the rail lies along the foot of the list, clear of its last
   await page.goto("/app");
   const rail = page.getByRole("navigation", { name: "Navigation" });
   await expect(rail).toBeVisible();
+  // The primary bot's disc and the tabs' capsule share a baseline, the pair centred.
+  const disc = await box(rail.getByTestId("sidebar-pinned-bot").locator(".."));
+  const capsule = await box(rail.getByRole("tablist").locator(".."));
+  const centre =
+    (Math.min(disc.x, capsule.x) + Math.max(disc.x + disc.width, capsule.x + capsule.width)) / 2;
+  console.log(
+    "phone rail",
+    disc.y + disc.height,
+    capsule.y + capsule.height,
+    centre,
+    disc.height,
+    capsule.height,
+  );
+  expect(disc.y + disc.height).toBe(capsule.y + capsule.height);
+  expect(Math.abs(centre - 195)).toBeLessThanOrEqual(2);
   await captureBothThemes(page, testInfo, "rail-list-390");
 
   // Scrolled to its end, the list's last row sits above the rail.

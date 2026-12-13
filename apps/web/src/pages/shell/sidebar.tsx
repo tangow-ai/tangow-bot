@@ -93,7 +93,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
             {...props}
             orientation="vertical"
             primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
-            className={`${desktop ? "mt-11.5" : ""} ${desktop && columnHidden ? "box-content w-rail pe-8" : "w-rail"}`}
+            className={`${desktop ? "pt-13" : "pt-3.5"} ${desktop && columnHidden ? "box-content w-rail pe-8" : "w-rail"}`}
           >
             <Tooltip>
               <TooltipTrigger
@@ -123,14 +123,14 @@ export function BotsSidebar(props: BotsSidebarProps) {
           aria-labelledby={desktopWidth ? "rail-tab-home" : undefined}
           data-testid="sidebar-column"
           inert={columnHidden || undefined}
-          className={`flex min-w-0 flex-1 flex-col md:w-sidebar-pane md:flex-none ${columnHidden ? "hidden" : ""}`}
+          className={`md:rk-hairline-start flex min-w-0 flex-1 flex-col md:w-sidebar-pane md:flex-none ${desktop ? "before:top-11.5" : ""} ${columnHidden ? "hidden" : ""}`}
         >
           <SidebarHeader
             {...props}
             leading={desktopWidth ? null : account(() => setCustomizeOpen(true))}
           />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it. */}
-          <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5 max-md:pb-28">
+          <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5 max-md:rk-fade-foot max-md:pb-28">
             <SidebarRoster {...props} />
             <SidebarArchived {...props} />
           </div>
