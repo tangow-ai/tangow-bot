@@ -249,7 +249,15 @@ export const AskBlock = z.object({
     })
     .optional(),
   /** Written once what the card proposes exists: the card links to it. */
-  created: z.object({ kind: ProposalKind, id: z.string(), label: z.string() }).optional(),
+  created: z
+    .object({
+      kind: ProposalKind,
+      id: z.string(),
+      label: z.string(),
+      /** The space the created channel lives in, which may not be the one open. */
+      spaceId: z.string().optional(),
+    })
+    .optional(),
   /** The proposal was approved but could not be created. */
   failed: z.literal(true).optional(),
   /**
