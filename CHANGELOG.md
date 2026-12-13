@@ -39,6 +39,7 @@ How to write an entry:
 
 #### Added
 
+- **Every section in the sidebar has its own clay object, and you can change it.** On web and desktop, each section shows one of eight clay objects before its name, and Change icon in the section's menu lets you pick another. New sections take the first object you are not using yet, existing ones get distinct objects, and the Move to menu shows them too.
 - **Silence a group's notifications for yourself.** On web and desktop, a group's menu in the sidebar now has Silence notifications next to Pin, and on iPhone the same item sits in the sheet a long press on the group opens. A silenced group sends you no push, live or browser notification, its routines included, and its name reads dimmer in the list while its unread mark still shows; the group's other people are not affected.
 - **Choose a [harness](docs/self-host.md#agent-harness) and model for each bot on web, desktop and mobile.** Set your own default per space and let your Decision Model choose between Sonnet, Opus and Haiku in Claude Code Auto. Direct Anthropic choices move to Claude Code and require its official sign-in, shown when you or one of your bots uses it. Claude through OpenRouter or another third party stays on Pi.
 - **Archive a group from its settings instead of only deleting it.** On web, desktop and iPhone, a group's settings now offer Archive group next to Delete group. Archived groups wait in the sidebar's Archived list on web and in a new Archived groups section of Settings on iPhone, where you can restore or delete them.

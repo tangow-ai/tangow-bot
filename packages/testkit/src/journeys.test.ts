@@ -355,6 +355,23 @@ describeJourneys("required product journeys", () => {
     expect(await rpc<Array<{ id: string; name: string }>>(app, ada, "botSections/list")).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: section.id, name: "Delivery" })]),
     );
+    expect(section).toMatchObject({ icon: "briefcase" });
+    const reicon = await rpc<{ name: string; icon: string }>(app, ada, "botSections/update", {
+      sectionId: section.id,
+      icon: "bulb",
+    });
+    expect(reicon).toMatchObject({ name: "Delivery", icon: "bulb" });
+    for (const invalid of [{ sectionId: section.id }, { sectionId: section.id, icon: "nope" }]) {
+      expect((await raw(app, ada, "botSections/update", invalid)).status).toBe(400);
+    }
+    const foreignIcon = await raw(app, bob, "botSections/update", {
+      sectionId: section.id,
+      icon: "safe",
+    });
+    expect(foreignIcon.status).toBeGreaterThanOrEqual(400);
+    expect(await rpc<Array<{ id: string; icon: string }>>(app, ada, "botSections/list")).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: section.id, icon: "bulb" })]),
+    );
     const duplicate = await rpc<Bot>(app, ada, "bots/duplicate", { botId: chief.id });
     expect(duplicate).toMatchObject({
       name: "Chief copy",
