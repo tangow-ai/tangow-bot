@@ -1,6 +1,6 @@
 import type { MessageBlock } from "@tangow/contracts";
 import type { YourTurnItem } from "@tangow/core";
-import { isSecretAskBlock } from "@tangow/core";
+import { clipText, isSecretAskBlock } from "@tangow/core";
 import { motion, radii, sizes } from "@tangow/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -347,7 +347,7 @@ function DraftRow({ item, onOpen }: { item: YourTurnItem; onOpen: () => void }) 
   if (!draft) return null;
   const to = draft.recipients.find((recipient) => recipient.role === "to") ?? draft.recipients[0];
   const body = draft.body.replace(/\s+/g, " ");
-  const label = [to?.address, draft.subject, body.slice(0, 200)].filter(Boolean).join(", ");
+  const label = [to?.address, draft.subject, clipText(body, 200)].filter(Boolean).join(", ");
   return (
     <Pressable
       accessibilityRole="button"

@@ -14,6 +14,12 @@ describe("visibleItems", () => {
     expect(visibleItems([], doneAs("answered", a))).toEqual([a]);
   });
 
+  it("shows the answered version of a card the server still lists", () => {
+    const a = card("a", "2026-01-01");
+    const answered = { ...a, card: { status: "answered" } } as unknown as YourTurnItem;
+    expect(visibleItems([a], doneAs("answered", answered))).toEqual([answered]);
+  });
+
   it("hides a folded card while the server still lists it", () => {
     const a = card("a", "2026-01-01");
     const b = card("b", "2026-01-02");
