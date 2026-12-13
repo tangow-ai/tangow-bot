@@ -12,7 +12,7 @@ import {
   spawnBotEdits,
   spawnBotReadOnlyDetail,
 } from "@tangow/core";
-import { Button, FramedBlock, Input, Textarea } from "@tangow/ui-web";
+import { Button, buttonVariants, cn, FramedBlock, Input, Textarea } from "@tangow/ui-web";
 import { ChevronRight, Hash, Repeat } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Fragment, useId, useState } from "react";
@@ -53,7 +53,7 @@ function formatAnsweredState(
   return t`Answered: ${answer}`;
 }
 
-/** What became of a routine or channel card: a link to what it created, or why there is none. */
+/** What became of a routine or channel card: a way to what it created, or why there is none. */
 function ProposalSettled({
   block,
   botId,
@@ -84,30 +84,49 @@ function ProposalSettled({
         return t`Answered`;
     }
   }
+  const label = (
+    // One text run, so a long name wraps as a sentence and not as flex columns.
+    <span className="min-w-0">
+      {created.kind === "channel"
+        ? t`Channel created`
+        : block.confirms === "updated"
+          ? t`Routine updated`
+          : t`Routine created`}{" "}
+      · <span className="font-medium text-foreground">{created.label}</span>
+    </span>
+  );
+  if (channelPath === undefined) {
+    return (
+      <Link
+        to={to}
+        className="inline-flex items-center gap-1 duration-(--duration-hover) ease-quiet hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {label}
+        <ChevronRight className="size-3 shrink-0" aria-hidden />
+      </Link>
+    );
+  }
   return (
-    <Link
-      to={to}
-      onClick={(event) => {
-        // A channel in another space opens once the shell has switched to that space.
-        const spaceId = created.spaceId;
-        if (!channelPath || !spaceId || !onOpenSpaceChat) return;
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        onOpenSpaceChat(spaceId, channelPath);
-      }}
-      className="inline-flex items-center gap-1 duration-(--duration-hover) ease-quiet hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      {/* One text run, so a long name wraps as a sentence and not as flex columns. */}
-      <span className="min-w-0">
-        {created.kind === "channel"
-          ? t`Channel created`
-          : block.confirms === "updated"
-            ? t`Routine updated`
-            : t`Routine created`}{" "}
-        · <span className="font-medium text-foreground">{created.label}</span>
-      </span>
-      <ChevronRight className="size-3 shrink-0" aria-hidden />
-    </Link>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {label}
+      <Link
+        to={channelPath}
+        onClick={(event) => {
+          // A channel in another space opens once the shell has switched to that space.
+          const spaceId = created.spaceId;
+          if (!spaceId || !onOpenSpaceChat) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onOpenSpaceChat(spaceId, channelPath);
+        }}
+        className={cn(
+          buttonVariants({ variant: "capsuleSecondary", size: "capsule" }),
+          "ms-auto no-underline",
+        )}
+      >
+        {t`Open channel`}
+      </Link>
+    </span>
   );
 }
 

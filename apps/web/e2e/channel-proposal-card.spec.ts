@@ -2,7 +2,7 @@
 import { captureScreenshot } from "./helpers";
 import { expect, test } from "./test";
 
-test("a channel the primary bot proposes shows where it goes and who reads it, then links to it", async ({
+test("a channel the primary bot proposes shows where it goes and who reads it, then opens it", async ({
   page,
 }, testInfo) => {
   await page.goto("/e2e/fixtures/channel-proposal.html");
@@ -20,9 +20,11 @@ test("a channel the primary bot proposes shows where it goes and who reads it, t
   expect(await actions.locator("button").allTextContents()).toEqual(["Not now", "Create channel"]);
 
   const created = page.getByTestId("channel-proposal-created");
-  await expect(
-    created.getByRole("link", { name: /Channel created · Find a freelance designer/ }),
-  ).toHaveAttribute("href", "/app/g/group-1");
+  await expect(created).toContainText("Channel created · Find a freelance designer");
+  await expect(created.getByRole("link", { name: "Open channel" })).toHaveAttribute(
+    "href",
+    "/app/g/group-1",
+  );
   await expect(created.getByTestId("channel-preview")).toHaveCount(0);
   await expect(page.getByTestId("channel-proposal-not-now")).toContainText("Not now");
 

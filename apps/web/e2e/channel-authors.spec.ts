@@ -33,8 +33,8 @@ test("a channel the primary bot creates in another space opens from its card, it
   await composer.press("Enter");
   await page.getByRole("button", { name: "Create channel", exact: true }).click();
 
-  // The card's link opens the channel in Studio, not in the space Chief's thread is in.
-  await page.getByRole("link", { name: /^Channel created · Lisbon trip/ }).click();
+  // The card opens the channel in Studio, not in the space Chief's thread is in.
+  await page.getByRole("link", { name: "Open channel" }).click();
   await page.waitForURL(/\/app\/g\/[^/]+$/);
   const brief = page
     .getByTestId("transcript")

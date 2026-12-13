@@ -617,7 +617,7 @@ msgstr "Anthropic API 密钥"
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "API 已恢复，但更新未完成。请查看宿主日志。"
 
-#: src/components/AskCard.tsx:188
+#: src/components/AskCard.tsx:207
 #: src/components/integrations/IntegrationSetup.tsx:124
 #: src/pages/model-settings/model-detail.tsx:241
 #: src/pages/model-settings/model-detail.tsx:244
@@ -895,7 +895,7 @@ msgstr ""
 msgid "Bot to link"
 msgstr "要关联的 Bot"
 
-#: src/components/AskCard.tsx:160
+#: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
@@ -1004,7 +1004,7 @@ msgstr ""
 msgid "Changing…"
 msgstr "正在修改…"
 
-#: src/components/AskCard.tsx:103
+#: src/components/AskCard.tsx:91
 msgid "Channel created"
 msgstr ""
 
@@ -1168,7 +1168,7 @@ msgstr "关闭语音设置"
 msgid "Cloud"
 msgstr "云端"
 
-#: src/components/AskCard.tsx:189
+#: src/components/AskCard.tsx:208
 msgid "Code"
 msgstr "代码"
 
@@ -1710,7 +1710,7 @@ msgstr "无法发送"
 msgid "Could not start teaching"
 msgstr "无法开始教学"
 
-#: src/components/AskCard.tsx:270
+#: src/components/AskCard.tsx:289
 #: src/components/DraftCard.tsx:160
 #: src/components/DraftCard.tsx:173
 msgid "Could not submit this answer"
@@ -1826,7 +1826,7 @@ msgstr "创建账户"
 msgid "Create bot"
 msgstr "创建 Bot"
 
-#: src/components/AskCard.tsx:501
+#: src/components/AskCard.tsx:520
 msgid "Create bot?"
 msgstr "创建 Bot？"
 
@@ -1834,7 +1834,7 @@ msgstr "创建 Bot？"
 msgid "Create channel"
 msgstr ""
 
-#: src/components/AskCard.tsx:496
+#: src/components/AskCard.tsx:515
 msgid "Create channel?"
 msgstr ""
 
@@ -2160,7 +2160,7 @@ msgstr "更早的消息"
 msgid "Earlier messages summarized"
 msgstr ""
 
-#: src/components/AskCard.tsx:402
+#: src/components/AskCard.tsx:421
 #: src/pages/custom-apps/CustomApps.tsx:315
 msgid "Edit"
 msgstr "编辑"
@@ -2610,7 +2610,7 @@ msgstr "实例 API 密钥"
 msgid "Instruction"
 msgstr "指令"
 
-#: src/components/AskCard.tsx:441
+#: src/components/AskCard.tsx:460
 #: src/pages/bot-page/SettingDetails.tsx:51
 #: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
@@ -3046,7 +3046,7 @@ msgstr "移动到"
 msgid "Mute"
 msgstr ""
 
-#: src/components/AskCard.tsx:422
+#: src/components/AskCard.tsx:441
 #: src/components/teach/SkillDraftCard.tsx:79
 #: src/pages/Auth.tsx:319
 #: src/pages/bot-page/BotHero.tsx:38
@@ -3082,7 +3082,7 @@ msgstr "需要接管"
 msgid "Needs you"
 msgstr "需要你处理"
 
-#: src/components/AskCard.tsx:314
+#: src/components/AskCard.tsx:333
 msgid "Needs your call"
 msgstr ""
 
@@ -3180,7 +3180,7 @@ msgid "No integrations installed yet."
 msgstr "尚未安装任何集成。"
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:337
+#: src/components/AskCard.tsx:356
 #: src/components/DraftCard.tsx:242
 msgid "No longer active"
 msgstr "已停用"
@@ -3275,7 +3275,7 @@ msgstr "暂无记忆"
 msgid "Notifications"
 msgstr ""
 
-#: src/components/AskCard.tsx:130
+#: src/components/AskCard.tsx:149
 msgid "Notifies you each run"
 msgstr "每次运行都会通知你"
 
@@ -3336,6 +3336,10 @@ msgstr "打开"
 #: src/pages/shell/sidebar-roster.tsx:143
 msgid "Open {0}"
 msgstr "打开 {0}"
+
+#: src/components/AskCard.tsx:127
+msgid "Open channel"
+msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
@@ -3420,7 +3424,7 @@ msgstr ""
 msgid "Park"
 msgstr "搁置"
 
-#: src/components/AskCard.tsx:187
+#: src/components/AskCard.tsx:206
 #: src/pages/AccountProfileSettings.tsx:180
 #: src/pages/Auth.tsx:194
 #: src/pages/Auth.tsx:338
@@ -3885,7 +3889,7 @@ msgstr ""
 msgid "Routine"
 msgstr "例行任务"
 
-#: src/components/AskCard.tsx:106
+#: src/components/AskCard.tsx:94
 #: src/pages/bot-page/BotActivity.tsx:343
 msgid "Routine created"
 msgstr "例行任务已创建"
@@ -3894,7 +3898,7 @@ msgstr "例行任务已创建"
 msgid "Routine created by {by}"
 msgstr "{by} 创建的例行任务"
 
-#: src/components/AskCard.tsx:105
+#: src/components/AskCard.tsx:93
 msgid "Routine updated"
 msgstr "例行任务已更新"
 
@@ -3937,7 +3941,7 @@ msgstr ""
 msgid "Safe"
 msgstr ""
 
-#: src/components/AskCard.tsx:483
+#: src/components/AskCard.tsx:502
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/ExternalConversationSettings.tsx:255
@@ -3978,7 +3982,7 @@ msgstr ""
 msgid "Saving..."
 msgstr ""
 
-#: src/components/AskCard.tsx:483
+#: src/components/AskCard.tsx:502
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:499
@@ -4034,7 +4038,7 @@ msgstr "搜索技能"
 msgid "Searching…"
 msgstr "正在搜索…"
 
-#: src/components/AskCard.tsx:156
+#: src/components/AskCard.tsx:175
 msgid "Section"
 msgstr ""
 
@@ -4065,7 +4069,7 @@ msgstr "重新发送"
 msgid "Send reset link"
 msgstr "发送重置链接"
 
-#: src/components/AskCard.tsx:381
+#: src/components/AskCard.tsx:400
 #: src/components/DraftCard.tsx:329
 msgid "Sending…"
 msgstr "正在发送…"
@@ -4702,7 +4706,7 @@ msgid "Waiting"
 msgstr "等待中"
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:335
+#: src/components/AskCard.tsx:354
 #: src/components/DraftCard.tsx:242
 #: src/pages/shell/block-views.tsx:161
 msgid "Waiting for {waitingOn}"
