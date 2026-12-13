@@ -1,20 +1,25 @@
 import type { HarnessAuthAction, HarnessAuthState } from "@tangow/contracts";
 import { useEffect, useState } from "react";
 
-/** The CLI may complete via its local browser callback or request a pasted code. */
-export function useHarnessAuth(
-  call: (input: HarnessAuthAction) => Promise<HarnessAuthState>,
-  open: (url: string) => void,
-) {
+type HarnessCall = (input: HarnessAuthAction) => Promise<HarnessAuthState>;
+
+// A status check starts a CLI. Share even the in-flight call across the row and its picker.
+const FRESH_MS = 30_000;
+let cached: { userId: string; until: number; status: Promise<HarnessAuthState> } | undefined;
+
+function readStatus(userId: string, call: HarnessCall) {
+  if (cached?.userId === userId && cached.until > Date.now()) return cached.status;
+  const status = call({ action: "status" });
+  cached = { userId, until: Date.now() + FRESH_MS, status };
+  return status;
+}
+
+function useHarnessStatus(userId: string, call: HarnessCall) {
   const [state, setState] = useState<HarnessAuthState>();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [code, setCode] = useState("");
-  const pending = state?.status === "pending" ? state : null;
-  const connected = state?.status === "connected";
   useEffect(() => {
     let active = true;
-    call({ action: "status" }).then(
+    readStatus(userId, call).then(
       (s) => {
         if (active) setState(s);
       },
@@ -25,7 +30,22 @@ export function useHarnessAuth(
     return () => {
       active = false;
     };
-  }, [call]);
+  }, [call, userId]);
+  return { state, setState, error, setError };
+}
+
+export function useHarnessSignedIn(userId: string, call: HarnessCall) {
+  const { state, error } = useHarnessStatus(userId, call);
+  return state || error ? state?.status === "connected" : undefined;
+}
+
+/** The CLI may complete via its local browser callback or request a pasted code. */
+export function useHarnessAuth(userId: string, call: HarnessCall, open: (url: string) => void) {
+  const { state, setState, error, setError } = useHarnessStatus(userId, call);
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const pending = state?.status === "pending" ? state : null;
+  const connected = state?.status === "connected";
   useEffect(() => {
     if (!pending) return;
     const { loginId } = pending;
@@ -40,6 +60,7 @@ export function useHarnessAuth(
       void call({ action: "status", loginId: pending.loginId }).then(
         (s) => {
           if (!active || s.status === "pending") return;
+          cached = undefined;
           setState(s);
           setError(s.status !== "connected");
           setCode("");
@@ -60,6 +81,7 @@ export function useHarnessAuth(
     setCode("");
     try {
       const next = await call(input);
+      cached = undefined;
       setState(next);
       if (next.status === "pending") open(next.verificationUri);
     } catch {

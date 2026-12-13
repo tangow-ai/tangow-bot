@@ -1,11 +1,5 @@
 import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
-import type {
-  HarnessAuthAction,
-  HarnessAuthState,
-  ModelCategory,
-  ModelRouting,
-  ThinkingLevel,
-} from "@tangow/contracts";
+import type { ModelCategory, ModelRouting, ThinkingLevel } from "@tangow/contracts";
 import { catalogLabel, harnessChoices, parseModelOptionKey, thinkingChoices } from "@tangow/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -23,7 +17,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeMenu } from "../components/native-menu";
 import type { MobileMe, MobileModel, MobileModelCredential } from "../lib/api";
-import { rpc, selectedSpaceId } from "../lib/api";
+import { harnessAuth, rpc, selectedSpaceId } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { modelCatalogRead } from "../lib/bot-page-state";
 import { useI18n } from "../lib/i18n";
@@ -74,7 +68,7 @@ export default function Models() {
     ? catalogLabel(catalog, me.defaultProvider, me.defaultModel, routing)
     : undefined;
 
-  const choices = harnessChoices({ routing, catalog, credentials, me }, "", t("Auto"));
+  const choices = harnessChoices({ routing, catalog, credentials, me }, t("Auto"));
   const { options: connectedOptions, autoUnavailable } = choices;
   const categoryLabels: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t("Fast") },
@@ -179,7 +173,7 @@ export default function Models() {
                   : (currentLabel ?? me?.defaultModel ?? t("Deployment default"))}
             </Text>
           </NativeMenu>
-          {me && choices.showClaudeLogin ? <ClaudeSignIn /> : null}
+          {me && choices.showClaudeLogin ? <ClaudeSignIn userId={me.userId} /> : null}
           {routing.auto
             ? categoryLabels.map(({ category, label }) => {
                 const assignment = routing.categories.find((item) => item.category === category);
@@ -305,14 +299,12 @@ function createModelsStyles() {
   });
 }
 
-const harnessAuth = (input: HarnessAuthAction) =>
-  rpc<HarnessAuthState>("models/harnessAuth", input);
-function ClaudeSignIn() {
+function ClaudeSignIn({ userId }: { userId: string }) {
   const { t } = useI18n();
   const styles = useThemedStyles(createModelsStyles);
   const tokens = useMobileTokens();
   const open = (url: string) => void Linking.openURL(url).catch(() => Alert.alert(t("Try again")));
-  const auth = useHarnessAuth(harnessAuth, open);
+  const auth = useHarnessAuth(userId, harnessAuth, open);
   const link = auth.pending?.verificationUri;
   return (
     <>

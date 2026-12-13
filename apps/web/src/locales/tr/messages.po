@@ -384,7 +384,7 @@ msgstr "Erişim belirteci"
 msgid "Account"
 msgstr "Hesap"
 
-#: src/pages/bot-page/SettingDetails.tsx:194
+#: src/pages/bot-page/SettingDetails.tsx:192
 #: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "Hesap varsayılanı"
@@ -424,8 +424,8 @@ msgstr ""
 msgid "Active"
 msgstr "Etkin"
 
-#: src/pages/model-settings/routing-settings.tsx:54
-#: src/pages/model-settings/routing-settings.tsx:57
+#: src/pages/model-settings/routing-settings.tsx:85
+#: src/pages/model-settings/routing-settings.tsx:88
 msgid "Active model"
 msgstr "Etkin model"
 
@@ -473,6 +473,10 @@ msgstr ""
 msgid "Add API key"
 msgstr "API anahtarı ekle"
 
+#: src/pages/bot-page/SettingDetails.tsx:130
+msgid "Add connection"
+msgstr "Bağlantı ekle"
+
 #: src/pages/ScratchpadSection.tsx:185
 msgid "Add item"
 msgstr "Öğe ekle"
@@ -505,7 +509,7 @@ msgstr "Ekleniyor…"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:118
+#: src/pages/model-settings/routing-settings.tsx:161
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -753,17 +757,8 @@ msgstr "Dosya ekle"
 msgid "Attachment"
 msgstr "Ek"
 
-#: src/pages/model-settings/routing-settings.tsx
-#: src/pages/bot-page/SettingDetails.tsx
-msgid "Claude Code Auto requires a Decision Model."
-msgstr "Claude Code otomatik modu için bir karar modeli gerekir."
-
-#: src/pages/model-settings/routing-settings.tsx
-#: src/pages/bot-page/SettingDetails.tsx
-msgid "Harness"
-msgstr "Çalışma ortamı"
-
-#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/model-settings/routing-settings.tsx:216
+#: src/pages/model-settings/routing-settings.tsx:217
 msgid "Authorization code"
 msgstr "Yetkilendirme kodu"
 
@@ -784,9 +779,10 @@ msgstr "Yetkilendir"
 msgid "Authorize this server so agents can use its tools. A popup opens."
 msgstr "Agent'ların araçlarını kullanabilmesi için bu sunucuyu yetkilendir. Bir açılır pencere açılır."
 
-#: src/pages/bot-page/model-options.ts:29
-#: src/pages/bot-page/SettingDetails.tsx:119
-#: src/pages/model-settings/routing-settings.tsx:74
+#: src/pages/bot-page/model-options.ts:34
+#: src/pages/bot-page/SettingDetails.tsx:99
+#: src/pages/model-settings/routing-settings.tsx:23
+#: src/pages/model-settings/routing-settings.tsx:105
 msgid "Auto"
 msgstr "Otomatik"
 
@@ -933,6 +929,7 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
+#: src/pages/model-settings/routing-settings.tsx:225
 #: src/pages/Onboarding.tsx:396
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
@@ -1041,6 +1038,10 @@ msgstr "Bir bot seçin…"
 msgid "Choose which connected model Tangow uses."
 msgstr "Tangow'nun hangi bağlı modeli kullanacağını seç."
 
+#: src/pages/model-settings/routing-settings.tsx:129
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Claude Code otomatik modu için bir karar modeli gerekir."
+
 #: src/pages/bot-page/page-kit.tsx:152
 #: src/pages/shell/dialogs.tsx:319
 msgid "Clear"
@@ -1057,11 +1058,11 @@ msgstr "{0} sohbeti temizlensin mi?"
 msgid "Clear conversation"
 msgstr "Sohbeti temizle"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:60
 msgid "Clear description?"
 msgstr "Açıklama temizlensin mi?"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:60
 msgid "Clear instructions?"
 msgstr "Yönergeler temizlensin mi?"
 
@@ -1165,7 +1166,7 @@ msgstr ""
 msgid "Complete"
 msgstr "Tamamlandı"
 
-#: src/pages/model-settings/routing-settings.tsx:20
+#: src/pages/model-settings/routing-settings.tsx:28
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "Karmaşık"
@@ -1271,8 +1272,8 @@ msgstr "{0} bağlandı."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:67
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:71
+#: src/pages/model-settings/use-model-settings.ts:322
 msgid "Connected and using {0}."
 msgstr "Bağlandı, {0} kullanılıyor."
 
@@ -1365,8 +1366,8 @@ msgstr "Bu uygulama yetkilendirilemedi"
 msgid "Could not change password"
 msgstr "Parola değiştirilemedi"
 
-#: src/pages/model-settings/routing-settings.tsx:30
-#: src/pages/model-settings/use-model-settings.ts:242
+#: src/pages/model-settings/routing-settings.tsx:38
+#: src/pages/model-settings/use-model-settings.ts:248
 msgid "Could not change the default model"
 msgstr "Varsayılan model değiştirilemedi"
 
@@ -1408,7 +1409,7 @@ msgstr "{0} bağlanamadı"
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:313
+#: src/pages/model-settings/use-model-settings.ts:325
 msgid "Could not connect this provider"
 msgstr "Bu sağlayıcı bağlanamadı"
 
@@ -1536,7 +1537,7 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "Entegrasyonlar yüklenemedi"
 
-#: src/pages/model-settings/use-model-settings.ts:121
+#: src/pages/model-settings/use-model-settings.ts:128
 msgid "Could not load model settings"
 msgstr "Model ayarları yüklenemedi"
 
@@ -1583,7 +1584,7 @@ msgstr "Deneme sesi çalınamadı"
 msgid "Could not reach the server"
 msgstr "Sunucuya ulaşılamadı"
 
-#: src/pages/model-settings/use-model-settings.ts:225
+#: src/pages/model-settings/use-model-settings.ts:232
 #: src/pages/Onboarding.tsx:207
 msgid "Could not reach this model server"
 msgstr "Bu model sunucusuna ulaşılamadı"
@@ -1894,16 +1895,16 @@ msgstr ""
 msgid "Decline"
 msgstr "Reddet"
 
-#: src/pages/bot-page/model-options.ts:28
-#: src/pages/bot-page/SettingDetails.tsx:118
+#: src/pages/bot-page/model-options.ts:33
+#: src/pages/bot-page/SettingDetails.tsx:98
 #: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:106
-#: src/pages/model-settings/routing-settings.tsx:133
+#: src/pages/model-settings/routing-settings.tsx:149
+#: src/pages/model-settings/routing-settings.tsx:176
 msgid "Default"
 msgstr "Varsayılan"
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:150
+#: src/pages/bot-page/SettingDetails.tsx:148
 msgid "Default ({0})"
 msgstr ""
 
@@ -1975,7 +1976,7 @@ msgstr "Reddedildi"
 msgid "Deny"
 msgstr "Reddet"
 
-#: src/pages/model-settings/routing-settings.tsx:79
+#: src/pages/model-settings/routing-settings.tsx:111
 msgid "Deployment default"
 msgstr "Dağıtım varsayılanı"
 
@@ -1983,7 +1984,7 @@ msgstr "Dağıtım varsayılanı"
 msgid "Describe what this bot does"
 msgstr "Bu botun ne yaptığını açıkla"
 
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/pages/bot-page/SettingDetails.tsx:51
 #: src/pages/bot-page/SettingsTab.tsx:28
 #: src/pages/GroupPanel.tsx:251
 #: src/pages/GroupPanel.tsx:448
@@ -2029,6 +2030,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
+#: src/pages/model-settings/routing-settings.tsx:237
 #: src/pages/ProvidersSettings.tsx:282
 msgid "Disconnect"
 msgstr "Bağlantıyı kes"
@@ -2171,15 +2173,15 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:276
+#: src/pages/model-settings/use-model-settings.ts:282
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Bağlam sınırı için 1 ile {MAX_MODEL_CONTEXT_WINDOW} arasında bir tam sayı girin."
 
-#: src/pages/model-settings/use-model-settings.ts:269
+#: src/pages/model-settings/use-model-settings.ts:275
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Maksimum çıktı token sayısı için 1 ile {MAX_MODEL_MAX_TOKENS} arasında bir tam sayı girin."
 
-#: src/pages/model-settings/use-model-settings.ts:260
+#: src/pages/model-settings/use-model-settings.ts:266
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Görüntü sınırı için 1 ile 1000 arasında bir tam sayı girin."
 
@@ -2224,7 +2226,7 @@ msgstr "Her ay"
 msgid "Every week"
 msgstr "Her hafta"
 
-#: src/pages/model-settings/routing-settings.tsx:19
+#: src/pages/model-settings/routing-settings.tsx:27
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "Günlük"
@@ -2256,7 +2258,7 @@ msgstr "Bu haftanın listesini CRM'den dışa aktar ve ortak klasöre bırak"
 msgid "External conversation"
 msgstr ""
 
-#: src/pages/bot-page/model-options.ts:14
+#: src/pages/bot-page/model-options.ts:19
 #: src/pages/model-settings/model-detail.tsx:184
 msgid "Extra high"
 msgstr "Çok yüksek"
@@ -2296,7 +2298,7 @@ msgstr "Hata yönetimi"
 msgid "Fallback"
 msgstr "Yedek"
 
-#: src/pages/model-settings/routing-settings.tsx:18
+#: src/pages/model-settings/routing-settings.tsx:26
 #: src/pages/usage-settings.tsx:44
 msgid "Fast"
 msgstr "Hızlı"
@@ -2351,7 +2353,7 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "Parolanızı mı unuttunuz?"
 
-#: src/pages/model-settings/model-picker.tsx:311
+#: src/pages/model-settings/model-picker.tsx:308
 msgid "Free"
 msgstr "Ücretsiz"
 
@@ -2429,6 +2431,11 @@ msgstr "Önce görüşmeyi sonlandırın, sonra ekrandaki kodu girin."
 msgid "Hang up, then enter the code on screen."
 msgstr "Görüşmeyi sonlandırın, sonra ekrandaki kodu girin."
 
+#: src/pages/model-settings/routing-settings.tsx:65
+#: src/pages/model-settings/routing-settings.tsx:68
+msgid "Harness"
+msgstr "Çalışma ortamı"
+
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
 msgid "header"
@@ -2458,7 +2465,7 @@ msgstr ""
 msgid "Hide password"
 msgstr "Parolayı gizle"
 
-#: src/pages/bot-page/model-options.ts:17
+#: src/pages/bot-page/model-options.ts:22
 #: src/pages/model-settings/model-detail.tsx:183
 msgid "High"
 msgstr "Yüksek"
@@ -2484,7 +2491,7 @@ msgstr "Nasıl çalışır"
 msgid "How often"
 msgstr "Ne sıklıkla"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:61
 msgid "How this bot should behave"
 msgstr "Bu bot nasıl davranmalı"
 
@@ -2562,7 +2569,7 @@ msgid "Instruction"
 msgstr "Talimat"
 
 #: src/components/AskCard.tsx:370
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/pages/bot-page/SettingDetails.tsx:51
 #: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "Yönergeler"
@@ -2759,7 +2766,7 @@ msgstr "Çıkış yap"
 msgid "Lost the key?"
 msgstr "Anahtarı mı kaybettin?"
 
-#: src/pages/bot-page/model-options.ts:15
+#: src/pages/bot-page/model-options.ts:20
 #: src/pages/model-settings/model-detail.tsx:181
 msgid "Low"
 msgstr "Düşük"
@@ -2787,7 +2794,7 @@ msgstr "Okundu olarak işaretle"
 msgid "Mark as Unread"
 msgstr "Okunmadı olarak işaretle"
 
-#: src/pages/bot-page/model-options.ts:19
+#: src/pages/bot-page/model-options.ts:24
 #: src/pages/model-settings/model-detail.tsx:185
 msgid "Max"
 msgstr "Maksimum"
@@ -2804,7 +2811,7 @@ msgstr "Maksimum çıktı token sayısı"
 msgid "MCP endpoint"
 msgstr ""
 
-#: src/pages/bot-page/model-options.ts:16
+#: src/pages/bot-page/model-options.ts:21
 #: src/pages/model-settings/model-detail.tsx:182
 msgid "Medium"
 msgstr "Orta"
@@ -2903,7 +2910,7 @@ msgstr "Mesajlaşma"
 msgid "Microphone failed"
 msgstr "Mikrofon hatası"
 
-#: src/pages/bot-page/model-options.ts:18
+#: src/pages/bot-page/model-options.ts:23
 #: src/pages/model-settings/model-detail.tsx:180
 msgid "Minimal"
 msgstr "Minimal"
@@ -2925,12 +2932,12 @@ msgstr "dakika"
 msgid "minutes"
 msgstr "dakika"
 
-#: src/pages/bot-page/SettingDetails.tsx:106
+#: src/pages/bot-page/SettingDetails.tsx:108
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:198
+#: src/pages/model-settings/model-picker.tsx:193
 #: src/pages/Onboarding.tsx:492
 #: src/pages/Onboarding.tsx:510
 #: src/pages/Onboarding.tsx:539
@@ -2946,7 +2953,7 @@ msgstr "Model hatası"
 msgid "Model id"
 msgstr "Model kimliği"
 
-#: src/pages/model-settings/model-picker.tsx:235
+#: src/pages/model-settings/model-picker.tsx:230
 msgid "Model options"
 msgstr "Model seçenekleri"
 
@@ -2954,7 +2961,7 @@ msgstr "Model seçenekleri"
 msgid "Model spend uses your provider keys."
 msgstr "Model harcaması senin sağlayıcı anahtarlarını kullanır."
 
-#: src/pages/model-settings/use-model-settings.ts:240
+#: src/pages/model-settings/use-model-settings.ts:246
 msgid "Model updated."
 msgstr "Model güncellendi."
 
@@ -3138,7 +3145,7 @@ msgstr "Artık etkin değil"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "Bu kurulumda yönetilen bir uygulama kataloğu yapılandırılmamış."
 
-#: src/pages/model-settings/model-picker.tsx:263
+#: src/pages/model-settings/model-picker.tsx:260
 msgid "No matching models"
 msgstr "Eşleşen model yok"
 
@@ -3248,7 +3255,7 @@ msgid "Now"
 msgstr "Şimdi"
 
 #. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:240
+#: src/pages/model-settings/use-model-settings.ts:246
 msgid "Now using {0}."
 msgstr "Artık {0} kullanılıyor."
 
@@ -3512,8 +3519,8 @@ msgstr "Tepki ver"
 msgid "Reactions"
 msgstr "Tepkiler"
 
-#: src/pages/bot-page/SettingDetails.tsx:204
-#: src/pages/bot-page/SettingDetails.tsx:208
+#: src/pages/bot-page/SettingDetails.tsx:202
+#: src/pages/bot-page/SettingDetails.tsx:206
 msgid "Read replies aloud"
 msgstr "Yanıtları sesli oku"
 
@@ -3522,7 +3529,7 @@ msgid "read-only"
 msgstr "salt okunur"
 
 #: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:132
+#: src/pages/model-settings/routing-settings.tsx:175
 msgid "Reasoning effort"
 msgstr "Akıl yürütme düzeyi"
 
@@ -3718,8 +3725,8 @@ msgstr ""
 msgid "Reply"
 msgstr "Yanıtla"
 
-#: src/pages/bot-page/SettingDetails.tsx:214
-#: src/pages/bot-page/SettingDetails.tsx:218
+#: src/pages/bot-page/SettingDetails.tsx:212
+#: src/pages/bot-page/SettingDetails.tsx:216
 msgid "Reply in several short messages"
 msgstr "Birkaç kısa mesajla yanıtla"
 
@@ -3927,7 +3934,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Kaydedildi ama liste yenilenemedi"
 
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:70
+#: src/pages/model-settings/use-model-settings.ts:321
 msgid "Saved."
 msgstr "Kaydedildi."
 
@@ -3958,7 +3966,7 @@ msgstr "Evet ya da hayır de veya bir cümleyle yanıtla."
 msgid "Screen"
 msgstr "Ekran"
 
-#: src/pages/model-settings/model-picker.tsx:224
+#: src/pages/model-settings/model-picker.tsx:219
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
@@ -3977,7 +3985,7 @@ msgstr "Uygulama ara"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/model-settings/model-picker.tsx:219
+#: src/pages/model-settings/model-picker.tsx:214
 msgid "Search models"
 msgstr "Modellerde ara"
 
@@ -4144,6 +4152,7 @@ msgstr "Parolayı göster"
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
+#: src/pages/model-settings/routing-settings.tsx:237
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:138
 #: src/pages/Welcome.tsx:33
@@ -4218,11 +4227,6 @@ msgstr "Slack mesajı"
 #: src/components/SoftwareUpdateSection.tsx:235
 msgid "Software update"
 msgstr "Yazılım güncellemesi"
-
-#: src/pages/bot-page/model-options.ts:30
-#: src/pages/bot-page/SettingDetails.tsx:120
-msgid "Space default"
-msgstr "Alan varsayılanı"
 
 #: src/pages/shell/dialogs.tsx:131
 msgid "Spaces"
@@ -4312,6 +4316,7 @@ msgstr "Güvenle saklanır. Burada gösterilmez."
 msgid "Subject"
 msgstr ""
 
+#: src/pages/model-settings/routing-settings.tsx:222
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:380
 msgid "Submit"
@@ -4322,7 +4327,7 @@ msgid "Supports images"
 msgstr "Görüntüleri destekler"
 
 #: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:119
+#: src/pages/model-settings/routing-settings.tsx:162
 msgid "Supports thinking"
 msgstr "Düşünmeyi destekler"
 
@@ -4399,7 +4404,7 @@ msgstr "API geri gelmedi. Bu sayfayı yenileyin."
 msgid "The selected memory provider is not available in this build."
 msgstr "Seçilen hafıza sağlayıcısı bu sürümde kullanılamıyor."
 
-#: src/pages/bot-page/SettingDetails.tsx:139
+#: src/pages/bot-page/SettingDetails.tsx:137
 msgid "Thinking"
 msgstr "Düşünüyor"
 
@@ -4502,6 +4507,7 @@ msgid "Trigger"
 msgstr "Tetikleyici"
 
 #: src/components/DraftCard.tsx:329
+#: src/pages/model-settings/routing-settings.tsx:242
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:581
 msgid "Try again"
@@ -4516,6 +4522,7 @@ msgid "Unassigned"
 msgstr "Atanmamış"
 
 #: src/components/SoftwareUpdateSection.tsx:272
+#: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Unavailable"
 msgstr "Kullanılamıyor"
 
@@ -4640,8 +4647,8 @@ msgstr ""
 msgid "Use this model"
 msgstr "Bu modeli kullan"
 
-#: src/pages/bot-page/SettingDetails.tsx:185
-#: src/pages/bot-page/SettingDetails.tsx:189
+#: src/pages/bot-page/SettingDetails.tsx:183
+#: src/pages/bot-page/SettingDetails.tsx:187
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
 #: src/pages/settings-sections.ts:44
@@ -4652,7 +4659,7 @@ msgstr "Bu modeli kullan"
 msgid "Voice"
 msgstr "Ses"
 
-#: src/pages/bot-page/SettingDetails.tsx:181
+#: src/pages/bot-page/SettingDetails.tsx:179
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Ses ve yanıtlar"
@@ -4717,7 +4724,7 @@ msgstr "Hangi sonucu göstereceksin?"
 msgid "What should this routine do each time it runs?"
 msgstr "Bu rutin her çalıştığında ne yapmalı?"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:61
 #: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "Bu botun amacı"

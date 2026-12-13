@@ -1,11 +1,14 @@
-import type { AgentHarness, ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
-import { piChoices } from "@tangow/contracts";
+import type {
+  AgentHarness,
+  HarnessDescriptor,
+  ModelCatalogEntry,
+  ModelCredential,
+} from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
-  botHarnessOptions,
   connectedModelOptions,
   defaultModelLabel,
-  harnessChoices,
+  modelChoiceGroups,
   parseModelOptionKey,
   thinkingChoices,
 } from "./bot-model.js";
@@ -55,63 +58,60 @@ describe("bot model choices", () => {
       credential({ provider: "bedrock", modelId: "us.anthropic.claude-sonnet" }),
       credential({ provider: "local", modelId: "llama" }),
     ];
-    expect(
-      harnessChoices(
-        { credentials: connections, catalog, me: null },
-        "local::llama",
-        "Auto",
-      ).options.map((o) => o.key),
-    ).toEqual([
+    const options = modelChoiceGroups({ credentials: connections, catalog, me: null }, false);
+    expect(options.map((option) => option.value)).toEqual([
+      "",
       "openrouter::anthropic/claude-opus-4.6",
       "bedrock::us.anthropic.claude-sonnet",
       "local::llama",
     ]);
-    expect(
-      harnessChoices(
-        { credentials: connections, catalog, me: null },
-        "claude-code::opus",
-        "Auto",
-      ).options.map((o) => o.modelId),
-    ).toEqual(["auto", "sonnet", "opus", "haiku"]);
   });
-  it("can switch a bot from a harness added by a newer server back to Pi", () => {
-    const choices = botHarnessOptions(
-      {
-        catalog: [],
-        credentials: [credential({ provider: "local", modelId: "llama" })],
-        me: null,
-        routing: {
-          auto: false,
-          categories: [],
-          claudeAutoAvailable: false,
-          harnesses: [
-            {
-              ...piChoices,
-              id: "pi-native",
-              capabilities: [],
-              auto: "available",
-              usedByBot: false,
-            },
-            {
-              id: "extra" as AgentHarness,
-              label: "Extra",
-              auth: "none",
-              models: {
-                kind: "managed",
-                defaultModel: "small",
-                options: [{ id: "small", label: "Small" }],
-              },
-              auto: "unsupported",
-              capabilities: [],
-              usedByBot: true,
-            },
-          ],
+
+  it.each(["available", "requires-decision", "unsupported"] as const)(
+    "offers signed-in managed models before Pi when Auto is %s",
+    (auto) => {
+      const managed: HarnessDescriptor = {
+        id: "extra" as AgentHarness,
+        label: "Subscription",
+        auth: "claude-cli",
+        models: {
+          kind: "managed",
+          defaultModel: "small",
+          options: [{ id: "small", label: "Small" }],
         },
-      },
-      "extra::small",
-      "Default",
+        auto,
+        capabilities: [],
+        usedByBot: false,
+      };
+      const settings = {
+        catalog: [],
+        credentials: [credential({ provider: "local", label: "Box", modelId: "llama" })],
+        me: null,
+        routing: { auto: true, categories: [], claudeAutoAvailable: false, harnesses: [managed] },
+      };
+      const inherit = { value: "", group: "", label: "Default · Auto" };
+      const local = { value: "local::llama", group: "Box", label: "llama" };
+      expect(modelChoiceGroups(settings, true)).toEqual([
+        inherit,
+        ...(auto === "available"
+          ? [{ value: "extra::auto", group: "Subscription", label: "Auto" }]
+          : []),
+        { value: "extra::small", group: "Subscription", label: "Small" },
+        local,
+      ]);
+      expect(modelChoiceGroups(settings, false)).toEqual([inherit, local]);
+    },
+  );
+
+  it("keeps a disconnected override selected until the owner replaces it", () => {
+    const choices = modelChoiceGroups(
+      { credentials: [], catalog, me: null },
+      false,
+      "local::llama",
     );
-    expect(choices.find((item) => item.label === "Pi")?.value).toBe("local::llama");
+    expect(choices.find((choice) => choice.value === "local::llama")?.label).toBe(
+      "llama · Unavailable",
+    );
   });
 
   it("offers the thinking levels of the bot's model, or of the space default", () => {
@@ -144,12 +144,12 @@ it("names the inherited Auto default without replacing the fixed fallback label"
       { ...settings, routing: { claudeAutoAvailable: false, auto: true, categories: [] } },
       labels,
     ),
-  ).toBe("Default (Auto)");
+  ).toBe("Default · Auto");
   expect(
     defaultModelLabel(
       { ...settings, routing: { claudeAutoAvailable: false, auto: false, categories: [] } },
       labels,
     ),
-  ).toBe("Default (Claude A)");
+  ).toBe("Default · Claude A");
   expect(defaultModelLabel({ ...settings, me: null }, labels)).toBe("Default");
 });

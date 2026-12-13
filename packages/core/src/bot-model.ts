@@ -10,7 +10,14 @@ import type {
 import { AgentHarnessSchema, claudeCodeChoices, piChoices } from "@tangow/contracts";
 
 /** A model a bot can run, keyed `provider::modelId` so one picker value names both. */
-export type ModelOption = { key: string; provider: string; modelId: string; label: string };
+export type ModelOption = {
+  key: string;
+  provider: string;
+  modelId: string;
+  group: string;
+  name: string;
+  label: string;
+};
 
 /** What a bot's model choice is read against: the connections, the catalog and the space default. */
 export type ModelCatalog = {
@@ -64,26 +71,20 @@ export function connectedModelOptions(
     const credentialInCatalog = Boolean(
       credential.modelId && providerModels.some((entry) => entry.id === credential.modelId),
     );
-    const candidates: ModelOption[] =
+    const candidates =
       credential.modelId && !credentialInCatalog
-        ? [
-            {
-              key: modelOptionKey(credential.provider, credential.modelId),
-              provider: credential.provider,
-              modelId: credential.modelId,
-              label: `${credential.label} · ${credential.modelId}`,
-            },
-          ]
+        ? [{ group: credential.label, name: credential.modelId, modelId: credential.modelId }]
         : providerModels.map((entry) => ({
-            key: modelOptionKey(entry.provider, entry.id),
-            provider: entry.provider,
+            group: entry.providerName ?? entry.provider,
+            name: entry.label,
             modelId: entry.id,
-            label: `${entry.providerName ?? entry.provider} · ${entry.label}`,
           }));
-    for (const option of candidates) {
-      if (seen.has(option.key)) continue;
-      seen.add(option.key);
-      options.push(option);
+    for (const { group, name, modelId } of candidates) {
+      const provider = credential.provider;
+      const key = modelOptionKey(provider, modelId);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      options.push({ key, provider, modelId, group, name, label: `${group} · ${name}` });
     }
   }
   return options;
@@ -122,11 +123,10 @@ function piOptions({ credentials, catalog, routing }: ModelCatalog) {
   );
 }
 
-/** The empty bot key inherits the member's harness. A managed ID is its wire provider. */
-export function harnessChoices(catalog: ModelCatalog, modelKey: string, autoLabel: string) {
+/** The space Models page still edits the harness independently. */
+export function harnessChoices(catalog: ModelCatalog, autoLabel: string) {
   const harnesses = harnessDescriptors(catalog.routing);
-  const marker = parseModelOptionKey(modelKey)?.provider;
-  const selected = marker ?? catalog.routing?.harness ?? catalog.me?.defaultProvider;
+  const selected = catalog.routing?.harness ?? catalog.me?.defaultProvider;
   const active =
     harnesses.find((item) => item.id === selected) ??
     harnesses.find((item) => item.models.kind === "connected");
@@ -163,35 +163,36 @@ export function harnessChoices(catalog: ModelCatalog, modelKey: string, autoLabe
   };
 }
 
-/** A bot override always stores a complete model. Without a Pi connection it can still inherit. */
-export function botHarnessOptions(catalog: ModelCatalog, key: string, defaultLabel: string) {
-  const selected = parseModelOptionKey(key);
-  const pi = piOptions(catalog);
-  const previous = catalog.credentials.find((entry) => entry.isDefault);
-  const piKey =
-    pi.find(
-      (option) =>
-        option.provider === catalog.me?.defaultProvider &&
-        option.modelId === catalog.me?.defaultModel,
-    )?.key ??
-    pi.find(
-      (option) => option.provider === previous?.provider && option.modelId === previous.modelId,
-    )?.key ??
-    pi[0]?.key;
-  return [
-    { value: "", label: defaultLabel },
-    ...harnessDescriptors(catalog.routing).flatMap(({ id, label, models }) => {
-      const value =
-        models.kind === "managed"
-          ? selected?.provider === id
-            ? key
-            : modelOptionKey(id, models.defaultModel)
-          : selected && isPiProvider(selected.provider, catalog.routing)
-            ? key
-            : piKey;
-      return value ? [{ value, label }] : [];
-    }),
+type ModelChoice = { value: string; group: string; label: string };
+
+/** A bot inherits, or pins a complete provider/model pair from a connected account. */
+export function modelChoiceGroups(
+  catalog: ModelCatalog,
+  signedIn: boolean | undefined,
+  saved = "",
+  labels = { default: "Default", auto: "Auto", unavailable: "Unavailable" },
+): ModelChoice[] {
+  const choices: ModelChoice[] = [
+    { value: "", group: "", label: defaultModelLabel(catalog, labels) },
   ];
+  for (const { id, label: group, models, auto } of catalog.routing?.harnesses ?? []) {
+    if (models.kind !== "managed" || !signedIn) continue;
+    if (auto === "available") {
+      choices.push({ value: modelOptionKey(id, "auto"), group, label: labels.auto });
+    }
+    for (const model of models.options) {
+      choices.push({ value: modelOptionKey(id, model.id), group, label: model.label });
+    }
+  }
+  for (const { key, group, name: label } of piOptions(catalog)) {
+    choices.push({ value: key, group, label });
+  }
+  if (saved && !choices.some((choice) => choice.value === saved)) {
+    const id = parseModelOptionKey(saved)?.modelId ?? saved;
+    const label = signedIn === undefined ? id : `${id} · ${labels.unavailable}`;
+    choices.splice(1, 0, { value: saved, group: "", label });
+  }
+  return choices;
 }
 
 /** The thinking levels the model a bot would run offers, and the level it uses by default. */
@@ -219,9 +220,17 @@ export function defaultModelLabel(
   catalog: ModelCatalog,
   labels: { default: string; auto: string },
 ): string {
-  if (catalog.routing?.auto) return `${labels.default} (${labels.auto})`;
+  if (
+    catalog.routing?.auto ||
+    (catalog.me?.defaultModel === "auto" &&
+      harnessDescriptors(catalog.routing).some(
+        (item) => item.id === catalog.me?.defaultProvider && item.models.kind === "managed",
+      ))
+  ) {
+    return `${labels.default} · ${labels.auto}`;
+  }
   const me = catalog.me;
   return me?.defaultModel
-    ? `${labels.default} (${catalogLabel(catalog.catalog, me.defaultProvider, me.defaultModel, catalog.routing) ?? me.defaultModel})`
+    ? `${labels.default} · ${catalogLabel(catalog.catalog, me.defaultProvider, me.defaultModel, catalog.routing) ?? me.defaultModel}`
     : labels.default;
 }

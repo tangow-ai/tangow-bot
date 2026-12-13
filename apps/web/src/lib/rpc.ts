@@ -64,3 +64,6 @@ const link = new RPCLink<RpcClientContext>({
 });
 
 export const rpc: ContractRouterClient<AppContract, RpcClientContext> = createORPCClient(link);
+
+export const harnessAuth = (input: Parameters<typeof rpc.models.harnessAuth>[0]) =>
+  rpc.models.harnessAuth(input);

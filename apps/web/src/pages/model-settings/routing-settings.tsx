@@ -10,7 +10,7 @@ import {
   NativeSelectOption,
 } from "@tangow/ui-web";
 import { useId, useState } from "react";
-import { rpc } from "../../lib/rpc";
+import { harnessAuth, rpc } from "../../lib/rpc";
 import { thinkingLevelLabel } from "../bot-page/model-options";
 import { ModelPicker } from "./model-picker";
 import type { ModelSettings } from "./use-model-settings";
@@ -20,7 +20,7 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
   const id = useId();
   const [saving, setSaving] = useState(false);
   const { routing, catalog, credentials, me } = settings;
-  const choices = harnessChoices({ routing, catalog, credentials, me }, "", t`Auto`);
+  const choices = harnessChoices({ routing, catalog, credentials, me }, t`Auto`);
   const { options, autoUnavailable } = choices;
   const categories: Array<{ category: ModelCategory; label: string }> = [
     { category: "fast", label: t`Fast` },
@@ -128,7 +128,7 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
           className="text-sm text-destructive"
         >{t`Claude Code Auto requires a Decision Model.`}</p>
       ) : null}
-      {me && choices.showClaudeLogin ? <ClaudeSignIn /> : null}
+      {me && choices.showClaudeLogin ? <ClaudeSignIn userId={me.userId} /> : null}
       {routing.auto ? (
         <div className="rounded-card bg-group shadow-group">
           {categories.map(({ category, label }) => {
@@ -185,11 +185,9 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
   );
 }
 
-const harnessAuth = (input: Parameters<typeof rpc.models.harnessAuth>[0]) =>
-  rpc.models.harnessAuth(input);
-function ClaudeSignIn() {
+function ClaudeSignIn({ userId }: { userId: string }) {
   const { t } = useLingui();
-  const auth = useHarnessAuth(harnessAuth, (url) =>
+  const auth = useHarnessAuth(userId, harnessAuth, (url) =>
     window.open(url, "_blank", "noopener,noreferrer"),
   );
   return (
