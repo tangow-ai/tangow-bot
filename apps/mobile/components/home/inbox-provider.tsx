@@ -22,6 +22,7 @@ import { fetchProfileImage, loadSessionToken, rpc, selectInitialSpace } from "..
 import { subscribeBotSaved, withSavedAvatar } from "../../lib/bot-page-state";
 import { syncDeviceContext } from "../../lib/device-context";
 import { useI18n } from "../../lib/i18n";
+import { startInboxPoll } from "../../lib/inbox-poll";
 import type { InboxSpace } from "../../lib/inbox-spaces";
 import {
   canDeleteInboxSpace,
@@ -119,17 +120,7 @@ function useInboxState() {
   useFocusEffect(
     useCallback(() => {
       if (!hasSession) return;
-      let cancelled = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const tick = async () => {
-        if (AppState.currentState === "active") await loadBots();
-        if (!cancelled) timer = setTimeout(() => void tick(), 5_000);
-      };
-      void tick();
-      return () => {
-        cancelled = true;
-        if (timer !== undefined) clearTimeout(timer);
-      };
+      return startInboxPoll(loadBots, AppState, 5_000);
     }, [hasSession, loadBots]),
   );
 
