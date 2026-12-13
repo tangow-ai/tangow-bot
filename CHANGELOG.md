@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Changed
+
+- On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic shows a grey disc and a light tap when pressed.
+
 ### 2026-12-13
 
 #### Added

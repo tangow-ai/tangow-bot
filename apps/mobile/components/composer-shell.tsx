@@ -17,7 +17,7 @@ import Animated, {
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import { selectionHaptic } from "../lib/haptics";
 import { t } from "../lib/i18n";
-import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
+import { useMobileTokens, useThemedStyles } from "../lib/native";
 import type { MenuAction } from "../lib/native-menu";
 import { shadowsForAppearance } from "../lib/theme";
 import type { VolumeStore } from "../lib/volume-store";
@@ -27,6 +27,55 @@ import { NativeMenu } from "./native-menu";
 import { NativeSymbol } from "./native-symbol";
 
 export type ComposerState = "idle" | "typing" | "dictating" | "speaking";
+
+/**
+ * Press feedback for a composer icon: it settles to scale .9 and, for a bare icon, a round
+ * `pressed` fill fades in behind it, concentric with the 36 pt action disc. Timing rather than a
+ * spring: a press is a two-state change, and a timing retargets from wherever it is, so a quick
+ * tap-and-release reverses mid-way. Under reduced motion the fill switches without fading and the
+ * icon keeps its size.
+ */
+export function useComposerPress() {
+  const reducedMotion = useReducedMotion();
+  const pressed = useSharedValue(0);
+  const iconStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reducedMotion ? 1 : 1 - pressed.value * 0.1 }],
+  }));
+  const fillStyle = useAnimatedStyle(() => ({ opacity: pressed.value }));
+  const press = (down: boolean) => {
+    const target = down ? 1 : 0;
+    if (reducedMotion) {
+      pressed.value = target;
+      return;
+    }
+    // Down at once under the thumb, eased back on release.
+    pressed.value = withTiming(target, {
+      duration: down ? motion.fill : motion.press,
+      easing: Easing.bezier(0.32, 0.72, 0, 1),
+    });
+  };
+  return { iconStyle, fillStyle, press };
+}
+
+/** The round `pressed` fill behind a bare composer icon; see `useComposerPress`. */
+export function ComposerPressFill({ style }: { style: ReturnType<typeof useAnimatedStyle> }) {
+  const tokens = useMobileTokens();
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: "absolute",
+          width: sizes.composerAction,
+          height: sizes.composerAction,
+          borderRadius: radii.pill,
+          backgroundColor: tokens.pressed,
+        },
+        style,
+      ]}
+    />
+  );
+}
 
 const BAR_DELAYS_MS = [0, 140, 280, 420];
 const DICTATION_OUTLINE = 1.5;
@@ -38,7 +87,7 @@ export interface ComposerShellProps extends Omit<ViewProps, "children"> {
   attachments?: ReactNode;
   /** The field itself. */
   children: ReactNode;
-  /** Round-icon buttons: send, stop (the mobile attach bubble is detached — see `ComposerAttachBubble`). */
+  /** Round-icon buttons: mic, send, stop. */
   trailing?: ReactNode;
   state?: ComposerState;
   /** The field has focus: a hairline ring, the web's `focus-within` ring. */
@@ -63,9 +112,8 @@ export interface ComposerShellProps extends Omit<ViewProps, "children"> {
 
 /**
  * The capsule at the bottom of the thread, on the `control` glass.
- * Mirrors `packages/ui-web/src/composer-shell.tsx`. On mobile the attach
- * bubble sits outside it (`ComposerAttachBubble`, in the row `thread.tsx`
- * builds), sharing the same rest/focus elevation.
+ * Mirrors `packages/ui-web/src/composer-shell.tsx`; the thread puts `ComposerAttachButton` in
+ * `leading`.
  */
 export function ComposerShell({
   leading,
@@ -128,25 +176,23 @@ function ComposerDictationWaveform({ volume: store }: { volume?: VolumeStore }) 
 }
 
 /**
- * The detached "+" bubble: 48×48, full round, the capsule's own glass and rest/focus edge. On iOS
- * it opens a native menu; Android shows its own dialog and, while that is open, the bubble pivots
- * 45° into a "×" over `motion.morph` and its label switches to "Close".
+ * The "+" in the capsule's leading slot, with the composer's press feedback. On iOS it opens a
+ * native menu; Android shows its own dialog and, while that is open, the "+" pivots 45° into a "×"
+ * over `motion.morph` and its label switches to "Close".
  */
-export function ComposerAttachBubble({
+export function ComposerAttachButton({
   open,
-  focused,
   actions,
   onAndroidOpen,
 }: {
   open: boolean;
-  focused: boolean;
   actions: MenuAction[];
   onAndroidOpen: () => void;
 }) {
   const tokens = useMobileTokens();
-  const shadows = shadowsForAppearance(useResolvedAppearance());
   const reducedMotion = useReducedMotion();
   const rotation = useSharedValue(open ? 45 : 0);
+  const { iconStyle, fillStyle, press } = useComposerPress();
 
   useEffect(() => {
     const target = open ? 45 : 0;
@@ -160,7 +206,7 @@ export function ComposerAttachBubble({
     });
   }, [open, reducedMotion, rotation]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
+  const rotationStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
   }));
 
@@ -173,19 +219,32 @@ export function ComposerAttachBubble({
         selectionHaptic();
         onAndroidOpen();
       }}
-      style={{
-        width: sizes.composerAttach,
-        height: sizes.composerAttach,
-        borderRadius: radii.pill,
-        alignItems: "center",
-        justifyContent: "center",
-        boxShadow: focused ? shadows.composerFocus : shadows.composerRest,
-      }}
+      style={{ borderRadius: radii.pill }}
     >
-      <GlassBackdrop radius={sizes.composerAttach / 2} />
-      <Animated.View style={animatedStyle}>
-        <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
-      </Animated.View>
+      {/* Passive handlers drive the feedback where the touch reaches React Native (Android); iOS's
+          native menu owns its touch, presses its label itself and grows out of it. */}
+      <View
+        style={{
+          width: sizes.composerTarget,
+          height: sizes.composerTarget,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+        onTouchStart={() => press(true)}
+        onTouchEnd={() => press(false)}
+        onTouchCancel={() => press(false)}
+      >
+        <ComposerPressFill style={fillStyle} />
+        <Animated.View style={[rotationStyle, iconStyle]}>
+          <NativeSymbol
+            ios="plus"
+            android="add"
+            size={22}
+            weight="regular"
+            color={tokens.foreground}
+          />
+        </Animated.View>
+      </View>
     </NativeMenu>
   );
 }
@@ -271,7 +330,8 @@ function createComposerShellStyles() {
       alignItems: "flex-end",
       minHeight: sizes.composerTarget,
     },
-    withLeading: { paddingStart: 6 },
+    // The "+" target sits in the end cap, concentric with it like the trailing mic.
+    withLeading: { paddingStart: 0 },
     withoutLeading: { paddingStart: 12 },
     field: {
       flex: 1,

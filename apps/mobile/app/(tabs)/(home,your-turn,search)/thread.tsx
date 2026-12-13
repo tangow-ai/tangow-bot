@@ -130,7 +130,12 @@ import { BotBubble, BubbleMeta } from "../../../components/bot-bubble";
 import { ChoiceCard } from "../../../components/choice-card";
 import { ComposerAttachment } from "../../../components/composer-attachment";
 import { ComposerLinkPreview } from "../../../components/composer-link-preview";
-import { ComposerAttachBubble, ComposerShell } from "../../../components/composer-shell";
+import {
+  ComposerAttachButton,
+  ComposerPressFill,
+  ComposerShell,
+  useComposerPress,
+} from "../../../components/composer-shell";
 import { ComputerCard } from "../../../components/computer-card";
 import { DictationPreview } from "../../../components/dictation-preview";
 import { useReduceTransparency } from "../../../components/glass";
@@ -431,7 +436,7 @@ function Thread() {
   // The slide keeps the closed inset and stops 12 pt above the keyboard: swapping the inset only
   // once the keyboard had hidden dropped the composer to the bottom, then bumped it back up.
   const composerBottomInset = keyboardVisible && !keyboardSlides ? 8 : closedBottomInset;
-  const keyboardSlide = useKeyboardSlide(keyboardSlides, closedBottomInset - 12);
+  const keyboardSlide = useKeyboardSlide(keyboardSlides, closedBottomInset - 10);
   // What of the thread's top sits under the bar.
   const underBar = barTransparent ? headerHeight : 0;
   const { botId, groupId, name, messageId } = useLocalSearchParams<{
@@ -3056,16 +3061,17 @@ function Thread() {
               gap: 8,
             }}
           >
-            {dictation.dictating ? null : (
-              <ComposerAttachBubble
-                open={attachSheetOpen}
-                focused={composerFocused}
-                actions={attachActions}
-                onAndroidOpen={showAttachMenu}
-              />
-            )}
             <ComposerShell
               style={{ flex: 1 }}
+              leading={
+                dictation.dictating ? undefined : (
+                  <ComposerAttachButton
+                    open={attachSheetOpen}
+                    actions={attachActions}
+                    onAndroidOpen={showAttachMenu}
+                  />
+                )
+              }
               state={canSend ? "typing" : "idle"}
               focused={composerFocused}
               dictating={dictation.dictating}
@@ -3435,8 +3441,8 @@ const COMPOSER_PIVOT = new Keyframe({
 }).duration(motion.pivot);
 
 /** A composer action disc: a `sizes.composerTarget` (44 pt) touch target
- * around a `sizes.composerAction` (36 pt) `primary` disc — settles to scale
- * .9 while pressed (skipped under reduced motion), the web's `rk-press-round`. */
+ * around a `sizes.composerAction` (36 pt) `primary` disc, or a bare icon, with
+ * `useComposerPress` feedback. */
 function ComposerButton({
   label,
   onPress,
@@ -3464,17 +3470,7 @@ function ComposerButton({
 }) {
   const tokens = useMobileTokens();
   const reducedMotion = useReducedMotion();
-  const pressed = useSharedValue(0);
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.1 }],
-  }));
-  const press = (down: boolean) => {
-    if (reducedMotion) return;
-    pressed.value = withTiming(down ? 1 : 0, {
-      duration: motion.press,
-      easing: Easing.bezier(0.32, 0.72, 0, 1),
-    });
-  };
+  const { iconStyle, fillStyle, press } = useComposerPress();
   return (
     <Pressable
       accessibilityRole="button"
@@ -3496,6 +3492,7 @@ function ComposerButton({
       }}
     >
       {contour}
+      {variant === "bare" ? <ComposerPressFill style={fillStyle} /> : null}
       <Animated.View
         entering={arrive && !reducedMotion ? COMPOSER_PIVOT : undefined}
         style={[
@@ -3509,7 +3506,7 @@ function ComposerButton({
                 justifyContent: "center",
               }
             : { alignItems: "center", justifyContent: "center" },
-          pressStyle,
+          iconStyle,
         ]}
       >
         {children}
