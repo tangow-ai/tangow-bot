@@ -6,9 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { BotOrganizeSheet } from "../../../components/bot-organize-sheet";
 import { GlassBackdrop } from "../../../components/glass";
-import { CircleButton } from "../../../components/home/circle-button";
 import { useInbox } from "../../../components/home/inbox-provider";
-import { ActivitySection, BotRow, GroupRow } from "../../../components/home/rows";
+import { BotRow, GroupRow } from "../../../components/home/rows";
 import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { useHomeList } from "../../../components/home/use-home-list";
@@ -59,7 +58,7 @@ export default function Home() {
     chooseInboxSpace,
     deleteInboxSpace,
   } = useInbox();
-  const { activityMode, toggleActivityMode, activity, loadActivity, listData } = useHomeList();
+  const { listData } = useHomeList();
   const clearance = useTabBarClearance();
   const creatingBotRef = useRef(false);
   const initials = userInitials(me?.name ?? "");
@@ -205,20 +204,12 @@ export default function Home() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => {
-              void refreshBots();
-              void loadActivity();
-            }}
+            onRefresh={() => void refreshBots()}
             progressViewOffset={topHeight}
             tintColor={native.secondaryLabel}
             colors={[tokens.mutedForeground]}
             progressBackgroundColor={tokens.muted}
           />
-        }
-        ListHeaderComponent={
-          activityMode && (activity.active.length > 0 || activity.recent.length > 0) ? (
-            <ActivitySection activity={activity} bots={bots} />
-          ) : null
         }
         ListEmptyComponent={<Text style={styles.empty}>{t("Tap + to create a bot")}</Text>}
         renderItem={({ item, index }) =>
@@ -325,7 +316,7 @@ export default function Home() {
         style={[styles.top, { paddingTop: Math.max(insets.top, 20) }]}
       >
         <View style={styles.header}>
-          {/* The avatar covers a CircleButton's fill, so it dims on press instead. */}
+          {/* The avatar would cover a pressed fill, so it dims on press instead. */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Settings")}
@@ -337,19 +328,6 @@ export default function Home() {
           </Pressable>
           <View style={styles.headerActions}>
             <GlassBackdrop radius={22} />
-            <CircleButton
-              accessibilityLabel={t("Activity")}
-              active={activityMode}
-              accent
-              onPress={toggleActivityMode}
-            >
-              <NativeSymbol
-                ios={activityMode ? "bell.fill" : "bell"}
-                android={activityMode ? "notifications" : "notifications-outline"}
-                size={17}
-                color={activityMode ? tokens.primaryForeground : tokens.foreground}
-              />
-            </CircleButton>
             <NativeMenu
               compact
               title={t("Create")}

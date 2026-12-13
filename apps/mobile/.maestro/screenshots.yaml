@@ -64,12 +64,6 @@ tags:
 - takeScreenshot: "04b-your-turn"
 - tapOn: "Home"
 
-- tapOn: "Activity"
-- extendedWaitUntil:
-    visible: "Recent"
-    timeout: 10000
-- takeScreenshot: "05-activity"
-
 - tapOn: "Search"
 - inputText: "fixture"
 # iOS hides the keyboard with a tap that can land on a result; submitting closes it instead.
