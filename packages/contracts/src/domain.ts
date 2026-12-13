@@ -368,7 +368,7 @@ export const SpaceSchema = z.object({
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
   botSections: z.array(BotSectionSchema),
-  /** What waits on the person in this space, newest first. */
+  /** What waits on the person in this space, oldest first. */
   pending: z.array(PendingItemSchema),
 });
 export type Space = z.infer<typeof SpaceSchema>;
