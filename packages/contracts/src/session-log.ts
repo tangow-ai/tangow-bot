@@ -362,6 +362,8 @@ const EntryShapes = z.discriminatedUnion("type", [
       ...target,
       routineId: Id.optional(),
       groupId: Id.optional(),
+      /** The created channel's space. */
+      spaceId: Id.optional(),
       change: z.enum(["created", "updated"]).optional(),
       failed: z.literal(true).optional(),
       /** A mail draft left: when, and whether the user changed its text. */
