@@ -215,7 +215,8 @@ const HarnessAuthStateSchema = z.discriminatedUnion("status", [
     verificationUri: z.string().url(),
   }),
   z.object({ status: z.literal("connected") }),
-  z.object({ status: z.literal("disconnected") }),
+  /** `expired`: a sign-in made here no longer works, so it needs signing in again. */
+  z.object({ status: z.literal("disconnected"), expired: z.boolean().optional() }),
 ]);
 export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
 export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;

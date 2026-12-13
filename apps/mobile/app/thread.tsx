@@ -97,7 +97,6 @@ import {
   Alert,
   AppState,
   FlatList,
-  findNodeHandle,
   Modal,
   Platform,
   Pressable,
@@ -249,11 +248,6 @@ import { threadRefreshDelayMs } from "../lib/refresh";
 import { isViewedRunLine, originSession } from "../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../lib/shared-bot";
 import { closeSheet, openSheet } from "../lib/sheet";
-import {
-  setSmartReplyConversation,
-  smartReplyConversation,
-  smartReplySupported,
-} from "../lib/smart-reply";
 import { openSpawnBotEdit, syncSpawnBotEdit } from "../lib/spawn-bot-edit";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 import { shadowsForAppearance } from "../lib/theme";
@@ -262,6 +256,7 @@ import { ThreadScrollBehavior } from "../lib/thread-scroll";
 import { nativeTextStyle } from "../lib/typography";
 import { useComposerDictation } from "../lib/use-composer-dictation";
 import { useComposerLinkPreview } from "../lib/use-composer-link-preview";
+import { useSmartReply } from "../lib/use-smart-reply";
 import { speakText } from "../lib/voice";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
@@ -566,14 +561,11 @@ function Thread() {
     [t],
   );
   // Only the run's owner may edit a Create bot card; until this loads, nobody gets Edit.
-  const [viewerUserId, setViewerUserId] = useState<string>();
-  const [viewerName, setViewerName] = useState<string>();
+  const [viewer, setViewer] = useState<Pick<MobileMe, "userId" | "name">>();
+  const viewerUserId = viewer?.userId;
   useEffect(() => {
     rpc<MobileMe>("me")
-      .then((me) => {
-        setViewerUserId(me.userId);
-        setViewerName(me.name);
-      })
+      .then(({ userId, name }) => setViewer({ userId, name }))
       .catch(() => undefined);
   }, []);
   const showSteps = useDebugMode();
@@ -1506,50 +1498,15 @@ function Thread() {
     if (dictation.dictating) AccessibilityInfo.announceForAccessibility(t("Dictating"));
   }, [dictation.dictating, t]);
 
-  // iOS Smart Reply: the keyboard reads the thread to suggest replies. A string compares by
-  // content, so the native call only happens when a message lands, not on each streamed token.
-  const smartReplyThreadId = snap?.threadId;
-  const smartReply = useMemo(
-    () =>
-      smartReplySupported && smartReplyThreadId
-        ? JSON.stringify(
-            smartReplyConversation(
-              rows.map((row) => row.item),
-              {
-                threadId: smartReplyThreadId,
-                viewerUserId,
-                viewerName,
-                creatorId,
-                botName: (id) =>
-                  snap?.members?.find((member) => member.botId === id)?.name ??
-                  (id === botId ? displayName : undefined),
-                personName: (id) => snap?.people?.find((person) => person.userId === id)?.name,
-              },
-            ),
-          )
-        : undefined,
-    [
-      rows,
-      smartReplyThreadId,
-      viewerUserId,
-      viewerName,
-      creatorId,
-      snap?.members,
-      snap?.people,
-      botId,
-      displayName,
-    ],
-  );
-  // The keyboard reads the conversation once per focus, so the field gets a fresh one each time
-  // it loses focus, and again when dictation ends since that remounts it.
-  const sendSmartReply = useCallback(() => {
-    if (smartReply) {
-      setSmartReplyConversation(findNodeHandle(textInputRef.current), JSON.parse(smartReply));
-    }
-  }, [smartReply]);
-  useEffect(() => {
-    if (!dictation.dictating) sendSmartReply();
-  }, [sendSmartReply, dictation.dictating]);
+  const refreshSmartReply = useSmartReply(textInputRef, {
+    rows,
+    snapshot: snap,
+    viewer,
+    creatorId,
+    botId,
+    displayName,
+    dictating: dictation.dictating,
+  });
 
   function insertDictation() {
     const caret = draft.length;
@@ -3273,7 +3230,7 @@ function Thread() {
                   onFocus={() => setComposerFocused(true)}
                   onBlur={() => {
                     setComposerFocused(false);
-                    sendSmartReply();
+                    refreshSmartReply();
                   }}
                   style={{
                     color: tokens.foreground,

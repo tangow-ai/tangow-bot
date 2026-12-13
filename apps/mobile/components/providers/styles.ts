@@ -58,6 +58,10 @@ export function createProvidersStyles() {
       color: tokens.success,
       fontSize: 13,
     },
+    reconnect: {
+      color: tokens.destructive,
+      fontSize: 13,
+    },
     modelRow: {
       minHeight: 54,
       paddingHorizontal: 16,

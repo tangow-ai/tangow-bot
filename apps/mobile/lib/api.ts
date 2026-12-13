@@ -975,7 +975,7 @@ export function keepUnchangedRows(
 }
 
 /** Deep equality for JSON-shaped values (what the API returns). */
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (a instanceof Map || b instanceof Map) {
