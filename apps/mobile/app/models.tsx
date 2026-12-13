@@ -7,7 +7,12 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChoiceSections, Group, Row } from "../components/bot-page/kit";
 import { NativeMenu } from "../components/native-menu";
-import type { MobileMe, MobileModel, MobileModelCredential } from "../lib/api";
+import type {
+  MobileMe,
+  MobileModel,
+  MobileModelCredential,
+  MobileSpaceNavigation,
+} from "../lib/api";
 import { harnessAuth, rpc, selectedSpaceId } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { modelCatalogRead } from "../lib/bot-page-state";
@@ -110,6 +115,17 @@ function ModelRows({
   const navigation = useNavigation();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const { routing, routingBusy, saveRouting } = settings;
+  const [isOwner, setIsOwner] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (view) return;
+      void rpc<MobileSpaceNavigation>("spaces/list")
+        .then(({ spaces, current }) =>
+          setIsOwner(spaces.find((space) => space.id === current.id)?.canRename === true),
+        )
+        .catch(() => setIsOwner(false));
+    }, [view]),
+  );
   const signedIn = useHarnessSignedIn(userId, harnessAuth);
   const choices = spaceModelChoices(settings, signedIn ?? false, t("Auto"));
   if (view === "default") {
@@ -159,6 +175,7 @@ function ModelRows({
           onPress={() => router.push({ pathname: "/models", params: { view: "auto" } })}
         />
       ) : null}
+      {isOwner ? <Row label={t("Decision model")} subline={t("Set up on the web")} /> : null}
     </Group>
   );
 }

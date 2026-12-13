@@ -502,7 +502,7 @@ msgstr "Добавлен"
 msgid "Adding…"
 msgstr "Добавление…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:132
+#: src/pages/DecisionModelSettingsPanel.tsx:134
 #: src/pages/model-settings/model-detail.tsx:168
 #: src/pages/model-settings/routing-settings.tsx:106
 #: src/pages/RoutineSchedule.tsx:45
@@ -813,7 +813,7 @@ msgstr ""
 msgid "Back to sign in"
 msgstr "Вернуться ко входу"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:144
+#: src/pages/DecisionModelSettingsPanel.tsx:146
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:47
 msgid "Base URL"
 msgstr "Базовый URL"
@@ -1029,6 +1029,10 @@ msgstr "В checkout есть локальные изменения. Очисти
 msgid "Choose a bot…"
 msgstr "Выбрать бота…"
 
+#: src/pages/DecisionModelSettingsPanel.tsx:91
+msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
+msgstr "Выбирает модели для Claude Auto и помогает классифицировать действия для подтверждений и автопроверки."
+
 #: src/pages/Onboarding.tsx:451
 #: src/pages/ProvidersSettings.tsx:78
 msgid "Claude subscription"
@@ -1092,7 +1096,7 @@ msgid "Close integrations"
 msgstr "Закрыть интеграции"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:149
+#: src/pages/SettingsOverlay.tsx:148
 msgid "Close memory settings"
 msgstr "Закрыть настройки памяти"
 
@@ -1100,8 +1104,7 @@ msgstr "Закрыть настройки памяти"
 msgid "Close messaging settings"
 msgstr "Закрыть настройки обмена сообщениями"
 
-#: src/pages/ModelSettingsOverlay.tsx:49
-#: src/pages/SettingsOverlay.tsx:147
+#: src/pages/SettingsOverlay.tsx:146
 msgid "Close model settings"
 msgstr "Закрыть настройки модели"
 
@@ -1118,11 +1121,11 @@ msgstr "Закрыть предварительный просмотр"
 msgid "Close skills"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:151
 msgid "Close user settings"
 msgstr "Закрыть настройки пользователя"
 
-#: src/pages/SettingsOverlay.tsx:151
+#: src/pages/SettingsOverlay.tsx:150
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Закрыть настройки голоса"
@@ -1165,7 +1168,7 @@ msgstr "Сложно"
 
 #: src/pages/bot-page/SettingsTab.tsx:110
 #: src/pages/bot-page/SettingsTab.tsx:119
-#: src/pages/settings-sections.ts:47
+#: src/pages/settings-sections.ts:44
 #: src/pages/shell/block-views.tsx:136
 #: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
@@ -1212,7 +1215,7 @@ msgstr "Подтвердите пароль"
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:175
 #: src/components/integrations/IntegrationSetup.tsx:207
-#: src/pages/DecisionModelSettingsPanel.tsx:176
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
@@ -1238,7 +1241,7 @@ msgid "Connect MCP server “{name}”"
 msgstr "Подключите MCP-сервер «{name}»"
 
 #: src/components/integrations/IntegrationSetup.tsx:118
-#: src/pages/DecisionModelSettingsPanel.tsx:98
+#: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
@@ -1267,7 +1270,7 @@ msgstr "Подключено. Его инструменты доступны и�
 
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:241
-#: src/pages/DecisionModelSettingsPanel.tsx:176
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
@@ -1283,7 +1286,7 @@ msgstr "Подключение…"
 msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "Соединение с {0} все еще не завершено. Вы можете закрыть это и проверить еще раз."
 
-#: src/pages/settings-sections.ts:40
+#: src/pages/settings-sections.ts:38
 #: src/pages/VoiceSettingsOverlay.tsx:154
 msgid "Connections"
 msgstr "Подключения"
@@ -1395,7 +1398,7 @@ msgstr "Не удалось подключиться"
 msgid "Could not connect {0}"
 msgstr "Не удалось подключить {0}"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:66
+#: src/pages/DecisionModelSettingsPanel.tsx:68
 msgid "Could not connect OpenRouter"
 msgstr ""
 
@@ -1457,7 +1460,7 @@ msgstr "Не удалось удалить пространство"
 msgid "Could not disconnect memory provider"
 msgstr "Не удалось отключить поставщика памяти."
 
-#: src/pages/DecisionModelSettingsPanel.tsx:79
+#: src/pages/DecisionModelSettingsPanel.tsx:82
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
@@ -1518,7 +1521,7 @@ msgstr "Не удалось загрузить ботов. Обновите ст
 msgid "Could not load computers"
 msgstr ""
 
-#: src/pages/DecisionModelSettingsPanel.tsx:37
+#: src/pages/DecisionModelSettingsPanel.tsx:38
 msgid "Could not load decision model settings"
 msgstr ""
 
@@ -1528,6 +1531,7 @@ msgid "Could not load integrations"
 msgstr "Не удалось загрузить интеграции"
 
 #: src/pages/model-settings/use-model-settings.ts:130
+#: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Не удалось загрузить настройки модели."
 
@@ -1876,9 +1880,9 @@ msgstr "дни"
 msgid "Debug mode"
 msgstr "Режим отладки"
 
-#: src/pages/settings-sections.ts:46
-msgid "Decision Model"
-msgstr ""
+#: src/pages/ModelSettingsPanel.tsx:39
+msgid "Decision model"
+msgstr "Модель принятия решений"
 
 #: src/pages/MessagingSettingsOverlay.tsx:250
 #: src/pages/MessagingSettingsOverlay.tsx:323
@@ -2018,14 +2022,14 @@ msgid "Discarded"
 msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:327
-#: src/pages/DecisionModelSettingsPanel.tsx:111
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:304
 #: src/pages/ProvidersSettings.tsx:363
 msgid "Disconnect"
 msgstr "Отключить"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:111
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:302
 msgid "Disconnecting…"
@@ -2354,7 +2358,7 @@ msgstr "Полноэкранный"
 msgid "FYI"
 msgstr "К сведению"
 
-#: src/pages/settings-sections.ts:42
+#: src/pages/settings-sections.ts:40
 msgid "General"
 msgstr "Общие"
 
@@ -2669,10 +2673,6 @@ msgstr "Покинуть группу"
 msgid "Leaving…"
 msgstr "Выход…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:91
-msgid "Let bots complete multi-step web page tasks faster."
-msgstr ""
-
 #: src/pages/AccountSettingsOverlay.tsx:141
 msgid "Light"
 msgstr "Светлая"
@@ -2710,7 +2710,7 @@ msgid "Loading memory settings…"
 msgstr "Загрузка настроек памяти…"
 
 #: src/pages/model-settings/model-detail.tsx:325
-#: src/pages/ModelSettingsOverlay.tsx:32
+#: src/pages/ModelSettingsPanel.tsx:30
 msgid "Loading model catalog…"
 msgstr "Загрузка каталога моделей…"
 
@@ -2818,7 +2818,7 @@ msgstr "Участники (выберите {GROUP_MEMBER_MIN}–{GROUP_MEMBER_
 
 #: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/MemorySettingsOverlay.tsx:159
-#: src/pages/settings-sections.ts:45
+#: src/pages/settings-sections.ts:43
 msgid "Memory"
 msgstr "Память"
 
@@ -2918,7 +2918,7 @@ msgstr "минуты"
 
 #: src/pages/bot-page/SettingDetails.tsx:108
 #: src/pages/bot-page/SettingsTab.tsx:30
-#: src/pages/DecisionModelSettingsPanel.tsx:156
+#: src/pages/DecisionModelSettingsPanel.tsx:158
 #: src/pages/model-settings/model-detail.tsx:109
 #: src/pages/model-settings/model-picker.tsx:195
 #: src/pages/Onboarding.tsx:554
@@ -2948,10 +2948,9 @@ msgstr "Расходы на модель оплачиваются ключами
 msgid "Model updated."
 msgstr "Модель обновлена."
 
-#: src/pages/ModelSettingsOverlay.tsx:40
 #: src/pages/ProvidersSettings.tsx:147
 #: src/pages/ProvidersSettings.tsx:149
-#: src/pages/settings-sections.ts:43
+#: src/pages/settings-sections.ts:41
 #: src/pages/usage-settings.tsx:67
 msgid "Models"
 msgstr "Модели"
@@ -3312,7 +3311,7 @@ msgstr "Диалог открыт."
 msgid "Opening your Space…"
 msgstr "Открытие вашего пространства…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:118
+#: src/pages/DecisionModelSettingsPanel.tsx:120
 msgid "OpenRouter API key"
 msgstr ""
 
@@ -3454,7 +3453,7 @@ msgstr ""
 msgid "Private workspace with its own bots and groups."
 msgstr "Приватное пространство со своими ботами и группами."
 
-#: src/pages/settings-sections.ts:39
+#: src/pages/settings-sections.ts:37
 msgid "Profile"
 msgstr "Профиль"
 
@@ -4033,13 +4032,13 @@ msgstr "URL-адрес сервера"
 msgid "Set as primary bot"
 msgstr ""
 
-#: src/components/AutoReviewSettings.tsx:99
+#: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
 msgstr "Настроить"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:143
+#: src/pages/SettingsOverlay.tsx:142
 #: src/pages/SettingsOverlay.tsx:218
 #: src/pages/SettingsOverlay.tsx:269
 #: src/pages/shell/command-palette.tsx:281
@@ -4294,7 +4293,7 @@ msgstr ""
 msgid "Supports thinking"
 msgstr "Поддерживает рассуждения"
 
-#: src/pages/SettingsOverlay.tsx:514
+#: src/pages/SettingsOverlay.tsx:510
 msgid "Switch space"
 msgstr "Сменить пространство"
 
@@ -4526,8 +4525,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:409
-#: src/pages/SettingsOverlay.tsx:409
+#: src/pages/SettingsOverlay.tsx:405
+#: src/pages/SettingsOverlay.tsx:405
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Доступно обновление"
@@ -4555,7 +4554,7 @@ msgstr "Ход обновления"
 msgid "Updated"
 msgstr "Обновлено"
 
-#: src/pages/settings-sections.ts:41
+#: src/pages/settings-sections.ts:39
 msgid "Updates"
 msgstr "Обновления"
 
@@ -4583,7 +4582,7 @@ msgstr "Обновление компьютера команды"
 msgid "Updating…"
 msgstr "Обновление…"
 
-#: src/pages/settings-sections.ts:48
+#: src/pages/settings-sections.ts:45
 #: src/pages/shell/sidebar-footer.tsx:261
 #: src/pages/shell/sidebar-footer.tsx:268
 msgid "Usage"
@@ -4615,7 +4614,7 @@ msgstr "Используйте эту модель"
 #: src/pages/bot-page/SettingDetails.tsx:187
 #: src/pages/ProvidersSettings.tsx:208
 #: src/pages/ProvidersSettings.tsx:210
-#: src/pages/settings-sections.ts:44
+#: src/pages/settings-sections.ts:42
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/VoiceSettingsOverlay.tsx:137
