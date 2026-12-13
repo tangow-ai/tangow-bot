@@ -162,5 +162,5 @@ test("deleting the last bot in a space stays in the app after first use", async 
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(sidebar.getByText("Side", { exact: true })).toHaveCount(0);
-  await expect(sidebar.getByTestId("sidebar-pinned-bot")).toContainText("Chief");
+  await expect(sidebar.getByTestId("sidebar-pinned-bot")).toHaveAccessibleName("Chief");
 });

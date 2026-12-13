@@ -106,6 +106,7 @@ export function SidebarRail({
                 type="button"
                 data-testid="sidebar-pinned-bot"
                 data-primary
+                aria-label={primaryBot.name}
                 aria-current={primaryOpen ? "page" : undefined}
                 onClick={() => onCommand("primary")}
                 {...longPress((target, point) => {
@@ -125,7 +126,6 @@ export function SidebarRail({
               status={primaryBot.status}
               live
             />
-            <span className="sr-only">{primaryBot.name}</span>
             {primaryBot.unread ? <Dot /> : null}
           </TooltipTrigger>
           <TooltipContent side={side}>{primaryBot.name}</TooltipContent>
@@ -143,6 +143,7 @@ export function SidebarRail({
           {thumb ? (
             <span
               aria-hidden="true"
+              data-testid="rail-thumb"
               className={`absolute start-0 top-0 size-rail-tab rounded-full bg-sidebar-accent transition-transform motion-reduce:transition-none ${
                 thumb === "home"
                   ? ""

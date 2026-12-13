@@ -27,6 +27,7 @@ How to write an entry:
 - **Run ChatGPT models on the Codex harness on web, desktop and iPhone.** With your ChatGPT connection, bots now run through OpenAI's Codex CLI with your Tangow tools, listed as ChatGPT/Codex in the model pickers. Codex becomes your default when you connect ChatGPT without a default, and bots or defaults already on a ChatGPT model move to it.
 - **Use Claude with an Anthropic API key on web, desktop and iPhone.** Add your key in **Settings → Connections** to choose Claude without a subscription. Keys saved before the Claude Code migration work again, and a signed-in subscription takes priority.
 - **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.
+- **Move around Tangow from a rail on web and desktop.** Beside your conversations, a narrow rail holds your primary bot, Home and Your turn, Search, Customize and your account, like the iPhone's tab bar turned on its side. Home hides or shows the list of conversations while the rail stays, Your turn takes the main area, and at phone width the same controls sit in a bar at the bottom of the list.
 
 #### Changed
 

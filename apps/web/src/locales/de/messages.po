@@ -93,12 +93,8 @@ msgstr "Mit dieser E-Mail kannst du dich auf diesem Server nicht registrieren."
 msgid "Email isn't set up on this server."
 msgstr "E-Mail ist auf diesem Server nicht eingerichtet."
 
-#: src/pages/shell/sidebar-pinned.tsx:74
-msgid " (primary)"
-msgstr ""
-
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-pinned.tsx:78
+#: src/pages/shell/sidebar-rail.tsx:36
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (ungelesen)"
@@ -226,7 +222,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:128
+#: src/pages/shell/thread-header.tsx:107
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -668,7 +664,7 @@ msgstr "Archivieren"
 msgid "Archive group"
 msgstr ""
 
-#: src/pages/shell/sidebar-footer.tsx:70
+#: src/pages/shell/sidebar-footer.tsx:56
 msgid "Archived"
 msgstr "Archiviert"
 
@@ -798,8 +794,7 @@ msgstr "Verfügbar, sobald {0} frei ist"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:98
-#: src/pages/shell/your-turn.tsx:202
+#: src/pages/shell/thread-header.tsx:90
 msgid "Back"
 msgstr "Zurück"
 
@@ -882,8 +877,8 @@ msgstr "Bot-Bildschirmvorschau"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:197
-#: src/pages/shell/thread-header.tsx:202
-#: src/pages/shell/thread-header.tsx:203
+#: src/pages/shell/thread-header.tsx:181
+#: src/pages/shell/thread-header.tsx:182
 msgid "Bot settings"
 msgstr ""
 
@@ -1104,8 +1099,8 @@ msgstr "Wird geleert…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:220
-#: src/pages/shell/thread-header.tsx:221
+#: src/pages/shell/thread-header.tsx:199
+#: src/pages/shell/thread-header.tsx:200
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1811,7 +1806,7 @@ msgstr "Nachrichteneinstellungen konnten nicht aktualisiert werden"
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:204
-#: src/pages/shell/sidebar-header.tsx:87
+#: src/pages/shell/sidebar-header.tsx:38
 msgid "Create"
 msgstr "Erstellen"
 
@@ -1846,7 +1841,7 @@ msgid "Create group"
 msgstr "Gruppe erstellen"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:235
+#: src/pages/shell/shell-main.tsx:225
 msgid "Create new Bot"
 msgstr "Neuen Bot erstellen"
 
@@ -1908,7 +1903,9 @@ msgstr "Kundensupport"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar-footer.tsx:229
+#: src/pages/shell/sidebar.tsx:105
+#: src/pages/shell/sidebar.tsx:114
+#: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Anpassen"
 
@@ -1962,15 +1959,15 @@ msgstr "Standardbereich"
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:501
 #: src/pages/shell/dialogs.tsx:562
-#: src/pages/shell/sidebar-footer.tsx:102
-#: src/pages/shell/sidebar-footer.tsx:135
+#: src/pages/shell/sidebar-footer.tsx:88
+#: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
 msgstr "Löschen"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:101
-#: src/pages/shell/sidebar-footer.tsx:134
+#: src/pages/shell/sidebar-footer.tsx:87
+#: src/pages/shell/sidebar-footer.tsx:120
 msgid "Delete {0}"
 msgstr "{0} löschen"
 
@@ -2147,7 +2144,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Skill-Entwurf"
 
-#: src/pages/shell/shell-main.tsx:190
+#: src/pages/shell/shell-main.tsx:182
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2440,7 +2437,7 @@ msgid "Grab some clay."
 msgstr "Hol dir Knete."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:143
+#: src/pages/shell/thread-header.tsx:122
 msgid "Group"
 msgstr "Gruppe"
 
@@ -2487,10 +2484,6 @@ msgstr "Beispiel anhören"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Hallo, so klinge ich, wenn ich Antworten vorlese."
 
-#: src/pages/shell/sidebar.tsx:77
-msgid "Hide bots"
-msgstr "Bots ausblenden"
-
 #: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Hide key"
 msgstr ""
@@ -2503,6 +2496,10 @@ msgstr "Passwort verbergen"
 #: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
 msgstr "Hoch"
+
+#: src/pages/shell/sidebar-rail.tsx:81
+msgid "Home"
+msgstr ""
 
 #: src/pages/RoutineSchedule.tsx:71
 msgid "hour"
@@ -2569,7 +2566,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:193
+#: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2703,12 +2700,12 @@ msgstr "Leitender Bot"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
 #: src/pages/shell/dialogs.tsx:611
-#: src/pages/shell/sidebar-footer.tsx:144
+#: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
 msgstr "Verlassen"
 
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:143
+#: src/pages/shell/sidebar-footer.tsx:129
 msgid "Leave {0}"
 msgstr ""
 
@@ -2796,7 +2793,7 @@ msgstr "Wird geladen…"
 msgid "Local"
 msgstr "Lokal"
 
-#: src/pages/shell/sidebar-footer.tsx:281
+#: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "Abmelden"
 
@@ -2957,11 +2954,6 @@ msgstr "Minimal"
 msgid "Minimize"
 msgstr "Minimieren"
 
-#: src/pages/shell/sidebar-header.tsx:54
-#: src/pages/shell/sidebar-header.tsx:55
-msgid "Minimize bots"
-msgstr "Bots minimieren"
-
 #: src/pages/RoutineSchedule.tsx:69
 msgid "minute"
 msgstr "Minute"
@@ -3069,6 +3061,10 @@ msgstr "Gruppe benennen"
 #: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
 msgstr "Diese Routine benennen"
+
+#: src/pages/shell/sidebar-rail.tsx:97
+msgid "Navigation"
+msgstr ""
 
 #: src/pages/run-status-label.ts:15
 msgid "Needs takeover"
@@ -3260,7 +3256,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Nichts läuft mehr"
 
-#: src/pages/shell/your-turn.tsx:229
+#: src/pages/shell/your-turn.tsx:212
 msgid "Nothing is waiting on you."
 msgstr ""
 
@@ -3349,7 +3345,7 @@ msgstr "Im Vollbild öffnen"
 msgid "Open in full window"
 msgstr "In vollständigem Fenster öffnen"
 
-#: src/pages/shell/your-turn.tsx:302
+#: src/pages/shell/your-turn.tsx:285
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3810,15 +3806,15 @@ msgid "Restart to update"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:362
-#: src/pages/shell/sidebar-footer.tsx:96
-#: src/pages/shell/sidebar-footer.tsx:127
+#: src/pages/shell/sidebar-footer.tsx:82
+#: src/pages/shell/sidebar-footer.tsx:113
 msgid "Restore"
 msgstr "Wiederherstellen"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:95
-#: src/pages/shell/sidebar-footer.tsx:126
+#: src/pages/shell/sidebar-footer.tsx:81
+#: src/pages/shell/sidebar-footer.tsx:112
 msgid "Restore {0}"
 msgstr ""
 
@@ -4002,8 +3998,8 @@ msgstr "Wird gespeichert…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Antworte mit Ja oder Nein oder in einem Satz."
 
-#: src/pages/shell/thread-header.tsx:183
-#: src/pages/shell/thread-header.tsx:184
+#: src/pages/shell/thread-header.tsx:162
+#: src/pages/shell/thread-header.tsx:163
 msgid "Screen"
 msgstr "Bildschirm"
 
@@ -4011,8 +4007,8 @@ msgstr "Bildschirm"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-header.tsx:70
-#: src/pages/shell/sidebar-header.tsx:80
+#: src/pages/shell/sidebar-rail.tsx:199
+#: src/pages/shell/sidebar-rail.tsx:209
 msgid "Search"
 msgstr "Suchen"
 
@@ -4048,7 +4044,7 @@ msgstr "Suche…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/thread-header.tsx:144
+#: src/pages/shell/thread-header.tsx:123
 msgid "Select a bot"
 msgstr "Bot auswählen"
 
@@ -4118,8 +4114,8 @@ msgstr "Einrichten"
 #: src/pages/SettingsOverlay.tsx:226
 #: src/pages/SettingsOverlay.tsx:277
 #: src/pages/shell/command-palette.tsx:281
-#: src/pages/shell/sidebar-footer.tsx:249
-#: src/pages/shell/sidebar-footer.tsx:256
+#: src/pages/shell/user-menu.tsx:63
+#: src/pages/shell/user-menu.tsx:70
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -4162,12 +4158,6 @@ msgstr "Geteilte Dokumente"
 #: src/pages/AccountSettingsOverlay.tsx:83
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Zeigt Agent-Schritte und jeden Lauf in der Aktivität eines Bots."
-
-#: src/pages/shell/sidebar.tsx:77
-#: src/pages/shell/thread-header.tsx:114
-#: src/pages/shell/thread-header.tsx:115
-msgid "Show bots"
-msgstr "Bots anzeigen"
 
 #: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
@@ -4395,7 +4385,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Aufgabe anlernen"
 
-#: src/pages/shell/shell-main.tsx:307
+#: src/pages/shell/shell-main.tsx:297
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Aufgabe wird angelernt. Beende das Anlernen, bevor du eine neue Nachricht sendest."
 
@@ -4663,8 +4653,8 @@ msgid "Updating…"
 msgstr "Wird aktualisiert …"
 
 #: src/pages/settings-sections.ts:45
-#: src/pages/shell/sidebar-footer.tsx:261
-#: src/pages/shell/sidebar-footer.tsx:268
+#: src/pages/shell/user-menu.tsx:75
+#: src/pages/shell/user-menu.tsx:82
 msgid "Usage"
 msgstr "Nutzung"
 
@@ -4695,8 +4685,8 @@ msgstr "Dieses Modell verwenden"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:149
+#: src/pages/shell/thread-header.tsx:150
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4814,7 +4804,7 @@ msgid "Yesterday"
 msgstr "Gestern"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:165
+#: src/pages/Shell.tsx:207
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4846,11 +4836,7 @@ msgstr ""
 msgid "Your default"
 msgstr "Dein Standardmodell"
 
-#: src/pages/shell/sidebar-your-turn.tsx:37
-#: src/pages/shell/your-turn.tsx:216
+#: src/pages/shell/sidebar-rail.tsx:81
+#: src/pages/shell/your-turn.tsx:199
 msgid "Your turn"
-msgstr ""
-
-#: src/pages/shell/sidebar-your-turn.tsx:24
-msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
