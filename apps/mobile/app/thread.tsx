@@ -4205,7 +4205,7 @@ function ApprovalCard({
       answeredAction={
         answeredLine !== undefined && created?.kind === "channel" ? (
           <CapsuleButton
-            kind="primary"
+            kind="secondary"
             height={sizes.capsule}
             hitSlop={OPEN_CHANNEL_HIT_SLOP}
             label={t("Open channel")}
