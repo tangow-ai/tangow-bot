@@ -56,7 +56,12 @@ export function BotsSidebar(props: BotsSidebarProps) {
       label={userName}
       className="app-no-drag grid size-rail-account shrink-0 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <UserAvatar initials={initials} image={userImage} className="size-rail-account text-label" />
+      <UserAvatar
+        initials={initials}
+        image={userImage}
+        // A quiet disc, as light as the rail around it: the account is reached, not featured.
+        className="size-rail-account bg-secondary text-label text-secondary-foreground"
+      />
     </UserMenu>
   );
   return (

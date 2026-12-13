@@ -153,7 +153,7 @@ export function SidebarRail({
             <span
               aria-hidden="true"
               data-testid="rail-thumb"
-              className={`absolute start-0 top-0 size-rail-tab rounded-full bg-surface shadow-row transition-transform motion-reduce:transition-none ${
+              className={`absolute start-0 top-0 size-rail-tab rounded-full bg-surface shadow-row transition-transform dark:bg-sidebar-accent motion-reduce:transition-none ${
                 thumb === "home"
                   ? ""
                   : vertical
@@ -186,7 +186,7 @@ export function SidebarRail({
                     tabIndex={tab === id ? 0 : -1}
                     onClick={() => onCommand(id)}
                     onKeyDown={(event) => onTabKey(event, index)}
-                    className="app-no-drag rk-press-round relative grid size-rail-tab place-items-center rounded-full text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="app-no-drag rk-press-round relative grid size-rail-tab place-items-center rounded-full text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
                   />
                 }
               >
