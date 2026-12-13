@@ -491,6 +491,7 @@ import {
 import { getActiveTeachingSession, parsePlaybook } from "./teaching-session.js";
 import {
   attachWorkspaceFileToThread,
+  captureFileName,
   currentTurnFilesInstruction,
   MAX_WIDGET_BYTES,
   materializeCurrentTurnFiles,
@@ -4403,7 +4404,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   botId: bot.id,
                   groupId: thread.groupId ?? undefined,
                   runId: run.id,
-                  filePath: `screen-${observation.frameId.slice(0, 12)}.${extension}`,
+                  filePath: captureFileName(observation.frameId, extension),
                   bytes: observation.image,
                   operationId: executionId,
                 },
