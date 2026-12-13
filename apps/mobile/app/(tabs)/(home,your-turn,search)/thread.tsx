@@ -442,6 +442,15 @@ function Thread() {
   const inGroup = Boolean(groupId);
   const scroll = useRef<FlatList<ThreadRow>>(null);
   const pinnedScroll = useRef<ScrollView>(null);
+  // Opening on a message: its row, the page's viewport and its content, measured as they lay out.
+  // The row stays held in place until the reader drags, as cards above it may still grow (artifacts load).
+  const pinnedJump = useRef({
+    rowId: null as string | null,
+    rowY: 0,
+    rowHeight: 0,
+    viewport: 0,
+    content: 0,
+  });
   const scrollBehavior = useRef(new ThreadScrollBehavior());
   const userDragging = useRef(false);
   const loadingOlderContent = useRef(false);
@@ -1131,6 +1140,9 @@ function Thread() {
       ? { ...threadTarget, messageId: target.messageId }
       : null;
     jumpScrollTarget.current = targetInPage ? target.messageId : null;
+    // The page remounts around the target: wait for its own content size, not the previous page's.
+    pinnedJump.current.rowId = null;
+    pinnedJump.current.content = 0;
     setSnap(
       targetInPage ? { ...snap, entries: page.entries, olderCursor: page.olderCursor } : snap,
     );
@@ -2193,6 +2205,19 @@ function Thread() {
     return row ? routineMessage(row) : undefined;
   }
 
+  // Scrolls once the target row, the viewport and content reaching past the composer are all known:
+  // the row's top lands just under the header, and the end of the page stops above the composer, so
+  // a short card shows whole above the composer and the tab bar, and a tall one shows its top.
+  function scrollToPinnedTarget() {
+    const { rowId, rowY, rowHeight, viewport, content } = pinnedJump.current;
+    if (!rowId || !viewport || content < rowY + rowHeight + composerHeight) return;
+    const y = Math.min(Math.max(0, rowY - underBar - 8), Math.max(0, content - viewport));
+    // Only the first move animates; later ones keep the row still while what is above it grows.
+    const animated = Boolean(jumpScrollTarget.current) && !reducedMotion;
+    jumpScrollTarget.current = null;
+    requestAnimationFrame(() => pinnedScroll.current?.scrollTo({ y, animated }));
+  }
+
   function renderRow(row: ThreadRow, options?: { enableJump?: boolean; previous?: ThreadRow }) {
     const { item } = row;
     const marker = row.marker
@@ -2207,13 +2232,11 @@ function Thread() {
         onLayout={
           options?.enableJump
             ? (event) => {
-                if (jumpRowId !== item.id) return;
-                const y = Math.max(0, event.nativeEvent.layout.y - 24);
-                requestAnimationFrame(() => {
-                  if (!jumpScrollTarget.current) return;
-                  pinnedScroll.current?.scrollTo({ y, animated: true });
-                  jumpScrollTarget.current = null;
-                });
+                if (jumpRowId !== item.id && pinnedJump.current.rowId !== item.id) return;
+                pinnedJump.current.rowId = item.id;
+                pinnedJump.current.rowY = event.nativeEvent.layout.y;
+                pinnedJump.current.rowHeight = event.nativeEvent.layout.height;
+                scrollToPinnedTarget();
               }
             : undefined
         }
@@ -2671,6 +2694,17 @@ function Thread() {
               }}
               scrollIndicatorInsets={{ top: underBar, bottom: composerHeight }}
               automaticallyAdjustsScrollIndicatorInsets={false}
+              onLayout={(event) => {
+                pinnedJump.current.viewport = event.nativeEvent.layout.height;
+                scrollToPinnedTarget();
+              }}
+              onContentSizeChange={(_, height) => {
+                pinnedJump.current.content = height;
+                scrollToPinnedTarget();
+              }}
+              onScrollBeginDrag={() => {
+                pinnedJump.current.rowId = null;
+              }}
               maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
               keyboardShouldPersistTaps="handled"
