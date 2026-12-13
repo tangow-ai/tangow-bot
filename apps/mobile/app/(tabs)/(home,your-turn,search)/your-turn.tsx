@@ -86,9 +86,7 @@ export default function YourTurn() {
                 size={32}
                 color={tokens.mutedForeground}
               />
-              <Text style={[styles.empty, { paddingTop: 0 }]}>
-                {t("Nothing on your plate.")}
-              </Text>
+              <Text style={[styles.empty, { paddingTop: 0 }]}>{t("Nothing on your plate.")}</Text>
             </View>
           )
         }
