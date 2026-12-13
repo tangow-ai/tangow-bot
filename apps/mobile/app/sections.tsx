@@ -16,7 +16,6 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import type { BotSection } from "@tangow/contracts";
 import { SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
-import { Stack } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -57,7 +56,6 @@ export default function Sections() {
   const [sections, setSections] = useState<BotSection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
-  const [reordering, setReordering] = useState(false);
   /** SwiftUI drops a swiped row before we confirm; a new key puts it back when the delete is cancelled or fails. */
   const [listKey, setListKey] = useState(0);
   const latest = useRef<BotSection[] | null>(null);
@@ -123,25 +121,9 @@ export default function Sections() {
   }
 
   const list = sections ?? [];
-  const canReorder = Platform.OS === "ios" && list.length > 1;
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
-      <Stack.Screen
-        options={{
-          headerRight: canReorder
-            ? () => (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  onPress={() => setReordering((value) => !value)}
-                >
-                  <Text style={styles.headerAction}>{reordering ? t("Done") : t("Edit")}</Text>
-                </Pressable>
-              )
-            : undefined,
-        }}
-      />
       {sections === null && !error ? (
         <View style={styles.center}>
           <ActivityIndicator color={native.secondaryLabel} />
@@ -158,7 +140,7 @@ export default function Sections() {
           <List
             key={listKey}
             modifiers={[
-              environment({ key: "editMode", value: reordering ? "active" : "inactive" }),
+              environment({ key: "editMode", value: "active" }),
             ]}
           >
             {list.length > 0 ? (
