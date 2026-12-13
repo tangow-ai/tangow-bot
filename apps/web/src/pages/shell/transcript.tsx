@@ -99,6 +99,7 @@ export const Transcript = memo(function Transcript({
   backgroundTasks,
   onOpenBackgroundTask,
   onOpenIntegrations,
+  onOpenSpaceChat,
   voiceReady,
   speakingMessageId,
   onSpeak,
@@ -145,6 +146,8 @@ export const Transcript = memo(function Transcript({
   onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
   voiceReady: boolean;
   speakingMessageId: string | null;
   onSpeak: (message: MessageItem) => void;
@@ -228,6 +231,7 @@ export const Transcript = memo(function Transcript({
         ),
       onOpenBackgroundTask,
       onOpenIntegrations,
+      onOpenSpaceChat,
       messageOfEntry: (entryId) => {
         const itemId = rowOf.get(entryId);
         return itemId ? messageById.get(itemId) : undefined;
@@ -255,6 +259,7 @@ export const Transcript = memo(function Transcript({
     backgroundTasks,
     onOpenBackgroundTask,
     onOpenIntegrations,
+    onOpenSpaceChat,
     showSteps,
     messages,
     rows,

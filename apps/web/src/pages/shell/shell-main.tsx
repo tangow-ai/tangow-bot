@@ -54,6 +54,7 @@ export function ShellMain({
   agentSkills,
   refreshAgentSkills,
   onOpenComputer,
+  onOpenSpaceChat,
 }: {
   roster: Roster;
   store: ThreadStore;
@@ -76,6 +77,8 @@ export function ShellMain({
   refreshAgentSkills: () => void;
   /** Opens the bot's screen from its live Needs you card. */
   onOpenComputer: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat: (spaceId: string, path: string) => void;
 }) {
   const { active, activeGroup, groupId, inGroup, initialBotsLoaded, refreshBots } = roster;
   // A group of several people keeps its history: no one edits it alone.
@@ -259,6 +262,7 @@ export function ShellMain({
                   inGroup || active?.isOwner === false ? undefined : openActivity
                 }
                 onOpenIntegrations={() => overlays.openCustomize("integrations")}
+                onOpenSpaceChat={onOpenSpaceChat}
                 voiceReady={Boolean(voiceStatus?.ready)}
                 speakingMessageId={voice.speakingMessageId}
                 onSpeak={voice.speakMessage}

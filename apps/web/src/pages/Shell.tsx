@@ -288,6 +288,7 @@ export function ShellPage() {
         agentSkills={agentSkills}
         refreshAgentSkills={refreshAgentSkills}
         onOpenComputer={openComputerFromThread}
+        onOpenSpaceChat={sidebar.openSpaceChat}
       />
 
       <SidePanel
