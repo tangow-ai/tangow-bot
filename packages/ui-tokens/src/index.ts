@@ -436,8 +436,6 @@ export const sizes = {
   capsule: 36,
   /** The rail: the primary bot's avatar, a tab, and the account. */
   railAvatar: 44,
-  /** The primary bot's face inside that hit box, as wide as a tab. */
-  railFace: 40,
   railTab: 40,
   railAccount: 32,
   /** A hairline between panes: the rail and the list column. */

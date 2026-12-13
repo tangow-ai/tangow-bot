@@ -72,7 +72,11 @@ export function BotsSidebar(props: BotsSidebarProps) {
       <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 h-2" />
       <div
         data-testid="bots-sidebar-pane"
+        // Beside a hidden column the desktop app's pane widens to hold the window controls; the
+        // rail keeps its place at the start, so its icons never move.
         className={`relative flex min-h-0 flex-1 overflow-hidden md:rounded-pane ${
+          desktop && columnHidden ? "min-w-rail-chrome" : ""
+        } ${
           desktopWidth
             ? "rk-glass-chrome"
             : // The list sits on the page background, which Safari paints its bars in.
@@ -86,14 +90,12 @@ export function BotsSidebar(props: BotsSidebarProps) {
           </div>
         ) : null}
         {desktopWidth ? (
-          // Beside a hidden column the desktop app's rail widens to hold the window controls;
-          // its icons keep their place at the start.
           <SidebarRail
             {...rail}
             {...props}
             orientation="vertical"
             primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
-            className={`${desktop ? "pt-13" : "pt-3.5"} ${desktop && columnHidden ? "box-content w-rail pe-8" : "w-rail"}`}
+            className={`w-rail ${desktop ? "pt-13" : "pt-3.5"}`}
           >
             <Tooltip>
               <TooltipTrigger
@@ -110,7 +112,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
               >
                 <SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
               </TooltipTrigger>
-              <TooltipContent side="right">
+              <TooltipContent side="inline-end">
                 <Trans>Customize</Trans>
               </TooltipContent>
             </Tooltip>

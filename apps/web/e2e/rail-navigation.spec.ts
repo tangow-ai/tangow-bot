@@ -77,7 +77,6 @@ test("the rail moves between Home and Your turn beside the list column", async (
   // The avatar keeps clear of the pane's rounded corner.
   const paneBox = await box(pane);
   const avatarBox = await box(primary);
-  console.log("rail avatar inset", avatarBox.x - paneBox.x, avatarBox.y - paneBox.y);
   expect(avatarBox.y - paneBox.y).toBeGreaterThanOrEqual(12);
   await expect(primary).toHaveAccessibleName("Chief");
   await expect(rail.getByTestId("user-menu-trigger")).toHaveAccessibleName("Rail");
@@ -145,6 +144,15 @@ test("the rail moves between Home and Your turn beside the list column", async (
   await primary.click();
   await expect(page).toHaveURL(new RegExp(`/app/${chiefId}$`));
   await expect(thumb).toHaveCount(0);
+  // Through Your turn and back Home on the primary's thread, the thumb returns under Home.
+  await yourTurn.click();
+  await thumbUnder(yourTurn);
+  await home.click();
+  await expect(feed).toHaveCount(0);
+  await thumbUnder(home);
+  await expect(primary).toHaveAttribute("aria-current", "page");
+  await primary.click();
+  await expect(thumb).toHaveCount(0);
 
   // The tabs move with the arrow keys, and focus shows.
   await home.focus();
@@ -187,14 +195,6 @@ test("at phone width the rail lies along the foot of the list, clear of its last
   const capsule = await box(rail.getByRole("tablist").locator(".."));
   const centre =
     (Math.min(disc.x, capsule.x) + Math.max(disc.x + disc.width, capsule.x + capsule.width)) / 2;
-  console.log(
-    "phone rail",
-    disc.y + disc.height,
-    capsule.y + capsule.height,
-    centre,
-    disc.height,
-    capsule.height,
-  );
   expect(disc.y + disc.height).toBe(capsule.y + capsule.height);
   expect(Math.abs(centre - 195)).toBeLessThanOrEqual(2);
   await captureBothThemes(page, testInfo, "rail-list-390");

@@ -76,7 +76,7 @@ export function SidebarRail({
   const longPress = useLongPress();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const vertical = orientation === "vertical";
-  const side = vertical ? "right" : "top";
+  const side = vertical ? "inline-end" : "top";
   const modKey = commandModifierKey();
   const label = { home: t`Home`, "your-turn": t`Your turn` };
 
@@ -108,7 +108,9 @@ export function SidebarRail({
                   type="button"
                   data-testid="sidebar-pinned-bot"
                   data-primary
-                  aria-label={primaryBot.name}
+                  aria-label={
+                    primaryBot.unread ? `${primaryBot.name}${t` (unread)`}` : primaryBot.name
+                  }
                   aria-current={primaryOpen ? "page" : undefined}
                   onClick={() => onCommand("primary")}
                   {...longPress((target, point) => {
@@ -124,7 +126,8 @@ export function SidebarRail({
             >
               <BotAvatar
                 character={primaryBot.avatarCharacter}
-                size={sizes.railFace}
+                // The face inside its hit box is as wide as a tab.
+                size={sizes.railTab}
                 status={primaryBot.status}
                 live
               />
@@ -176,7 +179,10 @@ export function SidebarRail({
                     id={`rail-tab-${id}`}
                     data-testid={`rail-tab-${id}`}
                     aria-selected={tab === id}
-                    aria-controls={id === "home" ? "sidebar-column" : "your-turn"}
+                    // Only the chosen tab's panel is on screen.
+                    aria-controls={
+                      tab === id ? (id === "home" ? "sidebar-column" : "your-turn") : undefined
+                    }
                     tabIndex={tab === id ? 0 : -1}
                     onClick={() => onCommand(id)}
                     onKeyDown={(event) => onTabKey(event, index)}

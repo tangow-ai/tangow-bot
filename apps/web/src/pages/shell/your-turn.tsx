@@ -48,7 +48,10 @@ export function useYourTurnView({
   const view = yourTurnStateOf(location.state);
   const here = `${location.pathname}${location.search}`;
   const show = useCallback(() => navigate(here, { state: { yourTurn: true } }), [navigate, here]);
-  const hide = useCallback(() => navigate(here, { replace: true }), [navigate, here]);
+  const hide = useCallback(
+    (state?: object) => navigate(here, { replace: true, state }),
+    [navigate, here],
+  );
   const closePeek = useCallback(
     () => navigate(here, { replace: true, state: { yourTurn: true } }),
     [navigate, here],

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { preloadClayBodies } from "@tangow/ui-web";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
@@ -40,6 +40,9 @@ import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { useYourTurnView, YourTurnFeed, yourTurnItems } from "./shell/your-turn";
+
+/** Home was chosen on this history entry: the rail no longer marks the primary bot's thread. */
+type RailHomeState = { railHome?: true };
 
 export function ShellPage() {
   const { t } = useLingui();
@@ -169,16 +172,15 @@ export function ShellPage() {
   );
 
   // The rail marks the primary bot while its thread is open, until Home is chosen on this entry.
-  const [homeKey, setHomeKey] = useState<string>();
   const { primaryBot } = sidebar;
   const primaryOpen =
     Boolean(primaryBot) && botId === primaryBot?.id && !(yourTurn.open && !yourTurn.peek);
   const railView: RailView = {
     tab: yourTurn.open ? "your-turn" : "home",
     collapsed: sidebar.botsSidebarCollapsed,
-    primaryMarked: primaryOpen && homeKey !== location.key,
+    primaryMarked: primaryOpen && !(location.state as RailHomeState | null)?.railHome,
   };
-  function runRail(command: RailCommand, via: "click" | "key") {
+  function runRail(command: RailCommand) {
     if (command === "primary") {
       if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
       return;
@@ -189,10 +191,16 @@ export function ShellPage() {
       if (command === "your-turn" && !yourTurn.open) yourTurn.show();
       return;
     }
-    if (command === "home") setHomeKey(location.key);
-    const effect = railEffect(railView, command, via);
+    const effect = railEffect(railView, command);
     if (effect.yourTurn === "show") yourTurn.show();
-    if (effect.yourTurn === "hide") yourTurn.hide();
+    // Home marks the entry it lands on, so the thumb stays under it on the primary's thread.
+    if (effect.yourTurn === "hide") yourTurn.hide({ railHome: true });
+    else if (command === "home" && railView.primaryMarked) {
+      navigate(`${location.pathname}${location.search}`, {
+        replace: true,
+        state: { ...(location.state as object | null), railHome: true },
+      });
+    }
     if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
   }
   const rail: RailState = {
@@ -201,7 +209,7 @@ export function ShellPage() {
     primaryOpen,
     homeDot: sidebar.sidebarGroups.some((group) => group.bots.some(({ chat }) => chat.unread)),
     yourTurnDot: yourTurnList.length > 0,
-    onCommand: (command) => runRail(command, "click"),
+    onCommand: runRail,
   };
 
   const userName = session.data?.user.name ?? t`You`;
