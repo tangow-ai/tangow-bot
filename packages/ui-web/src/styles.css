@@ -87,6 +87,9 @@
   --shadow-group: var(--elevation-group);
 
   --spacing-sidebar: var(--space-sidebar);
+  --spacing-sidebar-pane: var(--space-sidebar-pane);
+  --spacing-rail: var(--space-rail);
+  --spacing-rail-chrome: var(--space-rail-chrome);
   --spacing-thread: var(--space-thread);
   --spacing-header: var(--space-header);
   --spacing-panel: var(--space-panel);
@@ -100,6 +103,9 @@
   --spacing-quick-reply: var(--size-quick-reply);
   --spacing-composer-icon: var(--size-composer-icon);
   --spacing-capsule: var(--size-capsule);
+  --spacing-rail-avatar: var(--size-rail-avatar);
+  --spacing-rail-tab: var(--size-rail-tab);
+  --spacing-rail-account: var(--size-rail-account);
   --spacing-mobile-stack: var(--size-mobile-stack);
   --spacing-call-button: var(--size-call-button);
   --spacing-message: var(--size-message);
@@ -211,6 +217,11 @@
   --font-sans:
     -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Clear of the home indicator at the bottom of a phone's screen. */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* iOS's long-press callout, on rows whose own long press opens a menu. */

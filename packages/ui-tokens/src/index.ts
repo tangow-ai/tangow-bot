@@ -251,6 +251,11 @@ export type TypographyTokens = typeof typography;
 /** Space — layout dimensions from the Quiet grid, in px. */
 export const space = {
   sidebar: 280,
+  /** The sidebar's list column beside the rail: the 264 pane of the 280 column. */
+  sidebarPane: 264,
+  /** The sidebar's rail of tabs; wider in the desktop app while the column is hidden, to hold the window controls. */
+  rail: 56,
+  railChrome: 88,
   thread: 800,
   header: 56,
   panel: 384,
@@ -429,6 +434,10 @@ export const sizes = {
   /** Mobile: the send / stop disc inside a target. */
   composerAction: 36,
   capsule: 36,
+  /** The rail: the primary bot's avatar, a tab, and the account. */
+  railAvatar: 44,
+  railTab: 40,
+  railAccount: 32,
   mobileStack: 44,
   /** Mobile: the primary bot's avatar, pinned above every space in the inbox. */
   mobilePrimary: 56,

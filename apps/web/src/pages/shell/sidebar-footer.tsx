@@ -4,27 +4,16 @@ import {
   BotAvatar,
   Button,
   GroupAvatar,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   UserAvatar,
 } from "@tangow/ui-web";
-import {
-  ArchiveRestore,
-  DoorOpen,
-  Gauge,
-  LogOut,
-  Settings,
-  SlidersHorizontal,
-  Trash2,
-} from "lucide-react";
+import { ArchiveRestore, DoorOpen, SlidersHorizontal, Trash2 } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { authClient } from "../../lib/auth";
-import { clearSpaceSelection, rpc } from "../../lib/rpc";
-import type { SettingsSection } from "../settings-sections";
+import { rpc } from "../../lib/rpc";
+import type { UserMenuProps } from "./user-menu";
+import { UserMenu } from "./user-menu";
 
 export type SidebarArchivedProps = {
   archivedBots: Bot[];
@@ -189,15 +178,11 @@ function ArchivedAction({
   );
 }
 
-export type SidebarFooterProps = {
+export type SidebarFooterProps = UserMenuProps & {
   setCustomizeOpen: Dispatch<SetStateAction<boolean>>;
-  menuOpen: boolean;
-  setMenuOpen: Dispatch<SetStateAction<boolean>>;
   initials: string;
   userImage: string | null;
   userName: string;
-  openSettings: (section?: SettingsSection) => void;
-  navigate: (path: string) => void;
 };
 
 export function SidebarFooter({
@@ -210,7 +195,6 @@ export function SidebarFooter({
   openSettings,
   navigate,
 }: SidebarFooterProps) {
-  const { t } = useLingui();
   return (
     <div className="flex flex-col gap-0.5 px-2.5 pb-2.5">
       <button
@@ -229,60 +213,17 @@ export function SidebarFooter({
           <Trans>Customize</Trans>
         </span>
       </button>
-      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-        <PopoverTrigger
-          data-testid="user-menu-trigger"
-          className="flex min-w-0 items-center gap-2.75 rounded-row px-2.5 py-2.25 hover:bg-sidebar-accent"
-        >
-          <UserAvatar initials={initials} image={userImage} className="size-6 text-label" />
-          <span className="truncate text-meta text-foreground">{userName}</span>
-        </PopoverTrigger>
-        {menuOpen ? (
-          <PopoverContent
-            side="top"
-            align="start"
-            className="w-56 gap-0 p-1 data-closed:animate-none"
-          >
-            <Button
-              variant="ghost"
-              className="w-full justify-start font-normal"
-              aria-label={t`Settings`}
-              onClick={() => {
-                setMenuOpen(false);
-                openSettings();
-              }}
-            >
-              <Settings className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Settings</Trans>
-            </Button>
-            <Button
-              variant="ghost"
-              className="w-full justify-start font-normal"
-              aria-label={t`Usage`}
-              onClick={() => {
-                setMenuOpen(false);
-                openSettings("usage");
-              }}
-            >
-              <Gauge className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Usage</Trans>
-            </Button>
-            <Button
-              variant="ghost"
-              className="w-full justify-start font-normal"
-              onClick={() =>
-                void authClient.signOut().then(() => {
-                  clearSpaceSelection();
-                  navigate("/");
-                })
-              }
-            >
-              <LogOut className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Log out</Trans>
-            </Button>
-          </PopoverContent>
-        ) : null}
-      </Popover>
+      <UserMenu
+        menuOpen={menuOpen}
+        setMenuOpen={setMenuOpen}
+        openSettings={openSettings}
+        navigate={navigate}
+        side="top"
+        className="flex min-w-0 items-center gap-2.75 rounded-row px-2.5 py-2.25 hover:bg-sidebar-accent"
+      >
+        <UserAvatar initials={initials} image={userImage} className="size-6 text-label" />
+        <span className="truncate text-meta text-foreground">{userName}</span>
+      </UserMenu>
     </div>
   );
 }
