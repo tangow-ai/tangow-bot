@@ -17,9 +17,19 @@ How to write an entry:
 
 ### 2026-12-13
 
+#### Added
+
+- **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.
+
 #### Changed
 
+- On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
+- On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
 - A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
+
+#### Fixed
+
+- Adding a model connection no longer changes your default model in that space.
 
 ### 2026-12-12
 

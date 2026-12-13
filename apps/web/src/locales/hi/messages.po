@@ -384,7 +384,7 @@ msgstr "ऐक्सेस टोकन"
 msgid "Account"
 msgstr "खाता"
 
-#: src/pages/bot-page/SettingDetails.tsx:194
+#: src/pages/bot-page/SettingDetails.tsx:192
 #: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "खाता डिफ़ॉल्ट"
@@ -423,11 +423,6 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:447
 msgid "Active"
 msgstr "सक्रिय"
-
-#: src/pages/model-settings/routing-settings.tsx:54
-#: src/pages/model-settings/routing-settings.tsx:57
-msgid "Active model"
-msgstr "सक्रिय मॉडल"
 
 #. placeholder {0}: routine.name
 #: src/pages/bot-page/RoutinesTab.tsx:130
@@ -469,9 +464,13 @@ msgstr ""
 msgid "Add another"
 msgstr ""
 
-#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:439
 msgid "Add API key"
 msgstr "API कुंजी जोड़ें"
+
+#: src/pages/bot-page/SettingDetails.tsx:130
+msgid "Add connection"
+msgstr "कनेक्शन जोड़ें"
 
 #: src/pages/ScratchpadSection.tsx:185
 msgid "Add item"
@@ -504,8 +503,8 @@ msgid "Adding…"
 msgstr "जोड़ा जा रहा है…"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
-#: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:118
+#: src/pages/model-settings/model-detail.tsx:168
+#: src/pages/model-settings/routing-settings.tsx:108
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -617,11 +616,11 @@ msgstr "API वापस आ गया है, लेकिन अपडेट �
 #: src/components/AskCard.tsx:123
 #: src/components/integrations/IntegrationSetup.tsx:124
 #: src/lib/localized-provider-hint.ts:9
-#: src/pages/model-settings/model-detail.tsx:284
-#: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/model-settings/model-detail.tsx:306
+#: src/pages/model-settings/model-detail.tsx:241
+#: src/pages/model-settings/model-detail.tsx:244
+#: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
-#: src/pages/Onboarding.tsx:324
+#: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:247
 msgid "API key"
 msgstr "API कुंजी"
@@ -753,17 +752,9 @@ msgstr "फ़ाइल संलग्न करें"
 msgid "Attachment"
 msgstr "अटैचमेंट"
 
-#: src/pages/model-settings/routing-settings.tsx
-#: src/pages/bot-page/SettingDetails.tsx
-msgid "Claude Code Auto requires a Decision Model."
-msgstr "Claude Code के ऑटो मोड के लिए निर्णय मॉडल ज़रूरी है।"
-
-#: src/pages/model-settings/routing-settings.tsx
-#: src/pages/bot-page/SettingDetails.tsx
-msgid "Harness"
-msgstr "हार्नेस"
-
-#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/model-settings/routing-settings.tsx:162
+#: src/pages/model-settings/routing-settings.tsx:163
+#: src/pages/Onboarding.tsx:473
 msgid "Authorization code"
 msgstr "प्राधिकरण कोड"
 
@@ -784,9 +775,9 @@ msgstr "ऑथराइज़ करें"
 msgid "Authorize this server so agents can use its tools. A popup opens."
 msgstr "एजेंटों को इसके टूल का उपयोग करने देने के लिए इस सर्वर को ऑथराइज़ करें। एक पॉपअप खुलता है।"
 
-#: src/pages/bot-page/model-options.ts:29
-#: src/pages/bot-page/SettingDetails.tsx:119
-#: src/pages/model-settings/routing-settings.tsx:74
+#: src/pages/bot-page/model-options.ts:34
+#: src/pages/bot-page/SettingDetails.tsx:99
+#: src/pages/model-settings/routing-settings.tsx:19
 msgid "Auto"
 msgstr "स्वतः"
 
@@ -933,7 +924,9 @@ msgstr "सर्वर तक नहीं पहुंचा जा सका�
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/Onboarding.tsx:396
+#: src/pages/model-settings/routing-settings.tsx:171
+#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:434
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -1037,9 +1030,9 @@ msgstr "चेकआउट में स्थानीय बदलाव ह�
 msgid "Choose a bot…"
 msgstr "एक बॉट चुनें…"
 
-#: src/pages/ModelSettingsOverlay.tsx:35
-msgid "Choose which connected model Tangow uses."
-msgstr "चुनें कि Tangow किस कनेक्टेड मॉडल का उपयोग करे।"
+#: src/pages/Onboarding.tsx:451
+msgid "Claude subscription"
+msgstr "Claude सदस्यता"
 
 #: src/pages/bot-page/page-kit.tsx:152
 #: src/pages/shell/dialogs.tsx:319
@@ -1057,11 +1050,11 @@ msgstr "{0} की बातचीत साफ़ करें?"
 msgid "Clear conversation"
 msgstr "बातचीत साफ़ करें"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:60
 msgid "Clear description?"
 msgstr "विवरण साफ़ करें?"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:60
 msgid "Clear instructions?"
 msgstr "निर्देश साफ़ करें?"
 
@@ -1107,7 +1100,7 @@ msgstr "मेमोरी सेटिंग्स बंद करें"
 msgid "Close messaging settings"
 msgstr "मैसेजिंग सेटिंग्स बंद करें"
 
-#: src/pages/ModelSettingsOverlay.tsx:51
+#: src/pages/ModelSettingsOverlay.tsx:49
 #: src/pages/SettingsOverlay.tsx:147
 msgid "Close model settings"
 msgstr "मॉडल सेटिंग्स बंद करें"
@@ -1142,7 +1135,7 @@ msgstr "क्लाउड"
 msgid "Code"
 msgstr "कोड"
 
-#: src/pages/Onboarding.tsx:436
+#: src/pages/Onboarding.tsx:498
 msgid "Code or URL"
 msgstr "कोड या URL"
 
@@ -1165,7 +1158,7 @@ msgstr ""
 msgid "Complete"
 msgstr "पूर्ण"
 
-#: src/pages/model-settings/routing-settings.tsx:20
+#: src/pages/model-settings/routing-settings.tsx:23
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "जटिल"
@@ -1236,7 +1229,7 @@ msgstr "{name} कनेक्ट करें"
 msgid "Connect a voice provider"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:336
+#: src/pages/model-settings/model-detail.tsx:293
 msgid "Connect API key"
 msgstr "API कुंजी कनेक्ट करें"
 
@@ -1262,7 +1255,7 @@ msgstr "{0} कनेक्ट किया गया।"
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:67
+#: src/pages/model-settings/use-model-settings.ts:77
 #: src/pages/model-settings/use-model-settings.ts:311
 msgid "Connected and using {0}."
 msgstr "{0} कनेक्ट किया गया और उपयोग में है।"
@@ -1277,7 +1270,7 @@ msgstr "कनेक्टेड। इसके टूल आपके अग�
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
-#: src/pages/Onboarding.tsx:355
+#: src/pages/Onboarding.tsx:375
 #: src/pages/ProvidersSettings.tsx:265
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
@@ -1293,7 +1286,7 @@ msgstr "{0} से कनेक्शन अभी लंबित है। आ
 msgid "Content lives on the shared volume."
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:202
+#: src/pages/model-settings/model-detail.tsx:199
 msgid "Context limit"
 msgstr "कॉन्टेक्स्ट सीमा"
 
@@ -1301,7 +1294,8 @@ msgstr "कॉन्टेक्स्ट सीमा"
 #: src/pages/Invite.tsx:83
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
-#: src/pages/Onboarding.tsx:389
+#: src/pages/Onboarding.tsx:396
+#: src/pages/Onboarding.tsx:427
 msgid "Continue"
 msgstr "जारी रखें"
 
@@ -1356,8 +1350,8 @@ msgstr "इस ऐप को ऑथराइज़ नहीं किया ज
 msgid "Could not change password"
 msgstr "पासवर्ड बदला नहीं जा सका"
 
-#: src/pages/model-settings/routing-settings.tsx:30
-#: src/pages/model-settings/use-model-settings.ts:242
+#: src/pages/model-settings/routing-settings.tsx:33
+#: src/pages/model-settings/use-model-settings.ts:237
 msgid "Could not change the default model"
 msgstr "डिफ़ॉल्ट मॉडल बदला नहीं जा सका"
 
@@ -1399,7 +1393,7 @@ msgstr "{0} कनेक्ट नहीं हो सका"
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:313
+#: src/pages/model-settings/use-model-settings.ts:314
 msgid "Could not connect this provider"
 msgstr "यह प्रोवाइडर कनेक्ट नहीं हो सका"
 
@@ -1527,7 +1521,7 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "इंटीग्रेशन लोड नहीं हो सके"
 
-#: src/pages/model-settings/use-model-settings.ts:121
+#: src/pages/model-settings/use-model-settings.ts:129
 msgid "Could not load model settings"
 msgstr "मॉडल सेटिंग्स लोड नहीं हो सकीं"
 
@@ -1560,8 +1554,8 @@ msgstr "अपडेट स्थिति लोड नहीं हो सक�
 msgid "Could not load voice settings"
 msgstr "आवाज़ सेटिंग्स लोड नहीं हो सकीं"
 
-#: src/pages/Onboarding.tsx:287
-#: src/pages/Onboarding.tsx:300
+#: src/pages/Onboarding.tsx:305
+#: src/pages/Onboarding.tsx:318
 msgid "Could not open your bot"
 msgstr "आपका बॉट नहीं खुल सका"
 
@@ -1574,8 +1568,8 @@ msgstr "टेस्ट क्लिप नहीं चलाई जा सक�
 msgid "Could not reach the server"
 msgstr "सर्वर से संपर्क नहीं हो सका"
 
-#: src/pages/model-settings/use-model-settings.ts:225
-#: src/pages/Onboarding.tsx:207
+#: src/pages/model-settings/use-model-settings.ts:223
+#: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "इस मॉडल सर्वर तक नहीं पहुंचा जा सका"
 
@@ -1631,7 +1625,7 @@ msgstr "ऑटो रिव्यू सहेजा नहीं जा सक�
 msgid "Could not save group"
 msgstr "समूह सहेजा नहीं जा सका"
 
-#: src/pages/Onboarding.tsx:239
+#: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
 msgstr "मॉडल सहेजा नहीं जा सका"
 
@@ -1885,16 +1879,16 @@ msgstr ""
 msgid "Decline"
 msgstr "अस्वीकार करें"
 
-#: src/pages/bot-page/model-options.ts:28
-#: src/pages/bot-page/SettingDetails.tsx:118
-#: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:106
-#: src/pages/model-settings/routing-settings.tsx:133
+#: src/pages/bot-page/model-options.ts:33
+#: src/pages/bot-page/SettingDetails.tsx:98
+#: src/pages/model-settings/model-detail.tsx:185
+#: src/pages/model-settings/routing-settings.tsx:96
+#: src/pages/model-settings/routing-settings.tsx:123
 msgid "Default"
 msgstr "डिफ़ॉल्ट"
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:150
+#: src/pages/bot-page/SettingDetails.tsx:148
 msgid "Default ({0})"
 msgstr ""
 
@@ -1966,7 +1960,7 @@ msgstr "अस्वीकृत"
 msgid "Deny"
 msgstr "अस्वीकार करें"
 
-#: src/pages/model-settings/routing-settings.tsx:79
+#: src/pages/model-settings/routing-settings.tsx:61
 msgid "Deployment default"
 msgstr "डिप्लॉयमेंट डिफ़ॉल्ट"
 
@@ -1974,7 +1968,7 @@ msgstr "डिप्लॉयमेंट डिफ़ॉल्ट"
 msgid "Describe what this bot does"
 msgstr "बताएं कि यह बॉट क्या करता है"
 
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/pages/bot-page/SettingDetails.tsx:51
 #: src/pages/bot-page/SettingsTab.tsx:28
 #: src/pages/GroupPanel.tsx:251
 #: src/pages/GroupPanel.tsx:448
@@ -2020,6 +2014,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/ProvidersSettings.tsx:282
 msgid "Disconnect"
 msgstr "डिस्कनेक्ट करें"
@@ -2162,21 +2157,21 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:276
+#: src/pages/model-settings/use-model-settings.ts:271
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "कॉन्टेक्स्ट सीमा के लिए 1 से {MAX_MODEL_CONTEXT_WINDOW} के बीच कोई पूर्णांक दर्ज करें।"
 
-#: src/pages/model-settings/use-model-settings.ts:269
+#: src/pages/model-settings/use-model-settings.ts:264
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "अधिकतम आउटपुट टोकन के लिए 1 से {MAX_MODEL_MAX_TOKENS} के बीच कोई पूर्णांक दर्ज करें।"
 
-#: src/pages/model-settings/use-model-settings.ts:260
+#: src/pages/model-settings/use-model-settings.ts:255
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "इमेज सीमा के लिए 1 से 1000 के बीच कोई पूर्णांक दर्ज करें।"
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
-#: src/pages/Onboarding.tsx:447
+#: src/pages/Onboarding.tsx:509
 msgid "Enter this code at <0>{0}</0>"
 msgstr "यह कोड <0>{0}</0> पर दर्ज करें"
 
@@ -2215,7 +2210,7 @@ msgstr "हर महीने"
 msgid "Every week"
 msgstr "हर सप्ताह"
 
-#: src/pages/model-settings/routing-settings.tsx:19
+#: src/pages/model-settings/routing-settings.tsx:22
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "रोज़मर्रा"
@@ -2247,8 +2242,8 @@ msgstr "CRM से इस सप्ताह की सूची एक्सप
 msgid "External conversation"
 msgstr ""
 
-#: src/pages/bot-page/model-options.ts:14
-#: src/pages/model-settings/model-detail.tsx:184
+#: src/pages/bot-page/model-options.ts:19
+#: src/pages/model-settings/model-detail.tsx:181
 msgid "Extra high"
 msgstr "अतिरिक्त उच्च"
 
@@ -2287,11 +2282,6 @@ msgstr "विफलता प्रबंधन"
 msgid "Fallback"
 msgstr "फ़ॉलबैक"
 
-#: src/pages/model-settings/routing-settings.tsx:18
-#: src/pages/usage-settings.tsx:44
-msgid "Fast"
-msgstr "तेज़"
-
 #: src/pages/PluginsOverlay.tsx:194
 msgid "Featured"
 msgstr "विशेष"
@@ -2305,18 +2295,18 @@ msgstr "फ़ाइलें"
 msgid "Filter skills"
 msgstr "स्किल्स फ़िल्टर करें"
 
-#: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:484
+#: src/pages/model-settings/model-detail.tsx:104
+#: src/pages/Onboarding.tsx:546
 msgid "Find models"
 msgstr "मॉडल खोजें"
 
-#: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:481
+#: src/pages/model-settings/model-detail.tsx:104
+#: src/pages/Onboarding.tsx:543
 msgid "Finding…"
 msgstr "खोजा जा रहा है…"
 
 #. placeholder {0}: new URL(oauth.verificationUri).hostname
-#: src/pages/Onboarding.tsx:421
+#: src/pages/Onboarding.tsx:483
 msgid "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
 msgstr "<0>{0}</0> पर साइन इन पूरा करें, फिर कोड या पेज का पता यहाँ पेस्ट करें।"
 
@@ -2342,7 +2332,7 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "पासवर्ड भूल गए?"
 
-#: src/pages/model-settings/model-picker.tsx:311
+#: src/pages/model-settings/model-picker.tsx:313
 msgid "Free"
 msgstr "मुफ़्त"
 
@@ -2449,8 +2439,8 @@ msgstr ""
 msgid "Hide password"
 msgstr "पासवर्ड छिपाएँ"
 
-#: src/pages/bot-page/model-options.ts:17
-#: src/pages/model-settings/model-detail.tsx:183
+#: src/pages/bot-page/model-options.ts:22
+#: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
 msgstr "उच्च"
 
@@ -2462,6 +2452,10 @@ msgstr "घंटा"
 #: src/pages/RoutineSchedule.tsx:57
 msgid "hours"
 msgstr "घंटे"
+
+#: src/pages/model-settings/routing-settings.tsx:79
+msgid "How Auto chooses"
+msgstr "ऑटो कैसे चुनता है"
 
 #: src/pages/bot-page/SettingsTab.tsx:26
 msgid "How it behaves"
@@ -2475,7 +2469,7 @@ msgstr "यह कैसे चलता है"
 msgid "How often"
 msgstr "कितनी बार"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:61
 msgid "How this bot should behave"
 msgstr "यह बॉट कैसा व्यवहार करे"
 
@@ -2553,7 +2547,7 @@ msgid "Instruction"
 msgstr "निर्देश"
 
 #: src/components/AskCard.tsx:370
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/pages/bot-page/SettingDetails.tsx:51
 #: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "निर्देश"
@@ -2709,8 +2703,8 @@ msgstr "इंटीग्रेशन लोड हो रहे हैं…"
 msgid "Loading memory settings…"
 msgstr "मेमोरी सेटिंग्स लोड हो रही हैं…"
 
-#: src/pages/model-settings/model-detail.tsx:369
-#: src/pages/ModelSettingsOverlay.tsx:33
+#: src/pages/model-settings/model-detail.tsx:325
+#: src/pages/ModelSettingsOverlay.tsx:32
 msgid "Loading model catalog…"
 msgstr "मॉडल कैटलॉग लोड हो रहा है…"
 
@@ -2750,8 +2744,8 @@ msgstr "लॉग आउट"
 msgid "Lost the key?"
 msgstr "चाबी खो गई?"
 
-#: src/pages/bot-page/model-options.ts:15
-#: src/pages/model-settings/model-detail.tsx:181
+#: src/pages/bot-page/model-options.ts:20
+#: src/pages/model-settings/model-detail.tsx:178
 msgid "Low"
 msgstr "निम्न"
 
@@ -2778,16 +2772,16 @@ msgstr "पढ़ा हुआ चिह्नित करें"
 msgid "Mark as Unread"
 msgstr "अपठित चिह्नित करें"
 
-#: src/pages/bot-page/model-options.ts:19
-#: src/pages/model-settings/model-detail.tsx:185
+#: src/pages/bot-page/model-options.ts:24
+#: src/pages/model-settings/model-detail.tsx:182
 msgid "Max"
 msgstr "अधिकतम"
 
-#: src/pages/model-settings/model-detail.tsx:216
+#: src/pages/model-settings/model-detail.tsx:213
 msgid "Maximum images per request"
 msgstr "प्रति अनुरोध अधिकतम इमेज"
 
-#: src/pages/model-settings/model-detail.tsx:195
+#: src/pages/model-settings/model-detail.tsx:192
 msgid "Maximum output tokens"
 msgstr "अधिकतम आउटपुट टोकन"
 
@@ -2795,8 +2789,8 @@ msgstr "अधिकतम आउटपुट टोकन"
 msgid "MCP endpoint"
 msgstr ""
 
-#: src/pages/bot-page/model-options.ts:16
-#: src/pages/model-settings/model-detail.tsx:182
+#: src/pages/bot-page/model-options.ts:21
+#: src/pages/model-settings/model-detail.tsx:179
 msgid "Medium"
 msgstr "मध्यम"
 
@@ -2894,8 +2888,8 @@ msgstr "मैसेजिंग"
 msgid "Microphone failed"
 msgstr "माइक्रोफ़ोन विफल"
 
-#: src/pages/bot-page/model-options.ts:18
-#: src/pages/model-settings/model-detail.tsx:180
+#: src/pages/bot-page/model-options.ts:23
+#: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
 msgstr "न्यूनतम"
 
@@ -2916,13 +2910,14 @@ msgstr "मिनट"
 msgid "minutes"
 msgstr "मिनट"
 
-#: src/pages/bot-page/SettingDetails.tsx:106
+#: src/pages/bot-page/SettingDetails.tsx:108
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
-#: src/pages/model-settings/model-detail.tsx:112
-#: src/pages/Onboarding.tsx:492
-#: src/pages/Onboarding.tsx:510
-#: src/pages/Onboarding.tsx:539
+#: src/pages/model-settings/model-detail.tsx:109
+#: src/pages/model-settings/model-picker.tsx:195
+#: src/pages/Onboarding.tsx:554
+#: src/pages/Onboarding.tsx:572
+#: src/pages/Onboarding.tsx:601
 #: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "मॉडल"
@@ -2931,11 +2926,11 @@ msgstr "मॉडल"
 msgid "Model error"
 msgstr "मॉडल त्रुटि"
 
-#: src/pages/model-settings/model-detail.tsx:146
+#: src/pages/model-settings/model-detail.tsx:143
 msgid "Model id"
 msgstr "मॉडल आईडी"
 
-#: src/pages/model-settings/model-picker.tsx:235
+#: src/pages/model-settings/model-picker.tsx:232
 msgid "Model options"
 msgstr "मॉडल विकल्प"
 
@@ -2943,11 +2938,11 @@ msgstr "मॉडल विकल्प"
 msgid "Model spend uses your provider keys."
 msgstr "मॉडल का खर्च आपकी प्रोवाइडर कुंजियों से होता है।"
 
-#: src/pages/model-settings/use-model-settings.ts:240
+#: src/pages/model-settings/use-model-settings.ts:235
 msgid "Model updated."
 msgstr "मॉडल अपडेट किया गया।"
 
-#: src/pages/ModelSettingsOverlay.tsx:44
+#: src/pages/ModelSettingsOverlay.tsx:40
 #: src/pages/ProvidersSettings.tsx:140
 #: src/pages/ProvidersSettings.tsx:142
 #: src/pages/settings-sections.ts:43
@@ -2955,7 +2950,7 @@ msgstr "मॉडल अपडेट किया गया।"
 msgid "Models"
 msgstr "मॉडल्स"
 
-#: src/pages/model-settings/model-detail.tsx:125
+#: src/pages/model-settings/model-detail.tsx:122
 msgid "Models from server"
 msgstr "सर्वर से मॉडल"
 
@@ -3127,7 +3122,7 @@ msgstr "अब सक्रिय नहीं"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "इस डिप्लॉयमेंट पर कोई प्रबंधित ऐप कैटलॉग कॉन्फ़िगर नहीं है।"
 
-#: src/pages/model-settings/model-picker.tsx:263
+#: src/pages/model-settings/model-picker.tsx:265
 msgid "No matching models"
 msgstr "कोई मेल खाता मॉडल नहीं"
 
@@ -3135,7 +3130,7 @@ msgstr "कोई मेल खाता मॉडल नहीं"
 msgid "No messages with {peerBotName} yet."
 msgstr "{peerBotName} के साथ अभी कोई संदेश नहीं."
 
-#: src/pages/model-settings/model-detail.tsx:373
+#: src/pages/model-settings/model-detail.tsx:329
 msgid "No model catalog is available."
 msgstr "कोई मॉडल कैटलॉग उपलब्ध नहीं है।"
 
@@ -3299,7 +3294,7 @@ msgstr "<0>{checkEmail}</0> पर भेजा गया लिंक खोल
 msgid "Open work"
 msgstr "खुला कार्य"
 
-#: src/pages/model-settings/model-detail.tsx:85
+#: src/pages/model-settings/model-detail.tsx:82
 msgid "OpenAI-compatible server URL"
 msgstr "OpenAI-संगत सर्वर URL"
 
@@ -3315,7 +3310,7 @@ msgstr "आपका वर्कस्पेस खुल रहा है…"
 msgid "OpenRouter API key"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:290
+#: src/pages/model-settings/model-detail.tsx:247
 msgid "Optional"
 msgstr "वैकल्पिक"
 
@@ -3323,11 +3318,11 @@ msgstr "वैकल्पिक"
 msgid "Optional controls most people never need"
 msgstr "वैकल्पिक नियंत्रण जिनकी अधिकांश लोगों को कभी ज़रूरत नहीं होती"
 
-#: src/pages/model-settings/model-detail.tsx:304
+#: src/pages/model-settings/model-detail.tsx:261
 msgid "Or connect an API key"
 msgstr "या एक API कुंजी कनेक्ट करें"
 
-#: src/pages/Onboarding.tsx:393
+#: src/pages/Onboarding.tsx:431
 msgid "Or paste an API key"
 msgstr "या एक API कुंजी पेस्ट करें"
 
@@ -3339,8 +3334,8 @@ msgstr "संगठन API कुंजी"
 msgid "Other answer"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:133
-#: src/pages/Onboarding.tsx:505
+#: src/pages/model-settings/model-detail.tsx:130
+#: src/pages/Onboarding.tsx:567
 msgid "Other model…"
 msgstr "अन्य मॉडल…"
 
@@ -3391,7 +3386,7 @@ msgstr "बदलने के लिए नई कुंजी पेस्ट 
 msgid "Paste an app's MCP URL to give it to your agents."
 msgstr "अपने एजेंटों को ऐप देने के लिए उसका MCP URL पेस्ट करें।"
 
-#: src/pages/model-settings/model-detail.tsx:96
+#: src/pages/model-settings/model-detail.tsx:93
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "अपने सर्वर से OpenAI-संगत पता पेस्ट करें। ज़रूरत होने पर Tangow /v1 जोड़ देता है।"
 
@@ -3419,7 +3414,7 @@ msgstr "पिन करें"
 msgid "Playing…"
 msgstr "प्ले हो रहा है…"
 
-#: src/pages/Onboarding.tsx:342
+#: src/pages/Onboarding.tsx:360
 msgid "Plug in a brain."
 msgstr "एक दिमाग़ जोड़िए।"
 
@@ -3462,7 +3457,7 @@ msgid "Profile photo"
 msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx:219
-#: src/pages/Onboarding.tsx:407
+#: src/pages/Onboarding.tsx:445
 msgid "Provider"
 msgstr "प्रोवाइडर"
 
@@ -3479,6 +3474,11 @@ msgstr ""
 msgid "Queued"
 msgstr "कतार में"
 
+#: src/pages/model-settings/routing-settings.tsx:21
+#: src/pages/usage-settings.tsx:44
+msgid "Quick"
+msgstr "तेज़"
+
 #: src/pages/shell/message-hover-actions.tsx:71
 msgid "React"
 msgstr "प्रतिक्रिया दें"
@@ -3488,8 +3488,8 @@ msgstr "प्रतिक्रिया दें"
 msgid "Reactions"
 msgstr "प्रतिक्रियाएँ"
 
-#: src/pages/bot-page/SettingDetails.tsx:204
-#: src/pages/bot-page/SettingDetails.tsx:208
+#: src/pages/bot-page/SettingDetails.tsx:202
+#: src/pages/bot-page/SettingDetails.tsx:206
 msgid "Read replies aloud"
 msgstr "उत्तर पढ़कर सुनाएं"
 
@@ -3497,8 +3497,8 @@ msgstr "उत्तर पढ़कर सुनाएं"
 msgid "read-only"
 msgstr "केवल पढ़ने योग्य"
 
-#: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:132
+#: src/pages/model-settings/model-detail.tsx:184
+#: src/pages/model-settings/routing-settings.tsx:122
 msgid "Reasoning effort"
 msgstr "रीज़निंग प्रयास"
 
@@ -3676,8 +3676,8 @@ msgstr ""
 msgid "Reopen"
 msgstr "पुनः खोलें"
 
-#: src/pages/model-settings/model-detail.tsx:302
-#: src/pages/model-settings/model-detail.tsx:334
+#: src/pages/model-settings/model-detail.tsx:259
+#: src/pages/model-settings/model-detail.tsx:291
 msgid "Replace API key"
 msgstr "API कुंजी बदलें"
 
@@ -3694,8 +3694,8 @@ msgstr ""
 msgid "Reply"
 msgstr "उत्तर दें"
 
-#: src/pages/bot-page/SettingDetails.tsx:214
-#: src/pages/bot-page/SettingDetails.tsx:218
+#: src/pages/bot-page/SettingDetails.tsx:212
+#: src/pages/bot-page/SettingDetails.tsx:216
 msgid "Reply in several short messages"
 msgstr "कई छोटे संदेशों में उत्तर दें"
 
@@ -3882,7 +3882,7 @@ msgstr ""
 #: src/pages/GroupPanel.tsx:499
 #: src/pages/KnowledgeSection.tsx:235
 #: src/pages/KnowledgeSection.tsx:706
-#: src/pages/model-settings/model-detail.tsx:332
+#: src/pages/model-settings/model-detail.tsx:289
 #: src/pages/shell/dialogs.tsx:266
 msgid "Save"
 msgstr "सहेजें"
@@ -3903,7 +3903,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "सहेजा गया, लेकिन सूची रिफ़्रेश विफल रही"
 
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:76
+#: src/pages/model-settings/use-model-settings.ts:310
 msgid "Saved."
 msgstr "सहेजा गया।"
 
@@ -3919,7 +3920,7 @@ msgstr ""
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:499
-#: src/pages/model-settings/model-detail.tsx:330
+#: src/pages/model-settings/model-detail.tsx:287
 #: src/pages/shell/dialogs.tsx:266
 msgid "Saving…"
 msgstr "सहेजा जा रहा है…"
@@ -3934,7 +3935,7 @@ msgstr "हां या ना कहें, या एक वाक्य म�
 msgid "Screen"
 msgstr "स्क्रीन"
 
-#: src/pages/model-settings/model-picker.tsx:224
+#: src/pages/model-settings/model-picker.tsx:221
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
@@ -3953,7 +3954,7 @@ msgstr "ऐप खोजें"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/model-settings/model-picker.tsx:219
+#: src/pages/model-settings/model-picker.tsx:216
 msgid "Search models"
 msgstr "मॉडल खोजें"
 
@@ -4021,9 +4022,9 @@ msgstr "सर्वर का नाम"
 
 #: src/components/integrations/IntegrationSetup.tsx:166
 #: src/components/integrations/IntegrationSetup.tsx:183
-#: src/pages/model-settings/model-detail.tsx:80
+#: src/pages/model-settings/model-detail.tsx:77
 #: src/pages/onboarding-integrations.tsx:168
-#: src/pages/Onboarding.tsx:467
+#: src/pages/Onboarding.tsx:529
 msgid "Server URL"
 msgstr "सर्वर URL"
 
@@ -4055,7 +4056,7 @@ msgid "Settings: Usage"
 msgstr "सेटिंग्स: उपयोग"
 
 #: src/components/integrations/IntegrationSetup.tsx:211
-#: src/pages/model-settings/model-detail.tsx:93
+#: src/pages/model-settings/model-detail.tsx:90
 msgid "Setup help"
 msgstr "सेटअप सहायता"
 
@@ -4120,8 +4121,10 @@ msgstr "पासवर्ड दिखाएँ"
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:138
+#: src/pages/Onboarding.tsx:150
+#: src/pages/Onboarding.tsx:398
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "साइन इन करें"
@@ -4194,11 +4197,6 @@ msgstr "Slack संदेश"
 #: src/components/SoftwareUpdateSection.tsx:235
 msgid "Software update"
 msgstr "सॉफ़्टवेयर अपडेट"
-
-#: src/pages/bot-page/model-options.ts:30
-#: src/pages/bot-page/SettingDetails.tsx:120
-msgid "Space default"
-msgstr "स्पेस डिफ़ॉल्ट"
 
 #: src/pages/shell/dialogs.tsx:131
 msgid "Spaces"
@@ -4284,17 +4282,19 @@ msgstr "एन्क्रिप्टेड रूप में संग्र
 msgid "Subject"
 msgstr ""
 
+#: src/pages/model-settings/routing-settings.tsx:168
 #: src/pages/model-settings/subscription-sign-in.tsx:62
-#: src/pages/Onboarding.tsx:380
+#: src/pages/Onboarding.tsx:394
+#: src/pages/Onboarding.tsx:418
 msgid "Submit"
 msgstr "सबमिट करें"
 
-#: src/pages/model-settings/model-detail.tsx:209
+#: src/pages/model-settings/model-detail.tsx:206
 msgid "Supports images"
 msgstr "छवियों का समर्थन"
 
-#: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:119
+#: src/pages/model-settings/model-detail.tsx:169
+#: src/pages/model-settings/routing-settings.tsx:109
 msgid "Supports thinking"
 msgstr "सोचने की क्षमता का समर्थन करता है"
 
@@ -4302,7 +4302,7 @@ msgstr "सोचने की क्षमता का समर्थन क�
 msgid "Switch space"
 msgstr "स्पेस बदलें"
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Switching…"
 msgstr "बदला जा रहा है…"
 
@@ -4371,7 +4371,7 @@ msgstr "API वापस नहीं आया। इस पेज को र�
 msgid "The selected memory provider is not available in this build."
 msgstr "चयनित मेमोरी प्रोवाइडर इस बिल्ड में उपलब्ध नहीं है।"
 
-#: src/pages/bot-page/SettingDetails.tsx:139
+#: src/pages/bot-page/SettingDetails.tsx:137
 msgid "Thinking"
 msgstr "सोच रहा है"
 
@@ -4417,7 +4417,7 @@ msgstr "यह हर संदेश को स्थायी रूप से
 msgid "This server cannot be assigned without a bot."
 msgstr "बॉट के बिना यह सर्वर असाइन नहीं किया जा सकता।"
 
-#: src/pages/model-settings/model-detail.tsx:344
+#: src/pages/model-settings/model-detail.tsx:301
 msgid "This subscription sign-in is not available in Tangow yet. Use a deployment credential or choose another provider."
 msgstr "यह सब्सक्रिप्शन साइन-इन अभी Tangow में उपलब्ध नहीं है। किसी डिप्लॉयमेंट क्रेडेंशियल का उपयोग करें या दूसरा प्रोवाइडर चुनें।"
 
@@ -4474,8 +4474,10 @@ msgid "Trigger"
 msgstr "ट्रिगर"
 
 #: src/components/DraftCard.tsx:329
+#: src/pages/model-settings/routing-settings.tsx:188
 #: src/pages/onboarding-picker.tsx:253
-#: src/pages/Onboarding.tsx:581
+#: src/pages/Onboarding.tsx:370
+#: src/pages/Onboarding.tsx:643
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
 
@@ -4488,6 +4490,7 @@ msgid "Unassigned"
 msgstr "असाइन नहीं किया गया"
 
 #: src/components/SoftwareUpdateSection.tsx:272
+#: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Unavailable"
 msgstr "अनुपलब्ध"
 
@@ -4590,8 +4593,8 @@ msgstr "अपडेट हो रहा है…"
 msgid "Usage"
 msgstr "उपयोग"
 
-#: src/pages/model-settings/model-detail.tsx:158
-#: src/pages/Onboarding.tsx:527
+#: src/pages/model-settings/model-detail.tsx:155
+#: src/pages/Onboarding.tsx:589
 msgid "Use a found model"
 msgstr "मिला हुआ मॉडल उपयोग करें"
 
@@ -4608,12 +4611,12 @@ msgstr "दूसरा ईमेल इस्तेमाल करें"
 msgid "Use default guidance"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
 msgstr "यह मॉडल उपयोग करें"
 
-#: src/pages/bot-page/SettingDetails.tsx:185
-#: src/pages/bot-page/SettingDetails.tsx:189
+#: src/pages/bot-page/SettingDetails.tsx:183
+#: src/pages/bot-page/SettingDetails.tsx:187
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
 #: src/pages/settings-sections.ts:44
@@ -4624,7 +4627,7 @@ msgstr "यह मॉडल उपयोग करें"
 msgid "Voice"
 msgstr "आवाज़"
 
-#: src/pages/bot-page/SettingDetails.tsx:181
+#: src/pages/bot-page/SettingDetails.tsx:179
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "आवाज़ और जवाब"
@@ -4642,7 +4645,7 @@ msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:66
 #: src/pages/model-settings/subscription-sign-in.tsx:88
-#: src/pages/Onboarding.tsx:359
+#: src/pages/Onboarding.tsx:379
 msgid "Waiting for sign-in…"
 msgstr "साइन-इन की प्रतीक्षा…"
 
@@ -4689,7 +4692,7 @@ msgstr "आप कौन-सा परिणाम दिखाकर बता�
 msgid "What should this routine do each time it runs?"
 msgstr "हर बार चलने पर यह रूटीन क्या करे?"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:61
 #: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "यह बॉट किस लिए है"
@@ -4762,3 +4765,8 @@ msgstr "खतरनाक चिह्नित क्रियाओं के
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/model-settings/routing-settings.tsx:57
+#: src/pages/model-settings/routing-settings.tsx:59
+msgid "Your default"
+msgstr "आपका डिफ़ॉल्ट मॉडल"

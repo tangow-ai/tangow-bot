@@ -1,24 +1,11 @@
 import { captureScreenshot, signup } from "./helpers";
+import { requireModel } from "./onboarding-model";
 import { expect, test } from "./test";
 
 test("onboarding uses compact model selects without misleading latest labels", async ({
   page,
 }, testInfo) => {
-  await page.route("**/rpc/me", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { json: Record<string, unknown> };
-    await route.fulfill({
-      response,
-      json: {
-        json: {
-          ...body.json,
-          needsModel: true,
-          defaultProvider: "openrouter",
-          defaultModel: "openai/gpt-5.6-luna",
-        },
-      },
-    });
-  });
+  await requireModel(page);
 
   const stamp = Date.now();
   await signup(page, `model-labels-${stamp}@tangow.test`, "password12", `Model labels ${stamp}`);
@@ -28,6 +15,7 @@ test("onboarding uses compact model selects without misleading latest labels", a
 
   const provider = page.getByRole("combobox", { name: "Provider" });
   await expect(provider.locator("option:checked")).toHaveText("OpenRouter");
+  await expect(provider.getByRole("option", { name: "Claude subscription" })).toHaveCount(0);
   await page.getByLabel("API key").fill("openrouter-only-key");
   await expect(provider.getByRole("option", { name: "ChatGPT" })).toBeAttached();
   await expect(provider.getByRole("option", { name: "Vercel AI Gateway" })).toBeAttached();

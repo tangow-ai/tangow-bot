@@ -90,13 +90,12 @@ test("custom connections persist reasoning support and bot thinking", async ({
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-detail", "model");
   const model = botPage.getByRole("combobox", { name: "Model", exact: true });
   await expect(model).toBeVisible();
-  await expect(model).toContainText("arbitrary-model");
+  await model.click();
   // Each choice saves on its own the moment it changes; there is no Save button.
   const modelSaved = page.waitForResponse(
     (response) => response.url().includes("/rpc/bots/update") && response.ok(),
   );
-  // Value key — not a /arbitrary-model/ label match, which also hits "Space default (arbitrary-model)".
-  await model.selectOption("openai-compatible::arbitrary-model");
+  await botPage.getByRole("option", { name: "arbitrary-model", exact: true }).click();
   await modelSaved;
   const thinking = botPage.getByRole("combobox", { name: "Thinking", exact: true });
   await expect(thinking).toBeVisible();
@@ -111,6 +110,8 @@ test("custom connections persist reasoning support and bot thinking", async ({
   const reloaded = await openBotSettings(page);
   await reloaded.getByRole("button", { name: /^Model/ }).click();
   await expect(thinking).toHaveValue("low");
+  await botPage.getByRole("button", { name: "Add connection" }).click();
+  await expect(page.getByTestId("providers-settings")).toBeVisible();
 });
 
 test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, testInfo) => {
@@ -296,10 +297,13 @@ test("Auto category models persist and a fixed default disables Auto", async ({
     label: "Local",
   });
   await openUserSettings(page, "models");
-  const active = page.getByRole("combobox", { name: "Active model", exact: true });
-  await active.selectOption("auto");
+  const active = page.getByRole("combobox", { name: "Your default", exact: true });
+  const disclosure = page.getByText("How Auto chooses", { exact: true });
+  await active.click();
+  await page.getByRole("option", { name: "Auto", exact: true }).first().click();
+  await disclosure.click();
   for (const { category, model } of [
-    { category: "Fast", model: "Scripted" },
+    { category: "Quick", model: "Scripted" },
     { category: "Everyday", model: "local-model" },
     { category: "Complex", model: "Scripted" },
   ]) {
@@ -312,8 +316,12 @@ test("Auto category models persist and a fixed default disables Auto", async ({
   }
   await page.reload();
   await openUserSettings(page, "models");
-  await expect(active).toHaveValue("auto");
-  await expect(page.getByRole("combobox", { name: "Fast", exact: true })).toContainText("Scripted");
+  await expect(active).toHaveText("Auto");
+  await expect(page.getByRole("combobox", { name: "Quick" })).toBeHidden();
+  await disclosure.click();
+  await expect(page.getByRole("combobox", { name: "Quick", exact: true })).toContainText(
+    "Scripted",
+  );
   await expect(page.getByRole("combobox", { name: "Everyday", exact: true })).toContainText(
     "local-model",
   );
@@ -328,10 +336,11 @@ test("Auto category models persist and a fixed default disables Auto", async ({
   await page.getByRole("combobox", { name: "Complex", exact: true }).click();
   await page.getByRole("option", { name: "Default", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Complex", exact: true })).toHaveText("Default");
-  await active.selectOption("openai-compatible::local-model");
-  await expect(page.getByRole("combobox", { name: "Fast", exact: true })).toBeHidden();
+  await active.click();
+  await page.getByRole("option", { name: "local-model", exact: true }).click();
+  await expect(disclosure).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.reload();
   await openUserSettings(page, "models");
-  await expect(active).toHaveValue("openai-compatible::local-model");
+  await expect(active).toHaveText("local-model");
 });

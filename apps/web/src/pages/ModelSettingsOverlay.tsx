@@ -29,11 +29,7 @@ export function ModelSettingsOverlay({
     onClose();
   }
 
-  const description = loading ? (
-    <Trans>Loading model catalog…</Trans>
-  ) : (
-    <Trans>Choose which connected model Tangow uses.</Trans>
-  );
+  const description = loading ? <Trans>Loading model catalog…</Trans> : null;
 
   const body = (
     <>
@@ -43,9 +39,11 @@ export function ModelSettingsOverlay({
             <DialogTitle className="text-2xl text-foreground">
               <Trans>Models</Trans>
             </DialogTitle>
-            <DialogDescription className="mt-1 text-[13.5px] text-muted-foreground/70">
-              {description}
-            </DialogDescription>
+            {description && (
+              <DialogDescription className="mt-1 text-[13.5px] text-muted-foreground/70">
+                {description}
+              </DialogDescription>
+            )}
           </div>
           <DialogClose
             render={<Button variant="ghost" size="icon-sm" aria-label={t`Close model settings`} />}
@@ -53,11 +51,11 @@ export function ModelSettingsOverlay({
             <X />
           </DialogClose>
         </DialogHeader>
-      ) : (
+      ) : description ? (
         <p className="px-6 pt-1 text-[13.5px] text-muted-foreground/70 sm:px-8">{description}</p>
-      )}
+      ) : null}
 
-      <RoutingSettings settings={settings} />
+      {settings.me && <RoutingSettings settings={settings} userId={settings.me.userId} />}
 
       {settings.error ? (
         <p className="mx-6 mt-4 text-sm text-destructive sm:mx-8">{settings.error}</p>
