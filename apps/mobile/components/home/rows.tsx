@@ -295,10 +295,10 @@ export function PendingChatRow({ row, onPress }: { row: PendingRow; onPress: () 
   return (
     <ConversationRow
       title={title}
-      preview={row.text}
+      preview={row.summary}
       previewLines={2}
       time={time}
-      accessibilityLabel={[title, time, row.text].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, time, row.summary].filter(Boolean).join(", ")}
       onPress={onPress}
       avatar={<BotAvatar character={row.avatarCharacter} size={sizes.mobileStack} />}
     />

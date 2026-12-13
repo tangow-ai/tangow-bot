@@ -276,23 +276,38 @@ describe("pendingInbox", () => {
     avatarCharacter: null,
     groupId: null,
     groupName: null,
+    runId: "run-1",
     entryId: "entry-1",
-    text: "Which day?",
+    card: { kind: "ask", text: "Which **day**?" },
     createdAt: "2026-01-02T00:00:00.000Z",
     ...overrides,
   });
   const withPending = (id: string, items: unknown[]) =>
     ({ ...space({ id }), pending: items }) as InboxSpace;
 
-  it("merges every space, newest first, keeping the space each item opens in", () => {
+  it("merges every space into one queue, the longest wait first", () => {
     const rows = pendingInbox([
-      withPending("space-a", [pending({ entryId: "a", createdAt: "2026-01-01T00:00:00.000Z" })]),
-      withPending("space-b", [pending({ entryId: "b", createdAt: "2026-01-05T00:00:00.000Z" })]),
+      withPending("space-a", [pending({ entryId: "a", createdAt: "2026-01-05T00:00:00.000Z" })]),
+      withPending("space-b", [pending({ entryId: "b", createdAt: "2026-01-01T00:00:00.000Z" })]),
     ]);
     expect(rows.map((row) => [row.entryId, row.spaceId])).toEqual([
       ["b", "space-b"],
       ["a", "space-a"],
     ]);
+  });
+
+  it("summarizes the card in plain text, falling back to its first question", () => {
+    const rows = pendingInbox([
+      withPending("space-a", [
+        pending({ entryId: "text" }),
+        pending({
+          entryId: "stepper",
+          card: { kind: "ask", text: "", questions: [{ question: "Pick a *time*" }] },
+          createdAt: "2026-01-03T00:00:00.000Z",
+        }),
+      ]),
+    ]);
+    expect(rows.map((row) => row.summary)).toEqual(["Which day?", "Pick a time"]);
   });
 
   it("is empty for a server that sends no pending", () => {

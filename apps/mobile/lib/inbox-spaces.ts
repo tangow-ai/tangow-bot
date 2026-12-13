@@ -1,5 +1,5 @@
 import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
-import { groupBotsForSidebar } from "@tangow/core";
+import { clipText, groupBotsForSidebar, plainText } from "@tangow/core";
 import type { MobileBot, MobileGroup, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
 
@@ -23,13 +23,14 @@ export type PendingItem = {
   avatarCharacter: string | null;
   groupId: string | null;
   groupName: string | null;
+  runId: string;
   entryId: string;
-  text: string;
+  card: { text: string; questions?: ReadonlyArray<{ question: string }> };
   createdAt: string;
 };
 
-/** A line of the Your turn list, with the space it opens in. */
-export type PendingRow = PendingItem & { spaceId: string };
+/** A line of the Your turn list: the space it opens in and the card's one-line summary. */
+export type PendingRow = PendingItem & { spaceId: string; summary: string };
 
 export function canDeleteInboxSpace(
   space: Pick<InboxSpace, "isDefault" | "hasContent" | "canDelete">,
@@ -84,16 +85,20 @@ export function spaceInboxItems(
   return primary ? [{ type: "bot", bot: primary }, ...spaceItems] : spaceItems;
 }
 
-/** Everything waiting for the person across spaces, newest first. */
+/** Everything waiting for the person across spaces, one queue: the longest wait first. */
 export function pendingInbox(spaces: ReadonlyArray<Pick<InboxSpace, "id">>): PendingRow[] {
   return spaces
     .flatMap((space) =>
       ((space as { pending?: PendingItem[] }).pending ?? []).map((item) => ({
         ...item,
         spaceId: space.id,
+        summary: clipText(
+          plainText(item.card.text || item.card.questions?.[0]?.question || ""),
+          200,
+        ),
       })),
     )
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
 export async function selectInboxSpace(spaceId: string, refresh: () => Promise<void>) {
