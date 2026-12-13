@@ -209,7 +209,7 @@ export function runModelChoice(
     run.agentHarness ?? (run.startedAt ? "pi-native" : choice.harness),
   );
   if (choice.harness === harness) return choice;
-  return harness === defaultHarness ? piDefault : managedChoice("member", harness, null);
+  return harness === defaultHarness ? piDefault : managedChoice("member", harness, null, choice.thinkingLevel);
 }
 
 /** A worker may already have its launcher, in which case it needs no planning service. */
