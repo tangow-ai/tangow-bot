@@ -1781,7 +1781,6 @@ describe("buildSystemInstructions", () => {
   it("uses the worker's Tangow tool names throughout owned guidance while retaining native names", () => {
     const instructions = buildHarnessAddendum({
       ...parts,
-      attachFileOffered: true,
       browserRunAllowed: true,
       takeoverExposed: true,
       searchRunsExposed: true,
@@ -1816,7 +1815,6 @@ describe("buildSystemInstructions", () => {
       "add_mcp_server",
       "schedule_create",
       "schedule_list",
-      "attach_file",
     ]) {
       expect(instructions).toContain(`mcp__tangow__${name}`);
       if (name !== "remember") {
@@ -1830,20 +1828,18 @@ describe("buildSystemInstructions", () => {
     expect(instructions).not.toContain("mcp__tangow__mcp__tangow__");
   });
 
-  it("asks a bot with a computer to attach a finished document once, minding channel privacy", () => {
-    for (const [instructions, prefix] of [
-      [buildSystemInstructions({ ...parts, attachFileOffered: true }), ""],
-      [buildHarnessAddendum({ ...parts, attachFileOffered: true }), "mcp__tangow__"],
-    ]) {
-      expect(instructions).toContain(`attach it with ${prefix}attach_file;`);
-      expect(instructions).toContain("Attach each finished version once");
-      expect(instructions).toContain("the channel privacy rules above");
-    }
-    expect(
-      buildSystemInstructions({ ...parts, groupContext: undefined, attachFileOffered: true }),
-    ).not.toContain("channel privacy rules");
-    for (const instructions of [buildSystemInstructions(parts), buildHarnessAddendum(parts)]) {
-      expect(instructions).not.toContain("attach_file");
+  it("asks a bot with a computer to attach a finished document once, and only what a channel asked for", () => {
+    const direct = { ...parts, groupContext: undefined, attachFileOffered: true };
+    for (const [build, prefix] of [
+      [buildSystemInstructions, ""],
+      [buildHarnessAddendum, "mcp__tangow__"],
+    ] as const) {
+      const channel = build({ ...parts, attachFileOffered: true });
+      expect(channel).toContain(`attach it with ${prefix}attach_file;`);
+      expect(channel).toContain("never other files from your computer");
+      expect(build(direct)).toContain(`${prefix}attach_file`);
+      expect(build(direct)).not.toContain("never other files from your computer");
+      expect(build(parts)).not.toContain("attach_file");
     }
   });
 
