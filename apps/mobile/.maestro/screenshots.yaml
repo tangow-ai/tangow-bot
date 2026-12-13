@@ -143,42 +143,57 @@ tags:
     env:
       LINK: "tangow:///models"
 - extendedWaitUntil:
-    visible: "Active model"
+    visible: "Your default.*"
     timeout: 10000
-- tapOn: "Harness"
-- tapOn: "Claude Code"
+- assertNotVisible: ".*Sign in.*"
+- tapOn: "Your default.*"
 - extendedWaitUntil:
-    visible: ".*Claude Code Auto requires a Decision Model.*"
-    timeout: 10000
-- tapOn: "Active model"
-- tapOn: "Opus"
-- extendedWaitUntil:
-    visible: ".*Sign in.*"
+    visible: "Scripted runtime.*"
     timeout: 10000
 - waitForAnimationToEnd
-- takeScreenshot: "11-claude"
-- tapOn: "Harness"
-- tapOn: "Pi"
-- tapOn: "Active model"
-- tapOn: "Auto"
-- assertVisible: "Fast"
+- assertVisible: "Sonnet.*"
+- takeScreenshot: "11-model-picker"
+- tapOn: "Auto(, .*)?"
+- tapOn: "How Auto chooses(, .*)?"
+- assertVisible: "Quick"
 - assertVisible: "Everyday"
 - assertVisible: "Complex"
-- assertNotVisible: ".*Sign in.*"
+- waitForAnimationToEnd
 - takeScreenshot: "11-auto-models"
-- tapOn: "Active model"
-- tapOn: "Scripted.*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Back"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "Your default, Scripted runtime.*"
+    timeout: 10000
+- assertNotVisible: "How Auto chooses(, .*)?"
+- assertVisible: "Set up on the web"
 - takeScreenshot: "11-models"
 
 - runFlow:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///account"
-- tapOn: "Providers(, .*)?"
+- tapOn: "Connections(, .*)?"
 - extendedWaitUntil:
     visible: "Models"
     timeout: 10000
-- takeScreenshot: "11c-providers"
+- assertVisible: "Claude subscription.*"
+- assertVisible: "Anthropic API key.*Connected.*"
+- takeScreenshot: "11c-connections"
+- tapOn: "Claude subscription.*"
+- assertVisible: ".*Claude Code.*Sign in.*"
+- takeScreenshot: "11e-claude-subscription"
+- tapOn: "Claude subscription.*"
 - scrollUntilVisible:
     element: "Show more"
     direction: DOWN
@@ -189,6 +204,11 @@ tags:
     # Each swipe takes about four seconds; the full list needs more than the default 20.
     timeout: 40000
 - takeScreenshot: "11b-all-providers"
+- tapOn: "Show less"
+- scrollUntilVisible:
+    element: "Replace API key"
+    direction: DOWN
+- takeScreenshot: "11d-provider-detail"
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -311,20 +331,22 @@ tags:
 - assertVisible: "(.*, )?Default.*"
 - takeScreenshot: "17-bot-settings"
 - tapOn: "Model(, .*)?"
-- tapOn: "Harness(, .*)?"
-- tapOn: "Claude Code"
+- tapOn: "Model, Default.*"
 - extendedWaitUntil:
-    visible: ".*Claude Code Auto requires a Decision Model.*"
-    timeout: 10000
-- tapOn: "Model, .*Sonnet.*"
-- tapOn: "Haiku"
-- extendedWaitUntil:
-    visible: ".*Haiku.*"
+    visible: "Scripted runtime.*"
     timeout: 10000
 - waitForAnimationToEnd
-- takeScreenshot: "17-bot-claude"
-- tapOn: "Harness, Claude Code.*"
+- takeScreenshot: "17-bot-model-picker"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "Model, Scripted runtime.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-model"
+- tapOn: "Model, Scripted runtime.*"
 - tapOn: "Default.*"
+- assertVisible: "Model, Default.*"
+- waitForAnimationToEnd
 - back
 - tapOn: "Appearance"
 - extendedWaitUntil:

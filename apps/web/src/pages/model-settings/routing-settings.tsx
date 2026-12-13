@@ -1,29 +1,22 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
+import { useLingui } from "@lingui/react/macro";
+import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
 import type { ModelCategory, ThinkingLevel } from "@tangow/contracts";
-import { harnessChoices, parseModelOptionKey, thinkingChoices } from "@tangow/core";
-import {
-  Button,
-  Input,
-  ModelThinkingOptions,
-  NativeSelect,
-  NativeSelectOption,
-} from "@tangow/ui-web";
-import { useId, useState } from "react";
-import { rpc } from "../../lib/rpc";
+import { parseModelOptionKey, spaceModelChoices, thinkingChoices } from "@tangow/core";
+import { ModelThinkingOptions } from "@tangow/ui-web";
+import { useState } from "react";
+import { harnessAuth, rpc } from "../../lib/rpc";
 import { thinkingLevelLabel } from "../bot-page/model-options";
 import { ModelPicker } from "./model-picker";
 import type { ModelSettings } from "./use-model-settings";
 
-export function RoutingSettings({ settings }: { settings: ModelSettings }) {
+export function RoutingSettings({ settings, userId }: { settings: ModelSettings; userId: string }) {
   const { t } = useLingui();
-  const id = useId();
   const [saving, setSaving] = useState(false);
   const { routing, catalog, credentials, me } = settings;
-  const choices = harnessChoices({ routing, catalog, credentials, me }, "", t`Auto`);
-  const { options, autoUnavailable } = choices;
+  const signedIn = useHarnessSignedIn(userId, harnessAuth);
+  const choices = spaceModelChoices(settings, signedIn ?? false, t`Auto`);
   const categories: Array<{ category: ModelCategory; label: string }> = [
-    { category: "fast", label: t`Fast` },
+    { category: "fast", label: t`Quick` },
     { category: "everyday", label: t`Everyday` },
     { category: "complex", label: t`Complex` },
   ];
@@ -58,192 +51,82 @@ export function RoutingSettings({ settings }: { settings: ModelSettings }) {
       disabled={saving || settings.loading}
       className="mx-6 mt-5 flex min-w-0 shrink-0 flex-col gap-3 sm:mx-8"
     >
-      <label
-        htmlFor={`${id}-harness`}
-        className="flex flex-col gap-1.5 text-meta text-muted-foreground"
-      >
-        {t`Harness`}
-        <NativeSelect
-          id={`${id}-harness`}
-          aria-label={t`Harness`}
-          value={choices.active.id}
-          onChange={(event) => {
-            const model = choices.defaultFor(event.target.value);
+      <div>
+        <div className="text-meta text-muted-foreground">{t`Your default`}</div>
+        <ModelPicker
+          ariaLabel={t`Your default`}
+          value={choices.value}
+          selectedLabel={choices.label ?? t`Deployment default`}
+          options={choices.options.map(({ value, group, label }) => ({
+            id: value,
+            provider: group,
+            label,
+            billing: "",
+          }))}
+          onChange={(key) => {
+            if (key === choices.value) return;
+            const model = parseModelOptionKey(key);
             void save(() =>
-              model ? rpc.models.setDefault(model) : rpc.models.setAuto({ enabled: false }),
+              model ? rpc.models.setDefault(model) : rpc.models.setAuto({ enabled: true }),
             );
           }}
-        >
-          {choices.harnesses.map(({ value, label }) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
-      <label htmlFor={id} className="flex flex-col gap-1.5 text-meta text-muted-foreground">
-        {t`Active model`}
-        <NativeSelect
-          id={id}
-          aria-label={t`Active model`}
-          value={routing.auto ? "auto" : `${me?.defaultProvider}::${me?.defaultModel}`}
-          onChange={(event) => {
-            const key = event.target.value;
-            void save(async () => {
-              if (key === "auto") {
-                await rpc.models.setAuto({ enabled: true });
-                return;
-              }
-              const model = parseModelOptionKey(key);
-              if (model) {
-                await rpc.models.setDefault(model);
-              }
-            });
-          }}
-        >
-          {!choices.managed && choices.active.auto === "available" ? (
-            <NativeSelectOption value="auto">{t`Auto`}</NativeSelectOption>
-          ) : null}
-          {!options.some(
-            (option) => option.key === `${me?.defaultProvider}::${me?.defaultModel}`,
-          ) ? (
-            <NativeSelectOption value={`${me?.defaultProvider}::${me?.defaultModel}`}>
-              {me?.defaultModel ?? t`Deployment default`}
-            </NativeSelectOption>
-          ) : null}
-          {options.map((option) => (
-            <NativeSelectOption
-              key={option.key}
-              value={option.key}
-              disabled={autoUnavailable && option.modelId === "auto"}
-            >
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
-      {autoUnavailable ? (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-        >{t`Claude Code Auto requires a Decision Model.`}</p>
-      ) : null}
-      {me && choices.showClaudeLogin ? <ClaudeSignIn /> : null}
+        />
+      </div>
       {routing.auto ? (
-        <div className="rounded-card bg-group shadow-group">
-          {categories.map(({ category, label }) => {
-            const assignment = routing.categories.find((item) => item.category === category);
-            const key = assignment ? `${assignment.provider}::${assignment.modelId}` : "";
-            const { levels } = thinkingChoices({ catalog, credentials, me }, key);
-            return (
-              <section
-                key={category}
-                aria-label={label}
-                className="flex flex-col gap-2 border-b border-border px-3.5 py-3 last:border-0"
-              >
-                <div className="text-meta text-foreground">{label}</div>
-                <ModelPicker
-                  ariaLabel={label}
-                  value={key}
-                  options={[
-                    { id: "", provider: "", label: t`Default`, billing: "" },
-                    ...options.map((option) => ({
-                      id: option.key,
-                      provider: option.provider,
-                      label: option.label,
-                      billing: "",
-                    })),
-                  ]}
-                  onChange={(value) => void assign(category, value)}
-                />
-                {assignment && levels.length ? (
-                  <ModelThinkingOptions
-                    advancedLabel={t`Advanced`}
-                    thinkingLabel={t`Supports thinking`}
-                    reasoning={assignment.thinkingLevel != null}
-                    onReasoningChange={(enabled) =>
-                      void assign(category, key, enabled ? (levels[0] ?? null) : null)
-                    }
-                    thinkingLevel={assignment.thinkingLevel}
-                    onThinkingLevelChange={(value) =>
-                      void assign(category, key, levels.find((level) => level === value) ?? null)
-                    }
-                    thinkingLevelOptions={levels.map((level) => ({
-                      value: level,
-                      label: thinkingLevelLabel(level),
-                    }))}
-                    thinkingLevelLabel={t`Reasoning effort`}
-                    thinkingLevelDefaultLabel={t`Default`}
+        <details>
+          <summary className="cursor-pointer py-2 text-row-name text-foreground">{t`How Auto chooses`}</summary>
+          <div className="rounded-card bg-group shadow-group">
+            {categories.map(({ category, label }) => {
+              const assignment = routing.categories.find((item) => item.category === category);
+              const key = assignment ? `${assignment.provider}::${assignment.modelId}` : "";
+              const { levels } = thinkingChoices({ catalog, credentials, me }, key);
+              return (
+                <section
+                  key={category}
+                  aria-label={label}
+                  className="flex flex-col gap-2 border-b border-border px-3.5 py-3 last:border-0"
+                >
+                  <div className="text-meta text-foreground">{label}</div>
+                  <ModelPicker
+                    ariaLabel={label}
+                    value={key}
+                    options={[
+                      { id: "", provider: "", label: t`Default`, billing: "" },
+                      ...choices.categoryOptions.map((option) => ({
+                        id: option.key,
+                        provider: option.provider,
+                        label: option.label,
+                        billing: "",
+                      })),
+                    ]}
+                    onChange={(value) => void assign(category, value)}
                   />
-                ) : null}
-              </section>
-            );
-          })}
-        </div>
+                  {assignment && levels.length ? (
+                    <ModelThinkingOptions
+                      advancedLabel={t`Advanced`}
+                      thinkingLabel={t`Supports thinking`}
+                      reasoning={assignment.thinkingLevel != null}
+                      onReasoningChange={(enabled) =>
+                        void assign(category, key, enabled ? (levels[0] ?? null) : null)
+                      }
+                      thinkingLevel={assignment.thinkingLevel}
+                      onThinkingLevelChange={(value) =>
+                        void assign(category, key, levels.find((level) => level === value) ?? null)
+                      }
+                      thinkingLevelOptions={levels.map((level) => ({
+                        value: level,
+                        label: thinkingLevelLabel(level),
+                      }))}
+                      thinkingLevelLabel={t`Reasoning effort`}
+                      thinkingLevelDefaultLabel={t`Default`}
+                    />
+                  ) : null}
+                </section>
+              );
+            })}
+          </div>
+        </details>
       ) : null}
     </fieldset>
-  );
-}
-
-const harnessAuth = (input: Parameters<typeof rpc.models.harnessAuth>[0]) =>
-  rpc.models.harnessAuth(input);
-function ClaudeSignIn() {
-  const { t } = useLingui();
-  const auth = useHarnessAuth(harnessAuth, (url) =>
-    window.open(url, "_blank", "noopener,noreferrer"),
-  );
-  return (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-row-name">
-      <span>Claude Code</span>
-      {auth.pending ? (
-        <>
-          <a
-            href={auth.pending.verificationUri}
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            claude.ai
-          </a>
-          <form
-            className="flex w-full items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void auth.submit();
-            }}
-          >
-            <Input
-              type="password"
-              autoComplete="off"
-              aria-label={t`Authorization code`}
-              placeholder={t`Authorization code`}
-              value={auth.code}
-              onChange={(event) => auth.setCode(event.target.value)}
-            />
-            <Button type="submit" size="sm" disabled={auth.busy || !auth.code.trim()}>
-              <Trans>Submit</Trans>
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={auth.cancel}>
-              <Trans>Cancel</Trans>
-            </Button>
-          </form>
-        </>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={auth.busy}
-          onClick={() => void auth.toggle()}
-        >
-          {auth.connected ? <Trans>Disconnect</Trans> : <Trans>Sign in</Trans>}
-        </Button>
-      )}
-      {auth.error ? (
-        <span role="alert" className="w-full text-destructive">
-          <Trans>Try again</Trans>
-        </span>
-      ) : null}
-    </div>
   );
 }

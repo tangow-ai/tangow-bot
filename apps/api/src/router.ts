@@ -67,6 +67,7 @@ import {
   mapScratchpadItem,
   modelCredentialDto,
   onOwnBot,
+  parseModelSecret,
   planLiveConnectionSync,
   probeOpenAiCompatibleModels,
   provisionComputer,
@@ -77,6 +78,7 @@ import {
   replaceComputer,
   resolveAutoReviewChecker,
   resolveBotWorkspacePath,
+  SIGN_IN_REQUIRED,
   sandboxSkillDir,
   sanitizeComposioError,
   sanitizeConnectorError,
@@ -110,6 +112,8 @@ import {
   AgentHarnessSchema,
   appContract,
   botDisplayColor,
+  CLAUDE_CODE_PROVIDER,
+  claudeCodeChoices,
   IntegrationProviderIdSchema,
   isUiLocale,
   ModelCategorySchema,
@@ -1159,11 +1163,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           },
           orderBy: newestModelCredentialOrder,
         });
-        const compatibleRows = rows.filter((row) => row.provider === OPENAI_COMPATIBLE_PROVIDER_ID);
-        const secrets = compatibleRows.length
+        const anthropic = rows.find((row) => row.provider === "anthropic");
+        const inspect = rows.filter(
+          (row) => row.provider === OPENAI_COMPATIBLE_PROVIDER_ID || row === anthropic,
+        );
+        const secrets = inspect.length
           ? await deps.prisma.secret.findMany({
               where: {
-                id: { in: compatibleRows.map((row) => row.secretId) },
+                id: { in: inspect.map((row) => row.secretId) },
+                kind: "model",
                 userId: context.actor.userId,
                 spaceId: null,
               },
@@ -1171,7 +1179,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             })
           : [];
         const ciphertextById = new Map(secrets.map((secret) => [secret.id, secret.ciphertext]));
-        return rows.map((row) => {
+        return rows.flatMap((row) => {
           const preference = row.preferences[0];
           const selected = {
             ...row,
@@ -1179,16 +1187,22 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             defaultModel: preference?.modelId ?? null,
           };
           const ciphertext = ciphertextById.get(row.secretId);
-          if (!ciphertext) return modelCredentialDto(selected);
+          let plaintext: string | undefined;
           try {
-            return modelCredentialDto(selected, deps.secrets.load(ciphertext, row.secretId));
+            if (ciphertext) plaintext = deps.secrets.load(ciphertext, row.secretId);
           } catch {
-            return modelCredentialDto(selected);
+            // An unreadable server connection can still be repaired by replacing its key.
           }
+          if (
+            row.provider === "anthropic" &&
+            (row !== anthropic || !plaintext || parseModelSecret(plaintext).kind !== "api_key")
+          )
+            return [];
+          return modelCredentialDto(selected, plaintext);
         });
       }),
       connect: authed.models.connect.handler(async ({ context, input }) => {
-        assertPiProvider(input.provider);
+        if (input.provider !== "anthropic") assertPiProvider(input.provider);
         let plaintext: string;
         try {
           let previousPlaintext: string | undefined;
@@ -1226,6 +1240,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             message: error instanceof Error ? error.message : "Invalid model connection",
           });
         }
+        if (input.provider === "anthropic" && parseModelSecret(plaintext).kind !== "api_key")
+          throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
         return persistModelCredential(deps, context.actor, {
           provider: input.provider,
           plaintext,
@@ -1860,7 +1876,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ? [target.bot]
             : await groupSendBots(deps.prisma, context.actor, target, input);
         const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
-        const issue = await agentModelIssue(deps, context.actor, setups);
+        const issue = await agentModelIssue(
+          { ...deps, secretStore: deps.secrets },
+          context.actor,
+          setups,
+        );
         if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
         if (target.kind === "bot")
           await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
@@ -5412,7 +5432,7 @@ async function validateManagedModel(
 function assertPiProvider(provider: string) {
   if (!isPiProvider(provider))
     throw new ORPCError("BAD_REQUEST", {
-      message: "For direct Anthropic access, sign in to Claude Code in Models.",
+      message: SIGN_IN_REQUIRED,
     });
 }
 
@@ -5794,10 +5814,21 @@ async function persistModelCredential(
               },
             });
         throwIfAborted(input.signal);
-        const defaultModel = input.modelId ?? deps.env.defaultModel;
-        const isDefault = isPiProvider(input.provider);
-        if (isDefault) await selectSpaceModelPreference(tx, actor, credential.id, defaultModel);
-        throwIfAborted(input.signal);
+        const scope = { spaceId: actor.spaceId, userId: actor.userId };
+        const member = await tx.spaceMember.findUniqueOrThrow({
+          where: { spaceId_userId: scope },
+          select: {
+            agentHarness: true,
+            harnessModel: true,
+            modelAuto: true,
+            modelPreferences: { where: { isDefault: true }, select: { credentialId: true } },
+          },
+        });
+        const isDefault =
+          member.agentHarness === defaultHarness &&
+          member.harnessModel === null &&
+          !member.modelAuto &&
+          member.modelPreferences.length === 0;
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
             credentialKind: "model",
@@ -5806,7 +5837,31 @@ async function persistModelCredential(
           });
           throwIfAborted(input.signal);
         }
-        return { ...credential, isDefault, defaultModel };
+        if (input.provider === "anthropic") {
+          if (isDefault)
+            await setModelRouting(
+              tx,
+              scope,
+              CLAUDE_CODE_PROVIDER,
+              claudeCodeChoices.models.defaultModel,
+            );
+          return { ...credential, isDefault: false, defaultModel: null };
+        }
+        const key = { ...scope, credentialId: credential.id };
+        const own = await tx.spaceModelPreference.findUnique({
+          where: { spaceId_userId_credentialId: key },
+          select: { modelId: true, isDefault: true },
+        });
+        const preference = await tx.spaceModelPreference.upsert({
+          where: { spaceId_userId_credentialId: key },
+          create: { ...key, modelId: input.modelId ?? deps.env.defaultModel, isDefault },
+          update: {
+            modelId: input.modelId ?? own?.modelId ?? deps.env.defaultModel,
+            isDefault: own?.isDefault || isDefault,
+          },
+        });
+        throwIfAborted(input.signal);
+        return { ...credential, isDefault: preference.isDefault, defaultModel: preference.modelId };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),

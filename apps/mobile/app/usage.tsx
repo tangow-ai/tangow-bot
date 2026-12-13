@@ -75,7 +75,7 @@ export default function Usage() {
         });
   const categoryLabel = (category: UsageCategoryKey) =>
     ({
-      fast: t("Fast"),
+      fast: t("Quick"),
       everyday: t("Everyday"),
       complex: t("Complex"),
       fixed: t("Fixed"),

@@ -317,7 +317,7 @@ export default function Account() {
             onPress={() => router.push("/providers")}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
-            <Text style={styles.rowLabel}>{t("Providers")}</Text>
+            <Text style={styles.rowLabel}>{t("Connections")}</Text>
             <Chevron />
           </Pressable>
         </View>
@@ -403,7 +403,10 @@ export default function Account() {
               disabled={autoReviewPending || switching}
               onChange={(enabled) => void toggleAutoReview(enabled)}
             />
-            {autoReview.enabled && autoReview.checkerAvailable && decision === null ? (
+            {space?.canRename &&
+            autoReview.enabled &&
+            autoReview.checkerAvailable &&
+            decision === null ? (
               <View style={styles.hint}>
                 <NativeSymbol
                   ios="exclamationmark.triangle.fill"

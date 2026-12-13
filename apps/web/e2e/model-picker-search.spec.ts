@@ -1,4 +1,4 @@
-import { captureScreenshot, completeOnboarding, openUserSettings, signup } from "./helpers";
+import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
 
 test("model dropdown search and provider group headers", async ({ page }, testInfo) => {
@@ -7,15 +7,16 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
   await signup(page, `model-picker-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
 
-  await openUserSettings(page, "providers");
-  await expect(page.getByRole("button", { name: "Close user settings" })).toBeVisible();
-
-  // OpenRouter has many models so group headers and search are obvious.
-  const providerSearch = page.getByPlaceholder("Search providers");
-  await providerSearch.fill("openrouter");
-  await page.getByRole("button", { name: /OpenRouter/ }).click();
-
-  const modelCombobox = page.getByRole("combobox", { name: "Model", exact: true });
+  await rpc(page, "models/connect", {
+    provider: "openrouter",
+    apiKey: "fake-openrouter-key",
+    modelId: "minimax/minimax-m3.1-flash:free",
+    label: "OpenRouter",
+  });
+  await rpc(page, "models/setAuto", { enabled: true });
+  await openUserSettings(page, "models");
+  await page.getByText("How Auto chooses", { exact: true }).click();
+  const modelCombobox = page.getByRole("combobox", { name: "Quick", exact: true });
   await modelCombobox.click();
 
   const modelSearch = page.getByRole("combobox", { name: "Search models" });
@@ -23,8 +24,7 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
   await expect(modelSearch).toBeVisible();
   await expect(modelSearch).toHaveAttribute("placeholder", "Search");
   await expect(modelOptions).toBeVisible();
-  // Provider section header inside the model listbox (not the provider button).
-  await expect(modelOptions.getByText("OpenRouter", { exact: true })).toBeVisible();
+  await expect(modelOptions.getByText("openrouter", { exact: true })).toBeVisible();
 
   await captureScreenshot(page, testInfo, "model-picker-dropdown-groups");
 
@@ -74,6 +74,10 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
   await expect(modelOptions.getByRole("option")).toContainText("MiniMax M3.1 Flash");
   await captureScreenshot(page, testInfo, "updated-model-catalog-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
+  // A phone-sized search field prevents iOS zoom, and each result is a touch target.
+  await expect(modelSearch).toHaveCSS("font-size", "16px");
+  const height = await modelOptions.getByRole("option").evaluate((row) => row.clientHeight);
+  expect(height).toBeGreaterThanOrEqual(44);
   await captureScreenshot(page, testInfo, "updated-model-catalog-phone");
 
   await modelSearch.fill("claude");

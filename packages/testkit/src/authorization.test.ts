@@ -793,11 +793,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const actor = await rpc<Actor>(app, cookie, "me");
     const support = await rpc<Space>(app, cookie, "spaces/create", { name: "Support models" });
     const expectSpaceModelDefault = async (spaceId: string, provider: string, modelId: string) => {
-      const preference = await handles.prisma.spaceModelPreference.findFirst({
-        where: { userId: actor.userId, spaceId, isDefault: true },
-        include: { credential: true },
+      await expect(rpc(app, cookie, "me", {}, spaceId)).resolves.toMatchObject({
+        defaultProvider: provider,
+        defaultModel: modelId,
       });
-      expect(preference).toMatchObject({ modelId, credential: { provider } });
     };
 
     const connectedA = await rpc<ModelCredential>(app, cookie, "models/connect", {
@@ -807,6 +806,17 @@ describeWithDatabase("API authorization and resource isolation", () => {
       modelId: "a/one",
     });
     expect(connectedA.isDefault).toBe(true);
+    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/one");
+
+    const connectedB = await rpc<ModelCredential>(app, cookie, "models/connect", {
+      provider: "provider-b",
+      apiKey: "fake-provider-b-key",
+      label: "Provider B",
+      modelId: "b/one",
+    });
+    expect(connectedB.isDefault).toBe(false);
+    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/one");
+
     const providerABeforeRotation = await handles.prisma.userModelCredential.findUniqueOrThrow({
       where: { id: connectedA.id },
     });
@@ -820,7 +830,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const providerAAfterRotation = await handles.prisma.userModelCredential.findUniqueOrThrow({
       where: { id: connectedA.id },
     });
-    expect(rotatedA.id).toBe(connectedA.id);
+    expect(rotatedA).toMatchObject({ id: connectedA.id, isDefault: true, modelId: "a/rotated" });
     expect(providerAAfterRotation.secretId).not.toBe(providerABeforeRotation.secretId);
     expect(
       await handles.prisma.secret.findUnique({ where: { id: providerABeforeRotation.secretId } }),
@@ -856,15 +866,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expectSpaceModelDefault(support.id, "provider-a", "a/support");
     await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/rotated");
 
-    const connectedB = await rpc<ModelCredential>(app, cookie, "models/connect", {
-      provider: "provider-b",
-      apiKey: "fake-provider-b-key",
-      label: "Provider B",
-      modelId: "b/one",
-    });
-    expect(connectedB.isDefault).toBe(true);
-    await expectSpaceModelDefault(actor.spaceId, "provider-b", "b/one");
-
     await rpc(app, cookie, "models/setDefault", { provider: "provider-a", modelId: "a/two" });
     await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/two");
 
@@ -885,6 +886,53 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(missing.status).toBeGreaterThanOrEqual(400);
     expect(await missing.text()).toMatch(/credential/i);
   });
+
+  it("uses Sonnet for a first Anthropic key and preserves a later personal choice", async () => {
+    const cookie = await signup(app, `anthropic-${stamp}@tangow.test`, "Model Settings");
+    const key = { provider: "anthropic", apiKey: "sk-ant-test-first" };
+    await rpc(app, cookie, "models/connect", key);
+    await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+      defaultProvider: "claude-code",
+      defaultModel: "sonnet",
+    });
+    await expect(rpc(app, cookie, "models/credentials")).resolves.toMatchObject([
+      { provider: "anthropic", hasKey: true, isDefault: false },
+    ]);
+    const pi = { provider: "scripted", modelId: "scripted" };
+    await rpc(app, cookie, "models/connect", { ...pi, apiKey: "fake-scripted-key" });
+    await rpc(app, cookie, "models/setDefault", pi);
+    await rpc(app, cookie, "models/connect", { ...key, apiKey: "sk-ant-test-replacement" });
+    await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+  });
+
+  it.each(["claude-code", "auto"])(
+    "connect keeps %s without creating a Pi default",
+    async (choice) => {
+      const cookie = await signup(app, `model-${choice}-${stamp}@tangow.test`, "Model Settings");
+      if (choice === "auto") await rpc(app, cookie, "models/setAuto", { enabled: true });
+      else await rpc(app, cookie, "models/setDefault", { provider: choice, modelId: "opus" });
+
+      await rpc(app, cookie, "models/connect", {
+        provider: "provider-b",
+        apiKey: "fake-provider-b-key",
+        modelId: "b/one",
+      });
+      await expect(rpc(app, cookie, "models/credentials")).resolves.toMatchObject([
+        { provider: "provider-b", modelId: "b/one", isDefault: false },
+      ]);
+      if (choice === "auto") {
+        await expect(rpc(app, cookie, "models/routing")).resolves.toMatchObject({ auto: true });
+      } else {
+        await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+          defaultProvider: choice,
+          defaultModel: "opus",
+        });
+      }
+    },
+  );
 
   it("deletes only empty, non-default spaces", async () => {
     const cookie = await signup(app, `space-delete-${stamp}@tangow.test`, "Space Delete");
@@ -1197,7 +1245,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       { botId: bot.id, modelProvider: claude.provider, modelId: claude.modelId },
       space,
     );
-    expect(await (await send(owner, bot.id)).text()).toContain("Sign in to Claude Code");
+    expect(await (await send(owner, bot.id)).text()).toContain("Connect Claude in Connections");
     expect((await send(dana.cookie, bot.id)).ok).toBe(true);
     await rpc(app, dana.cookie, "models/setAuto", { enabled: true }, space);
     await rpc(app, dana.cookie, "models/setDefault", claude, space);
@@ -1223,7 +1271,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
       botInput("Writer"),
       space,
     );
-    expect(await (await send(dana.cookie, mine.id)).text()).toContain("Sign in to Claude Code");
+    expect(await (await send(dana.cookie, mine.id)).text()).toContain(
+      "Connect Claude in Connections",
+    );
     await rpc(
       app,
       dana.cookie,
@@ -1273,7 +1323,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       raw(app, owner, "threads/send", { groupId: group.id, text }, space);
     const rejected = await send("@everyone check this");
     expect(rejected.status).toBe(400);
-    expect(await rejected.text()).toContain("Sign in to Claude Code");
+    expect(await rejected.text()).toContain("Connect Claude in Connections");
     expect(
       await handles.prisma.sessionEntry.count({
         where: { session: { thread: { groupId: group.id } }, type: "user.message" },
@@ -1288,7 +1338,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
       { botId: writer.id, modelProvider: "claude-code", modelId: "opus" },
       space,
     );
-    expect(await (await send("@Writer check this")).text()).toContain("Sign in to Claude Code");
+    expect(await (await send("@Writer check this")).text()).toContain(
+      "Connect Claude in Connections",
+    );
   });
 
   it("speaks a shared bot's messages in its own voice for a member, and for nobody else", async () => {

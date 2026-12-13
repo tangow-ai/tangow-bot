@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { captureBothThemes, captureScreenshot, completeOnboarding, signup } from "./helpers";
+import { requireModel } from "./onboarding-model";
 import { expect, test } from "./test";
 
 const ownerSetup = {
@@ -216,21 +217,7 @@ for (const viewport of viewports) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await page.route("**/rpc/me", async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as { json: Record<string, unknown> };
-      await route.fulfill({
-        response,
-        json: {
-          json: {
-            ...body.json,
-            needsModel: true,
-            defaultProvider: "openrouter",
-            defaultModel: "openai/gpt-5.6-luna",
-          },
-        },
-      });
-    });
+    await requireModel(page);
     await mockOwnerSetup(page);
     await page.route("**/rpc/models/connect", (route) => route.fulfill({ json: { json: {} } }));
     await page.route("**/rpc/integrationSetup/save", (route) =>

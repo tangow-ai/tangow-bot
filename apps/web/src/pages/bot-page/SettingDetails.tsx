@@ -1,15 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
+import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
 import type { ThinkingLevel } from "@tangow/contracts";
 import { BOT_DESCRIPTION_MAX_LENGTH, BOT_INSTRUCTIONS_MAX_LENGTH } from "@tangow/contracts";
+import { botModelKey, modelChoiceGroups, parseModelOptionKey, thinkingChoices } from "@tangow/core";
 import {
-  botHarnessOptions,
-  botModelKey,
-  defaultModelLabel,
-  harnessChoices,
-  parseModelOptionKey,
-  thinkingChoices,
-} from "@tangow/core";
-import {
+  Button,
   NativeSelect,
   NativeSelectOption,
   SaveMeta,
@@ -19,6 +14,8 @@ import {
 } from "@tangow/ui-web";
 import type { FocusEvent } from "react";
 import { useId, useRef } from "react";
+import { harnessAuth } from "../../lib/rpc";
+import { ModelPicker } from "../model-settings/model-picker";
 import { thinkingLevelLabel, useModelCatalog, useVoices } from "./model-options";
 import type { BotPageContext } from "./page-kit";
 import { SettingsGroup, useBotField, useSaveLabels } from "./page-kit";
@@ -96,70 +93,42 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
       thinkingLevel: level || null,
     }),
   );
-  const { autoUnavailable, options } = harnessChoices(catalog, model.value, t`Auto`);
+  const signedIn = useHarnessSignedIn(page.userId, harnessAuth);
+  const options = modelChoiceGroups(catalog, catalog.ready ? signedIn : undefined, model.value, {
+    default: t`Default`,
+    auto: t`Auto`,
+    unavailable: t`Unavailable`,
+  });
   const { levels, fallback } = thinkingChoices(catalog, model.value);
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-1 pb-4">
-      <div className="flex flex-col gap-3">
-        <label
-          htmlFor={`${ids}-harness`}
-          className="text-title text-foreground"
-        >{t`Harness`}</label>
-        <NativeSelect
-          id={`${ids}-harness`}
-          value={model.value}
-          disabled={!catalog.ready}
-          className="w-full"
-          onChange={(event) => void model.save(event.target.value)}
-        >
-          {botHarnessOptions(catalog, model.value, t`Default`).map(({ value, label }) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-3">
+      <div>
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={`${ids}-model`} className="text-title text-foreground">
-            {t`Model`}
-          </label>
+          <h2 className="text-title text-foreground">{t`Model`}</h2>
           <SaveMeta state={model.state} labels={labels} onRetry={model.retry} />
         </div>
-        <NativeSelect
-          id={`${ids}-model`}
-          className="w-full"
+        <ModelPicker
           value={model.value}
-          onChange={(event) => void model.save(event.target.value)}
+          options={options.map(({ value, group, label }) => ({
+            id: value,
+            provider: parseModelOptionKey(value)?.provider ?? "",
+            providerName: group,
+            label,
+            billing: "",
+          }))}
+          onChange={(key) => {
+            if (key !== model.value) void model.save(key);
+          }}
+        />
+        <Button
+          type="button"
+          variant="link"
+          className="px-0 text-meta"
+          onClick={page.commands.openProviders}
         >
-          <NativeSelectOption value="">
-            {defaultModelLabel(catalog, {
-              default: t`Default`,
-              auto: t`Auto`,
-            })}
-          </NativeSelectOption>
-          {model.value && !options.some((option) => option.key === model.value) ? (
-            <NativeSelectOption value={model.value}>
-              {parseModelOptionKey(model.value)?.modelId ?? model.value}
-            </NativeSelectOption>
-          ) : null}
-          {options.map((option) => (
-            <NativeSelectOption
-              key={option.key}
-              value={option.key}
-              disabled={autoUnavailable && option.modelId === "auto"}
-            >
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        {autoUnavailable ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >{t`Claude Code Auto requires a Decision Model.`}</p>
-        ) : null}
+          {t`Add connection`}
+        </Button>
       </div>
       {levels.length ? (
         <div className="flex flex-col gap-1.5">

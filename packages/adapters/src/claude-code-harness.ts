@@ -1,6 +1,6 @@
 import { CLAUDE_CODE_HARNESS } from "@tangow/adapter-kit";
 import { CLAUDE_AUTO_REQUIRES_DECISION, claudeCodeChoices } from "@tangow/contracts";
-import { claudeProfile, SIGN_IN_REQUIRED } from "./claude-code-auth.js";
+import { claudeKey, claudeProfile, SIGN_IN_REQUIRED } from "./claude-code-auth.js";
 import { createClaudeCodeRuntime } from "./claude-code-runtime.js";
 import type { HarnessAdapter } from "./harness-registry.js";
 
@@ -13,22 +13,21 @@ export const claudeCodeHarness = {
     provider: "anthropic",
     auto: { requiresDecision: CLAUDE_AUTO_REQUIRES_DECISION },
     async access(deps, scope, auto) {
-      if (!(await claudeProfile(deps.dataDir ?? "./data", scope.userId)))
+      const apiKey = (await claudeKey(deps, scope.userId)) ?? undefined;
+      if (!apiKey && !(await claudeProfile(deps.dataDir ?? "./data", scope.userId)))
         return { error: SIGN_IN_REQUIRED };
-      if (!auto) return {};
+      if (!auto) return { apiKey };
       const provider = await deps.decisionProviders
         ?.resolve(scope.spaceId, scope.userId)
         .catch(() => null);
-      return provider ? { provider } : { error: CLAUDE_AUTO_REQUIRES_DECISION };
+      return provider ? { provider, apiKey } : { error: CLAUDE_AUTO_REQUIRES_DECISION };
     },
-    async select(deps, scope, choice, classify) {
+    async select(_deps, _scope, choice, classify) {
       if (choice.mode === "fixed") {
         if (!choice.model) return { error: SIGN_IN_REQUIRED };
         return { model: choice.model, credential: null };
       }
-      const access = await this.access(deps, scope, true);
-      if (access.error) return { error: access.error };
-      const classification = await classify(access.provider);
+      const classification = await classify();
       if (!classification.category)
         return {
           error:

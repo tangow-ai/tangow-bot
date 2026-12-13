@@ -238,9 +238,9 @@ Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) 
 
 ### Agent harness
 
-In **Settings → Models**, choose a **Harness** and then an **Active model**.
+In **Settings → Models**, pick a connected model or **Auto** under **Your default**.
 The default is yours in this space. In a bot's **Settings → Model**, select
-a harness and model for that bot or **Default** to follow your preference.
+a model for that bot or **Default** to follow your preference.
 When someone else uses a bot you shared, their own default applies.
 
 - **Pi** uses your connected providers, including Claude through OpenRouter
@@ -248,18 +248,15 @@ When someone else uses a bot you shared, their own default applies.
   billing. Its **Auto** setting uses your category assignments.
 - **Claude Code** starts with **Sonnet**. You can also pick **Opus**, **Haiku**
   or **Auto**. Auto requires a **Decision Model** connected by you in this space.
-  Only the space owner can currently configure one. After Claude Code sign-in,
+  Only the space owner can currently configure one. With either Claude connection,
   Auto sends the request and recent conversation excerpts to the Decision Model
   for classification. Fast tasks use Haiku, everyday tasks use Sonnet and
   complex tasks use Opus. If classification fails, retry or pick a fixed model.
 
 On upgrade, only fixed bot overrides and personal defaults using Anthropic
 directly move to Claude Code. The model family is preserved, with Sonnet for
-unrecognized variants. Sign in through the official CLI in **Models** before
-the next Claude Code run. Existing credentials stay saved so previously
-started Pi runs can resume. With Pi selected, Claude Code sign-in appears
-only if you own an active bot with a Claude Code override in this space.
-Signing in leaves your personal harness unchanged.
+unrecognized variants. Anthropic API keys saved before the migration work
+again. Old Pi OAuth credentials stay saved but cannot authorize Claude Code runs.
 
 If you already applied the earlier Claude choice migration, schedule downtime.
 The next migration renames the member model column and moves Auto to the
@@ -279,39 +276,44 @@ Do not replay the earlier choice migration. To roll back, restore the matching
 backup and application version together.
 
 Older clients can still use the same provider and model fields.
-Against an older server the apps keep sign-in visible because it cannot
-report which harnesses your bots use.
 
 Pi Auto stays enabled. The upgrade removes direct Anthropic category assignments
 and fallbacks. Defaults, bot overrides and categories from other providers
 stay on Pi, including Claude models. Choose a new Pi fallback if needed.
 
 In group chats, Tangow checks the models of the bots the message will wake.
-A message that needs a missing Claude Code login is rejected before delivery.
+If a bot needs Claude and you have no working connection, Tangow rejects the message before delivery.
 
 The selected model stays with the run, including helpers and resumes. Claude Code
 reconstructs the conversation from Tangow history after a pause.
 
-Use **Sign in** beside **Claude Code** in **Models**, even if you only use
-Claude Code for one bot. Open the link to Claude, authorize the official CLI
+In **Settings → Connections → Claude subscription**, select **Sign in**.
+Open the link to Claude, authorize the official CLI
 and paste the authorization code if the browser cannot return directly to
-the server. **Disconnect** signs you out of Claude Code across your spaces.
+the server. **Disconnect** (**Sign out** on iPhone) signs you out of Claude Code across your spaces.
 Switching models keeps your sign-ins.
 
-Claude Code uses the official CLI. Pi routing, deployment keys and Tangow's
-existing model connections do not apply.
-A missing login stops the run. Tangow still handles tool approvals, with manual review
+You can also paste your own key in **Settings → Connections → Anthropic API key**.
+Anthropic bills those runs to your account. If this space has no saved model
+preference, connecting the key sets your default to Sonnet.
+
+Claude Code uses the official CLI. A subscription profile always takes priority.
+If its login expires, the run stops. Sign in again or explicitly sign out to use
+your saved key. The CLI receives the key only for the turn, with a temporary home.
+Pi routing and deployment keys do not apply.
+
+Tangow still handles tool approvals, with manual review
 for actions that would need a separate model. The CLI has no native shell or file tools.
 Commands and file operations use the bot's computer through Tangow.
 
 Apply the database migration and update the API and worker together. The API starts the
-official sign-in process. The worker runs the pinned CLI with the member's private profile
+official sign-in process. For subscriptions, the worker runs the pinned CLI with the member's private profile
 under `DATA_DIR/claude-code`. Both processes need the same protected, persistent data
 directory and access to the profile. Keep sign-in requests on one API instance until
 authorization completes. Protect the directory and its backups as credentials.
 
 Review [Anthropic's hosting and authentication requirements](https://code.claude.com/docs/en/legal-and-compliance)
-before deploying. Claude handles usage under the signed-in member's account. Check the
+before deploying. Check the
 account's limits and extra usage settings before starting a run.
 
 ### Learned skills
