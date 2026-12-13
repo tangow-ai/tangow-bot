@@ -165,7 +165,12 @@ export function thinkingChoice(
     thinking,
     catalog
       ? [
-          { value: "", label: t("Default ({level})", { level: thinkingLevelLabel(fallback) }) },
+          {
+            value: "",
+            label: fallback
+              ? t("Default ({level})", { level: thinkingLevelLabel(fallback) })
+              : t("Default"),
+          },
           ...levels.map((level) => ({ value: level, label: thinkingLevelLabel(level) })),
         ]
       : [],

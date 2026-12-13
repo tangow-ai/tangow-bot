@@ -164,7 +164,11 @@ describe("bot model choices", () => {
   });
 
   it("offers a managed harness's thinking levels for every model it runs", () => {
-    const harness = (id: AgentHarness, thinkingLevels?: ThinkingLevel[]): HarnessDescriptor => ({
+    const harness = (
+      id: AgentHarness,
+      thinkingLevels?: ThinkingLevel[],
+      defaultThinkingLevel?: ThinkingLevel,
+    ): HarnessDescriptor => ({
       id,
       label: id,
       auth: "none",
@@ -173,6 +177,7 @@ describe("bot model choices", () => {
         defaultModel: "small",
         options: [{ id: "small", label: "Small" }],
         thinkingLevels,
+        defaultThinkingLevel,
       },
       auto: "available",
       capabilities: [],
@@ -186,14 +191,18 @@ describe("bot model choices", () => {
         auto: false,
         categories: [],
         claudeAutoAvailable: true,
-        harnesses: [harness("claude-code", ["off", "low", "max"]), harness("codex")],
+        harnesses: [
+          harness("claude-code", ["off", "low", "max"], "medium"),
+          harness("codex", ["high"]),
+        ],
       },
     };
     const levels = (key: string) => thinkingChoices(settings, key).levels;
     expect(levels("claude-code::small")).toEqual(["low", "max"]);
     expect(levels("claude-code::auto")).toEqual(["low", "max"]);
     expect(thinkingChoices(settings, "")).toEqual({ levels: ["low", "max"], fallback: "medium" });
-    expect(levels("codex::small")).toEqual([]);
+    // A harness whose default depends on the model names no default level.
+    expect(thinkingChoices(settings, "codex::small")).toEqual({ levels: ["high"], fallback: null });
   });
 
   it("splits a key at its first separator only", () => {

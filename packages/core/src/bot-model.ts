@@ -199,7 +199,7 @@ function managedVisible(id: string, credentials: ModelCredential[], signedIn: bo
 export function thinkingChoices(
   { credentials, catalog, me, routing }: ModelCatalog,
   modelKey: string,
-): { levels: ThinkingLevel[]; fallback: ThinkingLevel } {
+): { levels: ThinkingLevel[]; fallback: ThinkingLevel | null } {
   const selected = modelKey ? parseModelOptionKey(modelKey) : null;
   const provider = selected ? selected.provider : (me?.defaultProvider ?? null);
   const modelId = selected ? selected.modelId : (me?.defaultModel ?? null);
@@ -217,7 +217,12 @@ export function thinkingChoices(
       ? (harness.thinkingLevels ?? [])
       : (credential?.thinkingLevels ?? entry?.thinkingLevels ?? []);
   const levels = offered.filter((level) => level !== "off");
-  return { levels, fallback: credential?.thinkingLevel ?? "medium" };
+  // A harness whose default depends on the model declares none, so the UI names no level.
+  const fallback =
+    harness?.kind === "managed"
+      ? (harness.defaultThinkingLevel ?? null)
+      : (credential?.thinkingLevel ?? "medium");
+  return { levels, fallback };
 }
 
 export function defaultModelLabel(

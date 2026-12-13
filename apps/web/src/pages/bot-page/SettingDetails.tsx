@@ -145,7 +145,7 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             onChange={(event) => void thinking.save(event.target.value as ThinkingLevel | "")}
           >
             <NativeSelectOption value="">
-              {t`Default (${thinkingLevelLabel(fallback)})`}
+              {fallback ? t`Default (${thinkingLevelLabel(fallback)})` : t`Default`}
             </NativeSelectOption>
             {levels.map((level) => (
               <NativeSelectOption key={level} value={level}>
