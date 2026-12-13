@@ -20,6 +20,16 @@ How to write an entry:
 #### Added
 
 - **Your primary bot proposes a channel when you start a project that will last.** Planning a trip or looking for a freelancer in its chat now brings a Create channel? card with the channel's name, section, bots and the brief it will post there, on web, desktop and iPhone. A tap or a typed yes creates the channel with those bots in that section, the brief as its first message, and the first bot starts on it; the card then opens the channel.
+- **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.
+
+#### Changed
+
+- On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
+- On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
+
+#### Fixed
+
+- Adding a model connection no longer changes your default model in that space.
 
 ### 2026-12-12
 

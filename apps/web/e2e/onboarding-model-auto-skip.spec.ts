@@ -1,4 +1,5 @@
 import { captureScreenshot, signup } from "./helpers";
+import { skipIntegrationSetup } from "./onboarding-model";
 import { expect, test } from "./test";
 
 test("onboarding skips model connect when a default model is already available", async ({
@@ -13,18 +14,7 @@ test("onboarding skips model connect when a default model is already available",
     });
   });
 
-  await page.route("**/rpc/integrationSetup/get", (route) =>
-    route.fulfill({
-      json: {
-        json: {
-          canConfigure: false,
-          needsSetup: false,
-          webUrl: "https://example.test/integrations/setup",
-          providers: [],
-        },
-      },
-    }),
-  );
+  await skipIntegrationSetup(page);
 
   const creates: unknown[] = [];
   page.on("request", (request) => {

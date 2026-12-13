@@ -1,12 +1,7 @@
+import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
 import type { ComputerMode, ThinkingLevel } from "@tangow/contracts";
-import {
-  botHarnessOptions,
-  botModelKey,
-  defaultModelLabel,
-  harnessChoices,
-  parseModelOptionKey,
-  thinkingChoices,
-} from "@tangow/core";
+import { botModelKey, modelChoiceGroups, parseModelOptionKey, thinkingChoices } from "@tangow/core";
+import { harnessAuth } from "./api";
 import type { BotPageContext, BotPatch, FieldSave } from "./bot-page";
 import {
   setBotComputer,
@@ -25,7 +20,7 @@ import { thinkingLevelLabel } from "./thinking-level";
  */
 export type BotChoice = {
   title: string;
-  options: Array<{ id: string; label: string }>;
+  options: Array<{ id: string; label: string; group?: string }>;
   /** The option holding the value now, or the one being saved. */
   selected: { id: string; label: string } | undefined;
   save: Pick<FieldSave<unknown>, "state" | "retry">;
@@ -50,14 +45,18 @@ export type ChoiceLoad =
 function choiceOf<V>(
   title: string,
   field: FieldSave<V>,
-  options: Array<{ value: NoInfer<V>; label: string }>,
+  options: Array<{ value: NoInfer<V>; label: string; group?: string }>,
   {
     disabled,
     note = null,
     load = { kind: "ready" },
   }: { disabled: boolean; note?: string | null; load?: ChoiceLoad },
 ): BotChoice {
-  const listed = options.map((option, index) => ({ id: String(index), label: option.label }));
+  const listed = options.map((option, index) => ({
+    id: String(index),
+    label: option.label,
+    group: option.group,
+  }));
   return {
     title,
     options: listed,
@@ -80,14 +79,7 @@ function choiceOf<V>(
   };
 }
 
-export const BOT_CHOICE_KINDS = [
-  "computer",
-  "harness",
-  "model",
-  "thinking",
-  "voice",
-  "memoryScope",
-] as const;
+export const BOT_CHOICE_KINDS = ["computer", "model", "thinking", "voice", "memoryScope"] as const;
 export type BotChoiceKind = (typeof BOT_CHOICE_KINDS)[number];
 
 export function isBotChoiceKind(value: unknown): value is BotChoiceKind {
@@ -127,6 +119,7 @@ export function modelPatch(key: string): BotPatch {
 export function useModelFields(page: BotPageContext) {
   const { bot } = page;
   const { state, retry } = useModelCatalog();
+  const signedIn = useHarnessSignedIn(page.userId, harnessAuth);
   const catalog = state.kind === "ready" ? state.value : null;
   const model = useBotField(page, "model", botModelKey(bot), (key) =>
     updateBot(bot.id, modelPatch(key)),
@@ -139,53 +132,23 @@ export function useModelFields(page: BotPageContext) {
   );
   const load: ChoiceLoad =
     state.kind === "failed" ? { kind: "failed", reason: null, retry } : { kind: state.kind };
-  return { catalog, load, model, thinking };
+  return { catalog, load, model, thinking, signedIn };
 }
 
 type ModelFields = ReturnType<typeof useModelFields>;
 
-export function harnessChoice(page: BotPageContext, { catalog, load, model }: ModelFields) {
-  return choiceOf(
-    t("Harness"),
-    model,
-    catalog ? botHarnessOptions(catalog, model.value, t("Default")) : [],
-    {
-      disabled: page.readOnly || !catalog,
-      load,
-    },
-  );
-}
-
 export function modelChoice(page: BotPageContext, fields: ModelFields) {
-  const { catalog, load, model } = fields;
-  const choices = catalog ? harnessChoices(catalog, model.value, t("Auto")) : null;
-  const options =
-    choices?.options.filter(
-      (option) =>
-        !choices.autoUnavailable || option.modelId !== "auto" || model.value === option.key,
-    ) ?? [];
-  const spaceDefault = catalog
-    ? defaultModelLabel(catalog, {
-        default: t("Default"),
-        auto: t("Auto"),
-      })
-    : t("Default");
-  const choice = choiceOf(
-    t("Model"),
-    model,
-    [
-      { value: "", label: spaceDefault },
-      ...(model.value && !options.some((option) => option.key === model.value)
-        ? [{ value: model.value, label: parseModelOptionKey(model.value)?.modelId ?? model.value }]
-        : []),
-      ...options.map((option) => ({ value: option.key, label: option.label })),
-    ],
-    {
-      disabled: page.readOnly,
-      load: load.kind === "failed" ? { ...load, reason: t("Could not load model settings") } : load,
-    },
+  const { catalog, load, model, signedIn } = fields;
+  const options = modelChoiceGroups(
+    catalog ?? { catalog: [], credentials: [], me: null },
+    signedIn,
+    model.value,
+    { default: t("Default"), auto: t("Auto"), unavailable: t("Unavailable") },
   );
-  return { ...choice, autoUnavailable: choices?.autoUnavailable };
+  return choiceOf(t("Model"), model, options, {
+    disabled: page.readOnly || !page.bot.isOwner,
+    load: load.kind === "failed" ? { ...load, reason: t("Could not load model settings") } : load,
+  });
 }
 
 /** `null` once the catalog is read and the model offers no thinking levels. */
@@ -206,7 +169,7 @@ export function thinkingChoice(
           ...levels.map((level) => ({ value: level, label: thinkingLevelLabel(level) })),
         ]
       : [],
-    { disabled: page.readOnly, load },
+    { disabled: page.readOnly || !page.bot.isOwner, load },
   );
 }
 
@@ -246,10 +209,6 @@ export function useMemoryScopeChoice(page: BotPageContext): BotChoice {
   );
 }
 
-function useHarnessChoice(page: BotPageContext) {
-  return harnessChoice(page, useModelFields(page));
-}
-
 function useModelChoice(page: BotPageContext): BotChoice {
   return modelChoice(page, useModelFields(page));
 }
@@ -261,7 +220,6 @@ function useThinkingChoice(page: BotPageContext): BotChoice | null {
 /** Each list screen's choice, by the `kind` it is opened with. */
 export const BOT_CHOICES: Record<BotChoiceKind, (page: BotPageContext) => BotChoice | null> = {
   computer: useComputerChoice,
-  harness: useHarnessChoice,
   model: useModelChoice,
   thinking: useThinkingChoice,
   voice: useVoiceChoice,

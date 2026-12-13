@@ -9,8 +9,10 @@ export function ModelPicker({
   value,
   onChange,
   ariaLabel,
+  selectedLabel,
 }: {
   ariaLabel?: string;
+  selectedLabel?: string;
   options: ModelCatalogEntry[];
   value: string;
   onChange: (value: string) => void;
@@ -27,7 +29,7 @@ export function ModelPicker({
   );
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [highlightedIndex, setHighlightedIndex] = useState(selectedIndex);
+  const [highlightedId, setHighlightedId] = useState<string>();
   const trimmedQuery = query.trim().toLowerCase();
   const filteredOptions = useMemo(
     () =>
@@ -60,14 +62,16 @@ export function ModelPicker({
     });
   }, [groups]);
 
-  useEffect(() => {
-    setHighlightedIndex(selectedIndex);
-    setOpen(false);
-  }, [selectedIndex, value]);
+  // A sign-in check can insert a group above the option the keyboard is on.
+  const highlightedIndex = Math.max(
+    0,
+    filteredOptions.findIndex((option) => option.id === (highlightedId ?? value)),
+  );
 
   useEffect(() => {
     if (!open) {
       setQuery("");
+      setHighlightedId(undefined);
       return;
     }
     searchRef.current?.focus();
@@ -94,7 +98,7 @@ export function ModelPicker({
     const count = filteredOptions.length;
     if (count === 0) return;
     const next = ((index % count) + count) % count;
-    setHighlightedIndex(next);
+    setHighlightedId(filteredOptions[next]?.id);
     const option = optionRefs.current[next];
     option?.scrollIntoView({ block: "nearest" });
     // Keep typing focus on the search field; only follow highlight when an option
@@ -104,28 +108,21 @@ export function ModelPicker({
     }
   }
 
-  function activeOptionIndex() {
-    return highlightedIndex >= 0 && highlightedIndex < filteredOptions.length
-      ? highlightedIndex
-      : 0;
-  }
-
   function optionDomId(index: number) {
     return `${listboxId}-option-${index}`;
   }
 
-  const activeDescendantId =
-    filteredOptions.length > 0 ? optionDomId(activeOptionIndex()) : undefined;
+  const activeDescendantId = filteredOptions.length > 0 ? optionDomId(highlightedIndex) : undefined;
 
   function onSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (filteredOptions.length === 0) return;
-      moveHighlight(activeOptionIndex() + 1);
+      moveHighlight(highlightedIndex + 1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       if (filteredOptions.length === 0) return;
-      moveHighlight(activeOptionIndex() - 1);
+      moveHighlight(highlightedIndex - 1);
     } else if (event.key === "Home") {
       event.preventDefault();
       if (filteredOptions.length === 0) return;
@@ -137,7 +134,7 @@ export function ModelPicker({
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (filteredOptions.length === 0) return;
-      choose(activeOptionIndex());
+      choose(highlightedIndex);
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -161,7 +158,7 @@ export function ModelPicker({
     if (event.key === "ArrowUp") {
       event.preventDefault();
       setOpen(true);
-      setHighlightedIndex(Math.max(0, filteredOptions.length - 1));
+      setHighlightedId(filteredOptions.at(-1)?.id);
     }
   }
 
@@ -203,7 +200,7 @@ export function ModelPicker({
         onClick={() => setOpen((current) => !current)}
         onKeyDown={onTriggerKeyDown}
       >
-        <span className="min-w-0 truncate">{options[selectedIndex]?.label}</span>
+        <span className="min-w-0 truncate">{selectedLabel ?? options[selectedIndex]?.label}</span>
         <span className="ml-3 shrink-0 text-muted-foreground" aria-hidden="true">
           <ChevronDown size={16} strokeWidth={1.8} />
         </span>
@@ -224,7 +221,7 @@ export function ModelPicker({
             placeholder={t`Search`}
             onChange={(event) => {
               setQuery(event.target.value);
-              setHighlightedIndex(0);
+              setHighlightedId("");
             }}
             onKeyDown={onSearchKeyDown}
             className="w-full border-b border-border bg-transparent px-3 py-2.5 text-base text-foreground outline-none placeholder:text-muted-foreground/80 md:text-[13.5px]"
@@ -236,10 +233,15 @@ export function ModelPicker({
             className="rk-scroll py-1 md:max-h-64 md:overflow-y-auto"
           >
             {groupRanges.map((group) => (
-              <div key={group.name}>
-                <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
-                  {group.name}
-                </p>
+              <div
+                key={group.name}
+                {...(group.name && { role: "group", "aria-label": group.name })}
+              >
+                {group.name ? (
+                  <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
+                    {group.name}
+                  </p>
+                ) : null}
                 {group.entries.map((option, groupIndex) => {
                   const index = group.start + groupIndex;
                   return (
