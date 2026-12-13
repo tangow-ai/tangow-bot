@@ -33,7 +33,8 @@ import {
 } from "../../lib/model-auth";
 
 /** Model provider keys: catalog, credentials, the picked provider's form and subscription sign-in. */
-export function useModelProviders() {
+/** `initialProvider` opens on that provider instead of the space default's. */
+export function useModelProviders(initialProvider?: string) {
   const { t } = useI18n();
   const [routing, setRouting] = useState<ModelRouting>({
     auto: false,
@@ -43,7 +44,7 @@ export function useModelProviders() {
   const [catalog, setCatalog] = useState<MobileModel[]>([]);
   const [credentials, setCredentials] = useState<MobileModelCredential[]>([]);
   const [me, setMe] = useState<MobileMe | null>(null);
-  const [provider, setProvider] = useState("");
+  const [provider, setProvider] = useState(initialProvider ?? "");
   const [showAllProviders, setShowAllProviders] = useState(false);
   const [modelId, setModelId] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -125,12 +126,12 @@ export function useModelProviders() {
 
   const reload = useCallback(() => {
     setLoading(true);
-    void load()
+    void load(initialProvider)
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : t("Could not load model settings")),
       )
       .finally(() => setLoading(false));
-  }, [load]);
+  }, [load, initialProvider]);
 
   useFocusEffect(
     useCallback(() => {

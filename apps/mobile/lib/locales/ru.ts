@@ -956,4 +956,10 @@ export const RU_MESSAGES: Record<string, string> = {
   "Bot name": "Имя бота",
   "{name}, 1 task running": "{name}, 1 задача выполняется",
   "{name}, {count} tasks running": "{name}, задач выполняется: {count}",
+  "{bot} can't reply until {account} is connected.":
+    "{bot} не сможет отвечать, пока не подключён {account}.",
+  "Connect {account}": "Подключить {account}",
+  "{bot} can't reply until its model's account is connected.":
+    "{bot} не сможет отвечать, пока не подключён аккаунт его модели.",
+  "Connect account": "Подключить аккаунт",
 };

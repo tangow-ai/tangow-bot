@@ -208,8 +208,9 @@ export function ShellPage() {
     panelCoversThread: panels.panelCoversThread,
     closePanel: () => setPanel(null),
     viewRun: overlays.setRunView,
-    openProviders: () => overlays.openSettings("providers"),
+    openProviders: (account) => overlays.openSettings("providers", account),
     activityEpoch: sync.activityEpoch,
+    settingsOpen: overlays.settingsOpen,
     refreshSkills: refreshAgentSkills,
   });
   botCommandsRef.current = botCommands;

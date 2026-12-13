@@ -26,7 +26,8 @@ import type { ModelCatalogEntry, ModelCredential } from "../../lib/model-auth";
 import { rpc } from "../../lib/rpc";
 import { useModelOAuthSignIn } from "../../lib/use-model-oauth-signin";
 
-export function useModelSettings() {
+/** `initialProvider` opens on that provider instead of the space default's. */
+export function useModelSettings(initialProvider?: string) {
   const { t } = useLingui();
   const [routing, setRouting] = useState<Awaited<ReturnType<typeof rpc.models.routing>>>({
     auto: false,
@@ -36,7 +37,7 @@ export function useModelSettings() {
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
   const [credentials, setCredentials] = useState<ModelCredential[]>([]);
   const [me, setMe] = useState<Me | null>(null);
-  const [provider, setProvider] = useState("");
+  const [provider, setProvider] = useState(initialProvider ?? "");
   const [providerQuery, setProviderQuery] = useState("");
   const [modelId, setModelId] = useState("");
   const [apiKey, setApiKey] = useState("");

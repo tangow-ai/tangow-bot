@@ -895,4 +895,10 @@ export const FR_MESSAGES: Record<string, string> = {
   "Bot name": "Nom du bot",
   "{name}, 1 task running": "{name}, 1 tâche en cours",
   "{name}, {count} tasks running": "{name}, {count} tâches en cours",
+  "{bot} can't reply until {account} is connected.":
+    "{bot} ne peut pas répondre tant que {account} n'est pas connecté.",
+  "Connect {account}": "Connecter {account}",
+  "{bot} can't reply until its model's account is connected.":
+    "{bot} ne peut pas répondre tant que le compte de son modèle n'est pas connecté.",
+  "Connect account": "Connecter le compte",
 };
