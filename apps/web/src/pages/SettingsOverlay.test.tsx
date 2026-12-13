@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ComponentProps } from "react";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -26,14 +27,16 @@ vi.mock("./VoiceSettingsOverlay", () => ({
   },
 }));
 vi.mock("./ComputerSettingsPanel", () => ({}));
-vi.mock("./DecisionModelSettingsPanel", () => ({}));
+vi.mock("./DecisionModelSettingsPanel", () => ({ DecisionModelSettingsPanel: () => null }));
 vi.mock("./MemorySettingsOverlay", () => ({}));
-vi.mock("./ModelSettingsOverlay", () => ({}));
+vi.mock("./model-settings/use-model-settings", () => ({
+  useModelSettings: () => ({ me: { userId: "user" } }),
+}));
+vi.mock("./model-settings/routing-settings", () => ({ RoutingSettings: () => <p>routing</p> }));
 vi.mock("./ProvidersSettings", () => ({}));
 vi.mock("./SpaceGeneralSettings", () => ({}));
 
 import { SettingsOverlay } from "./SettingsOverlay";
-import type { SettingsSection } from "./settings-sections";
 
 function stubViewport(phone: boolean) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -45,7 +48,10 @@ function stubViewport(phone: boolean) {
   }));
 }
 
-async function open(initialSection?: SettingsSection) {
+async function open(
+  initialSection?: ComponentProps<typeof SettingsOverlay>["initialSection"],
+  canRename = false,
+) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -58,8 +64,8 @@ async function open(initialSection?: SettingsSection) {
         initialSection={initialSection}
         memoryConfig={null}
         onMemoryConfigChange={() => {}}
-        spaces={[]}
-        currentSpaceId={undefined}
+        spaces={[{ id: "current", name: "Home", canRename }]}
+        currentSpaceId="current"
         onSwitchSpace={() => {}}
         onClose={() => {}}
       />,
@@ -123,3 +129,15 @@ it("opens a window on the profile with the nav beside it", async () => {
   expect(backButton()).toBeUndefined();
   await close();
 });
+
+it.each([true, false])(
+  "opens old decision-model links in Models and limits setup to owners (owner=%s)",
+  async (isOwner) => {
+    stubViewport(false);
+    const close = await open("decision-model", isOwner);
+    expect(title()).toBe("Models");
+    expect(document.body.textContent).toContain("routing");
+    expect(document.body.textContent?.includes("Decision model")).toBe(isOwner);
+    await close();
+  },
+);

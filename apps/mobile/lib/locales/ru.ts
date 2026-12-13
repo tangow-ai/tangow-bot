@@ -142,6 +142,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "No model connected": "Модель не подключена",
   "Computer unavailable": "Компьютер недоступен",
   "Model error": "Ошибка модели",
+  "Decision model": "Модель принятия решений",
+  "Set up on the web": "Настройте в веб-версии",
   "Your default": "Ваша модель по умолчанию",
   "How Auto chooses": "Как выбирает авторежим",
   "Add {name}": "Добавить {name}",

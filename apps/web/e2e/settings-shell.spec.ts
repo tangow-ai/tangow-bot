@@ -8,7 +8,7 @@ import {
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("settings shell is two-pane and deep-links Connections Models Memory Decision Model Voice Usage", async ({
+test("settings shell is two-pane and deep-links Connections Models Memory Voice Usage", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
@@ -68,12 +68,30 @@ test("settings shell is two-pane and deep-links Connections Models Memory Decisi
   await expect(settings.getByTestId("model-settings")).toBeVisible();
   await expect(settings.getByRole("combobox", { name: "Your default" })).toBeVisible();
   await expect(settings.getByPlaceholder("Search connections")).toHaveCount(0);
+  const decisionModelSettings = settings
+    .getByTestId("model-settings")
+    .getByTestId("decision-model-settings");
+  await expect(
+    decisionModelSettings.getByRole("heading", { name: "Decision model" }),
+  ).toBeVisible();
+  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeVisible();
+  await expect(decisionModelSettings.getByRole("button", { name: "Connect" })).toBeDisabled();
   // The window keeps one size whatever the section holds. Let any resize transition finish first.
   await settings.evaluate((element) =>
     Promise.all(element.getAnimations().map((animation) => animation.finished)),
   );
   expect(await settings.boundingBox()).toEqual(profileBox);
   await captureScreenshot(page, testInfo, "settings-shell-models");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeInViewport();
+  await captureScreenshot(page, testInfo, "settings-shell-models-phone");
+  await page.setViewportSize(desktop);
+
+  await decisionModelSettings.getByText("Advanced").click();
+  await expect(decisionModelSettings.getByLabel("Base URL")).toBeVisible();
+  await expect(decisionModelSettings.getByLabel("Model")).toBeVisible();
+  await captureScreenshot(page, testInfo, "settings-shell-decision-model");
 
   await settings.getByTestId("settings-nav-memory").click();
   await expect(settings).toHaveAttribute("data-settings-section", "memory");
@@ -86,26 +104,6 @@ test("settings shell is two-pane and deep-links Connections Models Memory Decisi
   await expect(memory.getByLabel("Bearer token")).toBeVisible();
   await expect(memory.getByRole("button", { name: "Recall only" })).toBeVisible();
   await captureScreenshot(page, testInfo, "settings-shell-memory-serenity");
-
-  await settings.getByTestId("settings-nav-decision-model").click();
-  await expect(settings).toHaveAttribute("data-settings-section", "decision-model");
-  await expect(
-    settings.getByRole("heading", { name: "Decision Model", exact: true }),
-  ).toBeVisible();
-  const decisionModelSettings = settings.getByTestId("decision-model-settings");
-  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeVisible();
-  await expect(decisionModelSettings.getByRole("button", { name: "Connect" })).toBeDisabled();
-  await decisionModelSettings.getByText("Advanced").click();
-  await expect(decisionModelSettings.getByLabel("Base URL")).toBeVisible();
-  await expect(decisionModelSettings.getByLabel("Model")).toBeVisible();
-  await captureScreenshot(page, testInfo, "settings-shell-decision-model");
-  await decisionModelSettings.getByLabel("OpenRouter API key").fill("test-key-not-real");
-  await decisionModelSettings.getByRole("button", { name: "Connect" }).click();
-  await expect(decisionModelSettings.getByText("Connected", { exact: true })).toBeVisible();
-  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toHaveCount(0);
-  await decisionModelSettings.getByRole("button", { name: "Disconnect" }).click();
-  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeVisible();
-  await expect(decisionModelSettings.getByText("Connected", { exact: true })).toHaveCount(0);
 
   await settings.getByTestId("settings-nav-voice").click();
   await expect(settings).toHaveAttribute("data-settings-section", "voice");
@@ -222,12 +220,10 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await expect(claudeAuto).toHaveCount(0);
   await options.getByRole("option", { name: "Sonnet" }).click();
   await expect(active).toHaveText("Sonnet");
-  await settings.getByTestId("settings-nav-decision-model").click();
   const decision = settings.getByTestId("decision-model-settings");
   await decision.getByLabel("OpenRouter API key").fill("test-key-not-real");
   await decision.getByRole("button", { name: "Connect" }).click();
   await expect(decision.getByText("Connected", { exact: true })).toBeVisible();
-  await settings.getByTestId("settings-nav-models").click();
   await active.click();
   await expect(claudeAuto).toBeVisible();
   await captureScreenshot(page, testInfo, "space-model-picker");
@@ -286,7 +282,13 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await active.click();
   await options.getByRole("option", { name: /Scripted runtime/ }).click();
   await expect(active).toHaveText(/Scripted runtime/);
+  await decision.getByRole("button", { name: "Disconnect" }).click();
+  await expect(decision.getByLabel("OpenRouter API key")).toBeEnabled();
   await expect(disconnect).toHaveCount(0);
+  await active.click();
+  await expect(claude).toBeVisible();
+  await expect(claudeAuto).toHaveCount(0);
+  await page.keyboard.press("Escape");
   expect(checks).toBe(1);
   await captureScreenshot(page, testInfo, "models-pi-claude-bot");
   await page.setViewportSize({ width: 390, height: 844 });
