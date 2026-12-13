@@ -182,6 +182,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Attach: "Вложение",
   "Attach file": "Прикрепить файл",
   Authorize: "Авторизовать",
+  "Claude subscription": "Подписка Claude",
   "Authorization code": "Код авторизации",
   "Authorization timed out. Please try again.":
     "Время авторизации истекло. Пожалуйста, попробуйте еще раз.",
@@ -447,7 +448,6 @@ export const RU_MESSAGES: Record<string, string> = {
     "Направьте это приложение на свой собственный источник Tangow, тот же URL-адрес HTTPS, который вы открываете в браузере.",
   Private: "Личный",
   Connections: "Подключения",
-  "Claude subscription": "Подписка Claude",
   "Public servers need https://. HTTP only works on your local network.":
     "Публичным серверам требуется https://. HTTP работает только в вашей локальной сети.",
   "Questions, approvals, takeover": "Вопросы, подтверждения, передача управления",

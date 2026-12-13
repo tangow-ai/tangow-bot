@@ -16,7 +16,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Change password": "Changer le mot de passe",
   "Edit message": "Modifier le message",
   Connections: "Connexions",
-  "Claude subscription": "Abonnement Claude",
   Unavailable: "Indisponible",
   Models: "Modèles",
   Usage: "Utilisation",
@@ -649,6 +648,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Finish signing in in your browser:": "Terminez la connexion dans votre navigateur :",
   "The final page may not load. Paste its URL or code here.":
     "La dernière page peut ne pas se charger. Collez son URL ou son code ici.",
+  "Claude subscription": "Abonnement Claude",
   "Authorization code": "Code d'autorisation",
   "http://localhost:53692/callback?code=…": "http://localhost:53692/callback?code=…",
   Submit: "Valider",
