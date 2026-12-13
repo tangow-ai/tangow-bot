@@ -232,6 +232,8 @@ export type UpdateGroupInput = z.infer<typeof UpdateGroupInput>;
 export const BotSectionSchema = z.object({
   id: Id,
   name: z.string(),
+  /** Read as `z.string()` so an app older than the server still parses; see `sectionIconOrDefault`. */
+  icon: z.string(),
   position: z.number().int().nonnegative(),
   createdAt: z.string(),
   updatedAt: z.string(),

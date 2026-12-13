@@ -9,6 +9,7 @@
     "./brand/*": "./brand/*.ts",
     "./characters/*": "./characters/*",
     "./face/*": "./face/*",
-    "./onboarding/*": "./onboarding/*"
+    "./onboarding/*": "./onboarding/*",
+    "./sections/*": "./sections/*"
   }
 }

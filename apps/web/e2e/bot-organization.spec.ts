@@ -1,5 +1,6 @@
 import {
   activeBotId,
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
@@ -51,12 +52,29 @@ test("sidebar sections persist", async ({ page }, testInfo) => {
   await expect(projects).toContainText("Delivery");
   await expect(projects).not.toContainText("Projects");
 
+  const header = projects.getByRole("button", { name: "Collapse Delivery" });
+  await expect(header.locator("img")).toHaveAttribute("src", /briefcase/);
+  await captureBothThemes(page, testInfo, "bot-section-icon");
+  await header.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Change icon", exact: true }).click();
+  const iconDialog = page.getByRole("dialog", { name: "Change icon" });
+  const icons = iconDialog.getByRole("radiogroup", { name: "Icon" });
+  await expect(icons.getByRole("radio", { name: "Briefcase" })).toBeFocused();
+  await captureBothThemes(page, testInfo, "change-bot-section-icon");
+  await icons.getByRole("radio", { name: "Safe" }).click();
+  await expect(iconDialog).toBeHidden();
+  await expect(header.locator("img")).toHaveAttribute("src", /safe/);
+  await page.reload();
+  await expect(header.locator("img")).toHaveAttribute("src", /safe/);
+
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
-  await page
-    .getByRole("menu", { name: "Move to", exact: true })
-    .getByRole("menuitem", { name: "Unassigned", exact: true })
-    .click();
+  const moveTargets = page.getByRole("menu", { name: "Move to", exact: true });
+  await expect(
+    moveTargets.getByRole("menuitem", { name: "Delivery" }).locator("img"),
+  ).toHaveAttribute("src", /safe/);
+  await captureScreenshot(page, testInfo, "move-to-section-with-icon");
+  await moveTargets.getByRole("menuitem", { name: "Unassigned", exact: true }).click();
   await expect(sidebar.locator('[data-sidebar-group="unassigned"]')).toContainText("Helper");
 });
 

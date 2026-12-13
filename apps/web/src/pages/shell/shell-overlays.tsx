@@ -5,13 +5,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@tangow/ui-web";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Shapes, Trash2 } from "lucide-react";
 import { lazy, Suspense } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { rpc, selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { BotAction } from "./bot-commands";
 import { CommandPalette } from "./command-palette";
 import {
+  ChangeBotSectionIconDialog,
   ClearConversationDialog,
   DeleteBotDialog,
   DeleteItemDialog,
@@ -97,6 +98,7 @@ export function ShellOverlays({
   const { shareTarget, setShareTarget } = overlays;
   const { newSectionTarget, setNewSectionTarget } = overlays;
   const { renameSectionTarget, setRenameSectionTarget } = overlays;
+  const { changeIconSectionTarget, setChangeIconSectionTarget } = overlays;
   const { peerConversation, setPeerConversation } = overlays;
   const contextBot =
     botMenu?.kind === "bot" ? bots.find((bot) => bot.id === botMenu.id) : undefined;
@@ -437,6 +439,21 @@ export function ShellOverlays({
           />
         ) : null}
 
+        {changeIconSectionTarget ? (
+          <ChangeBotSectionIconDialog
+            section={changeIconSectionTarget.section}
+            onCancel={() => setChangeIconSectionTarget(null)}
+            onConfirm={async (icon) => {
+              await rpc.botSections.update(
+                { sectionId: changeIconSectionTarget.section.id, icon },
+                { context: { spaceId: changeIconSectionTarget.spaceId } },
+              );
+              setChangeIconSectionTarget(null);
+              await refreshBots();
+            }}
+          />
+        ) : null}
+
         {sectionMenu ? (
           <DropdownMenu
             open
@@ -472,6 +489,18 @@ export function ShellOverlays({
               >
                 <Pencil />
                 {t`Rename section`}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setChangeIconSectionTarget({
+                    section: sectionMenu.section,
+                    spaceId: sectionMenu.spaceId,
+                  });
+                  setSectionMenu(null);
+                }}
+              >
+                <Shapes />
+                {t`Change icon`}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
