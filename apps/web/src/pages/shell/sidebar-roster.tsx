@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { BotAvatar, Button, GroupAvatar } from "@tangow/ui-web";
-import { ChevronDown, Lock, MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { SectionIcon } from "../../components/section-icon";
 import { useMediaQuery } from "../../lib/use-media-query";
@@ -147,7 +147,6 @@ export function SidebarRoster({
                   }
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    {group.showLock ? <Lock size={11} strokeWidth={2} aria-hidden="true" /> : null}
                     {section ? (
                       // Centred on the avatars below, 8 px before the name.
                       <SectionIcon id={section.icon} className="ms-1 me-0.5" />
