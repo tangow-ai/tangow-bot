@@ -45,10 +45,10 @@ function radios() {
   return [...container.querySelectorAll<HTMLElement>('[role="radio"]')];
 }
 
-async function open(onConfirm: (icon: string) => Promise<void>, icon = "book") {
+async function open(onConfirm: (icon: string) => Promise<void>, icon = "book", onCancel = vi.fn()) {
   await act(async () =>
     root.render(
-      <ChangeBotSectionIconDialog section={{ icon }} onCancel={vi.fn()} onConfirm={onConfirm} />,
+      <ChangeBotSectionIconDialog section={{ icon }} onCancel={onCancel} onConfirm={onConfirm} />,
     ),
   );
 }
@@ -101,6 +101,17 @@ it("sends the chosen object and ignores a second pick while it is sending", asyn
   expect(onConfirm.mock.calls).toEqual([["house"]]);
   expect(radios()[0]?.getAttribute("aria-disabled")).toBe("true");
   finish();
+});
+
+it("closes without saving when the current object is picked again", async () => {
+  const onConfirm = vi.fn(async () => {});
+  const onCancel = vi.fn();
+  await open(onConfirm, "book", onCancel);
+
+  await act(async () => radios()[5]?.click());
+
+  expect(onConfirm).not.toHaveBeenCalled();
+  expect(onCancel).toHaveBeenCalledOnce();
 });
 
 it("keeps the grid open with the error under it and the earlier object checked", async () => {

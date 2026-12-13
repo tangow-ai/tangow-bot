@@ -292,6 +292,7 @@ export function ChangeBotSectionIconDialog({
 
   function choose(icon: SectionIconId) {
     if (saving) return;
+    if (icon === current) return onCancel();
     setSaving(true);
     setError(null);
     void onConfirm(icon).catch((err: unknown) => {

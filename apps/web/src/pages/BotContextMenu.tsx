@@ -101,7 +101,7 @@ export function BotContextMenu({
     <>
       {sections.map((section) => (
         <DropdownMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
-          <SectionIcon id={section.icon} />
+          <SectionIcon id={section.icon} className="size-4" />
           <span dir="auto">{section.name}</span>
           {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
         </DropdownMenuItem>

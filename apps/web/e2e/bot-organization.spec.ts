@@ -69,10 +69,12 @@ test("sidebar sections persist", async ({ page }, testInfo) => {
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
-  await page
-    .getByRole("menu", { name: "Move to", exact: true })
-    .getByRole("menuitem", { name: "Unassigned", exact: true })
-    .click();
+  const moveTargets = page.getByRole("menu", { name: "Move to", exact: true });
+  await expect(
+    moveTargets.getByRole("menuitem", { name: "Delivery" }).locator("img"),
+  ).toHaveAttribute("src", /safe/);
+  await captureScreenshot(page, testInfo, "move-to-section-with-icon");
+  await moveTargets.getByRole("menuitem", { name: "Unassigned", exact: true }).click();
   await expect(sidebar.locator('[data-sidebar-group="unassigned"]')).toContainText("Helper");
 });
 
