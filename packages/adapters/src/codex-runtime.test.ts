@@ -1,12 +1,16 @@
 import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer } from "node:http";
+import path from "node:path";
 import { json } from "node:stream/consumers";
 import type { AgentRunRequest } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { builtinAgentTools } from "./builtin-tools.js";
-import { codexBinary, createCodexRuntime } from "./codex-runtime.js";
+import { codexBinary, codexRuntimeAt } from "./codex-runtime.js";
+
+vi.mock("node:fs/promises", { spy: true });
 
 const claims = { "https://api.openai.com/auth": { chatgpt_account_id: "fixture-account" } };
 const token = `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
@@ -27,7 +31,7 @@ it.each([
   [CODEX_CONNECTION_PROVIDER, "fixture.e30.signature"],
 ])("requires a ChatGPT account before starting Codex (%#)", async (provider, apiKey) => {
   const model = { ...request.model, provider, apiKey };
-  const events = createCodexRuntime("", "http://127.0.0.1:1").run(
+  const events = codexRuntimeAt("http://127.0.0.1:1").run(
     { ...request, model },
     { userId: "member" },
   );
@@ -63,6 +67,14 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
   async () => {
     const requests: ResponsesBody[] = [];
     let authenticated = true;
+    const { rm: remove } =
+      await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    let snapshotFound: boolean | undefined;
+    vi.mocked(rm).mockImplementationOnce(async (home, options) => {
+      if (typeof home === "string" && existsSync(home))
+        snapshotFound = existsSync(path.join(home, "shell_snapshots"));
+      await remove(home, options);
+    });
     const server = createServer(async (req, res) => {
       if (req.url !== "/responses" || req.method !== "POST") {
         res.writeHead(404).end();
@@ -105,10 +117,11 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
     await once(server, "listening");
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("Missing local server");
-    const runtime = createCodexRuntime("", `http://127.0.0.1:${address.port}`);
+    const runtime = codexRuntimeAt(`http://127.0.0.1:${address.port}`);
     const events = runtime.run(request, { userId: "member", signal: AbortSignal.timeout(15_000) });
     for await (const event of events) if (event.type === "done") expect(event.text).toBe("Done.");
     expect(authenticated).toBe(true);
+    expect(snapshotFound).toBe(false);
     expect(advertisedTools(requests[0]!)).toEqual(
       new Set([
         "functions.exec",

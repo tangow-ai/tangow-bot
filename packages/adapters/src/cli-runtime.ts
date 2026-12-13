@@ -114,6 +114,7 @@ async function runCli<Auth>(cli: Cli<Auth>, auth: Auth, turn: CliTurn) {
   const child = await cli.start(auth, turn);
   const cancel = () => child.kill("SIGKILL");
   signal.addEventListener("abort", cancel, { once: true });
+  if (signal.aborted) cancel();
   try {
     const read = cli.createReader();
     let result = null as CliResult | null;

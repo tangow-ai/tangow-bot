@@ -1,8 +1,11 @@
+import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { createServer } from "node:http";
 import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER } from "@tangow/contracts";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { createCodexRuntime } from "../../adapters/src/codex-runtime.js";
+import { codexRuntimeAt, createCodexRuntime } from "../../adapters/src/codex-runtime.js";
+import { WORKER_LIMITS } from "../../adapters/src/runtime-worker/limits.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
 const launched = vi.hoisted(() => vi.fn());
@@ -13,7 +16,7 @@ vi.mock("node:child_process", async (importOriginal) => {
   return {
     ...real,
     spawn(file: string, args: string[], options: import("node:child_process").SpawnOptions) {
-      if (!/[/\\]codex(\.exe)?$/.test(file)) return real.spawn(file, args, options);
+      if (!file.endsWith("/codex")) return real.spawn(file, args, options);
       launched(args, options);
       return real.spawn(process.execPath, [stub, ...args], {
         ...options,
@@ -23,17 +26,19 @@ vi.mock("node:child_process", async (importOriginal) => {
   };
 });
 
+const account = "fixture-account";
+const claims = { "https://api.openai.com/auth": { chatgpt_account_id: account } };
+const token = `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
+const model = { provider: CODEX_CONNECTION_PROVIDER, id: "gpt-6-sol", apiKey: token };
+
 it("isolates ChatGPT credentials and delivers Codex messages and usage through the bot", async () => {
+  launched.mockClear();
   for (const key of ["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"])
     vi.stubEnv(key, "unrelated-key");
   onTestFinished(() => {
     vi.unstubAllEnvs();
   });
-  const account = "fixture-account";
-  const claims = { "https://api.openai.com/auth": { chatgpt_account_id: account } };
-  const token = `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
-  const model = { provider: CODEX_CONNECTION_PROVIDER, id: "gpt-6-sol", apiKey: token };
-  const runtime = createCodexRuntime("");
+  const runtime = createCodexRuntime();
   const events: AgentRuntimeEvent[] = [];
   const run = await startWorkerRun({
     steps: [],
@@ -67,9 +72,6 @@ it("isolates ChatGPT credentials and delivers Codex messages and usage through t
   expect(args.join(" ")).not.toContain(token);
   expect(args.join(" ")).not.toContain(account);
   expect(args[args.indexOf("-m") + 1]).toBe(model.id);
-  expect(args).toContainEqual(
-    expect.stringContaining('base_url="https://chatgpt.com/backend-api/codex"'),
-  );
   expect(args).toContain("--ephemeral");
   expect(args).toContain("--ignore-user-config");
   expect(args[args.indexOf("--sandbox") + 1]).toBe("read-only");
@@ -81,6 +83,7 @@ it("isolates ChatGPT credentials and delivers Codex messages and usage through t
     model: model.id,
     inputTokens: 31,
     cacheReadTokens: 7,
+    cacheWriteTokens: 3,
     outputTokens: 4,
   });
   expect(events.at(-1)).toMatchObject({ type: "done", text: "Done." });
@@ -89,4 +92,35 @@ it("isolates ChatGPT credentials and delivers Codex messages and usage through t
       e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
     ),
   ).toContainEqual(expect.objectContaining({ kind: "text", text: "Update sent." }));
+});
+
+it("stops a silent Codex loop before it can exceed the model request budget", async () => {
+  let requests = 0;
+  const server = createServer((_req, res) => {
+    requests++;
+    res.writeHead(204).end();
+  });
+  server.listen(0, "127.0.0.1");
+  onTestFinished(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing local server");
+  const runtime = codexRuntimeAt(`http://127.0.0.1:${address.port}`);
+  const events = runtime.run({
+    runId: "loop",
+    threadId: "thread",
+    botId: "bot",
+    model,
+    prompt: `Loop ${WORKER_LIMITS.modelRequestsPerAttempt + 1}`,
+    instructions: "",
+    history: [],
+    tools: [],
+  });
+  await expect(events[Symbol.asyncIterator]().next()).rejects.toThrow(
+    "Codex could not complete the run",
+  );
+  expect(requests).toBe(WORKER_LIMITS.modelRequestsPerAttempt);
 });

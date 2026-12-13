@@ -1,5 +1,8 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
+import { createServer, request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { AgentRuntime } from "@tangow/adapter-kit";
@@ -10,6 +13,7 @@ import { createCliRuntime } from "./cli-runtime.js";
 
 const disabled = [
   "shell_tool",
+  "shell_snapshot",
   "unified_exec",
   "view_image",
   "multi_agent",
@@ -35,6 +39,7 @@ const eventSchema = z.discriminatedUnion("type", [
       .object({
         input_tokens: z.number(),
         cached_input_tokens: z.number().optional(),
+        cache_write_input_tokens: z.number().optional(),
         output_tokens: z.number(),
       })
       .optional(),
@@ -44,25 +49,16 @@ const eventSchema = z.discriminatedUnion("type", [
 /** Spawn the native process so cancellation kills the model loop itself. */
 export function codexBinary() {
   const { platform, arch } = process;
-  const os = { linux: "unknown-linux-musl", darwin: "apple-darwin", win32: "pc-windows-msvc" };
-  if (
-    (platform !== "linux" && platform !== "darwin" && platform !== "win32") ||
-    (arch !== "x64" && arch !== "arm64")
-  )
+  const os = { linux: "unknown-linux-musl", darwin: "apple-darwin" };
+  if ((platform !== "linux" && platform !== "darwin") || (arch !== "x64" && arch !== "arm64"))
     return null;
   const triple = `${arch === "x64" ? "x86_64" : "aarch64"}-${os[platform]}`;
-  const manifest = createRequire(import.meta.url).resolve("@openai/codex/package.json");
   try {
+    const manifest = createRequire(import.meta.url).resolve("@openai/codex/package.json");
     const native = createRequire(manifest).resolve(
       `@openai/codex-${platform}-${arch}/package.json`,
     );
-    return path.join(
-      path.dirname(native),
-      "vendor",
-      triple,
-      "bin",
-      platform === "win32" ? "codex.exe" : "codex",
-    );
+    return path.join(path.dirname(native), "vendor", triple, "bin", "codex");
   } catch {
     return null;
   }
@@ -80,10 +76,13 @@ function accountId(token: string) {
   }
 }
 
-export function createCodexRuntime(
-  _dataDir: string,
-  baseUrl = "https://chatgpt.com/backend-api/codex",
-): AgentRuntime {
+export function createCodexRuntime(): AgentRuntime {
+  return codexRuntimeAt("https://chatgpt.com/backend-api/codex");
+}
+
+export function codexRuntimeAt(baseUrl: string): AgentRuntime {
+  const endpoint = new URL(`${baseUrl}/responses`);
+  const request = endpoint.protocol === "https:" ? httpsRequest : httpRequest;
   return createCliRuntime({
     declaration: CODEX_HARNESS,
     failed: "Codex could not complete the run. Try again.",
@@ -94,7 +93,10 @@ export function createCodexRuntime(
         throw new Error(CODEX_SIGN_IN_REQUIRED);
       return { token: model.apiKey, account };
     },
-    async start({ token, account }, { cwd, mcpUrl, instructions, prompt, images, model, signal }) {
+    async start(
+      { token, account },
+      { cwd, mcpUrl, instructions, prompt, images, model, signal, maxTurns },
+    ) {
       const binary = codexBinary();
       if (!binary) throw new Error("Missing Codex binary");
       const args = [
@@ -111,8 +113,6 @@ export function createCodexRuntime(
         'approval_policy="never"',
         "-c",
         'model_provider="chatgpt"',
-        "-c",
-        `model_providers.chatgpt={name="ChatGPT",base_url=${JSON.stringify(baseUrl)},env_key="TANGOW_CODEX_TOKEN",wire_api="responses",env_http_headers={"chatgpt-account-id"="TANGOW_CODEX_ACCOUNT"}}`,
         "-c",
         `mcp_servers.tangow={url=${JSON.stringify(mcpUrl)},required=true,default_tools_approval_mode="approve"}`,
         "-c",
@@ -138,21 +138,73 @@ export function createCodexRuntime(
         args.push("-i", file);
       }
       signal.throwIfAborted();
-      const child = spawn(binary, [...args, "-"], {
-        cwd,
-        stdio: ["pipe", "pipe", "ignore"],
-        // Codex's own credential variables can silently change billing.
-        env: {
-          PATH: process.env.PATH,
-          HOME: cwd,
-          CODEX_HOME: cwd,
-          TANGOW_CODEX_TOKEN: token,
-          TANGOW_CODEX_ACCOUNT: account,
-        },
-      });
-      child.stdin.on("error", () => {});
-      child.stdin.end(prompt);
-      return child;
+      const server = createServer();
+      const close = () => {
+        server.close();
+        server.closeAllConnections();
+      };
+      server.listen(0, "127.0.0.1");
+      try {
+        await once(server, "listening");
+        signal.throwIfAborted();
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("Missing Codex endpoint");
+        const localUrl = `http://127.0.0.1:${address.port}`;
+        args.push(
+          "-c",
+          `model_providers.chatgpt={name="ChatGPT",base_url=${JSON.stringify(localUrl)},env_key="TANGOW_CODEX_TOKEN",wire_api="responses",env_http_headers={"chatgpt-account-id"="TANGOW_CODEX_ACCOUNT"}}`,
+        );
+        const child = spawn(binary, [...args, "-"], {
+          cwd,
+          stdio: ["pipe", "pipe", "ignore"],
+          // Codex's own credential variables can silently change billing.
+          env: {
+            PATH: process.env.PATH,
+            HOME: cwd,
+            CODEX_HOME: cwd,
+            TANGOW_CODEX_TOKEN: token,
+            TANGOW_CODEX_ACCOUNT: account,
+          },
+        });
+        // exec --json omits code-mode calls. Count actual Responses requests, including retries.
+        let remaining = maxTurns;
+        server.on("request", (req, res) => {
+          if (
+            req.method !== "POST" ||
+            req.url !== "/responses" ||
+            req.headers.authorization !== `Bearer ${token}`
+          ) {
+            res.writeHead(404).end();
+            return;
+          }
+          if (--remaining < 0) {
+            child.kill("SIGKILL");
+            res.destroy();
+            return;
+          }
+          const upstream = request(
+            endpoint,
+            {
+              method: "POST",
+              headers: { ...req.headers, host: endpoint.host },
+            },
+            (reply) => {
+              res.writeHead(reply.statusCode ?? 502, reply.headers);
+              reply.on("error", () => res.destroy()).pipe(res);
+            },
+          );
+          res.on("close", () => upstream.destroy());
+          upstream.on("error", () => res.destroy());
+          req.pipe(upstream);
+        });
+        child.once("close", close);
+        child.stdin.on("error", () => {});
+        child.stdin.end(prompt);
+        return child;
+      } catch (error) {
+        close();
+        throw error;
+      }
     },
     createReader() {
       // Codex reports transient reconnects as `error` events; only a completed turn counts.
@@ -167,6 +219,7 @@ export function createCodexRuntime(
             inputTokens: data.usage.input_tokens,
             outputTokens: data.usage.output_tokens,
             cacheReadTokens: data.usage.cached_input_tokens,
+            cacheWriteTokens: data.usage.cache_write_input_tokens,
           },
         };
       };
