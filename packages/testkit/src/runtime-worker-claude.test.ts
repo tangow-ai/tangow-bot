@@ -209,6 +209,16 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
       e.type === "tool.call" ? e.payload.name : [],
     ),
   ).toContain("search_runs");
+  // Cached prompt tokens count as input, as they do for every other harness.
+  expect(
+    await run.prisma.usageRecord.findMany({
+      where: { runId: { in: [runId, helper.id] } },
+      select: { inputTokens: true, outputTokens: true },
+    }),
+  ).toEqual([
+    { inputTokens: 105, outputTokens: 1 },
+    { inputTokens: 105, outputTokens: 1 },
+  ]);
 });
 
 it("checks Claude Auto availability at wake time without classifying the run", async () => {

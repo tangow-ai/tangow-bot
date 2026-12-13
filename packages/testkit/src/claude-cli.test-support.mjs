@@ -94,7 +94,12 @@ if (args[0] === "auth") {
       type: "result",
       is_error: false,
       result,
-      usage: { input_tokens: 10, output_tokens: 1 },
+      usage: {
+        input_tokens: 10,
+        output_tokens: 1,
+        cache_read_input_tokens: 90,
+        cache_creation_input_tokens: 5,
+      },
     }),
   );
 }

@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Fixed
 
+- The usage screen now counts the cached part of a Claude Code bot's prompts as input tokens, so its runs no longer show a few input tokens each.
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
 
 ### 2026-12-13
