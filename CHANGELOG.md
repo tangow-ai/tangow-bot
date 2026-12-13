@@ -20,6 +20,7 @@ How to write an entry:
 #### Added
 
 - **Answer every bot that waits on you from one place on web and desktop.** **Your turn** in the sidebar lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
+- **Set how hard Claude Code and Codex bots think on web, desktop and iPhone.** A bot's Thinking setting now offers Low to Max on Claude Code and ChatGPT/Codex models, Claude Auto included, and the runs use it; Default keeps each model's own level.
 - **Run ChatGPT models on the Codex harness on web, desktop and iPhone.** With your ChatGPT connection, bots now run through OpenAI's Codex CLI with your Tangow tools, listed as ChatGPT/Codex in the model pickers. Codex becomes your default when you connect ChatGPT without a default, and bots or defaults already on a ChatGPT model move to it.
 - **Use Claude with an Anthropic API key on web, desktop and iPhone.** Add your key in **Settings → Connections** to choose Claude without a subscription. Keys saved before the Claude Code migration work again, and a signed-in subscription takes priority.
 - **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.

@@ -54,6 +54,7 @@ import {
   enqueueTakeoverContinuation,
   expireComputerControl,
   harnessCatalog,
+  harnessRegistry,
   hasActiveComputerControl,
   isAutoReviewCheckerConfigured,
   isComputerScreenUnavailable,
@@ -1517,14 +1518,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const me = await meDto(deps, context.actor);
           const effectiveProvider = provider ?? me.defaultProvider;
           const effectiveModelId = modelId ?? me.defaultModel;
-          if (managedHarness(effectiveProvider))
-            throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+          const harness = managedHarness(effectiveProvider);
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
               (item) => item.provider === effectiveProvider && item.id === effectiveModelId,
             );
             let allowed = entry?.thinkingLevels;
-            if (effectiveProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
+            if (harness) {
+              const { models } = harnessRegistry[harness].choices;
+              allowed = models.kind === "managed" ? (models.thinkingLevels ?? []) : [];
+            } else if (effectiveProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
               allowed = ["off"];
               const credential = await findModelCredential(
                 deps.prisma,

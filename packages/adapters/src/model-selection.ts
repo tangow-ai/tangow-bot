@@ -71,7 +71,7 @@ type PiPreference = {
   | { source: "member"; mode: "fixed" | "auto"; model: null }
 );
 type ManagedPreference = {
-  thinkingLevel?: never;
+  thinkingLevel: ThinkingLevel | null;
   harness: Exclude<AgentHarness, "pi-native">;
   source: "bot" | "member";
 } & ({ mode: "auto"; model: null } | { mode: "fixed"; model: Model });

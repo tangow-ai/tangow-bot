@@ -61,6 +61,7 @@ export {
   agentModelSetup,
   defaultHarness,
   harnessCatalog,
+  harnessRegistry,
   managedHarness,
   managedModel,
   modelConnections,

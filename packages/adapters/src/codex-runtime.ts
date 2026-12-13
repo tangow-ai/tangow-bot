@@ -9,7 +9,8 @@ import type { AgentRuntime } from "@tangow/adapter-kit";
 import { CODEX_HARNESS } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
 import { z } from "zod";
-import { createCliRuntime } from "./cli-runtime.js";
+import { cliEffort, createCliRuntime } from "./cli-runtime.js";
+import { codexChoices } from "./codex-choices.js";
 
 const disabled = [
   "shell_tool",
@@ -99,6 +100,7 @@ export function codexRuntimeAt(baseUrl: string): AgentRuntime {
     ) {
       const binary = codexBinary();
       if (!binary) throw new Error("Missing Codex binary");
+      const effort = cliEffort(model, codexChoices.models.thinkingLevels);
       const args = [
         "exec",
         "--json",
@@ -109,6 +111,7 @@ export function codexRuntimeAt(baseUrl: string): AgentRuntime {
         "read-only",
         "-m",
         model.id,
+        ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : []),
         "-c",
         'approval_policy="never"',
         "-c",
