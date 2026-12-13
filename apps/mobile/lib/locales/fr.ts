@@ -897,4 +897,10 @@ export const FR_MESSAGES: Record<string, string> = {
   "{bot} can't reply until its model's account is connected.":
     "{bot} ne peut pas répondre tant que le compte de son modèle n'est pas connecté.",
   "Connect account": "Connecter le compte",
+  "{bot} can't reply until you reconnect {account}.":
+    "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté {account}.",
+  "Reconnect {account}": "Reconnecter {account}",
+  "{bot} can't reply until you reconnect its model's account.":
+    "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté le compte de son modèle.",
+  "Reconnect account": "Reconnecter le compte",
 };

@@ -938,4 +938,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{bot} can't reply until its model's account is connected.":
     "{bot} 需要先连接其模型的账号才能回复。",
   "Connect account": "连接账号",
+  "{bot} can't reply until you reconnect {account}.": "{bot} 需要你重新连接 {account} 才能回复。",
+  "Reconnect {account}": "重新连接 {account}",
+  "{bot} can't reply until you reconnect its model's account.":
+    "{bot} 需要你重新连接其模型的账号才能回复。",
+  "Reconnect account": "重新连接账号",
 };

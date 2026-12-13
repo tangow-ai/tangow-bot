@@ -958,4 +958,10 @@ export const RU_MESSAGES: Record<string, string> = {
   "{bot} can't reply until its model's account is connected.":
     "{bot} не сможет отвечать, пока не подключён аккаунт его модели.",
   "Connect account": "Подключить аккаунт",
+  "{bot} can't reply until you reconnect {account}.":
+    "{bot} не сможет отвечать, пока вы не переподключите {account}.",
+  "Reconnect {account}": "Переподключить {account}",
+  "{bot} can't reply until you reconnect its model's account.":
+    "{bot} не сможет отвечать, пока вы не переподключите аккаунт его модели.",
+  "Reconnect account": "Переподключить аккаунт",
 };

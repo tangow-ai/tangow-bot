@@ -58,6 +58,7 @@ async function member() {
         await prisma.spaceModelPreference.create({
           data: { spaceId: scope.spaceId, userId: id, credentialId: credential.id, ...choice },
         });
+      return credential;
     },
     access(modelId?: string) {
       const model = modelId ? { provider: "openai-codex", modelId } : null;
@@ -75,6 +76,7 @@ function refreshWith(refresh: () => Promise<unknown>) {
   if (!oauth) throw new Error("Missing ChatGPT sign-in");
   const spy = vi.spyOn(oauth, "refresh").mockImplementation(refresh as typeof oauth.refresh);
   onTestFinished(() => spy.mockRestore());
+  return spy;
 }
 
 it("asks for ChatGPT when the member has no connection, whoever else has one", async () => {
@@ -93,27 +95,39 @@ it("uses the ChatGPT account the member picked in this Space, as Pi does", async
   await expect(chatgpt.access("gpt-6-luna")).resolves.toEqual({ apiKey: "test-luna" });
 });
 
-it("refreshes an expired token and keeps the rotated one", async () => {
-  refreshWith(async () => ({
+it("records a failed refresh until a retry saves a working token", async () => {
+  const refresh = refreshWith(async () => ({
     type: "oauth",
     access: "test-rotated",
     refresh: "test-refresh-2",
     expires: Date.now() + hour,
   }));
+  refresh.mockRejectedValueOnce(new Error("invalid_grant"));
   const chatgpt = await member();
-  await chatgpt.connect("test-expired", { modelId: "gpt-6-sol", isDefault: true }, -hour);
+  const { id, updatedAt } = await chatgpt.connect(
+    "test-expired",
+    { modelId: "gpt-6-sol", isDefault: true },
+    -hour,
+  );
+  const saved = () => database.prisma.userModelCredential.findUniqueOrThrow({ where: { id } });
+  await expect(chatgpt.access()).resolves.toEqual({ error: CODEX_SIGN_IN_REQUIRED });
+  await expect(saved()).resolves.toMatchObject({ authFailedAt: expect.any(Date), updatedAt });
   await expect(chatgpt.access()).resolves.toEqual({ apiKey: "test-rotated" });
+  await expect(saved()).resolves.toMatchObject({ authFailedAt: null, updatedAt });
   await expect(chatgpt.saved()).resolves.toMatchObject({
     kind: "oauth",
     credential: { access: "test-rotated" },
   });
 });
 
-it("asks for ChatGPT again when the refresh fails", async () => {
-  refreshWith(async () => {
-    throw new Error("invalid_grant");
-  });
+it("marks only the selected account when OAuth yields no token", async () => {
   const chatgpt = await member();
-  await chatgpt.connect("test-expired", { modelId: "gpt-6-sol", isDefault: true }, -hour);
-  await expect(chatgpt.access()).resolves.toEqual({ error: CODEX_SIGN_IN_REQUIRED });
+  const broken = await chatgpt.connect("", { modelId: "gpt-6-luna", isDefault: false });
+  await chatgpt.connect("test-working");
+  await expect(chatgpt.access("gpt-6-luna")).resolves.toEqual({ error: CODEX_SIGN_IN_REQUIRED });
+  await expect(
+    database.prisma.userModelCredential.findMany({
+      where: { userId: broken.userId, authFailedAt: { not: null } },
+    }),
+  ).resolves.toMatchObject([{ id: broken.id }]);
 });

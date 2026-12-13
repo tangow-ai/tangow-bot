@@ -11,6 +11,13 @@ export function connectedFirst<T extends { id: string }>(
     .sort((a, b) => Number(b.connected) - Number(a.connected));
 }
 
+/** `missing` with no connection to `provider`; `reconnect` when every one no longer signs in. */
+export function providerConnection(credentials: readonly ModelCredential[], provider: string) {
+  const own = credentials.filter((item) => item.provider === provider);
+  if (!own.length) return "missing" as const;
+  return own.every((item) => item.needsReconnect) ? ("reconnect" as const) : null;
+}
+
 export function hasAnthropicKey(credentials: readonly ModelCredential[]) {
   return credentials.some((item) => item.provider === "anthropic" && item.hasKey);
 }
@@ -35,6 +42,7 @@ export function anthropicKeyConnection(
     name,
     entries: [entry],
     connected: hasAnthropicKey(credentials),
+    needsReconnect: providerConnection(credentials, provider) === "reconnect",
   };
 }
 
@@ -49,7 +57,12 @@ export function modelProviderGroups(
     grouped.set(entry.provider, entries);
   }
   return connectedFirst(
-    [...grouped].map(([id, entries]) => ({ id, name: entries[0]?.providerName ?? id, entries })),
+    [...grouped].map(([id, entries]) => ({
+      id,
+      name: entries[0]?.providerName ?? id,
+      entries,
+      needsReconnect: providerConnection(credentials, id) === "reconnect",
+    })),
     credentials,
   );
 }

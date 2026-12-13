@@ -51,11 +51,13 @@ async function authCommand(home: string, action: "status" | "logout") {
   try {
     const [exit] = await once(child, "close");
     if (action === "logout") return exit === 0;
-    if (exit !== 0) return false;
     const status = JSON.parse(output);
-    return status.loggedIn === true && status.authMethod === "claude.ai";
+    if (status.loggedIn === false) return false;
+    return exit === 0 && status.loggedIn === true && status.authMethod === "claude.ai"
+      ? true
+      : null;
   } catch {
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }
@@ -82,10 +84,14 @@ export async function claudeKey(deps: ModelAccess, userId: string) {
   return secret.kind === "api_key" ? secret.key : null;
 }
 
+async function profileStatus(home: string) {
+  if (!(await stat(home).catch(() => null))) return null;
+  return authCommand(home, "status");
+}
+
 export async function claudeProfile(dataDir: string, userId: string) {
   const home = profile(dataDir, userId);
-  if (!(await stat(home).catch(() => null)) || !(await authCommand(home, "status"))) return null;
-  return home;
+  return (await profileStatus(home)) ? home : null;
 }
 
 type Login = {
@@ -113,7 +119,11 @@ export class ClaudeCodeLogins {
         attempt.child.exitCode === null
       )
         return { status: "pending", loginId: attempt.id, verificationUri: attempt.verificationUri };
-      return { status: (await claudeProfile(this.dataDir, userId)) ? "connected" : "disconnected" };
+      const loggedIn = await profileStatus(home);
+      if (loggedIn) return { status: "connected" };
+      if (loggedIn === false && !this.unfinished.has(userId) && attempt?.child.exitCode !== null)
+        return { status: "disconnected", expired: true };
+      return { status: "disconnected" };
     }
     if (input.action === "begin") return this.begin(userId, home);
 
