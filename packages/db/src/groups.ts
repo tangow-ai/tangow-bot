@@ -945,7 +945,9 @@ export async function groupThreadAuthorBots(
     FROM bots b
     WHERE b.id IN (
       SELECT e."botId" FROM session_entries e
-      WHERE e."sessionId" = ${group.sessionId} AND e."botId" IS NOT NULL
+      WHERE e."sessionId" = ${group.sessionId}
+        AND e.type IN ('bot.text', 'assistant.text', 'assistant.ask', 'assistant.choice')
+        AND e."botId" IS NOT NULL
     )
       AND NOT EXISTS (
         SELECT 1 FROM chat_group_members m WHERE m."groupId" = ${group.groupId} AND m."botId" = b.id
