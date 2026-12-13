@@ -424,11 +424,6 @@ msgstr ""
 msgid "Active"
 msgstr "启用"
 
-#: src/pages/model-settings/routing-settings.tsx:85
-#: src/pages/model-settings/routing-settings.tsx:88
-msgid "Active model"
-msgstr "当前模型"
-
 #. placeholder {0}: routine.name
 #: src/pages/bot-page/RoutinesTab.tsx:130
 msgid "Active: {0}"
@@ -509,7 +504,7 @@ msgstr "正在添加…"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:161
+#: src/pages/model-settings/routing-settings.tsx:108
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -757,8 +752,8 @@ msgstr "附加文件"
 msgid "Attachment"
 msgstr "附件"
 
-#: src/pages/model-settings/routing-settings.tsx:216
-#: src/pages/model-settings/routing-settings.tsx:217
+#: src/pages/model-settings/routing-settings.tsx:162
+#: src/pages/model-settings/routing-settings.tsx:163
 msgid "Authorization code"
 msgstr "授权码"
 
@@ -781,8 +776,7 @@ msgstr "授权此服务器后，Agent 才能使用其工具。将打开弹窗。
 
 #: src/pages/bot-page/model-options.ts:34
 #: src/pages/bot-page/SettingDetails.tsx:99
-#: src/pages/model-settings/routing-settings.tsx:23
-#: src/pages/model-settings/routing-settings.tsx:105
+#: src/pages/model-settings/routing-settings.tsx:19
 msgid "Auto"
 msgstr "自动"
 
@@ -929,7 +923,7 @@ msgstr "无法连接服务器。"
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/model-settings/routing-settings.tsx:225
+#: src/pages/model-settings/routing-settings.tsx:171
 #: src/pages/Onboarding.tsx:396
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
@@ -1034,14 +1028,6 @@ msgstr "工作副本有本地更改。请先清理再更新。"
 msgid "Choose a bot…"
 msgstr "选择 Bot…"
 
-#: src/pages/ModelSettingsOverlay.tsx:35
-msgid "Choose which connected model Tangow uses."
-msgstr "选择 Tangow 使用的已连接模型。"
-
-#: src/pages/model-settings/routing-settings.tsx:129
-msgid "Claude Code Auto requires a Decision Model."
-msgstr "Claude Code 自动模式需要决策模型。"
-
 #: src/pages/bot-page/page-kit.tsx:152
 #: src/pages/shell/dialogs.tsx:319
 msgid "Clear"
@@ -1108,7 +1094,7 @@ msgstr "关闭记忆设置"
 msgid "Close messaging settings"
 msgstr "关闭消息设置"
 
-#: src/pages/ModelSettingsOverlay.tsx:51
+#: src/pages/ModelSettingsOverlay.tsx:49
 #: src/pages/SettingsOverlay.tsx:147
 msgid "Close model settings"
 msgstr "关闭模型设置"
@@ -1166,7 +1152,7 @@ msgstr ""
 msgid "Complete"
 msgstr "完成"
 
-#: src/pages/model-settings/routing-settings.tsx:28
+#: src/pages/model-settings/routing-settings.tsx:23
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "复杂"
@@ -1366,7 +1352,7 @@ msgstr "无法授权此应用"
 msgid "Could not change password"
 msgstr "无法修改密码"
 
-#: src/pages/model-settings/routing-settings.tsx:38
+#: src/pages/model-settings/routing-settings.tsx:33
 #: src/pages/model-settings/use-model-settings.ts:248
 msgid "Could not change the default model"
 msgstr "无法更改默认模型"
@@ -1898,8 +1884,8 @@ msgstr "拒绝"
 #: src/pages/bot-page/model-options.ts:33
 #: src/pages/bot-page/SettingDetails.tsx:98
 #: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:149
-#: src/pages/model-settings/routing-settings.tsx:176
+#: src/pages/model-settings/routing-settings.tsx:96
+#: src/pages/model-settings/routing-settings.tsx:123
 msgid "Default"
 msgstr "默认"
 
@@ -1976,7 +1962,7 @@ msgstr "已拒绝"
 msgid "Deny"
 msgstr "拒绝"
 
-#: src/pages/model-settings/routing-settings.tsx:111
+#: src/pages/model-settings/routing-settings.tsx:61
 msgid "Deployment default"
 msgstr "部署默认"
 
@@ -2030,7 +2016,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/model-settings/routing-settings.tsx:237
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/ProvidersSettings.tsx:282
 msgid "Disconnect"
 msgstr "断开"
@@ -2226,7 +2212,7 @@ msgstr "每月"
 msgid "Every week"
 msgstr "每周"
 
-#: src/pages/model-settings/routing-settings.tsx:27
+#: src/pages/model-settings/routing-settings.tsx:22
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "日常"
@@ -2298,11 +2284,6 @@ msgstr "失败处理"
 msgid "Fallback"
 msgstr "回退"
 
-#: src/pages/model-settings/routing-settings.tsx:26
-#: src/pages/usage-settings.tsx:44
-msgid "Fast"
-msgstr "快速"
-
 #: src/pages/PluginsOverlay.tsx:194
 msgid "Featured"
 msgstr "精选"
@@ -2353,7 +2334,7 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "忘记密码？"
 
-#: src/pages/model-settings/model-picker.tsx:308
+#: src/pages/model-settings/model-picker.tsx:313
 msgid "Free"
 msgstr "免费"
 
@@ -2431,11 +2412,6 @@ msgstr "请先挂断，然后输入屏幕上的代码。"
 msgid "Hang up, then enter the code on screen."
 msgstr "请挂断，然后输入屏幕上的代码。"
 
-#: src/pages/model-settings/routing-settings.tsx:65
-#: src/pages/model-settings/routing-settings.tsx:68
-msgid "Harness"
-msgstr "运行环境"
-
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
 msgid "header"
@@ -2478,6 +2454,10 @@ msgstr "小时"
 #: src/pages/RoutineSchedule.tsx:57
 msgid "hours"
 msgstr "小时"
+
+#: src/pages/model-settings/routing-settings.tsx:79
+msgid "How Auto chooses"
+msgstr "自动模式如何选择"
 
 #: src/pages/bot-page/SettingsTab.tsx:26
 msgid "How it behaves"
@@ -2726,7 +2706,7 @@ msgid "Loading memory settings…"
 msgstr "正在加载记忆设置…"
 
 #: src/pages/model-settings/model-detail.tsx:369
-#: src/pages/ModelSettingsOverlay.tsx:33
+#: src/pages/ModelSettingsOverlay.tsx:32
 msgid "Loading model catalog…"
 msgstr "正在加载模型目录…"
 
@@ -2937,7 +2917,7 @@ msgstr "分钟"
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:193
+#: src/pages/model-settings/model-picker.tsx:195
 #: src/pages/Onboarding.tsx:492
 #: src/pages/Onboarding.tsx:510
 #: src/pages/Onboarding.tsx:539
@@ -2953,7 +2933,7 @@ msgstr "模型错误"
 msgid "Model id"
 msgstr "模型 ID"
 
-#: src/pages/model-settings/model-picker.tsx:230
+#: src/pages/model-settings/model-picker.tsx:232
 msgid "Model options"
 msgstr "模型选项"
 
@@ -2965,7 +2945,7 @@ msgstr "模型费用使用你的提供方密钥。"
 msgid "Model updated."
 msgstr "模型已更新。"
 
-#: src/pages/ModelSettingsOverlay.tsx:44
+#: src/pages/ModelSettingsOverlay.tsx:40
 #: src/pages/ProvidersSettings.tsx:140
 #: src/pages/ProvidersSettings.tsx:142
 #: src/pages/settings-sections.ts:43
@@ -3145,7 +3125,7 @@ msgstr "已停用"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "此部署未配置托管应用目录。"
 
-#: src/pages/model-settings/model-picker.tsx:260
+#: src/pages/model-settings/model-picker.tsx:265
 msgid "No matching models"
 msgstr "没有匹配的模型"
 
@@ -3510,6 +3490,11 @@ msgstr "问题"
 msgid "Queued"
 msgstr "排队中"
 
+#: src/pages/model-settings/routing-settings.tsx:21
+#: src/pages/usage-settings.tsx:44
+msgid "Quick"
+msgstr "快速"
+
 #: src/pages/shell/message-hover-actions.tsx:71
 msgid "React"
 msgstr "回应"
@@ -3529,7 +3514,7 @@ msgid "read-only"
 msgstr "只读"
 
 #: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:175
+#: src/pages/model-settings/routing-settings.tsx:122
 msgid "Reasoning effort"
 msgstr "推理强度"
 
@@ -3966,7 +3951,7 @@ msgstr "回答是或否，或一句话说明。"
 msgid "Screen"
 msgstr "屏幕"
 
-#: src/pages/model-settings/model-picker.tsx:219
+#: src/pages/model-settings/model-picker.tsx:221
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
@@ -3985,7 +3970,7 @@ msgstr "搜索应用"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/model-settings/model-picker.tsx:214
+#: src/pages/model-settings/model-picker.tsx:216
 msgid "Search models"
 msgstr "搜索模型"
 
@@ -4152,7 +4137,7 @@ msgstr "显示密码"
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
-#: src/pages/model-settings/routing-settings.tsx:237
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:138
 #: src/pages/Welcome.tsx:33
@@ -4316,7 +4301,7 @@ msgstr "已安全存储。不会显示在这里。"
 msgid "Subject"
 msgstr ""
 
-#: src/pages/model-settings/routing-settings.tsx:222
+#: src/pages/model-settings/routing-settings.tsx:168
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:380
 msgid "Submit"
@@ -4327,7 +4312,7 @@ msgid "Supports images"
 msgstr "支持图片"
 
 #: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:162
+#: src/pages/model-settings/routing-settings.tsx:109
 msgid "Supports thinking"
 msgstr "支持思考"
 
@@ -4507,7 +4492,7 @@ msgid "Trigger"
 msgstr "触发"
 
 #: src/components/DraftCard.tsx:329
-#: src/pages/model-settings/routing-settings.tsx:242
+#: src/pages/model-settings/routing-settings.tsx:188
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:581
 msgid "Try again"
@@ -4797,3 +4782,8 @@ msgstr "被标记为危险的操作需要你确认。"
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/model-settings/routing-settings.tsx:57
+#: src/pages/model-settings/routing-settings.tsx:59
+msgid "Your default"
+msgstr "你的默认模型"

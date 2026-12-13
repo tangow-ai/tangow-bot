@@ -66,7 +66,7 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   await expect(settings).toHaveAttribute("data-settings-section", "models");
   await expect(settings.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
   await expect(settings.getByTestId("model-settings")).toBeVisible();
-  await expect(settings.getByLabel("Active model", { exact: true })).toBeVisible();
+  await expect(settings.getByRole("combobox", { name: "Your default" })).toBeVisible();
   await expect(settings.getByPlaceholder("Search providers")).toHaveCount(0);
   // The window keeps one size whatever the section holds. Let any resize transition finish first.
   await settings.evaluate((element) =>
@@ -184,43 +184,45 @@ test("Claude Code can be the personal default or a single bot's model", async ({
     label: "Scripted",
   });
   const desktop = page.viewportSize()!;
+  // The offline fixture has no Claude CLI. Simulate only its login, independent of HTTP caching.
+  let signedIn = false;
+  await page.route("**/rpc/models/harnessAuth", async (route) => {
+    if (route.request().postDataJSON().json.action === "begin") signedIn = true;
+    await route.fulfill({ json: { json: { status: signedIn ? "connected" : "disconnected" } } });
+  });
   const settings = await openUserSettings(page, "models");
-  const active = settings.getByLabel("Active model", { exact: true });
-  const harness = settings.getByLabel("Harness", { exact: true });
-  await expect(active.getByRole("option", { name: "Opus", exact: true })).toHaveCount(0);
+  const active = settings.getByRole("combobox", { name: "Your default" });
   const signIn = settings.getByRole("button", { name: "Sign in", exact: true });
-  await expect(harness).toBeEnabled();
-  await expect(signIn).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "models-pi");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await captureScreenshot(page, testInfo, "models-pi-phone");
-  await page.setViewportSize(desktop);
-  await harness.selectOption("claude-code");
-  await expect(active.getByRole("option")).toHaveText(["Auto", "Sonnet", "Opus", "Haiku"]);
-  const key = "claude-code::auto";
-  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", true);
-  await expect(settings.getByRole("alert")).toContainText(
-    "Claude Code Auto requires a Decision Model.",
-  );
-  await captureScreenshot(page, testInfo, "models-claude-warning");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await captureScreenshot(page, testInfo, "models-claude-warning-phone");
-  await page.setViewportSize(desktop);
+  await expect(signIn).toBeEnabled();
+  await active.click();
+  const options = settings.getByRole("listbox", { name: "Model options" });
+  await expect(options.getByRole("option")).toHaveText(["Auto", /Scripted runtime/]);
+  await page.keyboard.press("Escape");
+  await signIn.click();
+  await expect(settings.getByRole("button", { name: "Disconnect", exact: true })).toBeEnabled();
+  await active.click();
+  const claude = options.getByRole("group", { name: "Claude Code" });
+  const claudeAuto = claude.getByRole("option", { name: "Auto", exact: true });
+  await expect(claude).toBeVisible();
+  await expect(claudeAuto).toHaveCount(0);
+  await options.getByRole("option", { name: "Sonnet" }).click();
+  await expect(active).toHaveText("Sonnet");
   await settings.getByTestId("settings-nav-decision-model").click();
   const decision = settings.getByTestId("decision-model-settings");
   await decision.getByLabel("OpenRouter API key").fill("test-key-not-real");
   await decision.getByRole("button", { name: "Connect" }).click();
   await expect(decision.getByText("Connected", { exact: true })).toBeVisible();
   await settings.getByTestId("settings-nav-models").click();
-  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", false);
-  await active.selectOption(key);
-  await expect(active).toHaveValue(key);
-  await expect(signIn).toBeEnabled();
-  await captureScreenshot(page, testInfo, "models-claude");
+  await active.click();
+  await expect(claudeAuto).toBeVisible();
+  await captureScreenshot(page, testInfo, "space-model-picker");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(active).toHaveValue(key);
-  await captureScreenshot(page, testInfo, "models-claude-phone");
+  await captureScreenshot(page, testInfo, "space-model-picker-phone");
+  await claudeAuto.click();
+  await expect(active).toHaveText("Claude Code · Auto");
+  await expect(settings.getByText("How Auto chooses")).toBeHidden();
   await page.setViewportSize(desktop);
+  await page.unroute("**/rpc/models/harnessAuth");
   await page.getByRole("button", { name: "Close model settings" }).click();
   // A real CLI login is unavailable offline. Delay only its status to exercise a picker
   // already in use when it arrives. This flow does not depend on HTTP caching.
@@ -266,8 +268,9 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await captureScreenshot(page, testInfo, "bot-model");
   await page.getByRole("button", { name: "Close panel", exact: true }).click();
   await openUserSettings(page, "models");
-  await harness.selectOption("pi-native");
-  await expect(harness).toHaveValue("pi-native");
+  await active.click();
+  await options.getByRole("option", { name: /Scripted runtime/ }).click();
+  await expect(active).toHaveText(/Scripted runtime/);
   await expect(settings.getByRole("button", { name: "Disconnect", exact: true })).toBeEnabled();
   expect(checks).toBe(1);
   await captureScreenshot(page, testInfo, "models-pi-claude-bot");

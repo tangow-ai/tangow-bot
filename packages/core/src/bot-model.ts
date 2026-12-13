@@ -1,13 +1,12 @@
 import type {
   Bot,
-  HarnessDescriptor,
   Me,
   ModelCatalogEntry,
   ModelCredential,
   ModelRouting,
   ThinkingLevel,
 } from "@tangow/contracts";
-import { AgentHarnessSchema, claudeCodeChoices, piChoices } from "@tangow/contracts";
+import { AgentHarnessSchema, claudeCodeChoices } from "@tangow/contracts";
 
 /** A model a bot can run, keyed `provider::modelId` so one picker value names both. */
 export type ModelOption = {
@@ -101,66 +100,15 @@ export function isPiProvider(provider: string, routing?: ModelRouting) {
   );
 }
 
-function harnessDescriptors(routing?: ModelRouting): HarnessDescriptor[] {
-  return (
-    routing?.harnesses ?? [
-      { ...piChoices, id: "pi-native", capabilities: [], auto: "available", usedByBot: false },
-      {
-        ...claudeCodeChoices,
-        id: "claude-code",
-        capabilities: [],
-        auto: routing?.claudeAutoAvailable ? "available" : "requires-decision",
-        // Older servers cannot report owned overrides. Keep their sign-in reachable.
-        usedByBot: Boolean(routing),
-      },
-    ]
-  );
+function harnessDescriptors(routing?: ModelRouting) {
+  // Older servers omit the catalog, but their saved Claude choices still need labels.
+  return routing?.harnesses ?? [{ ...claudeCodeChoices, id: "claude-code" }];
 }
 
 function piOptions({ credentials, catalog, routing }: ModelCatalog) {
   return connectedModelOptions(credentials, catalog).filter((option) =>
     isPiProvider(option.provider, routing),
   );
-}
-
-/** The space Models page still edits the harness independently. */
-export function harnessChoices(catalog: ModelCatalog, autoLabel: string) {
-  const harnesses = harnessDescriptors(catalog.routing);
-  const selected = catalog.routing?.harness ?? catalog.me?.defaultProvider;
-  const active =
-    harnesses.find((item) => item.id === selected) ??
-    harnesses.find((item) => item.models.kind === "connected");
-  if (!active) throw new Error("Missing default harness");
-  const managed = active.models.kind === "managed";
-  const options =
-    active.models.kind === "connected"
-      ? piOptions(catalog)
-      : [
-          ...(active.auto === "unsupported" ? [] : [{ id: "auto", label: autoLabel }]),
-          ...active.models.options,
-        ].map(({ id, label }) => ({
-          key: modelOptionKey(active.id, id),
-          provider: active.id,
-          modelId: id,
-          label,
-        }));
-  return {
-    active,
-    managed,
-    options,
-    harnesses: harnesses.map(({ id, label }) => ({ value: id, label })),
-    autoUnavailable: active.auto === "requires-decision",
-    showClaudeLogin: harnesses.some(
-      (item) => item.auth === "claude-cli" && (item === active || item.usedByBot),
-    ),
-    // Returning to Pi restores the last provider preference without rewriting it.
-    defaultFor(id: string) {
-      const item = harnesses.find((entry) => entry.id === id);
-      return item?.models.kind === "managed"
-        ? { provider: item.id, modelId: item.models.defaultModel }
-        : null;
-    },
-  };
 }
 
 type ModelChoice = { value: string; group: string; label: string };
@@ -172,25 +120,59 @@ export function modelChoiceGroups(
   saved = "",
   labels = { default: "Default", auto: "Auto", unavailable: "Unavailable" },
 ): ModelChoice[] {
-  const choices: ModelChoice[] = [
-    { value: "", group: "", label: defaultModelLabel(catalog, labels) },
-  ];
+  const choices = connectedChoices(catalog, signedIn, labels.auto, piOptions(catalog));
+  choices.unshift({ value: "", group: "", label: defaultModelLabel(catalog, labels) });
+  if (saved && !choices.some((choice) => choice.value === saved)) {
+    const id = parseModelOptionKey(saved)?.modelId ?? saved;
+    const label = signedIn === undefined ? id : `${id} · ${labels.unavailable}`;
+    choices.splice(1, 0, { value: saved, group: "", label });
+  }
+  return choices;
+}
+
+/** The space itself cannot inherit. Its Auto routes only among connected Pi models. */
+export function spaceModelChoices(catalog: ModelCatalog, signedIn: boolean, autoLabel: string) {
+  const { routing, me } = catalog;
+  const categoryOptions = piOptions(catalog);
+  const options = connectedChoices(catalog, signedIn, autoLabel, categoryOptions);
+  options.unshift({ value: "auto", group: "", label: autoLabel });
+  const value = routing?.auto
+    ? "auto"
+    : me?.defaultProvider && me.defaultModel
+      ? modelOptionKey(me.defaultProvider, me.defaultModel)
+      : "";
+  const selected = options.find((option) => option.value === value);
+  let label = selected?.label;
+  if (selected?.group && me?.defaultModel === "auto") {
+    // Keep the two Auto modes distinct even with the picker closed.
+    label = `${selected.group} · ${selected.label}`;
+  } else if (!selected && me?.defaultModel) {
+    // A disconnected default remains visible without becoming a selectable option.
+    label =
+      catalogLabel(catalog.catalog, me.defaultProvider, me.defaultModel, routing) ??
+      me.defaultModel;
+  }
+  return { value, label, options, categoryOptions };
+}
+
+function connectedChoices(
+  catalog: ModelCatalog,
+  signedIn: boolean | undefined,
+  autoLabel: string,
+  connected: ModelOption[],
+): ModelChoice[] {
+  const choices: ModelChoice[] = [];
   for (const { id, label: group, models, auto } of catalog.routing?.harnesses ?? []) {
     if (models.kind !== "managed" || !signedIn) continue;
     if (auto === "available") {
-      choices.push({ value: modelOptionKey(id, "auto"), group, label: labels.auto });
+      choices.push({ value: modelOptionKey(id, "auto"), group, label: autoLabel });
     }
     for (const model of models.options) {
       choices.push({ value: modelOptionKey(id, model.id), group, label: model.label });
     }
   }
-  for (const { key, group, name: label } of piOptions(catalog)) {
+  for (const { key, group, name: label } of connected) {
     choices.push({ value: key, group, label });
-  }
-  if (saved && !choices.some((choice) => choice.value === saved)) {
-    const id = parseModelOptionKey(saved)?.modelId ?? saved;
-    const label = signedIn === undefined ? id : `${id} · ${labels.unavailable}`;
-    choices.splice(1, 0, { value: saved, group: "", label });
   }
   return choices;
 }

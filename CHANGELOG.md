@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
 - On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
 
 ### 2026-12-12
