@@ -211,6 +211,7 @@ import {
   groupMembershipFilter,
   historyGeneration,
   InvalidSpaceNameError,
+  IsolationError,
   isTooManyDatabaseConnections,
   loadBotMessageContext,
   messageHelper,
@@ -318,6 +319,8 @@ import {
   computerExecTool,
   helperCallOf,
 } from "./builtin-tools.js";
+import type { ChannelCreated } from "./channel-proposal.js";
+import { createChannelFromProposal } from "./channel-proposal.js";
 import { archiveSpawnedBot, spawnBot } from "./child-bots.js";
 import type { ConnectionScope, PluginConnectionRow } from "./composio-connector.js";
 import {
@@ -3337,6 +3340,58 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return resolveChannelProposal(parsed, places, bots);
         };
 
+        // A yes to a channel card: creates what the card stored, once, and settles it.
+        const createChannel = async (
+          card: { id: string; runId: string; request: unknown },
+          from: "executing" | "denied",
+        ) => {
+          const target = {
+            spaceId: run.spaceId,
+            threadId: thread.id,
+            botId: bot.id,
+            runId: card.runId,
+          };
+          const fail = async (error: string) => {
+            if (from === "executing") await completeEffect(deps, card.id, from, { error });
+            await settleRoutineCard(deps, target, card.id, { failed: true });
+            return { error };
+          };
+          // Still the person's primary bot, in its own thread, on their turn.
+          if (!proposeChannel) return fail(PROPOSE_CHANNEL_PLACE_ERROR);
+          let created: ChannelCreated;
+          try {
+            created = await createChannelFromProposal(
+              deps.prisma,
+              { id: card.id, status: from },
+              card.request as ChannelProposal,
+              { userId: run.userId, primaryBot: { id: bot.id, name: bot.name } },
+            );
+          } catch (error) {
+            const settled = await deps.prisma.externalEffect.findUnique({
+              where: { id: card.id },
+              select: { status: true, result: true },
+            });
+            // Another call for this card created it first.
+            if (settled?.status === "completed") return settled.result;
+            if (error instanceof IsolationError) {
+              return fail("A bot of this channel or its space is no longer the user's to use.");
+            }
+            getLogger().error("channel creation", error);
+            return fail("The channel could not be created.");
+          }
+          await deps.events.notify(created.threadId, created.eventSeq).catch((error) => {
+            getLogger().error("channel realtime notification", error);
+          });
+          if (created.leadRunId) {
+            // The queued run is durable; the job reconciler repairs a missed wake.
+            await deps.jobs.enqueue(runContinueJob(created.leadRunId)).catch((error) => {
+              getLogger().error("channel lead enqueue", error);
+            });
+          }
+          await settleRoutineCard(deps, target, card.id, { groupId: created.result.groupId });
+          return created.result;
+        };
+
         const applyTool = async (
           name: string,
           args: Record<string, unknown>,
@@ -4732,6 +4787,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               itemId: String(args.itemId ?? ""),
             });
             return finish(removed);
+          }
+          if (name === "create_channel" && applied && claimedEffect) {
+            return createChannel({ ...applied.effect, runId }, "executing");
           }
           const cardTarget = { spaceId: run.spaceId, threadId: thread.id, botId: bot.id, runId };
           const showRoutine = async (
@@ -8673,6 +8731,7 @@ export async function logDraftOutcomes(
 
 type RoutineCardOutcome =
   | { routine: CreatedRoutine; change: "created" | "updated"; failed?: never }
+  | { groupId: string; failed?: never }
   | { failed: true; interrupted?: true };
 
 /**
@@ -8726,7 +8785,9 @@ async function settleRoutineCard(
                   failed: true,
                   ...(outcome.interrupted ? { failure: interruptedSend(app ?? "the app") } : {}),
                 }
-              : { routineId: outcome.routine.id, change: outcome.change }),
+              : "groupId" in outcome
+                ? { groupId: outcome.groupId }
+                : { routineId: outcome.routine.id, change: outcome.change }),
           },
         },
         (client, draft) => deps.sessionLog.append(client, draft),
