@@ -1,6 +1,6 @@
-import type { ThreadItem } from "@tangow/contracts";
+import type { ThreadRow } from "@tangow/core";
 import { plainText } from "@tangow/core";
-import { requireOptionalNativeModule } from "expo";
+import type { MobileMessage } from "./api";
 
 type SmartReplyEntry = { id: string; text: string; senderId: string; sentAt: number };
 
@@ -11,27 +11,32 @@ export type SmartReplyConversation = {
   names: Record<string, string>;
 };
 
-/** iOS only: Android has no such keyboard API, so the module is absent there. */
-const native = requireOptionalNativeModule<{
-  setConversation(viewTag: number, conversation: SmartReplyConversation): Promise<void>;
-}>("TangowSmartReply");
-
-export const smartReplySupported = native != null;
-
 const SELF = "self";
 /** Smart Reply answers the last few lines of a chat; a long history only drowns them. */
 const MAX_ENTRIES = 6;
 /** A long reply's question usually comes last, so its end is what the keyboard keeps. */
 const MAX_ENTRY_CHARS = 300;
 
-/** Plain words as a chat message reads: no markdown syntax and no emoji. */
-function smartReplyText(markdown: string): string {
+// keepUnchangedRows preserves finished messages while new tokens arrive. Only the
+// text is intrinsic to the message. Sender names and the viewer can still change.
+const textByMessage = new WeakMap<MobileMessage, string>();
+
+function smartReplyText(message: MobileMessage): string {
+  const cached = textByMessage.get(message);
+  if (cached !== undefined) return cached;
+
+  const markdown = message.blocks
+    .flatMap((block) => (block.kind === "text" || block.kind === "ask" ? [block.text] : []))
+    .join("\n");
   const text = plainText(markdown.slice(-MAX_ENTRY_CHARS * 4))
     .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu, "")
     .replace(/\s+/g, " ")
     .trim();
   const chars = Array.from(text);
-  return chars.length > MAX_ENTRY_CHARS ? `…${chars.slice(-MAX_ENTRY_CHARS + 1).join("")}` : text;
+  const result =
+    chars.length > MAX_ENTRY_CHARS ? `…${chars.slice(-MAX_ENTRY_CHARS + 1).join("")}` : text;
+  textByMessage.set(message, result);
+  return result;
 }
 
 /**
@@ -40,7 +45,7 @@ function smartReplyText(markdown: string): string {
  * there is nothing to answer, so the conversation is empty rather than ending on an older one.
  */
 export function smartReplyConversation(
-  items: readonly ThreadItem[],
+  rows: readonly Pick<ThreadRow, "item">[],
   options: {
     threadId: string;
     viewerUserId: string | undefined;
@@ -53,14 +58,10 @@ export function smartReplyConversation(
 ): SmartReplyConversation {
   const names: Record<string, string> = options.viewerName ? { [SELF]: options.viewerName } : {};
   const entries: SmartReplyEntry[] = [];
-  for (let index = items.length - 1; index >= 0 && entries.length < MAX_ENTRIES; index--) {
-    const item = items[index];
+  for (let index = rows.length - 1; index >= 0 && entries.length < MAX_ENTRIES; index--) {
+    const item = rows[index]?.item;
     if (item?.kind !== "message" || (item.role === "bot" && item.live)) continue;
-    const text = smartReplyText(
-      item.blocks
-        .flatMap((block) => (block.kind === "text" || block.kind === "ask" ? [block.text] : []))
-        .join("\n"),
-    );
+    const text = smartReplyText(item);
     if (!text) {
       if (entries.length === 0) break;
       continue;
@@ -81,12 +82,4 @@ export function smartReplyConversation(
     entries.unshift({ id: item.id, text, senderId, sentAt: Date.parse(item.ts) });
   }
   return { threadId: options.threadId, selfId: SELF, entries, names };
-}
-
-export function setSmartReplyConversation(
-  viewTag: number | null,
-  conversation: SmartReplyConversation,
-) {
-  if (!native || viewTag == null) return;
-  void native.setConversation(viewTag, conversation).catch(() => undefined);
 }
