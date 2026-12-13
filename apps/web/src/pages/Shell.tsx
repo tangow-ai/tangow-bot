@@ -318,6 +318,7 @@ export function ShellPage() {
         onOpenComputer={openComputerFromThread}
         yourTurn={yourTurn.open ? (yourTurn.peek ? "beside" : "hidden") : undefined}
         onCloseBeside={yourTurn.closePeek}
+        onOpenSpaceChat={sidebar.openSpaceChat}
       />
 
       <SidePanel

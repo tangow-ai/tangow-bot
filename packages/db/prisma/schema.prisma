@@ -294,6 +294,7 @@ model UserModelCredential {
   label          String
   secretId       String
   supportsImages Boolean                @default(false)
+  authFailedAt   DateTime?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
   preferences    SpaceModelPreference[]

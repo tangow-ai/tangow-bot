@@ -47,7 +47,7 @@ test("settings shell is two-pane and deep-links Connections Models Memory Voice 
   const providers = settings.getByTestId("providers-settings");
   await expect(providers.getByRole("region", { name: "Models", exact: true })).toBeVisible();
   await expect(providers.getByRole("region", { name: "Voice", exact: true })).toBeVisible();
-  await expect(providers.getByRole("button", { name: /OpenAI Codex/ }).first()).toBeVisible();
+  await expect(providers.getByRole("button", { name: /^ChatGPT/ }).first()).toBeVisible();
   await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveText([
     "Anthropic API key",
   ]);

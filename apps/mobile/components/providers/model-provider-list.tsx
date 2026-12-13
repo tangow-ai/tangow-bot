@@ -50,7 +50,11 @@ export function ModelProviderList({
             <Text style={[styles.providerName, styles.providerCopy]}>
               {t("Claude subscription")}
             </Text>
-            {auth.connected ? <Text style={styles.connected}>{t("Connected")}</Text> : null}
+            {auth.connected ? (
+              <Text style={styles.connected}>{t("Connected")}</Text>
+            ) : auth.expired ? (
+              <Text style={styles.reconnect}>{t("Reconnect")}</Text>
+            ) : null}
           </Pressable>
         ) : null}
         {claudeSelected ? <ClaudeSignIn auth={auth} open={open} /> : null}
@@ -76,7 +80,11 @@ export function ModelProviderList({
                 </Text>
               ) : null}
             </View>
-            {group.connected ? <Text style={styles.connected}>{t("Connected")}</Text> : null}
+            {group.needsReconnect ? (
+              <Text style={styles.reconnect}>{t("Reconnect")}</Text>
+            ) : group.connected ? (
+              <Text style={styles.connected}>{t("Connected")}</Text>
+            ) : null}
           </Pressable>
         ))}
         {expandable ? (
