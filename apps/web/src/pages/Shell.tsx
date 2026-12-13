@@ -174,10 +174,20 @@ export function ShellPage() {
   const { primaryBot } = sidebar;
   const primaryOpen =
     Boolean(primaryBot) && botId === primaryBot?.id && !(yourTurn.open && !yourTurn.peek);
+  // The chats Home can return to: every chat in the list but the primary bot's.
+  const homeChats = sidebar.sidebarGroups.flatMap((group) =>
+    group.bots
+      .filter(({ chat }) => chat.id !== primaryBot?.id)
+      .map(({ kind, chat }) => ({
+        spaceId: group.spaceId,
+        path: kind === "group" ? `/app/g/${chat.id}` : `/app/${chat.id}`,
+      })),
+  );
   const railView: RailView = {
     tab: yourTurn.open ? "your-turn" : "home",
     collapsed: sidebar.botsSidebarCollapsed,
     primaryMarked: primaryOpen,
+    homeChat: homeChats.length > 0,
   };
   // Home keeps its own place: the last conversation opened from the list, saved like the column.
   const homeRoute = groupId
@@ -190,16 +200,8 @@ export function ShellPage() {
   }, [homeRoute, yourTurn.open, userId]);
   /** Home's conversation: the saved one while the list still shows it, else the list's first. */
   function homeChat() {
-    const chats = sidebar.sidebarGroups.flatMap((group) =>
-      group.bots
-        .filter(({ chat }) => chat.id !== primaryBot?.id)
-        .map(({ kind, chat }) => ({
-          spaceId: group.spaceId,
-          path: kind === "group" ? `/app/g/${chat.id}` : `/app/${chat.id}`,
-        })),
-    );
     const saved = readRailHomeRoute(userId);
-    return chats.find((chat) => chat.path === saved) ?? chats[0];
+    return homeChats.find((chat) => chat.path === saved) ?? homeChats[0];
   }
   function runRail(command: RailCommand) {
     if (command === "primary") {
@@ -228,7 +230,7 @@ export function ShellPage() {
     thumb: railThumb(railView),
     primaryOpen,
     homeDot: sidebar.sidebarGroups.some((group) => group.bots.some(({ chat }) => chat.unread)),
-    yourTurnDot: yourTurnList.length > 0,
+    yourTurnCount: yourTurnList.length,
     onCommand: runRail,
   };
 

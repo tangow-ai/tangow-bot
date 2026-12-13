@@ -30,7 +30,7 @@ export function SidebarHeader({
   const { t } = useLingui();
   return (
     <div className="app-drag flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
-      <div className="flex min-w-0 items-center">{leading}</div>
+      <div className="flex min-w-0 items-center gap-2">{leading}</div>
       <div className="relative flex items-center gap-1">
         <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
           <PopoverTrigger

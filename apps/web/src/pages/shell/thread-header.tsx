@@ -7,6 +7,8 @@ import { ChevronLeft, Monitor, Phone, Settings, X } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { desktopBridge } from "../../lib/desktop";
+import { WindowChrome } from "../WindowChrome";
 import type { BotPageView, Panel } from "./layout";
 import { botPageFor } from "./layout";
 
@@ -82,6 +84,12 @@ export function ThreadHeader({
         className="rk-scroll-edge pointer-events-none absolute inset-x-0 top-0 -z-10 h-16"
       />
       <div className="flex min-w-0 items-center gap-2">
+        {/* At phone width the desktop app's window controls come before Back. */}
+        {desktopBridge() ? (
+          <div className="md:hidden">
+            <WindowChrome />
+          </div>
+        ) : null}
         {/* At phone width the bot list is its own page: back to it, as in the iPhone app.
             A plain link: the `roundIcon` variant's `bg-transparent` would beat the glass. */}
         <Link

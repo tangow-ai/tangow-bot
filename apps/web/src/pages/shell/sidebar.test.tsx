@@ -111,7 +111,7 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
       thumb: "home",
       primaryOpen: false,
       homeDot: false,
-      yourTurnDot: false,
+      yourTurnCount: 0,
       onCommand: vi.fn(),
     },
   } satisfies ComponentProps<typeof BotsSidebar>;

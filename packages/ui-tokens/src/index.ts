@@ -251,7 +251,7 @@ export type TypographyTokens = typeof typography;
 /** Space — layout dimensions from the Quiet grid, in px. */
 export const space = {
   sidebar: 280,
-  /** The sidebar's list column beside the rail: the 264 pane of the 280 column. */
+  /** The sidebar's list column, 264 wide beside the 56 rail. */
   sidebarPane: 264,
   /** The sidebar's rail of tabs; wider in the desktop app while the column is hidden, to hold the window controls. */
   rail: 56,

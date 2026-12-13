@@ -88,7 +88,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
               "bg-background"
         }`}
       >
-        {desktop ? (
+        {desktop && desktopWidth ? (
           // The window controls, in a row across the rail and the column alike.
           <div className="app-drag pointer-events-none absolute inset-x-0 top-0 z-10 flex h-11.5 items-center ps-4.5 *:pointer-events-auto">
             <WindowChrome />
@@ -134,7 +134,15 @@ export function BotsSidebar(props: BotsSidebarProps) {
         >
           <SidebarHeader
             {...props}
-            leading={desktopWidth ? null : account(() => setCustomizeOpen(true))}
+            // At phone width the desktop app's window controls come before the account.
+            leading={
+              desktopWidth ? null : (
+                <>
+                  {desktop ? <WindowChrome /> : null}
+                  {account(() => setCustomizeOpen(true))}
+                </>
+              )
+            }
           />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it. */}
           <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5 max-md:rk-fade-foot max-md:pb-28">

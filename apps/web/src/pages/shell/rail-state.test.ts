@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { RailEffect, RailView } from "./rail-state";
 import { railEffect, railThumb } from "./rail-state";
 
-const open: RailView = { tab: "home", collapsed: false, primaryMarked: false };
-const hidden: RailView = { tab: "home", collapsed: true, primaryMarked: false };
-const primary: RailView = { tab: "home", collapsed: false, primaryMarked: true };
-const yourTurn: RailView = { tab: "your-turn", collapsed: false, primaryMarked: false };
+const open: RailView = { tab: "home", collapsed: false, primaryMarked: false, homeChat: true };
+const hidden: RailView = { ...open, collapsed: true };
+const primary: RailView = { ...open, primaryMarked: true };
+const yourTurn: RailView = { ...open, tab: "your-turn" };
+const primaryAlone: RailView = { ...primary, homeChat: false };
 
 // The click rows of the spec's gesture table: Home with the column open, Home with it hidden,
 // away from Home, and Your turn.
@@ -17,6 +18,21 @@ const table: [string, Parameters<typeof railEffect>, RailEffect][] = [
   [
     "Home leaves the primary's thread with the column still hidden",
     [{ ...primary, collapsed: true }, "home"],
+    { home: true },
+  ],
+  [
+    "Home hides the column on the primary's thread with no other chat",
+    [primaryAlone, "home"],
+    { collapsed: true },
+  ],
+  [
+    "Home shows the column on the primary's thread with no other chat",
+    [{ ...primaryAlone, collapsed: true }, "home"],
+    { collapsed: false },
+  ],
+  [
+    "Home leaves Your turn with no other chat",
+    [{ ...yourTurn, homeChat: false }, "home"],
     { home: true },
   ],
   ["Your turn opens from Home", [open, "your-turn"], { yourTurn: "show" }],

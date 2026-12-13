@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
 import { motion, sizes, springEasing } from "@tangow/ui-tokens";
@@ -18,13 +19,14 @@ export type RailState = {
   /** The primary bot's thread is open: its avatar wears the ring. */
   primaryOpen: boolean;
   homeDot: boolean;
-  yourTurnDot: boolean;
+  /** Cards waiting in Your turn: its tab wears a dot while any wait. */
+  yourTurnCount: number;
   onCommand: (command: RailCommand) => void;
 };
 
 const TABS: RailTab[] = ["home", "your-turn"];
 
-function Dot() {
+function Dot({ unread = true }: { unread?: boolean }) {
   return (
     <>
       <span
@@ -32,9 +34,11 @@ function Dot() {
         data-testid="rail-dot"
         className="absolute end-1 top-1 size-1.25 rounded-full bg-foreground"
       />
-      <span className="sr-only">
-        <Trans> (unread)</Trans>
-      </span>
+      {unread ? (
+        <span className="sr-only">
+          <Trans> (unread)</Trans>
+        </span>
+      ) : null}
     </>
   );
 }
@@ -49,7 +53,7 @@ export function SidebarRail({
   thumb,
   primaryOpen,
   homeDot,
-  yourTurnDot,
+  yourTurnCount,
   onCommand,
   primaryBot,
   primaryReserved,
@@ -79,6 +83,14 @@ export function SidebarRail({
   const side = vertical ? "inline-end" : "top";
   const modKey = commandModifierKey();
   const label = { home: t`Home`, "your-turn": t`Your turn` };
+  // The tab's name counts what waits, where Home's dot only says unread.
+  const tabName = {
+    home: label.home,
+    "your-turn":
+      yourTurnCount > 0
+        ? t`Your turn, ${plural(yourTurnCount, { one: "# waiting", other: "# waiting" })}`
+        : label["your-turn"],
+  };
 
   function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const keys: Record<string, number> = vertical
@@ -195,8 +207,10 @@ export function SidebarRail({
                 ) : (
                   <Inbox size={18} strokeWidth={1.8} aria-hidden="true" />
                 )}
-                <span className="sr-only">{label[id]}</span>
-                {(id === "home" ? homeDot : yourTurnDot) ? <Dot /> : null}
+                <span className="sr-only">{tabName[id]}</span>
+                {(id === "home" ? homeDot : yourTurnCount > 0) ? (
+                  <Dot unread={id === "home"} />
+                ) : null}
               </TooltipTrigger>
               <TooltipContent side={side}>{label[id]}</TooltipContent>
             </Tooltip>
