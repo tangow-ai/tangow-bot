@@ -143,6 +143,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Computer unavailable": "Компьютер недоступен",
   "Model error": "Ошибка модели",
   "Decision model": "Модель принятия решений",
+  "Space owner only": "Только для владельца пространства",
+  "Not set up": "Не настроена",
   "Set up on the web": "Настройте в веб-версии",
   "Your default": "Ваша модель по умолчанию",
   "How Auto chooses": "Как выбирает авторежим",

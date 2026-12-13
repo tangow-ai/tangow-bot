@@ -131,6 +131,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Computer unavailable": "电脑不可用",
   "Model error": "模型错误",
   "Decision model": "决策模型",
+  "Space owner only": "仅限空间所有者",
+  "Not set up": "未设置",
   "Set up on the web": "请在网页版中设置",
   "Your default": "你的默认模型",
   "How Auto chooses": "自动模式如何选择",
