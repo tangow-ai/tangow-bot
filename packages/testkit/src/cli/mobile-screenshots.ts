@@ -1,4 +1,5 @@
 import { execFile, execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import { createServer } from "node:http";
@@ -14,7 +15,7 @@ import {
   ThirdPartyConnectorEmulator,
 } from "@tangow/adapters";
 import type { EntryId, MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
-import { messageBlockForArtifact } from "@tangow/core";
+import { channelCardBlock, messageBlockForArtifact, proposalKey } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import {
   appendRunFinishedInTransaction,
@@ -313,6 +314,7 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     widget: true,
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
+  await seedChannelCards(app, cookie, prisma, { primary: researcher.id, lead: writer.id });
   // A group the teammate created with the user: its settings are hers to change.
   const { userId } = await rpc<{ userId: string }>(app, cookie, "me");
   const memberGroup = await rpc<{ id: string }>(
@@ -332,6 +334,63 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     routineId: routine.id,
     ...shared,
   };
+}
+
+/**
+ * A channel the primary bot proposed and the user created, its brief the primary's first message
+ * there, then a second proposal still waiting. Shown in Writer's thread, which no other capture uses.
+ */
+async function seedChannelCards(
+  app: App,
+  cookie: string,
+  prisma: PrismaClient,
+  { primary, lead }: { primary: string; lead: string },
+) {
+  const bots = [
+    { id: lead, name: "Writer" },
+    { id: primary, name: "Researcher" },
+  ];
+  const card = (name: string, brief: string, section: string | null) =>
+    channelCardBlock(randomUUID(), {
+      name,
+      brief,
+      space: { id: "personal", name: null },
+      section: section ? { id: "section", name: section } : null,
+      bots,
+      proposalKey: proposalKey(name),
+    });
+  const brief = "Plan four days in Lisbon in May for two.\nBudget 1,200 euros, flights from Paris.";
+  const channel = await rpc<{ id: string }>(app, cookie, "groups/create", {
+    name: "Lisbon trip",
+    botIds: [lead],
+  });
+  const channelThread = await prisma.thread.findUniqueOrThrow({ where: { groupId: channel.id } });
+  await prisma.$transaction((tx) =>
+    createBotMessageInTransaction(tx, {
+      threadId: channelThread.id,
+      botId: primary,
+      blocks: [{ kind: "text", text: brief }],
+    }),
+  );
+  const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: lead } });
+  await seedExchange(prisma, thread, {
+    botId: lead,
+    question: "I want to plan four days in Lisbon in May.",
+    reply: "Lisbon in May is a good call: warm, before the summer crowds.",
+    proposal: { card: card("Lisbon trip", brief, null), groupId: channel.id },
+  });
+  await seedExchange(prisma, thread, {
+    botId: lead,
+    question: "We need a freelance designer for the new site, ideally by March.",
+    reply: "I'll start with portfolios that fit a small product site.",
+    proposal: {
+      card: card(
+        "Designer search",
+        "Find a freelance designer for the new site by March.\nShortlist three portfolios.",
+        "Work",
+      ),
+    },
+  });
 }
 
 /** A message whose run failed with a long error, the newest outcome of the thread. */
@@ -556,6 +615,8 @@ async function seedExchange(
     cards?: MessageBlock[];
     /** Saved for the team after the reply, as a shared bot's `remember` does. */
     teamFacts?: string[];
+    /** A proposal card after the reply: created as `groupId` when given, else still waiting. */
+    proposal?: { card: Extract<MessageBlock, { kind: "ask" }>; groupId?: string };
   },
 ) {
   const question = await createThreadMessage(prisma, {
@@ -666,6 +727,26 @@ async function seedExchange(
   await publish([{ kind: "text", text: exchange.reply }]);
   if (exchange.teamFacts) {
     await append({ type: "memory.revised", payload: { facts: exchange.teamFacts, team: true } });
+  }
+  if (exchange.proposal) {
+    const { card, groupId } = exchange.proposal;
+    const effectId = card.approvalEffectId!;
+    const requested = await append({
+      type: "effect.requested",
+      payload: { effectId, effectKind: "channel_proposal", proposal: {}, card },
+    });
+    if (!groupId) {
+      await prisma.run.update({
+        where: { id: run.id },
+        data: { status: "waiting_input", completedAt: null },
+      });
+      return;
+    }
+    await append({
+      type: "effect.resolved",
+      payload: { effectId, decision: "approved", answerId: "allow" },
+    });
+    await append({ type: "effect.applied", payload: { target: requested.id, groupId } });
   }
   await append({
     type: "run.finished",
