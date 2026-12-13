@@ -1,9 +1,12 @@
+import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { MobileBot, MobileBotSection } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 import { NativeSymbol } from "./native-symbol";
+import { SectionIcon } from "./section-icon";
 
 export type BotOrganizationUpdate = {
   pinned?: boolean;
@@ -32,6 +35,7 @@ export function BotOrganizeSheet({
 }) {
   const styles = useThemedStyles(createBotOrganizeStyles);
   const { t } = useI18n();
+  const router = useRouter();
   const currentSection = sections.find((section) => section.id === bot.sectionId) ?? null;
   const [mode, setMode] = useState<"idle" | "create" | "rename">("idle");
   const [name, setName] = useState("");
@@ -109,13 +113,14 @@ export function BotOrganizeSheet({
           <SectionOption
             key={section.id}
             label={section.name}
+            icon={<SectionIcon id={section.icon} size={24} />}
             selected={bot.sectionId === section.id}
             disabled={saving || bot.sectionId === section.id}
             onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
           />
         ))}
         <SectionOption
-          label={t("Unassigned")}
+          label={t("Other")}
           selected={bot.sectionId === null}
           disabled={saving || bot.sectionId === null}
           onPress={() => void save(() => onUpdate({ sectionId: null }))}
@@ -163,6 +168,17 @@ export function BotOrganizeSheet({
             <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
             <Text style={styles.actionLabel}>{t("New section")}</Text>
           </Pressable>
+          <Pressable
+            disabled={saving}
+            onPress={() => {
+              onClose();
+              router.push("/sections");
+            }}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          >
+            <NativeSymbol ios="slider.horizontal.3" android="options-outline" size={18} />
+            <Text style={styles.actionLabel}>{t("Edit sections")}</Text>
+          </Pressable>
           {currentSection ? (
             <Pressable
               disabled={saving}
@@ -185,11 +201,13 @@ export function BotOrganizeSheet({
 
 function SectionOption({
   label,
+  icon,
   selected,
   disabled,
   onPress,
 }: {
   label: string;
+  icon?: ReactNode;
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
@@ -203,7 +221,9 @@ function SectionOption({
       onPress={onPress}
       style={({ pressed }) => [styles.sectionOption, pressed && styles.pressed]}
     >
-      <NativeSymbol ios="folder" android="folder-outline" size={18} />
+      <View style={styles.optionIcon}>
+        {icon ?? <NativeSymbol ios="folder" android="folder-outline" size={18} />}
+      </View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -258,6 +278,7 @@ function createBotOrganizeStyles() {
       borderRadius: 11,
       paddingHorizontal: 10,
     },
+    optionIcon: { width: 24, alignItems: "center" },
     newSectionRow: {
       flexDirection: "row",
       alignItems: "center",
