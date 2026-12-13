@@ -925,7 +925,8 @@ function openPrimaryFromShortcut() {
   // A shortcut pressed in another app must take the focus from it, unlike a dock click.
   app.focus({ steal: true });
   if (bringToFront()) mainWindow?.webContents.send("desktop.shortcut.openPrimary");
-  else openPrimaryPending = true;
+  // Not for setup: a press there must not jump to the primary bot once setup is done.
+  else if (setupWindow === null || setupWindow.isDestroyed()) openPrimaryPending = true;
 }
 
 app.whenReady().then(async () => {
