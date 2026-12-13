@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@tangow/contracts";
 import { isWorkingStatus } from "@tangow/core";
 import { BackgroundTaskRing, BotAvatar, Button, StackedAvatars } from "@tangow/ui-web";
-import { ChevronLeft, Monitor, PanelLeftOpen, Phone, Settings } from "lucide-react";
+import { ChevronLeft, Monitor, PanelLeftOpen, Phone, Settings, X } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -44,6 +44,7 @@ export function ThreadHeader({
   onVoice,
   voiceButtonRef,
   disabled,
+  onClose,
 }: {
   botsSidebarCollapsed: boolean;
   setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
@@ -65,6 +66,8 @@ export function ThreadHeader({
   voiceButtonRef?: RefObject<HTMLButtonElement | null>;
   /** Same readiness logic as the composer's own buttons (e.g. a skill is being taught). */
   disabled?: boolean;
+  /** Set when the conversation is open beside Your turn: closes it. */
+  onClose?: () => void;
 }) {
   const { t } = useLingui();
   const location = useLocation();
@@ -155,58 +158,73 @@ export function ThreadHeader({
           ) : null}
         </button>
       </div>
-      {!inGroup && active && !shared ? (
-        <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
-          {onVoice ? (
+      <div className="flex shrink-0 items-center gap-2">
+        {!inGroup && active && !shared ? (
+          <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
+            {onVoice ? (
+              <Button
+                ref={voiceButtonRef}
+                variant="roundIcon"
+                size="roundIcon"
+                data-testid="open-voice-call"
+                aria-label={t`Voice`}
+                title={t`Voice`}
+                disabled={disabled}
+                onClick={onVoice}
+                className={CAPSULE_BUTTON}
+              >
+                <Phone size={16} strokeWidth={1.8} aria-hidden="true" />
+              </Button>
+            ) : null}
             <Button
-              ref={voiceButtonRef}
               variant="roundIcon"
               size="roundIcon"
-              data-testid="open-voice-call"
-              aria-label={t`Voice`}
-              title={t`Voice`}
-              disabled={disabled}
-              onClick={onVoice}
+              data-testid="open-computer-panel"
+              aria-label={t`Screen`}
+              title={t`Screen`}
+              onClick={() => {
+                const next = panel === "computer" ? null : "computer";
+                setPanel(next);
+                if (next === "computer") {
+                  // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
+                  void refreshThread(active.id).catch(() => undefined);
+                }
+              }}
+              aria-pressed={panel === "computer"}
               className={CAPSULE_BUTTON}
             >
-              <Phone size={16} strokeWidth={1.8} aria-hidden="true" />
+              <Monitor size={16} strokeWidth={1.8} aria-hidden="true" />
             </Button>
-          ) : null}
-          <Button
-            variant="roundIcon"
-            size="roundIcon"
-            data-testid="open-computer-panel"
-            aria-label={t`Screen`}
-            title={t`Screen`}
-            onClick={() => {
-              const next = panel === "computer" ? null : "computer";
-              setPanel(next);
-              if (next === "computer") {
-                // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
-                void refreshThread(active.id).catch(() => undefined);
+            <Button
+              variant="roundIcon"
+              size="roundIcon"
+              data-testid="open-settings-panel"
+              aria-label={t`Bot settings`}
+              title={t`Bot settings`}
+              onClick={() =>
+                panel === "bot" ? setPanel(null) : onOpenBotPage(botPageFor("gear", active))
               }
-            }}
-            aria-pressed={panel === "computer"}
-            className={CAPSULE_BUTTON}
-          >
-            <Monitor size={16} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
+              aria-pressed={panel === "bot"}
+              className={CAPSULE_BUTTON}
+            >
+              <Settings size={16} strokeWidth={1.8} aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+        {onClose ? (
           <Button
             variant="roundIcon"
             size="roundIcon"
-            data-testid="open-settings-panel"
-            aria-label={t`Bot settings`}
-            title={t`Bot settings`}
-            onClick={() =>
-              panel === "bot" ? setPanel(null) : onOpenBotPage(botPageFor("gear", active))
-            }
-            aria-pressed={panel === "bot"}
-            className={CAPSULE_BUTTON}
+            data-testid="close-beside-thread"
+            aria-label={t`Close`}
+            title={t`Close`}
+            onClick={onClose}
+            className="rk-glass-control app-no-drag"
           >
-            <Settings size={16} strokeWidth={1.8} aria-hidden="true" />
+            <X size={16} strokeWidth={1.8} aria-hidden="true" />
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -109,6 +109,9 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     userName: "Archive Owner",
     openSettings: vi.fn(),
     openSearch: vi.fn(),
+    yourTurnCount: 0,
+    yourTurnOpen: false,
+    toggleYourTurn: vi.fn(),
     botsSidebarEdgeDragRef: { current: null },
   } satisfies ComponentProps<typeof BotsSidebar>;
   act(() => root.render(<BotsSidebar {...props} {...overrides} />));

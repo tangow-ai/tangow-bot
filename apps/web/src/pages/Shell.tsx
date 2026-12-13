@@ -33,6 +33,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
+import { useYourTurnView, YourTurnFeed, yourTurnItems } from "./shell/your-turn";
 
 export function ShellPage() {
   const { t } = useLingui();
@@ -56,9 +57,14 @@ export function ShellPage() {
   const sidebar = useSidebarState({ userId, roster, navigate });
   const panels = usePanels(roster);
   const { panel, setPanel, pageBot, pickedBotId } = panels;
+  const yourTurn = useYourTurnView({
+    openSpaceChat: sidebar.openSpaceChat,
+    closePanel: useCallback(() => setPanel(null), [setPanel]),
+  });
+  const yourTurnList = yourTurnItems(roster.spaces);
   const mobileSidebarOpen = useMobileSidebar({
     listRoute: !botId && !groupId,
-    panelOpen: panels.panelOpen,
+    panelOpen: panels.panelOpen || yourTurn.open,
   });
   const thread = useThreadView(store.snapshot, roster);
   // The computer the window opens: the bot's own, or in a group the bot whose run waits for you,
@@ -231,6 +237,9 @@ export function ShellPage() {
         createMenuOpen={overlays.createMenuOpen}
         setCreateMenuOpen={overlays.setCreateMenuOpen}
         bots={bots}
+        yourTurnCount={yourTurnList.length}
+        yourTurnOpen={yourTurn.open}
+        toggleYourTurn={yourTurn.open ? yourTurn.hide : yourTurn.show}
         setPanel={setPanel}
         navigate={navigate}
         setNewSpaceOpen={overlays.setNewSpaceOpen}
@@ -246,8 +255,9 @@ export function ShellPage() {
         botMenuAnchor={overlays.botMenuAnchor}
         setBotMenu={overlays.setBotMenu}
         inGroup={inGroup}
-        active={active}
-        activeGroup={activeGroup}
+        // Your turn on its own holds no conversation: no chat row reads as open.
+        active={yourTurn.open && !yourTurn.peek ? undefined : active}
+        activeGroup={yourTurn.open && !yourTurn.peek ? undefined : activeGroup}
         activeSnapshot={activeSnapshot}
         initials={initials}
         userImage={userImage}
@@ -266,6 +276,17 @@ export function ShellPage() {
         openSettings={overlays.openSettings}
         openSearch={() => overlays.setCommandPaletteOpen(true)}
       />
+
+      {yourTurn.open ? (
+        <YourTurnFeed
+          items={yourTurnList}
+          viewerUserId={userId}
+          openEntryId={yourTurn.peek}
+          onOpen={yourTurn.openItem}
+          onBack={yourTurn.hide}
+          className={yourTurn.peek ? "max-lg:hidden" : ""}
+        />
+      ) : null}
 
       <ShellMain
         roster={roster}
@@ -288,6 +309,8 @@ export function ShellPage() {
         agentSkills={agentSkills}
         refreshAgentSkills={refreshAgentSkills}
         onOpenComputer={openComputerFromThread}
+        yourTurn={yourTurn.open ? (yourTurn.peek ? "beside" : "hidden") : undefined}
+        onCloseBeside={yourTurn.closePeek}
       />
 
       <SidePanel
