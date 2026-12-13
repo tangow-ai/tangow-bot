@@ -175,6 +175,21 @@ test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, tes
     );
     await captureScreenshot(page, testInfo, "openai-compatible-connected");
 
+    // Models offers the saved ID even while Auto is on. Only a new ID needs a shortcut.
+    await rpc(page, "models/setAuto", { enabled: true });
+    await page.reload();
+    await openUserSettings(page, "providers");
+    await providerSearch.fill("openai-compatible");
+    await page.getByRole("button", { name: /OpenAI-compatible/ }).click();
+    await expect(page.getByLabel("Model id")).toHaveValue(LOCAL_MODEL_ID);
+    const useModel = page.getByRole("button", { name: "Use this model" });
+    await expect(useModel).toHaveCount(0);
+    await page.getByLabel("Model id").fill("other-local-model");
+    await useModel.click();
+    await expect(page.getByText("Model updated.")).toBeVisible();
+    await expect(page.getByLabel("Model id")).toHaveValue("other-local-model");
+    await expect(useModel).toHaveCount(0);
+
     await page.getByLabel("OpenAI-compatible server URL").fill("");
     await expect(page.getByRole("button", { name: "Find models" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -200,20 +215,20 @@ test("model settings connect, replace, and cancel provider authentication", asyn
   const modelProviders = page.getByRole("region", { name: "Models", exact: true });
   await providerSearch.fill("scripted");
   await modelProviders.getByRole("button", { name: /Scripted/ }).click();
-  await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveText(
-    /Scripted runtime/,
-  );
   const apiKeyInput = page.getByLabel("API key");
   await expect(apiKeyInput).toHaveAttribute("autocomplete", "new-password");
-  await captureScreenshot(page, testInfo, "desktop-provider-detail");
   await apiKeyInput.fill("fake-scripted-key-one");
   await page.getByRole("button", { name: "Connect API key" }).click();
   await expect(page.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
+  await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Personal credential")).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "desktop-provider-detail");
   await page.getByLabel("Replace API key").fill("fake-scripted-key-two");
   await page.getByRole("button", { name: "Replace API key" }).click();
   await expect(page.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
+  // Hold sign-in open without a real subscription so switching providers can cancel it.
   await page.route("**/rpc/models/beginOAuth", async (route) => {
     await route.fulfill({
       contentType: "application/json",
