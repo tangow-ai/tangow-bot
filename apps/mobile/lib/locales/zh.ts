@@ -448,7 +448,8 @@ export const ZH_MESSAGES: Record<string, string> = {
     "将此应用指向你自托管的 Tangow 源站，地址与你在浏览器中打开的 HTTPS URL 相同。",
   Private: "私有",
   "Profile photo": "个人头像",
-  Providers: "提供商",
+  Connections: "连接",
+  "Claude subscription": "Claude 订阅",
   "Public servers need https://. HTTP only works on your local network.":
     "公共服务器需要 https://。HTTP 仅适用于本地网络。",
   "Questions, approvals, takeover": "提问、审批和接管",

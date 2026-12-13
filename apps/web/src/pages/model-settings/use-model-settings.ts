@@ -17,6 +17,7 @@ import {
   createModelProbe,
   initialModelProbeState,
   isPiProvider,
+  modelProviderGroups,
   providerModelId,
 } from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -135,19 +136,7 @@ export function useModelSettings() {
     };
   }, []);
 
-  const groups = useMemo(() => {
-    const grouped = new Map<string, ModelCatalogEntry[]>();
-    for (const entry of catalog) {
-      const entries = grouped.get(entry.provider) ?? [];
-      entries.push(entry);
-      grouped.set(entry.provider, entries);
-    }
-    return [...grouped].map(([id, entries]) => ({
-      id,
-      name: entries[0]?.providerName ?? id,
-      entries,
-    }));
-  }, [catalog]);
+  const groups = useMemo(() => modelProviderGroups(catalog, credentials), [catalog, credentials]);
   const filteredGroups = useMemo(() => {
     const query = providerQuery.trim().toLowerCase();
     if (!query) return groups;

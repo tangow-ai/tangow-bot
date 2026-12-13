@@ -238,9 +238,9 @@ Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) 
 
 ### Agent harness
 
-In **Settings → Models**, choose a **Harness** and then an **Active model**.
+In **Settings → Models**, pick a connected model or **Auto** under **Your default**.
 The default is yours in this space. In a bot's **Settings → Model**, select
-a harness and model for that bot or **Default** to follow your preference.
+a model for that bot or **Default** to follow your preference.
 When someone else uses a bot you shared, their own default applies.
 
 - **Pi** uses your connected providers, including Claude through OpenRouter
@@ -255,11 +255,9 @@ When someone else uses a bot you shared, their own default applies.
 
 On upgrade, only fixed bot overrides and personal defaults using Anthropic
 directly move to Claude Code. The model family is preserved, with Sonnet for
-unrecognized variants. Sign in through the official CLI in **Models** before
+unrecognized variants. Sign in through **Connections → Claude subscription** before
 the next Claude Code run. Existing credentials stay saved so previously
-started Pi runs can resume. With Pi selected, Claude Code sign-in appears
-only if you own an active bot with a Claude Code override in this space.
-Signing in leaves your personal harness unchanged.
+started Pi runs can resume. Signing in leaves your default model unchanged.
 
 If you already applied the earlier Claude choice migration, schedule downtime.
 The next migration renames the member model column and moves Auto to the
@@ -279,8 +277,6 @@ Do not replay the earlier choice migration. To roll back, restore the matching
 backup and application version together.
 
 Older clients can still use the same provider and model fields.
-Against an older server the apps keep sign-in visible because it cannot
-report which harnesses your bots use.
 
 Pi Auto stays enabled. The upgrade removes direct Anthropic category assignments
 and fallbacks. Defaults, bot overrides and categories from other providers
@@ -292,10 +288,10 @@ A message that needs a missing Claude Code login is rejected before delivery.
 The selected model stays with the run, including helpers and resumes. Claude Code
 reconstructs the conversation from Tangow history after a pause.
 
-Use **Sign in** beside **Claude Code** in **Models**, even if you only use
-Claude Code for one bot. Open the link to Claude, authorize the official CLI
+In **Settings → Connections → Claude subscription**, select **Sign in**.
+Open the link to Claude, authorize the official CLI
 and paste the authorization code if the browser cannot return directly to
-the server. **Disconnect** signs you out of Claude Code across your spaces.
+the server. **Disconnect** (**Sign out** on iPhone) signs you out of Claude Code across your spaces.
 Switching models keeps your sign-ins.
 
 Claude Code uses the official CLI. Pi routing, deployment keys and Tangow's

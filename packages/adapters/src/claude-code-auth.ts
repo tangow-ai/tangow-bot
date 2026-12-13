@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type { HarnessAuthAction, HarnessAuthState } from "@tangow/contracts";
 
-export const SIGN_IN_REQUIRED = "Sign in to Claude Code in Models.";
+export const SIGN_IN_REQUIRED = "Sign in to Claude Code in Connections.";
 const failed = "Could not sign in to Claude Code. Try again.";
 const LOGIN_MS = 5 * 60_000;
 

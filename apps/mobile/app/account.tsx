@@ -317,7 +317,7 @@ export default function Account() {
             onPress={() => router.push("/providers")}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
-            <Text style={styles.rowLabel}>{t("Providers")}</Text>
+            <Text style={styles.rowLabel}>{t("Connections")}</Text>
             <Chevron />
           </Pressable>
         </View>

@@ -5412,7 +5412,7 @@ async function validateManagedModel(
 function assertPiProvider(provider: string) {
   if (!isPiProvider(provider))
     throw new ORPCError("BAD_REQUEST", {
-      message: "For direct Anthropic access, sign in to Claude Code in Models.",
+      message: "For direct Anthropic access, sign in to Claude Code in Connections.",
     });
 }
 

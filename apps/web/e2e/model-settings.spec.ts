@@ -20,7 +20,7 @@ test("custom connections persist reasoning support and bot thinking", async ({
   await signup(page, `reasoning-model-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
   await openUserSettings(page, "providers");
-  await page.getByPlaceholder("Search providers").fill("openai-compatible");
+  await page.getByPlaceholder("Search connections").fill("openai-compatible");
   await page.getByRole("button", { name: /OpenAI-compatible/ }).click();
   await page.getByLabel("OpenAI-compatible server URL").fill("http://127.0.0.1:8090/v1");
   await page.getByLabel("Model id").fill("arbitrary-model");
@@ -111,7 +111,7 @@ test("custom connections persist reasoning support and bot thinking", async ({
   await reloaded.getByRole("button", { name: /^Model/ }).click();
   await expect(thinking).toHaveValue("low");
   await botPage.getByRole("button", { name: "Add connection" }).click();
-  await expect(page.getByTestId("providers-settings")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
 });
 
 test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, testInfo) => {
@@ -138,7 +138,7 @@ test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, tes
     await completeOnboarding(page);
 
     await openUserSettings(page, "providers");
-    const providerSearch = page.getByPlaceholder("Search providers");
+    const providerSearch = page.getByPlaceholder("Search connections");
     await providerSearch.fill("openai-compatible");
     await page.getByRole("button", { name: /OpenAI-compatible/ }).click();
     await expect(
@@ -179,8 +179,10 @@ test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, tes
     await rpc(page, "models/setAuto", { enabled: true });
     await page.reload();
     await openUserSettings(page, "providers");
-    await providerSearch.fill("openai-compatible");
-    await page.getByRole("button", { name: /OpenAI-compatible/ }).click();
+    const rows = page.getByRole("region", { name: "Models", exact: true }).getByRole("button");
+    await expect(rows.first()).toHaveAccessibleName("Claude subscription");
+    await expect(rows.nth(1)).toHaveAccessibleName(/OpenAI-compatible 1 model Connected/);
+    await rows.nth(1).click();
     await expect(page.getByLabel("Model id")).toHaveValue(LOCAL_MODEL_ID);
     const useModel = page.getByRole("button", { name: "Use this model" });
     await expect(useModel).toHaveCount(0);
@@ -211,7 +213,7 @@ test("model settings connect, replace, and cancel provider authentication", asyn
   await openUserSettings(page, "providers");
   await expect(page.getByRole("button", { name: "Close user settings" })).toBeVisible();
 
-  const providerSearch = page.getByPlaceholder("Search providers");
+  const providerSearch = page.getByPlaceholder("Search connections");
   const modelProviders = page.getByRole("region", { name: "Models", exact: true });
   await providerSearch.fill("scripted");
   await modelProviders.getByRole("button", { name: /Scripted/ }).click();
@@ -260,7 +262,7 @@ test("model settings connect, replace, and cancel provider authentication", asyn
 
   await providerSearch.fill("openai-codex");
   await page
-    .getByRole("button", { name: /ChatGPT Plus\/Pro/ })
+    .getByRole("button", { name: /OpenAI Codex/ })
     .first()
     .click();
   await page.getByRole("button", { name: /Sign in with ChatGPT Plus\/Pro/ }).click();

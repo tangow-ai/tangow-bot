@@ -92,7 +92,7 @@ export function SettingsOverlay({
   );
   // A phone shows the list of sections until one is chosen; a window always shows one.
   const section = phone ? chosen : (chosen ?? "profile");
-  // A phone also pushes a chosen provider over the Providers list. The choice is kept at
+  // A phone also pushes a chosen provider over the Connections list. The choice is kept at
   // any width, so a window narrowed to a phone keeps the provider it was showing.
   const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(null);
   const providerDetail = phone && section === "providers" ? chosenProvider : null;

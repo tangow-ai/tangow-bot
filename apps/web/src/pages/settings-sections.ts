@@ -37,7 +37,7 @@ export type SettingsSection =
 export const SETTINGS_NAV: Record<SettingsSection, { label: MessageDescriptor; icon: LucideIcon }> =
   {
     profile: { label: msg`Profile`, icon: UserRound },
-    providers: { label: msg`Providers`, icon: KeyRound },
+    providers: { label: msg`Connections`, icon: KeyRound },
     updates: { label: msg`Updates`, icon: CloudDownload },
     space: { label: msg`General`, icon: SlidersHorizontal },
     models: { label: msg`Models`, icon: Cpu },

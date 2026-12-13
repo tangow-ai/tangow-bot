@@ -35,7 +35,7 @@ const THINKING_LEVEL_OPTIONS: ThinkingLevel[] = [
 export default function Providers() {
   const styles = useThemedStyles(createProvidersStyles);
   const { t } = useI18n();
-  const [kind, setKind] = useState<"model" | "voice">("model");
+  const [kind, setKind] = useState<"model" | "voice" | "claude">("model");
   const {
     acceptsKey,
     apiKey,
@@ -47,7 +47,7 @@ export default function Providers() {
     connectKey,
     contextWindow,
     credential,
-    credentials,
+    me,
     effectiveBaseUrl,
     error,
     featuredProviders,
@@ -113,7 +113,12 @@ export default function Providers() {
 
         <ModelProviderList
           groups={visibleGroups}
-          credentials={credentials}
+          userId={me?.userId}
+          claudeSelected={kind === "claude"}
+          onSelectClaude={() => {
+            cancelOAuth();
+            setKind(kind === "claude" ? "model" : "claude");
+          }}
           selected={kind === "model" ? provider : null}
           expandable={groups.length > featuredProviders.length}
           expanded={showAllProviders}

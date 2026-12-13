@@ -48,7 +48,8 @@ const resultSchema = z.object({
     })
     .optional(),
 });
-const failed = "Claude Code could not complete the run. Check your Claude Code sign-in in Models.";
+const failed =
+  "Claude Code could not complete the run. Check your Claude Code sign-in in Connections.";
 
 type Agent = { task: string; instructions: string; profile?: HelperProfile; log?: SubagentLog };
 

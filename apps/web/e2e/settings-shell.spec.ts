@@ -8,7 +8,7 @@ import {
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("settings shell is two-pane and deep-links Providers Models Memory Decision Model Voice Usage", async ({
+test("settings shell is two-pane and deep-links Connections Models Memory Decision Model Voice Usage", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
@@ -43,17 +43,17 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   // Keys belong to the account; each space keeps only its model and voice choice.
   await settings.getByTestId("settings-nav-providers").click();
   await expect(settings).toHaveAttribute("data-settings-section", "providers");
-  await expect(settings.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   const providers = settings.getByTestId("providers-settings");
   await expect(providers.getByRole("region", { name: "Models", exact: true })).toBeVisible();
   await expect(providers.getByRole("region", { name: "Voice", exact: true })).toBeVisible();
-  await expect(providers.getByRole("button", { name: /ChatGPT Plus\/Pro/ }).first()).toBeVisible();
+  await expect(providers.getByRole("button", { name: /OpenAI Codex/ }).first()).toBeVisible();
   await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "settings-shell-providers");
+  await captureScreenshot(page, testInfo, "connections");
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(providers).toBeVisible();
-  await captureScreenshot(page, testInfo, "settings-shell-providers-phone");
+  await captureScreenshot(page, testInfo, "connections-phone");
   await page.setViewportSize(desktop);
 
   await settings.getByTestId("settings-nav-space").click();
@@ -67,7 +67,7 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   await expect(settings.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
   await expect(settings.getByTestId("model-settings")).toBeVisible();
   await expect(settings.getByRole("combobox", { name: "Your default" })).toBeVisible();
-  await expect(settings.getByPlaceholder("Search providers")).toHaveCount(0);
+  await expect(settings.getByPlaceholder("Search connections")).toHaveCount(0);
   // The window keeps one size whatever the section holds. Let any resize transition finish first.
   await settings.evaluate((element) =>
     Promise.all(element.getAnimations().map((animation) => animation.finished)),
@@ -187,19 +187,34 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   // The offline fixture has no Claude CLI. Simulate only its login, independent of HTTP caching.
   let signedIn = false;
   await page.route("**/rpc/models/harnessAuth", async (route) => {
-    if (route.request().postDataJSON().json.action === "begin") signedIn = true;
+    const { action } = route.request().postDataJSON().json;
+    if (action === "begin") signedIn = true;
+    if (action === "logout") signedIn = false;
     await route.fulfill({ json: { json: { status: signedIn ? "connected" : "disconnected" } } });
   });
   const settings = await openUserSettings(page, "models");
   const active = settings.getByRole("combobox", { name: "Your default" });
   const signIn = settings.getByRole("button", { name: "Sign in", exact: true });
-  await expect(signIn).toBeEnabled();
   await active.click();
+  await expect(signIn).toHaveCount(0);
   const options = settings.getByRole("listbox", { name: "Model options" });
   await expect(options.getByRole("option")).toHaveText(["Auto", /Scripted runtime/]);
   await page.keyboard.press("Escape");
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
+  const subscription = settings.getByRole("button", { name: /Claude subscription/ });
+  await expect(subscription).toHaveAccessibleName("Claude subscription");
+  await subscription.click();
+  await expect(signIn).toBeEnabled();
+  await captureScreenshot(page, testInfo, "claude-subscription");
   await signIn.click();
-  await expect(settings.getByRole("button", { name: "Disconnect", exact: true })).toBeEnabled();
+  await expect(subscription).toHaveAccessibleName("Claude subscription Connected");
+  await captureScreenshot(page, testInfo, "claude-connected");
+  const disconnect = settings.getByRole("button", { name: "Disconnect", exact: true });
+  await disconnect.click();
+  await expect(subscription).toHaveAccessibleName("Claude subscription");
+  await signIn.click();
+  await expect(disconnect).toBeEnabled();
+  await settings.getByTestId("settings-nav-models").click();
   await active.click();
   const claude = options.getByRole("group", { name: "Claude Code" });
   const claudeAuto = claude.getByRole("option", { name: "Auto", exact: true });
@@ -271,7 +286,7 @@ test("Claude Code can be the personal default or a single bot's model", async ({
   await active.click();
   await options.getByRole("option", { name: /Scripted runtime/ }).click();
   await expect(active).toHaveText(/Scripted runtime/);
-  await expect(settings.getByRole("button", { name: "Disconnect", exact: true })).toBeEnabled();
+  await expect(disconnect).toHaveCount(0);
   expect(checks).toBe(1);
   await captureScreenshot(page, testInfo, "models-pi-claude-bot");
   await page.setViewportSize({ width: 390, height: 844 });

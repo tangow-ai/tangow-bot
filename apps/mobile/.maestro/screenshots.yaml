@@ -145,7 +145,7 @@ tags:
 - extendedWaitUntil:
     visible: "Your default.*"
     timeout: 10000
-- assertVisible: ".*Sign in.*"
+- assertNotVisible: ".*Sign in.*"
 - tapOn: "Your default.*"
 - extendedWaitUntil:
     visible: "Scripted runtime.*"
@@ -181,11 +181,16 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///account"
-- tapOn: "Providers(, .*)?"
+- tapOn: "Connections(, .*)?"
 - extendedWaitUntil:
     visible: "Models"
     timeout: 10000
-- takeScreenshot: "11c-providers"
+- assertVisible: "Claude subscription.*"
+- takeScreenshot: "11c-connections"
+- tapOn: "Claude subscription.*"
+- assertVisible: ".*Claude Code.*Sign in.*"
+- takeScreenshot: "11e-claude-subscription"
+- tapOn: "Claude subscription.*"
 - scrollUntilVisible:
     element: "Show more"
     direction: DOWN

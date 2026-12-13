@@ -16,6 +16,7 @@ import {
   featuredModelProviders,
   initialModelProbeState,
   isPiProvider,
+  modelProviderGroups,
   providerModelId,
 } from "@tangow/core";
 import { useFocusEffect } from "expo-router";
@@ -138,32 +139,18 @@ export function useModelProviders() {
     }, [cancelOAuth, reload]),
   );
 
-  const groups = useMemo(() => {
-    const grouped = new Map<string, MobileModel[]>();
-    for (const entry of catalog) {
-      const entries = grouped.get(entry.provider) ?? [];
-      entries.push(entry);
-      grouped.set(entry.provider, entries);
-    }
-    return [...grouped].map(([id, entries]) => ({
-      id,
-      name: entries[0]?.providerName ?? id,
-      entries,
-    }));
-  }, [catalog]);
-  const featuredProviders = useMemo(
-    () =>
-      featuredModelProviders(
-        groups.map((group) => group.entries[0]!),
-        provider,
-      ),
-    [groups, provider],
-  );
-  const visibleGroups = useMemo(() => {
-    if (showAllProviders) return groups;
+  const groups = useMemo(() => modelProviderGroups(catalog, credentials), [catalog, credentials]);
+  const featuredProviders = useMemo(() => {
+    const featured = featuredModelProviders(
+      groups.map((group) => group.entries[0]!),
+      provider,
+    );
     const byId = new Map(groups.map((group) => [group.id, group]));
-    return featuredProviders.map((entry) => byId.get(entry.provider)!);
-  }, [groups, featuredProviders, showAllProviders]);
+    return [
+      ...groups.filter((group) => group.connected),
+      ...featured.map((entry) => byId.get(entry.provider)!).filter((group) => !group.connected),
+    ];
+  }, [groups, provider]);
   const isOpenAiCompatible = provider === OPENAI_COMPATIBLE_PROVIDER_ID;
   const credential = credentials.find((entry) => entry.provider === provider);
   const modelsForProvider = catalog.filter((entry) => entry.provider === provider);
@@ -437,7 +424,6 @@ export function useModelProviders() {
     connectKey,
     contextWindow,
     credential,
-    credentials,
     effectiveBaseUrl,
     error,
     featuredProviders,
@@ -488,6 +474,6 @@ export function useModelProviders() {
     thinkingLevel,
     updateApiKey,
     updateBaseUrl,
-    visibleGroups,
+    visibleGroups: showAllProviders ? groups : featuredProviders,
   };
 }

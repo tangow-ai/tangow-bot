@@ -14,10 +14,11 @@ function readStatus(userId: string, call: HarnessCall) {
   return status;
 }
 
-function useHarnessStatus(userId: string, call: HarnessCall) {
+function useHarnessStatus(userId: string | undefined, call: HarnessCall) {
   const [state, setState] = useState<HarnessAuthState>();
   const [error, setError] = useState(false);
   useEffect(() => {
+    if (!userId) return;
     let active = true;
     readStatus(userId, call).then(
       (s) => {
@@ -40,7 +41,11 @@ export function useHarnessSignedIn(userId: string, call: HarnessCall) {
 }
 
 /** The CLI may complete via its local browser callback or request a pasted code. */
-export function useHarnessAuth(userId: string, call: HarnessCall, open: (url: string) => void) {
+export function useHarnessAuth(
+  userId: string | undefined,
+  call: HarnessCall,
+  open: (url: string) => void,
+) {
   const { state, setState, error, setError } = useHarnessStatus(userId, call);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
