@@ -4142,20 +4142,14 @@ function ApprovalCard({
   const created = block.created;
   // The primary bot's thread runs in the personal space; a channel the card put in another space
   // opens there.
-  const openCreatedChannel = async (
-    channel: { id: string; label: string },
-    otherSpace: boolean,
-  ) => {
-    const spaceId = otherSpace
-      ? await rpc<MobileSpaceNavigation>("spaces/list").then(
-          ({ spaces }) =>
-            spaces.find((space) => space.groups.some((group) => group.id === channel.id))?.id,
-          () => undefined,
-        )
-      : undefined;
+  const openCreatedChannel = (channel: { id: string; label: string; spaceId?: string }) => {
     router.push({
       pathname: "/group-thread",
-      params: { groupId: channel.id, name: channel.label, ...(spaceId ? { spaceId } : {}) },
+      params: {
+        groupId: channel.id,
+        name: channel.label,
+        ...(channel.spaceId ? { spaceId: channel.spaceId } : {}),
+      },
     });
   };
   const proposalSettled = (): ReactNode => {
@@ -4189,7 +4183,7 @@ function ApprovalCard({
         accessibilityRole="link"
         onPress={() =>
           channel
-            ? void openCreatedChannel(created, Boolean(block.channel?.space))
+            ? openCreatedChannel(created)
             : router.push({
                 pathname: "/bot-routine",
                 params: { botId: cardBotId, routineId: created.id },

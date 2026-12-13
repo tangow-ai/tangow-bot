@@ -337,8 +337,9 @@ async function seedFixture(app: App, prisma: PrismaClient) {
 }
 
 /**
- * A channel the primary bot proposed and the user created, its brief the primary's first message
- * there, then a second proposal still waiting. Shown in Writer's thread, which no other capture uses.
+ * A channel the primary bot proposed and the user created in a second space, then one created in
+ * the first space, each brief the primary's first message there, then a proposal still waiting.
+ * Shown in Writer's thread, which no other capture uses.
  */
 async function seedChannelCards(
   app: App,
@@ -350,29 +351,77 @@ async function seedChannelCards(
     { id: lead, name: "Writer" },
     { id: primary, name: "Researcher" },
   ];
-  const card = (name: string, brief: string, section: string | null) =>
+  const card = (
+    name: string,
+    brief: string,
+    section: string | null,
+    space: { id: string; name: string | null } = { id: "personal", name: null },
+    cardBots = bots,
+  ) =>
     channelCardBlock(randomUUID(), {
       name,
       brief,
-      space: { id: "personal", name: null },
+      space,
       section: section ? { id: "section", name: section } : null,
-      bots,
+      bots: cardBots,
       proposalKey: proposalKey(name),
     });
+  const postBrief = async (groupId: string, text: string) => {
+    const channelThread = await prisma.thread.findUniqueOrThrow({ where: { groupId } });
+    await prisma.$transaction((tx) =>
+      createBotMessageInTransaction(tx, {
+        threadId: channelThread.id,
+        botId: primary,
+        blocks: [{ kind: "text", text }],
+      }),
+    );
+  };
+  const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: lead } });
+
+  // Scout lives in Studio; Researcher, the primary bot, is not a member there.
+  const studio = await rpc<{ id: string }>(app, cookie, "spaces/create", { name: "Studio" });
+  const scout = await rpc<{ id: string }>(
+    app,
+    cookie,
+    "bots/create",
+    {
+      name: "Scout",
+      title: "Brand research",
+      description: "Gathers references for the studio.",
+      instructions: "Gather references and summarize them.",
+      notifyOnFinish: true,
+    },
+    studio.id,
+  );
+  const studioBrief = "Refresh the studio's brand for the spring launch.\nCollect five references.";
+  const studioChannel = await rpc<{ id: string }>(
+    app,
+    cookie,
+    "groups/create",
+    { name: "Brand refresh", botIds: [scout.id] },
+    studio.id,
+  );
+  await postBrief(studioChannel.id, studioBrief);
+  await seedExchange(prisma, thread, {
+    botId: lead,
+    question: "The studio needs a brand refresh before the spring launch.",
+    reply: "Scout can collect references in Studio.",
+    proposal: {
+      card: card("Brand refresh", studioBrief, null, { id: studio.id, name: "Studio" }, [
+        { id: scout.id, name: "Scout" },
+        { id: primary, name: "Researcher" },
+      ]),
+      groupId: studioChannel.id,
+      spaceId: studio.id,
+    },
+  });
+
   const brief = "Plan four days in Lisbon in May for two.\nBudget 1,200 euros, flights from Paris.";
   const channel = await rpc<{ id: string }>(app, cookie, "groups/create", {
     name: "Lisbon trip",
     botIds: [lead],
   });
-  const channelThread = await prisma.thread.findUniqueOrThrow({ where: { groupId: channel.id } });
-  await prisma.$transaction((tx) =>
-    createBotMessageInTransaction(tx, {
-      threadId: channelThread.id,
-      botId: primary,
-      blocks: [{ kind: "text", text: brief }],
-    }),
-  );
-  const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: lead } });
+  await postBrief(channel.id, brief);
   await seedExchange(prisma, thread, {
     botId: lead,
     question: "I want to plan four days in Lisbon in May.",
@@ -616,7 +665,12 @@ async function seedExchange(
     /** Saved for the team after the reply, as a shared bot's `remember` does. */
     teamFacts?: string[];
     /** A proposal card after the reply: created as `groupId` when given, else still waiting. */
-    proposal?: { card: Extract<MessageBlock, { kind: "ask" }>; groupId?: string };
+    proposal?: {
+      card: Extract<MessageBlock, { kind: "ask" }>;
+      groupId?: string;
+      /** The created channel's space, when it is not the thread's. */
+      spaceId?: string;
+    };
   },
 ) {
   const question = await createThreadMessage(prisma, {
@@ -729,7 +783,7 @@ async function seedExchange(
     await append({ type: "memory.revised", payload: { facts: exchange.teamFacts, team: true } });
   }
   if (exchange.proposal) {
-    const { card, groupId } = exchange.proposal;
+    const { card, groupId, spaceId } = exchange.proposal;
     const effectId = card.approvalEffectId!;
     const requested = await append({
       type: "effect.requested",
@@ -746,7 +800,10 @@ async function seedExchange(
       type: "effect.resolved",
       payload: { effectId, decision: "approved", answerId: "allow" },
     });
-    await append({ type: "effect.applied", payload: { target: requested.id, groupId } });
+    await append({
+      type: "effect.applied",
+      payload: { target: requested.id, groupId, ...(spaceId ? { spaceId } : {}) },
+    });
   }
   await append({
     type: "run.finished",

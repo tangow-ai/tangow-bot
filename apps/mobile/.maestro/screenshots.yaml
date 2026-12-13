@@ -460,16 +460,35 @@ tags:
 - assertVisible: "Create channel"
 - takeScreenshot: "36-channel-card"
 - scrollUntilVisible:
-    element: ".*Channel created.*"
+    element: ".*Channel created · Lisbon trip.*"
     direction: UP
     centerElement: true
 - takeScreenshot: "36b-channel-created"
-- tapOn: ".*Channel created.*"
+- tapOn: ".*Channel created · Lisbon trip.*"
 - extendedWaitUntil:
     visible: "Plan four days in Lisbon in May for two.*"
     timeout: 10000
 - assertVisible: "Researcher"
 - takeScreenshot: "36c-channel-opened"
+
+# A channel created in another space opens there, its brief signed by the primary bot.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Channel created · Brand refresh.*"
+    direction: UP
+    centerElement: true
+- tapOn: ".*Channel created · Brand refresh.*"
+- extendedWaitUntil:
+    visible: "Refresh the studio's brand for the spring launch.*"
+    timeout: 10000
+- assertVisible: "Researcher"
+- takeScreenshot: "36e-channel-other-space"
 
 - runFlow: subflows/restart-app.yaml
 
