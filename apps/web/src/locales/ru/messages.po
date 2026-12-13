@@ -99,7 +99,7 @@ msgstr ""
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-pinned.tsx:78
-#: src/pages/shell/sidebar-roster.tsx:283
+#: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (непрочитано)"
 
@@ -405,14 +405,14 @@ msgstr "Подтверждения действий"
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:147
+#: src/pages/BotContextMenu.tsx:148
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:459
-#: src/pages/shell/sidebar-roster.tsx:161
+#: src/pages/shell/shell-overlays.tsx:476
+#: src/pages/shell/sidebar-roster.tsx:171
 msgid "Actions for {0}"
 msgstr "Действия для {0}"
 
-#: src/pages/shell/shell-overlays.tsx:320
+#: src/pages/shell/shell-overlays.tsx:322
 msgid "Actions for space"
 msgstr "Действия для пространства"
 
@@ -665,7 +665,7 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:225
+#: src/pages/BotContextMenu.tsx:226
 msgid "Archive"
 msgstr "Архивировать"
 
@@ -827,6 +827,10 @@ msgstr "Базовый URL"
 msgid "Bcc"
 msgstr ""
 
+#: src/components/section-icon.tsx:47
+msgid "Beanies"
+msgstr ""
+
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:48
 msgid "Bearer token"
 msgstr "Bearer-токен"
@@ -834,6 +838,10 @@ msgstr "Bearer-токен"
 #: src/pages/model-settings/use-model-settings.ts:142
 msgid "Billed to your Anthropic account."
 msgstr "Оплата списывается с вашего аккаунта Anthropic."
+
+#: src/components/section-icon.tsx:53
+msgid "Book"
+msgstr ""
 
 #: src/pages/shell/computer-preview.tsx:90
 msgid "Booting live desktop…"
@@ -878,7 +886,7 @@ msgid "Bot screen preview"
 msgstr "Предварительный просмотр экрана бота"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:195
+#: src/pages/shell/shell-overlays.tsx:197
 #: src/pages/shell/thread-header.tsx:202
 #: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
@@ -914,6 +922,10 @@ msgstr ""
 msgid "Breakdown"
 msgstr ""
 
+#: src/components/section-icon.tsx:43
+msgid "Briefcase"
+msgstr ""
+
 #: src/pages/ComputerSettingsPanel.tsx:80
 msgid "Busy. Try again when idle."
 msgstr ""
@@ -935,13 +947,13 @@ msgstr "Не удаётся связаться с сервером."
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
 #: src/pages/ProvidersSettings.tsx:353
-#: src/pages/shell/dialogs.tsx:88
-#: src/pages/shell/dialogs.tsx:199
-#: src/pages/shell/dialogs.tsx:263
-#: src/pages/shell/dialogs.tsx:305
-#: src/pages/shell/dialogs.tsx:395
-#: src/pages/shell/dialogs.tsx:448
-#: src/pages/shell/dialogs.tsx:505
+#: src/pages/shell/dialogs.tsx:90
+#: src/pages/shell/dialogs.tsx:201
+#: src/pages/shell/dialogs.tsx:265
+#: src/pages/shell/dialogs.tsx:397
+#: src/pages/shell/dialogs.tsx:487
+#: src/pages/shell/dialogs.tsx:540
+#: src/pages/shell/dialogs.tsx:597
 msgid "Cancel"
 msgstr "Отмена"
 
@@ -973,6 +985,11 @@ msgstr "Категория"
 
 #: src/components/DraftCard.tsx:258
 msgid "Cc"
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx:325
+#: src/pages/shell/shell-overlays.tsx:503
+msgid "Change icon"
 msgstr ""
 
 #: src/pages/AccountProfileSettings.tsx:223
@@ -1047,19 +1064,23 @@ msgstr "Выбирает модели для Claude Auto и помогает к�
 msgid "Claude subscription"
 msgstr "Подписка Claude"
 
+#: src/components/section-icon.tsx:57
+msgid "Clay"
+msgstr ""
+
 #: src/pages/bot-page/page-kit.tsx:152
-#: src/pages/shell/dialogs.tsx:319
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clear"
 msgstr "Очистить"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:293
+#: src/pages/shell/dialogs.tsx:385
 msgid "Clear {0}’s conversation?"
 msgstr "Очистить диалог {0}?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:219
-#: src/pages/BotContextMenu.tsx:250
+#: src/pages/BotContextMenu.tsx:220
+#: src/pages/BotContextMenu.tsx:251
 msgid "Clear conversation"
 msgstr "Очистить диалог"
 
@@ -1071,7 +1092,7 @@ msgstr "Очистить описание?"
 msgid "Clear instructions?"
 msgstr "Очистить инструкции?"
 
-#: src/pages/shell/dialogs.tsx:319
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clearing…"
 msgstr "Очистка…"
 
@@ -1154,7 +1175,7 @@ msgid "Code or URL"
 msgstr "Код или URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:139
+#: src/pages/shell/sidebar-roster.tsx:146
 msgid "Collapse {0}"
 msgstr "Свернуть {0}"
 
@@ -1366,6 +1387,10 @@ msgstr ""
 msgid "Could not authorize this app"
 msgstr "Не удалось авторизовать это приложение"
 
+#: src/pages/shell/dialogs.tsx:299
+msgid "Could not change icon"
+msgstr ""
+
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "Не удалось изменить пароль"
@@ -1379,7 +1404,7 @@ msgstr "Не удалось изменить модель по умолчани�
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "Не удалось проверить статус преподавания. Обновите вид, чтобы продолжить."
 
-#: src/pages/shell/dialogs.tsx:314
+#: src/pages/shell/dialogs.tsx:406
 msgid "Could not clear conversation"
 msgstr "Не удалось очистить диалог"
 
@@ -1439,23 +1464,23 @@ msgstr "Не удалось создать бота"
 msgid "Could not create group"
 msgstr "Не удалось создать группу"
 
-#: src/pages/shell/dialogs.tsx:173
+#: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
 msgstr "Не удалось создать раздел"
 
-#: src/pages/shell/dialogs.tsx:52
+#: src/pages/shell/dialogs.tsx:54
 msgid "Could not create space"
 msgstr "Не удалось создать пространство"
 
-#: src/pages/shell/dialogs.tsx:404
+#: src/pages/shell/dialogs.tsx:496
 msgid "Could not delete bot"
 msgstr "Не удалось удалить бота"
 
-#: src/pages/shell/dialogs.tsx:461
+#: src/pages/shell/dialogs.tsx:553
 msgid "Could not delete group"
 msgstr "Не удалось удалить группу"
 
-#: src/pages/shell/dialogs.tsx:464
+#: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
 msgstr "Не удалось удалить задачу"
 
@@ -1463,7 +1488,7 @@ msgstr "Не удалось удалить задачу"
 msgid "Could not delete skill"
 msgstr "Не удалось удалить навык"
 
-#: src/pages/shell/dialogs.tsx:463
+#: src/pages/shell/dialogs.tsx:555
 msgid "Could not delete space"
 msgstr "Не удалось удалить пространство"
 
@@ -1497,7 +1522,7 @@ msgid "Could not import skill"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx:369
-#: src/pages/shell/dialogs.tsx:514
+#: src/pages/shell/dialogs.tsx:606
 msgid "Could not leave group"
 msgstr "Не удалось покинуть группу"
 
@@ -1614,7 +1639,7 @@ msgstr "Не удалось удалить правило"
 msgid "Could not rename connection"
 msgstr "Не удалось переименовать соединение"
 
-#: src/pages/shell/dialogs.tsx:239
+#: src/pages/shell/dialogs.tsx:241
 msgid "Could not rename section"
 msgstr ""
 
@@ -1780,13 +1805,13 @@ msgstr "Не удалось обновить настройки обмена с�
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:202
+#: src/pages/shell/dialogs.tsx:204
 #: src/pages/shell/sidebar-header.tsx:116
 msgid "Create"
 msgstr "Создать"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:183
+#: src/pages/shell/dialogs.tsx:185
 msgid "Create a section and move {0} into it."
 msgstr "Создайте раздел и переместите в него {0}."
 
@@ -1825,7 +1850,7 @@ msgid "Create routine"
 msgstr "Создать задачу"
 
 #: src/lib/approval-labels.ts:10
-#: src/pages/shell/dialogs.tsx:91
+#: src/pages/shell/dialogs.tsx:93
 msgid "Create space"
 msgstr "Создайте пространство"
 
@@ -1836,8 +1861,8 @@ msgstr "Создано"
 #: src/components/AskCard.tsx:65
 #: src/pages/GroupPanel.tsx:281
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:91
-#: src/pages/shell/dialogs.tsx:202
+#: src/pages/shell/dialogs.tsx:93
+#: src/pages/shell/dialogs.tsx:204
 msgid "Creating…"
 msgstr "Создание…"
 
@@ -1862,7 +1887,7 @@ msgstr "Текущий пароль"
 msgid "Custom apps"
 msgstr "Пользовательские приложения"
 
-#: src/pages/shell/dialogs.tsx:81
+#: src/pages/shell/dialogs.tsx:83
 msgid "Customer support"
 msgstr "Поддержка клиентов"
 
@@ -1918,11 +1943,11 @@ msgid "Default scope"
 msgstr "Область действия по умолчанию"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:232
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
 #: src/pages/shell/sidebar-footer.tsx:102
 #: src/pages/shell/sidebar-footer.tsx:135
 msgid "Delete"
@@ -1937,8 +1962,8 @@ msgstr "Удалить {0}"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: item.name
-#: src/pages/shell/dialogs.tsx:346
-#: src/pages/shell/dialogs.tsx:439
+#: src/pages/shell/dialogs.tsx:438
+#: src/pages/shell/dialogs.tsx:531
 msgid "Delete {0}?"
 msgstr "Удалить {0}?"
 
@@ -1946,7 +1971,7 @@ msgstr "Удалить {0}?"
 msgid "Delete group"
 msgstr "Удалить группу"
 
-#: src/pages/shell/dialogs.tsx:384
+#: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
 msgstr "Удалите воспоминания тоже"
 
@@ -1954,7 +1979,7 @@ msgstr "Удалите воспоминания тоже"
 msgid "Delete routine"
 msgstr "Удалить задачу"
 
-#: src/pages/shell/shell-overlays.tsx:334
+#: src/pages/shell/shell-overlays.tsx:336
 msgid "Delete space"
 msgstr "Удалить пространство"
 
@@ -1968,8 +1993,8 @@ msgid "Deleted bot"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx:518
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
 msgid "Deleting…"
 msgstr "Удаление…"
 
@@ -2113,7 +2138,7 @@ msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:206
+#: src/pages/BotContextMenu.tsx:207
 msgid "Duplicate"
 msgstr "Дублировать"
 
@@ -2139,7 +2164,7 @@ msgstr ""
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:195
+#: src/pages/shell/shell-overlays.tsx:197
 msgid "Edit Profile"
 msgstr "Редактировать профиль"
 
@@ -2246,7 +2271,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:138
+#: src/pages/shell/sidebar-roster.tsx:145
 msgid "Expand {0}"
 msgstr "Развернуть {0}"
 
@@ -2414,7 +2439,7 @@ msgstr "Настройки группы"
 msgid "Group updates"
 msgstr "Обновления группы"
 
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
 msgid "Groups"
 msgstr "Группы"
 
@@ -2474,6 +2499,10 @@ msgstr "час"
 msgid "hours"
 msgstr "часы"
 
+#: src/components/section-icon.tsx:45
+msgid "House"
+msgstr ""
+
 #: src/pages/model-settings/routing-settings.tsx:77
 msgid "How Auto chooses"
 msgstr "Как выбирает авторежим"
@@ -2501,6 +2530,10 @@ msgstr "Как проверить"
 #: src/pages/shell/side-panel.tsx:507
 msgid "I’m done"
 msgstr "Готово"
+
+#: src/pages/shell/dialogs.tsx:330
+msgid "Icon"
+msgstr ""
 
 #: src/pages/Auth.tsx:237
 msgid "If {sentTo} has an account, the link is in its inbox."
@@ -2604,7 +2637,7 @@ msgstr ""
 msgid "Isolated"
 msgstr "изолированный"
 
-#: src/pages/shell/dialogs.tsx:349
+#: src/pages/shell/dialogs.tsx:441
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Его диалог, файлы и задачи будут безвозвратно удалены. Созданные им боты останутся в вашем списке."
 
@@ -2624,7 +2657,7 @@ msgstr "Перейти к ответному сообщению"
 msgid "just now"
 msgstr "только что"
 
-#: src/pages/shell/dialogs.tsx:368
+#: src/pages/shell/dialogs.tsx:460
 msgid "Keep memories"
 msgstr "Сохранить память"
 
@@ -2659,7 +2692,7 @@ msgid "Lead bot"
 msgstr "Ведущий бот"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
-#: src/pages/shell/dialogs.tsx:519
+#: src/pages/shell/dialogs.tsx:611
 #: src/pages/shell/sidebar-footer.tsx:144
 msgid "Leave"
 msgstr "Выйти"
@@ -2670,23 +2703,27 @@ msgid "Leave {0}"
 msgstr ""
 
 #. placeholder {0}: group.name
-#: src/pages/shell/dialogs.tsx:496
+#: src/pages/shell/dialogs.tsx:588
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:237
+#: src/pages/BotContextMenu.tsx:238
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Покинуть группу"
 
 #: src/pages/GroupPanel.tsx:419
-#: src/pages/shell/dialogs.tsx:519
+#: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "Выход…"
 
 #: src/pages/AccountSettingsOverlay.tsx:141
 msgid "Light"
 msgstr "Светлая"
+
+#: src/components/section-icon.tsx:55
+msgid "Light bulb"
+msgstr ""
 
 #: src/pages/MessagingSettingsOverlay.tsx:186
 msgid "Link a chat app"
@@ -2779,13 +2816,13 @@ msgstr "Управление настройками обмена сообщен�
 msgid "Manage the Space semantic memory provider."
 msgstr "Управляйте провайдером семантической памяти Space."
 
-#: src/pages/BotContextMenu.tsx:188
-#: src/pages/BotContextMenu.tsx:245
+#: src/pages/BotContextMenu.tsx:189
+#: src/pages/BotContextMenu.tsx:246
 msgid "Mark as Read"
 msgstr "Отметить как прочитанное"
 
-#: src/pages/BotContextMenu.tsx:188
-#: src/pages/BotContextMenu.tsx:245
+#: src/pages/BotContextMenu.tsx:189
+#: src/pages/BotContextMenu.tsx:246
 msgid "Mark as Unread"
 msgstr "Отметить как непрочитанное"
 
@@ -2986,12 +3023,12 @@ msgstr "Ежемесячно {day}-го числа в {time}"
 msgid "More computer actions"
 msgstr "Больше действий с компьютером"
 
-#: src/pages/shell/dialogs.tsx:371
+#: src/pages/shell/dialogs.tsx:463
 msgid "Move them to your shared memory."
 msgstr "Переместите их в свою общую память."
 
-#: src/pages/BotContextMenu.tsx:170
-#: src/pages/BotContextMenu.tsx:179
+#: src/pages/BotContextMenu.tsx:171
+#: src/pages/BotContextMenu.tsx:180
 msgid "Move to"
 msgstr "Переместить в"
 
@@ -3008,9 +3045,9 @@ msgstr ""
 #: src/pages/GroupPanel.tsx:241
 #: src/pages/GroupPanel.tsx:439
 #: src/pages/shell/bot-panel.tsx:114
-#: src/pages/shell/dialogs.tsx:72
-#: src/pages/shell/dialogs.tsx:187
-#: src/pages/shell/dialogs.tsx:250
+#: src/pages/shell/dialogs.tsx:74
+#: src/pages/shell/dialogs.tsx:189
+#: src/pages/shell/dialogs.tsx:252
 #: src/pages/SpaceGeneralSettings.tsx:118
 msgid "Name"
 msgstr "Имя"
@@ -3062,8 +3099,8 @@ msgstr "Новый пароль"
 msgid "New routine"
 msgstr "Новая задача"
 
-#: src/pages/BotContextMenu.tsx:116
-#: src/pages/shell/dialogs.tsx:180
+#: src/pages/BotContextMenu.tsx:117
+#: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "Новый раздел"
 
@@ -3071,7 +3108,7 @@ msgstr "Новый раздел"
 msgid "New skill"
 msgstr "Новый навык"
 
-#: src/pages/shell/dialogs.tsx:68
+#: src/pages/shell/dialogs.tsx:70
 msgid "New space"
 msgstr "Новое пространство"
 
@@ -3270,11 +3307,11 @@ msgstr "1-го числа в {0}"
 msgid "One-time"
 msgstr "Однократно"
 
-#: src/pages/shell/shell-overlays.tsx:385
+#: src/pages/shell/shell-overlays.tsx:387
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr "Удалить можно только пустые пространства. Сначала удалите их ботов и группы."
 
-#: src/pages/shell/dialogs.tsx:499
+#: src/pages/shell/dialogs.tsx:591
 msgid "Only its creator can add you back."
 msgstr ""
 
@@ -3290,7 +3327,7 @@ msgid "Open"
 msgstr "Открыть"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:136
+#: src/pages/shell/sidebar-roster.tsx:143
 msgid "Open {0}"
 msgstr "Открыть {0}"
 
@@ -3430,7 +3467,7 @@ msgstr "Люди"
 msgid "Period"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:157
+#: src/pages/BotContextMenu.tsx:158
 msgid "Pin"
 msgstr "Закрепить"
 
@@ -3468,7 +3505,7 @@ msgstr "Личный"
 msgid "Private Computer"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:137
+#: src/pages/shell/dialogs.tsx:139
 msgid "Private workspace with its own bots and groups."
 msgstr "Приватное пространство со своими ботами и группами."
 
@@ -3684,9 +3721,9 @@ msgstr "Удалено, но обновить список не удалось."
 msgid "Removing…"
 msgstr "Удаление…"
 
-#: src/pages/BotContextMenu.tsx:121
-#: src/pages/shell/dialogs.tsx:246
-#: src/pages/shell/shell-overlays.tsx:474
+#: src/pages/BotContextMenu.tsx:122
+#: src/pages/shell/dialogs.tsx:248
+#: src/pages/shell/shell-overlays.tsx:491
 msgid "Rename section"
 msgstr ""
 
@@ -3789,7 +3826,7 @@ msgstr "Восстановление вашего рабочего простр�
 msgid "Result"
 msgstr "Результат"
 
-#: src/pages/BotContextMenu.tsx:163
+#: src/pages/BotContextMenu.tsx:164
 msgid "Resume notifications"
 msgstr ""
 
@@ -3894,6 +3931,10 @@ msgstr "Выполняется…"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "Запускается, когда этот бот получает проверенное сообщение от этого провайдера."
 
+#: src/components/section-icon.tsx:49
+msgid "Safe"
+msgstr ""
+
 #: src/components/AskCard.tsx:412
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/custom-apps/AppEditor.tsx:154
@@ -3902,7 +3943,7 @@ msgstr "Запускается, когда этот бот получает пр
 #: src/pages/KnowledgeSection.tsx:235
 #: src/pages/KnowledgeSection.tsx:706
 #: src/pages/model-settings/model-detail.tsx:289
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/shell/dialogs.tsx:268
 msgid "Save"
 msgstr "Сохранить"
 
@@ -3940,7 +3981,7 @@ msgstr "Сохранение..."
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:499
 #: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "Сохранение…"
 
@@ -4047,7 +4088,7 @@ msgstr "Имя сервера"
 msgid "Server URL"
 msgstr "URL-адрес сервера"
 
-#: src/pages/BotContextMenu.tsx:212
+#: src/pages/BotContextMenu.tsx:213
 msgid "Set as primary bot"
 msgstr ""
 
@@ -4080,7 +4121,7 @@ msgid "Setup help"
 msgstr "Помощь по настройке"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:200
+#: src/pages/BotContextMenu.tsx:201
 msgid "Share"
 msgstr ""
 
@@ -4094,7 +4135,7 @@ msgstr ""
 msgid "Shared"
 msgstr "Общий"
 
-#: src/pages/shell/dialogs.tsx:135
+#: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr "Общий чат с 2-6 ботами. Все отвечают в одной ветке."
 
@@ -4152,7 +4193,7 @@ msgstr "Войти"
 msgid "Sign up"
 msgstr "Зарегистрироваться"
 
-#: src/pages/BotContextMenu.tsx:163
+#: src/pages/BotContextMenu.tsx:164
 msgid "Silence notifications"
 msgstr ""
 
@@ -4212,7 +4253,7 @@ msgstr "Сообщение Slack"
 msgid "Software update"
 msgstr "Обновление программного обеспечения"
 
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
 msgid "Spaces"
 msgstr "Пространства"
 
@@ -4302,6 +4343,10 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:350
 msgid "Submit"
 msgstr "Отправить"
+
+#: src/components/section-icon.tsx:51
+msgid "Suitcase"
+msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:206
 msgid "Supports images"
@@ -4401,8 +4446,8 @@ msgstr "Этому приложению нужен токен доступа."
 msgid "This call ran before step details were recorded."
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:387
-#: src/pages/shell/dialogs.tsx:442
+#: src/pages/shell/dialogs.tsx:479
+#: src/pages/shell/dialogs.tsx:534
 msgid "This cannot be undone."
 msgstr "Это невозможно отменить."
 
@@ -4423,7 +4468,7 @@ msgstr "Это приглашение для {email}."
 msgid "This link has expired or was already used."
 msgstr "Срок действия ссылки истёк, или она уже использована."
 
-#: src/pages/shell/dialogs.tsx:296
+#: src/pages/shell/dialogs.tsx:388
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "Это навсегда удалит все сообщения и остановит текущую работу. Чат останется доступным."
 
@@ -4499,7 +4544,7 @@ msgstr "Повторить"
 msgid "Type your answer"
 msgstr "Введите ответ"
 
-#: src/pages/BotContextMenu.tsx:110
+#: src/pages/BotContextMenu.tsx:111
 msgid "Unassigned"
 msgstr "Без раздела"
 
@@ -4520,7 +4565,7 @@ msgstr "Удалить"
 msgid "Unlink"
 msgstr "Отсоединить"
 
-#: src/pages/BotContextMenu.tsx:157
+#: src/pages/BotContextMenu.tsx:158
 msgid "Unpin"
 msgstr "Открепить"
 
@@ -4689,7 +4734,7 @@ msgstr "Будни"
 msgid "Weekly on {weekday} at {time}"
 msgstr "Еженедельно, {weekday}, в {time}"
 
-#: src/pages/shell/dialogs.tsx:357
+#: src/pages/shell/dialogs.tsx:449
 msgid "What about its memories?"
 msgstr "Что делать с его памятью?"
 

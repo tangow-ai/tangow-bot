@@ -99,7 +99,7 @@ msgstr ""
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-pinned.tsx:78
-#: src/pages/shell/sidebar-roster.tsx:283
+#: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr "（未读）"
 
@@ -405,14 +405,14 @@ msgstr "操作确认"
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:147
+#: src/pages/BotContextMenu.tsx:148
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:459
-#: src/pages/shell/sidebar-roster.tsx:161
+#: src/pages/shell/shell-overlays.tsx:476
+#: src/pages/shell/sidebar-roster.tsx:171
 msgid "Actions for {0}"
 msgstr "{0} 的操作"
 
-#: src/pages/shell/shell-overlays.tsx:320
+#: src/pages/shell/shell-overlays.tsx:322
 msgid "Actions for space"
 msgstr ""
 
@@ -665,7 +665,7 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:225
+#: src/pages/BotContextMenu.tsx:226
 msgid "Archive"
 msgstr "归档"
 
@@ -827,6 +827,10 @@ msgstr "Base URL"
 msgid "Bcc"
 msgstr ""
 
+#: src/components/section-icon.tsx:47
+msgid "Beanies"
+msgstr ""
+
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:48
 msgid "Bearer token"
 msgstr "Bearer token"
@@ -834,6 +838,10 @@ msgstr "Bearer token"
 #: src/pages/model-settings/use-model-settings.ts:142
 msgid "Billed to your Anthropic account."
 msgstr "费用将计入你的 Anthropic 账户。"
+
+#: src/components/section-icon.tsx:53
+msgid "Book"
+msgstr ""
 
 #: src/pages/shell/computer-preview.tsx:90
 msgid "Booting live desktop…"
@@ -878,7 +886,7 @@ msgid "Bot screen preview"
 msgstr "Bot 屏幕预览"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:195
+#: src/pages/shell/shell-overlays.tsx:197
 #: src/pages/shell/thread-header.tsx:202
 #: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
@@ -914,6 +922,10 @@ msgstr ""
 msgid "Breakdown"
 msgstr ""
 
+#: src/components/section-icon.tsx:43
+msgid "Briefcase"
+msgstr ""
+
 #: src/pages/ComputerSettingsPanel.tsx:80
 msgid "Busy. Try again when idle."
 msgstr ""
@@ -935,13 +947,13 @@ msgstr "无法连接服务器。"
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
 #: src/pages/ProvidersSettings.tsx:353
-#: src/pages/shell/dialogs.tsx:88
-#: src/pages/shell/dialogs.tsx:199
-#: src/pages/shell/dialogs.tsx:263
-#: src/pages/shell/dialogs.tsx:305
-#: src/pages/shell/dialogs.tsx:395
-#: src/pages/shell/dialogs.tsx:448
-#: src/pages/shell/dialogs.tsx:505
+#: src/pages/shell/dialogs.tsx:90
+#: src/pages/shell/dialogs.tsx:201
+#: src/pages/shell/dialogs.tsx:265
+#: src/pages/shell/dialogs.tsx:397
+#: src/pages/shell/dialogs.tsx:487
+#: src/pages/shell/dialogs.tsx:540
+#: src/pages/shell/dialogs.tsx:597
 msgid "Cancel"
 msgstr "取消"
 
@@ -973,6 +985,11 @@ msgstr "类别"
 
 #: src/components/DraftCard.tsx:258
 msgid "Cc"
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx:325
+#: src/pages/shell/shell-overlays.tsx:503
+msgid "Change icon"
 msgstr ""
 
 #: src/pages/AccountProfileSettings.tsx:223
@@ -1047,19 +1064,23 @@ msgstr "为 Claude Auto 选择模型，并协助对操作进行分类，以便�
 msgid "Claude subscription"
 msgstr "Claude 订阅"
 
+#: src/components/section-icon.tsx:57
+msgid "Clay"
+msgstr ""
+
 #: src/pages/bot-page/page-kit.tsx:152
-#: src/pages/shell/dialogs.tsx:319
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clear"
 msgstr "清空"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:293
+#: src/pages/shell/dialogs.tsx:385
 msgid "Clear {0}’s conversation?"
 msgstr "清空与 {0} 的对话？"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:219
-#: src/pages/BotContextMenu.tsx:250
+#: src/pages/BotContextMenu.tsx:220
+#: src/pages/BotContextMenu.tsx:251
 msgid "Clear conversation"
 msgstr "清空对话"
 
@@ -1071,7 +1092,7 @@ msgstr "清空描述？"
 msgid "Clear instructions?"
 msgstr "清空指令？"
 
-#: src/pages/shell/dialogs.tsx:319
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clearing…"
 msgstr "正在清空…"
 
@@ -1154,7 +1175,7 @@ msgid "Code or URL"
 msgstr "代码或 URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:139
+#: src/pages/shell/sidebar-roster.tsx:146
 msgid "Collapse {0}"
 msgstr "折叠 {0}"
 
@@ -1366,6 +1387,10 @@ msgstr ""
 msgid "Could not authorize this app"
 msgstr "无法授权此应用"
 
+#: src/pages/shell/dialogs.tsx:299
+msgid "Could not change icon"
+msgstr ""
+
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "无法修改密码"
@@ -1379,7 +1404,7 @@ msgstr "无法更改默认模型"
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "无法检查教学状态。请刷新视图以继续。"
 
-#: src/pages/shell/dialogs.tsx:314
+#: src/pages/shell/dialogs.tsx:406
 msgid "Could not clear conversation"
 msgstr "无法清空对话"
 
@@ -1439,23 +1464,23 @@ msgstr "无法创建 Bot"
 msgid "Could not create group"
 msgstr "无法创建群组"
 
-#: src/pages/shell/dialogs.tsx:173
+#: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
 msgstr "无法创建分组"
 
-#: src/pages/shell/dialogs.tsx:52
+#: src/pages/shell/dialogs.tsx:54
 msgid "Could not create space"
 msgstr "无法创建工作区"
 
-#: src/pages/shell/dialogs.tsx:404
+#: src/pages/shell/dialogs.tsx:496
 msgid "Could not delete bot"
 msgstr "无法删除 Bot"
 
-#: src/pages/shell/dialogs.tsx:461
+#: src/pages/shell/dialogs.tsx:553
 msgid "Could not delete group"
 msgstr "无法删除群组"
 
-#: src/pages/shell/dialogs.tsx:464
+#: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
 msgstr "无法删除例行任务"
 
@@ -1463,7 +1488,7 @@ msgstr "无法删除例行任务"
 msgid "Could not delete skill"
 msgstr "无法删除技能"
 
-#: src/pages/shell/dialogs.tsx:463
+#: src/pages/shell/dialogs.tsx:555
 msgid "Could not delete space"
 msgstr ""
 
@@ -1497,7 +1522,7 @@ msgid "Could not import skill"
 msgstr "无法导入技能"
 
 #: src/pages/GroupPanel.tsx:369
-#: src/pages/shell/dialogs.tsx:514
+#: src/pages/shell/dialogs.tsx:606
 msgid "Could not leave group"
 msgstr "无法退出群组"
 
@@ -1614,7 +1639,7 @@ msgstr "无法移除规则"
 msgid "Could not rename connection"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:239
+#: src/pages/shell/dialogs.tsx:241
 msgid "Could not rename section"
 msgstr ""
 
@@ -1780,13 +1805,13 @@ msgstr "无法更新消息设置"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:202
+#: src/pages/shell/dialogs.tsx:204
 #: src/pages/shell/sidebar-header.tsx:116
 msgid "Create"
 msgstr "创建"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:183
+#: src/pages/shell/dialogs.tsx:185
 msgid "Create a section and move {0} into it."
 msgstr "创建分组并把 {0} 移入。"
 
@@ -1825,7 +1850,7 @@ msgid "Create routine"
 msgstr "创建例行任务"
 
 #: src/lib/approval-labels.ts:10
-#: src/pages/shell/dialogs.tsx:91
+#: src/pages/shell/dialogs.tsx:93
 msgid "Create space"
 msgstr "创建工作区"
 
@@ -1836,8 +1861,8 @@ msgstr "已创建"
 #: src/components/AskCard.tsx:65
 #: src/pages/GroupPanel.tsx:281
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:91
-#: src/pages/shell/dialogs.tsx:202
+#: src/pages/shell/dialogs.tsx:93
+#: src/pages/shell/dialogs.tsx:204
 msgid "Creating…"
 msgstr "正在创建…"
 
@@ -1862,7 +1887,7 @@ msgstr "当前密码"
 msgid "Custom apps"
 msgstr "自定义应用"
 
-#: src/pages/shell/dialogs.tsx:81
+#: src/pages/shell/dialogs.tsx:83
 msgid "Customer support"
 msgstr "客户支持"
 
@@ -1918,11 +1943,11 @@ msgid "Default scope"
 msgstr "默认范围"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:232
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
 #: src/pages/shell/sidebar-footer.tsx:102
 #: src/pages/shell/sidebar-footer.tsx:135
 msgid "Delete"
@@ -1937,8 +1962,8 @@ msgstr "删除 {0}"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: item.name
-#: src/pages/shell/dialogs.tsx:346
-#: src/pages/shell/dialogs.tsx:439
+#: src/pages/shell/dialogs.tsx:438
+#: src/pages/shell/dialogs.tsx:531
 msgid "Delete {0}?"
 msgstr "删除 {0}？"
 
@@ -1946,7 +1971,7 @@ msgstr "删除 {0}？"
 msgid "Delete group"
 msgstr "删除群组"
 
-#: src/pages/shell/dialogs.tsx:384
+#: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
 msgstr "同时删除记忆"
 
@@ -1954,7 +1979,7 @@ msgstr "同时删除记忆"
 msgid "Delete routine"
 msgstr "删除例行任务"
 
-#: src/pages/shell/shell-overlays.tsx:334
+#: src/pages/shell/shell-overlays.tsx:336
 msgid "Delete space"
 msgstr ""
 
@@ -1968,8 +1993,8 @@ msgid "Deleted bot"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx:518
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
 msgid "Deleting…"
 msgstr "正在删除…"
 
@@ -2113,7 +2138,7 @@ msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:206
+#: src/pages/BotContextMenu.tsx:207
 msgid "Duplicate"
 msgstr "复制"
 
@@ -2139,7 +2164,7 @@ msgstr "编辑并重新发送"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:195
+#: src/pages/shell/shell-overlays.tsx:197
 msgid "Edit Profile"
 msgstr "编辑资料"
 
@@ -2246,7 +2271,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:138
+#: src/pages/shell/sidebar-roster.tsx:145
 msgid "Expand {0}"
 msgstr "展开 {0}"
 
@@ -2414,7 +2439,7 @@ msgstr "群组设置"
 msgid "Group updates"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
 msgid "Groups"
 msgstr ""
 
@@ -2474,6 +2499,10 @@ msgstr "小时"
 msgid "hours"
 msgstr "小时"
 
+#: src/components/section-icon.tsx:45
+msgid "House"
+msgstr ""
+
 #: src/pages/model-settings/routing-settings.tsx:77
 msgid "How Auto chooses"
 msgstr "自动模式如何选择"
@@ -2501,6 +2530,10 @@ msgstr "如何检查"
 #: src/pages/shell/side-panel.tsx:507
 msgid "I’m done"
 msgstr "我做完了"
+
+#: src/pages/shell/dialogs.tsx:330
+msgid "Icon"
+msgstr ""
 
 #: src/pages/Auth.tsx:237
 msgid "If {sentTo} has an account, the link is in its inbox."
@@ -2604,7 +2637,7 @@ msgstr ""
 msgid "Isolated"
 msgstr "隔离"
 
-#: src/pages/shell/dialogs.tsx:349
+#: src/pages/shell/dialogs.tsx:441
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "它的对话、文件和例行任务将被永久删除。它创建的 Bot 仍留在列表中。"
 
@@ -2624,7 +2657,7 @@ msgstr "跳到被回复的消息"
 msgid "just now"
 msgstr "刚刚"
 
-#: src/pages/shell/dialogs.tsx:368
+#: src/pages/shell/dialogs.tsx:460
 msgid "Keep memories"
 msgstr "保留记忆"
 
@@ -2659,7 +2692,7 @@ msgid "Lead bot"
 msgstr "主导机器人"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
-#: src/pages/shell/dialogs.tsx:519
+#: src/pages/shell/dialogs.tsx:611
 #: src/pages/shell/sidebar-footer.tsx:144
 msgid "Leave"
 msgstr "退出"
@@ -2670,23 +2703,27 @@ msgid "Leave {0}"
 msgstr ""
 
 #. placeholder {0}: group.name
-#: src/pages/shell/dialogs.tsx:496
+#: src/pages/shell/dialogs.tsx:588
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:237
+#: src/pages/BotContextMenu.tsx:238
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "退出群组"
 
 #: src/pages/GroupPanel.tsx:419
-#: src/pages/shell/dialogs.tsx:519
+#: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "正在退出…"
 
 #: src/pages/AccountSettingsOverlay.tsx:141
 msgid "Light"
 msgstr "浅色"
+
+#: src/components/section-icon.tsx:55
+msgid "Light bulb"
+msgstr ""
 
 #: src/pages/MessagingSettingsOverlay.tsx:186
 msgid "Link a chat app"
@@ -2779,13 +2816,13 @@ msgstr "管理消息设置"
 msgid "Manage the Space semantic memory provider."
 msgstr "管理工作区语义记忆提供方。"
 
-#: src/pages/BotContextMenu.tsx:188
-#: src/pages/BotContextMenu.tsx:245
+#: src/pages/BotContextMenu.tsx:189
+#: src/pages/BotContextMenu.tsx:246
 msgid "Mark as Read"
 msgstr "标为已读"
 
-#: src/pages/BotContextMenu.tsx:188
-#: src/pages/BotContextMenu.tsx:245
+#: src/pages/BotContextMenu.tsx:189
+#: src/pages/BotContextMenu.tsx:246
 msgid "Mark as Unread"
 msgstr "标为未读"
 
@@ -2986,12 +3023,12 @@ msgstr "每月 {day} 日 {time}"
 msgid "More computer actions"
 msgstr "更多电脑操作"
 
-#: src/pages/shell/dialogs.tsx:371
+#: src/pages/shell/dialogs.tsx:463
 msgid "Move them to your shared memory."
 msgstr "把它们移到共享记忆。"
 
-#: src/pages/BotContextMenu.tsx:170
-#: src/pages/BotContextMenu.tsx:179
+#: src/pages/BotContextMenu.tsx:171
+#: src/pages/BotContextMenu.tsx:180
 msgid "Move to"
 msgstr "移动到"
 
@@ -3008,9 +3045,9 @@ msgstr ""
 #: src/pages/GroupPanel.tsx:241
 #: src/pages/GroupPanel.tsx:439
 #: src/pages/shell/bot-panel.tsx:114
-#: src/pages/shell/dialogs.tsx:72
-#: src/pages/shell/dialogs.tsx:187
-#: src/pages/shell/dialogs.tsx:250
+#: src/pages/shell/dialogs.tsx:74
+#: src/pages/shell/dialogs.tsx:189
+#: src/pages/shell/dialogs.tsx:252
 #: src/pages/SpaceGeneralSettings.tsx:118
 msgid "Name"
 msgstr "名称"
@@ -3062,8 +3099,8 @@ msgstr "新密码"
 msgid "New routine"
 msgstr "新建例行任务"
 
-#: src/pages/BotContextMenu.tsx:116
-#: src/pages/shell/dialogs.tsx:180
+#: src/pages/BotContextMenu.tsx:117
+#: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "新建分组"
 
@@ -3071,7 +3108,7 @@ msgstr "新建分组"
 msgid "New skill"
 msgstr "新建技能"
 
-#: src/pages/shell/dialogs.tsx:68
+#: src/pages/shell/dialogs.tsx:70
 msgid "New space"
 msgstr "新建工作区"
 
@@ -3270,11 +3307,11 @@ msgstr "每月 1 日 {0}"
 msgid "One-time"
 msgstr "一次性"
 
-#: src/pages/shell/shell-overlays.tsx:385
+#: src/pages/shell/shell-overlays.tsx:387
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:499
+#: src/pages/shell/dialogs.tsx:591
 msgid "Only its creator can add you back."
 msgstr ""
 
@@ -3290,7 +3327,7 @@ msgid "Open"
 msgstr "打开"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:136
+#: src/pages/shell/sidebar-roster.tsx:143
 msgid "Open {0}"
 msgstr "打开 {0}"
 
@@ -3430,7 +3467,7 @@ msgstr "成员"
 msgid "Period"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:157
+#: src/pages/BotContextMenu.tsx:158
 msgid "Pin"
 msgstr "置顶"
 
@@ -3468,7 +3505,7 @@ msgstr "私有"
 msgid "Private Computer"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:137
+#: src/pages/shell/dialogs.tsx:139
 msgid "Private workspace with its own bots and groups."
 msgstr ""
 
@@ -3684,9 +3721,9 @@ msgstr "已移除，但列表刷新失败"
 msgid "Removing…"
 msgstr "正在移除…"
 
-#: src/pages/BotContextMenu.tsx:121
-#: src/pages/shell/dialogs.tsx:246
-#: src/pages/shell/shell-overlays.tsx:474
+#: src/pages/BotContextMenu.tsx:122
+#: src/pages/shell/dialogs.tsx:248
+#: src/pages/shell/shell-overlays.tsx:491
 msgid "Rename section"
 msgstr ""
 
@@ -3789,7 +3826,7 @@ msgstr ""
 msgid "Result"
 msgstr "结果"
 
-#: src/pages/BotContextMenu.tsx:163
+#: src/pages/BotContextMenu.tsx:164
 msgid "Resume notifications"
 msgstr ""
 
@@ -3894,6 +3931,10 @@ msgstr "正在运行…"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr ""
 
+#: src/components/section-icon.tsx:49
+msgid "Safe"
+msgstr ""
+
 #: src/components/AskCard.tsx:412
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/custom-apps/AppEditor.tsx:154
@@ -3902,7 +3943,7 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:235
 #: src/pages/KnowledgeSection.tsx:706
 #: src/pages/model-settings/model-detail.tsx:289
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/shell/dialogs.tsx:268
 msgid "Save"
 msgstr "保存"
 
@@ -3940,7 +3981,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:499
 #: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "正在保存…"
 
@@ -4047,7 +4088,7 @@ msgstr "服务器名称"
 msgid "Server URL"
 msgstr "服务器 URL"
 
-#: src/pages/BotContextMenu.tsx:212
+#: src/pages/BotContextMenu.tsx:213
 msgid "Set as primary bot"
 msgstr ""
 
@@ -4080,7 +4121,7 @@ msgid "Setup help"
 msgstr "设置帮助"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:200
+#: src/pages/BotContextMenu.tsx:201
 msgid "Share"
 msgstr ""
 
@@ -4094,7 +4135,7 @@ msgstr ""
 msgid "Shared"
 msgstr "共享"
 
-#: src/pages/shell/dialogs.tsx:135
+#: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
 
@@ -4152,7 +4193,7 @@ msgstr "登录"
 msgid "Sign up"
 msgstr "注册"
 
-#: src/pages/BotContextMenu.tsx:163
+#: src/pages/BotContextMenu.tsx:164
 msgid "Silence notifications"
 msgstr ""
 
@@ -4212,7 +4253,7 @@ msgstr "Slack 消息"
 msgid "Software update"
 msgstr "软件更新"
 
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
 msgid "Spaces"
 msgstr ""
 
@@ -4302,6 +4343,10 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:350
 msgid "Submit"
 msgstr "提交"
+
+#: src/components/section-icon.tsx:51
+msgid "Suitcase"
+msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:206
 msgid "Supports images"
@@ -4401,8 +4446,8 @@ msgstr "此应用需要访问令牌。"
 msgid "This call ran before step details were recorded."
 msgstr "此调用发生在记录步骤详情之前。"
 
-#: src/pages/shell/dialogs.tsx:387
-#: src/pages/shell/dialogs.tsx:442
+#: src/pages/shell/dialogs.tsx:479
+#: src/pages/shell/dialogs.tsx:534
 msgid "This cannot be undone."
 msgstr "此操作无法撤销。"
 
@@ -4423,7 +4468,7 @@ msgstr "此邀请发给的是 {email}。"
 msgid "This link has expired or was already used."
 msgstr "此链接已过期或已被使用。"
 
-#: src/pages/shell/dialogs.tsx:296
+#: src/pages/shell/dialogs.tsx:388
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "将永久删除全部消息并停止当前工作。聊天仍可使用。"
 
@@ -4499,7 +4544,7 @@ msgstr "重试"
 msgid "Type your answer"
 msgstr "输入你的回答"
 
-#: src/pages/BotContextMenu.tsx:110
+#: src/pages/BotContextMenu.tsx:111
 msgid "Unassigned"
 msgstr "未分配"
 
@@ -4520,7 +4565,7 @@ msgstr ""
 msgid "Unlink"
 msgstr "取消关联"
 
-#: src/pages/BotContextMenu.tsx:157
+#: src/pages/BotContextMenu.tsx:158
 msgid "Unpin"
 msgstr "取消置顶"
 
@@ -4689,7 +4734,7 @@ msgstr "工作日"
 msgid "Weekly on {weekday} at {time}"
 msgstr "每周{weekday} {time}"
 
-#: src/pages/shell/dialogs.tsx:357
+#: src/pages/shell/dialogs.tsx:449
 msgid "What about its memories?"
 msgstr "它的记忆怎么处理？"
 

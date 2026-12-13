@@ -124,7 +124,6 @@ export function useSidebarState({
             ? `${space.name} · ${group.title}`
             : space.name
           : group.title,
-        showLock: showSpaceNames,
         emptySpaceId: undefined as string | undefined,
         spaceId: space.id,
         spaceName: space.name,
@@ -139,7 +138,6 @@ export function useSidebarState({
           title: space.name,
           bots: [],
           sectionId: null,
-          showLock: true,
           emptySpaceId: space.id,
           spaceId: space.id,
           spaceName: space.name,
@@ -157,7 +155,6 @@ export function useSidebarState({
       title: null,
       bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
-      showLock: false,
       emptySpaceId: undefined,
       spaceId: primaryBot.spaceId,
       spaceName: "",

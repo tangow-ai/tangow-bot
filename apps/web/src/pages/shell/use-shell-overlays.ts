@@ -89,6 +89,10 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     section: BotSection;
     spaceId: string;
   } | null>(null);
+  const [changeIconSectionTarget, setChangeIconSectionTarget] = useState<{
+    section: BotSection;
+    spaceId: string;
+  } | null>(null);
   const [sectionMenu, setSectionMenu] = useState<{
     section: BotSection;
     spaceId: string;
@@ -213,6 +217,8 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setNewSectionTarget,
     renameSectionTarget,
     setRenameSectionTarget,
+    changeIconSectionTarget,
+    setChangeIconSectionTarget,
     sectionMenu,
     setSectionMenu,
     sectionMenuAnchor,
