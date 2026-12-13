@@ -21,9 +21,9 @@ function TabsGate() {
       screenOptions={{ headerShown: false, animation: "none" }}
       tabBar={(props) => <HomeTabBar {...props} />}
     >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="your-turn" />
-      <Tabs.Screen name="search" />
+      <Tabs.Screen name="(home)" />
+      <Tabs.Screen name="(your-turn)" />
+      <Tabs.Screen name="(search)" />
     </Tabs>
   );
 }

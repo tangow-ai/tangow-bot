@@ -1,16 +1,16 @@
 import { useRouter } from "expo-router";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AmbientBackground } from "../../components/ambient-background";
-import { useInbox } from "../../components/home/inbox-provider";
-import { PendingChatRow } from "../../components/home/rows";
-import { createHomeStyles } from "../../components/home/styles";
-import { useTabBarClearance } from "../../components/home/tab-bar";
-import { NativeSymbol } from "../../components/native-symbol";
-import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
-import { useI18n } from "../../lib/i18n";
-import { native, useThemedStyles } from "../../lib/native";
-import { openMobileSpace } from "../../lib/open-space";
+import { AmbientBackground } from "../../../components/ambient-background";
+import { useInbox } from "../../../components/home/inbox-provider";
+import { PendingChatRow } from "../../../components/home/rows";
+import { createHomeStyles } from "../../../components/home/styles";
+import { useTabBarClearance } from "../../../components/home/tab-bar";
+import { NativeSymbol } from "../../../components/native-symbol";
+import { mobileTokens, resolveMobileAppearance } from "../../../lib/appearance";
+import { useI18n } from "../../../lib/i18n";
+import { native, useThemedStyles } from "../../../lib/native";
+import { openMobileSpace } from "../../../lib/open-space";
 
 export default function YourTurn() {
   const tokens = mobileTokens();

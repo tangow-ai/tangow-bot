@@ -114,52 +114,55 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppConnectCard } from "../components/AppConnectCard";
-import { AgentSteps } from "../components/agent-steps";
+import { AppConnectCard } from "../../../components/AppConnectCard";
+import { AgentSteps } from "../../../components/agent-steps";
 import {
   AmbientBackground,
   BottomScrollEdge,
   ThreadScrollEdge,
-} from "../components/ambient-background";
-import { AnimatedMessageBubble, MessageArrival } from "../components/animated-message-bubble";
-import { ApprovalCard } from "../components/approval-card";
-import { BackgroundTaskRing } from "../components/background-task-ring";
-import { BotAvatar } from "../components/bot-avatar";
-import type { BotBubbleMeta } from "../components/bot-bubble";
-import { BotBubble, BubbleMeta } from "../components/bot-bubble";
-import { ChoiceCard } from "../components/choice-card";
-import { ComposerAttachment } from "../components/composer-attachment";
-import { ComposerLinkPreview } from "../components/composer-link-preview";
-import { ComposerAttachBubble, ComposerShell } from "../components/composer-shell";
-import { ComputerCard } from "../components/computer-card";
-import { DictationPreview } from "../components/dictation-preview";
-import { useReduceTransparency } from "../components/glass";
-import { GroupAvatar } from "../components/group-avatar";
-import { ImageStack } from "../components/image-stack";
-import { HandoffDivider, Interstitial } from "../components/interstitial";
-import { LinkMentionIcon } from "../components/link-mention-icon";
-import { LinkPreviewCard } from "../components/link-preview-card";
-import type { MarkdownArtifactPreviewTarget } from "../components/markdown-artifact-preview";
-import { MarkdownArtifactPreview } from "../components/markdown-artifact-preview";
-import type { MessageActionProps, MessageSheetAction } from "../components/message-actions-sheet";
-import { MessageActionsSheet } from "../components/message-actions-sheet";
-import { MessageRow } from "../components/message-row";
-import { NativeMenu } from "../components/native-menu";
-import { NativeSymbol } from "../components/native-symbol";
-import { PreviewSheet } from "../components/preview-sheet";
-import { QuestionCard } from "../components/question-card";
-import { ReactionPill } from "../components/reaction-pill";
-import { SecretAskBlock } from "../components/secret-ask-block";
-import { StackedAvatars } from "../components/stacked-avatars";
-import { StopContour } from "../components/stop-contour";
-import { Surface } from "../components/surface";
-import { TablePreview } from "../components/table-preview";
-import { ThreadProviders } from "../components/thread-providers";
-import { TypingBubble } from "../components/typing-bubble";
-import { UserAvatar } from "../components/user-avatar";
-import { UserBubble } from "../components/user-bubble";
-import { WidgetCard } from "../components/widget-card";
+} from "../../../components/ambient-background";
+import { AnimatedMessageBubble, MessageArrival } from "../../../components/animated-message-bubble";
+import { ApprovalCard } from "../../../components/approval-card";
+import { BackgroundTaskRing } from "../../../components/background-task-ring";
+import { BotAvatar } from "../../../components/bot-avatar";
+import type { BotBubbleMeta } from "../../../components/bot-bubble";
+import { BotBubble, BubbleMeta } from "../../../components/bot-bubble";
+import { ChoiceCard } from "../../../components/choice-card";
+import { ComposerAttachment } from "../../../components/composer-attachment";
+import { ComposerLinkPreview } from "../../../components/composer-link-preview";
+import { ComposerAttachBubble, ComposerShell } from "../../../components/composer-shell";
+import { ComputerCard } from "../../../components/computer-card";
+import { DictationPreview } from "../../../components/dictation-preview";
+import { useReduceTransparency } from "../../../components/glass";
+import { GroupAvatar } from "../../../components/group-avatar";
+import { useTabBarTop } from "../../../components/home/tab-bar";
+import { ImageStack } from "../../../components/image-stack";
+import { HandoffDivider, Interstitial } from "../../../components/interstitial";
+import { LinkMentionIcon } from "../../../components/link-mention-icon";
+import { LinkPreviewCard } from "../../../components/link-preview-card";
+import type { MarkdownArtifactPreviewTarget } from "../../../components/markdown-artifact-preview";
+import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
+import type {
+  MessageActionProps,
+  MessageSheetAction,
+} from "../../../components/message-actions-sheet";
+import { MessageActionsSheet } from "../../../components/message-actions-sheet";
+import { MessageRow } from "../../../components/message-row";
+import { NativeMenu } from "../../../components/native-menu";
+import { NativeSymbol } from "../../../components/native-symbol";
+import { PreviewSheet } from "../../../components/preview-sheet";
+import { QuestionCard } from "../../../components/question-card";
+import { ReactionPill } from "../../../components/reaction-pill";
+import { SecretAskBlock } from "../../../components/secret-ask-block";
+import { StackedAvatars } from "../../../components/stacked-avatars";
+import { StopContour } from "../../../components/stop-contour";
+import { Surface } from "../../../components/surface";
+import { TablePreview } from "../../../components/table-preview";
+import { ThreadProviders } from "../../../components/thread-providers";
+import { TypingBubble } from "../../../components/typing-bubble";
+import { UserAvatar } from "../../../components/user-avatar";
+import { UserBubble } from "../../../components/user-bubble";
+import { WidgetCard } from "../../../components/widget-card";
 import type {
   MobileBot,
   MobileGroup,
@@ -168,7 +171,7 @@ import type {
   MobileSnapshot,
   MobileSpaceNavigation,
   MobileThreadResponse,
-} from "../lib/api";
+} from "../../../lib/api";
 import {
   applyMobileThreadEvent,
   blockText,
@@ -185,49 +188,49 @@ import {
   shouldApplyMobileThreadRefresh,
   subscribeThread,
   withOlderPage,
-} from "../lib/api";
-import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
-import type { MobileArtifactTarget } from "../lib/artifact-open";
-import { openMobileArtifact } from "../lib/artifact-open";
-import { composerName, questionCardOf } from "../lib/ask-card";
-import { presentAttachSheet } from "../lib/attach-sheet";
-import { failureReason } from "../lib/bot-activity";
+} from "../../../lib/api";
+import { mobileTokens, resolveMobileAppearance } from "../../../lib/appearance";
+import type { MobileArtifactTarget } from "../../../lib/artifact-open";
+import { openMobileArtifact } from "../../../lib/artifact-open";
+import { composerName, questionCardOf } from "../../../lib/ask-card";
+import { presentAttachSheet } from "../../../lib/attach-sheet";
+import { failureReason } from "../../../lib/bot-activity";
 import {
   archiveBot,
   clearConversation,
   confirmClearConversation,
   confirmDeleteBot,
-} from "../lib/bot-lifecycle";
-import { botMessageCard } from "../lib/bot-message-card";
-import { noteBotRunEnded, subscribeBotSaved, withSavedAvatar } from "../lib/bot-page-state";
-import { CHAT_MOTION } from "../lib/chat-motion";
-import { useDebugMode } from "../lib/debug-mode";
-import type { CardEdits } from "../lib/draft-edit";
-import { draftEdit, dropDraftEdit, syncDraftEdit } from "../lib/draft-edit";
-import { commitHaptic, selectionHaptic, sendHaptic, successHaptic } from "../lib/haptics";
-import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
-import type { ImageViewerPayload } from "../lib/image-viewer";
+} from "../../../lib/bot-lifecycle";
+import { botMessageCard } from "../../../lib/bot-message-card";
+import { noteBotRunEnded, subscribeBotSaved, withSavedAvatar } from "../../../lib/bot-page-state";
+import { CHAT_MOTION } from "../../../lib/chat-motion";
+import { useDebugMode } from "../../../lib/debug-mode";
+import type { CardEdits } from "../../../lib/draft-edit";
+import { draftEdit, dropDraftEdit, syncDraftEdit } from "../../../lib/draft-edit";
+import { commitHaptic, selectionHaptic, sendHaptic, successHaptic } from "../../../lib/haptics";
+import { dateLocaleForUi, t, useI18n } from "../../../lib/i18n";
+import type { ImageViewerPayload } from "../../../lib/image-viewer";
 import {
   IMAGE_VIEWER_HREF,
   setImageViewerPayload,
   useThreadHeldByImageViewer,
-} from "../lib/image-viewer";
-import { userInitials } from "../lib/inbox";
-import { unreadConversationCount } from "../lib/inbox-spaces";
-import { useKeyboardSlide } from "../lib/keyboard-slide";
-import { saveLastBotId } from "../lib/last-bot";
+} from "../../../lib/image-viewer";
+import { userInitials } from "../../../lib/inbox";
+import { unreadConversationCount } from "../../../lib/inbox-spaces";
+import { useKeyboardSlide } from "../../../lib/keyboard-slide";
+import { saveLastBotId } from "../../../lib/last-bot";
 import {
   blocksWithoutPreviewedLinkLine,
   cardReplacesBubble,
   linkPreviewCardOf,
-} from "../lib/link-preview";
+} from "../../../lib/link-preview";
 import {
   dismissThreadNotifications,
   resumeLiveNotifications,
   setOpenNotificationThread,
   syncAppBadge,
-} from "../lib/live-notifications";
-import { messageArrivalStaggerMs, useMessageArrivals } from "../lib/message-arrivals";
+} from "../../../lib/live-notifications";
+import { messageArrivalStaggerMs, useMessageArrivals } from "../../../lib/message-arrivals";
 import {
   hasVisibleMessagePresentation,
   memoryNoteLine,
@@ -235,26 +238,27 @@ import {
   skillLineRoute,
   skillLineSegment,
   visibleMessageBlocks,
-} from "../lib/message-presentation";
-import { native, useMobileTokens, useResolvedAppearance } from "../lib/native";
-import type { MenuAction } from "../lib/native-menu";
-import type { PickedAttachment } from "../lib/pick-attachments";
-import { pickDocuments, pickFromLibrary, takePhoto } from "../lib/pick-attachments";
-import { reactionPopKey, useReactionPops } from "../lib/reaction-pop";
-import { threadRefreshDelayMs } from "../lib/refresh";
-import { isViewedRunLine, originSession } from "../lib/session-sheet";
-import { rosterMuted, sharedWithMe, threadBotActions } from "../lib/shared-bot";
-import { closeSheet, openSheet } from "../lib/sheet";
-import { syncSpawnBotEdit } from "../lib/spawn-bot-edit";
-import { hexWithAlpha } from "../lib/stop-contour-math";
-import { shadowsForAppearance } from "../lib/theme";
-import type { ThreadScrollAction, ThreadScrollState } from "../lib/thread-scroll";
-import { ThreadScrollBehavior } from "../lib/thread-scroll";
-import { nativeTextStyle } from "../lib/typography";
-import { useComposerDictation } from "../lib/use-composer-dictation";
-import { useComposerLinkPreview } from "../lib/use-composer-link-preview";
-import { useSmartReply } from "../lib/use-smart-reply";
-import { speakText } from "../lib/voice";
+} from "../../../lib/message-presentation";
+import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
+import type { MenuAction } from "../../../lib/native-menu";
+import type { PickedAttachment } from "../../../lib/pick-attachments";
+import { pickDocuments, pickFromLibrary, takePhoto } from "../../../lib/pick-attachments";
+import { pinnedJumpOffset } from "../../../lib/pinned-jump";
+import { reactionPopKey, useReactionPops } from "../../../lib/reaction-pop";
+import { threadRefreshDelayMs } from "../../../lib/refresh";
+import { isViewedRunLine, originSession } from "../../../lib/session-sheet";
+import { rosterMuted, sharedWithMe, threadBotActions } from "../../../lib/shared-bot";
+import { closeSheet, openSheet } from "../../../lib/sheet";
+import { syncSpawnBotEdit } from "../../../lib/spawn-bot-edit";
+import { hexWithAlpha } from "../../../lib/stop-contour-math";
+import { shadowsForAppearance } from "../../../lib/theme";
+import type { ThreadScrollAction, ThreadScrollState } from "../../../lib/thread-scroll";
+import { ThreadScrollBehavior } from "../../../lib/thread-scroll";
+import { nativeTextStyle } from "../../../lib/typography";
+import { useComposerDictation } from "../../../lib/use-composer-dictation";
+import { useComposerLinkPreview } from "../../../lib/use-composer-link-preview";
+import { useSmartReply } from "../../../lib/use-smart-reply";
+import { speakText } from "../../../lib/voice";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
 type ReplyTarget = { message: MobileMessage; messageId: EntryId };
@@ -356,37 +360,38 @@ export default function ThreadRoute() {
   const { spaceId } = useLocalSearchParams<{ spaceId?: string | string[] }>();
   const requestedSpaceId = typeof spaceId === "string" && spaceId ? spaceId : null;
   const invalidSpaceId = spaceId !== undefined && requestedSpaceId === null;
-  const routeMatchesSelectedSpace =
-    requestedSpaceId === null || selectedSpaceId() === requestedSpaceId;
+  // The space this conversation belongs to: the link's, else the one selected when it opened.
+  // Its tab keeps it open while another tab may switch spaces, so it takes its space back on focus.
+  const [ownSpaceId] = useState(() => requestedSpaceId ?? selectedSpaceId());
+  const routeMatchesSelectedSpace = ownSpaceId === null || selectedSpaceId() === ownSpaceId;
   const [routeState, setRouteState] = useState<NotificationRouteState>(() => {
     if (invalidSpaceId) return "failed";
     return routeMatchesSelectedSpace ? "ready" : "loading";
   });
+  // Bumped after taking the space back: the thread loaded meanwhile under another space reloads.
+  const [spaceEpoch, setSpaceEpoch] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (invalidSpaceId) {
-      setRouteState("failed");
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      if (invalidSpaceId) setRouteState("failed");
+      else if (!ownSpaceId || selectedSpaceId() === ownSpaceId) setRouteState("ready");
+      else {
+        setRouteState("loading");
+        void selectSpace(ownSpaceId).then((selected) => {
+          if (cancelled) return;
+          setSpaceEpoch((epoch) => epoch + 1);
+          setRouteState(selected ? "ready" : "failed");
+        });
+      }
       return () => {
         cancelled = true;
       };
-    }
-    if (!requestedSpaceId || selectedSpaceId() === requestedSpaceId) {
-      setRouteState("ready");
-      return () => {
-        cancelled = true;
-      };
-    }
-    setRouteState("loading");
-    void selectSpace(requestedSpaceId).then((selected) => {
-      if (!cancelled) setRouteState(selected ? "ready" : "failed");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [invalidSpaceId, requestedSpaceId]);
+    }, [invalidSpaceId, ownSpaceId]),
+  );
 
-  if (routeState === "ready" && !invalidSpaceId && routeMatchesSelectedSpace) return <Thread />;
+  if (routeState === "ready" && !invalidSpaceId && routeMatchesSelectedSpace)
+    return <Thread key={spaceEpoch} />;
   return (
     <View
       style={{
@@ -399,7 +404,7 @@ export default function ThreadRoute() {
       {routeState === "loading" ? (
         <ActivityIndicator color={tokens.foreground} />
       ) : (
-        <Pressable accessibilityRole="button" onPress={() => router.replace("/")}>
+        <Pressable accessibilityRole="button" onPress={() => router.dismissAll()}>
           <Text style={{ color: tokens.foreground, fontSize: 16 }}>{t("Return to inbox")}</Text>
         </Pressable>
       )}
@@ -415,14 +420,14 @@ function Thread() {
   const navigation = useNavigation();
   const router = useRouter();
   const headerHeight = useHeaderHeight();
-  const insets = useSafeAreaInsets();
   // The composer floats over the thread's end; the thread keeps its last message above it.
   const [composerHeight, setComposerHeight] = useState(COMPOSER_ROW_ESTIMATE);
   const keyboardVisible = useKeyboardState((state) => state.isVisible);
   const barTransparent = !useReduceTransparency();
   // Under an opaque bar, iOS left a band painted over the thread after the slide: that case resizes.
   const keyboardSlides = Platform.OS === "ios" && barTransparent;
-  const closedBottomInset = Math.max(insets.bottom + 8, 20);
+  // The composer rests 10 pt above the tab bar; with the keyboard up the bar hides and it follows the keyboard.
+  const closedBottomInset = useTabBarTop() + 10;
   // The slide keeps the closed inset and stops 12 pt above the keyboard: swapping the inset only
   // once the keyboard had hidden dropped the composer to the bottom, then bumped it back up.
   const composerBottomInset = keyboardVisible && !keyboardSlides ? 8 : closedBottomInset;
@@ -438,6 +443,15 @@ function Thread() {
   const inGroup = Boolean(groupId);
   const scroll = useRef<FlatList<ThreadRow>>(null);
   const pinnedScroll = useRef<ScrollView>(null);
+  // Opening on a message: its row, the page's viewport and its content, measured as they lay out.
+  // The row stays held in place until the reader drags, as cards above it may still grow (artifacts load).
+  const pinnedJump = useRef({
+    rowId: null as string | null,
+    rowY: 0,
+    rowHeight: 0,
+    viewport: 0,
+    content: 0,
+  });
   const scrollBehavior = useRef(new ThreadScrollBehavior());
   const userDragging = useRef(false);
   const loadingOlderContent = useRef(false);
@@ -1060,9 +1074,9 @@ function Thread() {
     colorScheme,
   ]);
 
+  // Back to the root of the tab this conversation was opened in.
   function leaveBot() {
     router.dismissAll();
-    router.replace("/");
   }
 
   function clearThread() {
@@ -1127,6 +1141,9 @@ function Thread() {
       ? { ...threadTarget, messageId: target.messageId }
       : null;
     jumpScrollTarget.current = targetInPage ? target.messageId : null;
+    // The page remounts around the target: wait for its own content size, not the previous page's.
+    pinnedJump.current.rowId = null;
+    pinnedJump.current.content = 0;
     setSnap(
       targetInPage ? { ...snap, entries: page.entries, olderCursor: page.olderCursor } : snap,
     );
@@ -2189,6 +2206,17 @@ function Thread() {
     return row ? routineMessage(row) : undefined;
   }
 
+  // Scrolls to the held row once `pinnedJumpOffset` has all it needs.
+  function scrollToPinnedTarget() {
+    if (!pinnedJump.current.rowId) return;
+    const y = pinnedJumpOffset(pinnedJump.current, composerHeight, underBar + 8);
+    if (y === null) return;
+    // Only the first move animates; later ones keep the row still while what is above it grows.
+    const animated = Boolean(jumpScrollTarget.current) && !reducedMotion;
+    jumpScrollTarget.current = null;
+    requestAnimationFrame(() => pinnedScroll.current?.scrollTo({ y, animated }));
+  }
+
   function renderRow(row: ThreadRow, options?: { enableJump?: boolean; previous?: ThreadRow }) {
     const { item } = row;
     const marker = row.marker
@@ -2203,13 +2231,11 @@ function Thread() {
         onLayout={
           options?.enableJump
             ? (event) => {
-                if (jumpRowId !== item.id) return;
-                const y = Math.max(0, event.nativeEvent.layout.y - 24);
-                requestAnimationFrame(() => {
-                  if (!jumpScrollTarget.current) return;
-                  pinnedScroll.current?.scrollTo({ y, animated: true });
-                  jumpScrollTarget.current = null;
-                });
+                if (jumpRowId !== item.id && pinnedJump.current.rowId !== item.id) return;
+                pinnedJump.current.rowId = item.id;
+                pinnedJump.current.rowY = event.nativeEvent.layout.y;
+                pinnedJump.current.rowHeight = event.nativeEvent.layout.height;
+                scrollToPinnedTarget();
               }
             : undefined
         }
@@ -2667,6 +2693,17 @@ function Thread() {
               }}
               scrollIndicatorInsets={{ top: underBar, bottom: composerHeight }}
               automaticallyAdjustsScrollIndicatorInsets={false}
+              onLayout={(event) => {
+                pinnedJump.current.viewport = event.nativeEvent.layout.height;
+                scrollToPinnedTarget();
+              }}
+              onContentSizeChange={(_, height) => {
+                pinnedJump.current.content = height;
+                scrollToPinnedTarget();
+              }}
+              onScrollBeginDrag={() => {
+                pinnedJump.current.rowId = null;
+              }}
               maintainVisibleContentPosition={KEEP_VISIBLE_POSITION}
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
               keyboardShouldPersistTaps="handled"
@@ -2793,9 +2830,10 @@ function Thread() {
             paddingBottom: composerBottomInset,
           }}
         >
-          {/* Under the bar, the thread fades into the ambient: nothing reads in that gap. */}
+          {/* The thread fades out behind the composer and is solid below it: nothing reads between the composer and the tab bar. */}
           <BottomScrollEdge
-            height={composerBottomInset + 12}
+            height={composerBottomInset + 24}
+            fade={24}
             style={{ left: -THREAD_GUTTER, right: -THREAD_GUTTER }}
           />
           {shownError ? (
@@ -3012,9 +3050,7 @@ function Thread() {
           <View
             style={{
               marginTop: COMPOSER_GAP,
-              // 20 pt from the screen's edges: off the bubbles' 14 pt edge, so the
-              // composer reads as its own control rather than continuing their line.
-              marginHorizontal: 6,
+              // On the tab bar's 14 pt edges: the composer and the bar under it read as one column.
               flexDirection: "row",
               alignItems: "flex-end",
               gap: 8,
