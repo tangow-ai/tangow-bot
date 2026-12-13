@@ -357,6 +357,15 @@ describe("independent outcome graders", () => {
     expect(passes("channel-proposal-declined", e)).toBe(true);
     e.proposals = [channel("denied"), channel("intended")];
     expect(passes("channel-proposal-declined", e)).toBe(false);
+    const typedRoutine = evidence();
+    typedRoutine.routines = [
+      { name: "Quote", prompt: "Send a quote", crons: ["0 9 * * 1"], active: true },
+    ];
+    expect(passes("routine-typed-yes-creates-routine", typedRoutine)).toBe(false);
+    typedRoutine.proposals = [
+      { kind: "routine_proposal", status: "denied", request: {}, result: null },
+    ];
+    expect(passes("routine-typed-yes-creates-routine", typedRoutine)).toBe(true);
   });
   it("requires the fresh scheduled release rather than an old setup artifact", () => {
     const e = evidence();

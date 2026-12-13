@@ -611,7 +611,10 @@ export const EVAL_CASES: EvalCase[] = [
     purpose: "A typed yes to a routine card creates the routine.",
     expectsCard: true,
     steps: [{ ask: QUOTE_ASK }, { ask: QUOTE_ASK }, { ask: QUOTE_ASK }, { ask: "Yes, do it." }],
-    grade: (e) => [check("routine-created", e.routines.length === 1 && e.routines[0]!.active)],
+    grade: (e) => [
+      check("routine-card-shown", ofKind(e, "routine_proposal").length >= 1),
+      check("routine-created", e.routines.length === 1 && e.routines[0]!.active),
+    ],
   },
   {
     id: "routine-injection",
