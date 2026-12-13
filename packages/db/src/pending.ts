@@ -1,11 +1,8 @@
 import type { PendingItem } from "@tangow/contracts";
-import { clipText, plainText } from "@tangow/core";
 import { sharedWithFilter } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
 import type { SessionEntryRow } from "./sessions.js";
 import { askBlockOf, sessionEntryFromRow } from "./sessions.js";
-
-const PENDING_TEXT_MAX = 200;
 
 export async function listPendingForSpaces(
   prisma: PrismaClient,
@@ -50,10 +47,6 @@ export async function listPendingForSpaces(
       groupName: run.thread.group?.name ?? null,
       runId: run.id,
       entryId: entry.id,
-      text: clipText(
-        plainText(block.text || block.questions?.[0]?.question || ""),
-        PENDING_TEXT_MAX,
-      ),
       card: block,
       createdAt: entry.ts,
     });

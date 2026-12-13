@@ -346,8 +346,6 @@ export const PendingItemSchema = z.object({
   runId: Id,
   /** The card's message: where the thread opens, and what `threads.answer` takes. */
   entryId: Id,
-  /** The card's question on one line, at most 200 characters. */
-  text: z.string(),
   /** The card itself, so it can be answered where it is listed. */
   card: AskBlock,
   createdAt: z.string(),

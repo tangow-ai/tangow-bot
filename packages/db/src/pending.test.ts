@@ -129,7 +129,6 @@ describe("listPendingForSpaces", () => {
       groupName: null,
       runId,
       entryId,
-      text: "Which city should I use?",
       card: { kind: "ask", text: "Which city should I use?" },
       createdAt: expect.any(String),
     });
@@ -153,7 +152,7 @@ describe("listPendingForSpaces", () => {
       },
     });
     const proposal = await askCard(target, { text: "Set up a daily digest?", proposal: "routine" });
-    const texts = new Map((await pending("ada")).map((item) => [item.entryId, item.text]));
+    const texts = new Map((await pending("ada")).map((item) => [item.entryId, item.card.text]));
     expect(texts.get(approval.entryId)).toBe("Run the deploy?");
     expect(texts.get(draft.entryId)).toBe("Send this email?");
     expect(texts.get(proposal.entryId)).toBe("Set up a daily digest?");
@@ -164,7 +163,7 @@ describe("listPendingForSpaces", () => {
     for (const status of ["completed", "cancelled", "running", "waiting_takeover"]) {
       await askCard(target, { text: `Status ${status}` }, { status });
     }
-    const texts = (await pending("ada")).map((item) => item.text);
+    const texts = (await pending("ada")).map((item) => item.card.text);
     expect(texts.filter((text) => text.startsWith("Status"))).toEqual([]);
   });
 
@@ -193,18 +192,18 @@ describe("listPendingForSpaces", () => {
       card: { kind: "ask", text: "Send it again?", approvalEffectId: sent.effectId },
     });
     const listed = await pending("ada");
-    const texts = listed.map((item) => item.text);
+    const texts = listed.map((item) => item.card.text);
     expect(texts).not.toContain("Answered question");
     expect(texts).not.toContain("Approved effect");
     expect(texts).not.toContain("Old draft");
-    expect(listed.find((item) => item.entryId === reopened)?.text).toBe("Send it again?");
+    expect(listed.find((item) => item.entryId === reopened)?.card.text).toBe("Send it again?");
   });
 
   it("leaves out archived bots and channels (A5)", async () => {
     const target = await botThread();
     await askCard(target, { text: "From an archived bot" });
     await prisma.bot.update({ where: { id: target.botId }, data: { archivedAt: new Date() } });
-    expect((await pending("ada")).map((item) => item.text)).not.toContain("From an archived bot");
+    expect((await pending("ada")).map((item) => item.card.text)).not.toContain("From an archived bot");
   });
 
   it("shows a channel's card only to the person whose run it is, naming someone else's bot (A6, A8)", async () => {
@@ -239,8 +238,8 @@ describe("listPendingForSpaces", () => {
     const target = await botThread("bea", otherSpace);
     await askCard(target, { text: "In Bea's own space" }, { userId: "bea", spaceId: otherSpace });
     const bySpace = await listPendingForSpaces(prisma, "bea", [space, otherSpace]);
-    expect(bySpace.get(otherSpace)?.map((item) => item.text)).toContain("In Bea's own space");
-    expect(bySpace.get(space)?.map((item) => item.text) ?? []).not.toContain("In Bea's own space");
+    expect(bySpace.get(otherSpace)?.map((item) => item.card.text)).toContain("In Bea's own space");
+    expect(bySpace.get(space)?.map((item) => item.card.text) ?? []).not.toContain("In Bea's own space");
     const elsewhere = await listPendingForSpaces(prisma, "bea", [space]);
     expect([...elsewhere.keys()]).not.toContain(otherSpace);
   });
@@ -265,25 +264,13 @@ describe("listPendingForSpaces", () => {
     expect((await pending("bea")).map((item) => item.entryId)).not.toContain(entryId);
   });
 
-  it("shows the card's words as plain text on one line, at most 200 characters (A9)", async () => {
-    const target = await botThread();
-    const short = await askCard(target, { text: "**Pick**\n\na  city" });
-    const long = await askCard(target, { text: `${"x".repeat(198)}${"🙂".repeat(5)}` });
-    const stepper = await askCard(target, {
-      text: "",
-      questions: [{ id: "q1", question: "Which fridge do you have?" }],
-    });
-    const texts = new Map((await pending("ada")).map((item) => [item.entryId, item.text]));
-    expect(texts.get(short.entryId)).toBe("Pick a city");
-    expect(texts.get(long.entryId)).toBe(`${"x".repeat(198)}🙂…`);
-    expect(texts.get(stepper.entryId)).toBe("Which fridge do you have?");
-  });
-
   it("orders oldest first and is empty when nothing waits (A10)", async () => {
-    const listed = await pending("ada");
-    expect(listed.map((item) => item.createdAt)).toEqual(
-      [...listed.map((item) => item.createdAt)].sort(),
-    );
+    const older = await askCard(await botThread(), { text: "First" });
+    const newer = await askCard(await botThread(), { text: "Second" });
+    const order = (await pending("ada"))
+      .map((item) => item.entryId)
+      .filter((id) => id === older.entryId || id === newer.entryId);
+    expect(order).toEqual([older.entryId, newer.entryId]);
     expect(await listPendingForSpaces(prisma, "nobody", [space])).toEqual(new Map());
   });
 });
