@@ -2,12 +2,12 @@ import { radii, sizes } from "@tangow/ui-tokens";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import type { MobileMessage } from "../lib/api";
-import type { MessageActionProps } from "../lib/ask-card";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { CapsuleButton } from "./AskActions";
 import { FramedBlock } from "./framed-block";
+import type { MessageActionProps } from "./message-actions-sheet";
 
 export function SecretAskBlock({
   ask,

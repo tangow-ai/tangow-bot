@@ -138,7 +138,7 @@ import { LinkMentionIcon } from "../components/link-mention-icon";
 import { LinkPreviewCard } from "../components/link-preview-card";
 import type { MarkdownArtifactPreviewTarget } from "../components/markdown-artifact-preview";
 import { MarkdownArtifactPreview } from "../components/markdown-artifact-preview";
-import type { MessageSheetAction } from "../components/message-actions-sheet";
+import type { MessageActionProps, MessageSheetAction } from "../components/message-actions-sheet";
 import { MessageActionsSheet } from "../components/message-actions-sheet";
 import { MessageRow } from "../components/message-row";
 import { NativeMenu } from "../components/native-menu";
@@ -185,7 +185,6 @@ import {
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
 import { openMobileArtifact } from "../lib/artifact-open";
-import type { MessageActionProps } from "../lib/ask-card";
 import { composerName, questionCardOf } from "../lib/ask-card";
 import { presentAttachSheet } from "../lib/attach-sheet";
 import { failureReason } from "../lib/bot-activity";

@@ -10,7 +10,6 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, Text } from "react-native";
 import { mobileTokens } from "../lib/appearance";
-import type { MessageActionProps } from "../lib/ask-card";
 import type { CardEdits } from "../lib/draft-edit";
 import { t, useI18n } from "../lib/i18n";
 import { openSpawnBotEdit } from "../lib/spawn-bot-edit";
@@ -19,6 +18,7 @@ import { AskActions, CapsuleButton } from "./AskActions";
 import { ChannelCardPreview } from "./channel-card-preview";
 import { DraftCard } from "./draft-card";
 import { FramedBlock } from "./framed-block";
+import type { MessageActionProps } from "./message-actions-sheet";
 import { NativeSymbol } from "./native-symbol";
 import { RoutineCardPreview } from "./routine-card-preview";
 
