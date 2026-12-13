@@ -121,17 +121,17 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   const placed = useRef(false);
 
   const tabs = {
-    index: {
+    "(home)": {
       label: t("Home"),
       ios: ["house", "house.fill"],
       android: ["home-outline", "home"],
     },
-    "your-turn": {
+    "(your-turn)": {
       label: pending.length > 0 ? t("Your turn, things are waiting") : t("Your turn"),
       ios: ["tray", "tray.fill"],
       android: ["file-tray-outline", "file-tray"],
     },
-    search: {
+    "(search)": {
       label: t("Search"),
       ios: ["magnifyingglass", "magnifyingglass"],
       android: ["search-outline", "search"],
@@ -223,7 +223,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
                     size={26}
                     color={selected ? tokens.foreground : tokens.mutedForeground}
                   />
-                  {route.name === "your-turn" && pending.length > 0 ? (
+                  {route.name === "(your-turn)" && pending.length > 0 ? (
                     <View accessibilityElementsHidden style={styles.dot} />
                   ) : null}
                 </View>

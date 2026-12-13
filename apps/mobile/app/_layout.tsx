@@ -24,7 +24,8 @@ import {
   notificationDestination,
   resumeLiveNotifications,
 } from "../lib/live-notifications";
-import { native, useResolvedAppearance } from "../lib/native";
+import { useResolvedAppearance } from "../lib/native";
+import { stackScreenOptions } from "../lib/stack-screen-options";
 
 configureForegroundNotifications();
 
@@ -101,15 +102,7 @@ export default function Layout() {
         {ready ? (
           <ThemeProvider value={navigationTheme}>
             <StatusBar style={resolved === "light" ? "dark" : "light"} />
-            <Stack
-              screenOptions={{
-                headerStyle: { backgroundColor: navigationTheme.colors.background },
-                headerTintColor: navigationTheme.colors.text,
-                headerShadowVisible: false,
-                headerBackButtonDisplayMode: "minimal",
-                contentStyle: { backgroundColor: String(native.page) },
-              }}
-            >
+            <Stack screenOptions={stackScreenOptions(navigationTheme)}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Tangow" }} />
               <Stack.Screen name="sign-in" options={{ headerShown: false }} />
               <Stack.Screen
@@ -206,7 +199,6 @@ export default function Layout() {
                   headerBackVisible: false,
                 }}
               />
-              <Stack.Screen name="group-thread" options={{ title: t("Group") }} />
               <Stack.Screen name="group-settings" options={{ title: t("Group settings") }} />
               <Stack.Screen
                 name="bot"
@@ -249,7 +241,6 @@ export default function Layout() {
               <Stack.Screen name="bot-skill" />
               <Stack.Screen name="bot-files" options={{ title: t("Files") }} />
               <Stack.Screen name="bot-file" options={{ title: t("Files") }} />
-              <Stack.Screen name="thread" options={{ title: t("Thread") }} />
               <Stack.Screen name="peer-messages" options={{ title: t("Bot chat") }} />
               <Stack.Screen name="computer" options={{ title: t("Computer") }} />
             </Stack>
