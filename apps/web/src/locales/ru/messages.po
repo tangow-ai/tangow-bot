@@ -1927,6 +1927,7 @@ msgstr "Отклонить"
 
 #: src/pages/bot-page/model-options.ts:33
 #: src/pages/bot-page/SettingDetails.tsx:98
+#: src/pages/bot-page/SettingDetails.tsx:148
 #: src/pages/model-settings/model-detail.tsx:185
 #: src/pages/model-settings/routing-settings.tsx:94
 #: src/pages/model-settings/routing-settings.tsx:121
