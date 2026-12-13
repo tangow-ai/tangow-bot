@@ -1,9 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PendingItem, Space } from "@tangow/contracts";
+import { askFormOf } from "@tangow/core";
+import { motion } from "@tangow/ui-tokens";
 import { BotAvatar } from "@tangow/ui-web";
 import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { AskBlock, CardEdits } from "../../components/AskCard";
 import { AskCard } from "../../components/AskCard";
 import { relativeTime } from "../../lib/relative-time";
@@ -22,58 +25,57 @@ export function yourTurnItems(spaces: readonly Space[]): YourTurnItem[] {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-/** The card's place in its thread. */
-export function yourTurnPath(item: Pick<PendingItem, "botId" | "groupId" | "entryId">): string {
-  const location = threadJumpLocation({
-    botId: item.botId,
-    groupId: item.groupId,
-    messageId: item.entryId,
-  });
-  return `${location.pathname}${location.search ?? ""}`;
-}
+/** Your turn rides on the history entry, so Back returns to it and any other navigation leaves. */
+export type YourTurnState = { yourTurn: true; peek?: string };
 
-type YourTurnView = { open: boolean; peek: string | null; anchor: string };
-const CLOSED: YourTurnView = { open: false, peek: null, anchor: "" };
+function yourTurnStateOf(state: unknown): YourTurnState | null {
+  return state && typeof state === "object" && (state as YourTurnState).yourTurn === true
+    ? (state as YourTurnState)
+    : null;
+}
 
 /**
  * Your turn takes the conversation's place. On a wide screen a card's conversation opens beside
- * it; narrower, opening one leaves Your turn for the conversation. Going anywhere else closes it.
+ * it; narrower, opening one leaves Your turn for the conversation.
  */
 export function useYourTurnView({
   openSpaceChat,
-  closePanel,
 }: {
-  openSpaceChat: (spaceId: string, path: string) => void;
-  closePanel: () => void;
+  openSpaceChat: (spaceId: string, path: string, state?: YourTurnState) => void;
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const wide = useMediaQuery("(min-width: 1024px)");
-  const [view, setView] = useState<YourTurnView>(CLOSED);
-  useEffect(() => {
-    setView((current) => (current.open && location.pathname !== current.anchor ? CLOSED : current));
-  }, [location.pathname]);
-  const show = useCallback(() => {
-    closePanel();
-    setView({ open: true, peek: null, anchor: location.pathname });
-  }, [closePanel, location.pathname]);
-  const hide = useCallback(() => setView(CLOSED), []);
+  const view = yourTurnStateOf(location.state);
+  const here = `${location.pathname}${location.search}`;
+  const show = useCallback(() => navigate(here, { state: { yourTurn: true } }), [navigate, here]);
+  const hide = useCallback(() => navigate(here, { replace: true }), [navigate, here]);
+  const closePeek = useCallback(
+    () => navigate(here, { replace: true, state: { yourTurn: true } }),
+    [navigate, here],
+  );
   const openItem = useCallback(
     (item: YourTurnItem) => {
-      const path = yourTurnPath(item);
-      if (wide) setView({ open: true, peek: item.entryId, anchor: path.split("?")[0] ?? path });
-      else setView(CLOSED);
-      openSpaceChat(item.spaceId, path);
+      const { pathname, search } = threadJumpLocation({
+        botId: item.botId,
+        groupId: item.groupId,
+        messageId: item.entryId,
+      });
+      openSpaceChat(
+        item.spaceId,
+        `${pathname}${search ?? ""}`,
+        wide ? { yourTurn: true, peek: item.entryId } : undefined,
+      );
     },
     [wide, openSpaceChat],
   );
-  const closePeek = useCallback(() => setView((current) => ({ ...current, peek: null })), []);
-  return { ...view, show, hide, openItem, closePeek };
+  return { open: Boolean(view), peek: view?.peek ?? null, show, hide, openItem, closePeek };
 }
 
 // How long the answered card shows its receipt before it folds away.
 const RECEIPT_MS = 600;
-// A little longer than the fold's transition on the item.
-const FOLD_MS = 360;
+// The fold's own transition, plus a frame of slack before the item is dropped.
+const FOLD_MS = motion.arrive + 60;
 
 type Leaving = { item: YourTurnItem; card: AskBlock; folding: boolean };
 
@@ -85,18 +87,27 @@ type Leaving = { item: YourTurnItem; card: AskBlock; folding: boolean };
 export function YourTurnFeed({
   items,
   viewerUserId,
+  showSpace,
   openEntryId,
   onOpen,
   onBack,
+  onAnswered,
+  chrome,
   className = "",
 }: {
   items: YourTurnItem[];
   viewerUserId?: string;
+  /** The person has more than one space: each card says which. */
+  showSpace: boolean;
   /** The card whose conversation is open beside the queue. */
   openEntryId: string | null;
   onOpen: (item: YourTurnItem) => void;
   /** At phone width: back to the list of chats. */
   onBack: () => void;
+  /** A card was answered here: refresh what waits, so the sidebar count follows. */
+  onAnswered: () => void;
+  /** The desktop window controls, when the sidebar that holds them is collapsed. */
+  chrome?: ReactNode;
   className?: string;
 }) {
   const { t } = useLingui();
@@ -104,18 +115,35 @@ export function YourTurnFeed({
   // Folded away but maybe still listed until the next poll.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const shown = useRef(items);
-
-  const fold = useCallback((item: YourTurnItem, card: AskBlock) => {
-    setLeaving((current) => new Map(current).set(item.entryId, { item, card, folding: true }));
-    setTimeout(() => {
-      setGone((current) => new Set(current).add(item.entryId));
-      setLeaving((current) => {
-        const next = new Map(current);
-        next.delete(item.entryId);
-        return next;
-      });
-    }, FOLD_MS);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending) clearTimeout(timer);
+    };
   }, []);
+  const later = useCallback((ms: number, run: () => void) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      run();
+    }, ms);
+    timers.current.add(timer);
+  }, []);
+
+  const fold = useCallback(
+    (item: YourTurnItem, card: AskBlock) => {
+      setLeaving((current) => new Map(current).set(item.entryId, { item, card, folding: true }));
+      later(FOLD_MS, () => {
+        setGone((current) => new Set(current).add(item.entryId));
+        setLeaving((current) => {
+          const next = new Map(current);
+          next.delete(item.entryId);
+          return next;
+        });
+      });
+    },
+    [later],
+  );
 
   useEffect(() => {
     const listed = new Set(items.map((item) => item.entryId));
@@ -140,7 +168,6 @@ export function YourTurnFeed({
       .map(({ item }) => item),
   ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const count = visible.filter((item) => !leaving.get(item.entryId)?.folding).length;
-  const multiSpace = new Set(visible.map((item) => item.spaceId)).size > 1;
 
   async function answer(item: YourTurnItem, text: string, edits?: CardEdits) {
     await rpc.threads.answer(
@@ -154,10 +181,14 @@ export function YourTurnFeed({
       // The card's own space, whichever space the sidebar shows.
       { context: { spaceId: item.spaceId } },
     );
-    const card: AskBlock = { ...item.card, status: "answered", answer: text };
+    // A question card settles itself once its answer resolves; other cards read the answer
+    // from the block.
+    const card: AskBlock = askFormOf(item.card)
+      ? item.card
+      : { ...item.card, status: "answered", answer: text };
     setLeaving((current) => new Map(current).set(item.entryId, { item, card, folding: false }));
-    await wait(RECEIPT_MS);
-    fold(item, card);
+    later(RECEIPT_MS, () => fold(item, card));
+    onAnswered();
   }
 
   return (
@@ -170,10 +201,13 @@ export function YourTurnFeed({
         type="button"
         aria-label={t`Back`}
         onClick={onBack}
-        className="rk-glass-control rk-press-round absolute start-4 top-2.5 grid size-capsule place-items-center rounded-full text-foreground md:hidden"
+        className="rk-glass-control rk-press-round app-no-drag absolute start-4 top-2.5 z-10 grid size-capsule place-items-center rounded-full text-foreground md:hidden"
       >
         <ChevronLeft size={20} strokeWidth={1.8} aria-hidden className="rtl:-scale-x-100" />
       </button>
+      <div className="app-drag absolute inset-x-0 top-0 flex h-header items-center ps-3 md:ps-5.5">
+        {chrome}
+      </div>
       <div className="mx-auto w-full max-w-thread px-4 pt-16 pb-16 md:px-6 md:pt-12">
         <h1
           id="your-turn-title"
@@ -184,7 +218,7 @@ export function YourTurnFeed({
             <span
               key={count}
               data-testid="your-turn-count"
-              className="animate-arrive text-foreground-subtle tabular-nums"
+              className="animate-arrive text-muted-foreground tabular-nums"
             >
               {count}
             </span>
@@ -211,7 +245,7 @@ export function YourTurnFeed({
                     <div className="pb-6">
                       <YourTurnContext
                         item={item}
-                        multiSpace={multiSpace}
+                        showSpace={showSpace}
                         onOpen={() => onOpen(item)}
                       />
                       {item.card.draft ? (
@@ -223,12 +257,12 @@ export function YourTurnFeed({
                       ) : (
                         <div
                           className={`rounded-card ${
-                            openEntryId === item.entryId ? "ring-1 ring-foreground/25" : ""
+                            openEntryId === item.entryId ? "ring-selected ring-foreground" : ""
                           }`}
                         >
                           <AskCard
                             block={left?.card ?? item.card}
-                            canAnswer={!left}
+                            canAnswer={!left?.folding}
                             viewerUserId={viewerUserId}
                             onAnswer={(text, edits) => answer(item, text, edits)}
                             messageId={item.entryId}
@@ -251,11 +285,11 @@ export function YourTurnFeed({
 /** Who asked and where, above the card; it opens the conversation. */
 function YourTurnContext({
   item,
-  multiSpace,
+  showSpace,
   onOpen,
 }: {
   item: YourTurnItem;
-  multiSpace: boolean;
+  showSpace: boolean;
   onOpen: () => void;
 }) {
   const { t, i18n } = useLingui();
@@ -271,7 +305,7 @@ function YourTurnContext({
       <BotAvatar character={item.avatarCharacter} size={20} />
       <span dir="auto" className="min-w-0 truncate">
         <span className="text-foreground">{where}</span>
-        {multiSpace ? <span className="text-foreground-subtle"> · {item.spaceName}</span> : null}
+        {showSpace ? ` · ${item.spaceName}` : null}
       </span>
       <span className="ms-auto shrink-0 tabular-nums">
         {relativeTime(item.createdAt, i18n.locale || "en")}
@@ -298,7 +332,7 @@ function DraftRow({
       type="button"
       onClick={onOpen}
       className={`flex w-full flex-col gap-0.5 rounded-bubble bg-chat-bot px-4 py-3 text-start shadow-bubble ${
-        open ? "ring-1 ring-foreground/25" : ""
+        open ? "ring-selected ring-foreground" : ""
       }`}
     >
       <span className="flex w-full min-w-0 items-center gap-2 text-body">
@@ -322,8 +356,4 @@ function DraftRow({
       </span>
     </button>
   );
-}
-
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

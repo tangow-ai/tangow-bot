@@ -804,7 +804,7 @@ msgstr "Disponível quando {0} estiver livre"
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
 #: src/pages/shell/thread-header.tsx:98
-#: src/pages/shell/your-turn.tsx:156
+#: src/pages/shell/your-turn.tsx:202
 msgid "Back"
 msgstr "Voltar"
 
@@ -1083,8 +1083,8 @@ msgstr "Limpeza"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:219
 #: src/pages/shell/thread-header.tsx:220
+#: src/pages/shell/thread-header.tsx:221
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -3217,7 +3217,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Nada ainda está em execução"
 
-#: src/pages/shell/your-turn.tsx:180
+#: src/pages/shell/your-turn.tsx:229
 msgid "Nothing is waiting on you."
 msgstr ""
 
@@ -3306,7 +3306,7 @@ msgstr "Abrir em tela cheia"
 msgid "Open in full window"
 msgstr "Abrir em janela cheia"
 
-#: src/pages/shell/your-turn.tsx:253
+#: src/pages/shell/your-turn.tsx:302
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -4753,7 +4753,7 @@ msgid "Yesterday"
 msgstr "Ontem"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:162
+#: src/pages/Shell.tsx:165
 #: src/pages/shell/message-view.tsx:479
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4785,11 +4785,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Seu modelo padrão"
 
-#: src/pages/shell/sidebar-your-turn.tsx:36
-#: src/pages/shell/your-turn.tsx:167
+#: src/pages/shell/sidebar-your-turn.tsx:37
+#: src/pages/shell/your-turn.tsx:216
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-your-turn.tsx:23
-msgid "Your turn, {yourTurnCount} waiting"
+#: src/pages/shell/sidebar-your-turn.tsx:24
+msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

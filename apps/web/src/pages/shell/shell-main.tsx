@@ -140,7 +140,7 @@ export function ShellMain({
           yourTurn === "hidden"
             ? "hidden"
             : yourTurn === "beside"
-              ? "flex-1 lg:m-2 lg:w-panel-wide lg:flex-none lg:overflow-hidden lg:rounded-pane lg:bg-sheet lg:shadow-sheet"
+              ? "flex-1 lg:m-2 lg:w-panel lg:flex-none xl:w-panel-wide lg:overflow-hidden lg:rounded-pane lg:bg-sheet lg:shadow-sheet"
               : `flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
         }`}
       >

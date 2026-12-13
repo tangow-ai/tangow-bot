@@ -1,3 +1,4 @@
+import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Inbox } from "lucide-react";
 
@@ -20,7 +21,7 @@ export function SidebarYourTurn({
       type="button"
       data-testid="your-turn-row"
       aria-current={yourTurnOpen ? "page" : undefined}
-      aria-label={t`Your turn, ${yourTurnCount} waiting`}
+      aria-label={t`Your turn, ${plural(yourTurnCount, { one: "# waiting", other: "# waiting" })}`}
       onClick={toggleYourTurn}
       className={`mb-3 flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start hover:bg-sidebar-accent ${
         yourTurnOpen ? "bg-sidebar-accent" : ""

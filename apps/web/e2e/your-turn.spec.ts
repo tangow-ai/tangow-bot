@@ -37,18 +37,28 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
   await expect(items.first()).toContainText("Scout");
   await captureBothThemes(page, testInfo, "your-turn-1440");
 
-  // Answered where it is listed: the card folds away and its run goes on.
-  await items.filter({ hasText: "Picker" }).getByRole("button", { name: "Seoul" }).click();
-  await expect(items).toHaveCount(1, { timeout: 15_000 });
-  await expect(row).toHaveAccessibleName("Your turn, 1 waiting");
-  await expect.poll(() => runStatus(page, pickerId), { timeout: 60_000 }).not.toBe("waiting_input");
-
   // The conversation opens beside the queue, on the card.
-  await items.first().getByTestId("your-turn-open").click();
-  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}`));
+  const conversation = page.getByTestId("conversation-column");
+  const picker = items.filter({ hasText: "Picker" });
+  await picker.getByTestId("your-turn-open").click();
+  await expect(page).toHaveURL(new RegExp(`/app/${pickerId}`));
   await expect(feed).toBeVisible();
   const close = page.getByTestId("close-beside-thread");
   await expect(close).toBeVisible();
+  await expect(conversation.getByRole("button", { name: "Berlin" })).toBeVisible();
+
+  // Answered where it is listed: the card folds away, its run goes on, and the card in the
+  // conversation beside settles too.
+  await picker.getByRole("button", { name: "Seoul" }).click();
+  await expect(items).toHaveCount(1, { timeout: 15_000 });
+  await expect(row).toHaveAccessibleName("Your turn, 1 waiting");
+  await expect(conversation.getByRole("button", { name: "Berlin" })).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await expect.poll(() => runStatus(page, pickerId), { timeout: 60_000 }).not.toBe("waiting_input");
+
+  await items.first().getByTestId("your-turn-open").click();
+  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}`));
   await captureBothThemes(page, testInfo, "your-turn-beside-1440");
 
   // Answered in the conversation, the card leaves the queue too.
@@ -62,6 +72,12 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
 
   await close.click();
   await expect(close).toHaveCount(0);
+  await expect(feed).toBeVisible();
+
+  // Any other chat leaves Your turn, and Back returns to it.
+  await sidebar.getByRole("button", { name: /^Picker/ }).click();
+  await expect(feed).toHaveCount(0);
+  await page.goBack();
   await expect(feed).toBeVisible();
 });
 

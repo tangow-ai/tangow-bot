@@ -212,17 +212,19 @@ export function ThreadHeader({
           </div>
         ) : null}
         {onClose ? (
-          <Button
-            variant="roundIcon"
-            size="roundIcon"
-            data-testid="close-beside-thread"
-            aria-label={t`Close`}
-            title={t`Close`}
-            onClick={onClose}
-            className="rk-glass-control app-no-drag"
-          >
-            <X size={16} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
+          <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
+            <Button
+              variant="roundIcon"
+              size="roundIcon"
+              data-testid="close-beside-thread"
+              aria-label={t`Close`}
+              title={t`Close`}
+              onClick={onClose}
+              className={CAPSULE_BUTTON}
+            >
+              <X size={16} strokeWidth={1.8} aria-hidden="true" />
+            </Button>
+          </div>
         ) : null}
       </div>
     </div>
