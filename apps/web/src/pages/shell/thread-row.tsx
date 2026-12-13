@@ -75,6 +75,8 @@ export type RowContext = {
   onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
   messageOfEntry: (entryId: string) => MessageItem | undefined;
 };
 
@@ -251,6 +253,7 @@ function MessageRowView({
       }
       waitingOn={context.waitingOn?.get(item.id)}
       onOpenComputer={context.takeoverItemId === item.id ? context.onOpenComputer : undefined}
+      onOpenSpaceChat={context.onOpenSpaceChat}
       onOpenBot={context.onOpenBot}
       speakerName={
         chrome !== "row" || item.role !== "bot" ? undefined : context.memberName?.(item.botId)
@@ -469,6 +472,7 @@ function EffectCard({ item, context }: { item: ItemOf<"effect">; context: RowCon
       viewerUserId={context.viewerUserId}
       onAnswer={answer ?? noAnswer}
       onReconnect={context.onOpenIntegrations}
+      onOpenSpaceChat={context.onOpenSpaceChat}
       messageId={item.id}
       botId={item.botId}
     />

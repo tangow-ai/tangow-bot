@@ -54,11 +54,21 @@ function formatAnsweredState(
 }
 
 /** What became of a routine or channel card: a link to what it created, or why there is none. */
-function ProposalSettled({ block, botId }: { block: AskBlock; botId?: string }) {
+function ProposalSettled({
+  block,
+  botId,
+  onOpenSpaceChat,
+}: {
+  block: AskBlock;
+  botId?: string;
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
+}) {
   const created = block.created;
+  const channelPath =
+    created?.kind === "channel" ? `/app/g/${encodeURIComponent(created.id)}` : undefined;
   const to =
-    created?.kind === "channel"
-      ? `/app/g/${encodeURIComponent(created.id)}`
+    channelPath !== undefined
+      ? channelPath
       : created && botId
         ? { pathname: `/app/${botId}`, search: `?routine=${encodeURIComponent(created.id)}` }
         : undefined;
@@ -77,6 +87,14 @@ function ProposalSettled({ block, botId }: { block: AskBlock; botId?: string }) 
   return (
     <Link
       to={to}
+      onClick={(event) => {
+        // A channel in another space opens once the shell has switched to that space.
+        const spaceId = created.spaceId;
+        if (!channelPath || !spaceId || !onOpenSpaceChat) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onOpenSpaceChat(spaceId, channelPath);
+      }}
       className="inline-flex items-center gap-1 duration-(--duration-hover) ease-quiet hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {/* One text run, so a long name wraps as a sentence and not as flex columns. */}
@@ -204,6 +222,7 @@ export function AskCard({
   messageId,
   botId,
   onReconnect,
+  onOpenSpaceChat,
 }: {
   block: AskBlock;
   canAnswer: boolean;
@@ -217,6 +236,8 @@ export function AskCard({
   botId?: string;
   /** Opens where a disconnected app is reconnected, for a mail draft that could not leave. */
   onReconnect?: () => void;
+  /** Switches to a space, then opens a path in it: where a created channel in another space opens. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
 }) {
   const { t } = useLingui();
   const fieldId = useId();
@@ -302,7 +323,7 @@ export function AskCard({
   const answered: ReactNode =
     block.status === "answered" ? (
       proposalCard ? (
-        <ProposalSettled block={block} botId={botId} />
+        <ProposalSettled block={block} botId={botId} onOpenSpaceChat={onOpenSpaceChat} />
       ) : (
         formatAnsweredState(
           block.answer,

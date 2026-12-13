@@ -1,7 +1,7 @@
 import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
 
-test("a channel the primary bot creates in another space signs its brief with the primary bot", async ({
+test("a channel the primary bot creates in another space opens from its card, its brief signed by the primary bot", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
@@ -33,8 +33,8 @@ test("a channel the primary bot creates in another space signs its brief with th
   await composer.press("Enter");
   await page.getByRole("button", { name: "Create channel", exact: true }).click();
 
-  const sidebar = page.locator("aside").first();
-  await sidebar.getByRole("button", { name: /^Lisbon trip/ }).click();
+  // The card's link opens the channel in Studio, not in the space Chief's thread is in.
+  await page.getByRole("link", { name: /^Channel created · Lisbon trip/ }).click();
   await page.waitForURL(/\/app\/g\/[^/]+$/);
   const brief = page
     .getByTestId("transcript")
