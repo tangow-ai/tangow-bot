@@ -4844,4 +4844,4 @@ msgstr "À toi"
 
 #: src/pages/shell/sidebar-rail.tsx:91
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
-msgstr ""
+msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
