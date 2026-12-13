@@ -1,5 +1,5 @@
 import type { ChannelProposal } from "@tangow/core";
-import { buildChannelBriefPrompt } from "@tangow/core";
+import { buildChannelBriefPrompt, CHANNEL_OPENED_BY_YOU_PROMPT } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import {
   createBotMessageInTransaction,
@@ -10,15 +10,15 @@ import {
 export type ChannelCreated = {
   result: { ok: true; groupId: string; name: string };
   threadId: string;
-  /** The first run of the bot that answers first, when that is not the primary bot. */
-  leadRunId: string | null;
+  /** The first run of the bot that answers first in the channel. */
+  leadRunId: string;
   eventSeq: number;
 };
 
 /**
  * Creates the channel a card proposed, from its stored request only: the group with its bots, the
- * first answering by default, filed in its section; the brief as the primary bot's message; and,
- * when another bot leads, that bot's run on it. The card's effect moves from `effect.status` to
+ * first answering by default, filed in its section; the brief as the primary bot's message; and
+ * the run of the bot that answers first, so someone starts on the project. The card's effect moves from `effect.status` to
  * completed in the same transaction, so a second call for this card creates nothing and throws.
  */
 export async function createChannelFromProposal(
@@ -43,28 +43,27 @@ export async function createChannelFromProposal(
       botId: owner.primaryBot.id,
       blocks: [{ kind: "text", text: proposal.brief }],
     });
-    let leadRunId: string | null = null;
-    if (leadBotId !== owner.primaryBot.id) {
-      const lead = { spaceId: actor.spaceId, botId: leadBotId, threadId, userId: owner.userId };
-      const task = await tx.task.create({
-        data: {
-          ...lead,
-          prompt: buildChannelBriefPrompt(owner.primaryBot, proposal.brief),
-          status: "queued",
-        },
-      });
-      const run = await tx.run.create({
-        data: {
-          ...lead,
-          taskId: task.id,
-          status: "queued",
-          trigger: "bot_message",
-          clientNonce: `channel:${effect.id}`,
-        },
-        select: { id: true },
-      });
-      leadRunId = run.id;
-    }
+    const lead = { spaceId: actor.spaceId, botId: leadBotId, threadId, userId: owner.userId };
+    const task = await tx.task.create({
+      data: {
+        ...lead,
+        prompt:
+          leadBotId === owner.primaryBot.id
+            ? CHANNEL_OPENED_BY_YOU_PROMPT
+            : buildChannelBriefPrompt(owner.primaryBot, proposal.brief),
+        status: "queued",
+      },
+    });
+    const { id: leadRunId } = await tx.run.create({
+      data: {
+        ...lead,
+        taskId: task.id,
+        status: "queued",
+        trigger: "bot_message",
+        clientNonce: `channel:${effect.id}`,
+      },
+      select: { id: true },
+    });
     const result = { ok: true as const, groupId: group.id, name: proposal.name };
     const moved = await tx.externalEffect.updateMany({
       where: { id: effect.id, status: effect.status },

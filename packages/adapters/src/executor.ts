@@ -3383,12 +3383,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           await deps.events.notify(created.threadId, created.eventSeq).catch((error) => {
             getLogger().error("channel realtime notification", error);
           });
-          if (created.leadRunId) {
-            // The queued run is durable; the job reconciler repairs a missed wake.
-            await deps.jobs.enqueue(runContinueJob(created.leadRunId)).catch((error) => {
-              getLogger().error("channel lead enqueue", error);
-            });
-          }
+          // The queued run is durable; the job reconciler repairs a missed wake.
+          await deps.jobs.enqueue(runContinueJob(created.leadRunId)).catch((error) => {
+            getLogger().error("channel lead enqueue", error);
+          });
           await settleRoutineCard(deps, target, card.id, {
             groupId: created.result.groupId,
             spaceId: (card.request as ChannelProposal).space.id,

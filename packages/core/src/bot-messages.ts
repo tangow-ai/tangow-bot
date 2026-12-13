@@ -237,6 +237,13 @@ export function buildChannelBriefPrompt(from: BotAddress, brief: string): string
 }
 
 /**
+ * What the primary bot wakes on when it answers first in the channel it just opened: the brief is
+ * its own message, already in the channel's history.
+ */
+export const CHANNEL_OPENED_BY_YOU_PROMPT =
+  "The user just opened this channel for a project, and you posted its brief here. You answer first in this channel: start on the project and tell the user your first step, or ask the one thing you need.";
+
+/**
  * What a bot woken by a peer's solicitation owes the user: nothing, unless it is stuck.
  *
  * The turn belongs to the peer — the final written response goes back to it, and the run's own
