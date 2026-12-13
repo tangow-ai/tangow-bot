@@ -58,12 +58,16 @@ function ModelChoices({ page }: { page: BotPageContext }) {
         subline={
           fields.load.kind === "failed"
             ? t("Could not load model settings")
-            : missing
+            : missing?.name
               ? t("{bot} can't reply until {account} is connected.", {
                   bot: page.bot.name,
                   account: missing.name,
                 })
-              : null
+              : missing
+                ? t("{bot} can't reply until its model's account is connected.", {
+                    bot: page.bot.name,
+                  })
+                : null
         }
         sublineTone={missing && fields.load.kind !== "failed" ? "destructive" : "muted"}
         sublineLines={4}
@@ -75,7 +79,9 @@ function ModelChoices({ page }: { page: BotPageContext }) {
       />
       {missing ? (
         <Row
-          label={t("Connect {account}", { account: missing.name })}
+          label={
+            missing.name ? t("Connect {account}", { account: missing.name }) : t("Connect account")
+          }
           chevron
           onPress={() =>
             router.push({ pathname: "/providers", params: { provider: missing.provider } })

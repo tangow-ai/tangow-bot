@@ -122,7 +122,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:205
+#: src/pages/ProvidersSettings.tsx:208
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# model} other {# model}}"
 
@@ -170,8 +170,13 @@ msgstr ""
 
 #. placeholder {0}: bot.name
 #. placeholder {1}: missing.name
-#: src/pages/bot-page/SettingDetails.tsx:142
+#: src/pages/bot-page/SettingDetails.tsx:143
 msgid "{0} can't reply until {1} is connected."
+msgstr ""
+
+#. placeholder {0}: bot.name
+#: src/pages/bot-page/SettingDetails.tsx:144
+msgid "{0} can't reply until its model's account is connected."
 msgstr ""
 
 #. placeholder {0}: block.name
@@ -387,10 +392,11 @@ msgid "Access token"
 msgstr "Erişim belirteci"
 
 #: src/pages/AccountSettingsOverlay.tsx:54
+#: src/pages/SettingsOverlay.tsx:102
 msgid "Account"
 msgstr "Hesap"
 
-#: src/pages/bot-page/SettingDetails.tsx:216
+#: src/pages/bot-page/SettingDetails.tsx:218
 #: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "Hesap varsayılanı"
@@ -626,7 +632,7 @@ msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kont
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:285
+#: src/pages/ProvidersSettings.tsx:288
 msgid "API key"
 msgstr "API anahtarı"
 
@@ -758,8 +764,8 @@ msgid "Attachment"
 msgstr "Ek"
 
 #: src/pages/Onboarding.tsx:473
-#: src/pages/ProvidersSettings.tsx:358
-#: src/pages/ProvidersSettings.tsx:359
+#: src/pages/ProvidersSettings.tsx:361
+#: src/pages/ProvidersSettings.tsx:362
 msgid "Authorization code"
 msgstr "Yetkilendirme kodu"
 
@@ -947,7 +953,7 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
-#: src/pages/ProvidersSettings.tsx:367
+#: src/pages/ProvidersSettings.tsx:370
 #: src/pages/shell/dialogs.tsx:90
 #: src/pages/shell/dialogs.tsx:201
 #: src/pages/shell/dialogs.tsx:265
@@ -1061,7 +1067,7 @@ msgid "Choose models for Claude Auto and help classify actions for approvals and
 msgstr "Claude Auto için modelleri seçin ve onaylar ile otomatik inceleme için eylemlerin sınıflandırılmasına yardımcı olun."
 
 #: src/pages/Onboarding.tsx:451
-#: src/pages/ProvidersSettings.tsx:92
+#: src/pages/ProvidersSettings.tsx:95
 msgid "Claude subscription"
 msgstr "Claude aboneliği"
 
@@ -1127,7 +1133,7 @@ msgid "Close integrations"
 msgstr "Entegrasyonları kapat"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:154
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Close memory settings"
 msgstr "Hafıza ayarlarını kapat"
 
@@ -1135,7 +1141,7 @@ msgstr "Hafıza ayarlarını kapat"
 msgid "Close messaging settings"
 msgstr "Mesajlaşma ayarlarını kapat"
 
-#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:154
 msgid "Close model settings"
 msgstr "Model ayarlarını kapat"
 
@@ -1152,11 +1158,11 @@ msgstr "Önizlemeyi kapat"
 msgid "Close skills"
 msgstr "Yetenekleri kapat"
 
-#: src/pages/SettingsOverlay.tsx:157
+#: src/pages/SettingsOverlay.tsx:159
 msgid "Close user settings"
 msgstr "Kullanıcı ayarlarını kapat"
 
-#: src/pages/SettingsOverlay.tsx:156
+#: src/pages/SettingsOverlay.tsx:158
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Ses ayarlarını kapat"
@@ -1251,12 +1257,12 @@ msgstr "Parolayı doğrulayın"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:307
+#: src/pages/ProvidersSettings.tsx:310
 msgid "Connect"
 msgstr "Bağlan"
 
 #. placeholder {0}: missing.name
-#: src/pages/bot-page/SettingDetails.tsx:152
+#: src/pages/bot-page/SettingDetails.tsx:154
 msgid "Connect {0}"
 msgstr ""
 
@@ -1266,6 +1272,10 @@ msgstr "{name} bağla"
 
 #: src/pages/VoiceSettingsOverlay.tsx:205
 msgid "Connect a voice provider"
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:154
+msgid "Connect account"
 msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:293
@@ -1281,15 +1291,15 @@ msgstr "“{name}” MCP sunucusunu bağla"
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
-#: src/pages/ProvidersSettings.tsx:183
-#: src/pages/ProvidersSettings.tsx:211
-#: src/pages/ProvidersSettings.tsx:261
+#: src/pages/ProvidersSettings.tsx:186
+#: src/pages/ProvidersSettings.tsx:214
+#: src/pages/ProvidersSettings.tsx:264
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Bağlandı"
 
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:111
+#: src/pages/ProvidersSettings.tsx:114
 msgid "Connected {0}."
 msgstr "{0} bağlandı."
 
@@ -1311,7 +1321,7 @@ msgstr "Bağlandı. Araçları bir sonraki mesajından itibaren kullanılabilir.
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:303
+#: src/pages/ProvidersSettings.tsx:306
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1446,7 +1456,7 @@ msgstr ""
 msgid "Could not connect this provider"
 msgstr "Bu sağlayıcı bağlanamadı"
 
-#: src/pages/ProvidersSettings.tsx:113
+#: src/pages/ProvidersSettings.tsx:116
 msgid "Could not connect this voice provider"
 msgstr "Bu ses sağlayıcısı bağlanamadı"
 
@@ -1504,7 +1514,7 @@ msgstr "Hafıza sağlayıcısının bağlantısı kesilemedi"
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:129
+#: src/pages/ProvidersSettings.tsx:132
 msgid "Could not disconnect this voice provider"
 msgstr ""
 
@@ -1598,7 +1608,7 @@ msgstr "Bu dosya yüklenemedi."
 msgid "Could not load update status"
 msgstr "Güncelleme durumu yüklenemedi"
 
-#: src/pages/ProvidersSettings.tsx:87
+#: src/pages/ProvidersSettings.tsx:90
 #: src/pages/VoiceSettingsOverlay.tsx:82
 #: src/pages/VoiceSettingsOverlay.tsx:170
 msgid "Could not load voice settings"
@@ -1931,7 +1941,7 @@ msgstr "Reddet"
 
 #: src/pages/bot-page/model-options.ts:33
 #: src/pages/bot-page/SettingDetails.tsx:107
-#: src/pages/bot-page/SettingDetails.tsx:172
+#: src/pages/bot-page/SettingDetails.tsx:174
 #: src/pages/model-settings/model-detail.tsx:185
 #: src/pages/model-settings/routing-settings.tsx:94
 #: src/pages/model-settings/routing-settings.tsx:121
@@ -1939,7 +1949,7 @@ msgid "Default"
 msgstr "Varsayılan"
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:172
+#: src/pages/bot-page/SettingDetails.tsx:174
 msgid "Default ({0})"
 msgstr ""
 
@@ -2065,14 +2075,14 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:320
-#: src/pages/ProvidersSettings.tsx:379
+#: src/pages/ProvidersSettings.tsx:323
+#: src/pages/ProvidersSettings.tsx:382
 msgid "Disconnect"
 msgstr "Bağlantıyı kes"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:318
+#: src/pages/ProvidersSettings.tsx:321
 msgid "Disconnecting…"
 msgstr "Bağlantı kesiliyor…"
 
@@ -3001,8 +3011,8 @@ msgstr "Model harcaması senin sağlayıcı anahtarlarını kullanır."
 msgid "Model updated."
 msgstr "Model güncellendi."
 
-#: src/pages/ProvidersSettings.tsx:161
-#: src/pages/ProvidersSettings.tsx:163
+#: src/pages/ProvidersSettings.tsx:164
+#: src/pages/ProvidersSettings.tsx:166
 #: src/pages/settings-sections.ts:41
 #: src/pages/usage-settings.tsx:67
 msgid "Models"
@@ -3154,7 +3164,7 @@ msgstr "Henüz bağlı sohbet uygulaması yok."
 msgid "No computers"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:218
+#: src/pages/ProvidersSettings.tsx:221
 msgid "No connections found."
 msgstr "Bağlantı bulunamadı."
 
@@ -3436,7 +3446,7 @@ msgstr "Parola güncellendi"
 msgid "Passwords do not match"
 msgstr "Parolalar eşleşmiyor"
 
-#: src/pages/ProvidersSettings.tsx:293
+#: src/pages/ProvidersSettings.tsx:296
 msgid "Paste a replacement key"
 msgstr "Yeni bir anahtar yapıştır"
 
@@ -3448,7 +3458,7 @@ msgstr "Bir uygulamayı ajanlarınıza vermek için MCP URL’sini yapıştırı
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Sunucundaki OpenAI uyumlu adresi yapıştır. Gerekirse Tangow /v1 ekler."
 
-#: src/pages/ProvidersSettings.tsx:293
+#: src/pages/ProvidersSettings.tsx:296
 msgid "Paste your API key"
 msgstr "API anahtarını yapıştır"
 
@@ -3541,8 +3551,8 @@ msgstr "Tepki ver"
 msgid "Reactions"
 msgstr "Tepkiler"
 
-#: src/pages/bot-page/SettingDetails.tsx:226
-#: src/pages/bot-page/SettingDetails.tsx:230
+#: src/pages/bot-page/SettingDetails.tsx:228
+#: src/pages/bot-page/SettingDetails.tsx:232
 msgid "Read replies aloud"
 msgstr "Yanıtları sesli oku"
 
@@ -3734,7 +3744,7 @@ msgstr "Yeniden aç"
 msgid "Replace API key"
 msgstr "API anahtarını değiştir"
 
-#: src/pages/ProvidersSettings.tsx:305
+#: src/pages/ProvidersSettings.tsx:308
 msgid "Replace key"
 msgstr "Anahtarı değiştir"
 
@@ -3747,8 +3757,8 @@ msgstr ""
 msgid "Reply"
 msgstr "Yanıtla"
 
-#: src/pages/bot-page/SettingDetails.tsx:236
-#: src/pages/bot-page/SettingDetails.tsx:240
+#: src/pages/bot-page/SettingDetails.tsx:238
+#: src/pages/bot-page/SettingDetails.tsx:242
 msgid "Reply in several short messages"
 msgstr "Birkaç kısa mesajla yanıtla"
 
@@ -4011,8 +4021,8 @@ msgstr "Uygulama ara"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:151
-#: src/pages/ProvidersSettings.tsx:157
+#: src/pages/ProvidersSettings.tsx:154
+#: src/pages/ProvidersSettings.tsx:160
 msgid "Search connections"
 msgstr "Bağlantılarda ara"
 
@@ -4095,9 +4105,9 @@ msgstr "Kur"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:148
-#: src/pages/SettingsOverlay.tsx:224
-#: src/pages/SettingsOverlay.tsx:275
+#: src/pages/SettingsOverlay.tsx:150
+#: src/pages/SettingsOverlay.tsx:226
+#: src/pages/SettingsOverlay.tsx:277
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/sidebar-footer.tsx:249
 #: src/pages/shell/sidebar-footer.tsx:256
@@ -4180,7 +4190,7 @@ msgstr "Parolayı göster"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
-#: src/pages/ProvidersSettings.tsx:379
+#: src/pages/ProvidersSettings.tsx:382
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Oturum aç"
@@ -4254,12 +4264,12 @@ msgstr "Yazılım güncellemesi"
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:253
+#: src/pages/ProvidersSettings.tsx:256
 #: src/pages/VoiceSettingsOverlay.tsx:183
 msgid "Speak + transcribe"
 msgstr "Seslendir + yazıya dök"
 
-#: src/pages/ProvidersSettings.tsx:255
+#: src/pages/ProvidersSettings.tsx:258
 #: src/pages/VoiceSettingsOverlay.tsx:185
 msgid "Speak only"
 msgstr "Yalnızca seslendir"
@@ -4337,7 +4347,7 @@ msgstr ""
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
-#: src/pages/ProvidersSettings.tsx:364
+#: src/pages/ProvidersSettings.tsx:367
 msgid "Submit"
 msgstr "Gönder"
 
@@ -4354,7 +4364,7 @@ msgstr "Görüntüleri destekler"
 msgid "Supports thinking"
 msgstr "Düşünmeyi destekler"
 
-#: src/pages/SettingsOverlay.tsx:517
+#: src/pages/SettingsOverlay.tsx:519
 msgid "Switch space"
 msgstr "Alan değiştir"
 
@@ -4427,7 +4437,7 @@ msgstr "API geri gelmedi. Bu sayfayı yenileyin."
 msgid "The selected memory provider is not available in this build."
 msgstr "Seçilen hafıza sağlayıcısı bu sürümde kullanılamıyor."
 
-#: src/pages/bot-page/SettingDetails.tsx:161
+#: src/pages/bot-page/SettingDetails.tsx:163
 msgid "Thinking"
 msgstr "Düşünüyor"
 
@@ -4533,7 +4543,7 @@ msgstr "Tetikleyici"
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:384
+#: src/pages/ProvidersSettings.tsx:387
 msgid "Try again"
 msgstr "Tekrar dene"
 
@@ -4586,8 +4596,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:412
-#: src/pages/SettingsOverlay.tsx:412
+#: src/pages/SettingsOverlay.tsx:414
+#: src/pages/SettingsOverlay.tsx:414
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Güncelleme mevcut"
@@ -4671,10 +4681,10 @@ msgstr ""
 msgid "Use this model"
 msgstr "Bu modeli kullan"
 
-#: src/pages/bot-page/SettingDetails.tsx:207
-#: src/pages/bot-page/SettingDetails.tsx:211
-#: src/pages/ProvidersSettings.tsx:224
-#: src/pages/ProvidersSettings.tsx:226
+#: src/pages/bot-page/SettingDetails.tsx:209
+#: src/pages/bot-page/SettingDetails.tsx:213
+#: src/pages/ProvidersSettings.tsx:227
+#: src/pages/ProvidersSettings.tsx:229
 #: src/pages/settings-sections.ts:42
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167
@@ -4683,7 +4693,7 @@ msgstr "Bu modeli kullan"
 msgid "Voice"
 msgstr "Ses"
 
-#: src/pages/bot-page/SettingDetails.tsx:203
+#: src/pages/bot-page/SettingDetails.tsx:205
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Ses ve yanıtlar"

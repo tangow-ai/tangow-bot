@@ -12,7 +12,7 @@ import {
   CODEX_CONNECTION_PROVIDER,
   CODEX_PROVIDER,
   claudeCodeChoices,
-  directModelProvider,
+  OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@tangow/contracts";
 import { hasAnthropicKey } from "./model-providers.js";
 
@@ -131,7 +131,11 @@ export function modelChoiceGroups(
   const choices = connectedChoices(catalog, signedIn, labels.auto, piOptions(catalog));
   choices.unshift({ value: "", group: "", label: defaultModelLabel(catalog, labels) });
   if (saved && !choices.some((choice) => choice.value === saved)) {
-    const id = parseModelOptionKey(saved)?.modelId ?? saved;
+    const pair = parseModelOptionKey(saved);
+    const id =
+      (pair && catalogLabel(catalog.catalog, pair.provider, pair.modelId, catalog.routing)) ??
+      pair?.modelId ??
+      saved;
     const label = signedIn === undefined ? id : `${id} · ${labels.unavailable}`;
     choices.splice(1, 0, { value: saved, group: "", label });
   }
@@ -196,7 +200,11 @@ function managedVisible(id: string, credentials: ModelCredential[], signedIn: bo
   return Boolean(signedIn) || (id === CLAUDE_CODE_PROVIDER && hasAnthropicKey(credentials));
 }
 
-export type MissingModelAccount = { provider: string; name: string };
+/**
+ * The account a model needs. `name` is what a person signs in to (Claude, ChatGPT or the
+ * provider's brand); null for a custom endpoint, which has no name until it is connected.
+ */
+export type MissingModelAccount = { provider: string; name: string | null };
 
 /** The account to connect for a pinned model or a fixed space default. */
 export function missingModelAccount(
@@ -211,20 +219,22 @@ export function missingModelAccount(
   if (!model?.provider || !model.modelId) return null;
 
   const id = model.provider;
-  if (id === CLAUDE_CODE_PROVIDER || id === CODEX_PROVIDER) {
-    if (managedVisible(id, credentials, signedIn)) return null;
-    if (id === CLAUDE_CODE_PROVIDER) {
-      if (signedIn === undefined) return null;
-      const name = routing?.harnesses?.find((item) => item.id === id)?.label ?? "Claude";
-      return { provider: id, name };
-    }
-  } else if (!isPiProvider(id, routing) || credentials.some((item) => item.provider === id)) {
-    return null;
+  if (id === CLAUDE_CODE_PROVIDER) {
+    // Until the sign-in is known, only a key settles it.
+    if (signedIn === undefined && !hasAnthropicKey(credentials)) return null;
+    return managedVisible(id, credentials, signedIn) ? null : { provider: id, name: "Claude" };
   }
-
-  const provider = directModelProvider(id);
-  const name = catalog.find((item) => item.provider === provider)?.providerName;
-  return { provider, name: name ?? (id === CODEX_PROVIDER ? "ChatGPT" : provider) };
+  if (id === CODEX_PROVIDER) {
+    return managedVisible(id, credentials, signedIn)
+      ? null
+      : { provider: CODEX_CONNECTION_PROVIDER, name: "ChatGPT" };
+  }
+  if (!isPiProvider(id, routing) || credentials.some((item) => item.provider === id)) return null;
+  const name =
+    id === OPENAI_COMPATIBLE_PROVIDER_ID
+      ? null
+      : (catalog.find((item) => item.provider === id)?.providerName ?? null);
+  return { provider: id, name };
 }
 
 /** The thinking levels the model a bot would run offers, and the level it uses by default. */

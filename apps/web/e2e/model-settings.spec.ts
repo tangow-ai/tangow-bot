@@ -102,6 +102,80 @@ test("a bot on Claude Code or Codex offers their thinking levels", async ({ page
   await captureScreenshot(page, testInfo, "codex-thinking-phone");
 });
 
+test("a bot whose Claude or ChatGPT account is missing asks for it", async ({ page }, testInfo) => {
+  await signup(page, `missing-account-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  await rpc(page, "models/connect", { provider: "anthropic", apiKey: "sk-ant-test-missing" });
+  // Listing a ChatGPT connection stands in for a real sign-in; dropping every connection
+  // afterwards leaves the bot's model without its account.
+  let connected = true;
+  await page.route("**/rpc/models/credentials", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const chatgpt = {
+      id: "fake-chatgpt",
+      provider: "openai-codex",
+      label: "ChatGPT Plus/Pro",
+      hasKey: true,
+      isDefault: false,
+    };
+    const json = connected ? [...body.json, chatgpt] : [];
+    await route.fulfill({ response, json: { ...body, json } });
+  });
+  const botPage = page.getByTestId("bot-page");
+  const missing = botPage.getByTestId("bot-model-missing-account");
+  const model = botPage.getByRole("combobox", { name: "Model", exact: true });
+  const openModel = async () => {
+    const settings = await openBotSettings(page);
+    await settings.getByRole("button", { name: /^Model/ }).click();
+    await expect(model).toBeVisible();
+  };
+  const pick = async (group: string, option: string) => {
+    await model.click();
+    const done = page.waitForResponse(
+      (response) => response.url().includes("/rpc/bots/update") && response.ok(),
+    );
+    await botPage.getByRole("group", { name: group }).getByRole("option", { name: option }).click();
+    await done;
+  };
+  const capture = async (name: string) => {
+    await page.mouse.move(0, 0);
+    await captureScreenshot(page, testInfo, `${name}-desktop`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(model).toBeVisible();
+    await captureScreenshot(page, testInfo, `${name}-phone`);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  };
+
+  await openModel();
+  await pick("Claude Code", "Opus");
+  await expect(missing).toHaveCount(0);
+  await capture("bot-model-connected");
+
+  connected = false;
+  await page.reload();
+  await openModel();
+  await expect(model).toContainText("Claude Code · Opus");
+  await expect(missing).toContainText("can't reply until Claude is connected.");
+  await capture("bot-model-missing-claude");
+  await missing.getByRole("button", { name: "Connect Claude" }).click();
+  await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
+  await expect(page.getByText("Claude Code", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Close user settings" }).click();
+
+  connected = true;
+  await page.reload();
+  await openModel();
+  await pick("ChatGPT/Codex", "GPT-6 Sol");
+  connected = false;
+  await page.reload();
+  await openModel();
+  await expect(missing).toContainText("can't reply until ChatGPT is connected.");
+  await capture("bot-model-missing-chatgpt");
+  await missing.getByRole("button", { name: "Connect ChatGPT" }).click();
+  await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
+});
+
 test("a ChatGPT connection lists its models under ChatGPT/Codex only", async ({
   page,
 }, testInfo) => {
@@ -227,10 +301,6 @@ test("custom connections persist reasoning support and bot thinking", async ({
   // A connected model asks for nothing.
   await expect(botPage.getByTestId("bot-model-missing-account")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "openai-compatible-thinking");
-  const desktop = page.viewportSize()!;
-  await page.setViewportSize({ width: 390, height: 844 });
-  await captureScreenshot(page, testInfo, "bot-model-connected-phone");
-  await page.setViewportSize(desktop);
   await page.reload();
   const reloaded = await openBotSettings(page);
   await reloaded.getByRole("button", { name: /^Model/ }).click();
@@ -246,14 +316,9 @@ test("custom connections persist reasoning support and bot thinking", async ({
   const disconnected = await openBotSettings(page);
   await disconnected.getByRole("button", { name: /^Model/ }).click();
   const missing = botPage.getByTestId("bot-model-missing-account");
-  await expect(missing).toContainText("can't reply until OpenAI-compatible is connected.");
-  await page.mouse.move(0, 0);
-  await captureScreenshot(page, testInfo, "bot-model-missing-account-desktop");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(missing).toBeVisible();
-  await captureScreenshot(page, testInfo, "bot-model-missing-account-phone");
-  await page.setViewportSize(desktop);
-  await missing.getByRole("button", { name: "Connect OpenAI-compatible" }).click();
+  // A custom endpoint's protocol means nothing to a person, so the account goes unnamed.
+  await expect(missing).toContainText("can't reply until its model's account is connected.");
+  await missing.getByRole("button", { name: "Connect account" }).click();
   await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   await expect(page.getByLabel("OpenAI-compatible server URL")).toBeVisible();
 });

@@ -237,14 +237,11 @@ describe("missing model account", () => {
       provider: "openai-codex",
       name: "ChatGPT",
     });
-    const account = { provider: "openai-codex", providerName: "ChatGPT Plan", billing: "plan" };
-    const named = { ...settings, catalog: [{ ...account, id: "gpt-a", label: "GPT A" }] };
-    expect(missingModelAccount(named, undefined, key)?.name).toBe("ChatGPT Plan");
-    const connected = { ...named, credentials: [credential({ provider: "openai-codex" })] };
+    const connected = { ...settings, credentials: [credential({ provider: "openai-codex" })] };
     expect(missingModelAccount(connected, false, key)).toBeNull();
   });
 
-  it("ignores the fixed default in Auto but still checks a pinned Pi provider", () => {
+  it("ignores the fixed default in Auto but still checks a pinned Pi provider by its brand", () => {
     const claude: HarnessDescriptor = {
       ...claudeCodeChoices,
       label: "Claude CLI",
@@ -263,7 +260,7 @@ describe("missing model account", () => {
     };
     expect(missingModelAccount(fixed, false, "")).toEqual({
       provider: "claude-code",
-      name: "Claude CLI",
+      name: "Claude",
     });
     const auto = { ...fixed, routing: { ...fixed.routing, auto: true } };
     expect(missingModelAccount(auto, false, "")).toBeNull();
@@ -276,6 +273,11 @@ describe("missing model account", () => {
       credentials: [credential({ provider: "local", modelId: "other" })],
     };
     expect(missingModelAccount(connected, false, "local::llama")).toBeNull();
+    // A custom endpoint's protocol is no name a person would recognise.
+    expect(missingModelAccount(auto, false, "openai-compatible::my-model")).toEqual({
+      provider: "openai-compatible",
+      name: null,
+    });
   });
 });
 

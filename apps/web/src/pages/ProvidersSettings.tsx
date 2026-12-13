@@ -14,10 +14,13 @@ import { useModelSettings } from "./model-settings/use-model-settings";
 export type ProviderDetail = { key: string; title: string };
 
 /** The row a model's missing account opens: the Claude sign-in, else its provider. */
-export function providerDetailOf({ provider, name }: MissingModelAccount): ProviderDetail {
+export function providerDetailOf(
+  { provider, name }: MissingModelAccount,
+  unnamed: string,
+): ProviderDetail {
   return {
     key: provider === CLAUDE_CODE_PROVIDER ? "claude" : `model:${provider}`,
-    title: name,
+    title: name ?? unnamed,
   };
 }
 

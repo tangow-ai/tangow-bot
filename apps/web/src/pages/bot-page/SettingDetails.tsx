@@ -139,7 +139,9 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             <div className="flex items-start gap-2.5">
               <Unplug aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
               <p role="alert" className="text-meta text-foreground">
-                {t`${bot.name} can't reply until ${missing.name} is connected.`}
+                {missing.name
+                  ? t`${bot.name} can't reply until ${missing.name} is connected.`
+                  : t`${bot.name} can't reply until its model's account is connected.`}
               </p>
             </div>
             <Button
@@ -149,7 +151,7 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
               className="max-md:min-h-mobile-stack"
               onClick={() => page.commands.openProviders(missing)}
             >
-              {t`Connect ${missing.name}`}
+              {missing.name ? t`Connect ${missing.name}` : t`Connect account`}
             </Button>
           </div>
         ) : null}
