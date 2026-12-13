@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Fixed
 
+- A Claude Code bot no longer asks the same question again after you answer or skip its card.
 - A conversation no longer stays blank when it holds a card or block from a newer release: the card shows as a plain question and a block of an unknown kind is left out, on web, desktop and iPhone.
 
 ### 2026-12-13
