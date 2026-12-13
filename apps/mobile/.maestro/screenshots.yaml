@@ -485,7 +485,7 @@ tags:
     centerElement: true
 - tapOn: ".*Channel created · Brand refresh.*"
 - extendedWaitUntil:
-    visible: "Refresh the studio's brand for the spring launch.*"
+    visible: "Refresh the studio.s brand for the spring launch.*"
     timeout: 10000
 - assertVisible: "Researcher"
 - takeScreenshot: "36e-channel-other-space"
