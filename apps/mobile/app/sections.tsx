@@ -137,12 +137,7 @@ export default function Sections() {
         </View>
       ) : Platform.OS === "ios" ? (
         <Host style={styles.host} colorScheme={scheme}>
-          <List
-            key={listKey}
-            modifiers={[
-              environment({ key: "editMode", value: "active" }),
-            ]}
-          >
+          <List key={listKey} modifiers={[environment({ key: "editMode", value: "active" })]}>
             {list.length > 0 ? (
               <Section>
                 <List.ForEach
