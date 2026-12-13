@@ -444,6 +444,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Routine created": "Routine créée",
   "Create channel": "Créer le channel",
   "Channel created": "Channel créé",
+  "Open channel": "Ouvrir le channel",
   Section: "Section",
   "No longer active": "Plus actif",
   "{from} messaged {to}": "{from} a écrit à {to}",

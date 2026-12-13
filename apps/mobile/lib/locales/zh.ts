@@ -488,6 +488,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Routine created": "例行任务已创建",
   "Create channel": "创建频道",
   "Channel created": "频道已创建",
+  "Open channel": "打开频道",
   Section: "分组",
   "Routine updated": "例行任务已更新",
   Running: "运行中",

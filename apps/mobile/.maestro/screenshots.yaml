@@ -499,7 +499,9 @@ tags:
     direction: UP
     centerElement: true
 - takeScreenshot: "36b-channel-created"
-- tapOn: ".*Channel created · Lisbon trip.*"
+- tapOn:
+    text: "Open channel"
+    below: ".*Channel created · Lisbon trip.*"
 - extendedWaitUntil:
     visible: "Plan four days in Lisbon in May for two.*"
     timeout: 10000
@@ -518,7 +520,9 @@ tags:
     element: ".*Channel created · Brand refresh.*"
     direction: UP
     centerElement: true
-- tapOn: ".*Channel created · Brand refresh.*"
+- tapOn:
+    text: "Open channel"
+    below: ".*Channel created · Brand refresh.*"
 - extendedWaitUntil:
     visible: "Refresh the studio.s brand for the spring launch.*"
     timeout: 10000

@@ -4140,18 +4140,6 @@ function ApprovalCard({
   const proposalCard = Boolean(routineCard || channelCard);
   const header = approval && !proposalCard ? { who: t("Needs your call") } : undefined;
   const created = block.created;
-  // The primary bot's thread runs in the personal space; a channel the card put in another space
-  // opens there.
-  const openCreatedChannel = (channel: { id: string; label: string; spaceId?: string }) => {
-    router.push({
-      pathname: "/group-thread",
-      params: {
-        groupId: channel.id,
-        name: channel.label,
-        ...(channel.spaceId ? { spaceId: channel.spaceId } : {}),
-      },
-    });
-  };
   const proposalSettled = (): ReactNode => {
     if (!created) {
       switch (routineCardSettlement(block)) {
@@ -4176,18 +4164,17 @@ function ApprovalCard({
         · <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{created.label}</Text>
       </Text>
     );
-    // A shared bot's routine screen is its owner's: the routine is managed by asking the bot.
-    if (!channel && !routineLinks) return line;
+    // A channel opens from its own button; a shared bot's routine screen is its owner's, so the
+    // routine is managed by asking the bot.
+    if (channel || !routineLinks) return line;
     return (
       <Pressable
         accessibilityRole="link"
         onPress={() =>
-          channel
-            ? openCreatedChannel(created)
-            : router.push({
-                pathname: "/bot-routine",
-                params: { botId: cardBotId, routineId: created.id },
-              })
+          router.push({
+            pathname: "/bot-routine",
+            params: { botId: cardBotId, routineId: created.id },
+          })
         }
         style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}
       >
@@ -4215,6 +4202,28 @@ function ApprovalCard({
       question={<Text {...actionProps}>{block.text}</Text>}
       consequence={proposalCard ? undefined : block.detail}
       answered={answeredLine}
+      answeredAction={
+        answeredLine !== undefined && created?.kind === "channel" ? (
+          <CapsuleButton
+            kind="primary"
+            height={sizes.capsule}
+            hitSlop={OPEN_CHANNEL_HIT_SLOP}
+            label={t("Open channel")}
+            // The primary bot's thread runs in the personal space; a channel the card put in
+            // another space opens there.
+            onPress={() =>
+              router.push({
+                pathname: "/group-thread",
+                params: {
+                  groupId: created.id,
+                  name: created.label,
+                  ...(created.spaceId ? { spaceId: created.spaceId } : {}),
+                },
+              })
+            }
+          />
+        ) : undefined
+      }
       actions={
         answeredLine === undefined && approval ? (
           <AskActions
@@ -4246,6 +4255,9 @@ function ApprovalCard({
     </FramedBlock>
   );
 }
+
+/** Extends the 36 pt "Open channel" capsule to the 44 pt touch target. */
+const OPEN_CHANNEL_HIT_SLOP = { top: 4, bottom: 4 };
 
 const NO_ACTIONS: MessageActionProps = { onLongPress: () => {} };
 

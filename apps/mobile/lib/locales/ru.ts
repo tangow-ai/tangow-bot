@@ -487,6 +487,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Routine created": "Задача создана",
   "Create channel": "Создать канал",
   "Channel created": "Канал создан",
+  "Open channel": "Открыть канал",
   Section: "Раздел",
   "Routine updated": "Задача обновлена",
   Running: "Выполняется",
