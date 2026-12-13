@@ -125,7 +125,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
           aria-labelledby={desktopWidth ? "rail-tab-home" : undefined}
           data-testid="sidebar-column"
           inert={columnHidden || undefined}
-          className={`md:rk-hairline-start flex min-w-0 flex-1 flex-col md:w-sidebar-pane md:flex-none ${desktop ? "before:top-11.5" : ""} ${columnHidden ? "hidden" : ""}`}
+          className={`md:rk-hairline-start flex min-w-0 flex-1 flex-col md:w-sidebar-pane md:flex-none ${desktop ? "md:before:top-11.5" : ""} ${columnHidden ? "hidden" : ""}`}
         >
           <SidebarHeader
             {...props}
