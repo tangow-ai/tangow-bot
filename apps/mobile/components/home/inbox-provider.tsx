@@ -1,3 +1,4 @@
+import { yourTurnItems } from "@tangow/core";
 import { useFocusEffect, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import {
@@ -26,7 +27,6 @@ import { startInboxPoll } from "../../lib/inbox-poll";
 import type { InboxSpace } from "../../lib/inbox-spaces";
 import {
   canDeleteInboxSpace,
-  pendingInbox,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
@@ -182,7 +182,7 @@ function useInboxState() {
     }
   }
 
-  const pending = useMemo(() => pendingInbox(spaces, t), [spaces, t]);
+  const pending = useMemo(() => yourTurnItems(spaces), [spaces]);
 
   return {
     bots,
