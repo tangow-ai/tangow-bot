@@ -98,6 +98,8 @@ type Login = {
 
 export class ClaudeCodeLogins {
   private readonly attempts = new Map<string, Login>();
+  /** Members whose profile folder exists only because a first login is under way. */
+  private readonly unfinished = new Set<string>();
   constructor(private readonly dataDir: string) {}
 
   async auth(userId: string, input: HarnessAuthAction): Promise<HarnessAuthState> {
@@ -137,6 +139,7 @@ export class ClaudeCodeLogins {
   }
 
   private async begin(userId: string, home: string): Promise<HarnessAuthState> {
+    if (!(await stat(home).catch(() => null))) this.unfinished.add(userId);
     await mkdir(home, { recursive: true, mode: 0o700 });
     this.attempts.get(userId)?.stop();
     const child = startClaude(home, ["auth", "login", "--claudeai"]);
@@ -145,6 +148,14 @@ export class ClaudeCodeLogins {
       ([code]) => code === 0,
       () => false,
     );
+    // An abandoned first login must not leave a folder that blocks an Anthropic key (see claudeKey).
+    void result.then(async (ok) => {
+      if (ok) this.unfinished.delete(userId);
+      else if (this.unfinished.has(userId) && !this.attempts.has(userId)) {
+        this.unfinished.delete(userId);
+        await rm(home, { recursive: true, force: true });
+      }
+    });
     const stop = () => {
       clearTimeout(expiry);
       if (this.attempts.get(userId)?.id === id) this.attempts.delete(userId);

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -45,6 +45,16 @@ async function signIn(login: ClaudeCodeLogins, userId: string) {
   await expect(login.auth("another-user", submit)).rejects.toThrow();
   expect(await login.auth(userId, submit)).toEqual({ status: "connected" });
 }
+
+it("removes the profile folder of an abandoned first login so a saved key still works", async () => {
+  const { login, dataDir } = await fixture();
+  const pending = await login.auth("member", { action: "begin" });
+  if (pending.status !== "pending") throw new Error("Missing CLI authorization link");
+  const folder = path.join(dataDir, "claude-code");
+  expect((await stat(folder)).isDirectory()).toBe(true);
+  await login.auth("member", { action: "cancel", loginId: pending.loginId });
+  await vi.waitFor(async () => expect(await readdir(folder)).toEqual([]));
+});
 
 async function startClaudeRun(override = false, withKey = false) {
   const { login, dataDir } = await fixture();

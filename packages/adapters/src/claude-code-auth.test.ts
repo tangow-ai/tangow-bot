@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { PrismaClient } from "@tangow/db";
@@ -38,4 +39,24 @@ it.each([
   } as unknown as PrismaClient;
   const deps = { dataDir, prisma, secretStore, deploymentModelKey: "sk-ant-test-deployment" };
   expect(await claudeKey(deps, userId)).toBe(expected);
+});
+
+it("never bills the key while a subscription profile exists, even an expired one", async () => {
+  const dataDir = await mkdtemp(path.join(tmpdir(), "claude-key-"));
+  onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
+  const userId = "member";
+  await mkdir(
+    path.join(dataDir, "claude-code", createHash("sha256").update(userId).digest("hex")),
+    {
+      recursive: true,
+    },
+  );
+  const secretStore = new EncryptedSecretStore("test-encryption-key");
+  const lookup = vi.fn();
+  const prisma = {
+    userModelCredential: { findFirst: lookup },
+    secret: { findFirst: lookup },
+  } as unknown as PrismaClient;
+  expect(await claudeKey({ dataDir, prisma, secretStore }, userId)).toBeNull();
+  expect(lookup).not.toHaveBeenCalled();
 });
