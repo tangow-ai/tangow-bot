@@ -64,12 +64,10 @@ describe("sessionEntryFromRow with kinds this build does not know", () => {
   it("warns once per entry and kind, with the entry id and the kind only", () => {
     const { laterCard, laterBlock } = thread("warn");
     for (let read = 0; read < 3; read++) [laterCard, laterBlock].map(sessionEntryFromRow);
-    expect(sink.events.map(({ level, message, ...rest }) => ({ level, message, ...rest }))).toEqual(
-      [
-        expect.objectContaining({ level: "warn", entryId: "warn-1", kind: "from_a_later_release" }),
-        expect.objectContaining({ level: "warn", entryId: "warn-2", kind: "from_a_later_release" }),
-      ],
-    );
+    expect(sink.events).toEqual([
+      expect.objectContaining({ level: "warn", entryId: "warn-1", kind: "from_a_later_release" }),
+      expect.objectContaining({ level: "warn", entryId: "warn-2", kind: "from_a_later_release" }),
+    ]);
     expect(JSON.stringify(sink.events)).not.toContain("never logged");
   });
 
