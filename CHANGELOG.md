@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-14
+
+#### Changed
+
+- Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
+
 ### 2026-12-13
 
 #### Added

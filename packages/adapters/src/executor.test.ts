@@ -1781,6 +1781,7 @@ describe("buildSystemInstructions", () => {
   it("uses the worker's Tangow tool names throughout owned guidance while retaining native names", () => {
     const instructions = buildHarnessAddendum({
       ...parts,
+      attachFileOffered: true,
       browserRunAllowed: true,
       takeoverExposed: true,
       searchRunsExposed: true,
@@ -1815,6 +1816,7 @@ describe("buildSystemInstructions", () => {
       "add_mcp_server",
       "schedule_create",
       "schedule_list",
+      "attach_file",
     ]) {
       expect(instructions).toContain(`mcp__tangow__${name}`);
       if (name !== "remember") {
@@ -1826,6 +1828,23 @@ describe("buildSystemInstructions", () => {
     expect(instructions).toContain("Use native read, write, edit and bash");
     expect(instructions).not.toContain("mcp__tangow__bash");
     expect(instructions).not.toContain("mcp__tangow__mcp__tangow__");
+  });
+
+  it("asks a bot with a computer to attach a finished document once, minding channel privacy", () => {
+    for (const [instructions, prefix] of [
+      [buildSystemInstructions({ ...parts, attachFileOffered: true }), ""],
+      [buildHarnessAddendum({ ...parts, attachFileOffered: true }), "mcp__tangow__"],
+    ]) {
+      expect(instructions).toContain(`attach it with ${prefix}attach_file;`);
+      expect(instructions).toContain("Attach each finished version once");
+      expect(instructions).toContain("the channel privacy rules above");
+    }
+    expect(
+      buildSystemInstructions({ ...parts, groupContext: undefined, attachFileOffered: true }),
+    ).not.toContain("channel privacy rules");
+    for (const instructions of [buildSystemInstructions(parts), buildHarnessAddendum(parts)]) {
+      expect(instructions).not.toContain("attach_file");
+    }
   });
 
   it("tells both harnesses to call the send tool for a message the user wants to approve first", () => {
