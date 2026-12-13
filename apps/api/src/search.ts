@@ -142,10 +142,18 @@ export async function listLibraryArtifacts(
     isLinkPreview: false,
     OR: [
       { userId: actor.userId, groupId: null, botId: { not: null }, bot: { archivedAt: null } },
-      { group: { ...groupMembershipFilter(actor.userId, actor.spaceId), archivedAt: null } },
+      {
+        group: {
+          ...groupMembershipFilter(actor.userId, actor.spaceId),
+          archivedAt: null,
+          // A channel with no active bot cannot be opened, so its files are not listed.
+          members: { some: { bot: { archivedAt: null } } },
+        },
+      },
     ],
   };
   const entries = new Map<string, LibraryArtifact>();
+  const seen = new Set<string>();
   let visible = 0;
   for (let page = 0; page < LIBRARY_MAX_PAGES && visible < LIBRARY_MAX_VISIBLE; page++) {
     const rows = await prisma.artifact.findMany({
@@ -176,7 +184,9 @@ export async function listLibraryArtifacts(
     ]);
     for (const row of candidates) {
       const message = messages.get(row.id);
-      if (!message || visible === LIBRARY_MAX_VISIBLE) continue;
+      // A file attached while pages are read shifts rows, so one can come up twice.
+      if (!message || visible === LIBRARY_MAX_VISIBLE || seen.has(row.id)) continue;
+      seen.add(row.id);
       visible++;
       const key = JSON.stringify([row.groupId, row.botId, row.name]);
       const entry = entries.get(key);

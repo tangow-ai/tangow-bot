@@ -200,7 +200,7 @@ describe("isCaptureArtifact", () => {
       height: 1,
       activeWindow: { id: "w", title: "w" },
     });
-    for (const extension of ["png", "jpg"]) {
+    for (const mimeType of ["image/png", "image/jpeg"]) {
       await attachWorkspaceFileToThread(
         { prisma, artifacts },
         {
@@ -208,7 +208,7 @@ describe("isCaptureArtifact", () => {
           userId: "user-1",
           botId: "bot-1",
           runId: "run-1",
-          filePath: captureFileName(frameId, extension),
+          filePath: captureFileName(frameId, mimeType),
           bytes: frame,
           operationId: "op-1",
         },

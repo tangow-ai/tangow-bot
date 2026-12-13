@@ -4395,7 +4395,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return computerScreenToolResult(async () => {
               const observation = await deps.sandbox.observe(requireComputer(), context);
               if (args.attach !== true || !deps.artifacts) return formatObservation(observation);
-              const extension = observation.mimeType === "image/jpeg" ? "jpg" : "png";
               const attached = await attachWorkspaceFileToThread(
                 { prisma: deps.prisma, artifacts: deps.artifacts },
                 {
@@ -4404,7 +4403,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   botId: bot.id,
                   groupId: thread.groupId ?? undefined,
                   runId: run.id,
-                  filePath: captureFileName(observation.frameId, extension),
+                  filePath: captureFileName(observation.frameId, observation.mimeType),
                   bytes: observation.image,
                   operationId: executionId,
                 },

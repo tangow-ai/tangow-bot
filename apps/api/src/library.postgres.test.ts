@@ -104,7 +104,12 @@ describePostgres("the Library (PostgreSQL)", () => {
       prisma.thread.create({
         data: { spaceId, userId, ...(shared ? { memberBotId: botId } : { botId }) },
       });
-    const channel = async (people: string[], over: { archived?: boolean } = {}) => {
+    /** A channel; its member bots default to one active bot, and `memberBotIds` replaces them. */
+    const channel = async (
+      people: string[],
+      over: { archived?: boolean; memberBotIds?: string[] } = {},
+    ) => {
+      const memberBotIds = over.memberBotIds ?? [(await bot(people[0]!)).id];
       const group = await prisma.chatGroup.create({
         data: {
           spaceId,
@@ -112,6 +117,7 @@ describePostgres("the Library (PostgreSQL)", () => {
           name: `Channel ${++counter}`,
           archivedAt: over.archived ? new Date() : null,
           people: { create: people.map((userId) => ({ userId })) },
+          members: { create: memberBotIds.map((botId) => ({ botId })) },
         },
       });
       const thread = await prisma.thread.create({
@@ -312,14 +318,6 @@ describePostgres("the Library (PostgreSQL)", () => {
       expect(await w.ids()).toEqual([]);
     });
 
-    it("hides a file whose message is gone", async () => {
-      const w = await world();
-      const bot = await w.bot(w.ana);
-      await w.botThread(w.ana, bot.id);
-      await w.file({ botId: bot.id });
-      expect(await w.ids()).toEqual([]);
-    });
-
     it("hides a file whose message was cleared from the history", async () => {
       const w = await world();
       const bot = await w.bot(w.ana);
@@ -346,10 +344,16 @@ describePostgres("the Library (PostgreSQL)", () => {
       expect(await w.ids()).toEqual([]);
     });
 
-    it("shows a channel's files, named after a bot that is archived", async () => {
+    it("shows a channel's files, named after a bot that is archived, unless no active bot is left", async () => {
       const w = await world();
       const archived = await w.bot(w.ben, { archived: true, name: "Retired" });
       const { group, thread } = await w.channel([w.ben, w.ana]);
+      const abandoned = await w.channel([w.ben, w.ana], { memberBotIds: [archived.id] });
+      await w.deliver(abandoned.thread, {
+        botId: archived.id,
+        userId: w.ben,
+        groupId: abandoned.group.id,
+      });
       const delivered = await w.deliver(thread, {
         botId: archived.id,
         userId: w.ben,

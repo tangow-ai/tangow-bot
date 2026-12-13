@@ -17,16 +17,20 @@ import {
 import type { PrismaClient } from "@tangow/db";
 import { resolveBotWorkspacePath } from "./computer-support.js";
 
-const CAPTURE_EXTENSIONS = ["png", "jpg"];
+const CAPTURE_MIME_TYPES = ["image/png", "image/jpeg"];
+
+function captureExtension(mimeType: string): string {
+  return mimeType === "image/jpeg" ? "jpg" : "png";
+}
 
 /** The file name a screenshot posted with `computer_observe` gets: its frame id is the image's sha256. */
-export function captureFileName(frameId: string, extension: string): string {
-  return `screen-${frameId.slice(0, 12)}.${extension}`;
+export function captureFileName(frameId: string, mimeType: string): string {
+  return `screen-${frameId.slice(0, 12)}.${captureExtension(mimeType)}`;
 }
 
 /** True for a screenshot posted by `computer_observe`, which shows what the bot saw, not what it made. */
 export function isCaptureArtifact({ name, hash }: { name: string; hash: string }): boolean {
-  return CAPTURE_EXTENSIONS.some((extension) => name === captureFileName(hash, extension));
+  return CAPTURE_MIME_TYPES.some((mimeType) => name === captureFileName(hash, mimeType));
 }
 
 export type MaterializedThreadFile = {
