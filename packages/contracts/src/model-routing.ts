@@ -36,6 +36,8 @@ const HarnessDescriptorSchema = z.object({
       kind: z.literal("managed"),
       defaultModel: z.string(),
       options: z.array(z.object({ id: z.string(), label: z.string() })),
+      /** Levels the harness CLI accepts; it lowers one a model lacks to the nearest it offers. */
+      thinkingLevels: z.array(ThinkingLevelSchema).optional(),
     }),
   ]),
   auto: z.enum(["available", "requires-decision", "unsupported"]),
@@ -50,12 +52,16 @@ export const piChoices = {
   models: { kind: "connected" },
 } satisfies Pick<HarnessDescriptor, "label" | "auth" | "models">;
 
+/** `claude --effort` values in the pinned CLI. */
+export const CLAUDE_CODE_THINKING_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+
 export const claudeCodeChoices = {
   label: "Claude Code",
   auth: "claude-cli",
   models: {
     kind: "managed",
     defaultModel: "sonnet",
+    thinkingLevels: [...CLAUDE_CODE_THINKING_LEVELS],
     options: ClaudeCodeAliasSchema.options.map((id) => ({
       id,
       label: id.charAt(0).toUpperCase() + id.slice(1),
