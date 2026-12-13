@@ -20,7 +20,7 @@ export default function YourTurn() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const { pending, refreshing, refreshBots, spaceActionRef } = useInbox();
+  const { pending, spaces, error, refreshing, refreshBots, spaceActionRef } = useInbox();
 
   return (
     <View style={styles.screen}>
@@ -45,15 +45,22 @@ export default function YourTurn() {
           />
         }
         ListEmptyComponent={
-          <View style={[styles.emptyCentered, styles.emptyRaised]}>
-            <NativeSymbol
-              ios="tray"
-              android="file-tray-outline"
-              size={32}
-              color={tokens.mutedForeground}
-            />
-            <Text style={[styles.empty, { paddingTop: 0 }]}>{t("Nothing is waiting on you.")}</Text>
-          </View>
+          // Nothing loaded yet: an empty list would claim nothing waits, so say why instead.
+          error && spaces.length === 0 ? (
+            <Text style={styles.error}>{error}</Text>
+          ) : (
+            <View style={[styles.emptyCentered, styles.emptyRaised]}>
+              <NativeSymbol
+                ios="tray"
+                android="file-tray-outline"
+                size={32}
+                color={tokens.mutedForeground}
+              />
+              <Text style={[styles.empty, { paddingTop: 0 }]}>
+                {t("Nothing is waiting on you.")}
+              </Text>
+            </View>
+          )
         }
         renderItem={({ item }) => (
           <PendingChatRow

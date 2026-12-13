@@ -1,4 +1,4 @@
-import { ambientFloor } from "@tangow/ui-tokens";
+import { motion } from "@tangow/ui-tokens";
 import type { Tabs } from "expo-router";
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
@@ -16,10 +16,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { selectionHaptic } from "../../lib/haptics";
 import { useI18n } from "../../lib/i18n";
-import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native";
+import { native, useMobileTokens, useThemedStyles } from "../../lib/native";
 import { openMobileSpace } from "../../lib/open-space";
-import { hexWithAlpha } from "../../lib/stop-contour-math";
 import { shadowsForAppearance } from "../../lib/theme";
+import { BottomScrollEdge } from "../ambient-background";
 import { BotAvatar } from "../bot-avatar";
 import { GlassBackdrop } from "../glass";
 import { NativeSymbol } from "../native-symbol";
@@ -29,8 +29,8 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 
 const BAR_HEIGHT = 54;
 const BAR_PADDING = 4;
-// The design system's one curve, `ease-quiet`.
-const SLIDE = { duration: 250, easing: Easing.bezier(0.32, 0.72, 0, 1) };
+// `motion.ease`, the design system's one curve, as the other mobile animations spell it.
+const SLIDE = { duration: motion.arrive, easing: Easing.bezier(0.32, 0.72, 0, 1) };
 
 /** Where the bar's bottom edge sits: just above the home indicator, as the iOS 26 bar does. */
 function useTabBarBottom() {
@@ -47,7 +47,6 @@ function createTabBarStyles() {
   const tokens = mobileTokens();
   const shadow = shadowsForAppearance(resolveMobileAppearance()).composerRest;
   return StyleSheet.create({
-    fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
     row: {
       position: "absolute",
       left: 14,
@@ -115,7 +114,6 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   const router = useRouter();
   const { me, spaces, pending, spaceActionRef } = useInbox();
   const bottom = useTabBarBottom();
-  const appearance = useResolvedAppearance();
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const reduced = useReducedMotion();
   const [capsuleWidth, setCapsuleWidth] = useState(0);
@@ -128,7 +126,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
       ios: ["house", "house.fill"],
       android: ["home-outline", "home"],
     },
-    "a-toi": {
+    "your-turn": {
       label: pending.length > 0 ? t("Your turn, things are waiting") : t("Your turn"),
       ios: ["tray", "tray.fill"],
       android: ["file-tray-outline", "file-tray"],
@@ -160,16 +158,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   return (
     <>
       {/* The list fades into the ambient from just above the bar down, as the iOS scroll edge does: rows don't read beside or under it. */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.fade,
-          {
-            height: bottom + BAR_HEIGHT + 24,
-            experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(ambientFloor[appearance], 0)} 0%, ${hexWithAlpha(ambientFloor[appearance], 0.95)} 70%)`,
-          },
-        ]}
-      />
+      <BottomScrollEdge height={bottom + BAR_HEIGHT + 24} />
       <View style={[styles.row, { bottom }]}>
         {principal ? (
           <View style={styles.principal}>
@@ -234,7 +223,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
                     size={26}
                     color={selected ? tokens.foreground : tokens.mutedForeground}
                   />
-                  {route.name === "a-toi" && pending.length > 0 ? (
+                  {route.name === "your-turn" && pending.length > 0 ? (
                     <View accessibilityElementsHidden style={styles.dot} />
                   ) : null}
                 </View>

@@ -22,7 +22,7 @@ function TabsGate() {
       tabBar={(props) => <HomeTabBar {...props} />}
     >
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="a-toi" />
+      <Tabs.Screen name="your-turn" />
       <Tabs.Screen name="search" />
     </Tabs>
   );

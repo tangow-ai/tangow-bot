@@ -191,7 +191,7 @@ function useInboxState() {
     }
   }
 
-  const pending = useMemo(() => pendingInbox(spaces), [spaces]);
+  const pending = useMemo(() => pendingInbox(spaces, t), [spaces, t]);
 
   return {
     bots,
