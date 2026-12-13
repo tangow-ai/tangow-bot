@@ -5794,9 +5794,35 @@ async function persistModelCredential(
               },
             });
         throwIfAborted(input.signal);
-        const defaultModel = input.modelId ?? deps.env.defaultModel;
-        const isDefault = isPiProvider(input.provider);
-        if (isDefault) await selectSpaceModelPreference(tx, actor, credential.id, defaultModel);
+        const scope = { spaceId: actor.spaceId, userId: actor.userId };
+        const member = await tx.spaceMember.findUniqueOrThrow({
+          where: { spaceId_userId: scope },
+          select: {
+            agentHarness: true,
+            harnessModel: true,
+            modelAuto: true,
+            modelPreferences: { where: { isDefault: true }, select: { credentialId: true } },
+          },
+        });
+        const isDefault =
+          isPiProvider(input.provider) &&
+          member.agentHarness === defaultHarness &&
+          member.harnessModel === null &&
+          !member.modelAuto &&
+          member.modelPreferences.length === 0;
+        const key = { ...scope, credentialId: credential.id };
+        const own = await tx.spaceModelPreference.findUnique({
+          where: { spaceId_userId_credentialId: key },
+          select: { modelId: true, isDefault: true },
+        });
+        const preference = await tx.spaceModelPreference.upsert({
+          where: { spaceId_userId_credentialId: key },
+          create: { ...key, modelId: input.modelId ?? deps.env.defaultModel, isDefault },
+          update: {
+            modelId: input.modelId ?? own?.modelId ?? deps.env.defaultModel,
+            isDefault: own?.isDefault || isDefault,
+          },
+        });
         throwIfAborted(input.signal);
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
@@ -5806,7 +5832,7 @@ async function persistModelCredential(
           });
           throwIfAborted(input.signal);
         }
-        return { ...credential, isDefault, defaultModel };
+        return { ...credential, isDefault: preference.isDefault, defaultModel: preference.modelId };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),

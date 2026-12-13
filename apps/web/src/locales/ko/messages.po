@@ -384,7 +384,7 @@ msgstr "액세스 토큰"
 msgid "Account"
 msgstr "계정"
 
-#: src/pages/bot-page/SettingDetails.tsx:223
+#: src/pages/bot-page/SettingDetails.tsx:192
 #: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "계정 기본값"
@@ -423,11 +423,6 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:447
 msgid "Active"
 msgstr "활성"
-
-#: src/pages/model-settings/routing-settings.tsx:85
-#: src/pages/model-settings/routing-settings.tsx:88
-msgid "Active model"
-msgstr "현재 모델"
 
 #. placeholder {0}: routine.name
 #: src/pages/bot-page/RoutinesTab.tsx:130
@@ -469,9 +464,13 @@ msgstr ""
 msgid "Add another"
 msgstr ""
 
-#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:439
 msgid "Add API key"
 msgstr "API 키 추가"
+
+#: src/pages/bot-page/SettingDetails.tsx:130
+msgid "Add connection"
+msgstr "연결 추가"
 
 #: src/pages/ScratchpadSection.tsx:185
 msgid "Add item"
@@ -505,7 +504,7 @@ msgstr "추가 중…"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:132
 #: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:161
+#: src/pages/model-settings/routing-settings.tsx:108
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -621,7 +620,7 @@ msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니�
 #: src/pages/model-settings/model-detail.tsx:287
 #: src/pages/model-settings/model-detail.tsx:306
 #: src/pages/onboarding-integrations.tsx:148
-#: src/pages/Onboarding.tsx:324
+#: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:247
 msgid "API key"
 msgstr "API 키"
@@ -753,8 +752,9 @@ msgstr "파일 첨부"
 msgid "Attachment"
 msgstr "첨부 파일"
 
-#: src/pages/model-settings/routing-settings.tsx:218
-#: src/pages/model-settings/routing-settings.tsx:219
+#: src/pages/model-settings/routing-settings.tsx:162
+#: src/pages/model-settings/routing-settings.tsx:163
+#: src/pages/Onboarding.tsx:473
 msgid "Authorization code"
 msgstr "인증 코드"
 
@@ -777,9 +777,7 @@ msgstr "에이전트가 도구를 사용할 수 있도록 이 서버에 권한�
 
 #: src/pages/bot-page/model-options.ts:34
 #: src/pages/bot-page/SettingDetails.tsx:99
-#: src/pages/bot-page/SettingDetails.tsx:139
-#: src/pages/model-settings/routing-settings.tsx:23
-#: src/pages/model-settings/routing-settings.tsx:105
+#: src/pages/model-settings/routing-settings.tsx:19
 msgid "Auto"
 msgstr "자동"
 
@@ -927,8 +925,9 @@ msgstr "서버에 연결할 수 없습니다."
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/model-settings/routing-settings.tsx:227
-#: src/pages/Onboarding.tsx:396
+#: src/pages/model-settings/routing-settings.tsx:171
+#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:434
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -1036,14 +1035,9 @@ msgstr "체크아웃에 로컬 변경 사항이 있습니다. 업데이트하기
 msgid "Choose a bot…"
 msgstr "Bot 선택…"
 
-#: src/pages/ModelSettingsOverlay.tsx:35
-msgid "Choose which connected model Tangow uses."
-msgstr "Tangow에서 기본으로 사용할 연결된 모델을 선택하세요."
-
-#: src/pages/bot-page/SettingDetails.tsx:161
-#: src/pages/model-settings/routing-settings.tsx:129
-msgid "Claude Code Auto requires a Decision Model."
-msgstr "Claude Code 자동 모드를 사용하려면 의사 결정 모델이 필요합니다."
+#: src/pages/Onboarding.tsx:451
+msgid "Claude subscription"
+msgstr "Claude 구독"
 
 #: src/pages/bot-page/page-kit.tsx:152
 #: src/pages/shell/dialogs.tsx:319
@@ -1061,11 +1055,11 @@ msgstr "{0}와의 대화 내용을 비울까요?"
 msgid "Clear conversation"
 msgstr "대화 내용 비우기"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:60
 msgid "Clear description?"
 msgstr "설명을 비울까요?"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:60
 msgid "Clear instructions?"
 msgstr "지침을 비울까요?"
 
@@ -1111,7 +1105,7 @@ msgstr "기억 설정 닫기"
 msgid "Close messaging settings"
 msgstr "메시징 설정 닫기"
 
-#: src/pages/ModelSettingsOverlay.tsx:51
+#: src/pages/ModelSettingsOverlay.tsx:49
 #: src/pages/SettingsOverlay.tsx:147
 msgid "Close model settings"
 msgstr "AI 모델 설정 닫기"
@@ -1146,7 +1140,7 @@ msgstr "클라우드"
 msgid "Code"
 msgstr "코드"
 
-#: src/pages/Onboarding.tsx:436
+#: src/pages/Onboarding.tsx:498
 msgid "Code or URL"
 msgstr "코드 또는 URL"
 
@@ -1169,7 +1163,7 @@ msgstr ""
 msgid "Complete"
 msgstr "완료"
 
-#: src/pages/model-settings/routing-settings.tsx:28
+#: src/pages/model-settings/routing-settings.tsx:23
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "복잡"
@@ -1290,7 +1284,7 @@ msgstr "연결되었습니다. 다음 메시지부터 이 도구를 사용할 �
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
-#: src/pages/Onboarding.tsx:355
+#: src/pages/Onboarding.tsx:375
 #: src/pages/ProvidersSettings.tsx:265
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
@@ -1314,7 +1308,8 @@ msgstr "컨텍스트 한도"
 #: src/pages/Invite.tsx:83
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
-#: src/pages/Onboarding.tsx:389
+#: src/pages/Onboarding.tsx:396
+#: src/pages/Onboarding.tsx:427
 msgid "Continue"
 msgstr "계속"
 
@@ -1369,7 +1364,7 @@ msgstr "앱 인증을 완료하지 못했습니다."
 msgid "Could not change password"
 msgstr "비밀번호를 변경할 수 없습니다"
 
-#: src/pages/model-settings/routing-settings.tsx:38
+#: src/pages/model-settings/routing-settings.tsx:33
 #: src/pages/model-settings/use-model-settings.ts:248
 msgid "Could not change the default model"
 msgstr "기본 모델을 변경하지 못했습니다."
@@ -1573,8 +1568,8 @@ msgstr "업데이트 상태를 불러올 수 없습니다"
 msgid "Could not load voice settings"
 msgstr "음성 설정을 불러오지 못했습니다."
 
-#: src/pages/Onboarding.tsx:287
-#: src/pages/Onboarding.tsx:300
+#: src/pages/Onboarding.tsx:305
+#: src/pages/Onboarding.tsx:318
 msgid "Could not open your bot"
 msgstr "봇을 열 수 없어요"
 
@@ -1588,7 +1583,7 @@ msgid "Could not reach the server"
 msgstr "서버에 연결할 수 없습니다"
 
 #: src/pages/model-settings/use-model-settings.ts:232
-#: src/pages/Onboarding.tsx:207
+#: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "모델 서버에 연결하지 못했습니다."
 
@@ -1644,7 +1639,7 @@ msgstr "자동 검토를 저장할 수 없습니다"
 msgid "Could not save group"
 msgstr "그룹을 저장하지 못했습니다."
 
-#: src/pages/Onboarding.tsx:239
+#: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
 msgstr "AI 모델을 저장하지 못했습니다."
 
@@ -1907,16 +1902,15 @@ msgid "Decline"
 msgstr "거절"
 
 #: src/pages/bot-page/model-options.ts:33
-#: src/pages/bot-page/SettingDetails.tsx:116
-#: src/pages/bot-page/SettingDetails.tsx:138
+#: src/pages/bot-page/SettingDetails.tsx:98
 #: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:149
-#: src/pages/model-settings/routing-settings.tsx:176
+#: src/pages/model-settings/routing-settings.tsx:96
+#: src/pages/model-settings/routing-settings.tsx:123
 msgid "Default"
 msgstr "기본값"
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:179
+#: src/pages/bot-page/SettingDetails.tsx:148
 msgid "Default ({0})"
 msgstr ""
 
@@ -1988,7 +1982,7 @@ msgstr "거부됨"
 msgid "Deny"
 msgstr "거부"
 
-#: src/pages/model-settings/routing-settings.tsx:111
+#: src/pages/model-settings/routing-settings.tsx:61
 msgid "Deployment default"
 msgstr "서버 기본값"
 
@@ -1996,7 +1990,7 @@ msgstr "서버 기본값"
 msgid "Describe what this bot does"
 msgstr "이 Bot이 하는 일을 짧게 설명하세요"
 
-#: src/pages/bot-page/SettingDetails.tsx:54
+#: src/pages/bot-page/SettingDetails.tsx:51
 #: src/pages/bot-page/SettingsTab.tsx:28
 #: src/pages/GroupPanel.tsx:251
 #: src/pages/GroupPanel.tsx:448
@@ -2042,7 +2036,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:111
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/model-settings/routing-settings.tsx:239
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/ProvidersSettings.tsx:282
 msgid "Disconnect"
 msgstr "연결 해제"
@@ -2199,7 +2193,7 @@ msgstr "이미지 한도는 1에서 1000 사이의 정수로 입력하세요."
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
-#: src/pages/Onboarding.tsx:447
+#: src/pages/Onboarding.tsx:509
 msgid "Enter this code at <0>{0}</0>"
 msgstr "<0>{0}</0>에서 이 코드를 입력하세요"
 
@@ -2238,7 +2232,7 @@ msgstr "매월"
 msgid "Every week"
 msgstr "매주"
 
-#: src/pages/model-settings/routing-settings.tsx:27
+#: src/pages/model-settings/routing-settings.tsx:22
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "일상"
@@ -2310,11 +2304,6 @@ msgstr "실패했을 때 처리"
 msgid "Fallback"
 msgstr "대체"
 
-#: src/pages/model-settings/routing-settings.tsx:26
-#: src/pages/usage-settings.tsx:44
-msgid "Fast"
-msgstr "빠름"
-
 #: src/pages/PluginsOverlay.tsx:194
 msgid "Featured"
 msgstr "추천"
@@ -2329,17 +2318,17 @@ msgid "Filter skills"
 msgstr "스킬 필터"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:484
+#: src/pages/Onboarding.tsx:546
 msgid "Find models"
 msgstr "모델 찾기"
 
 #: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:481
+#: src/pages/Onboarding.tsx:543
 msgid "Finding…"
 msgstr "찾는 중…"
 
 #. placeholder {0}: new URL(oauth.verificationUri).hostname
-#: src/pages/Onboarding.tsx:421
+#: src/pages/Onboarding.tsx:483
 msgid "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
 msgstr "<0>{0}</0>에서 로그인을 마친 뒤, 코드나 페이지 주소를 여기에 붙여 넣으세요."
 
@@ -2365,7 +2354,7 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "비밀번호를 잊으셨나요?"
 
-#: src/pages/model-settings/model-picker.tsx:311
+#: src/pages/model-settings/model-picker.tsx:313
 msgid "Free"
 msgstr "무료"
 
@@ -2443,12 +2432,6 @@ msgstr "먼저 전화를 끊은 다음 화면에 표시된 코드를 입력하�
 msgid "Hang up, then enter the code on screen."
 msgstr "전화를 끊은 다음 화면에 표시된 코드를 입력하세요."
 
-#: src/pages/bot-page/SettingDetails.tsx:108
-#: src/pages/model-settings/routing-settings.tsx:65
-#: src/pages/model-settings/routing-settings.tsx:68
-msgid "Harness"
-msgstr "실행 환경"
-
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
 msgid "header"
@@ -2492,6 +2475,10 @@ msgstr "시간"
 msgid "hours"
 msgstr "시간"
 
+#: src/pages/model-settings/routing-settings.tsx:79
+msgid "How Auto chooses"
+msgstr "자동 선택 방식"
+
 #: src/pages/bot-page/SettingsTab.tsx:26
 msgid "How it behaves"
 msgstr "동작 방식"
@@ -2504,7 +2491,7 @@ msgstr "실행 방식"
 msgid "How often"
 msgstr "실행 주기"
 
-#: src/pages/bot-page/SettingDetails.tsx:64
+#: src/pages/bot-page/SettingDetails.tsx:61
 msgid "How this bot should behave"
 msgstr "이 봇이 어떻게 동작해야 하는지"
 
@@ -2582,7 +2569,7 @@ msgid "Instruction"
 msgstr "실행할 내용"
 
 #: src/components/AskCard.tsx:420
-#: src/pages/bot-page/SettingDetails.tsx:54
+#: src/pages/bot-page/SettingDetails.tsx:51
 #: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "지침"
@@ -2739,7 +2726,7 @@ msgid "Loading memory settings…"
 msgstr "기억 설정을 불러오는 중…"
 
 #: src/pages/model-settings/model-detail.tsx:369
-#: src/pages/ModelSettingsOverlay.tsx:33
+#: src/pages/ModelSettingsOverlay.tsx:32
 msgid "Loading model catalog…"
 msgstr "모델 목록을 불러오는 중…"
 
@@ -2945,15 +2932,15 @@ msgstr "분"
 msgid "minutes"
 msgstr "분"
 
-#: src/pages/bot-page/SettingDetails.tsx:126
+#: src/pages/bot-page/SettingDetails.tsx:108
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:156
 #: src/pages/model-settings/model-detail.tsx:112
 #: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:198
-#: src/pages/Onboarding.tsx:492
-#: src/pages/Onboarding.tsx:510
-#: src/pages/Onboarding.tsx:539
+#: src/pages/model-settings/model-picker.tsx:195
+#: src/pages/Onboarding.tsx:554
+#: src/pages/Onboarding.tsx:572
+#: src/pages/Onboarding.tsx:601
 #: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "모델"
@@ -2966,7 +2953,7 @@ msgstr "모델 오류"
 msgid "Model id"
 msgstr "모델 ID"
 
-#: src/pages/model-settings/model-picker.tsx:235
+#: src/pages/model-settings/model-picker.tsx:232
 msgid "Model options"
 msgstr "모델 선택지"
 
@@ -2978,7 +2965,7 @@ msgstr "모델 사용 비용은 연결한 서비스의 API 키로 청구됩니�
 msgid "Model updated."
 msgstr "모델이 변경되었습니다."
 
-#: src/pages/ModelSettingsOverlay.tsx:44
+#: src/pages/ModelSettingsOverlay.tsx:40
 #: src/pages/ProvidersSettings.tsx:140
 #: src/pages/ProvidersSettings.tsx:142
 #: src/pages/settings-sections.ts:43
@@ -3158,7 +3145,7 @@ msgstr "이미 종료된 요청입니다"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "이 서버에는 관리형 앱 목록이 설정되지 않았습니다."
 
-#: src/pages/model-settings/model-picker.tsx:263
+#: src/pages/model-settings/model-picker.tsx:265
 msgid "No matching models"
 msgstr "일치하는 모델 없음"
 
@@ -3367,7 +3354,7 @@ msgstr "필요할 때만 쓰는 세부 설정"
 msgid "Or connect an API key"
 msgstr "또는 API 키 연결"
 
-#: src/pages/Onboarding.tsx:393
+#: src/pages/Onboarding.tsx:431
 msgid "Or paste an API key"
 msgstr "또는 API 키 붙여넣기"
 
@@ -3380,7 +3367,7 @@ msgid "Other answer"
 msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:133
-#: src/pages/Onboarding.tsx:505
+#: src/pages/Onboarding.tsx:567
 msgid "Other model…"
 msgstr "다른 모델 직접 입력…"
 
@@ -3463,7 +3450,7 @@ msgstr "고정"
 msgid "Playing…"
 msgstr "재생 중…"
 
-#: src/pages/Onboarding.tsx:342
+#: src/pages/Onboarding.tsx:360
 msgid "Plug in a brain."
 msgstr "두뇌를 연결하세요."
 
@@ -3506,7 +3493,7 @@ msgid "Profile photo"
 msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx:219
-#: src/pages/Onboarding.tsx:407
+#: src/pages/Onboarding.tsx:445
 msgid "Provider"
 msgstr "서비스"
 
@@ -3523,6 +3510,11 @@ msgstr ""
 msgid "Queued"
 msgstr "대기 중"
 
+#: src/pages/model-settings/routing-settings.tsx:21
+#: src/pages/usage-settings.tsx:44
+msgid "Quick"
+msgstr "빠름"
+
 #: src/pages/shell/message-hover-actions.tsx:71
 msgid "React"
 msgstr "반응하기"
@@ -3532,8 +3524,8 @@ msgstr "반응하기"
 msgid "Reactions"
 msgstr "반응"
 
-#: src/pages/bot-page/SettingDetails.tsx:233
-#: src/pages/bot-page/SettingDetails.tsx:237
+#: src/pages/bot-page/SettingDetails.tsx:202
+#: src/pages/bot-page/SettingDetails.tsx:206
 msgid "Read replies aloud"
 msgstr "답변을 자동으로 읽기"
 
@@ -3542,7 +3534,7 @@ msgid "read-only"
 msgstr "읽기 전용"
 
 #: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:175
+#: src/pages/model-settings/routing-settings.tsx:122
 msgid "Reasoning effort"
 msgstr "추론 강도"
 
@@ -3738,8 +3730,8 @@ msgstr ""
 msgid "Reply"
 msgstr "답장"
 
-#: src/pages/bot-page/SettingDetails.tsx:243
-#: src/pages/bot-page/SettingDetails.tsx:247
+#: src/pages/bot-page/SettingDetails.tsx:212
+#: src/pages/bot-page/SettingDetails.tsx:216
 msgid "Reply in several short messages"
 msgstr "여러 개의 짧은 메시지로 답장"
 
@@ -3979,7 +3971,7 @@ msgstr "예 또는 아니요로 답하거나 문장으로 답해 주세요."
 msgid "Screen"
 msgstr "화면"
 
-#: src/pages/model-settings/model-picker.tsx:224
+#: src/pages/model-settings/model-picker.tsx:221
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
@@ -3998,7 +3990,7 @@ msgstr "앱 검색"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/model-settings/model-picker.tsx:219
+#: src/pages/model-settings/model-picker.tsx:216
 msgid "Search models"
 msgstr "모델 검색"
 
@@ -4072,7 +4064,7 @@ msgstr "서버 이름"
 #: src/components/integrations/IntegrationSetup.tsx:183
 #: src/pages/model-settings/model-detail.tsx:80
 #: src/pages/onboarding-integrations.tsx:168
-#: src/pages/Onboarding.tsx:467
+#: src/pages/Onboarding.tsx:529
 msgid "Server URL"
 msgstr "서버 URL"
 
@@ -4169,9 +4161,10 @@ msgstr "비밀번호 표시"
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
-#: src/pages/model-settings/routing-settings.tsx:239
+#: src/pages/model-settings/routing-settings.tsx:183
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:138
+#: src/pages/Onboarding.tsx:150
+#: src/pages/Onboarding.tsx:398
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "로그인"
@@ -4333,9 +4326,10 @@ msgstr "안전하게 저장됩니다. 이 화면에 표시되지 않습니다."
 msgid "Subject"
 msgstr ""
 
-#: src/pages/model-settings/routing-settings.tsx:224
+#: src/pages/model-settings/routing-settings.tsx:168
 #: src/pages/model-settings/subscription-sign-in.tsx:62
-#: src/pages/Onboarding.tsx:380
+#: src/pages/Onboarding.tsx:394
+#: src/pages/Onboarding.tsx:418
 msgid "Submit"
 msgstr "확인"
 
@@ -4344,7 +4338,7 @@ msgid "Supports images"
 msgstr "이미지 지원"
 
 #: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:162
+#: src/pages/model-settings/routing-settings.tsx:109
 msgid "Supports thinking"
 msgstr "사고 모드 지원"
 
@@ -4421,7 +4415,7 @@ msgstr "API가 다시 작동하지 않습니다. 이 페이지를 새로 고침�
 msgid "The selected memory provider is not available in this build."
 msgstr "선택한 기억 서비스는 현재 빌드에서 사용할 수 없습니다."
 
-#: src/pages/bot-page/SettingDetails.tsx:168
+#: src/pages/bot-page/SettingDetails.tsx:137
 msgid "Thinking"
 msgstr "생각 깊이"
 
@@ -4524,9 +4518,10 @@ msgid "Trigger"
 msgstr "트리거"
 
 #: src/components/DraftCard.tsx:329
-#: src/pages/model-settings/routing-settings.tsx:244
+#: src/pages/model-settings/routing-settings.tsx:188
 #: src/pages/onboarding-picker.tsx:253
-#: src/pages/Onboarding.tsx:581
+#: src/pages/Onboarding.tsx:370
+#: src/pages/Onboarding.tsx:643
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -4539,6 +4534,7 @@ msgid "Unassigned"
 msgstr "섹션 없음"
 
 #: src/components/SoftwareUpdateSection.tsx:272
+#: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Unavailable"
 msgstr "사용할 수 없음"
 
@@ -4642,7 +4638,7 @@ msgid "Usage"
 msgstr "사용량"
 
 #: src/pages/model-settings/model-detail.tsx:158
-#: src/pages/Onboarding.tsx:527
+#: src/pages/Onboarding.tsx:589
 msgid "Use a found model"
 msgstr "찾은 모델 중에서 선택"
 
@@ -4663,8 +4659,8 @@ msgstr ""
 msgid "Use this model"
 msgstr "이 모델 사용"
 
-#: src/pages/bot-page/SettingDetails.tsx:214
-#: src/pages/bot-page/SettingDetails.tsx:218
+#: src/pages/bot-page/SettingDetails.tsx:183
+#: src/pages/bot-page/SettingDetails.tsx:187
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:189
 #: src/pages/settings-sections.ts:44
@@ -4675,7 +4671,7 @@ msgstr "이 모델 사용"
 msgid "Voice"
 msgstr "음성"
 
-#: src/pages/bot-page/SettingDetails.tsx:210
+#: src/pages/bot-page/SettingDetails.tsx:179
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "음성 및 답장"
@@ -4693,7 +4689,7 @@ msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:66
 #: src/pages/model-settings/subscription-sign-in.tsx:88
-#: src/pages/Onboarding.tsx:359
+#: src/pages/Onboarding.tsx:379
 msgid "Waiting for sign-in…"
 msgstr "로그인 완료를 기다리는 중…"
 
@@ -4740,7 +4736,7 @@ msgstr "어떤 작업을 직접 보여줄까요?"
 msgid "What should this routine do each time it runs?"
 msgstr "이 루틴이 실행될 때마다 무엇을 해야 하나요?"
 
-#: src/pages/bot-page/SettingDetails.tsx:64
+#: src/pages/bot-page/SettingDetails.tsx:61
 #: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "이 Bot을 언제, 어떤 일에 사용할지 적어주세요"
@@ -4813,3 +4809,8 @@ msgstr "위험으로 표시된 작업은 확인을 요청합니다."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/model-settings/routing-settings.tsx:57
+#: src/pages/model-settings/routing-settings.tsx:59
+msgid "Your default"
+msgstr "내 기본 모델"

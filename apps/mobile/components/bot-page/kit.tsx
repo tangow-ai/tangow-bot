@@ -62,6 +62,43 @@ export function Group({
   );
 }
 
+export function ChoiceSections({
+  options,
+  selected,
+  disabled,
+  onChoose,
+}: {
+  options: Array<{ id: string; label: string; group?: string }>;
+  selected: string | undefined;
+  disabled: boolean;
+  onChoose: (id: string) => void;
+}) {
+  const sections = new Map<string, typeof options>();
+  for (const option of options) {
+    const group = option.group ?? "";
+    const section = sections.get(group);
+    if (section) section.push(option);
+    else sections.set(group, [option]);
+  }
+  return (
+    <>
+      {[...sections].map(([group, options]) => (
+        <Group key={group} label={group}>
+          {options.map((option) => (
+            <Row
+              key={option.id}
+              label={option.label}
+              checked={option.id === selected}
+              disabled={disabled}
+              onPress={() => onChoose(option.id)}
+            />
+          ))}
+        </Group>
+      ))}
+    </>
+  );
+}
+
 /** Rows with a hairline between each, for a list built inside a `Group`. */
 export function Separated({ children }: { children: ReactNode }) {
   const styles = useThemedStyles(createKitStyles);
