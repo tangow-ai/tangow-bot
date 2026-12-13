@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Changed
 
-- On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic shows a grey disc and a light tap when pressed.
+- On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
 
 ### 2026-12-13
 

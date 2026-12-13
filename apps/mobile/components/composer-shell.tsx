@@ -235,14 +235,17 @@ export function ComposerAttachButton({
         onTouchCancel={() => press(false)}
       >
         <ComposerPressFill style={fillStyle} />
-        <Animated.View style={[rotationStyle, iconStyle]}>
-          <NativeSymbol
-            ios="plus"
-            android="add"
-            size={22}
-            weight="regular"
-            color={tokens.foreground}
-          />
+        {/* Two views: each animated style writes the whole transform, so rotation and press nest. */}
+        <Animated.View style={rotationStyle}>
+          <Animated.View style={iconStyle}>
+            <NativeSymbol
+              ios="plus"
+              android="add"
+              size={22}
+              weight="regular"
+              color={tokens.foreground}
+            />
+          </Animated.View>
         </Animated.View>
       </View>
     </NativeMenu>
