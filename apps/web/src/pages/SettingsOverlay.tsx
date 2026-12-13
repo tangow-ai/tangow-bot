@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ComputerListItem, SpaceMemoryConfig } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -26,7 +27,7 @@ import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
 import type { ProviderDetail } from "./ProvidersSettings";
-import { ProvidersSettings } from "./ProvidersSettings";
+import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
 import { SpaceGeneralSettings } from "./SpaceGeneralSettings";
 import type { SettingsSection } from "./settings-sections";
 import {
@@ -53,6 +54,7 @@ export function SettingsOverlay({
   initials,
   image,
   initialSection = null,
+  initialAccount = null,
   isDeploymentOwner = false,
   messagingEnabled = false,
   onOpenMessaging,
@@ -70,6 +72,8 @@ export function SettingsOverlay({
   initials: string;
   image: string | null;
   initialSection?: SettingsSection | null;
+  /** Opens Connections on the account a model needs. */
+  initialAccount?: MissingModelAccount | null;
   isDeploymentOwner?: boolean;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
@@ -93,7 +97,9 @@ export function SettingsOverlay({
   const section = phone ? chosen : (chosen ?? "profile");
   // A phone also pushes a chosen provider over the Connections list. The choice is kept at
   // any width, so a window narrowed to a phone keeps the provider it was showing.
-  const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(null);
+  const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(
+    initialAccount && initialSection === "providers" ? providerDetailOf(initialAccount) : null,
+  );
   const providerDetail = phone && section === "providers" ? chosenProvider : null;
   function setSection(next: SettingsSection | null) {
     setProviderDetail(null);
@@ -313,6 +319,7 @@ export function SettingsOverlay({
               ) : null}
               {section === "providers" ? (
                 <ProvidersSettings
+                  initialProvider={initialAccount?.provider}
                   onBusyChange={setProvidersBusy}
                   stacked={phone}
                   detailOpen={providerDetail !== null}

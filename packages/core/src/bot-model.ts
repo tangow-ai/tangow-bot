@@ -12,6 +12,7 @@ import {
   CODEX_CONNECTION_PROVIDER,
   CODEX_PROVIDER,
   claudeCodeChoices,
+  directModelProvider,
 } from "@tangow/contracts";
 import { hasAnthropicKey } from "./model-providers.js";
 
@@ -193,6 +194,37 @@ function managedVisible(id: string, credentials: ModelCredential[], signedIn: bo
   if (id === CODEX_PROVIDER)
     return credentials.some((credential) => credential.provider === CODEX_CONNECTION_PROVIDER);
   return Boolean(signedIn) || (id === CLAUDE_CODE_PROVIDER && hasAnthropicKey(credentials));
+}
+
+export type MissingModelAccount = { provider: string; name: string };
+
+/** The account to connect for a pinned model or a fixed space default. */
+export function missingModelAccount(
+  { catalog, credentials, me, routing }: ModelCatalog,
+  signedIn: boolean | undefined,
+  modelKey: string,
+): MissingModelAccount | null {
+  if (!modelKey && routing?.auto) return null;
+  const model = modelKey
+    ? parseModelOptionKey(modelKey)
+    : { provider: me?.defaultProvider, modelId: me?.defaultModel };
+  if (!model?.provider || !model.modelId) return null;
+
+  const id = model.provider;
+  if (id === CLAUDE_CODE_PROVIDER || id === CODEX_PROVIDER) {
+    if (managedVisible(id, credentials, signedIn)) return null;
+    if (id === CLAUDE_CODE_PROVIDER) {
+      if (signedIn === undefined) return null;
+      const name = routing?.harnesses?.find((item) => item.id === id)?.label ?? "Claude";
+      return { provider: id, name };
+    }
+  } else if (!isPiProvider(id, routing) || credentials.some((item) => item.provider === id)) {
+    return null;
+  }
+
+  const provider = directModelProvider(id);
+  const name = catalog.find((item) => item.provider === provider)?.providerName;
+  return { provider, name: name ?? (id === CODEX_PROVIDER ? "ChatGPT" : provider) };
 }
 
 /** The thinking levels the model a bot would run offers, and the level it uses by default. */

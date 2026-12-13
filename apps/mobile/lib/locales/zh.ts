@@ -933,4 +933,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Bot name": "Bot 名称",
   "{name}, 1 task running": "{name}，1 个任务进行中",
   "{name}, {count} tasks running": "{name}，{count} 个任务进行中",
+  "{bot} can't reply until {account} is connected.": "{bot} 需要先连接 {account} 才能回复。",
+  "Connect {account}": "连接 {account}",
 };

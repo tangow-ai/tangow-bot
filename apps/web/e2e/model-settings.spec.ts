@@ -224,13 +224,38 @@ test("custom connections persist reasoning support and bot thinking", async ({
   await thinking.selectOption("low");
   await thinkingSaved;
   await expect(botPage.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  // A connected model asks for nothing.
+  await expect(botPage.getByTestId("bot-model-missing-account")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "openai-compatible-thinking");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "bot-model-connected-phone");
+  await page.setViewportSize(desktop);
   await page.reload();
   const reloaded = await openBotSettings(page);
   await reloaded.getByRole("button", { name: /^Model/ }).click();
   await expect(thinking).toHaveValue("low");
-  await botPage.getByRole("button", { name: "Add connection" }).click();
+
+  // Without its connection the model cannot run: the page says so and opens that connection.
+  await page.route("**/rpc/models/credentials", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, json: [] } });
+  });
+  await page.reload();
+  const disconnected = await openBotSettings(page);
+  await disconnected.getByRole("button", { name: /^Model/ }).click();
+  const missing = botPage.getByTestId("bot-model-missing-account");
+  await expect(missing).toContainText("can't reply until OpenAI-compatible is connected.");
+  await page.mouse.move(0, 0);
+  await captureScreenshot(page, testInfo, "bot-model-missing-account-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(missing).toBeVisible();
+  await captureScreenshot(page, testInfo, "bot-model-missing-account-phone");
+  await page.setViewportSize(desktop);
+  await missing.getByRole("button", { name: "Connect OpenAI-compatible" }).click();
   await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
+  await expect(page.getByLabel("OpenAI-compatible server URL")).toBeVisible();
 });
 
 test("connects to and lists an OpenAI-compatible endpoint", async ({ page }, testInfo) => {

@@ -592,6 +592,7 @@ function Fixture() {
       },
       refreshRoutines: async () => undefined,
       activityEpoch: 0,
+      settingsOpen: false,
       openRun: (row) => console.info(`open run from ${row.sourceMessageId ?? "the end"}`),
       viewRun: setRunView,
       openProviders: () => undefined,
