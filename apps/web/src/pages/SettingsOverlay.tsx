@@ -69,7 +69,7 @@ export function SettingsOverlay({
   name: string;
   initials: string;
   image: string | null;
-  initialSection?: SettingsSection | "decision-model" | null;
+  initialSection?: SettingsSection | null;
   isDeploymentOwner?: boolean;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
@@ -87,7 +87,7 @@ export function SettingsOverlay({
   const usageRef = useRef<HTMLDivElement>(null);
   const phone = useMediaQuery(PHONE_MEDIA);
   const [chosen, setChosen] = useState<SettingsSection | null>(
-    initialSection === "decision-model" ? "models" : (initialSection ?? (phone ? null : "profile")),
+    initialSection ?? (phone ? null : "profile"),
   );
   // A phone shows the list of sections until one is chosen; a window always shows one.
   const section = phone ? chosen : (chosen ?? "profile");

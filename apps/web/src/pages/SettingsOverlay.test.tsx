@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import type { ComponentProps } from "react";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -37,6 +36,7 @@ vi.mock("./ProvidersSettings", () => ({}));
 vi.mock("./SpaceGeneralSettings", () => ({}));
 
 import { SettingsOverlay } from "./SettingsOverlay";
+import type { SettingsSection } from "./settings-sections";
 
 function stubViewport(phone: boolean) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -48,10 +48,7 @@ function stubViewport(phone: boolean) {
   }));
 }
 
-async function open(
-  initialSection?: ComponentProps<typeof SettingsOverlay>["initialSection"],
-  canRename = false,
-) {
+async function open(initialSection?: SettingsSection, canRename = false) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -131,10 +128,10 @@ it("opens a window on the profile with the nav beside it", async () => {
 });
 
 it.each([true, false])(
-  "opens old decision-model links in Models and limits setup to owners (owner=%s)",
+  "shows the Decision model in Models only to the space owner (owner=%s)",
   async (isOwner) => {
     stubViewport(false);
-    const close = await open("decision-model", isOwner);
+    const close = await open("models", isOwner);
     expect(title()).toBe("Models");
     expect(document.body.textContent).toContain("routing");
     expect(document.body.textContent?.includes("Decision model")).toBe(isOwner);
