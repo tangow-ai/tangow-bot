@@ -172,6 +172,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Attach: "附件",
   "Attach file": "添加附件",
   Authorize: "授权",
+  "Claude subscription": "Claude 订阅",
   "Claude Code Auto requires a Decision Model.": "Claude Code 自动模式需要决策模型。",
   Harness: "运行环境",
   "Authorization code": "授权码",

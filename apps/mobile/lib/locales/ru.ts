@@ -182,6 +182,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Attach: "Вложение",
   "Attach file": "Прикрепить файл",
   Authorize: "Авторизовать",
+  "Claude subscription": "Подписка Claude",
   "Claude Code Auto requires a Decision Model.":
     "Для режима «Авто» в Claude Code нужна модель принятия решений.",
   Harness: "Среда выполнения",
