@@ -151,6 +151,7 @@ tags:
     visible: "Scripted runtime.*"
     timeout: 10000
 - waitForAnimationToEnd
+- assertVisible: "Sonnet.*"
 - takeScreenshot: "11-model-picker"
 - tapOn: "Auto(, .*)?"
 - tapOn: "How Auto chooses(, .*)?"
@@ -163,7 +164,7 @@ tags:
     when:
       platform: iOS
     commands:
-      - tapOn: "Models"
+      - tapOn: "Back"
 - runFlow:
     when:
       platform: Android
@@ -187,6 +188,7 @@ tags:
     visible: "Models"
     timeout: 10000
 - assertVisible: "Claude subscription.*"
+- assertVisible: "Anthropic API key.*Connected.*"
 - takeScreenshot: "11c-connections"
 - tapOn: "Claude subscription.*"
 - assertVisible: ".*Claude Code.*Sign in.*"

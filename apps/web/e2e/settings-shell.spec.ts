@@ -48,7 +48,9 @@ test("settings shell is two-pane and deep-links Connections Models Memory Voice 
   await expect(providers.getByRole("region", { name: "Models", exact: true })).toBeVisible();
   await expect(providers.getByRole("region", { name: "Voice", exact: true })).toBeVisible();
   await expect(providers.getByRole("button", { name: /OpenAI Codex/ }).first()).toBeVisible();
-  await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveCount(0);
+  await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveText([
+    "Anthropic API key",
+  ]);
   await captureScreenshot(page, testInfo, "connections");
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });

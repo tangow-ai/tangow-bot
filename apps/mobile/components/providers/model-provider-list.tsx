@@ -68,11 +68,13 @@ export function ModelProviderList({
           >
             <View style={styles.providerCopy}>
               <Text style={styles.providerName}>{group.name}</Text>
-              <Text style={styles.secondary}>
-                {t(group.entries.length === 1 ? "{count} model" : "{count} models", {
-                  count: group.entries.length,
-                })}
-              </Text>
+              {group.id !== "anthropic" ? (
+                <Text style={styles.secondary}>
+                  {t(group.entries.length === 1 ? "{count} model" : "{count} models", {
+                    count: group.entries.length,
+                  })}
+                </Text>
+              ) : null}
             </View>
             {group.connected ? <Text style={styles.connected}>{t("Connected")}</Text> : null}
           </Pressable>

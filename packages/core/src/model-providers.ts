@@ -1,5 +1,5 @@
 import type { ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
+import { claudeCodeChoices, OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 
 export function connectedFirst<T extends { id: string }>(
   entries: readonly T[],
@@ -9,6 +9,33 @@ export function connectedFirst<T extends { id: string }>(
   return entries
     .map((entry) => ({ ...entry, connected: connected.has(entry.id) }))
     .sort((a, b) => Number(b.connected) - Number(a.connected));
+}
+
+export function hasAnthropicKey(credentials: readonly ModelCredential[]) {
+  return credentials.some((item) => item.provider === "anthropic" && item.hasKey);
+}
+
+/** Only Connections needs a key form. Claude models come from the managed harness. */
+export function anthropicKeyConnection(
+  credentials: readonly ModelCredential[],
+  name: string,
+  billing: string,
+) {
+  const provider = "anthropic";
+  const entry: ModelCatalogEntry = {
+    provider,
+    providerName: "Anthropic",
+    id: claudeCodeChoices.models.defaultModel,
+    label: claudeCodeChoices.label,
+    auth: "api-key",
+    billing,
+  };
+  return {
+    id: provider,
+    name,
+    entries: [entry],
+    connected: hasAnthropicKey(credentials),
+  };
 }
 
 export function modelProviderGroups(

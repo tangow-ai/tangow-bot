@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { RPCHandler } from "@orpc/server/fetch";
+import { EncryptedSecretStore } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { createDb, findModelCategories, setModelCategory } from "@tangow/db";
@@ -13,6 +14,7 @@ const describePostgres =
 
 describePostgres("model category settings (PostgreSQL)", () => {
   const suffix = randomUUID();
+  const secrets = new EncryptedSecretStore("test-routing-encryption-key");
   const userId = `routing-user-${suffix}`;
   const otherUserId = `routing-other-${suffix}`;
   const organizationId = `routing-org-${suffix}`;
@@ -95,7 +97,11 @@ describePostgres("model category settings (PostgreSQL)", () => {
     });
     otherCredentialId = other.id;
     handler = new RPCHandler(
-      createRouter({ prisma, decisionProviders: { resolve: async () => null } } as RouterDeps),
+      createRouter({
+        prisma,
+        secrets,
+        decisionProviders: { resolve: async () => null },
+      } as RouterDeps),
     );
   });
 
@@ -117,6 +123,29 @@ describePostgres("model category settings (PostgreSQL)", () => {
     );
     return { status: response!.status, body: await response!.json() };
   }
+
+  it("hides an old Pi OAuth login until the member replaces it with an Anthropic key", async () => {
+    const caller = { ...actor, userId: otherUserId };
+    const secret = await secrets.put(
+      JSON.stringify({
+        type: "oauth",
+        access: "test-access",
+        refresh: "test-refresh",
+        expires: 123,
+      }),
+      { ...caller, operationId: "test", traceId: "test", signal: new AbortController().signal },
+      "fake-other-secret",
+    );
+    await prisma.secret.create({
+      data: { id: secret.id, ciphertext: secret.ciphertext, userId: caller.userId, kind: "model" },
+    });
+    expect((await rpc("credentials", {}, caller)).body.json).toEqual([]);
+    const connection = { provider: "anthropic", apiKey: "sk-ant-test-replace-oauth" };
+    expect((await rpc("connect", connection, caller)).status).toBe(200);
+    expect((await rpc("credentials", {}, caller)).body.json).toMatchObject([
+      { provider: "anthropic", hasKey: true },
+    ]);
+  });
 
   it("upserts category settings and exposes Auto only in the active member's Space", async () => {
     expect((await rpc("routing")).body.json).toMatchObject({

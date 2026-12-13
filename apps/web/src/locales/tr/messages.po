@@ -122,7 +122,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:190
+#: src/pages/ProvidersSettings.tsx:191
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# model} other {# model}}"
 
@@ -609,6 +609,10 @@ msgstr "Yanıtlandı: {0}"
 msgid "Answered: {answer}"
 msgstr "Yanıtlandı: {answer}"
 
+#: src/pages/model-settings/use-model-settings.ts:141
+msgid "Anthropic API key"
+msgstr "Anthropic API anahtarı"
+
 #: src/components/SoftwareUpdateSection.tsx:205
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kontrol edin."
@@ -620,7 +624,7 @@ msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kont
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:269
+#: src/pages/ProvidersSettings.tsx:271
 msgid "API key"
 msgstr "API anahtarı"
 
@@ -752,8 +756,8 @@ msgid "Attachment"
 msgstr "Ek"
 
 #: src/pages/Onboarding.tsx:473
-#: src/pages/ProvidersSettings.tsx:342
-#: src/pages/ProvidersSettings.tsx:343
+#: src/pages/ProvidersSettings.tsx:344
+#: src/pages/ProvidersSettings.tsx:345
 msgid "Authorization code"
 msgstr "Yetkilendirme kodu"
 
@@ -825,6 +829,10 @@ msgstr ""
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:48
 msgid "Bearer token"
 msgstr "Bearer token"
+
+#: src/pages/model-settings/use-model-settings.ts:142
+msgid "Billed to your Anthropic account."
+msgstr "Ücret Anthropic hesabınıza yansıtılır."
 
 #: src/pages/shell/computer-preview.tsx:90
 msgid "Booting live desktop…"
@@ -925,7 +933,7 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
-#: src/pages/ProvidersSettings.tsx:351
+#: src/pages/ProvidersSettings.tsx:353
 #: src/pages/shell/dialogs.tsx:88
 #: src/pages/shell/dialogs.tsx:199
 #: src/pages/shell/dialogs.tsx:263
@@ -1220,7 +1228,7 @@ msgstr "Parolayı doğrulayın"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:291
+#: src/pages/ProvidersSettings.tsx:293
 msgid "Connect"
 msgstr "Bağlan"
 
@@ -1246,8 +1254,8 @@ msgstr "“{name}” MCP sunucusunu bağla"
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:169
-#: src/pages/ProvidersSettings.tsx:195
-#: src/pages/ProvidersSettings.tsx:245
+#: src/pages/ProvidersSettings.tsx:197
+#: src/pages/ProvidersSettings.tsx:247
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Bağlandı"
@@ -1259,8 +1267,8 @@ msgstr "{0} bağlandı."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:78
-#: src/pages/model-settings/use-model-settings.ts:300
+#: src/pages/model-settings/use-model-settings.ts:79
+#: src/pages/model-settings/use-model-settings.ts:310
 msgid "Connected and using {0}."
 msgstr "Bağlandı, {0} kullanılıyor."
 
@@ -1275,7 +1283,7 @@ msgstr "Bağlandı. Araçları bir sonraki mesajından itibaren kullanılabilir.
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:287
+#: src/pages/ProvidersSettings.tsx:289
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1360,7 +1368,7 @@ msgid "Could not change password"
 msgstr "Parola değiştirilemedi"
 
 #: src/pages/model-settings/routing-settings.tsx:31
-#: src/pages/model-settings/use-model-settings.ts:226
+#: src/pages/model-settings/use-model-settings.ts:236
 msgid "Could not change the default model"
 msgstr "Varsayılan model değiştirilemedi"
 
@@ -1402,7 +1410,7 @@ msgstr "{0} bağlanamadı"
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:303
+#: src/pages/model-settings/use-model-settings.ts:313
 msgid "Could not connect this provider"
 msgstr "Bu sağlayıcı bağlanamadı"
 
@@ -1530,7 +1538,7 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "Entegrasyonlar yüklenemedi"
 
-#: src/pages/model-settings/use-model-settings.ts:130
+#: src/pages/model-settings/use-model-settings.ts:132
 #: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Model ayarları yüklenemedi"
@@ -1578,7 +1586,7 @@ msgstr "Deneme sesi çalınamadı"
 msgid "Could not reach the server"
 msgstr "Sunucuya ulaşılamadı"
 
-#: src/pages/model-settings/use-model-settings.ts:212
+#: src/pages/model-settings/use-model-settings.ts:222
 #: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Bu model sunucusuna ulaşılamadı"
@@ -2024,14 +2032,14 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:304
-#: src/pages/ProvidersSettings.tsx:363
+#: src/pages/ProvidersSettings.tsx:306
+#: src/pages/ProvidersSettings.tsx:365
 msgid "Disconnect"
 msgstr "Bağlantıyı kes"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:302
+#: src/pages/ProvidersSettings.tsx:304
 msgid "Disconnecting…"
 msgstr "Bağlantı kesiliyor…"
 
@@ -2167,15 +2175,15 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:260
+#: src/pages/model-settings/use-model-settings.ts:270
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Bağlam sınırı için 1 ile {MAX_MODEL_CONTEXT_WINDOW} arasında bir tam sayı girin."
 
-#: src/pages/model-settings/use-model-settings.ts:253
+#: src/pages/model-settings/use-model-settings.ts:263
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Maksimum çıktı token sayısı için 1 ile {MAX_MODEL_MAX_TOKENS} arasında bir tam sayı girin."
 
-#: src/pages/model-settings/use-model-settings.ts:244
+#: src/pages/model-settings/use-model-settings.ts:254
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Görüntü sınırı için 1 ile 1000 arasında bir tam sayı girin."
 
@@ -2944,7 +2952,7 @@ msgstr "Model seçenekleri"
 msgid "Model spend uses your provider keys."
 msgstr "Model harcaması senin sağlayıcı anahtarlarını kullanır."
 
-#: src/pages/model-settings/use-model-settings.ts:224
+#: src/pages/model-settings/use-model-settings.ts:234
 msgid "Model updated."
 msgstr "Model güncellendi."
 
@@ -3101,7 +3109,7 @@ msgstr "Henüz bağlı sohbet uygulaması yok."
 msgid "No computers"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:202
+#: src/pages/ProvidersSettings.tsx:204
 msgid "No connections found."
 msgstr "Bağlantı bulunamadı."
 
@@ -3383,7 +3391,7 @@ msgstr "Parola güncellendi"
 msgid "Passwords do not match"
 msgstr "Parolalar eşleşmiyor"
 
-#: src/pages/ProvidersSettings.tsx:277
+#: src/pages/ProvidersSettings.tsx:279
 msgid "Paste a replacement key"
 msgstr "Yeni bir anahtar yapıştır"
 
@@ -3395,7 +3403,7 @@ msgstr "Bir uygulamayı ajanlarınıza vermek için MCP URL’sini yapıştırı
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Sunucundaki OpenAI uyumlu adresi yapıştır. Gerekirse Tangow /v1 ekler."
 
-#: src/pages/ProvidersSettings.tsx:277
+#: src/pages/ProvidersSettings.tsx:279
 msgid "Paste your API key"
 msgstr "API anahtarını yapıştır"
 
@@ -3681,7 +3689,7 @@ msgstr "Yeniden aç"
 msgid "Replace API key"
 msgstr "API anahtarını değiştir"
 
-#: src/pages/ProvidersSettings.tsx:289
+#: src/pages/ProvidersSettings.tsx:291
 msgid "Replace key"
 msgstr "Anahtarı değiştir"
 
@@ -3903,8 +3911,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Kaydedildi ama liste yenilenemedi"
 
-#: src/pages/model-settings/use-model-settings.ts:77
-#: src/pages/model-settings/use-model-settings.ts:299
+#: src/pages/model-settings/use-model-settings.ts:78
+#: src/pages/model-settings/use-model-settings.ts:309
 msgid "Saved."
 msgstr "Kaydedildi."
 
@@ -4123,7 +4131,7 @@ msgstr "Parolayı göster"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
-#: src/pages/ProvidersSettings.tsx:363
+#: src/pages/ProvidersSettings.tsx:365
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Oturum aç"
@@ -4197,12 +4205,12 @@ msgstr "Yazılım güncellemesi"
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:237
+#: src/pages/ProvidersSettings.tsx:239
 #: src/pages/VoiceSettingsOverlay.tsx:183
 msgid "Speak + transcribe"
 msgstr "Seslendir + yazıya dök"
 
-#: src/pages/ProvidersSettings.tsx:239
+#: src/pages/ProvidersSettings.tsx:241
 #: src/pages/VoiceSettingsOverlay.tsx:185
 msgid "Speak only"
 msgstr "Yalnızca seslendir"
@@ -4280,7 +4288,7 @@ msgstr ""
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
-#: src/pages/ProvidersSettings.tsx:348
+#: src/pages/ProvidersSettings.tsx:350
 msgid "Submit"
 msgstr "Gönder"
 
@@ -4472,7 +4480,7 @@ msgstr "Tetikleyici"
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:368
+#: src/pages/ProvidersSettings.tsx:370
 msgid "Try again"
 msgstr "Tekrar dene"
 
@@ -4612,8 +4620,8 @@ msgstr "Bu modeli kullan"
 
 #: src/pages/bot-page/SettingDetails.tsx:183
 #: src/pages/bot-page/SettingDetails.tsx:187
-#: src/pages/ProvidersSettings.tsx:208
 #: src/pages/ProvidersSettings.tsx:210
+#: src/pages/ProvidersSettings.tsx:212
 #: src/pages/settings-sections.ts:42
 #: src/pages/shell/thread-header.tsx:166
 #: src/pages/shell/thread-header.tsx:167

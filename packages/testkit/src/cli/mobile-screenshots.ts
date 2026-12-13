@@ -212,6 +212,10 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     modelId: "scripted",
     label: "Scripted",
   });
+  await rpc(app, cookie, "models/connect", {
+    provider: "anthropic",
+    apiKey: "sk-ant-test-screenshots",
+  });
   const researcher = await rpc<{ id: string }>(app, cookie, "bots/create", {
     name: "Researcher",
     title: "Product research",

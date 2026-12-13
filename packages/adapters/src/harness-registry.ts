@@ -32,10 +32,13 @@ import type { EncryptedSecretStore } from "./secrets.js";
 
 export { resolveDirectModel } from "./pi-harness.js";
 
-export type ModelAccess = { dataDir?: string; decisionProviders?: DecisionProviderResolver };
-export type HarnessDeps = ModelAccess & {
+export type ModelAccess = {
+  dataDir?: string;
+  decisionProviders?: DecisionProviderResolver;
   prisma: PrismaClient;
   secretStore: EncryptedSecretStore;
+};
+export type HarnessDeps = ModelAccess & {
   deploymentModelKey?: string;
   runtime: AgentRuntime;
   workers?: RunWorkers;
@@ -66,7 +69,6 @@ export type PrepareModel = (input: {
   | { error: string }
 >;
 
-/** Managed sessions own their authentication. Only connected models use Tangow credentials. */
 export type HarnessAdapter = {
   declaration: HarnessDeclaration;
   choices: Pick<HarnessDescriptor, "auth" | "label" | "models">;
@@ -81,7 +83,7 @@ export type HarnessAdapter = {
           deps: ModelAccess,
           scope: ModelScope,
           auto: boolean,
-        ): Promise<{ error?: string; provider?: DecisionProvider }>;
+        ): Promise<{ error?: string; provider?: DecisionProvider; apiKey?: string }>;
         select(
           deps: ModelAccess,
           scope: ModelScope,
@@ -231,12 +233,15 @@ export function bindHarnesses(deps: HarnessDeps) {
         if (models.kind === "connected")
           return models.load(deps, scope, choice, connections, select);
         const input = { ...(await connections), deployment: null };
-        return async ({ classify }) => {
-          const selection = await select(input, classify);
+        return async ({ classify, secrets }) => {
+          const access = await models.access(deps, scope, choice.mode === "auto");
+          if (access.error) return { error: access.error };
+          if (access.apiKey) secrets.push(access.apiKey);
+          const selection = await select(input, () => classify(access.provider));
           if ("error" in selection) return selection;
           const model = models.prepare(selection);
           return {
-            model,
+            model: access.apiKey ? { ...model, apiKey: access.apiKey } : model,
             credential: null,
             routing: selection.routing,
             resolveCategory: async () => ({

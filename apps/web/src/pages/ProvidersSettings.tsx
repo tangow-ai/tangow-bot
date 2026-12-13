@@ -186,9 +186,11 @@ export function ProvidersSettings({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] text-foreground">{group.name}</span>
-                    <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
-                      <Plural value={group.entries.length} one="# model" other="# models" />
-                    </span>
+                    {group.id !== "anthropic" ? (
+                      <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
+                        <Plural value={group.entries.length} one="# model" other="# models" />
+                      </span>
+                    ) : null}
                   </span>
                   {group.connected ? (
                     <span className="text-[12px] text-success">

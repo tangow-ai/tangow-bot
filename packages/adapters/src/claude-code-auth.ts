@@ -5,8 +5,11 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { HarnessAuthAction, HarnessAuthState } from "@tangow/contracts";
+import { findNewestUserModelCredential } from "@tangow/db";
+import type { ModelAccess } from "./harness-registry.js";
+import { parseModelSecret } from "./pi-oauth.js";
 
-export const SIGN_IN_REQUIRED = "Sign in to Claude Code in Connections.";
+export const SIGN_IN_REQUIRED = "Connect Claude in Connections.";
 const failed = "Could not sign in to Claude Code. Try again.";
 const LOGIN_MS = 5 * 60_000;
 
@@ -16,13 +19,14 @@ function profile(dataDir: string, userId: string) {
 }
 
 /** Only Claude Code owns its login, including storage, refresh and logout. */
-export function startClaude(home: string, args: string[], cwd = home) {
+export function startClaude(home: string, args: string[], cwd = home, apiKey?: string) {
   const manifest = createRequire(import.meta.url).resolve("@anthropic-ai/claude-code/package.json");
   const binary = path.join(path.dirname(manifest), "bin", "claude.exe");
   const child = spawn(binary, args, {
     cwd,
     stdio: ["pipe", "pipe", "ignore"],
     env: {
+      ...(apiKey ? { ANTHROPIC_API_KEY: apiKey } : {}),
       PATH: process.env.PATH,
       HOME: home,
       USERPROFILE: home,
@@ -57,6 +61,27 @@ async function authCommand(home: string, action: "status" | "logout") {
   }
 }
 
+/** An expired subscription must never silently switch billing to a saved key. */
+export async function claudeKey(deps: ModelAccess, userId: string) {
+  const home = profile(deps.dataDir ?? "./data", userId);
+  if (
+    await stat(home).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    })
+  )
+    return null;
+  const credential = await findNewestUserModelCredential(deps.prisma, userId, "anthropic");
+  if (!credential) return null;
+  const row = await deps.prisma.secret.findFirst({
+    where: { id: credential.secretId, userId, spaceId: null, kind: "model" },
+    select: { id: true, ciphertext: true },
+  });
+  if (!row) return null;
+  const secret = parseModelSecret(deps.secretStore.load(row.ciphertext, row.id));
+  return secret.kind === "api_key" ? secret.key : null;
+}
+
 export async function claudeProfile(dataDir: string, userId: string) {
   const home = profile(dataDir, userId);
   if (!(await stat(home).catch(() => null)) || !(await authCommand(home, "status"))) return null;
@@ -73,6 +98,8 @@ type Login = {
 
 export class ClaudeCodeLogins {
   private readonly attempts = new Map<string, Login>();
+  /** Members whose profile folder exists only because a first login is under way. */
+  private readonly unfinished = new Set<string>();
   constructor(private readonly dataDir: string) {}
 
   async auth(userId: string, input: HarnessAuthAction): Promise<HarnessAuthState> {
@@ -112,6 +139,7 @@ export class ClaudeCodeLogins {
   }
 
   private async begin(userId: string, home: string): Promise<HarnessAuthState> {
+    if (!(await stat(home).catch(() => null))) this.unfinished.add(userId);
     await mkdir(home, { recursive: true, mode: 0o700 });
     this.attempts.get(userId)?.stop();
     const child = startClaude(home, ["auth", "login", "--claudeai"]);
@@ -120,6 +148,14 @@ export class ClaudeCodeLogins {
       ([code]) => code === 0,
       () => false,
     );
+    // An abandoned first login must not leave a folder that blocks an Anthropic key (see claudeKey).
+    void result.then(async (ok) => {
+      if (ok) this.unfinished.delete(userId);
+      else if (this.unfinished.has(userId) && !this.attempts.has(userId)) {
+        this.unfinished.delete(userId);
+        await rm(home, { recursive: true, force: true });
+      }
+    });
     const stop = () => {
       clearTimeout(expiry);
       if (this.attempts.get(userId)?.id === id) this.attempts.delete(userId);
