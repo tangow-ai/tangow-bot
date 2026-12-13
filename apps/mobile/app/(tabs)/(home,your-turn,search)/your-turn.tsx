@@ -2,16 +2,16 @@ import type { YourTurnItem } from "@tangow/core";
 import { useRouter } from "expo-router";
 import { RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AmbientBackground, ThreadScrollEdge } from "../../components/ambient-background";
-import { useInbox } from "../../components/home/inbox-provider";
-import { createHomeStyles } from "../../components/home/styles";
-import { useTabBarClearance } from "../../components/home/tab-bar";
-import { NativeSymbol } from "../../components/native-symbol";
-import { YourTurnFeed } from "../../components/your-turn-feed";
-import { mobileTokens } from "../../lib/appearance";
-import { useI18n } from "../../lib/i18n";
-import { native, useThemedStyles } from "../../lib/native";
-import { openMobileSpace } from "../../lib/open-space";
+import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
+import { useInbox } from "../../../components/home/inbox-provider";
+import { createHomeStyles } from "../../../components/home/styles";
+import { useTabBarClearance } from "../../../components/home/tab-bar";
+import { NativeSymbol } from "../../../components/native-symbol";
+import { YourTurnFeed } from "../../../components/your-turn-feed";
+import { mobileTokens } from "../../../lib/appearance";
+import { useI18n } from "../../../lib/i18n";
+import { native, useThemedStyles } from "../../../lib/native";
+import { openMobileSpace } from "../../../lib/open-space";
 
 export default function YourTurn() {
   const tokens = mobileTokens();

@@ -31,6 +31,7 @@ How to write an entry:
 
 #### Changed
 
+- On iPhone, the tab bar now stays under every conversation, so your primary bot, Home, Your turn and Search are one tap away from any chat. A conversation opens in the tab you came from and is still there when you come back; tapping the tab again returns to its list.
 - Space owners can set the Decision model in **Models** on web and desktop and see the chosen model or provider on iPhone, with web setup instructions only when it’s missing.
 - On web, desktop and iPhone, sign in to your Claude subscription in **Settings → Connections** (formerly **Providers**), where connected providers now appear first.
 - On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
