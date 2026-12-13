@@ -499,7 +499,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Home: "主页",
   "Your turn": "轮到你",
   "Your turn, things are waiting": "轮到你，有事项在等你",
-  "Nothing is waiting on you.": "没有等你处理的事项。",
+  "Your bots have what they need.": "你的机器人需要的都有了。",
   "Open the conversation with {name}": "打开与 {name} 的对话",
   Search: "搜索",
   "Search apps": "搜索应用",

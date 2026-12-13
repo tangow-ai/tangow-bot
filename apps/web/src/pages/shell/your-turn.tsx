@@ -215,7 +215,7 @@ export function YourTurnFeed({
         </h1>
         {visible.length === 0 ? (
           <p className="animate-arrive px-1 pt-4 text-body text-muted-foreground">
-            <Trans>Nothing is waiting on you.</Trans>
+            <Trans>Your bots have what they need.</Trans>
           </p>
         ) : (
           <ul className="pt-6">

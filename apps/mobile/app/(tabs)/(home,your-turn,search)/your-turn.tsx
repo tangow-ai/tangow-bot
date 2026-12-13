@@ -87,7 +87,7 @@ export default function YourTurn() {
                 color={tokens.mutedForeground}
               />
               <Text style={[styles.empty, { paddingTop: 0 }]}>
-                {t("Nothing is waiting on you.")}
+                {t("Your bots have what they need.")}
               </Text>
             </View>
           )

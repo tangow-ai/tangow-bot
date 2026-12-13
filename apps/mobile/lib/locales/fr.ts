@@ -224,7 +224,7 @@ export const FR_MESSAGES: Record<string, string> = {
   Home: "Accueil",
   "Your turn": "À toi",
   "Your turn, things are waiting": "À toi, des choses t'attendent",
-  "Nothing is waiting on you.": "Rien ne t'attend.",
+  "Your bots have what they need.": "Tes bots ont tout ce qu'il leur faut.",
   "Open the conversation with {name}": "Ouvrir la conversation avec {name}",
   Search: "Rechercher",
   "Could not load integrations": "Impossible de charger les intégrations",
