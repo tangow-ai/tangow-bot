@@ -251,7 +251,9 @@ function fixture(
         })),
         people: [],
       })),
+      findMany: async () => [],
     },
+    botSection: { findMany: async () => [] },
     task: {
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
