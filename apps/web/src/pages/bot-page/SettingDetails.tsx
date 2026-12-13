@@ -2,7 +2,13 @@ import { useLingui } from "@lingui/react/macro";
 import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
 import type { ThinkingLevel } from "@tangow/contracts";
 import { BOT_DESCRIPTION_MAX_LENGTH, BOT_INSTRUCTIONS_MAX_LENGTH } from "@tangow/contracts";
-import { botModelKey, modelChoiceGroups, parseModelOptionKey, thinkingChoices } from "@tangow/core";
+import {
+  botModelKey,
+  missingModelAccount,
+  modelChoiceGroups,
+  parseModelOptionKey,
+  thinkingChoices,
+} from "@tangow/core";
 import {
   Button,
   NativeSelect,
@@ -12,6 +18,7 @@ import {
   Switch,
   TextSettingField,
 } from "@tangow/ui-web";
+import { Unplug } from "lucide-react";
 import type { FocusEvent } from "react";
 import { useId, useRef } from "react";
 import { harnessAuth } from "../../lib/rpc";
@@ -74,7 +81,9 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
   const { t } = useLingui();
   const labels = useSaveLabels();
   const ids = useId();
-  const catalog = useModelCatalog();
+  // Connecting an account happens in Settings, so its closing reads the connections again.
+  const reload = page.commands.settingsOpen;
+  const catalog = useModelCatalog(reload);
   const { bot } = page;
   const model = useBotField(page, "model", botModelKey(bot), (key) => {
     const selected = parseModelOptionKey(key);
@@ -93,13 +102,14 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
       thinkingLevel: level || null,
     }),
   );
-  const signedIn = useHarnessSignedIn(page.userId, harnessAuth);
+  const signedIn = useHarnessSignedIn(page.userId, harnessAuth, reload);
   const options = modelChoiceGroups(catalog, catalog.ready ? signedIn : undefined, model.value, {
     default: t`Default`,
     auto: t`Auto`,
     unavailable: t`Unavailable`,
   });
   const { levels, fallback } = thinkingChoices(catalog, model.value);
+  const missing = catalog.ready ? missingModelAccount(catalog, signedIn, model.value) : null;
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-1 pb-4">
@@ -121,14 +131,30 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             if (key !== model.value) void model.save(key);
           }}
         />
-        <Button
-          type="button"
-          variant="link"
-          className="px-0 text-meta"
-          onClick={page.commands.openProviders}
-        >
-          {t`Add connection`}
-        </Button>
+        {missing ? (
+          <div
+            data-testid="bot-model-missing-account"
+            className="mt-3 flex flex-col items-start gap-3 rounded-card bg-group px-4 py-3.5 shadow-group"
+          >
+            <div className="flex items-start gap-2.5">
+              <Unplug aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+              <p role="alert" className="text-meta text-foreground">
+                {missing.name
+                  ? t`${bot.name} can't reply until ${missing.name} is connected.`
+                  : t`${bot.name} can't reply until its model's account is connected.`}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="capsule"
+              size="capsule"
+              className="max-md:min-h-mobile-stack"
+              onClick={() => page.commands.openProviders(missing)}
+            >
+              {missing.name ? t`Connect ${missing.name}` : t`Connect account`}
+            </Button>
+          </div>
+        ) : null}
       </div>
       {levels.length ? (
         <div className="flex flex-col gap-1.5">

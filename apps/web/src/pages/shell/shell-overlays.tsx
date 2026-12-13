@@ -594,6 +594,7 @@ export function ShellOverlays({
             image={userImage}
             email={email}
             initialSection={overlays.settingsSection}
+            initialAccount={overlays.settingsAccount}
             isDeploymentOwner={bootstrapMe?.isDeploymentOwner === true}
             messagingEnabled={overlays.messagingSurfaceEnabled}
             onOpenMessaging={() => {

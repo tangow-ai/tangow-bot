@@ -31,6 +31,7 @@ How to write an entry:
 - On web, desktop and iPhone, sign in to your Claude subscription in **Settings → Connections** (formerly **Providers**), where connected providers now appear first.
 - On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
 - On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
+- On web, desktop and iPhone, a bot's Model setting now says when its model's account isn't connected and opens that connection in **Settings → Connections**, instead of always showing Add connection.
 - A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
 
 #### Fixed
