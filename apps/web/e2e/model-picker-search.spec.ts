@@ -14,8 +14,10 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
     label: "OpenRouter",
   });
   await openUserSettings(page, "models");
-  await page.getByRole("combobox", { name: "Active model" }).selectOption("auto");
-  const modelCombobox = page.getByRole("combobox", { name: "Fast", exact: true });
+  await page.getByRole("combobox", { name: "Your default", exact: true }).click();
+  await page.getByRole("option", { name: "Auto", exact: true }).first().click();
+  await page.getByText("How Auto chooses", { exact: true }).click();
+  const modelCombobox = page.getByRole("combobox", { name: "Quick", exact: true });
   await modelCombobox.click();
 
   const modelSearch = page.getByRole("combobox", { name: "Search models" });
