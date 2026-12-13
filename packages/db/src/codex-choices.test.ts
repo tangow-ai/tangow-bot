@@ -18,9 +18,12 @@ it("moves known ChatGPT choices to Codex and leaves Auto, other providers and un
         ('1','s','org','a',now(),false), ('2','t','org','a',now(),true),
         ('3','u','org','a',now(),false), ('4','s','org','b',now(),false);
       INSERT INTO user_model_credentials (id,"userId",provider,label,"secretId","updatedAt") VALUES
-        ('ca','a','openai-codex','ChatGPT','sa',now()), ('cb','b','openrouter','Router','sb',now());
+        ('ca','a','openai-codex','ChatGPT','sa',now() - interval '1 day'),
+        ('ca2','a','openai-codex','Other ChatGPT','sa2',now()),
+        ('cb','b','openrouter','Router','sb',now());
       INSERT INTO space_model_preferences (id,"spaceId","userId","credentialId","modelId","isDefault","updatedAt") VALUES
-        ('p1','s','a','ca','gpt-6-sol',true,now()),
+        ('p1','s','a','ca','gpt-6-sol',true,now() - interval '1 day'),
+        ('p1b','s','a','ca2','gpt-6-luna',false,now()),
         ('p2','t','a','ca','gpt-6-sol',true,now()),
         ('p3','u','a','ca','gpt-retired',true,now()),
         ('p4','s','b','cb','gpt-6-sol',true,now());

@@ -1,6 +1,6 @@
 import { CODEX_HARNESS } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
-import { findNewestUserModelCredential } from "@tangow/db";
+import { findModelCredential } from "@tangow/db";
 import { codexChoices } from "./codex-choices.js";
 import { createCodexRuntime } from "./codex-runtime.js";
 import type { HarnessAdapter } from "./harness-registry.js";
@@ -14,11 +14,14 @@ export const codexHarness = {
     kind: "managed",
     provider: CODEX_CONNECTION_PROVIDER,
     auto: null,
-    async access({ prisma, secretStore }, scope) {
-      const credential = await findNewestUserModelCredential(
+    async access({ prisma, secretStore }, scope, choice) {
+      const modelId = choice.model?.modelId ?? codexChoices.models.defaultModel;
+      // The same ChatGPT account Pi would pick for this model in this Space.
+      const credential = await findModelCredential(
         prisma,
-        scope.userId,
+        scope,
         CODEX_CONNECTION_PROVIDER,
+        modelId,
       );
       if (!credential) return { error: CODEX_SIGN_IN_REQUIRED };
       // Only the member's own ChatGPT sign-in, refreshed and persisted under its lock. Never a deployment key.
@@ -28,7 +31,7 @@ export const codexHarness = {
         scope.spaceId,
         credential,
         CODEX_CONNECTION_PROVIDER,
-        codexChoices.models.defaultModel,
+        modelId,
       ).catch(() => null);
       if (!resolved?.oauth || !resolved.apiKey) return { error: CODEX_SIGN_IN_REQUIRED };
       return { apiKey: resolved.apiKey };

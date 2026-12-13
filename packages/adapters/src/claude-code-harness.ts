@@ -12,11 +12,11 @@ export const claudeCodeHarness = {
     kind: "managed",
     provider: "anthropic",
     auto: { requiresDecision: CLAUDE_AUTO_REQUIRES_DECISION },
-    async access(deps, scope, auto) {
+    async access(deps, scope, { mode }) {
       const apiKey = (await claudeKey(deps, scope.userId)) ?? undefined;
       if (!apiKey && !(await claudeProfile(deps.dataDir ?? "./data", scope.userId)))
         return { error: SIGN_IN_REQUIRED };
-      if (!auto) return { apiKey };
+      if (mode !== "auto") return { apiKey };
       const provider = await deps.decisionProviders
         ?.resolve(scope.spaceId, scope.userId)
         .catch(() => null);

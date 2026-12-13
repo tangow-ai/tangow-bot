@@ -7,6 +7,7 @@ import {
   serializeModelSecret,
   toOAuthCredential,
 } from "@tangow/adapters";
+import { CODEX_PROVIDER, directModelProvider } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { findDefaultModelCredential, findModelCredential } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
@@ -195,11 +196,15 @@ export class ModelTeamChatEngagementJudge implements TeamChatEngagementJudge {
     });
     const scope = { userId: bot.userId, spaceId: bot.spaceId };
     const defaultCredential = await findDefaultModelCredential(this.deps.prisma, scope);
-    const requestedProvider = this.deps.providerOverride ?? bot.modelProvider;
+    const requestedProvider =
+      this.deps.providerOverride ?? (bot.modelProvider && directModelProvider(bot.modelProvider));
     const requestedModel = this.deps.modelOverride ?? bot.modelId;
     const overrideCredential = requestedProvider
-      ? await findModelCredential(this.deps.prisma, scope, requestedProvider)
+      ? await findModelCredential(this.deps.prisma, scope, requestedProvider, requestedModel)
       : null;
+    // A Codex bot only ever runs on its owner's ChatGPT connection, never a deployment key.
+    if (!this.deps.providerOverride && bot.modelProvider === CODEX_PROVIDER && !overrideCredential)
+      return null;
     const explicitJudgeOverride = Boolean(this.deps.providerOverride && this.deps.modelOverride);
     const useOverride = Boolean(
       requestedProvider && requestedModel && (explicitJudgeOverride || overrideCredential),
