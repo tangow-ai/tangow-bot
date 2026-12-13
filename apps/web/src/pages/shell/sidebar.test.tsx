@@ -60,7 +60,6 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
   const props = {
     botsSidebarCollapsed: false,
     mobileSidebarOpen: true,
-    setBotsSidebarCollapsedPref: vi.fn(),
     createMenuOpen: false,
     setCreateMenuOpen: vi.fn(),
     bots: [],
@@ -107,10 +106,14 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     userName: "Archive Owner",
     openSettings: vi.fn(),
     openSearch: vi.fn(),
-    yourTurnCount: 0,
-    yourTurnOpen: false,
-    toggleYourTurn: vi.fn(),
-    botsSidebarEdgeDragRef: { current: null },
+    rail: {
+      tab: "home",
+      thumb: "home",
+      primaryOpen: false,
+      homeDot: false,
+      yourTurnDot: false,
+      onCommand: vi.fn(),
+    },
   } satisfies ComponentProps<typeof BotsSidebar>;
   act(() => root.render(<BotsSidebar {...props} {...overrides} />));
   return props;

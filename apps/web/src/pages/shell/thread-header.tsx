@@ -3,12 +3,10 @@ import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@tangow/contracts";
 import { isWorkingStatus } from "@tangow/core";
 import { BackgroundTaskRing, BotAvatar, Button, StackedAvatars } from "@tangow/ui-web";
-import { ChevronLeft, Monitor, PanelLeftOpen, Phone, Settings, X } from "lucide-react";
+import { ChevronLeft, Monitor, Phone, Settings, X } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { desktopBridge } from "../../lib/desktop";
-import { WindowChrome } from "../WindowChrome";
 import type { BotPageView, Panel } from "./layout";
 import { botPageFor } from "./layout";
 
@@ -30,8 +28,6 @@ function useRingEntrance(threadId: string | undefined, count: number): boolean {
 }
 
 export function ThreadHeader({
-  botsSidebarCollapsed,
-  setBotsSidebarCollapsedPref,
   inGroup,
   active,
   activeGroup,
@@ -46,8 +42,6 @@ export function ThreadHeader({
   disabled,
   onClose,
 }: {
-  botsSidebarCollapsed: boolean;
-  setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   inGroup: boolean;
   active: Bot | undefined;
   activeGroup: Group | undefined;
@@ -88,8 +82,6 @@ export function ThreadHeader({
         className="rk-scroll-edge pointer-events-none absolute inset-x-0 top-0 -z-10 h-16"
       />
       <div className="flex min-w-0 items-center gap-2">
-        {/* Collapsed bots sidebar: this header is the leading edge for window chrome. */}
-        {botsSidebarCollapsed && desktopBridge() ? <WindowChrome /> : null}
         {/* At phone width the bot list is its own page: back to it, as in the iPhone app.
             A plain link: the `roundIcon` variant's `bg-transparent` would beat the glass. */}
         <Link
@@ -106,19 +98,6 @@ export function ThreadHeader({
         >
           <ChevronLeft size={20} strokeWidth={1.8} aria-hidden className="rtl:-scale-x-100" />
         </Link>
-        {botsSidebarCollapsed ? (
-          <Button
-            variant="roundIcon"
-            size="roundIconSm"
-            data-testid="restore-bots-sidebar"
-            aria-label={t`Show bots`}
-            title={t`Show bots`}
-            onClick={() => setBotsSidebarCollapsedPref(false)}
-            className="app-no-drag hidden shrink-0 text-foreground md:inline-flex"
-          >
-            <PanelLeftOpen size={16} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
-        ) : null}
         <button
           type="button"
           data-testid="bot-settings-trigger"

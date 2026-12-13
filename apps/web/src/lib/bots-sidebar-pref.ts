@@ -28,6 +28,3 @@ export function writeBotsSidebarCollapsed(
     // Ignore quota / private-mode failures; in-memory state still applies.
   }
 }
-
-/** Drag distance (px) before the edge handle commits expand/collapse. */
-export const BOTS_SIDEBAR_EDGE_DRAG_PX = 40;

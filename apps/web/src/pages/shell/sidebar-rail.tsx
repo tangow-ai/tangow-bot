@@ -1,0 +1,218 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import type { SpaceBot } from "@tangow/contracts";
+import { motion, sizes, springEasing } from "@tangow/ui-tokens";
+import { BotAvatar, Button, Kbd, Tooltip, TooltipContent, TooltipTrigger } from "@tangow/ui-web";
+import { House, Inbox, Search } from "lucide-react";
+import type { Dispatch, KeyboardEvent, ReactNode, RefObject, SetStateAction } from "react";
+import { useRef } from "react";
+import type { ContextMenuPosition } from "../BotContextMenu";
+import { commandModifierKey } from "./command-palette-hotkey";
+import type { RailCommand, RailTab } from "./rail-state";
+import { useLongPress } from "./use-long-press";
+
+/** What the rail shows and where its clicks go, worked out by the shell. */
+export type RailState = {
+  tab: RailTab;
+  /** The tab the thumb sits under; none while the rail marks the primary bot. */
+  thumb: RailTab | null;
+  /** The primary bot's thread is open: its avatar wears the ring. */
+  primaryOpen: boolean;
+  homeDot: boolean;
+  yourTurnDot: boolean;
+  onCommand: (command: RailCommand) => void;
+};
+
+const TABS: RailTab[] = ["home", "your-turn"];
+
+function Dot() {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        data-testid="rail-dot"
+        className="absolute end-1 top-1 size-1.25 rounded-full bg-foreground"
+      />
+      <span className="sr-only">
+        <Trans> (unread)</Trans>
+      </span>
+    </>
+  );
+}
+
+/**
+ * The iPhone's tab bar turned a quarter: the primary bot, Home and Your turn, Search, then
+ * Customize and the account. At phone width the same rail lies along the bottom of the list.
+ */
+export function SidebarRail({
+  orientation,
+  tab,
+  thumb,
+  primaryOpen,
+  homeDot,
+  yourTurnDot,
+  onCommand,
+  primaryBot,
+  primaryReserved,
+  openSearch,
+  botMenuAnchor,
+  setBotMenu,
+  className = "",
+  children,
+}: RailState & {
+  orientation: "vertical" | "horizontal";
+  primaryBot: SpaceBot | undefined;
+  /** The primary bot is known but not loaded yet: its place stays, so the tabs never jump. */
+  primaryReserved: boolean;
+  openSearch: () => void;
+  botMenuAnchor: RefObject<HTMLElement | null>;
+  setBotMenu: Dispatch<
+    SetStateAction<{ kind: "bot" | "group"; id: string; position: ContextMenuPosition } | null>
+  >;
+  className?: string;
+  /** Below the tabs, at the rail's foot: Customize and the account. */
+  children?: ReactNode;
+}) {
+  const { t } = useLingui();
+  const longPress = useLongPress();
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const vertical = orientation === "vertical";
+  const side = vertical ? "right" : "top";
+  const modKey = commandModifierKey();
+  const label = { home: t`Home`, "your-turn": t`Your turn` };
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const keys: Record<string, number> = vertical
+      ? { ArrowUp: index - 1, ArrowDown: index + 1 }
+      : { ArrowLeft: index - 1, ArrowRight: index + 1 };
+    const next = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : keys[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = TABS[(next + TABS.length) % TABS.length] ?? "home";
+    tabs.current[TABS.indexOf(target)]?.focus();
+    if (target !== tab) onCommand(target);
+  }
+
+  return (
+    <nav
+      aria-label={t`Navigation`}
+      data-testid="sidebar-rail"
+      className={`flex shrink-0 items-center gap-2 ${vertical ? "flex-col pt-2 pb-3" : ""} ${className}`}
+    >
+      {primaryBot ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                data-testid="sidebar-pinned-bot"
+                data-primary
+                aria-current={primaryOpen ? "page" : undefined}
+                onClick={() => onCommand("primary")}
+                {...longPress((target, point) => {
+                  botMenuAnchor.current = target;
+                  setBotMenu({ kind: "bot", id: primaryBot.id, position: point });
+                  return true;
+                })}
+                className={`app-no-drag max-md:touch-callout-none relative grid size-rail-avatar shrink-0 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                  primaryOpen ? "ring-selected ring-foreground" : ""
+                }`}
+              />
+            }
+          >
+            <BotAvatar
+              character={primaryBot.avatarCharacter}
+              size={sizes.railAvatar}
+              status={primaryBot.status}
+              live
+            />
+            <span className="sr-only">{primaryBot.name}</span>
+            {primaryBot.unread ? <Dot /> : null}
+          </TooltipTrigger>
+          <TooltipContent side={side}>{primaryBot.name}</TooltipContent>
+        </Tooltip>
+      ) : primaryReserved ? (
+        <span aria-hidden="true" className="size-rail-avatar shrink-0" />
+      ) : null}
+
+      <div className={`rk-glass-control flex rounded-full p-0.5 ${vertical ? "flex-col" : ""}`}>
+        <div
+          role="tablist"
+          aria-orientation={orientation}
+          className={`relative flex ${vertical ? "flex-col" : ""}`}
+        >
+          {thumb ? (
+            <span
+              aria-hidden="true"
+              className={`absolute start-0 top-0 size-rail-tab rounded-full bg-sidebar-accent transition-transform motion-reduce:transition-none ${
+                thumb === "home"
+                  ? ""
+                  : vertical
+                    ? "translate-y-full"
+                    : "translate-x-full rtl:-translate-x-full"
+              }`}
+              style={{
+                transitionDuration: `${motion.flight}ms`,
+                transitionTimingFunction: springEasing,
+              }}
+            />
+          ) : null}
+          {TABS.map((id, index) => (
+            <Tooltip key={id}>
+              <TooltipTrigger
+                render={
+                  <button
+                    ref={(node) => {
+                      tabs.current[index] = node;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`rail-tab-${id}`}
+                    data-testid={`rail-tab-${id}`}
+                    aria-selected={tab === id}
+                    aria-controls={id === "home" ? "sidebar-column" : "your-turn"}
+                    tabIndex={tab === id ? 0 : -1}
+                    onClick={() => onCommand(id)}
+                    onKeyDown={(event) => onTabKey(event, index)}
+                    className="app-no-drag rk-press-round relative grid size-rail-tab place-items-center rounded-full text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  />
+                }
+              >
+                {id === "home" ? (
+                  <House size={18} strokeWidth={1.8} aria-hidden="true" />
+                ) : (
+                  <Inbox size={18} strokeWidth={1.8} aria-hidden="true" />
+                )}
+                <span className="sr-only">{label[id]}</span>
+                {(id === "home" ? homeDot : yourTurnDot) ? <Dot /> : null}
+              </TooltipTrigger>
+              <TooltipContent side={side}>{label[id]}</TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="roundIcon"
+                size="roundIcon"
+                className="app-no-drag size-rail-tab text-foreground"
+                aria-label={t`Search`}
+                aria-keyshortcuts={modKey === "⌘" ? "Meta+K" : "Control+K"}
+                data-testid="sidebar-search"
+                onClick={openSearch}
+              />
+            }
+          >
+            <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent side={side}>
+            {t`Search`}
+            <Kbd>{modKey}K</Kbd>
+          </TooltipContent>
+        </Tooltip>
+      </div>
+
+      {children ? <div className="mt-auto flex flex-col items-center gap-2">{children}</div> : null}
+    </nav>
+  );
+}

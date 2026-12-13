@@ -1,118 +1,141 @@
-import { useLingui } from "@lingui/react/macro";
-import type { RefObject } from "react";
-import { BOTS_SIDEBAR_EDGE_DRAG_PX } from "../../lib/bots-sidebar-pref";
+import { Trans, useLingui } from "@lingui/react/macro";
+import type { SpaceBot } from "@tangow/contracts";
+import { Button, Tooltip, TooltipContent, TooltipTrigger, UserAvatar } from "@tangow/ui-web";
+import { SlidersHorizontal } from "lucide-react";
+import type { Dispatch, SetStateAction } from "react";
+import { desktopBridge } from "../../lib/desktop";
 import { useMediaQuery } from "../../lib/use-media-query";
-import type { SidebarArchivedProps, SidebarFooterProps } from "./sidebar-footer";
-import { SidebarArchived, SidebarFooter } from "./sidebar-footer";
+import { WindowChrome } from "../WindowChrome";
+import type { SidebarArchivedProps } from "./sidebar-footer";
+import { SidebarArchived } from "./sidebar-footer";
 import type { SidebarHeaderProps } from "./sidebar-header";
 import { SidebarHeader } from "./sidebar-header";
-import type { SidebarPinnedProps } from "./sidebar-pinned";
-import { SidebarPinned } from "./sidebar-pinned";
+import type { RailState } from "./sidebar-rail";
+import { SidebarRail } from "./sidebar-rail";
 import type { SidebarRosterProps } from "./sidebar-roster";
 import { SidebarRoster } from "./sidebar-roster";
-import type { SidebarYourTurnProps } from "./sidebar-your-turn";
-import { SidebarYourTurn } from "./sidebar-your-turn";
+import type { UserMenuProps } from "./user-menu";
+import { UserMenu } from "./user-menu";
 
 type BotsSidebarProps = SidebarHeaderProps &
-  SidebarYourTurnProps &
-  SidebarPinnedProps &
   SidebarRosterProps &
   SidebarArchivedProps &
-  SidebarFooterProps & {
+  UserMenuProps & {
     botsSidebarCollapsed: boolean;
     mobileSidebarOpen: boolean;
-    botsSidebarEdgeDragRef: RefObject<{ startX: number; mode: "expand" | "collapse" } | null>;
+    primaryBot: SpaceBot | undefined;
+    rail: RailState;
+    openSearch: () => void;
+    setCustomizeOpen: Dispatch<SetStateAction<boolean>>;
+    userName: string;
   };
 
 export function BotsSidebar(props: BotsSidebarProps) {
   const {
     botsSidebarCollapsed,
     mobileSidebarOpen,
-    setBotsSidebarCollapsedPref,
-    botsSidebarEdgeDragRef,
+    primaryBot,
+    rail,
+    bootstrapMe,
+    setCustomizeOpen,
+    initials,
+    userImage,
+    userName,
   } = props;
   const { t } = useLingui();
   // Below `md` the sidebar is the bot list's own page, on the page background.
   const desktopWidth = useMediaQuery("(min-width: 768px)");
+  const desktop = Boolean(desktopBridge());
+  // Only the column hides, behind its preference or Your turn; the rail stays.
+  const columnHidden = desktopWidth && (botsSidebarCollapsed || rail.tab === "your-turn");
+  const account = (onCustomize?: () => void) => (
+    <UserMenu
+      {...props}
+      onCustomize={onCustomize}
+      side={desktopWidth ? "top" : "bottom"}
+      label={userName}
+      className="app-no-drag grid size-rail-account shrink-0 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <UserAvatar initials={initials} image={userImage} className="size-rail-account text-label" />
+    </UserMenu>
+  );
   return (
-    <>
-      {/* The column: the sidebar floats 8 from the window's edges inside it, over the ambient
-          light. At phone width it is the bot list's own page, full screen. */}
-      <aside
-        data-testid="bots-sidebar"
-        data-collapsed={botsSidebarCollapsed ? "true" : "false"}
-        inert={botsSidebarCollapsed && !mobileSidebarOpen ? true : undefined}
-        className={`absolute inset-0 z-40 flex shrink-0 flex-col transition-[width,opacity,padding] md:relative md:inset-auto md:z-auto ${
-          mobileSidebarOpen ? "" : "max-md:hidden"
-        } ${
-          botsSidebarCollapsed
-            ? "md:w-0 md:overflow-hidden md:p-0 md:opacity-0 md:pointer-events-none"
-            : "md:w-sidebar md:p-2"
+    // The sidebar floats 8 from the window's edges, over the ambient light. At phone width it
+    // is the bot list's own page, full screen.
+    <aside
+      data-testid="bots-sidebar"
+      data-collapsed={columnHidden ? "true" : "false"}
+      className={`absolute inset-0 z-40 flex shrink-0 flex-col md:relative md:inset-auto md:z-auto md:p-2 ${
+        mobileSidebarOpen ? "" : "max-md:hidden"
+      }`}
+    >
+      <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 h-2" />
+      <div
+        data-testid="bots-sidebar-pane"
+        className={`relative flex min-h-0 flex-1 overflow-hidden md:rounded-pane ${
+          desktopWidth
+            ? "rk-glass-chrome"
+            : // The list sits on the page background, which Safari paints its bars in.
+              "bg-background"
         }`}
       >
-        <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 h-2" />
-        <div
-          data-testid="bots-sidebar-pane"
-          className={`flex min-h-0 flex-1 flex-col overflow-hidden md:rounded-pane ${
-            desktopWidth
-              ? "rk-glass-chrome"
-              : // The list sits on the page background, which Safari paints its bars in.
-                "bg-background"
-          }`}
+        {desktop ? (
+          // The window controls, in a row across the rail and the column alike.
+          <div className="app-drag pointer-events-none absolute inset-x-0 top-0 z-10 flex h-11.5 items-center ps-4.5 *:pointer-events-auto">
+            <WindowChrome />
+          </div>
+        ) : null}
+        {desktopWidth ? (
+          // Beside a hidden column the desktop app's rail widens to hold the window controls;
+          // its icons keep their place at the start.
+          <SidebarRail
+            {...rail}
+            {...props}
+            orientation="vertical"
+            primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
+            className={`${desktop ? "mt-11.5" : ""} ${desktop && columnHidden ? "box-content w-rail pe-8" : "w-rail"}`}
+          >
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="roundIcon"
+                    size="roundIcon"
+                    className="app-no-drag size-rail-tab text-foreground"
+                    aria-label={t`Customize`}
+                    data-testid="open-customize"
+                    onClick={() => setCustomizeOpen(true)}
+                  />
+                }
+              >
+                <SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                <Trans>Customize</Trans>
+              </TooltipContent>
+            </Tooltip>
+            {account()}
+          </SidebarRail>
+        ) : null}
+        <section
+          id="sidebar-column"
+          role="tabpanel"
+          aria-labelledby={desktopWidth ? "rail-tab-home" : undefined}
+          data-testid="sidebar-column"
+          inert={columnHidden || undefined}
+          className={`flex min-w-0 flex-1 flex-col md:w-sidebar-pane md:flex-none ${columnHidden ? "hidden" : ""}`}
         >
-          <SidebarHeader {...props} />
-          <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5">
-            <SidebarYourTurn {...props} />
-            <SidebarPinned {...props} />
+          <SidebarHeader
+            {...props}
+            leading={desktopWidth ? null : account(() => setCustomizeOpen(true))}
+          />
+          {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it. */}
+          <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5 max-md:pb-28">
             <SidebarRoster {...props} />
             <SidebarArchived {...props} />
           </div>
-          <SidebarFooter {...props} />
-        </div>
-      </aside>
-
-      <button
-        type="button"
-        data-testid="bots-sidebar-edge"
-        aria-label={botsSidebarCollapsed ? t`Show bots` : t`Hide bots`}
-        aria-pressed={!botsSidebarCollapsed}
-        className={`absolute inset-y-0 z-50 hidden w-2 cursor-ew-resize touch-none border-0 bg-transparent p-0 md:block ${
-          botsSidebarCollapsed ? "start-0" : "-ms-2 start-sidebar"
-        }`}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          botsSidebarEdgeDragRef.current = {
-            startX: event.clientX,
-            mode: botsSidebarCollapsed ? "expand" : "collapse",
-          };
-        }}
-        onPointerMove={(event) => {
-          const drag = botsSidebarEdgeDragRef.current;
-          if (!drag) return;
-          const rtl =
-            typeof document !== "undefined" &&
-            document.documentElement.getAttribute("dir") === "rtl";
-          const delta = rtl ? drag.startX - event.clientX : event.clientX - drag.startX;
-          if (drag.mode === "expand" && delta >= BOTS_SIDEBAR_EDGE_DRAG_PX) {
-            botsSidebarEdgeDragRef.current = null;
-            setBotsSidebarCollapsedPref(false);
-          } else if (drag.mode === "collapse" && delta <= -BOTS_SIDEBAR_EDGE_DRAG_PX) {
-            botsSidebarEdgeDragRef.current = null;
-            setBotsSidebarCollapsedPref(true);
-          }
-        }}
-        onPointerUp={(event) => {
-          const drag = botsSidebarEdgeDragRef.current;
-          botsSidebarEdgeDragRef.current = null;
-          if (!drag) return;
-          if (Math.abs(event.clientX - drag.startX) < BOTS_SIDEBAR_EDGE_DRAG_PX) {
-            setBotsSidebarCollapsedPref(!botsSidebarCollapsed);
-          }
-        }}
-        onPointerCancel={() => {
-          botsSidebarEdgeDragRef.current = null;
-        }}
-      />
-    </>
+        </section>
+      </div>
+    </aside>
   );
 }

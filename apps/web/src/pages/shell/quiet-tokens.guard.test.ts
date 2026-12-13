@@ -31,6 +31,7 @@ const GUARDED = [
   "pages/shell/sidebar-roster.tsx",
   "pages/shell/sidebar-footer.tsx",
   "pages/shell/user-menu.tsx",
+  "pages/shell/sidebar-rail.tsx",
   "pages/shell/thread-header.tsx",
   "pages/shell/message-hover-actions.tsx",
   "pages/shell/message-actions-sheet.tsx",

@@ -1,22 +1,27 @@
 import { useLingui } from "@lingui/react/macro";
 import { preloadClayBodies } from "@tangow/ui-web";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
-import { desktopBridge } from "../lib/desktop";
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { rpc } from "../lib/rpc";
 import { canTakeComputerControl } from "../lib/thread-events";
+import { useMediaQuery } from "../lib/use-media-query";
 import { userInitials } from "../lib/user-initials";
 import { forgetPlate } from "./onboarding-screen";
 import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
+import { PHONE_MEDIA } from "./shell/layout";
+import type { RailCommand, RailView } from "./shell/rail-state";
+import { railEffect, railThumb } from "./shell/rail-state";
 import { ShellMain } from "./shell/shell-main";
 import { ShellOverlays } from "./shell/shell-overlays";
 import { ComputerOverlay, SidePanel } from "./shell/side-panel";
 import { BotsSidebar } from "./shell/sidebar";
+import type { RailState } from "./shell/sidebar-rail";
+import { SidebarRail } from "./shell/sidebar-rail";
 import { useBrowserNotifications } from "./shell/use-browser-notifications";
 import { useComposerDraft } from "./shell/use-composer-draft";
 import { useComposerMentions } from "./shell/use-composer-mentions";
@@ -35,12 +40,13 @@ import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { useYourTurnView, YourTurnFeed, yourTurnItems } from "./shell/your-turn";
-import { WindowChrome } from "./WindowChrome";
 
 export function ShellPage() {
   const { t } = useLingui();
   const { botId, groupId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const phone = useMediaQuery(PHONE_MEDIA);
   const [searchParams, setSearchParams] = useSearchParams();
   const session = authClient.useSession();
   const userId = session.data?.user.id;
@@ -162,6 +168,42 @@ export function ShellPage() {
     [],
   );
 
+  // The rail marks the primary bot while its thread is open, until Home is chosen on this entry.
+  const [homeKey, setHomeKey] = useState<string>();
+  const { primaryBot } = sidebar;
+  const primaryOpen =
+    Boolean(primaryBot) && botId === primaryBot?.id && !(yourTurn.open && !yourTurn.peek);
+  const railView: RailView = {
+    tab: yourTurn.open ? "your-turn" : "home",
+    collapsed: sidebar.botsSidebarCollapsed,
+    primaryMarked: primaryOpen && homeKey !== location.key,
+  };
+  function runRail(command: RailCommand, via: "click" | "key") {
+    if (command === "primary") {
+      if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
+      return;
+    }
+    // The phone's rail only moves between Home and Your turn; the column's preference is the desktop's.
+    if (phone) {
+      if (command === "home" && yourTurn.open) yourTurn.hide();
+      if (command === "your-turn" && !yourTurn.open) yourTurn.show();
+      return;
+    }
+    if (command === "home") setHomeKey(location.key);
+    const effect = railEffect(railView, command, via);
+    if (effect.yourTurn === "show") yourTurn.show();
+    if (effect.yourTurn === "hide") yourTurn.hide();
+    if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
+  }
+  const rail: RailState = {
+    tab: railView.tab,
+    thumb: railThumb(railView),
+    primaryOpen,
+    homeDot: sidebar.sidebarGroups.some((group) => group.bots.some(({ chat }) => chat.unread)),
+    yourTurnDot: yourTurnList.length > 0,
+    onCommand: (command) => runRail(command, "click"),
+  };
+
   const userName = session.data?.user.name ?? t`You`;
   const initials = userInitials(userName);
   const userImage = session.data?.user.image ?? null;
@@ -241,9 +283,7 @@ export function ShellPage() {
         createMenuOpen={overlays.createMenuOpen}
         setCreateMenuOpen={overlays.setCreateMenuOpen}
         bots={bots}
-        yourTurnCount={yourTurnList.length}
-        yourTurnOpen={yourTurn.open}
-        toggleYourTurn={yourTurn.open ? yourTurn.hide : yourTurn.show}
+        rail={rail}
         setPanel={setPanel}
         navigate={navigate}
         setNewSpaceOpen={overlays.setNewSpaceOpen}
@@ -287,12 +327,26 @@ export function ShellPage() {
           viewerUserId={userId}
           showSpace={roster.spaces.length > 1}
           onAnswered={() => void refreshBots()}
-          chrome={sidebar.botsSidebarCollapsed && desktopBridge() ? <WindowChrome /> : null}
           openEntryId={yourTurn.peek}
           onOpen={yourTurn.openItem}
-          onBack={yourTurn.hide}
           className={yourTurn.peek ? "max-lg:hidden" : ""}
         />
+      ) : null}
+
+      {phone && (mobileSidebarOpen || yourTurn.open) ? (
+        // At phone width the rail lies along the foot of the list and of Your turn.
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center pb-safe">
+          <SidebarRail
+            {...rail}
+            orientation="horizontal"
+            primaryBot={primaryBot}
+            primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
+            openSearch={() => overlays.setCommandPaletteOpen(true)}
+            botMenuAnchor={overlays.botMenuAnchor}
+            setBotMenu={overlays.setBotMenu}
+            className="pointer-events-auto mb-4"
+          />
+        </div>
       ) : null}
 
       <ShellMain
@@ -309,8 +363,6 @@ export function ShellPage() {
         navigate={navigate}
         userId={userId}
         mobileSidebarOpen={mobileSidebarOpen}
-        botsSidebarCollapsed={sidebar.botsSidebarCollapsed}
-        setBotsSidebarCollapsedPref={sidebar.setBotsSidebarCollapsedPref}
         recording={Boolean(recordingSkill)}
         mentionTargets={mentionTargets}
         agentSkills={agentSkills}

@@ -7,13 +7,10 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  UserAvatar,
 } from "@tangow/ui-web";
-import { ArchiveRestore, DoorOpen, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArchiveRestore, DoorOpen, Trash2 } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { rpc } from "../../lib/rpc";
-import type { UserMenuProps } from "./user-menu";
-import { UserMenu } from "./user-menu";
 
 export type SidebarArchivedProps = {
   archivedBots: Bot[];
@@ -175,55 +172,5 @@ function ArchivedAction({
       </TooltipTrigger>
       <TooltipContent side="top">{tip}</TooltipContent>
     </Tooltip>
-  );
-}
-
-export type SidebarFooterProps = UserMenuProps & {
-  setCustomizeOpen: Dispatch<SetStateAction<boolean>>;
-  initials: string;
-  userImage: string | null;
-  userName: string;
-};
-
-export function SidebarFooter({
-  setCustomizeOpen,
-  menuOpen,
-  setMenuOpen,
-  initials,
-  userImage,
-  userName,
-  openSettings,
-  navigate,
-}: SidebarFooterProps) {
-  return (
-    <div className="flex flex-col gap-0.5 px-2.5 pb-2.5">
-      <button
-        type="button"
-        data-testid="open-customize"
-        onClick={() => setCustomizeOpen(true)}
-        className="flex min-w-0 items-center gap-2.75 rounded-row px-2.5 py-2.25 hover:bg-sidebar-accent"
-      >
-        <SlidersHorizontal
-          size={16}
-          strokeWidth={1.7}
-          aria-hidden="true"
-          className="shrink-0 text-muted-foreground"
-        />
-        <span className="truncate text-meta text-foreground">
-          <Trans>Customize</Trans>
-        </span>
-      </button>
-      <UserMenu
-        menuOpen={menuOpen}
-        setMenuOpen={setMenuOpen}
-        openSettings={openSettings}
-        navigate={navigate}
-        side="top"
-        className="flex min-w-0 items-center gap-2.75 rounded-row px-2.5 py-2.25 hover:bg-sidebar-accent"
-      >
-        <UserAvatar initials={initials} image={userImage} className="size-6 text-label" />
-        <span className="truncate text-meta text-foreground">{userName}</span>
-      </UserMenu>
-    </div>
   );
 }

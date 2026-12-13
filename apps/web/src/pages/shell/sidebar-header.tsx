@@ -1,25 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@tangow/contracts";
-import {
-  Button,
-  Kbd,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@tangow/ui-web";
-import { PanelLeftClose, Plus, Search } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
-import { desktopBridge } from "../../lib/desktop";
-import { WindowChrome } from "../WindowChrome";
+import { Popover, PopoverContent, PopoverTrigger } from "@tangow/ui-web";
+import { Plus } from "lucide-react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { BotCreatePicker } from "./bot-picker";
-import { commandModifierKey } from "./command-palette-hotkey";
 import type { Panel } from "./layout";
 
 export type SidebarHeaderProps = {
-  setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   createMenuOpen: boolean;
   setCreateMenuOpen: Dispatch<SetStateAction<boolean>>;
   bots: Bot[];
@@ -27,11 +14,11 @@ export type SidebarHeaderProps = {
   navigate: (path: string) => void;
   setNewSpaceOpen: Dispatch<SetStateAction<boolean>>;
   setPickerInfoTopic: Dispatch<SetStateAction<"group" | "space" | null>>;
-  openSearch: () => void;
 };
 
+/** The column's head: Create at its end, and at phone width the account at its start. */
 export function SidebarHeader({
-  setBotsSidebarCollapsedPref,
+  leading,
   createMenuOpen,
   setCreateMenuOpen,
   bots,
@@ -39,48 +26,12 @@ export function SidebarHeader({
   navigate,
   setNewSpaceOpen,
   setPickerInfoTopic,
-  openSearch,
-}: SidebarHeaderProps) {
+}: SidebarHeaderProps & { leading: ReactNode }) {
   const { t } = useLingui();
-  const modKey = commandModifierKey();
   return (
     <div className="app-drag flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
-      <div className="flex min-w-0 items-center gap-1">
-        {desktopBridge() ? <WindowChrome /> : null}
-        <Button
-          variant="roundIcon"
-          size="roundIconSm"
-          className="app-no-drag hidden md:inline-flex"
-          aria-label={t`Minimize bots`}
-          title={t`Minimize bots`}
-          data-testid="minimize-bots-sidebar"
-          onClick={() => setBotsSidebarCollapsedPref(true)}
-        >
-          <PanelLeftClose size={15} strokeWidth={1.8} aria-hidden="true" />
-        </Button>
-      </div>
+      <div className="flex min-w-0 items-center">{leading}</div>
       <div className="relative flex items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="roundIcon"
-                size="roundIconSm"
-                className="app-no-drag"
-                aria-label={t`Search`}
-                aria-keyshortcuts={modKey === "⌘" ? "Meta+K" : "Control+K"}
-                data-testid="sidebar-search"
-                onClick={openSearch}
-              />
-            }
-          >
-            <Search size={16} strokeWidth={1.8} aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {t`Search`}
-            <Kbd>{modKey}K</Kbd>
-          </TooltipContent>
-        </Tooltip>
         <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
           <PopoverTrigger
             className="app-no-drag grid size-hover-icon place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
