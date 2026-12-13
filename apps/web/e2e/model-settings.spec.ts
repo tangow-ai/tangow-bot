@@ -49,8 +49,19 @@ test("a ChatGPT connection lists its models under ChatGPT/Codex only", async ({
 }, testInfo) => {
   await signup(page, `codex-${Date.now()}@tangow.test`, "password12", "Alex");
   await completeOnboarding(page);
-  // The picker reads only the connection; a real ChatGPT sign-in is not needed to list it.
-  await rpc(page, "models/connect", { provider: "openai-codex", apiKey: "fake-chatgpt-token" });
+  // The picker reads only the connection list, so a listed ChatGPT connection stands in for a real sign-in.
+  await page.route("**/rpc/models/credentials", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const chatgpt = {
+      id: "fake-chatgpt",
+      provider: "openai-codex",
+      label: "ChatGPT Plus/Pro",
+      hasKey: true,
+      isDefault: false,
+    };
+    await route.fulfill({ response, json: { ...body, json: [...body.json, chatgpt] } });
+  });
   const settings = await openUserSettings(page, "models");
   await settings.getByRole("combobox", { name: "Your default" }).click();
   const group = settings.getByRole("group", { name: "ChatGPT/Codex" });

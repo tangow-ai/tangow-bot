@@ -115,6 +115,7 @@ import {
   CLAUDE_CODE_PROVIDER,
   CODEX_CONNECTION_PROVIDER,
   CODEX_PROVIDER,
+  CODEX_SIGN_IN_REQUIRED,
   claudeCodeChoices,
   IntegrationProviderIdSchema,
   isUiLocale,
@@ -1244,6 +1245,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         if (input.provider === "anthropic" && parseModelSecret(plaintext).kind !== "api_key")
           throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+        // Codex runs only on a ChatGPT sign-in, so a pasted key would route the member to a harness it cannot start.
+        if (
+          input.provider === CODEX_CONNECTION_PROVIDER &&
+          parseModelSecret(plaintext).kind !== "oauth"
+        )
+          throw new ORPCError("BAD_REQUEST", { message: CODEX_SIGN_IN_REQUIRED });
         return persistModelCredential(deps, context.actor, {
           provider: input.provider,
           plaintext,
@@ -5849,25 +5856,24 @@ async function persistModelCredential(
             );
           return { ...credential, isDefault: false, defaultModel: null };
         }
-        if (isDefault && input.provider === CODEX_CONNECTION_PROVIDER) {
-          // Unlike Claude, the Pi preference below stays: direct-model features still run on Pi.
-          const codex =
-            managedModel(CODEX_PROVIDER, input.modelId ?? null) ??
-            managedModel(CODEX_PROVIDER, null);
-          await setModelRouting(tx, scope, CODEX_PROVIDER, codex?.model?.modelId ?? null);
-        }
         const key = { ...scope, credentialId: credential.id };
         const own = await tx.spaceModelPreference.findUnique({
           where: { spaceId_userId_credentialId: key },
           select: { modelId: true, isDefault: true },
         });
+        const chosen = input.modelId ?? own?.modelId ?? null;
+        // A ChatGPT model runs on Codex. Any other id, explicit or kept, stays on Pi.
+        const codex =
+          input.provider === CODEX_CONNECTION_PROVIDER
+            ? managedModel(CODEX_PROVIDER, chosen)?.model
+            : undefined;
+        const modelId = codex?.modelId ?? chosen ?? deps.env.defaultModel;
+        // Unlike Claude, the Pi preference below stays: direct-model features still run on Pi.
+        if (isDefault && codex) await setModelRouting(tx, scope, CODEX_PROVIDER, codex.modelId);
         const preference = await tx.spaceModelPreference.upsert({
           where: { spaceId_userId_credentialId: key },
-          create: { ...key, modelId: input.modelId ?? deps.env.defaultModel, isDefault },
-          update: {
-            modelId: input.modelId ?? own?.modelId ?? deps.env.defaultModel,
-            isDefault: own?.isDefault || isDefault,
-          },
+          create: { ...key, modelId, isDefault },
+          update: { modelId, isDefault: own?.isDefault || isDefault },
         });
         throwIfAborted(input.signal);
         return { ...credential, isDefault: preference.isDefault, defaultModel: preference.modelId };
