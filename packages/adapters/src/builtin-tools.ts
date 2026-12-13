@@ -1048,6 +1048,11 @@ that merely narrate internal operations.`,
           description:
             "The project's goal, constraints and dates, posted as the channel's first message.",
         },
+        confirmed: {
+          type: "boolean",
+          description:
+            "Only when the user agreed by typing to your card: true creates that card's channel.",
+        },
       },
       required: ["name", "bot_ids", "brief"],
     },

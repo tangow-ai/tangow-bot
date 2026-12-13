@@ -100,6 +100,7 @@ import {
   botMessageAllowsSilence,
   botMessageRelaysToUser,
   browserTabsInstruction,
+  CONFIRM_CHANNEL_ERROR,
   cardFitsArguments,
   channelOfferInstructions,
   connectorKindFromToolName,
@@ -3340,7 +3341,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return resolveChannelProposal(parsed, places, bots);
         };
 
-        // A yes to a channel card: creates what the card stored, once, and settles it.
+        // A yes to a channel card, tapped or typed: creates what the card stored, once, and settles it.
         const createChannel = async (
           card: { id: string; runId: string; request: unknown },
           from: "executing" | "denied",
@@ -3390,6 +3391,34 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           await settleRoutineCard(deps, target, card.id, { groupId: created.result.groupId });
           return created.result;
+        };
+
+        // A typed yes creates only the thread's latest channel card, put away by a reply in the
+        // last day, and only for the same channel.
+        const confirmChannel = async (args: Record<string, unknown>) => {
+          if (!proposeChannel) return { error: PROPOSE_CHANNEL_PLACE_ERROR };
+          const card = await deps.prisma.externalEffect.findFirst({
+            where: { kind: "channel_proposal", run: { threadId: thread.id } },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            select: {
+              id: true,
+              runId: true,
+              status: true,
+              request: true,
+              result: true,
+              answeredAt: true,
+            },
+          });
+          const same =
+            card?.request !== undefined &&
+            (card.request as ChannelProposal).proposalKey === proposalKey(String(args.name ?? ""));
+          if (same && card.status === "completed") return card.result;
+          const typedYes =
+            same &&
+            card.status === "denied" &&
+            isDismissedEffectResult(card.result) &&
+            Date.now() - (card.answeredAt?.getTime() ?? 0) < PROPOSAL_WINDOW_MS;
+          return typedYes ? createChannel(card, "denied") : { error: CONFIRM_CHANNEL_ERROR };
         };
 
         const applyTool = async (
@@ -3526,6 +3555,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             nextApprovedTool !== undefined &&
             approvedReplayCall(nextApprovedTool, nextApprovedRequest).tool === name;
           const proposal = proposed && !replaysApproval;
+          if (proposalKind === "channel_proposal" && args.confirmed === true && !replaysApproval) {
+            return confirmChannel(args);
+          }
           if (proposal && proposalKind === "channel_proposal" && !proposeChannel) {
             return { error: PROPOSE_CHANNEL_PLACE_ERROR };
           }
