@@ -1,3 +1,4 @@
+import { ambientFloor } from "@tangow/ui-tokens";
 import type { Tabs } from "expo-router";
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
@@ -15,8 +16,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { selectionHaptic } from "../../lib/haptics";
 import { useI18n } from "../../lib/i18n";
-import { native, useMobileTokens, useThemedStyles } from "../../lib/native";
+import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native";
 import { openMobileSpace } from "../../lib/open-space";
+import { hexWithAlpha } from "../../lib/stop-contour-math";
 import { shadowsForAppearance } from "../../lib/theme";
 import { BotAvatar } from "../bot-avatar";
 import { GlassBackdrop } from "../glass";
@@ -45,6 +47,7 @@ function createTabBarStyles() {
   const tokens = mobileTokens();
   const shadow = shadowsForAppearance(resolveMobileAppearance()).composerRest;
   return StyleSheet.create({
+    fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
     row: {
       position: "absolute",
       left: 14,
@@ -112,6 +115,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   const router = useRouter();
   const { me, spaces, pending, spaceActionRef } = useInbox();
   const bottom = useTabBarBottom();
+  const appearance = useResolvedAppearance();
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
   const reduced = useReducedMotion();
   const [capsuleWidth, setCapsuleWidth] = useState(0);
@@ -154,74 +158,91 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   if (keyboardVisible) return null;
 
   return (
-    <View style={[styles.row, { bottom }]}>
-      {principal ? (
-        <View style={styles.principal}>
-          <GlassBackdrop radius={BAR_HEIGHT / 2} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={principal.name}
-            onPress={() => {
-              if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
-              void openMobileSpace(principal.spaceId, () =>
-                router.push({
-                  pathname: "/thread",
-                  params: { botId: principal.id, name: principal.name },
-                }),
-              );
-            }}
-            style={({ pressed }) => [styles.principalHit, pressed && styles.pressed]}
-          >
-            <BotAvatar character={principal.avatarCharacter} status={principal.status} size={42} />
-          </Pressable>
-        </View>
-      ) : null}
+    <>
+      {/* The list fades into the ambient from just above the bar down, as the iOS scroll edge does: rows don't read beside or under it. */}
       <View
-        accessibilityRole="tablist"
-        onLayout={(event) => setCapsuleWidth(event.nativeEvent.layout.width)}
-        style={styles.capsule}
-      >
-        <GlassBackdrop radius={BAR_HEIGHT / 2} />
-        {tabWidth > 0 ? (
-          <Animated.View style={[styles.pill, { width: tabWidth }, pillStyle]} />
-        ) : null}
-        {routes.map((route, position) => {
-          const tab = tabs[route.name as keyof typeof tabs];
-          const selected = position === index;
-          return (
+        pointerEvents="none"
+        style={[
+          styles.fade,
+          {
+            height: bottom + BAR_HEIGHT + 24,
+            experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(ambientFloor[appearance], 0)} 0%, ${hexWithAlpha(ambientFloor[appearance], 0.95)} 70%)`,
+          },
+        ]}
+      />
+      <View style={[styles.row, { bottom }]}>
+        {principal ? (
+          <View style={styles.principal}>
+            <GlassBackdrop radius={BAR_HEIGHT / 2} />
             <Pressable
-              key={route.key}
-              accessibilityRole="tab"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected }}
+              accessibilityRole="button"
+              accessibilityLabel={principal.name}
               onPress={() => {
-                const event = navigation.emit({
-                  type: "tabPress",
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (!selected && !event.defaultPrevented) {
-                  selectionHaptic();
-                  navigation.navigate(route.name, route.params);
-                }
+                if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
+                void openMobileSpace(principal.spaceId, () =>
+                  router.push({
+                    pathname: "/thread",
+                    params: { botId: principal.id, name: principal.name },
+                  }),
+                );
               }}
-              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.principalHit, pressed && styles.pressed]}
             >
-              <View>
-                <NativeSymbol
-                  ios={tab.ios[selected ? 1 : 0]}
-                  android={tab.android[selected ? 1 : 0]}
-                  size={26}
-                  color={selected ? tokens.foreground : tokens.mutedForeground}
-                />
-                {route.name === "a-toi" && pending.length > 0 ? (
-                  <View accessibilityElementsHidden style={styles.dot} />
-                ) : null}
-              </View>
+              <BotAvatar
+                character={principal.avatarCharacter}
+                status={principal.status}
+                size={42}
+              />
             </Pressable>
-          );
-        })}
+          </View>
+        ) : null}
+        <View
+          accessibilityRole="tablist"
+          onLayout={(event) => setCapsuleWidth(event.nativeEvent.layout.width)}
+          style={styles.capsule}
+        >
+          <GlassBackdrop radius={BAR_HEIGHT / 2} />
+          {tabWidth > 0 ? (
+            <Animated.View style={[styles.pill, { width: tabWidth }, pillStyle]} />
+          ) : null}
+          {routes.map((route, position) => {
+            const tab = tabs[route.name as keyof typeof tabs];
+            const selected = position === index;
+            return (
+              <Pressable
+                key={route.key}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  const event = navigation.emit({
+                    type: "tabPress",
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (!selected && !event.defaultPrevented) {
+                    selectionHaptic();
+                    navigation.navigate(route.name, route.params);
+                  }
+                }}
+                style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+              >
+                <View>
+                  <NativeSymbol
+                    ios={tab.ios[selected ? 1 : 0]}
+                    android={tab.android[selected ? 1 : 0]}
+                    size={26}
+                    color={selected ? tokens.foreground : tokens.mutedForeground}
+                  />
+                  {route.name === "a-toi" && pending.length > 0 ? (
+                    <View accessibilityElementsHidden style={styles.dot} />
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-    </View>
+    </>
   );
 }
