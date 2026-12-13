@@ -1,7 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
 import type { YourTurnItem } from "@tangow/core";
 import { isSecretAskBlock } from "@tangow/core";
-import { motion, radii } from "@tangow/ui-tokens";
+import { motion, radii, sizes } from "@tangow/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefreshControlProps } from "react-native";
@@ -25,6 +25,8 @@ import { native, useMobileTokens, useThemedStyles } from "../lib/native";
 import { sharedWithMe } from "../lib/shared-bot";
 import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
+import type { Answered, Phase } from "../lib/your-turn-feed";
+import { visibleItems } from "../lib/your-turn-feed";
 import { ApprovalCard } from "./approval-card";
 import { BotAvatar } from "./bot-avatar";
 import type { MessageActionProps } from "./message-actions-sheet";
@@ -33,8 +35,6 @@ import { QuestionCard } from "./question-card";
 import { SecretAskBlock } from "./secret-ask-block";
 
 type AskCard = Extract<MessageBlock, { kind: "ask" }>;
-type Phase = "answered" | "folding" | "gone";
-type Answered = { item: YourTurnItem; phase: Phase };
 
 // A card here is not a message: long-pressing it opens no message actions.
 const NO_ACTIONS: MessageActionProps = { onLongPress: () => {} };
@@ -97,34 +97,28 @@ export function YourTurnFeed({
     });
   }, [items]);
 
-  const visible = useMemo(() => {
-    const listed = new Set(items.map((item) => item.entryId));
-    const shown = items.flatMap((item) => {
-      const entry = done.get(item.entryId);
-      if (entry?.phase === "gone") return [];
-      return [entry?.item ?? item];
-    });
-    const unlisted = [...done.values()]
-      .filter(({ item, phase }) => phase !== "gone" && !listed.has(item.entryId))
-      .map(({ item }) => item);
-    if (unlisted.length === 0) return shown;
-    return [...shown, ...unlisted].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  }, [items, done]);
+  const visible = useMemo(() => visibleItems(items, done), [items, done]);
 
   async function answer(item: YourTurnItem, question: boolean, text: string, edits?: CardEdits) {
     // The card's own space, whichever space is selected.
     const requestContext = await captureApiRequestContext(item.spaceId);
-    await rpc(
-      "threads/answer",
-      {
-        ...(item.groupId ? { groupId: item.groupId } : { botId: item.botId }),
-        runId: item.runId,
-        messageId: item.entryId,
-        answer: text,
-        ...(edits ? { edits } : {}),
-      },
-      { requestContext },
-    );
+    try {
+      await rpc(
+        "threads/answer",
+        {
+          ...(item.groupId ? { groupId: item.groupId } : { botId: item.botId }),
+          runId: item.runId,
+          messageId: item.entryId,
+          answer: text,
+          ...(edits ? { edits } : {}),
+        },
+        { requestContext },
+      );
+    } catch (error) {
+      // The answer may have landed anyway: reload, and let the card show its own error.
+      onAnswered();
+      throw error;
+    }
     // A question card settles itself once its answer resolves, its answer flying into a bubble;
     // other cards read the answer from the block. A secret is never kept: its card says "Saved".
     const answered = question
@@ -154,6 +148,9 @@ export function YourTurnFeed({
       indicatorStyle={resolveMobileAppearance() === "dark" ? "white" : "black"}
       contentContainerStyle={[styles.list, { paddingTop: topInset, paddingBottom: bottomInset }]}
       scrollIndicatorInsets={{ top: topInset }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
       // iOS would add the safe area on top, which `topInset` already holds.
       automaticallyAdjustsScrollIndicatorInsets={false}
     >
@@ -269,7 +266,7 @@ function ItemContext({
       hitSlop={{ top: 8, bottom: 4 }}
       style={({ pressed }) => [styles.context, pressed ? styles.pressed : undefined]}
     >
-      <BotAvatar character={item.avatarCharacter} size={20} />
+      <BotAvatar character={item.avatarCharacter} size={sizes.stack} />
       {/* A long name gives way before the space it lives in. */}
       <Text numberOfLines={1} style={styles.contextName}>
         {where}
@@ -350,17 +347,18 @@ function DraftRow({ item, onOpen }: { item: YourTurnItem; onOpen: () => void }) 
   if (!draft) return null;
   const to = draft.recipients.find((recipient) => recipient.role === "to") ?? draft.recipients[0];
   const body = draft.body.replace(/\s+/g, " ");
+  const label = [to?.address, draft.subject, body.slice(0, 200)].filter(Boolean).join(", ");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[to?.address, draft.subject, body].filter(Boolean).join(", ")}
+      accessibilityLabel={label}
       onPress={onOpen}
       style={({ pressed }) => [styles.draft, pressed ? styles.pressed : undefined]}
     >
       <View style={styles.draftLine}>
         <NativeSymbol
-          ios="envelope"
-          android="mail-outline"
+          ios={draft.chat ? "message" : "envelope"}
+          android={draft.chat ? "chatbubble-outline" : "mail-outline"}
           size={15}
           color={tokens.mutedForeground}
         />
