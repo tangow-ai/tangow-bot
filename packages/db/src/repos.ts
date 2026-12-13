@@ -264,32 +264,35 @@ export function createRepos(prisma: PrismaClient) {
       input: { botId?: string; groupId?: string; name: string; icon?: SectionIconId },
     ) {
       const { name } = input;
+      const hasTarget = Boolean(input.botId || input.groupId);
       return prisma.$transaction(async (tx) => {
-        const target = input.botId
-          ? await tx.bot.findFirst({
-              where: {
-                id: input.botId,
-                spaceId: actor.spaceId,
-                userId: actor.userId,
-                archivedAt: null,
-              },
-              select: { id: true },
-            })
-          : await tx.chatGroup.findFirst({
-              where: {
-                id: input.groupId,
-                ...groupMembershipFilter(actor.userId, actor.spaceId),
-                archivedAt: null,
-              },
-              select: { id: true },
-            });
-        if (!target) throw new IsolationError();
+        const target = !hasTarget
+          ? null
+          : input.botId
+            ? await tx.bot.findFirst({
+                where: {
+                  id: input.botId,
+                  spaceId: actor.spaceId,
+                  userId: actor.userId,
+                  archivedAt: null,
+                },
+                select: { id: true },
+              })
+            : await tx.chatGroup.findFirst({
+                where: {
+                  id: input.groupId,
+                  ...groupMembershipFilter(actor.userId, actor.spaceId),
+                  archivedAt: null,
+                },
+                select: { id: true },
+              });
+        if (hasTarget && !target) throw new IsolationError();
 
         const siblings = await tx.botSection.findMany({
           where: { spaceId: actor.spaceId, userId: actor.userId },
           select: { icon: true, position: true },
         });
-        await tx.botSection.createMany({
+        const created = await tx.botSection.createMany({
           data: {
             spaceId: actor.spaceId,
             userId: actor.userId,
@@ -299,6 +302,8 @@ export function createRepos(prisma: PrismaClient) {
           },
           skipDuplicates: true,
         });
+        // Without a target, a name already taken is a conflict, not a silent reuse.
+        if (!target && created.count === 0) throw new BotSectionNameConflictError();
         const section = await tx.botSection.findUniqueOrThrow({
           where: {
             spaceId_userId_name: {
@@ -308,9 +313,9 @@ export function createRepos(prisma: PrismaClient) {
             },
           },
         });
-        if (input.botId) {
+        if (target && input.botId) {
           await tx.bot.update({ where: { id: target.id }, data: { sectionId: section.id } });
-        } else {
+        } else if (target) {
           await tx.chatGroupPerson.update({
             where: { groupId_userId: { groupId: target.id, userId: actor.userId } },
             data: { sectionId: section.id },
@@ -318,6 +323,36 @@ export function createRepos(prisma: PrismaClient) {
         }
         return toBotSection(section);
       });
+    },
+
+    async reorderBotSections(actor: Actor, sectionIds: string[]): Promise<BotSection[]> {
+      return prisma.$transaction(async (tx) => {
+        const owned = await tx.botSection.findMany({
+          where: { spaceId: actor.spaceId, userId: actor.userId },
+        });
+        const ids = new Set(sectionIds);
+        if (
+          ids.size !== sectionIds.length ||
+          ids.size !== owned.length ||
+          owned.some((section) => !ids.has(section.id))
+        ) {
+          throw new IsolationError();
+        }
+        const result: BotSection[] = [];
+        for (const [position, id] of sectionIds.entries()) {
+          const section = await tx.botSection.update({ where: { id }, data: { position } });
+          result.push(toBotSection(section));
+        }
+        return result;
+      });
+    },
+
+    async removeBotSection(actor: Actor, sectionId: string): Promise<void> {
+      // Bot.sectionId and ChatGroupPerson.sectionId are onDelete: SetNull.
+      const { count } = await prisma.botSection.deleteMany({
+        where: { id: sectionId, spaceId: actor.spaceId, userId: actor.userId },
+      });
+      if (count === 0) throw new IsolationError();
     },
 
     async updateBotSection(

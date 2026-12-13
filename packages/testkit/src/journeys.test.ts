@@ -372,6 +372,26 @@ describeJourneys("required product journeys", () => {
     expect(await rpc<Array<{ id: string; icon: string }>>(app, ada, "botSections/list")).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: section.id, icon: "bulb" })]),
     );
+    const empty = await rpc<{ id: string; name: string }>(app, ada, "botSections/create", {
+      name: "Empty",
+    });
+    expect(empty.name).toBe("Empty");
+    expect((await raw(app, ada, "botSections/create", { name: "Empty" })).status).toBe(409);
+    const ids = (await rpc<Array<{ id: string }>>(app, ada, "botSections/list")).map(
+      (item) => item.id,
+    );
+    expect(
+      (await raw(app, bob, "botSections/reorder", { sectionIds: [...ids].reverse() })).status,
+    ).toBe(404);
+    expect((await raw(app, bob, "botSections/remove", { sectionId: empty.id })).status).toBe(404);
+    const reordered = await rpc<Array<{ id: string }>>(app, ada, "botSections/reorder", {
+      sectionIds: [...ids].reverse(),
+    });
+    expect(reordered.map((item) => item.id)).toEqual([...ids].reverse());
+    await rpc(app, ada, "botSections/remove", { sectionId: empty.id });
+    expect(
+      (await rpc<Array<{ id: string }>>(app, ada, "botSections/list")).map((item) => item.id),
+    ).toEqual([...ids].reverse().filter((id) => id !== empty.id));
     const duplicate = await rpc<Bot>(app, ada, "bots/duplicate", { botId: chief.id });
     expect(duplicate).toMatchObject({
       name: "Chief copy",

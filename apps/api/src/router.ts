@@ -1824,9 +1824,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       list: authed.botSections.list.handler(async ({ context }) =>
         repos.listBotSections(context.actor),
       ),
-      create: authed.botSections.create.handler(async ({ context, input }) =>
-        repos.createBotSection(context.actor, input),
-      ),
+      create: authed.botSections.create.handler(async ({ context, input }) => {
+        try {
+          return await repos.createBotSection(context.actor, input);
+        } catch (error) {
+          if (error instanceof BotSectionNameConflictError) {
+            throw new ORPCError("CONFLICT", { message: error.message });
+          }
+          throw error;
+        }
+      }),
       update: authed.botSections.update.handler(async ({ context, input }) => {
         try {
           return await repos.updateBotSection(context.actor, input);
@@ -1836,6 +1843,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           }
           throw error;
         }
+      }),
+      reorder: authed.botSections.reorder.handler(async ({ context, input }) =>
+        repos.reorderBotSections(context.actor, input.sectionIds),
+      ),
+      remove: authed.botSections.remove.handler(async ({ context, input }) => {
+        await repos.removeBotSection(context.actor, input.sectionId);
+        return { ok: true as const };
       }),
     },
     threads: {
