@@ -897,6 +897,7 @@ export const FR_MESSAGES: Record<string, string> = {
   Other: "Autres",
   "Delete section": "Supprimer la section",
   "Delete “{name}”?": "Supprimer « {name} » ?",
+  "Its conversations move to Other.": "Ses conversations vont dans Autres.",
   Object: "Objet",
   "Could not load sections": "Impossible de charger les sections",
   Briefcase: "Mallette",

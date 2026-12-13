@@ -86,14 +86,18 @@ export default function Sections() {
   }
 
   function confirmDelete(section: BotSection) {
-    Alert.alert(t("Delete “{name}”?", { name: section.name }), undefined, [
-      { text: t("Cancel"), style: "cancel", onPress: () => setListKey((key) => key + 1) },
-      {
-        text: t("Delete section"),
-        style: "destructive",
-        onPress: () => void remove(section),
-      },
-    ]);
+    Alert.alert(
+      t("Delete “{name}”?", { name: section.name }),
+      t("Its conversations move to Other."),
+      [
+        { text: t("Cancel"), style: "cancel", onPress: () => setListKey((key) => key + 1) },
+        {
+          text: t("Delete section"),
+          style: "destructive",
+          onPress: () => void remove(section),
+        },
+      ],
+    );
   }
 
   async function remove(section: BotSection) {

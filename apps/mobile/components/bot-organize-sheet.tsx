@@ -80,11 +80,13 @@ export function BotOrganizeSheet({
           onPress={() => void save(() => onUpdate({ pinned: !pinned }))}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
-          <NativeSymbol
-            ios={pinned ? "pin.slash" : "pin"}
-            android={pinned ? "pin-outline" : "pin"}
-            size={18}
-          />
+          <View style={styles.optionIcon}>
+            <NativeSymbol
+              ios={pinned ? "pin.slash" : "pin"}
+              android={pinned ? "pin-outline" : "pin"}
+              size={18}
+            />
+          </View>
           <Text style={styles.actionLabel}>{pinned ? t("Unpin") : t("Pin")}</Text>
         </Pressable>
       ) : null}
@@ -95,11 +97,13 @@ export function BotOrganizeSheet({
           onPress={() => void save(() => onUpdate({ notifyOnFinish: !bot.notifyOnFinish }))}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
-          <NativeSymbol
-            ios={bot.notifyOnFinish ? "bell.slash" : "bell"}
-            android={bot.notifyOnFinish ? "notifications-off-outline" : "notifications-outline"}
-            size={18}
-          />
+          <View style={styles.optionIcon}>
+            <NativeSymbol
+              ios={bot.notifyOnFinish ? "bell.slash" : "bell"}
+              android={bot.notifyOnFinish ? "notifications-off-outline" : "notifications-outline"}
+              size={18}
+            />
+          </View>
           <Text style={styles.actionLabel}>
             {bot.notifyOnFinish ? t("Silence notifications") : t("Resume notifications")}
           </Text>
@@ -165,7 +169,9 @@ export function BotOrganizeSheet({
             onPress={startCreate}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}
           >
-            <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
+            <View style={styles.optionIcon}>
+              <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
+            </View>
             <Text style={styles.actionLabel}>{t("New section")}</Text>
           </Pressable>
           <Pressable
@@ -176,7 +182,9 @@ export function BotOrganizeSheet({
             }}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}
           >
-            <NativeSymbol ios="slider.horizontal.3" android="options-outline" size={18} />
+            <View style={styles.optionIcon}>
+              <NativeSymbol ios="slider.horizontal.3" android="options-outline" size={18} />
+            </View>
             <Text style={styles.actionLabel}>{t("Edit sections")}</Text>
           </Pressable>
           {currentSection ? (
@@ -185,7 +193,9 @@ export function BotOrganizeSheet({
               onPress={startRename}
               style={({ pressed }) => [styles.action, pressed && styles.pressed]}
             >
-              <NativeSymbol ios="pencil" android="pencil-outline" size={18} />
+              <View style={styles.optionIcon}>
+                <NativeSymbol ios="pencil" android="pencil-outline" size={18} />
+              </View>
               <Text style={styles.actionLabel}>{t("Rename section")}</Text>
             </Pressable>
           ) : null}
@@ -278,6 +288,7 @@ function createBotOrganizeStyles() {
       borderRadius: 11,
       paddingHorizontal: 10,
     },
+    // One icon slot for every row, so clay objects and symbols share a label edge.
     optionIcon: { width: 24, alignItems: "center" },
     newSectionRow: {
       flexDirection: "row",

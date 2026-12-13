@@ -939,6 +939,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Other: "其他",
   "Delete section": "删除分组",
   "Delete “{name}”?": "删除“{name}”？",
+  "Its conversations move to Other.": "其中的对话将移到“其他”。",
   Object: "图标",
   "Could not load sections": "无法加载分组",
   Briefcase: "公文包",

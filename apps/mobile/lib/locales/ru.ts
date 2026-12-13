@@ -958,6 +958,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Other: "Другое",
   "Delete section": "Удалить раздел",
   "Delete “{name}”?": "Удалить «{name}»?",
+  "Its conversations move to Other.": "Её чаты перейдут в «Другое».",
   Object: "Предмет",
   "Could not load sections": "Не удалось загрузить разделы",
   Briefcase: "Портфель",
