@@ -983,7 +983,7 @@ msgstr "Modification…"
 
 #: src/components/AskCard.tsx:85
 msgid "Channel created"
-msgstr ""
+msgstr "Canal créé"
 
 #: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
@@ -1803,11 +1803,11 @@ msgstr "Créer le bot ?"
 
 #: src/lib/approval-labels.ts:18
 msgid "Create channel"
-msgstr ""
+msgstr "Créer le canal"
 
 #: src/components/AskCard.tsx:475
 msgid "Create channel?"
-msgstr ""
+msgstr "Créer le canal ?"
 
 #: src/pages/GroupPanel.tsx:281
 msgid "Create group"
@@ -4018,7 +4018,7 @@ msgstr "Recherche…"
 
 #: src/components/AskCard.tsx:138
 msgid "Section"
-msgstr ""
+msgstr "Section"
 
 #: src/pages/shell/thread-header.tsx:141
 msgid "Select a bot"
