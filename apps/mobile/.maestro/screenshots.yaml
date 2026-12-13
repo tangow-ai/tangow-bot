@@ -489,6 +489,14 @@ tags:
     timeout: 10000
 - assertVisible: "Researcher"
 - takeScreenshot: "36e-channel-other-space"
+# Back to the first space, where every later capture lives.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer&spaceId=${TANGOW_SCREENSHOT_SPACE_ID}"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
 
 - runFlow: subflows/restart-app.yaml
 

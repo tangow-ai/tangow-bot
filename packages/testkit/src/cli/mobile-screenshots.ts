@@ -118,6 +118,8 @@ async function main() {
           "-e",
           `TANGOW_SCREENSHOT_SHARE_BOT_ID=${fixture.shareBotId}`,
           "-e",
+          `TANGOW_SCREENSHOT_SPACE_ID=${fixture.spaceId}`,
+          "-e",
           `TANGOW_NOTIFICATION_VIDEO=${path.join(REPORT_DIR, "notification-demo")}`,
           "-e",
           `TANGOW_EXPAND_NOTIFICATIONS_URL=${EXPAND_NOTIFICATIONS_URL}`,
