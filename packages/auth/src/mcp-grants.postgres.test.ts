@@ -269,6 +269,31 @@ withDatabase("MCP grants against PostgreSQL", () => {
     expect(RESOURCE).toBe(`${ORIGIN}/mcp`);
   });
 
+  it("ends session access on sign-out but keeps the grant usable offline", async () => {
+    const user = await h.signUp("signout");
+    const client = await h.register();
+    const { tokens } = await h.connect(user, client);
+    const grant = await consentOf(user.userId, user.spaceId);
+    const mcp = grants();
+    expect(await mcp.resolveMcpGrant(tokens.access_token)).toMatchObject({ grantId: grant.id });
+
+    const signedOut = await user.agent.post("/api/auth/sign-out", {});
+    expect(signedOut.status).toBe(200);
+    expect(await mcp.resolveMcpGrant(tokens.access_token)).toEqual({ status: 401 });
+    expect(await apps().list(user.userId)).toMatchObject([{ id: grant.id }]);
+
+    const refreshed = await h.tokenRequest(client, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+    expect(refreshed.status).toBe(200);
+    expect(await mcp.resolveMcpGrant((await json(refreshed)).access_token)).toMatchObject({
+      status: 200,
+      grantId: grant.id,
+      spaceId: user.spaceId,
+    });
+  });
+
   it("forgets a picked space with its session", async () => {
     const user = await h.signUp("selection");
     await h.addSpace(user, "Another");

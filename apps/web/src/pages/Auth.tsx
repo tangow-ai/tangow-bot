@@ -187,6 +187,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   if (oauthFailed) return <OAuthTerminal />;
 
   if (mode === "in") {
+    const linkProps = oauthQuery ? { target: "_blank", rel: "noreferrer" } : {};
     return (
       <OnboardingScreen
         onSubmit={submit}
@@ -199,13 +200,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               <Trans>Sign in</Trans>
             </Button>
             {reset?.passwordReset ? (
-              <Link to="/forgot-password">
+              <Link to="/forgot-password" {...linkProps}>
                 <Trans>Forgot password?</Trans>
               </Link>
             ) : null}
             <p>
               <Trans>Don’t have an account?</Trans>{" "}
-              <Link to="/sign-up">
+              <Link to="/sign-up" {...linkProps}>
                 <Trans>Sign up</Trans>
               </Link>
             </p>
