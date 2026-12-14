@@ -3,7 +3,7 @@ import type { YourTurnItem } from "@tangow/core";
 import { askFormOf } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
 import { BotAvatar } from "@tangow/ui-web";
-import { ChevronRight, Mail } from "lucide-react";
+import { ChevronRight, Inbox, Mail } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { AskBlock, CardEdits } from "../../components/AskCard";
@@ -180,7 +180,7 @@ export function YourTurnFeed({
       className={`rk-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto ${className}`}
     >
       <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 h-header" />
-      <div className="mx-auto w-full max-w-thread px-4 pt-16 pb-28 md:px-6 md:pt-12 md:pb-16">
+      <div className="mx-auto flex min-h-full w-full max-w-thread flex-col px-4 pt-16 pb-28 md:px-6 md:pt-12 md:pb-16">
         <h1
           id="your-turn-title"
           className="flex items-baseline gap-3 px-1 text-large-title text-foreground"
@@ -197,9 +197,14 @@ export function YourTurnFeed({
           ) : null}
         </h1>
         {visible.length === 0 ? (
-          <p className="animate-arrive px-1 pt-4 text-body text-muted-foreground">
-            <Trans>Nothing on your plate.</Trans>
-          </p>
+          // As on iPhone: the tray and its line in the middle of the page, raised a little so
+          // the short line does not float.
+          <div className="flex flex-1 animate-arrive flex-col items-center justify-center gap-3 pb-30 text-muted-foreground">
+            <Inbox size={32} strokeWidth={1.5} aria-hidden="true" />
+            <p className="text-body">
+              <Trans>Nothing on your plate.</Trans>
+            </p>
+          </div>
         ) : (
           <ul className="pt-6">
             {visible.map((item) => {
