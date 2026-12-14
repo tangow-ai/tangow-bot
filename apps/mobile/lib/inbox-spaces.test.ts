@@ -3,6 +3,7 @@ import type { MobileBot } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
 import type { InboxSpace } from "./inbox-spaces";
 import {
+  applyCollapsedSections,
   canDeleteInboxSpace,
   removeInboxSpace,
   retryInboxSpaceFallback,
@@ -71,6 +72,44 @@ const group = {
   leadBotId: null,
 };
 
+const researchSection = {
+  id: "section-1",
+  name: "Research",
+  icon: "briefcase",
+  position: 0,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+describe("applyCollapsedSections", () => {
+  const items = () =>
+    spaceInboxItems([
+      space({
+        botSections: [researchSection],
+        bots: [
+          { ...bot, sectionId: "section-1", unread: true },
+          { ...bot, id: "bot-2" },
+        ],
+      }),
+    ]);
+
+  it("hides a collapsed section's rows and shows the unread they hide", () => {
+    const result = applyCollapsedSections(items(), new Set(["space-work:section:section-1"]));
+    expect(result.map((item) => (item.type === "bot" ? item.bot.id : item.type))).toEqual([
+      "heading",
+      "heading",
+      "heading",
+      "bot-2",
+    ]);
+    expect(result[1]).toMatchObject({ section: { collapsed: true, hiddenUnread: true } });
+    expect(result[2]).toMatchObject({ section: { collapsed: false, hiddenUnread: false } });
+  });
+
+  it("changes nothing when nothing is collapsed", () => {
+    expect(applyCollapsedSections(items(), new Set()).length).toBe(items().length);
+  });
+});
+
 describe("spaceInboxItems", () => {
   it("keeps an empty space visible and selectable by its own id", () => {
     const empty = space();
@@ -131,16 +170,36 @@ describe("spaceInboxItems", () => {
     ]);
   });
 
-  it("puts the primary bot first, above every space", () => {
+  it("leaves the primary bot out of the list", () => {
     const chief = { ...bot, id: "chief", name: "Chief" };
     const personal = space({ id: "personal", isDefault: true, bots: [bot, chief] });
     const items = spaceInboxItems([space(), personal], "chief");
     expect(items.map((item) => (item.type === "bot" ? item.bot.id : item.type))).toEqual([
-      "chief",
       "heading",
       "heading",
       "bot-1",
     ]);
+  });
+
+  it("keeps an empty named section as a header of its own", () => {
+    const work = space({ botSections: [researchSection], bots: [bot] });
+    const headings = spaceInboxItems([work]).filter((item) => item.type === "heading");
+    expect(headings.map((item) => item.title)).toEqual(["Work", "Research", "Unassigned"]);
+    expect(headings[1]).toMatchObject({
+      section: { zone: "named", id: "section-1", icon: "briefcase", spaceId: "space-work" },
+    });
+  });
+
+  it("tags the zones without an object", () => {
+    const work = space({
+      botSections: [researchSection],
+      bots: [bot],
+      groups: [{ ...group, pinned: true }],
+    });
+    const zones = spaceInboxItems([work])
+      .filter((item) => item.type === "heading" && item.section)
+      .map((item) => item.type === "heading" && item.section?.zone);
+    expect(zones).toEqual(["pinned", "named", "unassigned"]);
   });
 
   it.each([undefined, false])("hides deletion unless ownership is explicit (%s)", (canDelete) => {

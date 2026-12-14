@@ -11,10 +11,22 @@ export type InboxSpace = Pick<
   groups: (MobileGroup | SpaceGroup)[];
 };
 
+/** What a section header stands for: a named section (with its object) or a zone without one. */
+export type InboxSection = {
+  zone: "pinned" | "unassigned" | "named";
+  /** Set for a named section. */
+  id?: string;
+  icon?: string;
+  spaceId: string;
+  collapsed?: boolean;
+  /** Collapsed while one of its hidden rows is unread. */
+  hiddenUnread?: boolean;
+};
+
 export type InboxSpaceItem =
-  | { type: "bot"; bot: MobileBot | SpaceBot }
-  | { type: "group"; group: MobileGroup | SpaceGroup }
-  | { type: "heading"; key: string; title: string; space?: InboxSpace };
+  | { type: "bot"; bot: MobileBot | SpaceBot; sectionKey?: string }
+  | { type: "group"; group: MobileGroup | SpaceGroup; sectionKey?: string }
+  | { type: "heading"; key: string; title: string; space?: InboxSpace; section?: InboxSection };
 
 export function canDeleteInboxSpace(
   space: Pick<InboxSpace, "isDefault" | "hasContent" | "canDelete">,
@@ -48,13 +60,13 @@ export function primaryInboxBot<Bot extends { id: string }>(
     : undefined;
 }
 
-/** The inbox, the person's primary bot first above every space, wherever it lives. */
+/** The inbox: each space's sections, empty ones included. The primary bot has its own tab. */
 export function spaceInboxItems(
   spaces: InboxSpace[],
   primaryBotId?: string | null,
 ): InboxSpaceItem[] {
   const primary = primaryInboxBot(spaces, primaryBotId);
-  const spaceItems = spaces.flatMap((space): InboxSpaceItem[] => {
+  return spaces.flatMap((space): InboxSpaceItem[] => {
     const chats = [
       ...space.bots
         .filter((chat) => chat.id !== primary?.id)
@@ -66,15 +78,51 @@ export function spaceInboxItems(
     if (spaces.length > 1 || !space.isDefault || space.bots.length + space.groups.length === 0) {
       items.push({ type: "heading", key: space.id, title: space.name, space });
     }
-    for (const group of groupBotsForSidebar(chats, space.botSections)) {
+    for (const group of groupBotsForSidebar(chats, space.botSections, { keepEmpty: true })) {
+      const key = `${space.id}:${group.key}`;
       if (group.title) {
-        items.push({ type: "heading", key: `${space.id}:${group.key}`, title: group.title });
+        const sectionId = group.key.startsWith("section:") ? group.key.slice(8) : undefined;
+        items.push({
+          type: "heading",
+          key,
+          title: group.title,
+          section: {
+            zone: sectionId ? "named" : group.key === "pinned" ? "pinned" : "unassigned",
+            id: sectionId,
+            icon: space.botSections.find((section) => section.id === sectionId)?.icon,
+            spaceId: space.id,
+          },
+        });
       }
-      items.push(...group.bots);
+      items.push(...group.bots.map((row) => ({ ...row, sectionKey: key })));
     }
     return items;
   });
-  return primary ? [{ type: "bot", bot: primary }, ...spaceItems] : spaceItems;
+}
+
+/** Marks each section's collapsed state, hides a collapsed section's rows, and flags the unread it hides. */
+export function applyCollapsedSections(
+  items: InboxSpaceItem[],
+  collapsed: ReadonlySet<string>,
+): InboxSpaceItem[] {
+  const hiddenUnread = new Set<string>();
+  const visible = items.filter((item) => {
+    if (item.type === "heading" || !item.sectionKey || !collapsed.has(item.sectionKey)) return true;
+    if ((item.type === "bot" ? item.bot : item.group).unread) hiddenUnread.add(item.sectionKey);
+    return false;
+  });
+  return visible.map((item) =>
+    item.type === "heading" && item.section
+      ? {
+          ...item,
+          section: {
+            ...item.section,
+            collapsed: collapsed.has(item.key),
+            hiddenUnread: hiddenUnread.has(item.key),
+          },
+        }
+      : item,
+  );
 }
 
 export async function selectInboxSpace(spaceId: string, refresh: () => Promise<void>) {
