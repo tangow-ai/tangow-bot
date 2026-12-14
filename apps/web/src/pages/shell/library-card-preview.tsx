@@ -120,9 +120,7 @@ function Grid({ table }: { table: { header: string[]; rows: string[][] } | null 
 function Tile({ children }: { children: ReactNode }) {
   return (
     <div
-      className={cn(
-        "grid h-library-preview w-library-card place-items-center rounded-card bg-well p-3 text-center text-muted-foreground",
-      )}
+      className={cn(SHEET, "grid place-items-center bg-card p-3 text-center text-muted-foreground")}
     >
       {children}
     </div>
