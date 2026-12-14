@@ -255,7 +255,7 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(cards.first()).toBeVisible();
   await captureBothThemes(page, testInfo, "library-390");
 
-  // An image opens full screen, edge to edge.
+  // An image opens in the full-screen viewer, captured below.
   await page.setViewportSize({ width: 1280, height: 800 });
   await cards.filter({ hasText: "lisbon.png" }).click();
   await expect(page.getByRole("dialog").locator("img")).toHaveAttribute("src", /^blob:/);

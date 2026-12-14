@@ -101,14 +101,11 @@ function ViewerPicture({
               onError={onImageError}
               onLoad={(event) => {
                 const img = event.currentTarget;
-                const area = scroller.current;
+                // Before it grows, the picture is drawn at most at its own size: drawn smaller, it
+                // is larger than the screen and has a real size to show.
+                const drawn = drawnRect(img);
+                setZoomable(img.naturalWidth > drawn.width + 1);
                 setGrown({ width: img.naturalWidth * 2, height: img.naturalHeight * 2 });
-                // The scroller's padding is the margin a fitted picture keeps.
-                setZoomable(
-                  !!area &&
-                    (img.naturalWidth > area.clientWidth - 32 ||
-                      img.naturalHeight > area.clientHeight - 32),
-                );
               }}
               style={actual ? undefined : grown}
               className={cn(
