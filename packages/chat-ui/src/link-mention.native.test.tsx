@@ -23,6 +23,7 @@ vi.mock("react-native", () => {
     Text: "Text",
     View: "View",
     Linking: { openURL: () => Promise.resolve() },
+    Platform: { select: (choices: { ios?: unknown }) => choices.ios },
     StyleSheet: {
       create: <T,>(styles: T) => styles,
       flatten,

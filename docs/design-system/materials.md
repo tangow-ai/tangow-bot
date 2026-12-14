@@ -100,8 +100,9 @@ passing under it.
 
 ## Layout
 
-- Sidebar: floats 8 from the window's top, bottom and start edges, 264 wide in
-  the 280 `sidebar` column, radius 18, on `chrome`. Its rows are `rounded-row`.
+- Sidebar: floats 8 from the window's top, bottom and start edges, a 56 `rail`
+  and a 264 `sidebar-pane` column beside it, radius 18, on `chrome`. Its rows
+  are `rounded-row`.
 - Header: no band. The avatar and the name sit on the ambient light; the
   actions sit in a 36 px `control` capsule. Chrome icons are full ink.
 - Composer: `control`, at least 48 high, radius 24, the column's width,
