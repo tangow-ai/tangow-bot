@@ -38,7 +38,7 @@ function ViewerPicture({
         />
       ) : (
         <div
-          className="grid max-h-[70vh] w-full place-items-center rounded-card bg-media-backdrop-control"
+          className="grid max-h-[70vh] w-[min(80vw,40rem)] max-w-full place-items-center rounded-card bg-media-backdrop-control"
           style={{ aspectRatio: 1 / IMAGE_STACK.frameRatio }}
         >
           {failed ? (
@@ -155,7 +155,7 @@ export function ImageViewer({
       <DialogContent
         showCloseButton={false}
         onKeyDown={onKeyDown}
-        className="w-[90vw] max-w-5xl bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
+        className="inset-x-0 mx-auto w-fit max-w-[90vw] translate-x-0 bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
         <div className="flex items-start justify-between gap-3 ps-1">
