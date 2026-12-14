@@ -24,6 +24,7 @@ function TabsGate() {
       <Tabs.Screen name="(home)" />
       <Tabs.Screen name="(your-turn)" />
       <Tabs.Screen name="(search)" />
+      <Tabs.Screen name="(primary)" />
     </Tabs>
   );
 }

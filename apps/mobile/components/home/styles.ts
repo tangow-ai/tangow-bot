@@ -49,9 +49,6 @@ export function createHomeStyles() {
     circlePressed: {
       backgroundColor: native.fill,
     },
-    circleAccent: {
-      backgroundColor: tokens.primary,
-    },
     avatarPressed: {
       opacity: 0.7,
     },
@@ -217,15 +214,6 @@ export function createHomeStyles() {
     // A section right under its space's name, with no chat between them, stays with it.
     sectionUnderSpace: {
       paddingTop: 0,
-    },
-    activitySection: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: native.fillPressed,
-      marginBottom: 4,
-      paddingBottom: 4,
-    },
-    activityGap: {
-      paddingTop: 16,
     },
   });
 }
