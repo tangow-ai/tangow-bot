@@ -1,8 +1,10 @@
+import { motion } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
+  cancelAnimation,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
@@ -48,7 +50,7 @@ export function ZoomablePicture({
   const panFrom = useSharedValue({ x: 0, y: 0 });
 
   const settle = {
-    duration: 300,
+    duration: motion.pivot,
     dampingRatio: 1,
     reduceMotion: reducedMotion ? ReduceMotion.Always : ReduceMotion.Never,
   };
@@ -61,6 +63,11 @@ export function ZoomablePicture({
     y.set(0);
   }, [active, scale, x, y]);
 
+  const settledScale = () => {
+    "worklet";
+    return Math.min(MAX_ZOOM, Math.max(1, scale.get()));
+  };
+
   const centreX = frame.width / 2;
   const centreY = frame.height / 2;
 
@@ -72,8 +79,9 @@ export function ZoomablePicture({
     const toX = Math.min(limit.x, Math.max(-limit.x, fx - (fx - x.get()) * ratio));
     const toY = Math.min(limit.y, Math.max(-limit.y, fy - (fy - y.get()) * ratio));
     scale.set(withSpring(target, settle));
-    x.set(withSpring(toX, settle));
-    y.set(withSpring(toY, settle));
+    // A picture already inside its edges is left alone, so a pan that let go keeps its glide.
+    if (Math.abs(toX - x.get()) > 0.5) x.set(withSpring(toX, settle));
+    if (Math.abs(toY - y.get()) > 0.5) y.set(withSpring(toY, settle));
     scheduleOnRN(onZoomed, target > 1);
   };
 
@@ -99,16 +107,17 @@ export function ZoomablePicture({
     })
     .onEnd((event) => {
       pinching.set(false);
-      settleAt(
-        Math.min(MAX_ZOOM, Math.max(1, scale.get())),
-        event.focalX - centreX,
-        event.focalY - centreY,
-      );
+      settleAt(settledScale(), event.focalX - centreX, event.focalY - centreY);
     });
 
   const pan = Gesture.Pan()
     .enabled(zoomed)
     .maxPointers(2)
+    // A touch catches a gliding picture.
+    .onTouchesDown(() => {
+      cancelAnimation(x);
+      cancelAnimation(y);
+    })
     .onStart(() => {
       panFrom.set({ x: x.get(), y: y.get() });
     })
@@ -117,14 +126,14 @@ export function ZoomablePicture({
         panFrom.set({ x: x.get() - event.translationX, y: y.get() - event.translationY });
         return;
       }
-      const limit = panLimit(fitted, frame, scale.get());
+      const limit = panLimit(fitted, frame, settledScale());
       const from = panFrom.get();
       x.set(resist(from.x + event.translationX, -limit.x, limit.x, frame.width));
       y.set(resist(from.y + event.translationY, -limit.y, limit.y, frame.height));
     })
     .onEnd((event) => {
-      if (pinching.get()) return;
-      const limit = panLimit(fitted, frame, scale.get());
+      // Measured at the scale the picture settles at, which an over-pinch is still springing to.
+      const limit = panLimit(fitted, frame, settledScale());
       const glide = (value: typeof x, velocity: number, max: number) => {
         "worklet";
         const now = value.get();

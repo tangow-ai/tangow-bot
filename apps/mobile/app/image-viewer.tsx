@@ -166,8 +166,10 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={settle}
           windowSize={3}
+          extraData={natural}
           renderItem={({ item, index: i }) => (
             <ViewerPage
+              natural={natural[item.artifactId]}
               image={item}
               target={target}
               label={label(i + 1)}
@@ -310,6 +312,7 @@ function ViewerPage({
   reducedMotion,
   zoomed,
   onZoomed,
+  natural,
   onNatural,
 }: {
   image: StackImage;
@@ -323,6 +326,7 @@ function ViewerPage({
   reducedMotion: boolean;
   zoomed: boolean;
   onZoomed: (zoomed: boolean) => void;
+  natural: Size | undefined;
   onNatural: (artifactId: string, size: Size) => void;
 }) {
   // Only the current page and its neighbours load; one that moved on keeps what it loaded.
@@ -335,7 +339,6 @@ function ViewerPage({
   );
   const tokens = useMobileTokens();
   const failed = picture.failed;
-  const [natural, setNatural] = useState<Size>();
   const frame = { width, height: area.height };
   const placeholder = stackFrame(width - THREAD_GUTTER * 2);
   return (
@@ -365,7 +368,6 @@ function ViewerPage({
             onError={picture.fail}
             onLoad={(event) => {
               const { width: w, height: h } = event.nativeEvent.source;
-              setNatural({ width: w, height: h });
               onNatural(image.artifactId, { width: w, height: h });
             }}
             style={frame}
