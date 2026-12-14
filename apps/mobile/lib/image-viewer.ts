@@ -114,12 +114,27 @@ export function containRect(area: Size, natural: Size): Rect {
 /** How far a pinch can zoom a picture in, and where a double tap takes it. */
 export const MAX_ZOOM = 4;
 export const DOUBLE_TAP_ZOOM = 2;
+/** Below this a zoom goes back to fit: a picture left barely zoomed would only lock the swipe. */
+export const SNAP_TO_FIT = 1.1;
+
+/** The scale a zoom settles at once the fingers lift: within its range, and fitted near 1x. */
+export function settledZoom(scale: number): number {
+  "worklet";
+  const held = Math.min(MAX_ZOOM, Math.max(1, scale));
+  return held < SNAP_TO_FIT ? 1 : held;
+}
+
+/** The offset that keeps the content under `focal` in place while the scale changes by `ratio`. */
+export function zoomAround(offset: number, focal: number, ratio: number): number {
+  "worklet";
+  return focal - (focal - offset) * ratio;
+}
 
 /**
  * Past an edge, content moves less the further it is pulled, as iOS lets a scroll view resist:
  * never more than `dimension` beyond it.
  */
-export function rubberBand(overshoot: number, dimension: number): number {
+function rubberBand(overshoot: number, dimension: number): number {
   "worklet";
   const pulled = (1 - 1 / ((Math.abs(overshoot) * 0.55) / dimension + 1)) * dimension;
   return overshoot < 0 ? -pulled : pulled;

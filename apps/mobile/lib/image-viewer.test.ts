@@ -6,7 +6,9 @@ import {
   panLimit,
   resist,
   setImageViewerPayload,
+  settledZoom,
   useThreadHeldByImageViewer,
+  zoomAround,
 } from "./image-viewer";
 
 vi.mock("react", () => ({
@@ -75,6 +77,19 @@ describe("zoom limits", () => {
     expect(resist(-150, -50, 50, 400)).toBeCloseTo(-past);
     // However hard it is pulled, it never goes a whole frame past the edge.
     expect(resist(1e6, -50, 50, 400)).toBeLessThan(450);
+  });
+
+  it("lets a barely zoomed picture go back to fit, so the swipe never stays locked", () => {
+    expect(settledZoom(1.05)).toBe(1);
+    expect(settledZoom(0.6)).toBe(1);
+    expect(settledZoom(2)).toBe(2);
+    expect(settledZoom(9)).toBe(4);
+  });
+
+  it("keeps the point under the fingers in place as the picture zooms around it", () => {
+    // A double tap 100 points right of the centre doubles the picture and moves it 100 points left.
+    expect(zoomAround(0, 100, 2)).toBe(-100);
+    expect(zoomAround(-100, 100, 0.5)).toBe(0);
   });
 
   it("lets a zoomed picture move only as far as its edges", () => {
