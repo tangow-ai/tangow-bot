@@ -126,7 +126,7 @@ function VersionPicker({
         {t`Version ${total - at} of ${total}`}
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-(--anchor-width)">
+      <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
         {versions.map((version, index) => (
           <DropdownMenuItem key={version.id} onClick={() => onPick(index)}>
             <span className="flex-1 whitespace-nowrap">
