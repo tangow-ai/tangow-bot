@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-14
 
+#### Added
+
+- **Reach your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut brings Tangow forward on your primary bot's conversation, ready to type. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
+
 #### Changed
 
 - Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.

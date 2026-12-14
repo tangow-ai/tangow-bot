@@ -305,6 +305,10 @@ msgstr "{name} terminou"
 msgid "{name} stopped"
 msgstr "{name} foi interrompido"
 
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "{primaryBotName} shortcut"
+msgstr ""
+
 #: src/components/teach/TeachRecordingChrome.tsx:46
 #: src/components/teach/TeachRecordingChrome.tsx:64
 msgid "{remaining} left · bot is watching, not acting"
@@ -377,8 +381,8 @@ msgstr ""
 msgid "Access token"
 msgstr "Token de acesso"
 
-#: src/pages/AccountSettingsOverlay.tsx:54
-#: src/pages/SettingsOverlay.tsx:102
+#: src/pages/AccountSettingsOverlay.tsx:58
+#: src/pages/SettingsOverlay.tsx:104
 msgid "Account"
 msgstr "Conta"
 
@@ -405,12 +409,12 @@ msgstr "Confirmações de ação"
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:148
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:476
+#: src/pages/shell/shell-overlays.tsx:479
 #: src/pages/shell/sidebar-roster.tsx:171
 msgid "Actions for {0}"
 msgstr "Ações para {0}"
 
-#: src/pages/shell/shell-overlays.tsx:322
+#: src/pages/shell/shell-overlays.tsx:325
 msgid "Actions for space"
 msgstr ""
 
@@ -575,6 +579,10 @@ msgstr "Permitir sempre esta ferramenta"
 msgid "Always allowed"
 msgstr "Sempre permitido"
 
+#: src/pages/DesktopShortcutRow.tsx:62
+msgid "Another app uses {combo}"
+msgstr ""
+
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Answer"
 msgstr "Resposta"
@@ -626,8 +634,8 @@ msgstr "Chave de API"
 msgid "App URL"
 msgstr "URL do app"
 
-#: src/pages/AccountSettingsOverlay.tsx:65
-#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/AccountSettingsOverlay.tsx:69
+#: src/pages/AccountSettingsOverlay.tsx:153
 #: src/pages/bot-page/CharacterPicker.tsx:44
 #: src/pages/bot-page/CharacterPicker.tsx:68
 msgid "Appearance"
@@ -877,7 +885,7 @@ msgid "Bot screen preview"
 msgstr "Pré-visualização da tela"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:197
+#: src/pages/shell/shell-overlays.tsx:200
 #: src/pages/shell/thread-header.tsx:189
 #: src/pages/shell/thread-header.tsx:190
 msgid "Bot settings"
@@ -980,7 +988,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:503
+#: src/pages/shell/shell-overlays.tsx:506
 msgid "Change icon"
 msgstr ""
 
@@ -1124,7 +1132,7 @@ msgid "Close integrations"
 msgstr "Fechar integrações"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:156
+#: src/pages/SettingsOverlay.tsx:158
 msgid "Close memory settings"
 msgstr "Fechar configurações de memória"
 
@@ -1132,7 +1140,7 @@ msgstr "Fechar configurações de memória"
 msgid "Close messaging settings"
 msgstr "Fechar as configurações de mensagens"
 
-#: src/pages/SettingsOverlay.tsx:154
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Close model settings"
 msgstr "Fechar configurações do modelo"
 
@@ -1149,11 +1157,11 @@ msgstr "Fechar pré-visualização"
 msgid "Close skills"
 msgstr "Fechar skills"
 
-#: src/pages/SettingsOverlay.tsx:159
+#: src/pages/SettingsOverlay.tsx:161
 msgid "Close user settings"
 msgstr "Fechar configurações do usuário"
 
-#: src/pages/SettingsOverlay.tsx:158
+#: src/pages/SettingsOverlay.tsx:160
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Fechar configurações de voz"
@@ -1796,6 +1804,10 @@ msgstr ""
 msgid "Couldn't save"
 msgstr ""
 
+#: src/pages/DesktopShortcutRow.tsx:60
+msgid "Couldn't save the shortcut"
+msgstr ""
+
 #: src/pages/onboarding-picker.tsx:245
 msgid "Couldn't set up {name}."
 msgstr "Não foi possível preparar {name}."
@@ -1910,7 +1922,7 @@ msgstr "Suporte ao cliente"
 msgid "Customize"
 msgstr "Personalizar"
 
-#: src/pages/AccountSettingsOverlay.tsx:142
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Dark"
 msgstr "Escuro"
 
@@ -1922,8 +1934,8 @@ msgstr "dia"
 msgid "days"
 msgstr "dias"
 
-#: src/pages/AccountSettingsOverlay.tsx:80
-#: src/pages/AccountSettingsOverlay.tsx:88
+#: src/pages/AccountSettingsOverlay.tsx:86
+#: src/pages/AccountSettingsOverlay.tsx:94
 msgid "Debug mode"
 msgstr "Modo de depuração"
 
@@ -1991,7 +2003,7 @@ msgstr "Excluir memórias também"
 msgid "Delete routine"
 msgstr "Excluir rotina"
 
-#: src/pages/shell/shell-overlays.tsx:336
+#: src/pages/shell/shell-overlays.tsx:339
 msgid "Delete space"
 msgstr ""
 
@@ -2176,7 +2188,7 @@ msgstr "Editar e reenviar"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:197
+#: src/pages/shell/shell-overlays.tsx:200
 msgid "Edit Profile"
 msgstr "Editar Perfil"
 
@@ -2677,9 +2689,9 @@ msgstr "chave"
 msgid "Knowledge"
 msgstr "Conhecimento"
 
-#: src/pages/AccountSettingsOverlay.tsx:100
-#: src/pages/AccountSettingsOverlay.tsx:263
-#: src/pages/AccountSettingsOverlay.tsx:280
+#: src/pages/AccountSettingsOverlay.tsx:106
+#: src/pages/AccountSettingsOverlay.tsx:269
+#: src/pages/AccountSettingsOverlay.tsx:286
 msgid "Language"
 msgstr "Idioma"
 
@@ -2725,7 +2737,7 @@ msgstr "Sair do grupo"
 msgid "Leaving…"
 msgstr "Saindo…"
 
-#: src/pages/AccountSettingsOverlay.tsx:141
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
 msgstr "Claro"
 
@@ -3306,7 +3318,7 @@ msgstr "no dia 1º às {0}"
 msgid "One-time"
 msgstr "Uma vez"
 
-#: src/pages/shell/shell-overlays.tsx:387
+#: src/pages/shell/shell-overlays.tsx:390
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3485,6 +3497,10 @@ msgstr "Conecte um cérebro."
 #: src/pages/bot-page/RoutineTriggers.tsx:386
 msgid "POST to"
 msgstr "POST para"
+
+#: src/pages/DesktopShortcutRow.tsx:91
+msgid "Press keys…"
+msgstr ""
 
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:67
@@ -3732,7 +3748,7 @@ msgstr "Removendo…"
 
 #: src/pages/BotContextMenu.tsx:122
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:491
+#: src/pages/shell/shell-overlays.tsx:494
 msgid "Rename section"
 msgstr ""
 
@@ -4083,7 +4099,7 @@ msgid "Sent"
 msgstr "Enviado"
 
 #: src/components/integrations/IntegrationSetup.tsx:91
-#: src/pages/AccountSettingsOverlay.tsx:110
+#: src/pages/AccountSettingsOverlay.tsx:116
 msgid "Server integrations"
 msgstr ""
 
@@ -4111,9 +4127,9 @@ msgstr "Configurar"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:150
-#: src/pages/SettingsOverlay.tsx:226
-#: src/pages/SettingsOverlay.tsx:277
+#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:228
+#: src/pages/SettingsOverlay.tsx:279
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4156,7 +4172,11 @@ msgstr ""
 msgid "Shared documents"
 msgstr "Documentos compartilhados"
 
-#: src/pages/AccountSettingsOverlay.tsx:83
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "Shortcut"
+msgstr ""
+
+#: src/pages/AccountSettingsOverlay.tsx:89
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Mostra as etapas do agente e cada execução na atividade de um bot."
 
@@ -4364,7 +4384,7 @@ msgstr "Suporta imagens"
 msgid "Supports thinking"
 msgstr "Suporta raciocínio"
 
-#: src/pages/SettingsOverlay.tsx:519
+#: src/pages/SettingsOverlay.tsx:522
 msgid "Switch space"
 msgstr "Trocar de espaço"
 
@@ -4372,7 +4392,7 @@ msgstr "Trocar de espaço"
 msgid "Switching…"
 msgstr "Alternando…"
 
-#: src/pages/AccountSettingsOverlay.tsx:140
+#: src/pages/AccountSettingsOverlay.tsx:146
 msgid "System"
 msgstr "Sistema"
 
@@ -4596,8 +4616,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:414
-#: src/pages/SettingsOverlay.tsx:414
+#: src/pages/SettingsOverlay.tsx:417
+#: src/pages/SettingsOverlay.tsx:417
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Atualização disponível"
@@ -4805,7 +4825,7 @@ msgid "Yesterday"
 msgstr "Ontem"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:237
+#: src/pages/Shell.tsx:244
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
