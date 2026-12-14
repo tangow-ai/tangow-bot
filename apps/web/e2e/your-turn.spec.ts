@@ -19,17 +19,17 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await signup(page, `your-turn-${Date.now()}@tangow.test`, "password12", "Your Turn");
   await completeOnboarding(page);
-  const sidebar = page.getByTestId("bots-sidebar");
-  const row = sidebar.getByTestId("your-turn-row");
-  await expect(row).toHaveCount(0);
+  const tab = page.getByTestId("rail-tab-your-turn");
+  const dot = tab.getByTestId("rail-dot");
+  await expect(dot).toHaveCount(0);
 
   const scoutId = await createNamedBot(page, "Scout");
   await askAndWait(page, scoutId, "which city should I use?");
   const pickerId = await createNamedBot(page, "Picker");
   await askAndWait(page, pickerId, "pick from these cities with tappable choices");
 
-  await expect(row).toHaveAccessibleName("Your turn, 2 waiting", { timeout: 15_000 });
-  await row.click();
+  await expect(dot).toBeVisible({ timeout: 15_000 });
+  await tab.click();
   const feed = page.getByTestId("your-turn");
   const items = feed.getByTestId("your-turn-item");
   await expect(items).toHaveCount(2);
@@ -51,7 +51,7 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
   // conversation beside settles too.
   await picker.getByRole("button", { name: "Seoul" }).click();
   await expect(items).toHaveCount(1, { timeout: 15_000 });
-  await expect(row).toHaveAccessibleName("Your turn, 1 waiting");
+  await expect(dot).toBeVisible();
   await expect(conversation.getByRole("button", { name: "Berlin" })).toHaveCount(0, {
     timeout: 15_000,
   });
@@ -68,7 +68,7 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
   await answerBox.press("Enter");
   await expect(items).toHaveCount(0, { timeout: 15_000 });
   await expect(feed).toContainText("Nothing on your plate.");
-  await expect(row).toHaveAccessibleName("Your turn, 0 waiting");
+  await expect(dot).toHaveCount(0);
   await captureBothThemes(page, testInfo, "your-turn-empty-1440");
 
   await close.click();
@@ -76,7 +76,7 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
   await expect(feed).toBeVisible();
 
   // Any other chat leaves Your turn, and Back returns to it.
-  await sidebar.getByRole("button", { name: /^Picker/ }).click();
+  await page.getByTestId("sidebar-pinned-bot").click();
   await expect(feed).toHaveCount(0);
   await page.goBack();
   await expect(feed).toBeVisible();
@@ -92,9 +92,14 @@ test("at phone width Your turn opens from the list and leaves for the conversati
   await askAndWait(page, scoutId, "which city should I use?");
 
   await page.goto("/app");
-  await page.getByTestId("your-turn-row").click();
+  const tab = page.getByTestId("rail-tab-your-turn");
+  await expect(tab.getByTestId("rail-dot")).toBeVisible();
+  await tab.click();
   const feed = page.getByTestId("your-turn");
   await expect(feed.getByTestId("your-turn-item")).toHaveCount(1);
+  // The rail stays at the foot of the queue, so the queue needs no Back of its own.
+  await expect(page.getByTestId("rail-tab-home")).toBeVisible();
+  await expect(feed.getByRole("button", { name: "Back" })).toHaveCount(0);
   await captureBothThemes(page, testInfo, "your-turn-390");
 
   await feed.getByTestId("your-turn-open").click();

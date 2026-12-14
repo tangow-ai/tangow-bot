@@ -2,22 +2,28 @@ import { useLingui } from "@lingui/react/macro";
 import { yourTurnItems } from "@tangow/core";
 import { preloadClayBodies } from "@tangow/ui-web";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
-import { desktopBridge } from "../lib/desktop";
+import { readRailHomeRoute, writeRailHomeRoute } from "../lib/bots-sidebar-pref";
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { rpc } from "../lib/rpc";
 import { canTakeComputerControl } from "../lib/thread-events";
+import { useMediaQuery } from "../lib/use-media-query";
 import { userInitials } from "../lib/user-initials";
 import { forgetPlate } from "./onboarding-screen";
 import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
+import { PHONE_MEDIA } from "./shell/layout";
+import type { RailCommand, RailView } from "./shell/rail-state";
+import { railEffect, railThumb } from "./shell/rail-state";
 import { ShellMain } from "./shell/shell-main";
 import { ShellOverlays } from "./shell/shell-overlays";
 import { ComputerOverlay, SidePanel } from "./shell/side-panel";
 import { BotsSidebar } from "./shell/sidebar";
+import type { RailState } from "./shell/sidebar-rail";
+import { SidebarRail } from "./shell/sidebar-rail";
 import { useBrowserNotifications } from "./shell/use-browser-notifications";
 import { useComposerDraft } from "./shell/use-composer-draft";
 import { useComposerMentions } from "./shell/use-composer-mentions";
@@ -37,12 +43,13 @@ import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 import { usePrimaryShortcut } from "./use-primary-shortcut";
-import { WindowChrome } from "./WindowChrome";
 
 export function ShellPage() {
   const { t } = useLingui();
   const { botId, groupId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const phone = useMediaQuery(PHONE_MEDIA);
   const [searchParams, setSearchParams] = useSearchParams();
   const session = authClient.useSession();
   const userId = session.data?.user.id;
@@ -170,6 +177,70 @@ export function ShellPage() {
     [],
   );
 
+  // The rail marks the primary bot while its thread is open.
+  const { primaryBot } = sidebar;
+  const primaryOpen =
+    Boolean(primaryBot) && botId === primaryBot?.id && !(yourTurn.open && !yourTurn.peek);
+  // The chats Home can return to: every chat in the list but the primary bot's.
+  const homeChats = sidebar.sidebarGroups.flatMap((group) =>
+    group.bots
+      .filter(({ chat }) => chat.id !== primaryBot?.id)
+      .map(({ kind, chat }) => ({
+        spaceId: group.spaceId,
+        path: kind === "group" ? `/app/g/${chat.id}` : `/app/${chat.id}`,
+      })),
+  );
+  const railView: RailView = {
+    tab: yourTurn.open ? "your-turn" : "home",
+    collapsed: sidebar.botsSidebarCollapsed,
+    primaryMarked: primaryOpen,
+    homeChat: homeChats.length > 0,
+  };
+  // Home keeps its own place: the last conversation opened from the list, saved like the column.
+  const homeRoute = groupId
+    ? `/app/g/${groupId}`
+    : botId && roster.initialBotsLoaded && botId !== primaryBot?.id
+      ? `/app/${botId}`
+      : null;
+  useEffect(() => {
+    if (homeRoute && !yourTurn.open) writeRailHomeRoute(userId, homeRoute);
+  }, [homeRoute, yourTurn.open, userId]);
+  /** Home's conversation: the saved one while the list still shows it, else the list's first. */
+  function homeChat() {
+    const saved = readRailHomeRoute(userId);
+    return homeChats.find((chat) => chat.path === saved) ?? homeChats[0];
+  }
+  function runRail(command: RailCommand) {
+    if (command === "primary") {
+      if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
+      return;
+    }
+    // The phone's rail only moves between Home and Your turn; the column's preference is the desktop's.
+    if (phone) {
+      if (command === "home" && yourTurn.open) yourTurn.hide();
+      if (command === "your-turn" && !yourTurn.open) yourTurn.show();
+      return;
+    }
+    const effect = railEffect(railView, command);
+    if (effect.yourTurn === "show") yourTurn.show();
+    if (effect.home) {
+      const chat = homeChat();
+      // Already under Your turn's queue: leaving it is enough. With no other chat, only leave it.
+      if (!chat || (yourTurn.open && chat.path === location.pathname)) {
+        if (yourTurn.open) yourTurn.hide();
+      } else sidebar.openSpaceChat(chat.spaceId, chat.path);
+    }
+    if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
+  }
+  const rail: RailState = {
+    tab: railView.tab,
+    thumb: railThumb(railView),
+    primaryOpen,
+    homeDot: sidebar.sidebarGroups.some((group) => group.bots.some(({ chat }) => chat.unread)),
+    yourTurnCount: yourTurnList.length,
+    onCommand: runRail,
+  };
+
   const userName = session.data?.user.name ?? t`You`;
   const initials = userInitials(userName);
   const userImage = session.data?.user.image ?? null;
@@ -249,9 +320,7 @@ export function ShellPage() {
         createMenuOpen={overlays.createMenuOpen}
         setCreateMenuOpen={overlays.setCreateMenuOpen}
         bots={bots}
-        yourTurnCount={yourTurnList.length}
-        yourTurnOpen={yourTurn.open}
-        toggleYourTurn={yourTurn.open ? yourTurn.hide : yourTurn.show}
+        rail={rail}
         setPanel={setPanel}
         navigate={navigate}
         setNewSpaceOpen={overlays.setNewSpaceOpen}
@@ -295,12 +364,26 @@ export function ShellPage() {
           viewerUserId={userId}
           showSpace={roster.spaces.length > 1}
           onAnswered={() => void refreshBots()}
-          chrome={sidebar.botsSidebarCollapsed && desktopBridge() ? <WindowChrome /> : null}
           openEntryId={yourTurn.peek}
           onOpen={yourTurn.openItem}
-          onBack={yourTurn.hide}
           className={yourTurn.peek ? "max-lg:hidden" : ""}
         />
+      ) : null}
+
+      {phone && (mobileSidebarOpen || yourTurn.open) ? (
+        // At phone width the rail lies along the foot of the list and of Your turn.
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center pb-safe">
+          <SidebarRail
+            {...rail}
+            orientation="horizontal"
+            primaryBot={primaryBot}
+            primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
+            openSearch={() => overlays.setCommandPaletteOpen(true)}
+            botMenuAnchor={overlays.botMenuAnchor}
+            setBotMenu={overlays.setBotMenu}
+            className="pointer-events-auto mb-4"
+          />
+        </div>
       ) : null}
 
       <ShellMain
@@ -317,8 +400,6 @@ export function ShellPage() {
         navigate={navigate}
         userId={userId}
         mobileSidebarOpen={mobileSidebarOpen}
-        botsSidebarCollapsed={sidebar.botsSidebarCollapsed}
-        setBotsSidebarCollapsedPref={sidebar.setBotsSidebarCollapsedPref}
         recording={Boolean(recordingSkill)}
         mentionTargets={mentionTargets}
         agentSkills={agentSkills}

@@ -114,12 +114,6 @@ describe("window chrome", () => {
     expect(shell).toMatch(/data-testid="open-computer-panel"[^<]*?className=\{CAPSULE_BUTTON\}/);
     expect(shell).toMatch(/data-testid="open-settings-panel"[^<]*?className=\{CAPSULE_BUTTON\}/);
   });
-
-  it("moves window chrome into the conversation header when the bots sidebar is collapsed", () => {
-    const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../pages");
-    const shell = readFileSync(path.join(root, "shell/thread-header.tsx"), "utf8");
-    expect(shell).toContain("{botsSidebarCollapsed && desktopBridge() ? <WindowChrome /> : null}");
-  });
 });
 
 describe("captured OAuth callbacks", () => {

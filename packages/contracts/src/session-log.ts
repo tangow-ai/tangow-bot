@@ -4,6 +4,7 @@ import {
   AskBlock,
   BotMessageIntent,
   ChoiceBlock,
+  isKnownBlockKind,
   MessageBlock,
   SkillChange,
   SkillDraftBlock,
@@ -130,14 +131,23 @@ function runEntry<const T extends string, P extends z.ZodType>(type: T, payload:
   return z.object({ ...envelope, botId: Id, runId: Id, type: z.literal(type), payload });
 }
 
-function dropRetiredBlocks(value: unknown): unknown {
+/** A block of a kind this build does not know, retired or newer, is left out; the rest still reads. */
+function dropUnknownBlocks(value: unknown): unknown {
   return Array.isArray(value)
-    ? value.filter((block) => !(block && typeof block === "object" && block.kind === "chart"))
+    ? value.filter(
+        (block) =>
+          !(
+            block &&
+            typeof block === "object" &&
+            typeof block.kind === "string" &&
+            !isKnownBlockKind(block.kind)
+          ),
+      )
     : value;
 }
 
 const UserMessagePayload = z.object({
-  blocks: z.preprocess(dropRetiredBlocks, z.array(MessageBlock)),
+  blocks: z.preprocess(dropUnknownBlocks, z.array(MessageBlock)),
   replyTo: z.object({ entryId: EntryId, quote: z.string().optional() }).optional(),
   clientNonce: z.string().optional(),
   /**
@@ -180,7 +190,7 @@ const SessionTitleEntry = entry("session.title", z.object({ title: z.string() })
 const SystemNoteEntry = entry("system.note", z.object({ text: z.string() }));
 const BlocksPayload = z.object({
   ...risen,
-  blocks: z.preprocess(dropRetiredBlocks, z.array(MessageBlock)),
+  blocks: z.preprocess(dropUnknownBlocks, z.array(MessageBlock)),
 });
 /**
  * The entry a card's later state is about. `parentId` stays the chain link and names the head, so a

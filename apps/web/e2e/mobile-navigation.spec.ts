@@ -36,9 +36,15 @@ test("the phone bot list is a page that a chat opens from and returns to", async
   });
   await captureScreenshot(page, testInfo, "mobile-bot-list");
 
-  await list.getByRole("button", { name: /Chief/ }).first().click();
+  // At the list's foot lies the rail: the primary bot, Home, Your turn and Search.
+  const rail = page.getByTestId("sidebar-rail");
+  await expect(rail.getByRole("tab", { name: "Home" })).toBeVisible();
+  await expect(rail.getByRole("tab", { name: "Your turn" })).toBeVisible();
+  await expect(rail.getByRole("button", { name: "Search" })).toBeVisible();
+  await rail.getByTestId("sidebar-pinned-bot").click();
   await page.waitForURL(chat);
   await expect(list).toBeHidden();
+  await expect(rail).toHaveCount(0);
   await expect(main).toHaveJSProperty("inert", false);
 
   // From a chat opened on the list, Back pops to it: the chat is still ahead in history.
@@ -240,6 +246,8 @@ test("phone Customize is a list of its sections, pushed and popped like Settings
 }, testInfo) => {
   await startOnBotList(page, `mobile-customize-${Date.now()}@tangow.test`);
 
+  // At phone width Customize sits first in the account's menu.
+  await page.getByTestId("user-menu-trigger").click();
   await page.getByTestId("open-customize").click();
   const overlay = page.getByRole("dialog");
   await expect(overlay.getByRole("heading", { name: "Customize", exact: true })).toBeVisible();

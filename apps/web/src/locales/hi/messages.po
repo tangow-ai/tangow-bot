@@ -93,12 +93,9 @@ msgstr "यह ईमेल इस सर्वर पर साइन अप �
 msgid "Email isn't set up on this server."
 msgstr "इस सर्वर पर ईमेल सेट अप नहीं है।"
 
-#: src/pages/shell/sidebar-pinned.tsx:74
-msgid " (primary)"
-msgstr ""
-
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-pinned.tsx:78
+#: src/pages/shell/sidebar-rail.tsx:39
+#: src/pages/shell/sidebar-rail.tsx:124
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (अपठित)"
@@ -226,7 +223,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:128
+#: src/pages/shell/thread-header.tsx:115
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -412,12 +409,12 @@ msgstr "कार्रवाई की पुष्टि"
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:148
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:476
+#: src/pages/shell/shell-overlays.tsx:479
 #: src/pages/shell/sidebar-roster.tsx:171
 msgid "Actions for {0}"
 msgstr "{0} के लिए कार्रवाइयां"
 
-#: src/pages/shell/shell-overlays.tsx:322
+#: src/pages/shell/shell-overlays.tsx:325
 msgid "Actions for space"
 msgstr ""
 
@@ -676,7 +673,7 @@ msgstr "आर्काइव करें"
 msgid "Archive group"
 msgstr ""
 
-#: src/pages/shell/sidebar-footer.tsx:70
+#: src/pages/shell/sidebar-footer.tsx:56
 msgid "Archived"
 msgstr "आर्काइव किया गया"
 
@@ -807,7 +804,6 @@ msgstr "{0} के खाली होने पर उपलब्ध"
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
 #: src/pages/shell/thread-header.tsx:98
-#: src/pages/shell/your-turn.tsx:191
 msgid "Back"
 msgstr "वापस"
 
@@ -889,9 +885,9 @@ msgid "Bot screen preview"
 msgstr "बॉट स्क्रीन प्रीव्यू"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:197
-#: src/pages/shell/thread-header.tsx:202
-#: src/pages/shell/thread-header.tsx:203
+#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/thread-header.tsx:189
+#: src/pages/shell/thread-header.tsx:190
 msgid "Bot settings"
 msgstr ""
 
@@ -992,7 +988,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:503
+#: src/pages/shell/shell-overlays.tsx:506
 msgid "Change icon"
 msgstr ""
 
@@ -1112,8 +1108,8 @@ msgstr "साफ़ किया जा रहा है…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:220
-#: src/pages/shell/thread-header.tsx:221
+#: src/pages/shell/thread-header.tsx:207
+#: src/pages/shell/thread-header.tsx:208
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1823,7 +1819,7 @@ msgstr "मैसेजिंग सेटिंग्स अपडेट नह
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:204
-#: src/pages/shell/sidebar-header.tsx:87
+#: src/pages/shell/sidebar-header.tsx:38
 msgid "Create"
 msgstr "बनाएं"
 
@@ -1858,7 +1854,7 @@ msgid "Create group"
 msgstr "समूह बनाएं"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:235
+#: src/pages/shell/shell-main.tsx:225
 msgid "Create new Bot"
 msgstr "नया बॉट बनाएं"
 
@@ -1920,7 +1916,9 @@ msgstr "ग्राहक सहायता"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar-footer.tsx:229
+#: src/pages/shell/sidebar.tsx:112
+#: src/pages/shell/sidebar.tsx:121
+#: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "कस्टमाइज़ करें"
 
@@ -1974,15 +1972,15 @@ msgstr "डिफ़ॉल्ट स्कोप"
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:501
 #: src/pages/shell/dialogs.tsx:562
-#: src/pages/shell/sidebar-footer.tsx:102
-#: src/pages/shell/sidebar-footer.tsx:135
+#: src/pages/shell/sidebar-footer.tsx:88
+#: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
 msgstr "डिलीट करें"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:101
-#: src/pages/shell/sidebar-footer.tsx:134
+#: src/pages/shell/sidebar-footer.tsx:87
+#: src/pages/shell/sidebar-footer.tsx:120
 msgid "Delete {0}"
 msgstr "{0} डिलीट करें"
 
@@ -2005,7 +2003,7 @@ msgstr "मेमोरी भी डिलीट करें"
 msgid "Delete routine"
 msgstr "रूटीन डिलीट करें"
 
-#: src/pages/shell/shell-overlays.tsx:336
+#: src/pages/shell/shell-overlays.tsx:339
 msgid "Delete space"
 msgstr ""
 
@@ -2159,7 +2157,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "ड्राफ़्ट स्किल"
 
-#: src/pages/shell/shell-main.tsx:190
+#: src/pages/shell/shell-main.tsx:182
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2190,7 +2188,7 @@ msgstr "संपादित करके फिर भेजें"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:197
+#: src/pages/shell/shell-overlays.tsx:200
 msgid "Edit Profile"
 msgstr "प्रोफ़ाइल संपादित करें"
 
@@ -2452,7 +2450,7 @@ msgid "Grab some clay."
 msgstr "थोड़ी मिट्टी उठाइए।"
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:143
+#: src/pages/shell/thread-header.tsx:130
 msgid "Group"
 msgstr "समूह"
 
@@ -2499,10 +2497,6 @@ msgstr "एक नमूना सुनें"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "नमस्ते, उत्तर पढ़कर सुनाते समय मेरी आवाज़ ऐसी होगी।"
 
-#: src/pages/shell/sidebar.tsx:77
-msgid "Hide bots"
-msgstr "बॉट छिपाएँ"
-
 #: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Hide key"
 msgstr ""
@@ -2515,6 +2509,10 @@ msgstr "पासवर्ड छिपाएँ"
 #: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
 msgstr "उच्च"
+
+#: src/pages/shell/sidebar-rail.tsx:85
+msgid "Home"
+msgstr ""
 
 #: src/pages/RoutineSchedule.tsx:71
 msgid "hour"
@@ -2581,7 +2579,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:193
+#: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2715,12 +2713,12 @@ msgstr "मुख्य बॉट"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
 #: src/pages/shell/dialogs.tsx:611
-#: src/pages/shell/sidebar-footer.tsx:144
+#: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
 msgstr "छोड़ें"
 
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:143
+#: src/pages/shell/sidebar-footer.tsx:129
 msgid "Leave {0}"
 msgstr ""
 
@@ -2808,7 +2806,7 @@ msgstr "लोड हो रहा है…"
 msgid "Local"
 msgstr "लोकल"
 
-#: src/pages/shell/sidebar-footer.tsx:281
+#: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "लॉग आउट"
 
@@ -2969,11 +2967,6 @@ msgstr "न्यूनतम"
 msgid "Minimize"
 msgstr "छोटा करें"
 
-#: src/pages/shell/sidebar-header.tsx:54
-#: src/pages/shell/sidebar-header.tsx:55
-msgid "Minimize bots"
-msgstr "बॉट छोटा करें"
-
 #: src/pages/RoutineSchedule.tsx:69
 msgid "minute"
 msgstr "मिनट"
@@ -3081,6 +3074,10 @@ msgstr "इस समूह को नाम दें"
 #: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
 msgstr "इस रूटीन का नाम दें"
+
+#: src/pages/shell/sidebar-rail.tsx:109
+msgid "Navigation"
+msgstr ""
 
 #: src/pages/run-status-label.ts:15
 msgid "Needs takeover"
@@ -3272,7 +3269,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "कुछ भी नहीं चल रहा"
 
-#: src/pages/shell/your-turn.tsx:218
+#: src/pages/shell/your-turn.tsx:201
 msgid "Nothing on your plate."
 msgstr "अभी कुछ बाकी नहीं।"
 
@@ -3321,7 +3318,7 @@ msgstr "1 तारीख को {0} बजे"
 msgid "One-time"
 msgstr "एक बार"
 
-#: src/pages/shell/shell-overlays.tsx:387
+#: src/pages/shell/shell-overlays.tsx:390
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3361,7 +3358,7 @@ msgstr "फ़ुल स्क्रीन में खोलें"
 msgid "Open in full window"
 msgstr "पूरी विंडो में खोलें"
 
-#: src/pages/shell/your-turn.tsx:291
+#: src/pages/shell/your-turn.tsx:274
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3381,7 +3378,7 @@ msgstr "OpenAI-संगत सर्वर URL"
 msgid "Opened its thread."
 msgstr "इसका थ्रेड खोला।"
 
-#: src/App.tsx:223
+#: src/App.tsx:225
 msgid "Opening your Space…"
 msgstr "आपका वर्कस्पेस खुल रहा है…"
 
@@ -3751,7 +3748,7 @@ msgstr "हटाया जा रहा है…"
 
 #: src/pages/BotContextMenu.tsx:122
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:491
+#: src/pages/shell/shell-overlays.tsx:494
 msgid "Rename section"
 msgstr ""
 
@@ -3826,15 +3823,15 @@ msgid "Restart to update"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:362
-#: src/pages/shell/sidebar-footer.tsx:96
-#: src/pages/shell/sidebar-footer.tsx:127
+#: src/pages/shell/sidebar-footer.tsx:82
+#: src/pages/shell/sidebar-footer.tsx:113
 msgid "Restore"
 msgstr "बहाल करें"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:95
-#: src/pages/shell/sidebar-footer.tsx:126
+#: src/pages/shell/sidebar-footer.tsx:81
+#: src/pages/shell/sidebar-footer.tsx:112
 msgid "Restore {0}"
 msgstr ""
 
@@ -4018,8 +4015,8 @@ msgstr "सहेजा जा रहा है…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "हां या ना कहें, या एक वाक्य में उत्तर दें।"
 
-#: src/pages/shell/thread-header.tsx:183
-#: src/pages/shell/thread-header.tsx:184
+#: src/pages/shell/thread-header.tsx:170
+#: src/pages/shell/thread-header.tsx:171
 msgid "Screen"
 msgstr "स्क्रीन"
 
@@ -4027,8 +4024,8 @@ msgstr "स्क्रीन"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-header.tsx:70
-#: src/pages/shell/sidebar-header.tsx:80
+#: src/pages/shell/sidebar-rail.tsx:226
+#: src/pages/shell/sidebar-rail.tsx:236
 msgid "Search"
 msgstr "खोजें"
 
@@ -4064,7 +4061,7 @@ msgstr "खोजा जा रहा है…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/thread-header.tsx:144
+#: src/pages/shell/thread-header.tsx:131
 msgid "Select a bot"
 msgstr "एक बॉट चुनें"
 
@@ -4134,8 +4131,8 @@ msgstr "सेट करें"
 #: src/pages/SettingsOverlay.tsx:228
 #: src/pages/SettingsOverlay.tsx:279
 #: src/pages/shell/command-palette.tsx:281
-#: src/pages/shell/sidebar-footer.tsx:249
-#: src/pages/shell/sidebar-footer.tsx:256
+#: src/pages/shell/user-menu.tsx:63
+#: src/pages/shell/user-menu.tsx:70
 msgid "Settings"
 msgstr "सेटिंग्स"
 
@@ -4182,12 +4179,6 @@ msgstr ""
 #: src/pages/AccountSettingsOverlay.tsx:89
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "एजेंट के चरण और बॉट की गतिविधि में हर रन दिखाएँ।"
-
-#: src/pages/shell/sidebar.tsx:77
-#: src/pages/shell/thread-header.tsx:114
-#: src/pages/shell/thread-header.tsx:115
-msgid "Show bots"
-msgstr "बॉट दिखाएँ"
 
 #: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
@@ -4415,7 +4406,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "कोई कार्य सिखाएं"
 
-#: src/pages/shell/shell-main.tsx:307
+#: src/pages/shell/shell-main.tsx:297
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "सिखाना जारी है। नया संदेश भेजने से पहले सिखाना रोकें।"
 
@@ -4683,8 +4674,8 @@ msgid "Updating…"
 msgstr "अपडेट हो रहा है…"
 
 #: src/pages/settings-sections.ts:45
-#: src/pages/shell/sidebar-footer.tsx:261
-#: src/pages/shell/sidebar-footer.tsx:268
+#: src/pages/shell/user-menu.tsx:75
+#: src/pages/shell/user-menu.tsx:82
 msgid "Usage"
 msgstr "उपयोग"
 
@@ -4715,8 +4706,8 @@ msgstr "यह मॉडल उपयोग करें"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:157
+#: src/pages/shell/thread-header.tsx:158
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4834,7 +4825,7 @@ msgid "Yesterday"
 msgstr "कल"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:173
+#: src/pages/Shell.tsx:244
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4866,11 +4857,11 @@ msgstr ""
 msgid "Your default"
 msgstr "आपका डिफ़ॉल्ट मॉडल"
 
-#: src/pages/shell/sidebar-your-turn.tsx:37
-#: src/pages/shell/your-turn.tsx:205
+#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-your-turn.tsx:24
+#: src/pages/shell/sidebar-rail.tsx:91
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
