@@ -70,6 +70,14 @@ tags:
     timeout: 10000
 - tapOn: "Home"
 
+# The fixture's files are the person's own uploads, which the Library leaves out: it opens empty.
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "What your bots prepare for you will show up here."
+    timeout: 10000
+- takeScreenshot: "04c-library"
+- tapOn: "Home"
+
 - tapOn: "Activity"
 - extendedWaitUntil:
     visible: "Recent"

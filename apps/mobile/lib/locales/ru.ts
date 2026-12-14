@@ -989,4 +989,12 @@ export const RU_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} не сможет отвечать, пока вы не переподключите аккаунт его модели.",
   "Reconnect account": "Переподключить аккаунт",
+  Library: "Библиотека",
+  "All spaces": "Все пространства",
+  "{count} versions": "Версий: {count}",
+  "Show in conversation": "Показать в разговоре",
+  "Could not load {name}": "Не удалось загрузить {name}",
+  "Could not load the library": "Не удалось загрузить библиотеку",
+  "What your bots prepare for you will show up here.":
+    "Здесь появится всё, что боты подготовят для вас.",
 };

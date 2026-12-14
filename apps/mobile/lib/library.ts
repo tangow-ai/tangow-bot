@@ -1,0 +1,120 @@
+import type { LibraryArtifact } from "@tangow/contracts";
+import { attachmentKindForMimeType, groupLibraryShelves } from "@tangow/core";
+import type { MobileSpace } from "./api";
+import type { MobileArtifactTarget } from "./artifact-open";
+
+/** The filter's value for every space at once; any other value is a space id. */
+export const ALL_SPACES = "all";
+
+/** An object of the Library and the space it was read from: the server's entry names none. */
+export type LibraryEntry = LibraryArtifact & { spaceId: string };
+
+/** What one space's `artifacts.list` came back with. A space with no load yet is still loading. */
+export type SpaceLoad = { status: "ok"; entries: LibraryEntry[] } | { status: "error" };
+export type LibraryLoads = Readonly<Record<string, SpaceLoad>>;
+
+type LibrarySpace = Pick<MobileSpace, "id" | "name" | "bots" | "groups" | "botSections">;
+
+/** The saved filter if it still names a space, else every space. */
+export function resolveLibraryFilter(saved: string | null, spaceIds: readonly string[]): string {
+  return saved && spaceIds.includes(saved) ? saved : ALL_SPACES;
+}
+
+/** One row of the Library list. */
+export type LibraryItem =
+  | { type: "space"; key: string; name: string }
+  | { type: "title"; key: string; title: string }
+  | { type: "shelf"; key: string; entries: LibraryEntry[] }
+  | { type: "retry"; key: string; spaceId: string; name: string };
+
+/** What the screen shows: loads in flight, all failed, nothing yet, or the list. */
+export type LibraryView =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "empty" }
+  | { status: "ready"; items: LibraryItem[] };
+
+/**
+ * The list for a filter, from the loads that have come back. Only the spaces the filter names are
+ * read, so a response for another one, arriving late, is never shown. A space that failed leaves
+ * the others on screen with a row to retry it. `otherTitle` is the shelf of everything outside a
+ * section.
+ */
+export function libraryView(
+  filter: string,
+  spaces: readonly LibrarySpace[],
+  loads: LibraryLoads,
+  otherTitle: string,
+): LibraryView {
+  const shown = spaces.filter((space) => filter === ALL_SPACES || space.id === filter);
+  const named = shown.length > 1;
+  // A space not in `spaces.list` answers with the default space's objects: the first read wins.
+  const seen = new Set<string>();
+  const items: LibraryItem[] = [];
+  let loading = false;
+  let failed = 0;
+  for (const space of shown) {
+    const load = loads[space.id];
+    if (!load) {
+      loading = true;
+      continue;
+    }
+    if (load.status === "error") {
+      failed += 1;
+      items.push({ type: "retry", key: `retry:${space.id}`, spaceId: space.id, name: space.name });
+      continue;
+    }
+    const entries = load.entries.filter((entry) => !seen.has(entry.id));
+    for (const entry of entries) seen.add(entry.id);
+    const shelves = groupLibraryShelves(entries, space);
+    if (named && shelves.length > 0) {
+      items.push({ type: "space", key: `space:${space.id}`, name: space.name });
+    }
+    for (const shelf of shelves) {
+      const title = shelf.key === "unassigned" ? (shelf.title ? otherTitle : null) : shelf.title;
+      if (title) items.push({ type: "title", key: `title:${space.id}:${shelf.key}`, title });
+      items.push({ type: "shelf", key: `shelf:${space.id}:${shelf.key}`, entries: shelf.bots });
+    }
+  }
+  if (items.some((item) => item.type === "shelf")) return { status: "ready", items };
+  if (loading) return { status: "loading" };
+  if (failed > 0 && failed === shown.length) return { status: "error" };
+  return failed > 0 ? { status: "ready", items } : { status: "empty" };
+}
+
+/** How a card draws and how it opens. A widget wins over its mime type: it is a document that runs. */
+export type LibraryFamily = "widget" | "image" | "markdown" | "text" | "file";
+
+export function libraryFamily(entry: Pick<LibraryEntry, "isWidget" | "mimeType">): LibraryFamily {
+  if (entry.isWidget) return "widget";
+  if (attachmentKindForMimeType(entry.mimeType) === "image") return "image";
+  if (entry.mimeType === "text/markdown") return "markdown";
+  return entry.mimeType === "text/plain" ? "text" : "file";
+}
+
+/** The card's one line under its name: its versions, else its bot, else its date. */
+export function libraryCardMeta(
+  entry: Pick<LibraryEntry, "versions" | "botName" | "createdAt">,
+  text: { versions: (count: number) => string; date: (iso: string) => string },
+): string {
+  if (entry.versions > 1) return text.versions(entry.versions);
+  return entry.botName || text.date(entry.createdAt);
+}
+
+/** Where the object is read from: its channel, else its bot's thread, in its own space. */
+export function libraryTarget(
+  entry: Pick<LibraryEntry, "botId" | "groupId" | "spaceId">,
+): MobileArtifactTarget | null {
+  if (entry.groupId) return { groupId: entry.groupId, spaceId: entry.spaceId };
+  return entry.botId ? { botId: entry.botId, spaceId: entry.spaceId } : null;
+}
+
+/** The first lines of a text object, for its card. */
+export function libraryTextPreview(text: string, maxLines = 6): string {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, maxLines)
+    .join("\n");
+}
