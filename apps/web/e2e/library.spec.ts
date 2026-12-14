@@ -134,7 +134,7 @@ const GUIDE = [
   "A rechargeable card covers the metro, trams, buses and the river ferries.",
 ].join("\n");
 const SEEDS: Seed[] = [
-  { name: "lisbon-guide.md", mimeType: "text/markdown", bot: "Work", body: GUIDE },
+  { name: "lisbon-guide.md", mimeType: "text/markdown", bot: "Work", body: GUIDE, versions: 2 },
   { name: "brief-v3.md", mimeType: "text/markdown", bot: "Work", body: BRIEF, versions: 3 },
   { name: "contract.pdf", mimeType: "application/pdf", bot: "Work" },
   {
@@ -143,8 +143,8 @@ const SEEDS: Seed[] = [
     bot: "Work",
     body: "Region,Units,Revenue\nNorth,120,4800\nSouth,95,3900\nEast,143,5720\nWest,88,3520",
   },
-  { name: "lisbon.png", mimeType: "image/png", bot: "Travel" },
-  { name: "porto.png", mimeType: "image/png", bot: "Travel" },
+  { name: "lisbon.png", mimeType: "image/png", bot: "Travel", versions: 2 },
+  { name: "porto.png", mimeType: "image/png", bot: "Travel", versions: 2 },
   { name: "Itinerary", mimeType: "text/html", bot: "Travel", isWidget: true, body: "<p>Day 1</p>" },
   {
     name: "A-very-long-file-name-for-the-spring-offsite-planning-notes-final-v2-reviewed.docx",
@@ -221,6 +221,21 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(library.getByRole("heading", { name: "Other" })).toBeVisible();
   await expect(cards.filter({ hasText: "sales.csv" })).toContainText("Revenue");
   await expect(cards.filter({ hasText: "3 versions" })).toHaveCount(1);
+  // Two piles side by side keep a visible gap: their fanned sheets never meet.
+  const gaps = await cards.evaluateAll((items) =>
+    items.slice(0, -1).map((item, index) => {
+      const right = Math.max(
+        ...[...item.querySelectorAll("span, div")].map((el) => el.getBoundingClientRect().right),
+      );
+      const left = Math.min(
+        ...[...items[index + 1].querySelectorAll("span, div")].map(
+          (el) => el.getBoundingClientRect().left,
+        ),
+      );
+      return item.closest("ul") === items[index + 1].closest("ul") ? left - right : Infinity;
+    }),
+  );
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
   await expect(cards.filter({ hasText: "lisbon.png" }).locator("img")).toHaveAttribute(
     "src",
     /^blob:/,
