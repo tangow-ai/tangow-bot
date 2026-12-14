@@ -445,7 +445,7 @@ msgstr "활동"
 msgid "Activity, last run failed"
 msgstr "활동, 마지막 실행 실패"
 
-#: src/pages/shell/image-viewer.tsx:54
+#: src/pages/shell/image-viewer.tsx:69
 msgid "Actual size"
 msgstr "실제 크기"
 
@@ -536,8 +536,8 @@ msgstr "전체"
 msgid "All integrations"
 msgstr "모든 통합"
 
-#: src/pages/shell/library.tsx:238
-#: src/pages/shell/library.tsx:284
+#: src/pages/shell/library.tsx:239
+#: src/pages/shell/library.tsx:285
 msgid "All spaces"
 msgstr "모든 스페이스"
 
@@ -1122,7 +1122,7 @@ msgstr "비우는 중…"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/library.tsx:185
+#: src/pages/shell/library.tsx:186
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
@@ -1139,7 +1139,7 @@ msgstr "컴퓨터 닫기"
 msgid "Close custom apps"
 msgstr "사용자 지정 앱 닫기"
 
-#: src/pages/shell/image-viewer.tsx:227
+#: src/pages/shell/image-viewer.tsx:263
 msgid "Close image preview"
 msgstr "이미지 미리보기 닫기"
 
@@ -1536,7 +1536,7 @@ msgstr "닫지 못했습니다"
 #. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:32
-#: src/pages/shell/library.tsx:191
+#: src/pages/shell/library.tsx:192
 msgid "Could not download {0}. Try again."
 msgstr "{0}을 다운로드하지 못했습니다. 다시 시도해 주세요."
 
@@ -1569,7 +1569,7 @@ msgid "Could not load · Retry"
 msgstr "불러올 수 없음 · 다시 시도"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:330
+#: src/pages/shell/library.tsx:331
 msgid "Could not load {0}."
 msgstr "{0}을(를) 불러오지 못했습니다."
 
@@ -1612,7 +1612,7 @@ msgstr "스킬을 불러오지 못했습니다"
 msgid "Could not load skills"
 msgstr "스킬을 불러오지 못했습니다"
 
-#: src/pages/shell/library.tsx:300
+#: src/pages/shell/library.tsx:301
 msgid "Could not load the Library."
 msgstr "라이브러리를 불러오지 못했습니다."
 
@@ -2154,14 +2154,13 @@ msgid "Done"
 msgstr "완료"
 
 #: src/pages/KnowledgeSection.tsx:841
+#: src/pages/shell/library.tsx:206
 msgid "Download"
 msgstr "다운로드"
 
-#. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:75
 #: src/components/ArtifactFileCard.tsx:76
-#: src/pages/shell/library.tsx:205
 msgid "Download {0}"
 msgstr "{0} 다운로드"
 
@@ -2768,7 +2767,7 @@ msgstr "그룹 나가기"
 msgid "Leaving…"
 msgstr "나가는 중…"
 
-#: src/pages/shell/library.tsx:273
+#: src/pages/shell/library.tsx:274
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "라이브러리"
@@ -3172,7 +3171,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "다음 봇"
 
-#: src/pages/shell/image-viewer.tsx:263
+#: src/pages/shell/image-viewer.tsx:299
 msgid "Next image"
 msgstr ""
 
@@ -3442,7 +3441,7 @@ msgstr "또는 API 키 붙여넣기"
 msgid "Organization API key"
 msgstr "조직 API 키"
 
-#: src/pages/shell/library.tsx:351
+#: src/pages/shell/library.tsx:352
 msgid "Other"
 msgstr "기타"
 
@@ -3551,7 +3550,7 @@ msgstr "{0} 미리보기"
 msgid "Previous bot"
 msgstr "이전 봇"
 
-#: src/pages/shell/image-viewer.tsx:252
+#: src/pages/shell/image-viewer.tsx:288
 msgid "Previous image"
 msgstr ""
 
@@ -3899,9 +3898,9 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:97
-#: src/pages/shell/library.tsx:302
-#: src/pages/shell/library.tsx:336
+#: src/pages/shell/image-viewer.tsx:132
+#: src/pages/shell/library.tsx:303
+#: src/pages/shell/library.tsx:337
 msgid "Retry"
 msgstr "다시 시도"
 
@@ -4576,7 +4575,7 @@ msgstr "받는 사람:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:218
+#: src/pages/shell/image-viewer.tsx:254
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "오늘"
@@ -4838,7 +4837,7 @@ msgstr "이 그룹의 용도를 적어주세요"
 msgid "What to return"
 msgstr "완료 후 전달할 결과"
 
-#: src/pages/shell/library.tsx:312
+#: src/pages/shell/library.tsx:313
 msgid "What your bots make shows up here."
 msgstr "봇이 만든 것이 여기에 표시됩니다."
 
@@ -4869,7 +4868,7 @@ msgstr "매년 {date} {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:219
+#: src/pages/shell/image-viewer.tsx:255
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "어제"
