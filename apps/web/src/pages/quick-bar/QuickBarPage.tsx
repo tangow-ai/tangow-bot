@@ -203,7 +203,7 @@ function QuickBar() {
                 ref={edgeRef}
                 aria-hidden="true"
                 className={cn(
-                  "rk-scroll-edge pointer-events-none absolute inset-x-3.5 top-0 z-10 h-10",
+                  "rk-scroll-edge pointer-events-none absolute inset-x-3.5 top-0 z-10 h-14",
                   !overflowing && "invisible",
                 )}
               />

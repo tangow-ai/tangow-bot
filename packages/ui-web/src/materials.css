@@ -96,6 +96,18 @@
     box-shadow: var(--material-menu-edge), var(--elevation-floating);
   }
 
+  /* The bar's messages run under its field with no header to hide them: the phone edge's tint,
+     held longer, so a cut line dissolves instead of staying readable under the hairline. */
+  .rk-quick-bar .rk-scroll-edge {
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--background) 96%, transparent) 0%,
+      color-mix(in srgb, var(--background) 90%, transparent) 65%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  }
+
   /* The neutral ambient light behind the shell and the sign-in pages: the glass blurs it. */
   .rk-ambient {
     background: var(--ambient);
