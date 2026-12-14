@@ -18,5 +18,6 @@ describe("initial bootstrap target", () => {
   it("does not prime unrelated routes", () => {
     expect(initialBootstrapTarget("/sign-in", true)).toBeNull();
     expect(initialBootstrapTarget("/onboarding", false)).toBeNull();
+    expect(initialBootstrapTarget("/app/quick", true)).toBeNull();
   });
 });
