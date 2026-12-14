@@ -143,7 +143,7 @@ msgstr ""
 #. placeholder {0}: object.versions
 #: src/pages/shell/library.tsx:83
 msgid "{0, plural, one {# version} other {# versions}}"
-msgstr ""
+msgstr "{0, plural, one {# sürüm} other {# sürüm}}"
 
 #. placeholder {0}: file.name
 #: src/pages/shell/use-composer-draft.ts:86
@@ -535,7 +535,7 @@ msgstr "Tüm entegrasyonlar"
 #: src/pages/shell/library.tsx:238
 #: src/pages/shell/library.tsx:284
 msgid "All spaces"
-msgstr ""
+msgstr "Tüm alanlar"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1135,7 +1135,7 @@ msgstr "Bilgisayarı kapat"
 msgid "Close custom apps"
 msgstr "Özel uygulamaları kapat"
 
-#: src/pages/shell/image-viewer.tsx:176
+#: src/pages/shell/image-viewer.tsx:178
 msgid "Close image preview"
 msgstr "Görsel önizlemesini kapat"
 
@@ -1567,7 +1567,7 @@ msgstr "Yüklenemedi · Tekrar dene"
 #. placeholder {0}: space.name
 #: src/pages/shell/library.tsx:330
 msgid "Could not load {0}."
-msgstr ""
+msgstr "{0} yüklenemedi."
 
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
@@ -1610,7 +1610,7 @@ msgstr "Yetenekler yüklenemedi"
 
 #: src/pages/shell/library.tsx:300
 msgid "Could not load the Library."
-msgstr ""
+msgstr "Kitaplık yüklenemedi."
 
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
@@ -2604,7 +2604,7 @@ msgstr ""
 #: src/pages/shell/library.tsx:148
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
-msgstr ""
+msgstr "{sender} tarafından gönderilen görsel"
 
 #: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
@@ -2767,7 +2767,7 @@ msgstr "Ayrılınıyor…"
 #: src/pages/shell/library.tsx:273
 #: src/pages/shell/sidebar-rail.tsx:92
 msgid "Library"
-msgstr ""
+msgstr "Kitaplık"
 
 #: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
@@ -3168,7 +3168,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "Sonraki bot"
 
-#: src/pages/shell/image-viewer.tsx:212
+#: src/pages/shell/image-viewer.tsx:214
 msgid "Next image"
 msgstr ""
 
@@ -3440,7 +3440,7 @@ msgstr "Kuruluş API anahtarı"
 
 #: src/pages/shell/library.tsx:351
 msgid "Other"
-msgstr ""
+msgstr "Diğer"
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3547,7 +3547,7 @@ msgstr "{0} önizle"
 msgid "Previous bot"
 msgstr "Önceki bot"
 
-#: src/pages/shell/image-viewer.tsx:201
+#: src/pages/shell/image-viewer.tsx:203
 msgid "Previous image"
 msgstr ""
 
@@ -3895,7 +3895,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/image-viewer.tsx:48
 #: src/pages/shell/library.tsx:302
 #: src/pages/shell/library.tsx:336
 msgid "Retry"
@@ -4572,7 +4572,7 @@ msgstr "Kime:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:167
+#: src/pages/shell/image-viewer.tsx:169
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Bugün"
@@ -4741,7 +4741,7 @@ msgstr "Bu modeli kullan"
 
 #: src/pages/shell/library.tsx:123
 msgid "View in conversation"
-msgstr ""
+msgstr "Sohbette göster"
 
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
@@ -4836,7 +4836,7 @@ msgstr "Ne döndürülecek"
 
 #: src/pages/shell/library.tsx:312
 msgid "What your bots make shows up here."
-msgstr ""
+msgstr "Botlarınızın oluşturdukları burada görünür."
 
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
@@ -4865,7 +4865,7 @@ msgstr "Her yıl {date} {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:168
+#: src/pages/shell/image-viewer.tsx:170
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Dün"

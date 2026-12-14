@@ -143,7 +143,7 @@ msgstr ""
 #. placeholder {0}: object.versions
 #: src/pages/shell/library.tsx:83
 msgid "{0, plural, one {# version} other {# versions}}"
-msgstr ""
+msgstr "{0, plural, one {# versión} other {# versiones}}"
 
 #. placeholder {0}: file.name
 #: src/pages/shell/use-composer-draft.ts:86
@@ -535,7 +535,7 @@ msgstr "Todas las integraciones"
 #: src/pages/shell/library.tsx:238
 #: src/pages/shell/library.tsx:284
 msgid "All spaces"
-msgstr ""
+msgstr "Todos los espacios"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1135,7 +1135,7 @@ msgstr "Cerrar computadora"
 msgid "Close custom apps"
 msgstr "Cerrar apps personalizadas"
 
-#: src/pages/shell/image-viewer.tsx:176
+#: src/pages/shell/image-viewer.tsx:178
 msgid "Close image preview"
 msgstr "Cerrar vista previa de imagen"
 
@@ -1567,7 +1567,7 @@ msgstr "No se pudo cargar · Intentarlo de nuevo"
 #. placeholder {0}: space.name
 #: src/pages/shell/library.tsx:330
 msgid "Could not load {0}."
-msgstr ""
+msgstr "No se pudo cargar {0}."
 
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
@@ -1610,7 +1610,7 @@ msgstr "No se pudieron cargar los skills"
 
 #: src/pages/shell/library.tsx:300
 msgid "Could not load the Library."
-msgstr ""
+msgstr "No se pudo cargar la Biblioteca."
 
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
@@ -2604,7 +2604,7 @@ msgstr ""
 #: src/pages/shell/library.tsx:148
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
-msgstr ""
+msgstr "Imagen de {sender}"
 
 #: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
@@ -2767,7 +2767,7 @@ msgstr "Saliendo…"
 #: src/pages/shell/library.tsx:273
 #: src/pages/shell/sidebar-rail.tsx:92
 msgid "Library"
-msgstr ""
+msgstr "Biblioteca"
 
 #: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
@@ -3168,7 +3168,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "Bot siguiente"
 
-#: src/pages/shell/image-viewer.tsx:212
+#: src/pages/shell/image-viewer.tsx:214
 msgid "Next image"
 msgstr ""
 
@@ -3440,7 +3440,7 @@ msgstr "Clave de API de organización"
 
 #: src/pages/shell/library.tsx:351
 msgid "Other"
-msgstr ""
+msgstr "Otros"
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3547,7 +3547,7 @@ msgstr "Vista previa de {0}"
 msgid "Previous bot"
 msgstr "Bot anterior"
 
-#: src/pages/shell/image-viewer.tsx:201
+#: src/pages/shell/image-viewer.tsx:203
 msgid "Previous image"
 msgstr ""
 
@@ -3895,7 +3895,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/image-viewer.tsx:48
 #: src/pages/shell/library.tsx:302
 #: src/pages/shell/library.tsx:336
 msgid "Retry"
@@ -4572,7 +4572,7 @@ msgstr "Para:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:167
+#: src/pages/shell/image-viewer.tsx:169
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Hoy"
@@ -4741,7 +4741,7 @@ msgstr "Usar este modelo"
 
 #: src/pages/shell/library.tsx:123
 msgid "View in conversation"
-msgstr ""
+msgstr "Ver en la conversación"
 
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
@@ -4836,7 +4836,7 @@ msgstr "Qué devolver"
 
 #: src/pages/shell/library.tsx:312
 msgid "What your bots make shows up here."
-msgstr ""
+msgstr "Lo que crean tus bots aparece aquí."
 
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
@@ -4865,7 +4865,7 @@ msgstr "Cada año el {date} a las {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:168
+#: src/pages/shell/image-viewer.tsx:170
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Ayer"

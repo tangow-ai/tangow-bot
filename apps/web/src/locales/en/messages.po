@@ -1135,7 +1135,7 @@ msgstr "Close computer"
 msgid "Close custom apps"
 msgstr "Close custom apps"
 
-#: src/pages/shell/image-viewer.tsx:176
+#: src/pages/shell/image-viewer.tsx:178
 msgid "Close image preview"
 msgstr "Close image preview"
 
@@ -3168,7 +3168,7 @@ msgstr "Next"
 msgid "Next bot"
 msgstr "Next bot"
 
-#: src/pages/shell/image-viewer.tsx:212
+#: src/pages/shell/image-viewer.tsx:214
 msgid "Next image"
 msgstr "Next image"
 
@@ -3547,7 +3547,7 @@ msgstr "Preview {0}"
 msgid "Previous bot"
 msgstr "Previous bot"
 
-#: src/pages/shell/image-viewer.tsx:201
+#: src/pages/shell/image-viewer.tsx:203
 msgid "Previous image"
 msgstr "Previous image"
 
@@ -3895,7 +3895,7 @@ msgstr "Resume notifications"
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/image-viewer.tsx:48
 #: src/pages/shell/library.tsx:302
 #: src/pages/shell/library.tsx:336
 msgid "Retry"
@@ -4572,7 +4572,7 @@ msgstr "To:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:167
+#: src/pages/shell/image-viewer.tsx:169
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Today"
@@ -4865,7 +4865,7 @@ msgstr "Yearly on {date} at {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:168
+#: src/pages/shell/image-viewer.tsx:170
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Yesterday"
