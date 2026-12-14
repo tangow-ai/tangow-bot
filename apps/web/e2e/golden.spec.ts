@@ -366,7 +366,7 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   await page.getByLabel("Password", { exact: true }).fill("password12");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 20_000 });
-  await expect(page.getByTestId("sidebar-pinned-bot").first()).toContainText("Chief");
+  await expect(page.getByTestId("sidebar-pinned-bot").first()).toHaveAccessibleName(/^Chief/);
   await expect(sidebarBotButton(page, /Scout/)).toBeVisible();
   await captureScreenshot(page, testInfo, "15-restored-session");
 });

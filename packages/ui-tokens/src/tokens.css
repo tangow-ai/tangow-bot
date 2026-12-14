@@ -265,6 +265,9 @@
   --type-link-tracking: 0;
   --type-link-weight: 400;
   --space-sidebar: 280px;
+  --space-sidebar-pane: 264px;
+  --space-rail: 56px;
+  --space-rail-chrome: 88px;
   --space-thread: 800px;
   --space-header: 56px;
   --space-panel: 384px;
@@ -299,6 +302,11 @@
   --size-composer-target: 44px;
   --size-composer-action: 36px;
   --size-capsule: 36px;
+  --size-rail-avatar: 44px;
+  --size-rail-tab: 40px;
+  --size-rail-account: 32px;
+  --size-hairline: 0.5px;
+  --size-fade-foot: 48px;
   --size-mobile-stack: 44px;
   --size-mobile-primary: 56px;
   --size-mobile-action: 48px;
