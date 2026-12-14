@@ -47,8 +47,6 @@ export function ShellMain({
   navigate,
   userId,
   mobileSidebarOpen,
-  botsSidebarCollapsed,
-  setBotsSidebarCollapsedPref,
   recording,
   mentionTargets,
   agentSkills,
@@ -71,8 +69,6 @@ export function ShellMain({
   navigate: NavigateFunction;
   userId: string | undefined;
   mobileSidebarOpen: boolean;
-  botsSidebarCollapsed: boolean;
-  setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   recording: boolean;
   mentionTargets: ComposerMention[];
   agentSkills: AgentSkillCatalogEntry[];
@@ -178,13 +174,9 @@ export function ShellMain({
           className="relative flex min-h-0 flex-1 flex-col"
         >
           {draggingFiles ? (
-            // A pane floating 8 from the edges like the sidebar, on the composer's lighter glass; beside an open sidebar
-            // the column already starts 8 past it.
-            <div
-              className={`rk-glass-control pointer-events-none absolute inset-2 z-40 flex animate-in flex-col items-center justify-center gap-1 rounded-pane fade-in px-6 text-center duration-(--duration-arrive) ${
-                botsSidebarCollapsed ? "" : "md:start-0"
-              }`}
-            >
+            // A pane floating 8 from the edges like the sidebar, on the composer's lighter glass; beside
+            // the sidebar the column already starts 8 past it.
+            <div className="rk-glass-control pointer-events-none absolute inset-2 z-40 flex animate-in flex-col items-center justify-center gap-1 rounded-pane fade-in px-6 text-center duration-(--duration-arrive) md:start-0">
               <Paperclip size={24} aria-hidden="true" className="mb-2" />
               <p className="text-title">
                 <Trans>Drop files to attach</Trans>
@@ -195,8 +187,6 @@ export function ShellMain({
             </div>
           ) : null}
           <ThreadHeader
-            botsSidebarCollapsed={botsSidebarCollapsed}
-            setBotsSidebarCollapsedPref={setBotsSidebarCollapsedPref}
             inGroup={inGroup}
             active={active}
             activeGroup={activeGroup}
