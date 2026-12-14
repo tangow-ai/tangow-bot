@@ -26,6 +26,8 @@
         document.documentElement.style.colorScheme = theme;
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", theme === "light" ? "#f2f2f4" : "#161618");
+        // The macOS quick bar's window is transparent: only its panel draws (QUICK_BAR_PATH).
+        if (location.pathname === "/app/quick") document.documentElement.dataset.surface = "quick-bar";
       })();
     </script>
   </head>

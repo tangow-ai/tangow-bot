@@ -334,6 +334,7 @@ msgstr ""
 msgid "{what} · paused"
 msgstr "{what} · 已暂停"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:243
 #: src/pages/shell/transcript.tsx:271
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 正在工作"
@@ -587,7 +588,7 @@ msgstr ""
 msgid "Answer"
 msgstr "回答"
 
-#: src/pages/shell/composer.tsx:364
+#: src/pages/shell/composer.tsx:369
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -930,7 +931,7 @@ msgstr ""
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:181
+#: src/App.tsx:195
 msgid "Can't reach the server."
 msgstr "无法连接服务器。"
 
@@ -2058,7 +2059,7 @@ msgstr ""
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:490
+#: src/pages/shell/composer.tsx:502
 msgid "Dictating"
 msgstr ""
 
@@ -2328,12 +2329,14 @@ msgstr "失败"
 msgid "Failed {when}"
 msgstr "{when}失败"
 
+#: src/pages/quick-bar/use-quick-bar-thread.ts:175
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "发送消息失败"
 
 #: src/pages/bot-page/BotActivity.tsx:438
+#: src/pages/quick-bar/use-quick-bar-thread.ts:189
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2794,7 +2797,7 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "正在加载语音提供方…"
 
-#: src/App.tsx:71
+#: src/App.tsx:79
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
@@ -2900,7 +2903,7 @@ msgid "Mentions only"
 msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:386
-#: src/pages/shell/composer.tsx:367
+#: src/pages/shell/composer.tsx:372
 #: src/pages/shell/message-view.tsx:92
 #: src/pages/shell/message-view.tsx:306
 msgid "Message"
@@ -2911,7 +2914,7 @@ msgstr "消息"
 msgid "Message"
 msgstr "消息"
 
-#: src/pages/shell/composer.tsx:366
+#: src/pages/shell/composer.tsx:371
 msgid "Message {activeName}"
 msgstr "给 {activeName} 发消息"
 
@@ -2919,7 +2922,7 @@ msgstr "给 {activeName} 发消息"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:385
+#: src/pages/shell/composer.tsx:390
 msgid "Message composer"
 msgstr "消息输入框"
 
@@ -2936,7 +2939,7 @@ msgstr ""
 msgid "Message from {peer}"
 msgstr "来自 {peer} 的消息"
 
-#: src/pages/shell/composer.tsx:567
+#: src/pages/shell/composer.tsx:579
 msgid "Message…"
 msgstr "消息…"
 
@@ -3358,6 +3361,10 @@ msgstr "全屏打开"
 msgid "Open in full window"
 msgstr "在完整窗口中打开"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:259
+msgid "Open in Tangow"
+msgstr ""
+
 #: src/pages/shell/your-turn.tsx:274
 msgid "Open the conversation with {where}"
 msgstr ""
@@ -3378,7 +3385,7 @@ msgstr "OpenAI 兼容服务器 URL"
 msgid "Opened its thread."
 msgstr "已打开其对话。"
 
-#: src/App.tsx:225
+#: src/App.tsx:239
 msgid "Opening your Space…"
 msgstr "正在打开工作区…"
 
@@ -3615,7 +3622,7 @@ msgstr ""
 msgid "Reconnect needed"
 msgstr "需要重新连接"
 
-#: src/App.tsx:179
+#: src/App.tsx:193
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3863,7 +3870,7 @@ msgstr ""
 msgid "Retry"
 msgstr "重试"
 
-#: src/App.tsx:193
+#: src/App.tsx:207
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -4068,7 +4075,7 @@ msgstr "选择 Bot"
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:460
+#: src/pages/shell/composer.tsx:472
 msgid "Send"
 msgstr "发送"
 
@@ -4333,7 +4340,7 @@ msgid "Steps"
 msgstr "步骤"
 
 #: src/pages/bot-page/BotActivity.tsx:448
-#: src/pages/shell/composer.tsx:373
+#: src/pages/shell/composer.tsx:378
 #: src/pages/shell/side-panel.tsx:366
 #: src/pages/shell/side-panel.tsx:371
 msgid "Stop"
