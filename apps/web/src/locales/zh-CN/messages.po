@@ -93,12 +93,9 @@ msgstr "此电子邮件无法在此服务器上注册。"
 msgid "Email isn't set up on this server."
 msgstr "此服务器未设置邮件发送。"
 
-#: src/pages/shell/sidebar-pinned.tsx:74
-msgid " (primary)"
-msgstr ""
-
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-pinned.tsx:78
+#: src/pages/shell/sidebar-rail.tsx:39
+#: src/pages/shell/sidebar-rail.tsx:124
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr "（未读）"
@@ -226,7 +223,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:128
+#: src/pages/shell/thread-header.tsx:115
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -668,7 +665,7 @@ msgstr "归档"
 msgid "Archive group"
 msgstr ""
 
-#: src/pages/shell/sidebar-footer.tsx:70
+#: src/pages/shell/sidebar-footer.tsx:56
 msgid "Archived"
 msgstr "已归档"
 
@@ -799,7 +796,6 @@ msgstr "{0} 空闲时可用"
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
 #: src/pages/shell/thread-header.tsx:98
-#: src/pages/shell/your-turn.tsx:191
 msgid "Back"
 msgstr "返回"
 
@@ -882,8 +878,8 @@ msgstr "Bot 屏幕预览"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:197
-#: src/pages/shell/thread-header.tsx:202
-#: src/pages/shell/thread-header.tsx:203
+#: src/pages/shell/thread-header.tsx:189
+#: src/pages/shell/thread-header.tsx:190
 msgid "Bot settings"
 msgstr ""
 
@@ -1104,8 +1100,8 @@ msgstr "正在清空…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:220
-#: src/pages/shell/thread-header.tsx:221
+#: src/pages/shell/thread-header.tsx:207
+#: src/pages/shell/thread-header.tsx:208
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1811,7 +1807,7 @@ msgstr "无法更新消息设置"
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:204
-#: src/pages/shell/sidebar-header.tsx:87
+#: src/pages/shell/sidebar-header.tsx:38
 msgid "Create"
 msgstr "创建"
 
@@ -1846,7 +1842,7 @@ msgid "Create group"
 msgstr "创建群组"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:235
+#: src/pages/shell/shell-main.tsx:225
 msgid "Create new Bot"
 msgstr "新建 Bot"
 
@@ -1908,7 +1904,9 @@ msgstr "客户支持"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar-footer.tsx:229
+#: src/pages/shell/sidebar.tsx:112
+#: src/pages/shell/sidebar.tsx:121
+#: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "自定义"
 
@@ -1962,15 +1960,15 @@ msgstr "默认范围"
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:501
 #: src/pages/shell/dialogs.tsx:562
-#: src/pages/shell/sidebar-footer.tsx:102
-#: src/pages/shell/sidebar-footer.tsx:135
+#: src/pages/shell/sidebar-footer.tsx:88
+#: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
 msgstr "删除"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:101
-#: src/pages/shell/sidebar-footer.tsx:134
+#: src/pages/shell/sidebar-footer.tsx:87
+#: src/pages/shell/sidebar-footer.tsx:120
 msgid "Delete {0}"
 msgstr "删除 {0}"
 
@@ -2147,7 +2145,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "技能草稿"
 
-#: src/pages/shell/shell-main.tsx:190
+#: src/pages/shell/shell-main.tsx:182
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2440,7 +2438,7 @@ msgid "Grab some clay."
 msgstr "抓一把黏土。"
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:143
+#: src/pages/shell/thread-header.tsx:130
 msgid "Group"
 msgstr "群组"
 
@@ -2487,10 +2485,6 @@ msgstr "试听"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "你好，这是我朗读回复时的声音。"
 
-#: src/pages/shell/sidebar.tsx:77
-msgid "Hide bots"
-msgstr "隐藏机器人"
-
 #: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Hide key"
 msgstr ""
@@ -2503,6 +2497,10 @@ msgstr "隐藏密码"
 #: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
 msgstr "高"
+
+#: src/pages/shell/sidebar-rail.tsx:85
+msgid "Home"
+msgstr ""
 
 #: src/pages/RoutineSchedule.tsx:71
 msgid "hour"
@@ -2569,7 +2567,7 @@ msgstr "第 {n} 张，共 {total} 张，来自 {sender}"
 msgid "Image, from {sender}"
 msgstr "图片，来自 {sender}"
 
-#: src/pages/shell/shell-main.tsx:193
+#: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2703,12 +2701,12 @@ msgstr "主导机器人"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
 #: src/pages/shell/dialogs.tsx:611
-#: src/pages/shell/sidebar-footer.tsx:144
+#: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
 msgstr "退出"
 
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:143
+#: src/pages/shell/sidebar-footer.tsx:129
 msgid "Leave {0}"
 msgstr ""
 
@@ -2796,7 +2794,7 @@ msgstr "加载中…"
 msgid "Local"
 msgstr "本地"
 
-#: src/pages/shell/sidebar-footer.tsx:281
+#: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "退出登录"
 
@@ -2957,11 +2955,6 @@ msgstr "最低"
 msgid "Minimize"
 msgstr "最小化"
 
-#: src/pages/shell/sidebar-header.tsx:54
-#: src/pages/shell/sidebar-header.tsx:55
-msgid "Minimize bots"
-msgstr "最小化机器人"
-
 #: src/pages/RoutineSchedule.tsx:69
 msgid "minute"
 msgstr "分钟"
@@ -3069,6 +3062,10 @@ msgstr "给这个群组命名"
 #: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
 msgstr "给这个例行任务命名"
+
+#: src/pages/shell/sidebar-rail.tsx:109
+msgid "Navigation"
+msgstr ""
 
 #: src/pages/run-status-label.ts:15
 msgid "Needs takeover"
@@ -3260,7 +3257,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "没有仍在运行的任务"
 
-#: src/pages/shell/your-turn.tsx:218
+#: src/pages/shell/your-turn.tsx:201
 msgid "Nothing on your plate."
 msgstr "手头没事儿。"
 
@@ -3349,7 +3346,7 @@ msgstr "全屏打开"
 msgid "Open in full window"
 msgstr "在完整窗口中打开"
 
-#: src/pages/shell/your-turn.tsx:291
+#: src/pages/shell/your-turn.tsx:274
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3369,7 +3366,7 @@ msgstr "OpenAI 兼容服务器 URL"
 msgid "Opened its thread."
 msgstr "已打开其对话。"
 
-#: src/App.tsx:223
+#: src/App.tsx:225
 msgid "Opening your Space…"
 msgstr "正在打开工作区…"
 
@@ -3810,15 +3807,15 @@ msgid "Restart to update"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:362
-#: src/pages/shell/sidebar-footer.tsx:96
-#: src/pages/shell/sidebar-footer.tsx:127
+#: src/pages/shell/sidebar-footer.tsx:82
+#: src/pages/shell/sidebar-footer.tsx:113
 msgid "Restore"
 msgstr "恢复"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:95
-#: src/pages/shell/sidebar-footer.tsx:126
+#: src/pages/shell/sidebar-footer.tsx:81
+#: src/pages/shell/sidebar-footer.tsx:112
 msgid "Restore {0}"
 msgstr ""
 
@@ -4002,8 +3999,8 @@ msgstr "正在保存…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "回答是或否，或一句话说明。"
 
-#: src/pages/shell/thread-header.tsx:183
-#: src/pages/shell/thread-header.tsx:184
+#: src/pages/shell/thread-header.tsx:170
+#: src/pages/shell/thread-header.tsx:171
 msgid "Screen"
 msgstr "屏幕"
 
@@ -4011,8 +4008,8 @@ msgstr "屏幕"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-header.tsx:70
-#: src/pages/shell/sidebar-header.tsx:80
+#: src/pages/shell/sidebar-rail.tsx:226
+#: src/pages/shell/sidebar-rail.tsx:236
 msgid "Search"
 msgstr "搜索"
 
@@ -4048,7 +4045,7 @@ msgstr "正在搜索…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/thread-header.tsx:144
+#: src/pages/shell/thread-header.tsx:131
 msgid "Select a bot"
 msgstr "选择 Bot"
 
@@ -4118,8 +4115,8 @@ msgstr "设置"
 #: src/pages/SettingsOverlay.tsx:226
 #: src/pages/SettingsOverlay.tsx:277
 #: src/pages/shell/command-palette.tsx:281
-#: src/pages/shell/sidebar-footer.tsx:249
-#: src/pages/shell/sidebar-footer.tsx:256
+#: src/pages/shell/user-menu.tsx:63
+#: src/pages/shell/user-menu.tsx:70
 msgid "Settings"
 msgstr "设置"
 
@@ -4162,12 +4159,6 @@ msgstr "共享文档"
 #: src/pages/AccountSettingsOverlay.tsx:83
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "显示智能体步骤，以及机器人动态中的每次运行。"
-
-#: src/pages/shell/sidebar.tsx:77
-#: src/pages/shell/thread-header.tsx:114
-#: src/pages/shell/thread-header.tsx:115
-msgid "Show bots"
-msgstr "显示机器人"
 
 #: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
@@ -4395,7 +4386,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "示范任务"
 
-#: src/pages/shell/shell-main.tsx:307
+#: src/pages/shell/shell-main.tsx:297
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "正在示范，发送新消息前请先停止示范。"
 
@@ -4663,8 +4654,8 @@ msgid "Updating…"
 msgstr "正在更新…"
 
 #: src/pages/settings-sections.ts:45
-#: src/pages/shell/sidebar-footer.tsx:261
-#: src/pages/shell/sidebar-footer.tsx:268
+#: src/pages/shell/user-menu.tsx:75
+#: src/pages/shell/user-menu.tsx:82
 msgid "Usage"
 msgstr "用量"
 
@@ -4695,8 +4686,8 @@ msgstr "使用此模型"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:157
+#: src/pages/shell/thread-header.tsx:158
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4814,7 +4805,7 @@ msgid "Yesterday"
 msgstr "昨天"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:166
+#: src/pages/Shell.tsx:237
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4846,11 +4837,11 @@ msgstr ""
 msgid "Your default"
 msgstr "你的默认模型"
 
-#: src/pages/shell/sidebar-your-turn.tsx:37
-#: src/pages/shell/your-turn.tsx:205
+#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-your-turn.tsx:24
+#: src/pages/shell/sidebar-rail.tsx:91
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

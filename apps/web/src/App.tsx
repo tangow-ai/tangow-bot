@@ -204,8 +204,10 @@ function ShellSkeleton() {
       className="flex h-full overflow-hidden bg-background"
       data-tangow-app-state="session-pending"
     >
-      <aside className="hidden w-sidebar shrink-0 bg-sidebar px-2.5 pt-header md:block">
-        <div className="space-y-0.5">
+      {/* Sized like the shell's sidebar, its rail then its column, so the thread does not jump. */}
+      <aside className="hidden shrink-0 p-2 md:flex">
+        <div className="w-rail" />
+        <div className="w-sidebar-pane space-y-0.5 px-2.5 pt-header">
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="flex items-center gap-2.75 rounded-row px-2.5 py-2.25">
               <Skeleton className="size-7 rounded-full" />

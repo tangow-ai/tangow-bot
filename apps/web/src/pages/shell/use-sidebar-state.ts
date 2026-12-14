@@ -1,5 +1,5 @@
 import { groupBotsForSidebar } from "@tangow/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/bots-sidebar-pref";
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
@@ -42,9 +42,6 @@ export function useSidebarState({
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [collapsedSidebarSections, setCollapsedSidebarSections] = useState(() => new Set<string>());
   const [botsSidebarCollapsed, setBotsSidebarCollapsed] = useState(false);
-  const botsSidebarEdgeDragRef = useRef<{ startX: number; mode: "expand" | "collapse" } | null>(
-    null,
-  );
   const [draggedBotId, setDraggedBotId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -215,7 +212,6 @@ export function useSidebarState({
     toggleSidebarSection,
     botsSidebarCollapsed,
     setBotsSidebarCollapsedPref,
-    botsSidebarEdgeDragRef,
     draggedBotId,
     setDraggedBotId,
     primaryBot,
