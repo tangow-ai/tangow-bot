@@ -207,11 +207,11 @@ export function CardPreview({ object }: { object: LibraryObject }) {
         <>
           <span
             aria-hidden
-            className="absolute inset-0 -translate-x-0.75 translate-y-0.5 -rotate-4 rounded-card bg-card shadow-paper-edge"
+            className="absolute inset-0 -translate-x-px translate-y-0.5 -rotate-2 rounded-card bg-card shadow-paper-edge"
           />
           <span
             aria-hidden
-            className="absolute inset-0 translate-x-0.75 translate-y-px rotate-3 rounded-card bg-card shadow-paper-edge"
+            className="absolute inset-0 translate-x-px translate-y-px rotate-1.5 rounded-card bg-card shadow-paper-edge"
           />
         </>
       ) : null}
