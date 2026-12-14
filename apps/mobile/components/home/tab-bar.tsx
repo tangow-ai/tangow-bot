@@ -1,4 +1,4 @@
-import { motion } from "@tangow/ui-tokens";
+import { motion, sizes } from "@tangow/ui-tokens";
 import type { Tabs } from "expo-router";
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
@@ -27,8 +27,8 @@ import { useInbox } from "./inbox-provider";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
-const BAR_HEIGHT = 54;
-const BAR_PADDING = 4;
+const BAR_HEIGHT = sizes.tabBar;
+const BAR_PADDING = sizes.tabBarPadding;
 // `motion.ease`, the design system's one curve, as the other mobile animations spell it.
 const SLIDE = { duration: motion.arrive, easing: Easing.bezier(0.32, 0.72, 0, 1) };
 
@@ -54,8 +54,8 @@ function createTabBarStyles() {
   return StyleSheet.create({
     row: {
       position: "absolute",
-      left: 14,
-      right: 14,
+      left: sizes.tabBarInset,
+      right: sizes.tabBarInset,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -185,7 +185,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
               <BotAvatar
                 character={principal.avatarCharacter}
                 status={principal.status}
-                size={42}
+                size={sizes.tabBarAvatar}
               />
             </Pressable>
           </View>
