@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "Bu sunucuda e-posta ayarlanmamış."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:46
-#: src/pages/shell/sidebar-rail.tsx:137
+#: src/pages/shell/sidebar-rail.tsx:47
+#: src/pages/shell/sidebar-rail.tsx:140
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (okunmadı)"
@@ -2540,7 +2540,7 @@ msgstr "Parolayı gizle"
 msgid "High"
 msgstr "Yüksek"
 
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 msgid "Home"
 msgstr ""
 
@@ -2769,7 +2769,7 @@ msgid "Leaving…"
 msgstr "Ayrılınıyor…"
 
 #: src/pages/shell/library.tsx:273
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Kitaplık"
 
@@ -3111,7 +3111,7 @@ msgstr "Gruba bir ad ver"
 msgid "Name this routine"
 msgstr "Bu rutine bir ad verin"
 
-#: src/pages/shell/sidebar-rail.tsx:122
+#: src/pages/shell/sidebar-rail.tsx:125
 msgid "Navigation"
 msgstr ""
 
@@ -3305,7 +3305,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Hâlâ çalışan bir şey yok"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "Masanda bir şey yok."
 
@@ -3394,7 +3394,7 @@ msgstr "Tam ekranda aç"
 msgid "Open in full window"
 msgstr "Tam pencerede aç"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -4066,8 +4066,8 @@ msgstr "Ekran"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:238
-#: src/pages/shell/sidebar-rail.tsx:248
+#: src/pages/shell/sidebar-rail.tsx:250
+#: src/pages/shell/sidebar-rail.tsx:260
 msgid "Search"
 msgstr "Ara"
 
@@ -4875,7 +4875,7 @@ msgid "Yesterday"
 msgstr "Dün"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:268
+#: src/pages/Shell.tsx:273
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4907,11 +4907,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Varsayılan modeliniz"
 
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:104
+#: src/pages/shell/sidebar-rail.tsx:107
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

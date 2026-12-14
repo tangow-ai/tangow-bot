@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "Отправка почты на этом сервере не настроена."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:46
-#: src/pages/shell/sidebar-rail.tsx:137
+#: src/pages/shell/sidebar-rail.tsx:47
+#: src/pages/shell/sidebar-rail.tsx:140
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (непрочитано)"
@@ -2540,7 +2540,7 @@ msgstr "Скрыть пароль"
 msgid "High"
 msgstr "Высокий"
 
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 msgid "Home"
 msgstr ""
 
@@ -2608,7 +2608,7 @@ msgstr "Изображение {n} из {total}, от {sender}"
 #: src/pages/shell/library.tsx:148
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
-msgstr "Изображение от {sender}"
+msgstr "Изображение, от {sender}"
 
 #: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
@@ -2769,7 +2769,7 @@ msgid "Leaving…"
 msgstr "Выход…"
 
 #: src/pages/shell/library.tsx:273
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Библиотека"
 
@@ -3111,7 +3111,7 @@ msgstr "Назовите эту группу"
 msgid "Name this routine"
 msgstr "Назовите эту задачу"
 
-#: src/pages/shell/sidebar-rail.tsx:122
+#: src/pages/shell/sidebar-rail.tsx:125
 msgid "Navigation"
 msgstr ""
 
@@ -3305,7 +3305,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr ""
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "Ничего не горит."
 
@@ -3394,7 +3394,7 @@ msgstr "Открыть на весь экран"
 msgid "Open in full window"
 msgstr "Открыть в полном окне"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -4066,8 +4066,8 @@ msgstr "Экран"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:238
-#: src/pages/shell/sidebar-rail.tsx:248
+#: src/pages/shell/sidebar-rail.tsx:250
+#: src/pages/shell/sidebar-rail.tsx:260
 msgid "Search"
 msgstr "Поиск"
 
@@ -4875,7 +4875,7 @@ msgid "Yesterday"
 msgstr ""
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:268
+#: src/pages/Shell.tsx:273
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4907,11 +4907,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Ваша модель по умолчанию"
 
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:104
+#: src/pages/shell/sidebar-rail.tsx:107
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
