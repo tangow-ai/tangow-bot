@@ -5,48 +5,35 @@ import type { LibraryEntry } from "../../lib/library";
 import { libraryCardMeta } from "../../lib/library";
 import { native, useMobileTokens } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
-import { LibraryCardPreview, usePaperEdge } from "./library-card-preview";
+import { NativeSymbol } from "../native-symbol";
 
 export const CARD_WIDTH = sizes.libraryCard;
+// Two lines of the name (20 each), then its meta (18) one point under.
+const CAPTION_HEIGHT = 2 * 20 + 1 + 18;
 
-/** The pile behind a card with several versions: two sheets, slightly turned. */
-function Pile() {
+/** Until the card draws what its object is: a sheet with the file glyph. */
+function NeutralPreview() {
   const tokens = useMobileTokens();
-  const edge = usePaperEdge();
-  // Behind the card the sheets must still read on a dark screen.
-  const dark = edge.shadowOpacity === 0;
-  const sheet = [
-    styles.sheet,
-    edge,
-    { backgroundColor: tokens.card, ...(dark ? { borderColor: "rgba(255,255,255,0.22)" } : null) },
-  ];
   return (
-    <>
-      <View
-        style={[
-          ...sheet,
-          { transform: [{ translateX: -3 }, { translateY: 2 }, { rotate: "-4deg" }] },
-        ]}
-      />
-      <View
-        style={[
-          ...sheet,
-          { transform: [{ translateX: 3 }, { translateY: 1 }, { rotate: "3deg" }] },
-        ]}
-      />
-    </>
+    <View
+      style={[
+        styles.sheet,
+        styles.neutral,
+        { backgroundColor: tokens.card, borderColor: tokens.border },
+      ]}
+    >
+      <NativeSymbol ios="doc" android="document-outline" size={26} color={tokens.mutedForeground} />
+    </View>
   );
 }
 
-/** One object on a shelf, drawn by what it is. `visible` lets a text object read its first lines. */
+/** One object on a shelf. */
 export function LibraryCard({
   entry,
-  visible,
   onOpen,
   onShowInConversation,
 }: {
   entry: LibraryEntry;
-  visible: boolean;
   onOpen: () => void;
   onShowInConversation: () => void;
 }) {
@@ -72,16 +59,15 @@ export function LibraryCard({
       }
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View>
-        {entry.versions > 1 ? <Pile /> : null}
-        <LibraryCardPreview entry={entry} visible={visible} />
+      <NeutralPreview />
+      <View style={styles.caption}>
+        <Text numberOfLines={2} style={[styles.name, { color: native.label }]}>
+          {entry.name}
+        </Text>
+        <Text numberOfLines={1} style={[styles.meta, { color: native.secondaryLabel }]}>
+          {meta}
+        </Text>
       </View>
-      <Text numberOfLines={2} style={[styles.name, { color: native.label }]}>
-        {entry.name}
-      </Text>
-      <Text numberOfLines={1} style={[styles.meta, { color: native.secondaryLabel }]}>
-        {meta}
-      </Text>
     </Pressable>
   );
 }
@@ -89,15 +75,15 @@ export function LibraryCard({
 const styles = StyleSheet.create({
   card: { width: CARD_WIDTH },
   pressed: { transform: [{ scale: 0.97 }] },
-  sheet: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: radii.card,
+  sheet: { width: CARD_WIDTH, height: sizes.libraryPreview, borderRadius: radii.card },
+  neutral: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  // Two lines are always reserved, so the cards of a row line up.
-  name: { ...nativeTextStyle("title", { size: 15 }), marginTop: 10, minHeight: 40 },
+  // The name and its meta are one block that always has the height of a two-line name, so the
+  // cards of a row line up and the meta stays right under a short name.
+  caption: { marginTop: 10, minHeight: CAPTION_HEIGHT },
+  name: nativeTextStyle("title"),
   meta: { ...nativeTextStyle("meta"), marginTop: 1 },
 });

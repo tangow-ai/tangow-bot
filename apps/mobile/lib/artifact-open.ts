@@ -1,4 +1,4 @@
-import { File, FileMode, Paths } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { captureApiRequestContext, rpc } from "./api";
 import { artifactCacheFileName } from "./artifact-file";
@@ -72,21 +72,6 @@ export async function readMobileArtifactText(
   mimeType: string,
 ): Promise<string> {
   return (await cachedMobileArtifact(target, artifactId, mimeType)).text();
-}
-
-/** The first bytes of an artifact as text: a card shows a few lines, so it decodes only these. */
-export async function readMobileArtifactHead(
-  target: MobileArtifactTarget,
-  artifactId: string,
-  mimeType: string,
-  bytes: number,
-): Promise<string> {
-  const handle = (await cachedMobileArtifact(target, artifactId, mimeType)).open(FileMode.ReadOnly);
-  try {
-    return new TextDecoder().decode(handle.readBytes(bytes));
-  } finally {
-    handle.close();
-  }
 }
 
 export async function openMobileArtifact(

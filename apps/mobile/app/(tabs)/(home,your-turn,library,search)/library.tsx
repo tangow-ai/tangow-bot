@@ -1,7 +1,5 @@
-import { sizes, typography } from "@tangow/ui-tokens";
+import { sizes } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import type { ViewToken } from "react-native";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
@@ -19,11 +17,10 @@ import type { LibraryEntry, LibraryItem } from "../../../lib/library";
 import { ALL_SPACES } from "../../../lib/library";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
+import { nativeTextStyle } from "../../../lib/typography";
 
 const SHELF_GAP = 14;
-const VIEWABLE = { itemVisiblePercentThreshold: 1 };
 
-/** One shelf. A card reads its first lines only once it has been on screen. */
 function Shelf({
   entries,
   onOpen,
@@ -31,34 +28,22 @@ function Shelf({
   entries: LibraryEntry[];
   onOpen: (entry: LibraryEntry) => void;
 }) {
-  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
-  const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
-    setSeen((before) => new Set([...before, ...viewableItems.map((token) => String(token.key))])),
-  ).current;
-  const render = useCallback(
-    ({ item }: { item: LibraryEntry }) => (
-      <LibraryCard
-        entry={item}
-        visible={seen.has(item.id)}
-        onOpen={() => onOpen(item)}
-        onShowInConversation={() => onOpen(item)}
-      />
-    ),
-    [seen, onOpen],
-  );
   return (
     <FlatList<LibraryEntry>
       horizontal
       data={entries}
-      extraData={seen}
       keyExtractor={(entry) => entry.id}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, gap: SHELF_GAP, paddingTop: 12 }}
       snapToInterval={CARD_WIDTH + SHELF_GAP}
       decelerationRate="fast"
-      viewabilityConfig={VIEWABLE}
-      onViewableItemsChanged={onViewable}
-      renderItem={render}
+      renderItem={({ item }) => (
+        <LibraryCard
+          entry={item}
+          onOpen={() => onOpen(item)}
+          onShowInConversation={() => onOpen(item)}
+        />
+      )}
     />
   );
 }
@@ -179,7 +164,6 @@ export default function LibraryTab() {
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         ListHeaderComponent={<View style={{ paddingTop: top }}>{header}</View>}
-        windowSize={5}
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         refreshControl={
           <RefreshControl
@@ -245,13 +229,8 @@ const shelfHeader = {
   paddingHorizontal: 16,
   paddingTop: 24,
 } as const;
-const shelfTitle = {
-  fontSize: typography.shelfTitle.size,
-  lineHeight: 25,
-  fontWeight: "700",
-  letterSpacing: -0.2,
-} as const;
-const shelfCount = { fontSize: 15, fontVariant: ["tabular-nums" as const] };
+const shelfTitle = nativeTextStyle("shelfTitle");
+const shelfCount = { ...nativeTextStyle("working"), fontVariant: ["tabular-nums" as const] };
 const emptyState = {
   alignItems: "center",
   gap: 14,
