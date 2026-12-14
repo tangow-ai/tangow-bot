@@ -43,6 +43,7 @@ import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
+import { usePrimaryShortcut } from "./use-primary-shortcut";
 
 export function ShellPage() {
   const { t } = useLingui();
@@ -71,6 +72,12 @@ export function ShellPage() {
   const yourTurn = useYourTurnView({ openSpaceChat: sidebar.openSpaceChat });
   const yourTurnList = useMemo(() => yourTurnItems(roster.spaces), [roster.spaces]);
   const library = useLibraryView();
+  usePrimaryShortcut({
+    primaryBot: sidebar.primaryBot,
+    activeBotId: active?.id,
+    openSpaceChat: sidebar.openSpaceChat,
+    closeSettings: () => overlays.setSettingsOpen(false),
+  });
   // Your turn and the Library take the conversation's place: the bot page or screen beside it closes.
   const pageOpen = yourTurn.open || library.open;
   useEffect(() => {
@@ -490,6 +497,7 @@ export function ShellPage() {
         refreshAgentSkills={refreshAgentSkills}
         openSpaceChat={sidebar.openSpaceChat}
         sidebarGroups={sidebar.chatGroups}
+        primaryBotName={sidebar.primaryBot?.name}
         userName={userName}
         initials={initials}
         userImage={userImage}
