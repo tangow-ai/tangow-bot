@@ -145,6 +145,8 @@ function MarkdownPreview({
 
   useEffect(() => {
     let cancelled = false;
+    // Another file (a pile's other version) shows nothing stale while it loads.
+    setState({ status: "loading" });
     const artifactTarget: ArtifactTarget =
       targetBotId !== undefined
         ? { botId: targetBotId, spaceId: targetSpaceId }
@@ -179,7 +181,7 @@ function MarkdownPreview({
           {name}
         </DialogTitle>
         {actions ? (
-          <div className="order-last flex w-full items-center justify-end gap-1 sm:order-none sm:w-auto">
+          <div className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
             {actions}
           </div>
         ) : null}

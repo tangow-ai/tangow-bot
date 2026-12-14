@@ -2,7 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import { libraryPreviewFamily, threadTimeMarkerLabel } from "@tangow/core";
+import { libraryPreviewFamily, libraryPreviewText, threadTimeMarkerLabel } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -12,6 +12,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
@@ -88,7 +90,7 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
         type="button"
         data-testid="library-card"
         onClick={onOpen}
-        className="flex w-full flex-col rounded-card text-start transition-transform outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none"
+        className="rk-press flex w-full flex-col rounded-card text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <CardPreview object={object} />
         <span className="mt-2.5 flex min-h-15 flex-col">
@@ -109,33 +111,38 @@ function VersionPicker({
   versions,
   at,
   onPick,
+  className,
 }: {
   versions: LibraryObject["versions"];
   at: number;
   onPick: (index: number) => void;
+  className?: string;
 }) {
   const { t, i18n } = useLingui();
   const total = versions.length;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="capsuleSecondary" size="capsule" />}>
+      <DropdownMenuTrigger
+        render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
+      >
         {t`Version ${total - at} of ${total}`}
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-(--anchor-width)">
-        {versions.map((version, index) => (
-          <DropdownMenuItem key={version.id} onClick={() => onPick(index)}>
-            <span className="flex-1 whitespace-nowrap">
-              {threadTimeMarkerLabel(version.createdAt, {
-                locale: i18n.locale || "en",
-                today: t`Today`,
-                yesterday: t`Yesterday`,
-                withTime: true,
-              })}
-            </span>
-            {index === at ? <Check aria-hidden /> : null}
-          </DropdownMenuItem>
-        ))}
+      <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
+        <DropdownMenuRadioGroup value={at} onValueChange={(index: number) => onPick(index)}>
+          {versions.map((version, index) => (
+            <DropdownMenuRadioItem key={version.id} value={index} closeOnClick>
+              <span className="whitespace-nowrap">
+                {threadTimeMarkerLabel(version.createdAt, {
+                  locale: i18n.locale || "en",
+                  today: t`Today`,
+                  yesterday: t`Yesterday`,
+                  withTime: true,
+                })}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -161,12 +168,18 @@ function LibraryViewer({
   const target = targetOf(object);
   const family = libraryPreviewFamily(object);
   const [downloadError, setDownloadError] = useState(false);
-  const show = (
+  // Over a picture the actions take the media backdrop's controls, in both themes.
+  const show = (className?: string) => (
     <>
       {pile.versions.length > 1 ? (
-        <VersionPicker versions={pile.versions} at={at} onPick={setAt} />
+        <VersionPicker versions={pile.versions} at={at} onPick={setAt} className={className} />
       ) : null}
-      <Button variant="capsuleSecondary" size="capsule" onClick={() => onShow(object)}>
+      <Button
+        variant="capsuleSecondary"
+        size="capsule"
+        className={className}
+        onClick={() => onShow(object)}
+      >
         {t`View in conversation`}
       </Button>
     </>
@@ -194,7 +207,9 @@ function LibraryViewer({
         onIndexChange={() => undefined}
         author={sender}
         label={() => t`Image, from ${sender}`}
-        actions={show}
+        actions={show(
+          "bg-media-backdrop-control text-media-backdrop-foreground hover:bg-media-backdrop-control/80 hover:text-media-backdrop-foreground",
+        )}
       />
     );
   }
@@ -205,7 +220,7 @@ function LibraryViewer({
         artifactId={object.id}
         title={object.name}
         onClose={onClose}
-        actions={show}
+        actions={show()}
       />
     );
   }
@@ -216,8 +231,9 @@ function LibraryViewer({
     mimeType: object.mimeType,
     size: object.size,
   };
-  if (object.mimeType === "text/markdown") {
-    return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show} />;
+  // The card decided it reads as Markdown; the viewer follows the same rule.
+  if (libraryPreviewText(object) === "markdown") {
+    return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
   // Any other file has no viewer here: the sheet downloads it, as a tap on its card does in a thread.
   return (
@@ -250,9 +266,9 @@ function LibraryViewer({
               );
             }}
           >
-            {t`Download ${object.name}`}
+            {t`Download`}
           </Button>
-          {show}
+          {show()}
         </div>
       </DialogContent>
     </Dialog>

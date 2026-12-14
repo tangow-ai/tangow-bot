@@ -126,6 +126,11 @@ The tokens spend a short set of roles. A new text style picks one of them.
 | Title | 22 / 28, 700 | 22 / 28, 700 |
 | Hero | — | 24 / 30, 700 |
 
+`shelfTitle` spends the Title role on the web, for a Library shelf's heading.
+`previewTitle` (11 / 13, 700) and `previewText` (8 / 11) are not reading text: they
+draw a document's first lines on a Library card's sheet of paper, a picture of the
+page at about half scale.
+
 Don't: a half-point size or a fractional line height.
 
 Fonts: one family for the bot and the person, the system's own.
@@ -243,6 +248,8 @@ under 760 px tall), `primaryButton 52` (the full-width main button), `logo 30` w
 wordmark's x-height, 0.46 × its height, the screen's rounded corners included),
 `onboardingBot 52`, `onboardingBotGap 8` and `onboardingBotStep 32` (an avatar of the first-bot
 picker's strip, the space between two, and a chevron at its ends).
+Library (web): `libraryCard 148` (a card's width), `libraryPreview 184` (its
+preview's height), `libraryShelfIcon 26` (the clay object before a shelf's name).
 
 The sizes a primitive needs as a class are mapped into Tailwind's spacing
 namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
@@ -251,7 +258,8 @@ namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
 `--spacing-composer-attachment-thumb`, `--spacing-composer-attachment-tile`,
 `--spacing-composer-remove`, `--spacing-link-card`, `--spacing-link-thumb`,
 `--spacing-link-icon-inset`, `--spacing-link-photo-max`, `--spacing-section-icon`,
-`--spacing-section-icon-choice` — so `size-composer-icon`, `h-capsule` and
+`--spacing-section-icon-choice`, `--spacing-library-card`,
+`--spacing-library-preview`, `--spacing-library-shelf-icon` — so `size-composer-icon`, `h-capsule` and
 `w-message` resolve to the token instead of an arbitrary value. `selectedRing`
 is mapped to `--ring-width-selected`, so `ring-selected` draws it. The rest are
 spent through a `size` prop.

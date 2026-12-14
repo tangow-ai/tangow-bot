@@ -6,6 +6,7 @@ import { BotAvatar, Button, Kbd, Tooltip, TooltipContent, TooltipTrigger } from 
 import { House, Inbox, Library, Search } from "lucide-react";
 import type { Dispatch, KeyboardEvent, ReactNode, RefObject, SetStateAction } from "react";
 import { useRef } from "react";
+import { desktopBridge } from "../../lib/desktop";
 import type { ContextMenuPosition } from "../BotContextMenu";
 import { commandModifierKey } from "./command-palette-hotkey";
 import type { RailCommand, RailTab } from "./rail-state";
@@ -89,6 +90,8 @@ export function SidebarRail({
   const vertical = orientation === "vertical";
   const side = vertical ? "inline-end" : "top";
   const modKey = commandModifierKey();
+  // The browser keeps ⌘1–3 and ⌘J for itself; the desktop app hands them to the rail.
+  const appShortcuts = Boolean(desktopBridge());
   const label = { home: t`Home`, "your-turn": t`Your turn`, library: t`Library` };
   // The thumb's place under each tab, a tab's height apart.
   const thumbAt: Record<RailTab, string> = {
@@ -158,7 +161,10 @@ export function SidebarRail({
               />
               {primaryBot.unread ? <Dot /> : null}
             </TooltipTrigger>
-            <TooltipContent side={side}>{primaryBot.name}</TooltipContent>
+            <TooltipContent side={side}>
+              {primaryBot.name}
+              {appShortcuts ? <Kbd>{modKey}J</Kbd> : null}
+            </TooltipContent>
           </Tooltip>
         </div>
       ) : primaryReserved ? (
@@ -223,7 +229,13 @@ export function SidebarRail({
               </TooltipTrigger>
               <TooltipContent side={side}>
                 {label[id]}
-                {id === "library" ? <Kbd>{modKey}3</Kbd> : null}
+                {appShortcuts ? (
+                  <Kbd>
+                    {modKey}
+                    {index + 1}
+                  </Kbd>
+                ) : null}
+                {id === "home" && vertical ? <Kbd>{modKey === "⌘" ? "⌃⌘S" : "Ctrl⇧S"}</Kbd> : null}
               </TooltipContent>
             </Tooltip>
           ))}

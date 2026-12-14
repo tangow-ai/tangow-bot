@@ -23,7 +23,10 @@ const resultSchema = z.object({
 
 const initSchema = z.object({ type: z.literal("system"), subtype: z.literal("init") });
 
-/** Each content block of a model response arrives as its own event, repeating the response id. */
+/**
+ * Each content block of a model response arrives as its own event, repeating the response id. Its
+ * usage is a snapshot from the start of the response.
+ */
 const assistantSchema = z.object({
   type: z.literal("assistant"),
   message: z.object({
@@ -33,6 +36,34 @@ const assistantSchema = z.object({
     usage: usageSchema.optional(),
   }),
 });
+
+/** The provider's own stream: its `message_delta` updates the usage to the response's final count. */
+const counts = z.record(z.string(), z.unknown());
+const streamSchema = z.object({
+  type: z.literal("stream_event"),
+  event: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("message_start"),
+      message: z.object({ id: z.string(), model: z.string().optional(), usage: counts.optional() }),
+    }),
+    z.object({ type: z.literal("message_delta"), usage: counts }),
+  ]),
+});
+
+/** A count the delta leaves out or nulls keeps its value from the start of the response. */
+const present = (usage: Record<string, unknown> = {}) =>
+  Object.fromEntries(Object.entries(usage).filter(([, value]) => value != null));
+
+function tokens(usage: z.infer<typeof usageSchema>) {
+  const cacheRead = usage.cache_read_input_tokens ?? 0;
+  const cacheWrite = usage.cache_creation_input_tokens ?? 0;
+  return {
+    inputTokens: usage.input_tokens + cacheRead + cacheWrite,
+    outputTokens: usage.output_tokens,
+    cacheReadTokens: cacheRead,
+    cacheWriteTokens: cacheWrite,
+  };
+}
 
 export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): AgentRuntime {
   return createCliRuntime({
@@ -90,6 +121,7 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
           "--output-format",
           "stream-json",
           "--verbose",
+          "--include-partial-messages",
         ],
         cwd,
         model.apiKey,
@@ -98,24 +130,26 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
       return child;
     },
     createReader(trace) {
+      let response: { id: string; model?: string; usage?: Record<string, unknown> } | undefined;
       return (event) => {
         if (initSchema.safeParse(event).success) trace.started();
-        const response = assistantSchema.safeParse(event);
-        if (response.success) {
-          const { id, model, content, usage } = response.data.message;
-          const cacheRead = usage?.cache_read_input_tokens ?? 0;
-          const cacheWrite = usage?.cache_creation_input_tokens ?? 0;
-          trace.output(
-            id,
-            model,
-            content,
-            usage && {
-              inputTokens: usage.input_tokens + cacheRead + cacheWrite,
-              outputTokens: usage.output_tokens,
-              cacheReadTokens: cacheRead,
-              cacheWriteTokens: cacheWrite,
-            },
-          );
+        const stream = streamSchema.safeParse(event);
+        if (stream.success) {
+          const update = stream.data.event;
+          if (update.type === "message_start") response = update.message;
+          else if (response) {
+            const usage = usageSchema.safeParse({
+              ...present(response.usage),
+              ...present(update.usage),
+            });
+            if (usage.success) trace.output(response.id, response.model, [], tokens(usage.data));
+          }
+          return null;
+        }
+        const block = assistantSchema.safeParse(event);
+        if (block.success) {
+          const { id, model, content, usage } = block.data.message;
+          trace.output(id, model, content, usage && tokens(usage));
           return null;
         }
         const result = resultSchema.safeParse(event);
