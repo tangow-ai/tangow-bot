@@ -27,6 +27,7 @@ How to write an entry:
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
 - On iPhone, a bot's question card now shows bold, italic and code in its question as on web, instead of the raw `**` and backtick markers.
 - A conversation no longer stays blank when it holds a card or block from a newer release: the card shows as a plain question and a block of an unknown kind is left out, on web, desktop and iPhone.
+- Bot runs on Claude Code and ChatGPT/Codex now appear in a deployment's optional trace export, with their tool calls, and Claude Code runs also show each model response with its model and token usage.
 
 ### 2026-12-13
 

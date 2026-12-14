@@ -442,7 +442,7 @@ import {
   tryCompleteConnectionWithCode,
 } from "./run-secret.js";
 import { withRuntimeCleanup } from "./runtime-stream.js";
-import type { RunWorkers } from "./runtime-worker/runtime.js";
+import type { RunWorkers, WorkerTrace } from "./runtime-worker/runtime.js";
 import {
   cancelScheduleFromTool,
   createScheduleFromTool,
@@ -776,6 +776,8 @@ export interface ExecutorDeps {
    * Plans and launches runs for harnesses hosted in the worker guest.
    */
   workers?: RunWorkers;
+  /** Exports the runs of harnesses the controller hosts, such as an agent CLI. */
+  trace?: WorkerTrace;
   /** Page browser (DOM refs) on the bot computer. Defaults to the sandbox live browser when supported. */
   browser?: BrowserProvider;
   secretHttp?: RemoteTransportDependencies;
