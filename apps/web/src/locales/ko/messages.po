@@ -310,6 +310,10 @@ msgstr "{name} 완료"
 msgid "{name} stopped"
 msgstr "{name} 중지됨"
 
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "{primaryBotName} shortcut"
+msgstr ""
+
 #: src/components/teach/TeachRecordingChrome.tsx:46
 #: src/components/teach/TeachRecordingChrome.tsx:64
 msgid "{remaining} left · bot is watching, not acting"
@@ -382,8 +386,8 @@ msgstr ""
 msgid "Access token"
 msgstr "액세스 토큰"
 
-#: src/pages/AccountSettingsOverlay.tsx:54
-#: src/pages/SettingsOverlay.tsx:102
+#: src/pages/AccountSettingsOverlay.tsx:58
+#: src/pages/SettingsOverlay.tsx:104
 msgid "Account"
 msgstr "계정"
 
@@ -410,12 +414,12 @@ msgstr "작업 실행 전 확인"
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:148
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:476
+#: src/pages/shell/shell-overlays.tsx:479
 #: src/pages/shell/sidebar-roster.tsx:171
 msgid "Actions for {0}"
 msgstr "{0} 작업 메뉴"
 
-#: src/pages/shell/shell-overlays.tsx:322
+#: src/pages/shell/shell-overlays.tsx:325
 msgid "Actions for space"
 msgstr ""
 
@@ -528,8 +532,8 @@ msgstr "전체"
 msgid "All integrations"
 msgstr "모든 통합"
 
-#: src/pages/shell/library.tsx:121
-#: src/pages/shell/library.tsx:166
+#: src/pages/shell/library.tsx:120
+#: src/pages/shell/library.tsx:165
 msgid "All spaces"
 msgstr ""
 
@@ -585,6 +589,10 @@ msgstr "이 도구 항상 허용"
 msgid "Always allowed"
 msgstr "항상 허용됨"
 
+#: src/pages/DesktopShortcutRow.tsx:62
+msgid "Another app uses {combo}"
+msgstr ""
+
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Answer"
 msgstr "답변"
@@ -636,8 +644,8 @@ msgstr "API 키"
 msgid "App URL"
 msgstr "앱 URL"
 
-#: src/pages/AccountSettingsOverlay.tsx:65
-#: src/pages/AccountSettingsOverlay.tsx:147
+#: src/pages/AccountSettingsOverlay.tsx:69
+#: src/pages/AccountSettingsOverlay.tsx:153
 #: src/pages/bot-page/CharacterPicker.tsx:44
 #: src/pages/bot-page/CharacterPicker.tsx:68
 msgid "Appearance"
@@ -887,7 +895,7 @@ msgid "Bot screen preview"
 msgstr "Bot 화면 미리보기"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:197
+#: src/pages/shell/shell-overlays.tsx:200
 #: src/pages/shell/thread-header.tsx:189
 #: src/pages/shell/thread-header.tsx:190
 msgid "Bot settings"
@@ -990,7 +998,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:503
+#: src/pages/shell/shell-overlays.tsx:506
 msgid "Change icon"
 msgstr ""
 
@@ -1134,7 +1142,7 @@ msgid "Close integrations"
 msgstr "앱·도구 연동 닫기"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:156
+#: src/pages/SettingsOverlay.tsx:158
 msgid "Close memory settings"
 msgstr "기억 설정 닫기"
 
@@ -1142,7 +1150,7 @@ msgstr "기억 설정 닫기"
 msgid "Close messaging settings"
 msgstr "메시징 설정 닫기"
 
-#: src/pages/SettingsOverlay.tsx:154
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Close model settings"
 msgstr "AI 모델 설정 닫기"
 
@@ -1159,11 +1167,11 @@ msgstr "미리보기 닫기"
 msgid "Close skills"
 msgstr "스킬 닫기"
 
-#: src/pages/SettingsOverlay.tsx:159
+#: src/pages/SettingsOverlay.tsx:161
 msgid "Close user settings"
 msgstr "계정 설정 닫기"
 
-#: src/pages/SettingsOverlay.tsx:158
+#: src/pages/SettingsOverlay.tsx:160
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "음성 설정 닫기"
@@ -1553,7 +1561,7 @@ msgid "Could not load · Retry"
 msgstr "불러올 수 없음 · 다시 시도"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:207
+#: src/pages/shell/library.tsx:211
 msgid "Could not load {0}."
 msgstr ""
 
@@ -1596,7 +1604,7 @@ msgstr "스킬을 불러오지 못했습니다"
 msgid "Could not load skills"
 msgstr "스킬을 불러오지 못했습니다"
 
-#: src/pages/shell/library.tsx:182
+#: src/pages/shell/library.tsx:181
 msgid "Could not load the Library."
 msgstr ""
 
@@ -1815,6 +1823,10 @@ msgstr ""
 msgid "Couldn't save"
 msgstr ""
 
+#: src/pages/DesktopShortcutRow.tsx:60
+msgid "Couldn't save the shortcut"
+msgstr ""
+
 #: src/pages/onboarding-picker.tsx:245
 msgid "Couldn't set up {name}."
 msgstr "{name}을(를) 준비하지 못했어요."
@@ -1929,7 +1941,7 @@ msgstr "고객 지원"
 msgid "Customize"
 msgstr "사용자 지정"
 
-#: src/pages/AccountSettingsOverlay.tsx:142
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Dark"
 msgstr "다크"
 
@@ -1941,8 +1953,8 @@ msgstr "일"
 msgid "days"
 msgstr "일"
 
-#: src/pages/AccountSettingsOverlay.tsx:80
-#: src/pages/AccountSettingsOverlay.tsx:88
+#: src/pages/AccountSettingsOverlay.tsx:86
+#: src/pages/AccountSettingsOverlay.tsx:94
 msgid "Debug mode"
 msgstr "디버그 모드"
 
@@ -2010,7 +2022,7 @@ msgstr "기억도 함께 삭제"
 msgid "Delete routine"
 msgstr "자동 실행 삭제"
 
-#: src/pages/shell/shell-overlays.tsx:336
+#: src/pages/shell/shell-overlays.tsx:339
 msgid "Delete space"
 msgstr ""
 
@@ -2195,7 +2207,7 @@ msgstr "편집 후 다시 보내기"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:197
+#: src/pages/shell/shell-overlays.tsx:200
 msgid "Edit Profile"
 msgstr "Bot 정보 수정"
 
@@ -2696,9 +2708,9 @@ msgstr "key"
 msgid "Knowledge"
 msgstr "지식"
 
-#: src/pages/AccountSettingsOverlay.tsx:100
-#: src/pages/AccountSettingsOverlay.tsx:263
-#: src/pages/AccountSettingsOverlay.tsx:280
+#: src/pages/AccountSettingsOverlay.tsx:106
+#: src/pages/AccountSettingsOverlay.tsx:269
+#: src/pages/AccountSettingsOverlay.tsx:286
 msgid "Language"
 msgstr "언어"
 
@@ -2744,12 +2756,12 @@ msgstr "그룹 나가기"
 msgid "Leaving…"
 msgstr "나가는 중…"
 
-#: src/pages/shell/library.tsx:155
+#: src/pages/shell/library.tsx:154
 #: src/pages/shell/sidebar-rail.tsx:92
 msgid "Library"
 msgstr ""
 
-#: src/pages/AccountSettingsOverlay.tsx:141
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
 msgstr "라이트"
 
@@ -3330,7 +3342,7 @@ msgstr "매월 1일 {0}에"
 msgid "One-time"
 msgstr "한 번"
 
-#: src/pages/shell/shell-overlays.tsx:387
+#: src/pages/shell/shell-overlays.tsx:390
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3418,7 +3430,7 @@ msgstr "또는 API 키 붙여넣기"
 msgid "Organization API key"
 msgstr "조직 API 키"
 
-#: src/pages/shell/library.tsx:228
+#: src/pages/shell/library.tsx:232
 msgid "Other"
 msgstr ""
 
@@ -3513,6 +3525,10 @@ msgstr "두뇌를 연결하세요."
 #: src/pages/bot-page/RoutineTriggers.tsx:386
 msgid "POST to"
 msgstr "POST 대상"
+
+#: src/pages/DesktopShortcutRow.tsx:91
+msgid "Press keys…"
+msgstr ""
 
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:67
@@ -3760,7 +3776,7 @@ msgstr "삭제 중…"
 
 #: src/pages/BotContextMenu.tsx:122
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:491
+#: src/pages/shell/shell-overlays.tsx:494
 msgid "Rename section"
 msgstr ""
 
@@ -3872,8 +3888,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
-#: src/pages/shell/library.tsx:184
-#: src/pages/shell/library.tsx:213
+#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:217
 msgid "Retry"
 msgstr "다시 시도"
 
@@ -4113,7 +4129,7 @@ msgid "Sent"
 msgstr "보냄"
 
 #: src/components/integrations/IntegrationSetup.tsx:91
-#: src/pages/AccountSettingsOverlay.tsx:110
+#: src/pages/AccountSettingsOverlay.tsx:116
 msgid "Server integrations"
 msgstr ""
 
@@ -4141,9 +4157,9 @@ msgstr "설정"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:150
-#: src/pages/SettingsOverlay.tsx:226
-#: src/pages/SettingsOverlay.tsx:277
+#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:228
+#: src/pages/SettingsOverlay.tsx:279
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4186,7 +4202,11 @@ msgstr ""
 msgid "Shared documents"
 msgstr "공유 문서"
 
-#: src/pages/AccountSettingsOverlay.tsx:83
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "Shortcut"
+msgstr ""
+
+#: src/pages/AccountSettingsOverlay.tsx:89
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "에이전트 단계와 봇 활동의 모든 실행을 표시합니다."
 
@@ -4394,7 +4414,7 @@ msgstr "이미지 지원"
 msgid "Supports thinking"
 msgstr "사고 모드 지원"
 
-#: src/pages/SettingsOverlay.tsx:519
+#: src/pages/SettingsOverlay.tsx:522
 msgid "Switch space"
 msgstr "스페이스 전환"
 
@@ -4402,7 +4422,7 @@ msgstr "스페이스 전환"
 msgid "Switching…"
 msgstr "전환 중…"
 
-#: src/pages/AccountSettingsOverlay.tsx:140
+#: src/pages/AccountSettingsOverlay.tsx:146
 msgid "System"
 msgstr "시스템"
 
@@ -4626,8 +4646,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:414
-#: src/pages/SettingsOverlay.tsx:414
+#: src/pages/SettingsOverlay.tsx:417
+#: src/pages/SettingsOverlay.tsx:417
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "업데이트 가능"
@@ -4802,7 +4822,7 @@ msgstr "이 그룹의 용도를 적어주세요"
 msgid "What to return"
 msgstr "완료 후 전달할 결과"
 
-#: src/pages/shell/library.tsx:190
+#: src/pages/shell/library.tsx:193
 msgid "What your bots make shows up here."
 msgstr ""
 
@@ -4839,7 +4859,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:261
+#: src/pages/Shell.tsx:268
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
