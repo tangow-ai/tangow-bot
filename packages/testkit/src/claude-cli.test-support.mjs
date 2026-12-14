@@ -46,8 +46,38 @@ if (args[0] === "auth") {
     assert(!error && !result.isError, JSON.stringify(error ?? result));
     return result;
   }
+  // The stream-json events the real CLI prints around each model response and tool call.
+  const emit = (event) => console.log(JSON.stringify(event));
+  let responses = 0;
+  function respond(content) {
+    responses += 1;
+    const message = {
+      id: `msg_${process.pid}_${responses}`,
+      model: `claude-${option("--model")}-test`,
+      usage: {
+        input_tokens: 4,
+        cache_read_input_tokens: 100,
+        cache_creation_input_tokens: 2,
+        output_tokens: 3,
+      },
+    };
+    // Each content block arrives as its own event, repeating the response id.
+    for (const block of content)
+      emit({ type: "assistant", message: { ...message, content: [block] } });
+  }
+  emit({ type: "system", subtype: "init" });
   async function call(name, args) {
-    return rpc("tools/call", { name, arguments: args });
+    const id = `toolu_${process.pid}_${responses}`;
+    respond([
+      { type: "thinking", thinking: `Use ${name}.` },
+      { type: "tool_use", id, name: `mcp__tangow__${name}`, input: args },
+    ]);
+    const result = await rpc("tools/call", { name, arguments: args });
+    emit({
+      type: "user",
+      message: { content: [{ type: "tool_result", tool_use_id: id, content: result.content }] },
+    });
+    return result;
   }
   const input = JSON.parse(await text(process.stdin)).message.content[0].text;
   if (input.includes("Pick a city.") || input.includes("Paris")) {
@@ -89,12 +119,18 @@ if (args[0] === "auth") {
   } else {
     await call("ask_user", { message: "Which city?", options: ["Paris", "Lyon"] });
   }
+  respond([{ type: "text", text: result }]);
   console.log(
     JSON.stringify({
       type: "result",
       is_error: false,
       result,
-      usage: { input_tokens: 10, output_tokens: 1 },
+      usage: {
+        input_tokens: 10,
+        output_tokens: 1,
+        cache_read_input_tokens: 90,
+        cache_creation_input_tokens: 5,
+      },
     }),
   );
 }

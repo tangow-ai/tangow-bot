@@ -339,6 +339,7 @@ export async function startWorkerRun<
       notifications: options.notifications,
       runtime,
       workers,
+      trace: options.trace,
     });
     return { provider, lifecycle, runtime, executor };
   };
