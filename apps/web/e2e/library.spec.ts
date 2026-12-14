@@ -24,6 +24,7 @@ test("the Library opens from the rail and ⌘3, remembers its space, opens docum
       body.json.push({
         ...body.json[0],
         id: "img-1",
+        versions: [{ ...body.json[0].versions[0], id: "img-1" }],
         name: "view.png",
         mimeType: "image/png",
         createdAt: new Date().toISOString(),
@@ -200,16 +201,25 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
     groupId: null,
     isWidget: seed.isWidget ?? false,
     messageId: `message-${index}`,
-    versions: seed.versions ?? 1,
+    // Newest first: the entry itself, then its older versions, a day apart.
+    versions: Array.from({ length: seed.versions ?? 1 }, (_, back) => ({
+      id: back === 0 ? `seed-${index}` : `seed-${index}-v${(seed.versions ?? 1) - back}`,
+      messageId: back === 0 ? `message-${index}` : `message-${index}-${back}`,
+      size: 2048,
+      createdAt: new Date(Date.now() - index * 3_600_000 - back * 86_400_000).toISOString(),
+    })),
   }));
   await page.route("**/rpc/artifacts/list", (route) => route.fulfill({ json: { json: seeded } }));
   await page.route("**/rpc/artifacts/get", async (route, request) => {
-    const seed =
-      SEEDS[Number(String(request.postDataJSON()?.json?.artifactId).replace("seed-", ""))];
+    const [, index, older] =
+      /^seed-(\d+)(?:-v(\d+))?$/.exec(String(request.postDataJSON()?.json?.artifactId)) ?? [];
+    const seed = SEEDS[Number(index)];
     if (!seed) return route.fallback();
-    const content = seed.mimeType === "image/png" ? picture : b64(seed.body ?? "%PDF-1.4");
+    // An older version says which draft it is, so picking one shows it.
+    const body = older ? `${seed.body}\n\nDraft ${older}` : seed.body;
+    const content = seed.mimeType === "image/png" ? picture : b64(body ?? "%PDF-1.4");
     await route.fulfill({
-      json: { json: { ...seeded[SEEDS.indexOf(seed)], contentBase64: content } },
+      json: { json: { ...seeded[Number(index)], contentBase64: content } },
     });
   });
   await page.reload();
@@ -251,7 +261,33 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(page.getByRole("dialog").locator("img")).toHaveAttribute("src", /^blob:/);
   await captureBothThemes(page, testInfo, "library-image-viewer-desktop");
   await page.keyboard.press("Escape");
+
+  // A pile opens on its newest version; any older one can be picked from the viewer.
+  await cards.filter({ hasText: "brief-v3.md" }).click();
+  const brief = page.getByRole("dialog", { name: "brief-v3.md" });
+  await expect(brief).toContainText("Revenue grew");
+  await expect(brief).not.toContainText("Draft");
+  await brief.getByRole("button", { name: "Version 3 of 3" }).click();
+  const versions = page.getByRole("menuitem");
+  await expect(versions).toHaveCount(3);
+  await captureBothThemes(page, testInfo, "library-versions-desktop");
+  await versions.last().click();
+  await expect(brief.getByRole("button", { name: "Version 1 of 3" })).toBeVisible();
+  await expect(brief).toContainText("Draft 1");
+  await page.keyboard.press("Escape");
+  await expect(brief).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
+
+  // At phone width the viewers put the version picker and its neighbour on a row of their own.
+  await cards.filter({ hasText: "brief-v3.md" }).click();
+  await page.getByRole("button", { name: "Version 3 of 3" }).click();
+  await captureBothThemes(page, testInfo, "library-versions-390");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await cards.filter({ hasText: "lisbon.png" }).click();
+  await expect(page.getByRole("button", { name: "Version 2 of 2" })).toBeVisible();
+  await captureBothThemes(page, testInfo, "library-image-versions-390");
+  await page.keyboard.press("Escape");
 
   // The last shelf, with its card of an unknown type, scrolled fully into view.
   await cards.last().scrollIntoViewIfNeeded();

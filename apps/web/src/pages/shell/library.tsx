@@ -2,7 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import { libraryPreviewFamily } from "@tangow/core";
+import { libraryPreviewFamily, threadTimeMarkerLabel } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -79,8 +79,8 @@ function useLibraryResults(spaceIds: readonly string[]) {
 function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => void }) {
   const { i18n } = useLingui();
   const meta =
-    object.versions > 1
-      ? plural(object.versions, { one: "# version", other: "# versions" })
+    object.versions.length > 1
+      ? plural(object.versions.length, { one: "# version", other: "# versions" })
       : (object.botName ?? relativeTime(object.createdAt, i18n.locale || "en"));
   return (
     <li className="w-library-card shrink-0 snap-start">
@@ -104,24 +104,72 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
   );
 }
 
-/** An object opened in the viewer of its family, with the way back to its conversation. */
+/** A pile's versions, newest first, to pick the one the viewer shows. */
+function VersionPicker({
+  versions,
+  at,
+  onPick,
+}: {
+  versions: LibraryObject["versions"];
+  at: number;
+  onPick: (index: number) => void;
+}) {
+  const { t, i18n } = useLingui();
+  const total = versions.length;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="capsuleSecondary" size="capsule" />}>
+        {t`Version ${total - at} of ${total}`}
+        <ChevronDown aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-(--anchor-width)">
+        {versions.map((version, index) => (
+          <DropdownMenuItem key={version.id} onClick={() => onPick(index)}>
+            <span className="flex-1 whitespace-nowrap">
+              {threadTimeMarkerLabel(version.createdAt, {
+                locale: i18n.locale || "en",
+                today: t`Today`,
+                yesterday: t`Yesterday`,
+                withTime: true,
+              })}
+            </span>
+            {index === at ? <Check aria-hidden /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * An object opened in the viewer of its family, with the way back to its conversation; a pile
+ * opens on its newest version, and any other can be picked.
+ */
 function LibraryViewer({
-  object,
+  object: pile,
   onClose,
   onShow,
 }: {
   object: LibraryObject;
   onClose: () => void;
-  onShow: () => void;
+  onShow: (object: LibraryObject) => void;
 }) {
   const { t } = useLingui();
+  const [at, setAt] = useState(0);
+  const version = pile.versions[at] ?? pile.versions[0]!;
+  const object: LibraryObject = { ...pile, ...version };
   const target = targetOf(object);
   const family = libraryPreviewFamily(object);
   const [downloadError, setDownloadError] = useState(false);
   const show = (
-    <Button variant="capsuleSecondary" size="capsule" onClick={onShow}>
-      {t`View in conversation`}
-    </Button>
+    <>
+      {pile.versions.length > 1 ? (
+        <VersionPicker versions={pile.versions} at={at} onPick={setAt} />
+      ) : null}
+      <Button variant="capsuleSecondary" size="capsule" onClick={() => onShow(object)}>
+        {t`View in conversation`}
+      </Button>
+    </>
   );
   const onOpenChange = (open: boolean) => {
     if (!open) onClose();
@@ -373,7 +421,7 @@ export function LibraryPage({
         <LibraryViewer
           object={opened}
           onClose={() => setOpened(null)}
-          onShow={() => viewInConversation(opened)}
+          onShow={viewInConversation}
         />
       ) : null}
     </section>

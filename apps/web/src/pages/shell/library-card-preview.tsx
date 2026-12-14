@@ -203,7 +203,7 @@ export function CardPreview({ object }: { object: LibraryObject }) {
   }
   return (
     <div ref={ref} className="relative">
-      {object.versions > 1 ? (
+      {object.versions.length > 1 ? (
         <>
           <span
             aria-hidden

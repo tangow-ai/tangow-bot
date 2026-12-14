@@ -207,8 +207,9 @@ export function ImageViewer({
         className="inset-x-0 mx-auto w-fit max-w-[90vw] translate-x-0 bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
-        <div className="flex items-start justify-between gap-3 ps-1">
-          <div className="min-w-0 text-meta">
+        {/* At phone width the opener's actions take their own row under the author. */}
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 ps-1">
+          <div className="min-w-0 flex-1 text-meta">
             <div className="truncate" dir="auto">
               {author}
             </div>
@@ -221,21 +222,23 @@ export function ImageViewer({
               })}
             </time>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {actions}
-            <DialogClose
-              aria-label={t`Close image preview`}
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
-                />
-              }
-            >
-              <X />
-            </DialogClose>
-          </div>
+          {actions ? (
+            <div className="order-last flex w-full items-center justify-end gap-1 sm:order-none sm:w-auto">
+              {actions}
+            </div>
+          ) : null}
+          <DialogClose
+            aria-label={t`Close image preview`}
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+              />
+            }
+          >
+            <X />
+          </DialogClose>
         </div>
         <div className="relative">
           <ViewerPicture
