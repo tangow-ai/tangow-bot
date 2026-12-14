@@ -880,7 +880,8 @@ async function openAppOnce(targetUrl: string) {
 
 /** Drop the previous app window after the new server is opened and persisted. */
 function commitPendingAppSwitch() {
-  quickBar.destroy();
+  const bar = quickBar.window;
+  if (bar !== null && appWindowTargets.get(bar) !== currentTargetUrl) quickBar.destroy();
   const previous = pendingPreviousWindow;
   pendingPreviousWindow = null;
   if (previous !== null && !previous.isDestroyed() && previous !== mainWindow) previous.destroy();

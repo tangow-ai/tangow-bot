@@ -10,14 +10,10 @@ import { isLiveItem } from "../../lib/thread-items";
 import { Composer } from "../shell/composer";
 import type { RowContext } from "../shell/thread-row";
 import { rowChrome, ThreadRowBody } from "../shell/thread-row";
-import { useQuickBarThread } from "./use-quick-bar-thread";
+import { openInApp, useQuickBarThread } from "./use-quick-bar-thread";
 
 const NO_ATTACHMENTS: never[] = [];
 const ignore = () => undefined;
-
-function openInApp() {
-  void desktopBridge()?.quickBar?.openInApp();
-}
 
 function close() {
   void desktopBridge()?.window.close();
@@ -42,9 +38,19 @@ function lastLineTop(element: Element) {
  * messages since the bar opened, in the thread's grammar. Anything more (cards to answer, the
  * screen, older messages) is one click away in the app.
  */
-export function QuickBarPage() {
+export function QuickBarPage({ signedIn }: { signedIn: boolean }) {
   if (!desktopBridge()?.quickBar) return <Navigate to="/app" replace />;
-  return <QuickBar />;
+  return signedIn ? <QuickBar /> : <SignedOut />;
+}
+
+/** Signing in happens in the app's own window, so a press while signed out opens it. */
+function SignedOut() {
+  useEffect(() => {
+    if (document.hasFocus()) openInApp();
+    window.addEventListener("focus", openInApp);
+    return () => window.removeEventListener("focus", openInApp);
+  }, []);
+  return null;
 }
 
 function QuickBar() {

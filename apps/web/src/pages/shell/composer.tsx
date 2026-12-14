@@ -11,7 +11,7 @@ import {
   serializeComposerPrompt,
   skillInDraft,
 } from "@tangow/core";
-import type { ComposerState } from "@tangow/ui-web";
+import type { ComposerShellProps, ComposerState } from "@tangow/ui-web";
 import { Button, ComposerShell, cn, StopContour } from "@tangow/ui-web";
 import { ArrowUp } from "lucide-react";
 import type { ClipboardEvent, KeyboardEvent, ReactNode, RefObject } from "react";
@@ -69,7 +69,7 @@ export const Composer = memo(function Composer({
   chatSettings,
   recentWriting,
   onDictatingChange,
-  variant = "thread",
+  variant = "capsule",
   leading,
 }: {
   activeName?: string;
@@ -123,7 +123,7 @@ export const Composer = memo(function Composer({
   /** Files dropped on the conversation are ignored while dictating, as they are while `disabled`. */
   onDictatingChange?: (dictating: boolean) => void;
   /** `bar`: the macOS quick bar's top row, `leading` before the field and nothing to attach. */
-  variant?: "thread" | "bar";
+  variant?: ComposerShellProps["variant"];
   leading?: ReactNode;
 }) {
   const { t } = useLingui();
@@ -390,7 +390,7 @@ export const Composer = memo(function Composer({
       aria-label={t`Message composer`}
       className={cn(
         "relative z-30 m-0 min-w-0 border-0",
-        variant === "thread" ? "pt-3 pb-5" : "p-0",
+        variant === "capsule" ? "pt-3 pb-5" : "p-0",
       )}
     >
       <ComposerNotices
@@ -433,7 +433,7 @@ export const Composer = memo(function Composer({
         ref={shellRef}
         data-testid="composer-bar"
         state={composerState}
-        variant={variant === "bar" ? "bar" : "capsule"}
+        variant={variant}
         leading={leading}
         attachments={
           (rewindArtifacts?.length ?? 0) > 0 ||
@@ -451,7 +451,7 @@ export const Composer = memo(function Composer({
           ) : undefined
         }
         attach={
-          variant === "thread" ? (
+          variant === "capsule" ? (
             <AttachButton
               inputRef={fileInputRef}
               onPick={onAttachmentPick}

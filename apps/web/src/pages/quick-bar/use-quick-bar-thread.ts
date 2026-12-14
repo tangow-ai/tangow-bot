@@ -9,8 +9,9 @@ import {
 } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebugMode } from "../../lib/debug-mode";
+import { desktopBridge } from "../../lib/desktop";
 import { hasRenderableBlock } from "../../lib/message-blocks";
-import { rpc } from "../../lib/rpc";
+import { rpc, setWindowSpace } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
 import {
   activeThreadRuns,
@@ -25,17 +26,19 @@ import { reopened, rowsSinceOpened } from "./exchange";
 
 const SNAPSHOT_TIMEOUT_MS = 2_000;
 
-/** The person's primary bot, whose thread the bar writes to, in the space it lives in. */
-type Primary = { bot: Bot; spaceId: string };
+/** Hides the bar and opens the primary bot in the app's own window. */
+export function openInApp() {
+  void desktopBridge()?.quickBar?.openInApp();
+}
 
 /**
  * The primary bot's thread, read and written with the same calls as the app's thread but none of
  * its side effects: no roster, screen, routines or notifications, which the app's own window
- * already handles. Every call names the primary bot's space, whichever space the app shows.
+ * already handles. The window's calls go to the primary bot's space, whichever space the app shows.
  */
 export function useQuickBarThread() {
   const { t } = useLingui();
-  const [primary, setPrimary] = useState<Primary | null>(null);
+  const [bot, setBot] = useState<Bot | null>(null);
   const [dictationTranscribe, setDictationTranscribe] = useState(false);
   const [snapshot, setSnapshot] = useState<ThreadState | null>(null);
   const snapshotRef = useRef<ThreadState | null>(null);
@@ -49,35 +52,14 @@ export function useQuickBarThread() {
     setSnapshot(next);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const me = await rpc.me();
-      if (!me.primaryBotId || !me.primarySpaceId) return;
-      const context = { spaceId: me.primarySpaceId };
-      const [bot, voice] = await Promise.all([
-        rpc.bots.get({ botId: me.primaryBotId }, { context }),
-        rpc.voice.status(undefined, { context }).catch(() => null),
-      ]);
-      if (cancelled) return;
-      setPrimary({ bot, spaceId: me.primarySpaceId });
-      setDictationTranscribe(Boolean(voice?.transcribe));
-    })().catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const botId = primary?.bot.id;
-  const spaceId = primary?.spaceId;
+  const botId = bot?.id;
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
-      if (!botId || !spaceId) return null;
+      if (!botId) return null;
       const snap = await rpc.threads.get(
         { botId },
         {
-          context: { spaceId },
           signal: AbortSignal.any([
             ...(signal ? [signal] : []),
             AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
@@ -87,28 +69,23 @@ export function useQuickBarThread() {
       commit(reconcileRefreshedThread(snapshotRef.current, snap, null).snapshot);
       return snap;
     },
-    [botId, spaceId, commit],
+    [botId, commit],
   );
 
   useEffect(() => {
-    if (!botId || !spaceId) return;
+    if (!botId) return;
     const abort = new AbortController();
-    const context = { spaceId };
     void runThreadSubscription({
       signal: abort.signal,
       loadInitial: () => refresh(abort.signal),
       loadHead: () =>
         rpc.threads.head(
           { botId },
-          {
-            context,
-            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS)]),
-          },
+          { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS)]) },
         ),
       refresh: () => refresh(abort.signal),
       currentSnapshot: () => snapshotRef.current,
-      subscribe: (cursor) =>
-        rpc.threads.subscribe({ botId, cursor }, { context, signal: abort.signal }),
+      subscribe: (cursor) => rpc.threads.subscribe({ botId, cursor }, { signal: abort.signal }),
       applyEvent: (event) => {
         if (isThreadStateEvent(event)) commit(reduceThreadState(snapshotRef.current, event));
       },
@@ -117,7 +94,7 @@ export function useQuickBarThread() {
       },
     });
     return () => abort.abort();
-  }, [botId, spaceId, refresh, commit]);
+  }, [botId, refresh, commit]);
 
   const entries = snapshot?.entries;
   const layer = snapshot?.layer;
@@ -148,26 +125,64 @@ export function useQuickBarThread() {
 
   const latest = useRef({ rows: view.rows, running });
   latest.current = { rows: view.rows, running };
+  // The window is reused, so each opening reads the primary bot again: the person may have
+  // changed it, and a failed read is retried. With nothing to draw, the press opens the app.
   useEffect(() => {
+    let cancelled = false;
+    let drawn: string | null = null;
+    const load = async () => {
+      try {
+        const me = await rpc.me();
+        if (cancelled) return;
+        if (!me.primaryBotId || !me.primarySpaceId) {
+          drawn = null;
+          setBot(null);
+          openInApp();
+          return;
+        }
+        setWindowSpace(me.primarySpaceId);
+        const [next, voice] = await Promise.all([
+          rpc.bots.get({ botId: me.primaryBotId }),
+          rpc.voice.status().catch(() => null),
+        ]);
+        if (cancelled) return;
+        if (drawn !== next.id) {
+          // Another primary: its thread starts over.
+          commit(null);
+          setOpened(null);
+        }
+        drawn = next.id;
+        setBot(next);
+        setDictationTranscribe(Boolean(voice?.transcribe));
+      } catch {
+        if (!cancelled && drawn === null) openInApp();
+      }
+    };
     const onFocus = () => {
+      void load();
       if (snapshotRef.current === null) return;
       setOpened((current) => reopened(latest.current.rows, current, latest.current.running));
     };
+    void load();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, []);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [commit]);
 
   const send = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
-      if (!botId || !spaceId || !trimmed || sending) return;
+      if (!botId || !trimmed || sending) return;
       setSending(true);
       setSendError(null);
       try {
-        const { runId, taskId } = await rpc.threads.send(
-          { botId, clientNonce: crypto.randomUUID(), text: trimmed },
-          { context: { spaceId } },
-        );
+        const { runId, taskId } = await rpc.threads.send({
+          botId,
+          clientNonce: crypto.randomUUID(),
+          text: trimmed,
+        });
         if (runId && taskId) {
           commit(applyThreadSendReceipt(snapshotRef.current, { botId, runId, taskId }));
         }
@@ -179,14 +194,14 @@ export function useQuickBarThread() {
         setSending(false);
       }
     },
-    [botId, spaceId, sending, refresh, commit, t],
+    [botId, sending, refresh, commit, t],
   );
 
   const stop = useCallback(async () => {
-    if (!botId || !spaceId) return;
+    if (!botId) return;
     setSendError(null);
     try {
-      await rpc.threads.stop({ botId }, { context: { spaceId } });
+      await rpc.threads.stop({ botId });
     } catch (error) {
       setSendError(error instanceof Error ? error.message : t`Failed to stop`);
       return;
@@ -195,10 +210,10 @@ export function useQuickBarThread() {
     const current = snapshotRef.current;
     if (current) commit(clearActiveThreadRuns(current));
     await refresh().catch(() => undefined);
-  }, [botId, spaceId, refresh, commit, t]);
+  }, [botId, refresh, commit, t]);
 
   return {
-    bot: primary?.bot ?? null,
+    bot,
     view,
     rows,
     working,

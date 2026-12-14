@@ -145,8 +145,7 @@ export function App() {
             }
           />
           <Route path="/app" element={user ? <ShellPage /> : <Navigate to="/sign-in" replace />} />
-          {/* Signed out, the bar stays empty: signing in happens in the app's own window. */}
-          <Route path={QUICK_BAR_PATH} element={user ? <QuickBarPage /> : null} />
+          <Route path={QUICK_BAR_PATH} element={<QuickBarPage signedIn={Boolean(user)} />} />
           <Route
             path="/app/g/:groupId"
             element={user ? <ShellPage /> : <Navigate to="/sign-in" replace />}
