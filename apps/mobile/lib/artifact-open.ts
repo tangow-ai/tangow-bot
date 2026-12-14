@@ -1,10 +1,16 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { rpc } from "./api";
+import { captureApiRequestContext, rpc } from "./api";
 import { artifactCacheFileName } from "./artifact-file";
 import { t } from "./i18n";
 
-export type MobileArtifactTarget = { botId: string } | { groupId: string };
+/**
+ * The thread an artifact lives in. `spaceId` names the space to read it from when that is not the
+ * selected one, as the Library does for an object of another space.
+ */
+export type MobileArtifactTarget = ({ botId: string } | { groupId: string }) & {
+  spaceId?: string;
+};
 
 const inFlight = new Map<string, Promise<File>>();
 
@@ -18,10 +24,12 @@ function cacheMobileArtifact(
   const pending = inFlight.get(name);
   if (pending) return pending;
   const download = (async () => {
-    const artifact = await rpc<{ contentBase64: string }>("artifacts/get", {
-      ...target,
-      artifactId,
-    });
+    const { spaceId, ...thread } = target;
+    const artifact = await rpc<{ contentBase64: string }>(
+      "artifacts/get",
+      { ...thread, artifactId },
+      spaceId ? { requestContext: await captureApiRequestContext(spaceId) } : undefined,
+    );
     const file = new File(Paths.cache, name);
     file.create({ overwrite: true });
     file.write(artifact.contentBase64, { encoding: "base64" });

@@ -105,6 +105,115 @@ function WidgetWebView({
   );
 }
 
+type WidgetHtml = { status: "loading" } | { status: "ready"; html: string } | { status: "error" };
+
+/** A widget's document, read through the thread (and space) it was stored in. */
+function useWidgetHtml(artifactTarget: MobileArtifactTarget, artifactId: string): WidgetHtml {
+  const [state, setState] = useState<WidgetHtml>({ status: "loading" });
+  const botId = "botId" in artifactTarget ? artifactTarget.botId : undefined;
+  const groupId = "groupId" in artifactTarget ? artifactTarget.groupId : undefined;
+  const spaceId = artifactTarget.spaceId;
+  useEffect(() => {
+    let cancelled = false;
+    setState({ status: "loading" });
+    const target: MobileArtifactTarget =
+      botId !== undefined ? { botId, spaceId } : { groupId: groupId!, spaceId };
+    void readMobileArtifactText(target, artifactId, "text/html").then(
+      (html) => {
+        if (!cancelled) setState({ status: "ready", html });
+      },
+      () => {
+        if (!cancelled) setState({ status: "error" });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [botId, groupId, spaceId, artifactId]);
+  return state;
+}
+
+/** The widget full screen, the page that scrolls on its own. */
+function WidgetFullscreen({
+  visible,
+  title,
+  artifactId,
+  html,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  artifactId: string;
+  /** Absent while the document loads, or when it could not. */
+  html?: string;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const tokens = mobileTokens();
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={onClose}
+    >
+      <SafeAreaView style={[styles.fullscreen, { backgroundColor: tokens.background }]}>
+        <View style={styles.header}>
+          <Text
+            numberOfLines={1}
+            style={{ flex: 1, color: tokens.foreground, ...nativeTextStyle("title") }}
+          >
+            {title}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Close preview")}
+            onPress={onClose}
+            style={styles.close}
+          >
+            <NativeSymbol ios="xmark" android="close" size={19} color={tokens.foreground} />
+          </Pressable>
+        </View>
+        {visible && html !== undefined ? (
+          <WidgetWebView key={artifactId} html={html} fullscreen />
+        ) : null}
+        {visible && html === undefined ? (
+          <Text style={{ color: tokens.mutedForeground, padding: 16, ...nativeTextStyle("meta") }}>
+            {t("Loading preview…")}
+          </Text>
+        ) : null}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+/**
+ * A widget opened on its own, outside a thread: the Library's. Nothing runs until it is on screen,
+ * so a card for it never loads the widget's script.
+ */
+export function WidgetViewer({
+  target,
+  artifactId,
+  title,
+  onClose,
+}: {
+  target: MobileArtifactTarget;
+  artifactId: string;
+  title: string;
+  onClose: () => void;
+}) {
+  const state = useWidgetHtml(target, artifactId);
+  return (
+    <WidgetFullscreen
+      visible
+      title={title}
+      artifactId={artifactId}
+      html={state.status === "ready" ? state.html : undefined}
+      onClose={onClose}
+    />
+  );
+}
+
 export function WidgetCard({
   block,
   artifactTarget,
@@ -117,27 +226,7 @@ export function WidgetCard({
   const [expanded, setExpanded] = useState(false);
   const [painted, setPainted] = useState(false);
   const markPainted = useCallback(() => setPainted(true), []);
-  const [state, setState] = useState<
-    { status: "loading" } | { status: "ready"; html: string } | { status: "error" }
-  >({ status: "loading" });
-  const botId = "botId" in artifactTarget ? artifactTarget.botId : undefined;
-  const groupId = "groupId" in artifactTarget ? artifactTarget.groupId : undefined;
-  useEffect(() => {
-    let cancelled = false;
-    setState({ status: "loading" });
-    const target: MobileArtifactTarget = botId !== undefined ? { botId } : { groupId: groupId! };
-    void readMobileArtifactText(target, block.artifactId, "text/html").then(
-      (html) => {
-        if (!cancelled) setState({ status: "ready", html });
-      },
-      () => {
-        if (!cancelled) setState({ status: "error" });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [botId, groupId, block.artifactId]);
+  const state = useWidgetHtml(artifactTarget, block.artifactId);
   if (state.status === "loading") {
     return (
       <Surface style={styles.card}>
@@ -175,32 +264,13 @@ export function WidgetCard({
           />
         </Pressable>
       </Surface>
-      <Modal
+      <WidgetFullscreen
         visible={expanded}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        onRequestClose={() => setExpanded(false)}
-      >
-        <SafeAreaView style={[styles.fullscreen, { backgroundColor: tokens.background }]}>
-          <View style={styles.header}>
-            <Text
-              numberOfLines={1}
-              style={{ flex: 1, color: tokens.foreground, ...nativeTextStyle("title") }}
-            >
-              {block.title}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("Close preview")}
-              onPress={() => setExpanded(false)}
-              style={styles.close}
-            >
-              <NativeSymbol ios="xmark" android="close" size={19} color={tokens.foreground} />
-            </Pressable>
-          </View>
-          {expanded ? <WidgetWebView key={block.artifactId} html={state.html} fullscreen /> : null}
-        </SafeAreaView>
-      </Modal>
+        title={block.title}
+        artifactId={block.artifactId}
+        html={state.html}
+        onClose={() => setExpanded(false)}
+      />
     </>
   );
 }

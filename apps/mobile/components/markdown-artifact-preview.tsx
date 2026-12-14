@@ -35,11 +35,14 @@ export function MarkdownArtifactPreview({
   >({ status: "loading" });
   const targetBotId = "botId" in threadTarget ? threadTarget.botId : undefined;
   const targetGroupId = "groupId" in threadTarget ? threadTarget.groupId : undefined;
+  const targetSpaceId = threadTarget.spaceId;
 
   useEffect(() => {
     let cancelled = false;
     const requestTarget: MobileArtifactTarget =
-      targetBotId !== undefined ? { botId: targetBotId } : { groupId: targetGroupId! };
+      targetBotId !== undefined
+        ? { botId: targetBotId, spaceId: targetSpaceId }
+        : { groupId: targetGroupId!, spaceId: targetSpaceId };
     void readMobileArtifactText(requestTarget, target.artifactId, target.mimeType)
       .then((markdown) => {
         if (!cancelled) setState({ status: "ready", markdown });
@@ -54,7 +57,7 @@ export function MarkdownArtifactPreview({
     return () => {
       cancelled = true;
     };
-  }, [targetBotId, targetGroupId, target.artifactId, target.mimeType]);
+  }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType]);
 
   return (
     <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
