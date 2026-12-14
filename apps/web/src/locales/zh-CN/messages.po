@@ -532,8 +532,8 @@ msgstr "全部"
 msgid "All integrations"
 msgstr "所有集成"
 
-#: src/pages/shell/library.tsx:238
-#: src/pages/shell/library.tsx:284
+#: src/pages/shell/library.tsx:239
+#: src/pages/shell/library.tsx:285
 msgid "All spaces"
 msgstr "所有空间"
 
@@ -1118,7 +1118,7 @@ msgstr "正在清空…"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/library.tsx:185
+#: src/pages/shell/library.tsx:186
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
@@ -1532,7 +1532,7 @@ msgstr "无法关闭"
 #. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:32
-#: src/pages/shell/library.tsx:191
+#: src/pages/shell/library.tsx:192
 msgid "Could not download {0}. Try again."
 msgstr "无法下载 {0}。请重试。"
 
@@ -1565,7 +1565,7 @@ msgid "Could not load · Retry"
 msgstr "无法加载 · 重试"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:330
+#: src/pages/shell/library.tsx:331
 msgid "Could not load {0}."
 msgstr "无法加载{0}。"
 
@@ -1608,7 +1608,7 @@ msgstr "无法加载技能"
 msgid "Could not load skills"
 msgstr "无法加载技能"
 
-#: src/pages/shell/library.tsx:300
+#: src/pages/shell/library.tsx:301
 msgid "Could not load the Library."
 msgstr "无法加载资料库。"
 
@@ -2150,14 +2150,13 @@ msgid "Done"
 msgstr "完成"
 
 #: src/pages/KnowledgeSection.tsx:841
+#: src/pages/shell/library.tsx:206
 msgid "Download"
 msgstr "下载"
 
-#. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:75
 #: src/components/ArtifactFileCard.tsx:76
-#: src/pages/shell/library.tsx:205
 msgid "Download {0}"
 msgstr "下载 {0}"
 
@@ -2764,7 +2763,7 @@ msgstr "退出群组"
 msgid "Leaving…"
 msgstr "正在退出…"
 
-#: src/pages/shell/library.tsx:273
+#: src/pages/shell/library.tsx:274
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "资料库"
@@ -3438,7 +3437,7 @@ msgstr "或粘贴 API 密钥"
 msgid "Organization API key"
 msgstr "组织 API 密钥"
 
-#: src/pages/shell/library.tsx:351
+#: src/pages/shell/library.tsx:352
 msgid "Other"
 msgstr "其他"
 
@@ -3896,8 +3895,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:48
-#: src/pages/shell/library.tsx:302
-#: src/pages/shell/library.tsx:336
+#: src/pages/shell/library.tsx:303
+#: src/pages/shell/library.tsx:337
 msgid "Retry"
 msgstr "重试"
 
@@ -4834,7 +4833,7 @@ msgstr "这个群组是做什么的"
 msgid "What to return"
 msgstr "返回什么"
 
-#: src/pages/shell/library.tsx:312
+#: src/pages/shell/library.tsx:313
 msgid "What your bots make shows up here."
 msgstr "你的机器人创作的内容会显示在这里。"
 

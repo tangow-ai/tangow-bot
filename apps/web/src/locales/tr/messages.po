@@ -532,8 +532,8 @@ msgstr "Tümü"
 msgid "All integrations"
 msgstr "Tüm entegrasyonlar"
 
-#: src/pages/shell/library.tsx:238
-#: src/pages/shell/library.tsx:284
+#: src/pages/shell/library.tsx:239
+#: src/pages/shell/library.tsx:285
 msgid "All spaces"
 msgstr "Tüm alanlar"
 
@@ -1118,7 +1118,7 @@ msgstr "Temizleniyor…"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/library.tsx:185
+#: src/pages/shell/library.tsx:186
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
@@ -1532,7 +1532,7 @@ msgstr "Kapatılamadı"
 #. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:32
-#: src/pages/shell/library.tsx:191
+#: src/pages/shell/library.tsx:192
 msgid "Could not download {0}. Try again."
 msgstr "{0} indirilemedi. Tekrar dene."
 
@@ -1565,7 +1565,7 @@ msgid "Could not load · Retry"
 msgstr "Yüklenemedi · Tekrar dene"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:330
+#: src/pages/shell/library.tsx:331
 msgid "Could not load {0}."
 msgstr "{0} yüklenemedi."
 
@@ -1608,7 +1608,7 @@ msgstr "Beceri yüklenemedi"
 msgid "Could not load skills"
 msgstr "Yetenekler yüklenemedi"
 
-#: src/pages/shell/library.tsx:300
+#: src/pages/shell/library.tsx:301
 msgid "Could not load the Library."
 msgstr "Kitaplık yüklenemedi."
 
@@ -2150,14 +2150,13 @@ msgid "Done"
 msgstr "Bitti"
 
 #: src/pages/KnowledgeSection.tsx:841
+#: src/pages/shell/library.tsx:206
 msgid "Download"
 msgstr "İndir"
 
-#. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:75
 #: src/components/ArtifactFileCard.tsx:76
-#: src/pages/shell/library.tsx:205
 msgid "Download {0}"
 msgstr "{0} indir"
 
@@ -2764,7 +2763,7 @@ msgstr "Gruptan ayrıl"
 msgid "Leaving…"
 msgstr "Ayrılınıyor…"
 
-#: src/pages/shell/library.tsx:273
+#: src/pages/shell/library.tsx:274
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Kitaplık"
@@ -3438,7 +3437,7 @@ msgstr "Veya bir API anahtarı yapıştır"
 msgid "Organization API key"
 msgstr "Kuruluş API anahtarı"
 
-#: src/pages/shell/library.tsx:351
+#: src/pages/shell/library.tsx:352
 msgid "Other"
 msgstr "Diğer"
 
@@ -3896,8 +3895,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:48
-#: src/pages/shell/library.tsx:302
-#: src/pages/shell/library.tsx:336
+#: src/pages/shell/library.tsx:303
+#: src/pages/shell/library.tsx:337
 msgid "Retry"
 msgstr "Tekrar dene"
 
@@ -4834,7 +4833,7 @@ msgstr "Bu grubun amacı"
 msgid "What to return"
 msgstr "Ne döndürülecek"
 
-#: src/pages/shell/library.tsx:312
+#: src/pages/shell/library.tsx:313
 msgid "What your bots make shows up here."
 msgstr "Botlarınızın oluşturdukları burada görünür."
 
