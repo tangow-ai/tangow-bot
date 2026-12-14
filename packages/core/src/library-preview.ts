@@ -62,12 +62,17 @@ export function libraryPreviewTitle(name: string, markdown?: string | null): str
   return plain || name.replace(/\.[^./]+$/, "") || name;
 }
 
-/** The first lines of a text as a reader sees them, without the title already shown above. */
-export function libraryPreviewLines(text: string, title: string, max = 8): string[] {
-  const lines: string[] = [];
+export type LibraryPreviewLine = { text: string; heading: boolean };
+
+/**
+ * The first lines of a text as a reader sees them, without the title already shown above; a
+ * Markdown heading stays a heading, so the sheet reads as a page rather than a list.
+ */
+export function libraryPreviewLines(text: string, title: string, max = 8): LibraryPreviewLine[] {
+  const lines: LibraryPreviewLine[] = [];
   for (const raw of text.slice(0, 4000).split(/\r?\n/)) {
     const line = plainText(raw);
-    if (line && line !== title) lines.push(line);
+    if (line && line !== title) lines.push({ text: line, heading: /^ {0,3}#{1,6}[ \t]/.test(raw) });
     if (lines.length === max) break;
   }
   return lines;

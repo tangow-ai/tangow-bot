@@ -1,3 +1,4 @@
+import type { LibraryPreviewLine } from "@tangow/core";
 import {
   libraryPreviewFamily,
   libraryPreviewLines,
@@ -65,7 +66,7 @@ function useFirstText(object: LibraryObject, enabled: boolean) {
 
 const SHEET = "h-library-preview w-library-card overflow-hidden rounded-card shadow-paper-edge";
 
-function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
+function Paper({ title, lines }: { title: string; lines: readonly LibraryPreviewLine[] }) {
   return (
     <div
       className={cn(
@@ -83,11 +84,22 @@ function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
           ))}
         </div>
       ) : null}
-      {lines.map((line, index) => (
-        <p key={`${index}-${line}`} dir="auto" className="line-clamp-2 shrink-0">
-          {line}
-        </p>
-      ))}
+      {lines.length > 0 ? (
+        <div className="rk-fade-foot flex min-h-0 flex-col gap-1 overflow-hidden">
+          {lines.map((line, index) => (
+            <p
+              key={`${index}-${line.text}`}
+              dir="auto"
+              className={cn(
+                "line-clamp-2 shrink-0",
+                line.heading && "mt-1 font-bold text-paper-ink first:mt-0",
+              )}
+            >
+              {line.text}
+            </p>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
