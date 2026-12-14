@@ -78,7 +78,7 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
         type="button"
         data-testid="library-card"
         onClick={onOpen}
-        className="flex w-full flex-col rounded-card text-start transition-transform outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none"
+        className="rk-press flex w-full flex-col rounded-card text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <CardPreview object={object} />
         <span className="mt-2.5 flex min-h-15 flex-col">
