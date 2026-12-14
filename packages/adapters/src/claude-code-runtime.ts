@@ -124,7 +124,11 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         return {
           text: text ?? "",
           usage: usage && {
-            inputTokens: usage.input_tokens,
+            // Claude reports cached prompt tokens apart; a run's input counts them.
+            inputTokens:
+              usage.input_tokens +
+              (usage.cache_read_input_tokens ?? 0) +
+              (usage.cache_creation_input_tokens ?? 0),
             outputTokens: usage.output_tokens,
             cacheReadTokens: usage.cache_read_input_tokens ?? undefined,
             cacheWriteTokens: usage.cache_creation_input_tokens ?? undefined,
