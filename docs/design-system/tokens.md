@@ -127,6 +127,9 @@ The tokens spend a short set of roles. A new text style picks one of them.
 | Hero | — | 24 / 30, 700 |
 
 `shelfTitle` spends the Title role on the web, for a Library shelf's heading.
+`previewTitle` (11 / 13, 700) and `previewText` (8 / 11) are not reading text: they
+draw a document's first lines on a Library card's sheet of paper, a picture of the
+page at about half scale.
 
 Don't: a half-point size or a fractional line height.
 
