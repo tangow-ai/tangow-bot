@@ -5,6 +5,7 @@ import {
   imageViewerPayload,
   panLimit,
   resist,
+  SNAP_TO_FIT,
   setImageViewerPayload,
   settledZoom,
   useThreadHeldByImageViewer,
