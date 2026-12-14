@@ -178,7 +178,8 @@ export function createCliRuntime<Auth>(cli: Cli<Auth>): AgentRuntime {
 
 /**
  * Times the model requests a CLI reports after the fact. Each one went out when the CLI became
- * ready or when its last tool result came back, and ended with its last reported block.
+ * ready, when the previous response ended, or when the last tool result came back, whichever was
+ * last, and ended with its last reported block.
  */
 function modelSpans(
   recorder: RunTraceRecorder | undefined,
@@ -216,13 +217,7 @@ function modelSpans(
         open = { id, span: recorder.modelRequest(agent, requestAt), content: [], at: requestAt };
       }
       open.content.push(...content);
-      if (usage)
-        open.usage = {
-          type: "usage",
-          provider,
-          model: model ?? open.usage?.model ?? fallbackModel,
-          ...usage,
-        };
+      if (usage) open.usage = { type: "usage", provider, model: model ?? fallbackModel, ...usage };
       open.at = now();
       open.span.output({ role: "assistant", content: open.content });
     },

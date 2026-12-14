@@ -38,16 +38,21 @@ const assistantSchema = z.object({
 });
 
 /** The provider's own stream: its `message_delta` updates the usage to the response's final count. */
+const counts = z.record(z.string(), z.unknown());
 const streamSchema = z.object({
   type: z.literal("stream_event"),
   event: z.discriminatedUnion("type", [
     z.object({
       type: z.literal("message_start"),
-      message: z.object({ id: z.string(), usage: usageSchema.partial().optional() }),
+      message: z.object({ id: z.string(), model: z.string().optional(), usage: counts.optional() }),
     }),
-    z.object({ type: z.literal("message_delta"), usage: usageSchema.partial() }),
+    z.object({ type: z.literal("message_delta"), usage: counts }),
   ]),
 });
+
+/** A count the delta leaves out or nulls keeps its value from the start of the response. */
+const present = (usage: Record<string, unknown> = {}) =>
+  Object.fromEntries(Object.entries(usage).filter(([, value]) => value != null));
 
 function tokens(usage: z.infer<typeof usageSchema>) {
   const cacheRead = usage.cache_read_input_tokens ?? 0;
@@ -125,7 +130,7 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
       return child;
     },
     createReader(trace) {
-      let response: { id: string; usage?: Partial<z.infer<typeof usageSchema>> } | undefined;
+      let response: { id: string; model?: string; usage?: Record<string, unknown> } | undefined;
       return (event) => {
         if (initSchema.safeParse(event).success) trace.started();
         const stream = streamSchema.safeParse(event);
@@ -133,8 +138,11 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
           const update = stream.data.event;
           if (update.type === "message_start") response = update.message;
           else if (response) {
-            const usage = usageSchema.safeParse({ ...response.usage, ...update.usage });
-            if (usage.success) trace.output(response.id, undefined, [], tokens(usage.data));
+            const usage = usageSchema.safeParse({
+              ...present(response.usage),
+              ...present(update.usage),
+            });
+            if (usage.success) trace.output(response.id, response.model, [], tokens(usage.data));
           }
           return null;
         }

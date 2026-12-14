@@ -100,7 +100,8 @@ if (args[0] === "auth") {
   let result = "Done.";
   if (input.includes("Check earlier work.")) {
     await call("search_runs", { query: "earlier" });
-    // A response that ends without a tool call: the next request goes out right away.
+    // A response that reaches no Tangow tool, as when the CLI rejects a call itself: the next
+    // request goes out right away.
     respond([{ type: "text", text: "Looking." }]);
     result = "Checked.";
   } else if (input.includes("Check with a helper.")) {
