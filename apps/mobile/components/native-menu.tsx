@@ -7,7 +7,7 @@ import {
   RNHostView,
   Text as SwiftText,
 } from "@expo/ui/swift-ui";
-import { disabled as disabledWhen, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { clipShape, disabled as disabledWhen, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import type { NativeStackHeaderItem } from "expo-router";
 import type { ReactElement, ReactNode } from "react";
 import type { PressableProps } from "react-native";
@@ -29,6 +29,8 @@ type NativeMenuProps = {
   onPrimaryAction?: () => void;
   /** Sizes the iOS menu to its trigger in both axes; the default fills the width, for rows. */
   compact?: boolean;
+  /** iOS: clips the trigger to a circle, so the menu settles back into it, not into a square. */
+  round?: boolean;
   /** Replaces the Android action sheet, for a trigger that keeps its own dialog there. */
   onAndroidOpen?: () => void;
   style?: PressableProps["style"];
@@ -78,7 +80,7 @@ function IosMenu(props: NativeMenuProps) {
           </RNHostView>
         }
         onPrimaryAction={onPrimaryAction}
-        modifiers={[disabledWhen(!!disabled)]}
+        modifiers={[disabledWhen(!!disabled), ...(props.round ? [clipShape("circle")] : [])]}
       >
         {"options" in props ? (
           <>
