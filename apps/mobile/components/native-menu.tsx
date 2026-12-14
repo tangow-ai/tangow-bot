@@ -29,7 +29,7 @@ type NativeMenuProps = {
   onPrimaryAction?: () => void;
   /** Sizes the iOS menu to its trigger in both axes; the default fills the width, for rows. */
   compact?: boolean;
-  /** iOS: clips the trigger to a circle, so the menu settles back into it, not into a square. */
+  /** iOS, for a square `compact` trigger: clips it to a circle, so the menu settles back into it. */
   round?: boolean;
   /** Replaces the Android action sheet, for a trigger that keeps its own dialog there. */
   onAndroidOpen?: () => void;
