@@ -141,7 +141,7 @@ msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
 
 #. placeholder {0}: object.versions
-#: src/pages/shell/library.tsx:72
+#: src/pages/shell/library.tsx:73
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr ""
 
@@ -532,8 +532,8 @@ msgstr "Todos"
 msgid "All integrations"
 msgstr "Todas las integraciones"
 
-#: src/pages/shell/library.tsx:122
-#: src/pages/shell/library.tsx:167
+#: src/pages/shell/library.tsx:120
+#: src/pages/shell/library.tsx:165
 msgid "All spaces"
 msgstr ""
 
@@ -1561,7 +1561,7 @@ msgid "Could not load · Retry"
 msgstr "No se pudo cargar · Intentarlo de nuevo"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:213
+#: src/pages/shell/library.tsx:211
 msgid "Could not load {0}."
 msgstr ""
 
@@ -1604,7 +1604,7 @@ msgstr "No se pudo cargar la habilidad"
 msgid "Could not load skills"
 msgstr "No se pudieron cargar los skills"
 
-#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:181
 msgid "Could not load the Library."
 msgstr ""
 
@@ -2756,7 +2756,7 @@ msgstr "Salir del grupo"
 msgid "Leaving…"
 msgstr "Saliendo…"
 
-#: src/pages/shell/library.tsx:156
+#: src/pages/shell/library.tsx:154
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr ""
@@ -3430,7 +3430,7 @@ msgstr "O pega una clave de API"
 msgid "Organization API key"
 msgstr "Clave de API de organización"
 
-#: src/pages/shell/library.tsx:234
+#: src/pages/shell/library.tsx:232
 msgid "Other"
 msgstr ""
 
@@ -3888,8 +3888,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
-#: src/pages/shell/library.tsx:185
-#: src/pages/shell/library.tsx:219
+#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:217
 msgid "Retry"
 msgstr "Intentarlo de nuevo"
 
@@ -4822,7 +4822,7 @@ msgstr "Para qué es este grupo"
 msgid "What to return"
 msgstr "Qué devolver"
 
-#: src/pages/shell/library.tsx:195
+#: src/pages/shell/library.tsx:193
 msgid "What your bots make shows up here."
 msgstr ""
 

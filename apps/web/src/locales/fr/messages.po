@@ -141,7 +141,7 @@ msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr "{0, plural, one {# exécution} other {# exécutions}} · {1} en entrée · {2} en sortie / exécution"
 
 #. placeholder {0}: object.versions
-#: src/pages/shell/library.tsx:72
+#: src/pages/shell/library.tsx:73
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# version} other {# versions}}"
 
@@ -532,8 +532,8 @@ msgstr "Tout"
 msgid "All integrations"
 msgstr "Toutes les intégrations"
 
-#: src/pages/shell/library.tsx:122
-#: src/pages/shell/library.tsx:167
+#: src/pages/shell/library.tsx:120
+#: src/pages/shell/library.tsx:165
 msgid "All spaces"
 msgstr "Tous les espaces"
 
@@ -1561,7 +1561,7 @@ msgid "Could not load · Retry"
 msgstr "Impossible de charger · Réessayer"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:213
+#: src/pages/shell/library.tsx:211
 msgid "Could not load {0}."
 msgstr "Impossible de charger {0}."
 
@@ -1604,7 +1604,7 @@ msgstr "Impossible de charger la compétence"
 msgid "Could not load skills"
 msgstr "Impossible de charger les compétences"
 
-#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:181
 msgid "Could not load the Library."
 msgstr "Impossible de charger la Bibliothèque."
 
@@ -2756,7 +2756,7 @@ msgstr "Quitter le groupe"
 msgid "Leaving…"
 msgstr "Départ…"
 
-#: src/pages/shell/library.tsx:156
+#: src/pages/shell/library.tsx:154
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Bibliothèque"
@@ -3430,7 +3430,7 @@ msgstr "Ou coller une clé API"
 msgid "Organization API key"
 msgstr "Clé API de l'organisation"
 
-#: src/pages/shell/library.tsx:234
+#: src/pages/shell/library.tsx:232
 msgid "Other"
 msgstr "Autre"
 
@@ -3888,8 +3888,8 @@ msgstr "Réactiver les notifications"
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
-#: src/pages/shell/library.tsx:185
-#: src/pages/shell/library.tsx:219
+#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:217
 msgid "Retry"
 msgstr "Réessayer"
 
@@ -4822,7 +4822,7 @@ msgstr "À quoi sert ce groupe"
 msgid "What to return"
 msgstr "Ce qu'il faut renvoyer"
 
-#: src/pages/shell/library.tsx:195
+#: src/pages/shell/library.tsx:193
 msgid "What your bots make shows up here."
 msgstr "Ce que vos bots produisent apparaît ici."
 

@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown, FileText, Library } from "lucide-react";
+import { Check, ChevronDown, Library } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SectionIcon } from "../../components/section-icon";
@@ -24,6 +24,7 @@ import {
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
 import { threadJumpLocation } from "./layout";
+import { CardPreview } from "./library-card-preview";
 
 /** The Library rides on the history entry like Your turn, so Back leaves it. */
 export function useLibraryView() {
@@ -79,17 +80,14 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
         onClick={onOpen}
         className="rk-press flex w-full flex-col rounded-card text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <span className="grid h-library-preview w-library-card place-items-center rounded-card bg-well text-muted-foreground">
-          <FileText className="size-6" aria-hidden />
-        </span>
-        <span
-          dir="auto"
-          className="mt-2.5 line-clamp-2 min-h-10 text-title text-pretty text-foreground"
-        >
-          {object.name}
-        </span>
-        <span dir="auto" className="truncate text-meta text-muted-foreground">
-          {meta}
+        <CardPreview object={object} />
+        <span className="mt-2.5 flex min-h-15 flex-col">
+          <span dir="auto" className="line-clamp-2 text-title text-pretty text-foreground">
+            {object.name}
+          </span>
+          <span dir="auto" className="mt-px truncate text-meta text-muted-foreground">
+            {meta}
+          </span>
         </span>
       </button>
     </li>
@@ -230,7 +228,7 @@ export function LibraryPage({
                         {icon ? (
                           <SectionIcon id={icon} className="size-library-shelf-icon" />
                         ) : null}
-                        <span dir="auto" className="min-w-0 flex-1 truncate">
+                        <span dir="auto" className="min-w-0 truncate">
                           {shelf.key === "unassigned" ? t`Other` : shelf.title}
                         </span>
                         <span className="text-body font-normal text-muted-foreground tabular-nums">

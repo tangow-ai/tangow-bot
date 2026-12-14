@@ -58,6 +58,11 @@ export type ColorTokens = {
   group: string;
   /** Reading matter and fields inside a decision card; a file's or the computer's icon tile. */
   well: string;
+  /** A Library card's sheet of paper and the ink on it: white in both appearances, like paper. */
+  paper: string;
+  paperInk: string;
+  paperText: string;
+  paperRule: string;
   success: string;
   warning: string;
   overlay: string;
@@ -121,6 +126,10 @@ export const darkTokens = {
   sheet: "#232326",
   group: "#333336",
   well: "#4E4E50",
+  paper: "#FFFFFF",
+  paperInk: "#1D1D1F",
+  paperText: "#3A3A3C",
+  paperRule: "#E3E3E6",
   success: "#4ECB71",
   warning: "#E9C46A",
   overlay: "rgba(4, 4, 5, 0.72)",
@@ -174,6 +183,10 @@ export const lightTokens = {
   sheet: "#F5F5F7",
   group: "#FFFFFF",
   well: "#EEEEF1",
+  paper: "#FFFFFF",
+  paperInk: "#1D1D1F",
+  paperText: "#3A3A3C",
+  paperRule: "#E3E3E6",
   success: "#228B3B",
   warning: "#B7791F",
   overlay: "rgba(20, 20, 22, 0.45)",
@@ -242,8 +255,10 @@ export const typography = {
   /** The welcome statement at phone width; wider screens scale it with the column. */
   poster: { size: 60, leading: 0.94, tracking: "-0.045em", weight: 760 },
   /** A Library shelf's section name. */
-  // The Title role: a Library shelf's heading.
   shelfTitle: { size: 22, leading: 28 / 22, tracking: "-0.01em", weight: 700 },
+  /** The title and the lines of a Library card's sheet of paper, drawn small. */
+  previewTitle: { size: 11, leading: 13 / 11, tracking: "0", weight: 700 },
+  previewText: { size: 8, leading: 11 / 8, tracking: "0", weight: 400 },
   /** A link standing alone under an onboarding step's main button. */
   link: { size: 15, leading: 20 / 15, tracking: "0", weight: 400 },
 } as const satisfies Record<string, TypographyToken>;
@@ -316,6 +331,8 @@ export const lightShadows = {
     "0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)",
   /** A group's hairline on its sheet. */
   group: "0 0 0 1px rgba(0, 0, 0, 0.05)",
+  /** The edge of a Library card's sheet of paper, and of the sheets piled behind it. */
+  paperEdge: "0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08)",
 } as const satisfies Record<string, string>;
 
 export type ShadowKey = keyof typeof lightShadows;
@@ -333,6 +350,7 @@ export const darkShadows = {
   sheet:
     "0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)",
   group: "0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
+  paperEdge: "0 0 0 1px rgba(255, 255, 255, 0.2)",
 } as const satisfies ShadowTokens;
 
 export function shadowsForAppearance(appearance: ResolvedAppearance): ShadowTokens {

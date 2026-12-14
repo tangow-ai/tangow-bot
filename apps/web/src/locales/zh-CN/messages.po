@@ -141,7 +141,7 @@ msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
 
 #. placeholder {0}: object.versions
-#: src/pages/shell/library.tsx:72
+#: src/pages/shell/library.tsx:73
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr ""
 
@@ -532,8 +532,8 @@ msgstr "全部"
 msgid "All integrations"
 msgstr "所有集成"
 
-#: src/pages/shell/library.tsx:122
-#: src/pages/shell/library.tsx:167
+#: src/pages/shell/library.tsx:120
+#: src/pages/shell/library.tsx:165
 msgid "All spaces"
 msgstr ""
 
@@ -1561,7 +1561,7 @@ msgid "Could not load · Retry"
 msgstr "无法加载 · 重试"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:213
+#: src/pages/shell/library.tsx:211
 msgid "Could not load {0}."
 msgstr ""
 
@@ -1604,7 +1604,7 @@ msgstr "无法加载技能"
 msgid "Could not load skills"
 msgstr "无法加载技能"
 
-#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:181
 msgid "Could not load the Library."
 msgstr ""
 
@@ -2756,7 +2756,7 @@ msgstr "退出群组"
 msgid "Leaving…"
 msgstr "正在退出…"
 
-#: src/pages/shell/library.tsx:156
+#: src/pages/shell/library.tsx:154
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr ""
@@ -3430,7 +3430,7 @@ msgstr "或粘贴 API 密钥"
 msgid "Organization API key"
 msgstr "组织 API 密钥"
 
-#: src/pages/shell/library.tsx:234
+#: src/pages/shell/library.tsx:232
 msgid "Other"
 msgstr ""
 
@@ -3888,8 +3888,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
-#: src/pages/shell/library.tsx:185
-#: src/pages/shell/library.tsx:219
+#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:217
 msgid "Retry"
 msgstr "重试"
 
@@ -4822,7 +4822,7 @@ msgstr "这个群组是做什么的"
 msgid "What to return"
 msgstr "返回什么"
 
-#: src/pages/shell/library.tsx:195
+#: src/pages/shell/library.tsx:193
 msgid "What your bots make shows up here."
 msgstr ""
 

@@ -141,7 +141,7 @@ msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 
 #. placeholder {0}: object.versions
-#: src/pages/shell/library.tsx:72
+#: src/pages/shell/library.tsx:73
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# version} other {# versions}}"
 
@@ -532,8 +532,8 @@ msgstr "All"
 msgid "All integrations"
 msgstr "All integrations"
 
-#: src/pages/shell/library.tsx:122
-#: src/pages/shell/library.tsx:167
+#: src/pages/shell/library.tsx:120
+#: src/pages/shell/library.tsx:165
 msgid "All spaces"
 msgstr "All spaces"
 
@@ -1561,7 +1561,7 @@ msgid "Could not load · Retry"
 msgstr "Could not load · Retry"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:213
+#: src/pages/shell/library.tsx:211
 msgid "Could not load {0}."
 msgstr "Could not load {0}."
 
@@ -1604,7 +1604,7 @@ msgstr "Could not load skill"
 msgid "Could not load skills"
 msgstr "Could not load skills"
 
-#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:181
 msgid "Could not load the Library."
 msgstr "Could not load the Library."
 
@@ -2756,7 +2756,7 @@ msgstr "Leave group"
 msgid "Leaving…"
 msgstr "Leaving…"
 
-#: src/pages/shell/library.tsx:156
+#: src/pages/shell/library.tsx:154
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Library"
@@ -3430,7 +3430,7 @@ msgstr "Or paste an API key"
 msgid "Organization API key"
 msgstr "Organization API key"
 
-#: src/pages/shell/library.tsx:234
+#: src/pages/shell/library.tsx:232
 msgid "Other"
 msgstr "Other"
 
@@ -3888,8 +3888,8 @@ msgstr "Resume notifications"
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
-#: src/pages/shell/library.tsx:185
-#: src/pages/shell/library.tsx:219
+#: src/pages/shell/library.tsx:183
+#: src/pages/shell/library.tsx:217
 msgid "Retry"
 msgstr "Retry"
 
@@ -4822,7 +4822,7 @@ msgstr "What this group is for"
 msgid "What to return"
 msgstr "What to return"
 
-#: src/pages/shell/library.tsx:195
+#: src/pages/shell/library.tsx:193
 msgid "What your bots make shows up here."
 msgstr "What your bots make shows up here."
 
