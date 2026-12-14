@@ -3,8 +3,7 @@ import type { YourTurnItem } from "@tangow/core";
 import { askFormOf } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
 import { BotAvatar } from "@tangow/ui-web";
-import { ChevronLeft, ChevronRight, Mail } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronRight, Mail } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { AskBlock, CardEdits } from "../../components/AskCard";
@@ -79,9 +78,7 @@ export function YourTurnFeed({
   showSpace,
   openEntryId,
   onOpen,
-  onBack,
   onAnswered,
-  chrome,
   className = "",
 }: {
   items: YourTurnItem[];
@@ -91,15 +88,10 @@ export function YourTurnFeed({
   /** The card whose conversation is open beside the queue. */
   openEntryId: string | null;
   onOpen: (item: YourTurnItem) => void;
-  /** At phone width: back to the list of chats. */
-  onBack: () => void;
   /** A card was answered here: refresh what waits, so the sidebar count follows. */
   onAnswered: () => void;
-  /** The desktop window controls, when the sidebar that holds them is collapsed. */
-  chrome?: ReactNode;
   className?: string;
 }) {
-  const { t } = useLingui();
   const [leaving, setLeaving] = useState<ReadonlyMap<string, Leaving>>(new Map());
   // Folded away but maybe still listed until the next poll.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -182,22 +174,13 @@ export function YourTurnFeed({
 
   return (
     <section
+      id="your-turn"
       data-testid="your-turn"
       aria-labelledby="your-turn-title"
       className={`rk-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto ${className}`}
     >
-      <button
-        type="button"
-        aria-label={t`Back`}
-        onClick={onBack}
-        className="rk-glass-control rk-press-round app-no-drag absolute start-4 top-2.5 z-10 grid size-capsule place-items-center rounded-full text-foreground md:hidden"
-      >
-        <ChevronLeft size={20} strokeWidth={1.8} aria-hidden className="rtl:-scale-x-100" />
-      </button>
-      <div className="app-drag absolute inset-x-0 top-0 flex h-header items-center ps-3 md:ps-5.5">
-        {chrome}
-      </div>
-      <div className="mx-auto w-full max-w-thread px-4 pt-16 pb-16 md:px-6 md:pt-12">
+      <div aria-hidden="true" className="app-drag absolute inset-x-0 top-0 h-header" />
+      <div className="mx-auto w-full max-w-thread px-4 pt-16 pb-28 md:px-6 md:pt-12 md:pb-16">
         <h1
           id="your-turn-title"
           className="flex items-baseline gap-3 px-1 text-large-title text-foreground"

@@ -20,8 +20,10 @@ import {
   SessionEntrySchema,
   SessionId,
   toThreadEntry,
+  unknownPayloadKinds,
 } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES, SessionEntryDecodeError, sanitizeJsonValue } from "@tangow/core";
+import { getLogger } from "@tangow/logging";
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
 
@@ -50,7 +52,26 @@ export interface SessionEntryRow {
   createdAt: Date;
 }
 
+/** The entry and kind pairs already warned about, so a thread read many times logs each once. */
+const warnedUnknownKinds = new Set<string>();
+const WARNED_UNKNOWN_KINDS_LIMIT = 1_000;
+
+/** A block or proposal of a kind this build does not know is dropped or read plain: say so once. */
+function warnUnknownKinds(row: SessionEntryRow): void {
+  for (const kind of unknownPayloadKinds(row.payload)) {
+    const key = `${row.id}:${kind}`;
+    if (warnedUnknownKinds.has(key)) continue;
+    if (warnedUnknownKinds.size >= WARNED_UNKNOWN_KINDS_LIMIT) warnedUnknownKinds.clear();
+    warnedUnknownKinds.add(key);
+    getLogger().warn("session entry holds a kind this build does not know", {
+      entryId: row.id,
+      kind,
+    });
+  }
+}
+
 export function sessionEntryFromRow(row: SessionEntryRow): SessionEntry {
+  warnUnknownKinds(row);
   const parsed = SessionEntrySchema.safeParse({
     id: row.id,
     sessionId: row.sessionId,
