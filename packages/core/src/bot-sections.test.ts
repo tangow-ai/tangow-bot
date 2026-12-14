@@ -54,6 +54,37 @@ describe("groupBotsForSidebar", () => {
     ]);
   });
 
+  it("gathers the bots asked for into a last group, whatever their section or pin", () => {
+    const groups = groupBotsForSidebar(
+      [
+        { id: "dm", pinned: true, sectionId: "work" },
+        { id: "channel", pinned: false, sectionId: "work" },
+        { id: "loose", pinned: false, sectionId: null },
+      ],
+      sections,
+      { direct: (bot) => bot.id === "dm" },
+    );
+    expect(
+      groups.map((group) => [group.key, group.title, group.bots.map((bot) => bot.id)]),
+    ).toEqual([
+      ["section:work", "Work", ["channel"]],
+      ["unassigned", "Unassigned", ["loose"]],
+      ["bots", "Bots", ["dm"]],
+    ]);
+  });
+
+  it("titles the loose bots when only the direct group sits beside them", () => {
+    const groups = groupBotsForSidebar(
+      [
+        { id: "dm", pinned: false, sectionId: null },
+        { id: "loose", pinned: false, sectionId: null },
+      ],
+      [],
+      { direct: (bot) => bot.id === "dm" },
+    );
+    expect(groups.map((group) => group.title)).toEqual(["Unassigned", "Bots"]);
+  });
+
   it("does not add a heading before sections or pins exist", () => {
     const groups = groupBotsForSidebar([{ id: "first", pinned: false, sectionId: null }], []);
     expect(groups[0]?.title).toBeNull();
