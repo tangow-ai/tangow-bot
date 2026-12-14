@@ -9,6 +9,7 @@ import { cn } from "@tangow/ui-web";
 import { FileText, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
@@ -16,7 +17,7 @@ import { useArtifactImageSrc } from "./use-artifact-image-src";
 /** Only the first bytes of a file are decoded: a card shows a few lines. */
 const READ_BYTES = 4000;
 
-function targetOf(object: LibraryObject) {
+export function targetOf(object: LibraryObject): ArtifactTarget {
   return {
     ...(object.groupId ? { groupId: object.groupId } : { botId: object.botId ?? "" }),
     spaceId: object.spaceId,

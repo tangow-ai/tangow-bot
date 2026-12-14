@@ -4,7 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@tangow/chat-ui/web";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Surface } from "@tangow/ui-web";
 import { Download, FileText, X } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../lib/artifact-open";
 import { downloadArtifact, downloadArtifactBytes, fetchArtifactBytes } from "../lib/artifact-open";
@@ -21,7 +21,6 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
   const { t } = useLingui();
   const markdown = props.mimeType === "text/markdown";
   const previewButton = useRef<HTMLButtonElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -84,17 +83,41 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
         </Surface>
         {downloadError ? <DownloadError message={downloadError} /> : null}
       </div>
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent
-          showCloseButton={false}
-          initialFocus={closeButton}
-          finalFocus={previewButton}
-          className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
-        >
-          <MarkdownPreview {...props} closeButtonRef={closeButton} />
-        </DialogContent>
-      </Dialog>
+      <MarkdownPreviewDialog
+        {...props}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        finalFocus={previewButton}
+      />
     </>
+  );
+}
+
+/** The Markdown file read in a dialog; `actions` sit in its header beside Download. */
+export function MarkdownPreviewDialog({
+  open,
+  onOpenChange,
+  finalFocus,
+  actions,
+  ...file
+}: ArtifactFileCardProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  finalFocus?: RefObject<HTMLButtonElement | null>;
+  actions?: ReactNode;
+}) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        initialFocus={closeButton}
+        finalFocus={finalFocus}
+        className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+      >
+        <MarkdownPreview {...file} actions={actions} closeButtonRef={closeButton} />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -103,8 +126,12 @@ function MarkdownPreview({
   artifactId,
   name,
   mimeType,
+  actions,
   closeButtonRef,
-}: ArtifactFileCardProps & { closeButtonRef: RefObject<HTMLButtonElement | null> }) {
+}: ArtifactFileCardProps & {
+  actions?: ReactNode;
+  closeButtonRef: RefObject<HTMLButtonElement | null>;
+}) {
   const { t } = useLingui();
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [state, setState] = useState<
@@ -114,11 +141,14 @@ function MarkdownPreview({
   >({ status: "loading" });
   const targetBotId = "botId" in target ? target.botId : undefined;
   const targetGroupId = "groupId" in target ? target.groupId : undefined;
+  const targetSpaceId = target.spaceId;
 
   useEffect(() => {
     let cancelled = false;
     const artifactTarget: ArtifactTarget =
-      targetBotId !== undefined ? { botId: targetBotId } : { groupId: targetGroupId! };
+      targetBotId !== undefined
+        ? { botId: targetBotId, spaceId: targetSpaceId }
+        : { groupId: targetGroupId!, spaceId: targetSpaceId };
     void fetchArtifactBytes(artifactTarget, artifactId)
       .then((bytes) => {
         if (cancelled) return;
@@ -139,7 +169,7 @@ function MarkdownPreview({
     return () => {
       cancelled = true;
     };
-  }, [artifactId, targetBotId, targetGroupId, t]);
+  }, [artifactId, targetBotId, targetGroupId, targetSpaceId, t]);
 
   return (
     <>
@@ -147,6 +177,7 @@ function MarkdownPreview({
         <DialogTitle className="min-w-0 flex-1 truncate text-[14px] leading-5 font-medium text-foreground">
           {name}
         </DialogTitle>
+        {actions}
         <Button
           variant="ghost"
           size="icon-lg"

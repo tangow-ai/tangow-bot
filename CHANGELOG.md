@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-14
 
+#### Added
+
+- **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, newest first, across your spaces: pick one from the menu beside the title, or see them all. Open a card to read or view it, and use View in conversation to jump to the message that carried it. On web and desktop it is a tab on the rail (also Cmd+3) that opens a full-width page.
+
 #### Fixed
 
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.

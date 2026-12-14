@@ -4,7 +4,7 @@ import type { StackImage } from "@tangow/core";
 import { IMAGE_STACK, threadTimeMarkerLabel } from "@tangow/core";
 import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
@@ -125,6 +125,7 @@ export function ImageViewer({
   onIndexChange,
   author,
   label,
+  actions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -135,6 +136,8 @@ export function ImageViewer({
   author: string;
   /** What assistive tech says for the image at a position: never its file name. */
   label: (n: number, total: number) => string;
+  /** The opener's own actions, in the header beside Close. */
+  actions?: ReactNode;
 }) {
   const { t } = useLingui();
   const image = images[index];
@@ -167,18 +170,21 @@ export function ImageViewer({
               })}
             </time>
           </div>
-          <DialogClose
-            aria-label={t`Close image preview`}
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
-              />
-            }
-          >
-            <X />
-          </DialogClose>
+          <div className="flex shrink-0 items-center gap-1">
+            {actions}
+            <DialogClose
+              aria-label={t`Close image preview`}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+                />
+              }
+            >
+              <X />
+            </DialogClose>
+          </div>
         </div>
         <div className="relative h-[70vh]">
           <ViewerPicture
