@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-14
 
+#### Changed
+
+- On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
+
 #### Fixed
 
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
