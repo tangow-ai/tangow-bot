@@ -1,6 +1,5 @@
 import { motion } from "@tangow/ui-tokens";
 import type { Tabs } from "expo-router";
-import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -16,8 +15,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { selectionHaptic } from "../../lib/haptics";
 import { useI18n } from "../../lib/i18n";
+import { primaryInboxBot } from "../../lib/inbox-spaces";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native";
-import { openMobileSpace } from "../../lib/open-space";
 import { shadowsForAppearance } from "../../lib/theme";
 import { BottomScrollEdge } from "../ambient-background";
 import { BotAvatar } from "../bot-avatar";
@@ -73,6 +72,15 @@ function createTabBarStyles() {
       alignItems: "center",
       justifyContent: "center",
     },
+    // Concentric with the avatar, as the capsule's pill sits inside its bar.
+    principalRing: {
+      position: "absolute",
+      width: BAR_HEIGHT - 2 * BAR_PADDING,
+      height: BAR_HEIGHT - 2 * BAR_PADDING,
+      borderRadius: (BAR_HEIGHT - 2 * BAR_PADDING) / 2,
+      borderWidth: 2,
+      borderColor: tokens.foreground,
+    },
     capsule: {
       flex: 1,
       height: BAR_HEIGHT,
@@ -116,7 +124,6 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   const styles = useThemedStyles(createTabBarStyles);
   const tokens = useMobileTokens();
   const { t } = useI18n();
-  const router = useRouter();
   const { me, spaces, pending, spaceActionRef } = useInbox();
   const bottom = useTabBarBottom();
   const keyboardVisible = useKeyboardState((keyboard) => keyboard.isVisible);
@@ -148,15 +155,28 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
 
   useEffect(() => {
     if (!tabWidth) return;
+    // On the primary bot's tab no capsule tab is selected: the pill reappears in place, not sliding.
+    if (index < 0) {
+      placed.current = false;
+      return;
+    }
     const target = Math.max(index, 0) * tabWidth;
     x.set(placed.current && !reduced ? withTiming(target, SLIDE) : target);
     placed.current = true;
   }, [index, tabWidth, reduced, x]);
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 
-  const principal = me?.primaryBotId
-    ? spaces.flatMap((space) => space.bots).find((bot) => bot.id === me.primaryBotId)
-    : undefined;
+  const principal = primaryInboxBot(spaces, me?.primaryBotId);
+  const principalRoute = state.routes.find((route) => route.name === "(primary)");
+  const principalSelected = principalRoute?.key === state.routes[state.index]?.key;
+
+  function press(route: (typeof state.routes)[number], selected: boolean) {
+    const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+    if (!selected && !event.defaultPrevented) {
+      selectionHaptic();
+      navigation.navigate(route.name, route.params);
+    }
+  }
 
   if (keyboardVisible) return null;
 
@@ -165,23 +185,20 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
       {/* The list fades into the ambient from just above the bar down, as the iOS scroll edge does: rows don't read beside or under it. */}
       <BottomScrollEdge height={bottom + BAR_HEIGHT + 24} />
       <View style={[styles.row, { bottom }]}>
-        {principal ? (
+        {principal && principalRoute ? (
           <View style={styles.principal}>
             <GlassBackdrop radius={BAR_HEIGHT / 2} />
             <Pressable
-              accessibilityRole="button"
+              accessibilityRole="tab"
               accessibilityLabel={principal.name}
+              accessibilityState={{ selected: principalSelected }}
               onPress={() => {
                 if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
-                void openMobileSpace(principal.spaceId, () =>
-                  router.push({
-                    pathname: "/thread",
-                    params: { botId: principal.id, name: principal.name },
-                  }),
-                );
+                press(principalRoute, principalSelected);
               }}
               style={({ pressed }) => [styles.principalHit, pressed && styles.pressed]}
             >
+              {principalSelected ? <View style={styles.principalRing} /> : null}
               <BotAvatar
                 character={principal.avatarCharacter}
                 status={principal.status}
@@ -196,7 +213,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
           style={styles.capsule}
         >
           <GlassBackdrop radius={BAR_HEIGHT / 2} />
-          {tabWidth > 0 ? (
+          {tabWidth > 0 && index >= 0 ? (
             <Animated.View style={[styles.pill, { width: tabWidth }, pillStyle]} />
           ) : null}
           {routes.map((route, position) => {
@@ -208,17 +225,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
                 accessibilityRole="tab"
                 accessibilityLabel={tab.label}
                 accessibilityState={{ selected }}
-                onPress={() => {
-                  const event = navigation.emit({
-                    type: "tabPress",
-                    target: route.key,
-                    canPreventDefault: true,
-                  });
-                  if (!selected && !event.defaultPrevented) {
-                    selectionHaptic();
-                    navigation.navigate(route.name, route.params);
-                  }
-                }}
+                onPress={() => press(route, selected)}
                 style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
               >
                 <View>
