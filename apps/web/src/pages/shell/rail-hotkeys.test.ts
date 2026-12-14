@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { railHotkey } from "./rail-hotkeys";
+import { keyboardHeld, railHotkey } from "./rail-hotkeys";
 
 function key(init: KeyboardEventInit) {
   return new KeyboardEvent("keydown", init);
@@ -46,5 +46,26 @@ describe("railHotkey", () => {
     expect(railHotkey(key({ metaKey: true, shiftKey: true, key: "1", code: "Digit1" }), true)).toBe(
       null,
     );
+  });
+});
+
+describe("keyboardHeld", () => {
+  function inside(role: string) {
+    const holder = document.createElement("div");
+    holder.setAttribute("role", role);
+    const button = document.createElement("button");
+    holder.append(button);
+    return button;
+  }
+
+  it("leaves the keyboard to a dialog, a confirmation, a menu or a select's list", () => {
+    for (const role of ["dialog", "alertdialog", "menu", "listbox"]) {
+      expect(keyboardHeld(inside(role))).toBe(true);
+    }
+  });
+
+  it("lets the rail have it from the page and from a text field", () => {
+    expect(keyboardHeld(null)).toBe(false);
+    expect(keyboardHeld(document.createElement("textarea"))).toBe(false);
   });
 });

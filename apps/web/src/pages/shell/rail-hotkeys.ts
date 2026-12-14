@@ -22,3 +22,11 @@ export function railHotkey(event: KeyboardEvent, apple: boolean): RailCommand | 
   if (event.code === "Digit2") return "your-turn";
   return letter === "j" ? "primary" : null;
 }
+
+/** Where the keyboard belongs to something open: a dialog or confirmation, a menu, a select's list. */
+const HOLDS_KEYBOARD = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]';
+
+/** Whether focus sits inside something that keeps the keyboard from the rail. */
+export function keyboardHeld(focused: Element | null): boolean {
+  return Boolean(focused?.closest(HOLDS_KEYBOARD));
+}

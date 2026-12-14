@@ -17,7 +17,7 @@ import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
 import { PHONE_MEDIA } from "./shell/layout";
-import { railHotkey } from "./shell/rail-hotkeys";
+import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
 import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
 import { railEffect, railThumb } from "./shell/rail-state";
 import { ShellMain } from "./shell/shell-main";
@@ -241,11 +241,10 @@ export function ShellPage() {
     const command = railHotkey(event, commandModifierKey() === "⌘");
     if (!command) return;
     // The palette keeps its own ⌘1–9; a call, a dialog or a menu keeps the keyboard.
-    const covered = document.activeElement?.closest(
-      '[role="dialog"],[role="menu"],[aria-modal="true"]',
-    );
-    if (overlays.commandPaletteOpen || voice.callOpen || covered) return;
+    if (overlays.commandPaletteOpen || voice.callOpen || keyboardHeld(document.activeElement))
+      return;
     if (phone && command === "toggle-column") return;
+    if (command === "primary" && !primaryBot) return;
     event.preventDefault();
     runRail(command, "key");
   };
