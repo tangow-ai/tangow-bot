@@ -12,6 +12,21 @@ import { useArtifactImageSrc } from "./use-artifact-image-src";
 const roundControl =
   "absolute top-1/2 -translate-y-1/2 rounded-full bg-media-backdrop-control text-media-backdrop-foreground hover:bg-media-backdrop-control/80 hover:text-media-backdrop-foreground data-disabled:opacity-40";
 
+/** Where a fitted picture is drawn inside its element, which `object-contain` letterboxes. */
+function drawnRect(img: HTMLImageElement): DOMRect {
+  const box = img.getBoundingClientRect();
+  if (!img.naturalWidth || !img.naturalHeight) return box;
+  const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const width = img.naturalWidth * scale;
+  const height = img.naturalHeight * scale;
+  return new DOMRect(
+    box.left + (box.width - width) / 2,
+    box.top + (box.height - height) / 2,
+    width,
+    height,
+  );
+}
+
 /** The enlarged picture of one image, read from the thread's artifacts as the stack's cards are. */
 function ViewerPicture({
   target,
@@ -55,9 +70,14 @@ function ViewerPicture({
             onClick={(event) => {
               const img = picture.current;
               if (!img) return;
+              const box = drawnRect(img);
+              const inside =
+                event.clientX >= box.left &&
+                event.clientX <= box.left + box.width &&
+                event.clientY >= box.top &&
+                event.clientY <= box.top + box.height;
               // The backdrop around a fitted picture is not part of it.
-              if (event.detail !== 0 && event.target !== img) return;
-              const box = img.getBoundingClientRect();
+              if (event.detail !== 0 && !actual && !inside) return;
               focus.current =
                 event.detail === 0
                   ? [0.5, 0.5]
@@ -79,14 +99,13 @@ function ViewerPicture({
               onError={onImageError}
               onLoad={(event) => {
                 const img = event.currentTarget;
-                setZoomable(
-                  img.naturalWidth > img.clientWidth + 1 ||
-                    img.naturalHeight > img.clientHeight + 1,
-                );
+                const drawn = drawnRect(img);
+                setZoomable(img.naturalWidth > drawn.width + 1);
               }}
               className={cn(
                 "block",
-                actual ? "max-w-none" : "max-h-full max-w-full object-contain",
+                // Fitted, the picture fills the screen as a photo viewer draws it, small ones too.
+                actual ? "max-w-none" : "size-full object-contain",
                 zoomable && (actual ? "cursor-zoom-out" : "cursor-zoom-in"),
               )}
             />
@@ -215,7 +234,7 @@ export function ImageViewer({
         className="inset-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-media-backdrop p-0 text-media-backdrop-foreground shadow-none sm:max-w-none"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
-        <div className="flex items-start justify-between gap-3 px-4 pt-3">
+        <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
           <div className="min-w-0 text-meta">
             <div className="truncate" dir="auto">
               {author}
@@ -280,7 +299,7 @@ export function ImageViewer({
           ) : null}
         </div>
         {images.length > 1 ? (
-          <div className="mx-auto flex w-fit max-w-full gap-2 overflow-x-auto px-4 pt-1 pb-4">
+          <div className="mx-auto flex w-fit max-w-full gap-2 overflow-x-auto px-4 pt-3 pb-4">
             {images.map((item, i) => (
               <ViewerThumb
                 key={`${item.messageId}:${item.artifactId}`}
