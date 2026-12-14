@@ -1,15 +1,8 @@
-import type { StackImage } from "@tangow/core";
+import { sizes, typography } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  Text,
-  View,
-} from "react-native";
+import { useCallback, useRef, useState } from "react";
+import type { ViewToken } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
@@ -17,18 +10,58 @@ import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { CARD_WIDTH, LibraryCard } from "../../../components/library/library-card";
 import { useLibrary } from "../../../components/library/use-library";
-import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
-import { WidgetViewer } from "../../../components/widget-card";
+import { SectionIcon } from "../../../components/section-icon";
 import { mobileTokens } from "../../../lib/appearance";
-import { openMobileArtifact } from "../../../lib/artifact-open";
 import { useI18n } from "../../../lib/i18n";
-import { IMAGE_VIEWER_HREF, setImageViewerPayload } from "../../../lib/image-viewer";
 import type { LibraryEntry, LibraryItem } from "../../../lib/library";
-import { ALL_SPACES, libraryFamily, libraryTarget } from "../../../lib/library";
+import { ALL_SPACES } from "../../../lib/library";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
+
+const SHELF_GAP = 14;
+const VIEWABLE = { itemVisiblePercentThreshold: 1 };
+
+/** One shelf. A card reads its first lines only once it has been on screen. */
+function Shelf({
+  entries,
+  onOpen,
+}: {
+  entries: LibraryEntry[];
+  onOpen: (entry: LibraryEntry) => void;
+}) {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
+    setSeen((before) => new Set([...before, ...viewableItems.map((token) => String(token.key))])),
+  ).current;
+  const render = useCallback(
+    ({ item }: { item: LibraryEntry }) => (
+      <LibraryCard
+        entry={item}
+        visible={seen.has(item.id)}
+        onOpen={() => onOpen(item)}
+        onShowInConversation={() => onOpen(item)}
+      />
+    ),
+    [seen, onOpen],
+  );
+  return (
+    <FlatList<LibraryEntry>
+      horizontal
+      data={entries}
+      extraData={seen}
+      keyExtractor={(entry) => entry.id}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: SHELF_GAP, paddingTop: 12 }}
+      snapToInterval={CARD_WIDTH + SHELF_GAP}
+      decelerationRate="fast"
+      viewabilityConfig={VIEWABLE}
+      onViewableItemsChanged={onViewable}
+      renderItem={render}
+    />
+  );
+}
 
 export default function LibraryTab() {
   const tokens = mobileTokens();
@@ -40,36 +73,6 @@ export default function LibraryTab() {
   const top = Math.max(insets.top, 20);
   const { spaces, spaceActionRef } = useInbox();
   const { filter, choose, view, refreshing, refresh, retry } = useLibrary();
-  const [opened, setOpened] = useState<LibraryEntry | null>(null);
-
-  const open = (entry: LibraryEntry) => {
-    const target = libraryTarget(entry);
-    if (!target) return;
-    const family = libraryFamily(entry);
-    if (family === "image") {
-      setImageViewerPayload({
-        images: [
-          {
-            // The viewer keys its pages by it and shows nothing of it.
-            messageId: entry.messageId as StackImage["messageId"],
-            artifactId: entry.id,
-            mimeType: entry.mimeType,
-            name: entry.name,
-            ts: entry.createdAt,
-          },
-        ],
-        author: entry.botName ?? t("Bot"),
-        target,
-      });
-      router.push(IMAGE_VIEWER_HREF);
-    } else if (family === "widget" || family === "markdown") {
-      setOpened(entry);
-    } else {
-      void openMobileArtifact(target, entry.id, entry.name, entry.mimeType).catch((err) =>
-        Alert.alert(t("Could not open file"), err instanceof Error ? err.message : t("Try again.")),
-      );
-    }
-  };
 
   const showInConversation = (entry: LibraryEntry) => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
@@ -135,21 +138,17 @@ export default function LibraryTab() {
       title
     );
 
-  const renderItem = ({ item, index }: { item: LibraryItem; index: number }) => {
+  const renderItem = ({ item }: { item: LibraryItem }) => {
     if (item.type === "space") return <Text style={spaceHeading(styles)}>{item.name}</Text>;
     if (item.type === "title") {
       return (
-        <Text
-          style={[
-            styles.sectionHeading,
-            // Right under its space's name, a shelf's title stays with it.
-            view.status === "ready" && view.items[index - 1]?.type === "space"
-              ? styles.sectionUnderSpace
-              : null,
-          ]}
-        >
-          {item.title}
-        </Text>
+        <View style={shelfHeader}>
+          {item.icon ? <SectionIcon id={item.icon} size={sizes.libraryShelfIcon} /> : null}
+          <Text accessibilityRole="header" style={[shelfTitle, { color: native.label }]}>
+            {item.title}
+          </Text>
+          <Text style={[shelfCount, { color: native.secondaryLabel }]}>{item.count}</Text>
+        </View>
       );
     }
     if (item.type === "retry") {
@@ -168,24 +167,7 @@ export default function LibraryTab() {
         </View>
       );
     }
-    return (
-      <FlatList<LibraryEntry>
-        horizontal
-        data={item.entries}
-        keyExtractor={(entry) => entry.id}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingTop: 6 }}
-        snapToInterval={CARD_WIDTH + 14}
-        decelerationRate="fast"
-        renderItem={({ item: entry }) => (
-          <LibraryCard
-            entry={entry}
-            onOpen={() => open(entry)}
-            onShowInConversation={() => showInConversation(entry)}
-          />
-        )}
-      />
-    );
+    return <Shelf entries={item.entries} onOpen={showInConversation} />;
   };
 
   const items = view.status === "ready" ? view.items : [];
@@ -197,6 +179,7 @@ export default function LibraryTab() {
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         ListHeaderComponent={<View style={{ paddingTop: top }}>{header}</View>}
+        windowSize={5}
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         refreshControl={
           <RefreshControl
@@ -221,14 +204,16 @@ export default function LibraryTab() {
               </Pressable>
             </View>
           ) : (
-            <View style={[styles.emptyCentered, styles.emptyRaised]}>
-              <NativeSymbol
-                ios="books.vertical"
-                android="library-outline"
-                size={32}
-                color={tokens.mutedForeground}
-              />
-              <Text style={[styles.empty, { paddingTop: 0, paddingHorizontal: 40 }]}>
+            <View style={emptyState}>
+              <View style={[emptyIcon, { backgroundColor: tokens.muted }]}>
+                <NativeSymbol
+                  ios="books.vertical"
+                  android="library-outline"
+                  size={28}
+                  color={tokens.mutedForeground}
+                />
+              </View>
+              <Text style={[emptyText, { color: native.secondaryLabel }]}>
                 {t("What your bots prepare for you will show up here.")}
               </Text>
             </View>
@@ -237,22 +222,6 @@ export default function LibraryTab() {
       />
       {/* The list runs under the status bar and fades out beneath it, as on Home. */}
       <ThreadScrollEdge height={top + 24} />
-      {opened && libraryTarget(opened) ? (
-        opened.isWidget ? (
-          <WidgetViewer
-            target={libraryTarget(opened)!}
-            artifactId={opened.id}
-            title={opened.name}
-            onClose={() => setOpened(null)}
-          />
-        ) : (
-          <MarkdownArtifactPreview
-            threadTarget={libraryTarget(opened)!}
-            target={{ artifactId: opened.id, name: opened.name, mimeType: opened.mimeType }}
-            onClose={() => setOpened(null)}
-          />
-        )
-      ) : null}
     </View>
   );
 }
@@ -268,3 +237,32 @@ const retryRow = {
 function spaceHeading(styles: ReturnType<typeof createHomeStyles>) {
   return [styles.spaceTitle, { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 8 }];
 }
+
+const shelfHeader = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 8,
+  paddingHorizontal: 16,
+  paddingTop: 24,
+} as const;
+const shelfTitle = {
+  fontSize: typography.shelfTitle.size,
+  lineHeight: 25,
+  fontWeight: "700",
+  letterSpacing: -0.2,
+} as const;
+const shelfCount = { fontSize: 15, fontVariant: ["tabular-nums" as const] };
+const emptyState = {
+  alignItems: "center",
+  gap: 14,
+  paddingTop: 72,
+  paddingHorizontal: 40,
+} as const;
+const emptyIcon = {
+  width: 64,
+  height: 64,
+  borderRadius: 32,
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
+const emptyText = { fontSize: 17, lineHeight: 24, textAlign: "center", maxWidth: 260 } as const;

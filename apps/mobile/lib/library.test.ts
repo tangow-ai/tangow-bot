@@ -3,7 +3,6 @@ import type { LibraryEntry, LibraryLoads } from "./library";
 import {
   ALL_SPACES,
   libraryCardMeta,
-  libraryFamily,
   libraryTarget,
   libraryView,
   resolveLibraryFilter,
@@ -33,7 +32,7 @@ function space(id: string, over: Record<string, unknown> = {}) {
     name: id,
     bots: [{ id: "bot-1", sectionId: null }],
     groups: [{ id: "chan-1", sectionId: "travel" }],
-    botSections: [{ id: "travel", name: "Travel" }],
+    botSections: [{ id: "travel", name: "Travel", icon: "suitcase" }],
     ...over,
   } as never;
 }
@@ -57,9 +56,21 @@ describe("libraryView", () => {
     };
     const view = libraryView("perso", spaces, loads, "Other");
     expect(view.status === "ready" && view.items).toEqual([
-      { type: "title", key: "title:perso:section:travel", title: "Travel" },
+      {
+        type: "title",
+        key: "title:perso:section:travel",
+        title: "Travel",
+        count: 1,
+        icon: "suitcase",
+      },
       expect.objectContaining({ type: "shelf", entries: [expect.objectContaining({ id: "a" })] }),
-      { type: "title", key: "title:perso:unassigned", title: "Other" },
+      {
+        type: "title",
+        key: "title:perso:unassigned",
+        title: "Other",
+        count: 2,
+        icon: null,
+      },
       expect.objectContaining({
         type: "shelf",
         entries: [expect.objectContaining({ id: "b" }), expect.objectContaining({ id: "c" })],
@@ -120,15 +131,6 @@ describe("libraryView", () => {
     expect(libraryView(ALL_SPACES, spaces, { perso: ok() }, "Other")).toEqual({
       status: "loading",
     });
-  });
-});
-
-describe("libraryFamily", () => {
-  it("draws a widget as a widget whatever its mime type, and files by what they are", () => {
-    expect(libraryFamily({ isWidget: true, mimeType: "text/html" })).toBe("widget");
-    expect(libraryFamily({ isWidget: false, mimeType: "image/png" })).toBe("image");
-    expect(libraryFamily({ isWidget: false, mimeType: "text/markdown" })).toBe("markdown");
-    expect(libraryFamily({ isWidget: false, mimeType: "application/pdf" })).toBe("file");
   });
 });
 

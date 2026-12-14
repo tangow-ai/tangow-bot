@@ -1,0 +1,203 @@
+import {
+  libraryPreviewFamily,
+  libraryPreviewLines,
+  libraryPreviewTable,
+  libraryPreviewText,
+  libraryPreviewTitle,
+} from "@tangow/core";
+import { radii, sizes, typography } from "@tangow/ui-tokens";
+import type { ComponentProps } from "react";
+import { useEffect, useState } from "react";
+import { Image, StyleSheet, Text, View } from "react-native";
+import { readMobileArtifactHead } from "../../lib/artifact-open";
+import type { LibraryEntry } from "../../lib/library";
+import { libraryTarget } from "../../lib/library";
+import { useMobileTokens, useResolvedAppearance } from "../../lib/native";
+import { nativeTextStyle } from "../../lib/typography";
+import { useArtifactImage } from "../link-preview-card";
+import { NativeSymbol } from "../native-symbol";
+
+/** Only the first bytes of a file are decoded: a card shows a few lines. */
+const READ_BYTES = 4000;
+
+/** The start of a text object, read once its card is near the screen. Nothing if it cannot be read. */
+function useHead(entry: LibraryEntry, enabled: boolean): string | null {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    const target = libraryTarget(entry);
+    if (!enabled || !target) return;
+    let live = true;
+    readMobileArtifactHead(target, entry.id, entry.mimeType, READ_BYTES).then(
+      (head) => live && setText(head),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [enabled, entry]);
+  return text;
+}
+
+/** The edge of a sheet of paper: a whisper in light, a hairline in dark. */
+export function usePaperEdge() {
+  const dark = useResolvedAppearance() === "dark";
+  return {
+    borderWidth: dark ? 0.5 : StyleSheet.hairlineWidth,
+    borderColor: dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)",
+    shadowColor: "#000",
+    shadowOpacity: dark ? 0 : 0.06,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  } as const;
+}
+
+/** A sheet with no text of its own (a PDF, a name only) shows lines where text would be. */
+const SKELETON = [92, 78, 86, 64, 40];
+
+const previewText = nativeTextStyle("previewText");
+const previewTitle = nativeTextStyle("previewTitle");
+
+/**
+ * What a card draws of its object, by family. A widget is a static tile: it is neither read nor
+ * run before the viewer opens it.
+ */
+export function LibraryCardPreview({ entry, visible }: { entry: LibraryEntry; visible: boolean }) {
+  const tokens = useMobileTokens();
+  const edge = usePaperEdge();
+  const family = libraryPreviewFamily(entry);
+  const kind = libraryPreviewText(entry);
+  const text = useHead(entry, visible && kind !== null);
+  const target = libraryTarget(entry) ?? { botId: "", spaceId: entry.spaceId };
+  const image = useArtifactImage(target, family === "photo" ? entry.id : undefined, entry.mimeType);
+
+  if (family === "photo") {
+    return (
+      <View style={[styles.sheet, edge, { backgroundColor: tokens.muted }]}>
+        {image.uri && !image.failed ? (
+          <Image
+            source={{ uri: image.uri }}
+            resizeMode="cover"
+            onError={image.fail}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+      </View>
+    );
+  }
+  if (family === "grid") {
+    const table = kind === "csv" && text ? libraryPreviewTable(text) : null;
+    if (!table) return <Tile glyph="tablecells" android="grid-outline" paper />;
+    const row = (cells: string[], key: string, head?: boolean) => (
+      <View key={key} style={[styles.row, { borderBottomColor: tokens.paperRule }]}>
+        {cells.map((cell, index) => (
+          <Text
+            key={index}
+            numberOfLines={1}
+            style={[
+              styles.cell,
+              { color: head ? tokens.paperInk : tokens.paperText },
+              head && styles.bold,
+            ]}
+          >
+            {cell}
+          </Text>
+        ))}
+      </View>
+    );
+    return (
+      <View style={[styles.sheet, edge, styles.grid, { backgroundColor: tokens.paper }]}>
+        {row(table.header, "head", true)}
+        {table.rows.map((cells, index) => row(cells, String(index)))}
+      </View>
+    );
+  }
+  if (family === "paper") {
+    const title = libraryPreviewTitle(entry.name, kind === "markdown" ? text : null);
+    const lines = text ? libraryPreviewLines(text, title) : [];
+    return (
+      <View style={[styles.sheet, edge, styles.paper, { backgroundColor: tokens.paper }]}>
+        <Text
+          numberOfLines={3}
+          style={[previewTitle, styles.paperTitle, { color: tokens.paperInk }]}
+        >
+          {title}
+        </Text>
+        {lines.length === 0
+          ? SKELETON.map((width) => (
+              <View
+                key={width}
+                style={[styles.skeleton, { width: `${width}%`, backgroundColor: tokens.paperRule }]}
+              />
+            ))
+          : null}
+        {lines.map((line, index) => (
+          <Text key={index} numberOfLines={2} style={[previewText, { color: tokens.paperText }]}>
+            {line}
+          </Text>
+        ))}
+      </View>
+    );
+  }
+  if (family === "widget") {
+    return <Tile glyph="square.grid.2x2" android="apps-outline" label={entry.name} />;
+  }
+  return <Tile glyph="doc" android="document-outline" />;
+}
+
+function Tile({
+  glyph,
+  android,
+  label,
+  paper,
+}: {
+  glyph: string;
+  android: ComponentProps<typeof NativeSymbol>["android"];
+  label?: string;
+  paper?: boolean;
+}) {
+  const tokens = useMobileTokens();
+  const edge = usePaperEdge();
+  return (
+    <View
+      style={[
+        styles.sheet,
+        paper ? edge : null,
+        styles.tile,
+        { backgroundColor: paper ? tokens.paper : tokens.well },
+      ]}
+    >
+      <NativeSymbol
+        ios={glyph}
+        android={android}
+        size={26}
+        color={paper ? tokens.paperText : tokens.mutedForeground}
+      />
+      {label ? (
+        <Text
+          numberOfLines={3}
+          style={[nativeTextStyle("title"), styles.tileLabel, { color: tokens.foreground }]}
+        >
+          {label}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: {
+    width: sizes.libraryCard,
+    height: sizes.libraryPreview,
+    borderRadius: radii.card,
+    overflow: "hidden",
+  },
+  paper: { paddingHorizontal: 14, paddingVertical: 16, gap: 4 },
+  paperTitle: { marginBottom: 4 },
+  skeleton: { height: 4, borderRadius: 2, marginVertical: 3.5 },
+  grid: { paddingHorizontal: 10, paddingVertical: 12 },
+  row: { flexDirection: "row", gap: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  cell: { flex: 1, fontSize: typography.previewText.size, lineHeight: 14 },
+  bold: { fontWeight: "700" },
+  tile: { alignItems: "center", justifyContent: "center", gap: 8, padding: 12 },
+  tileLabel: { textAlign: "center" },
+});

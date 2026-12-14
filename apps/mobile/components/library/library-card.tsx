@@ -1,60 +1,56 @@
-import { radii } from "@tangow/ui-tokens";
-import { useEffect, useState } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { readMobileArtifactText } from "../../lib/artifact-open";
+import { radii, sizes } from "@tangow/ui-tokens";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import type { LibraryEntry } from "../../lib/library";
-import {
-  libraryCardMeta,
-  libraryFamily,
-  libraryTarget,
-  libraryTextPreview,
-} from "../../lib/library";
+import { libraryCardMeta } from "../../lib/library";
 import { native, useMobileTokens } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
-import { useArtifactImage } from "../link-preview-card";
-import { NativeSymbol } from "../native-symbol";
+import { LibraryCardPreview, usePaperEdge } from "./library-card-preview";
 
-export const CARD_WIDTH = 148;
-const PREVIEW_HEIGHT = 184;
+export const CARD_WIDTH = sizes.libraryCard;
 
-/** The first lines of a text object. Nothing until they are read; a file that cannot be read shows none. */
-function useTextPreview(entry: LibraryEntry, enabled: boolean): string {
-  const [text, setText] = useState("");
-  useEffect(() => {
-    const target = libraryTarget(entry);
-    if (!enabled || !target) return;
-    let live = true;
-    readMobileArtifactText(target, entry.id, entry.mimeType).then(
-      (full) => live && setText(libraryTextPreview(full)),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [enabled, entry]);
-  return text;
+/** The pile behind a card with several versions: two sheets, slightly turned. */
+function Pile() {
+  const tokens = useMobileTokens();
+  const edge = usePaperEdge();
+  // Behind the card the sheets must still read on a dark screen.
+  const dark = edge.shadowOpacity === 0;
+  const sheet = [
+    styles.sheet,
+    edge,
+    { backgroundColor: tokens.card, ...(dark ? { borderColor: "rgba(255,255,255,0.22)" } : null) },
+  ];
+  return (
+    <>
+      <View
+        style={[
+          ...sheet,
+          { transform: [{ translateX: -3 }, { translateY: 2 }, { rotate: "-4deg" }] },
+        ]}
+      />
+      <View
+        style={[
+          ...sheet,
+          { transform: [{ translateX: 3 }, { translateY: 1 }, { rotate: "3deg" }] },
+        ]}
+      />
+    </>
+  );
 }
 
-/**
- * One object on a shelf. A widget is drawn as a static card, never loaded: its script runs only
- * when the viewer opens it.
- */
+/** One object on a shelf, drawn by what it is. `visible` lets a text object read its first lines. */
 export function LibraryCard({
   entry,
+  visible,
   onOpen,
   onShowInConversation,
 }: {
   entry: LibraryEntry;
+  visible: boolean;
   onOpen: () => void;
   onShowInConversation: () => void;
 }) {
   const { t } = useI18n();
-  const tokens = useMobileTokens();
-  const family = libraryFamily(entry);
-  const target = libraryTarget(entry) ?? { botId: "", spaceId: entry.spaceId };
-  const image = useArtifactImage(target, family === "image" ? entry.id : undefined, entry.mimeType);
-  const lines = useTextPreview(entry, family === "markdown" || family === "text");
   const meta = libraryCardMeta(entry, {
     versions: (count) => t("{count} versions", { count }),
     date: (iso) =>
@@ -76,43 +72,14 @@ export function LibraryCard({
       }
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View
-        style={[
-          styles.preview,
-          { backgroundColor: tokens.secondary, borderColor: tokens.border },
-          lines ? { backgroundColor: tokens.card, padding: 12 } : null,
-        ]}
-      >
-        {family === "image" && image.uri && !image.failed ? (
-          <Image
-            source={{ uri: image.uri }}
-            resizeMode="cover"
-            onError={image.fail}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : lines ? (
-          <Text style={[styles.lines, { color: tokens.mutedForeground }]}>{lines}</Text>
-        ) : (
-          <NativeSymbol
-            ios={
-              family === "widget" ? "square.grid.2x2" : family === "image" ? "photo" : "doc.text"
-            }
-            android={
-              family === "widget"
-                ? "apps-outline"
-                : family === "image"
-                  ? "image-outline"
-                  : "document-text-outline"
-            }
-            size={30}
-            color={tokens.mutedForeground}
-          />
-        )}
+      <View>
+        {entry.versions > 1 ? <Pile /> : null}
+        <LibraryCardPreview entry={entry} visible={visible} />
       </View>
-      <Text numberOfLines={2} style={{ color: native.label, ...nativeTextStyle("title") }}>
+      <Text numberOfLines={2} style={[styles.name, { color: native.label }]}>
         {entry.name}
       </Text>
-      <Text numberOfLines={1} style={{ color: native.secondaryLabel, ...nativeTextStyle("meta") }}>
+      <Text numberOfLines={1} style={[styles.meta, { color: native.secondaryLabel }]}>
         {meta}
       </Text>
     </Pressable>
@@ -120,17 +87,17 @@ export function LibraryCard({
 }
 
 const styles = StyleSheet.create({
-  card: { width: CARD_WIDTH, gap: 2 },
-  pressed: { opacity: 0.7 },
-  preview: {
-    width: CARD_WIDTH,
-    height: PREVIEW_HEIGHT,
+  card: { width: CARD_WIDTH },
+  pressed: { transform: [{ scale: 0.97 }] },
+  sheet: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     borderRadius: radii.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
   },
-  lines: { alignSelf: "stretch", fontSize: 9, lineHeight: 12 },
+  // Two lines are always reserved, so the cards of a row line up.
+  name: { ...nativeTextStyle("title", { size: 15 }), marginTop: 10, minHeight: 40 },
+  meta: { ...nativeTextStyle("meta"), marginTop: 1 },
 });

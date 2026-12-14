@@ -1,5 +1,5 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { attachmentKindForMimeType, groupLibraryShelves } from "@tangow/core";
+import { groupLibraryShelves } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
 
@@ -23,7 +23,7 @@ export function resolveLibraryFilter(saved: string | null, spaceIds: readonly st
 /** One row of the Library list. */
 export type LibraryItem =
   | { type: "space"; key: string; name: string }
-  | { type: "title"; key: string; title: string }
+  | { type: "title"; key: string; title: string; count: number; icon: string | null }
   | { type: "shelf"; key: string; entries: LibraryEntry[] }
   | { type: "retry"; key: string; spaceId: string; name: string };
 
@@ -72,7 +72,16 @@ export function libraryView(
     }
     for (const shelf of shelves) {
       const title = shelf.key === "unassigned" ? (shelf.title ? otherTitle : null) : shelf.title;
-      if (title) items.push({ type: "title", key: `title:${space.id}:${shelf.key}`, title });
+      if (title) {
+        const icon = space.botSections.find((s) => `section:${s.id}` === shelf.key)?.icon ?? null;
+        items.push({
+          type: "title",
+          key: `title:${space.id}:${shelf.key}`,
+          title,
+          count: shelf.bots.length,
+          icon,
+        });
+      }
       items.push({ type: "shelf", key: `shelf:${space.id}:${shelf.key}`, entries: shelf.bots });
     }
   }
@@ -80,16 +89,6 @@ export function libraryView(
   if (loading) return { status: "loading" };
   if (failed > 0 && failed === shown.length) return { status: "error" };
   return failed > 0 ? { status: "ready", items } : { status: "empty" };
-}
-
-/** How a card draws and how it opens. A widget wins over its mime type: it is a document that runs. */
-export type LibraryFamily = "widget" | "image" | "markdown" | "text" | "file";
-
-export function libraryFamily(entry: Pick<LibraryEntry, "isWidget" | "mimeType">): LibraryFamily {
-  if (entry.isWidget) return "widget";
-  if (attachmentKindForMimeType(entry.mimeType) === "image") return "image";
-  if (entry.mimeType === "text/markdown") return "markdown";
-  return entry.mimeType === "text/plain" ? "text" : "file";
 }
 
 /** The card's one line under its name: its versions, else its bot, else its date. */
@@ -107,14 +106,4 @@ export function libraryTarget(
 ): MobileArtifactTarget | null {
   if (entry.groupId) return { groupId: entry.groupId, spaceId: entry.spaceId };
   return entry.botId ? { botId: entry.botId, spaceId: entry.spaceId } : null;
-}
-
-/** The first lines of a text object, for its card. */
-export function libraryTextPreview(text: string, maxLines = 6): string {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, maxLines)
-    .join("\n");
 }
