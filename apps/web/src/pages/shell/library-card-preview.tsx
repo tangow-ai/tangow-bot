@@ -76,6 +76,14 @@ function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
       <b dir="auto" className="mb-1 line-clamp-3 text-preview-title text-paper-ink">
         {title}
       </b>
+      {lines.length === 0 ? (
+        <div aria-hidden className="mt-1 flex flex-col gap-1.5">
+          {["w-full", "w-5/6", "w-full", "w-2/3", "w-3/4"].map((width, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed decoration
+            <span key={index} className={cn("h-1 rounded-full bg-paper-rule", width)} />
+          ))}
+        </div>
+      ) : null}
       {lines.map((line, index) => (
         <p key={`${index}-${line}`} dir="auto" className="line-clamp-2">
           {line}
@@ -187,11 +195,11 @@ export function CardPreview({ object }: { object: LibraryObject }) {
         <>
           <span
             aria-hidden
-            className="absolute inset-0 -translate-x-1 translate-y-0.5 -rotate-3 rounded-card bg-card shadow-paper-edge"
+            className="absolute inset-0 -translate-x-0.75 translate-y-0.5 -rotate-4 rounded-card bg-card shadow-paper-edge"
           />
           <span
             aria-hidden
-            className="absolute inset-0 translate-x-1 translate-y-px rotate-3 rounded-card bg-card shadow-paper-edge"
+            className="absolute inset-0 translate-x-0.75 translate-y-px rotate-3 rounded-card bg-card shadow-paper-edge"
           />
         </>
       ) : null}
