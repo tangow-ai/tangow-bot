@@ -81,6 +81,7 @@ describe("zoom limits", () => {
 
   it("lets a barely zoomed picture go back to fit, so the swipe never stays locked", () => {
     expect(settledZoom(1.05)).toBe(1);
+    expect(settledZoom(SNAP_TO_FIT)).toBe(SNAP_TO_FIT);
     expect(settledZoom(0.6)).toBe(1);
     expect(settledZoom(2)).toBe(2);
     expect(settledZoom(9)).toBe(4);
