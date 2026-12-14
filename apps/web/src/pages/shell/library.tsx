@@ -109,16 +109,20 @@ function VersionPicker({
   versions,
   at,
   onPick,
+  className,
 }: {
   versions: LibraryObject["versions"];
   at: number;
   onPick: (index: number) => void;
+  className?: string;
 }) {
   const { t, i18n } = useLingui();
   const total = versions.length;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="capsuleSecondary" size="capsule" />}>
+      <DropdownMenuTrigger
+        render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
+      >
         {t`Version ${total - at} of ${total}`}
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
@@ -161,12 +165,18 @@ function LibraryViewer({
   const target = targetOf(object);
   const family = libraryPreviewFamily(object);
   const [downloadError, setDownloadError] = useState(false);
-  const show = (
+  // Over a picture the actions take the media backdrop's controls, in both themes.
+  const show = (className?: string) => (
     <>
       {pile.versions.length > 1 ? (
-        <VersionPicker versions={pile.versions} at={at} onPick={setAt} />
+        <VersionPicker versions={pile.versions} at={at} onPick={setAt} className={className} />
       ) : null}
-      <Button variant="capsuleSecondary" size="capsule" onClick={() => onShow(object)}>
+      <Button
+        variant="capsuleSecondary"
+        size="capsule"
+        className={className}
+        onClick={() => onShow(object)}
+      >
         {t`View in conversation`}
       </Button>
     </>
@@ -194,7 +204,9 @@ function LibraryViewer({
         onIndexChange={() => undefined}
         author={sender}
         label={() => t`Image, from ${sender}`}
-        actions={show}
+        actions={show(
+          "bg-media-backdrop-control text-media-backdrop-foreground hover:bg-media-backdrop-control/80 hover:text-media-backdrop-foreground",
+        )}
       />
     );
   }
@@ -205,7 +217,7 @@ function LibraryViewer({
         artifactId={object.id}
         title={object.name}
         onClose={onClose}
-        actions={show}
+        actions={show()}
       />
     );
   }
@@ -217,7 +229,7 @@ function LibraryViewer({
     size: object.size,
   };
   if (object.mimeType === "text/markdown") {
-    return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show} />;
+    return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
   // Any other file has no viewer here: the sheet downloads it, as a tap on its card does in a thread.
   return (
@@ -252,7 +264,7 @@ function LibraryViewer({
           >
             {t`Download ${object.name}`}
           </Button>
-          {show}
+          {show()}
         </div>
       </DialogContent>
     </Dialog>
