@@ -445,6 +445,10 @@ msgstr "활동"
 msgid "Activity, last run failed"
 msgstr "활동, 마지막 실행 실패"
 
+#: src/pages/shell/image-viewer.tsx:54
+msgid "Actual size"
+msgstr "실제 크기"
+
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/custom-apps/CustomApps.tsx:239
 #: src/pages/PluginsOverlay.tsx:72
@@ -1135,7 +1139,7 @@ msgstr "컴퓨터 닫기"
 msgid "Close custom apps"
 msgstr "사용자 지정 앱 닫기"
 
-#: src/pages/shell/image-viewer.tsx:178
+#: src/pages/shell/image-viewer.tsx:227
 msgid "Close image preview"
 msgstr "이미지 미리보기 닫기"
 
@@ -3168,7 +3172,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "다음 봇"
 
-#: src/pages/shell/image-viewer.tsx:214
+#: src/pages/shell/image-viewer.tsx:263
 msgid "Next image"
 msgstr ""
 
@@ -3547,7 +3551,7 @@ msgstr "{0} 미리보기"
 msgid "Previous bot"
 msgstr "이전 봇"
 
-#: src/pages/shell/image-viewer.tsx:203
+#: src/pages/shell/image-viewer.tsx:252
 msgid "Previous image"
 msgstr ""
 
@@ -3895,7 +3899,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:48
+#: src/pages/shell/image-viewer.tsx:97
 #: src/pages/shell/library.tsx:302
 #: src/pages/shell/library.tsx:336
 msgid "Retry"
@@ -4572,7 +4576,7 @@ msgstr "받는 사람:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:169
+#: src/pages/shell/image-viewer.tsx:218
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "오늘"
@@ -4865,7 +4869,7 @@ msgstr "매년 {date} {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:170
+#: src/pages/shell/image-viewer.tsx:219
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "어제"

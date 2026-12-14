@@ -5,7 +5,7 @@ import { IMAGE_STACK, threadTimeMarkerLabel } from "@tangow/core";
 import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 
@@ -27,15 +27,64 @@ function ViewerPicture({
     target,
     image.artifactId,
   );
+  // A picture larger than the viewer opens at its real size on a click or tap, scrolled to the
+  // point pressed; another click fits it again.
+  const [zoomable, setZoomable] = useState(false);
+  const [actual, setActual] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const focus = useRef<[number, number]>([0.5, 0.5]);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!actual || !el) return;
+    el.scrollLeft = focus.current[0] * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = focus.current[1] * el.scrollHeight - el.clientHeight / 2;
+  }, [actual]);
   return (
     <div ref={container} className="flex w-full items-center justify-center">
       {src && !failed ? (
-        <img
-          src={src}
-          alt={label}
-          onError={onImageError}
-          className="max-h-[70vh] max-w-full rounded-card object-contain"
-        />
+        <div
+          ref={scroller}
+          className={cn(
+            "max-h-[70vh] max-w-full rounded-card",
+            actual && "overflow-auto overscroll-contain",
+          )}
+        >
+          <button
+            type="button"
+            aria-label={t`Actual size`}
+            aria-pressed={actual}
+            disabled={!zoomable}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              focus.current =
+                event.detail === 0
+                  ? [0.5, 0.5]
+                  : [
+                      (event.clientX - box.left) / box.width,
+                      (event.clientY - box.top) / box.height,
+                    ];
+              setActual((value) => !value);
+            }}
+            className={cn("block", zoomable && (actual ? "cursor-zoom-out" : "cursor-zoom-in"))}
+          >
+            <img
+              src={src}
+              alt={label}
+              onError={onImageError}
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                setZoomable(
+                  img.naturalWidth > img.clientWidth + 1 ||
+                    img.naturalHeight > img.clientHeight + 1,
+                );
+              }}
+              className={cn(
+                "block rounded-card",
+                actual ? "max-w-none" : "max-h-[70vh] max-w-full object-contain",
+              )}
+            />
+          </button>
+        </div>
       ) : (
         <div
           className="grid max-h-[70vh] w-[min(80vw,40rem)] max-w-full place-items-center rounded-card bg-media-backdrop-control"

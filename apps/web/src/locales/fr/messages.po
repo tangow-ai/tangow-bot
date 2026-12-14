@@ -445,6 +445,10 @@ msgstr "Activité"
 msgid "Activity, last run failed"
 msgstr "Activité, dernière exécution échouée"
 
+#: src/pages/shell/image-viewer.tsx:54
+msgid "Actual size"
+msgstr "Taille réelle"
+
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/custom-apps/CustomApps.tsx:239
 #: src/pages/PluginsOverlay.tsx:72
@@ -1135,7 +1139,7 @@ msgstr "Fermer l'ordinateur"
 msgid "Close custom apps"
 msgstr "Fermer les apps personnalisées"
 
-#: src/pages/shell/image-viewer.tsx:178
+#: src/pages/shell/image-viewer.tsx:227
 msgid "Close image preview"
 msgstr "Fermer l'aperçu de l'image"
 
@@ -3168,7 +3172,7 @@ msgstr "Suivant"
 msgid "Next bot"
 msgstr "Bot suivant"
 
-#: src/pages/shell/image-viewer.tsx:214
+#: src/pages/shell/image-viewer.tsx:263
 msgid "Next image"
 msgstr "Image suivante"
 
@@ -3547,7 +3551,7 @@ msgstr "Aperçu de {0}"
 msgid "Previous bot"
 msgstr "Bot précédent"
 
-#: src/pages/shell/image-viewer.tsx:203
+#: src/pages/shell/image-viewer.tsx:252
 msgid "Previous image"
 msgstr "Image précédente"
 
@@ -3895,7 +3899,7 @@ msgstr "Réactiver les notifications"
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:48
+#: src/pages/shell/image-viewer.tsx:97
 #: src/pages/shell/library.tsx:302
 #: src/pages/shell/library.tsx:336
 msgid "Retry"
@@ -4572,7 +4576,7 @@ msgstr "À :"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:169
+#: src/pages/shell/image-viewer.tsx:218
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Aujourd'hui"
@@ -4865,7 +4869,7 @@ msgstr "Chaque année le {date} à {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:170
+#: src/pages/shell/image-viewer.tsx:219
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Hier"
