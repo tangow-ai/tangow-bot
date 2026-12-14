@@ -241,6 +241,8 @@ export const typography = {
   largeTitleCompact: { size: 30, leading: 33 / 30, tracking: "-0.025em", weight: 650 },
   /** The welcome statement at phone width; wider screens scale it with the column. */
   poster: { size: 60, leading: 0.94, tracking: "-0.045em", weight: 760 },
+  /** A Library shelf's section name. */
+  shelfTitle: { size: 20, leading: 25 / 20, tracking: "-0.01em", weight: 700 },
   /** A link standing alone under an onboarding step's main button. */
   link: { size: 15, leading: 20 / 15, tracking: "0", weight: 400 },
 } as const satisfies Record<string, TypographyToken>;
@@ -477,6 +479,10 @@ export const sizes = {
   /** A section's clay object in the sidebar header, and in the grid where it is chosen. */
   sectionIcon: 20,
   sectionIconChoice: 56,
+  /** A Library card: its width, its preview's height, and the section object heading its shelf. */
+  libraryCard: 148,
+  libraryPreview: 184,
+  libraryShelfIcon: 26,
   /** Height of a share bar: the usage screen's split of spend. */
   shareBar: 8,
   /** A field with a floating label, and the same on a short phone screen. */

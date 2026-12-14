@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "Bu sunucuda e-posta ayarlanmamış."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:39
-#: src/pages/shell/sidebar-rail.tsx:124
+#: src/pages/shell/sidebar-rail.tsx:46
+#: src/pages/shell/sidebar-rail.tsx:137
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (okunmadı)"
@@ -138,6 +138,11 @@ msgstr ""
 #. placeholder {2}: tokens(value.outputTokens)
 #: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
+msgstr ""
+
+#. placeholder {0}: object.versions
+#: src/pages/shell/library.tsx:72
+msgid "{0, plural, one {# version} other {# versions}}"
 msgstr ""
 
 #. placeholder {0}: file.name
@@ -522,6 +527,11 @@ msgstr "Tümü"
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr "Tüm entegrasyonlar"
+
+#: src/pages/shell/library.tsx:122
+#: src/pages/shell/library.tsx:167
+msgid "All spaces"
+msgstr ""
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1542,6 +1552,11 @@ msgstr "Yüklenemedi"
 msgid "Could not load · Retry"
 msgstr "Yüklenemedi · Tekrar dene"
 
+#. placeholder {0}: space.name
+#: src/pages/shell/library.tsx:208
+msgid "Could not load {0}."
+msgstr ""
+
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
 msgstr "Onay kuralları yüklenemedi"
@@ -1580,6 +1595,10 @@ msgstr "Beceri yüklenemedi"
 #: src/pages/SkillsOverlay.tsx:36
 msgid "Could not load skills"
 msgstr "Yetenekler yüklenemedi"
+
+#: src/pages/shell/library.tsx:183
+msgid "Could not load the Library."
+msgstr ""
 
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
@@ -2498,7 +2517,7 @@ msgstr "Parolayı gizle"
 msgid "High"
 msgstr "Yüksek"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 msgid "Home"
 msgstr ""
 
@@ -2724,6 +2743,11 @@ msgstr "Gruptan ayrıl"
 #: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "Ayrılınıyor…"
+
+#: src/pages/shell/library.tsx:156
+#: src/pages/shell/sidebar-rail.tsx:92
+msgid "Library"
+msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:141
 msgid "Light"
@@ -3063,7 +3087,7 @@ msgstr "Gruba bir ad ver"
 msgid "Name this routine"
 msgstr "Bu rutine bir ad verin"
 
-#: src/pages/shell/sidebar-rail.tsx:109
+#: src/pages/shell/sidebar-rail.tsx:122
 msgid "Navigation"
 msgstr ""
 
@@ -3393,6 +3417,10 @@ msgstr "Veya bir API anahtarı yapıştır"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
 msgid "Organization API key"
 msgstr "Kuruluş API anahtarı"
+
+#: src/pages/shell/library.tsx:229
+msgid "Other"
+msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3844,6 +3872,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/library.tsx:185
+#: src/pages/shell/library.tsx:214
 msgid "Retry"
 msgstr "Tekrar dene"
 
@@ -4008,8 +4038,8 @@ msgstr "Ekran"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:226
-#: src/pages/shell/sidebar-rail.tsx:236
+#: src/pages/shell/sidebar-rail.tsx:238
+#: src/pages/shell/sidebar-rail.tsx:248
 msgid "Search"
 msgstr "Ara"
 
@@ -4772,6 +4802,10 @@ msgstr "Bu grubun amacı"
 msgid "What to return"
 msgstr "Ne döndürülecek"
 
+#: src/pages/shell/library.tsx:191
+msgid "What your bots make shows up here."
+msgstr ""
+
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
@@ -4805,7 +4839,7 @@ msgid "Yesterday"
 msgstr "Dün"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:237
+#: src/pages/Shell.tsx:261
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4837,11 +4871,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Varsayılan modeliniz"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:104
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

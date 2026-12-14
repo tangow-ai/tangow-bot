@@ -1,5 +1,5 @@
-/** The rail's tabs: Home shows the list column, Your turn takes the main area. */
-export type RailTab = "home" | "your-turn";
+/** The rail's tabs: Home shows the list column, Your turn and the Library take the main area. */
+export type RailTab = "home" | "your-turn" | "library";
 
 /**
  * Where the rail stands. `primaryMarked`: the primary bot's thread is open and the rail marks its
@@ -13,24 +13,30 @@ export type RailView = {
   homeChat: boolean;
 };
 
-export type RailCommand = "home" | "your-turn" | "primary";
+export type RailCommand = RailTab | "primary";
 
 /**
  * What a click changes: Your turn's history entry, a return to Home's last conversation, and the
  * column's saved preference.
  */
-export type RailEffect = { yourTurn?: "show"; home?: true; collapsed?: boolean };
+export type RailEffect = {
+  yourTurn?: "show";
+  library?: "show";
+  home?: true;
+  collapsed?: boolean;
+};
 
 /**
  * A click on a tab at desktop width. Each tab keeps its own place, like the iPhone's: away from
- * Home (Your turn, or the primary bot's thread) Home returns to the last conversation opened
+ * Home (Your turn, the Library, or the primary bot's thread) Home returns to the last conversation opened
  * there; on Home, or on the primary bot's thread with no other chat to return to, it hides or
  * shows the column. The primary bot's command opens its thread
  * whatever the view, so it is not here.
  */
 export function railEffect(view: RailView, command: Exclude<RailCommand, "primary">): RailEffect {
   if (command === "your-turn") return view.tab === "your-turn" ? {} : { yourTurn: "show" };
-  if (view.tab === "your-turn" || (view.primaryMarked && view.homeChat)) return { home: true };
+  if (command === "library") return view.tab === "library" ? {} : { library: "show" };
+  if (view.tab !== "home" || (view.primaryMarked && view.homeChat)) return { home: true };
   return { collapsed: !view.collapsed };
 }
 

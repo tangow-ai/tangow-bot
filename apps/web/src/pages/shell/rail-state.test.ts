@@ -6,6 +6,7 @@ const open: RailView = { tab: "home", collapsed: false, primaryMarked: false, ho
 const hidden: RailView = { ...open, collapsed: true };
 const primary: RailView = { ...open, primaryMarked: true };
 const yourTurn: RailView = { ...open, tab: "your-turn" };
+const library: RailView = { ...open, tab: "library" };
 const primaryAlone: RailView = { ...primary, homeChat: false };
 
 // The click rows of the spec's gesture table: Home with the column open, Home with it hidden,
@@ -38,6 +39,10 @@ const table: [string, Parameters<typeof railEffect>, RailEffect][] = [
   ["Your turn opens from Home", [open, "your-turn"], { yourTurn: "show" }],
   ["Your turn opens with the column hidden", [hidden, "your-turn"], { yourTurn: "show" }],
   ["Your turn again does nothing", [yourTurn, "your-turn"], {}],
+  ["The Library opens from Home", [open, "library"], { library: "show" }],
+  ["The Library opens from Your turn", [yourTurn, "library"], { library: "show" }],
+  ["The Library again does nothing", [library, "library"], {}],
+  ["Home leaves the Library for its last conversation", [library, "home"], { home: true }],
 ];
 
 describe("railEffect", () => {
