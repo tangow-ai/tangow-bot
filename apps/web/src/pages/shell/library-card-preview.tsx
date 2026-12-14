@@ -1,5 +1,6 @@
 import type { LibraryPreviewLine } from "@tangow/core";
 import {
+  LIBRARY_PREVIEW_CHARS,
   libraryPreviewFamily,
   libraryPreviewLines,
   libraryPreviewTable,
@@ -7,17 +8,14 @@ import {
   libraryPreviewTitle,
 } from "@tangow/core";
 import { cn } from "@tangow/ui-web";
-import { FileText, LayoutDashboard, Table2 } from "lucide-react";
+import { FileText, Image, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 
-/** Only the first bytes of a file are decoded: a card shows a few lines. */
-const READ_BYTES = 4000;
-
-function targetOf(object: LibraryObject) {
+function targetOf(object: Pick<LibraryObject, "botId" | "groupId" | "spaceId">) {
   return {
     ...(object.groupId ? { groupId: object.groupId } : { botId: object.botId ?? "" }),
     spaceId: object.spaceId,
@@ -46,21 +44,25 @@ function useWhenVisible<El extends HTMLElement>() {
   return [ref, visible] as const;
 }
 
+/** The start of a text file, read once per object: the Library rebuilds its objects every render. */
 function useFirstText(object: LibraryObject, enabled: boolean) {
   const [text, setText] = useState<string | null>(null);
+  const { id, botId, groupId, spaceId } = object;
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    fetchArtifactBytes(targetOf(object), object.id).then(
+    fetchArtifactBytes(targetOf({ botId, groupId, spaceId }), id).then(
       (bytes) => {
-        if (!cancelled) setText(new TextDecoder().decode(bytes.subarray(0, READ_BYTES)));
+        // Only the start is decoded: a card shows a few lines.
+        const start = bytes.subarray(0, LIBRARY_PREVIEW_CHARS);
+        if (!cancelled) setText(new TextDecoder().decode(start));
       },
       () => undefined,
     );
     return () => {
       cancelled = true;
     };
-  }, [enabled, object]);
+  }, [enabled, id, botId, groupId, spaceId]);
   return text;
 }
 
@@ -116,7 +118,7 @@ function Grid({ table }: { table: { header: string[]; rows: string[][] } | null 
     <div
       key={key}
       className={cn(
-        "grid grid-cols-3 gap-1 border-b-[0.5px] border-paper-rule leading-3.5",
+        "grid grid-cols-3 gap-1 border-b border-paper-rule leading-3.5",
         head && "font-bold text-paper-ink",
       )}
     >
@@ -166,7 +168,9 @@ export function CardPreview({ object }: { object: LibraryObject }) {
         ref={image.container}
         className={cn(SHEET, "grid place-items-center bg-muted text-muted-foreground")}
       >
-        {image.src ? (
+        {image.failed ? (
+          <Image className="size-6" aria-hidden />
+        ) : image.src ? (
           <img
             src={image.src}
             alt=""
@@ -201,7 +205,8 @@ export function CardPreview({ object }: { object: LibraryObject }) {
     );
   }
   return (
-    <div ref={ref} className="relative">
+    // A picture of the page: the card's name and meta below are its label.
+    <div ref={ref} aria-hidden className="relative">
       {object.versions > 1 ? (
         <>
           <span
