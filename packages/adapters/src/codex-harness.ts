@@ -9,7 +9,7 @@ import { resolveModelKey } from "./model-auth.js";
 export const codexHarness = {
   declaration: CODEX_HARNESS,
   choices: codexChoices,
-  transport: { kind: "controller", create: createCodexRuntime },
+  transport: { kind: "controller", create: (_dataDir, trace) => createCodexRuntime(trace) },
   models: {
     kind: "managed",
     provider: CODEX_CONNECTION_PROVIDER,
