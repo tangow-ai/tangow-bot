@@ -156,7 +156,10 @@ export function SidebarRail({
           </Tooltip>
         </div>
       ) : primaryReserved ? (
-        <span aria-hidden="true" className="mb-0.5 size-rail-avatar shrink-0" />
+        <span
+          aria-hidden="true"
+          className={`shrink-0 ${vertical ? "mb-0.5 size-rail-avatar" : "size-tab-bar"}`}
+        />
       ) : null}
 
       {/* A filled track on the rail's glass; at phone width, over the list, a glass capsule as
