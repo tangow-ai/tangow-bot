@@ -7,7 +7,7 @@ import type {
   DesktopSetup,
 } from "@tangow/contracts";
 import type { Session } from "electron";
-import { app, BrowserWindow, ipcMain, Menu, net, session, shell } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, net, session, shell } from "electron";
 import type { StoredAccess } from "./access-store.js";
 import { accessStorageAvailable, persistAccess, readAccess } from "./access-store.js";
 import type { ElectronAutoUpdater } from "./auto-update.js";
@@ -38,6 +38,7 @@ import {
   sessionPartitionForServerUrl,
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
+import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
   browserWindowOptions,
@@ -891,11 +892,49 @@ function safeOrigin(targetUrl: string) {
   }
 }
 
+/**
+ * Shows the window the person left, or opens the app again. True when the app window is up,
+ * so it can be told what to show.
+ */
+function bringToFront(): boolean {
+  if (setupWindow !== null && !setupWindow.isDestroyed()) {
+    setupWindow.show();
+    setupWindow.focus();
+    return false;
+  }
+  if (mainWindow !== null && !mainWindow.isDestroyed()) {
+    clearTimeout(warmWindowTimer);
+    mainWindow.show();
+    mainWindow.focus();
+    return true;
+  }
+  if (openAppPromise !== null) return false;
+  if (currentTargetUrl === null) showSetupWindow(setupError);
+  else
+    void openApp(currentTargetUrl).then((opened) => {
+      if (opened) commitPendingAppSwitch();
+    });
+  return false;
+}
+
+/** A press that had to open the app again, kept until its page listens. */
+let openPrimaryPending = false;
+
+/** The global shortcut: Tangow comes forward on the primary bot's conversation. */
+function openPrimaryFromShortcut() {
+  // A shortcut pressed in another app must take the focus from it, unlike a dock click.
+  app.focus({ steal: true });
+  if (bringToFront()) mainWindow?.webContents.send("desktop.shortcut.openPrimary");
+  // Not for setup: a press there must not jump to the primary bot once setup is done.
+  else if (setupWindow === null || setupWindow.isDestroyed()) openPrimaryPending = true;
+}
+
 app.whenReady().then(async () => {
   installSessionPermissions(session.defaultSession, permissionTarget);
   const userDataDir = app.getPath("userData");
   currentSetup = await readSetup(userDataDir);
   currentAccess = await readAccess(userDataDir);
+  const savedShortcut = await readShortcut(userDataDir);
   const target = resolveStartupTarget({
     envUrl: process.env.TANGOW_WEB_URL,
     saved: currentSetup,
@@ -1001,6 +1040,35 @@ app.whenReady().then(async () => {
       throw new Error("Invalid page request.");
     }
     pageHead.cancel(id);
+  });
+  // macOS only: elsewhere a global ⌥Space would take a key combination people type with.
+  const shortcut =
+    process.platform === "darwin"
+      ? new DesktopShortcut(globalShortcut, openPrimaryFromShortcut, (accelerator) =>
+          writeShortcut(userDataDir, accelerator),
+        )
+      : null;
+  if (shortcut) {
+    shortcut.start(savedShortcut);
+    app.on("will-quit", () => shortcut.stop());
+  }
+  const shortcutFor = (event: Electron.IpcMainInvokeEvent) => {
+    if (!shortcut || !fromMainWindow(event) || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error("Invalid shortcut request.");
+    }
+    return shortcut;
+  };
+  ipcMain.handle("desktop.shortcut.state", (event) => shortcutFor(event).state());
+  ipcMain.handle("desktop.shortcut.takePending", (event) => {
+    shortcutFor(event);
+    const pending = openPrimaryPending;
+    openPrimaryPending = false;
+    return pending;
+  });
+  ipcMain.handle("desktop.shortcut.set", (event, accelerator: unknown) => {
+    const shortcut = shortcutFor(event);
+    if (accelerator !== null && !isShortcut(accelerator)) throw new Error("Invalid shortcut.");
+    return shortcut.set(accelerator);
   });
   ipcMain.handle("desktop.platform", () => process.platform);
   ipcMain.handle("desktop.window.close", (event) => {
@@ -1178,23 +1246,7 @@ app.whenReady().then(async () => {
   });
   // Register before startup awaits so macOS dock clicks during probe/open are handled.
   app.on("activate", () => {
-    if (setupWindow !== null && !setupWindow.isDestroyed()) {
-      setupWindow.show();
-      setupWindow.focus();
-      return;
-    }
-    if (mainWindow !== null && !mainWindow.isDestroyed()) {
-      clearTimeout(warmWindowTimer);
-      mainWindow.show();
-      mainWindow.focus();
-      return;
-    }
-    if (openAppPromise !== null) return;
-    if (currentTargetUrl === null) showSetupWindow(setupError);
-    else
-      void openApp(currentTargetUrl).then((opened) => {
-        if (opened) commitPendingAppSwitch();
-      });
+    bringToFront();
   });
 
   if (target.kind === "setup") {

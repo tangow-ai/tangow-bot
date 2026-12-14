@@ -56,6 +56,7 @@ export function SettingsOverlay({
   initialSection = null,
   initialAccount = null,
   isDeploymentOwner = false,
+  primaryBotName,
   messagingEnabled = false,
   onOpenMessaging,
   memoryConfig,
@@ -75,6 +76,7 @@ export function SettingsOverlay({
   /** Opens Connections on the account a model needs. */
   initialAccount?: MissingModelAccount | null;
   isDeploymentOwner?: boolean;
+  primaryBotName?: string;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
   memoryConfig: SpaceMemoryConfig | null | undefined;
@@ -317,6 +319,7 @@ export function SettingsOverlay({
                   name={name}
                   initials={initials}
                   isDeploymentOwner={isDeploymentOwner}
+                  primaryBotName={primaryBotName}
                 />
               ) : null}
               {section === "providers" ? (
