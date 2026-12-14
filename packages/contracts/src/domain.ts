@@ -886,6 +886,15 @@ export const ArtifactSchema = z.object({
   createdAt: z.string(),
 });
 
+/** One deliverable a bot handed over, the newest of its versions, as the Library lists it. */
+export const LibraryArtifactSchema = ArtifactSchema.omit({ runId: true }).extend({
+  botName: z.string().nullable(),
+  isWidget: z.boolean(),
+  messageId: Id,
+  versions: z.number().int().min(1),
+});
+export type LibraryArtifact = z.infer<typeof LibraryArtifactSchema>;
+
 export const ArtifactWithContentSchema = ArtifactSchema.extend({
   contentBase64: z.string(),
 });

@@ -258,7 +258,7 @@ import {
 import type { RoutineLastRun } from "./runs.js";
 import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
-import { querySpaceSearch } from "./search.js";
+import { listLibraryArtifacts, querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import type { UpdaterProxyConfig } from "./server-update.js";
 import {
@@ -290,7 +290,6 @@ import {
   threadHead,
   threadSnapshot,
 } from "./thread-target.js";
-import { userFileArtifact } from "./user-file-artifact.js";
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
@@ -4866,29 +4865,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     artifacts: {
-      list: authed.artifacts.list.handler(async ({ context, input }) => {
-        await repos.getBot(context.actor, input.botId);
-        const rows = await deps.prisma.artifact.findMany({
-          where: {
-            botId: input.botId,
-            groupId: null,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
-            // Card images of link previews are not files the person owns.
-            ...userFileArtifact,
-          },
-        });
-        return rows.map((row) => ({
-          id: row.id,
-          botId: row.botId,
-          groupId: row.groupId,
-          runId: row.runId,
-          name: row.name,
-          mimeType: row.mimeType,
-          size: row.size,
-          createdAt: row.createdAt.toISOString(),
-        }));
-      }),
+      list: authed.artifacts.list.handler(({ context }) =>
+        listLibraryArtifacts(deps.prisma, context.actor),
+      ),
       create: authed.artifacts.create.handler(async ({ context, input }) => {
         // A bot shared with the actor is reached through their own thread with it; the artifact
         // is theirs, as every file of a thread is its person's.
