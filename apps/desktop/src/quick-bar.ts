@@ -19,7 +19,6 @@ export const QUICK_BAR_WINDOW_OPTIONS = {
   backgroundColor: "#00000000",
   hasShadow: false,
   resizable: false,
-  movable: false,
   minimizable: false,
   maximizable: false,
   fullscreenable: false,
@@ -28,6 +27,10 @@ export const QUICK_BAR_WINDOW_OPTIONS = {
   width: QUICK_BAR_WINDOW_WIDTH,
   height: QUICK_BAR_MIN_HEIGHT,
 } as const;
+
+function sameRectangle(a: Rectangle, b: Rectangle) {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
 
 function boundedHeight(height: number, workArea: Rectangle, top: number) {
   const room = workArea.y + workArea.height - top;
@@ -59,13 +62,15 @@ export interface QuickBarWindow {
 
 /**
  * One window, made on the first press and then hidden rather than closed, so the page keeps its
- * draft. Each show places it on the display under the pointer; the page's height then moves only
- * its bottom edge.
+ * draft. Each show places it on the display under the pointer, where it was last dragged on that
+ * display or else at its default spot; the page's height then moves only its bottom edge.
  */
 export class QuickBar<W extends QuickBarWindow> {
   #window: W | null = null;
   #height = QUICK_BAR_MIN_HEIGHT;
   #workArea: Rectangle | null = null;
+  /** Where the person last dragged the bar, and the display it was dropped on. */
+  #dragged: { workArea: Rectangle; x: number; y: number } | null = null;
 
   constructor(
     private readonly create: () => W,
@@ -84,14 +89,36 @@ export class QuickBar<W extends QuickBarWindow> {
     }
     const win = current ?? this.create();
     this.#window = win;
-    this.#workArea = this.workAreaUnderPointer();
-    win.setBounds(quickBarBounds(this.#workArea, this.#height));
+    const workArea = this.workAreaUnderPointer();
+    this.#workArea = workArea;
+    const dragged = this.#dragged;
+    win.setBounds(
+      dragged !== null && sameRectangle(dragged.workArea, workArea)
+        ? {
+            x: dragged.x,
+            y: dragged.y,
+            width: QUICK_BAR_WINDOW_WIDTH,
+            height: boundedHeight(this.#height, workArea, dragged.y),
+          }
+        : quickBarBounds(workArea, this.#height),
+    );
     win.show();
     win.focus();
   }
 
   hide() {
     this.window?.hide();
+  }
+
+  /** The person dropped the bar somewhere: it reopens there while it opens on that display. */
+  moved() {
+    const win = this.window;
+    if (win === null) return;
+    // The pointer is still over the bar, so the display under it is the one it was dropped on.
+    const workArea = this.workAreaUnderPointer();
+    const { x, y } = win.getBounds();
+    this.#workArea = workArea;
+    this.#dragged = { workArea, x, y };
   }
 
   resize(height: number) {

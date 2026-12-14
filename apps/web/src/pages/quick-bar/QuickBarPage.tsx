@@ -172,7 +172,7 @@ function QuickBar() {
       <div
         ref={panelRef}
         data-testid="quick-bar"
-        className="rk-quick-bar mx-auto flex w-quick-bar flex-col overflow-hidden rounded-composer"
+        className="rk-quick-bar app-drag mx-auto flex w-quick-bar flex-col overflow-hidden rounded-composer"
       >
         <Composer
           variant="bar"
@@ -217,7 +217,7 @@ function QuickBar() {
                 ref={scrollRef}
                 data-testid="quick-bar-messages"
                 className={cn(
-                  "rk-scroll max-h-quick-bar-thread overflow-y-auto px-5 pt-4",
+                  "rk-scroll app-no-drag max-h-quick-bar-thread overflow-y-auto px-5 pt-4 select-text",
                   overflowing ? "pb-6" : "pb-2",
                 )}
               >

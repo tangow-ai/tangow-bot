@@ -319,6 +319,7 @@ function createQuickBarWindow(url: string, partition: string | null) {
     skipTransformProcessType: true,
   });
   win.on("blur", () => win.hide());
+  win.on("moved", () => quickBar.moved());
   win.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();

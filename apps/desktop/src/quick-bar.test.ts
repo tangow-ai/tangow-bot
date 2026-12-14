@@ -94,4 +94,25 @@ describe("QuickBar", () => {
     expect(bar.window).toBe(second);
     expect(second.isVisible()).toBe(true);
   });
+
+  it("reopens where it was dragged on that display, and at its default spot on another", () => {
+    const win = fakeWindow();
+    let under = laptop;
+    const bar = new QuickBar(
+      () => win,
+      () => under,
+    );
+
+    bar.toggle();
+    win.setBounds({ ...win.getBounds(), x: 100, y: 600 });
+    bar.moved();
+    bar.toggle();
+    bar.toggle();
+    expect(win.getBounds()).toEqual({ x: 100, y: 600, width: 760, height: QUICK_BAR_MIN_HEIGHT });
+
+    bar.toggle();
+    under = external;
+    bar.toggle();
+    expect(win.getBounds()).toEqual(quickBarBounds(external, QUICK_BAR_MIN_HEIGHT));
+  });
 });

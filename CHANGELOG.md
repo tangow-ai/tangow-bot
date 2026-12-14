@@ -20,7 +20,7 @@ How to write an entry:
 #### Added
 
 - **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the desktop app shows them in the rail's tooltips. A browser may keep ⌘1, ⌘2 and ⌘J for itself.
-- **Write to your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut opens a bar over the app you are in: type or dictate, and the reply unfolds below it, with **Open in Tangow** to carry on in the conversation. Esc, ⌥Space again or a click elsewhere hides it and keeps what you were typing. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
+- **Write to your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut opens a bar over the app you are in: type or dictate, and the reply unfolds below it, with **Open in Tangow** to carry on in the conversation. Esc, ⌥Space again or a click elsewhere hides it and keeps what you were typing. Drag it by its edges to move it: it opens there next time on that screen. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
 
 #### Changed
 

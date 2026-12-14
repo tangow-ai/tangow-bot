@@ -96,6 +96,11 @@
     box-shadow: var(--material-menu-edge), var(--elevation-floating);
   }
 
+  /* The bar is dragged by its bare surface, like Spotlight; what takes a click or a selection is not. */
+  .rk-quick-bar :is(button, a, input, textarea, [role="button"], [contenteditable]) {
+    -webkit-app-region: no-drag;
+  }
+
   /* The bar's messages run under its field with no header to hide them: the phone edge's tint,
      held longer, so a cut line dissolves instead of staying readable under the hairline. */
   .rk-quick-bar .rk-scroll-edge {
