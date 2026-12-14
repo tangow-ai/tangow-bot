@@ -190,6 +190,43 @@ test("the rail moves between Home and Your turn beside the list column", async (
   expect((await box(composer)).x).toBeGreaterThanOrEqual(asideBox.x + asideBox.width);
 });
 
+test("the rail's shortcuts reach the primary bot, Home, Your turn and the column", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signup(page, `rail-keys-${Date.now()}@tangow.test`, "password12", "Rail Keys");
+  await completeOnboarding(page);
+  const chiefId = activeBotId(page);
+  const scoutId = await createNamedBot(page, "Scout");
+  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}$`));
+
+  const apple = await page.evaluate(() => /Mac/i.test(navigator.platform));
+  const mod = apple ? "Meta" : "Control";
+  const columnKey = apple ? "Control+Meta+s" : "Control+Shift+s";
+  const sidebar = page.getByTestId("bots-sidebar");
+  const tabs = page.getByRole("navigation", { name: "Navigation" }).getByRole("tablist");
+
+  await page.keyboard.press(columnKey);
+  await expect(sidebar).toHaveAttribute("data-collapsed", "true");
+  // ⌘1 brings the column back and never hides it.
+  await page.keyboard.press(`${mod}+1`);
+  await expect(sidebar).toHaveAttribute("data-collapsed", "false");
+  await page.keyboard.press(`${mod}+1`);
+  await expect(sidebar).toHaveAttribute("data-collapsed", "false");
+
+  await page.keyboard.press(`${mod}+2`);
+  await expect(tabs.getByRole("tab", { name: "Your turn" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByTestId("your-turn")).toBeVisible();
+
+  await page.keyboard.press(`${mod}+j`);
+  await expect(page).toHaveURL(new RegExp(`/app/${chiefId}$`));
+  await page.keyboard.press(`${mod}+1`);
+  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}$`));
+});
+
 test("at phone width the rail lies along the foot of the list, clear of its last row", async ({
   page,
 }, testInfo) => {

@@ -213,6 +213,7 @@ export function ComposerAttachButton({
   return (
     <NativeMenu
       compact
+      round
       actions={actions}
       accessibilityLabel={open ? t("Close") : t("Attach file")}
       onAndroidOpen={() => {

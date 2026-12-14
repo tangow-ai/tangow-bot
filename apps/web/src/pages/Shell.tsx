@@ -15,9 +15,11 @@ import { forgetPlate } from "./onboarding-screen";
 import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
+import { commandModifierKey } from "./shell/command-palette-hotkey";
 import { PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
-import type { RailCommand, RailView } from "./shell/rail-state";
+import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
+import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
 import { railEffect, railThumb } from "./shell/rail-state";
 import { ShellMain } from "./shell/shell-main";
 import { ShellOverlays } from "./shell/shell-overlays";
@@ -217,7 +219,7 @@ export function ShellPage() {
     if (yourTurn.open) yourTurn.hide();
     else library.hide();
   }
-  function runRail(command: RailCommand) {
+  function runRail(command: RailCommand, via: RailVia = "click") {
     if (command === "primary") {
       if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
       return;
@@ -229,7 +231,7 @@ export function ShellPage() {
       if (command === "library" && !library.open) library.show();
       return;
     }
-    const effect = railEffect(railView, command);
+    const effect = railEffect(railView, command, via);
     if (effect.yourTurn === "show") yourTurn.show();
     if (effect.library === "show") library.show();
     if (effect.home) {
@@ -241,29 +243,32 @@ export function ShellPage() {
     }
     if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
   }
-  // ⌘3 opens the Library, the third tab, unless the palette is open and takes ⌘1-9 for itself.
-  const runRailRef = useRef(runRail);
-  runRailRef.current = runRail;
-  const paletteOpen = overlays.commandPaletteOpen;
-  useEffect(() => {
-    if (paletteOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "3" || event.repeat || event.altKey || event.shiftKey) return;
-      if (!(event.metaKey || event.ctrlKey)) return;
-      event.preventDefault();
-      runRailRef.current("library");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [paletteOpen]);
   const rail: RailState = {
     tab: railView.tab,
     thumb: railThumb(railView),
     primaryOpen,
     homeDot: sidebar.sidebarGroups.some((group) => group.bots.some(({ chat }) => chat.unread)),
     yourTurnCount: yourTurnList.length,
-    onCommand: runRail,
+    onCommand: (command) => runRail(command),
   };
+  // The listener reads the latest render's state through a ref.
+  const railKeyRef = useRef<(event: KeyboardEvent) => void>(null);
+  railKeyRef.current = (event) => {
+    const command = railHotkey(event, commandModifierKey() === "⌘");
+    if (!command) return;
+    // The palette keeps its own ⌘1–9; a call, a dialog or a menu keeps the keyboard.
+    if (overlays.commandPaletteOpen || voice.callOpen || keyboardHeld(document.activeElement))
+      return;
+    if (phone && command === "toggle-column") return;
+    if (command === "primary" && !primaryBot) return;
+    event.preventDefault();
+    runRail(command, "key");
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => railKeyRef.current?.(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const userName = session.data?.user.name ?? t`You`;
   const initials = userInitials(userName);

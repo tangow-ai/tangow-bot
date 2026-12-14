@@ -62,8 +62,8 @@ export type CliTrace = {
   /** The CLI is ready: its first model request goes out now. */
   started(): void;
   /**
-   * Content blocks of one model response. Blocks of the same `id` belong to the same response;
-   * `usage` counts cached prompt tokens as input.
+   * Content blocks of one model response. Blocks of the same `id` belong to the same response, and
+   * the latest `usage` reported for it wins; it counts cached prompt tokens as input.
    */
   output(id: string, model: string | undefined, content: unknown[], usage?: CliUsage): void;
 };
@@ -178,7 +178,8 @@ export function createCliRuntime<Auth>(cli: Cli<Auth>): AgentRuntime {
 
 /**
  * Times the model requests a CLI reports after the fact. Each one went out when the CLI became
- * ready or when its last tool result came back, and ended with its last reported block.
+ * ready, when the previous response ended, or when the last tool result came back, whichever was
+ * last, and ended with its last reported block.
  */
 function modelSpans(
   recorder: RunTraceRecorder | undefined,
@@ -199,7 +200,10 @@ function modelSpans(
       }
     | undefined;
   const close = () => {
-    open?.span.end(open.usage, undefined, open.at);
+    if (!open) return;
+    open.span.end(open.usage, undefined, open.at);
+    // With no tool call in between, the next request went out as this response ended.
+    requestAt = Math.max(requestAt, open.at);
     open = undefined;
   };
   const trace: CliTrace = {
