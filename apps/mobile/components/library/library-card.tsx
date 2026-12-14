@@ -8,18 +8,14 @@ import { nativeTextStyle } from "../../lib/typography";
 import { LibraryCardPreview, usePaperEdge } from "./library-card-preview";
 
 export const CARD_WIDTH = sizes.libraryCard;
+// Two lines of the name (20 each), then its meta (18) one point under.
+const CAPTION_HEIGHT = 2 * 20 + 1 + 18;
 
 /** The pile behind a card with several versions: two sheets, slightly turned. */
 function Pile() {
   const tokens = useMobileTokens();
   const edge = usePaperEdge();
-  // Behind the card the sheets must still read on a dark screen.
-  const dark = edge.shadowOpacity === 0;
-  const sheet = [
-    styles.sheet,
-    edge,
-    { backgroundColor: tokens.card, ...(dark ? { borderColor: "rgba(255,255,255,0.22)" } : null) },
-  ];
+  const sheet = [styles.sheet, edge, { backgroundColor: tokens.card }];
   return (
     <>
       <View
@@ -76,12 +72,14 @@ export function LibraryCard({
         {entry.versions > 1 ? <Pile /> : null}
         <LibraryCardPreview entry={entry} visible={visible} />
       </View>
-      <Text numberOfLines={2} style={[styles.name, { color: native.label }]}>
-        {entry.name}
-      </Text>
-      <Text numberOfLines={1} style={[styles.meta, { color: native.secondaryLabel }]}>
-        {meta}
-      </Text>
+      <View style={styles.caption}>
+        <Text numberOfLines={2} style={[styles.name, { color: native.label }]}>
+          {entry.name}
+        </Text>
+        <Text numberOfLines={1} style={[styles.meta, { color: native.secondaryLabel }]}>
+          {meta}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -97,7 +95,9 @@ const styles = StyleSheet.create({
     left: 0,
     borderRadius: radii.card,
   },
-  // Two lines are always reserved, so the cards of a row line up.
-  name: { ...nativeTextStyle("title", { size: 15 }), marginTop: 10, minHeight: 40 },
+  // The name and its meta are one block that always has the height of a two-line name, so the
+  // cards of a row line up and the meta stays right under a short name.
+  caption: { marginTop: 10, minHeight: CAPTION_HEIGHT },
+  name: nativeTextStyle("title"),
   meta: { ...nativeTextStyle("meta"), marginTop: 1 },
 });

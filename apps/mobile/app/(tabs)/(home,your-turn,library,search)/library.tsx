@@ -1,5 +1,5 @@
 import type { StackImage } from "@tangow/core";
-import { sizes, typography } from "@tangow/ui-tokens";
+import { sizes } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import type { ViewToken } from "react-native";
@@ -32,6 +32,7 @@ import type { LibraryEntry, LibraryItem } from "../../../lib/library";
 import { ALL_SPACES, libraryTarget, libraryViewer } from "../../../lib/library";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
+import { nativeTextStyle } from "../../../lib/typography";
 
 const SHELF_GAP = 14;
 const VIEWABLE = { itemVisiblePercentThreshold: 1 };
@@ -322,13 +323,8 @@ const shelfHeader = {
   paddingHorizontal: 16,
   paddingTop: 24,
 } as const;
-const shelfTitle = {
-  fontSize: typography.shelfTitle.size,
-  lineHeight: 25,
-  fontWeight: "700",
-  letterSpacing: -0.2,
-} as const;
-const shelfCount = { fontSize: 15, fontVariant: ["tabular-nums" as const] };
+const shelfTitle = nativeTextStyle("shelfTitle");
+const shelfCount = { ...nativeTextStyle("working"), fontVariant: ["tabular-nums" as const] };
 const emptyState = {
   alignItems: "center",
   gap: 14,

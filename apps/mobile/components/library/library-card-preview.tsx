@@ -38,14 +38,14 @@ function useHead(entry: LibraryEntry, enabled: boolean): string | null {
   return text;
 }
 
-/** The edge of a sheet of paper: a whisper in light, a hairline in dark. */
+/** The edge of a sheet of paper: paperEdge, as a hairline and a soft lift in light, a line in dark. */
 export function usePaperEdge() {
   const dark = useResolvedAppearance() === "dark";
   return {
-    borderWidth: dark ? 0.5 : StyleSheet.hairlineWidth,
-    borderColor: dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)",
+    borderWidth: dark ? 1 : StyleSheet.hairlineWidth,
+    borderColor: dark ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.18)",
     shadowColor: "#000",
-    shadowOpacity: dark ? 0 : 0.06,
+    shadowOpacity: dark ? 0 : 0.08,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
   } as const;
@@ -161,9 +161,9 @@ function Tile({
     <View
       style={[
         styles.sheet,
-        paper ? edge : null,
+        edge,
         styles.tile,
-        { backgroundColor: paper ? tokens.paper : tokens.well },
+        { backgroundColor: paper ? tokens.paper : tokens.card },
       ]}
     >
       <NativeSymbol
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   },
   paper: { paddingHorizontal: 14, paddingVertical: 16, gap: 4 },
   paperTitle: { marginBottom: 4 },
-  skeleton: { height: 4, borderRadius: 2, marginVertical: 3.5 },
+  skeleton: { height: 4, borderRadius: 2, marginVertical: 1 },
   grid: { paddingHorizontal: 10, paddingVertical: 12 },
   row: { flexDirection: "row", gap: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   cell: { flex: 1, fontSize: typography.previewText.size, lineHeight: 14 },
