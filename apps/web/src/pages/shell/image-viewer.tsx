@@ -30,7 +30,8 @@ function ViewerPicture({
   // A picture larger than the viewer opens at its real size on a click or tap, scrolled to the
   // point pressed; another click fits it again.
   const [zoomable, setZoomable] = useState(false);
-  const [actual, setActual] = useState(false);
+  // The frame keeps the fitted size while the picture is at its real size inside it.
+  const [actual, setActual] = useState<{ width: number; height: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const focus = useRef<[number, number]>([0.5, 0.5]);
   useLayoutEffect(() => {
@@ -44,6 +45,7 @@ function ViewerPicture({
       {src && !failed ? (
         <div
           ref={scroller}
+          style={actual ?? undefined}
           className={cn(
             "max-h-[70vh] max-w-full rounded-card",
             actual && "overflow-auto overscroll-contain",
@@ -52,7 +54,7 @@ function ViewerPicture({
           <button
             type="button"
             aria-label={t`Actual size`}
-            aria-pressed={actual}
+            aria-pressed={actual !== null}
             disabled={!zoomable}
             onClick={(event) => {
               const box = event.currentTarget.getBoundingClientRect();
@@ -63,7 +65,7 @@ function ViewerPicture({
                       (event.clientX - box.left) / box.width,
                       (event.clientY - box.top) / box.height,
                     ];
-              setActual((value) => !value);
+              setActual(actual ? null : { width: box.width, height: box.height });
             }}
             className={cn("block", zoomable && (actual ? "cursor-zoom-out" : "cursor-zoom-in"))}
           >
