@@ -47,22 +47,23 @@ describe("resolveLibraryFilter", () => {
   });
 });
 
+const TITLES = { other: "Other", bots: "Bots" };
+
 describe("libraryView", () => {
   const spaces = [space("perso"), space("work")];
 
-  it("shelves a channel's object by its section and everything else under the other title", () => {
+  it("shelves a channel's object by its section, a bot's own under Bots and the rest under Other", () => {
     const loads: LibraryLoads = {
       perso: ok(entry("a", { groupId: "chan-1" }), entry("b"), entry("c", { botId: null })),
     };
-    const view = libraryView("perso", spaces, loads, "Other");
+    const view = libraryView("perso", spaces, loads, TITLES);
     expect(view.status === "ready" && view.items).toEqual([
       expect.objectContaining({ type: "title", title: "Travel", count: 1, icon: "suitcase" }),
       expect.objectContaining({ type: "shelf", entries: [expect.objectContaining({ id: "a" })] }),
-      expect.objectContaining({ type: "title", title: "Other", count: 2, icon: null }),
-      expect.objectContaining({
-        type: "shelf",
-        entries: [expect.objectContaining({ id: "b" }), expect.objectContaining({ id: "c" })],
-      }),
+      expect.objectContaining({ type: "title", title: "Other", count: 1, icon: null }),
+      expect.objectContaining({ type: "shelf", entries: [expect.objectContaining({ id: "c" })] }),
+      expect.objectContaining({ type: "title", title: "Bots", count: 1, icon: null }),
+      expect.objectContaining({ type: "shelf", entries: [expect.objectContaining({ id: "b" })] }),
     ]);
   });
 
@@ -71,14 +72,14 @@ describe("libraryView", () => {
       perso: ok(entry("a")),
       work: ok(entry("b", { spaceId: "work" })),
     };
-    const view = libraryView(ALL_SPACES, spaces, loads, "Other");
+    const view = libraryView(ALL_SPACES, spaces, loads, TITLES);
     const names = view.status === "ready" ? view.items.filter((i) => i.type === "space") : [];
     expect(names.map((i) => i.type === "space" && i.name)).toEqual(["perso", "work"]);
   });
 
   it("shows one object once when two spaces answered with the same one", () => {
     const loads: LibraryLoads = { perso: ok(entry("a")), work: ok(entry("a")) };
-    const view = libraryView(ALL_SPACES, spaces, loads, "Other");
+    const view = libraryView(ALL_SPACES, spaces, loads, TITLES);
     const shelved =
       view.status === "ready"
         ? view.items.flatMap((i) => (i.type === "shelf" ? i.entries : []))
@@ -88,7 +89,7 @@ describe("libraryView", () => {
 
   it("ignores the loads of spaces the filter does not name", () => {
     const loads: LibraryLoads = { perso: ok(entry("old")) };
-    expect(libraryView("work", spaces, loads, "Other")).toEqual({ status: "loading" });
+    expect(libraryView("work", spaces, loads, TITLES)).toEqual({ status: "loading" });
   });
 
   it("keeps the other spaces on screen when one failed, and says so when all did", () => {
@@ -96,7 +97,7 @@ describe("libraryView", () => {
       ALL_SPACES,
       spaces,
       { perso: ok(entry("a")), work: { status: "error" } },
-      "Other",
+      TITLES,
     );
     expect(partial.status === "ready" && partial.items.at(-1)).toMatchObject({
       type: "retry",
@@ -107,16 +108,16 @@ describe("libraryView", () => {
         ALL_SPACES,
         spaces,
         { perso: { status: "error" }, work: { status: "error" } },
-        "Other",
+        TITLES,
       ),
     ).toEqual({ status: "error" });
   });
 
   it("is empty only once every space answered with nothing", () => {
-    expect(libraryView(ALL_SPACES, spaces, { perso: ok(), work: ok() }, "Other")).toEqual({
+    expect(libraryView(ALL_SPACES, spaces, { perso: ok(), work: ok() }, TITLES)).toEqual({
       status: "empty",
     });
-    expect(libraryView(ALL_SPACES, spaces, { perso: ok() }, "Other")).toEqual({
+    expect(libraryView(ALL_SPACES, spaces, { perso: ok() }, TITLES)).toEqual({
       status: "loading",
     });
   });
