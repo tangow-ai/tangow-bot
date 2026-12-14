@@ -141,9 +141,9 @@ msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
 
 #. placeholder {0}: object.versions
-#: src/pages/shell/library.tsx:73
+#: src/pages/shell/library.tsx:83
 msgid "{0, plural, one {# version} other {# versions}}"
-msgstr ""
+msgstr "{0, plural, one {# संस्करण} other {# संस्करण}}"
 
 #. placeholder {0}: file.name
 #: src/pages/shell/use-composer-draft.ts:86
@@ -203,12 +203,12 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:220
+#: src/components/ArtifactFileCard.tsx:251
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:221
+#: src/components/ArtifactFileCard.tsx:252
 msgid "{0} MB"
 msgstr "{0} MB"
 
@@ -323,7 +323,7 @@ msgstr "{remaining} शेष · बॉट देख रहा है, कार
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · अगला {next}"
 
-#: src/components/ArtifactFileCard.tsx:214
+#: src/components/ArtifactFileCard.tsx:245
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -532,10 +532,10 @@ msgstr "सभी"
 msgid "All integrations"
 msgstr "सभी इंटीग्रेशन"
 
-#: src/pages/shell/library.tsx:120
-#: src/pages/shell/library.tsx:165
+#: src/pages/shell/library.tsx:239
+#: src/pages/shell/library.tsx:285
 msgid "All spaces"
-msgstr ""
+msgstr "सभी स्पेस"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -870,6 +870,7 @@ msgstr "बॉट"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
+#: src/pages/shell/library.tsx:130
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -1117,10 +1118,11 @@ msgstr "साफ़ किया जा रहा है…"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
+#: src/pages/shell/library.tsx:186
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
-#: src/pages/shell/widget-block.tsx:177
+#: src/pages/shell/widget-block.tsx:162
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
 msgstr "बंद करें"
@@ -1133,7 +1135,7 @@ msgstr "कंप्यूटर बंद करें"
 msgid "Close custom apps"
 msgstr "कस्टम ऐप बंद करें"
 
-#: src/pages/shell/image-viewer.tsx:171
+#: src/pages/shell/image-viewer.tsx:178
 msgid "Close image preview"
 msgstr "छवि प्रीव्यू बंद करें"
 
@@ -1159,7 +1161,7 @@ msgstr "मॉडल सेटिंग्स बंद करें"
 msgid "Close panel"
 msgstr "पैनल बंद करें"
 
-#: src/components/ArtifactFileCard.tsx:172
+#: src/components/ArtifactFileCard.tsx:203
 msgid "Close preview"
 msgstr "प्रीव्यू बंद करें"
 
@@ -1527,12 +1529,14 @@ msgstr ""
 msgid "Could not dismiss"
 msgstr "बंद नहीं किया जा सका"
 
+#. placeholder {0}: object.name
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:33
+#: src/components/ArtifactFileCard.tsx:32
+#: src/pages/shell/library.tsx:192
 msgid "Could not download {0}. Try again."
 msgstr "{0} डाउनलोड नहीं हो सका। पुनः प्रयास करें।"
 
-#: src/components/ArtifactFileCard.tsx:163
+#: src/components/ArtifactFileCard.tsx:194
 msgid "Could not download {name}. Try again."
 msgstr "{name} डाउनलोड नहीं हो सका। पुनः प्रयास करें।"
 
@@ -1561,9 +1565,9 @@ msgid "Could not load · Retry"
 msgstr "लोड नहीं हो सका · फिर से कोशिश करें"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:211
+#: src/pages/shell/library.tsx:331
 msgid "Could not load {0}."
-msgstr ""
+msgstr "{0} लोड नहीं हो सका।"
 
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
@@ -1604,17 +1608,18 @@ msgstr "स्किल लोड नहीं हो सकी"
 msgid "Could not load skills"
 msgstr "स्किल्स लोड नहीं हो सकीं"
 
-#: src/pages/shell/library.tsx:181
+#: src/pages/shell/library.tsx:301
 msgid "Could not load the Library."
-msgstr ""
+msgstr "लाइब्रेरी लोड नहीं हो सकी।"
 
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
 msgid "Could not load this chat."
 msgstr "यह चैट लोड नहीं हो सकी."
 
-#: src/components/ArtifactFileCard.tsx:136
-#: src/pages/shell/widget-block.tsx:144
+#: src/components/ArtifactFileCard.tsx:166
+#: src/pages/shell/widget-block.tsx:212
+#: src/pages/shell/widget-block.tsx:241
 msgid "Could not load this file."
 msgstr "यह फ़ाइल लोड नहीं हो सकी।"
 
@@ -2145,17 +2150,18 @@ msgid "Done"
 msgstr "पूर्ण"
 
 #: src/pages/KnowledgeSection.tsx:841
+#: src/pages/shell/library.tsx:206
 msgid "Download"
 msgstr "डाउनलोड"
 
 #. placeholder {0}: props.name
+#: src/components/ArtifactFileCard.tsx:75
 #: src/components/ArtifactFileCard.tsx:76
-#: src/components/ArtifactFileCard.tsx:77
 msgid "Download {0}"
 msgstr "{0} डाउनलोड करें"
 
-#: src/components/ArtifactFileCard.tsx:154
-#: src/components/ArtifactFileCard.tsx:155
+#: src/components/ArtifactFileCard.tsx:185
+#: src/components/ArtifactFileCard.tsx:186
 msgid "Download {name}"
 msgstr "{name} डाउनलोड करें"
 
@@ -2594,9 +2600,10 @@ msgstr ""
 msgid "Image {n} of {total}, from {sender}"
 msgstr ""
 
+#: src/pages/shell/library.tsx:148
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
-msgstr ""
+msgstr "{sender} की इमेज"
 
 #: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
@@ -2756,10 +2763,10 @@ msgstr "समूह छोड़ें"
 msgid "Leaving…"
 msgstr "छोड़ रहे हैं…"
 
-#: src/pages/shell/library.tsx:154
+#: src/pages/shell/library.tsx:274
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
-msgstr ""
+msgstr "लाइब्रेरी"
 
 #: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
@@ -2802,7 +2809,7 @@ msgstr "मेमोरी सेटिंग्स लोड हो रही �
 msgid "Loading model catalog…"
 msgstr "मॉडल कैटलॉग लोड हो रहा है…"
 
-#: src/components/ArtifactFileCard.tsx:189
+#: src/components/ArtifactFileCard.tsx:220
 msgid "Loading preview…"
 msgstr "प्रीव्यू लोड हो रहा है…"
 
@@ -3160,7 +3167,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "अगला बॉट"
 
-#: src/pages/shell/image-viewer.tsx:206
+#: src/pages/shell/image-viewer.tsx:214
 msgid "Next image"
 msgstr ""
 
@@ -3374,7 +3381,7 @@ msgstr ""
 msgid "Open in chat"
 msgstr "चैट में खोलें"
 
-#: src/pages/shell/widget-block.tsx:163
+#: src/pages/shell/widget-block.tsx:260
 msgid "Open in full screen"
 msgstr "फ़ुल स्क्रीन में खोलें"
 
@@ -3430,9 +3437,9 @@ msgstr "या एक API कुंजी पेस्ट करें"
 msgid "Organization API key"
 msgstr "संगठन API कुंजी"
 
-#: src/pages/shell/library.tsx:232
+#: src/pages/shell/library.tsx:352
 msgid "Other"
-msgstr ""
+msgstr "अन्य"
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3531,7 +3538,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:67
+#: src/components/ArtifactFileCard.tsx:66
 msgid "Preview {0}"
 msgstr "{0} का प्रीव्यू"
 
@@ -3539,7 +3546,7 @@ msgstr "{0} का प्रीव्यू"
 msgid "Previous bot"
 msgstr "पिछला बॉट"
 
-#: src/pages/shell/image-viewer.tsx:195
+#: src/pages/shell/image-viewer.tsx:203
 msgid "Previous image"
 msgstr ""
 
@@ -3887,9 +3894,9 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:36
-#: src/pages/shell/library.tsx:183
-#: src/pages/shell/library.tsx:217
+#: src/pages/shell/image-viewer.tsx:48
+#: src/pages/shell/library.tsx:303
+#: src/pages/shell/library.tsx:337
 msgid "Retry"
 msgstr "फिर से कोशिश करें"
 
@@ -4512,7 +4519,7 @@ msgstr "इसे पूर्ववत नहीं किया जा सक�
 msgid "This chat is view-only"
 msgstr "यह चैट केवल देखने के लिए है"
 
-#: src/components/ArtifactFileCard.tsx:129
+#: src/components/ArtifactFileCard.tsx:159
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "यह फ़ाइल मान्य UTF-8 Markdown नहीं है।"
 
@@ -4564,7 +4571,7 @@ msgstr "प्रति:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:164
+#: src/pages/shell/image-viewer.tsx:169
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "आज"
@@ -4731,6 +4738,10 @@ msgstr ""
 msgid "Use this model"
 msgstr "यह मॉडल उपयोग करें"
 
+#: src/pages/shell/library.tsx:123
+msgid "View in conversation"
+msgstr "बातचीत में देखें"
+
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
@@ -4822,9 +4833,9 @@ msgstr "यह समूह किस लिए है"
 msgid "What to return"
 msgstr "क्या लौटाना है"
 
-#: src/pages/shell/library.tsx:193
+#: src/pages/shell/library.tsx:313
 msgid "What your bots make shows up here."
-msgstr ""
+msgstr "आपके बॉट जो बनाते हैं, वह यहाँ दिखता है।"
 
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
@@ -4853,7 +4864,7 @@ msgstr "हर साल {date} को {time} बजे"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:165
+#: src/pages/shell/image-viewer.tsx:170
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "कल"

@@ -4,7 +4,7 @@ import type { StackImage } from "@tangow/core";
 import { IMAGE_STACK, threadTimeMarkerLabel } from "@tangow/core";
 import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
@@ -28,29 +28,31 @@ function ViewerPicture({
     image.artifactId,
   );
   return (
-    <div ref={container} className="flex size-full items-center justify-center">
-      {failed ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t`Retry`}
-          onClick={retry}
-          className="text-media-backdrop-muted hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
-        >
-          <RotateCw aria-hidden />
-        </Button>
-      ) : src ? (
+    <div ref={container} className="flex w-full items-center justify-center">
+      {src && !failed ? (
         <img
           src={src}
           alt={label}
           onError={onImageError}
-          className="max-h-full max-w-full rounded-card object-contain"
+          className="max-h-[70vh] max-w-full rounded-card object-contain"
         />
       ) : (
         <div
-          className="h-full max-w-full rounded-card bg-media-backdrop-control"
+          className="grid max-h-[70vh] w-[min(80vw,40rem)] max-w-full place-items-center rounded-card bg-media-backdrop-control"
           style={{ aspectRatio: 1 / IMAGE_STACK.frameRatio }}
-        />
+        >
+          {failed ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t`Retry`}
+              onClick={retry}
+              className="text-media-backdrop-muted hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+            >
+              <RotateCw aria-hidden />
+            </Button>
+          ) : null}
+        </div>
       )}
     </div>
   );
@@ -125,6 +127,7 @@ export function ImageViewer({
   onIndexChange,
   author,
   label,
+  actions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -135,6 +138,8 @@ export function ImageViewer({
   author: string;
   /** What assistive tech says for the image at a position: never its file name. */
   label: (n: number, total: number) => string;
+  /** The opener's own actions, in the header beside Close. */
+  actions?: ReactNode;
 }) {
   const { t } = useLingui();
   const image = images[index];
@@ -150,7 +155,7 @@ export function ImageViewer({
       <DialogContent
         showCloseButton={false}
         onKeyDown={onKeyDown}
-        className="w-[90vw] max-w-5xl bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
+        className="inset-x-0 mx-auto w-fit max-w-[90vw] translate-x-0 bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
         <div className="flex items-start justify-between gap-3 ps-1">
@@ -167,20 +172,23 @@ export function ImageViewer({
               })}
             </time>
           </div>
-          <DialogClose
-            aria-label={t`Close image preview`}
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
-              />
-            }
-          >
-            <X />
-          </DialogClose>
+          <div className="flex shrink-0 items-center gap-1">
+            {actions}
+            <DialogClose
+              aria-label={t`Close image preview`}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+                />
+              }
+            >
+              <X />
+            </DialogClose>
+          </div>
         </div>
-        <div className="relative h-[70vh]">
+        <div className="relative">
           <ViewerPicture
             key={`${image.messageId}:${image.artifactId}`}
             target={target}

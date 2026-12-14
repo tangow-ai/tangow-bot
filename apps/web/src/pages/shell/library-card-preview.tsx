@@ -11,11 +11,14 @@ import { cn } from "@tangow/ui-web";
 import { FileText, Image, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 
-function targetOf(object: Pick<LibraryObject, "botId" | "groupId" | "spaceId">) {
+export function targetOf(
+  object: Pick<LibraryObject, "botId" | "groupId" | "spaceId">,
+): ArtifactTarget {
   return {
     ...(object.groupId ? { groupId: object.groupId } : { botId: object.botId ?? "" }),
     spaceId: object.spaceId,

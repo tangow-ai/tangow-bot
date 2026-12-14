@@ -1,13 +1,45 @@
-import { completeOnboarding, rpc, signup } from "./helpers";
+import type { Page } from "@playwright/test";
+import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
 
-test("the Library opens from the rail and ⌘3, remembers its space, and leads back to the conversation", async ({
+// A 240 x 180 picture: sky, sun and a hill.
+const picture =
+  "iVBORw0KGgoAAAANSUhEUgAAAPAAAAC0CAIAAAAl/ja/AAACpklEQVR42u3dwU3EMABFwW2KPuiDYqiBHmiGMy1QAAduSEDYzSb280ivgW/NMbEvz69vUqaLIxDQEtAS0BLQAloCWgJaAloCWkBLQEtAS0BLQAtoCWgJaAloCWgBLQEtAS0BLQEtoCWgJaAloCWgBbSm7uP9ZXtAq+A4IBtojlOygaY5ZRpolFOsgaY5ZRpolFOsgaY5ZRpomlOmgaY5ZRpomlOmgQYaaNE8qmmgaU6ZBhpooEXzqKaBpjllGmiggRbQQGsFzaebBhpooAU00FpE87mmgQYaaAENtIAGWkADDTTQAhpoAQ20gAZaQAMNNNACGmgBDbSABhpooIFm2vfQAhpoAQ20/PUNNNBAAw000GLa3XZa1/QIhwM00ECLaTf4K2x6nGMBGmigxbR3CpU0PdqBAM20t77F9JCagca6Qxlopmuagca6QxlopmuagSY74hhoslOOgVYzoAW0BLQEtAS0gJaAloCWgJaAFtAS0BLQEtAS0AJaAloCWgJaAlpAS0BLQEtAS0ALaAloCWgJaAloZUE/PD59tchge1cBvchye5cD3V5ub3vvb6CTy+1t790EurTc3vbe/4EOLLe3vfdK0PMut7e991bQ0y23t713N9CzLLe3vXd/0IMvt7e9946gx1xub3vvEaCHWm5ve++hoEdYbm977zmgT1xub3vvyaCPX25ve+8ooA9bbm9773Cg773c3vbecUHfabm97b0TgN53ub3tvTOB3mW5ve29U4K+Zbm97b1zg75iub3tvRHQ25fb295bA/3ncnvbe7Ogf1pub3tvH/S35fa29y4EWisEtICWgJaAloAW0BLQEtAS0BLQAloCWgJaAloCWkBLQEtAS0BLQAtoCWgJaAloCWgBLQEtAS0BLQEtoCWgpWP7BGDHQWT3vQzBAAAAAElFTkSuQmCC";
+
+const b64 = (text: string) => Buffer.from(text).toString("base64");
+
+test("the Library opens from the rail and ⌘3, remembers its space, opens documents and images, and leads back to the conversation", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signup(page, `library-${Date.now()}@tangow.test`, "password12", "Library");
   await completeOnboarding(page);
-  await rpc<{ id: string }>(page, "spaces/create", { name: "Studio" });
+  const studio = await rpc<{ id: string }>(page, "spaces/create", { name: "Studio" });
+
+  // The server lists the real Markdown file; an image joins the first space's list, and its bytes.
+  await page.route("**/rpc/artifacts/list", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (route.request().headers()["x-tangow-space-id"] !== studio.id && Array.isArray(body.json)) {
+      body.json.push({
+        ...body.json[0],
+        id: "img-1",
+        name: "view.png",
+        mimeType: "image/png",
+        createdAt: new Date().toISOString(),
+      });
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await page.route("**/rpc/artifacts/get", async (route, request) => {
+    if (request.postDataJSON()?.json?.artifactId !== "img-1") return route.fallback();
+    await route.fulfill({
+      json: {
+        json: { id: "img-1", name: "view.png", mimeType: "image/png", contentBase64: picture },
+      },
+    });
+  });
+  await page.reload();
   await page
     .getByPlaceholder(/Message/)
     .fill("write path notes/library.md and attach it to the thread says # Quarterly report");
@@ -23,11 +55,15 @@ test("the Library opens from the rail and ⌘3, remembers its space, and leads b
   await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
   await expect(library.getByRole("heading", { name: "Other" })).toBeVisible();
   const cards = library.getByTestId("library-card");
-  await expect(cards).toHaveCount(1);
-  await expect(cards.first()).toContainText("library.md");
+  await expect(cards).toHaveCount(2);
   // The sheet shows the document's own title, read from its first lines, not the raw Markdown.
-  await expect(cards.first()).toContainText("Quarterly report");
-  await expect(cards.first()).not.toContainText("# Quarterly");
+  const document = cards.filter({ hasText: "library.md" });
+  await expect(document).toContainText("Quarterly report");
+  await expect(document).not.toContainText("# Quarterly");
+  await expect(cards.filter({ hasText: "view.png" }).locator("img")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
 
   // A space with nothing in it shows nothing, and the choice outlives a reload.
   await library.getByTestId("library-filter").click();
@@ -39,20 +75,188 @@ test("the Library opens from the rail and ⌘3, remembers its space, and leads b
   await page.getByTestId("library-filter").click();
   await page.getByRole("menuitem", { name: "All spaces" }).click();
 
-  // ⌘3 opens it from a conversation; a card leads to the message that carried it.
+  // A document opens in its viewer, which leads back to the message that carried it.
   await page.getByRole("tab", { name: "Home" }).click();
   await expect(library).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+3");
-  await expect(library).toBeVisible();
-  await expect(cards).toHaveCount(1);
-  await cards.first().click();
+  await expect(cards).toHaveCount(2);
+  await cards.filter({ hasText: "library.md" }).click();
+  const viewer = page.getByRole("dialog", { name: "library.md" });
+  await expect(viewer.getByRole("heading", { name: "Quarterly report" })).toBeVisible();
+  await viewer.getByRole("button", { name: "View in conversation" }).click();
   await expect(page).toHaveURL(/\/app\/[^/?]+\?m=/);
   await expect(library).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Preview library.md" })).toBeVisible();
 
+  // An image opens in the image viewer, which carries the same way back.
+  await page.keyboard.press("ControlOrMeta+3");
+  await cards.filter({ hasText: "view.png" }).click();
+  const image = page.getByRole("dialog", { name: "Image, from Chief" });
+  await expect(image.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(image.getByRole("button", { name: "View in conversation" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // At phone width a card is 148 wide, so the next one shows beside it.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.keyboard.press("ControlOrMeta+3");
   await expect(cards.first()).toBeVisible();
   expect((await cards.first().boundingBox())?.width).toBe(148);
+});
+
+type Seed = {
+  name: string;
+  mimeType: string;
+  bot: string;
+  body?: string;
+  versions?: number;
+  isWidget?: boolean;
+};
+
+const BRIEF =
+  "# Quarterly report\n\nRevenue grew **12%** over the quarter.\n\n- Churn held at 2%\n- Two launches shipped\n\nNext: [plan](https://example.test) the autumn push.";
+// A long document as bots write them: a note in italics, headings, lists and long paragraphs.
+const GUIDE = [
+  "# Lisbon in a few pages",
+  "",
+  "*Prepared from general knowledge; check prices and opening hours before you book.*",
+  "",
+  "## In short",
+  "",
+  "Lisbon spreads over seven hills along the Tagus. The old centre is compact and most of it is walkable, though the climbs are steep and the cobbles slippery after rain.",
+  "",
+  "## Must-sees",
+  "",
+  "- **Belém Tower** and the Jerónimos Monastery, best early in the morning",
+  "- **Alfama**, its lanes and the castle above it",
+  "- **Tram 28** across the old districts, crowded after ten",
+  "",
+  "## Getting around",
+  "",
+  "A rechargeable card covers the metro, trams, buses and the river ferries.",
+].join("\n");
+const SEEDS: Seed[] = [
+  { name: "lisbon-guide.md", mimeType: "text/markdown", bot: "Work", body: GUIDE, versions: 2 },
+  { name: "brief-v3.md", mimeType: "text/markdown", bot: "Work", body: BRIEF, versions: 3 },
+  { name: "contract.pdf", mimeType: "application/pdf", bot: "Work" },
+  {
+    name: "sales.csv",
+    mimeType: "text/csv",
+    bot: "Work",
+    body: "Region,Units,Revenue\nNorth,120,4800\nSouth,95,3900\nEast,143,5720\nWest,88,3520",
+  },
+  { name: "lisbon.png", mimeType: "image/png", bot: "Travel", versions: 2 },
+  { name: "porto.png", mimeType: "image/png", bot: "Travel", versions: 2 },
+  { name: "Itinerary", mimeType: "text/html", bot: "Travel", isWidget: true, body: "<p>Day 1</p>" },
+  {
+    name: "A-very-long-file-name-for-the-spring-offsite-planning-notes-final-v2-reviewed.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    bot: "Travel",
+  },
+  { name: "mystery.xyz", mimeType: "application/x-unknown", bot: "Other" },
+];
+
+async function openLibrary(page: Page) {
+  await page.keyboard.press("ControlOrMeta+3");
+  await expect(page.getByTestId("library")).toBeVisible();
+}
+
+test("the Library shelves documents, spreadsheets, images, widgets and piles of versions", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signup(page, `library-shelves-${Date.now()}@tangow.test`, "password12", "Shelves");
+  await completeOnboarding(page);
+  const bot = (name: string) =>
+    rpc<{ id: string }>(page, "bots/create", {
+      name,
+      title: "",
+      description: "",
+      instructions: "",
+      notifyOnFinish: true,
+      computerMode: "team",
+    });
+  const work = await bot("Work bot");
+  const travel = await bot("Travel bot");
+  const other = await bot("Other bot");
+  await rpc(page, "botSections/create", { botId: work.id, name: "Work", icon: "briefcase" });
+  await rpc(page, "botSections/create", { botId: travel.id, name: "Travel", icon: "suitcase" });
+
+  await openLibrary(page);
+  const library = page.getByTestId("library");
+  await expect(library.getByText("What your bots make shows up here.")).toBeVisible();
+  await captureBothThemes(page, testInfo, "library-empty-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "library-empty-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  const botIds: Record<string, string> = { Work: work.id, Travel: travel.id, Other: other.id };
+  const seeded = SEEDS.map((seed, index) => ({
+    id: `seed-${index}`,
+    name: seed.name,
+    mimeType: seed.mimeType,
+    size: 2048,
+    createdAt: new Date(Date.now() - index * 3_600_000).toISOString(),
+    botId: botIds[seed.bot],
+    botName: `${seed.bot} bot`,
+    groupId: null,
+    isWidget: seed.isWidget ?? false,
+    messageId: `message-${index}`,
+    versions: seed.versions ?? 1,
+  }));
+  await page.route("**/rpc/artifacts/list", (route) => route.fulfill({ json: { json: seeded } }));
+  await page.route("**/rpc/artifacts/get", async (route, request) => {
+    const seed =
+      SEEDS[Number(String(request.postDataJSON()?.json?.artifactId).replace("seed-", ""))];
+    if (!seed) return route.fallback();
+    const content = seed.mimeType === "image/png" ? picture : b64(seed.body ?? "%PDF-1.4");
+    await route.fulfill({
+      json: { json: { ...seeded[SEEDS.indexOf(seed)], contentBase64: content } },
+    });
+  });
+  await page.reload();
+  await openLibrary(page);
+  const cards = library.getByTestId("library-card");
+  await expect(cards).toHaveCount(SEEDS.length);
+  await expect(library.getByRole("heading", { name: "Work" })).toBeVisible();
+  await expect(library.getByRole("heading", { name: "Travel" })).toBeVisible();
+  await expect(library.getByRole("heading", { name: "Other" })).toBeVisible();
+  await expect(cards.filter({ hasText: "sales.csv" })).toContainText("Revenue");
+  await expect(cards.filter({ hasText: "3 versions" })).toHaveCount(1);
+  // Two piles side by side keep a visible gap: their fanned sheets never meet.
+  const gaps = await cards.evaluateAll((items) =>
+    items.slice(0, -1).map((item, index) => {
+      const right = Math.max(
+        ...[...item.querySelectorAll("span, div")].map((el) => el.getBoundingClientRect().right),
+      );
+      const left = Math.min(
+        ...[...items[index + 1].querySelectorAll("span, div")].map(
+          (el) => el.getBoundingClientRect().left,
+        ),
+      );
+      return item.closest("ul") === items[index + 1].closest("ul") ? left - right : Infinity;
+    }),
+  );
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
+  await expect(cards.filter({ hasText: "lisbon.png" }).locator("img")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
+  await captureBothThemes(page, testInfo, "library-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cards.first()).toBeVisible();
+  await captureBothThemes(page, testInfo, "library-390");
+
+  // The viewer's backdrop hugs the picture rather than a fixed-height box.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await cards.filter({ hasText: "lisbon.png" }).click();
+  await expect(page.getByRole("dialog").locator("img")).toHaveAttribute("src", /^blob:/);
+  await captureBothThemes(page, testInfo, "library-image-viewer-desktop");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // The last shelf, with its card of an unknown type, scrolled fully into view.
+  await cards.last().scrollIntoViewIfNeeded();
+  await captureBothThemes(page, testInfo, "library-other-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await cards.last().scrollIntoViewIfNeeded();
+  await captureBothThemes(page, testInfo, "library-other-desktop");
 });
