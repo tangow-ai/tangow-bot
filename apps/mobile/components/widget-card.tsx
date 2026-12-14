@@ -140,6 +140,7 @@ function WidgetFullscreen({
   title,
   artifactId,
   html,
+  failed = false,
   onClose,
   onShowInConversation,
   headerAccessory,
@@ -149,6 +150,8 @@ function WidgetFullscreen({
   artifactId: string;
   /** Absent while the document loads, or when it could not. */
   html?: string;
+  /** The document could not be read: say so instead of loading for ever. */
+  failed?: boolean;
   onClose: () => void;
   onShowInConversation?: () => void;
   headerAccessory?: ReactNode;
@@ -203,7 +206,7 @@ function WidgetFullscreen({
         ) : null}
         {visible && html === undefined ? (
           <Text style={{ color: tokens.mutedForeground, padding: 16, ...nativeTextStyle("meta") }}>
-            {t("Loading preview…")}
+            {failed ? t("Could not load this file.") : t("Loading preview…")}
           </Text>
         ) : null}
       </SafeAreaView>
@@ -238,6 +241,7 @@ export function WidgetViewer({
       title={title}
       artifactId={artifactId}
       html={state.status === "ready" ? state.html : undefined}
+      failed={state.status === "error"}
       onClose={onClose}
       onShowInConversation={onShowInConversation}
       headerAccessory={headerAccessory}
