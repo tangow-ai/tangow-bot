@@ -28,29 +28,31 @@ function ViewerPicture({
     image.artifactId,
   );
   return (
-    <div ref={container} className="flex size-full items-center justify-center">
-      {failed ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t`Retry`}
-          onClick={retry}
-          className="text-media-backdrop-muted hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
-        >
-          <RotateCw aria-hidden />
-        </Button>
-      ) : src ? (
+    <div ref={container} className="flex w-full items-center justify-center">
+      {src && !failed ? (
         <img
           src={src}
           alt={label}
           onError={onImageError}
-          className="max-h-full max-w-full rounded-card object-contain"
+          className="max-h-[70vh] max-w-full rounded-card object-contain"
         />
       ) : (
         <div
-          className="h-full max-w-full rounded-card bg-media-backdrop-control"
+          className="grid max-h-[70vh] w-full place-items-center rounded-card bg-media-backdrop-control"
           style={{ aspectRatio: 1 / IMAGE_STACK.frameRatio }}
-        />
+        >
+          {failed ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t`Retry`}
+              onClick={retry}
+              className="text-media-backdrop-muted hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+            >
+              <RotateCw aria-hidden />
+            </Button>
+          ) : null}
+        </div>
       )}
     </div>
   );
@@ -186,7 +188,7 @@ export function ImageViewer({
             </DialogClose>
           </div>
         </div>
-        <div className="relative h-[70vh]">
+        <div className="relative">
           <ViewerPicture
             key={`${image.messageId}:${image.artifactId}`}
             target={target}
