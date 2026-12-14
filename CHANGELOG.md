@@ -25,6 +25,7 @@ How to write an entry:
 
 - Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
 - On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
+- On iPhone, your primary bot's button in the tab bar is now a tab of its own: its conversation opens with the tab bar still under it, instead of over the tab you were on, and Home, Your turn and Search keep where you left them.
 - On iPhone, the Activity bell and its Now/Recent run list leave the Home header, as on web and desktop: each row shows its own unread dot and status, and a bot's runs stay on its page under Activity. The account disc beside it turns light grey, like the web rail's.
 
 #### Fixed
