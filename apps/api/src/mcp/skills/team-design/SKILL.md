@@ -29,6 +29,8 @@ Call `list_bots`, `list_groups` and `list_routines` first and prefer updating wh
 
 Use routines for schedules, webhooks, GitHub or message events. Use groups for coordination between bots.
 
+A bot can join several groups, so keep it reusable. Describe its craft, such as editor or researcher, and never name a team, project or group in it. Put what is specific to one team in that group's description: its mission, who does what in it and its conventions.
+
 ## 3. Apply
 
 Wait for approval before any write. Give the first `create_bot` call a stable `spawnKey` and reuse the same value only for a deliberate retry. Never replay a write automatically. After an ambiguous response, read the configuration back before trying again.
