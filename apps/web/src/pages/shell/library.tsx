@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown, FileText } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SectionIcon } from "../../components/section-icon";
@@ -24,6 +24,7 @@ import {
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
 import { threadJumpLocation } from "./layout";
+import { CardPreview } from "./library-card-preview";
 
 /** The Library rides on the history entry like Your turn, so Back leaves it. */
 export function useLibraryView() {
@@ -79,9 +80,7 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
         onClick={onOpen}
         className="flex w-full flex-col rounded-card text-start transition-transform outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none"
       >
-        <span className="grid h-library-preview w-library-card place-items-center rounded-card bg-well text-muted-foreground">
-          <FileText className="size-6" aria-hidden />
-        </span>
+        <CardPreview object={object} />
         <span
           dir="auto"
           className="mt-2.5 line-clamp-2 min-h-10 text-title text-pretty text-foreground"

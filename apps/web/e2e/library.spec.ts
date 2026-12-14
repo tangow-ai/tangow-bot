@@ -25,6 +25,9 @@ test("the Library opens from the rail and ⌘3, remembers its space, and leads b
   const cards = library.getByTestId("library-card");
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText("library.md");
+  // The sheet shows the document's own title, read from its first lines, not the raw Markdown.
+  await expect(cards.first()).toContainText("Quarterly report");
+  await expect(cards.first()).not.toContainText("# Quarterly");
 
   // A space with nothing in it shows nothing, and the choice outlives a reload.
   await library.getByTestId("library-filter").click();
