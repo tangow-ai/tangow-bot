@@ -81,14 +81,13 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
         className="flex w-full flex-col rounded-card text-start transition-transform outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none"
       >
         <CardPreview object={object} />
-        <span
-          dir="auto"
-          className="mt-2.5 line-clamp-2 min-h-10 text-title text-pretty text-foreground"
-        >
-          {object.name}
-        </span>
-        <span dir="auto" className="truncate text-meta text-muted-foreground">
-          {meta}
+        <span className="mt-2.5 flex min-h-15 flex-col">
+          <span dir="auto" className="line-clamp-2 text-title text-pretty text-foreground">
+            {object.name}
+          </span>
+          <span dir="auto" className="mt-px truncate text-meta text-muted-foreground">
+            {meta}
+          </span>
         </span>
       </button>
     </li>
@@ -224,7 +223,7 @@ export function LibraryPage({
                         {icon ? (
                           <SectionIcon id={icon} className="size-library-shelf-icon" />
                         ) : null}
-                        <span dir="auto" className="min-w-0 flex-1 truncate">
+                        <span dir="auto" className="min-w-0 truncate">
                           {shelf.key === "unassigned" ? t`Other` : shelf.title}
                         </span>
                         <span className="text-body font-normal text-muted-foreground tabular-nums">
