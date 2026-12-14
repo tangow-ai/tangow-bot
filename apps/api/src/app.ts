@@ -390,6 +390,7 @@ export async function createApp(
     skillLock,
     runtime,
     workers: workers.runWorkers,
+    trace,
     sandbox,
     memory,
     memoryProviders,

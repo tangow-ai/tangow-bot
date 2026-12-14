@@ -73,7 +73,7 @@ test("a covered run error is not remembered until it is presented", async ({ pag
     await expect(list).toBeVisible();
   }
   async function showChat() {
-    await list.getByRole("button", { name: /Chief/ }).first().click();
+    await page.getByTestId("sidebar-pinned-bot").click();
     await page.waitForURL(chat);
   }
 

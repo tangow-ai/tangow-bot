@@ -17,12 +17,18 @@ How to write an entry:
 
 ### 2026-12-14
 
+#### Changed
+
+- Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
+- On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
+
 #### Fixed
 
 - The usage screen now counts the cached part of a Claude Code bot's prompts as input tokens, so its runs no longer show a few input tokens each.
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
 - On iPhone, a bot's question card now shows bold, italic and code in its question as on web, instead of the raw `**` and backtick markers.
 - A conversation no longer stays blank when it holds a card or block from a newer release: the card shows as a plain question and a block of an unknown kind is left out, on web, desktop and iPhone.
+- Bot runs on Claude Code and ChatGPT/Codex now appear in a deployment's optional trace export, with their tool calls, and Claude Code runs also show each model response with its model and token usage.
 
 ### 2026-12-13
 
@@ -30,7 +36,8 @@ How to write an entry:
 
 - **A tab bar at the bottom of the iPhone app.** Home, Your turn and Search are one tap apart, with your primary bot's button beside them to open its conversation over the tabs. Your turn lists what waits for you across your spaces in one queue, longest wait first, with a dot on its tab; Search is now its own screen instead of a field on Home.
 - **Manage your sections on iPhone.** Edit sections, from a conversation's organize sheet, lists your sections with their clay objects: drag them into order, swipe one away to delete it (its conversations go back to Other), add an empty section, or tap one to rename it or pick another object. The organize sheet also shows each section's object, and Unassigned is now Other.
-- **Answer every bot that waits on you from one place on web, desktop and iPhone.** **Your turn**, in the sidebar or its iPhone tab, lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
+- **Answer every bot that waits on you from one place on web, desktop and iPhone.** **Your turn**, on the sidebar's rail or its iPhone tab, lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
+- **Move around Tangow from a rail on web and desktop.** Beside your conversations, a narrow rail holds your primary bot, Home and Your turn, Search, Customize and your account, like the iPhone's tab bar turned on its side; at phone width the same controls sit in a bar at the bottom of the list. Each place keeps its own spot, as on the iPhone: Home returns to the last conversation you opened, and clicked again it hides or shows the list while the rail stays, replacing the Minimize bots and Show bots buttons and the sidebar's edge drag.
 - **Your primary bot proposes a channel when you start a project that will last.** Planning a trip or looking for a freelancer in its chat now brings a Create channel? card with the channel's name, section, bots and the brief it will post there, on web, desktop and iPhone. A tap or a typed yes creates the channel with those bots in that section, the brief as its first message, and the first bot starts on it; the card then opens the channel.
 - **See when a model account needs reconnecting on web, desktop and iPhone.** When a Claude sign-in expires or a ChatGPT or other OAuth connection stops refreshing, a bot's Model setting says it can't reply until you reconnect that account and opens it in **Settings → Connections**, where its row shows Reconnect.
 - **Set how hard Claude Code and Codex bots think on web, desktop and iPhone.** A bot's Thinking setting now offers Low to Max on Claude Code and ChatGPT/Codex models, Claude Auto included, and the runs use it; Default keeps each model's own level.
