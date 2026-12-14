@@ -70,6 +70,14 @@ tags:
     timeout: 10000
 - tapOn: "Home"
 
+# The person's own uploads stay out of the Library; the widget the Writer bot built is shelved.
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "launch-checklist.html.*"
+    timeout: 10000
+- takeScreenshot: "04c-library"
+- tapOn: "Home"
+
 - tapOn: "Search"
 - inputText: "fixture"
 # iOS hides the keyboard with a tap that can land on a result; submitting closes it instead.

@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import type { LibraryEntry, LibraryLoads } from "./library";
+import {
+  ALL_SPACES,
+  libraryCardMeta,
+  libraryTarget,
+  libraryView,
+  resolveLibraryFilter,
+} from "./library";
+
+function entry(id: string, over: Partial<LibraryEntry> = {}): LibraryEntry {
+  return {
+    id,
+    name: `${id}.md`,
+    mimeType: "text/markdown",
+    size: 10,
+    createdAt: "2026-12-10T09:00:00.000Z",
+    botId: "bot-1",
+    botName: "Scout",
+    groupId: null,
+    isWidget: false,
+    messageId: `msg-${id}`,
+    versions: [{ id: "a", messageId: "m", size: 1, createdAt: "2026-12-14T10:00:00.000Z" }],
+    spaceId: "perso",
+    ...over,
+  } as LibraryEntry;
+}
+
+function space(id: string, over: Record<string, unknown> = {}) {
+  return {
+    id,
+    name: id,
+    bots: [{ id: "bot-1", sectionId: null }],
+    groups: [{ id: "chan-1", sectionId: "travel" }],
+    botSections: [{ id: "travel", name: "Travel", icon: "suitcase" }],
+    ...over,
+  } as never;
+}
+
+const ok = (...entries: LibraryEntry[]) => ({ status: "ok" as const, entries });
+
+describe("resolveLibraryFilter", () => {
+  it("keeps a saved space that still exists and falls back to every space otherwise", () => {
+    expect(resolveLibraryFilter("work", ["perso", "work"])).toBe("work");
+    expect(resolveLibraryFilter("gone", ["perso", "work"])).toBe(ALL_SPACES);
+    expect(resolveLibraryFilter(null, ["perso"])).toBe(ALL_SPACES);
+  });
+});
+
+describe("libraryView", () => {
+  const spaces = [space("perso"), space("work")];
+
+  it("shelves a channel's object by its section and everything else under the other title", () => {
+    const loads: LibraryLoads = {
+      perso: ok(entry("a", { groupId: "chan-1" }), entry("b"), entry("c", { botId: null })),
+    };
+    const view = libraryView("perso", spaces, loads, "Other");
+    expect(view.status === "ready" && view.items).toEqual([
+      expect.objectContaining({ type: "title", title: "Travel", count: 1, icon: "suitcase" }),
+      expect.objectContaining({ type: "shelf", entries: [expect.objectContaining({ id: "a" })] }),
+      expect.objectContaining({ type: "title", title: "Other", count: 2, icon: null }),
+      expect.objectContaining({
+        type: "shelf",
+        entries: [expect.objectContaining({ id: "b" }), expect.objectContaining({ id: "c" })],
+      }),
+    ]);
+  });
+
+  it("names each space once, in order, when every space shows", () => {
+    const loads: LibraryLoads = {
+      perso: ok(entry("a")),
+      work: ok(entry("b", { spaceId: "work" })),
+    };
+    const view = libraryView(ALL_SPACES, spaces, loads, "Other");
+    const names = view.status === "ready" ? view.items.filter((i) => i.type === "space") : [];
+    expect(names.map((i) => i.type === "space" && i.name)).toEqual(["perso", "work"]);
+  });
+
+  it("shows one object once when two spaces answered with the same one", () => {
+    const loads: LibraryLoads = { perso: ok(entry("a")), work: ok(entry("a")) };
+    const view = libraryView(ALL_SPACES, spaces, loads, "Other");
+    const shelved =
+      view.status === "ready"
+        ? view.items.flatMap((i) => (i.type === "shelf" ? i.entries : []))
+        : [];
+    expect(shelved.map((e) => e.id)).toEqual(["a"]);
+  });
+
+  it("ignores the loads of spaces the filter does not name", () => {
+    const loads: LibraryLoads = { perso: ok(entry("old")) };
+    expect(libraryView("work", spaces, loads, "Other")).toEqual({ status: "loading" });
+  });
+
+  it("keeps the other spaces on screen when one failed, and says so when all did", () => {
+    const partial = libraryView(
+      ALL_SPACES,
+      spaces,
+      { perso: ok(entry("a")), work: { status: "error" } },
+      "Other",
+    );
+    expect(partial.status === "ready" && partial.items.at(-1)).toMatchObject({
+      type: "retry",
+      spaceId: "work",
+    });
+    expect(
+      libraryView(
+        ALL_SPACES,
+        spaces,
+        { perso: { status: "error" }, work: { status: "error" } },
+        "Other",
+      ),
+    ).toEqual({ status: "error" });
+  });
+
+  it("is empty only once every space answered with nothing", () => {
+    expect(libraryView(ALL_SPACES, spaces, { perso: ok(), work: ok() }, "Other")).toEqual({
+      status: "empty",
+    });
+    expect(libraryView(ALL_SPACES, spaces, { perso: ok() }, "Other")).toEqual({
+      status: "loading",
+    });
+  });
+});
+
+describe("libraryCardMeta", () => {
+  const text = { versions: (n: number) => `${n} versions`, date: () => "10 Dec" };
+  const v = { id: "a", messageId: "m", size: 1, createdAt: "x" };
+  it("prefers versions, then the bot, then the date", () => {
+    expect(libraryCardMeta({ versions: [v, v, v], botName: "Scout", createdAt: "x" }, text)).toBe(
+      "3 versions",
+    );
+    expect(libraryCardMeta({ versions: [v], botName: "Scout", createdAt: "x" }, text)).toBe(
+      "Scout",
+    );
+    expect(libraryCardMeta({ versions: [v], botName: null, createdAt: "x" }, text)).toBe("10 Dec");
+  });
+});
+
+describe("libraryTarget", () => {
+  it("reads an object in its own space, through its channel else its bot", () => {
+    expect(libraryTarget({ botId: "b", groupId: "g", spaceId: "work" })).toEqual({
+      groupId: "g",
+      spaceId: "work",
+    });
+    expect(libraryTarget({ botId: "b", groupId: null, spaceId: "work" })).toEqual({
+      botId: "b",
+      spaceId: "work",
+    });
+    expect(libraryTarget({ botId: null, groupId: null, spaceId: "work" })).toBeNull();
+  });
+});

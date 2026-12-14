@@ -1,1 +1,1 @@
-export { default } from "../(home,your-turn,search)/thread";
+export { default } from "../(home,your-turn,library,search)/thread";

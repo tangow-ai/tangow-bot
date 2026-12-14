@@ -958,4 +958,11 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} 需要你重新连接其模型的账号才能回复。",
   "Reconnect account": "重新连接账号",
+  Library: "资料库",
+  "All spaces": "所有空间",
+  "{count} versions": "{count} 个版本",
+  "Show in conversation": "在对话中查看",
+  "Could not load {name}": "无法加载 {name}",
+  "Could not load the library": "无法加载资料库",
+  "What your bots prepare for you will show up here.": "Bot 为你准备的内容会出现在这里。",
 };

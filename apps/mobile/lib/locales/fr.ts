@@ -918,4 +918,12 @@ export const FR_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté le compte de son modèle.",
   "Reconnect account": "Reconnecter le compte",
+  Library: "Bibliothèque",
+  "All spaces": "Tous les espaces",
+  "{count} versions": "{count} versions",
+  "Show in conversation": "Voir dans la conversation",
+  "Could not load {name}": "Impossible de charger {name}",
+  "Could not load the library": "Impossible de charger la bibliothèque",
+  "What your bots prepare for you will show up here.":
+    "Ce que vos bots préparent pour vous arrivera ici.",
 };

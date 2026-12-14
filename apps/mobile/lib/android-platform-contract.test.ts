@@ -19,7 +19,7 @@ describe("Android mobile platform contract", () => {
     const packageJson = JSON.parse(readFileSync(resolve(mobileRoot, "package.json"), "utf8"));
     const layout = readFileSync(resolve(mobileRoot, "app/_layout.tsx"), "utf8");
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     expect(config.expo.android.softwareKeyboardLayoutMode).toBe("resize");
@@ -49,7 +49,7 @@ describe("Android mobile platform contract", () => {
     const allowlist = readFileSync(resolve(nativeRoot, "EndpointAllowlist.kt"), "utf8");
     const live = readFileSync(resolve(mobileRoot, "lib/live-notifications.ts"), "utf8");
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     expect(service).toContain("android.requestPromotedOngoing");
@@ -143,7 +143,7 @@ describe("Android mobile platform contract", () => {
 
   it("centers the latest-message control and clears a thread's Android notifications when read", () => {
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     const notifications = readFileSync(resolve(mobileRoot, "lib/live-notifications.ts"), "utf8");
@@ -155,7 +155,7 @@ describe("Android mobile platform contract", () => {
 
   it("renders the per-message transport in every native channel-message path", () => {
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     expect(
@@ -169,7 +169,7 @@ describe("Android mobile platform contract", () => {
 
   it("reconciles finished agents and opens ordinary chats at the latest message", () => {
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     expect(thread).toContain(
@@ -180,7 +180,7 @@ describe("Android mobile platform contract", () => {
 
   it("stacks every currently working agent on the thread working line", () => {
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     expect(thread).toContain("const workingBotsForLine = inGroup");
@@ -197,7 +197,7 @@ describe("Android mobile platform contract", () => {
 
   it("keeps send and stop separate while steering active work", () => {
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     const stopStart = thread.indexOf("async function stop()");
@@ -228,7 +228,7 @@ describe("Android mobile platform contract", () => {
   it("shows agent notification silence in the menu, inbox avatar, and DM header only", () => {
     const inboxRows = readFileSync(resolve(mobileRoot, "components/home/rows.tsx"), "utf8");
     const thread = readFileSync(
-      resolve(mobileRoot, "app/(tabs)/(home,your-turn,search)/thread.tsx"),
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
       "utf8",
     );
     const avatar = readFileSync(resolve(mobileRoot, "components/bot-avatar.tsx"), "utf8");

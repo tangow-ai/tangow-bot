@@ -146,6 +146,11 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
       ios: ["tray", "tray.fill"],
       android: ["file-tray-outline", "file-tray"],
     },
+    "(library)": {
+      label: t("Library"),
+      ios: ["books.vertical", "books.vertical.fill"],
+      android: ["library-outline", "library"],
+    },
     "(search)": {
       label: t("Search"),
       ios: ["magnifyingglass", "magnifyingglass"],
