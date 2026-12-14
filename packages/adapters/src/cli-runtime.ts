@@ -62,8 +62,8 @@ export type CliTrace = {
   /** The CLI is ready: its first model request goes out now. */
   started(): void;
   /**
-   * Content blocks of one model response. Blocks of the same `id` belong to the same response;
-   * `usage` counts cached prompt tokens as input.
+   * Content blocks of one model response. Blocks of the same `id` belong to the same response, and
+   * the latest `usage` reported for it wins; it counts cached prompt tokens as input.
    */
   output(id: string, model: string | undefined, content: unknown[], usage?: CliUsage): void;
 };
@@ -199,7 +199,10 @@ function modelSpans(
       }
     | undefined;
   const close = () => {
-    open?.span.end(open.usage, undefined, open.at);
+    if (!open) return;
+    open.span.end(open.usage, undefined, open.at);
+    // With no tool call in between, the next request went out as this response ended.
+    requestAt = Math.max(requestAt, open.at);
     open = undefined;
   };
   const trace: CliTrace = {
@@ -213,7 +216,13 @@ function modelSpans(
         open = { id, span: recorder.modelRequest(agent, requestAt), content: [], at: requestAt };
       }
       open.content.push(...content);
-      if (usage) open.usage = { type: "usage", provider, model: model ?? fallbackModel, ...usage };
+      if (usage)
+        open.usage = {
+          type: "usage",
+          provider,
+          model: model ?? open.usage?.model ?? fallbackModel,
+          ...usage,
+        };
       open.at = now();
       open.span.output({ role: "assistant", content: open.content });
     },
