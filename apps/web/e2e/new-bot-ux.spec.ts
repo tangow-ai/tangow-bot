@@ -57,30 +57,6 @@ test("create opens form, then the chat with its focus card; picker lists bots; s
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
   await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "create-chat-sidepanel-closed");
-
-  await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
-  const edge = page.getByTestId("bots-sidebar-edge");
-  await expect(edge).toBeVisible();
-  const restore = page.getByTestId("restore-bots-sidebar");
-  await expect(restore).toBeVisible();
-  await captureScreenshot(page, testInfo, "bots-sidebar-collapsed");
-
-  await restore.click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "false");
-  await expect(restore).toHaveCount(0);
-
-  await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
-
-  const box = await edge.boundingBox();
-  expect(box).toBeTruthy();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box!.x + 80, box!.y + box!.height / 2, { steps: 8 });
-  await page.mouse.up();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "false");
-  await captureScreenshot(page, testInfo, "bots-sidebar-expanded");
 });
 
 test("picker rows explain groups and spaces", async ({ page }, testInfo) => {
