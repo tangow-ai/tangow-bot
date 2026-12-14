@@ -21,13 +21,13 @@ function Pile() {
       <View
         style={[
           ...sheet,
-          { transform: [{ translateX: -3 }, { translateY: 2 }, { rotate: "-4deg" }] },
+          { transform: [{ translateX: -1 }, { translateY: 2 }, { rotate: "-2deg" }] },
         ]}
       />
       <View
         style={[
           ...sheet,
-          { transform: [{ translateX: 3 }, { translateY: 1 }, { rotate: "3deg" }] },
+          { transform: [{ translateX: 1 }, { translateY: 1 }, { rotate: "1.5deg" }] },
         ]}
       />
     </>
@@ -69,7 +69,7 @@ export function LibraryCard({
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View>
-        {entry.versions > 1 ? <Pile /> : null}
+        {entry.versions.length > 1 ? <Pile /> : null}
         <LibraryCardPreview entry={entry} visible={visible} />
       </View>
       <View style={styles.caption}>

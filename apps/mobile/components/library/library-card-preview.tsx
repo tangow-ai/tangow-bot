@@ -131,8 +131,16 @@ export function LibraryCardPreview({ entry, visible }: { entry: LibraryEntry; vi
             ))
           : null}
         {lines.map((line, index) => (
-          <Text key={index} numberOfLines={2} style={[previewText, { color: tokens.paperText }]}>
-            {line}
+          <Text
+            key={index}
+            numberOfLines={2}
+            style={[
+              previewText,
+              { color: line.heading ? tokens.paperInk : tokens.paperText },
+              line.heading && styles.paperHeading,
+            ]}
+          >
+            {line.text}
           </Text>
         ))}
       </View>
@@ -193,6 +201,7 @@ const styles = StyleSheet.create({
   },
   paper: { paddingHorizontal: 14, paddingVertical: 16, gap: 4 },
   paperTitle: { marginBottom: 4 },
+  paperHeading: { fontWeight: String(typography.previewTitle.weight) as "700", marginTop: 4 },
   skeleton: { height: 4, borderRadius: 2, marginVertical: 1 },
   grid: { paddingHorizontal: 10, paddingVertical: 12 },
   row: { flexDirection: "row", gap: 4, borderBottomWidth: StyleSheet.hairlineWidth },
