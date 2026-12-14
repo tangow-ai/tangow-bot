@@ -74,7 +74,7 @@ function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
         "flex flex-col gap-1 bg-paper px-3.5 py-4 text-start text-preview-text text-paper-text",
       )}
     >
-      <b dir="auto" className="mb-1 line-clamp-3 text-preview-title text-paper-ink">
+      <b dir="auto" className="mb-1 line-clamp-3 shrink-0 text-preview-title text-paper-ink">
         {title}
       </b>
       {lines.length === 0 ? (
@@ -85,7 +85,7 @@ function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
         </div>
       ) : null}
       {lines.map((line, index) => (
-        <p key={`${index}-${line}`} dir="auto" className="line-clamp-2">
+        <p key={`${index}-${line}`} dir="auto" className="line-clamp-2 shrink-0">
           {line}
         </p>
       ))}
