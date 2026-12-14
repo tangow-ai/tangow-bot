@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "O e-mail não está configurado neste servidor."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:39
-#: src/pages/shell/sidebar-rail.tsx:124
+#: src/pages/shell/sidebar-rail.tsx:40
+#: src/pages/shell/sidebar-rail.tsx:127
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (não lido)"
@@ -2510,7 +2510,7 @@ msgstr "Ocultar senha"
 msgid "High"
 msgstr "Alto"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:88
 msgid "Home"
 msgstr ""
 
@@ -3075,7 +3075,7 @@ msgstr "Dar nome ao grupo"
 msgid "Name this routine"
 msgstr "Dê um nome a esta rotina"
 
-#: src/pages/shell/sidebar-rail.tsx:109
+#: src/pages/shell/sidebar-rail.tsx:112
 msgid "Navigation"
 msgstr ""
 
@@ -4024,8 +4024,8 @@ msgstr "Tela"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:226
-#: src/pages/shell/sidebar-rail.tsx:236
+#: src/pages/shell/sidebar-rail.tsx:241
+#: src/pages/shell/sidebar-rail.tsx:251
 msgid "Search"
 msgstr "Pesquisar"
 
@@ -4825,7 +4825,7 @@ msgid "Yesterday"
 msgstr "Ontem"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:244
+#: src/pages/Shell.tsx:264
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4857,11 +4857,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Seu modelo padrão"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:88
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:94
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

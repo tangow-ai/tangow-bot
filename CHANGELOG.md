@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the desktop app shows them in the rail's tooltips. A browser may keep ⌘1, ⌘2 and ⌘J for itself.
 - **Reach your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut brings Tangow forward on your primary bot's conversation, ready to type. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
 
 #### Changed

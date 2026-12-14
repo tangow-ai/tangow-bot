@@ -15,8 +15,10 @@ import { forgetPlate } from "./onboarding-screen";
 import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
+import { commandModifierKey } from "./shell/command-palette-hotkey";
 import { PHONE_MEDIA } from "./shell/layout";
-import type { RailCommand, RailView } from "./shell/rail-state";
+import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
+import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
 import { railEffect, railThumb } from "./shell/rail-state";
 import { ShellMain } from "./shell/shell-main";
 import { ShellOverlays } from "./shell/shell-overlays";
@@ -210,7 +212,7 @@ export function ShellPage() {
     const saved = readRailHomeRoute(userId);
     return homeChats.find((chat) => chat.path === saved) ?? homeChats[0];
   }
-  function runRail(command: RailCommand) {
+  function runRail(command: RailCommand, via: RailVia = "click") {
     if (command === "primary") {
       if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
       return;
@@ -221,7 +223,7 @@ export function ShellPage() {
       if (command === "your-turn" && !yourTurn.open) yourTurn.show();
       return;
     }
-    const effect = railEffect(railView, command);
+    const effect = railEffect(railView, command, via);
     if (effect.yourTurn === "show") yourTurn.show();
     if (effect.home) {
       const chat = homeChat();
@@ -238,8 +240,26 @@ export function ShellPage() {
     primaryOpen,
     homeDot: sidebar.sidebarGroups.some((group) => group.bots.some(({ chat }) => chat.unread)),
     yourTurnCount: yourTurnList.length,
-    onCommand: runRail,
+    onCommand: (command) => runRail(command),
   };
+  // The listener reads the latest render's state through a ref.
+  const railKeyRef = useRef<(event: KeyboardEvent) => void>(null);
+  railKeyRef.current = (event) => {
+    const command = railHotkey(event, commandModifierKey() === "⌘");
+    if (!command) return;
+    // The palette keeps its own ⌘1–9; a call, a dialog or a menu keeps the keyboard.
+    if (overlays.commandPaletteOpen || voice.callOpen || keyboardHeld(document.activeElement))
+      return;
+    if (phone && command === "toggle-column") return;
+    if (command === "primary" && !primaryBot) return;
+    event.preventDefault();
+    runRail(command, "key");
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => railKeyRef.current?.(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const userName = session.data?.user.name ?? t`You`;
   const initials = userInitials(userName);
