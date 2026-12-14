@@ -85,7 +85,7 @@ import {
   updateRoutine,
   validateConnectedModelChoice,
 } from "@tangow/adapters";
-import type { Auth } from "@tangow/auth";
+import type { Auth, ConnectedApps } from "@tangow/auth";
 import type {
   Actor,
   Bot,
@@ -477,6 +477,8 @@ export interface RouterDeps {
   events: ThreadEvents;
   sessionLog: SessionLog<Prisma.TransactionClient>;
   auth: Auth;
+  /** Apps authorized over OAuth to configure a space. */
+  connectedApps: ConnectedApps;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
@@ -965,6 +967,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }).catch(mapSpaceMembershipError),
       ),
     },
+    oauthGrants: {
+      list: authed.oauthGrants.list.handler(({ context }) =>
+        deps.connectedApps.list(context.actor.userId),
+      ),
+      revoke: authed.oauthGrants.revoke.handler(({ context, input }) =>
+        deps.connectedApps.revoke(context.actor.userId, input.grantId),
+      ),
+    },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {
       const actor = context.actor;
       // Before the lists, so a primary bot made now is in them.
@@ -1387,9 +1397,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const provider =
             input.modelProvider !== undefined ? input.modelProvider : existing.modelProvider;
           const modelId = input.modelId !== undefined ? input.modelId : existing.modelId;
-          const me = await meDto(deps, context.actor);
-          const effectiveProvider = provider ?? me.defaultProvider;
-          const effectiveModelId = modelId ?? me.defaultModel;
+          const defaults = modelDefaults(deps, await modelSetup(deps, context.actor));
+          const effectiveProvider = provider ?? defaults.defaultProvider;
+          const effectiveModelId = modelId ?? defaults.defaultModel;
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
               (item) => item.provider === effectiveProvider && item.id === effectiveModelId,
@@ -5270,16 +5280,23 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     spaceId: actor.spaceId,
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
+    ...modelDefaults(deps, setup),
+    sandboxProvider: deps.env.sandboxProvider,
+    avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
+    timezone: user.timezone,
+    locale: user.locale,
+  };
+}
+
+/** The provider and model a bot without its own falls back to, in the actor's space. */
+function modelDefaults(deps: RouterDeps, setup: Awaited<ReturnType<typeof modelSetup>>) {
+  return {
     defaultProvider:
       setup.credential?.provider ??
       setup.settings?.defaultModelProvider ??
       deps.env.defaultProvider,
     defaultModel:
       setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
-    sandboxProvider: deps.env.sandboxProvider,
-    avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
-    timezone: user.timezone,
-    locale: user.locale,
   };
 }
 

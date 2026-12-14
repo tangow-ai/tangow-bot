@@ -9,7 +9,9 @@ import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
+import { followOAuthRedirect, signedOAuthQuery } from "../lib/mcp-oauth";
 import { clearSpaceSelection } from "../lib/rpc";
+import { OAuthTerminal } from "./OAuthScreens";
 import { OnboardingScreen, PlateScene, paveScene } from "./onboarding-screen";
 
 type AuthMode = "in" | "up" | "forgot";
@@ -35,6 +37,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const [pending, setPending] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
+  // An app waiting for this sign-in: the server resumes its authorization in the same response.
+  const oauthQuery = mode === "in" ? signedOAuthQuery(location.search) : null;
+  const [oauthFailed, setOauthFailed] = useState(false);
   // Signup triggers a session refresh that remounts the anonymous auth page, so the
   // address waiting for its link rides in the history entry rather than in state.
   const pendingEmail: unknown = location.state?.email;
@@ -80,11 +85,38 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     };
   }, [mode]);
 
+  async function signInForApp(query: string) {
+    const response = await fetch("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ email, password, oauth_query: query }),
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (response.ok && followOAuthRedirect(body, query)) return;
+    const login = body as { code?: unknown; message?: unknown } | null;
+    if (!response.ok && typeof login?.code === "string") {
+      setError(
+        authError({
+          code: login.code,
+          message: typeof login.message === "string" ? login.message : undefined,
+        }),
+      );
+      return;
+    }
+    setOauthFailed(true);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
     setError(null);
     try {
+      if (oauthQuery) {
+        await signInForApp(oauthQuery);
+        return;
+      }
       if (checkEmail) {
         const result = await authClient.sendVerificationEmail({ email: checkEmail });
         if (result.error) setError(authError(result.error));
@@ -152,7 +184,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     </Button>
   );
 
+  if (oauthFailed) return <OAuthTerminal />;
+
   if (mode === "in") {
+    const linkProps = oauthQuery ? { target: "_blank", rel: "noreferrer" } : {};
     return (
       <OnboardingScreen
         onSubmit={submit}
@@ -165,13 +200,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               <Trans>Sign in</Trans>
             </Button>
             {reset?.passwordReset ? (
-              <Link to="/forgot-password">
+              <Link to="/forgot-password" {...linkProps}>
                 <Trans>Forgot password?</Trans>
               </Link>
             ) : null}
             <p>
               <Trans>Don’t have an account?</Trans>{" "}
-              <Link to="/sign-up">
+              <Link to="/sign-up" {...linkProps}>
                 <Trans>Sign up</Trans>
               </Link>
             </p>

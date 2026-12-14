@@ -111,6 +111,45 @@ import { SearchQueryOutputSchema } from "./search.js";
 import { EntryId, SessionEntrySchema, SessionId } from "./session-log.js";
 
 const botId = z.object({ botId: Id });
+export const ListRoutinesInput = botId;
+export const ListAgentSkillsInput = z.object({ botId: Id.optional() });
+export const UpdateRoutineInput = z
+  .object({
+    routineId: Id,
+    name: z.string().optional(),
+    prompt: z.string().optional(),
+    crons: z.array(z.string().min(1)).optional(),
+    timezone: z.string().optional(),
+    active: z.boolean().optional(),
+    notify: z.boolean().optional(),
+    webhookEnabled: z.boolean().optional(),
+    githubEnabled: z.boolean().optional(),
+    messageProvider: z
+      .string()
+      .min(1)
+      .max(50)
+      .regex(/^[a-z0-9._-]+$/i)
+      .nullable()
+      .optional(),
+    requireToolApproval: z.boolean().optional(),
+    /** ISO datetime to arm a never-run one-shot. */
+    runAt: IsoDate.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (
+      value.crons &&
+      value.crons.length === 0 &&
+      value.webhookEnabled === false &&
+      value.githubEnabled === false &&
+      value.messageProvider === null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Add a schedule, webhook, GitHub, or message trigger",
+        path: ["crons"],
+      });
+    }
+  });
 const groupId = z.object({ groupId: Id });
 
 const threadTarget = z
@@ -240,6 +279,21 @@ export const appContract = {
       .output(z.object({ spaceId: Id })),
   },
   bootstrap: oc.input(z.object({ botId: Id.optional() })).output(AppBootstrapSchema),
+  /** Apps this person authorized to configure a space. An OAuth token cannot call these. */
+  oauthGrants: {
+    list: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          clientName: z.string().nullable(),
+          spaceId: Id,
+          spaceName: z.string(),
+          lastUsedAt: z.iso.datetime().nullable(),
+        }),
+      ),
+    ),
+    revoke: oc.input(z.object({ grantId: Id })).output(z.object({ ok: z.literal(true) })),
+  },
   deployment: {
     get: oc.output(DeploymentSettingsSchema),
     update: oc
@@ -557,49 +611,9 @@ export const appContract = {
     disconnectProvider: oc.output(z.object({ ok: z.literal(true) })),
   },
   routines: {
-    list: oc.input(botId).output(z.array(RoutineSchema)),
+    list: oc.input(ListRoutinesInput).output(z.array(RoutineSchema)),
     create: oc.input(CreateRoutineInput).output(RoutineSchema),
-    update: oc
-      .input(
-        z
-          .object({
-            routineId: Id,
-            name: z.string().optional(),
-            prompt: z.string().optional(),
-            crons: z.array(z.string().min(1)).optional(),
-            timezone: z.string().optional(),
-            active: z.boolean().optional(),
-            notify: z.boolean().optional(),
-            webhookEnabled: z.boolean().optional(),
-            githubEnabled: z.boolean().optional(),
-            messageProvider: z
-              .string()
-              .min(1)
-              .max(50)
-              .regex(/^[a-z0-9._-]+$/i)
-              .nullable()
-              .optional(),
-            requireToolApproval: z.boolean().optional(),
-            /** ISO datetime to arm a never-run one-shot. */
-            runAt: IsoDate.optional(),
-          })
-          .superRefine((value, ctx) => {
-            if (
-              value.crons &&
-              value.crons.length === 0 &&
-              value.webhookEnabled === false &&
-              value.githubEnabled === false &&
-              value.messageProvider === null
-            ) {
-              ctx.addIssue({
-                code: "custom",
-                message: "Add a schedule, webhook, GitHub, or message trigger",
-                path: ["crons"],
-              });
-            }
-          }),
-      )
-      .output(RoutineSchema),
+    update: oc.input(UpdateRoutineInput).output(RoutineSchema),
     remove: oc.input(z.object({ routineId: Id })).output(z.object({ ok: z.literal(true) })),
     testRun: oc
       .input(
@@ -664,9 +678,7 @@ export const appContract = {
   /** Claude Agent Skills (SKILL.md recipes) shared across assistants (not taught/demo skills). Pi already understands this format; we persist and inject them. */
   agentSkills: {
     /** botId: only skills visible to that bot (slash picker, runtime parity). */
-    list: oc
-      .input(z.object({ botId: Id.optional() }).optional())
-      .output(z.array(AgentSkillCatalogEntrySchema)),
+    list: oc.input(ListAgentSkillsInput.optional()).output(z.array(AgentSkillCatalogEntrySchema)),
     get: oc
       .input(
         z

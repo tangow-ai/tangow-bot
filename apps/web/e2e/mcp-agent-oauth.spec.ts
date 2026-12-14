@@ -1,0 +1,275 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import {
+  discoverAuthorizationServerMetadata,
+  discoverOAuthProtectedResourceMetadata,
+  exchangeAuthorization,
+  extractWWWAuthenticateParams,
+  refreshAuthorization,
+  registerClient,
+  startAuthorization,
+} from "@modelcontextprotocol/sdk/client/auth.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Page, TestInfo } from "@playwright/test";
+import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
+import { expect, test } from "./test";
+
+const PASSWORD = "password12";
+const SCOPE = "offline_access tangow:configure";
+const PHONE = { width: 390, height: 844 };
+
+/** A loopback callback, the way a desktop MCP client listens for the browser's return. */
+async function listenForCallback() {
+  let received: (url: URL) => void = () => {};
+  const callback = new Promise<URL>((resolve) => {
+    received = resolve;
+  });
+  const server = createServer((request, response) => {
+    received(new URL(request.url ?? "/", "http://127.0.0.1"));
+    response.end("You can close this tab.");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    redirectUrl: `http://127.0.0.1:${port}/callback`,
+    callback,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+/** What a public MCP client does before it opens the browser: discover, register, build the URL. */
+async function startClient(origin: string, redirectUrl: string) {
+  const serverUrl = new URL("/mcp", origin);
+  const challenge = await fetch(serverUrl, {
+    method: "POST",
+    headers: { accept: "application/json, text/event-stream", "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  expect(challenge.status).toBe(401);
+  const { resourceMetadataUrl } = extractWWWAuthenticateParams(challenge);
+  expect(resourceMetadataUrl?.origin).toBe(serverUrl.origin);
+  const resource = await discoverOAuthProtectedResourceMetadata(serverUrl, { resourceMetadataUrl });
+  // The SDK refuses a server whose advertised resource is not the URL it was given.
+  expect(resource.resource).toBe(serverUrl.href);
+  const issuer = resource.authorization_servers![0]!;
+  const metadata = await discoverAuthorizationServerMetadata(issuer);
+  const clientInformation = await registerClient(issuer, {
+    metadata,
+    clientMetadata: {
+      client_name: "Local MCP client",
+      redirect_uris: [redirectUrl],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      scope: SCOPE,
+    },
+  });
+  const { authorizationUrl, codeVerifier } = await startAuthorization(issuer, {
+    metadata,
+    clientInformation,
+    redirectUrl,
+    scope: SCOPE,
+    state: "e2e-state",
+    resource: serverUrl,
+  });
+  const tokens = (code: string) =>
+    exchangeAuthorization(issuer, {
+      metadata,
+      clientInformation,
+      authorizationCode: code,
+      codeVerifier,
+      redirectUri: redirectUrl,
+      resource: serverUrl,
+    });
+  const refresh = (refreshToken: string) =>
+    refreshAuthorization(issuer, {
+      metadata,
+      clientInformation,
+      refreshToken,
+      resource: serverUrl,
+    });
+  return { authorizationUrl, tokens, refresh };
+}
+
+/** The bots of one space, read through the app's own session and the space header. */
+async function botNames(page: Page, spaceId: string): Promise<string[]> {
+  const response = await page.request.post("/rpc/spaces/list", {
+    data: {},
+    headers: { "x-tangow-space-id": spaceId },
+  });
+  const body = (await response.json()) as { json: { current: { bots: { name: string }[] } } };
+  return body.json.current.bots.map((bot) => bot.name);
+}
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await captureScreenshot(page, testInfo, `${name}-desktop`);
+  const desktop = page.viewportSize();
+  await page.setViewportSize(PHONE);
+  await captureScreenshot(page, testInfo, `${name}-390x844`);
+  if (desktop) await page.setViewportSize(desktop);
+}
+
+test("an MCP client is authorized for a chosen space, then revoked from Connected apps", async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  const stamp = Date.now();
+  const email = `mcp-agent-${stamp}@tangow.test`;
+  await signup(page, email, PASSWORD, "Agent Owner");
+  await completeOnboarding(page);
+  await rpc(page, "spaces/create", { name: "Studio" });
+
+  const listener = await listenForCallback();
+  try {
+    const client = await startClient(baseURL!, listener.redirectUrl);
+    // A client opens the system browser, which has no session of its own yet.
+    const browserContext = await browser.newContext({ baseURL });
+    const system = await browserContext.newPage();
+    await system.goto(client.authorizationUrl.href);
+
+    await expect(system.getByRole("heading", { name: "Got the key?" })).toBeVisible();
+    await system.getByLabel("Email").fill(email);
+    await system.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await system.getByRole("button", { name: "Sign in", exact: true }).click();
+
+    await expect(system.getByRole("heading", { name: "Choose a space" })).toBeVisible();
+    await expect(system.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await system.getByRole("button", { name: "Studio" }).click();
+    await capture(system, testInfo, "01-choose-space");
+    await system.getByRole("button", { name: "Continue" }).click();
+
+    await expect(
+      system.getByRole("heading", { name: "Allow Local MCP client to configure Studio?" }),
+    ).toBeVisible();
+    await expect(
+      system.getByText("Can read, create, and update bots, groups, routines, and skills."),
+    ).toBeVisible();
+    await capture(system, testInfo, "02-allow-client");
+    await system.getByRole("button", { name: "Allow" }).click();
+
+    const returned = await listener.callback;
+    expect(returned.searchParams.get("state")).toBe("e2e-state");
+    expect(returned.searchParams.get("iss")).toBe(new URL("/api/auth", baseURL).href);
+    const tokens = await client.tokens(returned.searchParams.get("code")!);
+    expect(tokens.scope?.split(" ").sort()).toEqual(["offline_access", "tangow:configure"]);
+    const refreshed = await client.refresh(tokens.refresh_token!);
+    // A client that lost the first response may retry it inside the reuse interval.
+    const retried = await client.refresh(tokens.refresh_token!);
+    expect(retried.access_token).toBe(refreshed.access_token);
+    await browserContext.close();
+
+    const settings = await openUserSettings(page, "connected-apps");
+    const row = settings.getByText("Local MCP client");
+    await expect(row).toBeVisible();
+    await expect(settings.getByText("Studio")).toBeVisible();
+    await expect(settings.getByText("Never used")).toBeVisible();
+    await capture(page, testInfo, "03-connected-apps");
+
+    // The agent configures the consented space, whatever space the request header names.
+    const { spaces } = await rpc<{ spaces: { id: string; name: string }[] }>(
+      page,
+      "spaces/list",
+      undefined,
+    );
+    const studio = spaces.find((space) => space.name === "Studio")!.id;
+    const other = spaces.find((space) => space.id !== studio)!.id;
+    const bearer = `Bearer ${refreshed.access_token}`;
+    const mcp = new Client({ name: "e2e", version: "1.0.0" });
+    await mcp.connect(
+      new StreamableHTTPClientTransport(new URL("/mcp", baseURL), {
+        requestInit: { headers: { authorization: bearer, "x-tangow-space-id": other } },
+      }),
+    );
+    const listed = await mcp.callTool({ name: "list_bots" });
+    expect(listed.structuredContent).toEqual({ result: [] });
+    const created = await mcp.callTool({
+      name: "create_bot",
+      arguments: { name: "Agent Made", spawnKey: "e2e-agent" },
+    });
+    expect(created.isError).toBeFalsy();
+    await mcp.close();
+    expect(await botNames(page, studio)).toContain("Agent Made");
+    expect(await botNames(page, other)).not.toContain("Agent Made");
+
+    await page
+      .getByRole("button", { name: "Revoke access for Local MCP client in Studio" })
+      .click();
+    await expect(
+      page.getByRole("alertdialog").getByText("Revoke access for Local MCP client in Studio?"),
+    ).toBeVisible();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
+    await expect(settings.getByText("No connected apps.")).toBeVisible();
+    await expect(client.refresh(refreshed.refresh_token!)).rejects.toThrow();
+    // The same bearer is refused at once, even with the app's cookies on the request.
+    const afterRevoke = await page.request.post("/mcp", {
+      headers: { authorization: bearer, accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    });
+    expect(afterRevoke.status()).toBe(401);
+  } finally {
+    await listener.close();
+  }
+});
+
+test("a single space is chosen automatically and Deny returns access_denied", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const email = `mcp-deny-${Date.now()}@tangow.test`;
+  await signup(page, email, PASSWORD, "Deny Owner");
+  await completeOnboarding(page);
+
+  const listener = await listenForCallback();
+  try {
+    const client = await startClient(baseURL!, listener.redirectUrl);
+    // This browser is already signed in: authorization goes straight to consent.
+    await page.goto(client.authorizationUrl.href);
+    await expect(
+      page.getByRole("heading", { name: /^Allow Local MCP client to configure .+\?$/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Deny" }).click();
+
+    const returned = await listener.callback;
+    expect(returned.searchParams.get("error")).toBe("access_denied");
+    expect(returned.searchParams.get("state")).toBe("e2e-state");
+
+    const context = await browser.newContext({ baseURL });
+    const tab = await context.newPage();
+    // Reusing a stale link is a dead end: the app has to start again.
+    await tab.goto(`/oauth/consent?${client.authorizationUrl.searchParams}`);
+    await expect(
+      tab.getByRole("heading", { name: "Start again from your connected app." }),
+    ).toBeVisible();
+    await expect(tab.getByRole("button")).toHaveCount(0);
+    await context.close();
+  } finally {
+    await listener.close();
+  }
+});
+
+test("the picker retries after a failed request and says when no space is available", async ({
+  page,
+}) => {
+  const query = new URLSearchParams({ client_id: "client", sig: "signature" });
+  let serverDown = true;
+  // No account can lack a space through the app, and the server error needs forcing, so this
+  // is the one place the helper's answers are scripted. HTTP caching is irrelevant to them.
+  await page.route("**/api/auth/mcp/authorization?step=space*", async (route) => {
+    if (serverDown) {
+      await route.fulfill({ status: 503, json: { error: "temporarily_unavailable" } });
+      return;
+    }
+    await route.fulfill({ json: { spaces: [], selectedSpaceId: null } });
+  });
+  await page.goto(`/oauth/space?${query}`);
+  await expect(page.getByRole("heading", { name: "Couldn't reach Tangow." })).toBeVisible();
+  serverDown = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(
+    page.getByRole("heading", { name: "You don't have access to a space." }),
+  ).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(0);
+});

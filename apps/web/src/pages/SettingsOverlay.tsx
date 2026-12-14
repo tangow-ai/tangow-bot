@@ -23,6 +23,7 @@ import { ProfileSettingsPanels, UpdatesSettingsPanel } from "./AccountSettingsOv
 import { BackCapsule } from "./BackCapsule";
 import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
+import { ConnectedAppsSettings } from "./ConnectedAppsSettings";
 import { DecisionModelSettingsPanel } from "./DecisionModelSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 import { ModelSettingsOverlay } from "./ModelSettingsOverlay";
@@ -320,6 +321,7 @@ export function SettingsOverlay({
                   onOpenDetail={setProviderDetail}
                 />
               ) : null}
+              {section === "connected-apps" ? <ConnectedAppsSettings /> : null}
               {section === "space" ? (
                 <SpaceGeneralSettings
                   space={currentSpace}

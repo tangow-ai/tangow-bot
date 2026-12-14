@@ -50,6 +50,7 @@ Both can be found in [Releases](https://github.com/tangow-ai/tangow-bot/releases
 - [Self-hosting](./docs/self-host.md)
 - [Self-host secrets](./docs/self-host-secrets.md)
 - [Self-host E2B workers](./docs/self-host-e2b-workers.md)
+- [Agent access over MCP](./docs/agent-access.md)
 - [Computer runtime and isolation](./docs/computer-runtime.md)
 - [Mobile releases](./docs/mobile-release.md)
 - [Rebuilding the mobile and desktop clients](./docs/shipping-clients.md)

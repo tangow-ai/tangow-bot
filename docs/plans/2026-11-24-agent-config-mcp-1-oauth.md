@@ -191,7 +191,7 @@ For every `resolveMcpGrant(token)` look up `OauthAccessToken.token=H(token)` fro
 Add `oauthGrants` to `appContract` in `packages/contracts/src/rpc.ts` and `authed` in `apps/api/src/router.ts`. Use the existing app session actor across spaces. An OAuth access token alone cannot authenticate RPC.
 
 - `oauthGrants.list()` returns `{id:string,clientName:string|null,spaceId:string,spaceName:string,lastUsedAt:string|null}[]` for this user’s grants with at least one live access or refresh token for the tuple. Show one row per grant, most recently used first (null last), then client name, space name and ID. Use ISO dates. Reconnection can create a new DCR client. Hide inactive registrations without merging independent live clients by untrusted name.
-- `oauthGrants.revoke({grantId:Id})` deletes consent by ID and actor user ID, returning `{ok:true}` even if absent or foreign. This immediately blocks subsequent admission for the tuple without invoking provider replay handling or affecting other spaces. An admitted request may finish.
+- `oauthGrants.revoke({grantId:Id})` deletes consent by ID and actor user ID, returning `{ok:true}` even if absent or foreign. This immediately blocks subsequent admission for the tuple without invoking provider replay handling or affecting other spaces. An admitted request may finish. Revocation is checked by comparing creation timestamps stored at one-second precision, so a credential issued in the same second as a re-approval of a revoked grant is accepted; this is an accepted trade-off for v1.
 
 ## 7. Screens and copy
 
