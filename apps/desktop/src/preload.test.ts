@@ -148,6 +148,13 @@ describe("macOS shortcut bridge", () => {
     expect(opened).toHaveBeenLastCalledWith();
     unsubscribe?.();
     expect(off).toHaveBeenCalledWith("desktop.shortcut.openPrimary", listeners[0]);
+
+    await bridge.quickBar?.resize(240);
+    await bridge.quickBar?.openInApp();
+    expect(invoke.mock.calls.slice(-2)).toEqual([
+      ["desktop.quickBar.resize", 240],
+      ["desktop.quickBar.openInApp"],
+    ]);
   });
 });
 
