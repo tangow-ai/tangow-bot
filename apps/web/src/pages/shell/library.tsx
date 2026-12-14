@@ -12,6 +12,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
@@ -127,19 +129,20 @@ function VersionPicker({
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
-        {versions.map((version, index) => (
-          <DropdownMenuItem key={version.id} onClick={() => onPick(index)}>
-            <span className="flex-1 whitespace-nowrap">
-              {threadTimeMarkerLabel(version.createdAt, {
-                locale: i18n.locale || "en",
-                today: t`Today`,
-                yesterday: t`Yesterday`,
-                withTime: true,
-              })}
-            </span>
-            {index === at ? <Check aria-hidden /> : null}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuRadioGroup value={at} onValueChange={(index: number) => onPick(index)}>
+          {versions.map((version, index) => (
+            <DropdownMenuRadioItem key={version.id} value={index} closeOnClick>
+              <span className="whitespace-nowrap">
+                {threadTimeMarkerLabel(version.createdAt, {
+                  locale: i18n.locale || "en",
+                  today: t`Today`,
+                  yesterday: t`Yesterday`,
+                  withTime: true,
+                })}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

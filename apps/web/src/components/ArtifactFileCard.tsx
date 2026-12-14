@@ -145,6 +145,8 @@ function MarkdownPreview({
 
   useEffect(() => {
     let cancelled = false;
+    // Another file (a pile's other version) shows nothing stale while it loads.
+    setState({ status: "loading" });
     const artifactTarget: ArtifactTarget =
       targetBotId !== undefined
         ? { botId: targetBotId, spaceId: targetSpaceId }
