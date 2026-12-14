@@ -74,9 +74,14 @@ export function useRoster({
   // to the list and into the same chat neither reloads it nor presents what it covered.
   const lastBotId = useRef(botId);
   if (botId) lastBotId.current = botId;
-  const active = inGroup
-    ? undefined
-    : (bots.find((b) => b.id === (botId ?? lastBotId.current)) ?? bots[0]);
+  // The route's chat lives in another space: nothing is active until that space loads, so
+  // the screen never shows (or sends to) this space's first chat under the other's URL.
+  const routeElsewhere =
+    bootstrapMe != null && otherSpaceOf(spaces, bootstrapMe.spaceId, botId, groupId) != null;
+  const active =
+    inGroup || routeElsewhere
+      ? undefined
+      : (bots.find((b) => b.id === (botId ?? lastBotId.current)) ?? bots[0]);
   const activeGroup = groups.find((group) => group.id === groupId);
   const routeBotId = useRef<string | undefined>(botId);
   routeBotId.current = botId;
@@ -222,20 +227,20 @@ export function useRoster({
   }, []);
 
   // A chat from another space, opened by a link or by Back after switching spaces, opens in
-  // its own space rather than falling back to this one's first chat.
-  const switchingSpace = useRef<string | null>(null);
+  // its own space rather than falling back to this one's first chat. Each route is checked
+  // once: a switch made elsewhere (the sidebar, Settings) changes the space before it moves
+  // the route, and must not be undone in between.
+  const checkedRoute = useRef<string | null>(null);
   const activeSpaceId = bootstrapMe?.spaceId;
   useEffect(() => {
     if (!activeSpaceId) return;
+    const route = groupId ? `group:${groupId}` : `bot:${botId ?? ""}`;
+    if (checkedRoute.current === route) return;
+    checkedRoute.current = route;
     const owner = otherSpaceOf(spaces, activeSpaceId, botId, groupId);
-    if (!owner || switchingSpace.current === owner || !selectSpace(owner)) return;
-    switchingSpace.current = owner;
-    void switchSpace()
-      // Reload so the requests' space header and the UI never disagree.
-      .catch(() => window.location.reload())
-      .finally(() => {
-        switchingSpace.current = null;
-      });
+    if (!owner || !selectSpace(owner)) return;
+    // Reload so the requests' space header and the UI never disagree.
+    void switchSpace().catch(() => window.location.reload());
   }, [activeSpaceId, botId, groupId, spaces, switchSpace]);
 
   useEffect(() => {
@@ -371,7 +376,8 @@ export function useRoster({
     spaces,
     archivedBots,
     archivedGroups,
-    initialBotsLoaded,
+    // Not loaded for this route while it waits on another space's lists.
+    initialBotsLoaded: initialBotsLoaded && !routeElsewhere,
     bootstrapMe,
     setBootstrapMe,
     groupId,
