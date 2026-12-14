@@ -5,6 +5,7 @@ import {
   libraryCardMeta,
   libraryTarget,
   libraryView,
+  libraryViewer,
   resolveLibraryFilter,
 } from "./library";
 
@@ -131,6 +132,17 @@ describe("libraryView", () => {
     expect(libraryView(ALL_SPACES, spaces, { perso: ok() }, "Other")).toEqual({
       status: "loading",
     });
+  });
+});
+
+describe("libraryViewer", () => {
+  it("runs a widget whatever its type, and opens the rest by what it is", () => {
+    const v = (mimeType: string, isWidget = false) =>
+      libraryViewer({ isWidget, mimeType, name: "x" });
+    expect(v("text/html", true)).toBe("widget");
+    expect(v("image/png")).toBe("image");
+    expect(v("text/markdown")).toBe("markdown");
+    expect(v("application/pdf")).toBe("file");
   });
 });
 

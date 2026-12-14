@@ -20,10 +20,13 @@ export function MarkdownArtifactPreview({
   threadTarget,
   target,
   onClose,
+  onShowInConversation,
 }: {
   threadTarget: MobileArtifactTarget;
   target: MarkdownArtifactPreviewTarget;
   onClose: () => void;
+  /** Offered in the header when the viewer is opened outside its conversation. */
+  onShowInConversation?: () => void;
 }) {
   const { t } = useI18n();
   const colorScheme = useResolvedAppearance();
@@ -78,6 +81,24 @@ export function MarkdownArtifactPreview({
           >
             {target.name}
           </Text>
+          {onShowInConversation ? (
+            <Pressable
+              accessibilityLabel={t("Show in conversation")}
+              hitSlop={8}
+              onPress={() => {
+                onClose();
+                onShowInConversation();
+              }}
+              style={{ padding: 10 }}
+            >
+              <NativeSymbol
+                ios="text.bubble"
+                android="chatbubble-outline"
+                size={19}
+                color={tokens.mutedForeground}
+              />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityLabel={t("Share {name}", { name: target.name })}
             hitSlop={8}

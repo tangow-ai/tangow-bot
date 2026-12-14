@@ -20,6 +20,8 @@ export type ImageViewerPayload = {
    * its own drag.
    */
   zoomed?: boolean;
+  /** Where the Library goes from its viewer: to the message the image came with. */
+  onShowInConversation?: () => void;
 };
 
 let payload: ImageViewerPayload | null = null;

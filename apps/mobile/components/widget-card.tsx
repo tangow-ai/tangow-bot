@@ -140,6 +140,7 @@ function WidgetFullscreen({
   artifactId,
   html,
   onClose,
+  onShowInConversation,
 }: {
   visible: boolean;
   title: string;
@@ -147,6 +148,7 @@ function WidgetFullscreen({
   /** Absent while the document loads, or when it could not. */
   html?: string;
   onClose: () => void;
+  onShowInConversation?: () => void;
 }) {
   const { t } = useI18n();
   const tokens = mobileTokens();
@@ -165,6 +167,24 @@ function WidgetFullscreen({
           >
             {title}
           </Text>
+          {onShowInConversation ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Show in conversation")}
+              onPress={() => {
+                onClose();
+                onShowInConversation();
+              }}
+              style={styles.close}
+            >
+              <NativeSymbol
+                ios="text.bubble"
+                android="chatbubble-outline"
+                size={19}
+                color={tokens.foreground}
+              />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Close preview")}
@@ -196,11 +216,13 @@ export function WidgetViewer({
   artifactId,
   title,
   onClose,
+  onShowInConversation,
 }: {
   target: MobileArtifactTarget;
   artifactId: string;
   title: string;
   onClose: () => void;
+  onShowInConversation?: () => void;
 }) {
   const state = useWidgetHtml(target, artifactId);
   return (
@@ -210,6 +232,7 @@ export function WidgetViewer({
       artifactId={artifactId}
       html={state.status === "ready" ? state.html : undefined}
       onClose={onClose}
+      onShowInConversation={onShowInConversation}
     />
   );
 }

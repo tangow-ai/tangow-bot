@@ -1,8 +1,17 @@
+import type { StackImage } from "@tangow/core";
 import { sizes, typography } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import type { ViewToken } from "react-native";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
@@ -10,13 +19,17 @@ import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { CARD_WIDTH, LibraryCard } from "../../../components/library/library-card";
 import { useLibrary } from "../../../components/library/use-library";
+import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { SectionIcon } from "../../../components/section-icon";
+import { WidgetViewer } from "../../../components/widget-card";
 import { mobileTokens } from "../../../lib/appearance";
+import { openMobileArtifact } from "../../../lib/artifact-open";
 import { useI18n } from "../../../lib/i18n";
+import { IMAGE_VIEWER_HREF, setImageViewerPayload } from "../../../lib/image-viewer";
 import type { LibraryEntry, LibraryItem } from "../../../lib/library";
-import { ALL_SPACES } from "../../../lib/library";
+import { ALL_SPACES, libraryTarget, libraryViewer } from "../../../lib/library";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
 
@@ -27,9 +40,11 @@ const VIEWABLE = { itemVisiblePercentThreshold: 1 };
 function Shelf({
   entries,
   onOpen,
+  onShow,
 }: {
   entries: LibraryEntry[];
   onOpen: (entry: LibraryEntry) => void;
+  onShow: (entry: LibraryEntry) => void;
 }) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
@@ -41,10 +56,10 @@ function Shelf({
         entry={item}
         visible={seen.has(item.id)}
         onOpen={() => onOpen(item)}
-        onShowInConversation={() => onOpen(item)}
+        onShowInConversation={() => onShow(item)}
       />
     ),
-    [seen, onOpen],
+    [seen, onOpen, onShow],
   );
   return (
     <FlatList<LibraryEntry>
@@ -73,6 +88,50 @@ export default function LibraryTab() {
   const top = Math.max(insets.top, 20);
   const { spaces, spaceActionRef } = useInbox();
   const { filter, choose, view, refreshing, refresh, retry } = useLibrary();
+
+  const [opened, setOpened] = useState<LibraryEntry | null>(null);
+
+  const open = (entry: LibraryEntry) => {
+    const target = libraryTarget(entry);
+    if (!target) return;
+    const viewer = libraryViewer(entry);
+    if (viewer === "image") {
+      setImageViewerPayload({
+        images: [
+          {
+            // The viewer keys its pages by it and shows nothing of it.
+            messageId: entry.messageId as StackImage["messageId"],
+            artifactId: entry.id,
+            mimeType: entry.mimeType,
+            name: entry.name,
+            ts: entry.createdAt,
+          },
+        ],
+        author: entry.botName ?? t("Bot"),
+        target,
+        onShowInConversation: () => showInConversation(entry),
+      });
+      router.push(IMAGE_VIEWER_HREF);
+    } else if (viewer === "file") {
+      // A file opens in the system's share sheet, which has no room for the action: offer it first.
+      Alert.alert(entry.name, undefined, [
+        {
+          text: t("Open"),
+          onPress: () =>
+            void openMobileArtifact(target, entry.id, entry.name, entry.mimeType).catch((err) =>
+              Alert.alert(
+                t("Could not open file"),
+                err instanceof Error ? err.message : t("Try again."),
+              ),
+            ),
+        },
+        { text: t("Show in conversation"), onPress: () => showInConversation(entry) },
+        { text: t("Cancel"), style: "cancel" },
+      ]);
+    } else {
+      setOpened(entry);
+    }
+  };
 
   const showInConversation = (entry: LibraryEntry) => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
@@ -167,7 +226,7 @@ export default function LibraryTab() {
         </View>
       );
     }
-    return <Shelf entries={item.entries} onOpen={showInConversation} />;
+    return <Shelf entries={item.entries} onOpen={open} onShow={showInConversation} />;
   };
 
   const items = view.status === "ready" ? view.items : [];
@@ -222,6 +281,24 @@ export default function LibraryTab() {
       />
       {/* The list runs under the status bar and fades out beneath it, as on Home. */}
       <ThreadScrollEdge height={top + 24} />
+      {opened && libraryTarget(opened) ? (
+        opened.isWidget ? (
+          <WidgetViewer
+            target={libraryTarget(opened)!}
+            artifactId={opened.id}
+            title={opened.name}
+            onClose={() => setOpened(null)}
+            onShowInConversation={() => showInConversation(opened)}
+          />
+        ) : (
+          <MarkdownArtifactPreview
+            threadTarget={libraryTarget(opened)!}
+            target={{ artifactId: opened.id, name: opened.name, mimeType: opened.mimeType }}
+            onClose={() => setOpened(null)}
+            onShowInConversation={() => showInConversation(opened)}
+          />
+        )
+      ) : null}
     </View>
   );
 }

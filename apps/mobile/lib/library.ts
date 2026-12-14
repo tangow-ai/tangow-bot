@@ -1,5 +1,5 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { groupLibraryShelves } from "@tangow/core";
+import { groupLibraryShelves, libraryPreviewFamily } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
 
@@ -89,6 +89,18 @@ export function libraryView(
   if (loading) return { status: "loading" };
   if (failed > 0 && failed === shown.length) return { status: "error" };
   return failed > 0 ? { status: "ready", items } : { status: "empty" };
+}
+
+/** How an object opens: a widget runs, an image pages, Markdown reads, anything else is a file. */
+export type LibraryViewer = "widget" | "image" | "markdown" | "file";
+
+export function libraryViewer(
+  entry: Pick<LibraryEntry, "isWidget" | "mimeType" | "name">,
+): LibraryViewer {
+  const family = libraryPreviewFamily(entry);
+  if (family === "widget") return "widget";
+  if (family === "photo") return "image";
+  return entry.mimeType === "text/markdown" ? "markdown" : "file";
 }
 
 /** The card's one line under its name: its versions, else its bot, else its date. */

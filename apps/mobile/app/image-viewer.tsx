@@ -72,7 +72,7 @@ export default function ImageViewerScreen() {
 }
 
 function Viewer({ opened }: { opened: ImageViewerPayload }) {
-  const { images, author, target } = opened;
+  const { images, author, target, onShowInConversation } = opened;
   const router = useRouter();
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -237,6 +237,17 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
               disabled={sharing}
               onPress={share}
             />
+            {onShowInConversation ? (
+              <RoundButton
+                label={t("Show in conversation")}
+                ios="text.bubble"
+                android="chatbubble-outline"
+                onPress={() => {
+                  router.back();
+                  onShowInConversation();
+                }}
+              />
+            ) : null}
           </View>
         </View>
       </DragToClose>
