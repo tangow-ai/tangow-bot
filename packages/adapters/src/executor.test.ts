@@ -1837,6 +1837,7 @@ describe("buildSystemInstructions", () => {
       const channel = build({ ...parts, attachFileOffered: true });
       expect(channel).toContain(`attach it with ${prefix}attach_file;`);
       expect(channel).toContain("never other files from your computer");
+      expect(channel).toContain("attach it rather than pasting its content");
       expect(build(direct)).toContain(`${prefix}attach_file`);
       expect(build(direct)).not.toContain("never other files from your computer");
       expect(build(parts)).not.toContain("attach_file");
