@@ -253,7 +253,12 @@ function QuickBar() {
             <div className={cn(overflowing && "px-3.5")}>
               {overflowing ? <Separator className="bg-outline" /> : null}
               <div className={cn("flex justify-end pt-2 pb-2.75", overflowing ? "" : "px-2.75")}>
-                <Button variant="tertiary" size="capsule" onClick={openInApp}>
+                <Button
+                  variant="tertiary"
+                  size="capsule"
+                  className="font-medium text-foreground"
+                  onClick={openInApp}
+                >
                   <Trans>Open in Tangow</Trans>
                   <ArrowUpRight size={16} aria-hidden="true" />
                 </Button>
