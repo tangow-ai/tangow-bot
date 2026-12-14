@@ -88,6 +88,14 @@
     bottom: calc(var(--thread-overlap, 0px) + 1rem);
   }
 
+  /* The macOS quick bar: a piece of the thread floating over other apps. Its plane is the
+     thread's own opaque background, so bubbles and the scroll edge read as in the app; the
+     menu's edge and the floating lift set it off whatever is behind it. */
+  .rk-quick-bar {
+    background: var(--background);
+    box-shadow: var(--material-menu-edge), var(--elevation-floating);
+  }
+
   /* The neutral ambient light behind the shell and the sign-in pages: the glass blurs it. */
   .rk-ambient {
     background: var(--ambient);
