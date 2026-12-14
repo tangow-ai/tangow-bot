@@ -156,8 +156,9 @@ export function createHomeStyles() {
     rowGutterDot: {
       top: 12 + (nameText.lineHeight - UNREAD_DOT) / 2,
     },
-    // A folded section that hides an unread chat says so after its name.
+    // A folded section that hides an unread chat says so beside its chevron.
     headerUnreadDot: {
+      marginLeft: "auto",
       width: UNREAD_DOT,
       height: UNREAD_DOT,
       borderRadius: UNREAD_DOT / 2,

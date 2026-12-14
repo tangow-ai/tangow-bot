@@ -246,7 +246,7 @@ export function SectionHeader({
       ) : null}
       <Animated.View
         style={{
-          marginLeft: "auto",
+          marginLeft: section.hiddenUnread ? undefined : "auto",
           transform: [{ rotate: folded ? "-90deg" : "0deg" }],
           transitionProperty: "transform",
           transitionDuration: 200,
