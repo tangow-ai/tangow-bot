@@ -62,6 +62,9 @@ export function libraryPreviewTitle(name: string, markdown?: string | null): str
   return plain || name.replace(/\.[^./]+$/, "") || name;
 }
 
+/** How much of a file a card reads: enough for its few lines or rows. */
+export const LIBRARY_PREVIEW_CHARS = 4000;
+
 export type LibraryPreviewLine = { text: string; heading: boolean };
 
 /**
@@ -70,7 +73,7 @@ export type LibraryPreviewLine = { text: string; heading: boolean };
  */
 export function libraryPreviewLines(text: string, title: string, max = 8): LibraryPreviewLine[] {
   const lines: LibraryPreviewLine[] = [];
-  for (const raw of text.slice(0, 4000).split(/\r?\n/)) {
+  for (const raw of text.slice(0, LIBRARY_PREVIEW_CHARS).split(/\r?\n/)) {
     const line = plainText(raw);
     if (line && line !== title) lines.push({ text: line, heading: /^ {0,3}#{1,6}[ \t]/.test(raw) });
     if (lines.length === max) break;
@@ -105,7 +108,7 @@ export function libraryPreviewTable(
   columns = 3,
 ): { header: string[]; rows: string[][] } | null {
   const lines = csv
-    .slice(0, 4000)
+    .slice(0, LIBRARY_PREVIEW_CHARS)
     .split(/\r?\n/)
     .filter((line) => line.trim())
     .slice(0, rows + 1);

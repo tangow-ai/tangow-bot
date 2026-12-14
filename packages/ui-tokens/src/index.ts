@@ -255,7 +255,7 @@ export const typography = {
   /** The welcome statement at phone width; wider screens scale it with the column. */
   poster: { size: 60, leading: 0.94, tracking: "-0.045em", weight: 760 },
   /** A Library shelf's section name. */
-  shelfTitle: { size: 20, leading: 25 / 20, tracking: "-0.01em", weight: 700 },
+  shelfTitle: { size: 22, leading: 28 / 22, tracking: "-0.01em", weight: 700 },
   /** The title and the lines of a Library card's sheet of paper, drawn small. */
   previewTitle: { size: 11, leading: 13 / 11, tracking: "0", weight: 700 },
   previewText: { size: 8, leading: 11 / 8, tracking: "0", weight: 400 },
