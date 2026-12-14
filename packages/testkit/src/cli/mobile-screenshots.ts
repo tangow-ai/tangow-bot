@@ -493,7 +493,7 @@ async function seedWaitingCards(prisma: PrismaClient, scoutId: string) {
       questions: [
         {
           id: "mood",
-          question: "Which mood should the references follow?",
+          question: "Which **mood** should the references follow?",
           options: [
             { id: "calm", label: "Calm and airy", description: "Soft light, open space" },
             { id: "bold", label: "Bold and graphic", description: "Strong colour, big type" },
