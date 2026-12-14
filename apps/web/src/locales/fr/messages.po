@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "L'envoi d'e-mails n'est pas configuré sur ce serveur."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:39
-#: src/pages/shell/sidebar-rail.tsx:124
+#: src/pages/shell/sidebar-rail.tsx:46
+#: src/pages/shell/sidebar-rail.tsx:137
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (non lu)"
@@ -139,6 +139,11 @@ msgstr "{0, plural, one {# exécution} other {# exécutions}}"
 #: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr "{0, plural, one {# exécution} other {# exécutions}} · {1} en entrée · {2} en sortie / exécution"
+
+#. placeholder {0}: object.versions
+#: src/pages/shell/library.tsx:72
+msgid "{0, plural, one {# version} other {# versions}}"
+msgstr "{0, plural, one {# version} other {# versions}}"
 
 #. placeholder {0}: file.name
 #: src/pages/shell/use-composer-draft.ts:86
@@ -526,6 +531,11 @@ msgstr "Tout"
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr "Toutes les intégrations"
+
+#: src/pages/shell/library.tsx:122
+#: src/pages/shell/library.tsx:167
+msgid "All spaces"
+msgstr "Tous les espaces"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1550,6 +1560,11 @@ msgstr "Impossible de charger"
 msgid "Could not load · Retry"
 msgstr "Impossible de charger · Réessayer"
 
+#. placeholder {0}: space.name
+#: src/pages/shell/library.tsx:213
+msgid "Could not load {0}."
+msgstr "Impossible de charger {0}."
+
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
 msgstr "Impossible de charger les règles d'approbation"
@@ -1588,6 +1603,10 @@ msgstr "Impossible de charger la compétence"
 #: src/pages/SkillsOverlay.tsx:36
 msgid "Could not load skills"
 msgstr "Impossible de charger les compétences"
+
+#: src/pages/shell/library.tsx:183
+msgid "Could not load the Library."
+msgstr "Impossible de charger la Bibliothèque."
 
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
@@ -2510,7 +2529,7 @@ msgstr "Masquer le mot de passe"
 msgid "High"
 msgstr "Élevé"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 msgid "Home"
 msgstr "Accueil"
 
@@ -2736,6 +2755,11 @@ msgstr "Quitter le groupe"
 #: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "Départ…"
+
+#: src/pages/shell/library.tsx:156
+#: src/pages/shell/sidebar-rail.tsx:92
+msgid "Library"
+msgstr "Bibliothèque"
 
 #: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
@@ -3075,7 +3099,7 @@ msgstr "Nommez ce groupe"
 msgid "Name this routine"
 msgstr "Nommez cette routine"
 
-#: src/pages/shell/sidebar-rail.tsx:109
+#: src/pages/shell/sidebar-rail.tsx:122
 msgid "Navigation"
 msgstr "Navigation"
 
@@ -3405,6 +3429,10 @@ msgstr "Ou coller une clé API"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
 msgid "Organization API key"
 msgstr "Clé API de l'organisation"
+
+#: src/pages/shell/library.tsx:234
+msgid "Other"
+msgstr "Autre"
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3860,6 +3888,8 @@ msgstr "Réactiver les notifications"
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/library.tsx:185
+#: src/pages/shell/library.tsx:219
 msgid "Retry"
 msgstr "Réessayer"
 
@@ -4024,8 +4054,8 @@ msgstr "Écran"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:226
-#: src/pages/shell/sidebar-rail.tsx:236
+#: src/pages/shell/sidebar-rail.tsx:238
+#: src/pages/shell/sidebar-rail.tsx:248
 msgid "Search"
 msgstr "Rechercher"
 
@@ -4792,6 +4822,10 @@ msgstr "À quoi sert ce groupe"
 msgid "What to return"
 msgstr "Ce qu'il faut renvoyer"
 
+#: src/pages/shell/library.tsx:195
+msgid "What your bots make shows up here."
+msgstr "Ce que vos bots produisent apparaît ici."
+
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
@@ -4825,7 +4859,7 @@ msgid "Yesterday"
 msgstr "Hier"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:244
+#: src/pages/Shell.tsx:268
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4857,11 +4891,11 @@ msgstr "Votre réponse : {answer}"
 msgid "Your default"
 msgstr "Votre modèle par défaut"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr "À toi"
 
-#: src/pages/shell/sidebar-rail.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:104
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"

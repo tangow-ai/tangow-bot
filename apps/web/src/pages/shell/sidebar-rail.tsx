@@ -3,7 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
 import { motion, sizes, springEasing } from "@tangow/ui-tokens";
 import { BotAvatar, Button, Kbd, Tooltip, TooltipContent, TooltipTrigger } from "@tangow/ui-web";
-import { House, Inbox, Search } from "lucide-react";
+import { House, Inbox, Library, Search } from "lucide-react";
 import type { Dispatch, KeyboardEvent, ReactNode, RefObject, SetStateAction } from "react";
 import { useRef } from "react";
 import type { ContextMenuPosition } from "../BotContextMenu";
@@ -24,7 +24,14 @@ export type RailState = {
   onCommand: (command: RailCommand) => void;
 };
 
-const TABS: RailTab[] = ["home", "your-turn"];
+const TABS: RailTab[] = ["home", "your-turn", "library"];
+
+const TAB_ICONS = { home: House, "your-turn": Inbox, library: Library };
+
+function TabIcon({ id }: { id: RailTab }) {
+  const Icon = TAB_ICONS[id];
+  return <Icon size={18} strokeWidth={1.8} aria-hidden="true" />;
+}
 
 function Dot({ unread = true }: { unread?: boolean }) {
   return (
@@ -44,8 +51,8 @@ function Dot({ unread = true }: { unread?: boolean }) {
 }
 
 /**
- * The iPhone's tab bar turned a quarter: the primary bot, Home and Your turn, Search, then
- * Customize and the account. At phone width the same rail lies along the bottom of the list.
+ * The iPhone's tab bar turned a quarter: the primary bot, Home, Your turn and the Library, Search,
+ * then Customize and the account. At phone width the same rail lies along the bottom of the list.
  */
 export function SidebarRail({
   orientation,
@@ -82,10 +89,16 @@ export function SidebarRail({
   const vertical = orientation === "vertical";
   const side = vertical ? "inline-end" : "top";
   const modKey = commandModifierKey();
-  const label = { home: t`Home`, "your-turn": t`Your turn` };
+  const label = { home: t`Home`, "your-turn": t`Your turn`, library: t`Library` };
+  // The thumb's place under each tab, a tab's height apart.
+  const thumbAt: Record<RailTab, string> = {
+    home: "",
+    "your-turn": vertical ? "translate-y-full" : "translate-x-full rtl:-translate-x-full",
+    library: vertical ? "translate-y-[200%]" : "translate-x-[200%] rtl:-translate-x-[200%]",
+  };
   // The tab's name counts what waits, where Home's dot only says unread.
   const tabName = {
-    home: label.home,
+    ...label,
     "your-turn":
       yourTurnCount > 0
         ? t`Your turn, ${plural(yourTurnCount, { one: "# waiting", other: "# waiting" })}`
@@ -166,11 +179,7 @@ export function SidebarRail({
               aria-hidden="true"
               data-testid="rail-thumb"
               className={`absolute start-0 top-0 size-rail-tab rounded-full bg-surface shadow-row transition-transform dark:bg-sidebar-accent motion-reduce:transition-none ${
-                thumb === "home"
-                  ? ""
-                  : vertical
-                    ? "translate-y-full"
-                    : "translate-x-full rtl:-translate-x-full"
+                thumbAt[thumb]
               }`}
               style={{
                 transitionDuration: `${motion.flight}ms`,
@@ -193,7 +202,11 @@ export function SidebarRail({
                     aria-selected={tab === id}
                     // Only the chosen tab's panel is on screen.
                     aria-controls={
-                      tab === id ? (id === "home" ? "sidebar-column" : "your-turn") : undefined
+                      tab === id
+                        ? { home: "sidebar-column", "your-turn": "your-turn", library: "library" }[
+                            id
+                          ]
+                        : undefined
                     }
                     tabIndex={tab === id ? 0 : -1}
                     onClick={() => onCommand(id)}
@@ -202,17 +215,16 @@ export function SidebarRail({
                   />
                 }
               >
-                {id === "home" ? (
-                  <House size={18} strokeWidth={1.8} aria-hidden="true" />
-                ) : (
-                  <Inbox size={18} strokeWidth={1.8} aria-hidden="true" />
-                )}
+                <TabIcon id={id} />
                 <span className="sr-only">{tabName[id]}</span>
                 {(id === "home" ? homeDot : yourTurnCount > 0) ? (
                   <Dot unread={id === "home"} />
                 ) : null}
               </TooltipTrigger>
-              <TooltipContent side={side}>{label[id]}</TooltipContent>
+              <TooltipContent side={side}>
+                {label[id]}
+                {id === "library" ? <Kbd>{modKey}3</Kbd> : null}
+              </TooltipContent>
             </Tooltip>
           ))}
         </div>

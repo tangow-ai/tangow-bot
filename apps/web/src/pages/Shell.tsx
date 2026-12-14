@@ -16,6 +16,7 @@ import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { PHONE_MEDIA } from "./shell/layout";
+import { LibraryPage, useLibraryView } from "./shell/library";
 import type { RailCommand, RailView } from "./shell/rail-state";
 import { railEffect, railThumb } from "./shell/rail-state";
 import { ShellMain } from "./shell/shell-main";
@@ -70,19 +71,21 @@ export function ShellPage() {
   const { panel, setPanel, pageBot, pickedBotId } = panels;
   const yourTurn = useYourTurnView({ openSpaceChat: sidebar.openSpaceChat });
   const yourTurnList = useMemo(() => yourTurnItems(roster.spaces), [roster.spaces]);
+  const library = useLibraryView();
   usePrimaryShortcut({
     primaryBot: sidebar.primaryBot,
     activeBotId: active?.id,
     openSpaceChat: sidebar.openSpaceChat,
     closeSettings: () => overlays.setSettingsOpen(false),
   });
-  // Your turn takes the conversation's place: the bot page or screen beside it closes.
+  // Your turn and the Library take the conversation's place: the bot page or screen beside it closes.
+  const pageOpen = yourTurn.open || library.open;
   useEffect(() => {
-    if (yourTurn.open) setPanel(null);
-  }, [yourTurn.open, setPanel]);
+    if (pageOpen) setPanel(null);
+  }, [pageOpen, setPanel]);
   const mobileSidebarOpen = useMobileSidebar({
     listRoute: !botId && !groupId,
-    panelOpen: panels.panelOpen || yourTurn.open,
+    panelOpen: panels.panelOpen || pageOpen,
   });
   const thread = useThreadView(store.snapshot, roster);
   // The computer the window opens: the bot's own, or in a group the bot whose run waits for you,
@@ -191,7 +194,7 @@ export function ShellPage() {
       })),
   );
   const railView: RailView = {
-    tab: yourTurn.open ? "your-turn" : "home",
+    tab: yourTurn.open ? "your-turn" : library.open ? "library" : "home",
     collapsed: sidebar.botsSidebarCollapsed,
     primaryMarked: primaryOpen,
     homeChat: homeChats.length > 0,
@@ -203,35 +206,56 @@ export function ShellPage() {
       ? `/app/${botId}`
       : null;
   useEffect(() => {
-    if (homeRoute && !yourTurn.open) writeRailHomeRoute(userId, homeRoute);
-  }, [homeRoute, yourTurn.open, userId]);
+    if (homeRoute && !pageOpen) writeRailHomeRoute(userId, homeRoute);
+  }, [homeRoute, pageOpen, userId]);
   /** Home's conversation: the saved one while the list still shows it, else the list's first. */
   function homeChat() {
     const saved = readRailHomeRoute(userId);
     return homeChats.find((chat) => chat.path === saved) ?? homeChats[0];
+  }
+  function leavePage() {
+    if (yourTurn.open) yourTurn.hide();
+    else library.hide();
   }
   function runRail(command: RailCommand) {
     if (command === "primary") {
       if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
       return;
     }
-    // The phone's rail only moves between Home and Your turn; the column's preference is the desktop's.
+    // The phone's rail only moves between its pages; the column's preference is the desktop's.
     if (phone) {
-      if (command === "home" && yourTurn.open) yourTurn.hide();
+      if (command === "home" && pageOpen) leavePage();
       if (command === "your-turn" && !yourTurn.open) yourTurn.show();
+      if (command === "library" && !library.open) library.show();
       return;
     }
     const effect = railEffect(railView, command);
     if (effect.yourTurn === "show") yourTurn.show();
+    if (effect.library === "show") library.show();
     if (effect.home) {
       const chat = homeChat();
-      // Already under Your turn's queue: leaving it is enough. With no other chat, only leave it.
-      if (!chat || (yourTurn.open && chat.path === location.pathname)) {
-        if (yourTurn.open) yourTurn.hide();
+      // Already under a page: leaving it is enough. With no other chat, only leave it.
+      if (!chat || (pageOpen && chat.path === location.pathname)) {
+        if (pageOpen) leavePage();
       } else sidebar.openSpaceChat(chat.spaceId, chat.path);
     }
     if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
   }
+  // ⌘3 opens the Library, the third tab, unless the palette is open and takes ⌘1-9 for itself.
+  const runRailRef = useRef(runRail);
+  runRailRef.current = runRail;
+  const paletteOpen = overlays.commandPaletteOpen;
+  useEffect(() => {
+    if (paletteOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "3" || event.repeat || event.altKey || event.shiftKey) return;
+      if (!(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      runRailRef.current("library");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [paletteOpen]);
   const rail: RailState = {
     tab: railView.tab,
     thumb: railThumb(railView),
@@ -336,9 +360,9 @@ export function ShellPage() {
         botMenuAnchor={overlays.botMenuAnchor}
         setBotMenu={overlays.setBotMenu}
         inGroup={inGroup}
-        // Your turn on its own holds no conversation: no chat row reads as open.
-        active={yourTurn.open && !yourTurn.peek ? undefined : active}
-        activeGroup={yourTurn.open && !yourTurn.peek ? undefined : activeGroup}
+        // Your turn on its own, or the Library, holds no conversation: no chat row reads as open.
+        active={(yourTurn.open && !yourTurn.peek) || library.open ? undefined : active}
+        activeGroup={(yourTurn.open && !yourTurn.peek) || library.open ? undefined : activeGroup}
         activeSnapshot={activeSnapshot}
         initials={initials}
         userImage={userImage}
@@ -370,8 +394,12 @@ export function ShellPage() {
         />
       ) : null}
 
-      {phone && (mobileSidebarOpen || yourTurn.open) ? (
-        // At phone width the rail lies along the foot of the list and of Your turn.
+      {library.open ? (
+        <LibraryPage spaces={roster.spaces} userId={userId} openSpaceChat={sidebar.openSpaceChat} />
+      ) : null}
+
+      {phone && (mobileSidebarOpen || pageOpen) ? (
+        // At phone width the rail lies along the foot of the list and of its pages.
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center pb-safe">
           <SidebarRail
             {...rail}
@@ -405,7 +433,15 @@ export function ShellPage() {
         agentSkills={agentSkills}
         refreshAgentSkills={refreshAgentSkills}
         onOpenComputer={openComputerFromThread}
-        yourTurn={yourTurn.open ? (yourTurn.peek ? "beside" : "hidden") : undefined}
+        yourTurn={
+          yourTurn.open
+            ? yourTurn.peek
+              ? "beside"
+              : "hidden"
+            : library.open
+              ? "hidden"
+              : undefined
+        }
         onCloseBeside={yourTurn.closePeek}
         onOpenSpaceChat={sidebar.openSpaceChat}
       />

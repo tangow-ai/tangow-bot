@@ -260,6 +260,10 @@
   --type-poster-leading: 0.94;
   --type-poster-tracking: -0.045em;
   --type-poster-weight: 760;
+  --type-shelf-title-size: 22px;
+  --type-shelf-title-leading: 1.2727272727272727;
+  --type-shelf-title-tracking: -0.01em;
+  --type-shelf-title-weight: 700;
   --type-link-size: 15px;
   --type-link-leading: 1.3333333333333333;
   --type-link-tracking: 0;
@@ -326,6 +330,9 @@
   --size-mention-gap: 4px;
   --size-section-icon: 20px;
   --size-section-icon-choice: 56px;
+  --size-library-card: 148px;
+  --size-library-preview: 184px;
+  --size-library-shelf-icon: 26px;
   --size-share-bar: 8px;
   --size-field: 56px;
   --size-field-short: 52px;

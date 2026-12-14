@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "이 서버에는 이메일이 설정되어 있지 않아요."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:39
-#: src/pages/shell/sidebar-rail.tsx:124
+#: src/pages/shell/sidebar-rail.tsx:46
+#: src/pages/shell/sidebar-rail.tsx:137
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (읽지 않음)"
@@ -138,6 +138,11 @@ msgstr ""
 #. placeholder {2}: tokens(value.outputTokens)
 #: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
+msgstr ""
+
+#. placeholder {0}: object.versions
+#: src/pages/shell/library.tsx:72
+msgid "{0, plural, one {# version} other {# versions}}"
 msgstr ""
 
 #. placeholder {0}: file.name
@@ -526,6 +531,11 @@ msgstr "전체"
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr "모든 통합"
+
+#: src/pages/shell/library.tsx:122
+#: src/pages/shell/library.tsx:167
+msgid "All spaces"
+msgstr ""
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1550,6 +1560,11 @@ msgstr "불러올 수 없음"
 msgid "Could not load · Retry"
 msgstr "불러올 수 없음 · 다시 시도"
 
+#. placeholder {0}: space.name
+#: src/pages/shell/library.tsx:213
+msgid "Could not load {0}."
+msgstr ""
+
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
 msgstr "확인 규칙을 불러오지 못했습니다."
@@ -1588,6 +1603,10 @@ msgstr "스킬을 불러오지 못했습니다"
 #: src/pages/SkillsOverlay.tsx:36
 msgid "Could not load skills"
 msgstr "스킬을 불러오지 못했습니다"
+
+#: src/pages/shell/library.tsx:183
+msgid "Could not load the Library."
+msgstr ""
 
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
@@ -2510,7 +2529,7 @@ msgstr "비밀번호 숨기기"
 msgid "High"
 msgstr "높음"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 msgid "Home"
 msgstr ""
 
@@ -2736,6 +2755,11 @@ msgstr "그룹 나가기"
 #: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "나가는 중…"
+
+#: src/pages/shell/library.tsx:156
+#: src/pages/shell/sidebar-rail.tsx:92
+msgid "Library"
+msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
@@ -3075,7 +3099,7 @@ msgstr "그룹 이름"
 msgid "Name this routine"
 msgstr "이 루틴의 이름을 정하세요"
 
-#: src/pages/shell/sidebar-rail.tsx:109
+#: src/pages/shell/sidebar-rail.tsx:122
 msgid "Navigation"
 msgstr ""
 
@@ -3405,6 +3429,10 @@ msgstr "또는 API 키 붙여넣기"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
 msgid "Organization API key"
 msgstr "조직 API 키"
+
+#: src/pages/shell/library.tsx:234
+msgid "Other"
+msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3860,6 +3888,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/library.tsx:185
+#: src/pages/shell/library.tsx:219
 msgid "Retry"
 msgstr "다시 시도"
 
@@ -4024,8 +4054,8 @@ msgstr "화면"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:226
-#: src/pages/shell/sidebar-rail.tsx:236
+#: src/pages/shell/sidebar-rail.tsx:238
+#: src/pages/shell/sidebar-rail.tsx:248
 msgid "Search"
 msgstr "검색"
 
@@ -4792,6 +4822,10 @@ msgstr "이 그룹의 용도를 적어주세요"
 msgid "What to return"
 msgstr "완료 후 전달할 결과"
 
+#: src/pages/shell/library.tsx:195
+msgid "What your bots make shows up here."
+msgstr ""
+
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
@@ -4825,7 +4859,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:244
+#: src/pages/Shell.tsx:268
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4857,11 +4891,11 @@ msgstr ""
 msgid "Your default"
 msgstr "내 기본 모델"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:104
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

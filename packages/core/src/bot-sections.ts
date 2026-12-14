@@ -50,6 +50,39 @@ export function groupBotsForSidebar<T extends SectionedBot>(
   return grouped;
 }
 
+type ShelvedObject = { botId: string | null; groupId: string | null };
+type ShelfSpace = {
+  bots: readonly { id: string; sectionId: string | null }[];
+  groups: readonly { id: string; sectionId: string | null }[];
+  botSections: readonly Section[];
+};
+
+/**
+ * The Library's shelves: one per section in Home's order, then one for everything outside a
+ * section. A channel's object follows the channel's section, a bot thread's the bot's. Objects
+ * keep their order within a shelf.
+ */
+export function groupLibraryShelves<T extends ShelvedObject>(
+  objects: readonly T[],
+  space: ShelfSpace,
+): BotListSection<T>[] {
+  const botSections = new Map(space.bots.map((bot) => [bot.id, bot.sectionId]));
+  const groupSections = new Map(space.groups.map((group) => [group.id, group.sectionId]));
+  const placed = objects.map((object) => ({
+    object,
+    sectionId:
+      (object.groupId
+        ? groupSections.get(object.groupId)
+        : object.botId
+          ? botSections.get(object.botId)
+          : null) ?? null,
+  }));
+  return groupBotsForSidebar(placed, space.botSections).map((shelf) => ({
+    ...shelf,
+    bots: shelf.bots.map((entry) => entry.object),
+  }));
+}
+
 export function reorderBotTo<T extends { id: string }>(
   bots: readonly T[],
   sourceId: string,

@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "Отправка почты на этом сервере не настроена."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:39
-#: src/pages/shell/sidebar-rail.tsx:124
+#: src/pages/shell/sidebar-rail.tsx:46
+#: src/pages/shell/sidebar-rail.tsx:137
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (непрочитано)"
@@ -138,6 +138,11 @@ msgstr ""
 #. placeholder {2}: tokens(value.outputTokens)
 #: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
+msgstr ""
+
+#. placeholder {0}: object.versions
+#: src/pages/shell/library.tsx:72
+msgid "{0, plural, one {# version} other {# versions}}"
 msgstr ""
 
 #. placeholder {0}: file.name
@@ -525,6 +530,11 @@ msgstr ""
 
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
+msgstr ""
+
+#: src/pages/shell/library.tsx:122
+#: src/pages/shell/library.tsx:167
+msgid "All spaces"
 msgstr ""
 
 #. placeholder {0}: rule.matchValue
@@ -1550,6 +1560,11 @@ msgstr "Не удалось загрузить"
 msgid "Could not load · Retry"
 msgstr "Не удалось загрузить · Повторить"
 
+#. placeholder {0}: space.name
+#: src/pages/shell/library.tsx:213
+msgid "Could not load {0}."
+msgstr ""
+
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
 msgstr "Не удалось загрузить правила одобрения."
@@ -1587,6 +1602,10 @@ msgstr "Не удалось загрузить навык"
 #: src/pages/SkillsOverlay.tsx:29
 #: src/pages/SkillsOverlay.tsx:36
 msgid "Could not load skills"
+msgstr ""
+
+#: src/pages/shell/library.tsx:183
+msgid "Could not load the Library."
 msgstr ""
 
 #: src/pages/PeerMessagesOverlay.tsx:170
@@ -2510,7 +2529,7 @@ msgstr "Скрыть пароль"
 msgid "High"
 msgstr "Высокий"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 msgid "Home"
 msgstr ""
 
@@ -2736,6 +2755,11 @@ msgstr "Покинуть группу"
 #: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "Выход…"
+
+#: src/pages/shell/library.tsx:156
+#: src/pages/shell/sidebar-rail.tsx:92
+msgid "Library"
+msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
@@ -3075,7 +3099,7 @@ msgstr "Назовите эту группу"
 msgid "Name this routine"
 msgstr "Назовите эту задачу"
 
-#: src/pages/shell/sidebar-rail.tsx:109
+#: src/pages/shell/sidebar-rail.tsx:122
 msgid "Navigation"
 msgstr ""
 
@@ -3405,6 +3429,10 @@ msgstr "Или вставьте ключ API"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
 msgid "Organization API key"
 msgstr "Ключ API организации"
+
+#: src/pages/shell/library.tsx:234
+msgid "Other"
+msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3860,6 +3888,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/library.tsx:185
+#: src/pages/shell/library.tsx:219
 msgid "Retry"
 msgstr "Повторить"
 
@@ -4024,8 +4054,8 @@ msgstr "Экран"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:226
-#: src/pages/shell/sidebar-rail.tsx:236
+#: src/pages/shell/sidebar-rail.tsx:238
+#: src/pages/shell/sidebar-rail.tsx:248
 msgid "Search"
 msgstr "Поиск"
 
@@ -4792,6 +4822,10 @@ msgstr ""
 msgid "What to return"
 msgstr "Что вернуть"
 
+#: src/pages/shell/library.tsx:195
+msgid "What your bots make shows up here."
+msgstr ""
+
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
@@ -4825,7 +4859,7 @@ msgid "Yesterday"
 msgstr ""
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:244
+#: src/pages/Shell.tsx:268
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4857,11 +4891,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Ваша модель по умолчанию"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:92
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:104
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
