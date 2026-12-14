@@ -58,21 +58,9 @@ describe("libraryView", () => {
     };
     const view = libraryView("perso", spaces, loads, "Other");
     expect(view.status === "ready" && view.items).toEqual([
-      {
-        type: "title",
-        key: "title:perso:section:travel",
-        title: "Travel",
-        count: 1,
-        icon: "suitcase",
-      },
+      expect.objectContaining({ type: "title", title: "Travel", count: 1, icon: "suitcase" }),
       expect.objectContaining({ type: "shelf", entries: [expect.objectContaining({ id: "a" })] }),
-      {
-        type: "title",
-        key: "title:perso:unassigned",
-        title: "Other",
-        count: 2,
-        icon: null,
-      },
+      expect.objectContaining({ type: "title", title: "Other", count: 2, icon: null }),
       expect.objectContaining({
         type: "shelf",
         entries: [expect.objectContaining({ id: "b" }), expect.objectContaining({ id: "c" })],

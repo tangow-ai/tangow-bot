@@ -86,7 +86,8 @@ export function LibraryCard({
 
 const styles = StyleSheet.create({
   card: { width: CARD_WIDTH },
-  pressed: { transform: [{ scale: 0.97 }] },
+  // The same press as Home's rows.
+  pressed: { opacity: 0.55 },
   sheet: {
     position: "absolute",
     top: 0,
