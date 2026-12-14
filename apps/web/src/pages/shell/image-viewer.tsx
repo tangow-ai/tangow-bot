@@ -42,13 +42,15 @@ function ViewerPicture({
     target,
     image.artifactId,
   );
+  // Its real size is one picture pixel per screen pixel: a 2x screenshot shows at half its pixels.
+  const [real, setReal] = useState<{ width: number; height: number } | undefined>();
   // A picture larger than the screen opens at its real size on a click or tap, scrolled to the
-  // point pressed; another click fits it again.
+  // point pressed; another click fits it again. A smaller one offers no zoom: its real size would
+  // shrink it.
   const [zoomable, setZoomable] = useState(false);
-  // Fitted, a small picture grows to fill the screen, up to twice its size before it blurs.
-  const [grown, setGrown] = useState<{ width: number; height: number } | undefined>();
   const [actual, setActual] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLButtonElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const focus = useRef<[number, number]>([0.5, 0.5]);
   useLayoutEffect(() => {
@@ -65,6 +67,7 @@ function ViewerPicture({
           className={cn("flex size-full", actual ? "overflow-auto overscroll-contain" : "p-4")}
         >
           <button
+            ref={frame}
             type="button"
             aria-label={t`Actual size`}
             aria-pressed={actual}
@@ -101,13 +104,23 @@ function ViewerPicture({
               onError={onImageError}
               onLoad={(event) => {
                 const img = event.currentTarget;
-                // Before it grows, the picture is drawn at most at its own size: drawn smaller, it
-                // is larger than the screen and has a real size to show.
-                const drawn = drawnRect(img);
-                setZoomable(img.naturalWidth > drawn.width + 1);
-                setGrown({ width: img.naturalWidth * 2, height: img.naturalHeight * 2 });
+                const room = frame.current;
+                // A picture with no size of its own keeps its fitted drawing and no zoom.
+                if (!img.naturalWidth || !img.naturalHeight) return;
+                const ratio = window.devicePixelRatio || 1;
+                const size = { width: img.naturalWidth / ratio, height: img.naturalHeight / ratio };
+                setReal(size);
+                // Layout sizes, not drawn ones: the viewer is still scaling in as it opens.
+                setZoomable(
+                  !!room &&
+                    (size.width > room.clientWidth + 1 || size.height > room.clientHeight + 1),
+                );
               }}
-              style={actual ? undefined : grown}
+              style={
+                real &&
+                // Fitted, a small picture grows to fill the screen, up to twice its size before it blurs.
+                (actual ? real : { width: real.width * 2, height: real.height * 2 })
+              }
               className={cn(
                 "block",
                 // Fitted, the picture fills the screen as a photo viewer draws it, small ones too.
