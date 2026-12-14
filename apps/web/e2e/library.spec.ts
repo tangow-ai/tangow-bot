@@ -113,8 +113,28 @@ type Seed = {
 
 const BRIEF =
   "# Quarterly report\n\nRevenue grew **12%** over the quarter.\n\n- Churn held at 2%\n- Two launches shipped\n\nNext: [plan](https://example.test) the autumn push.";
+// A long document as bots write them: a note in italics, headings, lists and long paragraphs.
+const GUIDE = [
+  "# Lisbon in a few pages",
+  "",
+  "*Prepared from general knowledge; check prices and opening hours before you book.*",
+  "",
+  "## In short",
+  "",
+  "Lisbon spreads over seven hills along the Tagus. The old centre is compact and most of it is walkable, though the climbs are steep and the cobbles slippery after rain.",
+  "",
+  "## Must-sees",
+  "",
+  "- **Belém Tower** and the Jerónimos Monastery, best early in the morning",
+  "- **Alfama**, its lanes and the castle above it",
+  "- **Tram 28** across the old districts, crowded after ten",
+  "",
+  "## Getting around",
+  "",
+  "A rechargeable card covers the metro, trams, buses and the river ferries.",
+].join("\n");
 const SEEDS: Seed[] = [
-  { name: "brief.md", mimeType: "text/markdown", bot: "Work", body: BRIEF },
+  { name: "lisbon-guide.md", mimeType: "text/markdown", bot: "Work", body: GUIDE },
   { name: "brief-v3.md", mimeType: "text/markdown", bot: "Work", body: BRIEF, versions: 3 },
   { name: "contract.pdf", mimeType: "application/pdf", bot: "Work" },
   {
@@ -209,6 +229,14 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(cards.first()).toBeVisible();
   await captureBothThemes(page, testInfo, "library-390");
+
+  // The viewer's backdrop hugs the picture rather than a fixed-height box.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await cards.filter({ hasText: "lisbon.png" }).click();
+  await expect(page.getByRole("dialog").locator("img")).toHaveAttribute("src", /^blob:/);
+  await captureBothThemes(page, testInfo, "library-image-viewer-desktop");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // The last shelf, with its card of an unknown type, scrolled fully into view.
   await cards.last().scrollIntoViewIfNeeded();
