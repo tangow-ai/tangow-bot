@@ -2,7 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import { libraryPreviewFamily, threadTimeMarkerLabel } from "@tangow/core";
+import { libraryPreviewFamily, libraryPreviewText, threadTimeMarkerLabel } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -228,7 +228,8 @@ function LibraryViewer({
     mimeType: object.mimeType,
     size: object.size,
   };
-  if (object.mimeType === "text/markdown") {
+  // The card decided it reads as Markdown; the viewer follows the same rule.
+  if (libraryPreviewText(object) === "markdown") {
     return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
   // Any other file has no viewer here: the sheet downloads it, as a tap on its card does in a thread.
@@ -262,7 +263,7 @@ function LibraryViewer({
               );
             }}
           >
-            {t`Download ${object.name}`}
+            {t`Download`}
           </Button>
           {show()}
         </div>

@@ -536,8 +536,8 @@ msgstr "Todos"
 msgid "All integrations"
 msgstr "Todas as integrações"
 
-#: src/pages/shell/library.tsx:298
-#: src/pages/shell/library.tsx:344
+#: src/pages/shell/library.tsx:299
+#: src/pages/shell/library.tsx:345
 msgid "All spaces"
 msgstr "Todos os espaços"
 
@@ -1122,7 +1122,7 @@ msgstr "Limpeza"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/library.tsx:245
+#: src/pages/shell/library.tsx:246
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
@@ -1536,7 +1536,7 @@ msgstr "Não foi possível dispensar"
 #. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:32
-#: src/pages/shell/library.tsx:251
+#: src/pages/shell/library.tsx:252
 msgid "Could not download {0}. Try again."
 msgstr "Não foi possível baixar o {0}. Tente novamente."
 
@@ -1569,7 +1569,7 @@ msgid "Could not load · Retry"
 msgstr "Não foi possível carregar · Tentar novamente"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:390
+#: src/pages/shell/library.tsx:391
 msgid "Could not load {0}."
 msgstr "Não foi possível carregar {0}."
 
@@ -1612,7 +1612,7 @@ msgstr "Não foi possível carregar a habilidade"
 msgid "Could not load skills"
 msgstr "Não foi possível carregar as skills"
 
-#: src/pages/shell/library.tsx:360
+#: src/pages/shell/library.tsx:361
 msgid "Could not load the Library."
 msgstr "Não foi possível carregar a Biblioteca."
 
@@ -2154,14 +2154,13 @@ msgid "Done"
 msgstr "Concluído"
 
 #: src/pages/KnowledgeSection.tsx:841
+#: src/pages/shell/library.tsx:266
 msgid "Download"
 msgstr "Baixar"
 
-#. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:75
 #: src/components/ArtifactFileCard.tsx:76
-#: src/pages/shell/library.tsx:265
 msgid "Download {0}"
 msgstr "Baixar {0}"
 
@@ -2768,7 +2767,7 @@ msgstr "Sair do grupo"
 msgid "Leaving…"
 msgstr "Saindo…"
 
-#: src/pages/shell/library.tsx:333
+#: src/pages/shell/library.tsx:334
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Biblioteca"
@@ -3442,7 +3441,7 @@ msgstr "Ou cole uma chave de API"
 msgid "Organization API key"
 msgstr "Chave da API da organização"
 
-#: src/pages/shell/library.tsx:411
+#: src/pages/shell/library.tsx:412
 msgid "Other"
 msgstr "Outros"
 
@@ -3900,8 +3899,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:132
-#: src/pages/shell/library.tsx:362
-#: src/pages/shell/library.tsx:396
+#: src/pages/shell/library.tsx:363
+#: src/pages/shell/library.tsx:397
 msgid "Retry"
 msgstr "Tentar novamente"
 
@@ -4844,7 +4843,7 @@ msgstr "Para que serve este grupo"
 msgid "What to return"
 msgstr "O que devolver"
 
-#: src/pages/shell/library.tsx:372
+#: src/pages/shell/library.tsx:373
 msgid "What your bots make shows up here."
 msgstr "O que seus bots criam aparece aqui."
 

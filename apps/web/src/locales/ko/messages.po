@@ -536,8 +536,8 @@ msgstr "전체"
 msgid "All integrations"
 msgstr "모든 통합"
 
-#: src/pages/shell/library.tsx:298
-#: src/pages/shell/library.tsx:344
+#: src/pages/shell/library.tsx:299
+#: src/pages/shell/library.tsx:345
 msgid "All spaces"
 msgstr "모든 스페이스"
 
@@ -1122,7 +1122,7 @@ msgstr "비우는 중…"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/library.tsx:245
+#: src/pages/shell/library.tsx:246
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
@@ -1536,7 +1536,7 @@ msgstr "닫지 못했습니다"
 #. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:32
-#: src/pages/shell/library.tsx:251
+#: src/pages/shell/library.tsx:252
 msgid "Could not download {0}. Try again."
 msgstr "{0}을 다운로드하지 못했습니다. 다시 시도해 주세요."
 
@@ -1569,7 +1569,7 @@ msgid "Could not load · Retry"
 msgstr "불러올 수 없음 · 다시 시도"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:390
+#: src/pages/shell/library.tsx:391
 msgid "Could not load {0}."
 msgstr "{0}을(를) 불러오지 못했습니다."
 
@@ -1612,7 +1612,7 @@ msgstr "스킬을 불러오지 못했습니다"
 msgid "Could not load skills"
 msgstr "스킬을 불러오지 못했습니다"
 
-#: src/pages/shell/library.tsx:360
+#: src/pages/shell/library.tsx:361
 msgid "Could not load the Library."
 msgstr "라이브러리를 불러오지 못했습니다."
 
@@ -2154,14 +2154,13 @@ msgid "Done"
 msgstr "완료"
 
 #: src/pages/KnowledgeSection.tsx:841
+#: src/pages/shell/library.tsx:266
 msgid "Download"
 msgstr "다운로드"
 
-#. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:75
 #: src/components/ArtifactFileCard.tsx:76
-#: src/pages/shell/library.tsx:265
 msgid "Download {0}"
 msgstr "{0} 다운로드"
 
@@ -2768,7 +2767,7 @@ msgstr "그룹 나가기"
 msgid "Leaving…"
 msgstr "나가는 중…"
 
-#: src/pages/shell/library.tsx:333
+#: src/pages/shell/library.tsx:334
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "라이브러리"
@@ -3442,7 +3441,7 @@ msgstr "또는 API 키 붙여넣기"
 msgid "Organization API key"
 msgstr "조직 API 키"
 
-#: src/pages/shell/library.tsx:411
+#: src/pages/shell/library.tsx:412
 msgid "Other"
 msgstr "기타"
 
@@ -3900,8 +3899,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:132
-#: src/pages/shell/library.tsx:362
-#: src/pages/shell/library.tsx:396
+#: src/pages/shell/library.tsx:363
+#: src/pages/shell/library.tsx:397
 msgid "Retry"
 msgstr "다시 시도"
 
@@ -4844,7 +4843,7 @@ msgstr "이 그룹의 용도를 적어주세요"
 msgid "What to return"
 msgstr "완료 후 전달할 결과"
 
-#: src/pages/shell/library.tsx:372
+#: src/pages/shell/library.tsx:373
 msgid "What your bots make shows up here."
 msgstr "봇이 만든 것이 여기에 표시됩니다."
 
