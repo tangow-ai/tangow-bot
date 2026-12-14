@@ -2,7 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import { libraryPreviewFamily, libraryPreviewText } from "@tangow/core";
+import { libraryPreviewFamily, libraryPreviewText, threadTimeMarkerLabel } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -12,6 +12,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
@@ -79,8 +81,8 @@ function useLibraryResults(spaceIds: readonly string[]) {
 function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => void }) {
   const { i18n } = useLingui();
   const meta =
-    object.versions > 1
-      ? plural(object.versions, { one: "# version", other: "# versions" })
+    object.versions.length > 1
+      ? plural(object.versions.length, { one: "# version", other: "# versions" })
       : (object.botName ?? relativeTime(object.createdAt, i18n.locale || "en"));
   return (
     <li className="w-library-card shrink-0 snap-start">
@@ -104,24 +106,83 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
   );
 }
 
-/** An object opened in the viewer of its family, with the way back to its conversation. */
+/** A pile's versions, newest first, to pick the one the viewer shows. */
+function VersionPicker({
+  versions,
+  at,
+  onPick,
+  className,
+}: {
+  versions: LibraryObject["versions"];
+  at: number;
+  onPick: (index: number) => void;
+  className?: string;
+}) {
+  const { t, i18n } = useLingui();
+  const total = versions.length;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
+      >
+        {t`Version ${total - at} of ${total}`}
+        <ChevronDown aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
+        <DropdownMenuRadioGroup value={at} onValueChange={(index: number) => onPick(index)}>
+          {versions.map((version, index) => (
+            <DropdownMenuRadioItem key={version.id} value={index} closeOnClick>
+              <span className="whitespace-nowrap">
+                {threadTimeMarkerLabel(version.createdAt, {
+                  locale: i18n.locale || "en",
+                  today: t`Today`,
+                  yesterday: t`Yesterday`,
+                  withTime: true,
+                })}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * An object opened in the viewer of its family, with the way back to its conversation; a pile
+ * opens on its newest version, and any other can be picked.
+ */
 function LibraryViewer({
-  object,
+  object: pile,
   onClose,
   onShow,
 }: {
   object: LibraryObject;
   onClose: () => void;
-  onShow: () => void;
+  onShow: (object: LibraryObject) => void;
 }) {
   const { t } = useLingui();
+  const [at, setAt] = useState(0);
+  const version = pile.versions[at] ?? pile.versions[0]!;
+  const object: LibraryObject = { ...pile, ...version };
   const target = targetOf(object);
   const family = libraryPreviewFamily(object);
   const [downloadError, setDownloadError] = useState(false);
-  const show = (
-    <Button variant="capsuleSecondary" size="capsule" onClick={onShow}>
-      {t`View in conversation`}
-    </Button>
+  // Over a picture the actions take the media backdrop's controls, in both themes.
+  const show = (className?: string) => (
+    <>
+      {pile.versions.length > 1 ? (
+        <VersionPicker versions={pile.versions} at={at} onPick={setAt} className={className} />
+      ) : null}
+      <Button
+        variant="capsuleSecondary"
+        size="capsule"
+        className={className}
+        onClick={() => onShow(object)}
+      >
+        {t`View in conversation`}
+      </Button>
+    </>
   );
   const onOpenChange = (open: boolean) => {
     if (!open) onClose();
@@ -146,7 +207,9 @@ function LibraryViewer({
         onIndexChange={() => undefined}
         author={sender}
         label={() => t`Image, from ${sender}`}
-        actions={show}
+        actions={show(
+          "bg-media-backdrop-control text-media-backdrop-foreground hover:bg-media-backdrop-control/80 hover:text-media-backdrop-foreground",
+        )}
       />
     );
   }
@@ -157,7 +220,7 @@ function LibraryViewer({
         artifactId={object.id}
         title={object.name}
         onClose={onClose}
-        actions={show}
+        actions={show()}
       />
     );
   }
@@ -170,7 +233,7 @@ function LibraryViewer({
   };
   // The card decided it reads as Markdown; the viewer follows the same rule.
   if (libraryPreviewText(object) === "markdown") {
-    return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show} />;
+    return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
   // Any other file has no viewer here: the sheet downloads it, as a tap on its card does in a thread.
   return (
@@ -205,7 +268,7 @@ function LibraryViewer({
           >
             {t`Download`}
           </Button>
-          {show}
+          {show()}
         </div>
       </DialogContent>
     </Dialog>
@@ -374,7 +437,7 @@ export function LibraryPage({
         <LibraryViewer
           object={opened}
           onClose={() => setOpened(null)}
-          onShow={() => viewInConversation(opened)}
+          onShow={viewInConversation}
         />
       ) : null}
     </section>

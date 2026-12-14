@@ -240,8 +240,9 @@ export function ImageViewer({
         className="inset-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-media-backdrop p-0 text-media-backdrop-foreground shadow-none sm:max-w-none"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
-        <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
-          <div className="min-w-0 text-meta">
+        {/* At phone width the opener's actions take their own row under the author. */}
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 pt-3 pb-2">
+          <div className="min-w-0 flex-1 text-meta">
             <div className="truncate" dir="auto">
               {author}
             </div>
@@ -254,21 +255,23 @@ export function ImageViewer({
               })}
             </time>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {actions}
-            <DialogClose
-              aria-label={t`Close image preview`}
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
-                />
-              }
-            >
-              <X />
-            </DialogClose>
-          </div>
+          {actions ? (
+            <div className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
+              {actions}
+            </div>
+          ) : null}
+          <DialogClose
+            aria-label={t`Close image preview`}
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+              />
+            }
+          >
+            <X />
+          </DialogClose>
         </div>
         <div className="relative min-h-0 flex-1">
           <ViewerPicture

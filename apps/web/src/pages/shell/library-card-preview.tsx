@@ -210,7 +210,7 @@ export function CardPreview({ object }: { object: LibraryObject }) {
   return (
     // A picture of the page: the card's name and meta below are its label.
     <div ref={ref} aria-hidden className="relative">
-      {object.versions > 1 ? (
+      {object.versions.length > 1 ? (
         <>
           <span
             aria-hidden

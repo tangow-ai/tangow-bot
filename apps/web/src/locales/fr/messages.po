@@ -140,7 +140,7 @@ msgstr "{0, plural, one {# exécution} other {# exécutions}}"
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr "{0, plural, one {# exécution} other {# exécutions}} · {1} en entrée · {2} en sortie / exécution"
 
-#. placeholder {0}: object.versions
+#. placeholder {0}: object.versions.length
 #: src/pages/shell/library.tsx:83
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# version} other {# versions}}"
@@ -203,12 +203,12 @@ msgid "{0} is using it"
 msgstr "{0} l'utilise"
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:251
+#: src/components/ArtifactFileCard.tsx:256
 msgid "{0} KB"
 msgstr "{0} Ko"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:252
+#: src/components/ArtifactFileCard.tsx:257
 msgid "{0} MB"
 msgstr "{0} Mo"
 
@@ -323,7 +323,7 @@ msgstr "{remaining} restant · le bot observe sans agir"
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · prochaine {next}"
 
-#: src/components/ArtifactFileCard.tsx:245
+#: src/components/ArtifactFileCard.tsx:250
 msgid "{size} B"
 msgstr "{size} o"
 
@@ -536,8 +536,8 @@ msgstr "Tout"
 msgid "All integrations"
 msgstr "Toutes les intégrations"
 
-#: src/pages/shell/library.tsx:239
-#: src/pages/shell/library.tsx:285
+#: src/pages/shell/library.tsx:299
+#: src/pages/shell/library.tsx:345
 msgid "All spaces"
 msgstr "Tous les espaces"
 
@@ -874,7 +874,7 @@ msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/library.tsx:130
+#: src/pages/shell/library.tsx:188
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -1122,7 +1122,7 @@ msgstr "Effacement…"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/library.tsx:186
+#: src/pages/shell/library.tsx:246
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
@@ -1139,7 +1139,7 @@ msgstr "Fermer l'ordinateur"
 msgid "Close custom apps"
 msgstr "Fermer les apps personnalisées"
 
-#: src/pages/shell/image-viewer.tsx:263
+#: src/pages/shell/image-viewer.tsx:267
 msgid "Close image preview"
 msgstr "Fermer l'aperçu de l'image"
 
@@ -1165,7 +1165,7 @@ msgstr "Fermer les réglages de modèle"
 msgid "Close panel"
 msgstr "Fermer le panneau"
 
-#: src/components/ArtifactFileCard.tsx:203
+#: src/components/ArtifactFileCard.tsx:208
 msgid "Close preview"
 msgstr "Fermer l'aperçu"
 
@@ -1536,11 +1536,11 @@ msgstr "Impossible d'ignorer"
 #. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:32
-#: src/pages/shell/library.tsx:192
+#: src/pages/shell/library.tsx:252
 msgid "Could not download {0}. Try again."
 msgstr "Impossible de télécharger {0}. Réessayez."
 
-#: src/components/ArtifactFileCard.tsx:194
+#: src/components/ArtifactFileCard.tsx:199
 msgid "Could not download {name}. Try again."
 msgstr "Impossible de télécharger {name}. Réessayez."
 
@@ -1569,7 +1569,7 @@ msgid "Could not load · Retry"
 msgstr "Impossible de charger · Réessayer"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:331
+#: src/pages/shell/library.tsx:391
 msgid "Could not load {0}."
 msgstr "Impossible de charger {0}."
 
@@ -1612,7 +1612,7 @@ msgstr "Impossible de charger la compétence"
 msgid "Could not load skills"
 msgstr "Impossible de charger les compétences"
 
-#: src/pages/shell/library.tsx:301
+#: src/pages/shell/library.tsx:361
 msgid "Could not load the Library."
 msgstr "Impossible de charger la Bibliothèque."
 
@@ -2154,7 +2154,7 @@ msgid "Done"
 msgstr "Terminé"
 
 #: src/pages/KnowledgeSection.tsx:841
-#: src/pages/shell/library.tsx:206
+#: src/pages/shell/library.tsx:266
 msgid "Download"
 msgstr "Télécharger"
 
@@ -2164,8 +2164,8 @@ msgstr "Télécharger"
 msgid "Download {0}"
 msgstr "Télécharger {0}"
 
-#: src/components/ArtifactFileCard.tsx:185
-#: src/components/ArtifactFileCard.tsx:186
+#: src/components/ArtifactFileCard.tsx:190
+#: src/components/ArtifactFileCard.tsx:191
 msgid "Download {name}"
 msgstr "Télécharger {name}"
 
@@ -2604,7 +2604,7 @@ msgstr "Ignorer"
 msgid "Image {n} of {total}, from {sender}"
 msgstr "Image {n} sur {total}, de {sender}"
 
-#: src/pages/shell/library.tsx:148
+#: src/pages/shell/library.tsx:206
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
 msgstr "Image, de {sender}"
@@ -2767,7 +2767,7 @@ msgstr "Quitter le groupe"
 msgid "Leaving…"
 msgstr "Départ…"
 
-#: src/pages/shell/library.tsx:274
+#: src/pages/shell/library.tsx:334
 #: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Bibliothèque"
@@ -2813,7 +2813,7 @@ msgstr "Chargement des réglages de mémoire…"
 msgid "Loading model catalog…"
 msgstr "Chargement du catalogue de modèles…"
 
-#: src/components/ArtifactFileCard.tsx:220
+#: src/components/ArtifactFileCard.tsx:225
 msgid "Loading preview…"
 msgstr "Chargement de l'aperçu…"
 
@@ -3171,7 +3171,7 @@ msgstr "Suivant"
 msgid "Next bot"
 msgstr "Bot suivant"
 
-#: src/pages/shell/image-viewer.tsx:299
+#: src/pages/shell/image-viewer.tsx:302
 msgid "Next image"
 msgstr "Image suivante"
 
@@ -3441,7 +3441,7 @@ msgstr "Ou coller une clé API"
 msgid "Organization API key"
 msgstr "Clé API de l'organisation"
 
-#: src/pages/shell/library.tsx:352
+#: src/pages/shell/library.tsx:412
 msgid "Other"
 msgstr "Autre"
 
@@ -3550,7 +3550,7 @@ msgstr "Aperçu de {0}"
 msgid "Previous bot"
 msgstr "Bot précédent"
 
-#: src/pages/shell/image-viewer.tsx:288
+#: src/pages/shell/image-viewer.tsx:291
 msgid "Previous image"
 msgstr "Image précédente"
 
@@ -3899,8 +3899,8 @@ msgstr "Réactiver les notifications"
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:132
-#: src/pages/shell/library.tsx:303
-#: src/pages/shell/library.tsx:337
+#: src/pages/shell/library.tsx:363
+#: src/pages/shell/library.tsx:397
 msgid "Retry"
 msgstr "Réessayer"
 
@@ -4575,7 +4575,8 @@ msgstr "À :"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:254
+#: src/pages/shell/image-viewer.tsx:255
+#: src/pages/shell/library.tsx:135
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Aujourd'hui"
@@ -4742,7 +4743,12 @@ msgstr "Utiliser les consignes par défaut"
 msgid "Use this model"
 msgstr "Utiliser ce modèle"
 
-#: src/pages/shell/library.tsx:123
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:126
+msgid "Version {0} of {total}"
+msgstr "Version {0} sur {total}"
+
+#: src/pages/shell/library.tsx:180
 msgid "View in conversation"
 msgstr "Voir dans la conversation"
 
@@ -4837,7 +4843,7 @@ msgstr "À quoi sert ce groupe"
 msgid "What to return"
 msgstr "Ce qu'il faut renvoyer"
 
-#: src/pages/shell/library.tsx:313
+#: src/pages/shell/library.tsx:373
 msgid "What your bots make shows up here."
 msgstr "Ce que vos bots produisent apparaît ici."
 
@@ -4868,7 +4874,8 @@ msgstr "Chaque année le {date} à {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:255
+#: src/pages/shell/image-viewer.tsx:256
+#: src/pages/shell/library.tsx:136
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Hier"
