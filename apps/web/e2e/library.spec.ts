@@ -54,7 +54,8 @@ test("the Library opens from the rail and ⌘3, remembers its space, opens docum
   const library = page.getByTestId("library");
   await expect(library).toBeVisible();
   await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
-  await expect(library.getByRole("heading", { name: "Other" })).toBeVisible();
+  // What bots handed over in their own conversations sits on the Bots shelf, as on Home.
+  await expect(library.getByRole("heading", { name: "Bots" })).toBeVisible();
   const cards = library.getByTestId("library-card");
   await expect(cards).toHaveCount(2);
   // The sheet shows the document's own title, read from its first lines, not the raw Markdown.
@@ -178,8 +179,17 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   const work = await bot("Work bot");
   const travel = await bot("Travel bot");
   const other = await bot("Other bot");
-  await rpc(page, "botSections/create", { botId: work.id, name: "Work", icon: "briefcase" });
-  await rpc(page, "botSections/create", { botId: travel.id, name: "Travel", icon: "suitcase" });
+  // Sections hold channels: a channel's object follows its section, a bot's own the Bots shelf.
+  const channel = (name: string, botId: string) =>
+    rpc<{ id: string }>(page, "groups/create", { name, botIds: [botId] });
+  const workCrew = await channel("Work crew", work.id);
+  const travelCrew = await channel("Travel crew", travel.id);
+  await rpc(page, "botSections/create", { groupId: workCrew.id, name: "Work", icon: "briefcase" });
+  await rpc(page, "botSections/create", {
+    groupId: travelCrew.id,
+    name: "Travel",
+    icon: "suitcase",
+  });
 
   await openLibrary(page);
   const library = page.getByTestId("library");
@@ -190,6 +200,7 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await page.setViewportSize({ width: 1280, height: 800 });
 
   const botIds: Record<string, string> = { Work: work.id, Travel: travel.id, Other: other.id };
+  const groupIds: Record<string, string> = { Work: workCrew.id, Travel: travelCrew.id };
   const seeded = SEEDS.map((seed, index) => ({
     id: `seed-${index}`,
     name: seed.name,
@@ -198,7 +209,7 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
     createdAt: new Date(Date.now() - index * 3_600_000).toISOString(),
     botId: botIds[seed.bot],
     botName: `${seed.bot} bot`,
-    groupId: null,
+    groupId: groupIds[seed.bot] ?? null,
     isWidget: seed.isWidget ?? false,
     messageId: `message-${index}`,
     // Newest first: the entry itself, then its older versions, a day apart.
@@ -228,7 +239,7 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(cards).toHaveCount(SEEDS.length);
   await expect(library.getByRole("heading", { name: "Work" })).toBeVisible();
   await expect(library.getByRole("heading", { name: "Travel" })).toBeVisible();
-  await expect(library.getByRole("heading", { name: "Other" })).toBeVisible();
+  await expect(library.getByRole("heading", { name: "Bots" })).toBeVisible();
   await expect(cards.filter({ hasText: "sales.csv" })).toContainText("Revenue");
   await expect(cards.filter({ hasText: "3 versions" })).toHaveCount(1);
   // Two piles side by side keep a visible gap: their fanned sheets never meet.

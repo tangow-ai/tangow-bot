@@ -44,7 +44,7 @@ export function libraryView(
   filter: string,
   spaces: readonly LibrarySpace[],
   loads: LibraryLoads,
-  otherTitle: string,
+  titles: { other: string; bots: string },
 ): LibraryView {
   const shown = spaces.filter((space) => filter === ALL_SPACES || space.id === filter);
   const named = shown.length > 1;
@@ -71,7 +71,12 @@ export function libraryView(
       items.push({ type: "space", key: `space:${space.id}`, name: space.name });
     }
     for (const shelf of shelves) {
-      const title = shelf.key === "unassigned" ? (shelf.title ? otherTitle : null) : shelf.title;
+      const title =
+        shelf.key === "unassigned"
+          ? shelf.title && titles.other
+          : shelf.key === "bots"
+            ? titles.bots
+            : shelf.title;
       if (title) {
         const icon = space.botSections.find((s) => `section:${s.id}` === shelf.key)?.icon ?? null;
         items.push({

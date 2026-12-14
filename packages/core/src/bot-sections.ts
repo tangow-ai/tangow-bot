@@ -52,35 +52,45 @@ export function groupBotsForSidebar<T extends SectionedBot>(
 
 type ShelvedObject = { botId: string | null; groupId: string | null };
 type ShelfSpace = {
-  bots: readonly { id: string; sectionId: string | null }[];
   groups: readonly { id: string; sectionId: string | null }[];
   botSections: readonly Section[];
 };
 
 /**
- * The Library's shelves: one per section in Home's order, then one for everything outside a
- * section. A channel's object follows the channel's section, a bot thread's the bot's. Objects
- * keep their order within a shelf.
+ * The Library's shelves, as Home lists the space: a shelf per section in Home's order for what
+ * its channels hold, then "Other" for channels outside a section, then "Bots" for what bots
+ * handed over in their own conversations. Objects keep their order within a shelf.
  */
 export function groupLibraryShelves<T extends ShelvedObject>(
   objects: readonly T[],
   space: ShelfSpace,
 ): BotListSection<T>[] {
-  const botSections = new Map(space.bots.map((bot) => [bot.id, bot.sectionId]));
   const groupSections = new Map(space.groups.map((group) => [group.id, group.sectionId]));
-  const placed = objects.map((object) => ({
-    object,
-    sectionId:
-      (object.groupId
-        ? groupSections.get(object.groupId)
-        : object.botId
-          ? botSections.get(object.botId)
-          : null) ?? null,
-  }));
-  return groupBotsForSidebar(placed, space.botSections).map((shelf) => ({
-    ...shelf,
-    bots: shelf.bots.map((entry) => entry.object),
-  }));
+  const known = new Set(space.botSections.map((section) => section.id));
+  const bySection = new Map<string, T[]>();
+  const other: T[] = [];
+  const bots: T[] = [];
+  for (const object of objects) {
+    const sectionId = object.groupId ? groupSections.get(object.groupId) : null;
+    if (sectionId && known.has(sectionId)) {
+      bySection.set(sectionId, [...(bySection.get(sectionId) ?? []), object]);
+    } else if (!object.groupId && object.botId) {
+      bots.push(object);
+    } else {
+      other.push(object);
+    }
+  }
+  const shelves: BotListSection<T>[] = space.botSections.flatMap((section) => {
+    const members = bySection.get(section.id);
+    return members ? [{ key: `section:${section.id}`, title: section.name, bots: members }] : [];
+  });
+  if (other.length > 0) {
+    // Alone, the shelf needs no title.
+    const titled = shelves.length > 0 || bots.length > 0;
+    shelves.push({ key: "unassigned", title: titled ? "Other" : null, bots: other });
+  }
+  if (bots.length > 0) shelves.push({ key: "bots", title: "Bots", bots });
+  return shelves;
 }
 
 export function reorderBotTo<T extends { id: string }>(
