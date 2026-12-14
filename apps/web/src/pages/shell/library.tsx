@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Library } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SectionIcon } from "../../components/section-icon";
@@ -81,14 +81,13 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
         className="flex w-full flex-col rounded-card text-start transition-transform outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none"
       >
         <CardPreview object={object} />
-        <span
-          dir="auto"
-          className="mt-2.5 line-clamp-2 min-h-10 text-title text-pretty text-foreground"
-        >
-          {object.name}
-        </span>
-        <span dir="auto" className="truncate text-meta text-muted-foreground">
-          {meta}
+        <span className="mt-2.5 flex min-h-15 flex-col">
+          <span dir="auto" className="line-clamp-2 text-title text-pretty text-foreground">
+            {object.name}
+          </span>
+          <span dir="auto" className="mt-px truncate text-meta text-muted-foreground">
+            {meta}
+          </span>
         </span>
       </button>
     </li>
@@ -186,9 +185,14 @@ export function LibraryPage({
           </div>
         ) : null}
         {empty ? (
-          <p className="animate-arrive pt-6 text-body text-muted-foreground">
-            <Trans>What your bots make shows up here.</Trans>
-          </p>
+          <div className="flex animate-arrive flex-col items-center gap-3.5 pt-18 text-center">
+            <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
+              <Library className="size-7" aria-hidden />
+            </span>
+            <p className="max-w-65 text-body text-balance text-muted-foreground">
+              <Trans>What your bots make shows up here.</Trans>
+            </p>
+          </div>
         ) : null}
         {allFailed
           ? null
@@ -224,7 +228,7 @@ export function LibraryPage({
                         {icon ? (
                           <SectionIcon id={icon} className="size-library-shelf-icon" />
                         ) : null}
-                        <span dir="auto" className="min-w-0 flex-1 truncate">
+                        <span dir="auto" className="min-w-0 truncate">
                           {shelf.key === "unassigned" ? t`Other` : shelf.title}
                         </span>
                         <span className="text-body font-normal text-muted-foreground tabular-nums">

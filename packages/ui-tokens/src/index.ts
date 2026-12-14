@@ -332,7 +332,7 @@ export const lightShadows = {
   /** A group's hairline on its sheet. */
   group: "0 0 0 1px rgba(0, 0, 0, 0.05)",
   /** The edge of a Library card's sheet of paper, and of the sheets piled behind it. */
-  paperEdge: "0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.06)",
+  paperEdge: "0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08)",
 } as const satisfies Record<string, string>;
 
 export type ShadowKey = keyof typeof lightShadows;
@@ -350,7 +350,7 @@ export const darkShadows = {
   sheet:
     "0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)",
   group: "0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
-  paperEdge: "0 0 0 0.5px rgba(255, 255, 255, 0.12)",
+  paperEdge: "0 0 0 1px rgba(255, 255, 255, 0.2)",
 } as const satisfies ShadowTokens;
 
 export function shadowsForAppearance(appearance: ResolvedAppearance): ShadowTokens {
