@@ -129,6 +129,19 @@ test("consecutive images gather in one stack that opens in a viewer you step thr
     await captureScreenshot(page, testInfo, `image-viewer-${scheme}`);
   }
 
+  // A picture larger than the viewer opens at its real size on a click, scrollable; another fits it.
+  const actualSize = viewer.getByRole("button", { name: "Actual size" });
+  await actualSize.click();
+  await expect(actualSize).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await shown.boundingBox())?.width).toBe(1200);
+  for (const scheme of ["light", "dark"] as const) {
+    await theme(page, scheme);
+    await captureScreenshot(page, testInfo, `image-viewer-actual-size-${scheme}`);
+  }
+  await actualSize.click();
+  await expect(actualSize).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(async () => (await shown.boundingBox())?.width).toBeLessThan(1200);
+
   // Clicking down to the oldest image leaves Next disabled under focus; the arrow keys still work.
   for (const n of [3, 4, 5]) {
     await next.click();

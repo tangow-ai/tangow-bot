@@ -11,6 +11,7 @@ import {
   Surface,
 } from "@tangow/ui-web";
 import { Maximize2, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
@@ -87,30 +88,19 @@ function WidgetFrame({
   );
 }
 
-export function WidgetBlockView({
-  block,
-  artifactTarget,
-}: {
-  block: Extract<MessageBlock, { kind: "widget" }>;
-  artifactTarget: ArtifactTarget;
-}) {
-  const { t } = useLingui();
+function useWidgetHtml(artifactTarget: ArtifactTarget, artifactId: string) {
   const [state, setState] = useState<
     { status: "loading" } | { status: "ready"; html: string } | { status: "error" }
   >({ status: "loading" });
-  const [expanded, setExpanded] = useState(false);
-  const [painted, setPainted] = useState(false);
-  const markPainted = useCallback(() => setPainted(true), []);
-  const [theme, setTheme] = useState<"light" | "dark">(() =>
-    document.documentElement.dataset.theme === "light" ? "light" : "dark",
-  );
   const botId = "botId" in artifactTarget ? artifactTarget.botId : undefined;
   const groupId = "groupId" in artifactTarget ? artifactTarget.groupId : undefined;
+  const spaceId = artifactTarget.spaceId;
   useEffect(() => {
     let cancelled = false;
     setState({ status: "loading" });
-    const target: ArtifactTarget = botId !== undefined ? { botId } : { groupId: groupId! };
-    void fetchArtifactBytes(target, block.artifactId).then(
+    const target: ArtifactTarget =
+      botId !== undefined ? { botId, spaceId } : { groupId: groupId!, spaceId };
+    void fetchArtifactBytes(target, artifactId).then(
       (bytes) => {
         if (!cancelled) setState({ status: "ready", html: new TextDecoder().decode(bytes) });
       },
@@ -121,7 +111,14 @@ export function WidgetBlockView({
     return () => {
       cancelled = true;
     };
-  }, [botId, groupId, block.artifactId]);
+  }, [botId, groupId, spaceId, artifactId]);
+  return state;
+}
+
+function useDocumentTheme() {
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    document.documentElement.dataset.theme === "light" ? "light" : "dark",
+  );
   useEffect(() => {
     const observer = new MutationObserver(() => {
       setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
@@ -132,6 +129,106 @@ export function WidgetBlockView({
     });
     return () => observer.disconnect();
   }, []);
+  return theme;
+}
+
+/** A widget on the whole screen, with room in its header for the opener's own actions. */
+function WidgetDialog({
+  open,
+  onOpenChange,
+  html,
+  theme,
+  title,
+  actions,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  html: string;
+  theme: "light" | "dark";
+  title: string;
+  actions?: ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[92dvh] w-[94vw] max-w-none flex-col overflow-hidden p-2 sm:max-w-none"
+      >
+        <div className="flex items-center justify-between gap-2 px-2">
+          <DialogTitle className="min-w-0 truncate text-meta">{title}</DialogTitle>
+          <div className="flex shrink-0 items-center gap-1">
+            {actions}
+            <DialogClose aria-label={t`Close`} render={<Button variant="ghost" size="icon-sm" />}>
+              <X />
+            </DialogClose>
+          </div>
+        </div>
+        <WidgetFrame html={html} theme={theme} title={title} fullscreen />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * A widget opened from outside its message, the Library's way: nothing is read or run until the
+ * person opens it.
+ */
+export function WidgetViewer({
+  target,
+  artifactId,
+  title,
+  onClose,
+  actions,
+}: {
+  target: ArtifactTarget;
+  artifactId: string;
+  title: string;
+  onClose: () => void;
+  actions?: ReactNode;
+}) {
+  const { t } = useLingui();
+  const state = useWidgetHtml(target, artifactId);
+  const theme = useDocumentTheme();
+  if (state.status === "ready") {
+    return (
+      <WidgetDialog
+        open
+        onOpenChange={(open) => !open && onClose()}
+        html={state.html}
+        theme={theme}
+        title={title}
+        actions={actions}
+      />
+    );
+  }
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton={false} className="p-0">
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        {state.status === "loading" ? (
+          <WidgetSkeleton />
+        ) : (
+          <p className="p-4 text-meta text-destructive">{t`Could not load this file.`}</p>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function WidgetBlockView({
+  block,
+  artifactTarget,
+}: {
+  block: Extract<MessageBlock, { kind: "widget" }>;
+  artifactTarget: ArtifactTarget;
+}) {
+  const { t } = useLingui();
+  const state = useWidgetHtml(artifactTarget, block.artifactId);
+  const [expanded, setExpanded] = useState(false);
+  const [painted, setPainted] = useState(false);
+  const markPainted = useCallback(() => setPainted(true), []);
+  const theme = useDocumentTheme();
   if (state.status === "loading") {
     return (
       <Surface className="w-full overflow-hidden">
@@ -167,26 +264,13 @@ export function WidgetBlockView({
           <Maximize2 />
         </Button>
       </Surface>
-      <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent
-          showCloseButton={false}
-          className="flex h-[92dvh] w-[94vw] max-w-none flex-col overflow-hidden p-2 sm:max-w-none"
-        >
-          <div className="flex items-center justify-between gap-2 px-2">
-            <DialogTitle className="text-meta">{block.title}</DialogTitle>
-            <DialogClose aria-label={t`Close`} render={<Button variant="ghost" size="icon-sm" />}>
-              <X />
-            </DialogClose>
-          </div>
-          <WidgetFrame
-            key={block.artifactId}
-            html={state.html}
-            theme={theme}
-            title={block.title}
-            fullscreen
-          />
-        </DialogContent>
-      </Dialog>
+      <WidgetDialog
+        open={expanded}
+        onOpenChange={setExpanded}
+        html={state.html}
+        theme={theme}
+        title={block.title}
+      />
     </>
   );
 }

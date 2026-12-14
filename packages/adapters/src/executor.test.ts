@@ -1828,6 +1828,22 @@ describe("buildSystemInstructions", () => {
     expect(instructions).not.toContain("mcp__tangow__mcp__tangow__");
   });
 
+  it("asks a bot with a computer to attach a finished document once, and only what a channel asked for", () => {
+    const direct = { ...parts, groupContext: undefined, attachFileOffered: true };
+    for (const [build, prefix] of [
+      [buildSystemInstructions, ""],
+      [buildHarnessAddendum, "mcp__tangow__"],
+    ] as const) {
+      const channel = build({ ...parts, attachFileOffered: true });
+      expect(channel).toContain(`attach it with ${prefix}attach_file;`);
+      expect(channel).toContain("never other files from your computer");
+      expect(channel).toContain("attach it rather than pasting its content");
+      expect(build(direct)).toContain(`${prefix}attach_file`);
+      expect(build(direct)).not.toContain("never other files from your computer");
+      expect(build(parts)).not.toContain("attach_file");
+    }
+  });
+
   it("tells both harnesses to call the send tool for a message the user wants to approve first", () => {
     for (const instructions of [buildSystemInstructions(parts), buildHarnessAddendum(parts)]) {
       expect(instructions).toContain("call the app's send tool directly");
