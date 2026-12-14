@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Library, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { formatBytes, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
@@ -304,9 +304,14 @@ export function LibraryPage({
           </div>
         ) : null}
         {empty ? (
-          <p className="animate-arrive pt-6 text-body text-muted-foreground">
-            <Trans>What your bots make shows up here.</Trans>
-          </p>
+          <div className="flex animate-arrive flex-col items-center gap-3.5 pt-18 text-center">
+            <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
+              <Library className="size-7" aria-hidden />
+            </span>
+            <p className="max-w-65 text-body text-balance text-muted-foreground">
+              <Trans>What your bots make shows up here.</Trans>
+            </p>
+          </div>
         ) : null}
         {allFailed
           ? null

@@ -209,4 +209,11 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(cards.first()).toBeVisible();
   await captureBothThemes(page, testInfo, "library-390");
+
+  // The last shelf, with its card of an unknown type, scrolled fully into view.
+  await cards.last().scrollIntoViewIfNeeded();
+  await captureBothThemes(page, testInfo, "library-other-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await cards.last().scrollIntoViewIfNeeded();
+  await captureBothThemes(page, testInfo, "library-other-desktop");
 });
