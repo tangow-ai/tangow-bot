@@ -1,5 +1,4 @@
 import type { SearchHit, SpaceBot, SpaceGroup } from "@tangow/contracts";
-import { sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -14,7 +13,7 @@ import { BotAvatar } from "../bot-avatar";
 import { NativeMenu } from "../native-menu";
 import { NativeSymbol } from "../native-symbol";
 import { SectionIcon } from "../section-icon";
-import { createHomeStyles, SECTION_OBJECT_SIZE } from "./styles";
+import { createHomeStyles, DM_AVATAR_SIZE, SECTION_OBJECT_SIZE } from "./styles";
 
 function ConversationRow({
   title,
@@ -31,7 +30,7 @@ function ConversationRow({
 }: {
   title: string;
   preview: string;
-  /** A DM has its bot's avatar; a channel has none and its text lines up under its section's name. */
+  /** A DM has its bot's avatar, on the text column; a channel has none. */
   avatar: ReactNode | null;
   time?: string | null;
   unread?: boolean;
@@ -52,24 +51,11 @@ function ConversationRow({
       accessibilityHint={accessibilityHint}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [
-        styles.row,
-        !avatar && styles.rowChannel,
-        pressed && styles.rowPressed,
-      ]}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      {separated ? (
-        <View
-          style={[
-            styles.separator,
-            avatar ? styles.separatorUnderAvatar : styles.separatorUnderText,
-          ]}
-        />
-      ) : null}
+      {separated ? <View style={[styles.separator, avatar ? styles.separatorDm : null]} /> : null}
+      {unread ? <View accessibilityElementsHidden style={styles.unreadDot} /> : null}
       {avatar}
-      {unread && !avatar ? (
-        <View accessibilityElementsHidden style={[styles.gutterDot, styles.rowGutterDot]} />
-      ) : null}
       <View style={styles.rowBody}>
         <View style={styles.titleRow}>
           <Text
@@ -79,7 +65,6 @@ function ConversationRow({
           >
             {title}
           </Text>
-          {unread && avatar ? <View accessibilityElementsHidden style={styles.unreadDot} /> : null}
           {time ? (
             <Text
               accessibilityElementsHidden
@@ -103,7 +88,7 @@ export function SearchRow({ hit, onPress }: { hit: SearchHit; onPress: () => voi
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [styles.searchRow, pressed && styles.rowPressed]}
     >
       <View style={styles.rowBody}>
         <View style={styles.searchRowTop}>
@@ -150,6 +135,7 @@ export function BotRow({
       preview={preview}
       time={time}
       unread={bot.unread}
+      muted={rosterMuted(bot)}
       separated={separated}
       accessibilityLabel={label}
       accessibilityHint={
@@ -158,12 +144,7 @@ export function BotRow({
       onPress={onPress}
       onLongPress={onLongPress}
       avatar={
-        <BotAvatar
-          character={bot.avatarCharacter}
-          status={bot.status}
-          muted={rosterMuted(bot)}
-          size={sizes.mobileStack}
-        />
+        <BotAvatar character={bot.avatarCharacter} status={bot.status} size={DM_AVATAR_SIZE} />
       }
     />
   );
@@ -207,12 +188,11 @@ export function GroupRow({
 
 /**
  * A section's header: its object, its name and a chevron. A tap folds it; on a named section of the
- * current space a long press opens its menu. A zone (Pinned, Other) has no object and no menu.
+ * current space a long press opens its menu. A zone (Pinned, Other, Bots) has no object and no menu.
  */
 export function SectionHeader({
   title,
   section,
-  underSpace,
   editable,
   onToggle,
   onEdit,
@@ -220,7 +200,6 @@ export function SectionHeader({
 }: {
   title: string;
   section: InboxSection;
-  underSpace?: boolean;
   /** Only the current space's named sections can be edited from here. */
   editable: boolean;
   onToggle: () => void;
@@ -230,14 +209,21 @@ export function SectionHeader({
   const { t } = useI18n();
   const styles = useThemedStyles(createHomeStyles);
   const tokens = useMobileTokens();
-  const named = section.zone === "named";
   const folded = !!section.collapsed;
   const name =
-    section.zone === "pinned" ? t("Pinned") : section.zone === "unassigned" ? t("Other") : title;
+    section.zone === "pinned"
+      ? t("Pinned")
+      : section.zone === "unassigned"
+        ? t("Other")
+        : section.zone === "bots"
+          ? t("Bots")
+          : title;
   const sectionId = section.id;
   const content = (
     <>
-      {named ? <SectionIcon id={section.icon} size={SECTION_OBJECT_SIZE} /> : null}
+      {section.zone === "named" ? (
+        <SectionIcon id={section.icon} size={SECTION_OBJECT_SIZE} />
+      ) : null}
       <Text style={styles.sectionName} numberOfLines={1}>
         {name}
       </Text>
@@ -245,29 +231,28 @@ export function SectionHeader({
         <View accessibilityElementsHidden style={styles.headerUnreadDot} />
       ) : null}
       <Animated.View
-        style={{
-          marginLeft: section.hiddenUnread ? undefined : "auto",
-          transform: [{ rotate: folded ? "-90deg" : "0deg" }],
-          transitionProperty: "transform",
-          transitionDuration: 200,
-        }}
+        style={[
+          styles.chevron,
+          {
+            marginLeft: section.hiddenUnread ? undefined : "auto",
+            transform: [{ rotate: folded ? "-90deg" : "0deg" }],
+            transitionProperty: "transform",
+            transitionDuration: 200,
+          },
+        ]}
       >
         <NativeSymbol
           ios="chevron.down"
           android="chevron-down"
           size={14}
-          weight="semibold"
+          weight="medium"
           color={tokens.mutedForeground}
         />
       </Animated.View>
     </>
   );
-  const headerStyle = [styles.sectionHeader, !named && styles.sectionHeaderZone];
-  const wrapStyle = [
-    styles.sectionBlock,
-    underSpace && styles.sectionUnderSpace,
-    folded && styles.sectionBlockFolded,
-  ];
+  const headerStyle = [styles.sectionHeader, section.zone !== "named" && styles.sectionHeaderZone];
+  const wrapStyle = [styles.sectionBlock, folded && styles.sectionBlockFolded];
   if (!editable || !sectionId) {
     return (
       <View style={wrapStyle}>

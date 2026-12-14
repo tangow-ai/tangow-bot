@@ -14,7 +14,7 @@ export type BotOrganizationUpdate = {
   notifyOnFinish?: boolean;
 };
 
-/** Pin a group, silence or file either; shown in the native sheet on a long press. */
+/** Pin, silence or file a group; silence a bot. Shown in the native sheet on a long press. */
 export function BotOrganizeSheet({
   bot,
   pinned,
@@ -36,6 +36,8 @@ export function BotOrganizeSheet({
   const styles = useThemedStyles(createBotOrganizeStyles);
   const { t } = useI18n();
   const router = useRouter();
+  // Only a group is filed in a section: Home lists every bot under Bots.
+  const files = pinned !== undefined;
   const currentSection = sections.find((section) => section.id === bot.sectionId) ?? null;
   const [mode, setMode] = useState<"idle" | "create" | "rename">("idle");
   const [name, setName] = useState("");
@@ -109,27 +111,29 @@ export function BotOrganizeSheet({
           </Text>
         </Pressable>
       ) : null}
-      <Text style={styles.sectionLabel}>{t("Move to")}</Text>
       {/* Not a ScrollView: the native sheet stretches the first one it finds
           over its whole height, drawing the sections on top of everything. */}
-      <View>
-        {sections.map((section) => (
+      {files ? (
+        <View>
+          <Text style={styles.sectionLabel}>{t("Move to")}</Text>
+          {sections.map((section) => (
+            <SectionOption
+              key={section.id}
+              label={section.name}
+              icon={<SectionIcon id={section.icon} size={24} />}
+              selected={bot.sectionId === section.id}
+              disabled={saving || bot.sectionId === section.id}
+              onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
+            />
+          ))}
           <SectionOption
-            key={section.id}
-            label={section.name}
-            icon={<SectionIcon id={section.icon} size={24} />}
-            selected={bot.sectionId === section.id}
-            disabled={saving || bot.sectionId === section.id}
-            onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
+            label={t("Other")}
+            selected={bot.sectionId === null}
+            disabled={saving || bot.sectionId === null}
+            onPress={() => void save(() => onUpdate({ sectionId: null }))}
           />
-        ))}
-        <SectionOption
-          label={t("Other")}
-          selected={bot.sectionId === null}
-          disabled={saving || bot.sectionId === null}
-          onPress={() => void save(() => onUpdate({ sectionId: null }))}
-        />
-      </View>
+        </View>
+      ) : null}
       {mode === "create" || mode === "rename" ? (
         <View style={styles.newSectionRow}>
           <TextInput
@@ -164,16 +168,18 @@ export function BotOrganizeSheet({
         </View>
       ) : (
         <>
-          <Pressable
-            disabled={saving}
-            onPress={startCreate}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-          >
-            <View style={styles.optionIcon}>
-              <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
-            </View>
-            <Text style={styles.actionLabel}>{t("New section")}</Text>
-          </Pressable>
+          {files ? (
+            <Pressable
+              disabled={saving}
+              onPress={startCreate}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <View style={styles.optionIcon}>
+                <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
+              </View>
+              <Text style={styles.actionLabel}>{t("New section")}</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             disabled={saving}
             onPress={() => {
@@ -187,7 +193,7 @@ export function BotOrganizeSheet({
             </View>
             <Text style={styles.actionLabel}>{t("Edit sections")}</Text>
           </Pressable>
-          {currentSection ? (
+          {files && currentSection ? (
             <Pressable
               disabled={saving}
               onPress={startRename}

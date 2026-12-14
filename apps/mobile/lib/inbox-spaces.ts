@@ -13,7 +13,7 @@ export type InboxSpace = Pick<
 
 /** What a section header stands for: a named section (with its object) or a zone without one. */
 export type InboxSection = {
-  zone: "pinned" | "unassigned" | "named";
+  zone: "pinned" | "unassigned" | "named" | "bots";
   /** Set for a named section. */
   id?: string;
   icon?: string;
@@ -26,7 +26,13 @@ export type InboxSection = {
 export type InboxSpaceItem =
   | { type: "bot"; bot: MobileBot | SpaceBot; sectionKey?: string }
   | { type: "group"; group: MobileGroup | SpaceGroup; sectionKey?: string }
-  | { type: "heading"; key: string; title: string; space?: InboxSpace; section?: InboxSection };
+  | { type: "heading"; key: string; title: string; section: InboxSection };
+
+const ZONES: Record<string, InboxSection["zone"]> = {
+  pinned: "pinned",
+  unassigned: "unassigned",
+  bots: "bots",
+};
 
 export function canDeleteInboxSpace(
   space: Pick<InboxSpace, "isDefault" | "hasContent" | "canDelete">,
@@ -60,43 +66,55 @@ export function primaryInboxBot<Bot extends { id: string }>(
     : undefined;
 }
 
-/** The inbox: each space's sections, empty ones included. The primary bot has its own tab. */
-export function spaceInboxItems(
-  spaces: InboxSpace[],
+/** Whether a space holds an unread chat, the primary bot aside: it has its own tab. */
+export function spaceHasUnread(
+  space: Pick<InboxSpace, "bots" | "groups">,
   primaryBotId?: string | null,
-): InboxSpaceItem[] {
-  const primary = primaryInboxBot(spaces, primaryBotId);
-  return spaces.flatMap((space): InboxSpaceItem[] => {
-    const chats = [
-      ...space.bots
-        .filter((chat) => chat.id !== primary?.id)
-        // A server older than this app may still send a bot's `pinned`; only a group pins.
-        .map((chat) => ({ type: "bot" as const, bot: chat, ...chat, pinned: false })),
-      ...space.groups.map((chat) => ({ type: "group" as const, group: chat, ...chat })),
-    ];
-    const items: InboxSpaceItem[] = [];
-    if (spaces.length > 1 || !space.isDefault || space.bots.length + space.groups.length === 0) {
-      items.push({ type: "heading", key: space.id, title: space.name, space });
-    }
-    for (const group of groupBotsForSidebar(chats, space.botSections, { keepEmpty: true })) {
-      const key = `${space.id}:${group.key}`;
-      if (group.title) {
-        const sectionId = group.key.startsWith("section:") ? group.key.slice(8) : undefined;
-        items.push({
-          type: "heading",
-          key,
-          title: group.title,
-          section: {
-            zone: sectionId ? "named" : group.key === "pinned" ? "pinned" : "unassigned",
-            id: sectionId,
-            icon: space.botSections.find((section) => section.id === sectionId)?.icon,
-            spaceId: space.id,
-          },
-        });
-      }
-      items.push(...group.bots.map((row) => ({ ...row, sectionKey: key })));
-    }
-    return items;
+): boolean {
+  return (
+    space.bots.some((bot) => bot.unread && bot.id !== primaryBotId) ||
+    space.groups.some((group) => group.unread)
+  );
+}
+
+/**
+ * One space's inbox: its channels by section, empty sections included, then every DM under Bots,
+ * whatever section it is filed in. The primary bot has its own tab.
+ */
+export function spaceInboxItems(space: InboxSpace, primaryBotId?: string | null): InboxSpaceItem[] {
+  const chats = [
+    ...space.bots
+      .filter((chat) => chat.id !== primaryBotId)
+      // A server older than this app may still send a bot's `pinned`; only a group pins.
+      .map((chat) => ({ type: "bot" as const, bot: chat, ...chat, pinned: false })),
+    ...space.groups.map((chat) => ({ type: "group" as const, group: chat, ...chat })),
+  ];
+  const zones = groupBotsForSidebar(chats, space.botSections, {
+    keepEmpty: true,
+    direct: (chat) => chat.type === "bot",
+  });
+  return zones.flatMap((zone): InboxSpaceItem[] => {
+    const key = `${space.id}:${zone.key}`;
+    const rows = zone.bots.map(
+      (row): InboxSpaceItem =>
+        row.type === "bot"
+          ? { type: "bot", bot: row.bot, sectionKey: key }
+          : { type: "group", group: row.group, sectionKey: key },
+    );
+    if (!zone.title) return rows;
+    const sectionId = zone.key.startsWith("section:") ? zone.key.slice(8) : undefined;
+    const heading: InboxSpaceItem = {
+      type: "heading",
+      key,
+      title: zone.title,
+      section: {
+        zone: ZONES[zone.key] ?? "named",
+        id: sectionId,
+        icon: space.botSections.find((section) => section.id === sectionId)?.icon,
+        spaceId: space.id,
+      },
+    };
+    return [heading, ...rows];
   });
 }
 
@@ -112,7 +130,7 @@ export function applyCollapsedSections(
     return false;
   });
   return visible.map((item) =>
-    item.type === "heading" && item.section
+    item.type === "heading"
       ? {
           ...item,
           section: {

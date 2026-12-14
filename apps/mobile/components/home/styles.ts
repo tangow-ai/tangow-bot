@@ -5,22 +5,32 @@ import { native } from "../../lib/native";
 import { shadowsForAppearance } from "../../lib/theme";
 import { nativeTextStyle } from "../../lib/typography";
 
-/** The screen margin, a section's object, and the gap between the object and its name. */
+/** Home's one column: the margin, the column of section objects, and where every text starts. */
 const MARGIN = 16;
-const SECTION_OBJECT = 26;
+export const SECTION_OBJECT_SIZE = 26;
 const SECTION_GAP = 8;
-const ROW_GAP = 14;
-const UNREAD_DOT = 7;
-/** Where a channel's text starts: under its section's name. */
-export const SECTION_TEXT_INSET = MARGIN + SECTION_OBJECT + SECTION_GAP;
-/** Where a DM's text starts: after its avatar. */
-const AVATAR_TEXT_INSET = MARGIN + sizes.mobileStack + ROW_GAP;
-export const SECTION_OBJECT_SIZE = SECTION_OBJECT;
+const TEXT_INSET = MARGIN + SECTION_OBJECT_SIZE + SECTION_GAP;
+/** A DM's avatar sits on the text column; its text follows it. */
+export const DM_AVATAR_SIZE = 40;
+const DM_GAP = 12;
+const DM_TEXT_INSET = TEXT_INSET + DM_AVATAR_SIZE + DM_GAP;
+const ROW_MIN_HEIGHT = 68;
+/** The unread mark, centred under the column of section objects. */
+const UNREAD_DOT = 10;
+const UNREAD_DOT_LEFT = MARGIN + (SECTION_OBJECT_SIZE - UNREAD_DOT) / 2;
+/** The header's round buttons, and the space name between them. */
+export const HEADER_BUTTON = 44;
+const HEADER_PADDING_TOP = 8;
+const HEADER_PADDING_BOTTOM = 10;
+export const HEADER_TITLE_INSET = MARGIN + HEADER_BUTTON + 8;
+/** Dynamic Type may grow the space name only this far: it must stay between the two buttons. */
+export const SPACE_NAME_MAX_SCALE = 1.3;
+export const PAGE_DOT = 6;
+export const PAGE_DOT_CURRENT = 16;
 
 export function createHomeStyles() {
   const tokens = mobileTokens();
   const shadows = shadowsForAppearance(resolveMobileAppearance());
-  const nameText = nativeTextStyle("rowName", { size: 18, weight: 600 });
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -39,17 +49,17 @@ export function createHomeStyles() {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 10,
+      paddingHorizontal: MARGIN,
+      paddingTop: HEADER_PADDING_TOP,
+      paddingBottom: HEADER_PADDING_BOTTOM,
     },
     // One glass capsule holds the actions, as the system groups bar buttons.
     headerActions: {
       flexDirection: "row",
       alignItems: "center",
-      height: 44,
+      height: HEADER_BUTTON,
       paddingHorizontal: 2,
-      borderRadius: 22,
+      borderRadius: HEADER_BUTTON / 2,
       boxShadow: shadows.composerRest,
     },
     circleButton: {
@@ -120,41 +130,36 @@ export function createHomeStyles() {
       gap: 12,
       paddingBottom: 120,
     },
+    // Every row's text starts on one column; a DM's avatar sits on it and pushes its text right.
     row: {
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: MARGIN,
-      paddingVertical: 12,
-      gap: ROW_GAP,
-    },
-    // A channel has no avatar: its text lines up under its section's name.
-    rowChannel: {
-      paddingLeft: SECTION_TEXT_INSET,
+      minHeight: ROW_MIN_HEIGHT,
+      paddingLeft: TEXT_INSET,
+      paddingRight: MARGIN,
+      paddingVertical: 8,
+      gap: DM_GAP,
     },
     separator: {
       position: "absolute",
       top: 0,
+      left: TEXT_INSET,
       right: 0,
       height: sizes.hairline,
       backgroundColor: tokens.border,
     },
-    separatorUnderText: {
-      left: SECTION_TEXT_INSET,
+    separatorDm: {
+      left: DM_TEXT_INSET,
     },
-    separatorUnderAvatar: {
-      left: AVATAR_TEXT_INSET,
-    },
-    // A channel's unread mark, under the column of the sections' objects.
-    gutterDot: {
+    unreadDot: {
       position: "absolute",
-      left: MARGIN + (SECTION_OBJECT - UNREAD_DOT) / 2,
+      left: UNREAD_DOT_LEFT,
+      top: "50%",
+      marginTop: -UNREAD_DOT / 2,
       width: UNREAD_DOT,
       height: UNREAD_DOT,
       borderRadius: UNREAD_DOT / 2,
       backgroundColor: tokens.foreground,
-    },
-    rowGutterDot: {
-      top: 12 + (nameText.lineHeight - UNREAD_DOT) / 2,
     },
     // A folded section that hides an unread chat says so beside its chevron.
     headerUnreadDot: {
@@ -170,20 +175,16 @@ export function createHomeStyles() {
     rowBody: {
       flex: 1,
       minWidth: 0,
-      gap: 3,
     },
     titleRow: {
       flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
+      alignItems: "baseline",
+      gap: 8,
     },
-    // Mobile delta (design contract §1.2): the inbox is the one roster read at
-    // arm's length, so `rowName`/`rowStatus` run a few points above the shared
-    // sidebar sizes.
     name: {
       flexShrink: 1,
       color: tokens.foreground,
-      ...nameText,
+      ...nativeTextStyle("rowName", { size: 17, leading: 22 / 17, weight: 600 }),
       writingDirection: "auto",
     },
     nameMuted: {
@@ -191,22 +192,21 @@ export function createHomeStyles() {
     },
     status: {
       color: tokens.foregroundSubtle,
-      ...nativeTextStyle("rowStatus", { size: 15 }),
+      ...nativeTextStyle("rowStatus", { size: 15, leading: 20 / 15 }),
       writingDirection: "auto",
     },
     time: {
       marginLeft: "auto",
       color: tokens.foregroundSubtle,
-      ...nativeTextStyle("time", { size: 13 }),
+      ...nativeTextStyle("time", { size: 15, leading: 20 / 15 }),
+      fontVariant: ["tabular-nums"],
     },
     timeUnread: {
       color: tokens.foreground,
     },
-    unreadDot: {
-      width: UNREAD_DOT,
-      height: UNREAD_DOT,
-      borderRadius: UNREAD_DOT / 2,
-      backgroundColor: tokens.foreground,
+    searchRow: {
+      paddingHorizontal: MARGIN,
+      paddingVertical: 12,
     },
     searchRowTop: {
       flexDirection: "row",
@@ -223,28 +223,34 @@ export function createHomeStyles() {
       lineHeight: 19,
       writingDirection: "auto",
     },
-    spaceHeading: {
-      flexDirection: "row",
+    // The space's name and its page dots, centred between the header's two buttons.
+    spaceSwitcher: {
+      position: "absolute",
+      left: HEADER_TITLE_INSET,
+      right: HEADER_TITLE_INSET,
+      top: HEADER_PADDING_TOP,
+      bottom: HEADER_PADDING_BOTTOM,
       alignItems: "center",
-      paddingHorizontal: 16,
-      paddingTop: 8,
-    },
-    spaceSelect: {
-      flex: 1,
-      minHeight: 44,
       justifyContent: "center",
+    },
+    spaceName: {
+      alignItems: "center",
+      gap: 5,
     },
     spaceTitle: {
-      color: native.label,
-      fontSize: 14,
-      fontWeight: "600",
+      color: tokens.foreground,
+      ...nativeTextStyle("title", { size: 17, leading: 22 / 17, weight: 600 }),
       writingDirection: "auto",
     },
-    spaceActions: {
-      width: 44,
-      height: 44,
+    pageDots: {
+      flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
+      gap: PAGE_DOT,
+    },
+    pageDot: {
+      height: PAGE_DOT,
+      borderRadius: PAGE_DOT / 2,
+      backgroundColor: tokens.foreground,
     },
     recoveryAction: {
       minHeight: 44,
@@ -255,30 +261,32 @@ export function createHomeStyles() {
     sectionBlock: {
       paddingTop: 24,
     },
-    // Under a folded section the next one sits closer: 12 pt instead of 24.
     sectionBlockFolded: {
       marginBottom: -12,
-    },
-    // A section right under its space's name, with no chat between them, stays with it.
-    sectionUnderSpace: {
-      paddingTop: 0,
     },
     sectionHeader: {
       flexDirection: "row",
       alignItems: "center",
       minHeight: 44,
+      paddingTop: 4,
       paddingHorizontal: MARGIN,
       gap: SECTION_GAP,
     },
-    // A zone has no object: its label starts where a named section's name does.
+    // A zone has no object: its name starts where a named section's does.
     sectionHeaderZone: {
-      paddingLeft: SECTION_TEXT_INSET,
+      paddingLeft: TEXT_INSET,
     },
     sectionName: {
       flexShrink: 1,
       color: tokens.foreground,
-      ...nativeTextStyle("title", { size: 20, weight: 700 }),
+      ...nativeTextStyle("title", { size: 20, leading: 25 / 20, weight: 700 }),
       writingDirection: "auto",
+    },
+    chevron: {
+      width: 18,
+      height: 18,
+      alignItems: "center",
+      justifyContent: "center",
     },
   });
 }

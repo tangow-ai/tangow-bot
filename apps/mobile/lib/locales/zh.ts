@@ -303,6 +303,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Delete account": "删除账户",
   "Delete group": "删除群组",
   "Delete memories too": "同时删除记忆",
+  "Space {index} of {count}": "第 {index} 个空间，共 {count} 个",
   "Delete space": "删除空间",
   "Delete {name}?": "要删除 {name} 吗？",
   "Delete this group? Bots and their solo threads are kept.":
@@ -528,7 +529,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{count} more": "还有 {count} 个",
   "Your answer: {answer}": "你的回答：{answer}",
   Space: "空间",
-  "Space actions for {name}": "{name} 的空间操作",
   "This removes the empty space for everyone.": "这将为所有人删除此空空间。",
   "Space created": "空间已创建",
   "Switch space": "切换空间",

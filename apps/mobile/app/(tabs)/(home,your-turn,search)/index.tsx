@@ -8,7 +8,8 @@ import { BotOrganizeSheet } from "../../../components/bot-organize-sheet";
 import { GlassBackdrop } from "../../../components/glass";
 import { useInbox } from "../../../components/home/inbox-provider";
 import { BotRow, GroupRow, SectionHeader } from "../../../components/home/rows";
-import { createHomeStyles } from "../../../components/home/styles";
+import { SpaceSwitcher } from "../../../components/home/space-switcher";
+import { createHomeStyles, HEADER_BUTTON } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { useHomeList } from "../../../components/home/use-home-list";
 import { NativeMenu } from "../../../components/native-menu";
@@ -21,7 +22,6 @@ import { selectionHaptic } from "../../../lib/haptics";
 import { useI18n } from "../../../lib/i18n";
 import { userInitials } from "../../../lib/inbox";
 import type { InboxSpace, InboxSpaceItem } from "../../../lib/inbox-spaces";
-import { canDeleteInboxSpace } from "../../../lib/inbox-spaces";
 import {
   dismissThreadNotifications,
   resumeLiveNotifications,
@@ -32,10 +32,6 @@ import { openMobileSpace } from "../../../lib/open-space";
 import { useProfilePhoto } from "../../../lib/profile-photo";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openSheet } from "../../../lib/sheet";
-
-function isSpaceHeading(item: InboxSpaceItem | undefined) {
-  return item?.type === "heading" && Boolean(item.space);
-}
 
 function isRow(item: InboxSpaceItem | undefined) {
   return item?.type === "bot" || item?.type === "group";
@@ -62,7 +58,7 @@ export default function Home() {
     chooseInboxSpace,
     deleteInboxSpace,
   } = useInbox();
-  const { listData, toggleSection } = useHomeList();
+  const { space, pages, listData, toggleSection } = useHomeList();
   const clearance = useTabBarClearance();
   const creatingBotRef = useRef(false);
   const initials = userInitials(me?.name ?? "");
@@ -122,36 +118,19 @@ export default function Home() {
     );
   }
 
-  function confirmDeleteSpace(space: InboxSpace) {
+  function confirmDeleteSpace(target: InboxSpace) {
     Alert.alert(
-      t("Delete {name}?", { name: space.name }),
+      t("Delete {name}?", { name: target.name }),
       t("This removes the empty space for everyone."),
       [
         { text: t("Cancel"), style: "cancel" },
         {
           text: t("Delete"),
           style: "destructive",
-          onPress: () => void deleteInboxSpace(space),
+          onPress: () => void deleteInboxSpace(target),
         },
       ],
     );
-  }
-
-  function showSpaceActions(space: InboxSpace) {
-    if (
-      !canDeleteInboxSpace(space) ||
-      spaceActionRef.current.busy ||
-      spaceActionRef.current.recoveryId
-    )
-      return;
-    Alert.alert(space.name, undefined, [
-      { text: t("Cancel"), style: "cancel" },
-      {
-        text: t("Delete space"),
-        style: "destructive",
-        onPress: () => confirmDeleteSpace(space),
-      },
-    ]);
   }
 
   function showCreateMenu() {
@@ -222,58 +201,14 @@ export default function Home() {
         ListEmptyComponent={<Text style={styles.empty}>{t("Tap + to create a bot")}</Text>}
         renderItem={({ item, index }) =>
           item.type === "heading" ? (
-            item.space ? (
-              <View style={styles.spaceHeading}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={item.title}
-                  accessibilityState={{
-                    selected: item.space.id === me?.spaceId,
-                    disabled: spaceBusy,
-                  }}
-                  disabled={spaceBusy}
-                  onPress={() => {
-                    if (item.space) void chooseInboxSpace(item.space.id);
-                  }}
-                  style={({ pressed }) => [styles.spaceSelect, pressed && styles.rowPressed]}
-                >
-                  <Text style={styles.spaceTitle}>{item.title}</Text>
-                </Pressable>
-                {canDeleteInboxSpace(item.space) ? (
-                  <NativeMenu
-                    compact
-                    title={item.title}
-                    accessibilityLabel={t("Space actions for {name}", { name: item.title })}
-                    disabled={spaceBusy || !!spaceRecoveryId}
-                    actions={[
-                      {
-                        label: t("Delete space"),
-                        destructive: true,
-                        onPress: () => {
-                          if (item.space) confirmDeleteSpace(item.space);
-                        },
-                      },
-                    ]}
-                    onAndroidOpen={() => {
-                      if (item.space) showSpaceActions(item.space);
-                    }}
-                    style={({ pressed }) => [styles.spaceActions, pressed && styles.rowPressed]}
-                  >
-                    <NativeSymbol ios="ellipsis" android="ellipsis-horizontal" size={20} />
-                  </NativeMenu>
-                ) : null}
-              </View>
-            ) : item.section ? (
-              <SectionHeader
-                title={item.title}
-                section={item.section}
-                underSpace={isSpaceHeading(listData[index - 1])}
-                editable={item.section.zone === "named" && item.section.spaceId === me?.spaceId}
-                onToggle={() => toggleSection(item.key)}
-                onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
-                onEditAll={() => router.push("/sections")}
-              />
-            ) : null
+            <SectionHeader
+              title={item.title}
+              section={item.section}
+              editable={item.section.zone === "named" && item.section.spaceId === me?.spaceId}
+              onToggle={() => toggleSection(item.key)}
+              onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
+              onEditAll={() => router.push("/sections")}
+            />
           ) : item.type === "group" ? (
             <GroupRow
               group={item.group}
@@ -331,10 +266,25 @@ export default function Home() {
             hitSlop={4}
             style={({ pressed }) => pressed && styles.avatarPressed}
           >
-            <UserAvatar initials={initials} image={userImage} size={40} fontSize={15} quiet />
+            <UserAvatar
+              initials={initials}
+              image={userImage}
+              size={HEADER_BUTTON}
+              fontSize={16}
+              quiet
+            />
           </Pressable>
+          {space ? (
+            <SpaceSwitcher
+              space={space}
+              pages={pages}
+              disabled={spaceBusy || !!spaceRecoveryId}
+              onChoose={(id) => void chooseInboxSpace(id)}
+              onDelete={confirmDeleteSpace}
+            />
+          ) : null}
           <View style={styles.headerActions}>
-            <GlassBackdrop radius={22} />
+            <GlassBackdrop radius={HEADER_BUTTON / 2} />
             <NativeMenu
               compact
               title={t("Create")}

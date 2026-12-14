@@ -3,8 +3,8 @@ import type { LayoutAnimationConfig } from "react-native";
 import { LayoutAnimation } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useI18n } from "../../lib/i18n";
-import type { InboxSpaceItem } from "../../lib/inbox-spaces";
-import { applyCollapsedSections, spaceInboxItems } from "../../lib/inbox-spaces";
+import type { InboxSpace } from "../../lib/inbox-spaces";
+import { applyCollapsedSections, spaceHasUnread, spaceInboxItems } from "../../lib/inbox-spaces";
 import { loadCollapsedSections, saveCollapsedSections } from "../../lib/section-collapse";
 import { useInbox } from "./inbox-provider";
 
@@ -16,7 +16,10 @@ const FOLD: LayoutAnimationConfig = {
   delete: { type: "easeOut", property: "opacity" },
 };
 
-/** The Home tab's rows: every space's sections (the selected space with its live lists), folded as this device left them. */
+/** A space as the Home header's page dots show it. */
+export type HomeSpacePage = { id: string; name: string; unread: boolean };
+
+/** The Home tab: the current space's rows, folded as this device left them, and every space as a page. */
 export function useHomeList() {
   const { t, locale } = useI18n();
   const { bots, groups, botSections, spaces, me } = useInbox();
@@ -44,29 +47,38 @@ export function useHomeList() {
     [reducedMotion],
   );
 
-  const items = useMemo((): InboxSpaceItem[] => {
-    const sidebarSpaces =
-      spaces.length > 0
-        ? spaces.map((space) =>
-            space.id === me?.spaceId ? { ...space, bots, groups, botSections } : space,
-          )
-        : me
-          ? [
-              {
-                id: me.spaceId,
-                name: t("Personal"),
-                isDefault: true,
-                hasContent: true,
-                bots,
-                groups,
-                botSections,
-              },
-            ]
-          : [];
-    return spaceInboxItems(sidebarSpaces, me?.primaryBotId);
+  // The current space carries the live lists; the others come from the spaces snapshot.
+  const space = useMemo((): InboxSpace | undefined => {
+    if (!me) return undefined;
+    const listed = spaces.find((candidate) => candidate.id === me.spaceId);
+    return listed
+      ? { ...listed, bots, groups, botSections }
+      : {
+          id: me.spaceId,
+          name: t("Personal"),
+          isDefault: true,
+          hasContent: true,
+          bots,
+          groups,
+          botSections,
+        };
   }, [bots, botSections, groups, locale, me, spaces]);
 
+  const pages = useMemo(
+    (): HomeSpacePage[] =>
+      spaces.map((candidate) => ({
+        id: candidate.id,
+        name: candidate.name,
+        unread: candidate.id !== me?.spaceId && spaceHasUnread(candidate, me?.primaryBotId),
+      })),
+    [me, spaces],
+  );
+
+  const items = useMemo(
+    () => (space ? spaceInboxItems(space, me?.primaryBotId) : []),
+    [me?.primaryBotId, space],
+  );
   const listData = useMemo(() => applyCollapsedSections(items, collapsed), [items, collapsed]);
 
-  return { listData, toggleSection };
+  return { space, pages, listData, toggleSection };
 }
