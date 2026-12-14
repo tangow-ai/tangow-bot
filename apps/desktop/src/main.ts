@@ -65,6 +65,11 @@ let mainWindow: BrowserWindow | null = null;
 const appWindowTargets = new WeakMap<BrowserWindow, string>();
 /** The session partition each app window was opened in; null is the default session. */
 const appWindowPartitions = new WeakMap<BrowserWindow, string | null>();
+/**
+ * The server and session of the last app window opened. It outlives that window, which closing
+ * destroys after a while, so the quick bar can still open on that session an hour later.
+ */
+let lastAppSession: { url: string; partition: string | null } | null = null;
 let setupWindow: BrowserWindow | null = null;
 const bundledRendererInstallations = new Set<string>();
 let currentSetup: DesktopSetup | null = null;
@@ -332,12 +337,17 @@ function appConnected() {
   );
 }
 
-/** The connected server and the session of the app window showing it. */
+/**
+ * The connected server and its session: the live app window's, or the last one's once closing
+ * has destroyed it. Null after a server switch that left no window on the connected server.
+ */
 function quickBarTarget() {
   if (!appConnected() || currentTargetUrl === null) return null;
-  if (mainWindow === null || mainWindow.isDestroyed()) return null;
-  const partition = appWindowPartitions.get(mainWindow);
-  return partition === undefined ? null : { url: currentTargetUrl, partition };
+  if (mainWindow !== null && !mainWindow.isDestroyed()) {
+    const partition = appWindowPartitions.get(mainWindow);
+    if (partition !== undefined) return { url: currentTargetUrl, partition };
+  }
+  return lastAppSession?.url === currentTargetUrl ? lastAppSession : null;
 }
 
 const quickBar = new QuickBar(
@@ -366,6 +376,7 @@ function createWindow(url: string, partition: string | null) {
   mainWindow = win;
   appWindowTargets.set(win, url);
   appWindowPartitions.set(win, partition);
+  lastAppSession = { url, partition };
   guardAppNavigation(win, url);
   win.on("close", (event) => {
     if (
@@ -1019,7 +1030,8 @@ function openPrimaryFromShortcut() {
  * connected, and while setup is open, it brings Tangow forward instead.
  */
 function onShortcutPress() {
-  // A bar made once outlives a main window closed for a while; a first one needs that window's session.
+  // The bar never needs the main window alive: closing destroys that window after a while, and
+  // the bar's main use is being called from another app long after.
   if (quickBar.window !== null ? appConnected() : quickBarTarget() !== null) quickBar.toggle();
   else openPrimaryFromShortcut();
 }
