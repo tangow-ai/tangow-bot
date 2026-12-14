@@ -7,7 +7,7 @@ import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient
 import { BotOrganizeSheet } from "../../../components/bot-organize-sheet";
 import { GlassBackdrop } from "../../../components/glass";
 import { useInbox } from "../../../components/home/inbox-provider";
-import { BotRow, GroupRow } from "../../../components/home/rows";
+import { BotRow, GroupRow, SectionHeader } from "../../../components/home/rows";
 import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { useHomeList } from "../../../components/home/use-home-list";
@@ -37,6 +37,10 @@ function isSpaceHeading(item: InboxSpaceItem | undefined) {
   return item?.type === "heading" && Boolean(item.space);
 }
 
+function isRow(item: InboxSpaceItem | undefined) {
+  return item?.type === "bot" || item?.type === "group";
+}
+
 export default function Home() {
   const tokens = mobileTokens();
   const appearance = resolveMobileAppearance();
@@ -58,7 +62,7 @@ export default function Home() {
     chooseInboxSpace,
     deleteInboxSpace,
   } = useInbox();
-  const { listData } = useHomeList();
+  const { listData, toggleSection } = useHomeList();
   const clearance = useTabBarClearance();
   const creatingBotRef = useRef(false);
   const initials = userInitials(me?.name ?? "");
@@ -184,6 +188,10 @@ export default function Home() {
     { label: t("New bot"), onPress: () => void createQuickBot() },
     { label: t("New group"), onPress: () => router.push("/new-group") },
     { label: t("New space"), onPress: () => router.push("/new-space") },
+    {
+      label: t("New section"),
+      onPress: () => router.push({ pathname: "/sections", params: { section: "new" } }),
+    },
   ];
 
   return (
@@ -255,22 +263,21 @@ export default function Home() {
                   </NativeMenu>
                 ) : null}
               </View>
-            ) : (
-              <Text
-                style={[
-                  styles.sectionHeading,
-                  isSpaceHeading(listData[index - 1]) && styles.sectionUnderSpace,
-                ]}
-              >
-                {item.title}
-              </Text>
-            )
+            ) : item.section ? (
+              <SectionHeader
+                title={item.title}
+                section={item.section}
+                underSpace={isSpaceHeading(listData[index - 1])}
+                editable={item.section.zone === "named" && item.section.spaceId === me?.spaceId}
+                onToggle={() => toggleSection(item.key)}
+                onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
+                onEditAll={() => router.push("/sections")}
+              />
+            ) : null
           ) : item.type === "group" ? (
             <GroupRow
               group={item.group}
-              userId={me?.userId}
-              userInitials={initials}
-              userImage={userImage}
+              separated={isRow(listData[index - 1])}
               onPress={() => {
                 if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                 void openMobileSpace(item.group.spaceId, () =>
@@ -289,7 +296,7 @@ export default function Home() {
           ) : (
             <BotRow
               bot={item.bot}
-              primary={item.bot.id === me?.primaryBotId}
+              separated={isRow(listData[index - 1])}
               onPress={() => {
                 if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                 void openMobileSpace(item.bot.spaceId, () =>

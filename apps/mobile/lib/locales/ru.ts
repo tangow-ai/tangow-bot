@@ -979,4 +979,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} не сможет отвечать, пока вы не переподключите аккаунт его модели.",
   "Reconnect account": "Переподключить аккаунт",
+  Pinned: "Закреплённые",
+  "Edit section": "Изменить раздел",
 };

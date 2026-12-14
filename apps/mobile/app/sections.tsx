@@ -16,6 +16,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import type { BotSection } from "@tangow/contracts";
 import { SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
+import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -60,6 +61,9 @@ export default function Sections() {
   const [listKey, setListKey] = useState(0);
   const latest = useRef<BotSection[] | null>(null);
   latest.current = sections;
+  // Home opens one section's editor (`<id>`) or the creation one (`new`), once.
+  const { section: requested } = useLocalSearchParams<{ section?: string }>();
+  const opened = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +77,14 @@ export default function Sections() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (opened.current || !requested || sections === null) return;
+    opened.current = true;
+    if (requested === "new") return setEditing({ section: null });
+    const target = sections.find((section) => section.id === requested);
+    if (target) setEditing({ section: target });
+  }, [requested, sections]);
 
   async function reorder(next: BotSection[]) {
     const previous = latest.current;

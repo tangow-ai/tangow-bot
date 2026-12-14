@@ -1,12 +1,26 @@
+import { sizes } from "@tangow/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { native } from "../../lib/native";
 import { shadowsForAppearance } from "../../lib/theme";
 import { nativeTextStyle } from "../../lib/typography";
 
+/** The screen margin, a section's object, and the gap between the object and its name. */
+const MARGIN = 16;
+const SECTION_OBJECT = 26;
+const SECTION_GAP = 8;
+const ROW_GAP = 14;
+const UNREAD_DOT = 7;
+/** Where a channel's text starts: under its section's name. */
+export const SECTION_TEXT_INSET = MARGIN + SECTION_OBJECT + SECTION_GAP;
+/** Where a DM's text starts: after its avatar. */
+const AVATAR_TEXT_INSET = MARGIN + sizes.mobileStack + ROW_GAP;
+export const SECTION_OBJECT_SIZE = SECTION_OBJECT;
+
 export function createHomeStyles() {
   const tokens = mobileTokens();
   const shadows = shadowsForAppearance(resolveMobileAppearance());
+  const nameText = nativeTextStyle("rowName", { size: 18, weight: 600 });
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -109,9 +123,42 @@ export function createHomeStyles() {
     row: {
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: 16,
+      paddingHorizontal: MARGIN,
       paddingVertical: 12,
-      gap: 14,
+      gap: ROW_GAP,
+    },
+    // A channel has no avatar: its text lines up under its section's name.
+    rowChannel: {
+      paddingLeft: SECTION_TEXT_INSET,
+    },
+    separator: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      height: sizes.hairline,
+      backgroundColor: tokens.border,
+    },
+    separatorUnderText: {
+      left: SECTION_TEXT_INSET,
+    },
+    separatorUnderAvatar: {
+      left: AVATAR_TEXT_INSET,
+    },
+    // The unread mark of a channel or a folded section, centred in the left margin.
+    gutterDot: {
+      position: "absolute",
+      left: (MARGIN - UNREAD_DOT) / 2,
+      width: UNREAD_DOT,
+      height: UNREAD_DOT,
+      borderRadius: UNREAD_DOT / 2,
+      backgroundColor: tokens.foreground,
+    },
+    rowGutterDot: {
+      top: 12 + (nameText.lineHeight - UNREAD_DOT) / 2,
+    },
+    headerGutterDot: {
+      top: "50%",
+      marginTop: -UNREAD_DOT / 2,
     },
     rowPressed: {
       opacity: 0.55,
@@ -132,14 +179,8 @@ export function createHomeStyles() {
     name: {
       flexShrink: 1,
       color: tokens.foreground,
-      ...nativeTextStyle("rowName", { size: 18, weight: 500 }),
+      ...nameText,
       writingDirection: "auto",
-    },
-    namePrimary: {
-      ...nativeTextStyle("title", { size: 20, weight: 600 }),
-    },
-    nameUnread: {
-      fontWeight: "600",
     },
     nameMuted: {
       color: tokens.mutedForeground,
@@ -154,10 +195,13 @@ export function createHomeStyles() {
       color: tokens.foregroundSubtle,
       ...nativeTextStyle("time", { size: 13 }),
     },
+    timeUnread: {
+      color: tokens.foreground,
+    },
     unreadDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 3.5,
+      width: UNREAD_DOT,
+      height: UNREAD_DOT,
+      borderRadius: UNREAD_DOT / 2,
       backgroundColor: tokens.foreground,
     },
     searchRowTop: {
@@ -203,17 +247,33 @@ export function createHomeStyles() {
       paddingHorizontal: 20,
       justifyContent: "center",
     },
-    sectionHeading: {
-      color: native.secondaryLabel,
-      fontSize: 15,
-      fontWeight: "600",
-      paddingHorizontal: 16,
-      paddingTop: 20,
-      paddingBottom: 6,
+    // 24 pt above a section, 12 below a folded one, none between it and its rows.
+    sectionBlock: {
+      paddingTop: 24,
+    },
+    sectionBlockFolded: {
+      paddingBottom: 12,
     },
     // A section right under its space's name, with no chat between them, stays with it.
     sectionUnderSpace: {
       paddingTop: 0,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 44,
+      paddingHorizontal: MARGIN,
+      gap: SECTION_GAP,
+    },
+    // A zone has no object: its label starts where a named section's name does.
+    sectionHeaderZone: {
+      paddingLeft: SECTION_TEXT_INSET,
+    },
+    sectionName: {
+      flexShrink: 1,
+      color: tokens.foreground,
+      ...nativeTextStyle("title", { size: 20, weight: 700 }),
+      writingDirection: "auto",
     },
   });
 }

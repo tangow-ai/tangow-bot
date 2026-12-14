@@ -958,4 +958,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} 需要你重新连接其模型的账号才能回复。",
   "Reconnect account": "重新连接账号",
+  Pinned: "已置顶",
+  "Edit section": "编辑分组",
 };
