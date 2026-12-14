@@ -19,16 +19,19 @@ How to write an entry:
 
 #### Added
 
+- **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the desktop app shows them in the rail's tooltips. A browser may keep ⌘1, ⌘2 and ⌘J for itself.
 - **Reach your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut brings Tangow forward on your primary bot's conversation, ready to type. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
 
 #### Changed
 
 - Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
 - On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
+- On iPhone, your primary bot's button in the tab bar is now a tab of its own: its conversation opens with the tab bar still under it, instead of over the tab you were on, and Home, Your turn and Search keep where you left them.
 - On iPhone, the Activity bell and its Now/Recent run list leave the Home header, as on web and desktop: each row shows its own unread dot and status, and a bot's runs stay on its page under Activity. The account disc beside it turns light grey, like the web rail's.
 
 #### Fixed
 
+- On web and desktop, an empty **Your turn** now shows its tray and line in the middle of the page, as on iPhone, instead of a small line at the top of a large empty page.
 - The usage screen now counts the cached part of a Claude Code bot's prompts as input tokens, so its runs no longer show a few input tokens each.
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
 - On iPhone, a bot's question card now shows bold, italic and code in its question as on web, instead of the raw `**` and backtick markers.

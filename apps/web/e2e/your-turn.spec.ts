@@ -22,6 +22,11 @@ test("answers a card in Your turn and opens a conversation beside it", async ({
   const tab = page.getByTestId("rail-tab-your-turn");
   const dot = tab.getByTestId("rail-dot");
   await expect(dot).toHaveCount(0);
+  // Nothing waits: the empty queue sits in the middle of the page, not at its top.
+  await tab.click();
+  await expect(page.getByTestId("your-turn")).toContainText("Nothing on your plate.");
+  await captureBothThemes(page, testInfo, "your-turn-nothing-1440");
+  await page.getByTestId("rail-tab-home").click();
 
   const scoutId = await createNamedBot(page, "Scout");
   await askAndWait(page, scoutId, "which city should I use?");
@@ -88,6 +93,11 @@ test("at phone width Your turn opens from the list and leaves for the conversati
   await page.setViewportSize({ width: 390, height: 844 });
   await signup(page, `your-turn-phone-${Date.now()}@tangow.test`, "password12", "Your Turn");
   await completeOnboarding(page);
+  await page.goto("/app");
+  await page.getByTestId("rail-tab-your-turn").click();
+  await expect(page.getByTestId("your-turn")).toContainText("Nothing on your plate.");
+  await captureBothThemes(page, testInfo, "your-turn-nothing-390");
+
   const scoutId = await createNamedBot(page, "Scout");
   await askAndWait(page, scoutId, "which city should I use?");
 
