@@ -144,10 +144,10 @@ export function createHomeStyles() {
     separatorUnderAvatar: {
       left: AVATAR_TEXT_INSET,
     },
-    // The unread mark of a channel or a folded section, centred in the left margin.
+    // A channel's unread mark, under the column of the sections' objects.
     gutterDot: {
       position: "absolute",
-      left: (MARGIN - UNREAD_DOT) / 2,
+      left: MARGIN + (SECTION_OBJECT - UNREAD_DOT) / 2,
       width: UNREAD_DOT,
       height: UNREAD_DOT,
       borderRadius: UNREAD_DOT / 2,
@@ -156,9 +156,12 @@ export function createHomeStyles() {
     rowGutterDot: {
       top: 12 + (nameText.lineHeight - UNREAD_DOT) / 2,
     },
-    headerGutterDot: {
-      top: "50%",
-      marginTop: -UNREAD_DOT / 2,
+    // A folded section that hides an unread chat says so after its name.
+    headerUnreadDot: {
+      width: UNREAD_DOT,
+      height: UNREAD_DOT,
+      borderRadius: UNREAD_DOT / 2,
+      backgroundColor: tokens.foreground,
     },
     rowPressed: {
       opacity: 0.55,
@@ -251,8 +254,9 @@ export function createHomeStyles() {
     sectionBlock: {
       paddingTop: 24,
     },
+    // Under a folded section the next one sits closer: 12 pt instead of 24.
     sectionBlockFolded: {
-      paddingBottom: 12,
+      marginBottom: -12,
     },
     // A section right under its space's name, with no chat between them, stays with it.
     sectionUnderSpace: {

@@ -16,7 +16,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import type { BotSection } from "@tangow/contracts";
 import { SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -64,6 +64,13 @@ export default function Sections() {
   // Home opens one section's editor (`<id>`) or the creation one (`new`), once.
   const { section: requested } = useLocalSearchParams<{ section?: string }>();
   const opened = useRef(false);
+  const router = useRouter();
+
+  // An editor opened from Home closes back to Home, not to this list.
+  function closeEditor() {
+    setEditing(null);
+    if (requested && router.canGoBack()) router.back();
+  }
 
   const load = useCallback(async () => {
     try {
@@ -117,7 +124,7 @@ export default function Sections() {
   async function remove(section: BotSection) {
     try {
       await rpc("botSections/remove", { sectionId: section.id });
-      setEditing(null);
+      closeEditor();
       setSections((current) => current?.filter((item) => item.id !== section.id) ?? current);
     } catch (reason) {
       Alert.alert(errorMessage(reason, t("Could not update sections")));
@@ -127,7 +134,7 @@ export default function Sections() {
   }
 
   function saved(section: BotSection) {
-    setEditing(null);
+    closeEditor();
     setSections((current) => {
       if (!current) return current;
       return current.some((item) => item.id === section.id)
@@ -231,7 +238,7 @@ export default function Sections() {
       {editing ? (
         <SectionEditor
           section={editing.section}
-          onClose={() => setEditing(null)}
+          onClose={closeEditor}
           onSaved={saved}
           onDelete={confirmDelete}
         />

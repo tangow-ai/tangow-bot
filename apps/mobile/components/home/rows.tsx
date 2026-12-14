@@ -237,15 +237,16 @@ export function SectionHeader({
   const sectionId = section.id;
   const content = (
     <>
-      {section.hiddenUnread ? (
-        <View accessibilityElementsHidden style={[styles.gutterDot, styles.headerGutterDot]} />
-      ) : null}
       {named ? <SectionIcon id={section.icon} size={SECTION_OBJECT_SIZE} /> : null}
       <Text style={styles.sectionName} numberOfLines={1}>
         {name}
       </Text>
+      {section.hiddenUnread ? (
+        <View accessibilityElementsHidden style={styles.headerUnreadDot} />
+      ) : null}
       <Animated.View
         style={{
+          marginLeft: "auto",
           transform: [{ rotate: folded ? "-90deg" : "0deg" }],
           transitionProperty: "transform",
           transitionDuration: 200,
