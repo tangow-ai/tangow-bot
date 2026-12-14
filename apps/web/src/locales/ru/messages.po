@@ -445,6 +445,10 @@ msgstr "Активность"
 msgid "Activity, last run failed"
 msgstr "Активность, последний запуск не удался"
 
+#: src/pages/shell/image-viewer.tsx:69
+msgid "Actual size"
+msgstr "Реальный размер"
+
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/custom-apps/CustomApps.tsx:239
 #: src/pages/PluginsOverlay.tsx:72
@@ -1135,7 +1139,7 @@ msgstr "Закрыть компьютер"
 msgid "Close custom apps"
 msgstr "Закрыть пользовательские приложения"
 
-#: src/pages/shell/image-viewer.tsx:178
+#: src/pages/shell/image-viewer.tsx:263
 msgid "Close image preview"
 msgstr "Закрыть предварительный просмотр изображения"
 
@@ -3167,7 +3171,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "Следующий бот"
 
-#: src/pages/shell/image-viewer.tsx:214
+#: src/pages/shell/image-viewer.tsx:299
 msgid "Next image"
 msgstr "Следующее изображение"
 
@@ -3546,7 +3550,7 @@ msgstr "Предварительный просмотр {0}"
 msgid "Previous bot"
 msgstr "Предыдущий бот"
 
-#: src/pages/shell/image-viewer.tsx:203
+#: src/pages/shell/image-viewer.tsx:288
 msgid "Previous image"
 msgstr "Предыдущее изображение"
 
@@ -3894,7 +3898,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:48
+#: src/pages/shell/image-viewer.tsx:132
 #: src/pages/shell/library.tsx:303
 #: src/pages/shell/library.tsx:337
 msgid "Retry"
@@ -4571,7 +4575,7 @@ msgstr "К:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:169
+#: src/pages/shell/image-viewer.tsx:254
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr ""
@@ -4864,7 +4868,7 @@ msgstr "Ежегодно {date} в {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:170
+#: src/pages/shell/image-viewer.tsx:255
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr ""

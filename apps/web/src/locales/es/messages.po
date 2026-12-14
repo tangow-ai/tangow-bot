@@ -445,6 +445,10 @@ msgstr "Actividad"
 msgid "Activity, last run failed"
 msgstr "Actividad, la última ejecución falló"
 
+#: src/pages/shell/image-viewer.tsx:69
+msgid "Actual size"
+msgstr "Tamaño real"
+
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/custom-apps/CustomApps.tsx:239
 #: src/pages/PluginsOverlay.tsx:72
@@ -1135,7 +1139,7 @@ msgstr "Cerrar computadora"
 msgid "Close custom apps"
 msgstr "Cerrar apps personalizadas"
 
-#: src/pages/shell/image-viewer.tsx:178
+#: src/pages/shell/image-viewer.tsx:263
 msgid "Close image preview"
 msgstr "Cerrar vista previa de imagen"
 
@@ -3167,7 +3171,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "Bot siguiente"
 
-#: src/pages/shell/image-viewer.tsx:214
+#: src/pages/shell/image-viewer.tsx:299
 msgid "Next image"
 msgstr ""
 
@@ -3546,7 +3550,7 @@ msgstr "Vista previa de {0}"
 msgid "Previous bot"
 msgstr "Bot anterior"
 
-#: src/pages/shell/image-viewer.tsx:203
+#: src/pages/shell/image-viewer.tsx:288
 msgid "Previous image"
 msgstr ""
 
@@ -3894,7 +3898,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:48
+#: src/pages/shell/image-viewer.tsx:132
 #: src/pages/shell/library.tsx:303
 #: src/pages/shell/library.tsx:337
 msgid "Retry"
@@ -4571,7 +4575,7 @@ msgstr "Para:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:169
+#: src/pages/shell/image-viewer.tsx:254
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Hoy"
@@ -4864,7 +4868,7 @@ msgstr "Cada año el {date} a las {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:170
+#: src/pages/shell/image-viewer.tsx:255
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Ayer"

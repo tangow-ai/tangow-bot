@@ -5,12 +5,27 @@ import { IMAGE_STACK, threadTimeMarkerLabel } from "@tangow/core";
 import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 
 const roundControl =
   "absolute top-1/2 -translate-y-1/2 rounded-full bg-media-backdrop-control text-media-backdrop-foreground hover:bg-media-backdrop-control/80 hover:text-media-backdrop-foreground data-disabled:opacity-40";
+
+/** Where a fitted picture is drawn inside its element, which `object-contain` letterboxes. */
+function drawnRect(img: HTMLImageElement): DOMRect {
+  const box = img.getBoundingClientRect();
+  if (!img.naturalWidth || !img.naturalHeight) return box;
+  const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const width = img.naturalWidth * scale;
+  const height = img.naturalHeight * scale;
+  return new DOMRect(
+    box.left + (box.width - width) / 2,
+    box.top + (box.height - height) / 2,
+    width,
+    height,
+  );
+}
 
 /** The enlarged picture of one image, read from the thread's artifacts as the stack's cards are. */
 function ViewerPicture({
@@ -27,18 +42,84 @@ function ViewerPicture({
     target,
     image.artifactId,
   );
+  // A picture larger than the screen opens at its real size on a click or tap, scrolled to the
+  // point pressed; another click fits it again.
+  const [zoomable, setZoomable] = useState(false);
+  // Fitted, a small picture grows to fill the screen, up to twice its size before it blurs.
+  const [grown, setGrown] = useState<{ width: number; height: number } | undefined>();
+  const [actual, setActual] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const picture = useRef<HTMLImageElement>(null);
+  const focus = useRef<[number, number]>([0.5, 0.5]);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!actual || !el) return;
+    el.scrollLeft = focus.current[0] * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = focus.current[1] * el.scrollHeight - el.clientHeight / 2;
+  }, [actual]);
   return (
-    <div ref={container} className="flex w-full items-center justify-center">
+    <div ref={container} className="absolute inset-0 flex">
       {src && !failed ? (
-        <img
-          src={src}
-          alt={label}
-          onError={onImageError}
-          className="max-h-[70vh] max-w-full rounded-card object-contain"
-        />
+        <div
+          ref={scroller}
+          className={cn("flex size-full", actual ? "overflow-auto overscroll-contain" : "p-4")}
+        >
+          <button
+            type="button"
+            aria-label={t`Actual size`}
+            aria-pressed={actual}
+            disabled={!zoomable}
+            onClick={(event) => {
+              const img = picture.current;
+              if (!img) return;
+              const box = drawnRect(img);
+              const inside =
+                event.clientX >= box.left &&
+                event.clientX <= box.left + box.width &&
+                event.clientY >= box.top &&
+                event.clientY <= box.top + box.height;
+              // The backdrop around a fitted picture is not part of it.
+              if (event.detail !== 0 && !actual && !inside) return;
+              focus.current =
+                event.detail === 0
+                  ? [0.5, 0.5]
+                  : [
+                      (event.clientX - box.left) / box.width,
+                      (event.clientY - box.top) / box.height,
+                    ];
+              setActual(!actual);
+            }}
+            className={cn(
+              "flex shrink-0 items-center justify-center outline-none focus-visible:outline-2 focus-visible:outline-media-backdrop-foreground",
+              actual ? "m-auto" : "size-full",
+            )}
+          >
+            <img
+              ref={picture}
+              src={src}
+              alt={label}
+              onError={onImageError}
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                // Before it grows, the picture is drawn at most at its own size: drawn smaller, it
+                // is larger than the screen and has a real size to show.
+                const drawn = drawnRect(img);
+                setZoomable(img.naturalWidth > drawn.width + 1);
+                setGrown({ width: img.naturalWidth * 2, height: img.naturalHeight * 2 });
+              }}
+              style={actual ? undefined : grown}
+              className={cn(
+                "block",
+                // Fitted, the picture fills the screen as a photo viewer draws it, small ones too.
+                actual ? "max-w-none" : "max-h-full max-w-full object-contain",
+                zoomable && (actual ? "cursor-zoom-out" : "cursor-zoom-in"),
+              )}
+            />
+          </button>
+        </div>
       ) : (
         <div
-          className="grid max-h-[70vh] w-[min(80vw,40rem)] max-w-full place-items-center rounded-card bg-media-backdrop-control"
+          className="m-auto grid w-[min(80vw,40rem)] max-w-full place-items-center rounded-card bg-media-backdrop-control"
           style={{ aspectRatio: 1 / IMAGE_STACK.frameRatio }}
         >
           {failed ? (
@@ -113,7 +194,7 @@ function ViewerThumb({
 }
 
 /**
- * A stack's images, one at a time, on the media backdrop. The list is the stack as it was when
+ * A stack's images, one at a time, full screen on the media backdrop. The list is the stack as it was when
  * opened, from its front down (newest to oldest): an image arriving meanwhile never changes it.
  * With more than one, a strip of thumbnails under the image jumps to any of them. Escape and the focus returning to the
  * stack come from `Dialog`.
@@ -155,10 +236,11 @@ export function ImageViewer({
       <DialogContent
         showCloseButton={false}
         onKeyDown={onKeyDown}
-        className="inset-x-0 mx-auto w-fit max-w-[90vw] translate-x-0 bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
+        // Full screen, edge to edge, as a photo viewer: the picture gets all the room.
+        className="inset-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-media-backdrop p-0 text-media-backdrop-foreground shadow-none sm:max-w-none"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
-        <div className="flex items-start justify-between gap-3 ps-1">
+        <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
           <div className="min-w-0 text-meta">
             <div className="truncate" dir="auto">
               {author}
@@ -188,7 +270,7 @@ export function ImageViewer({
             </DialogClose>
           </div>
         </div>
-        <div className="relative">
+        <div className="relative min-h-0 flex-1">
           <ViewerPicture
             key={`${image.messageId}:${image.artifactId}`}
             target={target}
@@ -204,7 +286,7 @@ export function ImageViewer({
                 disabled={index === 0}
                 focusableWhenDisabled
                 onClick={() => step(-1)}
-                className={cn(roundControl, "start-2")}
+                className={cn(roundControl, "start-4")}
               >
                 <ChevronLeft />
               </Button>
@@ -215,7 +297,7 @@ export function ImageViewer({
                 disabled={index === images.length - 1}
                 focusableWhenDisabled
                 onClick={() => step(1)}
-                className={cn(roundControl, "end-2")}
+                className={cn(roundControl, "end-4")}
               >
                 <ChevronRight />
               </Button>
@@ -223,7 +305,7 @@ export function ImageViewer({
           ) : null}
         </div>
         {images.length > 1 ? (
-          <div className="mx-auto flex w-fit max-w-full gap-2 overflow-x-auto p-1">
+          <div className="mx-auto flex w-fit max-w-full gap-2 overflow-x-auto px-4 pt-3 pb-4">
             {images.map((item, i) => (
               <ViewerThumb
                 key={`${item.messageId}:${item.artifactId}`}
