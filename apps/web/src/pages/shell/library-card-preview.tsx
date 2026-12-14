@@ -86,7 +86,7 @@ function Paper({ title, lines }: { title: string; lines: readonly LibraryPreview
         </div>
       ) : null}
       {lines.length > 0 ? (
-        <div className="rk-fade-foot flex min-h-0 flex-col gap-1 overflow-hidden">
+        <div className="rk-fade-foot flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
           {lines.map((line, index) => (
             <p
               key={`${index}-${line.text}`}
