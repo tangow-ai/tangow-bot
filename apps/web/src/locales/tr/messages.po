@@ -3269,7 +3269,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Hâlâ çalışan bir şey yok"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "Masanda bir şey yok."
 
@@ -3358,7 +3358,7 @@ msgstr "Tam ekranda aç"
 msgid "Open in full window"
 msgstr "Tam pencerede aç"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 

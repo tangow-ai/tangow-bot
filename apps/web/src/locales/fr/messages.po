@@ -3269,7 +3269,7 @@ msgstr "Non envoyé"
 msgid "Nothing is still running"
 msgstr "Plus rien n'est en cours"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "Rien sur le feu."
 
@@ -3358,7 +3358,7 @@ msgstr "Ouvrir en plein écran"
 msgid "Open in full window"
 msgstr "Ouvrir en pleine fenêtre"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr "Ouvrir la conversation avec {where}"
 

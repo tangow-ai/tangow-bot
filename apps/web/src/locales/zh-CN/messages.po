@@ -3269,7 +3269,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "没有仍在运行的任务"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "手头没事儿。"
 
@@ -3358,7 +3358,7 @@ msgstr "全屏打开"
 msgid "Open in full window"
 msgstr "在完整窗口中打开"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 

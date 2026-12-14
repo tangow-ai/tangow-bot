@@ -3269,7 +3269,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "실행 중인 작업 없음"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "급한 일 없어요."
 
@@ -3358,7 +3358,7 @@ msgstr "전체 화면으로 열기"
 msgid "Open in full window"
 msgstr "전체 창으로 열기"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 
