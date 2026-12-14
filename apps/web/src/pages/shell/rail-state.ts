@@ -13,11 +13,14 @@ export type RailView = {
   homeChat: boolean;
 };
 
-export type RailCommand = RailTab | "primary";
+export type RailCommand = RailTab | "primary" | "toggle-column";
+
+/** How a command arrives: a click or tap on the rail, or a keyboard shortcut. */
+export type RailVia = "click" | "key";
 
 /**
- * What a click changes: Your turn's history entry, a return to Home's last conversation, and the
- * column's saved preference.
+ * What a click changes: Your turn's or the Library's history entry, a return to Home's last
+ * conversation, and the column's saved preference.
  */
 export type RailEffect = {
   yourTurn?: "show";
@@ -27,16 +30,24 @@ export type RailEffect = {
 };
 
 /**
- * A click on a tab at desktop width. Each tab keeps its own place, like the iPhone's: away from
- * Home (Your turn, the Library, or the primary bot's thread) Home returns to the last conversation opened
- * there; on Home, or on the primary bot's thread with no other chat to return to, it hides or
- * shows the column. The primary bot's command opens its thread
+ * A rail command at desktop width. Each tab keeps its own place, like the iPhone's: away from
+ * Home (Your turn, the Library, or the primary bot's thread) Home returns to the last conversation
+ * opened there; on Home, or on the primary bot's thread with no other chat to return to, it hides
+ * or shows the column. The primary bot's command opens its thread
  * whatever the view, so it is not here.
  */
-export function railEffect(view: RailView, command: Exclude<RailCommand, "primary">): RailEffect {
+export function railEffect(
+  view: RailView,
+  command: Exclude<RailCommand, "primary">,
+  via: RailVia = "click",
+): RailEffect {
+  // ⌃⌘S: Your turn and the Library have no column to show.
+  if (command === "toggle-column") return view.tab === "home" ? { collapsed: !view.collapsed } : {};
   if (command === "your-turn") return view.tab === "your-turn" ? {} : { yourTurn: "show" };
   if (command === "library") return view.tab === "library" ? {} : { library: "show" };
   if (view.tab !== "home" || (view.primaryMarked && view.homeChat)) return { home: true };
+  // ⌘1 only brings a hidden column back: hiding it is ⌃⌘S's job.
+  if (via === "key") return view.collapsed ? { collapsed: false } : {};
   return { collapsed: !view.collapsed };
 }
 

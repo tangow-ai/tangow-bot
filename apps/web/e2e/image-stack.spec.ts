@@ -140,7 +140,8 @@ test("consecutive images gather in one stack that opens in a viewer you step thr
   }
   await actualSize.click();
   await expect(actualSize).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(async () => (await shown.boundingBox())?.width).toBeLessThan(1200);
+  // Fitted again: the 1600 px tall picture is drawn smaller than its real size.
+  await expect.poll(async () => (await shown.boundingBox())?.height).toBeLessThan(720);
 
   // Clicking down to the oldest image leaves Next disabled under focus; the arrow keys still work.
   for (const n of [3, 4, 5]) {

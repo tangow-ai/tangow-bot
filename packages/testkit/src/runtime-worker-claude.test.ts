@@ -227,6 +227,8 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
 type ExportedSpan = {
   name: string;
   parentSpanId?: string;
+  startTimeUnixNano: string;
+  endTimeUnixNano: string;
   attributes: Array<{ key: string; value: { stringValue?: string } }>;
 };
 
@@ -250,12 +252,17 @@ it("exports a Claude run with each model response, tool call and usage", async (
   expect(
     children.flatMap((span) => (span.name.startsWith("tool") ? span.name : [])).sort(),
   ).toEqual(["tool message_user", "tool run_subagent", "tool search_runs"]);
-  // The bot asks a helper, then messages the user, then ends; the helper searches, then ends.
-  const generations = children.filter((span) => span.name.startsWith("generation")).map(attributes);
-  expect(generations).toHaveLength(5);
-  expect(
-    generations.filter((g) => g["langfuse.observation.metadata.agent"] === "Checker"),
-  ).toHaveLength(2);
+  // The bot asks a helper, then messages the user, then ends; the helper searches, answers, then
+  // ends.
+  const spansOfGenerations = children.filter((span) => span.name.startsWith("generation"));
+  const generations = spansOfGenerations.map(attributes);
+  expect(generations).toHaveLength(6);
+  const helper = spansOfGenerations.filter(
+    (span) => attributes(span)["langfuse.observation.metadata.agent"] === "Checker",
+  );
+  expect(helper).toHaveLength(3);
+  // With no tool call in between, a request starts as the previous response ends.
+  expect(helper[2]!.startTimeUnixNano).toBe(helper[1]!.endTimeUnixNano);
   for (const g of generations) {
     expect(g["langfuse.observation.model.name"]).toBe("claude-opus-test");
     expect(JSON.parse(g["langfuse.observation.usage_details"]!)).toEqual({

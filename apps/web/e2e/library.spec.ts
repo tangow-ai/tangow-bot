@@ -255,7 +255,7 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(cards.first()).toBeVisible();
   await captureBothThemes(page, testInfo, "library-390");
 
-  // The viewer's backdrop hugs the picture rather than a fixed-height box.
+  // An image opens in the full-screen viewer, captured below.
   await page.setViewportSize({ width: 1280, height: 800 });
   await cards.filter({ hasText: "lisbon.png" }).click();
   await expect(page.getByRole("dialog").locator("img")).toHaveAttribute("src", /^blob:/);
@@ -268,8 +268,10 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(brief).toContainText("Revenue grew");
   await expect(brief).not.toContainText("Draft");
   await brief.getByRole("button", { name: "Version 3 of 3" }).click();
-  const versions = page.getByRole("menuitem");
+  // The open version is the checked one, for a screen reader too.
+  const versions = page.getByRole("menuitemradio");
   await expect(versions).toHaveCount(3);
+  await expect(versions.first()).toHaveAttribute("aria-checked", "true");
   await captureBothThemes(page, testInfo, "library-versions-desktop");
   await versions.last().click();
   await expect(brief.getByRole("button", { name: "Version 1 of 3" })).toBeVisible();
