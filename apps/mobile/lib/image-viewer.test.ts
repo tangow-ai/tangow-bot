@@ -3,6 +3,8 @@ import {
   clearImageViewerPayload,
   holdThreadForViewer,
   imageViewerPayload,
+  panLimit,
+  resist,
   setImageViewerPayload,
   useThreadHeldByImageViewer,
 } from "./image-viewer";
@@ -61,5 +63,25 @@ describe("image viewer payload", () => {
 
     clearImageViewerPayload();
     expect(imageViewerPayload()).toBeNull();
+  });
+});
+
+describe("zoom limits", () => {
+  it("passes a value inside its range through and resists past either end", () => {
+    expect(resist(30, -50, 50, 400)).toBe(30);
+    const past = resist(150, -50, 50, 400);
+    expect(past).toBeGreaterThan(50);
+    expect(past).toBeLessThan(150);
+    expect(resist(-150, -50, 50, 400)).toBeCloseTo(-past);
+    // However hard it is pulled, it never goes a whole frame past the edge.
+    expect(resist(1e6, -50, 50, 400)).toBeLessThan(450);
+  });
+
+  it("lets a zoomed picture move only as far as its edges", () => {
+    const frame = { width: 390, height: 600 };
+    const fitted = { width: 390, height: 260 };
+    expect(panLimit(fitted, frame, 1)).toEqual({ x: 0, y: 0 });
+    expect(panLimit(fitted, frame, 2)).toEqual({ x: 195, y: 0 });
+    expect(panLimit(fitted, frame, 4)).toEqual({ x: 585, y: 220 });
   });
 });
