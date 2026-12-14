@@ -35,6 +35,8 @@ if (args[0] === "auth") {
 } else {
   const option = (key) => args[args.indexOf(key) + 1];
   assert(args.includes("--restricted") && !args.includes("--bare"));
+  // Without it the CLI prints no final usage per response.
+  assert(args.includes("--include-partial-messages"));
   assert.equal(option("--tools"), "");
   const url = JSON.parse(option("--mcp-config")).mcpServers.tangow.url;
   async function rpc(method, params) {
@@ -51,19 +53,20 @@ if (args[0] === "auth") {
   let responses = 0;
   function respond(content) {
     responses += 1;
+    const usage = { input_tokens: 4, cache_read_input_tokens: 100, cache_creation_input_tokens: 2 };
+    // Block events repeat the usage from the start of the response; the final count comes last.
     const message = {
       id: `msg_${process.pid}_${responses}`,
       model: `claude-${option("--model")}-test`,
-      usage: {
-        input_tokens: 4,
-        cache_read_input_tokens: 100,
-        cache_creation_input_tokens: 2,
-        output_tokens: 3,
-      },
+      usage: { ...usage, output_tokens: 1 },
     };
-    // Each content block arrives as its own event, repeating the response id.
+    emit({ type: "stream_event", event: { type: "message_start", message } });
     for (const block of content)
       emit({ type: "assistant", message: { ...message, content: [block] } });
+    emit({
+      type: "stream_event",
+      event: { type: "message_delta", usage: { ...usage, output_tokens: 3 } },
+    });
   }
   emit({ type: "system", subtype: "init" });
   async function call(name, args) {
@@ -97,6 +100,9 @@ if (args[0] === "auth") {
   let result = "Done.";
   if (input.includes("Check earlier work.")) {
     await call("search_runs", { query: "earlier" });
+    // A response that reaches no Tangow tool, as when the CLI rejects a call itself: the next
+    // request goes out right away.
+    respond([{ type: "text", text: "Looking." }]);
     result = "Checked.";
   } else if (input.includes("Check with a helper.")) {
     const answer = await call("run_subagent", {

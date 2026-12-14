@@ -38,14 +38,22 @@ export function unreadConversationCount(
   );
 }
 
+/** The person's primary bot, wherever it lives. */
+export function primaryInboxBot<Bot extends { id: string }>(
+  spaces: readonly { bots: readonly Bot[] }[],
+  primaryBotId?: string | null,
+): Bot | undefined {
+  return primaryBotId
+    ? spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId)
+    : undefined;
+}
+
 /** The inbox, the person's primary bot first above every space, wherever it lives. */
 export function spaceInboxItems(
   spaces: InboxSpace[],
   primaryBotId?: string | null,
 ): InboxSpaceItem[] {
-  const primary = primaryBotId
-    ? spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId)
-    : undefined;
+  const primary = primaryInboxBot(spaces, primaryBotId);
   const spaceItems = spaces.flatMap((space): InboxSpaceItem[] => {
     const chats = [
       ...space.bots

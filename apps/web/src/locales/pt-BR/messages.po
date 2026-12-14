@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "O e-mail não está configurado neste servidor."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:46
-#: src/pages/shell/sidebar-rail.tsx:137
+#: src/pages/shell/sidebar-rail.tsx:47
+#: src/pages/shell/sidebar-rail.tsx:140
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (não lido)"
@@ -2536,7 +2536,7 @@ msgstr "Ocultar senha"
 msgid "High"
 msgstr "Alto"
 
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 msgid "Home"
 msgstr ""
 
@@ -2765,7 +2765,7 @@ msgid "Leaving…"
 msgstr "Saindo…"
 
 #: src/pages/shell/library.tsx:273
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 msgid "Library"
 msgstr "Biblioteca"
 
@@ -3107,7 +3107,7 @@ msgstr "Dar nome ao grupo"
 msgid "Name this routine"
 msgstr "Dê um nome a esta rotina"
 
-#: src/pages/shell/sidebar-rail.tsx:122
+#: src/pages/shell/sidebar-rail.tsx:125
 msgid "Navigation"
 msgstr ""
 
@@ -3301,7 +3301,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Nada ainda está em execução"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "Tudo em dia."
 
@@ -3390,7 +3390,7 @@ msgstr "Abrir em tela cheia"
 msgid "Open in full window"
 msgstr "Abrir em janela cheia"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -4062,8 +4062,8 @@ msgstr "Tela"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:238
-#: src/pages/shell/sidebar-rail.tsx:248
+#: src/pages/shell/sidebar-rail.tsx:250
+#: src/pages/shell/sidebar-rail.tsx:260
 msgid "Search"
 msgstr "Pesquisar"
 
@@ -4871,7 +4871,7 @@ msgid "Yesterday"
 msgstr "Ontem"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:268
+#: src/pages/Shell.tsx:273
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4903,11 +4903,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Seu modelo padrão"
 
-#: src/pages/shell/sidebar-rail.tsx:92
+#: src/pages/shell/sidebar-rail.tsx:95
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:104
+#: src/pages/shell/sidebar-rail.tsx:107
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
