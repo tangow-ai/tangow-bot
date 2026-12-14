@@ -130,20 +130,26 @@ export function useQuickBarThread() {
   useEffect(() => {
     let cancelled = false;
     let drawn: string | null = null;
+    // Hidden, the bar must not pull the app forward: only the press that showed it may.
+    const openIfShown = () => {
+      if (document.hasFocus()) openInApp();
+    };
     const load = async () => {
+      // A hanging server counts as a failed read, so the press still lands somewhere.
+      const signal = AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS);
       try {
-        const me = await rpc.me();
+        const me = await rpc.me(undefined, { signal });
         if (cancelled) return;
         if (!me.primaryBotId || !me.primarySpaceId) {
           drawn = null;
           setBot(null);
-          openInApp();
+          openIfShown();
           return;
         }
         setWindowSpace(me.primarySpaceId);
         const [next, voice] = await Promise.all([
-          rpc.bots.get({ botId: me.primaryBotId }),
-          rpc.voice.status().catch(() => null),
+          rpc.bots.get({ botId: me.primaryBotId }, { signal }),
+          rpc.voice.status(undefined, { signal }).catch(() => null),
         ]);
         if (cancelled) return;
         if (drawn !== next.id) {
@@ -155,7 +161,7 @@ export function useQuickBarThread() {
         setBot(next);
         setDictationTranscribe(Boolean(voice?.transcribe));
       } catch {
-        if (!cancelled && drawn === null) openInApp();
+        if (!cancelled && drawn === null) openIfShown();
       }
     };
     const onFocus = () => {
