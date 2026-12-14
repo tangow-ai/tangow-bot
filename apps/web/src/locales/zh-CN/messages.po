@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "此服务器未设置邮件发送。"
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:39
-#: src/pages/shell/sidebar-rail.tsx:124
+#: src/pages/shell/sidebar-rail.tsx:40
+#: src/pages/shell/sidebar-rail.tsx:127
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr "（未读）"
@@ -334,7 +334,7 @@ msgstr ""
 msgid "{what} · paused"
 msgstr "{what} · 已暂停"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:243
+#: src/pages/quick-bar/QuickBarPage.tsx:252
 #: src/pages/shell/transcript.tsx:271
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 正在工作"
@@ -931,7 +931,7 @@ msgstr ""
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:195
+#: src/App.tsx:196
 msgid "Can't reach the server."
 msgstr "无法连接服务器。"
 
@@ -2329,14 +2329,14 @@ msgstr "失败"
 msgid "Failed {when}"
 msgstr "{when}失败"
 
-#: src/pages/quick-bar/use-quick-bar-thread.ts:175
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "发送消息失败"
 
 #: src/pages/bot-page/BotActivity.tsx:438
-#: src/pages/quick-bar/use-quick-bar-thread.ts:189
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2513,7 +2513,7 @@ msgstr "隐藏密码"
 msgid "High"
 msgstr "高"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:88
 msgid "Home"
 msgstr ""
 
@@ -3078,7 +3078,7 @@ msgstr "给这个群组命名"
 msgid "Name this routine"
 msgstr "给这个例行任务命名"
 
-#: src/pages/shell/sidebar-rail.tsx:109
+#: src/pages/shell/sidebar-rail.tsx:112
 msgid "Navigation"
 msgstr ""
 
@@ -3272,7 +3272,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "没有仍在运行的任务"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "手头没事儿。"
 
@@ -3361,11 +3361,11 @@ msgstr "全屏打开"
 msgid "Open in full window"
 msgstr "在完整窗口中打开"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:259
+#: src/pages/quick-bar/QuickBarPage.tsx:268
 msgid "Open in Tangow"
 msgstr ""
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3385,7 +3385,7 @@ msgstr "OpenAI 兼容服务器 URL"
 msgid "Opened its thread."
 msgstr "已打开其对话。"
 
-#: src/App.tsx:239
+#: src/App.tsx:240
 msgid "Opening your Space…"
 msgstr "正在打开工作区…"
 
@@ -3622,7 +3622,7 @@ msgstr ""
 msgid "Reconnect needed"
 msgstr "需要重新连接"
 
-#: src/App.tsx:193
+#: src/App.tsx:194
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3870,7 +3870,7 @@ msgstr ""
 msgid "Retry"
 msgstr "重试"
 
-#: src/App.tsx:207
+#: src/App.tsx:208
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -4031,8 +4031,8 @@ msgstr "屏幕"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:226
-#: src/pages/shell/sidebar-rail.tsx:236
+#: src/pages/shell/sidebar-rail.tsx:241
+#: src/pages/shell/sidebar-rail.tsx:251
 msgid "Search"
 msgstr "搜索"
 
@@ -4832,7 +4832,7 @@ msgid "Yesterday"
 msgstr "昨天"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:244
+#: src/pages/Shell.tsx:264
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4864,11 +4864,11 @@ msgstr ""
 msgid "Your default"
 msgstr "你的默认模型"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:88
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:94
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

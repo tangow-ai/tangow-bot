@@ -94,8 +94,8 @@ msgid "Email isn't set up on this server."
 msgstr "L'envoi d'e-mails n'est pas configuré sur ce serveur."
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:39
-#: src/pages/shell/sidebar-rail.tsx:124
+#: src/pages/shell/sidebar-rail.tsx:40
+#: src/pages/shell/sidebar-rail.tsx:127
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (non lu)"
@@ -334,7 +334,7 @@ msgstr "{toolCount, plural, one {# outil} other {# outils}}"
 msgid "{what} · paused"
 msgstr "{what} · en pause"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:243
+#: src/pages/quick-bar/QuickBarPage.tsx:252
 #: src/pages/shell/transcript.tsx:271
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} travaille"
@@ -931,7 +931,7 @@ msgstr "Mallette"
 msgid "Busy. Try again when idle."
 msgstr "Occupé. Réessayez quand il sera inactif."
 
-#: src/App.tsx:195
+#: src/App.tsx:196
 msgid "Can't reach the server."
 msgstr "Impossible de joindre le serveur."
 
@@ -2329,14 +2329,14 @@ msgstr "Échec"
 msgid "Failed {when}"
 msgstr "Échec {when}"
 
-#: src/pages/quick-bar/use-quick-bar-thread.ts:175
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "Impossible d'envoyer le message"
 
 #: src/pages/bot-page/BotActivity.tsx:438
-#: src/pages/quick-bar/use-quick-bar-thread.ts:189
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2513,7 +2513,7 @@ msgstr "Masquer le mot de passe"
 msgid "High"
 msgstr "Élevé"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:88
 msgid "Home"
 msgstr "Accueil"
 
@@ -3078,7 +3078,7 @@ msgstr "Nommez ce groupe"
 msgid "Name this routine"
 msgstr "Nommez cette routine"
 
-#: src/pages/shell/sidebar-rail.tsx:109
+#: src/pages/shell/sidebar-rail.tsx:112
 msgid "Navigation"
 msgstr "Navigation"
 
@@ -3272,7 +3272,7 @@ msgstr "Non envoyé"
 msgid "Nothing is still running"
 msgstr "Plus rien n'est en cours"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "Rien sur le feu."
 
@@ -3361,11 +3361,11 @@ msgstr "Ouvrir en plein écran"
 msgid "Open in full window"
 msgstr "Ouvrir en pleine fenêtre"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:259
+#: src/pages/quick-bar/QuickBarPage.tsx:268
 msgid "Open in Tangow"
 msgstr "Ouvrir dans Tangow"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr "Ouvrir la conversation avec {where}"
 
@@ -3385,7 +3385,7 @@ msgstr "URL du serveur compatible OpenAI"
 msgid "Opened its thread."
 msgstr "Son fil a été ouvert."
 
-#: src/App.tsx:239
+#: src/App.tsx:240
 msgid "Opening your Space…"
 msgstr "Ouverture de votre espace…"
 
@@ -3622,7 +3622,7 @@ msgstr "Reconnecter le compte"
 msgid "Reconnect needed"
 msgstr "Reconnexion nécessaire"
 
-#: src/App.tsx:193
+#: src/App.tsx:194
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3870,7 +3870,7 @@ msgstr "Réactiver les notifications"
 msgid "Retry"
 msgstr "Réessayer"
 
-#: src/App.tsx:207
+#: src/App.tsx:208
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -4031,8 +4031,8 @@ msgstr "Écran"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:226
-#: src/pages/shell/sidebar-rail.tsx:236
+#: src/pages/shell/sidebar-rail.tsx:241
+#: src/pages/shell/sidebar-rail.tsx:251
 msgid "Search"
 msgstr "Rechercher"
 
@@ -4832,7 +4832,7 @@ msgid "Yesterday"
 msgstr "Hier"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:244
+#: src/pages/Shell.tsx:264
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4864,11 +4864,11 @@ msgstr "Votre réponse : {answer}"
 msgid "Your default"
 msgstr "Votre modèle par défaut"
 
-#: src/pages/shell/sidebar-rail.tsx:85
+#: src/pages/shell/sidebar-rail.tsx:88
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr "À toi"
 
-#: src/pages/shell/sidebar-rail.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:94
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
