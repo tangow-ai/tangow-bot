@@ -7,15 +7,15 @@ import { expect, test } from "./test";
 const HUES = [210, 340, 150, 40, 270, 190, 20, 100];
 
 /** A tall page-like picture per artifact: a bar on top, so the crop from the top is visible. */
-function picture(artifactId: string): string {
+function picture(artifactId: string, size = { width: 1200, height: 1600 }): string {
   const hue =
     HUES[[...artifactId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % HUES.length];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600"><rect width="1200" height="1600" fill="hsl(${hue} 30% 94%)"/><rect width="1200" height="220" fill="hsl(${hue} 55% 42%)"/><rect x="80" y="320" width="720" height="40" rx="20" fill="hsl(${hue} 20% 70%)"/><rect x="80" y="420" width="1040" height="40" rx="20" fill="hsl(${hue} 20% 80%)"/><rect x="80" y="520" width="900" height="40" rx="20" fill="hsl(${hue} 20% 80%)"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 1200 1600"><rect width="1200" height="1600" fill="hsl(${hue} 30% 94%)"/><rect width="1200" height="220" fill="hsl(${hue} 55% 42%)"/><rect x="80" y="320" width="720" height="40" rx="20" fill="hsl(${hue} 20% 70%)"/><rect x="80" y="420" width="1040" height="40" rx="20" fill="hsl(${hue} 20% 80%)"/><rect x="80" y="520" width="900" height="40" rx="20" fill="hsl(${hue} 20% 80%)"/></svg>`;
   return Buffer.from(svg).toString("base64");
 }
 
 /** Opens the fixture and returns the artifacts it reads, in order. */
-async function open(page: Page) {
+async function open(page: Page, size?: { width: number; height: number }) {
   const reads: string[] = [];
   await page.route("**/rpc/artifacts/get", (route) => {
     const artifactId: string = route.request().postDataJSON()?.json?.artifactId ?? "";
@@ -26,7 +26,7 @@ async function open(page: Page) {
           id: artifactId,
           name: `${artifactId}.svg`,
           mimeType: "image/svg+xml",
-          contentBase64: picture(artifactId),
+          contentBase64: picture(artifactId, size),
         },
       },
     });
@@ -130,10 +130,13 @@ test("consecutive images gather in one stack that opens in a viewer you step thr
   }
 
   // A picture larger than the viewer opens at its real size on a click, scrollable; another fits it.
+  // The cursor says what the click does.
   const actualSize = viewer.getByRole("button", { name: "Actual size" });
+  await expect(shown).toHaveCSS("cursor", "zoom-in");
   await actualSize.click();
   await expect(actualSize).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => (await shown.boundingBox())?.width).toBe(1200);
+  await expect(shown).toHaveCSS("cursor", "zoom-out");
   for (const scheme of ["light", "dark"] as const) {
     await theme(page, scheme);
     await captureScreenshot(page, testInfo, `image-viewer-actual-size-${scheme}`);
@@ -192,4 +195,30 @@ test("a stack keeps its frame at phone width", async ({ page }, testInfo) => {
   await captureScreenshot(page, testInfo, "image-viewer-phone-dark");
   await theme(page, "light");
   await captureScreenshot(page, testInfo, "image-viewer-phone-light");
+});
+
+test("a picture smaller than the viewer grows to fit and offers no zoom", async ({ page }) => {
+  await open(page, { width: 300, height: 200 });
+  await page.locator('[data-slot="image-stack"]').last().click();
+  const viewer = page.getByRole("dialog", { name: /^Image 1 of \d, from Pixel$/ });
+  const shown = viewer.getByRole("img", { name: /^Image 1 of \d, from Pixel$/ });
+  await expect(shown).toHaveAttribute("src", /^blob:/);
+  // Its real size would shrink it: no zoom, and no magnifier promising one.
+  await expect(viewer.getByRole("button", { name: "Actual size" })).toBeDisabled();
+  await expect(shown).not.toHaveCSS("cursor", "zoom-in");
+  await expect.poll(async () => (await shown.boundingBox())?.width).toBeGreaterThan(300);
+});
+
+test.describe("on a 2x screen", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test("a picture's real size is one picture pixel per screen pixel", async ({ page }) => {
+    await open(page);
+    await page.locator('[data-slot="image-stack"]').last().click();
+    const viewer = page.getByRole("dialog", { name: /^Image 1 of \d, from Pixel$/ });
+    const shown = viewer.getByRole("img", { name: /^Image 1 of \d, from Pixel$/ });
+    await expect(shown).toHaveCSS("cursor", "zoom-in");
+    await viewer.getByRole("button", { name: "Actual size" }).click();
+    await expect.poll(async () => (await shown.boundingBox())?.width).toBe(600);
+  });
 });
