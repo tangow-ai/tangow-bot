@@ -3269,7 +3269,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Nichts läuft mehr"
 
-#: src/pages/shell/your-turn.tsx:201
+#: src/pages/shell/your-turn.tsx:205
 msgid "Nothing on your plate."
 msgstr "Nichts auf dem Tisch."
 
@@ -3358,7 +3358,7 @@ msgstr "Im Vollbild öffnen"
 msgid "Open in full window"
 msgstr "In vollständigem Fenster öffnen"
 
-#: src/pages/shell/your-turn.tsx:274
+#: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
 
