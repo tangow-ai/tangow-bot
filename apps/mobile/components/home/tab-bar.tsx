@@ -28,6 +28,9 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 
 const BAR_HEIGHT = 54;
 const BAR_PADDING = 4;
+const AVATAR = 42;
+// Leaves an even 2 pt gap on each side of the 2 pt ring, between the avatar and the button's edge.
+const RING = AVATAR + 8;
 // `motion.ease`, the design system's one curve, as the other mobile animations spell it.
 const SLIDE = { duration: motion.arrive, easing: Easing.bezier(0.32, 0.72, 0, 1) };
 
@@ -72,12 +75,12 @@ function createTabBarStyles() {
       alignItems: "center",
       justifyContent: "center",
     },
-    // Concentric with the avatar, as the capsule's pill sits inside its bar.
+    // Concentric with the avatar, halfway between it and the button's edge.
     principalRing: {
       position: "absolute",
-      width: BAR_HEIGHT - 2 * BAR_PADDING,
-      height: BAR_HEIGHT - 2 * BAR_PADDING,
-      borderRadius: (BAR_HEIGHT - 2 * BAR_PADDING) / 2,
+      width: RING,
+      height: RING,
+      borderRadius: RING / 2,
       borderWidth: 2,
       borderColor: tokens.foreground,
     },
@@ -202,7 +205,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
               <BotAvatar
                 character={principal.avatarCharacter}
                 status={principal.status}
-                size={42}
+                size={AVATAR}
               />
             </Pressable>
           </View>
