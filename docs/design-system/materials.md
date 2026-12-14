@@ -136,5 +136,12 @@ passing under it.
   as in the iPhone app: the bare route (`/app`) shows it full screen on the page
   background, which Safari paints its bars in, with no row highlighted. A chat opens as a navigation and the thread header's back
   control returns to the list, so the browser's back gesture does too.
+- Quick bar (macOS, the global shortcut): a 680 `w-quick-bar` piece of the
+  thread floating over other apps, `rk-quick-bar` (the opaque `background` with
+  the `menu` edge and the `floating` lift) in `rounded-composer`. Its top row is
+  the composer's `bar` variant: the 28 avatar, the field and the composer's own
+  buttons, 11 from the edges. Below a hairline 14 in, the messages since it
+  opened pad 16 and 20 and scroll past `max-h-quick-bar-thread` under the scroll
+  edge; a `tertiary` **Open in Tangow** sits at the bottom end.
 - Desktop window: the system's opaque window; the glass blurs the app's own
   ambient light, never the desktop. A window the app draws takes radius 26.

@@ -45,16 +45,23 @@ export interface DesktopShortcutState {
 
 export interface TangowDesktop {
   platform: string;
-  /**
-   * The global shortcut that brings the app forward on the primary bot's conversation.
-   * Only the macOS app has it.
-   */
+  /** The global shortcut that toggles the quick bar. Only the macOS app has it. */
   shortcut?: {
     state: () => Promise<DesktopShortcutState>;
     /** When another app holds `accelerator`, nothing changes and `taken` is true. */
     set: (accelerator: string | null) => Promise<DesktopShortcutState & { taken?: boolean }>;
     /** Returns an unsubscribe function. */
     onOpenPrimary: (listener: () => void) => () => void;
+  };
+  /**
+   * The macOS quick bar's floating window, which the global shortcut toggles over any app. Only
+   * that window's page may call it.
+   */
+  quickBar?: {
+    /** Hides the bar and brings the app forward on the primary bot's conversation. */
+    openInApp: () => Promise<void>;
+    /** The page's height in CSS px; the window keeps its top and stays on its display. */
+    resize: (height: number) => Promise<void>;
   };
   window: {
     close: () => Promise<void>;

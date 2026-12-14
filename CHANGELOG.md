@@ -19,8 +19,9 @@ How to write an entry:
 
 #### Added
 
+- **Pinch to zoom into an image on iPhone.** In the full-screen viewer, pinch around any point, double-tap to zoom in and again to come back, and drag a zoomed image around; swiping to the next image and pulling down to close work again once it is back to size.
 - **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the rail's tooltips show them in the desktop app, and show ⌃⌘S on the web too. A browser may keep ⌘1, ⌘2 and ⌘J for itself.
-- **Reach your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut brings Tangow forward on your primary bot's conversation, ready to type. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
+- **Write to your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut opens a bar over the app you are in: type or dictate, and the reply unfolds below it, with **Open in Tangow** to carry on in the conversation. Esc, ⌥Space again or a click elsewhere hides it and keeps what you were typing. Drag it by its edges to move it: it opens there next time on that screen. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
 
 #### Changed
 

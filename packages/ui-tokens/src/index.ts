@@ -265,6 +265,10 @@ export const space = {
   block: 520,
   /** Web/desktop composer field: `max-h-composer-field` before it scrolls internally. */
   composerField: 220,
+  /** The macOS quick bar opened by the global shortcut: `w-quick-bar`. */
+  quickBar: 680,
+  /** The quick bar's messages before they scroll inside it: `max-h-quick-bar-thread`. */
+  quickBarThread: 404,
 } as const satisfies Record<string, number>;
 
 export type SpaceKey = keyof typeof space;

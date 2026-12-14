@@ -47,6 +47,10 @@ contextBridge.exposeInMainWorld("tangowDesktop", {
             return () => ipcRenderer.off("desktop.shortcut.openPrimary", handler);
           },
         },
+        quickBar: {
+          openInApp: () => ipcRenderer.invoke("desktop.quickBar.openInApp"),
+          resize: (height) => ipcRenderer.invoke("desktop.quickBar.resize", height),
+        },
       }
     : {}),
 });

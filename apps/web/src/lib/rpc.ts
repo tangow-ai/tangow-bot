@@ -7,7 +7,16 @@ const SPACE_STORAGE_KEY = "tangow:space-id";
 
 type RpcClientContext = { spaceId?: string | null };
 
+/** This window's own space, ahead of the app's stored selection; never stored. */
+let windowSpaceId: string | null = null;
+
+/** Scopes this window's calls to a space without moving the app's selection in other windows. */
+export function setWindowSpace(id: string | null): void {
+  windowSpaceId = id;
+}
+
 export function selectedSpaceId(): string | null {
+  if (windowSpaceId !== null) return windowSpaceId;
   if (typeof window === "undefined") return null;
   try {
     return window.localStorage.getItem(SPACE_STORAGE_KEY);
