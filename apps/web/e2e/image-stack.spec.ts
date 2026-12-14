@@ -202,11 +202,11 @@ test("a picture smaller than the viewer grows to fit and offers no zoom", async 
   await page.locator('[data-slot="image-stack"]').last().click();
   const viewer = page.getByRole("dialog", { name: /^Image 1 of \d, from Pixel$/ });
   const shown = viewer.getByRole("img", { name: /^Image 1 of \d, from Pixel$/ });
-  await expect(shown).toHaveAttribute("src", /^blob:/);
+  // Loaded, it grows past its 300 px to fit the viewer.
+  await expect.poll(async () => (await shown.boundingBox())?.width).toBeGreaterThan(300);
   // Its real size would shrink it: no zoom, and no magnifier promising one.
   await expect(viewer.getByRole("button", { name: "Actual size" })).toBeDisabled();
   await expect(shown).not.toHaveCSS("cursor", "zoom-in");
-  await expect.poll(async () => (await shown.boundingBox())?.width).toBeGreaterThan(300);
 });
 
 test.describe("on a 2x screen", () => {

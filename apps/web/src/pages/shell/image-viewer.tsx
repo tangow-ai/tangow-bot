@@ -105,6 +105,8 @@ function ViewerPicture({
               onLoad={(event) => {
                 const img = event.currentTarget;
                 const room = frame.current;
+                // A picture with no size of its own keeps its fitted drawing and no zoom.
+                if (!img.naturalWidth || !img.naturalHeight) return;
                 const ratio = window.devicePixelRatio || 1;
                 const size = { width: img.naturalWidth / ratio, height: img.naturalHeight / ratio };
                 setReal(size);
