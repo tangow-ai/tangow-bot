@@ -45,6 +45,8 @@ function ViewerPicture({
   // A picture larger than the screen opens at its real size on a click or tap, scrolled to the
   // point pressed; another click fits it again.
   const [zoomable, setZoomable] = useState(false);
+  // Fitted, a small picture grows to fill the screen, up to twice its size before it blurs.
+  const [grown, setGrown] = useState<{ width: number; height: number } | undefined>();
   const [actual, setActual] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
@@ -99,13 +101,20 @@ function ViewerPicture({
               onError={onImageError}
               onLoad={(event) => {
                 const img = event.currentTarget;
-                const drawn = drawnRect(img);
-                setZoomable(img.naturalWidth > drawn.width + 1);
+                const area = scroller.current;
+                setGrown({ width: img.naturalWidth * 2, height: img.naturalHeight * 2 });
+                // The scroller's padding is the margin a fitted picture keeps.
+                setZoomable(
+                  !!area &&
+                    (img.naturalWidth > area.clientWidth - 32 ||
+                      img.naturalHeight > area.clientHeight - 32),
+                );
               }}
+              style={actual ? undefined : grown}
               className={cn(
                 "block",
                 // Fitted, the picture fills the screen as a photo viewer draws it, small ones too.
-                actual ? "max-w-none" : "size-full object-contain",
+                actual ? "max-w-none" : "max-h-full max-w-full object-contain",
                 zoomable && (actual ? "cursor-zoom-out" : "cursor-zoom-in"),
               )}
             />
