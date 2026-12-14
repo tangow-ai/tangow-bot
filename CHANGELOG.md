@@ -32,13 +32,13 @@ How to write an entry:
 
 #### Fixed
 
+- On the web at phone width, the bottom bar now spans the screen with the iPhone app's sizes, instead of a small bar with small icons in the middle.
 - On web and desktop, an empty **Your turn** now shows its tray and line in the middle of the page, as on iPhone, instead of a small line at the top of a large empty page.
 - The usage screen now counts the cached part of a Claude Code bot's prompts as input tokens, so its runs no longer show a few input tokens each.
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
 - On iPhone, a bot's question card now shows bold, italic and code in its question as on web, instead of the raw `**` and backtick markers.
 - A conversation no longer stays blank when it holds a card or block from a newer release: the card shows as a plain question and a block of an unknown kind is left out, on web, desktop and iPhone.
 - Bot runs on Claude Code and ChatGPT/Codex now appear in a deployment's optional trace export, with their tool calls, and Claude Code runs also show each model response with its model and token usage.
-- On the web at phone width, the bottom bar now spans the screen with the iPhone app's sizes, instead of a small bar with small icons in the middle.
 
 ### 2026-12-13
 
