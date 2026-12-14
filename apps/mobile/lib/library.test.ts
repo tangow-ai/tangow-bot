@@ -21,7 +21,7 @@ function entry(id: string, over: Partial<LibraryEntry> = {}): LibraryEntry {
     groupId: null,
     isWidget: false,
     messageId: `msg-${id}`,
-    versions: 1,
+    versions: [{ id: "a", messageId: "m", size: 1, createdAt: "2026-12-14T10:00:00.000Z" }],
     spaceId: "perso",
     ...over,
   } as LibraryEntry;
@@ -148,12 +148,15 @@ describe("libraryViewer", () => {
 
 describe("libraryCardMeta", () => {
   const text = { versions: (n: number) => `${n} versions`, date: () => "10 Dec" };
+  const v = { id: "a", messageId: "m", size: 1, createdAt: "x" };
   it("prefers versions, then the bot, then the date", () => {
-    expect(libraryCardMeta({ versions: 3, botName: "Scout", createdAt: "x" }, text)).toBe(
+    expect(libraryCardMeta({ versions: [v, v, v], botName: "Scout", createdAt: "x" }, text)).toBe(
       "3 versions",
     );
-    expect(libraryCardMeta({ versions: 1, botName: "Scout", createdAt: "x" }, text)).toBe("Scout");
-    expect(libraryCardMeta({ versions: 1, botName: null, createdAt: "x" }, text)).toBe("10 Dec");
+    expect(libraryCardMeta({ versions: [v], botName: "Scout", createdAt: "x" }, text)).toBe(
+      "Scout",
+    );
+    expect(libraryCardMeta({ versions: [v], botName: null, createdAt: "x" }, text)).toBe("10 Dec");
   });
 });
 

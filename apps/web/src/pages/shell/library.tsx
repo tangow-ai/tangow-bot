@@ -1,18 +1,26 @@
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
+import { EntryId } from "@tangow/contracts";
+import { libraryPreviewFamily, threadTimeMarkerLabel } from "@tangow/core";
 import {
   Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown, Library } from "lucide-react";
+import { Check, ChevronDown, Library, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { formatBytes, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
 import { SectionIcon } from "../../components/section-icon";
+import { downloadArtifact } from "../../lib/artifact-open";
 import type { LibraryObject, LibraryResult } from "../../lib/library";
 import {
   ALL_SPACES,
@@ -23,8 +31,10 @@ import {
 } from "../../lib/library";
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
+import { ImageViewer } from "./image-viewer";
 import { threadJumpLocation } from "./layout";
-import { CardPreview } from "./library-card-preview";
+import { CardPreview, targetOf } from "./library-card-preview";
+import { WidgetViewer } from "./widget-block";
 
 /** The Library rides on the history entry like Your turn, so Back leaves it. */
 export function useLibraryView() {
@@ -69,8 +79,8 @@ function useLibraryResults(spaceIds: readonly string[]) {
 function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => void }) {
   const { i18n } = useLingui();
   const meta =
-    object.versions > 1
-      ? plural(object.versions, { one: "# version", other: "# versions" })
+    object.versions.length > 1
+      ? plural(object.versions.length, { one: "# version", other: "# versions" })
       : (object.botName ?? relativeTime(object.createdAt, i18n.locale || "en"));
   return (
     <li className="w-library-card shrink-0 snap-start">
@@ -94,9 +104,164 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
   );
 }
 
+/** A pile's versions, newest first, to pick the one the viewer shows. */
+function VersionPicker({
+  versions,
+  at,
+  onPick,
+}: {
+  versions: LibraryObject["versions"];
+  at: number;
+  onPick: (index: number) => void;
+}) {
+  const { t, i18n } = useLingui();
+  const total = versions.length;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="capsuleSecondary" size="capsule" />}>
+        {t`Version ${total - at} of ${total}`}
+        <ChevronDown aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-(--anchor-width)">
+        {versions.map((version, index) => (
+          <DropdownMenuItem key={version.id} onClick={() => onPick(index)}>
+            <span className="flex-1 whitespace-nowrap">
+              {threadTimeMarkerLabel(version.createdAt, {
+                locale: i18n.locale || "en",
+                today: t`Today`,
+                yesterday: t`Yesterday`,
+                withTime: true,
+              })}
+            </span>
+            {index === at ? <Check aria-hidden /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * An object opened in the viewer of its family, with the way back to its conversation; a pile
+ * opens on its newest version, and any other can be picked.
+ */
+function LibraryViewer({
+  object: pile,
+  onClose,
+  onShow,
+}: {
+  object: LibraryObject;
+  onClose: () => void;
+  onShow: (object: LibraryObject) => void;
+}) {
+  const { t } = useLingui();
+  const [at, setAt] = useState(0);
+  const version = pile.versions[at] ?? pile.versions[0]!;
+  const object: LibraryObject = { ...pile, ...version };
+  const target = targetOf(object);
+  const family = libraryPreviewFamily(object);
+  const [downloadError, setDownloadError] = useState(false);
+  const show = (
+    <>
+      {pile.versions.length > 1 ? (
+        <VersionPicker versions={pile.versions} at={at} onPick={setAt} />
+      ) : null}
+      <Button variant="capsuleSecondary" size="capsule" onClick={() => onShow(object)}>
+        {t`View in conversation`}
+      </Button>
+    </>
+  );
+  const onOpenChange = (open: boolean) => {
+    if (!open) onClose();
+  };
+  if (family === "photo") {
+    const sender = object.botName ?? t`Bot`;
+    return (
+      <ImageViewer
+        open
+        onOpenChange={onOpenChange}
+        target={target}
+        images={[
+          {
+            messageId: EntryId.parse(object.messageId),
+            artifactId: object.id,
+            mimeType: object.mimeType,
+            name: object.name,
+            ts: object.createdAt,
+          },
+        ]}
+        index={0}
+        onIndexChange={() => undefined}
+        author={sender}
+        label={() => t`Image, from ${sender}`}
+        actions={show}
+      />
+    );
+  }
+  if (family === "widget") {
+    return (
+      <WidgetViewer
+        target={target}
+        artifactId={object.id}
+        title={object.name}
+        onClose={onClose}
+        actions={show}
+      />
+    );
+  }
+  const file = {
+    target,
+    artifactId: object.id,
+    name: object.name,
+    mimeType: object.mimeType,
+    size: object.size,
+  };
+  if (object.mimeType === "text/markdown") {
+    return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show} />;
+  }
+  // Any other file has no viewer here: the sheet downloads it, as a tap on its card does in a thread.
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent showCloseButton={false} className="gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <DialogTitle className="truncate text-row-name">{object.name}</DialogTitle>
+            <p className="text-meta text-muted-foreground">
+              {object.mimeType} · {formatBytes(object.size)}
+            </p>
+          </div>
+          <DialogClose aria-label={t`Close`} render={<Button variant="ghost" size="icon-sm" />}>
+            <X />
+          </DialogClose>
+        </div>
+        {downloadError ? (
+          <p role="alert" className="text-meta text-destructive">
+            {t`Could not download ${object.name}. Try again.`}
+          </p>
+        ) : null}
+        <div className="flex gap-2">
+          <Button
+            variant="capsule"
+            size="capsule"
+            onClick={() => {
+              setDownloadError(false);
+              downloadArtifact(target, object.id, object.name, object.mimeType).catch(() =>
+                setDownloadError(true),
+              );
+            }}
+          >
+            {t`Download ${object.name}`}
+          </Button>
+          {show}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Everything the bots handed over, shelved by section, across spaces. The column steps aside and
- * the rail stays; a card leads to the message that carried it.
+ * the rail stays; each space's call and every read of an object carry that space.
  */
 export function LibraryPage({
   spaces,
@@ -108,6 +273,7 @@ export function LibraryPage({
   openSpaceChat: (spaceId: string, path: string) => void;
 }) {
   const { t } = useLingui();
+  const [opened, setOpened] = useState<LibraryObject | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const filter = effectiveLibraryFilter(picked ?? readLibraryFilter(userId), spaces);
   const shownIds = spaces
@@ -137,6 +303,7 @@ export function LibraryPage({
       groupId: object.groupId,
       messageId: object.messageId,
     });
+    setOpened(null);
     openSpaceChat(object.spaceId, `${pathname}${search ?? ""}`);
   }
 
@@ -240,7 +407,7 @@ export function LibraryPage({
                           <LibraryCard
                             key={object.id}
                             object={object}
-                            onOpen={() => viewInConversation(object)}
+                            onOpen={() => setOpened(object)}
                           />
                         ))}
                       </ul>
@@ -250,6 +417,13 @@ export function LibraryPage({
               </div>
             ))}
       </div>
+      {opened ? (
+        <LibraryViewer
+          object={opened}
+          onClose={() => setOpened(null)}
+          onShow={viewInConversation}
+        />
+      ) : null}
     </section>
   );
 }

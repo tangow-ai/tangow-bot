@@ -18,7 +18,8 @@ import type {
 import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import type { ThinkingLevel } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
-import { secretRedactor } from "@tangow/core";
+import { redactSecrets, secretRedactor } from "@tangow/core";
+import { redactSensitiveText } from "@tangow/logging";
 import { stripModelControlTokens } from "./agent-text-policy.js";
 import { isFailedToolResult, isToolPauseResult } from "./approval-effect.js";
 import {
@@ -31,6 +32,7 @@ import {
 } from "./builtin-tools.js";
 import { redactTranscript } from "./connector-safety.js";
 import { loadCatalogEntry } from "./lazy-tool-catalog.js";
+import { RunTraceRecorder } from "./pi-run-trace.js";
 import { eventPipe } from "./runtime-worker/event-pipe.js";
 import {
   agentTools,
@@ -41,11 +43,29 @@ import {
   withHelperChoice,
 } from "./runtime-worker/guest-input.js";
 import { WORKER_LIMITS } from "./runtime-worker/limits.js";
+import type { WorkerTrace } from "./runtime-worker/runtime.js";
 import { tangowMcpHandler } from "./tangow-mcp.js";
 
-type CliResult = {
-  text: string;
-  usage?: Omit<Extract<AgentRuntimeEvent, { type: "usage" }>, "type" | "provider" | "model">;
+type CliUsage = Omit<Extract<AgentRuntimeEvent, { type: "usage" }>, "type" | "provider" | "model">;
+
+type CliResult = { text: string; usage?: CliUsage };
+
+type ToolCall = (
+  agent: string,
+  name: string,
+  args: Record<string, unknown>,
+  id: string,
+) => Promise<unknown>;
+
+/** What a CLI reader reports for the run trace, as the CLI's event stream goes by. */
+export type CliTrace = {
+  /** The CLI is ready: its first model request goes out now. */
+  started(): void;
+  /**
+   * Content blocks of one model response. Blocks of the same `id` belong to the same response;
+   * `usage` counts cached prompt tokens as input.
+   */
+  output(id: string, model: string | undefined, content: unknown[], usage?: CliUsage): void;
 };
 
 type CliTurn = {
@@ -65,16 +85,27 @@ type Cli<Auth> = {
   helperStopped: string;
   authorize(request: AgentRunRequest, userId?: string): Promise<Auth>;
   start(auth: Auth, turn: CliTurn): Promise<ChildProcessByStdio<Writable, Readable, null>>;
-  createReader(): (event: unknown) => CliResult | null;
+  createReader(trace: CliTrace): (event: unknown) => CliResult | null;
+  /** With an exporter, each run is exported as a trace. */
+  trace?: WorkerTrace;
 };
 
-type Agent = { task: string; instructions: string; profile?: HelperProfile; log?: SubagentLog };
+type Agent = {
+  name?: string;
+  task: string;
+  instructions: string;
+  profile?: HelperProfile;
+  log?: SubagentLog;
+};
 
 export function cliEffort({ thinkingLevel }: AgentRunModel, levels: readonly ThinkingLevel[]) {
   return thinkingLevel && levels.includes(thinkingLevel) ? thinkingLevel : null;
 }
 
-/** The CLI runs the model loop. Only the controller can execute Tangow tools. */
+/**
+ * The CLI runs the model loop. Only the controller can execute Tangow tools. A run's trace is
+ * built from its tool calls and the model responses the CLI's event stream reports.
+ */
 export function createCliRuntime<Auth>(cli: Cli<Auth>): AgentRuntime {
   const running = new Map<string, AbortController>();
   return {
@@ -92,28 +123,125 @@ export function createCliRuntime<Auth>(cli: Cli<Auth>): AgentRuntime {
       const stop = new AbortController();
       const signal = context?.signal ? AbortSignal.any([stop.signal, context.signal]) : stop.signal;
       running.set(request.runId, stop);
+      const exporter = cli.trace?.exporter;
+      const recorder =
+        exporter &&
+        new RunTraceRecorder({
+          runId: request.runId,
+          threadId: request.threadId,
+          botId: request.botId,
+          userId: context?.userId,
+          correlationTraceId: context?.traceId,
+          provider: request.model.provider,
+          model: request.model.id,
+          thinkingLevel: request.model.thinkingLevel ?? undefined,
+          systemPrompt: request.harnessAddendum ?? request.instructions,
+          history: [],
+          prompt: request.prompt,
+        });
       const events = eventPipe();
-      const work = execute(cli, auth, request, events, stop, signal).then(
+      const work = execute(cli, auth, request, events, stop, signal, recorder).then(
         () => events.end(),
         (err) => events.end(err),
       );
+      let text = "";
+      let failure: unknown;
       try {
         for (;;) {
           const event = await events.next();
           if (!event) return;
+          if (event.type === "done") text = event.text ?? "";
           yield event;
         }
+      } catch (error) {
+        failure = error;
+        throw error;
       } finally {
         stop.abort();
         events.drain();
         await work;
         running.delete(request.runId);
+        if (recorder && exporter) {
+          recorder.finish(text, failure);
+          const secrets = request.secrets ?? [];
+          exporter.export(recorder.trace, {
+            userId: context?.userId,
+            spaceId: context?.spaceId,
+            serviceName: cli.trace?.serviceName,
+            redact: (value) => redactSensitiveText(redactSecrets(value, [...secrets])),
+          });
+        }
       }
     },
   };
 }
 
-async function runCli<Auth>(cli: Cli<Auth>, auth: Auth, turn: CliTurn) {
+/**
+ * Times the model requests a CLI reports after the fact. Each one went out when the CLI became
+ * ready or when its last tool result came back, and ended with its last reported block.
+ */
+function modelSpans(
+  recorder: RunTraceRecorder | undefined,
+  agent: string,
+  provider: string,
+  fallbackModel: string,
+) {
+  const now = () => recorder?.trace.now() ?? 0;
+  let requestAt = now();
+  let tools = 0;
+  let open:
+    | {
+        id: string;
+        span: ReturnType<RunTraceRecorder["modelRequest"]>;
+        content: unknown[];
+        usage?: Extract<AgentRuntimeEvent, { type: "usage" }>;
+        at: number;
+      }
+    | undefined;
+  const close = () => {
+    open?.span.end(open.usage, undefined, open.at);
+    open = undefined;
+  };
+  const trace: CliTrace = {
+    started() {
+      requestAt = now();
+    },
+    output(id, model, content, usage) {
+      if (!recorder) return;
+      if (open?.id !== id) {
+        close();
+        open = { id, span: recorder.modelRequest(agent, requestAt), content: [], at: requestAt };
+      }
+      open.content.push(...content);
+      if (usage) open.usage = { type: "usage", provider, model: model ?? fallbackModel, ...usage };
+      open.at = now();
+      open.span.output({ role: "assistant", content: open.content });
+    },
+  };
+  return {
+    trace,
+    close,
+    /** Records a tool call; once no call is left running, the next model request goes out. */
+    tool(call: ToolCall): ToolCall {
+      return async (agent, name, args, id) => {
+        recorder?.toolStart(id, name, args);
+        tools++;
+        try {
+          const result = await call(agent, name, args, id);
+          recorder?.toolEnd(id, result, isFailedToolResult(result));
+          return result;
+        } catch (error) {
+          recorder?.toolEnd(id, error instanceof Error ? error.message : "Tool failed", true);
+          throw error;
+        } finally {
+          if (--tools === 0) requestAt = now();
+        }
+      };
+    },
+  };
+}
+
+async function runCli<Auth>(cli: Cli<Auth>, auth: Auth, turn: CliTurn, trace: CliTrace) {
   const { signal } = turn;
   signal.throwIfAborted();
   const child = await cli.start(auth, turn);
@@ -121,7 +249,7 @@ async function runCli<Auth>(cli: Cli<Auth>, auth: Auth, turn: CliTurn) {
   signal.addEventListener("abort", cancel, { once: true });
   if (signal.aborted) cancel();
   try {
-    const read = cli.createReader();
+    const read = cli.createReader(trace);
     let result = null as CliResult | null;
     let stdout = "";
     // Progress or log lines after the result must not erase it.
@@ -153,6 +281,7 @@ async function execute<Auth>(
   events: ReturnType<typeof eventPipe>,
   stop: AbortController,
   signal: AbortSignal,
+  recorder?: RunTraceRecorder,
 ) {
   const seen: string[] = [];
   let paused = false,
@@ -194,6 +323,7 @@ async function execute<Auth>(
       const log = await request.startSubagent(brief);
       try {
         const { text, usage } = await turn({
+          name: call.name,
           task: call.task,
           profile,
           log,
@@ -213,6 +343,12 @@ async function execute<Auth>(
   async function turn(agent: Agent) {
     signal.throwIfAborted();
     const helper = Boolean(agent.log || request.helper);
+    const spans = modelSpans(
+      recorder,
+      agent.name ?? "root",
+      request.model.provider,
+      request.model.id,
+    );
     const rule = agent.profile ?? rootRule;
     const tools = agentTools(request.tools, cli.declaration, rule)
       .filter(
@@ -241,7 +377,7 @@ async function execute<Auth>(
             throw new Error("Tool unavailable");
           await events.push(event);
         },
-        async callTool(_, name, args, id) {
+        callTool: spans.tool(async (_, name, args, id) => {
           signal.throwIfAborted();
           if (name === "run_subagent") return delegate(id, args);
           const run = agent.log?.executeTool ?? request.executeTool;
@@ -265,7 +401,7 @@ async function execute<Auth>(
             return { result, userMessages: steering.map((m) => m.text) };
           }
           return result;
-        },
+        }),
       },
       undefined,
       { nativeToolSearch: false },
@@ -326,18 +462,25 @@ async function execute<Auth>(
       ]
         .filter(Boolean)
         .join("\n\n");
-      const result = await runCli(cli, auth, {
-        cwd,
-        mcpUrl: `http://127.0.0.1:${address.port}${endpoint}`,
-        instructions,
-        prompt: clean(prompt),
-        images: helper ? [] : (request.currentTurnImages ?? []),
-        model: request.model,
-        maxTurns: helper
-          ? WORKER_LIMITS.modelRequestsPerHelper
-          : WORKER_LIMITS.modelRequestsPerAttempt,
-        signal,
-      }).catch(() => null);
+      const result = await runCli(
+        cli,
+        auth,
+        {
+          cwd,
+          mcpUrl: `http://127.0.0.1:${address.port}${endpoint}`,
+          instructions,
+          prompt: clean(prompt),
+          images: helper ? [] : (request.currentTurnImages ?? []),
+          model: request.model,
+          maxTurns: helper
+            ? WORKER_LIMITS.modelRequestsPerHelper
+            : WORKER_LIMITS.modelRequestsPerAttempt,
+          signal,
+        },
+        spans.trace,
+      )
+        .catch(() => null)
+        .finally(spans.close);
       if (paused) return { text: "", usage: { inputTokens: 0, outputTokens: 0 } };
       signal.throwIfAborted();
       if (!result) throw new Error(cli.failed);

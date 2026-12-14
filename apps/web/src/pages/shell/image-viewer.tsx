@@ -4,8 +4,8 @@ import type { StackImage } from "@tangow/core";
 import { IMAGE_STACK, threadTimeMarkerLabel } from "@tangow/core";
 import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
-import type { KeyboardEvent } from "react";
-import { useEffect, useRef } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 
@@ -27,30 +27,83 @@ function ViewerPicture({
     target,
     image.artifactId,
   );
+  // A picture larger than the viewer opens at its real size on a click or tap, scrolled to the
+  // point pressed; another click fits it again.
+  const [zoomable, setZoomable] = useState(false);
+  // The frame keeps the fitted size while the picture is at its real size inside it.
+  const [actual, setActual] = useState<{ width: number; height: number } | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const focus = useRef<[number, number]>([0.5, 0.5]);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!actual || !el) return;
+    el.scrollLeft = focus.current[0] * el.scrollWidth - el.clientWidth / 2;
+    el.scrollTop = focus.current[1] * el.scrollHeight - el.clientHeight / 2;
+  }, [actual]);
   return (
-    <div ref={container} className="flex size-full items-center justify-center">
-      {failed ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t`Retry`}
-          onClick={retry}
-          className="text-media-backdrop-muted hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+    <div ref={container} className="flex w-full items-center justify-center">
+      {src && !failed ? (
+        <div
+          ref={scroller}
+          style={actual ?? undefined}
+          className={cn(
+            "max-h-[70vh] max-w-full rounded-card",
+            actual && "overflow-auto overscroll-contain",
+          )}
         >
-          <RotateCw aria-hidden />
-        </Button>
-      ) : src ? (
-        <img
-          src={src}
-          alt={label}
-          onError={onImageError}
-          className="max-h-full max-w-full rounded-card object-contain"
-        />
+          <button
+            type="button"
+            aria-label={t`Actual size`}
+            aria-pressed={actual !== null}
+            disabled={!zoomable}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              focus.current =
+                event.detail === 0
+                  ? [0.5, 0.5]
+                  : [
+                      (event.clientX - box.left) / box.width,
+                      (event.clientY - box.top) / box.height,
+                    ];
+              setActual(actual ? null : { width: box.width, height: box.height });
+            }}
+            className={cn("block", zoomable && (actual ? "cursor-zoom-out" : "cursor-zoom-in"))}
+          >
+            <img
+              src={src}
+              alt={label}
+              onError={onImageError}
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                setZoomable(
+                  img.naturalWidth > img.clientWidth + 1 ||
+                    img.naturalHeight > img.clientHeight + 1,
+                );
+              }}
+              className={cn(
+                "block rounded-card",
+                actual ? "max-w-none" : "max-h-[70vh] max-w-full object-contain",
+              )}
+            />
+          </button>
+        </div>
       ) : (
         <div
-          className="h-full max-w-full rounded-card bg-media-backdrop-control"
+          className="grid max-h-[70vh] w-[min(80vw,40rem)] max-w-full place-items-center rounded-card bg-media-backdrop-control"
           style={{ aspectRatio: 1 / IMAGE_STACK.frameRatio }}
-        />
+        >
+          {failed ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t`Retry`}
+              onClick={retry}
+              className="text-media-backdrop-muted hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+            >
+              <RotateCw aria-hidden />
+            </Button>
+          ) : null}
+        </div>
       )}
     </div>
   );
@@ -125,6 +178,7 @@ export function ImageViewer({
   onIndexChange,
   author,
   label,
+  actions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -135,6 +189,8 @@ export function ImageViewer({
   author: string;
   /** What assistive tech says for the image at a position: never its file name. */
   label: (n: number, total: number) => string;
+  /** The opener's own actions, in the header beside Close. */
+  actions?: ReactNode;
 }) {
   const { t } = useLingui();
   const image = images[index];
@@ -150,11 +206,12 @@ export function ImageViewer({
       <DialogContent
         showCloseButton={false}
         onKeyDown={onKeyDown}
-        className="w-[90vw] max-w-5xl bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
+        className="inset-x-0 mx-auto w-fit max-w-[90vw] translate-x-0 bg-media-backdrop p-3 text-media-backdrop-foreground sm:max-w-5xl"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
-        <div className="flex items-start justify-between gap-3 ps-1">
-          <div className="min-w-0 text-meta">
+        {/* At phone width the opener's actions take their own row under the author. */}
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 ps-1">
+          <div className="min-w-0 flex-1 text-meta">
             <div className="truncate" dir="auto">
               {author}
             </div>
@@ -167,6 +224,11 @@ export function ImageViewer({
               })}
             </time>
           </div>
+          {actions ? (
+            <div className="order-last flex w-full items-center justify-end gap-1 sm:order-none sm:w-auto">
+              {actions}
+            </div>
+          ) : null}
           <DialogClose
             aria-label={t`Close image preview`}
             render={
@@ -180,7 +242,7 @@ export function ImageViewer({
             <X />
           </DialogClose>
         </div>
-        <div className="relative h-[70vh]">
+        <div className="relative">
           <ViewerPicture
             key={`${image.messageId}:${image.artifactId}`}
             target={target}

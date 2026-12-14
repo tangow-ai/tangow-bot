@@ -11,6 +11,7 @@ import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contr
 import { z } from "zod";
 import { cliEffort, createCliRuntime } from "./cli-runtime.js";
 import { codexChoices } from "./codex-choices.js";
+import type { WorkerTrace } from "./runtime-worker/runtime.js";
 
 const disabled = [
   "shell_tool",
@@ -77,15 +78,16 @@ function accountId(token: string) {
   }
 }
 
-export function createCodexRuntime(): AgentRuntime {
-  return codexRuntimeAt("https://chatgpt.com/backend-api/codex");
+export function createCodexRuntime(trace?: WorkerTrace): AgentRuntime {
+  return codexRuntimeAt("https://chatgpt.com/backend-api/codex", trace);
 }
 
-export function codexRuntimeAt(baseUrl: string): AgentRuntime {
+export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRuntime {
   const endpoint = new URL(`${baseUrl}/responses`);
   const request = endpoint.protocol === "https:" ? httpsRequest : httpRequest;
   return createCliRuntime({
     declaration: CODEX_HARNESS,
+    trace,
     failed: "Codex could not complete the run. Try again.",
     helperStopped: "Codex helper stopped.",
     async authorize({ model }) {
