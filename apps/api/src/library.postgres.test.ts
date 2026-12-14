@@ -409,15 +409,20 @@ describePostgres("the Library (PostgreSQL)", () => {
       const thread = await w.botThread(w.ana, one.id);
       const otherThread = await w.botThread(w.ana, other.id);
       await w.deliver(thread, { botId: one.id, name: "brief.md" });
-      await w.deliver(thread, { botId: one.id, name: "brief.md" });
+      const second = await w.deliver(thread, { botId: one.id, name: "brief.md" });
       const newest = await w.deliver(thread, { botId: one.id, name: "brief.md" });
       const [recited] = await w.say(thread, [{ files: [newest], type: "user.message" }]);
       const twin = await w.deliver(otherThread, { botId: other.id, name: "brief.md" });
 
       const entries = await w.list();
-      expect(entries.map((e) => [e.id, e.versions, e.messageId])).toEqual([
+      expect(entries.map((e) => [e.id, e.versions.length, e.messageId])).toEqual([
         [twin.id, 1, twin.messageId],
         [newest.id, 3, recited],
+      ]);
+      // Every version, newest first, with the message that carries each one.
+      expect(entries[1]?.versions.slice(0, 2).map((v) => [v.id, v.messageId])).toEqual([
+        [newest.id, recited],
+        [second.id, second.messageId],
       ]);
     });
 
@@ -430,9 +435,11 @@ describePostgres("the Library (PostgreSQL)", () => {
       const hidden = await w.file({ botId: bot.id, name: "plan.md" });
       await w.say(thread, [{ files: [hidden], runId: await w.hiddenRun(thread, bot.id) }]);
 
-      expect(await w.list()).toEqual([
-        expect.objectContaining({ id: second.id, versions: 2, messageId: second.messageId }),
+      const entries = await w.list();
+      expect(entries).toEqual([
+        expect.objectContaining({ id: second.id, messageId: second.messageId }),
       ]);
+      expect(entries[0]?.versions).toHaveLength(2);
     });
   });
 

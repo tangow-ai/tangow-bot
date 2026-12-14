@@ -189,9 +189,15 @@ export async function listLibraryArtifacts(
       seen.add(row.id);
       visible++;
       const key = JSON.stringify([row.groupId, row.botId, row.name]);
+      const version = {
+        id: row.id,
+        messageId: message.id,
+        size: row.size,
+        createdAt: row.createdAt.toISOString(),
+      };
       const entry = entries.get(key);
       if (entry) {
-        entry.versions++;
+        entry.versions.push(version);
         continue;
       }
       entries.set(key, {
@@ -205,7 +211,7 @@ export async function listLibraryArtifacts(
         groupId: row.groupId,
         isWidget: row.isWidget,
         messageId: message.id,
-        versions: 1,
+        versions: [version],
       });
     }
     if (rows.length < LIBRARY_PAGE_SIZE) break;

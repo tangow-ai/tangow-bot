@@ -50,9 +50,14 @@ describe("libraryPreviewTitle", () => {
 
 describe("libraryPreviewLines", () => {
   it("shows the words, never the Markdown, and not the title again", () => {
-    const text = "# Quarterly report\n\n- **Revenue** is [up](https://x.test)\n\n> Costs held.\n";
-    expect(libraryPreviewLines(text, "Quarterly report")).toEqual(["Revenue is up", "Costs held."]);
-    expect(libraryPreviewLines("a\nb\nc", "t", 2)).toEqual(["a", "b"]);
+    const text =
+      "# Quarterly report\n\n- **Revenue** is [up](https://x.test)\n\n## Costs\n\n> Costs held.\n";
+    expect(libraryPreviewLines(text, "Quarterly report")).toEqual([
+      { text: "Revenue is up", heading: false },
+      { text: "Costs", heading: true },
+      { text: "Costs held.", heading: false },
+    ]);
+    expect(libraryPreviewLines("a\nb\nc", "t", 2).map((line) => line.text)).toEqual(["a", "b"]);
   });
 });
 

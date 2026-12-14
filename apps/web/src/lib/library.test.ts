@@ -20,7 +20,7 @@ const object = (id: string, over: Partial<LibraryArtifact> = {}): LibraryArtifac
     groupId: null,
     isWidget: false,
     messageId: "m",
-    versions: 1,
+    versions: [{ id, messageId: "m", size: 1, createdAt: "2026-12-14T10:00:00.000Z" }],
     ...over,
   }) as LibraryArtifact;
 

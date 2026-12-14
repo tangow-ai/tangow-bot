@@ -1,3 +1,4 @@
+import type { LibraryPreviewLine } from "@tangow/core";
 import {
   libraryPreviewFamily,
   libraryPreviewLines,
@@ -9,6 +10,7 @@ import { cn } from "@tangow/ui-web";
 import { FileText, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
@@ -16,7 +18,7 @@ import { useArtifactImageSrc } from "./use-artifact-image-src";
 /** Only the first bytes of a file are decoded: a card shows a few lines. */
 const READ_BYTES = 4000;
 
-function targetOf(object: LibraryObject) {
+export function targetOf(object: LibraryObject): ArtifactTarget {
   return {
     ...(object.groupId ? { groupId: object.groupId } : { botId: object.botId ?? "" }),
     spaceId: object.spaceId,
@@ -65,7 +67,7 @@ function useFirstText(object: LibraryObject, enabled: boolean) {
 
 const SHEET = "h-library-preview w-library-card overflow-hidden rounded-card shadow-paper-edge";
 
-function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
+function Paper({ title, lines }: { title: string; lines: readonly LibraryPreviewLine[] }) {
   return (
     <div
       className={cn(
@@ -73,7 +75,7 @@ function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
         "flex flex-col gap-1 bg-paper px-3.5 py-4 text-start text-preview-text text-paper-text",
       )}
     >
-      <b dir="auto" className="mb-1 line-clamp-3 text-preview-title text-paper-ink">
+      <b dir="auto" className="mb-1 line-clamp-3 shrink-0 text-preview-title text-paper-ink">
         {title}
       </b>
       {lines.length === 0 ? (
@@ -83,11 +85,22 @@ function Paper({ title, lines }: { title: string; lines: readonly string[] }) {
           ))}
         </div>
       ) : null}
-      {lines.map((line, index) => (
-        <p key={`${index}-${line}`} dir="auto" className="line-clamp-2">
-          {line}
-        </p>
-      ))}
+      {lines.length > 0 ? (
+        <div className="rk-fade-foot flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+          {lines.map((line, index) => (
+            <p
+              key={`${index}-${line.text}`}
+              dir="auto"
+              className={cn(
+                "line-clamp-2 shrink-0",
+                line.heading && "mt-1 font-bold text-paper-ink first:mt-0",
+              )}
+            >
+              {line.text}
+            </p>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -190,15 +203,15 @@ export function CardPreview({ object }: { object: LibraryObject }) {
   }
   return (
     <div ref={ref} className="relative">
-      {object.versions > 1 ? (
+      {object.versions.length > 1 ? (
         <>
           <span
             aria-hidden
-            className="absolute inset-0 -translate-x-0.75 translate-y-0.5 -rotate-4 rounded-card bg-card shadow-paper-edge"
+            className="absolute inset-0 -translate-x-px translate-y-0.5 -rotate-2 rounded-card bg-card shadow-paper-edge"
           />
           <span
             aria-hidden
-            className="absolute inset-0 translate-x-0.75 translate-y-px rotate-3 rounded-card bg-card shadow-paper-edge"
+            className="absolute inset-0 translate-x-px translate-y-px rotate-1.5 rounded-card bg-card shadow-paper-edge"
           />
         </>
       ) : null}

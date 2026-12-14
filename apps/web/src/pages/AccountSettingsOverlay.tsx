@@ -14,12 +14,15 @@ import { getUiAppearancePreference, setUiAppearance } from "../lib/ui-appearance
 import type { UiLocale } from "../lib/ui-locale";
 import { UI_LOCALE_LABELS, UI_LOCALES } from "../lib/ui-locale";
 import { ChangePasswordSection, ProfilePhoto } from "./AccountProfileSettings";
+import { DesktopShortcutRow } from "./DesktopShortcutRow";
 
 export type ProfileSettingsProps = {
   email?: string | null;
   name: string;
   initials: string;
   isDeploymentOwner?: boolean;
+  /** Names the desktop shortcut that opens the primary bot. */
+  primaryBotName?: string;
 };
 
 export function ProfileSettingsPanels({
@@ -27,6 +30,7 @@ export function ProfileSettingsPanels({
   name,
   initials,
   isDeploymentOwner = false,
+  primaryBotName,
 }: ProfileSettingsProps) {
   const { t } = useLingui();
   const [locale, setLocale] = useState<UiLocale>(() => getActiveUiLocale());
@@ -72,6 +76,8 @@ export function ProfileSettingsPanels({
           }}
         />
       </section>
+
+      <DesktopShortcutRow primaryBotName={primaryBotName} />
 
       <section className="rounded-card bg-group shadow-group px-4 py-4">
         <div className="flex items-center justify-between gap-4">
