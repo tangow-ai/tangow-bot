@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
 - On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
 
 #### Fixed
