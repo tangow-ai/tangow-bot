@@ -119,3 +119,9 @@ export function libraryTarget(
   if (entry.groupId) return { groupId: entry.groupId, spaceId: entry.spaceId };
   return entry.botId ? { botId: entry.botId, spaceId: entry.spaceId } : null;
 }
+
+/** The pile with one of its versions in place of the newest: what a viewer opens. */
+export function libraryVersion(entry: LibraryEntry, versionId: string): LibraryEntry {
+  const version = entry.versions.find((candidate) => candidate.id === versionId);
+  return version ? { ...entry, ...version } : entry;
+}

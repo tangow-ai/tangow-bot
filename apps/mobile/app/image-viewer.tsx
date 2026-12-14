@@ -55,24 +55,36 @@ const BAND_GAP = 12;
  * opened with: an image that arrives afterwards does not change what is paged through.
  */
 export default function ImageViewerScreen() {
-  const [opened] = useState(imageViewerPayload);
+  const [first] = useState(imageViewerPayload);
+  // A Library pile swaps in the version picked from its menu.
+  const [opened, setOpened] = useState(first);
   useEffect(() => {
-    const release = opened?.zoomed ? holdThreadForViewer() : undefined;
+    const release = first?.zoomed ? holdThreadForViewer() : undefined;
     return () => {
       release?.();
       clearImageViewerPayload();
     };
-  }, [opened]);
+  }, [first]);
   return (
     <>
       <StatusBar style="light" />
-      {opened ? <Viewer opened={opened} /> : <Redirect href="/" />}
+      {opened ? (
+        <Viewer key={imageKey(opened.images[0]!)} opened={opened} onPick={setOpened} />
+      ) : (
+        <Redirect href="/" />
+      )}
     </>
   );
 }
 
-function Viewer({ opened }: { opened: ImageViewerPayload }) {
-  const { images, author, target, onShowInConversation } = opened;
+function Viewer({
+  opened,
+  onPick,
+}: {
+  opened: ImageViewerPayload;
+  onPick: (next: ImageViewerPayload) => void;
+}) {
+  const { images, author, target, onShowInConversation, versions } = opened;
   const router = useRouter();
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -237,6 +249,10 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
               disabled={sharing}
               onPress={share}
             />
+            {versions?.menu(
+              <RoundFace ios="clock.arrow.circlepath" android="time-outline" />,
+              onPick,
+            )}
             {onShowInConversation ? (
               <RoundButton
                 label={t("Show in conversation")}
@@ -431,18 +447,30 @@ function RoundButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const tokens = useMobileTokens();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.round,
-        { backgroundColor: tokens.mediaBackdropControl, opacity: pressed ? 0.6 : 1 },
-      ]}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
+      <RoundFace ios={ios} android={android} />
+    </Pressable>
+  );
+}
+
+/** The round button's face, for a trigger a native menu presses. */
+function RoundFace({
+  ios,
+  android,
+}: {
+  ios: string;
+  android: Parameters<typeof NativeSymbol>[0]["android"];
+}) {
+  const tokens = useMobileTokens();
+  return (
+    <View style={[styles.round, { backgroundColor: tokens.mediaBackdropControl }]}>
       <NativeSymbol
         ios={ios}
         android={android}
@@ -450,7 +478,7 @@ function RoundButton({
         color={tokens.mediaBackdropForeground}
         weight="semibold"
       />
-    </Pressable>
+    </View>
   );
 }
 
@@ -468,7 +496,7 @@ const styles = StyleSheet.create({
   close: { position: "absolute", right: THREAD_GUTTER },
   bottom: { position: "absolute", left: 0, right: 0, bottom: 0, gap: BAND_GAP },
   strip: { flexGrow: 0 },
-  actions: { paddingHorizontal: THREAD_GUTTER, alignItems: "flex-start" },
+  actions: { flexDirection: "row", gap: BAND_GAP, paddingHorizontal: THREAD_GUTTER },
   round: {
     width: BUTTON,
     height: BUTTON,

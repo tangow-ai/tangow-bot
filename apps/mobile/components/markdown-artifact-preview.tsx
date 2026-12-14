@@ -1,4 +1,5 @@
 import { ChatMarkdown } from "@tangow/chat-ui/native";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
@@ -21,12 +22,15 @@ export function MarkdownArtifactPreview({
   target,
   onClose,
   onShowInConversation,
+  headerAccessory,
 }: {
   threadTarget: MobileArtifactTarget;
   target: MarkdownArtifactPreviewTarget;
   onClose: () => void;
   /** Offered in the header when the viewer is opened outside its conversation. */
   onShowInConversation?: () => void;
+  /** Sits before the header's actions: the Library puts its version picker here. */
+  headerAccessory?: ReactNode;
 }) {
   const { t } = useI18n();
   const colorScheme = useResolvedAppearance();
@@ -81,6 +85,7 @@ export function MarkdownArtifactPreview({
           >
             {target.name}
           </Text>
+          {headerAccessory}
           {onShowInConversation ? (
             <Pressable
               accessibilityLabel={t("Show in conversation")}

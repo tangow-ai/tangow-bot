@@ -1,4 +1,5 @@
 import type { StackImage } from "@tangow/core";
+import type { ReactNode } from "react";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import type { MobileArtifactTarget } from "./artifact-open";
@@ -22,6 +23,10 @@ export type ImageViewerPayload = {
   zoomed?: boolean;
   /** Where the Library goes from its viewer: to the message the image came with. */
   onShowInConversation?: () => void;
+  /** A Library pile: its version picker, and the payload each version opens. */
+  versions?: {
+    menu: (trigger: ReactNode, onPick: (next: ImageViewerPayload) => void) => ReactNode;
+  };
 };
 
 let payload: ImageViewerPayload | null = null;

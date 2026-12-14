@@ -4,6 +4,7 @@ import {
   ALL_SPACES,
   libraryCardMeta,
   libraryTarget,
+  libraryVersion,
   libraryView,
   libraryViewer,
   resolveLibraryFilter,
@@ -171,5 +172,24 @@ describe("libraryTarget", () => {
       spaceId: "work",
     });
     expect(libraryTarget({ botId: null, groupId: null, spaceId: "work" })).toBeNull();
+  });
+});
+
+describe("libraryVersion", () => {
+  it("opens the picked version's file and message, keeping the pile's name and bot", () => {
+    const pile = entry("new", {
+      versions: [
+        { id: "new", messageId: "m2", size: 20, createdAt: "2026-12-14T10:00:00.000Z" },
+        { id: "old", messageId: "m1", size: 10, createdAt: "2026-12-13T10:00:00.000Z" },
+      ],
+    });
+    expect(libraryVersion(pile, "old")).toMatchObject({
+      id: "old",
+      messageId: "m1",
+      createdAt: "2026-12-13T10:00:00.000Z",
+      name: pile.name,
+      botName: "Scout",
+    });
+    expect(libraryVersion(pile, "gone")).toBe(pile);
   });
 });

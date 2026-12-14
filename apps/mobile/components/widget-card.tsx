@@ -1,6 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
 import { buildWidgetDocument, parseWidgetHeightMessage } from "@tangow/core/widget";
 import { radii, sizes } from "@tangow/ui-tokens";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -141,6 +142,7 @@ function WidgetFullscreen({
   html,
   onClose,
   onShowInConversation,
+  headerAccessory,
 }: {
   visible: boolean;
   title: string;
@@ -149,6 +151,7 @@ function WidgetFullscreen({
   html?: string;
   onClose: () => void;
   onShowInConversation?: () => void;
+  headerAccessory?: ReactNode;
 }) {
   const { t } = useI18n();
   const tokens = mobileTokens();
@@ -167,6 +170,7 @@ function WidgetFullscreen({
           >
             {title}
           </Text>
+          {headerAccessory}
           {onShowInConversation ? (
             <Pressable
               accessibilityRole="button"
@@ -217,12 +221,15 @@ export function WidgetViewer({
   title,
   onClose,
   onShowInConversation,
+  headerAccessory,
 }: {
   target: MobileArtifactTarget;
   artifactId: string;
   title: string;
   onClose: () => void;
   onShowInConversation?: () => void;
+  /** Sits before the header's actions: the Library puts its version picker here. */
+  headerAccessory?: ReactNode;
 }) {
   const state = useWidgetHtml(target, artifactId);
   return (
@@ -233,6 +240,7 @@ export function WidgetViewer({
       html={state.status === "ready" ? state.html : undefined}
       onClose={onClose}
       onShowInConversation={onShowInConversation}
+      headerAccessory={headerAccessory}
     />
   );
 }
