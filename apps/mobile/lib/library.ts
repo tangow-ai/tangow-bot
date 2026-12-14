@@ -96,7 +96,7 @@ export function libraryCardMeta(
   entry: Pick<LibraryEntry, "versions" | "botName" | "createdAt">,
   text: { versions: (count: number) => string; date: (iso: string) => string },
 ): string {
-  if (entry.versions > 1) return text.versions(entry.versions);
+  if (entry.versions.length > 1) return text.versions(entry.versions.length);
   return entry.botName || text.date(entry.createdAt);
 }
 
