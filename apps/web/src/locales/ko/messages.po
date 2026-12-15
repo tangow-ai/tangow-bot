@@ -339,6 +339,7 @@ msgstr ""
 msgid "{what} · paused"
 msgstr "{what} · 일시 중지됨"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:252
 #: src/pages/shell/transcript.tsx:271
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 작업 중"
@@ -601,7 +602,7 @@ msgstr ""
 msgid "Answer"
 msgstr "답변"
 
-#: src/pages/shell/composer.tsx:364
+#: src/pages/shell/composer.tsx:369
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -945,7 +946,7 @@ msgstr ""
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:181
+#: src/App.tsx:196
 msgid "Can't reach the server."
 msgstr "서버에 연결할 수 없습니다."
 
@@ -2086,7 +2087,7 @@ msgstr ""
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:490
+#: src/pages/shell/composer.tsx:502
 msgid "Dictating"
 msgstr ""
 
@@ -2357,12 +2358,14 @@ msgstr "실패"
 msgid "Failed {when}"
 msgstr "{when} 실패"
 
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "메시지를 보내지 못했습니다."
 
 #: src/pages/bot-page/BotActivity.tsx:438
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2829,7 +2832,7 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "음성 서비스를 불러오는 중…"
 
-#: src/App.tsx:71
+#: src/App.tsx:79
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
@@ -2935,7 +2938,7 @@ msgid "Mentions only"
 msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:386
-#: src/pages/shell/composer.tsx:367
+#: src/pages/shell/composer.tsx:372
 #: src/pages/shell/message-view.tsx:92
 #: src/pages/shell/message-view.tsx:306
 msgid "Message"
@@ -2946,7 +2949,7 @@ msgstr "메시지"
 msgid "Message"
 msgstr "메시지"
 
-#: src/pages/shell/composer.tsx:366
+#: src/pages/shell/composer.tsx:371
 msgid "Message {activeName}"
 msgstr "{activeName}에게 메시지 보내기"
 
@@ -2954,7 +2957,7 @@ msgstr "{activeName}에게 메시지 보내기"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:385
+#: src/pages/shell/composer.tsx:390
 msgid "Message composer"
 msgstr "메시지 작성기"
 
@@ -2971,7 +2974,7 @@ msgstr ""
 msgid "Message from {peer}"
 msgstr "{peer}의 메시지"
 
-#: src/pages/shell/composer.tsx:567
+#: src/pages/shell/composer.tsx:579
 msgid "Message…"
 msgstr "메시지를 입력하세요"
 
@@ -3393,6 +3396,10 @@ msgstr "전체 화면으로 열기"
 msgid "Open in full window"
 msgstr "전체 창으로 열기"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:268
+msgid "Open in Tangow"
+msgstr ""
+
 #: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr ""
@@ -3413,7 +3420,7 @@ msgstr "OpenAI 호환 서버 주소"
 msgid "Opened its thread."
 msgstr "대화가 만들어졌습니다."
 
-#: src/App.tsx:225
+#: src/App.tsx:240
 msgid "Opening your Space…"
 msgstr "작업공간을 여는 중…"
 
@@ -3654,7 +3661,7 @@ msgstr ""
 msgid "Reconnect needed"
 msgstr "다시 연결 필요"
 
-#: src/App.tsx:179
+#: src/App.tsx:194
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3904,7 +3911,7 @@ msgstr ""
 msgid "Retry"
 msgstr "다시 시도"
 
-#: src/App.tsx:193
+#: src/App.tsx:208
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -4109,7 +4116,7 @@ msgstr "대화할 Bot을 선택하세요"
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:460
+#: src/pages/shell/composer.tsx:472
 msgid "Send"
 msgstr "보내기"
 
@@ -4374,7 +4381,7 @@ msgid "Steps"
 msgstr "실행 단계"
 
 #: src/pages/bot-page/BotActivity.tsx:448
-#: src/pages/shell/composer.tsx:373
+#: src/pages/shell/composer.tsx:378
 #: src/pages/shell/side-panel.tsx:366
 #: src/pages/shell/side-panel.tsx:371
 msgid "Stop"

@@ -339,6 +339,7 @@ msgstr "{toolCount, plural, one {# outil} other {# outils}}"
 msgid "{what} · paused"
 msgstr "{what} · en pause"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:252
 #: src/pages/shell/transcript.tsx:271
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} travaille"
@@ -601,7 +602,7 @@ msgstr "Une autre app utilise {combo}"
 msgid "Answer"
 msgstr "Répondre"
 
-#: src/pages/shell/composer.tsx:364
+#: src/pages/shell/composer.tsx:369
 msgid "Answer {answerName}…"
 msgstr "Répondre à {answerName}…"
 
@@ -945,7 +946,7 @@ msgstr "Mallette"
 msgid "Busy. Try again when idle."
 msgstr "Occupé. Réessayez quand il sera inactif."
 
-#: src/App.tsx:181
+#: src/App.tsx:196
 msgid "Can't reach the server."
 msgstr "Impossible de joindre le serveur."
 
@@ -2086,7 +2087,7 @@ msgstr "Mise à jour de l'app de bureau"
 msgid "Dictate"
 msgstr "Dicter"
 
-#: src/pages/shell/composer.tsx:490
+#: src/pages/shell/composer.tsx:502
 msgid "Dictating"
 msgstr "Dictée en cours"
 
@@ -2357,12 +2358,14 @@ msgstr "Échec"
 msgid "Failed {when}"
 msgstr "Échec {when}"
 
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "Impossible d'envoyer le message"
 
 #: src/pages/bot-page/BotActivity.tsx:438
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2829,7 +2832,7 @@ msgstr "Chargement des outils…"
 msgid "Loading voice providers…"
 msgstr "Chargement des fournisseurs de voix…"
 
-#: src/App.tsx:71
+#: src/App.tsx:79
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
@@ -2935,7 +2938,7 @@ msgid "Mentions only"
 msgstr "Mentions uniquement"
 
 #: src/pages/bot-page/BotActivity.tsx:386
-#: src/pages/shell/composer.tsx:367
+#: src/pages/shell/composer.tsx:372
 #: src/pages/shell/message-view.tsx:92
 #: src/pages/shell/message-view.tsx:306
 msgid "Message"
@@ -2946,7 +2949,7 @@ msgstr "Message"
 msgid "Message"
 msgstr "Message"
 
-#: src/pages/shell/composer.tsx:366
+#: src/pages/shell/composer.tsx:371
 msgid "Message {activeName}"
 msgstr "Écrire à {activeName}"
 
@@ -2954,7 +2957,7 @@ msgstr "Écrire à {activeName}"
 msgid "Message actions"
 msgstr "Actions du message"
 
-#: src/pages/shell/composer.tsx:385
+#: src/pages/shell/composer.tsx:390
 msgid "Message composer"
 msgstr "Zone de saisie du message"
 
@@ -2971,7 +2974,7 @@ msgstr "Événement de message"
 msgid "Message from {peer}"
 msgstr "Message de {peer}"
 
-#: src/pages/shell/composer.tsx:567
+#: src/pages/shell/composer.tsx:579
 msgid "Message…"
 msgstr "Message…"
 
@@ -3393,6 +3396,10 @@ msgstr "Ouvrir en plein écran"
 msgid "Open in full window"
 msgstr "Ouvrir en pleine fenêtre"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:268
+msgid "Open in Tangow"
+msgstr "Ouvrir dans Tangow"
+
 #: src/pages/shell/your-turn.tsx:279
 msgid "Open the conversation with {where}"
 msgstr "Ouvrir la conversation avec {where}"
@@ -3413,7 +3420,7 @@ msgstr "URL du serveur compatible OpenAI"
 msgid "Opened its thread."
 msgstr "Son fil a été ouvert."
 
-#: src/App.tsx:225
+#: src/App.tsx:240
 msgid "Opening your Space…"
 msgstr "Ouverture de votre espace…"
 
@@ -3654,7 +3661,7 @@ msgstr "Reconnecter le compte"
 msgid "Reconnect needed"
 msgstr "Reconnexion nécessaire"
 
-#: src/App.tsx:179
+#: src/App.tsx:194
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3904,7 +3911,7 @@ msgstr "Réactiver les notifications"
 msgid "Retry"
 msgstr "Réessayer"
 
-#: src/App.tsx:193
+#: src/App.tsx:208
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -4109,7 +4116,7 @@ msgstr "Sélectionner un bot"
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:460
+#: src/pages/shell/composer.tsx:472
 msgid "Send"
 msgstr "Envoyer"
 
@@ -4374,7 +4381,7 @@ msgid "Steps"
 msgstr "Étapes"
 
 #: src/pages/bot-page/BotActivity.tsx:448
-#: src/pages/shell/composer.tsx:373
+#: src/pages/shell/composer.tsx:378
 #: src/pages/shell/side-panel.tsx:366
 #: src/pages/shell/side-panel.tsx:371
 msgid "Stop"

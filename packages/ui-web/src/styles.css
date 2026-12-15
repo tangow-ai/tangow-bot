@@ -101,6 +101,8 @@
   --spacing-panel-wide: var(--space-panel-wide);
   --spacing-block: var(--space-block);
   --spacing-composer-field: var(--space-composer-field);
+  --spacing-quick-bar: var(--space-quick-bar);
+  --spacing-quick-bar-thread: var(--space-quick-bar-thread);
 
   /* Control and avatar sizes, so primitives spend `--size-*` through the
      spacing namespace (`size-composer-icon`) instead of a literal. */
@@ -111,6 +113,9 @@
   --spacing-rail-avatar: var(--size-rail-avatar);
   --spacing-rail-tab: var(--size-rail-tab);
   --spacing-rail-account: var(--size-rail-account);
+  --spacing-tab-bar: var(--size-tab-bar);
+  --spacing-tab-bar-padding: var(--size-tab-bar-padding);
+  --spacing-tab-bar-inset: var(--size-tab-bar-inset);
   --spacing-mobile-stack: var(--size-mobile-stack);
   --spacing-call-button: var(--size-call-button);
   --spacing-message: var(--size-message);

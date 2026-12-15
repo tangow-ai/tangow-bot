@@ -405,7 +405,7 @@ export function ShellPage() {
 
       {phone && (mobileSidebarOpen || pageOpen) ? (
         // At phone width the rail lies along the foot of the list and of its pages.
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center pb-safe">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex px-tab-bar-inset pb-safe">
           <SidebarRail
             {...rail}
             orientation="horizontal"
@@ -414,7 +414,7 @@ export function ShellPage() {
             openSearch={() => overlays.setCommandPaletteOpen(true)}
             botMenuAnchor={overlays.botMenuAnchor}
             setBotMenu={overlays.setBotMenu}
-            className="pointer-events-auto mb-4"
+            className="pointer-events-auto mb-4 flex-1"
           />
         </div>
       ) : null}

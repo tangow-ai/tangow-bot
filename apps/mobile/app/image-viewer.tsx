@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { THREAD_GUTTER } from "../components/bot-bubble";
 import { useArtifactImage } from "../components/link-preview-card";
 import { NativeSymbol } from "../components/native-symbol";
+import { ZoomablePicture } from "../components/zoomable-picture";
 import { openMobileArtifact } from "../lib/artifact-open";
 import { useChatReducedMotion } from "../lib/chat-motion";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
@@ -94,6 +95,8 @@ function Viewer({
   const [index, setIndex] = useState(0);
   const [natural, setNatural] = useState<Record<string, Size>>({});
   const [sharing, setSharing] = useState(false);
+  // A zoomed picture takes one-finger drags: the pager and the drag to close wait until it is back.
+  const [zoomed, setZoomed] = useState(false);
   const pager = useRef<FlatList<StackImage>>(null);
   const strip = useRef<FlatList<StackImage>>(null);
   const total = images.length;
@@ -120,11 +123,15 @@ function Viewer({
 
   const goTo = (next: number) => {
     setIndex(next);
+    setZoomed(false);
     pager.current?.scrollToIndex({ index: next, animated: !reducedMotion });
   };
   const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(event.nativeEvent.contentOffset.x / width);
-    if (next >= 0 && next < total) setIndex(next);
+    if (next >= 0 && next < total && next !== index) {
+      setIndex(next);
+      setZoomed(false);
+    }
   };
   const share = () => {
     if (sharing) return;
@@ -151,7 +158,7 @@ function Viewer({
   return (
     <View style={[styles.screen, { backgroundColor: tokens.mediaBackdrop }]}>
       <DragToClose
-        enabled={!opened.zoomed}
+        enabled={!opened.zoomed && !zoomed}
         reducedMotion={reducedMotion}
         onClose={() => router.back()}
       >
@@ -165,13 +172,16 @@ function Viewer({
           data={images}
           horizontal
           pagingEnabled
+          scrollEnabled={!zoomed}
           showsHorizontalScrollIndicator={false}
           keyExtractor={imageKey}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={settle}
           windowSize={3}
+          extraData={natural}
           renderItem={({ item, index: i }) => (
             <ViewerPage
+              natural={natural[item.artifactId]}
               image={item}
               target={target}
               label={label(i + 1)}
@@ -180,6 +190,9 @@ function Viewer({
               width={width}
               near={Math.abs(i - index) <= 1}
               current={i === index}
+              reducedMotion={reducedMotion}
+              zoomed={zoomed}
+              onZoomed={setZoomed}
               onNatural={(artifactId, next) =>
                 setNatural((all) => ({ ...all, [artifactId]: next }))
               }
@@ -323,6 +336,10 @@ function ViewerPage({
   width,
   near,
   current,
+  reducedMotion,
+  zoomed,
+  onZoomed,
+  natural,
   onNatural,
 }: {
   image: StackImage;
@@ -333,6 +350,10 @@ function ViewerPage({
   width: number;
   near: boolean;
   current: boolean;
+  reducedMotion: boolean;
+  zoomed: boolean;
+  onZoomed: (zoomed: boolean) => void;
+  natural: Size | undefined;
   onNatural: (artifactId: string, size: Size) => void;
 }) {
   // Only the current page and its neighbours load; one that moved on keeps what it loaded.
@@ -345,6 +366,7 @@ function ViewerPage({
   );
   const tokens = useMobileTokens();
   const failed = picture.failed;
+  const frame = { width, height: area.height };
   const placeholder = stackFrame(width - THREAD_GUTTER * 2);
   return (
     <Pressable
@@ -358,17 +380,26 @@ function ViewerPage({
       style={{ width, paddingTop: top, height: top + area.height, justifyContent: "center" }}
     >
       {picture.uri && !failed ? (
-        <Image
-          accessibilityIgnoresInvertColors
-          source={{ uri: picture.uri }}
-          resizeMode="contain"
-          onError={picture.fail}
-          onLoad={(event) => {
-            const { width: w, height: h } = event.nativeEvent.source;
-            onNatural(image.artifactId, { width: w, height: h });
-          }}
-          style={{ width, height: area.height }}
-        />
+        <ZoomablePicture
+          frame={frame}
+          fitted={natural ? containRect(frame, natural) : frame}
+          active={current}
+          reducedMotion={reducedMotion}
+          zoomed={current && zoomed}
+          onZoomed={onZoomed}
+        >
+          <Image
+            accessibilityIgnoresInvertColors
+            source={{ uri: picture.uri }}
+            resizeMode="contain"
+            onError={picture.fail}
+            onLoad={(event) => {
+              const { width: w, height: h } = event.nativeEvent.source;
+              onNatural(image.artifactId, { width: w, height: h });
+            }}
+            style={frame}
+          />
+        </ZoomablePicture>
       ) : (
         <View
           style={[

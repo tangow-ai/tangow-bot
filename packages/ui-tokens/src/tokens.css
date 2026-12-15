@@ -296,6 +296,8 @@
   --space-panel-wide: 640px;
   --space-block: 520px;
   --space-composer-field: 220px;
+  --space-quick-bar: 680px;
+  --space-quick-bar-thread: 404px;
   --corner-chip: 6px;
   --corner-row: 8px;
   --corner-card: 14px;
@@ -327,6 +329,10 @@
   --size-rail-avatar: 44px;
   --size-rail-tab: 40px;
   --size-rail-account: 32px;
+  --size-tab-bar: 54px;
+  --size-tab-bar-avatar: 42px;
+  --size-tab-bar-padding: 4px;
+  --size-tab-bar-inset: 14px;
   --size-hairline: 0.5px;
   --size-fade-foot: 48px;
   --size-mobile-stack: 44px;

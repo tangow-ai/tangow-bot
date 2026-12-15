@@ -283,6 +283,10 @@ export const space = {
   block: 520,
   /** Web/desktop composer field: `max-h-composer-field` before it scrolls internally. */
   composerField: 220,
+  /** The macOS quick bar opened by the global shortcut: `w-quick-bar`. */
+  quickBar: 680,
+  /** The quick bar's messages before they scroll inside it: `max-h-quick-bar-thread`. */
+  quickBarThread: 404,
 } as const satisfies Record<string, number>;
 
 export type SpaceKey = keyof typeof space;
@@ -459,6 +463,13 @@ export const sizes = {
   railAvatar: 44,
   railTab: 40,
   railAccount: 32,
+  /** The phone tab bar, on iPhone and on the web at phone width: its height (the primary bot's
+   *  disc beside it too), the bot's face in that disc, the glass around the tabs, and the bar's
+   *  margin from the screen's sides. */
+  tabBar: 54,
+  tabBarAvatar: 42,
+  tabBarPadding: 4,
+  tabBarInset: 14,
   /** A hairline between panes: the rail and the list column. */
   hairline: 0.5,
   /** How far a list fades out under a bar floating over its foot. */

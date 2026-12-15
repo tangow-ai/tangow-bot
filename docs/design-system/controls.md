@@ -74,7 +74,12 @@ inline in the text, see [EntityMention](primitives.md#entitymention)), `leading?
 `trailing?` (round-icon buttons: dictate, then send / stop), `attachments?` (a
 row of `ComposerAttachment`, rendered **above** the input line, inside the
 capsule — pending attachments and rewind artifacts both land here, wrapping on
-web), `state?: idle | typing | dictating | speaking`.
+web), `state?: idle | typing | dictating | speaking`, `variant?: capsule | bar`.
+
+**Bar** (`variant="bar"`): the top row of the macOS quick bar, which is itself
+the surface: no material, edge or ring of its own, 11 around and 12 between
+its parts, so a 28 avatar in `leading` sits 14 from the edge beside the
+34 px buttons. There is no `attach`.
 
 **Dictation mode** (`state="dictating"`): the capsule swaps its ambient
 `shadow-composer-rest`/`-focus` for a 1.5 px `foreground` ring (`+` stays in
@@ -102,7 +107,8 @@ only; the mic always means dictation) and cancels a dictation in progress before
 shadow inside the capsule, reach for `state="working"` (removed), or let
 dictation send anything itself — ✓ only inserts into the draft.
 
-Used by: the thread composer (`apps/web/src/pages/shell/composer.tsx`); the
+Used by: the thread composer (`apps/web/src/pages/shell/composer.tsx`), also
+as the quick bar's row (`apps/web/src/pages/quick-bar/QuickBarPage.tsx`); the
 call button lives in `apps/web/src/pages/shell/thread-header.tsx` instead.
 
 ## ComposerAttachment

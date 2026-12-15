@@ -148,7 +148,8 @@ Layout, in px: `sidebar 280`, `thread 800`, `header 56`, `panel 384`,
 `pe-panel-wide` on the thread beside it), `max-w-block` (a framed block standing
 alone in the thread, §3.3); `composerField 220` —
 `max-h-composer-field`, the web/desktop composer field before it scrolls
-internally. Gaps use the native Tailwind scale, which accepts any
+internally; `quickBar 680` and `quickBarThread 404` — `w-quick-bar` and
+`max-h-quick-bar-thread`, the macOS quick bar and its messages before they scroll. Gaps use the native Tailwind scale, which accepts any
 multiple of 0.25 rem: `gap-3` is 12, `gap-5` is 20, `gap-7` is 28. Never
 `gap-[…]`. Spacing sits on a 4 px grid; a hairline sits on a whole pixel.
 
