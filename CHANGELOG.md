@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-15
+
+#### Changed
+
+- Bots in a group now follow its description as guidance for how the team works, on every surface, instead of reading it only as background.
+
 ### 2026-12-14
 
 #### Added
