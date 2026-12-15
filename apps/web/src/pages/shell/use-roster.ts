@@ -14,8 +14,25 @@ import type { NavigateFunction } from "react-router-dom";
 import { takeInitialBootstrap } from "../../lib/bootstrap";
 import { syncDeviceContext } from "../../lib/device-context";
 import { markOnce } from "../../lib/performance";
-import { rpc } from "../../lib/rpc";
+import { rpc, selectSpace } from "../../lib/rpc";
 import { firstThreadRoute, PHONE_MEDIA } from "./layout";
+
+/** The other space holding the route's chat, when the active space does not hold it. */
+function otherSpaceOf(
+  spaces: Space[],
+  activeSpaceId: string,
+  botId: string | undefined,
+  groupId: string | undefined,
+): string | undefined {
+  if (!botId && !groupId) return undefined;
+  return spaces.find(
+    (space) =>
+      space.id !== activeSpaceId &&
+      (groupId
+        ? space.groups.some((group) => group.id === groupId)
+        : space.bots.some((bot) => bot.id === botId)),
+  )?.id;
+}
 
 /**
  * The bots, groups, sections and spaces the person can open, which one the
@@ -57,9 +74,14 @@ export function useRoster({
   // to the list and into the same chat neither reloads it nor presents what it covered.
   const lastBotId = useRef(botId);
   if (botId) lastBotId.current = botId;
-  const active = inGroup
-    ? undefined
-    : (bots.find((b) => b.id === (botId ?? lastBotId.current)) ?? bots[0]);
+  // The route's chat lives in another space: nothing is active until that space loads, so
+  // the screen never shows (or sends to) this space's first chat under the other's URL.
+  const routeElsewhere =
+    bootstrapMe != null && otherSpaceOf(spaces, bootstrapMe.spaceId, botId, groupId) != null;
+  const active =
+    inGroup || routeElsewhere
+      ? undefined
+      : (bots.find((b) => b.id === (botId ?? lastBotId.current)) ?? bots[0]);
   const activeGroup = groups.find((group) => group.id === groupId);
   const routeBotId = useRef<string | undefined>(botId);
   routeBotId.current = botId;
@@ -152,13 +174,17 @@ export function useRoster({
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
         const currentGroupId = routeGroupId.current;
+        const currentBotId = routeBotId.current;
+        // Another space's chat: the effect below switches to that space instead.
+        if (otherSpaceOf(navigation.spaces, navigation.current.id, currentBotId, currentGroupId)) {
+          return;
+        }
         if (currentGroupId) {
           if (!groupList.some((group) => group.id === currentGroupId)) {
             navigate(firstThreadRoute(list, groupList), { replace: true });
           }
           return;
         }
-        const currentBotId = routeBotId.current;
         if (currentBotId ? !list.some((bot) => bot.id === currentBotId) : !phoneList()) {
           const lastBot = currentBotId ? undefined : activeBotId.current;
           navigate(
@@ -200,6 +226,23 @@ export function useRoster({
     return phoneList() ? "/app" : firstThreadRoute(bootstrap.bots, bootstrap.groups);
   }, []);
 
+  // A chat from another space, opened by a link or by Back after switching spaces, opens in
+  // its own space rather than falling back to this one's first chat. Each route is checked
+  // once: a switch made elsewhere (the sidebar, Settings) changes the space before it moves
+  // the route, and must not be undone in between.
+  const checkedRoute = useRef<string | null>(null);
+  const activeSpaceId = bootstrapMe?.spaceId;
+  useEffect(() => {
+    if (!activeSpaceId) return;
+    const route = groupId ? `group:${groupId}` : `bot:${botId ?? ""}`;
+    if (checkedRoute.current === route) return;
+    checkedRoute.current = route;
+    const owner = otherSpaceOf(spaces, activeSpaceId, botId, groupId);
+    if (!owner || !selectSpace(owner)) return;
+    // Reload so the requests' space header and the UI never disagree.
+    void switchSpace().catch(() => window.location.reload());
+  }, [activeSpaceId, botId, groupId, spaces, switchSpace]);
+
   useEffect(() => {
     let cancelled = false;
     const appliedAtStart = botsRefreshApplied.current;
@@ -221,6 +264,7 @@ export function useRoster({
           navigate("/onboarding", { replace: true });
           return;
         }
+        if (otherSpaceOf(bootstrap.spaces, bootstrap.me.spaceId, botId, groupId)) return;
         if (groupId) {
           if (!groupList.some((group) => group.id === groupId)) {
             navigate(firstThreadRoute(bootstrap.bots, groupList), { replace: true });
@@ -332,7 +376,8 @@ export function useRoster({
     spaces,
     archivedBots,
     archivedGroups,
-    initialBotsLoaded,
+    // Not loaded for this route while it waits on another space's lists.
+    initialBotsLoaded: initialBotsLoaded && !routeElsewhere,
     bootstrapMe,
     setBootstrapMe,
     groupId,
