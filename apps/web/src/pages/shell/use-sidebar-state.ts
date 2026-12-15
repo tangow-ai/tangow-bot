@@ -88,7 +88,7 @@ export function useSidebarState({
           : [];
     const showSpaceNames = sidebarSpaces.length > 1;
     return sidebarSpaces.flatMap((space) => {
-      const sections = groupBotsForSidebar(
+      return groupBotsForSidebar(
         [
           ...space.bots.map((chat) => ({
             kind: "bot" as const,
@@ -103,35 +103,12 @@ export function useSidebarState({
           })),
         ],
         space.botSections,
-      ).map((group, index) => ({
+      ).map((group) => ({
         ...group,
         sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
         key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
-        title: showSpaceNames
-          ? group.title
-            ? `${space.name} · ${group.title}`
-            : space.name
-          : group.title,
-        emptySpaceId: undefined as string | undefined,
         spaceId: space.id,
-        spaceName: space.name,
-        canDeleteSpace: index === 0 && space.canDelete === true,
       }));
-      if (sections.length > 0) return sections;
-      // Keep empty spaces selectable; chat clicks are the only switch control.
-      if (!showSpaceNames) return [];
-      return [
-        {
-          key: `space:${space.id}:empty`,
-          title: space.name,
-          bots: [],
-          sectionId: null,
-          emptySpaceId: space.id,
-          spaceId: space.id,
-          spaceName: space.name,
-          canDeleteSpace: space.canDelete === true,
-        },
-      ];
     });
   }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot]);
 
@@ -143,10 +120,7 @@ export function useSidebarState({
       title: null,
       bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
-      emptySpaceId: undefined,
       spaceId: primaryBot.spaceId,
-      spaceName: "",
-      canDeleteSpace: false,
     };
     return [above, ...sidebarGroups];
   }, [primaryBot, sidebarGroups]);

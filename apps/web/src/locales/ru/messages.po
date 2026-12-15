@@ -95,8 +95,8 @@ msgstr "Отправка почты на этом сервере не настр
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
-#: src/pages/shell/sidebar-rail.tsx:127
-#: src/pages/shell/sidebar-roster.tsx:293
+#: src/pages/shell/sidebar-rail.tsx:134
+#: src/pages/shell/sidebar-roster.tsx:250
 msgid " (unread)"
 msgstr " (непрочитано)"
 
@@ -223,7 +223,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr "{0} по-прежнему будет отвечать на прямые упоминания."
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:115
+#: src/pages/shell/thread-header.tsx:113
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -304,6 +304,10 @@ msgstr "{name}: завершено"
 #: src/lib/browser-notifications.ts:87
 msgid "{name} stopped"
 msgstr "{name}: остановлено"
+
+#: src/pages/shell/space-switcher.tsx:37
+msgid "{name}, switch space"
+msgstr ""
 
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "{primaryBotName} shortcut"
@@ -405,19 +409,14 @@ msgid "Action confirmations"
 msgstr "Подтверждения действий"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
+#. placeholder {0}: server.name
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:148
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:479
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/shell-overlays.tsx:439
 msgid "Actions for {0}"
 msgstr "Действия для {0}"
-
-#: src/pages/shell/shell-overlays.tsx:325
-msgid "Actions for space"
-msgstr "Действия для пространства"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:119
 #: src/pages/bot-page/RoutineCreateForm.tsx:121
@@ -804,7 +803,7 @@ msgstr "Доступно, когда {0} свободен"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:98
+#: src/pages/shell/thread-header.tsx:96
 msgid "Back"
 msgstr "Назад"
 
@@ -887,8 +886,8 @@ msgstr "Предварительный просмотр экрана бота"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:200
-#: src/pages/shell/thread-header.tsx:189
-#: src/pages/shell/thread-header.tsx:190
+#: src/pages/shell/thread-header.tsx:187
+#: src/pages/shell/thread-header.tsx:188
 msgid "Bot settings"
 msgstr ""
 
@@ -989,7 +988,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:506
+#: src/pages/shell/shell-overlays.tsx:466
 msgid "Change icon"
 msgstr ""
 
@@ -1109,8 +1108,8 @@ msgstr "Очистка…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:207
-#: src/pages/shell/thread-header.tsx:208
+#: src/pages/shell/thread-header.tsx:205
+#: src/pages/shell/thread-header.tsx:206
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1180,7 +1179,7 @@ msgid "Code or URL"
 msgstr "Код или URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:146
+#: src/pages/shell/sidebar-roster.tsx:123
 msgid "Collapse {0}"
 msgstr "Свернуть {0}"
 
@@ -1820,7 +1819,7 @@ msgstr "Не удалось обновить настройки обмена с�
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:204
-#: src/pages/shell/sidebar-header.tsx:38
+#: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "Создать"
 
@@ -1855,7 +1854,7 @@ msgid "Create group"
 msgstr "Создать группу"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:225
+#: src/pages/shell/sidebar.tsx:192
 msgid "Create new Bot"
 msgstr "Создать нового бота"
 
@@ -1917,8 +1916,8 @@ msgstr "Поддержка клиентов"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:112
-#: src/pages/shell/sidebar.tsx:121
+#: src/pages/shell/sidebar.tsx:143
+#: src/pages/shell/sidebar.tsx:152
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr ""
@@ -2004,7 +2003,7 @@ msgstr "Удалите воспоминания тоже"
 msgid "Delete routine"
 msgstr "Удалить задачу"
 
-#: src/pages/shell/shell-overlays.tsx:339
+#: src/pages/shell/space-switcher.tsx:80
 msgid "Delete space"
 msgstr "Удалить пространство"
 
@@ -2296,7 +2295,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:145
+#: src/pages/shell/sidebar-roster.tsx:123
 msgid "Expand {0}"
 msgstr "Развернуть {0}"
 
@@ -2453,7 +2452,7 @@ msgid "Grab some clay."
 msgstr "Возьмите глину."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:130
+#: src/pages/shell/thread-header.tsx:128
 msgid "Group"
 msgstr "Группа"
 
@@ -2513,7 +2512,7 @@ msgstr "Скрыть пароль"
 msgid "High"
 msgstr "Высокий"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:91
 msgid "Home"
 msgstr ""
 
@@ -3078,7 +3077,7 @@ msgstr "Назовите эту группу"
 msgid "Name this routine"
 msgstr "Назовите эту задачу"
 
-#: src/pages/shell/sidebar-rail.tsx:112
+#: src/pages/shell/sidebar-rail.tsx:115
 msgid "Navigation"
 msgstr ""
 
@@ -3127,6 +3126,7 @@ msgid "New skill"
 msgstr "Новый навык"
 
 #: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/space-switcher.tsx:75
 msgid "New space"
 msgstr "Новое пространство"
 
@@ -3245,6 +3245,10 @@ msgstr "Нет триггера"
 msgid "No usage in this period."
 msgstr ""
 
+#: src/pages/shell/shell-main.tsx:222
+msgid "Nobody works here. Yet."
+msgstr ""
+
 #: src/pages/ScratchpadSection.tsx:110
 msgid "None yet"
 msgstr "Пока нет"
@@ -3321,7 +3325,7 @@ msgstr "1-го числа в {0}"
 msgid "One-time"
 msgstr "Однократно"
 
-#: src/pages/shell/shell-overlays.tsx:390
+#: src/pages/shell/shell-overlays.tsx:350
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr "Удалить можно только пустые пространства. Сначала удалите их ботов и группы."
 
@@ -3339,11 +3343,6 @@ msgstr ""
 #: src/pages/shell/computer-preview.tsx:68
 msgid "Open"
 msgstr "Открыть"
-
-#. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:143
-msgid "Open {0}"
-msgstr "Открыть {0}"
 
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
@@ -3755,7 +3754,7 @@ msgstr "Удаление…"
 
 #: src/pages/BotContextMenu.tsx:122
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:494
+#: src/pages/shell/shell-overlays.tsx:454
 msgid "Rename section"
 msgstr ""
 
@@ -4022,8 +4021,8 @@ msgstr "Сохранение…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Скажите «да» или «нет» или ответьте предложением."
 
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:168
+#: src/pages/shell/thread-header.tsx:169
 msgid "Screen"
 msgstr "Экран"
 
@@ -4031,8 +4030,8 @@ msgstr "Экран"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:241
-#: src/pages/shell/sidebar-rail.tsx:251
+#: src/pages/shell/sidebar-rail.tsx:256
+#: src/pages/shell/sidebar-rail.tsx:272
 msgid "Search"
 msgstr "Поиск"
 
@@ -4067,10 +4066,6 @@ msgstr "Поиск…"
 #: src/components/AskCard.tsx:175
 msgid "Section"
 msgstr ""
-
-#: src/pages/shell/thread-header.tsx:131
-msgid "Select a bot"
-msgstr "Выберите бота"
 
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
@@ -4413,7 +4408,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Научить задачу"
 
-#: src/pages/shell/shell-main.tsx:297
+#: src/pages/shell/shell-main.tsx:293
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Обучение в процессе. Прекратите обучение, прежде чем отправлять новое сообщение."
 
@@ -4713,8 +4708,8 @@ msgstr "Используйте эту модель"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:157
-#: src/pages/shell/thread-header.tsx:158
+#: src/pages/shell/thread-header.tsx:155
+#: src/pages/shell/thread-header.tsx:156
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4864,11 +4859,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Ваша модель по умолчанию"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:91
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:94
+#: src/pages/shell/sidebar-rail.tsx:97
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-15
+
+#### Changed
+
+- On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top: click the name to switch spaces, and each space reopens the conversation you last had in it.
+
 ### 2026-12-14
 
 #### Added

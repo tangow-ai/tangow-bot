@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@tangow/ui-web";
-import { Pencil, Shapes, Trash2 } from "lucide-react";
+import { Pencil, Shapes } from "lucide-react";
 import { lazy, Suspense } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { rpc, selectedSpaceId, selectSpace } from "../../lib/rpc";
@@ -93,7 +93,7 @@ export function ShellOverlays({
   const { bots, groups, setGroups, botSections, spaces, bootstrapMe, refreshBots } = roster;
   const { active, activeGroup } = roster;
   const { setPanel, showBotPage } = panels;
-  const { botMenu, setBotMenu, closeBotMenu, spaceMenu, setSpaceMenu, closeSpaceMenu } = overlays;
+  const { botMenu, setBotMenu, closeBotMenu } = overlays;
   const { sectionMenu, setSectionMenu, closeSectionMenu } = overlays;
   const { deleteTarget, setDeleteTarget, deleteGroupTarget, setDeleteGroupTarget } = overlays;
   const { deleteSpaceTarget, setDeleteSpaceTarget, clearTarget, setClearTarget } = overlays;
@@ -300,46 +300,6 @@ export function ShellOverlays({
             userId={bootstrapMe.userId}
             onClose={() => setShareTarget(null)}
           />
-        ) : null}
-
-        {spaceMenu ? (
-          <DropdownMenu
-            open
-            onOpenChange={(open) => {
-              if (!open) closeSpaceMenu();
-            }}
-          >
-            {/* Invisible anchor at the pointer position, mirroring the bot menu. */}
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  aria-hidden
-                  className="fixed size-0 p-0 opacity-0"
-                  style={{ left: spaceMenu.position.x, top: spaceMenu.position.y }}
-                />
-              }
-            />
-            <DropdownMenuContent
-              aria-label={t`Actions for space`}
-              align="start"
-              sideOffset={0}
-              className="w-[220px]"
-            >
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  const target = spaces.find((space) => space.id === spaceMenu.id);
-                  if (target) setDeleteSpaceTarget(target);
-                  setSpaceMenu(null);
-                }}
-              >
-                <Trash2 />
-                {t`Delete space`}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         ) : null}
 
         {deleteTarget ? (

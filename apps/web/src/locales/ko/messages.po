@@ -95,8 +95,8 @@ msgstr "이 서버에는 이메일이 설정되어 있지 않아요."
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
-#: src/pages/shell/sidebar-rail.tsx:127
-#: src/pages/shell/sidebar-roster.tsx:293
+#: src/pages/shell/sidebar-rail.tsx:134
+#: src/pages/shell/sidebar-roster.tsx:250
 msgid " (unread)"
 msgstr " (읽지 않음)"
 
@@ -223,7 +223,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:115
+#: src/pages/shell/thread-header.tsx:113
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -304,6 +304,10 @@ msgstr "{name} 완료"
 #: src/lib/browser-notifications.ts:87
 msgid "{name} stopped"
 msgstr "{name} 중지됨"
+
+#: src/pages/shell/space-switcher.tsx:37
+msgid "{name}, switch space"
+msgstr ""
 
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "{primaryBotName} shortcut"
@@ -405,19 +409,14 @@ msgid "Action confirmations"
 msgstr "작업 실행 전 확인"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
+#. placeholder {0}: server.name
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:148
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:479
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/shell-overlays.tsx:439
 msgid "Actions for {0}"
 msgstr "{0} 작업 메뉴"
-
-#: src/pages/shell/shell-overlays.tsx:325
-msgid "Actions for space"
-msgstr ""
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:119
 #: src/pages/bot-page/RoutineCreateForm.tsx:121
@@ -804,7 +803,7 @@ msgstr "{0}이(가) 쉬고 있을 때 사용 가능"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:98
+#: src/pages/shell/thread-header.tsx:96
 msgid "Back"
 msgstr "뒤로"
 
@@ -887,8 +886,8 @@ msgstr "Bot 화면 미리보기"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:200
-#: src/pages/shell/thread-header.tsx:189
-#: src/pages/shell/thread-header.tsx:190
+#: src/pages/shell/thread-header.tsx:187
+#: src/pages/shell/thread-header.tsx:188
 msgid "Bot settings"
 msgstr ""
 
@@ -989,7 +988,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:506
+#: src/pages/shell/shell-overlays.tsx:466
 msgid "Change icon"
 msgstr ""
 
@@ -1109,8 +1108,8 @@ msgstr "비우는 중…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:207
-#: src/pages/shell/thread-header.tsx:208
+#: src/pages/shell/thread-header.tsx:205
+#: src/pages/shell/thread-header.tsx:206
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1180,7 +1179,7 @@ msgid "Code or URL"
 msgstr "코드 또는 URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:146
+#: src/pages/shell/sidebar-roster.tsx:123
 msgid "Collapse {0}"
 msgstr "{0} 접기"
 
@@ -1820,7 +1819,7 @@ msgstr "메시징 설정을 업데이트할 수 없습니다"
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:204
-#: src/pages/shell/sidebar-header.tsx:38
+#: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "만들기"
 
@@ -1855,7 +1854,7 @@ msgid "Create group"
 msgstr "그룹 만들기"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:225
+#: src/pages/shell/sidebar.tsx:192
 msgid "Create new Bot"
 msgstr "새 Bot 만들기"
 
@@ -1917,8 +1916,8 @@ msgstr "고객 지원"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:112
-#: src/pages/shell/sidebar.tsx:121
+#: src/pages/shell/sidebar.tsx:143
+#: src/pages/shell/sidebar.tsx:152
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "사용자 지정"
@@ -2004,7 +2003,7 @@ msgstr "기억도 함께 삭제"
 msgid "Delete routine"
 msgstr "자동 실행 삭제"
 
-#: src/pages/shell/shell-overlays.tsx:339
+#: src/pages/shell/space-switcher.tsx:80
 msgid "Delete space"
 msgstr ""
 
@@ -2296,7 +2295,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:145
+#: src/pages/shell/sidebar-roster.tsx:123
 msgid "Expand {0}"
 msgstr "{0} 펼치기"
 
@@ -2453,7 +2452,7 @@ msgid "Grab some clay."
 msgstr "점토를 한 줌 집으세요."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:130
+#: src/pages/shell/thread-header.tsx:128
 msgid "Group"
 msgstr "그룹"
 
@@ -2513,7 +2512,7 @@ msgstr "비밀번호 숨기기"
 msgid "High"
 msgstr "높음"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:91
 msgid "Home"
 msgstr ""
 
@@ -3078,7 +3077,7 @@ msgstr "그룹 이름"
 msgid "Name this routine"
 msgstr "이 루틴의 이름을 정하세요"
 
-#: src/pages/shell/sidebar-rail.tsx:112
+#: src/pages/shell/sidebar-rail.tsx:115
 msgid "Navigation"
 msgstr ""
 
@@ -3127,6 +3126,7 @@ msgid "New skill"
 msgstr "새 스킬"
 
 #: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/space-switcher.tsx:75
 msgid "New space"
 msgstr "새 스페이스"
 
@@ -3245,6 +3245,10 @@ msgstr "트리거 없음"
 msgid "No usage in this period."
 msgstr ""
 
+#: src/pages/shell/shell-main.tsx:222
+msgid "Nobody works here. Yet."
+msgstr ""
+
 #: src/pages/ScratchpadSection.tsx:110
 msgid "None yet"
 msgstr "아직 없음"
@@ -3321,7 +3325,7 @@ msgstr "매월 1일 {0}에"
 msgid "One-time"
 msgstr "한 번"
 
-#: src/pages/shell/shell-overlays.tsx:390
+#: src/pages/shell/shell-overlays.tsx:350
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3339,11 +3343,6 @@ msgstr "에이전트에는 처음 50개 스킬만 표시됩니다."
 #: src/pages/shell/computer-preview.tsx:68
 msgid "Open"
 msgstr "열기"
-
-#. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:143
-msgid "Open {0}"
-msgstr "{0} 열기"
 
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
@@ -3755,7 +3754,7 @@ msgstr "삭제 중…"
 
 #: src/pages/BotContextMenu.tsx:122
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:494
+#: src/pages/shell/shell-overlays.tsx:454
 msgid "Rename section"
 msgstr ""
 
@@ -4022,8 +4021,8 @@ msgstr "저장 중…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "예 또는 아니요로 답하거나 문장으로 답해 주세요."
 
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:168
+#: src/pages/shell/thread-header.tsx:169
 msgid "Screen"
 msgstr "화면"
 
@@ -4031,8 +4030,8 @@ msgstr "화면"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:241
-#: src/pages/shell/sidebar-rail.tsx:251
+#: src/pages/shell/sidebar-rail.tsx:256
+#: src/pages/shell/sidebar-rail.tsx:272
 msgid "Search"
 msgstr "검색"
 
@@ -4067,10 +4066,6 @@ msgstr "검색 중…"
 #: src/components/AskCard.tsx:175
 msgid "Section"
 msgstr ""
-
-#: src/pages/shell/thread-header.tsx:131
-msgid "Select a bot"
-msgstr "대화할 Bot을 선택하세요"
 
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
@@ -4413,7 +4408,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "작업 가르치기"
 
-#: src/pages/shell/shell-main.tsx:297
+#: src/pages/shell/shell-main.tsx:293
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼저 가르치기를 종료하세요."
 
@@ -4713,8 +4708,8 @@ msgstr "이 모델 사용"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:157
-#: src/pages/shell/thread-header.tsx:158
+#: src/pages/shell/thread-header.tsx:155
+#: src/pages/shell/thread-header.tsx:156
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4864,11 +4859,11 @@ msgstr ""
 msgid "Your default"
 msgstr "내 기본 모델"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:91
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:94
+#: src/pages/shell/sidebar-rail.tsx:97
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
