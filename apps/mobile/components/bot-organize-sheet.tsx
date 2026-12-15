@@ -17,6 +17,7 @@ export type BotOrganizationUpdate = {
 /** Pin, silence or file a group; silence a bot. Shown in the native sheet on a long press. */
 export function BotOrganizeSheet({
   bot,
+  kind,
   pinned,
   sections,
   onClose,
@@ -25,6 +26,8 @@ export function BotOrganizeSheet({
   onRenameSection,
 }: {
   bot: Pick<MobileBot, "name" | "sectionId"> & Partial<Pick<MobileBot, "notifyOnFinish">>;
+  /** Sections hold channels only: a direct chat with a bot always sits in Bots. */
+  kind: "bot" | "group";
   /** Groups only: the primary bot is the one bot pinned, and always. */
   pinned?: boolean;
   sections: MobileBotSection[];
@@ -36,8 +39,6 @@ export function BotOrganizeSheet({
   const styles = useThemedStyles(createBotOrganizeStyles);
   const { t } = useI18n();
   const router = useRouter();
-  // Only a group is filed in a section: Home lists every bot under Bots.
-  const files = pinned !== undefined;
   const currentSection = sections.find((section) => section.id === bot.sectionId) ?? null;
   const [mode, setMode] = useState<"idle" | "create" | "rename">("idle");
   const [name, setName] = useState("");
@@ -111,28 +112,30 @@ export function BotOrganizeSheet({
           </Text>
         </Pressable>
       ) : null}
-      {/* Not a ScrollView: the native sheet stretches the first one it finds
-          over its whole height, drawing the sections on top of everything. */}
-      {files ? (
-        <View>
+      {kind === "group" ? (
+        <>
           <Text style={styles.sectionLabel}>{t("Move to")}</Text>
-          {sections.map((section) => (
+          {/* Not a ScrollView: the native sheet stretches the first one it finds
+              over its whole height, drawing the sections on top of everything. */}
+          <View>
+            {sections.map((section) => (
+              <SectionOption
+                key={section.id}
+                label={section.name}
+                icon={<SectionIcon id={section.icon} size={24} />}
+                selected={bot.sectionId === section.id}
+                disabled={saving || bot.sectionId === section.id}
+                onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
+              />
+            ))}
             <SectionOption
-              key={section.id}
-              label={section.name}
-              icon={<SectionIcon id={section.icon} size={24} />}
-              selected={bot.sectionId === section.id}
-              disabled={saving || bot.sectionId === section.id}
-              onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
+              label={t("Other")}
+              selected={bot.sectionId === null}
+              disabled={saving || bot.sectionId === null}
+              onPress={() => void save(() => onUpdate({ sectionId: null }))}
             />
-          ))}
-          <SectionOption
-            label={t("Other")}
-            selected={bot.sectionId === null}
-            disabled={saving || bot.sectionId === null}
-            onPress={() => void save(() => onUpdate({ sectionId: null }))}
-          />
-        </View>
+          </View>
+        </>
       ) : null}
       {mode === "create" || mode === "rename" ? (
         <View style={styles.newSectionRow}>
@@ -168,7 +171,7 @@ export function BotOrganizeSheet({
         </View>
       ) : (
         <>
-          {files ? (
+          {kind === "group" ? (
             <Pressable
               disabled={saving}
               onPress={startCreate}
@@ -193,7 +196,7 @@ export function BotOrganizeSheet({
             </View>
             <Text style={styles.actionLabel}>{t("Edit sections")}</Text>
           </Pressable>
-          {files && currentSection ? (
+          {kind === "group" && currentSection ? (
             <Pressable
               disabled={saving}
               onPress={startRename}

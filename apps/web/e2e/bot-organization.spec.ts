@@ -4,21 +4,22 @@ import {
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
+  createNamedGroup,
   rpc,
   signup,
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("sidebar sections persist", async ({ page }, testInfo) => {
+test("channel sections persist", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `bot-organize-${stamp}@tangow.test`, "password12", "Test User");
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
-  await createNamedBot(page, "Helper");
+  await createNamedGroup(page, "Crew");
 
   const sidebar = page.locator("aside").first();
-  const bot = sidebar.getByRole("button", { name: /^Helper/ });
+  const bot = sidebar.getByRole("button", { name: /^Crew/ });
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
@@ -32,12 +33,12 @@ test("sidebar sections persist", async ({ page }, testInfo) => {
 
   const projects = sidebar.locator('[data-sidebar-group^="section:"]');
   await expect(projects).toContainText("Projects");
-  await expect(projects).toContainText("Helper");
+  await expect(projects).toContainText("Crew");
   await captureScreenshot(page, testInfo, "bot-sections");
 
   await page.reload();
   await expect(projects).toContainText("Projects");
-  await expect(projects).toContainText("Helper");
+  await expect(projects).toContainText("Crew");
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
@@ -75,7 +76,24 @@ test("sidebar sections persist", async ({ page }, testInfo) => {
   ).toHaveAttribute("src", /safe/);
   await captureScreenshot(page, testInfo, "move-to-section-with-icon");
   await moveTargets.getByRole("menuitem", { name: "Unassigned", exact: true }).click();
-  await expect(sidebar.locator('[data-sidebar-group="unassigned"]')).toContainText("Helper");
+  await expect(sidebar.locator('[data-sidebar-group="unassigned"]')).toContainText("Crew");
+});
+
+test("a direct chat with a bot sits in Bots and cannot be filed in a section", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `bot-in-bots-${Date.now()}@tangow.test`, "password12", "Test User");
+  await completeOnboarding(page);
+  await page.goto("/app");
+  await page.waitForURL(/\/app\/[^/]+$/);
+  await createNamedBot(page, "Helper");
+
+  const sidebar = page.locator("aside").first();
+  await expect(sidebar.locator('[data-sidebar-group="bots"]')).toContainText("Helper");
+  await sidebar.getByRole("button", { name: /^Helper/ }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Mark as Unread", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Move to", exact: true })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "bot-in-bots-group");
 });
 
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {

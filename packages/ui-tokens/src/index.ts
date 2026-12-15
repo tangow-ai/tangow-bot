@@ -442,6 +442,13 @@ export const sizes = {
   railAvatar: 44,
   railTab: 40,
   railAccount: 32,
+  /** The phone tab bar, on iPhone and on the web at phone width: its height (the primary bot's
+   *  disc beside it too), the bot's face in that disc, the glass around the tabs, and the bar's
+   *  margin from the screen's sides. */
+  tabBar: 54,
+  tabBarAvatar: 42,
+  tabBarPadding: 4,
+  tabBarInset: 14,
   /** A hairline between panes: the rail and the list column. */
   hairline: 0.5,
   /** How far a list fades out under a bar floating over its foot. */

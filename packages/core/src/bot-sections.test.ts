@@ -16,6 +16,7 @@ describe("groupBotsForSidebar", () => {
         { id: "loose", pinned: false, sectionId: null },
       ],
       sections,
+      () => false,
     );
 
     expect(groups.map((group) => [group.title, group.bots.map((bot) => bot.id)])).toEqual([
@@ -28,9 +29,11 @@ describe("groupBotsForSidebar", () => {
 
   it("drops empty sections by default and keeps them when asked", () => {
     const bots = [{ id: "work", pinned: false, sectionId: "work" }];
-    expect(groupBotsForSidebar(bots, sections).map((group) => group.key)).toEqual(["section:work"]);
+    expect(groupBotsForSidebar(bots, sections, () => false).map((group) => group.key)).toEqual([
+      "section:work",
+    ]);
     expect(
-      groupBotsForSidebar(bots, sections, { keepEmpty: true }).map((group) => [
+      groupBotsForSidebar(bots, sections, () => false, { keepEmpty: true }).map((group) => [
         group.key,
         group.bots.length,
       ]),
@@ -44,6 +47,7 @@ describe("groupBotsForSidebar", () => {
     const groups = groupBotsForSidebar(
       [{ id: "orphan", pinned: false, sectionId: "missing" }],
       sections,
+      () => false,
     );
     expect(groups).toEqual([
       {
@@ -54,40 +58,53 @@ describe("groupBotsForSidebar", () => {
     ]);
   });
 
-  it("gathers the bots asked for into a last group, whatever their section or pin", () => {
+  it("does not add a heading before sections or pins exist", () => {
+    const groups = groupBotsForSidebar(
+      [{ id: "first", pinned: false, sectionId: null }],
+      [],
+      () => false,
+    );
+    expect(groups[0]?.title).toBeNull();
+  });
+});
+
+describe("groupBotsForSidebar with direct chats", () => {
+  const isDirect = (item: { id: string }) => item.id.startsWith("bot");
+
+  it("gathers direct chats in a last Bots group, ignoring their pin and section", () => {
     const groups = groupBotsForSidebar(
       [
-        { id: "dm", pinned: true, sectionId: "work" },
-        { id: "channel", pinned: false, sectionId: "work" },
-        { id: "loose", pinned: false, sectionId: null },
+        { id: "bot-pinned", pinned: true, sectionId: "work" },
+        { id: "bot-work", pinned: false, sectionId: "work" },
+        { id: "channel-work", pinned: false, sectionId: "work" },
+        { id: "channel-loose", pinned: false, sectionId: null },
       ],
       sections,
-      { direct: (bot) => bot.id === "dm" },
+      isDirect,
     );
+
     expect(
       groups.map((group) => [group.key, group.title, group.bots.map((bot) => bot.id)]),
     ).toEqual([
-      ["section:work", "Work", ["channel"]],
-      ["unassigned", "Unassigned", ["loose"]],
-      ["bots", "Bots", ["dm"]],
+      ["section:work", "Work", ["channel-work"]],
+      ["unassigned", "Unassigned", ["channel-loose"]],
+      ["bots", "Bots", ["bot-pinned", "bot-work"]],
     ]);
   });
 
-  it("titles the loose bots when only the direct group sits beside them", () => {
-    const groups = groupBotsForSidebar(
+  it("titles loose channels when a Bots group follows, and omits an empty Bots group", () => {
+    const withBots = groupBotsForSidebar(
       [
-        { id: "dm", pinned: false, sectionId: null },
-        { id: "loose", pinned: false, sectionId: null },
+        { id: "channel", sectionId: null },
+        { id: "bot", sectionId: null },
       ],
       [],
-      { direct: (bot) => bot.id === "dm" },
+      isDirect,
     );
-    expect(groups.map((group) => group.title)).toEqual(["Unassigned", "Bots"]);
-  });
+    expect(withBots.map((group) => group.title)).toEqual(["Unassigned", "Bots"]);
 
-  it("does not add a heading before sections or pins exist", () => {
-    const groups = groupBotsForSidebar([{ id: "first", pinned: false, sectionId: null }], []);
-    expect(groups[0]?.title).toBeNull();
+    const channelsOnly = groupBotsForSidebar([{ id: "channel", sectionId: null }], [], isDirect);
+    expect(channelsOnly.map((group) => group.title)).toEqual([null]);
   });
 });
 

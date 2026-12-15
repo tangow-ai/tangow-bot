@@ -8,14 +8,15 @@ type Section = { id: string; name: string };
 /** Only a group pins; a bot is never pinned within its space. */
 type SectionedBot = { pinned?: boolean; sectionId: string | null };
 
+/**
+ * Sections hold channels only: every direct chat (`isDirect`) gathers in one last "Bots" group,
+ * whatever section it is stored in.
+ */
 export function groupBotsForSidebar<T extends SectionedBot>(
   bots: readonly T[],
   sections: readonly Section[],
-  options: {
-    keepEmpty?: boolean;
-    /** Pulls matching bots out of their sections into a last group of their own, keyed `bots`. */
-    direct?: (bot: T) => boolean;
-  } = {},
+  isDirect: (item: T) => boolean,
+  options: { keepEmpty?: boolean } = {},
 ): BotListSection<T>[] {
   const knownSectionIds = new Set(sections.map((section) => section.id));
   const pinned: T[] = [];
@@ -25,7 +26,7 @@ export function groupBotsForSidebar<T extends SectionedBot>(
   const grouped: BotListSection<T>[] = [];
 
   for (const bot of bots) {
-    if (options.direct?.(bot)) {
+    if (isDirect(bot)) {
       direct.push(bot);
     } else if (bot.pinned) {
       pinned.push(bot);

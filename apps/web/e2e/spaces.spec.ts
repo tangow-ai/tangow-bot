@@ -164,3 +164,31 @@ test("deleting the last bot in a space stays in the app after first use", async 
   await expect(sidebar.getByText("Side", { exact: true })).toHaveCount(0);
   await expect(sidebar.getByTestId("sidebar-pinned-bot")).toHaveAccessibleName(/^Chief/);
 });
+
+test("a chat from another space opens in that space, by link or by Back", async ({ page }) => {
+  await signup(page, `spaces-link-${Date.now()}@tangow.test`, "password12", "Space Owner");
+  await completeOnboarding(page);
+  const sidebar = page.locator("aside").first();
+  const title = page.getByTestId("bot-settings-trigger");
+  await openNewSpace(page);
+  const dialog = page.getByRole("dialog", { name: "New space" });
+  await dialog.getByLabel("Name").fill("Side");
+  await dialog.getByRole("button", { name: "Create space", exact: true }).click();
+  await page.waitForURL(/\/app/);
+  await createBotFromPicker(page, { name: "Helper" });
+  const helperPath = new URL(page.url()).pathname;
+
+  // Back to the primary bot's space, then Back again lands on Helper, in Side.
+  await sidebar.getByTestId("sidebar-pinned-bot").click();
+  await expect(title).toContainText("Chief");
+  await page.goBack();
+  await expect(title).toContainText("Helper");
+  await expect(page).toHaveURL(helperPath);
+
+  // A link to Helper opened while the primary bot's space is active.
+  await sidebar.getByTestId("sidebar-pinned-bot").click();
+  await expect(title).toContainText("Chief");
+  await page.goto(helperPath);
+  await expect(title).toContainText("Helper");
+  await expect(page).toHaveURL(helperPath);
+});

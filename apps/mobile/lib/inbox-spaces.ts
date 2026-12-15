@@ -2,6 +2,7 @@ import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { groupBotsForSidebar } from "@tangow/core";
 import type { MobileBot, MobileGroup, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
+import { t } from "./i18n";
 
 export type InboxSpace = Pick<
   MobileSpace,
@@ -89,9 +90,8 @@ export function spaceInboxItems(space: InboxSpace, primaryBotId?: string | null)
       .map((chat) => ({ type: "bot" as const, bot: chat, ...chat, pinned: false })),
     ...space.groups.map((chat) => ({ type: "group" as const, group: chat, ...chat })),
   ];
-  const zones = groupBotsForSidebar(chats, space.botSections, {
+  const zones = groupBotsForSidebar(chats, space.botSections, (chat) => chat.type === "bot", {
     keepEmpty: true,
-    direct: (chat) => chat.type === "bot",
   });
   return zones.flatMap((zone): InboxSpaceItem[] => {
     const key = `${space.id}:${zone.key}`;
