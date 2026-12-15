@@ -4,7 +4,9 @@ import {
   ALL_SPACES,
   libraryCardMeta,
   libraryTarget,
+  libraryVersion,
   libraryView,
+  libraryViewer,
   resolveLibraryFilter,
 } from "./library";
 
@@ -123,6 +125,17 @@ describe("libraryView", () => {
   });
 });
 
+describe("libraryViewer", () => {
+  it("runs a widget whatever its type, and opens the rest by what it is", () => {
+    const v = (mimeType: string, isWidget = false) =>
+      libraryViewer({ isWidget, mimeType, name: "x" });
+    expect(v("text/html", true)).toBe("widget");
+    expect(v("image/png")).toBe("image");
+    expect(v("text/markdown")).toBe("markdown");
+    expect(v("application/pdf")).toBe("file");
+  });
+});
+
 describe("libraryCardMeta", () => {
   const text = { versions: (n: number) => `${n} versions`, date: () => "10 Dec" };
   const v = { id: "a", messageId: "m", size: 1, createdAt: "x" };
@@ -148,5 +161,24 @@ describe("libraryTarget", () => {
       spaceId: "work",
     });
     expect(libraryTarget({ botId: null, groupId: null, spaceId: "work" })).toBeNull();
+  });
+});
+
+describe("libraryVersion", () => {
+  it("opens the picked version's file and message, keeping the pile's name and bot", () => {
+    const pile = entry("new", {
+      versions: [
+        { id: "new", messageId: "m2", size: 20, createdAt: "2026-12-14T10:00:00.000Z" },
+        { id: "old", messageId: "m1", size: 10, createdAt: "2026-12-13T10:00:00.000Z" },
+      ],
+    });
+    expect(libraryVersion(pile, "old")).toMatchObject({
+      id: "old",
+      messageId: "m1",
+      createdAt: "2026-12-13T10:00:00.000Z",
+      name: pile.name,
+      botName: "Scout",
+    });
+    expect(libraryVersion(pile, "gone")).toBe(pile);
   });
 });

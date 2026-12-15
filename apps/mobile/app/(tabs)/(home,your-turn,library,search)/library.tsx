@@ -1,8 +1,17 @@
+import type { StackImage } from "@tangow/core";
 import { sizes } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import type { ViewToken } from "react-native";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
@@ -10,13 +19,19 @@ import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { CARD_WIDTH, LibraryCard } from "../../../components/library/library-card";
 import { useLibrary } from "../../../components/library/use-library";
+import { LibraryVersionMenu } from "../../../components/library/version-menu";
+import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { SectionIcon } from "../../../components/section-icon";
+import { WidgetViewer } from "../../../components/widget-card";
 import { mobileTokens } from "../../../lib/appearance";
+import { openMobileArtifact } from "../../../lib/artifact-open";
 import { useI18n } from "../../../lib/i18n";
+import type { ImageViewerPayload } from "../../../lib/image-viewer";
+import { IMAGE_VIEWER_HREF, setImageViewerPayload } from "../../../lib/image-viewer";
 import type { LibraryEntry, LibraryItem } from "../../../lib/library";
-import { ALL_SPACES } from "../../../lib/library";
+import { ALL_SPACES, libraryTarget, libraryVersion, libraryViewer } from "../../../lib/library";
 import { native, useThemedStyles } from "../../../lib/native";
 import { openMobileSpace } from "../../../lib/open-space";
 import { nativeTextStyle } from "../../../lib/typography";
@@ -28,9 +43,11 @@ const VIEWABLE = { itemVisiblePercentThreshold: 1 };
 function Shelf({
   entries,
   onOpen,
+  onShow,
 }: {
   entries: LibraryEntry[];
   onOpen: (entry: LibraryEntry) => void;
+  onShow: (entry: LibraryEntry) => void;
 }) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
@@ -45,10 +62,10 @@ function Shelf({
         entry={item}
         visible={seen.has(item.id)}
         onOpen={() => onOpen(item)}
-        onShowInConversation={() => onOpen(item)}
+        onShowInConversation={() => onShow(item)}
       />
     ),
-    [seen, onOpen],
+    [seen, onOpen, onShow],
   );
   return (
     <FlatList<LibraryEntry>
@@ -77,6 +94,99 @@ export default function LibraryTab() {
   const top = Math.max(insets.top, 20);
   const { spaces, spaceActionRef } = useInbox();
   const { filter, choose, view, refreshing, refresh, retry } = useLibrary();
+
+  // The pile opened, and which of its versions is on screen.
+  const [opened, setOpened] = useState<{ pile: LibraryEntry; shown: string } | null>(null);
+
+  /** What the image viewer opens for one version of a pile, with the picker for the others. */
+  const imagePayload = (pile: LibraryEntry, shown: string): ImageViewerPayload | null => {
+    const entry = libraryVersion(pile, shown);
+    const target = libraryTarget(entry);
+    if (!target) return null;
+    return {
+      images: [
+        {
+          // The viewer keys its pages by it and shows nothing of it.
+          messageId: entry.messageId as StackImage["messageId"],
+          artifactId: entry.id,
+          mimeType: entry.mimeType,
+          name: entry.name,
+          ts: entry.createdAt,
+        },
+      ],
+      author: entry.botName ?? t("Bot"),
+      target,
+      onShowInConversation: () => showInConversation(entry),
+      versions:
+        pile.versions.length > 1
+          ? {
+              menu: (trigger, onPick) => (
+                <LibraryVersionMenu
+                  entry={pile}
+                  shown={shown}
+                  round
+                  onSelect={(id) => {
+                    const next = imagePayload(pile, id);
+                    if (next) onPick(next);
+                  }}
+                >
+                  {trigger}
+                </LibraryVersionMenu>
+              ),
+            }
+          : undefined,
+    };
+  };
+
+  const open = (entry: LibraryEntry) => {
+    const target = libraryTarget(entry);
+    if (!target) return;
+    const viewer = libraryViewer(entry);
+    if (viewer === "image") {
+      const payload = imagePayload(entry, entry.id);
+      if (!payload) return;
+      setImageViewerPayload(payload);
+      router.push(IMAGE_VIEWER_HREF);
+    } else if (viewer === "file") {
+      // A file opens in the system's share sheet, which has no room for the action: offer it first.
+      Alert.alert(entry.name, undefined, [
+        {
+          text: t("Open"),
+          onPress: () =>
+            void openMobileArtifact(target, entry.id, entry.name, entry.mimeType).catch((err) =>
+              Alert.alert(
+                t("Could not open file"),
+                err instanceof Error ? err.message : t("Try again."),
+              ),
+            ),
+        },
+        { text: t("Show in conversation"), onPress: () => showInConversation(entry) },
+        { text: t("Cancel"), style: "cancel" },
+      ]);
+    } else {
+      setOpened({ pile: entry, shown: entry.id });
+    }
+  };
+
+  const shown = opened ? libraryVersion(opened.pile, opened.shown) : null;
+  const versionMenu =
+    opened && opened.pile.versions.length > 1 ? (
+      <LibraryVersionMenu
+        entry={opened.pile}
+        shown={opened.shown}
+        onSelect={(id) => setOpened({ pile: opened.pile, shown: id })}
+      >
+        {/* Matches its neighbours in each viewer's header. */}
+        <View style={{ padding: opened.pile.isWidget ? 12 : 10 }}>
+          <NativeSymbol
+            ios="clock.arrow.circlepath"
+            android="time-outline"
+            size={19}
+            color={opened.pile.isWidget ? tokens.foreground : tokens.mutedForeground}
+          />
+        </View>
+      </LibraryVersionMenu>
+    ) : null;
 
   const showInConversation = (entry: LibraryEntry) => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
@@ -171,7 +281,7 @@ export default function LibraryTab() {
         </View>
       );
     }
-    return <Shelf entries={item.entries} onOpen={showInConversation} />;
+    return <Shelf entries={item.entries} onOpen={open} onShow={showInConversation} />;
   };
 
   const items = view.status === "ready" ? view.items : [];
@@ -226,6 +336,26 @@ export default function LibraryTab() {
       />
       {/* The list runs under the status bar and fades out beneath it, as on Home. */}
       <ThreadScrollEdge height={top + 24} />
+      {shown && libraryTarget(shown) ? (
+        shown.isWidget ? (
+          <WidgetViewer
+            target={libraryTarget(shown)!}
+            artifactId={shown.id}
+            title={shown.name}
+            onClose={() => setOpened(null)}
+            onShowInConversation={() => showInConversation(shown)}
+            headerAccessory={versionMenu}
+          />
+        ) : (
+          <MarkdownArtifactPreview
+            threadTarget={libraryTarget(shown)!}
+            target={{ artifactId: shown.id, name: shown.name, mimeType: shown.mimeType }}
+            onClose={() => setOpened(null)}
+            onShowInConversation={() => showInConversation(shown)}
+            headerAccessory={versionMenu}
+          />
+        )
+      ) : null}
     </View>
   );
 }

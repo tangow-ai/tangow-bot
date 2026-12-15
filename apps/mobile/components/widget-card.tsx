@@ -1,6 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
 import { buildWidgetDocument, parseWidgetHeightMessage } from "@tangow/core/widget";
 import { radii, sizes } from "@tangow/ui-tokens";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -139,14 +140,21 @@ function WidgetFullscreen({
   title,
   artifactId,
   html,
+  failed = false,
   onClose,
+  onShowInConversation,
+  headerAccessory,
 }: {
   visible: boolean;
   title: string;
   artifactId: string;
   /** Absent while the document loads, or when it could not. */
   html?: string;
+  /** The document could not be read: say so instead of loading for ever. */
+  failed?: boolean;
   onClose: () => void;
+  onShowInConversation?: () => void;
+  headerAccessory?: ReactNode;
 }) {
   const { t } = useI18n();
   const tokens = mobileTokens();
@@ -165,6 +173,25 @@ function WidgetFullscreen({
           >
             {title}
           </Text>
+          {headerAccessory}
+          {onShowInConversation ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Show in conversation")}
+              onPress={() => {
+                onClose();
+                onShowInConversation();
+              }}
+              style={styles.close}
+            >
+              <NativeSymbol
+                ios="text.bubble"
+                android="chatbubble-outline"
+                size={19}
+                color={tokens.foreground}
+              />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Close preview")}
@@ -179,7 +206,7 @@ function WidgetFullscreen({
         ) : null}
         {visible && html === undefined ? (
           <Text style={{ color: tokens.mutedForeground, padding: 16, ...nativeTextStyle("meta") }}>
-            {t("Loading preview…")}
+            {failed ? t("Could not load this file.") : t("Loading preview…")}
           </Text>
         ) : null}
       </SafeAreaView>
@@ -196,11 +223,16 @@ export function WidgetViewer({
   artifactId,
   title,
   onClose,
+  onShowInConversation,
+  headerAccessory,
 }: {
   target: MobileArtifactTarget;
   artifactId: string;
   title: string;
   onClose: () => void;
+  onShowInConversation?: () => void;
+  /** Sits before the header's actions: the Library puts its version picker here. */
+  headerAccessory?: ReactNode;
 }) {
   const state = useWidgetHtml(target, artifactId);
   return (
@@ -209,7 +241,10 @@ export function WidgetViewer({
       title={title}
       artifactId={artifactId}
       html={state.status === "ready" ? state.html : undefined}
+      failed={state.status === "error"}
       onClose={onClose}
+      onShowInConversation={onShowInConversation}
+      headerAccessory={headerAccessory}
     />
   );
 }

@@ -1,5 +1,5 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { groupLibraryShelves } from "@tangow/core";
+import { groupLibraryShelves, libraryPreviewFamily } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
 
@@ -96,6 +96,18 @@ export function libraryView(
   return failed > 0 ? { status: "ready", items } : { status: "empty" };
 }
 
+/** How an object opens: a widget runs, an image pages, Markdown reads, anything else is a file. */
+export type LibraryViewer = "widget" | "image" | "markdown" | "file";
+
+export function libraryViewer(
+  entry: Pick<LibraryEntry, "isWidget" | "mimeType" | "name">,
+): LibraryViewer {
+  const family = libraryPreviewFamily(entry);
+  if (family === "widget") return "widget";
+  if (family === "photo") return "image";
+  return entry.mimeType === "text/markdown" ? "markdown" : "file";
+}
+
 /** The card's one line under its name: its versions, else its bot, else its date. */
 export function libraryCardMeta(
   entry: Pick<LibraryEntry, "versions" | "botName" | "createdAt">,
@@ -111,4 +123,10 @@ export function libraryTarget(
 ): MobileArtifactTarget | null {
   if (entry.groupId) return { groupId: entry.groupId, spaceId: entry.spaceId };
   return entry.botId ? { botId: entry.botId, spaceId: entry.spaceId } : null;
+}
+
+/** The pile with one of its versions in place of the newest: what a viewer opens. */
+export function libraryVersion(entry: LibraryEntry, versionId: string): LibraryEntry {
+  const version = entry.versions.find((candidate) => candidate.id === versionId);
+  return version ? { ...entry, ...version } : entry;
 }

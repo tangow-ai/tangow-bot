@@ -1,4 +1,5 @@
 import { ChatMarkdown } from "@tangow/chat-ui/native";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
@@ -20,10 +21,16 @@ export function MarkdownArtifactPreview({
   threadTarget,
   target,
   onClose,
+  onShowInConversation,
+  headerAccessory,
 }: {
   threadTarget: MobileArtifactTarget;
   target: MarkdownArtifactPreviewTarget;
   onClose: () => void;
+  /** Offered in the header when the viewer is opened outside its conversation. */
+  onShowInConversation?: () => void;
+  /** Sits before the header's actions: the Library puts its version picker here. */
+  headerAccessory?: ReactNode;
 }) {
   const { t } = useI18n();
   const colorScheme = useResolvedAppearance();
@@ -39,6 +46,7 @@ export function MarkdownArtifactPreview({
 
   useEffect(() => {
     let cancelled = false;
+    setState({ status: "loading" });
     const requestTarget: MobileArtifactTarget =
       targetBotId !== undefined
         ? { botId: targetBotId, spaceId: targetSpaceId }
@@ -78,6 +86,25 @@ export function MarkdownArtifactPreview({
           >
             {target.name}
           </Text>
+          {headerAccessory}
+          {onShowInConversation ? (
+            <Pressable
+              accessibilityLabel={t("Show in conversation")}
+              hitSlop={8}
+              onPress={() => {
+                onClose();
+                onShowInConversation();
+              }}
+              style={{ padding: 10 }}
+            >
+              <NativeSymbol
+                ios="text.bubble"
+                android="chatbubble-outline"
+                size={19}
+                color={tokens.mutedForeground}
+              />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityLabel={t("Share {name}", { name: target.name })}
             hitSlop={8}

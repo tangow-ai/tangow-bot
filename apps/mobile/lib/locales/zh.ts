@@ -961,6 +961,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Library: "资料库",
   "All spaces": "所有空间",
   "{count} versions": "{count} 个版本",
+  "Version {n} of {total}": "第 {n} 个版本，共 {total} 个",
   "Show in conversation": "在对话中查看",
   "Could not load {name}": "无法加载 {name}",
   "Could not load the library": "无法加载资料库",
