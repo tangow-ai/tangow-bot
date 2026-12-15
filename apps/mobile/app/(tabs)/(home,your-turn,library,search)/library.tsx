@@ -124,6 +124,7 @@ export default function LibraryTab() {
                 <LibraryVersionMenu
                   entry={pile}
                   shown={shown}
+                  round
                   onSelect={(id) => {
                     const next = imagePayload(pile, id);
                     if (next) onPick(next);
@@ -338,7 +339,6 @@ export default function LibraryTab() {
       {shown && libraryTarget(shown) ? (
         shown.isWidget ? (
           <WidgetViewer
-            key={shown.id}
             target={libraryTarget(shown)!}
             artifactId={shown.id}
             title={shown.name}
@@ -348,7 +348,6 @@ export default function LibraryTab() {
           />
         ) : (
           <MarkdownArtifactPreview
-            key={shown.id}
             threadTarget={libraryTarget(shown)!}
             target={{ artifactId: shown.id, name: shown.name, mimeType: shown.mimeType }}
             onClose={() => setOpened(null)}

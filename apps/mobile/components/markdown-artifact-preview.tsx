@@ -46,6 +46,7 @@ export function MarkdownArtifactPreview({
 
   useEffect(() => {
     let cancelled = false;
+    setState({ status: "loading" });
     const requestTarget: MobileArtifactTarget =
       targetBotId !== undefined
         ? { botId: targetBotId, spaceId: targetSpaceId }

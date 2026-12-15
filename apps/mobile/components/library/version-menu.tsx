@@ -8,11 +8,14 @@ import { NativeMenu } from "../native-menu";
 export function LibraryVersionMenu({
   entry,
   shown,
+  round,
   onSelect,
   children,
 }: {
   entry: LibraryEntry;
   shown: string;
+  /** For a round trigger: the iOS menu settles back into a circle. */
+  round?: boolean;
   onSelect: (versionId: string) => void;
   children: ReactNode;
 }) {
@@ -25,6 +28,7 @@ export function LibraryVersionMenu({
   return (
     <NativeMenu
       compact
+      round={round}
       title={entry.name}
       accessibilityLabel={t("Version {n} of {total}", { n: total - at, total })}
       options={entry.versions.map((version) => ({
