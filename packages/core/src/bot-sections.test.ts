@@ -61,7 +61,7 @@ describe("reorderBotTo", () => {
 });
 
 describe("groupLibraryShelves", () => {
-  it("shelves a channel's object by the channel's section and a bot's by the bot's", () => {
+  it("shelves a channel's object by the channel's section, and what bots handed over directly under Bots", () => {
     const shelves = groupLibraryShelves(
       [
         { id: "trip-plan", botId: "boba", groupId: "trip" },
@@ -71,11 +71,6 @@ describe("groupLibraryShelves", () => {
         { id: "report", botId: "warren", groupId: null },
       ],
       {
-        bots: [
-          { id: "boba", sectionId: "home" },
-          { id: "chief", sectionId: "work" },
-          { id: "warren", sectionId: "work" },
-        ],
         groups: [
           { id: "trip", sectionId: "home" },
           { id: "loose", sectionId: null },
@@ -85,9 +80,9 @@ describe("groupLibraryShelves", () => {
     );
 
     expect(shelves.map((shelf) => [shelf.key, shelf.bots.map((object) => object.id)])).toEqual([
-      ["section:work", ["brief", "report"]],
       ["section:home", ["trip-plan"]],
-      ["unassigned", ["shared-bot-file", "loose-channel-file"]],
+      ["unassigned", ["loose-channel-file"]],
+      ["bots", ["brief", "shared-bot-file", "report"]],
     ]);
   });
 });

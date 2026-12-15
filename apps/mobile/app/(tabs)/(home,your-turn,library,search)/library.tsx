@@ -1,5 +1,7 @@
 import { sizes } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import type { ViewToken } from "react-native";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
@@ -20,7 +22,9 @@ import { openMobileSpace } from "../../../lib/open-space";
 import { nativeTextStyle } from "../../../lib/typography";
 
 const SHELF_GAP = 14;
+const VIEWABLE = { itemVisiblePercentThreshold: 1 };
 
+/** One shelf. A card reads its first lines only once it has been on screen. */
 function Shelf({
   entries,
   onOpen,
@@ -28,22 +32,37 @@ function Shelf({
   entries: LibraryEntry[];
   onOpen: (entry: LibraryEntry) => void;
 }) {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
+    setSeen((before) => {
+      const keys = viewableItems.map((token) => String(token.key));
+      return keys.every((key) => before.has(key)) ? before : new Set([...before, ...keys]);
+    }),
+  ).current;
+  const render = useCallback(
+    ({ item }: { item: LibraryEntry }) => (
+      <LibraryCard
+        entry={item}
+        visible={seen.has(item.id)}
+        onOpen={() => onOpen(item)}
+        onShowInConversation={() => onOpen(item)}
+      />
+    ),
+    [seen, onOpen],
+  );
   return (
     <FlatList<LibraryEntry>
       horizontal
       data={entries}
+      extraData={seen}
       keyExtractor={(entry) => entry.id}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, gap: SHELF_GAP, paddingTop: 12 }}
       snapToInterval={CARD_WIDTH + SHELF_GAP}
       decelerationRate="fast"
-      renderItem={({ item }) => (
-        <LibraryCard
-          entry={item}
-          onOpen={() => onOpen(item)}
-          onShowInConversation={() => onOpen(item)}
-        />
-      )}
+      viewabilityConfig={VIEWABLE}
+      onViewableItemsChanged={onViewable}
+      renderItem={render}
     />
   );
 }
@@ -164,6 +183,7 @@ export default function LibraryTab() {
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         ListHeaderComponent={<View style={{ paddingTop: top }}>{header}</View>}
+        windowSize={5}
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         refreshControl={
           <RefreshControl

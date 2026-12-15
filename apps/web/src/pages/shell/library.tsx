@@ -412,7 +412,11 @@ export function LibraryPage({
                           <SectionIcon id={icon} className="size-library-shelf-icon" />
                         ) : null}
                         <span dir="auto" className="min-w-0 truncate">
-                          {shelf.key === "unassigned" ? t`Other` : shelf.title}
+                          {shelf.key === "unassigned"
+                            ? t`Other`
+                            : shelf.key === "bots"
+                              ? t`Bots`
+                              : shelf.title}
                         </span>
                         <span className="text-body font-normal text-muted-foreground tabular-nums">
                           {shelf.bots.length}

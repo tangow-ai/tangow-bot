@@ -37,14 +37,14 @@ export type LibraryView =
 /**
  * The list for a filter, from the loads that have come back. Only the spaces the filter names are
  * read, so a response for another one, arriving late, is never shown. A space that failed leaves
- * the others on screen with a row to retry it. `otherTitle` is the shelf of everything outside a
- * section.
+ * the others on screen with a row to retry it. `titles` name the shelf of channels outside a
+ * section and the shelf of what bots handed over in their own conversations.
  */
 export function libraryView(
   filter: string,
   spaces: readonly LibrarySpace[],
   loads: LibraryLoads,
-  otherTitle: string,
+  titles: { other: string; bots: string },
 ): LibraryView {
   const shown = spaces.filter((space) => filter === ALL_SPACES || space.id === filter);
   const named = shown.length > 1;
@@ -71,7 +71,12 @@ export function libraryView(
       items.push({ type: "space", key: `space:${space.id}`, name: space.name });
     }
     for (const shelf of shelves) {
-      const title = shelf.key === "unassigned" ? (shelf.title ? otherTitle : null) : shelf.title;
+      const title =
+        shelf.key === "unassigned"
+          ? shelf.title && titles.other
+          : shelf.key === "bots"
+            ? titles.bots
+            : shelf.title;
       if (title) {
         const icon = space.botSections.find((s) => `section:${s.id}` === shelf.key)?.icon ?? null;
         items.push({

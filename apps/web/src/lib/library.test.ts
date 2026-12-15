@@ -66,9 +66,9 @@ describe("buildLibrary", () => {
     ).toEqual([
       [
         ["section:travel", ["trip"]],
-        ["unassigned", ["shared"]],
+        ["bots", ["shared"]],
       ],
-      [["unassigned", ["other"]]],
+      [["bots", ["other"]]],
     ]);
     expect(library[1]?.shelves[0]?.bots[0]?.spaceId).toBe("s2");
   });

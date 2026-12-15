@@ -83,7 +83,9 @@ export function useLibrary() {
   const view = useMemo(
     (): LibraryView =>
       // No space yet means the inbox has not loaded: not an empty Library.
-      spaces.length === 0 ? { status: "loading" } : libraryView(filter, spaces, loads, t("Other")),
+      spaces.length === 0
+        ? { status: "loading" }
+        : libraryView(filter, spaces, loads, { other: t("Other"), bots: t("Bots") }),
     [filter, spaces, loads, locale],
   );
   return { filter, choose, view, refreshing, refresh, retry };
