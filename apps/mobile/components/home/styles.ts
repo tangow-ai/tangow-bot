@@ -205,6 +205,9 @@ export function createHomeStyles() {
       alignItems: "center",
       gap: 8,
     },
+    mutedGlyph: {
+      marginLeft: "auto",
+    },
     status: {
       flexShrink: 1,
       color: tokens.foregroundSubtle,

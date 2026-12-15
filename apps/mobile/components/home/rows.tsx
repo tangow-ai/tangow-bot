@@ -81,12 +81,15 @@ function ConversationRow({
             {preview}
           </Text>
           {muted ? (
-            <NativeSymbol
-              ios="bell.slash"
-              android="notifications-off"
-              size={13}
-              color={tokens.mutedForeground}
-            />
+            // Pinned under the time, whatever the preview's length.
+            <View style={styles.mutedGlyph}>
+              <NativeSymbol
+                ios="bell.slash"
+                android="notifications-off"
+                size={13}
+                color={tokens.mutedForeground}
+              />
+            </View>
           ) : null}
         </View>
       </View>
