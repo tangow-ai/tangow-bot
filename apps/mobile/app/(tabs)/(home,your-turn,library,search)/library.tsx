@@ -34,7 +34,10 @@ function Shelf({
 }) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
-    setSeen((before) => new Set([...before, ...viewableItems.map((token) => String(token.key))])),
+    setSeen((before) => {
+      const keys = viewableItems.map((token) => String(token.key));
+      return keys.every((key) => before.has(key)) ? before : new Set([...before, ...keys]);
+    }),
   ).current;
   const render = useCallback(
     ({ item }: { item: LibraryEntry }) => (

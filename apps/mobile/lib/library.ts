@@ -37,8 +37,8 @@ export type LibraryView =
 /**
  * The list for a filter, from the loads that have come back. Only the spaces the filter names are
  * read, so a response for another one, arriving late, is never shown. A space that failed leaves
- * the others on screen with a row to retry it. `otherTitle` is the shelf of everything outside a
- * section.
+ * the others on screen with a row to retry it. `titles` name the shelf of channels outside a
+ * section and the shelf of what bots handed over in their own conversations.
  */
 export function libraryView(
   filter: string,
