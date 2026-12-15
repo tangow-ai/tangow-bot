@@ -1,4 +1,5 @@
 import {
+  LIBRARY_PREVIEW_CHARS,
   libraryPreviewFamily,
   libraryPreviewLines,
   libraryPreviewTable,
@@ -17,24 +18,22 @@ import { nativeTextStyle } from "../../lib/typography";
 import { useArtifactImage } from "../link-preview-card";
 import { NativeSymbol } from "../native-symbol";
 
-/** Only the first bytes of a file are decoded: a card shows a few lines. */
-const READ_BYTES = 4000;
-
 /** The start of a text object, read once its card is near the screen. Nothing if it cannot be read. */
 function useHead(entry: LibraryEntry, enabled: boolean): string | null {
   const [text, setText] = useState<string | null>(null);
+  // The list rebuilds its entries on each focus: their fields, not their identity, mean a new file.
   useEffect(() => {
     const target = libraryTarget(entry);
     if (!enabled || !target) return;
     let live = true;
-    readMobileArtifactHead(target, entry.id, entry.mimeType, READ_BYTES).then(
+    readMobileArtifactHead(target, entry.id, entry.mimeType, LIBRARY_PREVIEW_CHARS).then(
       (head) => live && setText(head),
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [enabled, entry]);
+  }, [enabled, entry.id, entry.botId, entry.groupId, entry.spaceId, entry.mimeType]);
   return text;
 }
 
@@ -67,8 +66,13 @@ export function LibraryCardPreview({ entry, visible }: { entry: LibraryEntry; vi
   const family = libraryPreviewFamily(entry);
   const kind = libraryPreviewText(entry);
   const text = useHead(entry, visible && kind !== null);
-  const target = libraryTarget(entry) ?? { botId: "", spaceId: entry.spaceId };
-  const image = useArtifactImage(target, family === "photo" ? entry.id : undefined, entry.mimeType);
+  const target = libraryTarget(entry);
+  // A picture is fetched whole, so only once its card has been near the screen, like the text.
+  const image = useArtifactImage(
+    target ?? { botId: "", spaceId: entry.spaceId },
+    family === "photo" && visible && target ? entry.id : undefined,
+    entry.mimeType,
+  );
 
   if (family === "photo") {
     return (
