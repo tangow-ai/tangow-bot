@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-15
+
+#### Changed
+
+- Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
+
 ### 2026-12-14
 
 #### Added
