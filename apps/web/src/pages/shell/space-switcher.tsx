@@ -63,7 +63,7 @@ export function SpaceSwitcher({
               {space.unread && space.id !== activeId ? (
                 <span
                   aria-hidden="true"
-                  className="size-1.25 shrink-0 rounded-full bg-foreground"
+                  className="ms-auto size-1.25 shrink-0 rounded-full bg-foreground"
                 />
               ) : null}
             </DropdownMenuRadioItem>

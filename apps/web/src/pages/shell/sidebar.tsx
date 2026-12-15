@@ -184,9 +184,9 @@ export function BotsSidebar(props: BotsSidebarProps) {
                 type="button"
                 data-testid="column-create-bot"
                 onClick={() => setPanel("create")}
-                className="flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start text-row-name text-muted-foreground hover:bg-sidebar-accent"
+                className="flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start text-row-name text-foreground hover:bg-sidebar-accent"
               >
-                <span className="grid size-7 place-items-center">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground">
                   <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
                 </span>
                 <Trans>Create new Bot</Trans>
