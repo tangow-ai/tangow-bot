@@ -346,7 +346,10 @@ export function ShellPage() {
         setNewSpaceOpen={overlays.setNewSpaceOpen}
         setPickerInfoTopic={overlays.setPickerInfoTopic}
         rosterLoaded={roster.initialBotsLoaded}
-        onSelectSpace={(spaceId) => sidebar.openSpaceChat(spaceId, spaceRoute(spaceId))}
+        // At phone width the list is the page: switching spaces stays on it.
+        onSelectSpace={(spaceId) =>
+          sidebar.openSpaceChat(spaceId, phone ? "/app" : spaceRoute(spaceId))
+        }
         setDeleteSpaceTarget={overlays.setDeleteSpaceTarget}
         sectionMenuAnchor={overlays.sectionMenuAnchor}
         setSectionMenu={overlays.setSectionMenu}

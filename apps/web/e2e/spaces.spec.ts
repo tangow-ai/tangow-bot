@@ -216,18 +216,34 @@ test("each space reopens its last conversation, and an empty one offers a new bo
   await addSpace("Side");
   await createBotFromPicker(page, { name: "Helper" });
   await createBotFromPicker(page, { name: "Scout" });
-  await sidebar.getByRole("button", { name: /^Helper/ }).click();
-  await expect(title).toContainText("Helper");
+  // Open the bot that is not first in the column, so reopening it cannot be the first-bot fallback.
+  const firstName =
+    (await sidebar
+      .getByRole("button", { name: /^(Helper|Scout)/ })
+      .first()
+      .textContent()) ?? "";
+  const last = firstName.startsWith("Helper") ? "Scout" : "Helper";
+  const other = last === "Helper" ? "Scout" : "Helper";
+  await sidebar.getByRole("button", { name: new RegExp(`^${last}`) }).click();
+  await expect(title).toContainText(last);
 
   await addSpace("Empty");
   await expect(sidebar.getByTestId("column-create-bot")).toBeVisible();
   await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
 
-  // Side reopens on Helper, the last one opened there, not on its first bot.
+  // Side reopens on the last one opened there, not on its first bot.
   await switchTo("Side");
-  await expect(title).toContainText("Helper");
-  await expect(sidebar.getByRole("button", { name: /^Scout/ })).toBeVisible();
+  await expect(title).toContainText(last);
+  await expect(sidebar.getByRole("button", { name: new RegExp(`^${other}`) })).toBeVisible();
 
   await switchTo("Empty");
   await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
+
+  // At phone width the list is the page: switching spaces stays on it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/app");
+  await switchTo("Side");
+  await expect(switcher).toHaveAccessibleName("Side, switch space");
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(sidebar.getByRole("button", { name: new RegExp(`^${last}`) })).toBeVisible();
 });
