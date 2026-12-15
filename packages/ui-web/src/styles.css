@@ -108,6 +108,9 @@
   --spacing-rail-avatar: var(--size-rail-avatar);
   --spacing-rail-tab: var(--size-rail-tab);
   --spacing-rail-account: var(--size-rail-account);
+  --spacing-tab-bar: var(--size-tab-bar);
+  --spacing-tab-bar-padding: var(--size-tab-bar-padding);
+  --spacing-tab-bar-inset: var(--size-tab-bar-inset);
   --spacing-mobile-stack: var(--size-mobile-stack);
   --spacing-call-button: var(--size-call-button);
   --spacing-message: var(--size-message);

@@ -20,7 +20,7 @@ How to write an entry:
 #### Added
 
 - **Pinch to zoom into an image on iPhone.** In the full-screen viewer, pinch around any point, double-tap to zoom in and again to come back, and drag a zoomed image around; swiping to the next image and pulling down to close work again once it is back to size.
-- **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the desktop app shows them in the rail's tooltips. A browser may keep ⌘1, ⌘2 and ⌘J for itself.
+- **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the rail's tooltips show them in the desktop app, and show ⌃⌘S on the web too. A browser may keep ⌘1, ⌘2 and ⌘J for itself.
 - **Write to your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut opens a bar over the app you are in: type or dictate, and the reply unfolds below it, with **Open in Tangow** to carry on in the conversation. Esc, ⌥Space again or a click elsewhere hides it and keeps what you were typing. Drag it by its edges to move it: it opens there next time on that screen. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
 
 #### Changed
@@ -32,6 +32,7 @@ How to write an entry:
 
 #### Fixed
 
+- On the web at phone width, the bottom bar now spans the screen with the iPhone app's sizes, instead of a small bar with small icons in the middle.
 - On web and desktop, an empty **Your turn** now shows its tray and line in the middle of the page, as on iPhone, instead of a small line at the top of a large empty page.
 - The usage screen now counts the cached part of a Claude Code bot's prompts as input tokens, so its runs no longer show a few input tokens each.
 - A Claude Code bot no longer asks the same question again after you answer or skip its card.
