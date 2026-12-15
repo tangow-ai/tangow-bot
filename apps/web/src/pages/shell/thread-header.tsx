@@ -50,7 +50,6 @@ export function ThreadHeader({
     ThreadSnapshot,
     "threadId" | "groupId" | "groupName" | "members" | "backgroundTasks"
   > | null;
-  /** Until the first bot list arrives no bot is active yet: the title waits instead of asking to pick one. */
   panel: Panel;
   setPanel: Dispatch<SetStateAction<Panel>>;
   onOpenBotPage: (view: BotPageView) => void;
