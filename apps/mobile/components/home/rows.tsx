@@ -44,6 +44,7 @@ function ConversationRow({
   accessibilityHint?: string;
 }) {
   const styles = useThemedStyles(createHomeStyles);
+  const tokens = useMobileTokens();
   return (
     <Pressable
       accessibilityRole="button"
@@ -75,9 +76,19 @@ function ConversationRow({
             </Text>
           ) : null}
         </View>
-        <Text style={styles.status} numberOfLines={1}>
-          {preview}
-        </Text>
+        <View style={styles.statusRow}>
+          <Text style={styles.status} numberOfLines={1}>
+            {preview}
+          </Text>
+          {muted ? (
+            <NativeSymbol
+              ios="bell.slash"
+              android="notifications-off"
+              size={13}
+              color={tokens.mutedForeground}
+            />
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -117,8 +128,10 @@ export function BotRow({
   onLongPress?: () => void;
 }) {
   const { t } = useI18n();
-  const preview = previewSnippet(bot.preview, 40) || bot.title || t("No messages yet");
-  const time = bot.updatedAt ? formatThreadTime(bot.updatedAt) : "";
+  const snippet = previewSnippet(bot.preview, 40);
+  const preview = snippet || bot.title || t("No messages yet");
+  // Without a message the time would date nothing.
+  const time = snippet && bot.updatedAt ? formatThreadTime(bot.updatedAt) : "";
   // Spelled out because an explicit label replaces the one built from the row's children.
   const label = [
     bot.name,
@@ -162,9 +175,9 @@ export function GroupRow({
   onLongPress?: () => void;
 }) {
   const { t } = useI18n();
-  const preview =
-    previewSnippet(group.preview, 40) || group.members.map((member) => member.name).join(", ");
-  const time = group.updatedAt ? formatThreadTime(group.updatedAt) : "";
+  const snippet = previewSnippet(group.preview, 40);
+  const preview = snippet || t("No messages yet");
+  const time = snippet && group.updatedAt ? formatThreadTime(group.updatedAt) : "";
   return (
     <ConversationRow
       title={group.name}

@@ -252,7 +252,7 @@ export default function Home() {
         }
       />
       {/* The list runs under the header and fades out beneath the capsule, as the thread does. */}
-      <ThreadScrollEdge height={topHeight + 24} />
+      <ThreadScrollEdge height={topHeight + 24} solid={topHeight} />
       <View
         onLayout={(event) => setTopHeight(Math.round(event.nativeEvent.layout.height))}
         style={[styles.top, { paddingTop: Math.max(insets.top, 20) }]}
@@ -266,13 +266,18 @@ export default function Home() {
             hitSlop={4}
             style={({ pressed }) => pressed && styles.avatarPressed}
           >
-            <UserAvatar
-              initials={initials}
-              image={userImage}
-              size={HEADER_BUTTON}
-              fontSize={16}
-              quiet
-            />
+            {/* On the same glass as +, so the two header buttons read as one material. */}
+            <View style={styles.accountButton}>
+              <GlassBackdrop radius={HEADER_BUTTON / 2} />
+              <UserAvatar
+                initials={initials}
+                image={userImage}
+                size={HEADER_BUTTON}
+                fontSize={16}
+                quiet
+                style={styles.accountDisc}
+              />
+            </View>
           </Pressable>
           {space ? (
             <SpaceSwitcher

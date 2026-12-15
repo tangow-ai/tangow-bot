@@ -54,6 +54,15 @@ export function createHomeStyles() {
       paddingBottom: HEADER_PADDING_BOTTOM,
     },
     // One glass capsule holds the actions, as the system groups bar buttons.
+    accountButton: {
+      width: HEADER_BUTTON,
+      height: HEADER_BUTTON,
+      borderRadius: HEADER_BUTTON / 2,
+      boxShadow: shadows.composerRest,
+    },
+    accountDisc: {
+      backgroundColor: "transparent",
+    },
     headerActions: {
       flexDirection: "row",
       alignItems: "center",
@@ -137,7 +146,8 @@ export function createHomeStyles() {
       minHeight: ROW_MIN_HEIGHT,
       paddingLeft: TEXT_INSET,
       paddingRight: MARGIN,
-      paddingVertical: 8,
+      // Air above and below the two lines grows with Dynamic Type, past the minimum height.
+      paddingVertical: 12,
       gap: DM_GAP,
     },
     separator: {
@@ -190,7 +200,13 @@ export function createHomeStyles() {
     nameMuted: {
       color: tokens.mutedForeground,
     },
+    statusRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
     status: {
+      flexShrink: 1,
       color: tokens.foregroundSubtle,
       ...nativeTextStyle("rowStatus", { size: 15, leading: 20 / 15 }),
       writingDirection: "auto",
