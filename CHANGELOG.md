@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-15
+
+#### Changed
+
+- In direct conversations on web, desktop and iPhone, you can start reading a bot’s reply while it writes when the model streams the message.
+
 ### 2026-12-14
 
 #### Added

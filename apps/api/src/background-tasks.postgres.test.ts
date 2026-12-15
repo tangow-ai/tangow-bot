@@ -434,7 +434,7 @@ describePostgres("background tasks (PostgreSQL)", () => {
 
       const target = { kind: "bot", botId, threadId } as unknown as ThreadTarget;
       await stopThreadRuns(
-        { prisma, sandbox: {} as never, events: {} as never },
+        { prisma, sandbox: {} as never, events: { ...events, append: vi.fn() } },
         actorOf(ana),
         target,
       );
