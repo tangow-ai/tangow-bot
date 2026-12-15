@@ -79,6 +79,7 @@ export default function Home() {
         <BotOrganizeSheet
           // A group is silenced for this person alone, through the same item as a bot.
           bot={group ? { ...group, notifyOnFinish: !group.muted } : chat}
+          kind={kind}
           pinned={group?.pinned}
           sections={botSections}
           onClose={close}

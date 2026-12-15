@@ -73,7 +73,8 @@ export function BotContextMenu({
   /** Groups only: silences their notifications for this person. */
   onToggleMuted?: () => void;
   sections: BotSection[];
-  onMoveToSection: (sectionId: string | null) => void;
+  /** Channels only: sections hold channels, every direct chat with a bot sits in Bots. */
+  onMoveToSection?: (sectionId: string | null) => void;
   onCreateSection: () => void;
   onRenameSection?: (sectionId: string) => void;
   onToggleUnread: () => void;
@@ -100,13 +101,13 @@ export function BotContextMenu({
   const moveTargets = (
     <>
       {sections.map((section) => (
-        <DropdownMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
+        <DropdownMenuItem key={section.id} onClick={() => onMoveToSection?.(section.id)}>
           <SectionIcon id={section.icon} className="size-4" />
           <span dir="auto">{section.name}</span>
           {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
         </DropdownMenuItem>
       ))}
-      <DropdownMenuItem onClick={() => onMoveToSection(null)}>
+      <DropdownMenuItem onClick={() => onMoveToSection?.(null)}>
         <Folder />
         {t`Unassigned`}
         {bot.sectionId === null ? <Check className="ms-auto" /> : null}
@@ -164,26 +165,28 @@ export function BotContextMenu({
                 {bot.muted ? t`Resume notifications` : t`Silence notifications`}
               </DropdownMenuItem>
             ) : null}
-            {phone ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>{t`Move to`}</DropdownMenuLabel>
-                  {moveTargets}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-              </>
-            ) : (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <Folder />
-                  {t`Move to`}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
-                  {moveTargets}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
+            {onMoveToSection ? (
+              phone ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t`Move to`}</DropdownMenuLabel>
+                    {moveTargets}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                </>
+              ) : (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Folder />
+                    {t`Move to`}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
+                    {moveTargets}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )
+            ) : null}
             <DropdownMenuItem onClick={onToggleUnread}>
               {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}

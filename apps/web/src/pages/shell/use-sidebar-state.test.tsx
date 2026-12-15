@@ -3,6 +3,9 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
+}));
 vi.mock("../../lib/rpc", () => ({ selectedSpaceId: () => null, selectSpace: () => true }));
 
 import type { Roster } from "./use-roster";
@@ -53,6 +56,10 @@ it("puts the primary bot alone above every space, wherever it lives", async () =
   expect(state?.sidebarGroups.flatMap((group) => group.bots.map((item) => item.chat.id))).toEqual([
     "Personal bot",
     "Team bot",
+  ]);
+  expect(state?.sidebarGroups.map((group) => group.title)).toEqual([
+    "personal · Bots",
+    "team · Bots",
   ]);
   act(() => root.unmount());
   vi.unstubAllGlobals();

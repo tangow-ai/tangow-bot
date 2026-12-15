@@ -175,14 +175,17 @@ export function ShellOverlays({
                   .catch(() => undefined);
               }
             }}
-            onMoveToSection={(sectionId) => {
-              setBotMenu(null);
-              if (sectionId === contextChat.sectionId) return;
-              const request = contextBot
-                ? rpc.bots.update({ botId: contextBot.id, sectionId })
-                : rpc.groups.update({ groupId: contextGroup!.id, sectionId });
-              void request.then(() => refreshBots());
-            }}
+            onMoveToSection={
+              contextGroup
+                ? (sectionId) => {
+                    setBotMenu(null);
+                    if (sectionId === contextGroup.sectionId) return;
+                    void rpc.groups
+                      .update({ groupId: contextGroup.id, sectionId })
+                      .then(() => refreshBots());
+                  }
+                : undefined
+            }
             onCreateSection={() => {
               setNewSectionTarget(
                 contextBot

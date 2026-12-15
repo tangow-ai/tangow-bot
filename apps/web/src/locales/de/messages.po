@@ -95,7 +95,7 @@ msgstr "E-Mail ist auf diesem Server nicht eingerichtet."
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
-#: src/pages/shell/sidebar-rail.tsx:127
+#: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:293
 msgid " (unread)"
 msgstr " (ungelesen)"
@@ -408,14 +408,14 @@ msgstr "Aktionsbestätigungen"
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:148
+#: src/pages/BotContextMenu.tsx:149
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:479
+#: src/pages/shell/shell-overlays.tsx:482
 #: src/pages/shell/sidebar-roster.tsx:171
 msgid "Actions for {0}"
 msgstr "Aktionen für {0}"
 
-#: src/pages/shell/shell-overlays.tsx:325
+#: src/pages/shell/shell-overlays.tsx:328
 msgid "Actions for space"
 msgstr ""
 
@@ -666,7 +666,7 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:226
+#: src/pages/BotContextMenu.tsx:229
 msgid "Archive"
 msgstr "Archivieren"
 
@@ -886,7 +886,7 @@ msgid "Bot screen preview"
 msgstr "Bot-Bildschirmvorschau"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/shell-overlays.tsx:203
 #: src/pages/shell/thread-header.tsx:189
 #: src/pages/shell/thread-header.tsx:190
 msgid "Bot settings"
@@ -898,6 +898,7 @@ msgstr "Zu verknüpfender Bot"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
+#: src/pages/shell/use-sidebar-state.ts:110
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
@@ -989,7 +990,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:506
+#: src/pages/shell/shell-overlays.tsx:509
 msgid "Change icon"
 msgstr ""
 
@@ -1084,8 +1085,8 @@ msgid "Clear {0}’s conversation?"
 msgstr "Unterhaltung mit {0} leeren?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:220
-#: src/pages/BotContextMenu.tsx:251
+#: src/pages/BotContextMenu.tsx:223
+#: src/pages/BotContextMenu.tsx:254
 msgid "Clear conversation"
 msgstr "Unterhaltung leeren"
 
@@ -1968,7 +1969,7 @@ msgid "Default scope"
 msgstr "Standardbereich"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:232
+#: src/pages/BotContextMenu.tsx:235
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:501
@@ -2004,7 +2005,7 @@ msgstr "Erinnerungen ebenfalls löschen"
 msgid "Delete routine"
 msgstr "Routine löschen"
 
-#: src/pages/shell/shell-overlays.tsx:339
+#: src/pages/shell/shell-overlays.tsx:342
 msgid "Delete space"
 msgstr ""
 
@@ -2163,7 +2164,7 @@ msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:207
+#: src/pages/BotContextMenu.tsx:210
 msgid "Duplicate"
 msgstr "Duplizieren"
 
@@ -2189,7 +2190,7 @@ msgstr "Bearbeiten und erneut senden"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/shell-overlays.tsx:203
 msgid "Edit Profile"
 msgstr "Profil bearbeiten"
 
@@ -2513,7 +2514,7 @@ msgstr "Passwort verbergen"
 msgid "High"
 msgstr "Hoch"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:91
 msgid "Home"
 msgstr ""
 
@@ -2730,7 +2731,7 @@ msgstr ""
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:238
+#: src/pages/BotContextMenu.tsx:241
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Gruppe verlassen"
@@ -2835,13 +2836,13 @@ msgstr "Nachrichteneinstellungen verwalten"
 msgid "Manage the Space semantic memory provider."
 msgstr "Verwalte den Anbieter für semantische Erinnerungen des Arbeitsbereichs."
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:192
+#: src/pages/BotContextMenu.tsx:249
 msgid "Mark as Read"
 msgstr "Als gelesen markieren"
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:192
+#: src/pages/BotContextMenu.tsx:249
 msgid "Mark as Unread"
 msgstr "Als ungelesen markieren"
 
@@ -3041,8 +3042,8 @@ msgstr "Weitere Computeraktionen"
 msgid "Move them to your shared memory."
 msgstr "Verschiebe sie in deine geteilten Erinnerungen."
 
-#: src/pages/BotContextMenu.tsx:171
-#: src/pages/BotContextMenu.tsx:180
+#: src/pages/BotContextMenu.tsx:173
+#: src/pages/BotContextMenu.tsx:182
 msgid "Move to"
 msgstr "Verschieben nach"
 
@@ -3078,7 +3079,7 @@ msgstr "Gruppe benennen"
 msgid "Name this routine"
 msgstr "Diese Routine benennen"
 
-#: src/pages/shell/sidebar-rail.tsx:112
+#: src/pages/shell/sidebar-rail.tsx:115
 msgid "Navigation"
 msgstr ""
 
@@ -3117,7 +3118,7 @@ msgstr "Neues Passwort"
 msgid "New routine"
 msgstr "Neue Routine"
 
-#: src/pages/BotContextMenu.tsx:117
+#: src/pages/BotContextMenu.tsx:118
 #: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "Neuer Abschnitt"
@@ -3321,7 +3322,7 @@ msgstr "am 1. um {0}"
 msgid "One-time"
 msgstr "Einmalig"
 
-#: src/pages/shell/shell-overlays.tsx:390
+#: src/pages/shell/shell-overlays.tsx:393
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3489,7 +3490,7 @@ msgstr "Personen"
 msgid "Period"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:159
 msgid "Pin"
 msgstr "Anheften"
 
@@ -3753,9 +3754,9 @@ msgstr "Entfernt, aber die Liste konnte nicht aktualisiert werden"
 msgid "Removing…"
 msgstr "Wird entfernt…"
 
-#: src/pages/BotContextMenu.tsx:122
+#: src/pages/BotContextMenu.tsx:123
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:494
+#: src/pages/shell/shell-overlays.tsx:497
 msgid "Rename section"
 msgstr ""
 
@@ -3858,7 +3859,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:165
 msgid "Resume notifications"
 msgstr ""
 
@@ -4031,8 +4032,8 @@ msgstr "Bildschirm"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:241
-#: src/pages/shell/sidebar-rail.tsx:251
+#: src/pages/shell/sidebar-rail.tsx:256
+#: src/pages/shell/sidebar-rail.tsx:272
 msgid "Search"
 msgstr "Suchen"
 
@@ -4124,7 +4125,7 @@ msgstr "Servername"
 msgid "Server URL"
 msgstr "Server-URL"
 
-#: src/pages/BotContextMenu.tsx:213
+#: src/pages/BotContextMenu.tsx:216
 msgid "Set as primary bot"
 msgstr ""
 
@@ -4157,7 +4158,7 @@ msgid "Setup help"
 msgstr "Einrichtungshilfe"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:201
+#: src/pages/BotContextMenu.tsx:204
 msgid "Share"
 msgstr ""
 
@@ -4227,7 +4228,7 @@ msgstr "Anmelden"
 msgid "Sign up"
 msgstr "Registrieren"
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:165
 msgid "Silence notifications"
 msgstr ""
 
@@ -4578,7 +4579,7 @@ msgstr "Erneut versuchen"
 msgid "Type your answer"
 msgstr "Gib deine Antwort ein"
 
-#: src/pages/BotContextMenu.tsx:111
+#: src/pages/BotContextMenu.tsx:112
 msgid "Unassigned"
 msgstr "Nicht zugewiesen"
 
@@ -4599,7 +4600,7 @@ msgstr ""
 msgid "Unlink"
 msgstr "Verknüpfung aufheben"
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:159
 msgid "Unpin"
 msgstr "Lösen"
 
@@ -4864,11 +4865,11 @@ msgstr ""
 msgid "Your default"
 msgstr "Dein Standardmodell"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:91
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:94
+#: src/pages/shell/sidebar-rail.tsx:97
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
