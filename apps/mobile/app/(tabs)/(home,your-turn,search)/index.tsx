@@ -48,6 +48,7 @@ import { openMobileSpace } from "../../../lib/open-space";
 import { useProfilePhoto } from "../../../lib/profile-photo";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openSheet } from "../../../lib/sheet";
+import { spaceToCommit } from "../../../lib/space-pager";
 
 function isRow(item: InboxSpaceItem | undefined) {
   return item?.type === "bot" || item?.type === "group";
@@ -256,11 +257,16 @@ export default function Home() {
   // Once the pager rests on another space, the inbox switches to it. Re-runs when a switch ends,
   // so a second swipe made meanwhile is followed too.
   useEffect(() => {
-    if (!resting || switching || spaceBusy || spaceRecoveryId) return;
-    if (!shownId || !currentId || shownId === currentId) return;
-    requestedRef.current = shownId;
+    const target = spaceToCommit({
+      shownId,
+      requestedId: requestedRef.current,
+      resting,
+      blocked: switching || spaceBusy || !!spaceRecoveryId,
+    });
+    if (!target) return;
+    requestedRef.current = target;
     setSwitching(true);
-    void chooseInboxSpace(shownId).then((switched) => {
+    void chooseInboxSpace(target).then((switched) => {
       if (!switched) {
         requestedRef.current = currentId;
         setShownId(currentId);
@@ -383,7 +389,7 @@ export default function Home() {
         data={pages}
         horizontal
         pagingEnabled
-        scrollEnabled={pages.length > 1}
+        scrollEnabled={pages.length > 1 && !spaceRecoveryId}
         showsHorizontalScrollIndicator={false}
         keyExtractor={(page) => page.id}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
