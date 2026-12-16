@@ -261,6 +261,17 @@ export function createHomeStyles() {
       ...nativeTextStyle("title", { size: 17, leading: 22 / 17, weight: 600 }),
       writingDirection: "auto",
     },
+    /** Holds the name's line; the pages' names are drawn over it. */
+    spaceTitleSizer: {
+      opacity: 0,
+    },
+    spaceTitleOver: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      textAlign: "center",
+    },
     pageDots: {
       flexDirection: "row",
       alignItems: "center",

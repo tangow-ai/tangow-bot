@@ -274,7 +274,7 @@ export function SectionHeader({
   );
   const headerStyle = [styles.sectionHeader, !hasObject && styles.sectionHeaderZone];
   const wrapStyle = [styles.sectionBlock, folded && styles.sectionBlockFolded];
-  if (!editable || !sectionId) {
+  if (!sectionId) {
     return (
       <View style={wrapStyle}>
         <Pressable
@@ -291,11 +291,14 @@ export function SectionHeader({
   }
   return (
     <View style={wrapStyle}>
+      {/* Mounted for every named section and only turned off outside the current space: swapping
+          in the native menu when a swipe makes the space current would relayout the row for a frame. */}
       <NativeMenu
         title={name}
+        disabled={!editable}
         accessibilityLabel={name}
         accessibilityExpanded={!folded}
-        accessibilityActions={[{ name: "edit", label: t("Edit section") }]}
+        accessibilityActions={editable ? [{ name: "edit", label: t("Edit section") }] : undefined}
         onAccessibilityAction={() => onEdit(sectionId)}
         onPrimaryAction={onToggle}
         actions={[
