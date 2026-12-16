@@ -306,7 +306,7 @@ export function SidebarRoster({
                         : "hover:bg-sidebar-accent"
                     }`}
                     style={{
-                      opacity: item.kind === "bot" && draggedBotId === item.chat.id ? 0.55 : 1,
+                      opacity: dragged?.id === item.chat.id ? 0.55 : 1,
                     }}
                   >
                     {item.kind === "bot" ? (

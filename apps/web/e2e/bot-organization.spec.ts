@@ -157,6 +157,8 @@ test("bots and channels can be dragged onto a section, and bots back onto Direct
   if (!pilot || !target) throw new Error("rows not laid out");
   await page.mouse.move(pilot.x + pilot.width / 2, pilot.y + pilot.height / 2);
   await page.mouse.down();
+  // Start the drag on the row itself, so no other control is caught hovered during it.
+  await page.mouse.move(pilot.x + pilot.width / 2, pilot.y + pilot.height / 2 - 4);
   await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 8 });
   await page.mouse.move(target.x + 44, target.y + target.height / 2);
   await expect(projects).toHaveClass(/bg-sidebar-accent/);

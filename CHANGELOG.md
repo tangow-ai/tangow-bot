@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **Drag a bot or a channel onto a section.** On web and desktop, drop a bot or a channel on another section to move it there, and a bot on Direct messages to bring it back; Move to still does the same on every surface.
+- **Drag a bot or a channel onto a section.** On web and desktop, drop a bot or a channel on another section to move it there, or a bot on Direct messages to bring it back.
 
 #### Changed
 
