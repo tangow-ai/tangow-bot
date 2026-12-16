@@ -95,8 +95,8 @@ msgstr "L'envoi d'e-mails n'est pas configuré sur ce serveur."
 
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:47
-#: src/pages/shell/sidebar-rail.tsx:140
-#: src/pages/shell/sidebar-roster.tsx:293
+#: src/pages/shell/sidebar-rail.tsx:147
+#: src/pages/shell/sidebar-roster.tsx:297
 msgid " (unread)"
 msgstr " (non lu)"
 
@@ -141,7 +141,7 @@ msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr "{0, plural, one {# exécution} other {# exécutions}} · {1} en entrée · {2} en sortie / exécution"
 
 #. placeholder {0}: object.versions.length
-#: src/pages/shell/library.tsx:83
+#: src/pages/shell/library.tsx:85
 msgid "{0, plural, one {# version} other {# versions}}"
 msgstr "{0, plural, one {# version} other {# versions}}"
 
@@ -203,12 +203,12 @@ msgid "{0} is using it"
 msgstr "{0} l'utilise"
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:256
+#: src/components/ArtifactFileCard.tsx:258
 msgid "{0} KB"
 msgstr "{0} Ko"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:257
+#: src/components/ArtifactFileCard.tsx:259
 msgid "{0} MB"
 msgstr "{0} Mo"
 
@@ -323,7 +323,7 @@ msgstr "{remaining} restant · le bot observe sans agir"
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · prochaine {next}"
 
-#: src/components/ArtifactFileCard.tsx:250
+#: src/components/ArtifactFileCard.tsx:252
 msgid "{size} B"
 msgstr "{size} o"
 
@@ -413,14 +413,14 @@ msgstr "Confirmations d'actions"
 #. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:148
+#: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:479
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/shell-overlays.tsx:480
+#: src/pages/shell/sidebar-roster.tsx:175
 msgid "Actions for {0}"
 msgstr "Actions pour {0}"
 
-#: src/pages/shell/shell-overlays.tsx:325
+#: src/pages/shell/shell-overlays.tsx:326
 msgid "Actions for space"
 msgstr "Actions de l'espace"
 
@@ -446,7 +446,7 @@ msgstr "Activité"
 msgid "Activity, last run failed"
 msgstr "Activité, dernière exécution échouée"
 
-#: src/pages/shell/image-viewer.tsx:69
+#: src/pages/shell/image-viewer.tsx:72
 msgid "Actual size"
 msgstr "Taille réelle"
 
@@ -537,8 +537,8 @@ msgstr "Tout"
 msgid "All integrations"
 msgstr "Toutes les intégrations"
 
-#: src/pages/shell/library.tsx:299
-#: src/pages/shell/library.tsx:345
+#: src/pages/shell/library.tsx:302
+#: src/pages/shell/library.tsx:348
 msgid "All spaces"
 msgstr "Tous les espaces"
 
@@ -680,7 +680,7 @@ msgid "Apps this bot can use"
 msgstr "Apps utilisables par ce bot"
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:226
+#: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "Archiver"
 
@@ -841,7 +841,7 @@ msgstr "URL de base"
 msgid "Bcc"
 msgstr "Cci"
 
-#: src/components/section-icon.tsx:47
+#: src/components/section-icon.tsx:48
 msgid "Beanies"
 msgstr "Bonnets"
 
@@ -853,7 +853,7 @@ msgstr "Jeton Bearer"
 msgid "Billed to your Anthropic account."
 msgstr "Facturé sur votre compte Anthropic."
 
-#: src/components/section-icon.tsx:53
+#: src/components/section-icon.tsx:54
 msgid "Book"
 msgstr "Livre"
 
@@ -875,7 +875,7 @@ msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/library.tsx:188
+#: src/pages/shell/library.tsx:191
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -901,7 +901,7 @@ msgid "Bot screen preview"
 msgstr "Aperçu de l'écran du bot"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/shell-overlays.tsx:201
 #: src/pages/shell/thread-header.tsx:189
 #: src/pages/shell/thread-header.tsx:190
 msgid "Bot settings"
@@ -913,6 +913,7 @@ msgstr "Bot à associer"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
+#: src/pages/shell/library.tsx:418
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr "Bots"
@@ -938,7 +939,7 @@ msgstr "Libellé du cerveau"
 msgid "Breakdown"
 msgstr "Détail"
 
-#: src/components/section-icon.tsx:43
+#: src/components/section-icon.tsx:44
 msgid "Briefcase"
 msgstr "Mallette"
 
@@ -1004,7 +1005,7 @@ msgid "Cc"
 msgstr "Cc"
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:506
+#: src/pages/shell/shell-overlays.tsx:507
 msgid "Change icon"
 msgstr "Changer l'objet"
 
@@ -1084,7 +1085,7 @@ msgstr "Choisissez les modèles pour Claude Auto et aidez à classer les actions
 msgid "Claude subscription"
 msgstr "Abonnement Claude"
 
-#: src/components/section-icon.tsx:57
+#: src/components/section-icon.tsx:58
 msgid "Clay"
 msgstr "Pâte"
 
@@ -1099,8 +1100,8 @@ msgid "Clear {0}’s conversation?"
 msgstr "Effacer la conversation de {0} ?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:220
-#: src/pages/BotContextMenu.tsx:251
+#: src/pages/BotContextMenu.tsx:224
+#: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
 msgstr "Effacer la conversation"
 
@@ -1123,7 +1124,7 @@ msgstr "Effacement…"
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/library.tsx:246
+#: src/pages/shell/library.tsx:249
 #: src/pages/shell/session-view.tsx:108
 #: src/pages/shell/thread-header.tsx:207
 #: src/pages/shell/thread-header.tsx:208
@@ -1140,7 +1141,7 @@ msgstr "Fermer l'ordinateur"
 msgid "Close custom apps"
 msgstr "Fermer les apps personnalisées"
 
-#: src/pages/shell/image-viewer.tsx:267
+#: src/pages/shell/image-viewer.tsx:277
 msgid "Close image preview"
 msgstr "Fermer l'aperçu de l'image"
 
@@ -1166,7 +1167,7 @@ msgstr "Fermer les réglages de modèle"
 msgid "Close panel"
 msgstr "Fermer le panneau"
 
-#: src/components/ArtifactFileCard.tsx:208
+#: src/components/ArtifactFileCard.tsx:210
 msgid "Close preview"
 msgstr "Fermer l'aperçu"
 
@@ -1196,7 +1197,7 @@ msgid "Code or URL"
 msgstr "Code ou URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:146
+#: src/pages/shell/sidebar-roster.tsx:147
 msgid "Collapse {0}"
 msgstr "Replier {0}"
 
@@ -1537,11 +1538,11 @@ msgstr "Impossible d'ignorer"
 #. placeholder {0}: object.name
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:32
-#: src/pages/shell/library.tsx:252
+#: src/pages/shell/library.tsx:255
 msgid "Could not download {0}. Try again."
 msgstr "Impossible de télécharger {0}. Réessayez."
 
-#: src/components/ArtifactFileCard.tsx:199
+#: src/components/ArtifactFileCard.tsx:201
 msgid "Could not download {name}. Try again."
 msgstr "Impossible de télécharger {name}. Réessayez."
 
@@ -1570,7 +1571,7 @@ msgid "Could not load · Retry"
 msgstr "Impossible de charger · Réessayer"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:391
+#: src/pages/shell/library.tsx:394
 msgid "Could not load {0}."
 msgstr "Impossible de charger {0}."
 
@@ -1613,7 +1614,7 @@ msgstr "Impossible de charger la compétence"
 msgid "Could not load skills"
 msgstr "Impossible de charger les compétences"
 
-#: src/pages/shell/library.tsx:361
+#: src/pages/shell/library.tsx:364
 msgid "Could not load the Library."
 msgstr "Impossible de charger la Bibliothèque."
 
@@ -1622,7 +1623,7 @@ msgstr "Impossible de charger la Bibliothèque."
 msgid "Could not load this chat."
 msgstr "Impossible de charger cette discussion."
 
-#: src/components/ArtifactFileCard.tsx:166
+#: src/components/ArtifactFileCard.tsx:168
 #: src/pages/shell/widget-block.tsx:212
 #: src/pages/shell/widget-block.tsx:241
 msgid "Could not load this file."
@@ -1996,7 +1997,7 @@ msgid "Default scope"
 msgstr "Portée par défaut"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:232
+#: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:501
@@ -2032,7 +2033,7 @@ msgstr "Supprimer aussi les mémoires"
 msgid "Delete routine"
 msgstr "Supprimer la routine"
 
-#: src/pages/shell/shell-overlays.tsx:339
+#: src/pages/shell/shell-overlays.tsx:340
 msgid "Delete space"
 msgstr "Supprimer l'espace"
 
@@ -2096,6 +2097,11 @@ msgstr "Dictée en cours"
 msgid "Direct MCP"
 msgstr "MCP direct"
 
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:112
+msgid "Direct messages"
+msgstr "Messages directs"
+
 #: src/pages/KnowledgeSection.tsx:387
 #: src/pages/KnowledgeSection.tsx:448
 msgid "Disabled"
@@ -2155,7 +2161,7 @@ msgid "Done"
 msgstr "Terminé"
 
 #: src/pages/KnowledgeSection.tsx:841
-#: src/pages/shell/library.tsx:266
+#: src/pages/shell/library.tsx:269
 msgid "Download"
 msgstr "Télécharger"
 
@@ -2165,8 +2171,8 @@ msgstr "Télécharger"
 msgid "Download {0}"
 msgstr "Télécharger {0}"
 
-#: src/components/ArtifactFileCard.tsx:190
-#: src/components/ArtifactFileCard.tsx:191
+#: src/components/ArtifactFileCard.tsx:192
+#: src/components/ArtifactFileCard.tsx:193
 msgid "Download {name}"
 msgstr "Télécharger {name}"
 
@@ -2192,7 +2198,7 @@ msgid "Drop files to attach"
 msgstr "Déposez des fichiers pour les joindre"
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:207
+#: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "Dupliquer"
 
@@ -2218,7 +2224,7 @@ msgstr "Modifier et renvoyer"
 msgid "Edit message"
 msgstr "Modifier le message"
 
-#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/shell-overlays.tsx:201
 msgid "Edit Profile"
 msgstr "Modifier le profil"
 
@@ -2325,7 +2331,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr "Toute personne qui utilise ce bot peut voir ses fichiers et ses connexions de navigateur."
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:145
+#: src/pages/shell/sidebar-roster.tsx:146
 msgid "Expand {0}"
 msgstr "Développer {0}"
 
@@ -2542,7 +2548,7 @@ msgstr "Masquer le mot de passe"
 msgid "High"
 msgstr "Élevé"
 
-#: src/pages/shell/sidebar-rail.tsx:95
+#: src/pages/shell/sidebar-rail.tsx:98
 msgid "Home"
 msgstr "Accueil"
 
@@ -2555,7 +2561,7 @@ msgstr "heure"
 msgid "hours"
 msgstr "heures"
 
-#: src/components/section-icon.tsx:45
+#: src/components/section-icon.tsx:46
 msgid "House"
 msgstr "Maison"
 
@@ -2607,7 +2613,7 @@ msgstr "Ignorer"
 msgid "Image {n} of {total}, from {sender}"
 msgstr "Image {n} sur {total}, de {sender}"
 
-#: src/pages/shell/library.tsx:206
+#: src/pages/shell/library.tsx:209
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
 msgstr "Image, de {sender}"
@@ -2760,7 +2766,7 @@ msgstr "Quitter {0}"
 msgid "Leave {0}?"
 msgstr "Quitter {0} ?"
 
-#: src/pages/BotContextMenu.tsx:238
+#: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Quitter le groupe"
@@ -2770,8 +2776,8 @@ msgstr "Quitter le groupe"
 msgid "Leaving…"
 msgstr "Départ…"
 
-#: src/pages/shell/library.tsx:334
-#: src/pages/shell/sidebar-rail.tsx:95
+#: src/pages/shell/library.tsx:337
+#: src/pages/shell/sidebar-rail.tsx:98
 msgid "Library"
 msgstr "Bibliothèque"
 
@@ -2779,7 +2785,7 @@ msgstr "Bibliothèque"
 msgid "Light"
 msgstr "Clair"
 
-#: src/components/section-icon.tsx:55
+#: src/components/section-icon.tsx:56
 msgid "Light bulb"
 msgstr "Ampoule"
 
@@ -2816,7 +2822,7 @@ msgstr "Chargement des réglages de mémoire…"
 msgid "Loading model catalog…"
 msgstr "Chargement du catalogue de modèles…"
 
-#: src/components/ArtifactFileCard.tsx:225
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Loading preview…"
 msgstr "Chargement de l'aperçu…"
 
@@ -2870,13 +2876,13 @@ msgstr "Gérer les réglages de messagerie"
 msgid "Manage the Space semantic memory provider."
 msgstr "Gérez le fournisseur de mémoire sémantique de l'espace."
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Read"
 msgstr "Marquer comme lu"
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Unread"
 msgstr "Marquer comme non lu"
 
@@ -3076,8 +3082,8 @@ msgstr "Autres actions de l'ordinateur"
 msgid "Move them to your shared memory."
 msgstr "Déplacez-les vers votre mémoire partagée."
 
-#: src/pages/BotContextMenu.tsx:171
-#: src/pages/BotContextMenu.tsx:180
+#: src/pages/BotContextMenu.tsx:175
+#: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "Déplacer vers"
 
@@ -3113,7 +3119,7 @@ msgstr "Nommez ce groupe"
 msgid "Name this routine"
 msgstr "Nommez cette routine"
 
-#: src/pages/shell/sidebar-rail.tsx:125
+#: src/pages/shell/sidebar-rail.tsx:128
 msgid "Navigation"
 msgstr "Navigation"
 
@@ -3152,7 +3158,7 @@ msgstr "Nouveau mot de passe"
 msgid "New routine"
 msgstr "Nouvelle routine"
 
-#: src/pages/BotContextMenu.tsx:117
+#: src/pages/BotContextMenu.tsx:121
 #: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "Nouvelle section"
@@ -3174,7 +3180,7 @@ msgstr "Suivant"
 msgid "Next bot"
 msgstr "Bot suivant"
 
-#: src/pages/shell/image-viewer.tsx:302
+#: src/pages/shell/image-viewer.tsx:312
 msgid "Next image"
 msgstr "Image suivante"
 
@@ -3356,7 +3362,7 @@ msgstr "le 1er à {0}"
 msgid "One-time"
 msgstr "Une seule fois"
 
-#: src/pages/shell/shell-overlays.tsx:390
+#: src/pages/shell/shell-overlays.tsx:391
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr "Seuls les espaces vides peuvent être supprimés. Supprimez d'abord ses bots et ses groupes."
 
@@ -3376,7 +3382,7 @@ msgid "Open"
 msgstr "Ouvrir"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:143
+#: src/pages/shell/sidebar-roster.tsx:144
 msgid "Open {0}"
 msgstr "Ouvrir {0}"
 
@@ -3448,7 +3454,7 @@ msgstr "Ou coller une clé API"
 msgid "Organization API key"
 msgstr "Clé API de l'organisation"
 
-#: src/pages/shell/library.tsx:412
+#: src/pages/shell/library.tsx:416
 msgid "Other"
 msgstr "Autre"
 
@@ -3528,7 +3534,7 @@ msgstr "Personnes"
 msgid "Period"
 msgstr "Période"
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:162
 msgid "Pin"
 msgstr "Épingler"
 
@@ -3557,7 +3563,7 @@ msgstr "Aperçu de {0}"
 msgid "Previous bot"
 msgstr "Bot précédent"
 
-#: src/pages/shell/image-viewer.tsx:291
+#: src/pages/shell/image-viewer.tsx:301
 msgid "Previous image"
 msgstr "Image précédente"
 
@@ -3792,9 +3798,9 @@ msgstr "Retiré, mais impossible d'actualiser la liste"
 msgid "Removing…"
 msgstr "Suppression…"
 
-#: src/pages/BotContextMenu.tsx:122
+#: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:494
+#: src/pages/shell/shell-overlays.tsx:495
 msgid "Rename section"
 msgstr "Renommer la section"
 
@@ -3897,7 +3903,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:168
 msgid "Resume notifications"
 msgstr "Réactiver les notifications"
 
@@ -3905,9 +3911,9 @@ msgstr "Réactiver les notifications"
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:132
-#: src/pages/shell/library.tsx:363
-#: src/pages/shell/library.tsx:397
+#: src/pages/shell/image-viewer.tsx:142
+#: src/pages/shell/library.tsx:366
+#: src/pages/shell/library.tsx:400
 msgid "Retry"
 msgstr "Réessayer"
 
@@ -4004,7 +4010,7 @@ msgstr "Exécution…"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "S'exécute quand ce bot reçoit un message vérifié de ce fournisseur."
 
-#: src/components/section-icon.tsx:49
+#: src/components/section-icon.tsx:50
 msgid "Safe"
 msgstr "Coffre"
 
@@ -4072,8 +4078,8 @@ msgstr "Écran"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:250
-#: src/pages/shell/sidebar-rail.tsx:260
+#: src/pages/shell/sidebar-rail.tsx:265
+#: src/pages/shell/sidebar-rail.tsx:281
 msgid "Search"
 msgstr "Rechercher"
 
@@ -4165,7 +4171,7 @@ msgstr "Nom du serveur"
 msgid "Server URL"
 msgstr "URL du serveur"
 
-#: src/pages/BotContextMenu.tsx:213
+#: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
 msgstr "Définir comme bot principal"
 
@@ -4198,7 +4204,7 @@ msgid "Setup help"
 msgstr "Aide à la configuration"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:201
+#: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr "Partager"
 
@@ -4268,7 +4274,7 @@ msgstr "Se connecter"
 msgid "Sign up"
 msgstr "Créer un compte"
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:168
 msgid "Silence notifications"
 msgstr "Couper les notifications"
 
@@ -4419,7 +4425,7 @@ msgstr "Objet"
 msgid "Submit"
 msgstr "Valider"
 
-#: src/components/section-icon.tsx:51
+#: src/components/section-icon.tsx:52
 msgid "Suitcase"
 msgstr "Valise"
 
@@ -4530,7 +4536,7 @@ msgstr "Cette action est irréversible."
 msgid "This chat is view-only"
 msgstr "Cette discussion est en lecture seule"
 
-#: src/components/ArtifactFileCard.tsx:159
+#: src/components/ArtifactFileCard.tsx:161
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "Ce fichier n'est pas un Markdown UTF-8 valide."
 
@@ -4582,8 +4588,8 @@ msgstr "À :"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:255
-#: src/pages/shell/library.tsx:135
+#: src/pages/shell/image-viewer.tsx:265
+#: src/pages/shell/library.tsx:138
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Aujourd'hui"
@@ -4620,7 +4626,8 @@ msgstr "Réessayer"
 msgid "Type your answer"
 msgstr "Saisissez votre réponse"
 
-#: src/pages/BotContextMenu.tsx:111
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:114
 msgid "Unassigned"
 msgstr "Non attribué"
 
@@ -4641,7 +4648,7 @@ msgstr "Désinstaller"
 msgid "Unlink"
 msgstr "Dissocier"
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
 msgstr "Désépingler"
 
@@ -4751,11 +4758,11 @@ msgid "Use this model"
 msgstr "Utiliser ce modèle"
 
 #. placeholder {0}: total - at
-#: src/pages/shell/library.tsx:126
+#: src/pages/shell/library.tsx:128
 msgid "Version {0} of {total}"
 msgstr "Version {0} sur {total}"
 
-#: src/pages/shell/library.tsx:180
+#: src/pages/shell/library.tsx:183
 msgid "View in conversation"
 msgstr "Voir dans la conversation"
 
@@ -4850,7 +4857,7 @@ msgstr "À quoi sert ce groupe"
 msgid "What to return"
 msgstr "Ce qu'il faut renvoyer"
 
-#: src/pages/shell/library.tsx:373
+#: src/pages/shell/library.tsx:376
 msgid "What your bots make shows up here."
 msgstr "Ce que vos bots produisent apparaît ici."
 
@@ -4881,8 +4888,8 @@ msgstr "Chaque année le {date} à {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:256
-#: src/pages/shell/library.tsx:136
+#: src/pages/shell/image-viewer.tsx:266
+#: src/pages/shell/library.tsx:139
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Hier"
@@ -4920,11 +4927,11 @@ msgstr "Votre réponse : {answer}"
 msgid "Your default"
 msgstr "Votre modèle par défaut"
 
-#: src/pages/shell/sidebar-rail.tsx:95
+#: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr "À toi"
 
-#: src/pages/shell/sidebar-rail.tsx:107
+#: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"

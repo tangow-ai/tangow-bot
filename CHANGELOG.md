@@ -15,11 +15,21 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-16
+
+#### Changed
+
+- Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
+
 ### 2026-12-15
 
 #### Added
 
 - **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. Open one to view it, or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
+
+#### Changed
+
+- In direct conversations on web, desktop and iPhone, you can start reading a bot’s reply while it writes when the model streams the message.
 
 ### 2026-12-14
 

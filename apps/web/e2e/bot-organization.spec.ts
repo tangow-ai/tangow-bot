@@ -4,21 +4,22 @@ import {
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
+  createNamedGroup,
   rpc,
   signup,
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("sidebar sections persist", async ({ page }, testInfo) => {
+test("channel sections persist", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `bot-organize-${stamp}@tangow.test`, "password12", "Test User");
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
-  await createNamedBot(page, "Helper");
+  await createNamedGroup(page, "Crew");
 
   const sidebar = page.locator("aside").first();
-  const bot = sidebar.getByRole("button", { name: /^Helper/ });
+  const bot = sidebar.getByRole("button", { name: /^Crew/ });
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
@@ -32,12 +33,12 @@ test("sidebar sections persist", async ({ page }, testInfo) => {
 
   const projects = sidebar.locator('[data-sidebar-group^="section:"]');
   await expect(projects).toContainText("Projects");
-  await expect(projects).toContainText("Helper");
+  await expect(projects).toContainText("Crew");
   await captureScreenshot(page, testInfo, "bot-sections");
 
   await page.reload();
   await expect(projects).toContainText("Projects");
-  await expect(projects).toContainText("Helper");
+  await expect(projects).toContainText("Crew");
 
   await bot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
@@ -75,7 +76,53 @@ test("sidebar sections persist", async ({ page }, testInfo) => {
   ).toHaveAttribute("src", /safe/);
   await captureScreenshot(page, testInfo, "move-to-section-with-icon");
   await moveTargets.getByRole("menuitem", { name: "Unassigned", exact: true }).click();
-  await expect(sidebar.locator('[data-sidebar-group="unassigned"]')).toContainText("Helper");
+  await expect(sidebar.locator('[data-sidebar-group="unassigned"]')).toContainText("Crew");
+});
+
+test("a direct chat with a bot sits in Direct messages, moves to a section and back", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `bot-in-dms-${Date.now()}@tangow.test`, "password12", "Test User");
+  await completeOnboarding(page);
+  await page.goto("/app");
+  await page.waitForURL(/\/app\/[^/]+$/);
+  await createNamedBot(page, "Helper");
+  await createNamedBot(page, "Scout");
+
+  const sidebar = page.locator("aside").first();
+  const directMessages = sidebar.locator('[data-sidebar-group="bots"]');
+  await expect(
+    directMessages.getByRole("button", { name: "Collapse Direct messages" }),
+  ).toBeVisible();
+  await expect(directMessages).toContainText("Helper");
+  await captureBothThemes(page, testInfo, "direct-messages-section-header");
+
+  const helper = sidebar.getByRole("button", { name: /^Helper/ });
+  await helper.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
+  await page.getByRole("menu", { name: "Move to", exact: true }).getByText("New section").click();
+  const dialog = page.getByRole("dialog", { name: "New section" });
+  await dialog.getByLabel("Name").fill("Projects");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  const projects = sidebar.locator('[data-sidebar-group^="section:"]');
+  await expect(projects).toContainText("Helper");
+  await expect(directMessages).not.toContainText("Helper");
+  await expect(directMessages).toContainText("Scout");
+  await captureBothThemes(page, testInfo, "bot-moved-to-section");
+
+  await helper.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
+  const backHome = page
+    .getByRole("menu", { name: "Move to", exact: true })
+    .getByRole("menuitem", { name: "Direct messages", exact: true });
+  await expect(backHome.locator("img")).toHaveAttribute("src", /talkie/);
+  await captureScreenshot(page, testInfo, "move-bot-to-direct-messages");
+  await backHome.click();
+  await expect(directMessages).toContainText("Helper");
+  await expect(projects).toHaveCount(0);
+  await page.reload();
+  await expect(directMessages).toContainText("Helper");
+  await captureBothThemes(page, testInfo, "bot-back-in-direct-messages");
 });
 
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {
