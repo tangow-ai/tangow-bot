@@ -15,7 +15,7 @@ export type BotOrganizationUpdate = {
   notifyOnFinish?: boolean;
 };
 
-/** Pin, silence or file a group; silence a bot. Shown in the native sheet on a long press. */
+/** Pin a group, silence or file either; shown in the native sheet on a long press. */
 export function BotOrganizeSheet({
   bot,
   kind,
