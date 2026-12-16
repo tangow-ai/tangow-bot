@@ -1,4 +1,5 @@
 import type { SearchHit, SpaceBot, SpaceGroup } from "@tangow/contracts";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -235,10 +236,14 @@ export function SectionHeader({
           ? t("Bots")
           : title;
   const sectionId = section.id;
+  const hasObject = section.zone === "named" || section.zone === "bots";
   const content = (
     <>
-      {section.zone === "named" ? (
-        <SectionIcon id={section.icon} size={SECTION_OBJECT_SIZE} />
+      {hasObject ? (
+        <SectionIcon
+          id={section.zone === "bots" ? BOTS_SECTION_ICON : section.icon}
+          size={SECTION_OBJECT_SIZE}
+        />
       ) : null}
       <Text style={styles.sectionName} numberOfLines={1}>
         {name}
@@ -267,7 +272,7 @@ export function SectionHeader({
       </Animated.View>
     </>
   );
-  const headerStyle = [styles.sectionHeader, section.zone !== "named" && styles.sectionHeaderZone];
+  const headerStyle = [styles.sectionHeader, !hasObject && styles.sectionHeaderZone];
   const wrapStyle = [styles.sectionBlock, folded && styles.sectionBlockFolded];
   if (!editable || !sectionId) {
     return (

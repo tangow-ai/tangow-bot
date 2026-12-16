@@ -1,5 +1,5 @@
 import type { SectionIconId } from "@tangow/contracts";
-import { sectionIconOrDefault } from "@tangow/contracts";
+import { BOTS_SECTION_ICON, sectionIconOrDefault } from "@tangow/contracts";
 import type { ImageSourcePropType } from "react-native";
 import { Image } from "react-native";
 
@@ -13,13 +13,14 @@ const IMAGES: Record<SectionIconId, ImageSourcePropType> = {
   bulb: require("@tangow/avatars/sections/bulb.webp"),
   clay: require("@tangow/avatars/sections/clay.webp"),
 };
+const BOTS_IMAGE: ImageSourcePropType = require("@tangow/avatars/sections/talkie.webp");
 
 /** A section's clay object. Decorative: the section's name is always beside it. */
 export function SectionIcon({ id, size }: { id: string | undefined; size: number }) {
   return (
     <Image
       accessible={false}
-      source={IMAGES[sectionIconOrDefault(id)]}
+      source={id === BOTS_SECTION_ICON ? BOTS_IMAGE : IMAGES[sectionIconOrDefault(id)]}
       style={{ width: size, height: size }}
       resizeMode="contain"
     />
