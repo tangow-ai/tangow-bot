@@ -90,7 +90,7 @@ export function SpaceSwitcher({
       </DropdownMenu>
       {/* Each dot switches to its space; the arrows move along them. */}
       <div
-        role="radiogroup"
+        role="toolbar"
         aria-label={t`Spaces`}
         className="flex"
         onKeyDown={(event) => {
@@ -108,8 +108,7 @@ export function SpaceSwitcher({
                 render={
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={active}
+                    aria-current={active ? "true" : undefined}
                     aria-label={space.unread ? `${spaceName}${t` (unread)`}` : spaceName}
                     tabIndex={active ? 0 : -1}
                     data-space-dot={space.id}
