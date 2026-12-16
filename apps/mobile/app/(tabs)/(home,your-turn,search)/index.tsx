@@ -1,8 +1,23 @@
 import { normalizeCreateBotProfile } from "@tangow/contracts";
 import { useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useReducedMotion,
+  useSharedValue,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { BotOrganizeSheet } from "../../../components/bot-organize-sheet";
 import { GlassBackdrop } from "../../../components/glass";
@@ -11,6 +26,7 @@ import { BotRow, GroupRow, SectionHeader } from "../../../components/home/rows";
 import { SpaceSwitcher } from "../../../components/home/space-switcher";
 import { createHomeStyles, HEADER_BUTTON } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
+import type { HomeSpacePage } from "../../../components/home/use-home-list";
 import { useHomeList } from "../../../components/home/use-home-list";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
@@ -58,7 +74,24 @@ export default function Home() {
     chooseInboxSpace,
     deleteInboxSpace,
   } = useInbox();
-  const { space, pages, listData, toggleSection } = useHomeList();
+  const { pages, currentId, toggleSection } = useHomeList();
+  const { width } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
+  const pager = useRef<FlatList<HomeSpacePage>>(null);
+  // The page under the finger, which the header names; the inbox follows it once the pager rests.
+  const [shownId, setShownId] = useState(currentId);
+  const shownIndex = Math.max(
+    0,
+    pages.findIndex((page) => page.id === (shownId ?? currentId)),
+  );
+  const shown = pages[shownIndex];
+  // Pager offset in pages, read by the dots on the UI thread.
+  const position = useSharedValue(shownIndex);
+  // Set from the person's touch-down to the pager's rest: their swipe, not a scroll the app made.
+  const swiping = useSharedValue(false);
+  const [resting, setResting] = useState(true);
+  const [switching, setSwitching] = useState(false);
+  const requestedRef = useRef(currentId);
   const clearance = useTabBarClearance();
   const creatingBotRef = useRef(false);
   const initials = userInitials(me?.name ?? "");
@@ -164,6 +197,92 @@ export default function Home() {
     }
   }, [refreshBots, router, t]);
 
+  const crossPage = useCallback(
+    (index: number) => {
+      const page = pages[index];
+      if (!page) return;
+      setShownId(page.id);
+      selectionHaptic();
+    },
+    [pages],
+  );
+  const settle = useCallback(
+    (index: number) => {
+      const page = pages[index];
+      if (page) setShownId(page.id);
+      setResting(true);
+    },
+    [pages],
+  );
+  const scrollToSpace = useCallback(
+    (id: string | undefined, animated: boolean) => {
+      const index = pages.findIndex((page) => page.id === id);
+      if (index < 0) return;
+      position.set(index);
+      pager.current?.scrollToIndex({ index, animated });
+    },
+    [pages, position],
+  );
+
+  const onPagerScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      swiping.set(true);
+      scheduleOnRN(setResting, false);
+    },
+    onScroll: (event) => {
+      position.set(event.contentOffset.x / width);
+    },
+    onEndDrag: (event) => {
+      // A still release on a page boundary has no momentum to wait for.
+      const offset = event.contentOffset.x / width;
+      if (Math.abs(offset - Math.round(offset)) < 0.01 && !event.velocity?.x) {
+        swiping.set(false);
+        scheduleOnRN(settle, Math.round(offset));
+      }
+    },
+    onMomentumEnd: (event) => {
+      swiping.set(false);
+      scheduleOnRN(settle, Math.round(event.contentOffset.x / width));
+    },
+  });
+  // The name changes, with a tick, as the swipe crosses halfway to the next space.
+  useAnimatedReaction(
+    () => Math.round(position.get()),
+    (index, previous) => {
+      if (previous !== null && index !== previous && swiping.get()) scheduleOnRN(crossPage, index);
+    },
+  );
+
+  // Once the pager rests on another space, the inbox switches to it. Re-runs when a switch ends,
+  // so a second swipe made meanwhile is followed too.
+  useEffect(() => {
+    if (!resting || switching || spaceBusy || spaceRecoveryId) return;
+    if (!shownId || !currentId || shownId === currentId) return;
+    requestedRef.current = shownId;
+    setSwitching(true);
+    void chooseInboxSpace(shownId).then((switched) => {
+      if (!switched) {
+        requestedRef.current = currentId;
+        setShownId(currentId);
+        scrollToSpace(currentId, !reducedMotion);
+      }
+      setSwitching(false);
+    });
+  }, [currentId, resting, shownId, spaceBusy, spaceRecoveryId, switching]);
+
+  // At rest the dots sit on the shown space, also after the pager remounts on another page.
+  useEffect(() => {
+    if (resting) position.set(shownIndex);
+  }, [resting, shownIndex]);
+
+  // The space changed without a swipe (a chat opened from another space, a deletion): show it.
+  useEffect(() => {
+    if (!currentId || currentId === requestedRef.current) return;
+    requestedRef.current = currentId;
+    setShownId(currentId);
+    scrollToSpace(currentId, false);
+  }, [currentId]);
+
   const createActions: MenuAction[] = [
     { label: t("New bot"), onPress: () => void createQuickBot() },
     { label: t("New group"), onPress: () => router.push("/new-group") },
@@ -174,10 +293,11 @@ export default function Home() {
     },
   ];
 
-  return (
-    <View style={styles.screen}>
-      <AmbientBackground />
+  /** One space's rows, scrolling on their own under the header. */
+  function renderSpaceList({ listData }: HomeSpacePage) {
+    return (
       <FlatList<InboxSpaceItem>
+        style={{ width }}
         data={listData}
         keyExtractor={(item) => {
           if (item.type === "heading") return `heading-${item.key}`;
@@ -252,6 +372,29 @@ export default function Home() {
           )
         }
       />
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <AmbientBackground />
+      <Animated.FlatList
+        ref={pager}
+        data={pages}
+        horizontal
+        pagingEnabled
+        scrollEnabled={pages.length > 1}
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(page) => page.id}
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        // Remounted when spaces come or go, so it opens on the shown space.
+        key={pages.length}
+        initialScrollIndex={shownIndex}
+        windowSize={3}
+        onScroll={onPagerScroll}
+        scrollEventThrottle={16}
+        renderItem={({ item: page }) => renderSpaceList(page)}
+      />
       {/* The list runs under the header and fades out beneath the capsule, as the thread does. */}
       <ThreadScrollEdge height={topHeight + 24} solid={topHeight} />
       <View
@@ -280,12 +423,16 @@ export default function Home() {
               />
             </View>
           </Pressable>
-          {space ? (
+          {shown ? (
             <SpaceSwitcher
-              space={space}
+              space={shown.space}
               pages={pages}
+              position={position}
               disabled={spaceBusy || !!spaceRecoveryId}
-              onChoose={(id) => void chooseInboxSpace(id)}
+              onChoose={(id) => {
+                setShownId(id);
+                scrollToSpace(id, !reducedMotion);
+              }}
               onDelete={confirmDeleteSpace}
             />
           ) : null}

@@ -1,5 +1,6 @@
 import { Text, useWindowDimensions, View } from "react-native";
-import Animated, { ReduceMotion, useAnimatedStyle, withSpring } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useI18n } from "../../lib/i18n";
 import type { InboxSpace } from "../../lib/inbox-spaces";
 import { canDeleteInboxSpace } from "../../lib/inbox-spaces";
@@ -15,24 +16,25 @@ import {
 } from "./styles";
 import type { HomeSpacePage } from "./use-home-list";
 
-/** The current dot widens into a pill and settles without overshoot. */
-const SETTLE = { duration: 400, dampingRatio: 1, reduceMotion: ReduceMotion.System };
 /** A space that is neither shown nor waiting on the person recedes. */
 const IDLE_DOT_OPACITY = 0.22;
 
 /**
- * The header's centre: the current space's name over one dot per space. A tap on the name opens the
- * spaces menu, with "Delete space" when the shown space allows it.
+ * The header's centre: the shown space's name over one dot per space. The dots follow the pager's
+ * `position` (in pages), so the pill slides under the finger. A tap on the name opens the spaces menu,
+ * with "Delete space" when the shown space allows it.
  */
 export function SpaceSwitcher({
   space,
   pages,
+  position,
   disabled,
   onChoose,
   onDelete,
 }: {
   space: InboxSpace;
   pages: HomeSpacePage[];
+  position: SharedValue<number>;
   disabled: boolean;
   onChoose: (spaceId: string) => void;
   onDelete: (space: InboxSpace) => void;
@@ -45,19 +47,26 @@ export function SpaceSwitcher({
   const actions: MenuAction[] = canDeleteInboxSpace(space)
     ? [{ label: t("Delete space"), destructive: true, onPress: () => onDelete(space) }]
     : [];
+  const nameWidth = width - 2 * HEADER_TITLE_INSET;
   const name = (
-    <View style={[styles.spaceName, { maxWidth: width - 2 * HEADER_TITLE_INSET }]}>
+    <View style={[styles.spaceName, several ? { width: nameWidth } : { maxWidth: nameWidth }]}>
       <Text
-        style={styles.spaceTitle}
+        style={[styles.spaceTitle, several && styles.spaceTitleSizer]}
         numberOfLines={1}
         maxFontSizeMultiplier={SPACE_NAME_MAX_SCALE}
       >
         {space.name}
       </Text>
+      {/* Drawn over the line above, the name switches on the UI thread as the pager crosses halfway. */}
+      {several
+        ? pages.map((page, pageIndex) => (
+            <PageName key={page.id} name={page.name} index={pageIndex} position={position} />
+          ))
+        : null}
       {several ? (
         <View style={styles.pageDots}>
-          {pages.map((page) => (
-            <PageDot key={page.id} current={page.id === space.id} unread={page.unread} />
+          {pages.map((page, pageIndex) => (
+            <PageDot key={page.id} index={pageIndex} position={position} unread={page.unread} />
           ))}
         </View>
       ) : null}
@@ -98,14 +107,47 @@ export function SpaceSwitcher({
   );
 }
 
-function PageDot({ current, unread }: { current: boolean; unread: boolean }) {
+function PageName({
+  name,
+  index,
+  position,
+}: {
+  name: string;
+  index: number;
+  position: SharedValue<number>;
+}) {
   const styles = useThemedStyles(createHomeStyles);
-  const widen = useAnimatedStyle(() => ({
-    width: withSpring(current ? PAGE_DOT_CURRENT : PAGE_DOT, SETTLE),
+  const shown = useAnimatedStyle(() => ({
+    opacity: Math.round(position.get()) === index ? 1 : 0,
   }));
   return (
-    <Animated.View
-      style={[styles.pageDot, { opacity: current || unread ? 1 : IDLE_DOT_OPACITY }, widen]}
-    />
+    <Animated.Text
+      style={[styles.spaceTitle, styles.spaceTitleOver, shown]}
+      numberOfLines={1}
+      maxFontSizeMultiplier={SPACE_NAME_MAX_SCALE}
+    >
+      {name}
+    </Animated.Text>
   );
+}
+
+function PageDot({
+  index,
+  position,
+  unread,
+}: {
+  index: number;
+  position: SharedValue<number>;
+  unread: boolean;
+}) {
+  const styles = useThemedStyles(createHomeStyles);
+  // Two neighbouring dots share the widening, so the row keeps its width while it slides.
+  const follow = useAnimatedStyle(() => {
+    const shown = Math.max(0, 1 - Math.abs(position.get() - index));
+    return {
+      width: PAGE_DOT + (PAGE_DOT_CURRENT - PAGE_DOT) * shown,
+      opacity: unread ? 1 : IDLE_DOT_OPACITY + (1 - IDLE_DOT_OPACITY) * shown,
+    };
+  });
+  return <Animated.View style={[styles.pageDot, follow]} />;
 }

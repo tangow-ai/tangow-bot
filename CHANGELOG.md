@@ -31,7 +31,7 @@ How to write an entry:
 
 #### Changed
 
-- On iPhone, Home shows one space at a time, named at the top with a dot per space, and a tap on the name switches spaces; channels sit in one column under their section's object, folded with a tap, with an unread dot in the margin. Every one-to-one bot chat now sits in a **Bots** section at the bottom, and your primary bot stays on its own tab.
+- On iPhone, Home shows one space at a time, named at the top with a dot per space, and you swipe sideways, or tap the name, to switch spaces; channels sit in one column under their section's object, folded with a tap, with an unread dot in the margin. Every one-to-one bot chat now sits in a **Bots** section at the bottom, and your primary bot stays on its own tab.
 - Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
 - On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
 - On iPhone, your primary bot's button in the tab bar is now a tab of its own: its conversation opens with the tab bar still under it, instead of over the tab you were on, and Home, Your turn and Search keep where you left them.

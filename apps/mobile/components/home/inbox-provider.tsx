@@ -124,8 +124,9 @@ function useInboxState() {
     }, [hasSession, loadBots]),
   );
 
-  async function chooseInboxSpace(spaceId: string) {
-    if (spaceActionRef.current.busy) return;
+  /** Whether the inbox now shows `spaceId`. */
+  async function chooseInboxSpace(spaceId: string): Promise<boolean> {
+    if (spaceActionRef.current.busy) return false;
     spaceActionRef.current.busy = true;
     setSpaceBusy(true);
     inboxRequestId.current += 1;
@@ -134,17 +135,20 @@ function useInboxState() {
         spaceActionRef.current.recoveryId = null;
         setSpaceRecoveryId(null);
         spaceActionRef.current.busy = false;
-        await refreshBots();
+        // Home already shows the space from its snapshot: reload quietly, with no pull-to-refresh spinner.
+        await loadBots();
       };
       const selected =
         spaceActionRef.current.recoveryId === spaceId
           ? await retryInboxSpaceFallback(spaceId, refresh)
           : await selectInboxSpace(spaceId, refresh);
       if (!selected) throw new Error(t("Could not switch spaces"));
+      return true;
     } catch (err) {
       const message = err instanceof Error ? err.message : t("Could not switch spaces");
       setError(message);
       Alert.alert(message, t("Try again."));
+      return false;
     } finally {
       spaceActionRef.current.busy = false;
       setSpaceBusy(false);
