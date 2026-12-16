@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- On web and desktop, switching spaces, or opening Tangow on a channel, shows the conversation about half a second sooner: it now arrives with the space's lists instead of after them.
 - Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
 
 ### 2026-12-15
