@@ -306,11 +306,13 @@ export function createHomeStyles() {
     sectionBlock: {
       paddingTop: SECTION_SPACING,
     },
+    // 44 pt to tap; the object and the name end 10 pt above the card, so the header belongs to it.
     sectionHeader: {
       flexDirection: "row",
       alignItems: "center",
       minHeight: 44,
       paddingTop: 4,
+      paddingBottom: 6,
       paddingHorizontal: MARGIN,
       gap: SECTION_GAP,
     },

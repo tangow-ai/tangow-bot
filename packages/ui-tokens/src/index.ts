@@ -122,7 +122,7 @@ export const darkTokens = {
   surface: "#3C3C3F",
   sheet: "#232326",
   group: "#333336",
-  inboxCard: "rgba(255, 255, 255, 0.07)",
+  inboxCard: "#262628",
   well: "#4E4E50",
   success: "#4ECB71",
   warning: "#E9C46A",

@@ -38,7 +38,6 @@ import { selectionHaptic } from "../../../lib/haptics";
 import { useI18n } from "../../../lib/i18n";
 import { userInitials } from "../../../lib/inbox";
 import type { InboxBlock, InboxSpace } from "../../../lib/inbox-spaces";
-import { inboxBlocks } from "../../../lib/inbox-spaces";
 import {
   dismissThreadNotifications,
   resumeLiveNotifications,
@@ -301,7 +300,7 @@ export default function Home() {
     return (
       <FlatList<InboxBlock>
         style={{ width }}
-        data={inboxBlocks(listData)}
+        data={listData}
         keyExtractor={(block) => block.key}
         indicatorStyle={appearance === "dark" ? "white" : "black"}
         contentContainerStyle={[

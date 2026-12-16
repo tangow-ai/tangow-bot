@@ -216,9 +216,8 @@ describe("inboxBlocks", () => {
   });
 
   it("gives rows without a header a card of their own", () => {
-    expect(ids(inboxBlocks(spaceInboxItems(space({ groups: [group] }))))).toEqual([
-      [null, "group-1"],
-    ]);
+    const loose = space({ groups: [group, { ...group, id: "group-2" }] });
+    expect(ids(inboxBlocks(spaceInboxItems(loose)))).toEqual([[null, "group-1", "group-2"]]);
   });
 });
 
