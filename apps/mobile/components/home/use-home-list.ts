@@ -1,34 +1,78 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { LayoutAnimationConfig } from "react-native";
+import { LayoutAnimation } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { useI18n } from "../../lib/i18n";
-import type { InboxSpaceItem } from "../../lib/inbox-spaces";
-import { spaceInboxItems } from "../../lib/inbox-spaces";
+import type { InboxSpace, InboxSpaceItem } from "../../lib/inbox-spaces";
+import { applyCollapsedSections, spaceHasUnread, spaceInboxItems } from "../../lib/inbox-spaces";
+import { loadCollapsedSections, saveCollapsedSections } from "../../lib/section-collapse";
 import { useInbox } from "./inbox-provider";
 
-/** The Home tab's rows: every space's sections, the selected space with its live lists. */
+/** Rows settle with no overshoot and fade as they come and go; folding is occasional, so it stays under 300 ms. */
+const FOLD: LayoutAnimationConfig = {
+  duration: 250,
+  create: { type: "easeOut", property: "opacity" },
+  update: { type: "spring", springDamping: 1 },
+  delete: { type: "easeOut", property: "opacity" },
+};
+
+/** One page of Home: a space, as its dots show it and with its rows folded as this device left them. */
+export type HomeSpacePage = {
+  id: string;
+  name: string;
+  /** Another space with a chat waiting on the person. */
+  unread: boolean;
+  space: InboxSpace;
+  listData: InboxSpaceItem[];
+};
+
+/** The Home tab: one page per space, the current one on the live lists, the others on the spaces snapshot. */
 export function useHomeList() {
   const { t, locale } = useI18n();
   const { bots, groups, botSections, spaces, me } = useInbox();
-  const listData = useMemo((): InboxSpaceItem[] => {
-    const sidebarSpaces =
-      spaces.length > 0
-        ? spaces.map((space) =>
-            space.id === me?.spaceId ? { ...space, bots, groups, botSections } : space,
-          )
-        : me
-          ? [
-              {
-                id: me.spaceId,
-                name: t("Personal"),
-                isDefault: true,
-                hasContent: true,
-                bots,
-                groups,
-                botSections,
-              },
-            ]
-          : [];
-    return spaceInboxItems(sidebarSpaces, me?.primaryBotId);
-  }, [bots, botSections, groups, locale, me, spaces]);
+  const reducedMotion = useReducedMotion();
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
 
-  return { listData };
+  useEffect(() => {
+    void loadCollapsedSections().then((stored) => {
+      // A fold made before the stored set arrived wins.
+      setCollapsed((current) => new Set([...stored, ...current]));
+    });
+  }, []);
+
+  const toggleSection = useCallback(
+    (key: string) => {
+      const next = new Set(collapsedRef.current);
+      if (!next.delete(key)) next.add(key);
+      if (!reducedMotion) LayoutAnimation.configureNext(FOLD);
+      collapsedRef.current = next;
+      setCollapsed(next);
+      void saveCollapsedSections(next).catch(() => undefined);
+    },
+    [reducedMotion],
+  );
+
+  const pages = useMemo((): HomeSpacePage[] => {
+    if (!me) return [];
+    const live = { bots, groups, botSections };
+    // A space missing from the snapshot still shows, alone, as the personal one.
+    const listed: InboxSpace[] = spaces.some((candidate) => candidate.id === me.spaceId)
+      ? spaces
+      : [{ id: me.spaceId, name: t("Personal"), isDefault: true, hasContent: true, ...live }];
+    return listed.map((candidate) => {
+      const current = candidate.id === me.spaceId;
+      const space = current ? { ...candidate, ...live } : candidate;
+      return {
+        id: space.id,
+        name: space.name,
+        unread: !current && spaceHasUnread(space, me.primaryBotId),
+        space,
+        listData: applyCollapsedSections(spaceInboxItems(space, me.primaryBotId), collapsed),
+      };
+    });
+  }, [botSections, bots, collapsed, groups, locale, me, spaces]);
+
+  return { pages, currentId: me?.spaceId, toggleSection };
 }
