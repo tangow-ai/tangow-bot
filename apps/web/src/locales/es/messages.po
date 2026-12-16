@@ -97,6 +97,7 @@ msgstr "El correo no está configurado en este servidor."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:254
+#: src/pages/shell/space-switcher.tsx:113
 msgid " (unread)"
 msgstr " (sin leer)"
 
@@ -325,10 +326,6 @@ msgstr "{schedules} · próxima {next}"
 #: src/components/ArtifactFileCard.tsx:214
 msgid "{size} B"
 msgstr "{size} B"
-
-#: src/pages/shell/space-switcher.tsx:113
-msgid "{spaceName} (unread)"
-msgstr ""
 
 #: src/components/AgentSteps.tsx:55
 msgid "{stepCount, plural, one {# step} other {# steps}}"

@@ -110,7 +110,7 @@ export function SpaceSwitcher({
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    aria-label={space.unread ? t`${spaceName} (unread)` : spaceName}
+                    aria-label={space.unread ? `${spaceName}${t` (unread)`}` : spaceName}
                     tabIndex={active ? 0 : -1}
                     data-space-dot={space.id}
                     data-active={active ? "" : undefined}
