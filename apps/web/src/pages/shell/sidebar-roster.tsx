@@ -144,7 +144,11 @@ export function SidebarRoster({
           <div
             key={group.key}
             data-sidebar-group={group.key}
-            className={dropGroupKey === group.key ? "rounded-row bg-sidebar-accent" : undefined}
+            className={
+              dropGroupKey === group.key
+                ? "rounded-row outline outline-2 outline-offset-[-2px] outline-ring"
+                : undefined
+            }
             onDragOver={(event) => {
               if (!dropOutcome(group)) return;
               event.preventDefault();
@@ -303,7 +307,9 @@ export function SidebarRoster({
                     className={`flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start max-md:touch-callout-none max-md:select-none md:cursor-grab md:active:cursor-grabbing ${
                       selected
                         ? "bg-sidebar-accent max-md:bg-transparent"
-                        : "hover:bg-sidebar-accent"
+                        : dragged?.id === item.chat.id
+                          ? ""
+                          : "hover:bg-sidebar-accent"
                     }`}
                     style={{
                       opacity: dragged?.id === item.chat.id ? 0.55 : 1,

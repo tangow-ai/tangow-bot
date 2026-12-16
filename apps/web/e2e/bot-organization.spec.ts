@@ -151,7 +151,8 @@ test("bots and channels can be dragged onto a section, and bots back onto Direct
   await expect(projects).toContainText("Scout");
   await expect(directMessages).not.toContainText("Scout");
 
-  // Hold the drag over the section to see the drop state before releasing.
+  // Open Scout, then hold Pilot over Projects: the drop state shows over the open chat.
+  await row("Scout").click();
   const pilot = await row("Pilot").boundingBox();
   const target = await projectsHeader.boundingBox();
   if (!pilot || !target) throw new Error("rows not laid out");
@@ -161,8 +162,8 @@ test("bots and channels can be dragged onto a section, and bots back onto Direct
   await page.mouse.move(pilot.x + pilot.width / 2, pilot.y + pilot.height / 2 - 4);
   await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 8 });
   await page.mouse.move(target.x + 44, target.y + target.height / 2);
-  await expect(projects).toHaveClass(/bg-sidebar-accent/);
-  await expect(directMessages).not.toHaveClass(/bg-sidebar-accent/);
+  await expect(projects).toHaveClass(/outline-ring/);
+  await expect(directMessages).not.toHaveClass(/outline-ring/);
   await captureScreenshot(page, testInfo, "drag-to-section-highlight-light");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
