@@ -24,6 +24,8 @@ How to write an entry:
 #### Changed
 
 - Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
+- On web and desktop, each conversation in the list is now one line, with a bold name and time when it has something new and a # for a channel, and the list runs a little wider.
+- In a section of the list, on web, desktop and iPhone, channels now come before bots.
 
 ### 2026-12-15
 

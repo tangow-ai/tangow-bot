@@ -252,7 +252,7 @@ export type TypographyTokens = typeof typography;
 export const space = {
   sidebar: 280,
   /** The sidebar's list column, 264 wide beside the 56 rail. */
-  sidebarPane: 264,
+  sidebarPane: 272,
   /** The sidebar's rail of tabs; wider in the desktop app while the column is hidden, to hold the window controls. */
   rail: 56,
   railChrome: 88,

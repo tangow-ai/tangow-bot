@@ -88,7 +88,6 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     inGroup: false,
     active: undefined,
     activeGroup: undefined,
-    activeSnapshot: null,
     initials: "AO",
     userImage: null,
     archivedBots: [ARCHIVED],
@@ -141,7 +140,7 @@ it("restores an archived bot from its row without opening its page", () => {
   expect(props.onOpenArchivedBot).not.toHaveBeenCalled();
 });
 
-it("reads a bot waiting on the person as Waiting for you, with its avatar at rest", () => {
+it("leaves a bot waiting on the person to Your turn: one line, its avatar at rest", () => {
   const waiting = {
     ...ARCHIVED,
     id: "bot-1",
@@ -164,7 +163,8 @@ it("reads a bot waiting on the person as Waiting for you, with its avatar at res
     ],
   });
   const row = container.querySelector<HTMLButtonElement>('[data-roster-bot-id="bot-1"]')!;
-  expect(row.textContent).toBe("MayaWaiting for you");
+  expect(row.querySelector("[data-roster-bot-name]")?.textContent).toBe("Maya");
+  expect(row.textContent).not.toContain("Which city");
   expect(row.querySelector("[data-working]")?.getAttribute("data-working")).toBe("false");
 });
 
