@@ -32,8 +32,6 @@ export type SidebarRosterProps = {
   >;
   botSections: BotSection[];
   spaces: Space[];
-  draggedBotId: string | null;
-  setDraggedBotId: Dispatch<SetStateAction<string | null>>;
   reorderRosterBot: (sourceId: string, targetId: string, groupBotIds: string[]) => void;
   moveChatToSection: (kind: "bot" | "group", id: string, sectionId: string | null) => Promise<void>;
   bootstrapMe: Me | null | undefined;
@@ -60,8 +58,6 @@ export function SidebarRoster({
   setSectionMenu,
   botSections,
   spaces,
-  draggedBotId,
-  setDraggedBotId,
   reorderRosterBot,
   moveChatToSection,
   bootstrapMe,
@@ -83,11 +79,18 @@ export function SidebarRoster({
     id: string;
     groupKey: string;
     spaceId: string;
+    pinned: boolean;
   } | null>(null);
   const [dropGroupKey, setDropGroupKey] = useState<string | null>(null);
+  const draggedBotId = dragged?.kind === "bot" ? dragged.id : null;
 
+  // A pinned chat stays in Pinned whatever its section, so it is never dragged out of it.
   const dropOutcome = (group: SidebarGroup) =>
-    dragged && dragged.groupKey !== group.key && dragged.spaceId === group.spaceId && group.drop
+    dragged &&
+    !dragged.pinned &&
+    dragged.groupKey !== group.key &&
+    dragged.spaceId === group.spaceId &&
+    group.drop
       ? dropTarget(dragged.kind, group.drop)
       : null;
 
@@ -164,10 +167,6 @@ export function SidebarRoster({
               const outcome = dropOutcome(group);
               if (!outcome || !dragged) return;
               event.preventDefault();
-              // The dragged row remounts in its new group, so its dragend never fires.
-              setDropGroupKey(null);
-              setDragged(null);
-              setDraggedBotId(null);
               void moveChatToSection(dragged.kind, dragged.id, outcome.sectionId).catch(
                 () => undefined,
               );
@@ -258,9 +257,9 @@ export function SidebarRoster({
                         id: item.chat.id,
                         groupKey: group.key,
                         spaceId: item.chat.spaceId,
+                        pinned: group.drop?.kind === "pinned",
                       });
                       event.dataTransfer.effectAllowed = "move";
-                      if (item.kind === "bot") setDraggedBotId(item.chat.id);
                       event.dataTransfer.setData("text/plain", item.chat.id);
                     }}
                     onDragOver={(event) => {
@@ -277,10 +276,9 @@ export function SidebarRoster({
                       if (item.kind !== "bot" || !draggedBotId) return;
                       event.preventDefault();
                       reorderRosterBot(draggedBotId, item.chat.id, groupBotIds);
-                      setDraggedBotId(null);
+                      setDragged(null);
                     }}
                     onDragEnd={() => {
-                      setDraggedBotId(null);
                       setDragged(null);
                       setDropGroupKey(null);
                     }}

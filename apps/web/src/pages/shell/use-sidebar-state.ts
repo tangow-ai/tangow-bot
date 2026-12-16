@@ -52,7 +52,6 @@ export function useSidebarState({
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [collapsedSidebarSections, setCollapsedSidebarSections] = useState(() => new Set<string>());
   const [botsSidebarCollapsed, setBotsSidebarCollapsed] = useState(false);
-  const [draggedBotId, setDraggedBotId] = useState<string | null>(null);
 
   useEffect(() => {
     setCollapsedSidebarSections(readCollapsedSidebarSections(userId));
@@ -235,8 +234,6 @@ export function useSidebarState({
     toggleSidebarSection,
     botsSidebarCollapsed,
     setBotsSidebarCollapsedPref,
-    draggedBotId,
-    setDraggedBotId,
     primaryBot,
     sidebarGroups,
     chatGroups,
