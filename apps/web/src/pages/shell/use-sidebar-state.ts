@@ -109,7 +109,7 @@ export function useSidebarState({
       )
         .map((group) =>
           group.key === "bots"
-            ? { ...group, title: t`Bots` }
+            ? { ...group, title: t`Direct messages` }
             : group.key === "unassigned" && group.title
               ? { ...group, title: t`Unassigned` }
               : group,

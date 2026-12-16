@@ -78,8 +78,8 @@ export function spaceHasUnread(
 }
 
 /**
- * One space's inbox: its channels by section, empty sections included, then every DM under Bots,
- * whatever section it is filed in. The primary bot has its own tab.
+ * One space's inbox: its chats by section, empty sections included, then the bots left in no
+ * section under Direct messages. The primary bot has its own tab.
  */
 export function spaceInboxItems(space: InboxSpace, primaryBotId?: string | null): InboxSpaceItem[] {
   const chats = [

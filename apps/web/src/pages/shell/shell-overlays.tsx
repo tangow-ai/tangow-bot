@@ -128,6 +128,7 @@ export function ShellOverlays({
         {contextChat && botMenu ? (
           <BotContextMenu
             bot={contextChat}
+            direct={Boolean(contextBot)}
             owned={contextBot?.isOwner ?? true}
             position={botMenu.position}
             onClose={closeBotMenu}
@@ -175,17 +176,14 @@ export function ShellOverlays({
                   .catch(() => undefined);
               }
             }}
-            onMoveToSection={
-              contextGroup
-                ? (sectionId) => {
-                    setBotMenu(null);
-                    if (sectionId === contextGroup.sectionId) return;
-                    void rpc.groups
-                      .update({ groupId: contextGroup.id, sectionId })
-                      .then(() => refreshBots());
-                  }
-                : undefined
-            }
+            onMoveToSection={(sectionId) => {
+              setBotMenu(null);
+              if (sectionId === contextChat.sectionId) return;
+              const request = contextBot
+                ? rpc.bots.update({ botId: contextBot.id, sectionId })
+                : rpc.groups.update({ groupId: contextGroup!.id, sectionId });
+              void request.then(() => refreshBots());
+            }}
             onCreateSection={() => {
               setNewSectionTarget(
                 contextBot

@@ -79,23 +79,50 @@ test("channel sections persist", async ({ page }, testInfo) => {
   await expect(sidebar.locator('[data-sidebar-group="unassigned"]')).toContainText("Crew");
 });
 
-test("a direct chat with a bot sits in Bots and cannot be filed in a section", async ({
+test("a direct chat with a bot sits in Direct messages, moves to a section and back", async ({
   page,
 }, testInfo) => {
-  await signup(page, `bot-in-bots-${Date.now()}@tangow.test`, "password12", "Test User");
+  await signup(page, `bot-in-dms-${Date.now()}@tangow.test`, "password12", "Test User");
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
   await createNamedBot(page, "Helper");
+  await createNamedBot(page, "Scout");
 
   const sidebar = page.locator("aside").first();
-  await expect(sidebar.locator('[data-sidebar-group="bots"]')).toContainText("Helper");
-  await sidebar.getByRole("button", { name: /^Helper/ }).click({ button: "right" });
-  await expect(page.getByRole("menuitem", { name: "Mark as Unread", exact: true })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Move to", exact: true })).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "bot-in-bots-group");
-  await page.keyboard.press("Escape");
-  await captureBothThemes(page, testInfo, "bots-section-header");
+  const directMessages = sidebar.locator('[data-sidebar-group="bots"]');
+  await expect(
+    directMessages.getByRole("button", { name: "Collapse Direct messages" }),
+  ).toBeVisible();
+  await expect(directMessages).toContainText("Helper");
+  await captureBothThemes(page, testInfo, "direct-messages-section-header");
+
+  const helper = sidebar.getByRole("button", { name: /^Helper/ });
+  await helper.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
+  await page.getByRole("menu", { name: "Move to", exact: true }).getByText("New section").click();
+  const dialog = page.getByRole("dialog", { name: "New section" });
+  await dialog.getByLabel("Name").fill("Projects");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  const projects = sidebar.locator('[data-sidebar-group^="section:"]');
+  await expect(projects).toContainText("Helper");
+  await expect(directMessages).not.toContainText("Helper");
+  await expect(directMessages).toContainText("Scout");
+  await captureBothThemes(page, testInfo, "bot-moved-to-section");
+
+  await helper.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
+  const backHome = page
+    .getByRole("menu", { name: "Move to", exact: true })
+    .getByRole("menuitem", { name: "Direct messages", exact: true });
+  await expect(backHome.locator("img")).toHaveAttribute("src", /talkie/);
+  await captureBothThemes(page, testInfo, "move-bot-to-direct-messages");
+  await backHome.click();
+  await expect(directMessages).toContainText("Helper");
+  await expect(projects).toHaveCount(0);
+  await page.reload();
+  await expect(directMessages).toContainText("Helper");
+  await captureBothThemes(page, testInfo, "bot-back-in-direct-messages");
 });
 
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {
