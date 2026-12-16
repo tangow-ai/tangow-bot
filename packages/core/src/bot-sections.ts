@@ -9,8 +9,8 @@ type Section = { id: string; name: string };
 type SectionedBot = { pinned?: boolean; sectionId: string | null };
 
 /**
- * Sections hold channels only: every direct chat (`isDirect`) gathers in one last "Bots" group,
- * whatever section it is stored in.
+ * A direct chat (`isDirect`) sits in the section it was moved to, or else in one last
+ * "Direct messages" group (key `bots`); it never pins.
  */
 export function groupBotsForSidebar<T extends SectionedBot>(
   bots: readonly T[],
@@ -25,14 +25,15 @@ export function groupBotsForSidebar<T extends SectionedBot>(
   const grouped: BotListSection<T>[] = [];
 
   for (const bot of bots) {
-    if (isDirect(bot)) {
+    const inSection = Boolean(bot.sectionId && knownSectionIds.has(bot.sectionId));
+    if (isDirect(bot) && !inSection) {
       direct.push(bot);
-    } else if (bot.pinned) {
+    } else if (bot.pinned && !isDirect(bot)) {
       pinned.push(bot);
-    } else if (bot.sectionId && knownSectionIds.has(bot.sectionId)) {
-      const members = sectionMembers.get(bot.sectionId) ?? [];
+    } else if (inSection) {
+      const members = sectionMembers.get(bot.sectionId!) ?? [];
       members.push(bot);
-      sectionMembers.set(bot.sectionId, members);
+      sectionMembers.set(bot.sectionId!, members);
     } else {
       unassigned.push(bot);
     }
@@ -55,7 +56,7 @@ export function groupBotsForSidebar<T extends SectionedBot>(
     });
   }
   if (direct.length > 0) {
-    grouped.push({ key: "bots", title: "Bots", bots: direct });
+    grouped.push({ key: "bots", title: "Direct messages", bots: direct });
   }
 
   return grouped;

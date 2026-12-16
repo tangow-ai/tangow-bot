@@ -88,7 +88,7 @@ describe("spaceInboxItems", () => {
     expect(canDeleteInboxSpace(personal)).toBe(false);
   });
 
-  it("renders space actions once, and files a bot under Bots rather than its section", () => {
+  it("renders space actions once, and keeps a bot in the section it was moved to", () => {
     const work = space({
       bots: [{ ...bot, sectionId: "section-1" }],
       groups: [{ ...group, pinned: true }],
@@ -104,7 +104,7 @@ describe("spaceInboxItems", () => {
       ],
     });
     const headings = spaceInboxItems([work]).filter((item) => item.type === "heading");
-    expect(headings.map((item) => item.title)).toEqual(["Work", "Pinned", "Bots"]);
+    expect(headings.map((item) => item.title)).toEqual(["Work", "Pinned", "Research"]);
     expect(headings.filter((item) => item.space)).toEqual([
       { type: "heading", key: work.id, title: work.name, space: work },
     ]);
@@ -115,18 +115,18 @@ describe("spaceInboxItems", () => {
     const headings = spaceInboxItems([space({ bots: [olderServerBot] })]).filter(
       (item) => item.type === "heading",
     );
-    expect(headings.map((item) => item.title)).toEqual(["Work", "Bots"]);
+    expect(headings.map((item) => item.title)).toEqual(["Work", "Direct messages"]);
   });
 
-  it("lists channels first and gathers bots under a last Bots heading, in the person's language", () => {
+  it("lists channels first and gathers bots under a last Direct messages heading, in the person's language", () => {
     const titles = () =>
       spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]).map((item) =>
         item.type === "heading" ? item.title : item.type,
       );
-    expect(titles()).toEqual(["Unassigned", "group", "Bots", "bot"]);
+    expect(titles()).toEqual(["Unassigned", "group", "Direct messages", "bot"]);
     resetI18nForTests("fr");
     try {
-      expect(titles()).toEqual(["Non attribué", "group", "Bots", "bot"]);
+      expect(titles()).toEqual(["Non attribué", "group", "Messages directs", "bot"]);
     } finally {
       resetI18nForTests();
     }

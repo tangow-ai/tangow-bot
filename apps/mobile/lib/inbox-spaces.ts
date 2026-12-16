@@ -74,7 +74,7 @@ export function spaceInboxItems(
     )) {
       const title =
         group.key === "bots"
-          ? t("Bots")
+          ? t("Direct messages")
           : group.key === "unassigned" && group.title
             ? t("Unassigned")
             : group.title;
