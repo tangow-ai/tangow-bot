@@ -247,3 +247,54 @@ test("each space reopens its last conversation, and an empty one offers a new bo
   await expect(page).toHaveURL(/\/app$/);
   await expect(sidebar.getByRole("button", { name: new RegExp(`^${last}`) })).toBeVisible();
 });
+
+test("switching spaces brings the chat it opens with the space's lists, bot or channel", async ({
+  page,
+}) => {
+  await signup(page, `spaces-one-read-${Date.now()}@tangow.test`, "password12", "Space Owner");
+  await completeOnboarding(page);
+  const switcher = page.getByTestId("space-switcher");
+  const composer = page.getByPlaceholder(/^Message /);
+  await openNewSpace(page);
+  const dialog = page.getByRole("dialog", { name: "New space" });
+  await dialog.getByLabel("Name").fill("Side");
+  await dialog.getByRole("button", { name: "Create space", exact: true }).click();
+  await expect(switcher).toHaveAccessibleName("Side, switch space");
+  await createBotFromPicker(page, { name: "Helper" });
+  const helperId = new URL(page.url()).pathname.split("/").pop() ?? "";
+  const { spaces } = await rpc<{ spaces: Array<{ id: string; name: string }> }>(
+    page,
+    "spaces/list",
+    {},
+  );
+  const side = spaces.find((space) => space.name === "Side")?.id ?? "";
+  // A channel of Side, made the way the app asks: with Side as the request's space.
+  const created = await page.request.post("/rpc/groups/create", {
+    data: { json: { name: "Plans", botIds: [helperId] } },
+    headers: { "x-tangow-space-id": side },
+  });
+  const channel = ((await created.json()) as { json: { id: string } }).json;
+  const switchTo = async (name: string) => {
+    await switcher.click();
+    await page.getByRole("menuitemradio", { name }).click();
+    await expect(switcher).toHaveAccessibleName(`${name}, switch space`);
+  };
+  const threadReads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/rpc/threads/get")) threadReads.push(request.url());
+  });
+
+  // Side reopens on its channel, Personal on its bot: neither waits on a second read.
+  await page.goto(`/app/g/${channel.id}`);
+  await expect(composer).toHaveAttribute("placeholder", "Message Plans");
+  await switchTo("Personal");
+  await expect(composer).toBeVisible();
+  threadReads.length = 0;
+  await switchTo("Side");
+  await expect(page).toHaveURL(new RegExp(`/app/g/${channel.id}$`));
+  await expect(composer).toHaveAttribute("placeholder", "Message Plans");
+  await switchTo("Personal");
+  await expect(composer).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(threadReads).toEqual([]);
+});

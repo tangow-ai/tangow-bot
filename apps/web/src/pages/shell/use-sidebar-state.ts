@@ -159,9 +159,9 @@ export function useSidebarState({
         return;
       }
       // The bare /app asks for the new space's home rather than a specific chat.
-      void switchSpace(spaceId).then(
-        (home) => {
-          if (home !== null) open(path === "/app" ? home : path);
+      void switchSpace(spaceId, path).then(
+        (route) => {
+          if (route !== null) open(route);
         },
         // Fall back to a reload so the requests' space header and the UI never disagree.
         () => window.location.assign(path),

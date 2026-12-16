@@ -3,16 +3,16 @@ import { initialBootstrapTarget } from "./bootstrap-target";
 
 describe("initial bootstrap target", () => {
   it("primes the Electron root before its client-side redirect", () => {
-    expect(initialBootstrapTarget("/", true)).toEqual({ botId: undefined });
+    expect(initialBootstrapTarget("/", true)).toEqual({});
     expect(initialBootstrapTarget("/", false)).toBeNull();
   });
 
   it("primes browser app routes and decodes their selected bot", () => {
-    expect(initialBootstrapTarget("/app", false)).toEqual({ botId: undefined });
+    expect(initialBootstrapTarget("/app", false)).toEqual({});
     expect(initialBootstrapTarget("/app/research%20bot", false)).toEqual({
       botId: "research bot",
     });
-    expect(initialBootstrapTarget("/app/g/group-1", false)).toEqual({ botId: undefined });
+    expect(initialBootstrapTarget("/app/g/group-1", false)).toEqual({ groupId: "group-1" });
   });
 
   it("does not prime unrelated routes", () => {

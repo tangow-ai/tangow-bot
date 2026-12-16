@@ -1039,16 +1039,25 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         groupRepos.listGroups(actor, { archived: true }),
       ]);
       const { bots, groups, botSections } = navigation.current;
-      const active = bots.find((bot) => bot.id === input.botId) ?? bots[0];
-      const [thread, routines] = active
-        ? await Promise.all([
-            resolveThreadTarget(deps.prisma, actor, { botId: active.id }).then((target) =>
+      // A channel of this space asked for by name: its thread, without routines.
+      const group = input.groupId ? groups.find((item) => item.id === input.groupId) : undefined;
+      const active = group ? undefined : (bots.find((bot) => bot.id === input.botId) ?? bots[0]);
+      const [thread, routines] = group
+        ? [
+            await resolveThreadTarget(deps.prisma, actor, { groupId: group.id }).then((target) =>
               threadSnapshot(deps, target),
             ),
-            // A shared bot's routines are its owner's.
-            active.isOwner ? listRoutinesDto(deps, actor, active.id) : [],
-          ])
-        : [null, []];
+            [],
+          ]
+        : active
+          ? await Promise.all([
+              resolveThreadTarget(deps.prisma, actor, { botId: active.id }).then((target) =>
+                threadSnapshot(deps, target),
+              ),
+              // A shared bot's routines are its owner's.
+              active.isOwner ? listRoutinesDto(deps, actor, active.id) : [],
+            ])
+          : [null, []];
       return {
         me,
         bots,

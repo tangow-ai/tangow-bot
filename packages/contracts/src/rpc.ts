@@ -275,7 +275,10 @@ export const appContract = {
       .input(z.object({ token: SpaceInviteTokenSchema }))
       .output(z.object({ spaceId: Id })),
   },
-  bootstrap: oc.input(z.object({ botId: Id.optional() })).output(AppBootstrapSchema),
+  /** `botId` or `groupId` names the conversation whose thread comes back with the lists. */
+  bootstrap: oc
+    .input(z.object({ botId: Id.optional(), groupId: Id.optional() }))
+    .output(AppBootstrapSchema),
   deployment: {
     get: oc.output(DeploymentSettingsSchema),
     update: oc
