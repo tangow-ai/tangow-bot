@@ -107,7 +107,13 @@ export function useSidebarState({
         space.botSections,
         (item) => item.kind === "bot",
       )
-        .map((group) => (group.key === "bots" ? { ...group, title: t`Bots` } : group))
+        .map((group) =>
+          group.key === "bots"
+            ? { ...group, title: t`Bots` }
+            : group.key === "unassigned" && group.title
+              ? { ...group, title: t`Unassigned` }
+              : group,
+        )
         .map((group, index) => ({
           ...group,
           sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
