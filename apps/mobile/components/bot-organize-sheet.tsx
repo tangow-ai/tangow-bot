@@ -1,3 +1,4 @@
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -26,7 +27,7 @@ export function BotOrganizeSheet({
   onRenameSection,
 }: {
   bot: Pick<MobileBot, "name" | "sectionId"> & Partial<Pick<MobileBot, "notifyOnFinish">>;
-  /** Sections hold channels only: a direct chat with a bot always sits in Bots. */
+  /** Outside a section, a direct chat with a bot sits in Direct messages and a channel in Other. */
   kind: "bot" | "group";
   /** Groups only: the primary bot is the one bot pinned, and always. */
   pinned?: boolean;
@@ -112,31 +113,28 @@ export function BotOrganizeSheet({
           </Text>
         </Pressable>
       ) : null}
-      {kind === "group" ? (
-        <>
-          <Text style={styles.sectionLabel}>{t("Move to")}</Text>
-          {/* Not a ScrollView: the native sheet stretches the first one it finds
-              over its whole height, drawing the sections on top of everything. */}
-          <View>
-            {sections.map((section) => (
-              <SectionOption
-                key={section.id}
-                label={section.name}
-                icon={<SectionIcon id={section.icon} size={24} />}
-                selected={bot.sectionId === section.id}
-                disabled={saving || bot.sectionId === section.id}
-                onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
-              />
-            ))}
-            <SectionOption
-              label={t("Other")}
-              selected={bot.sectionId === null}
-              disabled={saving || bot.sectionId === null}
-              onPress={() => void save(() => onUpdate({ sectionId: null }))}
-            />
-          </View>
-        </>
-      ) : null}
+      <Text style={styles.sectionLabel}>{t("Move to")}</Text>
+      {/* Not a ScrollView: the native sheet stretches the first one it finds
+          over its whole height, drawing the sections on top of everything. */}
+      <View>
+        {sections.map((section) => (
+          <SectionOption
+            key={section.id}
+            label={section.name}
+            icon={<SectionIcon id={section.icon} size={24} />}
+            selected={bot.sectionId === section.id}
+            disabled={saving || bot.sectionId === section.id}
+            onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
+          />
+        ))}
+        <SectionOption
+          label={kind === "bot" ? t("Direct messages") : t("Other")}
+          icon={kind === "bot" ? <SectionIcon id={BOTS_SECTION_ICON} size={24} /> : undefined}
+          selected={bot.sectionId === null}
+          disabled={saving || bot.sectionId === null}
+          onPress={() => void save(() => onUpdate({ sectionId: null }))}
+        />
+      </View>
       {mode === "create" || mode === "rename" ? (
         <View style={styles.newSectionRow}>
           <TextInput
@@ -171,18 +169,16 @@ export function BotOrganizeSheet({
         </View>
       ) : (
         <>
-          {kind === "group" ? (
-            <Pressable
-              disabled={saving}
-              onPress={startCreate}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-            >
-              <View style={styles.optionIcon}>
-                <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
-              </View>
-              <Text style={styles.actionLabel}>{t("New section")}</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            disabled={saving}
+            onPress={startCreate}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          >
+            <View style={styles.optionIcon}>
+              <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
+            </View>
+            <Text style={styles.actionLabel}>{t("New section")}</Text>
+          </Pressable>
           <Pressable
             disabled={saving}
             onPress={() => {
@@ -196,7 +192,7 @@ export function BotOrganizeSheet({
             </View>
             <Text style={styles.actionLabel}>{t("Edit sections")}</Text>
           </Pressable>
-          {kind === "group" && currentSection ? (
+          {currentSection ? (
             <Pressable
               disabled={saving}
               onPress={startRename}

@@ -121,10 +121,13 @@ describe("applyCollapsedSections", () => {
 });
 
 describe("spaceInboxItems", () => {
-  it("lists channels by section, then every bot under Bots whatever its section", () => {
+  it("lists chats by section, a bot moved to one included, then other bots under Direct messages", () => {
     const work = space({
       botSections: [researchSection],
-      bots: [{ ...bot, sectionId: "section-1" }],
+      bots: [
+        { ...bot, sectionId: "section-1" },
+        { ...bot, id: "bot-2" },
+      ],
       groups: [
         { ...group, sectionId: "section-1" },
         { ...group, id: "group-pinned", pinned: true },
@@ -136,11 +139,12 @@ describe("spaceInboxItems", () => {
       "Pinned",
       "group-pinned",
       "Research",
+      "bot-1",
       "group-1",
       "Unassigned",
       "group-loose",
-      "Bots",
-      "bot-1",
+      "Direct messages",
+      "bot-2",
     ]);
     expect(items.flatMap((item) => (item.type === "heading" ? [item.section.zone] : []))).toEqual([
       "pinned",
@@ -152,7 +156,10 @@ describe("spaceInboxItems", () => {
 
   it("never files a bot under Pinned, even when an older server still marks it pinned", () => {
     const olderServerBot = { ...bot, pinned: true } as MobileBot;
-    expect(rowIds(spaceInboxItems(space({ bots: [olderServerBot] })))).toEqual(["Bots", "bot-1"]);
+    expect(rowIds(spaceInboxItems(space({ bots: [olderServerBot] })))).toEqual([
+      "Direct messages",
+      "bot-1",
+    ]);
   });
 
   it("shows loose channels without a heading while nothing else is grouped", () => {
@@ -166,7 +173,7 @@ describe("spaceInboxItems", () => {
   it("leaves the primary bot out of the list", () => {
     const chief = { ...bot, id: "chief", name: "Chief" };
     expect(rowIds(spaceInboxItems(space({ bots: [bot, chief] }), "chief"))).toEqual([
-      "Bots",
+      "Direct messages",
       "bot-1",
     ]);
   });

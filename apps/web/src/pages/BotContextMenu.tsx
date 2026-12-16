@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection } from "@tangow/contracts";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +44,7 @@ type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & {
 
 export function BotContextMenu({
   bot,
+  direct = false,
   owned = true,
   position,
   onClose,
@@ -64,6 +66,8 @@ export function BotContextMenu({
   onLeave,
 }: {
   bot: ChatMenuTarget;
+  /** A direct chat with a bot: outside a section it sits in Direct messages, not Unassigned. */
+  direct?: boolean;
   /** False on a bot shared with you: only your own thread with it is yours to act on. */
   owned?: boolean;
   position: ContextMenuPosition;
@@ -73,8 +77,7 @@ export function BotContextMenu({
   /** Groups only: silences their notifications for this person. */
   onToggleMuted?: () => void;
   sections: BotSection[];
-  /** Channels only: sections hold channels, every direct chat with a bot sits in Bots. */
-  onMoveToSection?: (sectionId: string | null) => void;
+  onMoveToSection: (sectionId: string | null) => void;
   onCreateSection: () => void;
   onRenameSection?: (sectionId: string) => void;
   onToggleUnread: () => void;
@@ -101,15 +104,15 @@ export function BotContextMenu({
   const moveTargets = (
     <>
       {sections.map((section) => (
-        <DropdownMenuItem key={section.id} onClick={() => onMoveToSection?.(section.id)}>
+        <DropdownMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
           <SectionIcon id={section.icon} className="size-4" />
           <span dir="auto">{section.name}</span>
           {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
         </DropdownMenuItem>
       ))}
-      <DropdownMenuItem onClick={() => onMoveToSection?.(null)}>
-        <Folder />
-        {t`Unassigned`}
+      <DropdownMenuItem onClick={() => onMoveToSection(null)}>
+        {direct ? <SectionIcon id={BOTS_SECTION_ICON} className="size-4" /> : <Folder />}
+        {direct ? t`Direct messages` : t`Unassigned`}
         {bot.sectionId === null ? <Check className="ms-auto" /> : null}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -165,28 +168,26 @@ export function BotContextMenu({
                 {bot.muted ? t`Resume notifications` : t`Silence notifications`}
               </DropdownMenuItem>
             ) : null}
-            {onMoveToSection ? (
-              phone ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>{t`Move to`}</DropdownMenuLabel>
-                    {moveTargets}
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                </>
-              ) : (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Folder />
-                    {t`Move to`}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
-                    {moveTargets}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              )
-            ) : null}
+            {phone ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t`Move to`}</DropdownMenuLabel>
+                  {moveTargets}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            ) : (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Folder />
+                  {t`Move to`}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
+                  {moveTargets}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
             <DropdownMenuItem onClick={onToggleUnread}>
               {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}

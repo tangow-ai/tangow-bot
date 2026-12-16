@@ -71,11 +71,12 @@ describe("groupBotsForSidebar", () => {
 describe("groupBotsForSidebar with direct chats", () => {
   const isDirect = (item: { id: string }) => item.id.startsWith("bot");
 
-  it("gathers direct chats in a last Bots group, ignoring their pin and section", () => {
+  it("keeps a direct chat in the section it was moved to, else in a last Direct messages group", () => {
     const groups = groupBotsForSidebar(
       [
-        { id: "bot-pinned", pinned: true, sectionId: "work" },
+        { id: "bot-pinned", pinned: true, sectionId: null },
         { id: "bot-work", pinned: false, sectionId: "work" },
+        { id: "bot-orphan", pinned: false, sectionId: "missing" },
         { id: "channel-work", pinned: false, sectionId: "work" },
         { id: "channel-loose", pinned: false, sectionId: null },
       ],
@@ -86,13 +87,13 @@ describe("groupBotsForSidebar with direct chats", () => {
     expect(
       groups.map((group) => [group.key, group.title, group.bots.map((bot) => bot.id)]),
     ).toEqual([
-      ["section:work", "Work", ["channel-work"]],
+      ["section:work", "Work", ["bot-work", "channel-work"]],
       ["unassigned", "Unassigned", ["channel-loose"]],
-      ["bots", "Bots", ["bot-pinned", "bot-work"]],
+      ["bots", "Direct messages", ["bot-pinned", "bot-orphan"]],
     ]);
   });
 
-  it("titles loose channels when a Bots group follows, and omits an empty Bots group", () => {
+  it("titles loose channels when Direct messages follows, and omits an empty Direct messages", () => {
     const withBots = groupBotsForSidebar(
       [
         { id: "channel", sectionId: null },
@@ -101,7 +102,7 @@ describe("groupBotsForSidebar with direct chats", () => {
       [],
       isDirect,
     );
-    expect(withBots.map((group) => group.title)).toEqual(["Unassigned", "Bots"]);
+    expect(withBots.map((group) => group.title)).toEqual(["Unassigned", "Direct messages"]);
 
     const channelsOnly = groupBotsForSidebar([{ id: "channel", sectionId: null }], [], isDirect);
     expect(channelsOnly.map((group) => group.title)).toEqual([null]);

@@ -205,7 +205,7 @@ export function GroupRow({
 
 /**
  * A section's header: its object, its name and a chevron. A tap folds it; on a named section of the
- * current space a long press opens its menu. A zone (Pinned, Other, Bots) has no object and no menu.
+ * current space a long press opens its menu. Pinned and Other have no object; no zone has a menu.
  */
 export function SectionHeader({
   title,
@@ -233,7 +233,7 @@ export function SectionHeader({
       : section.zone === "unassigned"
         ? t("Other")
         : section.zone === "bots"
-          ? t("Bots")
+          ? t("Direct messages")
           : title;
   const sectionId = section.id;
   const hasObject = section.zone === "named" || section.zone === "bots";
