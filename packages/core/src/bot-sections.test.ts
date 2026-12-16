@@ -16,6 +16,7 @@ describe("groupBotsForSidebar", () => {
         { id: "loose", pinned: false, sectionId: null },
       ],
       sections,
+      () => false,
     );
 
     expect(groups.map((group) => [group.title, group.bots.map((bot) => bot.id)])).toEqual([
@@ -30,6 +31,7 @@ describe("groupBotsForSidebar", () => {
     const groups = groupBotsForSidebar(
       [{ id: "orphan", pinned: false, sectionId: "missing" }],
       sections,
+      () => false,
     );
     expect(groups).toEqual([
       {
@@ -41,8 +43,53 @@ describe("groupBotsForSidebar", () => {
   });
 
   it("does not add a heading before sections or pins exist", () => {
-    const groups = groupBotsForSidebar([{ id: "first", pinned: false, sectionId: null }], []);
+    const groups = groupBotsForSidebar(
+      [{ id: "first", pinned: false, sectionId: null }],
+      [],
+      () => false,
+    );
     expect(groups[0]?.title).toBeNull();
+  });
+});
+
+describe("groupBotsForSidebar with direct chats", () => {
+  const isDirect = (item: { id: string }) => item.id.startsWith("bot");
+
+  it("keeps a direct chat in the section it was moved to, else in a last Direct messages group", () => {
+    const groups = groupBotsForSidebar(
+      [
+        { id: "bot-pinned", pinned: true, sectionId: null },
+        { id: "bot-work", pinned: false, sectionId: "work" },
+        { id: "bot-orphan", pinned: false, sectionId: "missing" },
+        { id: "channel-work", pinned: false, sectionId: "work" },
+        { id: "channel-loose", pinned: false, sectionId: null },
+      ],
+      sections,
+      isDirect,
+    );
+
+    expect(
+      groups.map((group) => [group.key, group.title, group.bots.map((bot) => bot.id)]),
+    ).toEqual([
+      ["section:work", "Work", ["bot-work", "channel-work"]],
+      ["unassigned", "Unassigned", ["channel-loose"]],
+      ["bots", "Direct messages", ["bot-pinned", "bot-orphan"]],
+    ]);
+  });
+
+  it("titles loose channels when Direct messages follows, and omits an empty Direct messages", () => {
+    const withBots = groupBotsForSidebar(
+      [
+        { id: "channel", sectionId: null },
+        { id: "bot", sectionId: null },
+      ],
+      [],
+      isDirect,
+    );
+    expect(withBots.map((group) => group.title)).toEqual(["Unassigned", "Direct messages"]);
+
+    const channelsOnly = groupBotsForSidebar([{ id: "channel", sectionId: null }], [], isDirect);
+    expect(channelsOnly.map((group) => group.title)).toEqual([null]);
   });
 });
 

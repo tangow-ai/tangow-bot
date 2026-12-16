@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection } from "@tangow/contracts";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +44,7 @@ type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & {
 
 export function BotContextMenu({
   bot,
+  direct = false,
   owned = true,
   position,
   onClose,
@@ -64,6 +66,8 @@ export function BotContextMenu({
   onLeave,
 }: {
   bot: ChatMenuTarget;
+  /** A direct chat with a bot: outside a section it sits in Direct messages, not Unassigned. */
+  direct?: boolean;
   /** False on a bot shared with you: only your own thread with it is yours to act on. */
   owned?: boolean;
   position: ContextMenuPosition;
@@ -107,8 +111,8 @@ export function BotContextMenu({
         </DropdownMenuItem>
       ))}
       <DropdownMenuItem onClick={() => onMoveToSection(null)}>
-        <Folder />
-        {t`Unassigned`}
+        {direct ? <SectionIcon id={BOTS_SECTION_ICON} className="size-4" /> : <Folder />}
+        {direct ? t`Direct messages` : t`Unassigned`}
         {bot.sectionId === null ? <Check className="ms-auto" /> : null}
       </DropdownMenuItem>
       <DropdownMenuSeparator />

@@ -42,6 +42,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   Complex: "复杂",
   "Private Computer": "专用电脑",
   Bots: "机器人",
+  "Direct messages": "私信",
+  Unassigned: "未分配",
   "Busy. Try again when idle.": "正在使用。请在空闲时重试。",
   "Could not queue update. Try again.": "无法将更新加入队列。请重试。",
   "Could not update computers": "无法更新电脑",
