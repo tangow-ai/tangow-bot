@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- In direct conversations on web, desktop and iPhone, you can start reading a bot’s reply while it writes when the model streams the message.
 - Your direct chats with bots now gather in a Bots section at the bottom of the list on web, desktop and iPhone, and your own sections hold channels. Moving a bot to a section is gone; channels keep it.
 
 ### 2026-12-14

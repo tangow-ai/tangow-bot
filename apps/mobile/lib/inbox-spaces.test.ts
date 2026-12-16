@@ -110,6 +110,14 @@ describe("applyCollapsedSections", () => {
   it("changes nothing when nothing is collapsed", () => {
     expect(applyCollapsedSections(items(), new Set()).length).toBe(items().length);
   });
+
+  it("still shows loose channels folded under a header that is gone", () => {
+    // Only loose channels: no header names them, whatever was folded before.
+    const loose = spaceInboxItems(space({ groups: [{ ...group, id: "group-2" }] }));
+    expect(rowIds(applyCollapsedSections(loose, new Set(["space-work:unassigned"])))).toEqual([
+      "group-2",
+    ]);
+  });
 });
 
 describe("spaceInboxItems", () => {

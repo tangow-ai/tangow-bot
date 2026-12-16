@@ -2,7 +2,6 @@ import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { groupBotsForSidebar } from "@tangow/core";
 import type { MobileBot, MobileGroup, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
-import { t } from "./i18n";
 
 export type InboxSpace = Pick<
   MobileSpace,
@@ -95,11 +94,13 @@ export function spaceInboxItems(space: InboxSpace, primaryBotId?: string | null)
   });
   return zones.flatMap((zone): InboxSpaceItem[] => {
     const key = `${space.id}:${zone.key}`;
+    // Rows without a header carry no key: a fold saved while it had one must not hide them for good.
+    const sectionKey = zone.title ? key : undefined;
     const rows = zone.bots.map(
       (row): InboxSpaceItem =>
         row.type === "bot"
-          ? { type: "bot", bot: row.bot, sectionKey: key }
-          : { type: "group", group: row.group, sectionKey: key },
+          ? { type: "bot", bot: row.bot, sectionKey }
+          : { type: "group", group: row.group, sectionKey },
     );
     if (!zone.title) return rows;
     const sectionId = zone.key.startsWith("section:") ? zone.key.slice(8) : undefined;
