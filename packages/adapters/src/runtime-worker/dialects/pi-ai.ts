@@ -10,7 +10,11 @@ import type {
   ThinkingContent,
   TranscriptContext,
 } from "@earendil-works/pi-ai";
-import { createAssistantMessageEventStream, normalizeContext } from "@earendil-works/pi-ai";
+import {
+  createAssistantMessageEventStream,
+  getCurrentTools,
+  normalizeContext,
+} from "@earendil-works/pi-ai";
 import type {
   AgentRunModel,
   GuestModel,
@@ -19,8 +23,10 @@ import type {
   ReplyFinal,
   ReplyPart,
 } from "@tangow/adapter-kit";
+import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import { conversationSessionId, streamRunModel } from "../../pi-run-model.js";
 import { billedPromptTokens, providerCacheTokens } from "../../pi-runtime-limits.js";
+import { WORKER_LIMITS } from "../limits.js";
 import type { ModelRelay, RelayUsage } from "../model-relay.js";
 import { prunePiAiImages } from "./pi-ai-images.js";
 
@@ -102,6 +108,77 @@ function encodeModelEvent(event: AssistantMessageEvent): PiAiModelEvent {
   }
 }
 
+const MESSAGE_USER = `${TANGOW_TOOL_PREFIX}message_user`;
+// Show the first prefix immediately, then write at most ten progress snapshots per second.
+const PREVIEW_INTERVAL_MS = 100;
+
+/** Only the first tool can speak before the loop has executed the calls ahead of it. */
+function replyPreview(show: (text: string) => void) {
+  let index: number | undefined;
+  let json = "";
+  let shown = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let bytes = 0;
+  const flush = () => {
+    timer = undefined;
+    // Complete just the open string. A split escape, closing quote, second field or
+    // complete one-chunk call cannot parse as a string here and waits for normal delivery.
+    const start = /^[ \t\r\n]*\{[ \t\r\n]*"message"[ \t\r\n]*:[ \t\r\n]*"/.exec(json);
+    if (!start) return;
+    let text: string;
+    try {
+      text = JSON.parse(`"${json.slice(start[0].length)}"`);
+    } catch {
+      return;
+    }
+    if (!text || text === shown || /[\uD800-\uDFFF]/u.test(text)) return;
+    shown = text;
+    show(text);
+  };
+  const retract = () => {
+    clearTimeout(timer);
+    if (shown) show("");
+    shown = "";
+    index = -1;
+  };
+  return (event: AssistantMessageEvent) => {
+    if (event.type === "error") return retract();
+    if (event.type === "toolcall_start" && index === undefined) {
+      const block = event.partial.content[event.contentIndex];
+      index =
+        block?.type === "toolCall" && block.name === MESSAGE_USER && !block.namespace
+          ? event.contentIndex
+          : -1;
+    }
+    if (index === undefined || index < 0) return;
+    if (event.type === "toolcall_end" && event.contentIndex === index) clearTimeout(timer);
+    if (event.type === "done") {
+      clearTimeout(timer);
+      const call = event.message.content[index];
+      if (
+        event.reason !== "toolUse" ||
+        call?.type !== "toolCall" ||
+        call.name !== MESSAGE_USER ||
+        call.namespace ||
+        call.argumentsError ||
+        typeof call.arguments.message !== "string" ||
+        !call.arguments.message.startsWith(shown)
+      )
+        retract();
+      return;
+    }
+    if (event.type !== "toolcall_delta" || event.contentIndex !== index) return;
+    const block = event.partial.content[index];
+    if (block?.type !== "toolCall" || block.name !== MESSAGE_USER || block.namespace)
+      return retract();
+    bytes += Buffer.byteLength(event.delta);
+    if (bytes > WORKER_LIMITS.toolArgsBytes) return retract();
+    json += event.delta;
+    if (!shown) flush();
+    else timer ??= setTimeout(flush, PREVIEW_INTERVAL_MS);
+  };
+}
+
 /**
  * Controller half: run a guest's model call with the model and key the controller holds, and
  * stream its events back. Usage comes from the provider's own response.
@@ -110,8 +187,9 @@ export const relayPiAiCall: ModelRelay<PiAiModelCall, PiAiModelEvent> = async (
   config,
   call,
   send,
-  { signal, conversation, trace },
+  { signal, conversation, trace, previewReply },
 ) => {
+  let preview: ReturnType<typeof replyPreview> | undefined;
   let model: Model<Api> | undefined;
   let usage: RelayUsage | undefined;
   const observe = (reported: AssistantMessage["usage"], terminal = false) => {
@@ -141,6 +219,12 @@ export const relayPiAiCall: ModelRelay<PiAiModelCall, PiAiModelEvent> = async (
         config.maxImagesPerPrompt,
       ) as unknown as Message[],
     });
+    if (
+      previewReply &&
+      getCurrentTools(context.messages).some((tool) => tool.name === MESSAGE_USER)
+    ) {
+      preview = replyPreview(previewReply);
+    }
     trace?.input(context.messages);
     const relayed = streamRunModel(config, context, {
       sessionId: conversationSessionId(
@@ -161,6 +245,7 @@ export const relayPiAiCall: ModelRelay<PiAiModelCall, PiAiModelEvent> = async (
         observe(event.error.usage, true);
         trace?.output(event.error);
       }
+      preview?.(event);
       send(encodeModelEvent(event));
       if (event.type === "done" || event.type === "error") return usage;
     }
@@ -168,6 +253,7 @@ export const relayPiAiCall: ModelRelay<PiAiModelCall, PiAiModelEvent> = async (
     const message = error instanceof Error ? error.message : String(error);
     const target = model ?? { api: "unknown", provider: config.provider, id: config.id };
     const failed = failedMessage(target, "error", message);
+    preview?.({ type: "error", reason: "error", error: failed });
     trace?.output(failed);
     try {
       send({
