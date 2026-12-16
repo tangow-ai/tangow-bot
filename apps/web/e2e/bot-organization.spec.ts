@@ -190,7 +190,7 @@ test("bots and channels can be dragged onto a section, and bots back onto Direct
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Back" }).click();
   await expect(projects).toBeVisible();
-  await captureScreenshot(page, testInfo, "drag-to-section-phone-list");
+  await captureBothThemes(page, testInfo, "drag-to-section-phone-list");
 });
 
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {
