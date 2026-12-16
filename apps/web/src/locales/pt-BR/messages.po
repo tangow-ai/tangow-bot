@@ -305,7 +305,7 @@ msgstr "{name} terminou"
 msgid "{name} stopped"
 msgstr "{name} foi interrompido"
 
-#: src/pages/shell/space-switcher.tsx:37
+#: src/pages/shell/space-switcher.tsx:53
 msgid "{name}, switch space"
 msgstr ""
 
@@ -325,6 +325,10 @@ msgstr "{schedules} · próxima {next}"
 #: src/components/ArtifactFileCard.tsx:214
 msgid "{size} B"
 msgstr "{size} B"
+
+#: src/pages/shell/space-switcher.tsx:113
+msgid "{spaceName} (unread)"
+msgstr ""
 
 #: src/components/AgentSteps.tsx:55
 msgid "{stepCount, plural, one {# step} other {# steps}}"
@@ -1854,7 +1858,7 @@ msgid "Create group"
 msgstr "Criar grupo"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/sidebar.tsx:192
+#: src/pages/shell/sidebar.tsx:194
 msgid "Create new Bot"
 msgstr "Criar novo bot"
 
@@ -1916,8 +1920,8 @@ msgstr "Suporte ao cliente"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:143
-#: src/pages/shell/sidebar.tsx:152
+#: src/pages/shell/sidebar.tsx:145
+#: src/pages/shell/sidebar.tsx:154
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Personalizar"
@@ -2003,7 +2007,7 @@ msgstr "Excluir memórias também"
 msgid "Delete routine"
 msgstr "Excluir rotina"
 
-#: src/pages/shell/space-switcher.tsx:80
+#: src/pages/shell/space-switcher.tsx:86
 msgid "Delete space"
 msgstr ""
 
@@ -3131,7 +3135,7 @@ msgid "New skill"
 msgstr "Nova habilidade"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:75
+#: src/pages/shell/space-switcher.tsx:81
 msgid "New space"
 msgstr "Novo espaço"
 
@@ -4288,6 +4292,7 @@ msgid "Software update"
 msgstr "Atualização de software"
 
 #: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:94
 msgid "Spaces"
 msgstr ""
 
