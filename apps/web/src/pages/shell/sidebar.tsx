@@ -145,7 +145,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
             }
           />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it. */}
-          <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2.5 max-md:rk-fade-foot max-md:pb-28">
+          <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:pb-28">
             <SidebarRoster {...props} />
             <SidebarArchived {...props} />
           </div>

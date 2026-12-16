@@ -149,7 +149,7 @@ export function SidebarRoster({
             data-sidebar-group={group.key}
             className={
               dropGroupKey === group.key
-                ? "rounded-row outline outline-2 outline-offset-[-2px] outline-ring"
+                ? "rounded-row outline outline-2 outline-offset-2 outline-ring"
                 : undefined
             }
             onDragOver={(event) => {
