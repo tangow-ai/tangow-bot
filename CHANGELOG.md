@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Changed
 
-- On iPhone, Home shows one space at a time, named at the top with a dot per space, and you swipe sideways, or tap the name, to switch spaces; each section's chats sit in a card under its object, as in Settings, folded with a tap, with an unread dot in the margin, and your primary bot stays on its own tab instead of the list.
+- On iPhone, Home shows one space at a time, named at the top with a dot per space, and you swipe sideways, or tap the name, to switch spaces; each section's chats sit in a card under its object, as in Settings, folded with a tap, one line per chat with a # for a channel and a face for a bot, its name in bold when there is something new, and your primary bot stays on its own tab instead of the list.
 - Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
 
 ### 2026-12-15

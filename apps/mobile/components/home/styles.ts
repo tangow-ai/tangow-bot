@@ -10,17 +10,14 @@ const MARGIN = 16;
 export const SECTION_OBJECT_SIZE = 26;
 const SECTION_GAP = 8;
 const TEXT_INSET = MARGIN + SECTION_OBJECT_SIZE + SECTION_GAP;
-/** A DM's avatar sits on the text column; its text follows it. */
-export const DM_AVATAR_SIZE = 40;
-const DM_GAP = 12;
-const DM_TEXT_INSET = TEXT_INSET + DM_AVATAR_SIZE + DM_GAP;
-/** A section's rows sit in a card inset by the margin: inside it, every offset loses the margin. */
-const IN_CARD = -MARGIN;
+/** In a card, each row leads with its mark: a bot's face, or a channel's #; its name follows. */
+export const ROW_MARK_SIZE = 40;
+const ROW_GAP = 12;
+const ROW_TEXT_INSET = MARGIN + ROW_MARK_SIZE + ROW_GAP;
 export const SECTION_SPACING = 20;
-const ROW_MIN_HEIGHT = 68;
-/** The unread mark, centred under the column of section objects. */
+const ROW_MIN_HEIGHT = 56;
+/** A folded section hiding a new message says so with a dot beside its chevron. */
 const UNREAD_DOT = 10;
-const UNREAD_DOT_LEFT = MARGIN + (SECTION_OBJECT_SIZE - UNREAD_DOT) / 2;
 /** The header's round buttons, and the space name between them. */
 export const HEADER_BUTTON = 44;
 const HEADER_PADDING_TOP = 8;
@@ -154,37 +151,38 @@ export function createHomeStyles() {
     cardAlone: {
       marginTop: SECTION_SPACING,
     },
-    // Every row's text starts on the section name's column; a DM's avatar sits on it and pushes its text right.
+    // One line per chat: its mark, its name, and its time on the right.
     row: {
       flexDirection: "row",
       alignItems: "center",
       minHeight: ROW_MIN_HEIGHT,
-      paddingLeft: TEXT_INSET + IN_CARD,
-      paddingRight: MARGIN,
-      // Air above and below the two lines grows with Dynamic Type, past the minimum height.
-      paddingVertical: 12,
-      gap: DM_GAP,
+      paddingHorizontal: MARGIN,
+      // Air above and below the line grows with Dynamic Type, past the minimum height.
+      paddingVertical: 8,
+      gap: ROW_GAP,
     },
+    // Starts where the names do, and runs to the card's edge.
     separator: {
       position: "absolute",
       top: 0,
-      left: TEXT_INSET + IN_CARD,
+      left: ROW_TEXT_INSET,
       right: 0,
       height: sizes.hairline,
       backgroundColor: tokens.border,
     },
-    separatorDm: {
-      left: DM_TEXT_INSET + IN_CARD,
+    mark: {
+      width: ROW_MARK_SIZE,
+      height: ROW_MARK_SIZE,
+      alignItems: "center",
+      justifyContent: "center",
     },
-    unreadDot: {
-      position: "absolute",
-      left: UNREAD_DOT_LEFT + IN_CARD,
-      top: "50%",
-      marginTop: -UNREAD_DOT / 2,
-      width: UNREAD_DOT,
-      height: UNREAD_DOT,
-      borderRadius: UNREAD_DOT / 2,
-      backgroundColor: tokens.foreground,
+    // A silenced chat's mark fades with its name.
+    markMuted: {
+      opacity: 0.55,
+    },
+    hash: {
+      color: tokens.foregroundSubtle,
+      ...nativeTextStyle("title", { size: 26, leading: 1, weight: 600 }),
     },
     // A folded section that hides an unread chat says so beside its chevron.
     headerUnreadDot: {
@@ -203,40 +201,33 @@ export function createHomeStyles() {
     },
     titleRow: {
       flexDirection: "row",
-      alignItems: "baseline",
+      alignItems: "center",
       gap: 8,
     },
     name: {
       flexShrink: 1,
       color: tokens.foreground,
-      ...nativeTextStyle("rowName", { size: 17, leading: 22 / 17, weight: 600 }),
+      ...nativeTextStyle("rowName", { size: 17, leading: 22 / 17, weight: 400 }),
       writingDirection: "auto",
+    },
+    // New for this person: the name in bold, its mark and time in ink.
+    nameUnread: {
+      fontWeight: "700",
     },
     nameMuted: {
-      color: tokens.mutedForeground,
-    },
-    statusRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-    },
-    mutedGlyph: {
-      marginLeft: "auto",
-    },
-    status: {
-      flexShrink: 1,
       color: tokens.foregroundSubtle,
-      ...nativeTextStyle("rowStatus", { size: 15, leading: 20 / 15 }),
-      writingDirection: "auto",
+    },
+    inkUnread: {
+      color: tokens.foreground,
+    },
+    timeMuted: {
+      opacity: 0.75,
     },
     time: {
       marginLeft: "auto",
-      color: tokens.foregroundSubtle,
+      color: tokens.mutedForeground,
       ...nativeTextStyle("time", { size: 15, leading: 20 / 15 }),
       fontVariant: ["tabular-nums"],
-    },
-    timeUnread: {
-      color: tokens.foreground,
     },
     searchRow: {
       paddingHorizontal: MARGIN,
