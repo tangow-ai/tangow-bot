@@ -94,6 +94,8 @@ test("a direct chat with a bot sits in Bots and cannot be filed in a section", a
   await expect(page.getByRole("menuitem", { name: "Mark as Unread", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Move to", exact: true })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "bot-in-bots-group");
+  await page.keyboard.press("Escape");
+  await captureBothThemes(page, testInfo, "bots-section-header");
 });
 
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {

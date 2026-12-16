@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MobileBot } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
+import { resetI18nForTests } from "./i18n";
 import type { InboxSpace } from "./inbox-spaces";
 import {
   canDeleteInboxSpace,
@@ -117,14 +118,18 @@ describe("spaceInboxItems", () => {
     expect(headings.map((item) => item.title)).toEqual(["Work", "Bots"]);
   });
 
-  it("lists channels first and gathers bots under a last Bots heading", () => {
-    const items = spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]);
-    expect(items.map((item) => (item.type === "heading" ? item.title : item.type))).toEqual([
-      "Unassigned",
-      "group",
-      "Bots",
-      "bot",
-    ]);
+  it("lists channels first and gathers bots under a last Bots heading, in the person's language", () => {
+    const titles = () =>
+      spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]).map((item) =>
+        item.type === "heading" ? item.title : item.type,
+      );
+    expect(titles()).toEqual(["Unassigned", "group", "Bots", "bot"]);
+    resetI18nForTests("fr");
+    try {
+      expect(titles()).toEqual(["Non attribué", "group", "Bots", "bot"]);
+    } finally {
+      resetI18nForTests();
+    }
   });
 
   it("keeps empty spaces beside a populated space", () => {

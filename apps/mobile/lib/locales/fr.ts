@@ -159,6 +159,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Team Computer": "Ordinateur d'équipe",
   "Private Computer": "Ordinateur privé",
   Bots: "Bots",
+  Unassigned: "Non attribué",
   "Updates queued: {count}": "Mises à jour en attente : {count}",
   "Busy. Try again when idle.": "Occupé. Réessayez quand il sera inactif.",
   "Updates unavailable": "Mises à jour indisponibles",

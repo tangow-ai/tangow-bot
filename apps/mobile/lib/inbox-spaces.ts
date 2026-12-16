@@ -72,7 +72,12 @@ export function spaceInboxItems(
       space.botSections,
       (chat) => chat.type === "bot",
     )) {
-      const title = group.key === "bots" ? t("Bots") : group.title;
+      const title =
+        group.key === "bots"
+          ? t("Bots")
+          : group.key === "unassigned" && group.title
+            ? t("Unassigned")
+            : group.title;
       if (title) {
         items.push({ type: "heading", key: `${space.id}:${group.key}`, title });
       }
