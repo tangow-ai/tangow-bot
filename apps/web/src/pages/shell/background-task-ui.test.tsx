@@ -66,7 +66,6 @@ async function renderHeader(
           active={active}
           activeGroup={undefined}
           activeSnapshot={{ threadId: "thread-1", backgroundTasks } as ThreadSnapshot}
-          botsLoaded
           panel={null}
           setPanel={() => undefined}
           onOpenBotPage={() => undefined}
