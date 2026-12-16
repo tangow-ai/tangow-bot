@@ -58,9 +58,15 @@ export function SpaceSwitcher({
       <DropdownMenuContent align="center" sideOffset={6} className="w-60">
         <DropdownMenuRadioGroup value={activeId} onValueChange={(id) => onSelect(String(id))}>
           {spaces.map((space) => (
-            <DropdownMenuRadioItem key={space.id} value={space.id} closeOnClick>
+            <DropdownMenuRadioItem
+              key={space.id}
+              value={space.id}
+              closeOnClick
+              // As in macOS menus: the check in a gutter before the name, the unread dot alone at the end.
+              className="pr-2.5 pl-7 [&>[data-slot=dropdown-menu-radio-item-indicator]]:right-auto [&>[data-slot=dropdown-menu-radio-item-indicator]]:left-1.5"
+            >
               <span className="min-w-0 truncate">{space.name}</span>
-              {space.unread && space.id !== activeId ? (
+              {space.unread ? (
                 <span
                   aria-hidden="true"
                   className="ms-auto size-1.25 shrink-0 rounded-full bg-foreground"
