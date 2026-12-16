@@ -2,6 +2,7 @@ import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { groupBotsForSidebar } from "@tangow/core";
 import type { MobileBot, MobileGroup, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
+import { t } from "./i18n";
 
 export type InboxSpace = Pick<
   MobileSpace,
@@ -66,9 +67,19 @@ export function spaceInboxItems(
     if (spaces.length > 1 || !space.isDefault || space.bots.length + space.groups.length === 0) {
       items.push({ type: "heading", key: space.id, title: space.name, space });
     }
-    for (const group of groupBotsForSidebar(chats, space.botSections)) {
-      if (group.title) {
-        items.push({ type: "heading", key: `${space.id}:${group.key}`, title: group.title });
+    for (const group of groupBotsForSidebar(
+      chats,
+      space.botSections,
+      (chat) => chat.type === "bot",
+    )) {
+      const title =
+        group.key === "bots"
+          ? t("Direct messages")
+          : group.key === "unassigned" && group.title
+            ? t("Unassigned")
+            : group.title;
+      if (title) {
+        items.push({ type: "heading", key: `${space.id}:${group.key}`, title });
       }
       items.push(...group.bots);
     }

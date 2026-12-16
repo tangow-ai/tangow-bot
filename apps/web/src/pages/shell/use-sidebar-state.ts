@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { groupBotsForSidebar } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
@@ -38,6 +39,7 @@ export function useSidebarState({
   roster: Roster;
   navigate: NavigateFunction;
 }) {
+  const { t } = useLingui();
   const { bootstrapMe, botSections, bots, groups, spaces, switchSpace } = roster;
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [collapsedSidebarSections, setCollapsedSidebarSections] = useState(() => new Set<string>());
@@ -103,14 +105,24 @@ export function useSidebarState({
           })),
         ],
         space.botSections,
-      ).map((group) => ({
-        ...group,
-        sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
-        key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
-        spaceId: space.id,
-      }));
+        (item) => item.kind === "bot",
+      )
+        .map((group) =>
+          group.key === "bots"
+            ? { ...group, title: t`Direct messages` }
+            : group.key === "unassigned" && group.title
+              ? { ...group, title: t`Unassigned` }
+              : group,
+        )
+        .map((group) => ({
+          ...group,
+          sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
+          isBotsZone: group.key === "bots",
+          key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
+          spaceId: space.id,
+        }));
     });
-  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot]);
+  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot, t]);
 
   // Every chat the sidebar shows, the primary bot above the spaces first: what search finds.
   const chatGroups = useMemo((): SidebarGroup[] => {

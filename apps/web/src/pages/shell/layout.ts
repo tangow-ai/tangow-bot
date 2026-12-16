@@ -140,5 +140,7 @@ export type SidebarGroup = {
   bots: SidebarChat[];
   /** The bot section this group renders, when the group is a section. */
   sectionId: string | null;
+  /** The fixed group of direct chats, which shows its own object. Optional for groups built outside a space. */
+  isBotsZone?: boolean;
   spaceId: string;
 };

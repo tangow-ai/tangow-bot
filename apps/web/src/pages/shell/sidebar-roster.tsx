@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@tangow/contracts";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { BotAvatar, GroupAvatar } from "@tangow/ui-web";
 import { ChevronDown } from "lucide-react";
@@ -123,9 +124,12 @@ export function SidebarRoster({
                   aria-label={collapsed ? t`Expand ${group.title}` : t`Collapse ${group.title}`}
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    {section ? (
+                    {section || group.isBotsZone ? (
                       // Centred on the avatars below, 8 px before the name.
-                      <SectionIcon id={section.icon} className="ms-1 me-0.5" />
+                      <SectionIcon
+                        id={section ? section.icon : BOTS_SECTION_ICON}
+                        className="ms-1 me-0.5"
+                      />
                     ) : null}
                     <span className="truncate">{group.title}</span>
                   </span>

@@ -15,11 +15,18 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-16
+
+#### Changed
+
+- Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
+
 ### 2026-12-15
 
 #### Changed
 
 - On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top: click the name to switch spaces, and each space reopens the conversation you last had in it.
+- In direct conversations on web, desktop and iPhone, you can start reading a bot’s reply while it writes when the model streams the message.
 
 ### 2026-12-14
 

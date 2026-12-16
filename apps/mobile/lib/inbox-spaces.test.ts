@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MobileBot } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
+import { resetI18nForTests } from "./i18n";
 import type { InboxSpace } from "./inbox-spaces";
 import {
   canDeleteInboxSpace,
@@ -87,7 +88,7 @@ describe("spaceInboxItems", () => {
     expect(canDeleteInboxSpace(personal)).toBe(false);
   });
 
-  it("renders space actions once, separate from pinned and named sections", () => {
+  it("renders space actions once, and keeps a bot in the section it was moved to", () => {
     const work = space({
       bots: [{ ...bot, sectionId: "section-1" }],
       groups: [{ ...group, pinned: true }],
@@ -114,17 +115,27 @@ describe("spaceInboxItems", () => {
     const headings = spaceInboxItems([space({ bots: [olderServerBot] })]).filter(
       (item) => item.type === "heading",
     );
-    expect(headings.map((item) => item.title)).toEqual(["Work"]);
+    expect(headings.map((item) => item.title)).toEqual(["Work", "Direct messages"]);
   });
 
-  it("keeps populated default-space chrome minimal and retains group rows", () => {
-    const items = spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]);
-    expect(items.map((item) => item.type)).toEqual(["bot", "group"]);
+  it("lists channels first and gathers bots under a last Direct messages heading, in the person's language", () => {
+    const titles = () =>
+      spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]).map((item) =>
+        item.type === "heading" ? item.title : item.type,
+      );
+    expect(titles()).toEqual(["Unassigned", "group", "Direct messages", "bot"]);
+    resetI18nForTests("fr");
+    try {
+      expect(titles()).toEqual(["Non attribué", "group", "Messages directs", "bot"]);
+    } finally {
+      resetI18nForTests();
+    }
   });
 
   it("keeps empty spaces beside a populated space", () => {
     const personal = space({ id: "personal", isDefault: true, bots: [bot] });
     expect(spaceInboxItems([personal, space()]).map((item) => item.type)).toEqual([
+      "heading",
       "heading",
       "bot",
       "heading",
@@ -137,6 +148,7 @@ describe("spaceInboxItems", () => {
     const items = spaceInboxItems([space(), personal], "chief");
     expect(items.map((item) => (item.type === "bot" ? item.bot.id : item.type))).toEqual([
       "chief",
+      "heading",
       "heading",
       "heading",
       "bot-1",

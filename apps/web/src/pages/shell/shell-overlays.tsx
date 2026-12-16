@@ -128,6 +128,7 @@ export function ShellOverlays({
         {contextChat && botMenu ? (
           <BotContextMenu
             bot={contextChat}
+            direct={Boolean(contextBot)}
             owned={contextBot?.isOwner ?? true}
             position={botMenu.position}
             onClose={closeBotMenu}

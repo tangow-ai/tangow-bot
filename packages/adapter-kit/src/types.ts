@@ -627,6 +627,8 @@ export type HarnessTranscriptEntry =
   | { kind: "summary"; turn: number; summary: string; tokensBefore: number };
 
 export type AgentRuntimeEvent =
+  /** Controller-observed message_user prefix with possible secret suffixes withheld. Empty retracts it. */
+  | { type: "reply_preview"; text: string }
   | { type: "text"; text: string }
   | {
       type: "progress";

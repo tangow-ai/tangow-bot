@@ -96,7 +96,7 @@ msgstr "Email isn't set up on this server."
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
-#: src/pages/shell/sidebar-roster.tsx:250
+#: src/pages/shell/sidebar-roster.tsx:254
 msgid " (unread)"
 msgstr " (unread)"
 
@@ -223,7 +223,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr "{0} will still respond to direct mentions."
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:113
+#: src/pages/shell/thread-header.tsx:112
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 
@@ -412,9 +412,9 @@ msgstr "Action confirmations"
 #. placeholder {0}: sectionMenu.section.name
 #. placeholder {0}: server.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:148
+#: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:439
+#: src/pages/shell/shell-overlays.tsx:440
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
@@ -665,7 +665,7 @@ msgid "Apps this bot can use"
 msgstr "Apps this bot can use"
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:226
+#: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "Archive"
 
@@ -803,7 +803,7 @@ msgstr "Available when {0} is idle"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:96
+#: src/pages/shell/thread-header.tsx:95
 msgid "Back"
 msgstr "Back"
 
@@ -826,7 +826,7 @@ msgstr "Base URL"
 msgid "Bcc"
 msgstr "Bcc"
 
-#: src/components/section-icon.tsx:47
+#: src/components/section-icon.tsx:48
 msgid "Beanies"
 msgstr "Beanies"
 
@@ -838,7 +838,7 @@ msgstr "Bearer token"
 msgid "Billed to your Anthropic account."
 msgstr "Billed to your Anthropic account."
 
-#: src/components/section-icon.tsx:53
+#: src/components/section-icon.tsx:54
 msgid "Book"
 msgstr "Book"
 
@@ -885,9 +885,9 @@ msgid "Bot screen preview"
 msgstr "Bot screen preview"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/shell-overlays.tsx:201
+#: src/pages/shell/thread-header.tsx:186
 #: src/pages/shell/thread-header.tsx:187
-#: src/pages/shell/thread-header.tsx:188
 msgid "Bot settings"
 msgstr "Bot settings"
 
@@ -922,7 +922,7 @@ msgstr "Brain label"
 msgid "Breakdown"
 msgstr "Breakdown"
 
-#: src/components/section-icon.tsx:43
+#: src/components/section-icon.tsx:44
 msgid "Briefcase"
 msgstr "Briefcase"
 
@@ -988,7 +988,7 @@ msgid "Cc"
 msgstr "Cc"
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:466
+#: src/pages/shell/shell-overlays.tsx:467
 msgid "Change icon"
 msgstr "Change icon"
 
@@ -1068,7 +1068,7 @@ msgstr "Choose models for Claude Auto and help classify actions for approvals an
 msgid "Claude subscription"
 msgstr "Claude subscription"
 
-#: src/components/section-icon.tsx:57
+#: src/components/section-icon.tsx:58
 msgid "Clay"
 msgstr "Clay"
 
@@ -1083,8 +1083,8 @@ msgid "Clear {0}’s conversation?"
 msgstr "Clear {0}’s conversation?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:220
-#: src/pages/BotContextMenu.tsx:251
+#: src/pages/BotContextMenu.tsx:224
+#: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
 msgstr "Clear conversation"
 
@@ -1108,8 +1108,8 @@ msgstr "Clearing…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
+#: src/pages/shell/thread-header.tsx:204
 #: src/pages/shell/thread-header.tsx:205
-#: src/pages/shell/thread-header.tsx:206
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1179,7 +1179,7 @@ msgid "Code or URL"
 msgstr "Code or URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:123
+#: src/pages/shell/sidebar-roster.tsx:124
 msgid "Collapse {0}"
 msgstr "Collapse {0}"
 
@@ -1967,7 +1967,7 @@ msgid "Default scope"
 msgstr "Default scope"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:232
+#: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:501
@@ -2067,6 +2067,11 @@ msgstr "Dictating"
 msgid "Direct MCP"
 msgstr "Direct MCP"
 
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:112
+msgid "Direct messages"
+msgstr "Direct messages"
+
 #: src/pages/KnowledgeSection.tsx:387
 #: src/pages/KnowledgeSection.tsx:448
 msgid "Disabled"
@@ -2162,7 +2167,7 @@ msgid "Drop files to attach"
 msgstr "Drop files to attach"
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:207
+#: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "Duplicate"
 
@@ -2188,7 +2193,7 @@ msgstr "Edit and resend"
 msgid "Edit message"
 msgstr "Edit message"
 
-#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/shell-overlays.tsx:201
 msgid "Edit Profile"
 msgstr "Edit Profile"
 
@@ -2295,7 +2300,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr "Everyone who uses this bot can see its files and browser sign-ins."
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:123
+#: src/pages/shell/sidebar-roster.tsx:124
 msgid "Expand {0}"
 msgstr "Expand {0}"
 
@@ -2452,7 +2457,7 @@ msgid "Grab some clay."
 msgstr "Grab some clay."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:128
+#: src/pages/shell/thread-header.tsx:127
 msgid "Group"
 msgstr "Group"
 
@@ -2525,7 +2530,7 @@ msgstr "hour"
 msgid "hours"
 msgstr "hours"
 
-#: src/components/section-icon.tsx:45
+#: src/components/section-icon.tsx:46
 msgid "House"
 msgstr "House"
 
@@ -2729,7 +2734,7 @@ msgstr "Leave {0}"
 msgid "Leave {0}?"
 msgstr "Leave {0}?"
 
-#: src/pages/BotContextMenu.tsx:238
+#: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Leave group"
@@ -2743,7 +2748,7 @@ msgstr "Leaving…"
 msgid "Light"
 msgstr "Light"
 
-#: src/components/section-icon.tsx:55
+#: src/components/section-icon.tsx:56
 msgid "Light bulb"
 msgstr "Light bulb"
 
@@ -2834,13 +2839,13 @@ msgstr "Manage messaging settings"
 msgid "Manage the Space semantic memory provider."
 msgstr "Manage the Space semantic memory provider."
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Read"
 msgstr "Mark as Read"
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Unread"
 msgstr "Mark as Unread"
 
@@ -3040,8 +3045,8 @@ msgstr "More computer actions"
 msgid "Move them to your shared memory."
 msgstr "Move them to your shared memory."
 
-#: src/pages/BotContextMenu.tsx:171
-#: src/pages/BotContextMenu.tsx:180
+#: src/pages/BotContextMenu.tsx:175
+#: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "Move to"
 
@@ -3116,7 +3121,7 @@ msgstr "New password"
 msgid "New routine"
 msgstr "New routine"
 
-#: src/pages/BotContextMenu.tsx:117
+#: src/pages/BotContextMenu.tsx:121
 #: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "New section"
@@ -3325,7 +3330,7 @@ msgstr "on the 1st at {0}"
 msgid "One-time"
 msgstr "One-time"
 
-#: src/pages/shell/shell-overlays.tsx:350
+#: src/pages/shell/shell-overlays.tsx:351
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr "Only empty spaces can be deleted. Delete its bots and groups first."
 
@@ -3488,7 +3493,7 @@ msgstr "People"
 msgid "Period"
 msgstr "Period"
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:162
 msgid "Pin"
 msgstr "Pin"
 
@@ -3752,9 +3757,9 @@ msgstr "Removed, but list refresh failed"
 msgid "Removing…"
 msgstr "Removing…"
 
-#: src/pages/BotContextMenu.tsx:122
+#: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:454
+#: src/pages/shell/shell-overlays.tsx:455
 msgid "Rename section"
 msgstr "Rename section"
 
@@ -3857,7 +3862,7 @@ msgstr "Restoring your workspace"
 msgid "Result"
 msgstr "Result"
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:168
 msgid "Resume notifications"
 msgstr "Resume notifications"
 
@@ -3962,7 +3967,7 @@ msgstr "Running…"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "Runs when this bot receives a verified message from this provider."
 
-#: src/components/section-icon.tsx:49
+#: src/components/section-icon.tsx:50
 msgid "Safe"
 msgstr "Safe"
 
@@ -4021,8 +4026,8 @@ msgstr "Saving…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Say yes or no, or answer in a sentence."
 
+#: src/pages/shell/thread-header.tsx:167
 #: src/pages/shell/thread-header.tsx:168
-#: src/pages/shell/thread-header.tsx:169
 msgid "Screen"
 msgstr "Screen"
 
@@ -4119,7 +4124,7 @@ msgstr "Server name"
 msgid "Server URL"
 msgstr "Server URL"
 
-#: src/pages/BotContextMenu.tsx:213
+#: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
 msgstr "Set as primary bot"
 
@@ -4152,7 +4157,7 @@ msgid "Setup help"
 msgstr "Setup help"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:201
+#: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr "Share"
 
@@ -4222,7 +4227,7 @@ msgstr "Sign in"
 msgid "Sign up"
 msgstr "Sign up"
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:168
 msgid "Silence notifications"
 msgstr "Silence notifications"
 
@@ -4373,7 +4378,7 @@ msgstr "Subject"
 msgid "Submit"
 msgstr "Submit"
 
-#: src/components/section-icon.tsx:51
+#: src/components/section-icon.tsx:52
 msgid "Suitcase"
 msgstr "Suitcase"
 
@@ -4573,7 +4578,8 @@ msgstr "Try again"
 msgid "Type your answer"
 msgstr "Type your answer"
 
-#: src/pages/BotContextMenu.tsx:111
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:114
 msgid "Unassigned"
 msgstr "Unassigned"
 
@@ -4594,7 +4600,7 @@ msgstr "Uninstall"
 msgid "Unlink"
 msgstr "Unlink"
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
 msgstr "Unpin"
 
@@ -4708,8 +4714,8 @@ msgstr "Use this model"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
+#: src/pages/shell/thread-header.tsx:154
 #: src/pages/shell/thread-header.tsx:155
-#: src/pages/shell/thread-header.tsx:156
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
