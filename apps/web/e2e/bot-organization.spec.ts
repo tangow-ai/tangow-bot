@@ -116,7 +116,7 @@ test("a direct chat with a bot sits in Direct messages, moves to a section and b
     .getByRole("menu", { name: "Move to", exact: true })
     .getByRole("menuitem", { name: "Direct messages", exact: true });
   await expect(backHome.locator("img")).toHaveAttribute("src", /talkie/);
-  await captureBothThemes(page, testInfo, "move-bot-to-direct-messages");
+  await captureScreenshot(page, testInfo, "move-bot-to-direct-messages");
   await backHome.click();
   await expect(directMessages).toContainText("Helper");
   await expect(projects).toHaveCount(0);
