@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-16
 
+#### Added
+
+- **Drag a bot or a channel onto a section.** On web and desktop, drop a bot or a channel on another section to move it there, and a bot on Direct messages to bring it back; Move to still does the same on every surface.
+
 #### Changed
 
 - Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.

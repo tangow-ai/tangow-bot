@@ -1,4 +1,5 @@
 import type { Bot, Group, SpaceBot, SpaceGroup } from "@tangow/contracts";
+import type { DropTarget } from "@tangow/core";
 
 export type Panel = "computer" | "bot" | "create" | "create-group" | "group-settings" | null;
 
@@ -142,6 +143,8 @@ export type SidebarGroup = {
   sectionId: string | null;
   /** The fixed Bots group of direct chats, which shows its own object. Optional for groups built outside a space. */
   isBotsZone?: boolean;
+  /** What dropping a chat here means, for groups that can receive one. */
+  drop?: DropTarget;
   emptySpaceId: string | undefined;
   spaceId: string;
   spaceName: string;

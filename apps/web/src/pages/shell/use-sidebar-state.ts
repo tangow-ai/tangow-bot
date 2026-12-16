@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import type { DropTarget } from "@tangow/core";
 import { groupBotsForSidebar } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
@@ -6,6 +7,13 @@ import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/b
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { SidebarGroup } from "./layout";
 import type { Roster } from "./use-roster";
+
+function dropTargetOf(key: string): DropTarget | undefined {
+  if (key.startsWith("section:"))
+    return { kind: "section", sectionId: key.slice("section:".length) };
+  if (key === "bots") return { kind: "direct" };
+  return key === "pinned" ? { kind: "pinned" } : { kind: "unassigned" };
+}
 
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
   if (!userId) return null;
@@ -118,6 +126,7 @@ export function useSidebarState({
           ...group,
           sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
           isBotsZone: group.key === "bots",
+          drop: dropTargetOf(group.key),
           key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
           title: showSpaceNames
             ? group.title
@@ -139,6 +148,7 @@ export function useSidebarState({
           bots: [],
           sectionId: null,
           isBotsZone: false,
+          drop: undefined as DropTarget | undefined,
           emptySpaceId: space.id,
           spaceId: space.id,
           spaceName: space.name,

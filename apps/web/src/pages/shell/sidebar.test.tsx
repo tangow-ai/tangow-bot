@@ -81,6 +81,7 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     draggedBotId: null,
     setDraggedBotId: vi.fn(),
     reorderRosterBot: vi.fn(),
+    moveChatToSection: vi.fn(),
     bootstrapMe: null,
     botMenuAnchor: ref,
     setBotMenu: vi.fn(),

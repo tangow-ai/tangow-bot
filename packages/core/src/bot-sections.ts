@@ -76,3 +76,30 @@ export function reorderBotTo<T extends { id: string }>(
   reordered.splice(targetIndex, 0, source);
   return reordered;
 }
+
+export type DropTarget =
+  | { kind: "section"; sectionId: string }
+  | { kind: "direct" }
+  | { kind: "unassigned" }
+  | { kind: "pinned" };
+
+/**
+ * Where dropping a bot or a channel on a sidebar group moves it: the section it lands
+ * in (`null` clears it), or `null` when the group refuses it. Direct messages hold bots
+ * only, Unassigned holds channels only, Pinned is never a target.
+ */
+export function dropTarget(
+  item: "bot" | "group",
+  target: DropTarget,
+): { sectionId: string | null } | null {
+  switch (target.kind) {
+    case "section":
+      return { sectionId: target.sectionId };
+    case "direct":
+      return item === "bot" ? { sectionId: null } : null;
+    case "unassigned":
+      return item === "group" ? { sectionId: null } : null;
+    case "pinned":
+      return null;
+  }
+}

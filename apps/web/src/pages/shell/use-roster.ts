@@ -362,6 +362,17 @@ export function useRoster({
     [flushBotOrder],
   );
 
+  /** Moves a bot or channel into a section, or out of every section with `null`. */
+  const moveChatToSection = useCallback(
+    async (kind: "bot" | "group", id: string, sectionId: string | null) => {
+      await (kind === "bot"
+        ? rpc.bots.update({ botId: id, sectionId })
+        : rpc.groups.update({ groupId: id, sectionId }));
+      await refreshBots();
+    },
+    [refreshBots],
+  );
+
   function supersedeBotsRefresh() {
     if (botsRefreshInFlight.current > 0) void refreshBots().catch(() => undefined);
   }
@@ -394,6 +405,7 @@ export function useRoster({
     switchSpace,
     supersedeBotsRefresh,
     reorderRosterBot,
+    moveChatToSection,
   };
 }
 

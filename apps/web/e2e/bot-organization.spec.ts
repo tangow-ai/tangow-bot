@@ -125,6 +125,72 @@ test("a direct chat with a bot sits in Direct messages, moves to a section and b
   await captureBothThemes(page, testInfo, "bot-back-in-direct-messages");
 });
 
+test("bots and channels can be dragged onto a section, and bots back onto Direct messages", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `drag-to-section-${Date.now()}@tangow.test`, "password12", "Drag User");
+  await completeOnboarding(page);
+  await page.goto("/app");
+  await page.waitForURL(/\/app\/[^/]+$/);
+  const helperId = await createNamedBot(page, "Helper");
+  await createNamedBot(page, "Scout");
+  await createNamedBot(page, "Pilot");
+  await createNamedBot(page, "Rover");
+  await rpc(page, "botSections/create", { botId: helperId, name: "Projects" });
+  await createNamedGroup(page, "Crew");
+
+  const sidebar = page.locator("aside").first();
+  const directMessages = sidebar.locator('[data-sidebar-group="bots"]');
+  const projects = sidebar.locator('[data-sidebar-group^="section:"]');
+  const projectsHeader = projects.getByRole("button", { name: "Collapse Projects" });
+  const row = (name: string) => sidebar.getByRole("button", { name: new RegExp(`^${name}`) });
+  await expect(projects).toContainText("Helper");
+  await expect(directMessages).toContainText("Scout");
+
+  await row("Scout").dragTo(projectsHeader);
+  await expect(projects).toContainText("Scout");
+  await expect(directMessages).not.toContainText("Scout");
+
+  // Hold the drag over the section to see the drop state before releasing.
+  const pilot = await row("Pilot").boundingBox();
+  const target = await projectsHeader.boundingBox();
+  if (!pilot || !target) throw new Error("rows not laid out");
+  await page.mouse.move(pilot.x + pilot.width / 2, pilot.y + pilot.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.move(target.x + 44, target.y + target.height / 2);
+  await expect(projects).toHaveClass(/bg-sidebar-accent/);
+  await expect(directMessages).not.toHaveClass(/bg-sidebar-accent/);
+  await captureScreenshot(page, testInfo, "drag-to-section-highlight-light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  await captureScreenshot(page, testInfo, "drag-to-section-highlight-dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  await page.mouse.up();
+  await expect(projects).toContainText("Pilot");
+  await expect(directMessages).not.toContainText("Pilot");
+
+  await row("Helper").dragTo(directMessages.getByRole("button", { name: /Direct messages/ }));
+  await expect(directMessages).toContainText("Helper");
+  await expect(projects).not.toContainText("Helper");
+
+  await row("Crew").dragTo(projectsHeader);
+  await expect(projects).toContainText("Crew");
+
+  await page.reload();
+  await expect(projects).toContainText("Scout");
+  await expect(projects).toContainText("Pilot");
+  await expect(projects).toContainText("Crew");
+  await expect(directMessages).toContainText("Helper");
+  await expect(directMessages).toContainText("Rover");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(projects).toBeVisible();
+  await captureScreenshot(page, testInfo, "drag-to-section-phone-list");
+});
+
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {
   const stamp = Date.now();
   await signup(page, `bot-reorder-${stamp}@tangow.test`, "password12", "Bot Order");
