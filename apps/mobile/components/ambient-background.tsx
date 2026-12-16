@@ -22,8 +22,10 @@ export function AmbientBackground() {
  * The page tone fading out under the transparent bar: dense under the title, so it stays legible
  * over any bubble, then a long soft edge rather than a line. The native scroll-edge effect does not reach the thread's inverted list.
  */
-export function ThreadScrollEdge({ height }: { height: number }) {
+export function ThreadScrollEdge({ height, solid = 0 }: { height: number; solid?: number }) {
   const tokens = useMobileTokens();
+  // `solid` points from the top stay fully opaque: buttons that sit on the page itself, not on glass, need text behind them gone, not faint.
+  const solidStop = Math.round((Math.min(solid, height) / height) * 100);
   return (
     <View
       pointerEvents="none"
@@ -33,7 +35,9 @@ export function ThreadScrollEdge({ height }: { height: number }) {
         left: 0,
         right: 0,
         height,
-        experimental_backgroundImage: `linear-gradient(to bottom, ${hexWithAlpha(tokens.background, 0.96)} 0%, ${hexWithAlpha(tokens.background, 0.9)} 65%, ${hexWithAlpha(tokens.background, 0)} 100%)`,
+        experimental_backgroundImage: solid
+          ? `linear-gradient(to bottom, ${tokens.background} 0%, ${tokens.background} ${solidStop}%, ${hexWithAlpha(tokens.background, 0)} 100%)`
+          : `linear-gradient(to bottom, ${hexWithAlpha(tokens.background, 0.96)} 0%, ${hexWithAlpha(tokens.background, 0.9)} 65%, ${hexWithAlpha(tokens.background, 0)} 100%)`,
       }}
     />
   );

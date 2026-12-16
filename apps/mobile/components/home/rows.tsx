@@ -1,27 +1,29 @@
 import type { SearchHit, SpaceBot, SpaceGroup } from "@tangow/contracts";
-import { sizes } from "@tangow/ui-tokens";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import type { MobileBot, MobileGroup } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
-import { botTag, formatThreadTime, userInitials as initialsOf } from "../../lib/inbox";
-import { useThemedStyles } from "../../lib/native";
+import { formatThreadTime } from "../../lib/inbox";
+import type { InboxSection } from "../../lib/inbox-spaces";
+import { useMobileTokens, useThemedStyles } from "../../lib/native";
 import { previewSnippet } from "../../lib/preview";
 import { rosterMuted } from "../../lib/shared-bot";
 import { BotAvatar } from "../bot-avatar";
-import { GroupAvatar } from "../group-avatar";
-import { createHomeStyles } from "./styles";
+import { NativeMenu } from "../native-menu";
+import { NativeSymbol } from "../native-symbol";
+import { SectionIcon } from "../section-icon";
+import { createHomeStyles, DM_AVATAR_SIZE, SECTION_OBJECT_SIZE } from "./styles";
 
 function ConversationRow({
   title,
   preview,
-  previewLines = 1,
   avatar,
-  tag,
   time,
   unread,
   muted,
-  primary,
+  separated,
   onPress,
   onLongPress,
   accessibilityLabel,
@@ -29,23 +31,21 @@ function ConversationRow({
 }: {
   title: string;
   preview: string;
-  previewLines?: number;
-  avatar: ReactNode;
-  tag?: string | null;
+  /** A DM has its bot's avatar, on the text column; a channel has none. */
+  avatar: ReactNode | null;
   time?: string | null;
   unread?: boolean;
   /** Its notifications are silenced for this person: the name reads quieter. */
   muted?: boolean;
-  primary?: boolean;
+  /** A hairline above it, when another row sits right above. */
+  separated?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
   accessibilityLabel: string;
   accessibilityHint?: string;
 }) {
   const styles = useThemedStyles(createHomeStyles);
-  // No card and no tag chip, but the row is sized for a thumb: a 44 pt avatar,
-  // a name at reading size, one status line, and the time in its own column.
-  const status = [tag, preview].filter(Boolean).join(" · ");
+  const tokens = useMobileTokens();
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,31 +55,44 @@ function ConversationRow({
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
+      {separated ? <View style={[styles.separator, avatar ? styles.separatorDm : null]} /> : null}
+      {unread ? <View accessibilityElementsHidden style={styles.unreadDot} /> : null}
       {avatar}
       <View style={styles.rowBody}>
         <View style={styles.titleRow}>
           <Text
-            style={[
-              styles.name,
-              primary && styles.namePrimary,
-              unread && styles.nameUnread,
-              muted && styles.nameMuted,
-            ]}
+            style={[styles.name, muted && styles.nameMuted]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
             {title}
           </Text>
-          {unread ? <View accessibilityElementsHidden style={styles.unreadDot} /> : null}
           {time ? (
-            <Text accessibilityElementsHidden style={styles.time} numberOfLines={1}>
+            <Text
+              accessibilityElementsHidden
+              style={[styles.time, unread && styles.timeUnread]}
+              numberOfLines={1}
+            >
               {time}
             </Text>
           ) : null}
         </View>
-        <Text style={styles.status} numberOfLines={previewLines}>
-          {status}
-        </Text>
+        <View style={styles.statusRow}>
+          <Text style={styles.status} numberOfLines={1}>
+            {preview}
+          </Text>
+          {muted ? (
+            // Pinned under the time, whatever the preview's length.
+            <View style={styles.mutedGlyph}>
+              <NativeSymbol
+                ios="bell.slash"
+                android="notifications-off"
+                size={13}
+                color={tokens.mutedForeground}
+              />
+            </View>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -90,7 +103,7 @@ export function SearchRow({ hit, onPress }: { hit: SearchHit; onPress: () => voi
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [styles.searchRow, pressed && styles.rowPressed]}
     >
       <View style={styles.rowBody}>
         <View style={styles.searchRowTop}>
@@ -109,25 +122,23 @@ export function SearchRow({ hit, onPress }: { hit: SearchHit; onPress: () => voi
 
 export function BotRow({
   bot,
-  primary = false,
+  separated,
   onPress,
   onLongPress,
 }: {
   bot: MobileBot | SpaceBot;
-  /** The person's primary bot, pinned above every space. */
-  primary?: boolean;
+  separated?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 }) {
   const { t } = useI18n();
-  const preview = previewSnippet(bot.preview, 40) || bot.title || t("No messages yet");
-  const time = bot.updatedAt ? formatThreadTime(bot.updatedAt) : "";
-  const tag = botTag(bot.title, bot.name);
+  const snippet = previewSnippet(bot.preview, 40);
+  const preview = snippet || bot.title || t("No messages yet");
+  // Without a message the time would date nothing.
+  const time = snippet && bot.updatedAt ? formatThreadTime(bot.updatedAt) : "";
   // Spelled out because an explicit label replaces the one built from the row's children.
   const label = [
     bot.name,
-    primary ? t("primary") : null,
-    tag,
     rosterMuted(bot) ? t("notifications silenced") : null,
     bot.unread ? t("unread") : null,
     time,
@@ -139,10 +150,10 @@ export function BotRow({
     <ConversationRow
       title={bot.name}
       preview={preview}
-      tag={tag}
       time={time}
       unread={bot.unread}
-      primary={primary}
+      muted={rosterMuted(bot)}
+      separated={separated}
       accessibilityLabel={label}
       accessibilityHint={
         onLongPress ? t("Long press to pin, move, or silence notifications") : undefined
@@ -150,14 +161,7 @@ export function BotRow({
       onPress={onPress}
       onLongPress={onLongPress}
       avatar={
-        <BotAvatar
-          character={bot.avatarCharacter}
-          status={bot.status}
-          muted={rosterMuted(bot)}
-          primary={primary}
-          live={primary}
-          size={primary ? sizes.mobilePrimary : sizes.mobileStack}
-        />
+        <BotAvatar character={bot.avatarCharacter} status={bot.status} size={DM_AVATAR_SIZE} />
       }
     />
   );
@@ -165,23 +169,19 @@ export function BotRow({
 
 export function GroupRow({
   group,
-  userId,
-  userInitials,
-  userImage,
+  separated,
   onPress,
   onLongPress,
 }: {
   group: MobileGroup | SpaceGroup;
-  userId: string | undefined;
-  userInitials: string;
-  userImage: string | null;
+  separated?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 }) {
   const { t } = useI18n();
-  const preview =
-    previewSnippet(group.preview, 40) || group.members.map((member) => member.name).join(", ");
-  const time = group.updatedAt ? formatThreadTime(group.updatedAt) : "";
+  const snippet = previewSnippet(group.preview, 40);
+  const preview = snippet || t("No messages yet");
+  const time = snippet && group.updatedAt ? formatThreadTime(group.updatedAt) : "";
   return (
     <ConversationRow
       title={group.name}
@@ -189,6 +189,7 @@ export function GroupRow({
       time={time}
       unread={group.unread}
       muted={group.muted}
+      separated={separated}
       accessibilityLabel={[group.name, group.unread ? t("unread") : null, time, preview]
         .filter(Boolean)
         .join(", ")}
@@ -197,18 +198,114 @@ export function GroupRow({
       }
       onPress={onPress}
       onLongPress={onLongPress}
-      avatar={
-        <GroupAvatar
-          members={group.members}
-          // A server from before space groups carried people sends none.
-          people={(group.people ?? [])
-            .filter((person) => person.userId !== userId)
-            .map((person) => ({ initials: initialsOf(person.name), image: person.image }))}
-          size={sizes.mobileStack}
-          userInitials={userInitials}
-          userImage={userImage}
-        />
-      }
+      avatar={null}
     />
+  );
+}
+
+/**
+ * A section's header: its object, its name and a chevron. A tap folds it; on a named section of the
+ * current space a long press opens its menu. Pinned and Other have no object; no zone has a menu.
+ */
+export function SectionHeader({
+  title,
+  section,
+  editable,
+  onToggle,
+  onEdit,
+  onEditAll,
+}: {
+  title: string;
+  section: InboxSection;
+  /** Only the current space's named sections can be edited from here. */
+  editable: boolean;
+  onToggle: () => void;
+  onEdit: (sectionId: string) => void;
+  onEditAll: () => void;
+}) {
+  const { t } = useI18n();
+  const styles = useThemedStyles(createHomeStyles);
+  const tokens = useMobileTokens();
+  const folded = !!section.collapsed;
+  const name =
+    section.zone === "pinned"
+      ? t("Pinned")
+      : section.zone === "unassigned"
+        ? t("Other")
+        : section.zone === "bots"
+          ? t("Direct messages")
+          : title;
+  const sectionId = section.id;
+  const hasObject = section.zone === "named" || section.zone === "bots";
+  const content = (
+    <>
+      {hasObject ? (
+        <SectionIcon
+          id={section.zone === "bots" ? BOTS_SECTION_ICON : section.icon}
+          size={SECTION_OBJECT_SIZE}
+        />
+      ) : null}
+      <Text style={styles.sectionName} numberOfLines={1}>
+        {name}
+      </Text>
+      {section.hiddenUnread ? (
+        <View accessibilityElementsHidden style={styles.headerUnreadDot} />
+      ) : null}
+      <Animated.View
+        style={[
+          styles.chevron,
+          {
+            marginLeft: section.hiddenUnread ? undefined : "auto",
+            transform: [{ rotate: folded ? "-90deg" : "0deg" }],
+            transitionProperty: "transform",
+            transitionDuration: 200,
+          },
+        ]}
+      >
+        <NativeSymbol
+          ios="chevron.down"
+          android="chevron-down"
+          size={14}
+          weight="medium"
+          color={tokens.mutedForeground}
+        />
+      </Animated.View>
+    </>
+  );
+  const headerStyle = [styles.sectionHeader, !hasObject && styles.sectionHeaderZone];
+  const wrapStyle = [styles.sectionBlock, folded && styles.sectionBlockFolded];
+  if (!editable || !sectionId) {
+    return (
+      <View style={wrapStyle}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={name}
+          accessibilityState={{ expanded: !folded }}
+          onPress={onToggle}
+          style={headerStyle}
+        >
+          {content}
+        </Pressable>
+      </View>
+    );
+  }
+  return (
+    <View style={wrapStyle}>
+      <NativeMenu
+        title={name}
+        accessibilityLabel={name}
+        accessibilityExpanded={!folded}
+        accessibilityActions={[{ name: "edit", label: t("Edit section") }]}
+        onAccessibilityAction={() => onEdit(sectionId)}
+        onPrimaryAction={onToggle}
+        actions={[
+          { label: t("Edit section"), systemImage: "pencil", onPress: () => onEdit(sectionId) },
+          { label: t("Edit sections"), systemImage: "list.bullet", onPress: onEditAll },
+        ]}
+        style={headerStyle}
+      >
+        {content}
+      </NativeMenu>
+    </View>
   );
 }
