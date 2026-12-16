@@ -346,6 +346,7 @@ export function ShellPage() {
         setNewSpaceOpen={overlays.setNewSpaceOpen}
         setPickerInfoTopic={overlays.setPickerInfoTopic}
         rosterLoaded={roster.initialBotsLoaded}
+        shownSpaceId={roster.switchingSpaceId ?? bootstrapMe?.spaceId ?? ""}
         // At phone width the list is the page: switching spaces stays on it.
         onSelectSpace={(spaceId) =>
           sidebar.openSpaceChat(spaceId, phone ? "/app" : spaceRoute(spaceId))

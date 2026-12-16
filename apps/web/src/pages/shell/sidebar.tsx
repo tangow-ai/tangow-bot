@@ -28,6 +28,8 @@ type BotsSidebarProps = SidebarHeaderProps &
     primaryBot: SpaceBot | undefined;
     rail: RailState;
     rosterLoaded: boolean;
+    /** The space the column holds: the one being switched to, before its lists arrive. */
+    shownSpaceId: string;
     onSelectSpace: (spaceId: string) => void;
     setDeleteSpaceTarget: Dispatch<SetStateAction<Space | null>>;
     openSearch: () => void;
@@ -56,7 +58,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
   } = props;
   const { t } = useLingui();
   // With 2+ spaces the column holds the active one, and the header switches between them.
-  const activeSpaceId = bootstrapMe?.spaceId ?? "";
+  const activeSpaceId = props.shownSpaceId;
   const multiSpace = spaces.length > 1;
   const shownGroups = columnGroups(sidebarGroups, multiSpace ? activeSpaceId : undefined);
   const columnEmpty = rosterLoaded && shownGroups.every((group) => group.bots.length === 0);

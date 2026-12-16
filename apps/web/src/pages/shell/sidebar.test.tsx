@@ -73,6 +73,7 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     openSpaceChat: vi.fn(),
     toggleSidebarSection: vi.fn(),
     rosterLoaded: true,
+    shownSpaceId: "",
     onSelectSpace: vi.fn(),
     setDeleteSpaceTarget: vi.fn(),
     sectionMenuAnchor: ref,
@@ -234,6 +235,7 @@ it("shows only the active space's chats under a switcher named after it, with 2+
   });
   renderSidebar({
     bootstrapMe: { spaceId: "b" } as never,
+    shownSpaceId: "b",
     spaces: [
       { id: "a", name: "Alpha" },
       { id: "b", name: "Beta" },
