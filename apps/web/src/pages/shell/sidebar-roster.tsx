@@ -148,7 +148,7 @@ export function SidebarRoster({
                   }
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    {section || group.key === "bots" ? (
+                    {section || group.isBotsZone ? (
                       // Centred on the avatars below, 8 px before the name.
                       <SectionIcon
                         id={section ? section.icon : BOTS_SECTION_ICON}

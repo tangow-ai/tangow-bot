@@ -117,6 +117,7 @@ export function useSidebarState({
         .map((group, index) => ({
           ...group,
           sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
+          isBotsZone: group.key === "bots",
           key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
           title: showSpaceNames
             ? group.title
@@ -137,6 +138,7 @@ export function useSidebarState({
           title: space.name,
           bots: [],
           sectionId: null,
+          isBotsZone: false,
           emptySpaceId: space.id,
           spaceId: space.id,
           spaceName: space.name,

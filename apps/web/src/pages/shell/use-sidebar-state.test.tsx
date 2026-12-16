@@ -61,6 +61,8 @@ it("puts the primary bot alone above every space, wherever it lives", async () =
     "personal · Bots",
     "team · Bots",
   ]);
+  // Each space's Bots heading keeps its object, even though its key now names the space.
+  expect(state?.sidebarGroups.map((group) => group.isBotsZone)).toEqual([true, true]);
   act(() => root.unmount());
   vi.unstubAllGlobals();
 });
