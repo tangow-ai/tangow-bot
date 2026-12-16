@@ -24,7 +24,7 @@ import { GlassBackdrop } from "../../../components/glass";
 import { useInbox } from "../../../components/home/inbox-provider";
 import { BotRow, GroupRow, SectionHeader } from "../../../components/home/rows";
 import { SpaceSwitcher } from "../../../components/home/space-switcher";
-import { createHomeStyles, HEADER_BUTTON } from "../../../components/home/styles";
+import { createHomeStyles, HEADER_BUTTON, SECTION_SPACING } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import type { HomeSpacePage } from "../../../components/home/use-home-list";
 import { useHomeList } from "../../../components/home/use-home-list";
@@ -37,7 +37,8 @@ import { mobileTokens, resolveMobileAppearance } from "../../../lib/appearance";
 import { selectionHaptic } from "../../../lib/haptics";
 import { useI18n } from "../../../lib/i18n";
 import { userInitials } from "../../../lib/inbox";
-import type { InboxSpace, InboxSpaceItem } from "../../../lib/inbox-spaces";
+import type { InboxBlock, InboxSpace } from "../../../lib/inbox-spaces";
+import { inboxBlocks } from "../../../lib/inbox-spaces";
 import {
   dismissThreadNotifications,
   resumeLiveNotifications,
@@ -49,10 +50,6 @@ import { useProfilePhoto } from "../../../lib/profile-photo";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openSheet } from "../../../lib/sheet";
 import { spaceToCommit } from "../../../lib/space-pager";
-
-function isRow(item: InboxSpaceItem | undefined) {
-  return item?.type === "bot" || item?.type === "group";
-}
 
 export default function Home() {
   const tokens = mobileTokens();
@@ -299,19 +296,18 @@ export default function Home() {
     },
   ];
 
-  /** One space's rows, scrolling on their own under the header. */
+  /** One space's sections, each header over a card of its rows, scrolling on their own under the header. */
   function renderSpaceList({ listData }: HomeSpacePage) {
     return (
-      <FlatList<InboxSpaceItem>
+      <FlatList<InboxBlock>
         style={{ width }}
-        data={listData}
-        keyExtractor={(item) => {
-          if (item.type === "heading") return `heading-${item.key}`;
-          if (item.type === "bot") return item.bot.id;
-          return `group-${item.group.id}`;
-        }}
+        data={inboxBlocks(listData)}
+        keyExtractor={(block) => block.key}
         indicatorStyle={appearance === "dark" ? "white" : "black"}
-        contentContainerStyle={[styles.list, { paddingTop: topHeight, paddingBottom: clearance }]}
+        contentContainerStyle={[
+          styles.list,
+          { paddingTop: topHeight, paddingBottom: clearance + SECTION_SPACING },
+        ]}
         scrollIndicatorInsets={{ top: topHeight }}
         // iOS would add the safe area on top, which `topHeight` already holds.
         automaticallyAdjustsScrollIndicatorInsets={false}
@@ -326,57 +322,72 @@ export default function Home() {
           />
         }
         ListEmptyComponent={<Text style={styles.empty}>{t("Tap + to create a bot")}</Text>}
-        renderItem={({ item, index }) =>
-          item.type === "heading" ? (
-            <SectionHeader
-              title={item.title}
-              section={item.section}
-              editable={item.section.zone === "named" && item.section.spaceId === me?.spaceId}
-              onToggle={() => toggleSection(item.key)}
-              onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
-              onEditAll={() => router.push("/sections")}
-            />
-          ) : item.type === "group" ? (
-            <GroupRow
-              group={item.group}
-              separated={isRow(listData[index - 1])}
-              onPress={() => {
-                if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
-                void openMobileSpace(item.group.spaceId, () =>
-                  router.push({
-                    pathname: "/group-thread",
-                    params: { groupId: item.group.id, name: item.group.name },
-                  }),
-                );
-              }}
-              onLongPress={
-                item.group.spaceId === me?.spaceId
-                  ? () => organize("group", item.group.id)
-                  : undefined
-              }
-            />
-          ) : (
-            <BotRow
-              bot={item.bot}
-              separated={isRow(listData[index - 1])}
-              onPress={() => {
-                if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
-                void openMobileSpace(item.bot.spaceId, () =>
-                  router.push({
-                    pathname: "/thread",
-                    params: { botId: item.bot.id, name: item.bot.name },
-                  }),
-                );
-              }}
-              onLongPress={
-                // A bot shared with you keeps its owner's pin, section and notifications.
-                item.bot.spaceId === me?.spaceId && !sharedWithMe(item.bot)
-                  ? () => organize("bot", item.bot.id)
-                  : undefined
-              }
-            />
-          )
-        }
+        renderItem={({ item: { heading, rows } }) => (
+          <View>
+            {heading ? (
+              <SectionHeader
+                title={heading.title}
+                section={heading.section}
+                editable={
+                  heading.section.zone === "named" && heading.section.spaceId === me?.spaceId
+                }
+                onToggle={() => toggleSection(heading.key)}
+                onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
+                onEditAll={() => router.push("/sections")}
+              />
+            ) : null}
+            {rows.length ? (
+              <View style={[styles.card, !heading && styles.cardAlone]}>
+                {rows.map((row, index) =>
+                  row.type === "group" ? (
+                    <GroupRow
+                      key={`group-${row.group.id}`}
+                      group={row.group}
+                      separated={index > 0}
+                      onPress={() => {
+                        if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId)
+                          return;
+                        void openMobileSpace(row.group.spaceId, () =>
+                          router.push({
+                            pathname: "/group-thread",
+                            params: { groupId: row.group.id, name: row.group.name },
+                          }),
+                        );
+                      }}
+                      onLongPress={
+                        row.group.spaceId === me?.spaceId
+                          ? () => organize("group", row.group.id)
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <BotRow
+                      key={row.bot.id}
+                      bot={row.bot}
+                      separated={index > 0}
+                      onPress={() => {
+                        if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId)
+                          return;
+                        void openMobileSpace(row.bot.spaceId, () =>
+                          router.push({
+                            pathname: "/thread",
+                            params: { botId: row.bot.id, name: row.bot.name },
+                          }),
+                        );
+                      }}
+                      onLongPress={
+                        // A bot shared with you keeps its owner's pin, section and notifications.
+                        row.bot.spaceId === me?.spaceId && !sharedWithMe(row.bot)
+                          ? () => organize("bot", row.bot.id)
+                          : undefined
+                      }
+                    />
+                  ),
+                )}
+              </View>
+            ) : null}
+          </View>
+        )}
       />
     );
   }

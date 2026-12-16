@@ -273,7 +273,7 @@ export function SectionHeader({
     </>
   );
   const headerStyle = [styles.sectionHeader, !hasObject && styles.sectionHeaderZone];
-  const wrapStyle = [styles.sectionBlock, folded && styles.sectionBlockFolded];
+  const wrapStyle = styles.sectionBlock;
   if (!sectionId) {
     return (
       <View style={wrapStyle}>

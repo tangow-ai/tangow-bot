@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- On iPhone, each section of Home now sits in its own card, as in Settings.
 - Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
 
 ### 2026-12-15

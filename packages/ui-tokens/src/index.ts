@@ -56,6 +56,8 @@ export type ColorTokens = {
   sheet: string;
   /** A settings or activity group on a sheet, or on the page at phone width. */
   group: string;
+  /** A section's card of chats on the iPhone's Home: lighter than a settings group in the dark. */
+  inboxCard: string;
   /** Reading matter and fields inside a decision card; a file's or the computer's icon tile. */
   well: string;
   success: string;
@@ -120,6 +122,7 @@ export const darkTokens = {
   surface: "#3C3C3F",
   sheet: "#232326",
   group: "#333336",
+  inboxCard: "rgba(255, 255, 255, 0.07)",
   well: "#4E4E50",
   success: "#4ECB71",
   warning: "#E9C46A",
@@ -173,6 +176,7 @@ export const lightTokens = {
   surface: "#FFFFFF",
   sheet: "#F5F5F7",
   group: "#FFFFFF",
+  inboxCard: "#FFFFFF",
   well: "#EEEEF1",
   success: "#228B3B",
   warning: "#B7791F",
@@ -317,6 +321,8 @@ export const lightShadows = {
     "0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)",
   /** A group's hairline on its sheet. */
   group: "0 0 0 1px rgba(0, 0, 0, 0.05)",
+  /** A Home card's edge on iPhone: a half-point hairline and a breath of lift. */
+  inboxCard: "0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)",
 } as const satisfies Record<string, string>;
 
 export type ShadowKey = keyof typeof lightShadows;
@@ -334,6 +340,7 @@ export const darkShadows = {
   sheet:
     "0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)",
   group: "0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
+  inboxCard: "0 0 0 0.5px rgba(255, 255, 255, 0.07)",
 } as const satisfies ShadowTokens;
 
 export function shadowsForAppearance(appearance: ResolvedAppearance): ShadowTokens {

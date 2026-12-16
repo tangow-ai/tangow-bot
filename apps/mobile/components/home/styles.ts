@@ -1,4 +1,4 @@
-import { sizes } from "@tangow/ui-tokens";
+import { radii, sizes } from "@tangow/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
 import { native } from "../../lib/native";
@@ -14,6 +14,9 @@ const TEXT_INSET = MARGIN + SECTION_OBJECT_SIZE + SECTION_GAP;
 export const DM_AVATAR_SIZE = 40;
 const DM_GAP = 12;
 const DM_TEXT_INSET = TEXT_INSET + DM_AVATAR_SIZE + DM_GAP;
+/** A section's rows sit in a card inset by the margin: inside it, every offset loses the margin. */
+const IN_CARD = -MARGIN;
+export const SECTION_SPACING = 20;
 const ROW_MIN_HEIGHT = 68;
 /** The unread mark, centred under the column of section objects. */
 const UNREAD_DOT = 10;
@@ -139,12 +142,24 @@ export function createHomeStyles() {
       gap: 12,
       paddingBottom: 120,
     },
-    // Every row's text starts on one column; a DM's avatar sits on it and pushes its text right.
+    // A section's rows, grouped on the ambient light as a settings list.
+    card: {
+      marginHorizontal: MARGIN,
+      backgroundColor: tokens.inboxCard,
+      borderRadius: radii.mobileGroup,
+      boxShadow: shadows.inboxCard,
+      overflow: "hidden",
+    },
+    // Rows with no header above them keep a section's distance from what precedes them.
+    cardAlone: {
+      marginTop: SECTION_SPACING,
+    },
+    // Every row's text starts on the section name's column; a DM's avatar sits on it and pushes its text right.
     row: {
       flexDirection: "row",
       alignItems: "center",
       minHeight: ROW_MIN_HEIGHT,
-      paddingLeft: TEXT_INSET,
+      paddingLeft: TEXT_INSET + IN_CARD,
       paddingRight: MARGIN,
       // Air above and below the two lines grows with Dynamic Type, past the minimum height.
       paddingVertical: 12,
@@ -153,17 +168,17 @@ export function createHomeStyles() {
     separator: {
       position: "absolute",
       top: 0,
-      left: TEXT_INSET,
+      left: TEXT_INSET + IN_CARD,
       right: 0,
       height: sizes.hairline,
       backgroundColor: tokens.border,
     },
     separatorDm: {
-      left: DM_TEXT_INSET,
+      left: DM_TEXT_INSET + IN_CARD,
     },
     unreadDot: {
       position: "absolute",
-      left: UNREAD_DOT_LEFT,
+      left: UNREAD_DOT_LEFT + IN_CARD,
       top: "50%",
       marginTop: -UNREAD_DOT / 2,
       width: UNREAD_DOT,
@@ -287,12 +302,9 @@ export function createHomeStyles() {
       paddingHorizontal: 20,
       justifyContent: "center",
     },
-    // 24 pt above a section, 12 below a folded one, none between it and its rows.
+    // 20 pt above every section, folded, empty or not; none between its header and its card.
     sectionBlock: {
-      paddingTop: 24,
-    },
-    sectionBlockFolded: {
-      marginBottom: -12,
+      paddingTop: SECTION_SPACING,
     },
     sectionHeader: {
       flexDirection: "row",
