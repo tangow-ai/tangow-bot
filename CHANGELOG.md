@@ -25,7 +25,7 @@ How to write an entry:
 
 #### Changed
 
-- On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top: click the name to switch spaces, and each space reopens the conversation you last had in it.
+- On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top: click a dot, or pick a space from the name's menu, to switch, and each space reopens the conversation you last had in it.
 - In direct conversations on web, desktop and iPhone, you can start reading a bot’s reply while it writes when the model streams the message.
 
 ### 2026-12-14
