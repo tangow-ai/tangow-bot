@@ -52,6 +52,7 @@ export async function openPdfInTab(
     viewer.title = name;
     viewer.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
     page.body.append(viewer);
+    // The viewer has read the bytes by then; reloading the tab later shows nothing, which is fine.
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return true;
   } catch (error) {

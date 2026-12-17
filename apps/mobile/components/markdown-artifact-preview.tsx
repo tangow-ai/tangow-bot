@@ -170,7 +170,9 @@ export function MarkdownArtifactPreview({
           <WebView
             source={{ uri: state.uri }}
             allowingReadAccessToURL={state.uri}
-            originWhitelist={["file://*"]}
+            // Every request reaches pdfNavigation: the library would hand a non-whitelisted
+            // scheme (tel:, mailto:) to the system without asking it.
+            originWhitelist={["*"]}
             onShouldStartLoadWithRequest={(request) => {
               const navigation = pdfNavigation(request.url, state.uri);
               if (navigation === "external")

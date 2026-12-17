@@ -14,9 +14,9 @@ describe("pdfOpeningFor", () => {
 describe("pdfBlobUrl", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("always types the blob as a PDF", async () => {
+  it("always types the blob as a PDF", () => {
     const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
     expect(pdfBlobUrl(new TextEncoder().encode("<script>alert(1)</script>"))).toBe("blob:test");
-    expect((create.mock.calls[0]?.[0] as Blob).type).toBe("application/pdf");
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ type: "application/pdf" }));
   });
 });
