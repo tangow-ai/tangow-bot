@@ -1,10 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@tangow/contracts";
 import { BOTS_SECTION_ICON } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES } from "@tangow/core";
+import { ACTIVE_RUN_STATUSES, dropTarget } from "@tangow/core";
 import { BotAvatar, GroupAvatar } from "@tangow/ui-web";
 import { ChevronDown } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import { useState } from "react";
 import { SectionIcon } from "../../components/section-icon";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { userInitials } from "../../lib/user-initials";
@@ -29,9 +30,8 @@ export type SidebarRosterProps = {
   >;
   botSections: BotSection[];
   spaces: Space[];
-  draggedBotId: string | null;
-  setDraggedBotId: Dispatch<SetStateAction<string | null>>;
   reorderRosterBot: (sourceId: string, targetId: string, groupBotIds: string[]) => void;
+  moveChatToSection: (kind: "bot" | "group", id: string, sectionId: string | null) => Promise<void>;
   bootstrapMe: Me | null | undefined;
   botMenuAnchor: RefObject<HTMLElement | null>;
   setBotMenu: Dispatch<
@@ -54,9 +54,8 @@ export function SidebarRoster({
   setSectionMenu,
   botSections,
   spaces,
-  draggedBotId,
-  setDraggedBotId,
   reorderRosterBot,
+  moveChatToSection,
   bootstrapMe,
   botMenuAnchor,
   setBotMenu,
@@ -70,6 +69,26 @@ export function SidebarRoster({
   const { t } = useLingui();
   const phone = useMediaQuery(PHONE_MEDIA);
   const longPress = useLongPress();
+  // The chat being dragged and where it sits, and the group a drop would land in.
+  const [dragged, setDragged] = useState<{
+    kind: "bot" | "group";
+    id: string;
+    groupKey: string;
+    spaceId: string;
+    pinned: boolean;
+  } | null>(null);
+  const [dropGroupKey, setDropGroupKey] = useState<string | null>(null);
+  const draggedBotId = dragged?.kind === "bot" ? dragged.id : null;
+
+  // A pinned chat stays in Pinned whatever its section, so it is never dragged out of it.
+  const dropOutcome = (group: SidebarGroup) =>
+    dragged &&
+    !dragged.pinned &&
+    dragged.groupKey !== group.key &&
+    dragged.spaceId === group.spaceId &&
+    group.drop
+      ? dropTarget(dragged.kind, group.drop)
+      : null;
 
   const sectionOf = (group: SidebarGroup): BotSection | undefined => {
     if (!group.sectionId) return undefined;
@@ -112,7 +131,35 @@ export function SidebarRoster({
           item.kind === "bot" ? [item.chat.id] : [],
         );
         return (
-          <div key={group.key} data-sidebar-group={group.key}>
+          // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for mouse drag; Move to is the keyboard path.
+          <div
+            key={group.key}
+            data-sidebar-group={group.key}
+            className={
+              dropGroupKey === group.key
+                ? "rounded-row outline outline-2 outline-offset-2 outline-ring"
+                : undefined
+            }
+            onDragOver={(event) => {
+              if (!dropOutcome(group)) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              setDropGroupKey(group.key);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setDropGroupKey((current) => (current === group.key ? null : current));
+              }
+            }}
+            onDrop={(event) => {
+              const outcome = dropOutcome(group);
+              if (!outcome || !dragged) return;
+              event.preventDefault();
+              void moveChatToSection(dragged.kind, dragged.id, outcome.sectionId).catch(
+                () => undefined,
+              );
+            }}
+          >
             {group.title ? (
               <div className="flex items-center pt-2">
                 <button
@@ -156,14 +203,19 @@ export function SidebarRoster({
                   <button
                     key={`${item.kind}:${item.chat.id}`}
                     type="button"
-                    draggable={item.kind === "bot" && !phone}
+                    draggable={!phone}
                     data-roster-bot-id={item.kind === "bot" ? item.chat.id : undefined}
                     aria-keyshortcuts={
                       item.kind === "bot" ? "Alt+ArrowUp Alt+ArrowDown" : undefined
                     }
                     onDragStart={(event) => {
-                      if (item.kind !== "bot") return;
-                      setDraggedBotId(item.chat.id);
+                      setDragged({
+                        kind: item.kind,
+                        id: item.chat.id,
+                        groupKey: group.key,
+                        spaceId: item.chat.spaceId,
+                        pinned: group.drop?.kind === "pinned",
+                      });
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData("text/plain", item.chat.id);
                     }}
@@ -181,9 +233,12 @@ export function SidebarRoster({
                       if (item.kind !== "bot" || !draggedBotId) return;
                       event.preventDefault();
                       reorderRosterBot(draggedBotId, item.chat.id, groupBotIds);
-                      setDraggedBotId(null);
+                      setDragged(null);
                     }}
-                    onDragEnd={() => setDraggedBotId(null)}
+                    onDragEnd={() => {
+                      setDragged(null);
+                      setDropGroupKey(null);
+                    }}
                     onKeyDown={(event) => {
                       if (
                         item.kind !== "bot" ||
@@ -204,11 +259,15 @@ export function SidebarRoster({
                       );
                     }}
                     {...longPress((target, point) => openChatMenu(item, target, point))}
-                    className={`flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start max-md:touch-callout-none max-md:select-none ${
-                      item.kind === "bot" ? "md:cursor-grab md:active:cursor-grabbing" : ""
-                    } ${selected ? "bg-sidebar-accent max-md:bg-transparent" : "hover:bg-sidebar-accent"}`}
+                    className={`flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start max-md:touch-callout-none max-md:select-none md:cursor-grab md:active:cursor-grabbing ${
+                      selected
+                        ? "bg-sidebar-accent max-md:bg-transparent"
+                        : dragged?.id === item.chat.id
+                          ? ""
+                          : "hover:bg-sidebar-accent"
+                    }`}
                     style={{
-                      opacity: item.kind === "bot" && draggedBotId === item.chat.id ? 0.55 : 1,
+                      opacity: dragged?.id === item.chat.id ? 0.55 : 1,
                     }}
                   >
                     {item.kind === "bot" ? (

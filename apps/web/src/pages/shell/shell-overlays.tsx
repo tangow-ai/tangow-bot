@@ -179,10 +179,11 @@ export function ShellOverlays({
             onMoveToSection={(sectionId) => {
               setBotMenu(null);
               if (sectionId === contextChat.sectionId) return;
-              const request = contextBot
-                ? rpc.bots.update({ botId: contextBot.id, sectionId })
-                : rpc.groups.update({ groupId: contextGroup!.id, sectionId });
-              void request.then(() => refreshBots());
+              void roster.moveChatToSection(
+                contextBot ? "bot" : "group",
+                contextChat.id,
+                sectionId,
+              );
             }}
             onCreateSection={() => {
               setNewSectionTarget(

@@ -96,7 +96,7 @@ msgstr "Email isn't set up on this server."
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:47
 #: src/pages/shell/sidebar-rail.tsx:147
-#: src/pages/shell/sidebar-roster.tsx:254
+#: src/pages/shell/sidebar-roster.tsx:313
 #: src/pages/shell/space-switcher.tsx:112
 msgid " (unread)"
 msgstr " (unread)"
@@ -420,7 +420,7 @@ msgstr "Action confirmations"
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:440
+#: src/pages/shell/shell-overlays.tsx:441
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
@@ -901,7 +901,7 @@ msgid "Bot screen preview"
 msgstr "Bot screen preview"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:201
+#: src/pages/shell/shell-overlays.tsx:202
 #: src/pages/shell/thread-header.tsx:186
 #: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
@@ -1005,7 +1005,7 @@ msgid "Cc"
 msgstr "Cc"
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:467
+#: src/pages/shell/shell-overlays.tsx:468
 msgid "Change icon"
 msgstr "Change icon"
 
@@ -1197,7 +1197,7 @@ msgid "Code or URL"
 msgstr "Code or URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:124
+#: src/pages/shell/sidebar-roster.tsx:171
 msgid "Collapse {0}"
 msgstr "Collapse {0}"
 
@@ -2098,7 +2098,7 @@ msgid "Direct MCP"
 msgstr "Direct MCP"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:112
+#: src/pages/shell/use-sidebar-state.ts:119
 msgid "Direct messages"
 msgstr "Direct messages"
 
@@ -2224,7 +2224,7 @@ msgstr "Edit and resend"
 msgid "Edit message"
 msgstr "Edit message"
 
-#: src/pages/shell/shell-overlays.tsx:201
+#: src/pages/shell/shell-overlays.tsx:202
 msgid "Edit Profile"
 msgstr "Edit Profile"
 
@@ -2331,7 +2331,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr "Everyone who uses this bot can see its files and browser sign-ins."
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:124
+#: src/pages/shell/sidebar-roster.tsx:171
 msgid "Expand {0}"
 msgstr "Expand {0}"
 
@@ -3367,7 +3367,7 @@ msgstr "on the 1st at {0}"
 msgid "One-time"
 msgstr "One-time"
 
-#: src/pages/shell/shell-overlays.tsx:351
+#: src/pages/shell/shell-overlays.tsx:352
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr "Only empty spaces can be deleted. Delete its bots and groups first."
 
@@ -3800,7 +3800,7 @@ msgstr "Removing…"
 
 #: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:455
+#: src/pages/shell/shell-overlays.tsx:456
 msgid "Rename section"
 msgstr "Rename section"
 
@@ -4624,7 +4624,7 @@ msgid "Type your answer"
 msgstr "Type your answer"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:114
+#: src/pages/shell/use-sidebar-state.ts:121
 msgid "Unassigned"
 msgstr "Unassigned"
 

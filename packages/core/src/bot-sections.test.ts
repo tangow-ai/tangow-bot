@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { groupBotsForSidebar, groupLibraryShelves, reorderBotTo } from "./bot-sections.js";
+import {
+  dropTarget,
+  groupBotsForSidebar,
+  groupLibraryShelves,
+  reorderBotTo,
+} from "./bot-sections.js";
 
 const sections = [
   { id: "work", name: "Work" },
@@ -147,5 +152,20 @@ describe("groupLibraryShelves", () => {
       ["unassigned", ["loose-channel-file"]],
       ["bots", ["brief", "shared-bot-file", "report"]],
     ]);
+  });
+});
+
+describe("dropTarget", () => {
+  it.each([
+    ["bot", { kind: "section", sectionId: "work" }, { sectionId: "work" }],
+    ["bot", { kind: "direct" }, { sectionId: null }],
+    ["bot", { kind: "unassigned" }, null],
+    ["bot", { kind: "pinned" }, null],
+    ["group", { kind: "section", sectionId: "work" }, { sectionId: "work" }],
+    ["group", { kind: "direct" }, null],
+    ["group", { kind: "unassigned" }, { sectionId: null }],
+    ["group", { kind: "pinned" }, null],
+  ] as const)("%s dropped on %j gives %j", (item, target, expected) => {
+    expect(dropTarget(item, target)).toEqual(expected);
   });
 });
