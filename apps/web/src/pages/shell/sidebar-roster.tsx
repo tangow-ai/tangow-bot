@@ -260,7 +260,7 @@ export function SidebarRoster({
                       );
                     }}
                     {...longPress((target, point) => openChatMenu(item, target, point))}
-                    className={`flex w-full items-center gap-2.5 rounded-row py-1.5 ps-2 pe-2.5 text-start max-md:touch-callout-none max-md:select-none md:cursor-grab md:active:cursor-grabbing ${
+                    className={`flex w-full items-center gap-2.5 rounded-row py-1.5 ps-2 pe-2.5 text-start max-md:py-2 max-md:touch-callout-none max-md:select-none md:cursor-grab md:active:cursor-grabbing ${
                       index > 0 && !selected && !previousSelected ? "rk-row-rule" : ""
                     } ${
                       selected
