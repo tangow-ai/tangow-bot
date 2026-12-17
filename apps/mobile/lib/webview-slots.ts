@@ -6,13 +6,6 @@ export const WEBVIEW_SLOTS = 8;
 const holders = new Set<symbol>();
 const waiting = new Set<() => void>();
 
-function publish() {
-  // Read from a development bundle only: the count of live web views on the Library.
-  if (typeof __DEV__ !== "undefined" && __DEV__) {
-    (globalThis as { __tangowLibraryWebViews?: number }).__tangowLibraryWebViews = holders.size;
-  }
-}
-
 /**
  * Asks for one live web view. `grant` runs once a slot is free, now or when another card lets go.
  * The returned function gives the slot back, or withdraws the request.
@@ -23,7 +16,6 @@ export function requestWebViewSlot(grant: () => void): () => void {
     if (holders.size >= WEBVIEW_SLOTS) return;
     waiting.delete(claim);
     holders.add(token);
-    publish();
     grant();
   };
   waiting.add(claim);
@@ -31,7 +23,6 @@ export function requestWebViewSlot(grant: () => void): () => void {
   return () => {
     waiting.delete(claim);
     if (!holders.delete(token)) return;
-    publish();
     for (const next of waiting) {
       if (holders.size >= WEBVIEW_SLOTS) break;
       next();
