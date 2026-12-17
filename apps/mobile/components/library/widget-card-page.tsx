@@ -1,6 +1,6 @@
 import { buildWidgetDocument } from "@tangow/core/widget";
 import { sizes } from "@tangow/ui-tokens";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import WebView from "react-native-webview";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native";
@@ -28,8 +28,7 @@ function Page({ document }: { document: string }) {
   const tokens = useMobileTokens();
   const [source] = useState(() => ({ html: document }));
   const [loaded, setLoaded] = useState(false);
-  // The document itself is the only load: anything else, or anything after it, is refused.
-  const settled = useRef(false);
+  // The document is the only page it may show: iOS can ask for it again, anything else is refused.
   return (
     <View
       pointerEvents="none"
@@ -39,14 +38,10 @@ function Page({ document }: { document: string }) {
     >
       <WebView
         source={source}
-        originWhitelist={["about:*"]}
-        onShouldStartLoadWithRequest={(request) =>
-          !settled.current && request.url === "about:blank"
-        }
+        // Open on purpose: a URL outside this list would be handed to Safari; the line below refuses it.
+        originWhitelist={["*"]}
+        onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
         onLoad={() => setLoaded(true)}
-        onLoadEnd={() => {
-          settled.current = true;
-        }}
         javaScriptEnabled={false}
         pointerEvents="none"
         scrollEnabled={false}
