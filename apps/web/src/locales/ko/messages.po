@@ -97,8 +97,8 @@ msgstr "이 서버에는 이메일이 설정되어 있지 않아요."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/sidebar.tsx:111
-#: src/pages/shell/space-switcher.tsx:127
+#: src/pages/shell/sidebar.tsx:113
+#: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
 msgstr " (읽지 않음)"
 
@@ -1861,7 +1861,7 @@ msgid "Create group"
 msgstr "그룹 만들기"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/sidebar.tsx:299
+#: src/pages/shell/sidebar.tsx:300
 msgid "Create new Bot"
 msgstr "새 Bot 만들기"
 
@@ -1923,8 +1923,8 @@ msgstr "고객 지원"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:209
-#: src/pages/shell/sidebar.tsx:218
+#: src/pages/shell/sidebar.tsx:210
+#: src/pages/shell/sidebar.tsx:219
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "사용자 지정"
@@ -2010,7 +2010,7 @@ msgstr "기억도 함께 삭제"
 msgid "Delete routine"
 msgstr "자동 실행 삭제"
 
-#: src/pages/shell/space-switcher.tsx:99
+#: src/pages/shell/space-switcher.tsx:102
 msgid "Delete space"
 msgstr ""
 
@@ -3138,7 +3138,7 @@ msgid "New skill"
 msgstr "새 스킬"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "새 스페이스"
 
@@ -4295,7 +4295,7 @@ msgid "Software update"
 msgstr "소프트웨어 업데이트"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:109
+#: src/pages/shell/space-switcher.tsx:112
 msgid "Spaces"
 msgstr ""
 

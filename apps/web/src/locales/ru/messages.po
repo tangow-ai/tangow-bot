@@ -97,8 +97,8 @@ msgstr "Отправка почты на этом сервере не настр
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/sidebar.tsx:111
-#: src/pages/shell/space-switcher.tsx:127
+#: src/pages/shell/sidebar.tsx:113
+#: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
 msgstr " (непрочитано)"
 
@@ -1861,7 +1861,7 @@ msgid "Create group"
 msgstr "Создать группу"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/sidebar.tsx:299
+#: src/pages/shell/sidebar.tsx:300
 msgid "Create new Bot"
 msgstr "Создать нового бота"
 
@@ -1923,8 +1923,8 @@ msgstr "Поддержка клиентов"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:209
-#: src/pages/shell/sidebar.tsx:218
+#: src/pages/shell/sidebar.tsx:210
+#: src/pages/shell/sidebar.tsx:219
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr ""
@@ -2010,7 +2010,7 @@ msgstr "Удалите воспоминания тоже"
 msgid "Delete routine"
 msgstr "Удалить задачу"
 
-#: src/pages/shell/space-switcher.tsx:99
+#: src/pages/shell/space-switcher.tsx:102
 msgid "Delete space"
 msgstr "Удалить пространство"
 
@@ -3138,7 +3138,7 @@ msgid "New skill"
 msgstr "Новый навык"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "Новое пространство"
 
@@ -4295,7 +4295,7 @@ msgid "Software update"
 msgstr "Обновление программного обеспечения"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:109
+#: src/pages/shell/space-switcher.tsx:112
 msgid "Spaces"
 msgstr "Пространства"
 

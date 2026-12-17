@@ -97,8 +97,8 @@ msgstr "El correo no está configurado en este servidor."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/sidebar.tsx:111
-#: src/pages/shell/space-switcher.tsx:127
+#: src/pages/shell/sidebar.tsx:113
+#: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
 msgstr " (sin leer)"
 
@@ -1861,7 +1861,7 @@ msgid "Create group"
 msgstr "Crear grupo"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/sidebar.tsx:299
+#: src/pages/shell/sidebar.tsx:300
 msgid "Create new Bot"
 msgstr "Crear nuevo bot"
 
@@ -1923,8 +1923,8 @@ msgstr "Atención al cliente"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:209
-#: src/pages/shell/sidebar.tsx:218
+#: src/pages/shell/sidebar.tsx:210
+#: src/pages/shell/sidebar.tsx:219
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Personalizar"
@@ -2010,7 +2010,7 @@ msgstr "Eliminar también las memorias"
 msgid "Delete routine"
 msgstr "Eliminar rutina"
 
-#: src/pages/shell/space-switcher.tsx:99
+#: src/pages/shell/space-switcher.tsx:102
 msgid "Delete space"
 msgstr ""
 
@@ -3138,7 +3138,7 @@ msgid "New skill"
 msgstr "Nueva habilidad"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "Nuevo space"
 
@@ -4295,7 +4295,7 @@ msgid "Software update"
 msgstr "Actualización de software"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:109
+#: src/pages/shell/space-switcher.tsx:112
 msgid "Spaces"
 msgstr ""
 

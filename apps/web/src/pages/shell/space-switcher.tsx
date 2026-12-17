@@ -80,10 +80,13 @@ export function SpaceSwitcher({
               >
                 <span className="min-w-0 truncate">{space.name}</span>
                 {space.unread ? (
-                  <span
-                    aria-hidden="true"
-                    className="ms-auto size-1.25 shrink-0 rounded-full bg-foreground"
-                  />
+                  <>
+                    <span className="sr-only">{t` (unread)`}</span>
+                    <span
+                      aria-hidden="true"
+                      className="ms-auto size-1.25 shrink-0 rounded-full bg-foreground"
+                    />
+                  </>
                 ) : null}
               </DropdownMenuRadioItem>
             ))}
@@ -116,7 +119,6 @@ export function SpaceSwitcher({
         >
           {spaces.map((space) => {
             const active = space.id === activeId;
-            const spaceName = space.name;
             return (
               <Tooltip key={space.id}>
                 <TooltipTrigger
@@ -124,11 +126,10 @@ export function SpaceSwitcher({
                     <button
                       type="button"
                       aria-current={active ? "true" : undefined}
-                      aria-label={space.unread ? `${spaceName}${t` (unread)`}` : spaceName}
+                      aria-label={space.name}
                       tabIndex={active ? 0 : -1}
                       data-space-dot={space.id}
                       data-active={active ? "" : undefined}
-                      data-unread={space.unread && !active ? "" : undefined}
                       onClick={() => {
                         if (!active) onSelect(space.id);
                       }}
@@ -142,14 +143,12 @@ export function SpaceSwitcher({
                     className={`block h-1.25 rounded-full outline-ring/60 outline-offset-2 transition-[width] group-focus-visible/dot:outline-2 ${
                       active
                         ? "w-3.25 bg-foreground"
-                        : space.unread
-                          ? "w-1.25 bg-foreground"
-                          : "w-1.25 bg-foreground/30 group-hover/dot:bg-foreground/60"
+                        : "w-1.25 bg-foreground/30 group-hover/dot:bg-foreground/60"
                     }`}
                   />
                 </TooltipTrigger>
                 <TooltipContent side="bottom" sideOffset={8}>
-                  {spaceName}
+                  {space.name}
                 </TooltipContent>
               </Tooltip>
             );
