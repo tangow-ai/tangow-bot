@@ -2,8 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@tangow/contracts";
 import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES, dropTarget } from "@tangow/core";
-import { BotAvatar, Button, GroupAvatar } from "@tangow/ui-web";
-import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { BotAvatar, GroupAvatar } from "@tangow/ui-web";
+import { ChevronDown } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useState } from "react";
 import { SectionIcon } from "../../components/section-icon";
@@ -20,8 +20,6 @@ export type SidebarRosterProps = {
   collapsedSidebarSections: Set<string>;
   openSpaceChat: (spaceId: string, path: string) => void;
   toggleSidebarSection: (key: string) => void;
-  spaceMenuAnchor: RefObject<HTMLElement | null>;
-  setSpaceMenu: Dispatch<SetStateAction<{ id: string; position: ContextMenuPosition } | null>>;
   sectionMenuAnchor: RefObject<HTMLElement | null>;
   setSectionMenu: Dispatch<
     SetStateAction<{
@@ -52,8 +50,6 @@ export function SidebarRoster({
   collapsedSidebarSections,
   openSpaceChat,
   toggleSidebarSection,
-  spaceMenuAnchor,
-  setSpaceMenu,
   sectionMenuAnchor,
   setSectionMenu,
   botSections,
@@ -108,18 +104,10 @@ export function SidebarRoster({
     target: HTMLElement,
     position: ContextMenuPosition,
   ): boolean => {
-    if (group.sectionId) {
-      // Prefer section rename over delete-space when both apply;
-      // the dedicated space-actions button still opens the space menu.
-      const section = sectionOf(group);
-      if (!section) return false;
-      sectionMenuAnchor.current = target;
-      setSectionMenu({ section, spaceId: group.spaceId, position });
-      return true;
-    }
-    if (!group.canDeleteSpace) return false;
-    spaceMenuAnchor.current = target;
-    setSpaceMenu({ id: group.spaceId, position });
+    const section = sectionOf(group);
+    if (!section) return false;
+    sectionMenuAnchor.current = target;
+    setSectionMenu({ section, spaceId: group.spaceId, position });
     return true;
   };
 
@@ -177,22 +165,10 @@ export function SidebarRoster({
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row px-2.5 py-1.5 text-label max-md:touch-callout-none max-md:select-none text-muted-foreground hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-                  onClick={() => {
-                    if (group.emptySpaceId) {
-                      openSpaceChat(group.emptySpaceId, "/app");
-                      return;
-                    }
-                    toggleSidebarSection(group.key);
-                  }}
+                  onClick={() => toggleSidebarSection(group.key)}
                   {...longPress((target, point) => openGroupMenu(group, target, point))}
-                  aria-expanded={group.emptySpaceId ? undefined : !collapsed}
-                  aria-label={
-                    group.emptySpaceId
-                      ? t`Open ${group.title}`
-                      : collapsed
-                        ? t`Expand ${group.title}`
-                        : t`Collapse ${group.title}`
-                  }
+                  aria-expanded={!collapsed}
+                  aria-label={collapsed ? t`Expand ${group.title}` : t`Collapse ${group.title}`}
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
                     {section || group.isBotsZone ? (
@@ -204,34 +180,15 @@ export function SidebarRoster({
                     ) : null}
                     <span className="truncate">{group.title}</span>
                   </span>
-                  {group.emptySpaceId ? null : (
-                    <ChevronDown
-                      size={14}
-                      strokeWidth={1.8}
-                      className={
-                        collapsed ? "-rotate-90 transition-transform" : "transition-transform"
-                      }
-                      aria-hidden="true"
-                    />
-                  )}
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={1.8}
+                    className={
+                      collapsed ? "-rotate-90 transition-transform" : "transition-transform"
+                    }
+                    aria-hidden="true"
+                  />
                 </button>
-                {group.canDeleteSpace ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t`Actions for ${group.spaceName}`}
-                    onClick={(event) => {
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      spaceMenuAnchor.current = event.currentTarget;
-                      setSpaceMenu({
-                        id: group.spaceId,
-                        position: { x: rect.left, y: rect.bottom },
-                      });
-                    }}
-                  >
-                    <MoreHorizontal size={14} aria-hidden="true" />
-                  </Button>
-                ) : null}
               </div>
             ) : null}
             {!collapsed &&

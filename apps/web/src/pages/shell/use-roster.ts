@@ -215,8 +215,20 @@ export function useRoster({
    * Reloads the roster for the space just stored with `selectSpace`. Resolves to that
    * space's home: its first chat, or the bot list at phone width.
    */
-  const switchSpace = useCallback(async () => {
-    const bootstrap = await rpc.bootstrap({});
+  // The space the column already shows while its lists load, so a switch never waits on them.
+  const [switchingSpaceId, setSwitchingSpaceId] = useState<string | null>(null);
+  const switchEpoch = useRef(0);
+  const switchSpace = useCallback(async (spaceId?: string) => {
+    const switchRequest = ++switchEpoch.current;
+    setSwitchingSpaceId(spaceId ?? null);
+    let bootstrap: AppBootstrap;
+    try {
+      bootstrap = await rpc.bootstrap({});
+    } finally {
+      if (switchRequest === switchEpoch.current) setSwitchingSpaceId(null);
+    }
+    // A later switch owns the lists and the route.
+    if (switchRequest !== switchEpoch.current) return null;
     // Drop refreshes still in flight, some sent with the previous space's header, so none
     // lands after this and swaps the lists or the route back.
     botsRefreshEpoch.current += 1;
@@ -240,7 +252,7 @@ export function useRoster({
     const owner = otherSpaceOf(spaces, activeSpaceId, botId, groupId);
     if (!owner || !selectSpace(owner)) return;
     // Reload so the requests' space header and the UI never disagree.
-    void switchSpace().catch(() => window.location.reload());
+    void switchSpace(owner).catch(() => window.location.reload());
   }, [activeSpaceId, botId, groupId, spaces, switchSpace]);
 
   useEffect(() => {
@@ -406,6 +418,7 @@ export function useRoster({
     supersedeBotsRefresh,
     reorderRosterBot,
     moveChatToSection,
+    switchingSpaceId,
   };
 }
 

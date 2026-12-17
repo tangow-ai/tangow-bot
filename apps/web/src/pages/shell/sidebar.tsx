@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { SpaceBot } from "@tangow/contracts";
+import type { Space, SpaceBot } from "@tangow/contracts";
 import { Button, Tooltip, TooltipContent, TooltipTrigger, UserAvatar } from "@tangow/ui-web";
-import { SlidersHorizontal } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { useMediaQuery } from "../../lib/use-media-query";
@@ -14,6 +14,8 @@ import type { RailState } from "./sidebar-rail";
 import { SidebarRail } from "./sidebar-rail";
 import type { SidebarRosterProps } from "./sidebar-roster";
 import { SidebarRoster } from "./sidebar-roster";
+import { columnGroups, spaceHasUnread } from "./space-column";
+import { SpaceSwitcher } from "./space-switcher";
 import type { UserMenuProps } from "./user-menu";
 import { UserMenu } from "./user-menu";
 
@@ -25,6 +27,11 @@ type BotsSidebarProps = SidebarHeaderProps &
     mobileSidebarOpen: boolean;
     primaryBot: SpaceBot | undefined;
     rail: RailState;
+    rosterLoaded: boolean;
+    /** The space the column holds: the one being switched to, before its lists arrive. */
+    shownSpaceId: string;
+    onSelectSpace: (spaceId: string) => void;
+    setDeleteSpaceTarget: Dispatch<SetStateAction<Space | null>>;
     openSearch: () => void;
     setCustomizeOpen: Dispatch<SetStateAction<boolean>>;
     userName: string;
@@ -41,8 +48,34 @@ export function BotsSidebar(props: BotsSidebarProps) {
     initials,
     userImage,
     userName,
+    spaces,
+    sidebarGroups,
+    rosterLoaded,
+    onSelectSpace,
+    setDeleteSpaceTarget,
+    setNewSpaceOpen,
+    setPanel,
   } = props;
   const { t } = useLingui();
+  // With 2+ spaces the column holds the active one, and the header switches between them.
+  const activeSpaceId = props.shownSpaceId;
+  const multiSpace = spaces.length > 1;
+  const shownGroups = columnGroups(sidebarGroups, multiSpace ? activeSpaceId : undefined);
+  const columnEmpty = rosterLoaded && shownGroups.every((group) => group.bots.length === 0);
+  const switcher = multiSpace ? (
+    <SpaceSwitcher
+      spaces={spaces.map((space) => ({
+        id: space.id,
+        name: space.name,
+        canDelete: space.canDelete === true,
+        unread: spaceHasUnread(sidebarGroups, space.id),
+      }))}
+      activeId={activeSpaceId}
+      onSelect={onSelectSpace}
+      onNew={() => setNewSpaceOpen(true)}
+      onDelete={(id) => setDeleteSpaceTarget(spaces.find((space) => space.id === id) ?? null)}
+    />
+  ) : null;
   // Below `md` the sidebar is the bot list's own page, on the page background.
   const desktopWidth = useMediaQuery("(min-width: 768px)");
   const desktop = Boolean(desktopBridge());
@@ -134,6 +167,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
         >
           <SidebarHeader
             {...props}
+            center={switcher}
             // At phone width the desktop app's window controls come before the account.
             leading={
               desktopWidth ? null : (
@@ -146,7 +180,20 @@ export function BotsSidebar(props: BotsSidebarProps) {
           />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it. */}
           <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:pb-28">
-            <SidebarRoster {...props} />
+            <SidebarRoster {...props} sidebarGroups={shownGroups} />
+            {columnEmpty ? (
+              <button
+                type="button"
+                data-testid="column-create-bot"
+                onClick={() => setPanel("create")}
+                className="flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start text-row-name text-foreground hover:bg-sidebar-accent"
+              >
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground">
+                  <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <Trans>Create new Bot</Trans>
+              </button>
+            ) : null}
             <SidebarArchived {...props} />
           </div>
         </section>

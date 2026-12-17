@@ -72,8 +72,10 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     collapsedSidebarSections: new Set<string>(),
     openSpaceChat: vi.fn(),
     toggleSidebarSection: vi.fn(),
-    spaceMenuAnchor: ref,
-    setSpaceMenu: vi.fn(),
+    rosterLoaded: true,
+    shownSpaceId: "",
+    onSelectSpace: vi.fn(),
+    setDeleteSpaceTarget: vi.fn(),
     sectionMenuAnchor: ref,
     setSectionMenu: vi.fn(),
     botSections: [],
@@ -157,10 +159,7 @@ it("reads a bot waiting on the person as Waiting for you, with its avatar at res
         title: null,
         bots: [{ kind: "bot", chat: waiting, sectionId: null }],
         sectionId: null,
-        emptySpaceId: undefined,
         spaceId: "space-1",
-        spaceName: "Home",
-        canDeleteSpace: false,
       },
     ],
   });
@@ -194,10 +193,7 @@ it("shows each real section's object before its name, and none on the other zone
     title,
     bots: [],
     sectionId,
-    emptySpaceId: undefined,
     spaceId: "space-1",
-    spaceName: "Home",
-    canDeleteSpace: false,
   });
   const section = (id: string, icon: string) =>
     ({ id, name: id, icon, position: 0, createdAt: "", updatedAt: "" }) as const;
@@ -224,4 +220,43 @@ it("shows each real section's object before its name, and none on the other zone
       .querySelector<HTMLButtonElement>('[data-sidebar-group="s1"] button')
       ?.getAttribute("aria-label"),
   ).toBe("Collapse Planning");
+});
+
+it("shows only the active space's chats under a switcher named after it, with 2+ spaces", () => {
+  const bot = (id: string, spaceId: string) =>
+    ({ kind: "bot", chat: { id, spaceId, name: id }, sectionId: null }) as never;
+  const group = (spaceId: string) => ({
+    key: `space:${spaceId}:default`,
+    title: null,
+    bots: [bot(`${spaceId}-bot`, spaceId)],
+    sectionId: null,
+    spaceId,
+  });
+  renderSidebar({
+    bootstrapMe: { spaceId: "b" } as never,
+    shownSpaceId: "b",
+    spaces: [
+      { id: "a", name: "Alpha" },
+      { id: "b", name: "Beta" },
+    ] as never,
+    sidebarGroups: [group("a"), group("b")],
+  });
+
+  const names = [...container.querySelectorAll("[data-roster-bot-id]")].map((row) =>
+    row.getAttribute("data-roster-bot-id"),
+  );
+  expect(names).toEqual(["b-bot"]);
+  expect(
+    container.querySelector('[data-testid="space-switcher"]')?.getAttribute("aria-label"),
+  ).toBe("Beta, switch space");
+  expect(container.querySelector('[data-testid="column-create-bot"]')).toBeNull();
+});
+
+it("offers to create a bot in a space with no conversation", () => {
+  const props = renderSidebar({ sidebarGroups: [], rosterLoaded: true });
+  const row = container.querySelector<HTMLButtonElement>('[data-testid="column-create-bot"]')!;
+
+  act(() => row.click());
+
+  expect(props.setPanel.mock.calls).toEqual([["create"]]);
 });
