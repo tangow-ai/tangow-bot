@@ -113,7 +113,9 @@ describe("csvToMarkdownTable", () => {
     );
     expect(csvToMarkdownTable("a\tb\n1\t2", note)).toContain("| 1 | 2 |");
     expect(csvToMarkdownTable("", note)).toBe("");
-    expect(csvToMarkdownTable("a,b\n1,2,3", note)).toBe("| a | b |  |\n| --- | --- | --- |\n| 1 | 2 | 3 |");
+    expect(csvToMarkdownTable("a,b\n1,2,3", note)).toBe(
+      "| a | b |  |\n| --- | --- | --- |\n| 1 | 2 | 3 |",
+    );
   });
 
   it("keeps a quoted delimiter, line break and quote inside its cell", () => {
