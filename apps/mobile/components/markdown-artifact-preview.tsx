@@ -70,7 +70,8 @@ export function MarkdownArtifactPreview({
         ? { botId: targetBotId, spaceId: targetSpaceId }
         : { groupId: targetGroupId!, spaceId: targetSpaceId };
     const load: Promise<typeof state> = isPdf
-      ? mobileArtifactImageUri(requestTarget, target.artifactId, target.mimeType).then((uri) => ({
+      ? // The cached file is named by type, so a PDF sent as plain bytes still gets its .pdf extension.
+        mobileArtifactImageUri(requestTarget, target.artifactId, "application/pdf").then((uri) => ({
           status: "pdf",
           uri,
         }))

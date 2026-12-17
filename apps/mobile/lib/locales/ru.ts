@@ -620,7 +620,6 @@ export const RU_MESSAGES: Record<string, string> = {
   Image: "Изображение",
   "Image {n} of {total}, from {author}": "Изображение {n} из {total}, от {author}",
   "Image, from {author}": "Изображение, от {author}",
-  "Markdown file": "Файл Markdown",
   "Message from {peer}": "Сообщение от {peer}",
   "Messaged {peer}": "Отправлено сообщение {peer}",
   Request: "Запрос",
