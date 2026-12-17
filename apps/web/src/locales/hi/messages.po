@@ -205,12 +205,12 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:308
+#: src/components/ArtifactFileCard.tsx:309
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:309
+#: src/components/ArtifactFileCard.tsx:310
 msgid "{0} MB"
 msgstr "{0} MB"
 
@@ -329,7 +329,7 @@ msgstr "{remaining} शेष · बॉट देख रहा है, कार
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · अगला {next}"
 
-#: src/components/ArtifactFileCard.tsx:302
+#: src/components/ArtifactFileCard.tsx:303
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -1169,7 +1169,7 @@ msgstr "मॉडल सेटिंग्स बंद करें"
 msgid "Close panel"
 msgstr "पैनल बंद करें"
 
-#: src/components/ArtifactFileCard.tsx:243
+#: src/components/ArtifactFileCard.tsx:244
 msgid "Close preview"
 msgstr "प्रीव्यू बंद करें"
 
@@ -1538,12 +1538,12 @@ msgid "Could not dismiss"
 msgstr "बंद नहीं किया जा सका"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:37
-#: src/components/ArtifactFileCard.tsx:50
+#: src/components/ArtifactFileCard.tsx:41
+#: src/components/ArtifactFileCard.tsx:54
 msgid "Could not download {0}. Try again."
 msgstr "{0} डाउनलोड नहीं हो सका। पुनः प्रयास करें।"
 
-#: src/components/ArtifactFileCard.tsx:235
+#: src/components/ArtifactFileCard.tsx:236
 msgid "Could not download {name}. Try again."
 msgstr "{name} डाउनलोड नहीं हो सका। पुनः प्रयास करें।"
 
@@ -1624,7 +1624,7 @@ msgstr "लाइब्रेरी लोड नहीं हो सकी।"
 msgid "Could not load this chat."
 msgstr "यह चैट लोड नहीं हो सकी."
 
-#: src/components/ArtifactFileCard.tsx:200
+#: src/components/ArtifactFileCard.tsx:201
 #: src/pages/shell/widget-block.tsx:216
 #: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
@@ -2166,13 +2166,13 @@ msgid "Download"
 msgstr "डाउनलोड"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:93
-#: src/components/ArtifactFileCard.tsx:94
+#: src/components/ArtifactFileCard.tsx:97
+#: src/components/ArtifactFileCard.tsx:98
 msgid "Download {0}"
 msgstr "{0} डाउनलोड करें"
 
-#: src/components/ArtifactFileCard.tsx:225
 #: src/components/ArtifactFileCard.tsx:226
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Download {name}"
 msgstr "{name} डाउनलोड करें"
 
@@ -2432,7 +2432,7 @@ msgstr "पूरा हुआ।"
 msgid "Finishing MCP connection…"
 msgstr "MCP कनेक्शन पूरा हो रहा है…"
 
-#: src/components/ArtifactFileCard.tsx:188
+#: src/components/ArtifactFileCard.tsx:190
 msgid "First {shown} of {total} rows"
 msgstr ""
 
@@ -2826,7 +2826,7 @@ msgstr "मेमोरी सेटिंग्स लोड हो रही �
 msgid "Loading model catalog…"
 msgstr "मॉडल कैटलॉग लोड हो रहा है…"
 
-#: src/components/ArtifactFileCard.tsx:270
+#: src/components/ArtifactFileCard.tsx:271
 msgid "Loading preview…"
 msgstr "प्रीव्यू लोड हो रहा है…"
 
@@ -3559,7 +3559,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:84
+#: src/components/ArtifactFileCard.tsx:88
 msgid "Preview {0}"
 msgstr "{0} का प्रीव्यू"
 
@@ -4537,9 +4537,9 @@ msgstr "इसे पूर्ववत नहीं किया जा सक�
 msgid "This chat is view-only"
 msgstr "यह चैट केवल देखने के लिए है"
 
-#: src/components/ArtifactFileCard.tsx:193
-msgid "This file is not valid UTF-8 Markdown."
-msgstr "यह फ़ाइल मान्य UTF-8 Markdown नहीं है।"
+#: src/components/ArtifactFileCard.tsx:194
+msgid "This file is not valid UTF-8 text."
+msgstr "यह फ़ाइल मान्य UTF-8 टेक्स्ट नहीं है।"
 
 #: src/pages/Invite.tsx:148
 msgid "This invite is for {email}."

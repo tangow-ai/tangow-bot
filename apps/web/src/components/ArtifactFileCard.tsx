@@ -191,7 +191,7 @@ function MarkdownPreview({
               : text;
           setState({ status: "ready", bytes, markdown });
         } catch {
-          setState({ status: "error", message: t`This file is not valid UTF-8 Markdown.` });
+          setState({ status: "error", message: t`This file is not valid UTF-8 text.` });
         }
       })
       .catch((error) => {

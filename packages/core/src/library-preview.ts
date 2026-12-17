@@ -99,46 +99,6 @@ export function libraryPreviewLines(text: string, title: string, max = 8): Libra
   return lines;
 }
 
-function splitRow(line: string, delimiter: string): string[] {
-  const cells: string[] = [];
-  let cell = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (char === '"') {
-      if (quoted && line[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if (char === delimiter && !quoted) {
-      cells.push(cell.trim());
-      cell = "";
-    } else cell += char;
-  }
-  cells.push(cell.trim());
-  return cells;
-}
-
-/** A table's header and its first rows, from the start of a CSV; a quoted line break ends the read. */
-export function libraryPreviewTable(
-  csv: string,
-  rows = 5,
-  columns = 3,
-): { header: string[]; rows: string[][] } | null {
-  const lines = csv
-    .slice(0, LIBRARY_PREVIEW_CHARS)
-    .split(/\r?\n/)
-    .filter((line) => line.trim())
-    .slice(0, rows + 1);
-  const first = lines[0];
-  if (!first) return null;
-  const delimiter = [",", ";", "\t"].reduce((best, d) =>
-    first.split(d).length > first.split(best).length ? d : best,
-  );
-  const [header = [], ...body] = lines.map((line) => splitRow(line, delimiter).slice(0, columns));
-  return { header, rows: body };
-}
-
 /** The delimiter of a CSV, chosen on its first line. */
 function csvDelimiter(csv: string): string {
   const first = csv.split(/\r?\n/, 1)[0] ?? "";
@@ -147,15 +107,21 @@ function csvDelimiter(csv: string): string {
   );
 }
 
-/** A CSV's records, quotes resolved; a quoted line break becomes a space. Blank lines are dropped. */
+/**
+ * A CSV's records, quotes resolved; a quoted line break becomes a space and blank lines are
+ * dropped. A quote opens a quoted field only at the field's start: elsewhere (`55" screen`) it is
+ * text, so one stray quote cannot swallow the rest of the file.
+ */
 function parseCsv(csv: string, delimiter: string): string[][] {
   const records: string[][] = [];
   let record: string[] = [];
   let cell = "";
   let quoted = false;
+  let wasQuoted = false;
   const endCell = () => {
     record.push(cell.trim());
     cell = "";
+    wasQuoted = false;
   };
   const endRecord = () => {
     endCell();
@@ -166,11 +132,15 @@ function parseCsv(csv: string, delimiter: string): string[][] {
     const char = csv[i];
     const lineBreak = char === "\n" || char === "\r";
     if (lineBreak && char === "\r" && csv[i + 1] === "\n") i++;
-    if (char === '"') {
-      if (quoted && csv[i + 1] === '"') {
+    if (char === '"' && quoted) {
+      if (csv[i + 1] === '"') {
         cell += '"';
         i++;
-      } else quoted = !quoted;
+      } else quoted = false;
+    } else if (char === '"' && !wasQuoted && cell.trim() === "") {
+      quoted = true;
+      wasQuoted = true;
+      cell = "";
     } else if (lineBreak) {
       if (quoted) cell += " ";
       else endRecord();
@@ -181,10 +151,23 @@ function parseCsv(csv: string, delimiter: string): string[][] {
   return records;
 }
 
+/** A table's header and its first rows, from the start of a CSV. */
+export function libraryPreviewTable(
+  csv: string,
+  rows = 5,
+  columns = 3,
+): { header: string[]; rows: string[][] } | null {
+  const head = csv.slice(0, LIBRARY_PREVIEW_CHARS);
+  const [header, ...body] = parseCsv(head, csvDelimiter(head))
+    .slice(0, rows + 1)
+    .map((record) => record.slice(0, columns));
+  return header ? { header, rows: body } : null;
+}
+
 /** A cell's text made literal in a GFM table: no emphasis, link, tag, list or column break. */
 function markdownCell(text: string): string {
   return text
-    .replace(/[\\|*_`[\]<>#]/g, "\\$&")
+    .replace(/[\\|*_`~&[\]<>#]/g, "\\$&")
     .replace(/^[-+]/, "\\$&")
     .replace(/^(\d+)\./, "$1\\.");
 }

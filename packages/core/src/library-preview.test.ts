@@ -124,16 +124,24 @@ describe("csvToMarkdownTable", () => {
     ]);
   });
 
+  it("reads a quote inside an unquoted field as text", () => {
+    const table = csvToMarkdownTable('item,size,qty\nTV,55" screen,2\nPhone,6,3', note);
+    expect(table.split("\n").slice(2)).toEqual(['| TV | 55" screen | 2 |', "| Phone | 6 | 3 |"]);
+  });
+
   it("shows cell text literally", () => {
     const table = csvToMarkdownTable("a|b,c\n*bold* _x_ [l](u),- item\n1. one,<b>", note);
     expect(table).toContain("| a\\|b | c |");
     expect(table).toContain("| \\*bold\\* \\_x\\_ \\[l\\](u) | \\- item |");
     expect(table).toContain("| 1\\. one | \\<b\\> |");
+    expect(csvToMarkdownTable("a\nAT&amp;T ~~x~~", note)).toContain("| AT\\&amp;T \\~\\~x\\~\\~ |");
   });
 
   it("says what was cut only when rows were cut", () => {
     const csv = "n\n1\n2\n3";
     expect(csvToMarkdownTable(csv, note, 2)).toMatch(/\| 2 \|\n\nFirst 2 of 3$/);
     expect(csvToMarkdownTable(csv, note, 3)).not.toContain("First");
+    const long = ["n", ...Array.from({ length: 1001 }, (_, i) => String(i))].join("\n");
+    expect(csvToMarkdownTable(long, note)).toMatch(/\| 999 \|\n\nFirst 1000 of 1001$/);
   });
 });

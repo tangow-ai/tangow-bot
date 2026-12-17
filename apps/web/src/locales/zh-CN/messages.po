@@ -205,12 +205,12 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:308
+#: src/components/ArtifactFileCard.tsx:309
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:309
+#: src/components/ArtifactFileCard.tsx:310
 msgid "{0} MB"
 msgstr "{0} MB"
 
@@ -329,7 +329,7 @@ msgstr "剩余 {remaining} · Bot 只看不操作"
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · 下次{next}"
 
-#: src/components/ArtifactFileCard.tsx:302
+#: src/components/ArtifactFileCard.tsx:303
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -1169,7 +1169,7 @@ msgstr "关闭模型设置"
 msgid "Close panel"
 msgstr "关闭面板"
 
-#: src/components/ArtifactFileCard.tsx:243
+#: src/components/ArtifactFileCard.tsx:244
 msgid "Close preview"
 msgstr "关闭预览"
 
@@ -1538,12 +1538,12 @@ msgid "Could not dismiss"
 msgstr "无法关闭"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:37
-#: src/components/ArtifactFileCard.tsx:50
+#: src/components/ArtifactFileCard.tsx:41
+#: src/components/ArtifactFileCard.tsx:54
 msgid "Could not download {0}. Try again."
 msgstr "无法下载 {0}。请重试。"
 
-#: src/components/ArtifactFileCard.tsx:235
+#: src/components/ArtifactFileCard.tsx:236
 msgid "Could not download {name}. Try again."
 msgstr "无法下载 {name}。请重试。"
 
@@ -1624,7 +1624,7 @@ msgstr "无法加载资料库。"
 msgid "Could not load this chat."
 msgstr "无法加载此对话。"
 
-#: src/components/ArtifactFileCard.tsx:200
+#: src/components/ArtifactFileCard.tsx:201
 #: src/pages/shell/widget-block.tsx:216
 #: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
@@ -2166,13 +2166,13 @@ msgid "Download"
 msgstr "下载"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:93
-#: src/components/ArtifactFileCard.tsx:94
+#: src/components/ArtifactFileCard.tsx:97
+#: src/components/ArtifactFileCard.tsx:98
 msgid "Download {0}"
 msgstr "下载 {0}"
 
-#: src/components/ArtifactFileCard.tsx:225
 #: src/components/ArtifactFileCard.tsx:226
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Download {name}"
 msgstr "下载 {name}"
 
@@ -2432,7 +2432,7 @@ msgstr "已完成。"
 msgid "Finishing MCP connection…"
 msgstr "正在完成 MCP 连接…"
 
-#: src/components/ArtifactFileCard.tsx:188
+#: src/components/ArtifactFileCard.tsx:190
 msgid "First {shown} of {total} rows"
 msgstr ""
 
@@ -2826,7 +2826,7 @@ msgstr "正在加载记忆设置…"
 msgid "Loading model catalog…"
 msgstr "正在加载模型目录…"
 
-#: src/components/ArtifactFileCard.tsx:270
+#: src/components/ArtifactFileCard.tsx:271
 msgid "Loading preview…"
 msgstr "正在加载预览…"
 
@@ -3559,7 +3559,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:84
+#: src/components/ArtifactFileCard.tsx:88
 msgid "Preview {0}"
 msgstr "预览 {0}"
 
@@ -4537,9 +4537,9 @@ msgstr "此操作无法撤销。"
 msgid "This chat is view-only"
 msgstr "此对话为只读"
 
-#: src/components/ArtifactFileCard.tsx:193
-msgid "This file is not valid UTF-8 Markdown."
-msgstr "此文件不是有效的 UTF-8 Markdown。"
+#: src/components/ArtifactFileCard.tsx:194
+msgid "This file is not valid UTF-8 text."
+msgstr "此文件不是有效的 UTF-8 文本。"
 
 #: src/pages/Invite.tsx:148
 msgid "This invite is for {email}."

@@ -205,12 +205,12 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:308
+#: src/components/ArtifactFileCard.tsx:309
 msgid "{0} KB"
 msgstr "{0} КБ"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:309
+#: src/components/ArtifactFileCard.tsx:310
 msgid "{0} MB"
 msgstr "{0} МБ"
 
@@ -329,7 +329,7 @@ msgstr "Осталось: {remaining} · бот наблюдает, но не д
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · следующая {next}"
 
-#: src/components/ArtifactFileCard.tsx:302
+#: src/components/ArtifactFileCard.tsx:303
 msgid "{size} B"
 msgstr "{size} Б"
 
@@ -1169,7 +1169,7 @@ msgstr "Закрыть настройки модели"
 msgid "Close panel"
 msgstr "Закрыть панель"
 
-#: src/components/ArtifactFileCard.tsx:243
+#: src/components/ArtifactFileCard.tsx:244
 msgid "Close preview"
 msgstr "Закрыть предварительный просмотр"
 
@@ -1538,12 +1538,12 @@ msgid "Could not dismiss"
 msgstr "Не удалось отклонить"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:37
-#: src/components/ArtifactFileCard.tsx:50
+#: src/components/ArtifactFileCard.tsx:41
+#: src/components/ArtifactFileCard.tsx:54
 msgid "Could not download {0}. Try again."
 msgstr "Не удалось загрузить {0}. Попробуйте еще раз."
 
-#: src/components/ArtifactFileCard.tsx:235
+#: src/components/ArtifactFileCard.tsx:236
 msgid "Could not download {name}. Try again."
 msgstr "Не удалось загрузить {name}. Попробуйте еще раз."
 
@@ -1624,7 +1624,7 @@ msgstr "Не удалось загрузить библиотеку."
 msgid "Could not load this chat."
 msgstr "Не удалось загрузить этот чат."
 
-#: src/components/ArtifactFileCard.tsx:200
+#: src/components/ArtifactFileCard.tsx:201
 #: src/pages/shell/widget-block.tsx:216
 #: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
@@ -2166,13 +2166,13 @@ msgid "Download"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:93
-#: src/components/ArtifactFileCard.tsx:94
+#: src/components/ArtifactFileCard.tsx:97
+#: src/components/ArtifactFileCard.tsx:98
 msgid "Download {0}"
 msgstr "Скачать {0}"
 
-#: src/components/ArtifactFileCard.tsx:225
 #: src/components/ArtifactFileCard.tsx:226
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Download {name}"
 msgstr "Скачать {name}"
 
@@ -2432,7 +2432,7 @@ msgstr "Завершено."
 msgid "Finishing MCP connection…"
 msgstr "Завершение подключения MCP…"
 
-#: src/components/ArtifactFileCard.tsx:188
+#: src/components/ArtifactFileCard.tsx:190
 msgid "First {shown} of {total} rows"
 msgstr ""
 
@@ -2826,7 +2826,7 @@ msgstr "Загрузка настроек памяти…"
 msgid "Loading model catalog…"
 msgstr "Загрузка каталога моделей…"
 
-#: src/components/ArtifactFileCard.tsx:270
+#: src/components/ArtifactFileCard.tsx:271
 msgid "Loading preview…"
 msgstr "Загрузка предварительного просмотра…"
 
@@ -3559,7 +3559,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:84
+#: src/components/ArtifactFileCard.tsx:88
 msgid "Preview {0}"
 msgstr "Предварительный просмотр {0}"
 
@@ -4537,9 +4537,9 @@ msgstr "Это невозможно отменить."
 msgid "This chat is view-only"
 msgstr "Этот чат доступен только для просмотра"
 
-#: src/components/ArtifactFileCard.tsx:193
-msgid "This file is not valid UTF-8 Markdown."
-msgstr "Этот файл недействителен в формате UTF-8 Markdown."
+#: src/components/ArtifactFileCard.tsx:194
+msgid "This file is not valid UTF-8 text."
+msgstr "Этот файл не является корректным текстом в UTF-8."
 
 #: src/pages/Invite.tsx:148
 msgid "This invite is for {email}."
