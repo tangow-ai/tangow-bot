@@ -4,8 +4,8 @@ import { EntityMentionsProvider } from "@tangow/chat-ui/web";
 import type { AgentSkillCatalogEntry } from "@tangow/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
-import { BotAvatar, Button } from "@tangow/ui-web";
-import { Paperclip, Plus } from "lucide-react";
+import { BotAvatar } from "@tangow/ui-web";
+import { Paperclip } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { dictation } from "../../lib/dictation";
@@ -191,7 +191,6 @@ export function ShellMain({
             active={active}
             activeGroup={activeGroup}
             activeSnapshot={activeSnapshot}
-            botsLoaded={initialBotsLoaded}
             // An archived bot's page is not this conversation's bot page: the gear opens the latter.
             panel={panel === "bot" && pickedBotId ? null : panel}
             setPanel={setPanel}
@@ -219,12 +218,9 @@ export function ShellMain({
           />
           <div className="mx-auto flex min-h-0 w-full max-w-thread flex-1 flex-col px-3.5">
             {!active && !activeGroup && initialBotsLoaded ? (
-              <div className="grid flex-1 place-items-center">
-                <Button onClick={() => setPanel("create")}>
-                  <Plus size={16} aria-hidden="true" />
-                  <Trans>Create new Bot</Trans>
-                </Button>
-              </div>
+              <p className="grid flex-1 place-items-center pb-30 text-center text-body text-muted-foreground">
+                <Trans>Nobody works here. Yet.</Trans>
+              </p>
             ) : (
               <Transcript
                 key={activeSnapshot?.threadId}

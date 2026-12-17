@@ -138,12 +138,9 @@ export type SidebarGroup = {
   key: string;
   title: string | null;
   bots: SidebarChat[];
-  /** The bot section this group renders, when the group is a section rather than a space. */
+  /** The bot section this group renders, when the group is a section. */
   sectionId: string | null;
-  /** The fixed Bots group of direct chats, which shows its own object. Optional for groups built outside a space. */
+  /** The fixed group of direct chats, which shows its own object. Optional for groups built outside a space. */
   isBotsZone?: boolean;
-  emptySpaceId: string | undefined;
   spaceId: string;
-  spaceName: string;
-  canDeleteSpace: boolean;
 };

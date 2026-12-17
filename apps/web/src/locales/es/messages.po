@@ -96,7 +96,8 @@ msgstr "El correo no está configurado en este servidor."
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
-#: src/pages/shell/sidebar-roster.tsx:297
+#: src/pages/shell/sidebar-roster.tsx:254
+#: src/pages/shell/space-switcher.tsx:113
 msgid " (unread)"
 msgstr " (sin leer)"
 
@@ -223,7 +224,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:115
+#: src/pages/shell/thread-header.tsx:112
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -304,6 +305,10 @@ msgstr "{name} terminó"
 #: src/lib/browser-notifications.ts:87
 msgid "{name} stopped"
 msgstr "{name} se detuvo"
+
+#: src/pages/shell/space-switcher.tsx:53
+msgid "{name}, switch space"
+msgstr ""
 
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "{primaryBotName} shortcut"
@@ -405,19 +410,14 @@ msgid "Action confirmations"
 msgstr "Confirmaciones de acción"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
+#. placeholder {0}: server.name
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:480
-#: src/pages/shell/sidebar-roster.tsx:175
+#: src/pages/shell/shell-overlays.tsx:440
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
-
-#: src/pages/shell/shell-overlays.tsx:326
-msgid "Actions for space"
-msgstr ""
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:119
 #: src/pages/bot-page/RoutineCreateForm.tsx:121
@@ -804,7 +804,7 @@ msgstr "Disponible cuando {0} esté libre"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:98
+#: src/pages/shell/thread-header.tsx:95
 msgid "Back"
 msgstr "Atrás"
 
@@ -887,8 +887,8 @@ msgstr "Vista previa de la pantalla del bot"
 
 #: src/pages/shell/composer-pickers.tsx:247
 #: src/pages/shell/shell-overlays.tsx:201
-#: src/pages/shell/thread-header.tsx:189
-#: src/pages/shell/thread-header.tsx:190
+#: src/pages/shell/thread-header.tsx:186
+#: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
 msgstr ""
 
@@ -989,7 +989,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:507
+#: src/pages/shell/shell-overlays.tsx:467
 msgid "Change icon"
 msgstr ""
 
@@ -1109,8 +1109,8 @@ msgstr "Borrando…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:207
-#: src/pages/shell/thread-header.tsx:208
+#: src/pages/shell/thread-header.tsx:204
+#: src/pages/shell/thread-header.tsx:205
 #: src/pages/shell/widget-block.tsx:177
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
@@ -1180,7 +1180,7 @@ msgid "Code or URL"
 msgstr "Código o URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:147
+#: src/pages/shell/sidebar-roster.tsx:124
 msgid "Collapse {0}"
 msgstr "Contraer {0}"
 
@@ -1820,7 +1820,7 @@ msgstr "No se pudo actualizar la configuración de mensajería"
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:204
-#: src/pages/shell/sidebar-header.tsx:38
+#: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "Crear"
 
@@ -1855,7 +1855,7 @@ msgid "Create group"
 msgstr "Crear grupo"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:225
+#: src/pages/shell/sidebar.tsx:194
 msgid "Create new Bot"
 msgstr "Crear nuevo bot"
 
@@ -1917,8 +1917,8 @@ msgstr "Atención al cliente"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:112
-#: src/pages/shell/sidebar.tsx:121
+#: src/pages/shell/sidebar.tsx:145
+#: src/pages/shell/sidebar.tsx:154
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Personalizar"
@@ -2004,7 +2004,7 @@ msgstr "Eliminar también las memorias"
 msgid "Delete routine"
 msgstr "Eliminar rutina"
 
-#: src/pages/shell/shell-overlays.tsx:340
+#: src/pages/shell/space-switcher.tsx:86
 msgid "Delete space"
 msgstr ""
 
@@ -2301,7 +2301,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:146
+#: src/pages/shell/sidebar-roster.tsx:124
 msgid "Expand {0}"
 msgstr "Expandir {0}"
 
@@ -2458,7 +2458,7 @@ msgid "Grab some clay."
 msgstr "Coge plastilina."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:130
+#: src/pages/shell/thread-header.tsx:127
 msgid "Group"
 msgstr "Grupo"
 
@@ -3132,6 +3132,7 @@ msgid "New skill"
 msgstr "Nueva habilidad"
 
 #: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/space-switcher.tsx:81
 msgid "New space"
 msgstr "Nuevo space"
 
@@ -3250,6 +3251,10 @@ msgstr "Sin disparador"
 msgid "No usage in this period."
 msgstr ""
 
+#: src/pages/shell/shell-main.tsx:222
+msgid "Nobody works here. Yet."
+msgstr ""
+
 #: src/pages/ScratchpadSection.tsx:110
 msgid "None yet"
 msgstr "Ninguno aún"
@@ -3326,7 +3331,7 @@ msgstr "el día 1 a las {0}"
 msgid "One-time"
 msgstr "Una sola vez"
 
-#: src/pages/shell/shell-overlays.tsx:391
+#: src/pages/shell/shell-overlays.tsx:351
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3344,11 +3349,6 @@ msgstr "Solo se muestran al agente los primeros 50 skills."
 #: src/pages/shell/computer-preview.tsx:68
 msgid "Open"
 msgstr "Abrir"
-
-#. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:144
-msgid "Open {0}"
-msgstr "Abrir {0}"
 
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
@@ -3760,7 +3760,7 @@ msgstr "Quitando…"
 
 #: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:495
+#: src/pages/shell/shell-overlays.tsx:455
 msgid "Rename section"
 msgstr ""
 
@@ -4027,8 +4027,8 @@ msgstr "Guardando…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Di sí o no, o responde en una frase."
 
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:167
+#: src/pages/shell/thread-header.tsx:168
 msgid "Screen"
 msgstr "Pantalla"
 
@@ -4072,10 +4072,6 @@ msgstr "Buscando…"
 #: src/components/AskCard.tsx:175
 msgid "Section"
 msgstr ""
-
-#: src/pages/shell/thread-header.tsx:131
-msgid "Select a bot"
-msgstr "Selecciona un bot"
 
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
@@ -4293,6 +4289,7 @@ msgid "Software update"
 msgstr "Actualización de software"
 
 #: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:94
 msgid "Spaces"
 msgstr ""
 
@@ -4418,7 +4415,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Enseñar una tarea"
 
-#: src/pages/shell/shell-main.tsx:297
+#: src/pages/shell/shell-main.tsx:293
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Enseñanza en curso: detén la enseñanza antes de enviar un nuevo mensaje."
 
@@ -4719,8 +4716,8 @@ msgstr "Usar este modelo"
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:157
-#: src/pages/shell/thread-header.tsx:158
+#: src/pages/shell/thread-header.tsx:154
+#: src/pages/shell/thread-header.tsx:155
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"

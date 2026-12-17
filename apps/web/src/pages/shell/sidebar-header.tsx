@@ -16,7 +16,10 @@ export type SidebarHeaderProps = {
   setPickerInfoTopic: Dispatch<SetStateAction<"group" | "space" | null>>;
 };
 
-/** The column's head: Create at its end, and at phone width the account at its start. */
+/**
+ * The column's head: Create at its end, at phone width the account at its start, and with 2+
+ * spaces the space switcher in the middle.
+ */
 export function SidebarHeader({
   leading,
   createMenuOpen,
@@ -26,11 +29,13 @@ export function SidebarHeader({
   navigate,
   setNewSpaceOpen,
   setPickerInfoTopic,
-}: SidebarHeaderProps & { leading: ReactNode }) {
+  center,
+}: SidebarHeaderProps & { leading: ReactNode; center?: ReactNode }) {
   const { t } = useLingui();
   return (
-    <div className="app-drag flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
+    <div className="app-drag relative flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
       <div className="flex min-w-0 items-center gap-2">{leading}</div>
+      {center}
       <div className="relative flex items-center gap-1">
         <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
           <PopoverTrigger

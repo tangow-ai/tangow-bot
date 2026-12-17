@@ -34,7 +34,6 @@ export function ThreadHeader({
   active,
   activeGroup,
   activeSnapshot,
-  botsLoaded,
   panel,
   setPanel,
   onOpenBotPage,
@@ -51,8 +50,6 @@ export function ThreadHeader({
     ThreadSnapshot,
     "threadId" | "groupId" | "groupName" | "members" | "backgroundTasks"
   > | null;
-  /** Until the first bot list arrives no bot is active yet: the title waits instead of asking to pick one. */
-  botsLoaded: boolean;
   panel: Panel;
   setPanel: Dispatch<SetStateAction<Panel>>;
   onOpenBotPage: (view: BotPageView) => void;
@@ -109,7 +106,7 @@ export function ThreadHeader({
         <button
           type="button"
           data-testid="bot-settings-trigger"
-          disabled={shared}
+          disabled={shared || (!inGroup && !active)}
           aria-label={
             taskCount > 0 && active
               ? t`${active.name}, ${plural(taskCount, { one: "# task running", other: "# tasks running" })}`
@@ -128,7 +125,7 @@ export function ThreadHeader({
           <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
             {inGroup
               ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-              : (active?.name ?? (botsLoaded ? t`Select a bot` : null))}
+              : (active?.name ?? null)}
           </span>
           {taskCount > 0 ? <BackgroundTaskRing count={taskCount} entering={ringEntering} /> : null}
           {inGroup ? (
