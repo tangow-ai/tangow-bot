@@ -655,6 +655,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Could not share file": "Impossible de partager le fichier",
   "Close preview": "Fermer l'aperçu",
   "Loading preview…": "Chargement de l'aperçu…",
+  "First {shown} of {total} rows": "Les {shown} premières lignes sur {total}",
   "Finish signing in in your browser:": "Terminez la connexion dans votre navigateur :",
   "The final page may not load. Paste its URL or code here.":
     "La dernière page peut ne pas se charger. Collez son URL ou son code ici.",

@@ -205,12 +205,12 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:300
+#: src/components/ArtifactFileCard.tsx:309
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:301
+#: src/components/ArtifactFileCard.tsx:310
 msgid "{0} MB"
 msgstr "{0} MB"
 
@@ -329,7 +329,7 @@ msgstr "剩余 {remaining} · Bot 只看不操作"
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · 下次{next}"
 
-#: src/components/ArtifactFileCard.tsx:294
+#: src/components/ArtifactFileCard.tsx:303
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -538,8 +538,8 @@ msgstr "全部"
 msgid "All integrations"
 msgstr "所有集成"
 
-#: src/pages/shell/library.tsx:292
-#: src/pages/shell/library.tsx:351
+#: src/pages/shell/library.tsx:294
+#: src/pages/shell/library.tsx:353
 #: src/pages/shell/space-switcher.tsx:46
 #: src/pages/shell/space-switcher.tsx:70
 msgid "All spaces"
@@ -878,7 +878,7 @@ msgstr "Bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/library.tsx:204
+#: src/pages/shell/library.tsx:205
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -916,7 +916,7 @@ msgstr "要关联的 Bot"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
-#: src/pages/shell/library.tsx:421
+#: src/pages/shell/library.tsx:423
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
@@ -1169,7 +1169,7 @@ msgstr "关闭模型设置"
 msgid "Close panel"
 msgstr "关闭面板"
 
-#: src/components/ArtifactFileCard.tsx:235
+#: src/components/ArtifactFileCard.tsx:244
 msgid "Close preview"
 msgstr "关闭预览"
 
@@ -1538,12 +1538,12 @@ msgid "Could not dismiss"
 msgstr "无法关闭"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:36
-#: src/components/ArtifactFileCard.tsx:49
+#: src/components/ArtifactFileCard.tsx:41
+#: src/components/ArtifactFileCard.tsx:54
 msgid "Could not download {0}. Try again."
 msgstr "无法下载 {0}。请重试。"
 
-#: src/components/ArtifactFileCard.tsx:227
+#: src/components/ArtifactFileCard.tsx:236
 msgid "Could not download {name}. Try again."
 msgstr "无法下载 {name}。请重试。"
 
@@ -1572,7 +1572,7 @@ msgid "Could not load · Retry"
 msgstr "无法加载 · 重试"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:397
+#: src/pages/shell/library.tsx:399
 msgid "Could not load {0}."
 msgstr "无法加载{0}。"
 
@@ -1615,7 +1615,7 @@ msgstr "无法加载技能"
 msgid "Could not load skills"
 msgstr "无法加载技能"
 
-#: src/pages/shell/library.tsx:367
+#: src/pages/shell/library.tsx:369
 msgid "Could not load the Library."
 msgstr "无法加载资料库。"
 
@@ -1624,7 +1624,7 @@ msgstr "无法加载资料库。"
 msgid "Could not load this chat."
 msgstr "无法加载此对话。"
 
-#: src/components/ArtifactFileCard.tsx:192
+#: src/components/ArtifactFileCard.tsx:201
 #: src/pages/shell/widget-block.tsx:216
 #: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
@@ -2166,13 +2166,13 @@ msgid "Download"
 msgstr "下载"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:92
-#: src/components/ArtifactFileCard.tsx:93
+#: src/components/ArtifactFileCard.tsx:97
+#: src/components/ArtifactFileCard.tsx:98
 msgid "Download {0}"
 msgstr "下载 {0}"
 
-#: src/components/ArtifactFileCard.tsx:217
-#: src/components/ArtifactFileCard.tsx:218
+#: src/components/ArtifactFileCard.tsx:226
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Download {name}"
 msgstr "下载 {name}"
 
@@ -2432,6 +2432,10 @@ msgstr "已完成。"
 msgid "Finishing MCP connection…"
 msgstr "正在完成 MCP 连接…"
 
+#: src/components/ArtifactFileCard.tsx:190
+msgid "First {shown} of {total} rows"
+msgstr ""
+
 #: src/pages/usage-settings.tsx:47
 msgid "Fixed"
 msgstr ""
@@ -2613,7 +2617,7 @@ msgstr ""
 msgid "Image {n} of {total}, from {sender}"
 msgstr "第 {n} 张，共 {total} 张，来自 {sender}"
 
-#: src/pages/shell/library.tsx:222
+#: src/pages/shell/library.tsx:223
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
 msgstr "图片，来自 {sender}"
@@ -2776,7 +2780,7 @@ msgstr "退出群组"
 msgid "Leaving…"
 msgstr "正在退出…"
 
-#: src/pages/shell/library.tsx:340
+#: src/pages/shell/library.tsx:342
 #: src/pages/shell/sidebar-rail.tsx:98
 msgid "Library"
 msgstr "资料库"
@@ -2822,7 +2826,7 @@ msgstr "正在加载记忆设置…"
 msgid "Loading model catalog…"
 msgstr "正在加载模型目录…"
 
-#: src/components/ArtifactFileCard.tsx:262
+#: src/components/ArtifactFileCard.tsx:271
 msgid "Loading preview…"
 msgstr "正在加载预览…"
 
@@ -3454,7 +3458,7 @@ msgstr "或粘贴 API 密钥"
 msgid "Organization API key"
 msgstr "组织 API 密钥"
 
-#: src/pages/shell/library.tsx:419
+#: src/pages/shell/library.tsx:421
 msgid "Other"
 msgstr "其他"
 
@@ -3555,7 +3559,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:83
+#: src/components/ArtifactFileCard.tsx:88
 msgid "Preview {0}"
 msgstr "预览 {0}"
 
@@ -3912,8 +3916,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
-#: src/pages/shell/library.tsx:369
-#: src/pages/shell/library.tsx:403
+#: src/pages/shell/library.tsx:371
+#: src/pages/shell/library.tsx:405
 msgid "Retry"
 msgstr "重试"
 
@@ -4533,9 +4537,9 @@ msgstr "此操作无法撤销。"
 msgid "This chat is view-only"
 msgstr "此对话为只读"
 
-#: src/components/ArtifactFileCard.tsx:185
-msgid "This file is not valid UTF-8 Markdown."
-msgstr "此文件不是有效的 UTF-8 Markdown。"
+#: src/components/ArtifactFileCard.tsx:194
+msgid "This file is not valid UTF-8 text."
+msgstr "此文件不是有效的 UTF-8 文本。"
 
 #: src/pages/Invite.tsx:148
 msgid "This invite is for {email}."
@@ -4586,7 +4590,7 @@ msgstr "至:"
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
-#: src/pages/shell/library.tsx:147
+#: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "今天"
@@ -4755,7 +4759,9 @@ msgid "Use this model"
 msgstr "使用此模型"
 
 #. placeholder {0}: total - at
+#. placeholder {0}: total - index
 #: src/pages/shell/library.tsx:137
+#: src/pages/shell/library.tsx:144
 msgid "v{0}"
 msgstr "第 {0} 版"
 
@@ -4764,7 +4770,7 @@ msgstr "第 {0} 版"
 msgid "Version {0} of {total}"
 msgstr "第 {0} 版，共 {total} 版"
 
-#: src/pages/shell/library.tsx:196
+#: src/pages/shell/library.tsx:197
 msgid "View in conversation"
 msgstr "在对话中查看"
 
@@ -4859,7 +4865,7 @@ msgstr "这个群组是做什么的"
 msgid "What to return"
 msgstr "返回什么"
 
-#: src/pages/shell/library.tsx:379
+#: src/pages/shell/library.tsx:381
 msgid "What your bots make shows up here."
 msgstr "你的机器人创作的内容会显示在这里。"
 
@@ -4891,7 +4897,7 @@ msgstr "每年{date} {time}"
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:266
-#: src/pages/shell/library.tsx:148
+#: src/pages/shell/library.tsx:149
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "昨天"

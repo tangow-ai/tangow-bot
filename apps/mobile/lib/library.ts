@@ -1,5 +1,5 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { groupLibraryShelves, libraryPreviewFamily } from "@tangow/core";
+import { groupLibraryShelves, libraryPreviewFamily, libraryPreviewText } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
 import { opensPdfInApp } from "./pdf-preview";
@@ -97,7 +97,7 @@ export function libraryView(
   return failed > 0 ? { status: "ready", items } : { status: "empty" };
 }
 
-/** How an object opens: a widget runs, an image pages, Markdown reads, a PDF previews, anything else is a file. */
+/** How an object opens: a widget runs, an image pages, Markdown and CSV read (a CSV as a table), a PDF previews, anything else is a file. */
 export type LibraryViewer = "widget" | "image" | "markdown" | "pdf" | "file";
 
 export function libraryViewer(
@@ -107,7 +107,9 @@ export function libraryViewer(
   if (family === "widget") return "widget";
   if (family === "photo") return "image";
   if (opensPdfInApp(entry)) return "pdf";
-  return entry.mimeType === "text/markdown" ? "markdown" : "file";
+  return entry.mimeType === "text/markdown" || libraryPreviewText(entry) === "csv"
+    ? "markdown"
+    : "file";
 }
 
 /** The card's one line under its name: its versions, else its bot, else its date. */

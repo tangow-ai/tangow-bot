@@ -12,8 +12,11 @@ export const TABLE_CELL_PADDING_X = 10;
 export const TABLE_COLUMN_MIN = 36;
 /** Widest column: past this, a cell wraps instead of widening the table. */
 export const TABLE_COLUMN_MAX = 220;
-/** Average advance of a character in the 14 pt cell text. */
-const CHAR_WIDTH = 7.4;
+/**
+ * Average advance of a character in the 14 pt cell text, rounded up: at 7.4 a short header word
+ * in its medium weight ("Marge") did not fit its column and broke mid-word.
+ */
+const CHAR_WIDTH = 8;
 
 export interface TableNode {
   type: string;

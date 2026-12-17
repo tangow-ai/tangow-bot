@@ -51,6 +51,7 @@ import {
   isSecretAskBlock,
   isWorkingStatus,
   latestTakeoverItemId,
+  libraryPreviewText,
   linkMentionsKey,
   linkMentionsOf,
   mentionChipKey,
@@ -3947,6 +3948,10 @@ const MessageBubble = memo(function MessageBubble({
                 onPress={() =>
                   attachment.artifactId
                     ? attachment.mimeType === "text/markdown" ||
+                      libraryPreviewText({
+                        name: attachment.name ?? "",
+                        mimeType: attachment.mimeType ?? "",
+                      }) === "csv" ||
                       opensPdfInApp({
                         name: attachment.name ?? "",
                         mimeType: attachment.mimeType ?? "",

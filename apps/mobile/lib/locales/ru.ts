@@ -379,6 +379,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Load earlier messages": "Загрузить более ранние сообщения",
   Loading: "Загрузка",
   "Loading preview…": "Загрузка предварительного просмотра…",
+  "First {shown} of {total} rows": "Первые {shown} из {total} строк",
   "Loading tools…": "Загрузка инструментов…",
   "Loading…": "Загрузка…",
   "Long press to pin, move, or silence notifications":

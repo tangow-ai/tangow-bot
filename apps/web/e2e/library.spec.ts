@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
+import { captureBothThemes, captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
 
 // A 240 x 180 picture: sky, sun and a hill.
@@ -180,7 +180,7 @@ const SEEDS: Seed[] = [
     name: "sales.csv",
     mimeType: "text/csv",
     bot: "Work",
-    body: "Region,Units,Revenue\nNorth,120,4800\nSouth,95,3900\nEast,143,5720\nWest,88,3520",
+    body: 'Region,Units,Revenue,Note\nNorth,120,4800,"Seasonal, up 4%"\nSouth,95,3900,Steady\nEast,143,5720,Best quarter\nWest,88,3520,Stock shortage',
   },
   { name: "lisbon.png", mimeType: "image/png", bot: "Travel", versions: 2 },
   { name: "porto.png", mimeType: "image/png", bot: "Travel", versions: 2 },
@@ -337,6 +337,20 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(page.getByRole("dialog").locator("img")).toHaveAttribute("src", /^blob:/);
   await captureBothThemes(page, testInfo, "library-image-viewer-desktop");
   await page.keyboard.press("Escape");
+
+  // A CSV opens as a table; a quoted comma stays inside its cell.
+  await cards.filter({ hasText: "sales.csv" }).click();
+  const sales = page.getByRole("dialog", { name: "sales.csv" });
+  await expect(sales.getByRole("columnheader")).toHaveText(["Region", "Units", "Revenue", "Note"]);
+  await expect(sales.getByRole("cell", { name: "Seasonal, up 4%" })).toBeVisible();
+  await captureScreenshot(page, testInfo, "library-csv-desktop");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await cards.filter({ hasText: "sales.csv" }).click();
+  await expect(sales.getByRole("cell", { name: "Seasonal, up 4%" })).toBeAttached();
+  await captureScreenshot(page, testInfo, "library-csv-390");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // A pile opens on its newest version; any older one can be picked from the viewer.
   await cards.filter({ hasText: "brief-v3.md" }).click();

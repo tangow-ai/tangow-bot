@@ -245,8 +245,9 @@ function LibraryViewer({
     mimeType: object.mimeType,
     size: object.size,
   };
-  // The card decided it reads as Markdown; the viewer follows the same rule.
-  if (libraryPreviewText(object) === "markdown" || isPdfDialog(object)) {
+  // The card decided it reads as Markdown or a CSV table; the viewer follows the same rule.
+  const text = libraryPreviewText(object);
+  if (text === "markdown" || text === "csv" || isPdfDialog(object)) {
     return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
   // Any other file has no viewer here: the sheet shows the conversation's own card, which
