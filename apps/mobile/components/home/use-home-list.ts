@@ -25,7 +25,7 @@ const FOLD: LayoutAnimationConfig = {
 export type HomeSpacePage = {
   id: string;
   name: string;
-  /** Another space with a chat waiting on the person. */
+  /** Another space with a chat waiting on the person: marked in the space menu, never on its dot. */
   unread: boolean;
   space: InboxSpace;
   /** Its sections, each a header over the card of its rows. */

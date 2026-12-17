@@ -66,7 +66,7 @@ export function SpaceSwitcher({
       {several ? (
         <View style={styles.pageDots}>
           {pages.map((page, pageIndex) => (
-            <PageDot key={page.id} index={pageIndex} position={position} unread={page.unread} />
+            <PageDot key={page.id} index={pageIndex} position={position} />
           ))}
         </View>
       ) : null}
@@ -87,7 +87,11 @@ export function SpaceSwitcher({
           disabled={disabled}
           {...(several
             ? {
-                options: pages.map((page) => ({ value: page.id, label: page.name })),
+                options: pages.map((page) => ({
+                  value: page.id,
+                  label: page.name,
+                  news: page.unread,
+                })),
                 selected: space.id,
                 onSelect: (id: string) => {
                   if (id !== space.id) onChoose(id);
@@ -131,22 +135,14 @@ function PageName({
   );
 }
 
-function PageDot({
-  index,
-  position,
-  unread,
-}: {
-  index: number;
-  position: SharedValue<number>;
-  unread: boolean;
-}) {
+function PageDot({ index, position }: { index: number; position: SharedValue<number> }) {
   const styles = useThemedStyles(createHomeStyles);
   // Two neighbouring dots share the widening, so the row keeps its width while it slides.
   const follow = useAnimatedStyle(() => {
     const shown = Math.max(0, 1 - Math.abs(position.get() - index));
     return {
       width: PAGE_DOT + (PAGE_DOT_CURRENT - PAGE_DOT) * shown,
-      opacity: unread ? 1 : IDLE_DOT_OPACITY + (1 - IDLE_DOT_OPACITY) * shown,
+      opacity: IDLE_DOT_OPACITY + (1 - IDLE_DOT_OPACITY) * shown,
     };
   });
   return <Animated.View style={[styles.pageDot, follow]} />;
