@@ -52,7 +52,8 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   const supportSpaceId = listed.find((space) => space.name === "Customer support")?.id;
   expect(supportSpaceId).toBeTruthy();
   await switcher.click();
-  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
+  // All spaces, then the two spaces.
+  await expect(page.getByRole("menuitemradio")).toHaveCount(3);
   await page.getByRole("menuitemradio", { name: "Customer support" }).click();
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("tangow:space-id")))

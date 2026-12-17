@@ -101,25 +101,26 @@ export function BotsSidebar(props: BotsSidebarProps) {
         aria-hidden={overlay || undefined}
         tabIndex={overlay ? -1 : undefined}
         onClick={() => toggleSidebarSection(foldKey(space.id))}
-        className={`flex items-center gap-2 rounded-row ps-2 pe-1.5 pt-1.5 pb-0.5 text-start text-question font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+        className={`flex items-center gap-2 rounded-row ps-1 pe-1 pt-1.5 pb-0.5 text-start text-question font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
           overlay ? "absolute inset-x-2.5 top-1" : "w-full"
         }`}
       >
         <span className="min-w-0 truncate">{space.name}</span>
-        {unread ? (
-          <>
-            <span className="sr-only">{t` (unread)`}</span>
-            <span aria-hidden="true" className="size-1.25 shrink-0 rounded-full bg-foreground" />
-          </>
-        ) : null}
-        <ChevronDown
-          size={14}
-          strokeWidth={2.2}
-          aria-hidden="true"
-          className={`ms-auto shrink-0 text-foreground-subtle transition-transform ${
-            folded ? "-rotate-90" : ""
-          }`}
-        />
+        {/* Where Mail marks a mailbox's unread mail: at the end, before the chevron. */}
+        <span className="ms-auto flex shrink-0 items-center gap-2">
+          {unread ? (
+            <>
+              <span className="sr-only">{t` (unread)`}</span>
+              <span aria-hidden="true" className="size-1.25 rounded-full bg-foreground" />
+            </>
+          ) : null}
+          <ChevronDown
+            size={14}
+            strokeWidth={1.8}
+            aria-hidden="true"
+            className={`text-foreground-subtle transition-transform ${folded ? "-rotate-90" : ""}`}
+          />
+        </span>
       </button>
     );
   };
@@ -262,13 +263,13 @@ export function BotsSidebar(props: BotsSidebarProps) {
                   <div
                     key={space.id}
                     data-space-block={space.id}
-                    // A folded space sits one row under the last; an open one leaves a gap.
+                    // A folded space sits one row under the last; an open one leaves more room than a section does.
                     className={
                       !previous
                         ? ""
                         : collapsedSidebarSections.has(foldKey(previous.id))
                           ? "mt-2"
-                          : "mt-7"
+                          : "mt-11"
                     }
                   >
                     {spaceTitle(space, folded, false)}

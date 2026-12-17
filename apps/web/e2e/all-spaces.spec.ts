@@ -201,7 +201,12 @@ test("all spaces lists every space under its name, folds one and keeps it", asyn
   const list = column.locator(".rk-space-list");
   await list.evaluate((el) => {
     const family = el.querySelectorAll<HTMLElement>("[data-space-block]")[1]!;
-    el.scrollTop = family.offsetTop - el.offsetTop + 120;
+    // Field trip's middle sits in the fade under Family's name, 44 to 88 px down.
+    const row = [...family.querySelectorAll<HTMLElement>("button")].find((button) =>
+      button.textContent?.includes("Field trip"),
+    )!;
+    el.scrollTop +=
+      row.getBoundingClientRect().top - el.getBoundingClientRect().top + row.offsetHeight / 2 - 60;
   });
   await expect(list).toHaveAttribute("data-stuck", "");
   await expect(
@@ -231,6 +236,11 @@ test("all spaces lists every space under its name, folds one and keeps it", asyn
   await title("Personal").click();
   await expect(column.getByText("Groceries")).toBeVisible();
   await captureBothThemes(page, testInfo, "all-spaces-phone");
+  await column.locator(".rk-space-list").evaluate((el) => {
+    el.scrollTop = 420;
+  });
+  await expect(column.locator(".rk-space-list")).toHaveAttribute("data-stuck", "");
+  await captureBothThemes(page, testInfo, "all-spaces-phone-scrolled");
 
   // The same menu returns to one space, its dots back under its name.
   await page.setViewportSize({ width: 1280, height: 800 });
