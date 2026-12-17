@@ -306,6 +306,7 @@ test("switching spaces brings the chat it opens with the space's lists, bot or c
   );
   await switchTo("Personal");
   await bootstrapped;
-  await expect(composer).toBeVisible();
+  // Personal's own chat is on screen, so a second read would already have been sent.
+  await expect(composer).toHaveAttribute("placeholder", "Message Chief");
   expect(threadReads).toEqual([]);
 });
