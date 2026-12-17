@@ -97,7 +97,8 @@ msgstr "E-Mail ist auf diesem Server nicht eingerichtet."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/space-switcher.tsx:71
+#: src/pages/shell/sidebar.tsx:113
+#: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
 msgstr " (ungelesen)"
 
@@ -306,7 +307,7 @@ msgstr "{name} ist fertig"
 msgid "{name} stopped"
 msgstr "{name} wurde gestoppt"
 
-#: src/pages/shell/space-switcher.tsx:53
+#: src/pages/shell/space-switcher.tsx:57
 msgid "{name}, switch space"
 msgstr ""
 
@@ -527,6 +528,11 @@ msgstr "Alle"
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr "Alle Integrationen"
+
+#: src/pages/shell/space-switcher.tsx:42
+#: src/pages/shell/space-switcher.tsx:70
+msgid "All spaces"
+msgstr ""
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1855,7 +1861,7 @@ msgid "Create group"
 msgstr "Gruppe erstellen"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/sidebar.tsx:194
+#: src/pages/shell/sidebar.tsx:300
 msgid "Create new Bot"
 msgstr "Neuen Bot erstellen"
 
@@ -1917,8 +1923,8 @@ msgstr "Kundensupport"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:145
-#: src/pages/shell/sidebar.tsx:154
+#: src/pages/shell/sidebar.tsx:210
+#: src/pages/shell/sidebar.tsx:219
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Anpassen"
@@ -2004,7 +2010,7 @@ msgstr "Erinnerungen ebenfalls löschen"
 msgid "Delete routine"
 msgstr "Routine löschen"
 
-#: src/pages/shell/space-switcher.tsx:89
+#: src/pages/shell/space-switcher.tsx:102
 msgid "Delete space"
 msgstr ""
 
@@ -2069,7 +2075,7 @@ msgid "Direct MCP"
 msgstr "MCP direkt"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:119
+#: src/pages/shell/use-sidebar-state.ts:128
 msgid "Direct messages"
 msgstr ""
 
@@ -3132,7 +3138,7 @@ msgid "New skill"
 msgstr "Neuer Skill"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:84
+#: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "Neuer Space"
 
@@ -4289,7 +4295,7 @@ msgid "Software update"
 msgstr "Software-Update"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:97
+#: src/pages/shell/space-switcher.tsx:112
 msgid "Spaces"
 msgstr ""
 
@@ -4581,7 +4587,7 @@ msgid "Type your answer"
 msgstr "Gib deine Antwort ein"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:121
+#: src/pages/shell/use-sidebar-state.ts:130
 msgid "Unassigned"
 msgstr "Nicht zugewiesen"
 
