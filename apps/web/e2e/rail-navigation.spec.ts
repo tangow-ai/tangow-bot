@@ -64,10 +64,10 @@ test("the rail moves between Home and Your turn beside the list column", async (
   await primary.click();
   await expect(page).toHaveURL(new RegExp(`/app/${chiefId}$`));
 
-  // A 56 rail beside the 264 column: the primary bot, Home, Your turn, Search, Customize, account.
-  expect(await width(pane)).toBe(320);
+  // A 56 rail beside the 272 column: the primary bot, Home, Your turn, Search, Customize, account.
+  expect(await width(pane)).toBe(328);
   expect(await width(rail)).toBe(56);
-  expect(await width(column)).toBe(264);
+  expect(await width(column)).toBe(272);
   const stack = [
     primary,
     home,

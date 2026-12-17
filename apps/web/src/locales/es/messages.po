@@ -96,8 +96,8 @@ msgstr "El correo no está configurado en este servidor."
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
-#: src/pages/shell/sidebar-roster.tsx:254
-#: src/pages/shell/space-switcher.tsx:113
+#: src/pages/shell/sidebar-roster.tsx:310
+#: src/pages/shell/space-switcher.tsx:112
 msgid " (unread)"
 msgstr " (sin leer)"
 
@@ -415,7 +415,7 @@ msgstr "Confirmaciones de acción"
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:440
+#: src/pages/shell/shell-overlays.tsx:441
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
 
@@ -886,7 +886,7 @@ msgid "Bot screen preview"
 msgstr "Vista previa de la pantalla del bot"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:201
+#: src/pages/shell/shell-overlays.tsx:202
 #: src/pages/shell/thread-header.tsx:186
 #: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
@@ -989,7 +989,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:467
+#: src/pages/shell/shell-overlays.tsx:468
 msgid "Change icon"
 msgstr ""
 
@@ -1180,7 +1180,7 @@ msgid "Code or URL"
 msgstr "Código o URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:124
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Collapse {0}"
 msgstr "Contraer {0}"
 
@@ -2069,7 +2069,7 @@ msgid "Direct MCP"
 msgstr "MCP directo"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:112
+#: src/pages/shell/use-sidebar-state.ts:119
 msgid "Direct messages"
 msgstr ""
 
@@ -2194,7 +2194,7 @@ msgstr "Editar y reenviar"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:201
+#: src/pages/shell/shell-overlays.tsx:202
 msgid "Edit Profile"
 msgstr "Editar perfil"
 
@@ -2301,7 +2301,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:124
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Expand {0}"
 msgstr "Expandir {0}"
 
@@ -3331,7 +3331,7 @@ msgstr "el día 1 a las {0}"
 msgid "One-time"
 msgstr "Una sola vez"
 
-#: src/pages/shell/shell-overlays.tsx:351
+#: src/pages/shell/shell-overlays.tsx:352
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3760,7 +3760,7 @@ msgstr "Quitando…"
 
 #: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:455
+#: src/pages/shell/shell-overlays.tsx:456
 msgid "Rename section"
 msgstr ""
 
@@ -4581,7 +4581,7 @@ msgid "Type your answer"
 msgstr "Escribe tu respuesta"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:114
+#: src/pages/shell/use-sidebar-state.ts:121
 msgid "Unassigned"
 msgstr "Sin asignar"
 
