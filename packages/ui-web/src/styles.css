@@ -584,3 +584,20 @@
     transition: none;
   }
 }
+
+/* A hairline above a list row, from its text to its end; it gives way to a hovered row. */
+@utility rk-row-rule {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--size-hairline) / -2);
+    inset-inline: calc(var(--spacing) * 11.5) calc(var(--spacing) * 3);
+    border-top: var(--size-hairline) solid var(--border);
+    pointer-events: none;
+  }
+  &:hover::before,
+  :hover + &::before {
+    opacity: 0;
+  }
+}

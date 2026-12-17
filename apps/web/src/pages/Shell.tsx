@@ -374,7 +374,6 @@ export function ShellPage() {
         // Your turn on its own, or the Library, holds no conversation: no chat row reads as open.
         active={(yourTurn.open && !yourTurn.peek) || library.open ? undefined : active}
         activeGroup={(yourTurn.open && !yourTurn.peek) || library.open ? undefined : activeGroup}
-        activeSnapshot={activeSnapshot}
         initials={initials}
         userImage={userImage}
         archivedBots={archivedBots}

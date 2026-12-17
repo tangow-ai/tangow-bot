@@ -92,9 +92,28 @@ describe("groupBotsForSidebar with direct chats", () => {
     expect(
       groups.map((group) => [group.key, group.title, group.bots.map((bot) => bot.id)]),
     ).toEqual([
-      ["section:work", "Work", ["bot-work", "channel-work"]],
+      ["section:work", "Work", ["channel-work", "bot-work"]],
       ["unassigned", "Unassigned", ["channel-loose"]],
       ["bots", "Direct messages", ["bot-pinned", "bot-orphan"]],
+    ]);
+  });
+
+  it("lists a section's channels before its bots, each in the order given", () => {
+    const [work] = groupBotsForSidebar(
+      [
+        { id: "bot-recent", sectionId: "work" },
+        { id: "channel-a", sectionId: "work" },
+        { id: "bot-older", sectionId: "work" },
+        { id: "channel-b", sectionId: "work" },
+      ],
+      sections,
+      isDirect,
+    );
+    expect(work?.bots.map((item) => item.id)).toEqual([
+      "channel-a",
+      "channel-b",
+      "bot-recent",
+      "bot-older",
     ]);
   });
 
