@@ -6,7 +6,6 @@ import { libraryPreviewFamily, libraryPreviewText, threadTimeMarkerLabel } from 
 import {
   Button,
   Dialog,
-  DialogClose,
   DialogContent,
   DialogTitle,
   DropdownMenu,
@@ -17,12 +16,11 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown, Library, X } from "lucide-react";
+import { Check, ChevronDown, Library } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { formatBytes, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
+import { ArtifactFileCard, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
 import { SectionIcon } from "../../components/section-icon";
-import { downloadArtifact } from "../../lib/artifact-open";
 import type { LibraryObject, LibraryResult } from "../../lib/library";
 import {
   ALL_SPACES,
@@ -167,7 +165,7 @@ function LibraryViewer({
   const object: LibraryObject = { ...pile, ...version };
   const target = targetOf(object);
   const family = libraryPreviewFamily(object);
-  const [downloadError, setDownloadError] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
   // Over a picture the actions take the media backdrop's controls, in both themes.
   const show = (className?: string) => (
     <>
@@ -235,41 +233,15 @@ function LibraryViewer({
   if (libraryPreviewText(object) === "markdown") {
     return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
-  // Any other file has no viewer here: the sheet downloads it, as a tap on its card does in a thread.
+  // Any other file has no viewer here: the sheet shows the conversation's own card, which
+  // downloads it. Focus rests on the sheet, so no control wears a focus ring until Tab.
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-row-name">{object.name}</DialogTitle>
-            <p className="text-meta text-muted-foreground">
-              {object.mimeType} · {formatBytes(object.size)}
-            </p>
-          </div>
-          <DialogClose aria-label={t`Close`} render={<Button variant="ghost" size="icon-sm" />}>
-            <X />
-          </DialogClose>
-        </div>
-        {downloadError ? (
-          <p role="alert" className="text-meta text-destructive">
-            {t`Could not download ${object.name}. Try again.`}
-          </p>
-        ) : null}
-        <div className="flex gap-2">
-          <Button
-            variant="capsule"
-            size="capsule"
-            onClick={() => {
-              setDownloadError(false);
-              downloadArtifact(target, object.id, object.name, object.mimeType).catch(() =>
-                setDownloadError(true),
-              );
-            }}
-          >
-            {t`Download`}
-          </Button>
-          {show()}
-        </div>
+      <DialogContent showCloseButton={false} initialFocus={sheet} ref={sheet} className="gap-4">
+        <DialogTitle className="sr-only">{object.name}</DialogTitle>
+        <ArtifactFileCard key={object.id} {...file} />
+        {/* Escape or a press outside closes it; the way back to the conversation comes last. */}
+        <div className="flex flex-wrap items-center gap-2 [&>:last-child]:ms-auto">{show()}</div>
       </DialogContent>
     </Dialog>
   );
