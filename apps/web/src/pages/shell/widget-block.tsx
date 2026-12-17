@@ -115,7 +115,7 @@ function useWidgetHtml(artifactTarget: ArtifactTarget, artifactId: string) {
   return state;
 }
 
-function useDocumentTheme() {
+export function useDocumentTheme() {
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     document.documentElement.dataset.theme === "light" ? "light" : "dark",
   );

@@ -4,14 +4,11 @@ import { WIDGET_KIT_CSS } from "./kit.js";
 const WIDGET_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data: blob:; media-src https: data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 
-export function buildWidgetDocument({
-  html,
-  theme,
-}: {
-  html: string;
-  theme: "light" | "dark";
-}): string {
-  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${WIDGET_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}</style></head><body><script>
+/** A card's picture of the page: no script, no network, only inline styles and data: assets. */
+const PREVIEW_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'";
+
+const HOST_SCRIPT = `<script>
 window.addEventListener("message", (event) => {
   if (event.source !== parent) return;
   let message = event.data;
@@ -31,7 +28,19 @@ document.addEventListener("DOMContentLoaded", () => {
   new ResizeObserver(sendHeight).observe(document.body);
   sendHeight();
 });
-</script>${html}</body></html>`;
+</script>`;
+
+export function buildWidgetDocument({
+  html,
+  theme,
+  preview = false,
+}: {
+  html: string;
+  theme: "light" | "dark";
+  preview?: boolean;
+}): string {
+  const csp = preview ? PREVIEW_CSP : WIDGET_CSP;
+  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}</style></head><body>${preview ? "" : HOST_SCRIPT}${html}</body></html>`;
 }
 
 export function parseWidgetHeightMessage(message: unknown): number | null {

@@ -7,14 +7,17 @@ import {
   libraryPreviewText,
   libraryPreviewTitle,
 } from "@tangow/core";
+import { buildWidgetDocument } from "@tangow/core/widget";
 import { cn } from "@tangow/ui-web";
 import { FileText, Image, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
+import { widgetPreviewHtml } from "../../lib/widget-preview";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
+import { useDocumentTheme } from "./widget-block";
 
 export function targetOf(
   object: Pick<LibraryObject, "botId" | "groupId" | "spaceId">,
@@ -48,7 +51,11 @@ function useWhenVisible<El extends HTMLElement>() {
 }
 
 /** The start of a text file, read once per object: the Library rebuilds its objects every render. */
-function useFirstText(object: LibraryObject, enabled: boolean) {
+function useFirstText(
+  object: LibraryObject,
+  enabled: boolean,
+  limit: number = LIBRARY_PREVIEW_CHARS,
+) {
   const [text, setText] = useState<string | null>(null);
   const { id, botId, groupId, spaceId } = object;
   useEffect(() => {
@@ -56,8 +63,8 @@ function useFirstText(object: LibraryObject, enabled: boolean) {
     let cancelled = false;
     fetchArtifactBytes(targetOf({ botId, groupId, spaceId }), id).then(
       (bytes) => {
-        // Only the start is decoded: a card shows a few lines.
-        const start = bytes.subarray(0, LIBRARY_PREVIEW_CHARS);
+        // Only the start is decoded: a card shows a few lines, or the top of a page.
+        const start = bytes.subarray(0, limit);
         if (!cancelled) setText(new TextDecoder().decode(start));
       },
       () => undefined,
@@ -65,7 +72,7 @@ function useFirstText(object: LibraryObject, enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, id, botId, groupId, spaceId]);
+  }, [enabled, id, botId, groupId, spaceId, limit]);
   return text;
 }
 
@@ -140,6 +147,35 @@ function Grid({ table }: { table: { header: string[]; rows: string[][] } | null 
   );
 }
 
+// A widget page is laid out narrow, then scaled down so its text reads like a paper card's.
+const WIDGET_LAYOUT_WIDTH = 240;
+const CARD_WIDTH = 148;
+const CARD_HEIGHT = 184;
+const WIDGET_READ_BYTES = 256 * 1024;
+
+function WidgetPage({ html }: { html: string }) {
+  const theme = useDocumentTheme();
+  const srcDoc = useMemo(() => buildWidgetDocument({ html, theme, preview: true }), [html, theme]);
+  return (
+    <div className={cn(SHEET, "bg-card")}>
+      {/* biome-ignore lint/a11y/useIframeTitle: a picture, hidden from assistive tech; the card is labelled below */}
+      <iframe
+        sandbox=""
+        tabIndex={-1}
+        title=""
+        aria-hidden
+        srcDoc={srcDoc}
+        className="pointer-events-none origin-top-left border-0 bg-transparent"
+        style={{
+          width: WIDGET_LAYOUT_WIDTH,
+          height: (WIDGET_LAYOUT_WIDTH * CARD_HEIGHT) / CARD_WIDTH,
+          transform: `scale(${CARD_WIDTH / WIDGET_LAYOUT_WIDTH})`,
+        }}
+      />
+    </div>
+  );
+}
+
 function Tile({ children }: { children: ReactNode }) {
   return (
     <div
@@ -151,14 +187,24 @@ function Tile({ children }: { children: ReactNode }) {
 }
 
 /**
- * What a card draws of its object, by family. A widget is a static tile: it is neither read nor
- * run before the viewer opens it. Text is read only once the card is near the screen.
+ * What a card draws of its object, by family. A widget is read once the card is near the screen
+ * and drawn as its page, scaled down; its code never runs, and a page that only code draws keeps
+ * the icon tile. Text is read only once the card is near the screen.
  */
 export function CardPreview({ object }: { object: LibraryObject }) {
   const family = libraryPreviewFamily(object);
   const kind = libraryPreviewText(object);
   const [ref, visible] = useWhenVisible<HTMLDivElement>();
-  const text = useFirstText(object, visible && kind !== null);
+  const text = useFirstText(
+    object,
+    visible && (kind !== null || family === "widget"),
+    family === "widget" ? WIDGET_READ_BYTES : undefined,
+  );
+  // Parsed once per read: the Library rebuilds its cards on every render.
+  const page = useMemo(
+    () => (family === "widget" && text !== null ? widgetPreviewHtml(text) : null),
+    [family, text],
+  );
   const image = useArtifactImageSrc<HTMLDivElement>(
     targetOf(object),
     object.id,
@@ -184,7 +230,9 @@ export function CardPreview({ object }: { object: LibraryObject }) {
       </div>
     );
   } else if (family === "widget") {
-    preview = (
+    preview = page ? (
+      <WidgetPage html={page} />
+    ) : (
       <Tile>
         <span className="flex flex-col items-center gap-2">
           <LayoutDashboard className="size-6" aria-hidden />
