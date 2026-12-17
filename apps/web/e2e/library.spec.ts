@@ -138,7 +138,12 @@ const GUIDE = [
 const SEEDS: Seed[] = [
   { name: "lisbon-guide.md", mimeType: "text/markdown", bot: "Work", body: GUIDE, versions: 2 },
   { name: "brief-v3.md", mimeType: "text/markdown", bot: "Work", body: BRIEF, versions: 3 },
-  { name: "contract.pdf", mimeType: "application/pdf", bot: "Work" },
+  {
+    name: "nanny-housekeeping-checklist-for-the-winter-holidays-final.pdf",
+    mimeType: "application/pdf",
+    bot: "Work",
+    versions: 2,
+  },
   {
     name: "sales.csv",
     mimeType: "text/csv",
@@ -301,6 +306,21 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(page.getByRole("button", { name: "Version 2 of 2" })).toBeVisible();
   await captureBothThemes(page, testInfo, "library-image-versions-390");
   await page.keyboard.press("Escape");
+
+  // A file with no viewer opens on the conversation's own card: its kind, not its MIME type.
+  const pdf = cards.filter({ hasText: "nanny-housekeeping" });
+  await pdf.click();
+  const sheet = page.getByRole("dialog", { name: /^nanny-housekeeping/ });
+  await expect(sheet).toContainText("PDF · 2.0 KB");
+  await expect(sheet.getByRole("button", { name: "Version 2 of 2" })).toBeVisible();
+  await captureBothThemes(page, testInfo, "library-file-390");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await pdf.click();
+  await expect(sheet).toContainText("PDF · 2.0 KB");
+  await captureBothThemes(page, testInfo, "library-file-desktop");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // The last shelf, with its card of an unknown type, scrolled fully into view.
   await cards.last().scrollIntoViewIfNeeded();

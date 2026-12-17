@@ -2,6 +2,7 @@ import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@tangow/chat-ui/web";
+import { fileTypeLabel } from "@tangow/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Surface } from "@tangow/ui-web";
 import { Download, FileText, X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
@@ -43,7 +44,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
             className="flex w-full items-center gap-3 px-4 py-3 text-start text-foreground duration-(--duration-hover) ease-quiet hover:bg-pressed/40"
           >
             <FileTile />
-            <FileName name={props.name} detail={`${props.mimeType} · ${formatBytes(props.size)}`} />
+            <FileName name={props.name} detail={fileDetail(props)} />
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground">
               <Download className="size-4" aria-hidden />
             </span>
@@ -68,7 +69,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
               className="flex min-w-0 flex-1 items-center gap-3 py-3 ps-4 pe-2 text-start"
             >
               <FileTile />
-              <FileName name={props.name} detail={formatBytes(props.size)} />
+              <FileName name={props.name} detail={fileDetail(props)} />
             </button>
             <button
               type="button"
@@ -106,16 +107,18 @@ export function MarkdownPreviewDialog({
   finalFocus?: RefObject<HTMLButtonElement | null>;
   actions?: ReactNode;
 }) {
-  const closeButton = useRef<HTMLButtonElement>(null);
+  // Focus rests on the window, so no control wears a focus ring until Tab.
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        ref={popup}
         showCloseButton={false}
-        initialFocus={closeButton}
+        initialFocus={popup}
         finalFocus={finalFocus}
         className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >
-        <MarkdownPreview {...file} actions={actions} closeButtonRef={closeButton} />
+        <MarkdownPreview {...file} actions={actions} />
       </DialogContent>
     </Dialog>
   );
@@ -127,10 +130,8 @@ function MarkdownPreview({
   name,
   mimeType,
   actions,
-  closeButtonRef,
 }: ArtifactFileCardProps & {
   actions?: ReactNode;
-  closeButtonRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { t } = useLingui();
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -206,7 +207,6 @@ function MarkdownPreview({
           <Download />
         </Button>
         <DialogClose
-          ref={closeButtonRef}
           aria-label={t`Close preview`}
           render={
             <Button variant="ghost" size="icon-lg" className="rounded-full text-muted-foreground" />
@@ -247,6 +247,12 @@ function DownloadError({ message }: { message: string }) {
   );
 }
 
+/** "PDF · 7.2 KB": the kind a person names, never the raw MIME type. */
+function fileDetail({ name, mimeType, size }: { name: string; mimeType: string; size: number }) {
+  const kind = fileTypeLabel({ name, mimeType });
+  return kind ? `${kind} · ${formatBytes(size)}` : formatBytes(size);
+}
+
 export function formatBytes(size: number) {
   const locale = i18n.locale || "en";
   if (size < 1024) return t`${size} B`;
@@ -271,7 +277,7 @@ function FileTile() {
 function FileName({ name, detail }: { name: string; detail: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-row-name font-medium">{name}</span>
+      <span className="line-clamp-3 text-row-name font-medium wrap-anywhere">{name}</span>
       <span className="block text-meta text-muted-foreground">{detail}</span>
     </span>
   );
