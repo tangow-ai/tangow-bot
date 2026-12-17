@@ -67,10 +67,13 @@ export function SpaceSwitcher({
               >
                 <span className="min-w-0 truncate">{space.name}</span>
                 {space.unread ? (
-                  <span
-                    aria-hidden="true"
-                    className="ms-auto size-1.25 shrink-0 rounded-full bg-foreground"
-                  />
+                  <>
+                    <span className="sr-only">{t` (unread)`}</span>
+                    <span
+                      aria-hidden="true"
+                      className="ms-auto size-1.25 shrink-0 rounded-full bg-foreground"
+                    />
+                  </>
                 ) : null}
               </DropdownMenuRadioItem>
             ))}

@@ -97,6 +97,7 @@ msgstr "此服务器未设置邮件发送。"
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
+#: src/pages/shell/space-switcher.tsx:71
 msgid " (unread)"
 msgstr "（未读）"
 
@@ -2003,7 +2004,7 @@ msgstr "同时删除记忆"
 msgid "Delete routine"
 msgstr "删除例行任务"
 
-#: src/pages/shell/space-switcher.tsx:86
+#: src/pages/shell/space-switcher.tsx:89
 msgid "Delete space"
 msgstr ""
 
@@ -3131,7 +3132,7 @@ msgid "New skill"
 msgstr "新建技能"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:81
+#: src/pages/shell/space-switcher.tsx:84
 msgid "New space"
 msgstr "新建工作区"
 
@@ -4288,7 +4289,7 @@ msgid "Software update"
 msgstr "软件更新"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:97
 msgid "Spaces"
 msgstr ""
 
