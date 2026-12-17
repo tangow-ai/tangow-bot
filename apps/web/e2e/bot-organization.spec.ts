@@ -160,8 +160,9 @@ test("bots and channels can be dragged onto a section, and bots back onto Direct
   await page.mouse.down();
   // Start the drag on the row itself, so no other control is caught hovered during it.
   await page.mouse.move(pilot.x + pilot.width / 2, pilot.y + pilot.height / 2 - 4);
-  await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 8 });
-  await page.mouse.move(target.x + 44, target.y + target.height / 2);
+  // Chromium fires dragover only when two moves land on the same element: the header's empty middle.
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.move(target.x + target.width / 2 + 4, target.y + target.height / 2);
   await expect(projects).toHaveClass(/outline-ring/);
   await expect(directMessages).not.toHaveClass(/outline-ring/);
   await captureScreenshot(page, testInfo, "drag-to-section-highlight-light");
@@ -445,12 +446,12 @@ test("silencing a group dims its name until notifications resume", async ({ page
   await expect(silenceItem).toBeVisible();
   await captureScreenshot(page, testInfo, "group-mute-menu");
   await silenceItem.click();
-  await expect(name).toHaveClass(/text-muted-foreground/);
+  await expect(name).toHaveClass(/text-foreground-subtle/);
   await captureScreenshot(page, testInfo, "group-muted-desktop");
   // On a phone the list is its own screen, behind the open chat.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Back" }).click();
-  await expect(name).toHaveClass(/text-muted-foreground/);
+  await expect(name).toHaveClass(/text-foreground-subtle/);
   await captureScreenshot(page, testInfo, "group-muted-390");
   await page.setViewportSize({ width: 1280, height: 800 });
 

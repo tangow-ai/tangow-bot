@@ -242,8 +242,8 @@ test("each space reopens its last conversation, and an empty one offers a new bo
   await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(switcher).toHaveAccessibleName("Side, switch space");
-  // Its never-opened bot leaves Side unread, which its dot's name says.
-  await expect(sidebar.getByRole("button", { name: /^Side( \(unread\))?$/ })).toBeFocused();
+  // A dot says only where a space sits: Side's never-opened bot stays out of its name.
+  await expect(sidebar.getByRole("button", { name: "Side", exact: true })).toBeFocused();
   await sidebar.getByRole("button", { name: "Empty", exact: true }).click();
   await expect(switcher).toHaveAccessibleName("Empty, switch space");
 
