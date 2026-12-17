@@ -173,8 +173,8 @@ function markdownCell(text: string): string {
 }
 
 /**
- * A whole CSV as a GFM table, so the Markdown viewer reads it. The first line is the header, short
- * rows are padded to its width, and only the first `maxRows` rows are kept: `truncated` words what
+ * A whole CSV as a GFM table, so the Markdown viewer reads it. The first line is the header, every
+ * row is padded to the widest one, and only the first `maxRows` rows are kept: `truncated` words what
  * follows then, so the app owns the translation. An empty CSV is an empty string.
  */
 export function csvToMarkdownTable(
@@ -184,10 +184,11 @@ export function csvToMarkdownTable(
 ): string {
   const [header, ...body] = parseCsv(csv, csvDelimiter(csv));
   if (!header) return "";
-  const width = Math.max(header.length, 1);
+  const shown = body.slice(0, maxRows);
+  // The widest row sets the columns, so a row longer than the header keeps its extra cells.
+  const width = Math.max(1, header.length, ...shown.map((row) => row.length));
   const line = (cells: string[]) =>
     `| ${Array.from({ length: width }, (_, i) => markdownCell(cells[i] ?? "")).join(" | ")} |`;
-  const shown = body.slice(0, maxRows);
   const table = [
     line(header),
     `| ${Array.from({ length: width }, () => "---").join(" | ")} |`,
