@@ -4,7 +4,7 @@ import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import type { LibraryEntry } from "../../lib/library";
 import { NativeMenu } from "../native-menu";
 
-/** Lists a pile's versions by date, newest first, with the one on screen checked. */
+/** Lists a pile's versions, numbered and dated, newest first, with the one on screen checked. */
 export function LibraryVersionMenu({
   entry,
   shown,
@@ -31,14 +31,15 @@ export function LibraryVersionMenu({
       round={round}
       title={entry.name}
       accessibilityLabel={t("Version {n} of {total}", { n: total - at, total })}
-      options={entry.versions.map((version) => ({
+      // Numbered as on web: two versions saved the same minute would otherwise read the same.
+      options={entry.versions.map((version, index) => ({
         value: version.id,
-        label: threadTimeMarkerLabel(version.createdAt, {
+        label: `${t("v{n}", { n: total - index })} · ${threadTimeMarkerLabel(version.createdAt, {
           locale: dateLocaleForUi(),
           today: t("Today"),
           yesterday: t("Yesterday"),
           withTime: true,
-        }),
+        })}`,
       }))}
       selected={shown}
       onSelect={onSelect}

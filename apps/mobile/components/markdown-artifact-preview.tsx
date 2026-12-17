@@ -6,12 +6,13 @@ import {
   Alert,
   Linking,
   Modal,
-  Pressable,
-  SafeAreaView,
+  Platform,
+  PlatformColor,
   ScrollView,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { mobileTokens } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
@@ -24,8 +25,8 @@ import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
 import { pdfNavigation } from "../lib/pdf-preview";
 import { nativeTextStyle } from "../lib/typography";
-import { NativeSymbol } from "./native-symbol";
 import { Surface } from "./surface";
+import { ViewerHeader } from "./viewer-header";
 
 export type MarkdownArtifactPreviewTarget = {
   artifactId: string;
@@ -45,12 +46,13 @@ export function MarkdownArtifactPreview({
   onClose: () => void;
   /** Offered in the header when the viewer is opened outside its conversation. */
   onShowInConversation?: () => void;
-  /** Sits before the header's actions: the Library puts its version picker here. */
+  /** Leads the header's actions: the Library puts its version picker here. */
   headerAccessory?: ReactNode;
 }) {
   const { t } = useI18n();
   const colorScheme = useResolvedAppearance();
   const tokens = mobileTokens();
+  const insets = useSafeAreaInsets();
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; markdown: string }
@@ -94,78 +96,43 @@ export function MarkdownArtifactPreview({
     };
   }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType, isPdf]);
 
+  // WebKit draws a PDF on the system background (pure black or white), not the page tone: the
+  // viewer takes it too, so no line shows where the header meets the pages.
+  const background =
+    isPdf && Platform.OS === "ios" ? PlatformColor("systemBackground") : tokens.background;
+
   return (
     <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: tokens.background }}>
-        <View
-          style={{
-            height: 54,
-            flexDirection: "row",
-            alignItems: "center",
-            borderBottomWidth: 1,
-            borderBottomColor: tokens.border,
-            paddingHorizontal: 12,
-          }}
-        >
-          <Text
-            numberOfLines={1}
-            style={{ flex: 1, color: tokens.foreground, fontSize: 15, fontWeight: "500" }}
-          >
-            {target.name}
-          </Text>
-          {headerAccessory}
-          {onShowInConversation ? (
-            <Pressable
-              accessibilityLabel={t("Show in conversation")}
-              hitSlop={8}
-              onPress={() => {
-                onClose();
-                onShowInConversation();
-              }}
-              style={{ padding: 10 }}
-            >
-              <NativeSymbol
-                ios="text.bubble"
-                android="chatbubble-outline"
-                size={19}
-                color={tokens.mutedForeground}
-              />
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityLabel={t("Share {name}", { name: target.name })}
-            hitSlop={8}
-            onPress={() =>
-              void openMobileArtifact(
-                threadTarget,
-                target.artifactId,
-                target.name,
-                target.mimeType,
-              ).catch((error) =>
-                Alert.alert(
-                  t("Could not share file"),
-                  error instanceof Error ? error.message : t("Try again."),
-                ),
-              )
-            }
-            style={{ padding: 10 }}
-          >
-            <NativeSymbol
-              ios="square.and.arrow.up"
-              android="share-social-outline"
-              size={19}
-              color={tokens.mutedForeground}
-            />
-          </Pressable>
-          <Pressable
-            accessibilityLabel={t("Close preview")}
-            hitSlop={8}
-            onPress={onClose}
-            style={{ padding: 10 }}
-          >
-            <NativeSymbol ios="xmark" android="close" size={19} color={tokens.mutedForeground} />
-          </Pressable>
-        </View>
+      {/* No bottom padding: a PDF runs under the home indicator. */}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: background,
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}
+      >
+        <ViewerHeader
+          title={target.name}
+          onClose={onClose}
+          versions={headerAccessory}
+          onShowInConversation={onShowInConversation}
+          shareLabel={t("Share {name}", { name: target.name })}
+          onShare={() =>
+            void openMobileArtifact(
+              threadTarget,
+              target.artifactId,
+              target.name,
+              target.mimeType,
+            ).catch((error) =>
+              Alert.alert(
+                t("Could not share file"),
+                error instanceof Error ? error.message : t("Try again."),
+              ),
+            )
+          }
+        />
         {state.status === "pdf" ? (
           <WebView
             source={{ uri: state.uri }}
@@ -180,10 +147,18 @@ export function MarkdownArtifactPreview({
               return navigation === "allow";
             }}
             javaScriptEnabled={false}
-            style={{ flex: 1, backgroundColor: tokens.background }}
+            // Keeps the last page scrollable above the home indicator.
+            contentInsetAdjustmentBehavior="automatic"
+            style={{ flex: 1, backgroundColor: background }}
           />
         ) : (
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 28 }}>
+          <ScrollView
+            contentContainerStyle={{
+              paddingHorizontal: 24,
+              paddingTop: 28,
+              paddingBottom: 28 + insets.bottom,
+            }}
+          >
             {state.status === "loading" ? (
               <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
                 {t("Loading preview…")}
@@ -201,7 +176,7 @@ export function MarkdownArtifactPreview({
             )}
           </ScrollView>
         )}
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }

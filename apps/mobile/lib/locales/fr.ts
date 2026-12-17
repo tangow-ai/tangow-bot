@@ -922,6 +922,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "All spaces": "Tous les espaces",
   "{count} versions": "{count} versions",
   "Version {n} of {total}": "Version {n} sur {total}",
+  "v{n}": "v{n}",
   "Show in conversation": "Voir dans la conversation",
   "Could not load {name}": "Impossible de charger {name}",
   "Could not load the library": "Impossible de charger la bibliothèque",
