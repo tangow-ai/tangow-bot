@@ -47,6 +47,7 @@ import {
   imagesOf,
   insertMentionToken,
   isAsideOnlyMessage,
+  isPreviewablePdf,
   isRunTerminalEvent,
   isSecretAskBlock,
   isWorkingStatus,
@@ -3945,11 +3946,15 @@ const MessageBubble = memo(function MessageBubble({
                 key={`${attachment.artifactId ?? attachment.name ?? "file"}-${index}`}
                 onPress={() =>
                   attachment.artifactId
-                    ? attachment.mimeType === "text/markdown"
+                    ? attachment.mimeType === "text/markdown" ||
+                      isPreviewablePdf({
+                        name: attachment.name ?? "",
+                        mimeType: attachment.mimeType ?? "",
+                      })
                       ? onPreviewMarkdown({
                           artifactId: attachment.artifactId,
-                          name: attachment.name ?? t("Markdown file"),
-                          mimeType: attachment.mimeType,
+                          name: attachment.name ?? t("File"),
+                          mimeType: attachment.mimeType ?? "",
                         })
                       : void openMobileArtifact(
                           artifactTarget,

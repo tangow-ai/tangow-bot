@@ -1,5 +1,5 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { groupLibraryShelves, libraryPreviewFamily } from "@tangow/core";
+import { groupLibraryShelves, isPreviewablePdf, libraryPreviewFamily } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
 
@@ -96,8 +96,8 @@ export function libraryView(
   return failed > 0 ? { status: "ready", items } : { status: "empty" };
 }
 
-/** How an object opens: a widget runs, an image pages, Markdown reads, anything else is a file. */
-export type LibraryViewer = "widget" | "image" | "markdown" | "file";
+/** How an object opens: a widget runs, an image pages, Markdown reads, a PDF previews, anything else is a file. */
+export type LibraryViewer = "widget" | "image" | "markdown" | "pdf" | "file";
 
 export function libraryViewer(
   entry: Pick<LibraryEntry, "isWidget" | "mimeType" | "name">,
@@ -105,6 +105,7 @@ export function libraryViewer(
   const family = libraryPreviewFamily(entry);
   if (family === "widget") return "widget";
   if (family === "photo") return "image";
+  if (isPreviewablePdf(entry)) return "pdf";
   return entry.mimeType === "text/markdown" ? "markdown" : "file";
 }
 
