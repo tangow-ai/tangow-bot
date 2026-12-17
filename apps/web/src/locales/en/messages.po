@@ -205,14 +205,19 @@ msgid "{0} is using it"
 msgstr "{0} is using it"
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:292
+#: src/components/ArtifactFileCard.tsx:300
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:293
+#: src/components/ArtifactFileCard.tsx:301
 msgid "{0} MB"
 msgstr "{0} MB"
+
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:137
+msgid "{0} of {total}"
+msgstr "{0} of {total}"
 
 #. placeholder {0}: tokens(row.outputTokens)
 #: src/pages/usage-settings.tsx:199
@@ -329,7 +334,7 @@ msgstr "{remaining} left · bot is watching, not acting"
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · next {next}"
 
-#: src/components/ArtifactFileCard.tsx:286
+#: src/components/ArtifactFileCard.tsx:294
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -538,8 +543,8 @@ msgstr "All"
 msgid "All integrations"
 msgstr "All integrations"
 
-#: src/pages/shell/library.tsx:285
-#: src/pages/shell/library.tsx:341
+#: src/pages/shell/library.tsx:292
+#: src/pages/shell/library.tsx:351
 #: src/pages/shell/space-switcher.tsx:46
 #: src/pages/shell/space-switcher.tsx:70
 msgid "All spaces"
@@ -878,7 +883,7 @@ msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/library.tsx:200
+#: src/pages/shell/library.tsx:204
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -916,7 +921,7 @@ msgstr "Bot to link"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
-#: src/pages/shell/library.tsx:411
+#: src/pages/shell/library.tsx:421
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr "Bots"
@@ -1169,7 +1174,7 @@ msgstr "Close model settings"
 msgid "Close panel"
 msgstr "Close panel"
 
-#: src/components/ArtifactFileCard.tsx:233
+#: src/components/ArtifactFileCard.tsx:235
 msgid "Close preview"
 msgstr "Close preview"
 
@@ -1539,11 +1544,11 @@ msgstr "Could not dismiss"
 
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:36
-#: src/components/ArtifactFileCard.tsx:47
+#: src/components/ArtifactFileCard.tsx:49
 msgid "Could not download {0}. Try again."
 msgstr "Could not download {0}. Try again."
 
-#: src/components/ArtifactFileCard.tsx:225
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Could not download {name}. Try again."
 msgstr "Could not download {name}. Try again."
 
@@ -1572,7 +1577,7 @@ msgid "Could not load · Retry"
 msgstr "Could not load · Retry"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:387
+#: src/pages/shell/library.tsx:397
 msgid "Could not load {0}."
 msgstr "Could not load {0}."
 
@@ -1615,7 +1620,7 @@ msgstr "Could not load skill"
 msgid "Could not load skills"
 msgstr "Could not load skills"
 
-#: src/pages/shell/library.tsx:357
+#: src/pages/shell/library.tsx:367
 msgid "Could not load the Library."
 msgstr "Could not load the Library."
 
@@ -1624,7 +1629,7 @@ msgstr "Could not load the Library."
 msgid "Could not load this chat."
 msgstr "Could not load this chat."
 
-#: src/components/ArtifactFileCard.tsx:190
+#: src/components/ArtifactFileCard.tsx:192
 #: src/pages/shell/widget-block.tsx:216
 #: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
@@ -2166,13 +2171,13 @@ msgid "Download"
 msgstr "Download"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:90
-#: src/components/ArtifactFileCard.tsx:91
+#: src/components/ArtifactFileCard.tsx:92
+#: src/components/ArtifactFileCard.tsx:93
 msgid "Download {0}"
 msgstr "Download {0}"
 
-#: src/components/ArtifactFileCard.tsx:215
-#: src/components/ArtifactFileCard.tsx:216
+#: src/components/ArtifactFileCard.tsx:217
+#: src/components/ArtifactFileCard.tsx:218
 msgid "Download {name}"
 msgstr "Download {name}"
 
@@ -2613,7 +2618,7 @@ msgstr "Ignore"
 msgid "Image {n} of {total}, from {sender}"
 msgstr "Image {n} of {total}, from {sender}"
 
-#: src/pages/shell/library.tsx:218
+#: src/pages/shell/library.tsx:222
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
 msgstr "Image, from {sender}"
@@ -2776,7 +2781,7 @@ msgstr "Leave group"
 msgid "Leaving…"
 msgstr "Leaving…"
 
-#: src/pages/shell/library.tsx:330
+#: src/pages/shell/library.tsx:340
 #: src/pages/shell/sidebar-rail.tsx:98
 msgid "Library"
 msgstr "Library"
@@ -2822,7 +2827,7 @@ msgstr "Loading memory settings…"
 msgid "Loading model catalog…"
 msgstr "Loading model catalog…"
 
-#: src/components/ArtifactFileCard.tsx:254
+#: src/components/ArtifactFileCard.tsx:262
 msgid "Loading preview…"
 msgstr "Loading preview…"
 
@@ -3454,7 +3459,7 @@ msgstr "Or paste an API key"
 msgid "Organization API key"
 msgstr "Organization API key"
 
-#: src/pages/shell/library.tsx:409
+#: src/pages/shell/library.tsx:419
 msgid "Other"
 msgstr "Other"
 
@@ -3555,7 +3560,7 @@ msgid "Press keys…"
 msgstr "Press keys…"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:81
+#: src/components/ArtifactFileCard.tsx:83
 msgid "Preview {0}"
 msgstr "Preview {0}"
 
@@ -3912,8 +3917,8 @@ msgstr "Resume notifications"
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
-#: src/pages/shell/library.tsx:359
-#: src/pages/shell/library.tsx:393
+#: src/pages/shell/library.tsx:369
+#: src/pages/shell/library.tsx:403
 msgid "Retry"
 msgstr "Retry"
 
@@ -4533,7 +4538,7 @@ msgstr "This cannot be undone."
 msgid "This chat is view-only"
 msgstr "This chat is view-only"
 
-#: src/components/ArtifactFileCard.tsx:183
+#: src/components/ArtifactFileCard.tsx:185
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "This file is not valid UTF-8 Markdown."
 
@@ -4586,7 +4591,7 @@ msgstr "To:"
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
-#: src/pages/shell/library.tsx:143
+#: src/pages/shell/library.tsx:147
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Today"
@@ -4755,11 +4760,11 @@ msgid "Use this model"
 msgstr "Use this model"
 
 #. placeholder {0}: total - at
-#: src/pages/shell/library.tsx:133
+#: src/pages/shell/library.tsx:128
 msgid "Version {0} of {total}"
 msgstr "Version {0} of {total}"
 
-#: src/pages/shell/library.tsx:192
+#: src/pages/shell/library.tsx:196
 msgid "View in conversation"
 msgstr "View in conversation"
 
@@ -4854,7 +4859,7 @@ msgstr "What this group is for"
 msgid "What to return"
 msgstr "What to return"
 
-#: src/pages/shell/library.tsx:369
+#: src/pages/shell/library.tsx:379
 msgid "What your bots make shows up here."
 msgstr "What your bots make shows up here."
 
@@ -4886,7 +4891,7 @@ msgstr "Yearly on {date} at {time}"
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:266
-#: src/pages/shell/library.tsx:144
+#: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Yesterday"

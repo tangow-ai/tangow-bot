@@ -205,14 +205,19 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:292
+#: src/components/ArtifactFileCard.tsx:300
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:293
+#: src/components/ArtifactFileCard.tsx:301
 msgid "{0} MB"
 msgstr "{0} MB"
+
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:137
+msgid "{0} of {total}"
+msgstr "{0}/{total}"
 
 #. placeholder {0}: tokens(row.outputTokens)
 #: src/pages/usage-settings.tsx:199
@@ -329,7 +334,7 @@ msgstr "남은 시간 {remaining} · Bot은 화면만 보고 직접 조작하지
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · 다음 실행 {next}"
 
-#: src/components/ArtifactFileCard.tsx:286
+#: src/components/ArtifactFileCard.tsx:294
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -538,8 +543,8 @@ msgstr "전체"
 msgid "All integrations"
 msgstr "모든 통합"
 
-#: src/pages/shell/library.tsx:285
-#: src/pages/shell/library.tsx:341
+#: src/pages/shell/library.tsx:292
+#: src/pages/shell/library.tsx:351
 #: src/pages/shell/space-switcher.tsx:46
 #: src/pages/shell/space-switcher.tsx:70
 msgid "All spaces"
@@ -878,7 +883,7 @@ msgstr "Bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/library.tsx:200
+#: src/pages/shell/library.tsx:204
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -916,7 +921,7 @@ msgstr "연결할 Bot"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
-#: src/pages/shell/library.tsx:411
+#: src/pages/shell/library.tsx:421
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
@@ -1169,7 +1174,7 @@ msgstr "AI 모델 설정 닫기"
 msgid "Close panel"
 msgstr "패널 닫기"
 
-#: src/components/ArtifactFileCard.tsx:233
+#: src/components/ArtifactFileCard.tsx:235
 msgid "Close preview"
 msgstr "미리보기 닫기"
 
@@ -1539,11 +1544,11 @@ msgstr "닫지 못했습니다"
 
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:36
-#: src/components/ArtifactFileCard.tsx:47
+#: src/components/ArtifactFileCard.tsx:49
 msgid "Could not download {0}. Try again."
 msgstr "{0}을 다운로드하지 못했습니다. 다시 시도해 주세요."
 
-#: src/components/ArtifactFileCard.tsx:225
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Could not download {name}. Try again."
 msgstr "{name}을 다운로드하지 못했습니다. 다시 시도해 주세요."
 
@@ -1572,7 +1577,7 @@ msgid "Could not load · Retry"
 msgstr "불러올 수 없음 · 다시 시도"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:387
+#: src/pages/shell/library.tsx:397
 msgid "Could not load {0}."
 msgstr "{0}을(를) 불러오지 못했습니다."
 
@@ -1615,7 +1620,7 @@ msgstr "스킬을 불러오지 못했습니다"
 msgid "Could not load skills"
 msgstr "스킬을 불러오지 못했습니다"
 
-#: src/pages/shell/library.tsx:357
+#: src/pages/shell/library.tsx:367
 msgid "Could not load the Library."
 msgstr "라이브러리를 불러오지 못했습니다."
 
@@ -1624,7 +1629,7 @@ msgstr "라이브러리를 불러오지 못했습니다."
 msgid "Could not load this chat."
 msgstr "이 채팅을 불러오지 못했습니다."
 
-#: src/components/ArtifactFileCard.tsx:190
+#: src/components/ArtifactFileCard.tsx:192
 #: src/pages/shell/widget-block.tsx:216
 #: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
@@ -2166,13 +2171,13 @@ msgid "Download"
 msgstr "다운로드"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:90
-#: src/components/ArtifactFileCard.tsx:91
+#: src/components/ArtifactFileCard.tsx:92
+#: src/components/ArtifactFileCard.tsx:93
 msgid "Download {0}"
 msgstr "{0} 다운로드"
 
-#: src/components/ArtifactFileCard.tsx:215
-#: src/components/ArtifactFileCard.tsx:216
+#: src/components/ArtifactFileCard.tsx:217
+#: src/components/ArtifactFileCard.tsx:218
 msgid "Download {name}"
 msgstr "{name} 다운로드"
 
@@ -2613,7 +2618,7 @@ msgstr ""
 msgid "Image {n} of {total}, from {sender}"
 msgstr ""
 
-#: src/pages/shell/library.tsx:218
+#: src/pages/shell/library.tsx:222
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
 msgstr "{sender}의 이미지"
@@ -2776,7 +2781,7 @@ msgstr "그룹 나가기"
 msgid "Leaving…"
 msgstr "나가는 중…"
 
-#: src/pages/shell/library.tsx:330
+#: src/pages/shell/library.tsx:340
 #: src/pages/shell/sidebar-rail.tsx:98
 msgid "Library"
 msgstr "라이브러리"
@@ -2822,7 +2827,7 @@ msgstr "기억 설정을 불러오는 중…"
 msgid "Loading model catalog…"
 msgstr "모델 목록을 불러오는 중…"
 
-#: src/components/ArtifactFileCard.tsx:254
+#: src/components/ArtifactFileCard.tsx:262
 msgid "Loading preview…"
 msgstr "미리보기를 불러오는 중…"
 
@@ -3454,7 +3459,7 @@ msgstr "또는 API 키 붙여넣기"
 msgid "Organization API key"
 msgstr "조직 API 키"
 
-#: src/pages/shell/library.tsx:409
+#: src/pages/shell/library.tsx:419
 msgid "Other"
 msgstr "기타"
 
@@ -3555,7 +3560,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:81
+#: src/components/ArtifactFileCard.tsx:83
 msgid "Preview {0}"
 msgstr "{0} 미리보기"
 
@@ -3912,8 +3917,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
-#: src/pages/shell/library.tsx:359
-#: src/pages/shell/library.tsx:393
+#: src/pages/shell/library.tsx:369
+#: src/pages/shell/library.tsx:403
 msgid "Retry"
 msgstr "다시 시도"
 
@@ -4533,7 +4538,7 @@ msgstr "이 작업은 되돌릴 수 없습니다."
 msgid "This chat is view-only"
 msgstr "이 채팅은 읽기 전용입니다"
 
-#: src/components/ArtifactFileCard.tsx:183
+#: src/components/ArtifactFileCard.tsx:185
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "이 파일은 올바른 UTF-8 Markdown 형식이 아닙니다."
 
@@ -4586,7 +4591,7 @@ msgstr "받는 사람:"
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
-#: src/pages/shell/library.tsx:143
+#: src/pages/shell/library.tsx:147
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "오늘"
@@ -4755,11 +4760,11 @@ msgid "Use this model"
 msgstr "이 모델 사용"
 
 #. placeholder {0}: total - at
-#: src/pages/shell/library.tsx:133
+#: src/pages/shell/library.tsx:128
 msgid "Version {0} of {total}"
 msgstr "버전 {0}/{total}"
 
-#: src/pages/shell/library.tsx:192
+#: src/pages/shell/library.tsx:196
 msgid "View in conversation"
 msgstr "대화에서 보기"
 
@@ -4854,7 +4859,7 @@ msgstr "이 그룹의 용도를 적어주세요"
 msgid "What to return"
 msgstr "완료 후 전달할 결과"
 
-#: src/pages/shell/library.tsx:369
+#: src/pages/shell/library.tsx:379
 msgid "What your bots make shows up here."
 msgstr "봇이 만든 것이 여기에 표시됩니다."
 
@@ -4886,7 +4891,7 @@ msgstr "매년 {date} {time}"
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:266
-#: src/pages/shell/library.tsx:144
+#: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "어제"

@@ -125,12 +125,16 @@ function VersionPicker({
 }) {
   const { t, i18n } = useLingui();
   const total = versions.length;
+  const label = t`Version ${total - at} of ${total}`;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        aria-label={label}
         render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
       >
-        {t`Version ${total - at} of ${total}`}
+        {/* A phone keeps the count alone, so the way back to the conversation fits beside it. */}
+        <span className="max-sm:hidden">{label}</span>
+        <span className="sm:hidden">{t`${total - at} of ${total}`}</span>
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
@@ -251,9 +255,9 @@ function LibraryViewer({
       <DialogContent showCloseButton={false} initialFocus={sheet} ref={sheet} className="gap-4">
         <DialogTitle className="sr-only">{object.name}</DialogTitle>
         <ArtifactFileCard key={object.id} {...file} />
-        {/* Escape or a press outside closes it; the way back to the conversation comes last. On a
-            phone the actions share the width, side by side when they fit, else stacked. */}
-        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:grow sm:[&>:last-child]:ms-auto">
+        {/* Escape or a press outside closes it; the way back to the conversation comes last, and
+            on a phone it fills the row beside the version picker. */}
+        <div className="flex flex-wrap items-center gap-2 max-sm:[&>:last-child]:grow sm:[&>:last-child]:ms-auto">
           {show()}
         </div>
       </DialogContent>
