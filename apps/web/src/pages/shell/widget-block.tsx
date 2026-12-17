@@ -149,13 +149,13 @@ function WidgetDialog({
   actions?: ReactNode;
 }) {
   const { t } = useLingui();
-  // Opened with the pointer, focus rests on the window so no control wears a focus ring.
+  // Focus rests on the window, so no control wears a focus ring until Tab.
   const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         ref={popup}
-        initialFocus={(type) => type === "keyboard" || popup.current}
+        initialFocus={popup}
         showCloseButton={false}
         className="flex h-[92dvh] w-[94vw] max-w-none flex-col overflow-hidden p-2 sm:max-w-none"
       >

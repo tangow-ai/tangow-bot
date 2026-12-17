@@ -107,14 +107,14 @@ export function MarkdownPreviewDialog({
   finalFocus?: RefObject<HTMLButtonElement | null>;
   actions?: ReactNode;
 }) {
-  // Opened with the pointer, focus rests on the window so no control wears a focus ring.
+  // Focus rests on the window, so no control wears a focus ring until Tab.
   const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         ref={popup}
         showCloseButton={false}
-        initialFocus={(type) => type === "keyboard" || popup.current}
+        initialFocus={popup}
         finalFocus={finalFocus}
         className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >

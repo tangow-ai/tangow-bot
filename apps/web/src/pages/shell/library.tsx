@@ -237,12 +237,7 @@ function LibraryViewer({
   // downloads it. Focus rests on the sheet, so no control wears a focus ring until Tab.
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        initialFocus={(type) => type === "keyboard" || sheet.current}
-        ref={sheet}
-        className="gap-4"
-      >
+      <DialogContent showCloseButton={false} initialFocus={sheet} ref={sheet} className="gap-4">
         <DialogTitle className="sr-only">{object.name}</DialogTitle>
         <ArtifactFileCard key={object.id} {...file} />
         {/* Escape or a press outside closes it; the way back to the conversation comes last. */}
