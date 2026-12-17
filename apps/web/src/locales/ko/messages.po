@@ -96,7 +96,7 @@ msgstr "이 서버에는 이메일이 설정되어 있지 않아요."
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
-#: src/pages/shell/sidebar-roster.tsx:313
+#: src/pages/shell/sidebar-roster.tsx:310
 msgid " (unread)"
 msgstr " (읽지 않음)"
 
@@ -1179,7 +1179,7 @@ msgid "Code or URL"
 msgstr "코드 또는 URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Collapse {0}"
 msgstr "{0} 접기"
 
@@ -2300,7 +2300,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Expand {0}"
 msgstr "{0} 펼치기"
 

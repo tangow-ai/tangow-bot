@@ -96,7 +96,7 @@ msgstr "O e-mail não está configurado neste servidor."
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
-#: src/pages/shell/sidebar-roster.tsx:313
+#: src/pages/shell/sidebar-roster.tsx:310
 msgid " (unread)"
 msgstr " (não lido)"
 
@@ -1179,7 +1179,7 @@ msgid "Code or URL"
 msgstr "Código ou URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Collapse {0}"
 msgstr "Recolher {0}"
 
@@ -2300,7 +2300,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Expand {0}"
 msgstr "Expandir {0}"
 
