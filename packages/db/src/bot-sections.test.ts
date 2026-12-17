@@ -292,3 +292,43 @@ describe("managing sections without a conversation", () => {
     }
   }, 60_000);
 });
+
+describe("placing Direct messages among the sections", () => {
+  it("keeps its place through reorders, older reorders, and removals", async () => {
+    const { database, repos, people } = await openFixture();
+    try {
+      const { actor } = people.ann;
+      const placement = async () =>
+        (
+          await database.prisma.spaceMember.findUniqueOrThrow({
+            where: { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } },
+          })
+        ).directMessagesPosition;
+      const a = await repos.createBotSection(actor, { name: "A" });
+      const b = await repos.createBotSection(actor, { name: "B" });
+      const c = await repos.createBotSection(actor, { name: "C" });
+
+      await repos.reorderBotSections(actor, [c.id, a.id, b.id], 2);
+      expect(await placement()).toBe(2);
+      // An app that does not know Direct messages leaves it after the same number of sections.
+      await repos.reorderBotSections(actor, [a.id, b.id, c.id]);
+      expect(await placement()).toBe(2);
+
+      const d = await repos.createBotSection(actor, { name: "D" });
+      await repos.removeBotSection(actor, d.id);
+      expect(await placement()).toBe(2);
+      await repos.removeBotSection(actor, a.id);
+      expect(await placement()).toBe(1);
+      // With no section left below it, it is last: a new section then goes before it.
+      await repos.removeBotSection(actor, c.id);
+      expect(await placement()).toBeNull();
+
+      await repos.reorderBotSections(actor, [b.id], 0);
+      expect(await placement()).toBe(0);
+      await repos.reorderBotSections(actor, [b.id], 1);
+      expect(await placement()).toBeNull();
+    } finally {
+      await database.close();
+    }
+  }, 60_000);
+});
