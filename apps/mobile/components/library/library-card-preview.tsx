@@ -6,7 +6,7 @@ import {
   libraryPreviewText,
   libraryPreviewTitle,
 } from "@tangow/core";
-import { widgetPreviewPage } from "@tangow/core/widget";
+import { WIDGET_READ_BYTES, widgetPreviewPage } from "@tangow/core/widget";
 import { radii, sizes, typography } from "@tangow/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -19,9 +19,6 @@ import { nativeTextStyle } from "../../lib/typography";
 import { useArtifactImage } from "../link-preview-card";
 import { NativeSymbol } from "../native-symbol";
 import { WidgetCardPage } from "./widget-card-page";
-
-/** How much of a widget is read for its card, as on web: enough for a page and its styles. */
-const WIDGET_READ_BYTES = 256 * 1024;
 
 /** The start of a text object, read once its card is near the screen. Nothing if it cannot be read. */
 function useHead(entry: LibraryEntry, enabled: boolean, bytes: number): string | null {

@@ -34,6 +34,11 @@ const HIDDEN = /<(style|template|title)(?![\w-])[\s\S]*?(?:<\/\1\s*>|$)/gi;
 const TAG = new RegExp(`<[a-z/!?]${ATTRIBUTES}(?:>|$)`, "gi");
 const PICTURE = /<svg(?![\w-])|<img(?![\w-])[^<>]*\ssrc\s*=\s*["']?\s*data:/i;
 
+/** The width a widget page is laid out at before a card scales it down, on every surface. */
+export const WIDGET_LAYOUT_WIDTH = 240;
+/** How much of a widget a card reads: enough for a page and its styles. */
+export const WIDGET_READ_BYTES = 256 * 1024;
+
 /**
  * The page a Library card draws for a widget, or null when the page shows nothing without running
  * its code. Works on the text alone, for hosts without a DOM: it drops what a preview never keeps,

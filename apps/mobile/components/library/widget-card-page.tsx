@@ -1,4 +1,4 @@
-import { buildWidgetDocument } from "@tangow/core/widget";
+import { buildWidgetDocument, WIDGET_LAYOUT_WIDTH } from "@tangow/core/widget";
 import { sizes } from "@tangow/ui-tokens";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -6,9 +6,7 @@ import WebView from "react-native-webview";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native";
 import { useWebViewSlot } from "../../lib/webview-slots";
 
-/** The width a widget lays out at before it is scaled down to the card, as on web. */
-const LAYOUT_WIDTH = 240;
-const SCALE = sizes.libraryCard / LAYOUT_WIDTH;
+const SCALE = sizes.libraryCard / WIDGET_LAYOUT_WIDTH;
 
 /**
  * A widget's page drawn on its card, scaled down: no script, no network, no touch. It covers the
@@ -42,6 +40,7 @@ function Page({ document }: { document: string }) {
         originWhitelist={["*"]}
         onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
         onLoad={() => setLoaded(true)}
+        onContentProcessDidTerminate={() => setLoaded(false)}
         javaScriptEnabled={false}
         pointerEvents="none"
         scrollEnabled={false}
@@ -63,8 +62,8 @@ function Page({ document }: { document: string }) {
 const styles = StyleSheet.create({
   page: {
     flex: 0,
-    width: LAYOUT_WIDTH,
-    height: (LAYOUT_WIDTH * sizes.libraryPreview) / sizes.libraryCard,
+    width: WIDGET_LAYOUT_WIDTH,
+    height: (WIDGET_LAYOUT_WIDTH * sizes.libraryPreview) / sizes.libraryCard,
     backgroundColor: "transparent",
     transform: [{ scale: SCALE }],
     transformOrigin: "top left",

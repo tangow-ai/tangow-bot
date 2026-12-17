@@ -7,7 +7,12 @@ import {
   libraryPreviewText,
   libraryPreviewTitle,
 } from "@tangow/core";
-import { buildWidgetDocument } from "@tangow/core/widget";
+import {
+  buildWidgetDocument,
+  WIDGET_LAYOUT_WIDTH,
+  WIDGET_READ_BYTES,
+  widgetPreviewPage,
+} from "@tangow/core/widget";
 import { cn } from "@tangow/ui-web";
 import { FileText, Image, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -15,7 +20,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
-import { widgetPreviewHtml } from "../../lib/widget-preview";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 import { useDocumentTheme } from "./widget-block";
 
@@ -148,10 +152,8 @@ function Grid({ table }: { table: { header: string[]; rows: string[][] } | null 
 }
 
 // A widget page is laid out narrow, then scaled down so its text reads like a paper card's.
-const WIDGET_LAYOUT_WIDTH = 240;
 const CARD_WIDTH = 148;
 const CARD_HEIGHT = 184;
-const WIDGET_READ_BYTES = 256 * 1024;
 
 function WidgetPage({ html }: { html: string }) {
   const theme = useDocumentTheme();
@@ -200,9 +202,9 @@ export function CardPreview({ object }: { object: LibraryObject }) {
     visible && (kind !== null || family === "widget"),
     family === "widget" ? WIDGET_READ_BYTES : undefined,
   );
-  // Parsed once per read: the Library rebuilds its cards on every render.
+  // Sanitized once per read: the Library rebuilds its cards on every render.
   const page = useMemo(
-    () => (family === "widget" && text !== null ? widgetPreviewHtml(text) : null),
+    () => (family === "widget" && text !== null ? widgetPreviewPage(text) : null),
     [family, text],
   );
   const image = useArtifactImageSrc<HTMLDivElement>(

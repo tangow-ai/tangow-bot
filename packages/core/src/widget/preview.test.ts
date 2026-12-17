@@ -35,6 +35,10 @@ describe("widgetPreviewPage", () => {
     expect(widgetPreviewPage('<img alt="" src="data:image/png;base64,AAAA">')).not.toBeNull();
   });
 
+  it("keeps the icon for a canvas-only page", () => {
+    expect(widgetPreviewPage('<canvas id="c"></canvas><style>p{}</style>')).toBeNull();
+  });
+
   it("keeps the icon for a page that code draws or that shows nothing inline", () => {
     expect(widgetPreviewPage('<div id="app"></div><script>render()</script>')).toBeNull();
     expect(widgetPreviewPage('<img src="https://example.test/chart.png">')).toBeNull();
