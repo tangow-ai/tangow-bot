@@ -1,7 +1,8 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { groupLibraryShelves, isPreviewablePdf, libraryPreviewFamily } from "@tangow/core";
+import { groupLibraryShelves, libraryPreviewFamily } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
+import { opensPdfInApp } from "./pdf-preview";
 
 /** The filter's value for every space at once; any other value is a space id. */
 export const ALL_SPACES = "all";
@@ -105,7 +106,7 @@ export function libraryViewer(
   const family = libraryPreviewFamily(entry);
   if (family === "widget") return "widget";
   if (family === "photo") return "image";
-  if (isPreviewablePdf(entry)) return "pdf";
+  if (opensPdfInApp(entry)) return "pdf";
   return entry.mimeType === "text/markdown" ? "markdown" : "file";
 }
 

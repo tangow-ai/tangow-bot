@@ -296,10 +296,13 @@ export function LibraryPage({
     states.every((state) => state === "ready") &&
     library.every((entry) => entry.shelves.length === 0);
 
-  // A browser reads a PDF in a new tab, so no sheet opens; if the tab fails, the file sheet does.
+  // A browser reads a lone PDF in a new tab, so no sheet opens; a pile keeps the sheet for its
+  // other versions and the way back, and the file sheet also catches a tab that fails.
   function open(pile: LibraryObject) {
     const object: LibraryObject = { ...pile, ...pile.versions[0] };
-    if (!isPreviewablePdf(object) || pdfOpening() !== "tab") return setOpened(pile);
+    if (pile.versions.length > 1 || !isPreviewablePdf(object) || pdfOpening() !== "tab") {
+      return setOpened(pile);
+    }
     const target = targetOf(object);
     void openPdfInTab(object.name, () => fetchArtifactBytes(target, object.id))
       .then((opened) => opened || setOpened(pile))

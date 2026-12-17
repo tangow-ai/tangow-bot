@@ -367,14 +367,18 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await captureBothThemes(page, testInfo, "library-image-versions-390");
   await page.keyboard.press("Escape");
 
-  // A browser opens a PDF in a tab of its own, not in a sheet over the Library. Headless
-  // Chromium has no viewer, so it turns the tab's blob address into a download; its URL is the proof.
+  // A browser opens a PDF in a tab of its own; a pile first keeps its sheet, for the other
+  // versions and the way back. Headless Chromium has no viewer, so it turns the tab's blob
+  // address into a download; its URL is the proof.
+  await cards.filter({ hasText: "nanny-housekeeping" }).click();
+  const sheet = page.getByRole("dialog", { name: /^nanny-housekeeping/ });
+  await expect(sheet.getByRole("button", { name: "Version 2 of 2" })).toBeVisible();
   const tabAddress = new Promise<string>((resolve) =>
     context.once("page", (tab) => tab.once("download", (download) => resolve(download.url()))),
   );
-  await cards.filter({ hasText: "nanny-housekeeping" }).click();
+  await sheet.getByRole("button", { name: /^Preview nanny-housekeeping/ }).click();
   expect(await tabAddress).toMatch(/^blob:/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // The last shelf, with its card of an unknown type, scrolled fully into view.
   await cards.last().scrollIntoViewIfNeeded();

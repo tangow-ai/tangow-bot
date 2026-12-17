@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { pdfBlobUrl, pdfOpeningFor } from "./pdf-open";
 
 describe("pdfOpeningFor", () => {
@@ -12,13 +12,11 @@ describe("pdfOpeningFor", () => {
 });
 
 describe("pdfBlobUrl", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("always types the blob as a PDF", async () => {
-    let seen: Blob | undefined;
-    URL.createObjectURL = (blob) => {
-      seen = blob as Blob;
-      return "blob:test";
-    };
+    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
     expect(pdfBlobUrl(new TextEncoder().encode("<script>alert(1)</script>"))).toBe("blob:test");
-    expect(seen?.type).toBe("application/pdf");
+    expect((create.mock.calls[0]?.[0] as Blob).type).toBe("application/pdf");
   });
 });
