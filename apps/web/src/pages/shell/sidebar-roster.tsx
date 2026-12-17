@@ -153,10 +153,10 @@ export function SidebarRoster({
             }}
           >
             {group.title ? (
-              <div className="-mx-1 flex items-center pt-5.5 pb-1 group-first/sec:pt-1">
+              <div className="flex items-center pt-5.5 pb-1 group-first/sec:pt-1">
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row ps-1.5 pe-1.5 py-1.25 text-meta font-semibold text-foreground max-md:touch-callout-none max-md:select-none hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row ps-0.5 pe-0.5 py-1.25 text-meta font-semibold text-foreground max-md:touch-callout-none max-md:select-none hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                   onClick={() => toggleSidebarSection(group.key)}
                   {...longPress((target, point) => openGroupMenu(group, target, point))}
                   aria-expanded={!collapsed}
