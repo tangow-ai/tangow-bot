@@ -375,6 +375,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Load earlier messages": "加载更早的消息",
   Loading: "加载中",
   "Loading preview…": "正在加载预览…",
+  "First {shown} of {total} rows": "前 {shown} 行，共 {total} 行",
   "Loading tools…": "正在加载工具…",
   "Loading…": "正在加载…",
   "Long press to pin, move, or silence notifications": "长按可置顶、移动或静音通知",

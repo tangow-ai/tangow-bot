@@ -1,5 +1,5 @@
 import { ChatMarkdown } from "@tangow/chat-ui/native";
-import { isPreviewablePdf } from "@tangow/core";
+import { csvToMarkdownTable, isPreviewablePdf, libraryPreviewText } from "@tangow/core";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
@@ -63,6 +63,7 @@ export function MarkdownArtifactPreview({
   const targetGroupId = "groupId" in threadTarget ? threadTarget.groupId : undefined;
   const targetSpaceId = threadTarget.spaceId;
   const isPdf = isPreviewablePdf(target);
+  const isCsv = libraryPreviewText(target) === "csv";
 
   useEffect(() => {
     let cancelled = false;
@@ -77,9 +78,14 @@ export function MarkdownArtifactPreview({
           status: "pdf",
           uri,
         }))
-      : readMobileArtifactText(requestTarget, target.artifactId, target.mimeType).then(
-          (markdown) => ({ status: "ready", markdown }),
-        );
+      : readMobileArtifactText(requestTarget, target.artifactId, target.mimeType).then((text) => ({
+          status: "ready",
+          markdown: isCsv
+            ? csvToMarkdownTable(text, (shown, total) =>
+                t("First {shown} of {total} rows", { shown, total }),
+              )
+            : text,
+        }));
     void load
       .then((next) => {
         if (!cancelled) setState(next);
@@ -94,7 +100,7 @@ export function MarkdownArtifactPreview({
     return () => {
       cancelled = true;
     };
-  }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType, isPdf]);
+  }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType, isPdf, isCsv]);
 
   // WebKit draws a PDF on the system background (pure black or white), not the page tone: the
   // viewer takes it too, so no line shows where the header meets the pages.

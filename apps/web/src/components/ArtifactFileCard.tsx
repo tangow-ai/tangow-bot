@@ -2,7 +2,12 @@ import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@tangow/chat-ui/web";
-import { fileTypeLabel, isPreviewablePdf } from "@tangow/core";
+import {
+  csvToMarkdownTable,
+  fileTypeLabel,
+  isPreviewablePdf,
+  libraryPreviewText,
+} from "@tangow/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Surface } from "@tangow/ui-web";
 import { Download, FileText, X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
@@ -23,7 +28,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
   const { t } = useLingui();
   // A PDF is read by the platform's viewer; where there is none, it stays a download.
   const pdf = isPreviewablePdf(props) && pdfOpening() !== "download";
-  const markdown = props.mimeType === "text/markdown" || pdf;
+  const markdown = props.mimeType === "text/markdown" || libraryPreviewText(props) === "csv" || pdf;
   const previewButton = useRef<HTMLButtonElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -179,7 +184,11 @@ function MarkdownPreview({
           return;
         }
         try {
-          const markdown = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          const markdown =
+            libraryPreviewText({ name, mimeType }) === "csv"
+              ? csvToMarkdownTable(text, (shown, total) => t`First ${shown} of ${total} rows`)
+              : text;
           setState({ status: "ready", bytes, markdown });
         } catch {
           setState({ status: "error", message: t`This file is not valid UTF-8 Markdown.` });

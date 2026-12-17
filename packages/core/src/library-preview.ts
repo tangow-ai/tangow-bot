@@ -138,3 +138,77 @@ export function libraryPreviewTable(
   const [header = [], ...body] = lines.map((line) => splitRow(line, delimiter).slice(0, columns));
   return { header, rows: body };
 }
+
+/** The delimiter of a CSV, chosen on its first line. */
+function csvDelimiter(csv: string): string {
+  const first = csv.split(/\r?\n/, 1)[0] ?? "";
+  return [",", ";", "\t"].reduce((best, d) =>
+    first.split(d).length > first.split(best).length ? d : best,
+  );
+}
+
+/** A CSV's records, quotes resolved; a quoted line break becomes a space. Blank lines are dropped. */
+function parseCsv(csv: string, delimiter: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const endCell = () => {
+    record.push(cell.trim());
+    cell = "";
+  };
+  const endRecord = () => {
+    endCell();
+    if (record.some(Boolean)) records.push(record);
+    record = [];
+  };
+  for (let i = 0; i < csv.length; i++) {
+    const char = csv[i];
+    const lineBreak = char === "\n" || char === "\r";
+    if (lineBreak && char === "\r" && csv[i + 1] === "\n") i++;
+    if (char === '"') {
+      if (quoted && csv[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = !quoted;
+    } else if (lineBreak) {
+      if (quoted) cell += " ";
+      else endRecord();
+    } else if (char === delimiter && !quoted) endCell();
+    else cell += char;
+  }
+  endRecord();
+  return records;
+}
+
+/** A cell's text made literal in a GFM table: no emphasis, link, tag, list or column break. */
+function markdownCell(text: string): string {
+  return text
+    .replace(/[\\|*_`[\]<>#]/g, "\\$&")
+    .replace(/^[-+]/, "\\$&")
+    .replace(/^(\d+)\./, "$1\\.");
+}
+
+/**
+ * A whole CSV as a GFM table, so the Markdown viewer reads it. The first line is the header, short
+ * rows are padded to its width, and only the first `maxRows` rows are kept: `truncated` words what
+ * follows then, so the app owns the translation. An empty CSV is an empty string.
+ */
+export function csvToMarkdownTable(
+  csv: string,
+  truncated: (shown: number, total: number) => string,
+  maxRows = 1000,
+): string {
+  const [header, ...body] = parseCsv(csv, csvDelimiter(csv));
+  if (!header) return "";
+  const width = Math.max(header.length, 1);
+  const line = (cells: string[]) =>
+    `| ${Array.from({ length: width }, (_, i) => markdownCell(cells[i] ?? "")).join(" | ")} |`;
+  const shown = body.slice(0, maxRows);
+  const table = [
+    line(header),
+    `| ${Array.from({ length: width }, () => "---").join(" | ")} |`,
+    ...shown.map(line),
+  ].join("\n");
+  return body.length > shown.length ? `${table}\n\n${truncated(shown.length, body.length)}` : table;
+}
