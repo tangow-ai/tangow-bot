@@ -289,7 +289,10 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await expect(travelShelf).toBeVisible();
   await captureBothThemes(page, testInfo, "library-widgets-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
-  await cards.filter({ hasText: "Live map" }).scrollIntoViewIfNeeded();
+  // The shelf's three pages side by side: the bare one, the styled one and the drawn one.
+  await cards
+    .filter({ hasText: "Itinerary" })
+    .evaluate((card) => card.scrollIntoView({ block: "center", inline: "start" }));
   await captureBothThemes(page, testInfo, "library-widgets-390");
   await page.setViewportSize({ width: 1280, height: 800 });
   await cards.filter({ hasText: "lisbon.png" }).click();
