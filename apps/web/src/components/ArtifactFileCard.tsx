@@ -107,16 +107,18 @@ export function MarkdownPreviewDialog({
   finalFocus?: RefObject<HTMLButtonElement | null>;
   actions?: ReactNode;
 }) {
-  const closeButton = useRef<HTMLButtonElement>(null);
+  // Focus rests on the window, so no control wears a focus ring until Tab.
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        ref={popup}
         showCloseButton={false}
-        initialFocus={closeButton}
+        initialFocus={popup}
         finalFocus={finalFocus}
         className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >
-        <MarkdownPreview {...file} actions={actions} closeButtonRef={closeButton} />
+        <MarkdownPreview {...file} actions={actions} />
       </DialogContent>
     </Dialog>
   );
@@ -128,10 +130,8 @@ function MarkdownPreview({
   name,
   mimeType,
   actions,
-  closeButtonRef,
 }: ArtifactFileCardProps & {
   actions?: ReactNode;
-  closeButtonRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { t } = useLingui();
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -207,7 +207,6 @@ function MarkdownPreview({
           <Download />
         </Button>
         <DialogClose
-          ref={closeButtonRef}
           aria-label={t`Close preview`}
           render={
             <Button variant="ghost" size="icon-lg" className="rounded-full text-muted-foreground" />
