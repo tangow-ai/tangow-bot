@@ -147,8 +147,8 @@ function Grid({ table }: { table: { header: string[]; rows: string[][] } | null 
   );
 }
 
-// A widget page is laid out at a phone-ish width, then scaled down to the card's width.
-const WIDGET_LAYOUT_WIDTH = 480;
+// A widget page is laid out at a small phone's width, then scaled down to the card's width.
+const WIDGET_LAYOUT_WIDTH = 320;
 const CARD_WIDTH = 148;
 const CARD_HEIGHT = 184;
 const WIDGET_READ_BYTES = 256 * 1024;
