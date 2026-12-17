@@ -220,42 +220,42 @@ export function useRoster({
   // The space the column already shows while its lists load, so a switch never waits on them.
   const [switchingSpaceId, setSwitchingSpaceId] = useState<string | null>(null);
   const switchEpoch = useRef(0);
-  const switchSpace = useCallback(
-    async (spaceId?: string, path = "/app") => {
-      const switchRequest = ++switchEpoch.current;
-      setSwitchingSpaceId(spaceId ?? null);
-      let bootstrap: AppBootstrap;
-      try {
-        // The lists come back with the thread of the chat about to open, so it needs no second read.
-        bootstrap = await rpc.bootstrap(chatTargetOfPath(path));
-      } finally {
-        if (switchRequest === switchEpoch.current) setSwitchingSpaceId(null);
-      }
-      // A later switch owns the lists and the route.
-      if (switchRequest !== switchEpoch.current) return null;
-      // Drop refreshes still in flight, some sent with the previous space's header, so none
-      // lands after this and swaps the lists or the route back.
-      botsRefreshEpoch.current += 1;
-      archivedBotsRefreshEpoch.current += 1;
-      setBootstrapMe(bootstrap.me);
-      applyBootstrapLists(bootstrap);
-      const route =
-        path !== "/app"
-          ? path
-          : phoneList()
-            ? "/app"
-            : firstThreadRoute(bootstrap.bots, bootstrap.groups);
-      const { thread } = bootstrap;
-      if (
-        thread &&
-        route === (thread.groupId ? `/app/g/${thread.groupId}` : `/app/${thread.botId}`)
-      ) {
-        onBootstrapThread(thread, bootstrap.routines);
-      }
-      return route;
-    },
-    [onBootstrapThread],
-  );
+  const onBootstrapThreadRef = useRef(onBootstrapThread);
+  onBootstrapThreadRef.current = onBootstrapThread;
+  const switchSpace = useCallback(async (spaceId?: string, path = "/app") => {
+    const switchRequest = ++switchEpoch.current;
+    setSwitchingSpaceId(spaceId ?? null);
+    let bootstrap: AppBootstrap;
+    try {
+      // The lists come back with the thread of the chat about to open, so it needs no second read.
+      bootstrap = await rpc.bootstrap(chatTargetOfPath(path));
+    } finally {
+      if (switchRequest === switchEpoch.current) setSwitchingSpaceId(null);
+    }
+    // A later switch owns the lists and the route.
+    if (switchRequest !== switchEpoch.current) return null;
+    // Drop refreshes still in flight, some sent with the previous space's header, so none
+    // lands after this and swaps the lists or the route back.
+    botsRefreshEpoch.current += 1;
+    archivedBotsRefreshEpoch.current += 1;
+    setBootstrapMe(bootstrap.me);
+    applyBootstrapLists(bootstrap);
+    const route =
+      path !== "/app"
+        ? path
+        : phoneList()
+          ? "/app"
+          : firstThreadRoute(bootstrap.bots, bootstrap.groups);
+    const { thread } = bootstrap;
+    const opened = chatTargetOfPath(route);
+    if (
+      thread &&
+      (thread.groupId ? opened.groupId === thread.groupId : opened.botId === thread.botId)
+    ) {
+      onBootstrapThreadRef.current(thread, bootstrap.routines);
+    }
+    return route;
+  }, []);
 
   // A chat from another space, opened by a link or by Back after switching spaces, opens in
   // its own space rather than falling back to this one's first chat. Each route is checked

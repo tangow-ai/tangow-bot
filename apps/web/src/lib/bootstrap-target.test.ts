@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialBootstrapTarget } from "./bootstrap-target";
+import { chatTargetOfPath, initialBootstrapTarget } from "./bootstrap-target";
 
 describe("initial bootstrap target", () => {
   it("primes the Electron root before its client-side redirect", () => {
@@ -19,5 +19,12 @@ describe("initial bootstrap target", () => {
     expect(initialBootstrapTarget("/sign-in", true)).toBeNull();
     expect(initialBootstrapTarget("/onboarding", false)).toBeNull();
     expect(initialBootstrapTarget("/app/quick", true)).toBeNull();
+  });
+});
+
+describe("chat target of a path", () => {
+  it("ignores the query string and the hash", () => {
+    expect(chatTargetOfPath("/app/g/abc?m=e1")).toEqual({ groupId: "abc" });
+    expect(chatTargetOfPath("/app/bot-1?m=e1#top")).toEqual({ botId: "bot-1" });
   });
 });

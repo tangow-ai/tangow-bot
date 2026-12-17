@@ -301,8 +301,11 @@ test("switching spaces brings the chat it opens with the space's lists, bot or c
   await switchTo("Side");
   await expect(page).toHaveURL(new RegExp(`/app/g/${channel.id}$`));
   await expect(composer).toHaveAttribute("placeholder", "Message Plans");
+  const bootstrapped = page.waitForResponse((response) =>
+    response.url().includes("/rpc/bootstrap"),
+  );
   await switchTo("Personal");
+  await bootstrapped;
   await expect(composer).toBeVisible();
-  await page.waitForTimeout(500);
   expect(threadReads).toEqual([]);
 });

@@ -10,9 +10,9 @@ export function initialBootstrapTarget(pathname: string, desktop: boolean): Chat
 
 export type ChatTarget = { botId?: string; groupId?: string };
 
-/** The conversation an `/app` route opens: `/app/<botId>`, `/app/g/<groupId>`, or none. */
+/** The conversation an `/app` route opens: `/app/<botId>`, `/app/g/<groupId>`, or none. A query or hash is ignored. */
 export function chatTargetOfPath(pathname: string): ChatTarget {
-  const segments = pathname.split("/");
+  const segments = (pathname.split(/[?#]/)[0] ?? "").split("/");
   const group = segments[2] === "g";
   const encoded = group ? segments[3] : segments[2];
   if (!encoded) return {};
