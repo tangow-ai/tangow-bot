@@ -2,7 +2,8 @@ import { ChatMarkdown } from "@tangow/chat-ui/native";
 import { isPreviewablePdf } from "@tangow/core";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { Alert, Linking, Modal, SafeAreaView, ScrollView, Text } from "react-native";
+import { Alert, Linking, Modal, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { mobileTokens } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
@@ -42,6 +43,7 @@ export function MarkdownArtifactPreview({
   const { t } = useI18n();
   const colorScheme = useResolvedAppearance();
   const tokens = mobileTokens();
+  const insets = useSafeAreaInsets();
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; markdown: string }
@@ -87,7 +89,16 @@ export function MarkdownArtifactPreview({
 
   return (
     <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: tokens.background }}>
+      {/* No bottom padding: a PDF runs under the home indicator. */}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: tokens.background,
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}
+      >
         <ViewerHeader
           title={target.name}
           onClose={onClose}
@@ -122,10 +133,18 @@ export function MarkdownArtifactPreview({
               return navigation === "allow";
             }}
             javaScriptEnabled={false}
+            // Keeps the last page scrollable above the home indicator.
+            contentInsetAdjustmentBehavior="automatic"
             style={{ flex: 1, backgroundColor: tokens.background }}
           />
         ) : (
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 28 }}>
+          <ScrollView
+            contentContainerStyle={{
+              paddingHorizontal: 24,
+              paddingTop: 28,
+              paddingBottom: 28 + insets.bottom,
+            }}
+          >
             {state.status === "loading" ? (
               <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
                 {t("Loading preview…")}
@@ -143,7 +162,7 @@ export function MarkdownArtifactPreview({
             )}
           </ScrollView>
         )}
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 }

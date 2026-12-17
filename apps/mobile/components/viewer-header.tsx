@@ -1,7 +1,8 @@
+import { tokensForAppearance } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
-import { native, useMobileTokens, useResolvedAppearance } from "../lib/native";
+import { native, useResolvedAppearance } from "../lib/native";
 import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
 import { GlassBackdrop } from "./glass";
@@ -11,19 +12,32 @@ const BUTTON = 44;
 
 /**
  * `NativeSymbol` fits a glyph's whole image into a square, so one size draws a wide or tall glyph
- * smaller than a square one. Each box is the glyph's image at 17 pt, regular weight, medium scale,
- * so all of them draw at the same weight of line as a bar button beside them.
+ * smaller than a square one. Each box is tuned so the glyphs read as one size, about 20 pt across
+ * in the capsule: the two bubbles are wide, the share arrow tall and narrow, the clock round. All
+ * are drawn at the "medium" weight of the system's glass bar buttons.
  */
 const SYMBOLS = {
   close: { ios: "xmark", android: "close", box: 18 },
   versions: { ios: "clock.arrow.circlepath", android: "time-outline", box: 21 },
-  conversation: { ios: "bubble.left.and.bubble.right", android: "chatbubbles-outline", box: 28 },
-  share: { ios: "square.and.arrow.up", android: "share-social-outline", box: 23 },
+  conversation: { ios: "bubble.left.and.bubble.right", android: "chatbubbles-outline", box: 23 },
+  share: { ios: "square.and.arrow.up", android: "share-social-outline", box: 26 },
 } as const;
 
+/** The viewer's appearance: its own, or dark for a surface that is dark in both themes. */
+function useHeaderAppearance(dark?: boolean) {
+  const resolved = useResolvedAppearance();
+  return dark ? "dark" : resolved;
+}
+
 /** One of the header's glyphs on a 44 pt target: the face of a button or of a menu's trigger. */
-export function ViewerHeaderIcon({ symbol }: { symbol: keyof typeof SYMBOLS }) {
-  const tokens = useMobileTokens();
+export function ViewerHeaderIcon({
+  symbol,
+  dark,
+}: {
+  symbol: keyof typeof SYMBOLS;
+  dark?: boolean;
+}) {
+  const tokens = tokensForAppearance(useHeaderAppearance(dark));
   const { ios, android, box } = SYMBOLS[symbol];
   return (
     <View style={styles.button}>
@@ -31,7 +45,6 @@ export function ViewerHeaderIcon({ symbol }: { symbol: keyof typeof SYMBOLS }) {
         ios={ios}
         android={android}
         size={Platform.OS === "ios" ? box : 22}
-        weight="regular"
         color={tokens.foreground}
       />
     </View>
@@ -41,10 +54,12 @@ export function ViewerHeaderIcon({ symbol }: { symbol: keyof typeof SYMBOLS }) {
 function HeaderButton({
   symbol,
   label,
+  dark,
   onPress,
 }: {
   symbol: keyof typeof SYMBOLS;
   label: string;
+  dark?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -52,19 +67,28 @@ function HeaderButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.pressable, pressed && { backgroundColor: native.fill }]}
+      style={({ pressed }) => [
+        styles.pressable,
+        pressed && {
+          backgroundColor: dark ? tokensForAppearance("dark").mediaBackdropControl : native.fill,
+        },
+      ]}
     >
-      <ViewerHeaderIcon symbol={symbol} />
+      <ViewerHeaderIcon symbol={symbol} dark={dark} />
     </Pressable>
   );
 }
 
 /**
  * A full-screen viewer's header, as in the system's own viewers: close in a glass circle on the
- * leading side, the name, then the actions grouped in one glass capsule.
+ * leading side, the name centred in the space between, then the actions grouped in one glass
+ * capsule. `dark` is for a viewer on a black backdrop in both themes.
  */
 export function ViewerHeader({
   title,
+  subtitle,
+  dark,
+  closeLabel,
   onClose,
   versions,
   onShowInConversation,
@@ -72,6 +96,10 @@ export function ViewerHeader({
   shareLabel,
 }: {
   title: string;
+  /** A second, muted line under the title. */
+  subtitle?: string;
+  dark?: boolean;
+  closeLabel?: string;
   onClose: () => void;
   /** The Library's version menu, for a pile: its trigger's face is a `ViewerHeaderIcon`. */
   versions?: ReactNode;
@@ -80,33 +108,53 @@ export function ViewerHeader({
   shareLabel?: string;
 }) {
   const { t } = useI18n();
-  const tokens = useMobileTokens();
-  const edge = { boxShadow: shadowsForAppearance(useResolvedAppearance()).composerRest };
+  const appearance = useHeaderAppearance(dark);
+  const tokens = tokensForAppearance(appearance);
+  const edge = { boxShadow: shadowsForAppearance(appearance).composerRest };
   const hasActions = !!versions || !!onShowInConversation || !!onShare;
   return (
     <View style={styles.header}>
       <View style={[styles.circle, edge]}>
-        <GlassBackdrop radius={BUTTON / 2} />
-        <HeaderButton symbol="close" label={t("Close preview")} onPress={onClose} />
+        <GlassBackdrop radius={BUTTON / 2} appearance={appearance} />
+        <HeaderButton
+          symbol="close"
+          label={closeLabel ?? t("Close preview")}
+          dark={dark}
+          onPress={onClose}
+        />
       </View>
-      <Text
-        numberOfLines={1}
-        ellipsizeMode="middle"
-        style={[
-          styles.title,
-          { color: tokens.foreground, ...nativeTextStyle("title", { size: 17, weight: 600 }) },
-        ]}
-      >
-        {title}
-      </Text>
+      <View style={styles.title}>
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="middle"
+          style={[
+            styles.titleText,
+            { color: tokens.foreground, ...nativeTextStyle("title", { size: 17, weight: 600 }) },
+          ]}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.titleText,
+              { color: tokens.mutedForeground, ...nativeTextStyle("time") },
+            ]}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
       {hasActions ? (
         <View style={[styles.capsule, edge]}>
-          <GlassBackdrop radius={BUTTON / 2} />
+          <GlassBackdrop radius={BUTTON / 2} appearance={appearance} />
           {versions}
           {onShowInConversation ? (
             <HeaderButton
               symbol="conversation"
               label={t("Show in conversation")}
+              dark={dark}
               onPress={() => {
                 onClose();
                 onShowInConversation();
@@ -114,7 +162,12 @@ export function ViewerHeader({
             />
           ) : null}
           {onShare ? (
-            <HeaderButton symbol="share" label={shareLabel ?? t("Share")} onPress={onShare} />
+            <HeaderButton
+              symbol="share"
+              label={shareLabel ?? t("Share")}
+              dark={dark}
+              onPress={onShare}
+            />
           ) : null}
         </View>
       ) : null}
@@ -132,7 +185,8 @@ const styles = StyleSheet.create({
   },
   circle: { width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2 },
   capsule: { flexDirection: "row", height: BUTTON, borderRadius: BUTTON / 2 },
-  title: { flex: 1 },
+  title: { flex: 1, alignItems: "center" },
+  titleText: { textAlign: "center", maxWidth: "100%" },
   pressable: { borderRadius: BUTTON / 2, overflow: "hidden" },
   button: { width: BUTTON, height: BUTTON, alignItems: "center", justifyContent: "center" },
 });
