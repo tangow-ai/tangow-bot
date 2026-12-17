@@ -1,6 +1,8 @@
 import { renderTokensCss } from "@tangow/ui-tokens/render-css";
 import { WIDGET_KIT_CSS } from "./kit.js";
 
+export { widgetPreviewPage } from "./preview.js";
+
 const WIDGET_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data: blob:; media-src https: data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 
