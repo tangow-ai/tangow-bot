@@ -90,7 +90,7 @@ export function useSidebarState({
           : [];
     const showSpaceNames = sidebarSpaces.length > 1;
     return sidebarSpaces.flatMap((space) => {
-      const sections = groupBotsForSidebar(
+      return groupBotsForSidebar(
         [
           ...space.bots.map((chat) => ({
             kind: "bot" as const,
@@ -114,37 +114,13 @@ export function useSidebarState({
               ? { ...group, title: t`Unassigned` }
               : group,
         )
-        .map((group, index) => ({
+        .map((group) => ({
           ...group,
           sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
           isBotsZone: group.key === "bots",
           key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
-          title: showSpaceNames
-            ? group.title
-              ? `${space.name} · ${group.title}`
-              : space.name
-            : group.title,
-          emptySpaceId: undefined as string | undefined,
           spaceId: space.id,
-          spaceName: space.name,
-          canDeleteSpace: index === 0 && space.canDelete === true,
         }));
-      if (sections.length > 0) return sections;
-      // Keep empty spaces selectable; chat clicks are the only switch control.
-      if (!showSpaceNames) return [];
-      return [
-        {
-          key: `space:${space.id}:empty`,
-          title: space.name,
-          bots: [],
-          sectionId: null,
-          isBotsZone: false,
-          emptySpaceId: space.id,
-          spaceId: space.id,
-          spaceName: space.name,
-          canDeleteSpace: space.canDelete === true,
-        },
-      ];
     });
   }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot, t]);
 
@@ -156,10 +132,7 @@ export function useSidebarState({
       title: null,
       bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
-      emptySpaceId: undefined,
       spaceId: primaryBot.spaceId,
-      spaceName: "",
-      canDeleteSpace: false,
     };
     return [above, ...sidebarGroups];
   }, [primaryBot, sidebarGroups]);
@@ -186,8 +159,10 @@ export function useSidebarState({
         return;
       }
       // The bare /app asks for the new space's home rather than a specific chat.
-      void switchSpace().then(
-        (home) => open(path === "/app" ? home : path),
+      void switchSpace(spaceId).then(
+        (home) => {
+          if (home !== null) open(path === "/app" ? home : path);
+        },
         // Fall back to a reload so the requests' space header and the UI never disagree.
         () => window.location.assign(path),
       );

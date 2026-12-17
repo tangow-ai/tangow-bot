@@ -39,6 +39,7 @@
   --surface: #3c3c3f;
   --sheet: #232326;
   --group: #333336;
+  --inbox-card: #262628;
   --well: #4e4e50;
   --paper: #ffffff;
   --paper-ink: #1d1d1f;
@@ -74,6 +75,7 @@
     0 24px 48px -20px rgba(0, 0, 0, 0.7);
   --elevation-group: 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --elevation-paper-edge: 0 0 0 1px rgba(255, 255, 255, 0.2);
+  --elevation-inbox-card: 0 0 0 0.5px rgba(255, 255, 255, 0.07);
   --material-chrome-fill: rgba(36, 36, 40, 0.45);
   --material-chrome-edge:
     inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.07),
@@ -137,6 +139,7 @@
   --surface: #ffffff;
   --sheet: #f5f5f7;
   --group: #ffffff;
+  --inbox-card: #ffffff;
   --well: #eeeef1;
   --paper: #ffffff;
   --paper-ink: #1d1d1f;
@@ -172,6 +175,7 @@
     0 24px 48px -24px rgba(0, 0, 0, 0.22);
   --elevation-group: 0 0 0 1px rgba(0, 0, 0, 0.05);
   --elevation-paper-edge: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --elevation-inbox-card: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
   --material-chrome-fill: rgba(255, 255, 255, 0.58);
   --material-chrome-edge:
     inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.07),

@@ -46,7 +46,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Private Computer": "Личный компьютер",
   Bots: "Боты",
   "Direct messages": "Личные сообщения",
-  Unassigned: "Без раздела",
   "Busy. Try again when idle.": "Занят. Повторите, когда освободится.",
   "Could not queue update. Try again.":
     "Не удалось поставить обновление в очередь. Повторите попытку.",
@@ -308,6 +307,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Delete: "Удалить",
   "Delete account": "Удалить аккаунт",
   "Delete group": "Удалить группу",
+  "Space {index} of {count}": "Пространство {index} из {count}",
   "Delete space": "Удалить пространство",
   "Delete memories too": "Удалить также память",
   "Delete {name}?": "Удалить {name}?",
@@ -525,7 +525,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Silence notifications": "Отключить уведомления",
   Skip: "Пропустить",
   Space: "Пространство",
-  "Space actions for {name}": "Действия пространства {name}",
   "Space created": "Пространство создано",
   "Switch space": "Сменить пространство",
   "Speak + transcribe": "Озвучить и расшифровать",
@@ -990,4 +989,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not load the library": "Не удалось загрузить библиотеку",
   "What your bots prepare for you will show up here.":
     "Здесь появится всё, что боты подготовят для вас.",
+  Pinned: "Закреплённые",
+  "Edit section": "Изменить раздел",
 };

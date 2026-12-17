@@ -46,6 +46,7 @@ way: `sheet`, then its `group`s.
 | `surface` | `#FFFFFF` | `#3C3C3F` | the one elevation: the decision card |
 | `sheet` | `#F5F5F7` | `#232326` | the opaque plane of the side panel and the overlay windows |
 | `group` | `#FFFFFF` | `#333336` | a settings group or an activity day on a sheet |
+| `inboxCard` | `#FFFFFF` | `#262628` | a section's card of chats on the iPhone Home, a step above `background` (white at 7 % in dark, flattened) |
 | `well` | `#EEEEF1` | `#4E4E50` | reading matter and fields inside a decision card; a file's or the computer's icon tile |
 | `sidebar` | `#F5F5F7` | `#2C2C2E` | the opaque fallback of the sidebar's glass |
 | `sidebarForeground` | `#1D1D1F` | `#F5F5F7` | |
@@ -191,6 +192,7 @@ navigation panel 16 (24 − 8). Media inside a panel is 12. Settings groups are
 | `settled` | `0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05)` | `inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.05)` | an answered framed block: back on the bot's paper, the `bubble` edge |
 | `sheet` | `0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)` | `0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)` | the side panel, an overlay window |
 | `group` | `0 0 0 1px rgba(0, 0, 0, 0.05)` | `0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)` | a group's hairline |
+| `inboxCard` | `0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)` | `0 0 0 0.5px rgba(255, 255, 255, 0.07)` | an iPhone Home card's edge: a half-point hairline, and a breath of lift in light |
 
 Utilities `shadow-row`, `shadow-bubble`, `shadow-card`, `shadow-composer-rest`,
 `shadow-composer-focus`, `shadow-floating`, `shadow-settled`, `shadow-sheet`,

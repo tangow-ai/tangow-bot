@@ -27,6 +27,7 @@ import { ComputerOverlay, SidePanel } from "./shell/side-panel";
 import { BotsSidebar } from "./shell/sidebar";
 import type { RailState } from "./shell/sidebar-rail";
 import { SidebarRail } from "./shell/sidebar-rail";
+import { resolveSpaceRoute, spaceChatPaths, spaceOfRoute } from "./shell/space-column";
 import { useBrowserNotifications } from "./shell/use-browser-notifications";
 import { useComposerDraft } from "./shell/use-composer-draft";
 import { useComposerMentions } from "./shell/use-composer-mentions";
@@ -186,15 +187,9 @@ export function ShellPage() {
   const { primaryBot } = sidebar;
   const primaryOpen =
     Boolean(primaryBot) && botId === primaryBot?.id && !(yourTurn.open && !yourTurn.peek);
-  // The chats Home can return to: every chat in the list but the primary bot's.
-  const homeChats = sidebar.sidebarGroups.flatMap((group) =>
-    group.bots
-      .filter(({ chat }) => chat.id !== primaryBot?.id)
-      .map(({ kind, chat }) => ({
-        spaceId: group.spaceId,
-        path: kind === "group" ? `/app/g/${chat.id}` : `/app/${chat.id}`,
-      })),
-  );
+  // The chats Home can return to: the active space's, which never include the primary bot's.
+  const activeSpaceId = bootstrapMe?.spaceId;
+  const homeChats = spaceChatPaths(sidebar.sidebarGroups, activeSpaceId);
   const railView: RailView = {
     tab: yourTurn.open ? "your-turn" : library.open ? "library" : "home",
     collapsed: sidebar.botsSidebarCollapsed,
@@ -207,13 +202,18 @@ export function ShellPage() {
     : botId && roster.initialBotsLoaded && botId !== primaryBot?.id
       ? `/app/${botId}`
       : null;
+  // Saved under the chat's own space: the active space changes a render before the route does.
+  const homeRouteSpaceId = homeRoute ? spaceOfRoute(sidebar.sidebarGroups, homeRoute) : undefined;
   useEffect(() => {
-    if (homeRoute && !pageOpen) writeRailHomeRoute(userId, homeRoute);
-  }, [homeRoute, pageOpen, userId]);
-  /** Home's conversation: the saved one while the list still shows it, else the list's first. */
-  function homeChat() {
-    const saved = readRailHomeRoute(userId);
-    return homeChats.find((chat) => chat.path === saved) ?? homeChats[0];
+    if (homeRoute && homeRouteSpaceId && !pageOpen)
+      writeRailHomeRoute(userId, homeRouteSpaceId, homeRoute);
+  }, [homeRoute, homeRouteSpaceId, pageOpen, userId]);
+  /** A space opens on its last conversation while it still exists there, else its first. */
+  function spaceRoute(spaceId: string | undefined) {
+    return resolveSpaceRoute(
+      readRailHomeRoute(userId, spaceId),
+      spaceChatPaths(sidebar.sidebarGroups, spaceId),
+    );
   }
   function leavePage() {
     if (yourTurn.open) yourTurn.hide();
@@ -235,11 +235,11 @@ export function ShellPage() {
     if (effect.yourTurn === "show") yourTurn.show();
     if (effect.library === "show") library.show();
     if (effect.home) {
-      const chat = homeChat();
+      const route = spaceRoute(activeSpaceId);
       // Already under a page: leaving it is enough. With no other chat, only leave it.
-      if (!chat || (pageOpen && chat.path === location.pathname)) {
+      if (!activeSpaceId || route === "/app" || (pageOpen && route === location.pathname)) {
         if (pageOpen) leavePage();
-      } else sidebar.openSpaceChat(chat.spaceId, chat.path);
+      } else sidebar.openSpaceChat(activeSpaceId, route);
     }
     if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
   }
@@ -354,8 +354,13 @@ export function ShellPage() {
         navigate={navigate}
         setNewSpaceOpen={overlays.setNewSpaceOpen}
         setPickerInfoTopic={overlays.setPickerInfoTopic}
-        spaceMenuAnchor={overlays.spaceMenuAnchor}
-        setSpaceMenu={overlays.setSpaceMenu}
+        rosterLoaded={roster.initialBotsLoaded}
+        shownSpaceId={roster.switchingSpaceId ?? bootstrapMe?.spaceId ?? ""}
+        // At phone width the list is the page: switching spaces stays on it.
+        onSelectSpace={(spaceId) =>
+          sidebar.openSpaceChat(spaceId, phone ? "/app" : spaceRoute(spaceId))
+        }
+        setDeleteSpaceTarget={overlays.setDeleteSpaceTarget}
         sectionMenuAnchor={overlays.sectionMenuAnchor}
         setSectionMenu={overlays.setSectionMenu}
         botSections={roster.botSections}

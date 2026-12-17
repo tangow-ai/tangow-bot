@@ -73,17 +73,6 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
   const [deleteGroupTarget, setDeleteGroupTarget] = useState<Group | null>(null);
   const [leaveGroupTarget, setLeaveGroupTarget] = useState<Group | null>(null);
   const [deleteSpaceTarget, setDeleteSpaceTarget] = useState<Space | null>(null);
-  const [spaceMenu, setSpaceMenu] = useState<{
-    id: string;
-    position: ContextMenuPosition;
-  } | null>(null);
-  const spaceMenuAnchor = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (spaceMenu || !spaceMenuAnchor.current) return;
-    spaceMenuAnchor.current.focus();
-    spaceMenuAnchor.current = null;
-  }, [spaceMenu]);
-  const closeSpaceMenu = useCallback(() => setSpaceMenu(null), []);
   const [clearTarget, setClearTarget] = useState<ChatTarget | null>(null);
   const [shareTarget, setShareTarget] = useState<Bot | null>(null);
   const [newSectionTarget, setNewSectionTarget] = useState<ChatTarget | null>(null);
@@ -213,10 +202,6 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setLeaveGroupTarget,
     deleteSpaceTarget,
     setDeleteSpaceTarget,
-    spaceMenu,
-    setSpaceMenu,
-    spaceMenuAnchor,
-    closeSpaceMenu,
     clearTarget,
     setClearTarget,
     shareTarget,

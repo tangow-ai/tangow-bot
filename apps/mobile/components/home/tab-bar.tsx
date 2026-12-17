@@ -191,7 +191,11 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   return (
     <>
       {/* The list fades into the ambient from just above the bar down, as the iOS scroll edge does: rows don't read beside or under it. */}
-      <BottomScrollEdge height={bottom + BAR_HEIGHT + 24} />
+      {/* Solid from halfway down, so a row passing the gap between the two pills has already faded. */}
+      <BottomScrollEdge
+        height={bottom + BAR_HEIGHT + 24}
+        fade={Math.round((bottom + BAR_HEIGHT + 24) / 2)}
+      />
       <View style={[styles.row, { bottom }]}>
         {principal && principalRoute ? (
           <View style={styles.principal}>
