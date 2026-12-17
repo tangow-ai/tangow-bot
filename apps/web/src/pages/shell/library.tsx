@@ -301,7 +301,7 @@ export function LibraryPage({
     const object: LibraryObject = { ...pile, ...pile.versions[0] };
     if (!isPreviewablePdf(object) || pdfOpening() !== "tab") return setOpened(pile);
     const target = targetOf(object);
-    void openPdfInTab(() => fetchArtifactBytes(target, object.id))
+    void openPdfInTab(object.name, () => fetchArtifactBytes(target, object.id))
       .then((opened) => opened || setOpened(pile))
       .catch(() => setOpened(pile));
   }

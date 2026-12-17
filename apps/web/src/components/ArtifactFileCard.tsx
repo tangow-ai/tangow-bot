@@ -41,7 +41,9 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
     if (!pdf || pdfOpening() === "dialog") return setPreviewOpen(true);
     setDownloadError(null);
     try {
-      const opened = await openPdfInTab(() => fetchArtifactBytes(props.target, props.artifactId));
+      const opened = await openPdfInTab(props.name, () =>
+        fetchArtifactBytes(props.target, props.artifactId),
+      );
       if (!opened) await startDownload();
     } catch {
       setDownloadError(t`Could not download ${props.name}. Try again.`);
@@ -244,8 +246,13 @@ function MarkdownPreview({
         </div>
       ) : null}
       {state.status === "pdf" ? (
-        // Not sandboxed: the PDF viewer refuses a sandboxed frame. The blob is always typed PDF.
-        <iframe src={state.url} title={name} className="min-h-0 w-full flex-1 border-0" />
+        // Not sandboxed: the PDF viewer refuses a sandboxed frame. The blob is always typed PDF. The
+        // viewer's own bar would title it with the blob's random address and repeat Download.
+        <iframe
+          src={`${state.url}#toolbar=0&navpanes=0`}
+          title={name}
+          className="min-h-0 w-full flex-1 border-0"
+        />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <article className="mx-auto w-full max-w-[760px] px-8 py-10 text-[16px] leading-7 text-foreground sm:px-12 sm:py-12">

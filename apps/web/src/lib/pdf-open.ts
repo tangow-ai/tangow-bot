@@ -30,17 +30,28 @@ export function pdfBlobUrl(bytes: Uint8Array): string {
 }
 
 /**
- * Opens a PDF in a new tab. The tab opens first, inside the click, so reading the bytes cannot
- * cost it the user gesture. Returns false when the browser blocked the tab.
+ * Opens a PDF in a new tab titled with its name, not the blob's random address. The tab opens
+ * first, inside the click, so reading the bytes cannot cost it the user gesture. Returns false
+ * when the browser blocked the tab.
  */
-export async function openPdfInTab(load: () => Promise<Uint8Array>): Promise<boolean> {
+export async function openPdfInTab(
+  name: string,
+  load: () => Promise<Uint8Array>,
+): Promise<boolean> {
   const tab = window.open("", "_blank");
   if (!tab) return false;
   // The PDF never gets a handle back on Tangow.
   tab.opener = null;
   try {
     const url = pdfBlobUrl(await load());
-    tab.location.href = url;
+    const page = tab.document;
+    page.title = name;
+    page.body.style.margin = "0";
+    const viewer = page.createElement("iframe");
+    viewer.src = url;
+    viewer.title = name;
+    viewer.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
+    page.body.append(viewer);
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return true;
   } catch (error) {
