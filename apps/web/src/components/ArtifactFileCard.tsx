@@ -202,7 +202,7 @@ function MarkdownPreview({
     <>
       {/* At phone width the opener's actions take their own row under the title. */}
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-1 gap-y-2 border-b border-border px-5 py-2">
-        <DialogTitle className="min-w-0 flex-1 truncate text-[14px] leading-5 font-medium text-foreground">
+        <DialogTitle className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-5 font-medium text-foreground wrap-anywhere">
           {name}
         </DialogTitle>
         {actions ? (
@@ -247,9 +247,10 @@ function MarkdownPreview({
       ) : null}
       {state.status === "pdf" ? (
         // Not sandboxed: the PDF viewer refuses a sandboxed frame. The blob is always typed PDF. The
-        // viewer's own bar would title it with the blob's random address and repeat Download.
+        // viewer's own bar would title it with the blob's random address and repeat Download; the
+        // page fills the width so little of the viewer's grey shows around it.
         <iframe
-          src={`${state.url}#toolbar=0&navpanes=0`}
+          src={`${state.url}#toolbar=0&navpanes=0&view=FitH`}
           title={name}
           className="min-h-0 w-full flex-1 border-0"
         />
