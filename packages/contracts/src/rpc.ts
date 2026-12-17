@@ -452,16 +452,28 @@ export const appContract = {
           }),
       )
       .output(BotSectionSchema),
-    // The person's full list of sections in the space, in the new order.
+    // The person's full list of sections in the space, in the new order. `directMessagesAt`
+    // is the index of "Direct messages" in that list; without it, it keeps its place.
     reorder: oc
       .input(
-        z.object({
-          sectionIds: z
-            .array(Id)
-            .refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate section" }),
-        }),
+        z
+          .object({
+            sectionIds: z
+              .array(Id)
+              .refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate section" }),
+            directMessagesAt: z.number().int().nonnegative().optional(),
+          })
+          .refine(
+            (input) =>
+              input.directMessagesAt === undefined ||
+              input.directMessagesAt <= input.sectionIds.length,
+            { message: "Direct messages index out of range", path: ["directMessagesAt"] },
+          ),
       )
       .output(z.array(BotSectionSchema)),
+    setDirectMessagesHidden: oc
+      .input(z.object({ hidden: z.boolean() }))
+      .output(z.object({ ok: z.literal(true) })),
     // Its conversations go back to no section.
     remove: oc.input(z.object({ sectionId: Id })).output(z.object({ ok: z.literal(true) })),
   },

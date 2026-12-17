@@ -807,6 +807,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           groups: [],
           externalConversations: [],
           botSections: [],
+          directMessages: { position: null, hidden: false },
           pending: [],
         };
       }),
@@ -1847,7 +1848,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       reorder: authed.botSections.reorder.handler(async ({ context, input }) =>
-        repos.reorderBotSections(context.actor, input.sectionIds),
+        repos.reorderBotSections(context.actor, input.sectionIds, input.directMessagesAt),
+      ),
+      setDirectMessagesHidden: authed.botSections.setDirectMessagesHidden.handler(
+        async ({ context, input }) => {
+          await repos.setDirectMessagesHidden(context.actor, input.hidden);
+          return { ok: true as const };
+        },
       ),
       remove: authed.botSections.remove.handler(async ({ context, input }) => {
         await repos.removeBotSection(context.actor, input.sectionId);
@@ -5211,6 +5218,8 @@ async function spaceNavigationDto(
     select: {
       spaceId: true,
       role: true,
+      directMessagesPosition: true,
+      directMessagesHidden: true,
       space: { select: { name: true, isDefault: true, deletingAt: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -5321,6 +5330,10 @@ async function spaceNavigationDto(
           (conversation) => conversation.spaceId === membership.spaceId,
         ),
         botSections: sectionsFor(membership.spaceId),
+        directMessages: {
+          position: membership.directMessagesPosition,
+          hidden: membership.directMessagesHidden,
+        },
         pending: pending.get(membership.spaceId) ?? [],
       };
     }),

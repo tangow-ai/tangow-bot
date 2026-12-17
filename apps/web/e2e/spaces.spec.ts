@@ -52,7 +52,8 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   const supportSpaceId = listed.find((space) => space.name === "Customer support")?.id;
   expect(supportSpaceId).toBeTruthy();
   await switcher.click();
-  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
+  // All spaces, then the two spaces.
+  await expect(page.getByRole("menuitemradio")).toHaveCount(3);
   await page.getByRole("menuitemradio", { name: "Customer support" }).click();
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("tangow:space-id")))
@@ -242,8 +243,8 @@ test("each space reopens its last conversation, and an empty one offers a new bo
   await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(switcher).toHaveAccessibleName("Side, switch space");
-  // Its never-opened bot leaves Side unread, which its dot's name says.
-  await expect(sidebar.getByRole("button", { name: /^Side( \(unread\))?$/ })).toBeFocused();
+  // A dot says only where a space sits: Side's never-opened bot stays out of its name.
+  await expect(sidebar.getByRole("button", { name: "Side", exact: true })).toBeFocused();
   await sidebar.getByRole("button", { name: "Empty", exact: true }).click();
   await expect(switcher).toHaveAccessibleName("Empty, switch space");
 
