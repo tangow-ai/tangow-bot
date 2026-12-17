@@ -27,6 +27,22 @@ describe("groupBotsForSidebar", () => {
     ]);
   });
 
+  it("drops empty sections by default and keeps them when asked", () => {
+    const bots = [{ id: "work", pinned: false, sectionId: "work" }];
+    expect(groupBotsForSidebar(bots, sections, () => false).map((group) => group.key)).toEqual([
+      "section:work",
+    ]);
+    expect(
+      groupBotsForSidebar(bots, sections, () => false, { keepEmpty: true }).map((group) => [
+        group.key,
+        group.bots.length,
+      ]),
+    ).toEqual([
+      ["section:work", 1],
+      ["section:home", 0],
+    ]);
+  });
+
   it("treats bots pointing at an unavailable section as unassigned", () => {
     const groups = groupBotsForSidebar(
       [{ id: "orphan", pinned: false, sectionId: "missing" }],

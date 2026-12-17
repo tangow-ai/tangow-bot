@@ -97,6 +97,7 @@ msgstr "E-Mail ist auf diesem Server nicht eingerichtet."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:307
+#: src/pages/shell/space-switcher.tsx:112
 msgid " (unread)"
 msgstr " (ungelesen)"
 
@@ -305,7 +306,7 @@ msgstr "{name} ist fertig"
 msgid "{name} stopped"
 msgstr "{name} wurde gestoppt"
 
-#: src/pages/shell/space-switcher.tsx:37
+#: src/pages/shell/space-switcher.tsx:53
 msgid "{name}, switch space"
 msgstr ""
 
@@ -4288,6 +4289,7 @@ msgid "Software update"
 msgstr "Software-Update"
 
 #: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:94
 msgid "Spaces"
 msgstr ""
 

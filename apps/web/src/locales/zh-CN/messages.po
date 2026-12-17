@@ -97,6 +97,7 @@ msgstr "此服务器未设置邮件发送。"
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:307
+#: src/pages/shell/space-switcher.tsx:112
 msgid " (unread)"
 msgstr "（未读）"
 
@@ -305,7 +306,7 @@ msgstr "{name} 已完成"
 msgid "{name} stopped"
 msgstr "{name} 已停止"
 
-#: src/pages/shell/space-switcher.tsx:37
+#: src/pages/shell/space-switcher.tsx:53
 msgid "{name}, switch space"
 msgstr ""
 
@@ -4288,6 +4289,7 @@ msgid "Software update"
 msgstr "软件更新"
 
 #: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:94
 msgid "Spaces"
 msgstr ""
 

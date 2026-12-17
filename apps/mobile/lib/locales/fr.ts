@@ -160,7 +160,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Private Computer": "Ordinateur privé",
   Bots: "Bots",
   "Direct messages": "Messages directs",
-  Unassigned: "Non attribué",
   "Updates queued: {count}": "Mises à jour en attente : {count}",
   "Busy. Try again when idle.": "Occupé. Réessayez quand il sera inactif.",
   "Updates unavailable": "Mises à jour indisponibles",
@@ -217,12 +216,12 @@ export const FR_MESSAGES: Record<string, string> = {
   Today: "Aujourd'hui",
   Yesterday: "Hier",
   "This removes the empty space for everyone.": "Cela supprime l'espace vide pour tout le monde.",
+  "Space {index} of {count}": "Espace {index} sur {count}",
   "Delete space": "Supprimer l'espace",
   "Searching…": "Recherche…",
   "No results": "Aucun résultat",
   "Search conversations, files, and routines": "Rechercher conversations, fichiers et routines",
   "Tap + to create a bot": "Touchez + pour créer un bot",
-  "Space actions for {name}": "Actions de l'espace {name}",
   Home: "Accueil",
   "Your turn": "À toi",
   "Your turn, things are waiting": "À toi, des choses t'attendent",
@@ -920,4 +919,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté le compte de son modèle.",
   "Reconnect account": "Reconnecter le compte",
+  Pinned: "Épinglées",
+  "Edit section": "Modifier la section",
 };

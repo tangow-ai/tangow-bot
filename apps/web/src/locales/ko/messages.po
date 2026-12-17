@@ -97,6 +97,7 @@ msgstr "이 서버에는 이메일이 설정되어 있지 않아요."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:307
+#: src/pages/shell/space-switcher.tsx:112
 msgid " (unread)"
 msgstr " (읽지 않음)"
 
@@ -305,7 +306,7 @@ msgstr "{name} 완료"
 msgid "{name} stopped"
 msgstr "{name} 중지됨"
 
-#: src/pages/shell/space-switcher.tsx:37
+#: src/pages/shell/space-switcher.tsx:53
 msgid "{name}, switch space"
 msgstr ""
 
@@ -4288,6 +4289,7 @@ msgid "Software update"
 msgstr "소프트웨어 업데이트"
 
 #: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:94
 msgid "Spaces"
 msgstr ""
 

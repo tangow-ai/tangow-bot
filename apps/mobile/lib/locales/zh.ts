@@ -43,7 +43,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Private Computer": "专用电脑",
   Bots: "机器人",
   "Direct messages": "私信",
-  Unassigned: "未分配",
   "Busy. Try again when idle.": "正在使用。请在空闲时重试。",
   "Could not queue update. Try again.": "无法将更新加入队列。请重试。",
   "Could not update computers": "无法更新电脑",
@@ -305,6 +304,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Delete account": "删除账户",
   "Delete group": "删除群组",
   "Delete memories too": "同时删除记忆",
+  "Space {index} of {count}": "第 {index} 个空间，共 {count} 个",
   "Delete space": "删除空间",
   "Delete {name}?": "要删除 {name} 吗？",
   "Delete this group? Bots and their solo threads are kept.":
@@ -530,7 +530,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{count} more": "还有 {count} 个",
   "Your answer: {answer}": "你的回答：{answer}",
   Space: "空间",
-  "Space actions for {name}": "{name} 的空间操作",
   "This removes the empty space for everyone.": "这将为所有人删除此空空间。",
   "Space created": "空间已创建",
   "Switch space": "切换空间",
@@ -960,4 +959,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} 需要你重新连接其模型的账号才能回复。",
   "Reconnect account": "重新连接账号",
+  Pinned: "已置顶",
+  "Edit section": "编辑分组",
 };
