@@ -38,15 +38,16 @@ function typeOf({ mimeType, name }: Previewable): string {
 }
 
 /**
- * A file's kind as a person names it, "PDF" or "DOCX": its extension, else the extension of its
- * type; null when neither says, so a card shows only the size rather than a raw MIME type.
+ * A file's kind as a person names it, "PDF" or "DOCX": its known type's extension, else its own
+ * extension; null when neither says, so a card shows only the size rather than a raw MIME type.
  */
 export function fileTypeLabel(object: Previewable): string | null {
-  const extension = /\.([a-z0-9]{1,5})$/i.exec(object.name)?.[1];
-  if (extension) return extension.toUpperCase();
   const type = typeOf(object);
   const known = Object.keys(EXTENSION_TYPES).find((key) => EXTENSION_TYPES[key] === type);
-  return known ? known.toUpperCase() : null;
+  if (known) return known.toUpperCase();
+  // A suffix with no letter is a version or a date ("Budget v2.1"), not a kind.
+  const extension = /\.([a-z0-9]*[a-z][a-z0-9]*)$/i.exec(object.name)?.[1];
+  return extension && extension.length <= 5 ? extension.toUpperCase() : null;
 }
 
 /** A widget is a static card: its script must not run before the viewer opens it. */

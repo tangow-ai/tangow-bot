@@ -78,12 +78,15 @@ describe("libraryPreviewTable", () => {
 });
 
 describe("fileTypeLabel", () => {
-  it("names a file by its extension, else by its type's, never by a raw MIME type", () => {
+  it("names a file by its type, else by its extension, never by a raw MIME type", () => {
     expect(fileTypeLabel({ name: "checklist.pdf", mimeType: "application/pdf" })).toBe("PDF");
     expect(fileTypeLabel({ name: "notes.docx", mimeType: "application/octet-stream" })).toBe(
       "DOCX",
     );
     expect(fileTypeLabel({ name: "Checklist", mimeType: "application/pdf" })).toBe("PDF");
+    expect(fileTypeLabel({ name: "Budget v2.1", mimeType: "application/pdf" })).toBe("PDF");
+    expect(fileTypeLabel({ name: "plan.key", mimeType: "application/x-unknown" })).toBe("KEY");
+    expect(fileTypeLabel({ name: "notes 12.05", mimeType: "application/x-unknown" })).toBeNull();
     expect(fileTypeLabel({ name: "mystery", mimeType: "application/x-unknown" })).toBeNull();
   });
 });

@@ -69,7 +69,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
               className="flex min-w-0 flex-1 items-center gap-3 py-3 ps-4 pe-2 text-start"
             >
               <FileTile />
-              <FileName name={props.name} detail={formatBytes(props.size)} />
+              <FileName name={props.name} detail={fileDetail(props)} />
             </button>
             <button
               type="button"
@@ -107,14 +107,14 @@ export function MarkdownPreviewDialog({
   finalFocus?: RefObject<HTMLButtonElement | null>;
   actions?: ReactNode;
 }) {
-  // Focus rests on the window, so no control wears a focus ring until Tab.
+  // Opened with the pointer, focus rests on the window so no control wears a focus ring.
   const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         ref={popup}
         showCloseButton={false}
-        initialFocus={popup}
+        initialFocus={(type) => type === "keyboard" || popup.current}
         finalFocus={finalFocus}
         className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >
