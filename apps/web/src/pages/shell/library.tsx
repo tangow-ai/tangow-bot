@@ -141,6 +141,7 @@ function VersionPicker({
         <DropdownMenuRadioGroup value={at} onValueChange={(index: number) => onPick(index)}>
           {versions.map((version, index) => (
             <DropdownMenuRadioItem key={version.id} value={index} closeOnClick>
+              <span className="text-muted-foreground tabular-nums">{t`v${total - index}`}</span>
               <span className="whitespace-nowrap">
                 {threadTimeMarkerLabel(version.createdAt, {
                   locale: i18n.locale || "en",
