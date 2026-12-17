@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fileTypeLabel,
+  isPreviewablePdf,
   libraryPreviewFamily,
   libraryPreviewLines,
   libraryPreviewTable,
@@ -88,5 +89,16 @@ describe("fileTypeLabel", () => {
     expect(fileTypeLabel({ name: "plan.key", mimeType: "application/x-unknown" })).toBe("KEY");
     expect(fileTypeLabel({ name: "notes 12.05", mimeType: "application/x-unknown" })).toBeNull();
     expect(fileTypeLabel({ name: "mystery", mimeType: "application/x-unknown" })).toBeNull();
+  });
+});
+
+describe("isPreviewablePdf", () => {
+  it("knows a PDF by its type, or by its name when it is only bytes", () => {
+    expect(isPreviewablePdf({ name: "plan", mimeType: "application/pdf" })).toBe(true);
+    expect(isPreviewablePdf({ name: "plan.pdf", mimeType: "application/octet-stream" })).toBe(true);
+    expect(isPreviewablePdf({ name: "plan.pdf", mimeType: "text/html" })).toBe(false);
+    expect(isPreviewablePdf({ name: "plan.docx", mimeType: "application/octet-stream" })).toBe(
+      false,
+    );
   });
 });

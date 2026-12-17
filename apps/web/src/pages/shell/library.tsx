@@ -2,7 +2,12 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import { libraryPreviewFamily, libraryPreviewText, threadTimeMarkerLabel } from "@tangow/core";
+import {
+  isPreviewablePdf,
+  libraryPreviewFamily,
+  libraryPreviewText,
+  threadTimeMarkerLabel,
+} from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -21,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArtifactFileCard, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
 import { SectionIcon } from "../../components/section-icon";
+import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject, LibraryResult } from "../../lib/library";
 import {
   ALL_SPACES,
@@ -29,6 +35,7 @@ import {
   readLibraryFilter,
   writeLibraryFilter,
 } from "../../lib/library";
+import { openPdfInTab, pdfOpening } from "../../lib/pdf-open";
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
 import { ImageViewer } from "./image-viewer";
@@ -146,6 +153,10 @@ function VersionPicker({
   );
 }
 
+/** Only the desktop app reads a PDF in a dialog; a browser opens it in its own tab. */
+const isPdfDialog = (object: LibraryObject) =>
+  isPreviewablePdf(object) && pdfOpening() === "dialog";
+
 /**
  * An object opened in the viewer of its family, with the way back to its conversation; a pile
  * opens on its newest version, and any other can be picked.
@@ -230,7 +241,7 @@ function LibraryViewer({
     size: object.size,
   };
   // The card decided it reads as Markdown; the viewer follows the same rule.
-  if (libraryPreviewText(object) === "markdown") {
+  if (libraryPreviewText(object) === "markdown" || isPdfDialog(object)) {
     return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
   // Any other file has no viewer here: the sheet shows the conversation's own card, which
@@ -284,6 +295,19 @@ export function LibraryPage({
     states.length > 0 &&
     states.every((state) => state === "ready") &&
     library.every((entry) => entry.shelves.length === 0);
+
+  // A browser reads a lone PDF in a new tab, so no sheet opens; a pile keeps the sheet for its
+  // other versions and the way back, and the file sheet also catches a tab that fails.
+  function open(pile: LibraryObject) {
+    const object: LibraryObject = { ...pile, ...pile.versions[0] };
+    if (pile.versions.length > 1 || !isPreviewablePdf(object) || pdfOpening() !== "tab") {
+      return setOpened(pile);
+    }
+    const target = targetOf(object);
+    void openPdfInTab(object.name, () => fetchArtifactBytes(target, object.id))
+      .then((opened) => opened || setOpened(pile))
+      .catch(() => setOpened(pile));
+  }
 
   function viewInConversation(object: LibraryObject) {
     const { pathname, search } = threadJumpLocation({
@@ -399,7 +423,7 @@ export function LibraryPage({
                           <LibraryCard
                             key={object.id}
                             object={object}
-                            onOpen={() => setOpened(object)}
+                            onOpen={() => open(object)}
                           />
                         ))}
                       </ul>

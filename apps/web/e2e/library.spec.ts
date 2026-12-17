@@ -8,6 +8,34 @@ const picture =
 
 const b64 = (text: string) => Buffer.from(text).toString("base64");
 
+/** A valid PDF of `pages` pages, each with a line of large text a viewer can paint. */
+function makePdf(pages: number, line: (page: number) => string) {
+  const objects: string[] = ["<< /Type /Catalog /Pages 2 0 R >>"];
+  const font = 3 + pages * 2;
+  const kids = Array.from({ length: pages }, (_, i) => `${3 + i * 2} 0 R`).join(" ");
+  objects.push(`<< /Type /Pages /Kids [${kids}] /Count ${pages} >>`);
+  for (let i = 0; i < pages; i++) {
+    const stream = `BT /F1 36 Tf 72 700 Td (${line(i + 1)}) Tj ET`;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${4 + i * 2} 0 R /Resources << /Font << /F1 ${font} 0 R >> >> >>`,
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    );
+  }
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  let out = "%PDF-1.4\n";
+  const offsets = objects.map((object, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  out += offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("");
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out);
+}
+const WINTER_PDF = makePdf(3, (n) => `Page ${n} of 3, Winter checklist`).toString("base64");
+
 test("the Library opens from the rail and ⌘3, remembers its space, opens documents and images, and leads back to the conversation", async ({
   page,
 }) => {
@@ -174,7 +202,12 @@ async function openLibrary(page: Page) {
 
 test("the Library shelves documents, spreadsheets, images, widgets and piles of versions", async ({
   page,
+  context,
 }, testInfo) => {
+  // Headless Chromium ships no PDF viewer; say it has one, as the browsers people use do.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "pdfViewerEnabled", { get: () => true });
+  });
   await page.setViewportSize({ width: 1280, height: 800 });
   await signup(page, `library-shelves-${Date.now()}@tangow.test`, "password12", "Shelves");
   await completeOnboarding(page);
@@ -239,7 +272,12 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
     if (!seed) return route.fallback();
     // An older version says which draft it is, so picking one shows it.
     const body = older ? `${seed.body}\n\nDraft ${older}` : seed.body;
-    const content = seed.mimeType === "image/png" ? picture : b64(body ?? "%PDF-1.4");
+    const content =
+      seed.mimeType === "image/png"
+        ? picture
+        : seed.mimeType === "application/pdf"
+          ? WINTER_PDF
+          : b64(body ?? "");
     await route.fulfill({
       json: { json: { ...seeded[Number(index)], contentBase64: content } },
     });
@@ -329,20 +367,18 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await captureBothThemes(page, testInfo, "library-image-versions-390");
   await page.keyboard.press("Escape");
 
-  // A file with no viewer opens on the conversation's own card: its kind, not its MIME type.
-  const pdf = cards.filter({ hasText: "nanny-housekeeping" });
-  await pdf.click();
+  // A browser opens a PDF in a tab of its own; a pile first keeps its sheet, for the other
+  // versions and the way back. Headless Chromium has no viewer, so it turns the tab's blob
+  // address into a download; its URL is the proof.
+  await cards.filter({ hasText: "nanny-housekeeping" }).click();
   const sheet = page.getByRole("dialog", { name: /^nanny-housekeeping/ });
-  await expect(sheet).toContainText("PDF · 2.0 KB");
   await expect(sheet.getByRole("button", { name: "Version 2 of 2" })).toBeVisible();
-  await captureBothThemes(page, testInfo, "library-file-390");
+  const tabAddress = new Promise<string>((resolve) =>
+    context.once("page", (tab) => tab.once("download", (download) => resolve(download.url()))),
+  );
+  await sheet.getByRole("button", { name: /^Preview nanny-housekeeping/ }).click();
+  expect(await tabAddress).toMatch(/^blob:/);
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await pdf.click();
-  await expect(sheet).toContainText("PDF · 2.0 KB");
-  await captureBothThemes(page, testInfo, "library-file-desktop");
-  await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 390, height: 844 });
 
   // The last shelf, with its card of an unknown type, scrolled fully into view.
   await cards.last().scrollIntoViewIfNeeded();
@@ -350,4 +386,26 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await page.setViewportSize({ width: 1280, height: 800 });
   await cards.last().scrollIntoViewIfNeeded();
   await captureBothThemes(page, testInfo, "library-other-desktop");
+
+  // The desktop app reads the PDF in the preview dialog, with the way back to its conversation.
+  await page.addInitScript(() => {
+    (window as unknown as { tangowDesktop: object }).tangowDesktop = {};
+  });
+  await page.reload();
+  await openLibrary(page);
+  for (const [size, shot] of [
+    [{ width: 1280, height: 800 }, "library-pdf-desktop"],
+    [{ width: 390, height: 844 }, "library-pdf-390"],
+  ] as const) {
+    await page.setViewportSize(size);
+    await cards.filter({ hasText: "nanny-housekeeping" }).click();
+    const viewer = page.getByRole("dialog", { name: /^nanny-housekeeping/ });
+    await expect(viewer.locator("iframe")).toHaveAttribute("src", /^blob:/);
+    await expect(viewer.locator("iframe")).toHaveAttribute("title", /^nanny-housekeeping/);
+    await expect(viewer.getByRole("button", { name: "Version 2 of 2" })).toBeVisible();
+    await expect(viewer.getByRole("button", { name: "View in conversation" })).toBeVisible();
+    await page.waitForTimeout(2000);
+    await captureBothThemes(page, testInfo, shot);
+    await page.keyboard.press("Escape");
+  }
 });

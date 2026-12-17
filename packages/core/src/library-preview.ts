@@ -50,6 +50,11 @@ export function fileTypeLabel(object: Previewable): string | null {
   return extension && extension.length <= 5 ? extension.toUpperCase() : null;
 }
 
+/** Whether a file opens in the platform's own PDF viewer: by its type, or its name when it is only bytes. */
+export function isPreviewablePdf(object: Previewable): boolean {
+  return typeOf(object) === "application/pdf";
+}
+
 /** A widget is a static card: its script must not run before the viewer opens it. */
 export function libraryPreviewFamily(object: Previewable): LibraryPreviewFamily {
   if (object.isWidget) return "widget";

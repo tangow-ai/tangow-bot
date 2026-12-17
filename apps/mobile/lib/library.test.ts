@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+
 import type { LibraryEntry, LibraryLoads } from "./library";
 import {
   ALL_SPACES,
@@ -132,7 +135,8 @@ describe("libraryViewer", () => {
     expect(v("text/html", true)).toBe("widget");
     expect(v("image/png")).toBe("image");
     expect(v("text/markdown")).toBe("markdown");
-    expect(v("application/pdf")).toBe("file");
+    expect(v("application/pdf")).toBe("pdf");
+    expect(v("application/zip")).toBe("file");
   });
 });
 

@@ -440,7 +440,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Removed with chat, computer, and memory.":
     "Supprimé avec sa discussion, son ordinateur et sa mémoire.",
   "Opened its thread.": "Son fil a été ouvert.",
-  "Markdown file": "Fichier Markdown",
   "Could not open file": "Impossible d'ouvrir le fichier",
   "Needs your call": "Votre décision est requise",
   "Couldn't create": "Impossible de créer",

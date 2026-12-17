@@ -2,13 +2,14 @@ import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@tangow/chat-ui/web";
-import { fileTypeLabel } from "@tangow/core";
+import { fileTypeLabel, isPreviewablePdf } from "@tangow/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Surface } from "@tangow/ui-web";
 import { Download, FileText, X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../lib/artifact-open";
 import { downloadArtifact, downloadArtifactBytes, fetchArtifactBytes } from "../lib/artifact-open";
+import { openPdfInTab, pdfBlobUrl, pdfOpening } from "../lib/pdf-open";
 
 type ArtifactFileCardProps = {
   target: ArtifactTarget;
@@ -20,7 +21,9 @@ type ArtifactFileCardProps = {
 
 export function ArtifactFileCard(props: ArtifactFileCardProps) {
   const { t } = useLingui();
-  const markdown = props.mimeType === "text/markdown";
+  // A PDF is read by the platform's viewer; where there is none, it stays a download.
+  const pdf = isPreviewablePdf(props) && pdfOpening() !== "download";
+  const markdown = props.mimeType === "text/markdown" || pdf;
   const previewButton = useRef<HTMLButtonElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -29,6 +32,19 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
     setDownloadError(null);
     try {
       await downloadArtifact(props.target, props.artifactId, props.name, props.mimeType);
+    } catch {
+      setDownloadError(t`Could not download ${props.name}. Try again.`);
+    }
+  }
+
+  async function openPreview() {
+    if (!pdf || pdfOpening() === "dialog") return setPreviewOpen(true);
+    setDownloadError(null);
+    try {
+      const opened = await openPdfInTab(props.name, () =>
+        fetchArtifactBytes(props.target, props.artifactId),
+      );
+      if (!opened) await startDownload();
     } catch {
       setDownloadError(t`Could not download ${props.name}. Try again.`);
     }
@@ -65,7 +81,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
               ref={previewButton}
               type="button"
               aria-label={t`Preview ${props.name}`}
-              onClick={() => setPreviewOpen(true)}
+              onClick={() => void openPreview()}
               className="flex min-w-0 flex-1 items-center gap-3 py-3 ps-4 pe-2 text-start"
             >
               <FileTile />
@@ -94,7 +110,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
   );
 }
 
-/** The Markdown file read in a dialog; `actions` sit in its header beside Download. */
+/** The Markdown file, or the PDF in the platform's viewer, read in a dialog; `actions` sit in its header beside Download. */
 export function MarkdownPreviewDialog({
   open,
   onOpenChange,
@@ -138,6 +154,7 @@ function MarkdownPreview({
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; bytes: Uint8Array; markdown: string }
+    | { status: "pdf"; bytes: Uint8Array; url: string }
     | { status: "error"; message: string }
   >({ status: "loading" });
   const targetBotId = "botId" in target ? target.botId : undefined;
@@ -146,6 +163,7 @@ function MarkdownPreview({
 
   useEffect(() => {
     let cancelled = false;
+    let pdfUrl: string | undefined;
     // Another file (a pile's other version) shows nothing stale while it loads.
     setState({ status: "loading" });
     const artifactTarget: ArtifactTarget =
@@ -155,6 +173,11 @@ function MarkdownPreview({
     void fetchArtifactBytes(artifactTarget, artifactId)
       .then((bytes) => {
         if (cancelled) return;
+        if (isPreviewablePdf({ name, mimeType })) {
+          pdfUrl = pdfBlobUrl(bytes);
+          setState({ status: "pdf", bytes, url: pdfUrl });
+          return;
+        }
         try {
           const markdown = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
           setState({ status: "ready", bytes, markdown });
@@ -171,14 +194,15 @@ function MarkdownPreview({
       });
     return () => {
       cancelled = true;
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     };
-  }, [artifactId, targetBotId, targetGroupId, targetSpaceId, t]);
+  }, [artifactId, name, mimeType, targetBotId, targetGroupId, targetSpaceId, t]);
 
   return (
     <>
       {/* At phone width the opener's actions take their own row under the title. */}
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-1 gap-y-2 border-b border-border px-5 py-2">
-        <DialogTitle className="min-w-0 flex-1 truncate text-[14px] leading-5 font-medium text-foreground">
+        <DialogTitle className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-5 font-medium text-foreground wrap-anywhere">
           {name}
         </DialogTitle>
         {actions ? (
@@ -196,7 +220,8 @@ function MarkdownPreview({
             void (async () => {
               setDownloadError(null);
               try {
-                if (state.status === "ready") downloadArtifactBytes(name, mimeType, state.bytes);
+                if (state.status === "ready" || state.status === "pdf")
+                  downloadArtifactBytes(name, mimeType, state.bytes);
                 else await downloadArtifact(target, artifactId, name, mimeType);
               } catch {
                 setDownloadError(t`Could not download ${name}. Try again.`);
@@ -220,21 +245,32 @@ function MarkdownPreview({
           <DownloadError message={downloadError} />
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <article className="mx-auto w-full max-w-[760px] px-8 py-10 text-[16px] leading-7 text-foreground sm:px-12 sm:py-12">
-          {state.status === "loading" ? (
-            <div className="text-muted-foreground">
-              <Trans>Loading preview…</Trans>
-            </div>
-          ) : state.status === "error" ? (
-            <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-destructive">
-              {state.message}
-            </div>
-          ) : (
-            <ChatMarkdown>{state.markdown}</ChatMarkdown>
-          )}
-        </article>
-      </div>
+      {state.status === "pdf" ? (
+        // Not sandboxed: the PDF viewer refuses a sandboxed frame. The blob is always typed PDF. The
+        // viewer's own bar would title it with the blob's random address and repeat Download; the
+        // page fills the width so little of the viewer's grey shows around it.
+        <iframe
+          src={`${state.url}#toolbar=0&navpanes=0&view=FitH`}
+          title={name}
+          className="min-h-0 w-full flex-1 border-0"
+        />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <article className="mx-auto w-full max-w-[760px] px-8 py-10 text-[16px] leading-7 text-foreground sm:px-12 sm:py-12">
+            {state.status === "loading" ? (
+              <div className="text-muted-foreground">
+                <Trans>Loading preview…</Trans>
+              </div>
+            ) : state.status === "error" ? (
+              <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-destructive">
+                {state.message}
+              </div>
+            ) : (
+              <ChatMarkdown>{state.markdown}</ChatMarkdown>
+            )}
+          </article>
+        </div>
+      )}
     </>
   );
 }
