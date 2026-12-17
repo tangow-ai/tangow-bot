@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space } from "@tangow/contracts";
 import { BOTS_SECTION_ICON } from "@tangow/contracts";
-import { chatRowTime, chatRowTone, dropTarget } from "@tangow/core";
+import { ACTIVE_RUN_STATUSES, chatRowTime, chatRowTone, dropTarget } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { ChevronDown, Hash } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
@@ -9,6 +9,7 @@ import { useState } from "react";
 import { SectionIcon } from "../../components/section-icon";
 import { useMediaQuery } from "../../lib/use-media-query";
 import type { ContextMenuPosition } from "../BotContextMenu";
+import { runStatusLabel } from "../run-status-label";
 import type { SidebarGroup } from "./layout";
 import { PHONE_MEDIA } from "./layout";
 import { useLongPress } from "./use-long-press";
@@ -185,14 +186,16 @@ export function SidebarRoster({
             ) : null}
             {!collapsed &&
               group.bots.map((item, index) => {
-                const selected =
-                  (item.kind === "bot" && !inGroup && active?.id === item.chat.id) ||
-                  (item.kind === "group" && inGroup && activeGroup?.id === item.chat.id);
-                const previous = group.bots[index - 1];
-                const previousSelected =
-                  previous !== undefined &&
-                  ((previous.kind === "bot" && !inGroup && active?.id === previous.chat.id) ||
-                    (previous.kind === "group" && inGroup && activeGroup?.id === previous.chat.id));
+                const isSelected = (row: (typeof group.bots)[number] | undefined) =>
+                  row !== undefined &&
+                  ((row.kind === "bot" && !inGroup && active?.id === row.chat.id) ||
+                    (row.kind === "group" && inGroup && activeGroup?.id === row.chat.id));
+                const selected = isSelected(item);
+                const previousSelected = isSelected(group.bots[index - 1]);
+                // The avatar shows a run only by moving, so its state is spoken after the name.
+                const running =
+                  item.kind === "bot" &&
+                  ACTIVE_RUN_STATUSES.some((status) => status === item.chat.status);
                 const tone = chatRowTone({
                   unread: item.chat.unread,
                   muted: item.kind === "group" && item.chat.muted,
@@ -308,6 +311,9 @@ export function SidebarRoster({
                         </span>
                       ) : null}
                     </span>
+                    {running ? (
+                      <span className="sr-only">, {runStatusLabel(item.chat.status)}</span>
+                    ) : null}
                     {time ? (
                       <span
                         className={`shrink-0 text-time tabular-nums ${

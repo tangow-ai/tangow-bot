@@ -572,7 +572,7 @@
     content: "";
     position: absolute;
     top: calc(var(--size-hairline) / -2);
-    inset-inline: calc(var(--spacing) * 12) calc(var(--spacing) * 3);
+    inset-inline: calc(var(--spacing) * 11.5) calc(var(--spacing) * 3);
     border-top: var(--size-hairline) solid var(--border);
     pointer-events: none;
   }
