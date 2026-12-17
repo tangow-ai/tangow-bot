@@ -129,11 +129,11 @@ function VersionPicker({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={label}
         render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
       >
-        {/* A phone shows the version alone, so the way back to the conversation fits beside it. */}
-        <span className="max-sm:hidden">{label}</span>
+        {/* A phone shows the version alone, so the way back to the conversation fits beside it;
+            its name keeps both, so the visible word still reaches voice control. */}
+        <span className="max-sm:sr-only">{label} </span>
         <span className="sm:hidden">{t`v${total - at}`}</span>
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
