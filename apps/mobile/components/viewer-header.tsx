@@ -1,4 +1,4 @@
-import { tokensForAppearance } from "@tangow/ui-tokens";
+import { sizes, tokensForAppearance } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,7 +9,7 @@ import { nativeTextStyle } from "../lib/typography";
 import { GlassBackdrop } from "./glass";
 import { NativeSymbol } from "./native-symbol";
 
-const BUTTON = 44;
+const BUTTON = sizes.composerTarget;
 
 /**
  * `NativeSymbol` fits a glyph's whole image into a square, so one size draws a wide or tall glyph
