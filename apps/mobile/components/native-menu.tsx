@@ -23,7 +23,12 @@ import type { MenuAction } from "../lib/native-menu";
 import { headerMenuItems, splitMenuActions } from "../lib/native-menu";
 import { NativeSymbol } from "./native-symbol";
 
-type MenuOption = { value: string; label: string };
+/** `news` marks an option with something new for this person: a small dot after its label. */
+type MenuOption = { value: string; label: string; news?: boolean };
+
+function optionLabel(option: MenuOption) {
+  return option.news ? `${option.label} •` : option.label;
+}
 
 type NativeMenuProps = {
   children: ReactNode;
@@ -151,7 +156,7 @@ function ValueItems({
     >
       {options.map((option) => (
         <SwiftText key={option.value} modifiers={[tag(option.value)]}>
-          {option.label}
+          {optionLabel(option)}
         </SwiftText>
       ))}
     </Picker>
@@ -165,7 +170,7 @@ function AndroidMenu(props: NativeMenuProps) {
     "options" in props
       ? [
           ...props.options.map((option) => ({
-            label: option.label,
+            label: optionLabel(option),
             onPress: () => props.onSelect(option.value),
           })),
           ...(props.actions ?? []),

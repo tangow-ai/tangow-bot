@@ -28,6 +28,7 @@ How to write an entry:
 - On iPhone, each section's chats now sit in a card under its object, as in Settings, one line per chat with a # for a channel and a face for a bot, its name in bold when there is something new.
 - On web and desktop, each conversation in the list is now one line, with a bold name and time when it has something new and a # for a channel, and the list runs a little wider.
 - In a section of the list, on web, desktop and iPhone, channels now come before bots.
+- On iPhone, the dots under the space's name now only show which space you are in. Something new in another space shows as a small dot after its name in the space menu.
 
 ### 2026-12-16
 
