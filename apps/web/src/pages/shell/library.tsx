@@ -125,18 +125,23 @@ function VersionPicker({
 }) {
   const { t, i18n } = useLingui();
   const total = versions.length;
+  const label = t`Version ${total - at} of ${total}`;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
       >
-        {t`Version ${total - at} of ${total}`}
+        {/* A phone shows the version alone, so the way back to the conversation fits beside it;
+            its name keeps both, so the visible word still reaches voice control. */}
+        <span className="max-sm:sr-only">{label} </span>
+        <span className="sm:hidden">{t`v${total - at}`}</span>
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
         <DropdownMenuRadioGroup value={at} onValueChange={(index: number) => onPick(index)}>
           {versions.map((version, index) => (
             <DropdownMenuRadioItem key={version.id} value={index} closeOnClick>
+              <span className="text-muted-foreground tabular-nums">{t`v${total - index}`}</span>
               <span className="whitespace-nowrap">
                 {threadTimeMarkerLabel(version.createdAt, {
                   locale: i18n.locale || "en",
@@ -251,8 +256,11 @@ function LibraryViewer({
       <DialogContent showCloseButton={false} initialFocus={sheet} ref={sheet} className="gap-4">
         <DialogTitle className="sr-only">{object.name}</DialogTitle>
         <ArtifactFileCard key={object.id} {...file} />
-        {/* Escape or a press outside closes it; the way back to the conversation comes last. */}
-        <div className="flex flex-wrap items-center gap-2 [&>:last-child]:ms-auto">{show()}</div>
+        {/* Escape or a press outside closes it; the way back to the conversation comes last, and
+            on a phone it fills the row beside the version picker. */}
+        <div className="flex flex-wrap items-center gap-2 max-sm:gap-3.5 max-sm:[&>:last-child]:grow sm:[&>:last-child]:ms-auto">
+          {show()}
+        </div>
       </DialogContent>
     </Dialog>
   );

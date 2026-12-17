@@ -205,12 +205,12 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:292
+#: src/components/ArtifactFileCard.tsx:300
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:293
+#: src/components/ArtifactFileCard.tsx:301
 msgid "{0} MB"
 msgstr "{0} MB"
 
@@ -329,7 +329,7 @@ msgstr "{remaining} kaldı · bot yalnızca izliyor"
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · sonraki {next}"
 
-#: src/components/ArtifactFileCard.tsx:286
+#: src/components/ArtifactFileCard.tsx:294
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -538,8 +538,8 @@ msgstr "Tümü"
 msgid "All integrations"
 msgstr "Tüm entegrasyonlar"
 
-#: src/pages/shell/library.tsx:285
-#: src/pages/shell/library.tsx:341
+#: src/pages/shell/library.tsx:292
+#: src/pages/shell/library.tsx:351
 #: src/pages/shell/space-switcher.tsx:46
 #: src/pages/shell/space-switcher.tsx:70
 msgid "All spaces"
@@ -878,7 +878,7 @@ msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/library.tsx:200
+#: src/pages/shell/library.tsx:204
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -916,7 +916,7 @@ msgstr "Bağlanacak bot"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
-#: src/pages/shell/library.tsx:411
+#: src/pages/shell/library.tsx:421
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
@@ -1169,7 +1169,7 @@ msgstr "Model ayarlarını kapat"
 msgid "Close panel"
 msgstr "Paneli kapat"
 
-#: src/components/ArtifactFileCard.tsx:233
+#: src/components/ArtifactFileCard.tsx:235
 msgid "Close preview"
 msgstr "Önizlemeyi kapat"
 
@@ -1539,11 +1539,11 @@ msgstr "Kapatılamadı"
 
 #. placeholder {0}: props.name
 #: src/components/ArtifactFileCard.tsx:36
-#: src/components/ArtifactFileCard.tsx:47
+#: src/components/ArtifactFileCard.tsx:49
 msgid "Could not download {0}. Try again."
 msgstr "{0} indirilemedi. Tekrar dene."
 
-#: src/components/ArtifactFileCard.tsx:225
+#: src/components/ArtifactFileCard.tsx:227
 msgid "Could not download {name}. Try again."
 msgstr "{name} indirilemedi. Tekrar dene."
 
@@ -1572,7 +1572,7 @@ msgid "Could not load · Retry"
 msgstr "Yüklenemedi · Tekrar dene"
 
 #. placeholder {0}: space.name
-#: src/pages/shell/library.tsx:387
+#: src/pages/shell/library.tsx:397
 msgid "Could not load {0}."
 msgstr "{0} yüklenemedi."
 
@@ -1615,7 +1615,7 @@ msgstr "Beceri yüklenemedi"
 msgid "Could not load skills"
 msgstr "Yetenekler yüklenemedi"
 
-#: src/pages/shell/library.tsx:357
+#: src/pages/shell/library.tsx:367
 msgid "Could not load the Library."
 msgstr "Kitaplık yüklenemedi."
 
@@ -1624,7 +1624,7 @@ msgstr "Kitaplık yüklenemedi."
 msgid "Could not load this chat."
 msgstr "Bu sohbet yüklenemedi."
 
-#: src/components/ArtifactFileCard.tsx:190
+#: src/components/ArtifactFileCard.tsx:192
 #: src/pages/shell/widget-block.tsx:216
 #: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
@@ -2166,13 +2166,13 @@ msgid "Download"
 msgstr "İndir"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:90
-#: src/components/ArtifactFileCard.tsx:91
+#: src/components/ArtifactFileCard.tsx:92
+#: src/components/ArtifactFileCard.tsx:93
 msgid "Download {0}"
 msgstr "{0} indir"
 
-#: src/components/ArtifactFileCard.tsx:215
-#: src/components/ArtifactFileCard.tsx:216
+#: src/components/ArtifactFileCard.tsx:217
+#: src/components/ArtifactFileCard.tsx:218
 msgid "Download {name}"
 msgstr "{name} indir"
 
@@ -2613,7 +2613,7 @@ msgstr ""
 msgid "Image {n} of {total}, from {sender}"
 msgstr ""
 
-#: src/pages/shell/library.tsx:218
+#: src/pages/shell/library.tsx:222
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
 msgstr "{sender} tarafından gönderilen görsel"
@@ -2776,7 +2776,7 @@ msgstr "Gruptan ayrıl"
 msgid "Leaving…"
 msgstr "Ayrılınıyor…"
 
-#: src/pages/shell/library.tsx:330
+#: src/pages/shell/library.tsx:340
 #: src/pages/shell/sidebar-rail.tsx:98
 msgid "Library"
 msgstr "Kitaplık"
@@ -2822,7 +2822,7 @@ msgstr "Hafıza ayarları yükleniyor…"
 msgid "Loading model catalog…"
 msgstr "Model kataloğu yükleniyor…"
 
-#: src/components/ArtifactFileCard.tsx:254
+#: src/components/ArtifactFileCard.tsx:262
 msgid "Loading preview…"
 msgstr "Önizleme yükleniyor…"
 
@@ -3454,7 +3454,7 @@ msgstr "Veya bir API anahtarı yapıştır"
 msgid "Organization API key"
 msgstr "Kuruluş API anahtarı"
 
-#: src/pages/shell/library.tsx:409
+#: src/pages/shell/library.tsx:419
 msgid "Other"
 msgstr "Diğer"
 
@@ -3555,7 +3555,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:81
+#: src/components/ArtifactFileCard.tsx:83
 msgid "Preview {0}"
 msgstr "{0} önizle"
 
@@ -3912,8 +3912,8 @@ msgstr ""
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
-#: src/pages/shell/library.tsx:359
-#: src/pages/shell/library.tsx:393
+#: src/pages/shell/library.tsx:369
+#: src/pages/shell/library.tsx:403
 msgid "Retry"
 msgstr "Tekrar dene"
 
@@ -4533,7 +4533,7 @@ msgstr "Bu işlem geri alınamaz."
 msgid "This chat is view-only"
 msgstr "Bu sohbet yalnızca görüntülenebilir"
 
-#: src/components/ArtifactFileCard.tsx:183
+#: src/components/ArtifactFileCard.tsx:185
 msgid "This file is not valid UTF-8 Markdown."
 msgstr "Bu dosya geçerli bir UTF-8 Markdown değil."
 
@@ -4586,7 +4586,7 @@ msgstr "Kime:"
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
-#: src/pages/shell/library.tsx:143
+#: src/pages/shell/library.tsx:147
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Bugün"
@@ -4755,11 +4755,16 @@ msgid "Use this model"
 msgstr "Bu modeli kullan"
 
 #. placeholder {0}: total - at
-#: src/pages/shell/library.tsx:133
+#: src/pages/shell/library.tsx:137
+msgid "v{0}"
+msgstr "v{0}"
+
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:128
 msgid "Version {0} of {total}"
 msgstr "Sürüm {0}/{total}"
 
-#: src/pages/shell/library.tsx:192
+#: src/pages/shell/library.tsx:196
 msgid "View in conversation"
 msgstr "Sohbette göster"
 
@@ -4854,7 +4859,7 @@ msgstr "Bu grubun amacı"
 msgid "What to return"
 msgstr "Ne döndürülecek"
 
-#: src/pages/shell/library.tsx:369
+#: src/pages/shell/library.tsx:379
 msgid "What your bots make shows up here."
 msgstr "Botlarınızın oluşturdukları burada görünür."
 
@@ -4886,7 +4891,7 @@ msgstr "Her yıl {date} {time}"
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:266
-#: src/pages/shell/library.tsx:144
+#: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Dün"
