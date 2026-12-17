@@ -214,11 +214,6 @@ msgstr "{0} KB"
 msgid "{0} MB"
 msgstr "{0} MB"
 
-#. placeholder {0}: total - at
-#: src/pages/shell/library.tsx:137
-msgid "{0} of {total}"
-msgstr "{0}/{total}"
-
 #. placeholder {0}: tokens(row.outputTokens)
 #: src/pages/usage-settings.tsx:199
 msgid "{0} out"
@@ -4758,6 +4753,11 @@ msgstr ""
 #: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
 msgstr "이 모델 사용"
+
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:137
+msgid "v{0}"
+msgstr "v{0}"
 
 #. placeholder {0}: total - at
 #: src/pages/shell/library.tsx:128

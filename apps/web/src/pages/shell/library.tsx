@@ -132,9 +132,9 @@ function VersionPicker({
         aria-label={label}
         render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
       >
-        {/* A phone keeps the count alone, so the way back to the conversation fits beside it. */}
+        {/* A phone shows the version alone, so the way back to the conversation fits beside it. */}
         <span className="max-sm:hidden">{label}</span>
-        <span className="sm:hidden">{t`${total - at} of ${total}`}</span>
+        <span className="sm:hidden">{t`v${total - at}`}</span>
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
@@ -257,7 +257,7 @@ function LibraryViewer({
         <ArtifactFileCard key={object.id} {...file} />
         {/* Escape or a press outside closes it; the way back to the conversation comes last, and
             on a phone it fills the row beside the version picker. */}
-        <div className="flex flex-wrap items-center gap-2 max-sm:[&>:last-child]:grow sm:[&>:last-child]:ms-auto">
+        <div className="flex flex-wrap items-center gap-2 max-sm:gap-3.5 max-sm:[&>:last-child]:grow sm:[&>:last-child]:ms-auto">
           {show()}
         </div>
       </DialogContent>
