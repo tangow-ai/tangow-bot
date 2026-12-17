@@ -1,13 +1,6 @@
-import { dateLocaleForUi } from "./i18n";
+import { dateLocaleForUi, t } from "./i18n";
 
 const DAY_MS = 86_400_000;
-
-export function botTag(title: string, name: string, maxLength = 22) {
-  const tag = title.trim();
-  if (!tag || tag.toLowerCase() === name.trim().toLowerCase()) return "";
-  if (tag.length > maxLength) return "";
-  return tag;
-}
 
 export function userInitials(name: string) {
   const initials = name
@@ -20,23 +13,28 @@ export function userInitials(name: string) {
   return initials || "?";
 }
 
+/** Today "9:32", then "Yesterday", a short weekday within a week, else "Dec 2" (with the year past 12 months). */
 export function formatThreadTime(iso: string, now = new Date()) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
 
+  const locale = dateLocaleForUi();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const startOfThatDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const dayDiff = Math.round((startOfToday - startOfThatDay) / DAY_MS);
 
   if (dayDiff <= 0) {
-    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
   }
+  if (dayDiff === 1) return t("Yesterday");
   if (dayDiff < 7) {
-    return date.toLocaleDateString(dateLocaleForUi(), { weekday: "long" });
+    const weekday = date.toLocaleDateString(locale, { weekday: "short" });
+    return weekday.charAt(0).toLocaleUpperCase(locale) + weekday.slice(1);
   }
-  return date.toLocaleDateString(dateLocaleForUi(), { month: "short", day: "numeric" });
-}
-
-function pad(value: number) {
-  return String(value).padStart(2, "0");
+  const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime();
+  return date.toLocaleDateString(locale, {
+    month: "short",
+    day: "numeric",
+    ...(startOfThatDay < yearAgo ? { year: "numeric" } : {}),
+  });
 }

@@ -236,8 +236,15 @@ test("each space reopens its last conversation, and an empty one offers a new bo
   await expect(title).toContainText(last);
   await expect(sidebar.getByRole("button", { name: new RegExp(`^${other}`) })).toBeVisible();
 
-  await switchTo("Empty");
+  // A space's dot switches to it directly, and the arrows walk along the dots.
+  await sidebar.getByRole("button", { name: "Empty", exact: true }).click();
+  await expect(switcher).toHaveAccessibleName("Empty, switch space");
   await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(switcher).toHaveAccessibleName("Side, switch space");
+  await expect(sidebar.getByRole("button", { name: "Side", exact: true })).toBeFocused();
+  await sidebar.getByRole("button", { name: "Empty", exact: true }).click();
+  await expect(switcher).toHaveAccessibleName("Empty, switch space");
 
   // At phone width the list is the page: switching spaces stays on it.
   await page.setViewportSize({ width: 390, height: 844 });
