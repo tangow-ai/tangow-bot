@@ -97,7 +97,8 @@ msgstr "此服务器未设置邮件发送。"
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/space-switcher.tsx:112
+#: src/pages/shell/sidebar.tsx:111
+#: src/pages/shell/space-switcher.tsx:127
 msgid " (unread)"
 msgstr "（未读）"
 
@@ -306,7 +307,7 @@ msgstr "{name} 已完成"
 msgid "{name} stopped"
 msgstr "{name} 已停止"
 
-#: src/pages/shell/space-switcher.tsx:53
+#: src/pages/shell/space-switcher.tsx:57
 msgid "{name}, switch space"
 msgstr ""
 
@@ -527,6 +528,11 @@ msgstr "全部"
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr "所有集成"
+
+#: src/pages/shell/space-switcher.tsx:42
+#: src/pages/shell/space-switcher.tsx:70
+msgid "All spaces"
+msgstr ""
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1855,7 +1861,7 @@ msgid "Create group"
 msgstr "创建群组"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/sidebar.tsx:194
+#: src/pages/shell/sidebar.tsx:299
 msgid "Create new Bot"
 msgstr "新建 Bot"
 
@@ -1917,8 +1923,8 @@ msgstr "客户支持"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:145
-#: src/pages/shell/sidebar.tsx:154
+#: src/pages/shell/sidebar.tsx:209
+#: src/pages/shell/sidebar.tsx:218
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "自定义"
@@ -2004,7 +2010,7 @@ msgstr "同时删除记忆"
 msgid "Delete routine"
 msgstr "删除例行任务"
 
-#: src/pages/shell/space-switcher.tsx:86
+#: src/pages/shell/space-switcher.tsx:99
 msgid "Delete space"
 msgstr ""
 
@@ -2069,7 +2075,7 @@ msgid "Direct MCP"
 msgstr "直连 MCP"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:119
+#: src/pages/shell/use-sidebar-state.ts:128
 msgid "Direct messages"
 msgstr "私信"
 
@@ -3132,7 +3138,7 @@ msgid "New skill"
 msgstr "新建技能"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:81
+#: src/pages/shell/space-switcher.tsx:94
 msgid "New space"
 msgstr "新建工作区"
 
@@ -4289,7 +4295,7 @@ msgid "Software update"
 msgstr "软件更新"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:109
 msgid "Spaces"
 msgstr ""
 
@@ -4581,7 +4587,7 @@ msgid "Type your answer"
 msgstr "输入你的回答"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:121
+#: src/pages/shell/use-sidebar-state.ts:130
 msgid "Unassigned"
 msgstr "未分配"
 

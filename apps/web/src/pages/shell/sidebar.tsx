@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space, SpaceBot } from "@tangow/contracts";
 import { Button, Tooltip, TooltipContent, TooltipTrigger, UserAvatar } from "@tangow/ui-web";
-import { Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
+import { useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { WindowChrome } from "../WindowChrome";
@@ -15,7 +16,7 @@ import { SidebarRail } from "./sidebar-rail";
 import type { SidebarRosterProps } from "./sidebar-roster";
 import { SidebarRoster } from "./sidebar-roster";
 import { columnGroups, spaceHasUnread } from "./space-column";
-import { SpaceSwitcher } from "./space-switcher";
+import { ALL_SPACES, SpaceSwitcher } from "./space-switcher";
 import type { UserMenuProps } from "./user-menu";
 import { UserMenu } from "./user-menu";
 
@@ -23,6 +24,8 @@ type BotsSidebarProps = SidebarHeaderProps &
   SidebarRosterProps &
   SidebarArchivedProps &
   UserMenuProps & {
+    allSpaces: boolean;
+    setAllSpacesPref: (all: boolean) => void;
     botsSidebarCollapsed: boolean;
     mobileSidebarOpen: boolean;
     primaryBot: SpaceBot | undefined;
@@ -55,13 +58,71 @@ export function BotsSidebar(props: BotsSidebarProps) {
     setDeleteSpaceTarget,
     setNewSpaceOpen,
     setPanel,
+    allSpaces,
+    setAllSpacesPref,
+    collapsedSidebarSections,
+    toggleSidebarSection,
   } = props;
   const { t } = useLingui();
   // With 2+ spaces the column holds the active one, and the header switches between them.
   const activeSpaceId = props.shownSpaceId;
   const multiSpace = spaces.length > 1;
-  const shownGroups = columnGroups(sidebarGroups, multiSpace ? activeSpaceId : undefined);
+  // "All spaces" lists every space in turn, each under its name, folded with a click on it.
+  const everySpace = allSpaces && multiSpace;
+  const shownGroups = everySpace
+    ? sidebarGroups
+    : columnGroups(sidebarGroups, multiSpace ? activeSpaceId : undefined);
   const columnEmpty = rosterLoaded && shownGroups.every((group) => group.bots.length === 0);
+  const foldKey = (spaceId: string) => `space:${spaceId}`;
+  // The space whose chats run under the top of the list, named over its faded edge.
+  const [stuckSpaceId, setStuckSpaceId] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const trackStuckSpace = () => {
+    const list = listRef.current;
+    if (!list || !everySpace) return;
+    let stuck: string | null = null;
+    if (list.scrollTop > 2) {
+      for (const block of list.querySelectorAll<HTMLElement>("[data-space-block]")) {
+        if (block.offsetTop - list.offsetTop <= list.scrollTop + 4) {
+          stuck = block.dataset.spaceBlock ?? null;
+        }
+      }
+    }
+    setStuckSpaceId(stuck);
+  };
+  const stuckSpace = everySpace ? spaces.find((space) => space.id === stuckSpaceId) : undefined;
+  const spaceTitle = (space: Space, folded: boolean, overlay: boolean) => {
+    const unread = folded && spaceHasUnread(sidebarGroups, space.id);
+    return (
+      <button
+        type="button"
+        aria-expanded={!folded}
+        // Over the list the name only stands in for the one in it, which screen readers keep.
+        aria-hidden={overlay || undefined}
+        tabIndex={overlay ? -1 : undefined}
+        onClick={() => toggleSidebarSection(foldKey(space.id))}
+        className={`flex items-center gap-2 rounded-row ps-2 pe-1.5 pt-1.5 pb-0.5 text-start text-question font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+          overlay ? "absolute inset-x-2.5 top-1" : "w-full"
+        }`}
+      >
+        <span className="min-w-0 truncate">{space.name}</span>
+        {unread ? (
+          <>
+            <span className="sr-only">{t` (unread)`}</span>
+            <span aria-hidden="true" className="size-1.25 shrink-0 rounded-full bg-foreground" />
+          </>
+        ) : null}
+        <ChevronDown
+          size={14}
+          strokeWidth={2.2}
+          aria-hidden="true"
+          className={`ms-auto shrink-0 text-foreground-subtle transition-transform ${
+            folded ? "-rotate-90" : ""
+          }`}
+        />
+      </button>
+    );
+  };
   const switcher = multiSpace ? (
     <SpaceSwitcher
       spaces={spaces.map((space) => ({
@@ -70,8 +131,11 @@ export function BotsSidebar(props: BotsSidebarProps) {
         canDelete: space.canDelete === true,
         unread: spaceHasUnread(sidebarGroups, space.id),
       }))}
-      activeId={activeSpaceId}
-      onSelect={onSelectSpace}
+      activeId={everySpace ? ALL_SPACES : activeSpaceId}
+      onSelect={(id) => {
+        setAllSpacesPref(id === ALL_SPACES);
+        if (id !== ALL_SPACES) onSelectSpace(id);
+      }}
       onNew={() => setNewSpaceOpen(true)}
       onDelete={(id) => setDeleteSpaceTarget(spaces.find((space) => space.id === id) ?? null)}
     />
@@ -179,8 +243,49 @@ export function BotsSidebar(props: BotsSidebarProps) {
             }
           />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it. */}
-          <div className="rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:pb-28">
-            <SidebarRoster {...props} sidebarGroups={shownGroups} />
+          {stuckSpace ? (
+            <div className="relative z-10 h-0">
+              {spaceTitle(stuckSpace, collapsedSidebarSections.has(foldKey(stuckSpace.id)), true)}
+            </div>
+          ) : null}
+          <div
+            ref={listRef}
+            onScroll={trackStuckSpace}
+            data-stuck={stuckSpace ? "" : undefined}
+            className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:pb-28"
+          >
+            {everySpace ? (
+              spaces.map((space, index) => {
+                const folded = collapsedSidebarSections.has(foldKey(space.id));
+                const previous = spaces[index - 1];
+                return (
+                  <div
+                    key={space.id}
+                    data-space-block={space.id}
+                    // A folded space sits one row under the last; an open one leaves a gap.
+                    className={
+                      !previous
+                        ? ""
+                        : collapsedSidebarSections.has(foldKey(previous.id))
+                          ? "mt-2"
+                          : "mt-7"
+                    }
+                  >
+                    {spaceTitle(space, folded, false)}
+                    {folded ? null : (
+                      <div className="mt-1">
+                        <SidebarRoster
+                          {...props}
+                          sidebarGroups={columnGroups(sidebarGroups, space.id)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <SidebarRoster {...props} sidebarGroups={shownGroups} />
+            )}
             {columnEmpty ? (
               <button
                 type="button"

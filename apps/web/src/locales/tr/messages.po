@@ -97,7 +97,8 @@ msgstr "Bu sunucuda e-posta ayarlanmamış."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/space-switcher.tsx:112
+#: src/pages/shell/sidebar.tsx:111
+#: src/pages/shell/space-switcher.tsx:127
 msgid " (unread)"
 msgstr " (okunmadı)"
 
@@ -306,7 +307,7 @@ msgstr "{name} çalışmasını tamamladı"
 msgid "{name} stopped"
 msgstr "{name} durduruldu"
 
-#: src/pages/shell/space-switcher.tsx:53
+#: src/pages/shell/space-switcher.tsx:57
 msgid "{name}, switch space"
 msgstr ""
 
@@ -527,6 +528,11 @@ msgstr "Tümü"
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr "Tüm entegrasyonlar"
+
+#: src/pages/shell/space-switcher.tsx:42
+#: src/pages/shell/space-switcher.tsx:70
+msgid "All spaces"
+msgstr ""
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -1855,7 +1861,7 @@ msgid "Create group"
 msgstr "Grup oluştur"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/sidebar.tsx:194
+#: src/pages/shell/sidebar.tsx:299
 msgid "Create new Bot"
 msgstr "Yeni bot oluştur"
 
@@ -1917,8 +1923,8 @@ msgstr "Müşteri desteği"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:145
-#: src/pages/shell/sidebar.tsx:154
+#: src/pages/shell/sidebar.tsx:209
+#: src/pages/shell/sidebar.tsx:218
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Özelleştir"
@@ -2004,7 +2010,7 @@ msgstr "Hafızayı da sil"
 msgid "Delete routine"
 msgstr "Rutini sil"
 
-#: src/pages/shell/space-switcher.tsx:86
+#: src/pages/shell/space-switcher.tsx:99
 msgid "Delete space"
 msgstr ""
 
@@ -2069,7 +2075,7 @@ msgid "Direct MCP"
 msgstr "Doğrudan MCP"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:119
+#: src/pages/shell/use-sidebar-state.ts:128
 msgid "Direct messages"
 msgstr ""
 
@@ -3132,7 +3138,7 @@ msgid "New skill"
 msgstr "Yeni beceri"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:81
+#: src/pages/shell/space-switcher.tsx:94
 msgid "New space"
 msgstr "Yeni alan"
 
@@ -4289,7 +4295,7 @@ msgid "Software update"
 msgstr "Yazılım güncellemesi"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:109
 msgid "Spaces"
 msgstr ""
 
@@ -4581,7 +4587,7 @@ msgid "Type your answer"
 msgstr "Yanıtını yaz"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:121
+#: src/pages/shell/use-sidebar-state.ts:130
 msgid "Unassigned"
 msgstr "Atanmamış"
 

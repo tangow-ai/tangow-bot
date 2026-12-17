@@ -58,6 +58,8 @@ afterEach(() => {
 function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = {}) {
   const ref = { current: null };
   const props = {
+    allSpaces: false,
+    setAllSpacesPref: vi.fn(),
     botsSidebarCollapsed: false,
     mobileSidebarOpen: true,
     createMenuOpen: false,

@@ -15,6 +15,9 @@ import { Plus, Trash2 } from "lucide-react";
 
 export type SwitcherSpace = { id: string; name: string; unread: boolean; canDelete: boolean };
 
+/** The menu's first choice, which lists every space in the column at once. */
+export const ALL_SPACES = "all";
+
 /**
  * The column's head with 2+ spaces: the active space's name, which opens their menu, over a
  * dot per space that switches to it.
@@ -33,9 +36,10 @@ export function SpaceSwitcher({
   onDelete: (id: string) => void;
 }) {
   const { t } = useLingui();
+  const all = activeId === ALL_SPACES;
   const active = spaces.find((space) => space.id === activeId);
-  if (!active) return null;
-  const name = active.name;
+  if (!active && !all) return null;
+  const name = active ? active.name : t`All spaces`;
   const index = spaces.findIndex((space) => space.id === activeId);
   const step = (offset: number) => {
     const next = spaces[(index + offset + spaces.length) % spaces.length];
@@ -57,6 +61,15 @@ export function SpaceSwitcher({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center" sideOffset={6} className="w-60">
           <DropdownMenuRadioGroup value={activeId} onValueChange={(id) => onSelect(String(id))}>
+            {/* As Mail's All Inboxes: every space at once, above the spaces themselves. */}
+            <DropdownMenuRadioItem
+              value={ALL_SPACES}
+              closeOnClick
+              className="pr-2.5 pl-7 [&>[data-slot=dropdown-menu-radio-item-indicator]]:right-auto [&>[data-slot=dropdown-menu-radio-item-indicator]]:left-1.5"
+            >
+              {t`All spaces`}
+            </DropdownMenuRadioItem>
+            <DropdownMenuSeparator />
             {spaces.map((space) => (
               <DropdownMenuRadioItem
                 key={space.id}
@@ -80,7 +93,7 @@ export function SpaceSwitcher({
             <Plus />
             {t`New space`}
           </DropdownMenuItem>
-          {active.canDelete ? (
+          {active?.canDelete ? (
             <DropdownMenuItem variant="destructive" onClick={() => onDelete(active.id)}>
               <Trash2 />
               {t`Delete space`}
@@ -88,58 +101,61 @@ export function SpaceSwitcher({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      {/* Each dot switches to its space; the arrows move along them. */}
-      <div
-        role="toolbar"
-        aria-label={t`Spaces`}
-        className="flex"
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-          event.preventDefault();
-          step(event.key === "ArrowLeft" ? -1 : 1);
-        }}
-      >
-        {spaces.map((space) => {
-          const active = space.id === activeId;
-          const spaceName = space.name;
-          return (
-            <Tooltip key={space.id}>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-current={active ? "true" : undefined}
-                    aria-label={space.unread ? `${spaceName}${t` (unread)`}` : spaceName}
-                    tabIndex={active ? 0 : -1}
-                    data-space-dot={space.id}
-                    data-active={active ? "" : undefined}
-                    data-unread={space.unread && !active ? "" : undefined}
-                    onClick={() => {
-                      if (!active) onSelect(space.id);
-                    }}
-                    // A tall, gapless strip: the dot stays small, the target does not.
-                    className="group/dot grid h-6 place-items-center px-1.25 outline-none"
+      {/* Each dot switches to its space; the arrows move along them. With every space shown,
+          the name says so and the dots have no place to mark. */}
+      {all ? null : (
+        <div
+          role="toolbar"
+          aria-label={t`Spaces`}
+          className="flex"
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            step(event.key === "ArrowLeft" ? -1 : 1);
+          }}
+        >
+          {spaces.map((space) => {
+            const active = space.id === activeId;
+            const spaceName = space.name;
+            return (
+              <Tooltip key={space.id}>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-current={active ? "true" : undefined}
+                      aria-label={space.unread ? `${spaceName}${t` (unread)`}` : spaceName}
+                      tabIndex={active ? 0 : -1}
+                      data-space-dot={space.id}
+                      data-active={active ? "" : undefined}
+                      data-unread={space.unread && !active ? "" : undefined}
+                      onClick={() => {
+                        if (!active) onSelect(space.id);
+                      }}
+                      // A tall, gapless strip: the dot stays small, the target does not.
+                      className="group/dot grid h-6 place-items-center px-1.25 outline-none"
+                    />
+                  }
+                >
+                  <i
+                    aria-hidden="true"
+                    className={`block h-1.25 rounded-full outline-ring/60 outline-offset-2 transition-[width] group-focus-visible/dot:outline-2 ${
+                      active
+                        ? "w-3.25 bg-foreground"
+                        : space.unread
+                          ? "w-1.25 bg-foreground"
+                          : "w-1.25 bg-foreground/30 group-hover/dot:bg-foreground/60"
+                    }`}
                   />
-                }
-              >
-                <i
-                  aria-hidden="true"
-                  className={`block h-1.25 rounded-full outline-ring/60 outline-offset-2 transition-[width] group-focus-visible/dot:outline-2 ${
-                    active
-                      ? "w-3.25 bg-foreground"
-                      : space.unread
-                        ? "w-1.25 bg-foreground"
-                        : "w-1.25 bg-foreground/30 group-hover/dot:bg-foreground/60"
-                  }`}
-                />
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={8}>
-                {spaceName}
-              </TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </div>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={8}>
+                  {spaceName}
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

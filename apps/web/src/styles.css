@@ -71,3 +71,18 @@ html[data-surface="quick-bar"] #root {
   margin-top: var(--thread-fade-top-end);
   margin-bottom: var(--thread-overlap, 0px);
 }
+
+/* Once a space's chats scroll under its name, the list fades out beneath that name. */
+.rk-space-list[data-stuck] {
+  mask-image: linear-gradient(to bottom, transparent 0 40px, #000 68px);
+}
+@media (max-width: 767px) {
+  .rk-space-list[data-stuck] {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0 40px,
+      #000 68px calc(100% - var(--size-fade-foot)),
+      transparent
+    );
+  }
+}

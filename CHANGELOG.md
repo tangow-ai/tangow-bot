@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-17
 
+#### Added
+
+- **See every space at once on web and desktop.** Pick All spaces at the top of the space name's menu: the list shows each space under its name, which stays at the top while you scroll its chats. Click a name to fold that space, marked with a dot when something new waits in it.
+
 #### Changed
 
 - On web and desktop, switching spaces, or opening Tangow on a channel, shows the conversation about half a second sooner: it now arrives with the space's lists instead of after them.
