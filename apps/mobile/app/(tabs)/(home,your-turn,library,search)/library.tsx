@@ -39,40 +39,68 @@ import { nativeTextStyle } from "../../../lib/typography";
 
 const SHELF_GAP = 14;
 const VIEWABLE = { itemVisiblePercentThreshold: 1 };
+/** How far past the cards on screen a card still counts as near: one card on each side. */
+const NEAR_CARDS = 1;
+/** And past the rows on screen: one row, so a shelf goes live as its title scrolls in. */
+const NEAR_ROWS = 1;
 
-/** One shelf. A card reads its first lines only once it has been on screen. */
+type Viewable = { first: number; last: number } | null;
+
+/** The first and last index a list has on screen. */
+function viewableRange(tokens: ViewToken[]): Viewable {
+  const indices = tokens.flatMap((token) => (token.index === null ? [] : [token.index]));
+  return indices.length === 0 ? null : { first: Math.min(...indices), last: Math.max(...indices) };
+}
+
+function isNear(range: Viewable, index: number, margin: number): boolean {
+  return range !== null && index >= range.first - margin && index <= range.last + margin;
+}
+
+function sameRange(before: Viewable, after: Viewable): Viewable {
+  return before?.first === after?.first && before?.last === after?.last ? before : after;
+}
+
+/**
+ * One shelf. A card reads its first lines once it has been on screen, and draws a widget only
+ * while it is near the screen now: `near` says the shelf is, the shelf's own scroll says the card.
+ */
 function Shelf({
   entries,
+  near,
   onOpen,
   onShow,
 }: {
   entries: LibraryEntry[];
+  near: boolean;
   onOpen: (entry: LibraryEntry) => void;
   onShow: (entry: LibraryEntry) => void;
 }) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
-  const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
+  const [range, setRange] = useState<Viewable>(null);
+  const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     setSeen((before) => {
       const keys = viewableItems.map((token) => String(token.key));
       return keys.every((key) => before.has(key)) ? before : new Set([...before, ...keys]);
-    }),
-  ).current;
+    });
+    setRange((before) => sameRange(before, viewableRange(viewableItems)));
+  }).current;
   const render = useCallback(
-    ({ item }: { item: LibraryEntry }) => (
+    ({ item, index }: { item: LibraryEntry; index: number }) => (
       <LibraryCard
         entry={item}
         visible={seen.has(item.id)}
+        live={near && isNear(range, index, NEAR_CARDS)}
         onOpen={() => onOpen(item)}
         onShowInConversation={() => onShow(item)}
       />
     ),
-    [seen, onOpen, onShow],
+    [seen, range, near, onOpen, onShow],
   );
   return (
     <FlatList<LibraryEntry>
       horizontal
       data={entries}
-      extraData={seen}
+      extraData={render}
       keyExtractor={(entry) => entry.id}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, gap: SHELF_GAP, paddingTop: 12 }}
@@ -246,7 +274,12 @@ export default function LibraryTab() {
       title
     );
 
-  const renderItem = ({ item }: { item: LibraryItem }) => {
+  const [rows, setRows] = useState<Viewable>(null);
+  const onViewableRows = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) =>
+    setRows((before) => sameRange(before, viewableRange(viewableItems))),
+  ).current;
+
+  const renderItem = ({ item, index }: { item: LibraryItem; index: number }) => {
     if (item.type === "space") return <Text style={spaceHeading(styles)}>{item.name}</Text>;
     if (item.type === "title") {
       return (
@@ -275,7 +308,14 @@ export default function LibraryTab() {
         </View>
       );
     }
-    return <Shelf entries={item.entries} onOpen={open} onShow={showInConversation} />;
+    return (
+      <Shelf
+        entries={item.entries}
+        near={isNear(rows, index, NEAR_ROWS)}
+        onOpen={open}
+        onShow={showInConversation}
+      />
+    );
   };
 
   const items = view.status === "ready" ? view.items : [];
@@ -286,6 +326,9 @@ export default function LibraryTab() {
         data={items}
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
+        extraData={rows}
+        viewabilityConfig={VIEWABLE}
+        onViewableItemsChanged={onViewableRows}
         ListHeaderComponent={<View style={{ paddingTop: top }}>{header}</View>}
         windowSize={5}
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
