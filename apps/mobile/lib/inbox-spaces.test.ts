@@ -5,6 +5,7 @@ import type { InboxSpace } from "./inbox-spaces";
 import {
   applyCollapsedSections,
   canDeleteInboxSpace,
+  inboxBlocks,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
@@ -184,6 +185,39 @@ describe("spaceInboxItems", () => {
     expect(items[0]).toMatchObject({
       section: { zone: "named", id: "section-1", icon: "briefcase", spaceId: "space-work" },
     });
+  });
+});
+
+describe("inboxBlocks", () => {
+  const ids = (blocks: ReturnType<typeof inboxBlocks>) =>
+    blocks.map((block) => [block.heading?.title ?? null, ...rowIds(block.rows)]);
+
+  it("puts each section's rows under its header, a folded or empty section keeping its header alone", () => {
+    const items = spaceInboxItems(
+      space({
+        botSections: [
+          researchSection,
+          { ...researchSection, id: "section-2", name: "Empty", position: 1 },
+        ],
+        bots: [bot],
+        groups: [
+          { ...group, sectionId: "section-1" },
+          { ...group, id: "group-loose" },
+        ],
+      }),
+    );
+    const folded = applyCollapsedSections(items, new Set(["space-work:section:section-1"]));
+    expect(ids(inboxBlocks(folded))).toEqual([
+      ["Research"],
+      ["Empty"],
+      ["Unassigned", "group-loose"],
+      ["Direct messages", "bot-1"],
+    ]);
+  });
+
+  it("gives rows without a header a card of their own", () => {
+    const loose = space({ groups: [group, { ...group, id: "group-2" }] });
+    expect(ids(inboxBlocks(spaceInboxItems(loose)))).toEqual([[null, "group-1", "group-2"]]);
   });
 });
 

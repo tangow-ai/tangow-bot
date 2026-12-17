@@ -14,12 +14,11 @@ import { BotAvatar } from "../bot-avatar";
 import { NativeMenu } from "../native-menu";
 import { NativeSymbol } from "../native-symbol";
 import { SectionIcon } from "../section-icon";
-import { createHomeStyles, DM_AVATAR_SIZE, SECTION_OBJECT_SIZE } from "./styles";
+import { createHomeStyles, ROW_MARK_SIZE, SECTION_OBJECT_SIZE } from "./styles";
 
 function ConversationRow({
   title,
-  preview,
-  avatar,
+  mark,
   time,
   unread,
   muted,
@@ -30,12 +29,11 @@ function ConversationRow({
   accessibilityHint,
 }: {
   title: string;
-  preview: string;
-  /** A DM has its bot's avatar, on the text column; a channel has none. */
-  avatar: ReactNode | null;
+  /** A bot's face; a channel's mark is a #. */
+  mark: ReactNode | null;
   time?: string | null;
   unread?: boolean;
-  /** Its notifications are silenced for this person: the name reads quieter. */
+  /** Its notifications are silenced for this person: the row reads quieter and never bold. */
   muted?: boolean;
   /** A hairline above it, when another row sits right above. */
   separated?: boolean;
@@ -45,7 +43,8 @@ function ConversationRow({
   accessibilityHint?: string;
 }) {
   const styles = useThemedStyles(createHomeStyles);
-  const tokens = useMobileTokens();
+  // Bold says new; a silenced chat stays quiet even then.
+  const fresh = unread && !muted;
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,44 +54,31 @@ function ConversationRow({
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      {separated ? <View style={[styles.separator, avatar ? styles.separatorDm : null]} /> : null}
-      {unread ? <View accessibilityElementsHidden style={styles.unreadDot} /> : null}
-      {avatar}
-      <View style={styles.rowBody}>
-        <View style={styles.titleRow}>
+      {separated ? <View style={styles.separator} /> : null}
+      <View style={[styles.mark, muted && styles.markMuted]}>
+        {mark ?? (
+          <Text accessibilityElementsHidden style={[styles.hash, fresh && styles.inkUnread]}>
+            #
+          </Text>
+        )}
+      </View>
+      <View style={[styles.rowBody, styles.titleRow]}>
+        <Text
+          style={[styles.name, fresh && styles.nameUnread, muted && styles.nameMuted]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
+          {title}
+        </Text>
+        {time ? (
           <Text
-            style={[styles.name, muted && styles.nameMuted]}
+            accessibilityElementsHidden
+            style={[styles.time, fresh && styles.inkUnread, muted && styles.timeMuted]}
             numberOfLines={1}
-            ellipsizeMode="tail"
           >
-            {title}
+            {time}
           </Text>
-          {time ? (
-            <Text
-              accessibilityElementsHidden
-              style={[styles.time, unread && styles.timeUnread]}
-              numberOfLines={1}
-            >
-              {time}
-            </Text>
-          ) : null}
-        </View>
-        <View style={styles.statusRow}>
-          <Text style={styles.status} numberOfLines={1}>
-            {preview}
-          </Text>
-          {muted ? (
-            // Pinned under the time, whatever the preview's length.
-            <View style={styles.mutedGlyph}>
-              <NativeSymbol
-                ios="bell.slash"
-                android="notifications-off"
-                size={13}
-                color={tokens.mutedForeground}
-              />
-            </View>
-          ) : null}
-        </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -136,7 +122,8 @@ export function BotRow({
   const preview = snippet || bot.title || t("No messages yet");
   // Without a message the time would date nothing.
   const time = snippet && bot.updatedAt ? formatThreadTime(bot.updatedAt) : "";
-  // Spelled out because an explicit label replaces the one built from the row's children.
+  // Spelled out because an explicit label replaces the one built from the row's children; it
+  // still reads the last message, which the row no longer shows.
   const label = [
     bot.name,
     rosterMuted(bot) ? t("notifications silenced") : null,
@@ -149,7 +136,6 @@ export function BotRow({
   return (
     <ConversationRow
       title={bot.name}
-      preview={preview}
       time={time}
       unread={bot.unread}
       muted={rosterMuted(bot)}
@@ -160,9 +146,7 @@ export function BotRow({
       }
       onPress={onPress}
       onLongPress={onLongPress}
-      avatar={
-        <BotAvatar character={bot.avatarCharacter} status={bot.status} size={DM_AVATAR_SIZE} />
-      }
+      mark={<BotAvatar character={bot.avatarCharacter} status={bot.status} size={ROW_MARK_SIZE} />}
     />
   );
 }
@@ -185,7 +169,6 @@ export function GroupRow({
   return (
     <ConversationRow
       title={group.name}
-      preview={preview}
       time={time}
       unread={group.unread}
       muted={group.muted}
@@ -198,7 +181,7 @@ export function GroupRow({
       }
       onPress={onPress}
       onLongPress={onLongPress}
-      avatar={null}
+      mark={null}
     />
   );
 }
@@ -273,7 +256,7 @@ export function SectionHeader({
     </>
   );
   const headerStyle = [styles.sectionHeader, !hasObject && styles.sectionHeaderZone];
-  const wrapStyle = [styles.sectionBlock, folded && styles.sectionBlockFolded];
+  const wrapStyle = styles.sectionBlock;
   if (!sectionId) {
     return (
       <View style={wrapStyle}>
