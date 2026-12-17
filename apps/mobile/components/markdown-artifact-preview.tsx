@@ -1,12 +1,28 @@
 import { ChatMarkdown } from "@tangow/chat-ui/native";
+import { isPreviewablePdf } from "@tangow/core";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Modal,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { WebView } from "react-native-webview";
 import { mobileTokens } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
-import { openMobileArtifact, readMobileArtifactText } from "../lib/artifact-open";
+import {
+  mobileArtifactImageUri,
+  openMobileArtifact,
+  readMobileArtifactText,
+} from "../lib/artifact-open";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
+import { pdfNavigation } from "../lib/pdf-preview";
 import { nativeTextStyle } from "../lib/typography";
 import { NativeSymbol } from "./native-symbol";
 import { Surface } from "./surface";
@@ -38,11 +54,13 @@ export function MarkdownArtifactPreview({
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; markdown: string }
+    | { status: "pdf"; uri: string }
     | { status: "error"; message: string }
   >({ status: "loading" });
   const targetBotId = "botId" in threadTarget ? threadTarget.botId : undefined;
   const targetGroupId = "groupId" in threadTarget ? threadTarget.groupId : undefined;
   const targetSpaceId = threadTarget.spaceId;
+  const isPdf = isPreviewablePdf(target);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,9 +69,18 @@ export function MarkdownArtifactPreview({
       targetBotId !== undefined
         ? { botId: targetBotId, spaceId: targetSpaceId }
         : { groupId: targetGroupId!, spaceId: targetSpaceId };
-    void readMobileArtifactText(requestTarget, target.artifactId, target.mimeType)
-      .then((markdown) => {
-        if (!cancelled) setState({ status: "ready", markdown });
+    const load: Promise<typeof state> = isPdf
+      ? // The cached file is named by type, so a PDF sent as plain bytes still gets its .pdf extension.
+        mobileArtifactImageUri(requestTarget, target.artifactId, "application/pdf").then((uri) => ({
+          status: "pdf",
+          uri,
+        }))
+      : readMobileArtifactText(requestTarget, target.artifactId, target.mimeType).then(
+          (markdown) => ({ status: "ready", markdown }),
+        );
+    void load
+      .then((next) => {
+        if (!cancelled) setState(next);
       })
       .catch((error) => {
         if (cancelled) return;
@@ -65,7 +92,7 @@ export function MarkdownArtifactPreview({
     return () => {
       cancelled = true;
     };
-  }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType]);
+  }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType, isPdf]);
 
   return (
     <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
@@ -139,23 +166,39 @@ export function MarkdownArtifactPreview({
             <NativeSymbol ios="xmark" android="close" size={19} color={tokens.mutedForeground} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 28 }}>
-          {state.status === "loading" ? (
-            <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
-              {t("Loading preview…")}
-            </Text>
-          ) : state.status === "error" ? (
-            <Surface style={{ borderColor: tokens.destructive, padding: 14 }}>
-              <Text style={{ color: tokens.destructive, ...nativeTextStyle("body") }}>
-                {state.message}
+        {state.status === "pdf" ? (
+          <WebView
+            source={{ uri: state.uri }}
+            allowingReadAccessToURL={state.uri}
+            originWhitelist={["file://*"]}
+            onShouldStartLoadWithRequest={(request) => {
+              const navigation = pdfNavigation(request.url, state.uri);
+              if (navigation === "external")
+                void Linking.openURL(request.url).catch(() => undefined);
+              return navigation === "allow";
+            }}
+            javaScriptEnabled={false}
+            style={{ flex: 1, backgroundColor: tokens.background }}
+          />
+        ) : (
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 28 }}>
+            {state.status === "loading" ? (
+              <Text style={{ color: tokens.mutedForeground, ...nativeTextStyle("body") }}>
+                {t("Loading preview…")}
               </Text>
-            </Surface>
-          ) : (
-            <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
-              {state.markdown}
-            </ChatMarkdown>
-          )}
-        </ScrollView>
+            ) : state.status === "error" ? (
+              <Surface style={{ borderColor: tokens.destructive, padding: 14 }}>
+                <Text style={{ color: tokens.destructive, ...nativeTextStyle("body") }}>
+                  {state.message}
+                </Text>
+              </Surface>
+            ) : (
+              <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
+                {state.markdown}
+              </ChatMarkdown>
+            )}
+          </ScrollView>
+        )}
       </SafeAreaView>
     </Modal>
   );

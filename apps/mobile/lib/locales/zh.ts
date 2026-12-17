@@ -630,7 +630,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   Image: "图片",
   "Image {n} of {total}, from {author}": "第 {n} 张，共 {total} 张，来自 {author}",
   "Image, from {author}": "图片，来自 {author}",
-  "Markdown file": "Markdown 文件",
   "Message from {peer}": "来自 {peer} 的消息",
   "Messaged {peer}": "已给 {peer} 发消息",
   Request: "请求",
