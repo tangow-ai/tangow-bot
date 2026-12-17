@@ -135,6 +135,10 @@ const GUIDE = [
   "",
   "A rechargeable card covers the metro, trams, buses and the river ferries.",
 ].join("\n");
+// A trip card with its own look, as bots write them, and a page only its script draws.
+const TRIP_BUDGET = `<style>body{margin:0;padding:16px;background:#fff4e0;color:#3b2a14;font-family:sans-serif}h1{margin:0 0 8px;font-size:28px}p{font-size:18px;margin:4px 0}table{width:100%;margin-top:12px;border-collapse:collapse;font-size:18px}td{padding:6px 0;border-bottom:1px solid #d9b98a}</style><h1>Trip budget</h1><p>Four days in Lisbon</p><p>Flights and rooms are booked</p><table><tr><td>Flights</td><td>420</td></tr><tr><td>Rooms</td><td>360</td></tr><tr><td>Food</td><td>180</td></tr></table>`;
+const LIVE_MAP =
+  "<div id=\"root\"></div><script>document.getElementById('root').textContent='Drawn'</script>";
 const SEEDS: Seed[] = [
   { name: "lisbon-guide.md", mimeType: "text/markdown", bot: "Work", body: GUIDE, versions: 2 },
   { name: "brief-v3.md", mimeType: "text/markdown", bot: "Work", body: BRIEF, versions: 3 },
@@ -153,6 +157,8 @@ const SEEDS: Seed[] = [
   { name: "lisbon.png", mimeType: "image/png", bot: "Travel", versions: 2 },
   { name: "porto.png", mimeType: "image/png", bot: "Travel", versions: 2 },
   { name: "Itinerary", mimeType: "text/html", bot: "Travel", isWidget: true, body: "<p>Day 1</p>" },
+  { name: "Trip budget", mimeType: "text/html", bot: "Travel", isWidget: true, body: TRIP_BUDGET },
+  { name: "Live map", mimeType: "text/html", bot: "Travel", isWidget: true, body: LIVE_MAP },
   {
     name: "A-very-long-file-name-for-the-spring-offsite-planning-notes-final-v2-reviewed.docx",
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -272,6 +278,19 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await captureBothThemes(page, testInfo, "library-390");
 
   // An image opens in the full-screen viewer, captured below.
+  // A widget card draws its page, scaled down and sandboxed; a page only code draws keeps its tile.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const travelShelf = library.getByRole("heading", { name: "Travel" });
+  await travelShelf.scrollIntoViewIfNeeded();
+  for (const name of ["Itinerary", "Trip budget"]) {
+    await expect(cards.filter({ hasText: name }).locator("iframe")).toHaveAttribute("sandbox", "");
+  }
+  await expect(cards.filter({ hasText: "Live map" }).locator("iframe")).toHaveCount(0);
+  await expect(travelShelf).toBeVisible();
+  await captureBothThemes(page, testInfo, "library-widgets-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await cards.filter({ hasText: "Live map" }).scrollIntoViewIfNeeded();
+  await captureBothThemes(page, testInfo, "library-widgets-390");
   await page.setViewportSize({ width: 1280, height: 800 });
   await cards.filter({ hasText: "lisbon.png" }).click();
   await expect(page.getByRole("dialog").locator("img")).toHaveAttribute("src", /^blob:/);
