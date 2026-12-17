@@ -97,7 +97,7 @@ msgstr "L'envoi d'e-mails n'est pas configuré sur ce serveur."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/space-switcher.tsx:112
+#: src/pages/shell/space-switcher.tsx:71
 msgid " (unread)"
 msgstr " (non lu)"
 
@@ -2004,7 +2004,7 @@ msgstr "Supprimer aussi les mémoires"
 msgid "Delete routine"
 msgstr "Supprimer la routine"
 
-#: src/pages/shell/space-switcher.tsx:86
+#: src/pages/shell/space-switcher.tsx:89
 msgid "Delete space"
 msgstr "Supprimer l'espace"
 
@@ -3132,7 +3132,7 @@ msgid "New skill"
 msgstr "Nouvelle compétence"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:81
+#: src/pages/shell/space-switcher.tsx:84
 msgid "New space"
 msgstr "Nouvel espace"
 
@@ -4289,7 +4289,7 @@ msgid "Software update"
 msgstr "Mise à jour logicielle"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:97
 msgid "Spaces"
 msgstr "Espaces"
 

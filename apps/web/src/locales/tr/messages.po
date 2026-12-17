@@ -97,7 +97,7 @@ msgstr "Bu sunucuda e-posta ayarlanmamış."
 #: src/pages/shell/sidebar-rail.tsx:40
 #: src/pages/shell/sidebar-rail.tsx:134
 #: src/pages/shell/sidebar-roster.tsx:310
-#: src/pages/shell/space-switcher.tsx:112
+#: src/pages/shell/space-switcher.tsx:71
 msgid " (unread)"
 msgstr " (okunmadı)"
 
@@ -2004,7 +2004,7 @@ msgstr "Hafızayı da sil"
 msgid "Delete routine"
 msgstr "Rutini sil"
 
-#: src/pages/shell/space-switcher.tsx:86
+#: src/pages/shell/space-switcher.tsx:89
 msgid "Delete space"
 msgstr ""
 
@@ -3132,7 +3132,7 @@ msgid "New skill"
 msgstr "Yeni beceri"
 
 #: src/pages/shell/dialogs.tsx:70
-#: src/pages/shell/space-switcher.tsx:81
+#: src/pages/shell/space-switcher.tsx:84
 msgid "New space"
 msgstr "Yeni alan"
 
@@ -4289,7 +4289,7 @@ msgid "Software update"
 msgstr "Yazılım güncellemesi"
 
 #: src/pages/shell/dialogs.tsx:133
-#: src/pages/shell/space-switcher.tsx:94
+#: src/pages/shell/space-switcher.tsx:97
 msgid "Spaces"
 msgstr ""
 
