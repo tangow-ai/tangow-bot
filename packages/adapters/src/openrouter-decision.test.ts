@@ -12,7 +12,6 @@ import {
   loadOpenRouterDecisionFixture,
 } from "./fixtures/openrouter-decision-example.js";
 import {
-  OPENROUTER_DEFAULT_DECISION_MODEL,
   OpenRouterDecisionHttpError,
   OpenRouterDecisionProvider,
   openRouterDecisionRequiresDeploymentOwner,
@@ -24,7 +23,7 @@ const fixture = loadOpenRouterDecisionFixture();
 const connection = {
   apiKey: "test-key-not-real",
   baseUrl: "https://openrouter.ai",
-  modelId: OPENROUTER_DEFAULT_DECISION_MODEL,
+  modelId: fixture.request.model,
 };
 
 function contextWith(signal: AbortSignal = new AbortController().signal): AdapterContext {
@@ -185,7 +184,7 @@ describe("OpenRouter decision adapter", () => {
     expect(parseOpenRouterDecisionConnection({}, { apiKey: "k" })).toEqual({
       apiKey: "k",
       baseUrl: "https://openrouter.ai",
-      modelId: "typesafe/jev-1.13",
+      modelId: "typesafe/jev-1.16",
     });
     expect(
       await prepareDecisionProviderConnection({
