@@ -1,5 +1,6 @@
-import { tokensForAppearance } from "@tangow/ui-tokens";
+import { sizes, tokensForAppearance } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
 import { native, useResolvedAppearance } from "../lib/native";
@@ -8,7 +9,7 @@ import { nativeTextStyle } from "../lib/typography";
 import { GlassBackdrop } from "./glass";
 import { NativeSymbol } from "./native-symbol";
 
-const BUTTON = 44;
+const BUTTON = sizes.composerTarget;
 
 /**
  * `NativeSymbol` fits a glyph's whole image into a square, so one size draws a wide or tall glyph
@@ -17,7 +18,7 @@ const BUTTON = 44;
  * are drawn at the "medium" weight of the system's glass bar buttons.
  */
 const SYMBOLS = {
-  close: { ios: "xmark", android: "close", box: 18 },
+  close: { ios: "xmark", android: "close", box: 20 },
   versions: { ios: "clock.arrow.circlepath", android: "time-outline", box: 21 },
   conversation: { ios: "bubble.left.and.bubble.right", android: "chatbubbles-outline", box: 23 },
   share: { ios: "square.and.arrow.up", android: "share-social-outline", box: 26 },
@@ -81,8 +82,8 @@ function HeaderButton({
 
 /**
  * A full-screen viewer's header, as in the system's own viewers: close in a glass circle on the
- * leading side, the name centred in the space between, then the actions grouped in one glass
- * capsule. `dark` is for a viewer on a black backdrop in both themes.
+ * leading side, the name centred on the screen, then the actions grouped in one glass capsule.
+ * `dark` is for a viewer on a black backdrop in both themes.
  */
 export function ViewerHeader({
   title,
@@ -112,8 +113,21 @@ export function ViewerHeader({
   const tokens = tokensForAppearance(appearance);
   const edge = { boxShadow: shadowsForAppearance(appearance).composerRest };
   const hasActions = !!versions || !!onShowInConversation || !!onShare;
+  // As a navigation bar does: the name sits on the screen's centre, not the centre of the room left
+  // between the buttons, and moves off it only as far as it must to clear them.
+  const [layout, setLayout] = useState({ header: 0, slotX: 0, slotWidth: 0, width: 0 });
+  const slack = Math.max(0, (layout.slotWidth - layout.width) / 2);
+  const shift = layout.header
+    ? Math.max(-slack, Math.min(slack, layout.header / 2 - (layout.slotX + layout.slotWidth / 2)))
+    : 0;
   return (
-    <View style={styles.header}>
+    <View
+      style={styles.header}
+      onLayout={({ nativeEvent }) => {
+        const header = nativeEvent.layout.width;
+        setLayout((current) => ({ ...current, header }));
+      }}
+    >
       <View style={[styles.circle, edge]}>
         <GlassBackdrop radius={BUTTON / 2} appearance={appearance} />
         <HeaderButton
@@ -123,28 +137,42 @@ export function ViewerHeader({
           onPress={onClose}
         />
       </View>
-      <View style={styles.title}>
-        <Text
-          numberOfLines={1}
-          ellipsizeMode="middle"
-          style={[
-            styles.titleText,
-            { color: tokens.foreground, ...nativeTextStyle("title", { size: 17, weight: 600 }) },
-          ]}
+      <View
+        style={styles.title}
+        onLayout={({ nativeEvent }) => {
+          const { x, width } = nativeEvent.layout;
+          setLayout((current) => ({ ...current, slotX: x, slotWidth: width }));
+        }}
+      >
+        <View
+          style={[styles.titleLines, { transform: [{ translateX: shift }] }]}
+          onLayout={({ nativeEvent }) => {
+            const { width } = nativeEvent.layout;
+            setLayout((current) => ({ ...current, width }));
+          }}
         >
-          {title}
-        </Text>
-        {subtitle ? (
           <Text
             numberOfLines={1}
+            ellipsizeMode="middle"
             style={[
               styles.titleText,
-              { color: tokens.mutedForeground, ...nativeTextStyle("time") },
+              { color: tokens.foreground, ...nativeTextStyle("title", { size: 17, weight: 600 }) },
             ]}
           >
-            {subtitle}
+            {title}
           </Text>
-        ) : null}
+          {subtitle ? (
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.titleText,
+                { color: tokens.mutedForeground, ...nativeTextStyle("time") },
+              ]}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
       </View>
       {hasActions ? (
         <View style={[styles.capsule, edge]}>
@@ -181,11 +209,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 6,
+    // The close circle sits where a conversation's back button does, so it stays put on open.
+    paddingBottom: 6,
   },
   circle: { width: BUTTON, height: BUTTON, borderRadius: BUTTON / 2 },
   capsule: { flexDirection: "row", height: BUTTON, borderRadius: BUTTON / 2 },
   title: { flex: 1, alignItems: "center" },
+  titleLines: { maxWidth: "100%", alignItems: "center" },
   titleText: { textAlign: "center", maxWidth: "100%" },
   pressable: { borderRadius: BUTTON / 2, overflow: "hidden" },
   button: { width: BUTTON, height: BUTTON, alignItems: "center", justifyContent: "center" },
