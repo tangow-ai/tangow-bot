@@ -30,9 +30,10 @@ export function pdfBlobUrl(bytes: Uint8Array): string {
 }
 
 /**
- * Opens a PDF in a new tab titled with its name, not the blob's random address. The tab opens
- * first, inside the click, so reading the bytes cannot cost it the user gesture. Returns false
- * when the browser blocked the tab.
+ * Opens a PDF in a new tab. With a mouse the tab frames it under the file's name, not the blob's
+ * random address; a touch browser goes to the PDF itself, since iOS Safari draws a framed PDF as
+ * its first page alone. The tab opens first, inside the click, so reading the bytes cannot cost
+ * it the user gesture. Returns false when the browser blocked the tab.
  */
 export async function openPdfInTab(
   name: string,
@@ -44,6 +45,12 @@ export async function openPdfInTab(
   tab.opener = null;
   try {
     const url = pdfBlobUrl(await load());
+    // The viewer has read the bytes by then; reloading the tab later shows nothing, which is fine.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      tab.location.href = url;
+      return true;
+    }
     const page = tab.document;
     page.title = name;
     page.body.style.margin = "0";
@@ -52,8 +59,6 @@ export async function openPdfInTab(
     viewer.title = name;
     viewer.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
     page.body.append(viewer);
-    // The viewer has read the bytes by then; reloading the tab later shows nothing, which is fine.
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return true;
   } catch (error) {
     tab.close();

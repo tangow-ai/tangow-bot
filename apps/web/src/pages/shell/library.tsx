@@ -251,8 +251,11 @@ function LibraryViewer({
       <DialogContent showCloseButton={false} initialFocus={sheet} ref={sheet} className="gap-4">
         <DialogTitle className="sr-only">{object.name}</DialogTitle>
         <ArtifactFileCard key={object.id} {...file} />
-        {/* Escape or a press outside closes it; the way back to the conversation comes last. */}
-        <div className="flex flex-wrap items-center gap-2 [&>:last-child]:ms-auto">{show()}</div>
+        {/* Escape or a press outside closes it; the way back to the conversation comes last. On a
+            phone the actions share the width, side by side when they fit, else stacked. */}
+        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:grow sm:[&>:last-child]:ms-auto">
+          {show()}
+        </div>
       </DialogContent>
     </Dialog>
   );
