@@ -72,14 +72,14 @@ html[data-surface="quick-bar"] #root {
   margin-bottom: var(--thread-overlap, 0px);
 }
 
-/* Once a space's chats scroll under its name, the list fades out beneath that name, slowly at
-   first so a row just under it barely shows. */
+/* Once a space's chats scroll under its name, the list fades out beneath that name, so late that a
+   row just under it does not read. */
 .rk-space-list[data-stuck] {
   mask-image: linear-gradient(
     to bottom,
     transparent 0 44px,
-    rgb(0 0 0 / 0.12) 60px,
-    rgb(0 0 0 / 0.5) 74px,
+    rgb(0 0 0 / 0.02) 62px,
+    rgb(0 0 0 / 0.15) 76px,
     #000 88px
   );
 }
@@ -88,8 +88,8 @@ html[data-surface="quick-bar"] #root {
     mask-image: linear-gradient(
       to bottom,
       transparent 0 44px,
-      rgb(0 0 0 / 0.12) 60px,
-      rgb(0 0 0 / 0.5) 74px,
+      rgb(0 0 0 / 0.02) 62px,
+      rgb(0 0 0 / 0.15) 76px,
       #000 88px calc(100% - var(--size-fade-foot)),
       transparent
     );
