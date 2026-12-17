@@ -9,9 +9,10 @@ type Section = { id: string; name: string };
 type SectionedBot = { pinned?: boolean; sectionId: string | null };
 
 /**
- * A direct chat (`isDirect`) sits in the section it was moved to, or else in the
- * "Direct messages" group (key `bots`); it never pins. That group comes after
- * `directMessages.position` sections, or last; hiding it needs a section to show it again from.
+ * A direct chat (`isDirect`) sits in the section it was moved to, after that section's
+ * channels, or else in the "Direct messages" group (key `bots`); it never pins. That group
+ * comes after `directMessages.position` sections, or last; hiding it needs a section to
+ * show it again from.
  */
 export function groupBotsForSidebar<T extends SectionedBot>(
   bots: readonly T[],
@@ -57,7 +58,11 @@ export function groupBotsForSidebar<T extends SectionedBot>(
     if (directGroup && index === directAt) grouped.push(directGroup);
     const members = sectionMembers.get(section.id) ?? [];
     if (members.length > 0 || options.keepEmpty) {
-      grouped.push({ key: `section:${section.id}`, title: section.name, bots: members });
+      grouped.push({
+        key: `section:${section.id}`,
+        title: section.name,
+        bots: [...members.filter((item) => !isDirect(item)), ...members.filter(isDirect)],
+      });
     }
   }
   if (unassigned.length > 0) {
