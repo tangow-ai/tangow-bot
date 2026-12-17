@@ -9,14 +9,18 @@ type Section = { id: string; name: string };
 type SectionedBot = { pinned?: boolean; sectionId: string | null };
 
 /**
- * A direct chat (`isDirect`) sits in the section it was moved to, or else in one last
- * "Direct messages" group (key `bots`); it never pins.
+ * A direct chat (`isDirect`) sits in the section it was moved to, or else in the
+ * "Direct messages" group (key `bots`); it never pins. That group comes after
+ * `directMessages.position` sections, or last; hiding it needs a section to show it again from.
  */
 export function groupBotsForSidebar<T extends SectionedBot>(
   bots: readonly T[],
   sections: readonly Section[],
   isDirect: (item: T) => boolean,
-  options: { keepEmpty?: boolean } = {},
+  options: {
+    keepEmpty?: boolean;
+    directMessages?: { position: number | null; hidden: boolean };
+  } = {},
 ): BotListSection<T>[] {
   const knownSectionIds = new Set(sections.map((section) => section.id));
   const pinned: T[] = [];
@@ -43,7 +47,14 @@ export function groupBotsForSidebar<T extends SectionedBot>(
   if (pinned.length > 0) {
     grouped.push({ key: "pinned", title: "Pinned", bots: pinned });
   }
-  for (const section of sections) {
+  const placement = options.directMessages;
+  const directGroup: BotListSection<T> | null =
+    direct.length > 0 && !(placement?.hidden && sections.length > 0)
+      ? { key: "bots", title: "Direct messages", bots: direct }
+      : null;
+  const directAt = placement?.position ?? sections.length;
+  for (const [index, section] of sections.entries()) {
+    if (directGroup && index === directAt) grouped.push(directGroup);
     const members = sectionMembers.get(section.id) ?? [];
     if (members.length > 0 || options.keepEmpty) {
       grouped.push({ key: `section:${section.id}`, title: section.name, bots: members });
@@ -56,9 +67,7 @@ export function groupBotsForSidebar<T extends SectionedBot>(
       bots: unassigned,
     });
   }
-  if (direct.length > 0) {
-    grouped.push({ key: "bots", title: "Direct messages", bots: direct });
-  }
+  if (directGroup && directAt >= sections.length) grouped.push(directGroup);
 
   return grouped;
 }

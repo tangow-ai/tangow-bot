@@ -107,6 +107,48 @@ describe("groupBotsForSidebar with direct chats", () => {
     const channelsOnly = groupBotsForSidebar([{ id: "channel", sectionId: null }], [], isDirect);
     expect(channelsOnly.map((group) => group.title)).toEqual([null]);
   });
+
+  const chats = [
+    { id: "bot-loose", sectionId: null },
+    { id: "channel-work", sectionId: "work" },
+    { id: "channel-home", sectionId: "home" },
+    { id: "channel-loose", sectionId: null },
+  ];
+  const keysWith = (directMessages: { position: number | null; hidden: boolean }) =>
+    groupBotsForSidebar(chats, sections, isDirect, { directMessages }).map((group) => group.key);
+
+  it("puts Direct messages after the stored number of sections, last when there is none", () => {
+    expect(keysWith({ position: 0, hidden: false })).toEqual([
+      "bots",
+      "section:work",
+      "section:home",
+      "unassigned",
+    ]);
+    expect(keysWith({ position: 1, hidden: false })).toEqual([
+      "section:work",
+      "bots",
+      "section:home",
+      "unassigned",
+    ]);
+    // A section removed since leaves a position past the end: Direct messages goes last.
+    for (const position of [null, 2, 5]) {
+      expect(keysWith({ position, hidden: false })).toEqual([
+        "section:work",
+        "section:home",
+        "unassigned",
+        "bots",
+      ]);
+    }
+  });
+
+  it("hides Direct messages only while a section exists to show it again from", () => {
+    expect(keysWith({ position: 1, hidden: true })).not.toContain("bots");
+    expect(
+      groupBotsForSidebar([{ id: "bot-loose", sectionId: null }], [], isDirect, {
+        directMessages: { position: null, hidden: true },
+      }).map((group) => group.key),
+    ).toEqual(["bots"]);
+  });
 });
 
 describe("reorderBotTo", () => {
