@@ -314,11 +314,17 @@ describe("placing Direct messages among the sections", () => {
       await repos.reorderBotSections(actor, [a.id, b.id, c.id]);
       expect(await placement()).toBe(2);
 
-      await repos.removeBotSection(actor, c.id);
+      const d = await repos.createBotSection(actor, { name: "D" });
+      await repos.removeBotSection(actor, d.id);
       expect(await placement()).toBe(2);
       await repos.removeBotSection(actor, a.id);
       expect(await placement()).toBe(1);
+      // With no section left below it, it is last: a new section then goes before it.
+      await repos.removeBotSection(actor, c.id);
+      expect(await placement()).toBeNull();
 
+      await repos.reorderBotSections(actor, [b.id], 0);
+      expect(await placement()).toBe(0);
       await repos.reorderBotSections(actor, [b.id], 1);
       expect(await placement()).toBeNull();
     } finally {

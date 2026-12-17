@@ -372,14 +372,17 @@ export function createRepos(prisma: PrismaClient) {
         // Bot.sectionId and ChatGroupPerson.sectionId are onDelete: SetNull.
         const { count } = await tx.botSection.deleteMany({ where: { id: sectionId } });
         if (count === 0) throw new IsolationError();
-        // "Direct messages" stays after the same sections when one above it goes.
-        await tx.spaceMember.updateMany({
-          where: {
-            spaceId: actor.spaceId,
-            userId: actor.userId,
-            directMessagesPosition: { gt: rank },
-          },
-          data: { directMessagesPosition: { decrement: 1 } },
+        // "Direct messages" stays after the same sections, and turns last when none follow it.
+        const where = { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } };
+        const { directMessagesPosition: position } = await tx.spaceMember.findUniqueOrThrow({
+          where,
+          select: { directMessagesPosition: true },
+        });
+        if (position === null) return;
+        const next = position > rank ? position - 1 : position;
+        await tx.spaceMember.update({
+          where,
+          data: { directMessagesPosition: next >= owned.length - 1 ? null : next },
         });
       });
     },

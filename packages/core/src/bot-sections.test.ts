@@ -160,13 +160,23 @@ describe("groupBotsForSidebar with direct chats", () => {
     }
   });
 
-  it("hides Direct messages only while a section exists to show it again from", () => {
+  it("hides Direct messages only while a drawn section can show it again", () => {
     expect(keysWith({ position: 1, hidden: true })).not.toContain("bots");
+    const loneBot = [{ id: "bot-loose", sectionId: null }];
+    const hidden = { position: null, hidden: true };
+    for (const someSections of [[], sections]) {
+      expect(
+        groupBotsForSidebar(loneBot, someSections, isDirect, { directMessages: hidden }).map(
+          (group) => group.key,
+        ),
+      ).toEqual(["bots"]);
+    }
     expect(
-      groupBotsForSidebar([{ id: "bot-loose", sectionId: null }], [], isDirect, {
-        directMessages: { position: null, hidden: true },
+      groupBotsForSidebar(loneBot, sections, isDirect, {
+        directMessages: hidden,
+        keepEmpty: true,
       }).map((group) => group.key),
-    ).toEqual(["bots"]);
+    ).toEqual(["section:work", "section:home"]);
   });
 });
 

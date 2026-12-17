@@ -11,8 +11,8 @@ type SectionedBot = { pinned?: boolean; sectionId: string | null };
 /**
  * A direct chat (`isDirect`) sits in the section it was moved to, after that section's
  * channels, or else in the "Direct messages" group (key `bots`); it never pins. That group
- * comes after `directMessages.position` sections, or last; hiding it needs a section to
- * show it again from.
+ * comes after `directMessages.position` sections, or last; hiding it needs a drawn
+ * section to show it again from.
  */
 export function groupBotsForSidebar<T extends SectionedBot>(
   bots: readonly T[],
@@ -49,8 +49,9 @@ export function groupBotsForSidebar<T extends SectionedBot>(
     grouped.push({ key: "pinned", title: "Pinned", bots: pinned });
   }
   const placement = options.directMessages;
+  const sectionShown = options.keepEmpty ? sections.length > 0 : sectionMembers.size > 0;
   const directGroup: BotListSection<T> | null =
-    direct.length > 0 && !(placement?.hidden && sections.length > 0)
+    direct.length > 0 && !(placement?.hidden && sectionShown)
       ? { key: "bots", title: "Direct messages", bots: direct }
       : null;
   const directAt = placement?.position ?? sections.length;
