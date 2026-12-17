@@ -269,8 +269,8 @@ function Viewer({
             {onShowInConversation ? (
               <RoundButton
                 label={t("Show in conversation")}
-                ios="text.bubble"
-                android="chatbubble-outline"
+                ios="bubble.left.and.bubble.right"
+                android="chatbubbles-outline"
                 onPress={() => {
                   router.back();
                   onShowInConversation();

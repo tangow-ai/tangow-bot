@@ -24,6 +24,7 @@ import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-p
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { SectionIcon } from "../../../components/section-icon";
+import { ViewerHeaderIcon } from "../../../components/viewer-header";
 import { WidgetViewer } from "../../../components/widget-card";
 import { mobileTokens } from "../../../lib/appearance";
 import { openMobileArtifact } from "../../../lib/artifact-open";
@@ -174,17 +175,10 @@ export default function LibraryTab() {
       <LibraryVersionMenu
         entry={opened.pile}
         shown={opened.shown}
+        round
         onSelect={(id) => setOpened({ pile: opened.pile, shown: id })}
       >
-        {/* Matches its neighbours in each viewer's header. */}
-        <View style={{ padding: opened.pile.isWidget ? 12 : 10 }}>
-          <NativeSymbol
-            ios="clock.arrow.circlepath"
-            android="time-outline"
-            size={19}
-            color={opened.pile.isWidget ? tokens.foreground : tokens.mutedForeground}
-          />
-        </View>
+        <ViewerHeaderIcon symbol="versions" />
       </LibraryVersionMenu>
     ) : null;
 

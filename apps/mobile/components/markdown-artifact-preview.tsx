@@ -2,16 +2,7 @@ import { ChatMarkdown } from "@tangow/chat-ui/native";
 import { isPreviewablePdf } from "@tangow/core";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Linking,
-  Modal,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Linking, Modal, SafeAreaView, ScrollView, Text } from "react-native";
 import { WebView } from "react-native-webview";
 import { mobileTokens } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
@@ -24,8 +15,8 @@ import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
 import { pdfNavigation } from "../lib/pdf-preview";
 import { nativeTextStyle } from "../lib/typography";
-import { NativeSymbol } from "./native-symbol";
 import { Surface } from "./surface";
+import { ViewerHeader } from "./viewer-header";
 
 export type MarkdownArtifactPreviewTarget = {
   artifactId: string;
@@ -45,7 +36,7 @@ export function MarkdownArtifactPreview({
   onClose: () => void;
   /** Offered in the header when the viewer is opened outside its conversation. */
   onShowInConversation?: () => void;
-  /** Sits before the header's actions: the Library puts its version picker here. */
+  /** Leads the header's actions: the Library puts its version picker here. */
   headerAccessory?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -97,75 +88,26 @@ export function MarkdownArtifactPreview({
   return (
     <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: tokens.background }}>
-        <View
-          style={{
-            height: 54,
-            flexDirection: "row",
-            alignItems: "center",
-            borderBottomWidth: 1,
-            borderBottomColor: tokens.border,
-            paddingHorizontal: 12,
-          }}
-        >
-          <Text
-            numberOfLines={1}
-            style={{ flex: 1, color: tokens.foreground, fontSize: 15, fontWeight: "500" }}
-          >
-            {target.name}
-          </Text>
-          {headerAccessory}
-          {onShowInConversation ? (
-            <Pressable
-              accessibilityLabel={t("Show in conversation")}
-              hitSlop={8}
-              onPress={() => {
-                onClose();
-                onShowInConversation();
-              }}
-              style={{ padding: 10 }}
-            >
-              <NativeSymbol
-                ios="text.bubble"
-                android="chatbubble-outline"
-                size={19}
-                color={tokens.mutedForeground}
-              />
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityLabel={t("Share {name}", { name: target.name })}
-            hitSlop={8}
-            onPress={() =>
-              void openMobileArtifact(
-                threadTarget,
-                target.artifactId,
-                target.name,
-                target.mimeType,
-              ).catch((error) =>
-                Alert.alert(
-                  t("Could not share file"),
-                  error instanceof Error ? error.message : t("Try again."),
-                ),
-              )
-            }
-            style={{ padding: 10 }}
-          >
-            <NativeSymbol
-              ios="square.and.arrow.up"
-              android="share-social-outline"
-              size={19}
-              color={tokens.mutedForeground}
-            />
-          </Pressable>
-          <Pressable
-            accessibilityLabel={t("Close preview")}
-            hitSlop={8}
-            onPress={onClose}
-            style={{ padding: 10 }}
-          >
-            <NativeSymbol ios="xmark" android="close" size={19} color={tokens.mutedForeground} />
-          </Pressable>
-        </View>
+        <ViewerHeader
+          title={target.name}
+          onClose={onClose}
+          versions={headerAccessory}
+          onShowInConversation={onShowInConversation}
+          shareLabel={t("Share {name}", { name: target.name })}
+          onShare={() =>
+            void openMobileArtifact(
+              threadTarget,
+              target.artifactId,
+              target.name,
+              target.mimeType,
+            ).catch((error) =>
+              Alert.alert(
+                t("Could not share file"),
+                error instanceof Error ? error.message : t("Try again."),
+              ),
+            )
+          }
+        />
         {state.status === "pdf" ? (
           <WebView
             source={{ uri: state.uri }}
