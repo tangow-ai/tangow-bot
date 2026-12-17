@@ -3,7 +3,7 @@ import type { Space, SpaceBot } from "@tangow/contracts";
 import { Button, Tooltip, TooltipContent, TooltipTrigger, UserAvatar } from "@tangow/ui-web";
 import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { WindowChrome } from "../WindowChrome";
@@ -77,19 +77,13 @@ export function BotsSidebar(props: BotsSidebarProps) {
   // The space whose chats run under the top of the list, named over its faded edge.
   const [stuckSpaceId, setStuckSpaceId] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const trackStuckSpace = () => {
+  // Read from the layout after every render too, so a fold or a return to this view never
+  // leaves a stale name over the list.
+  const syncStuckSpace = () => {
     const list = listRef.current;
-    if (!list || !everySpace) return;
-    let stuck: string | null = null;
-    if (list.scrollTop > 2) {
-      for (const block of list.querySelectorAll<HTMLElement>("[data-space-block]")) {
-        if (block.offsetTop - list.offsetTop <= list.scrollTop + 4) {
-          stuck = block.dataset.spaceBlock ?? null;
-        }
-      }
-    }
-    setStuckSpaceId(stuck);
+    setStuckSpaceId(everySpace && list ? stuckSpaceIn(list) : null);
   };
+  useLayoutEffect(syncStuckSpace);
   const stuckSpace = everySpace ? spaces.find((space) => space.id === stuckSpaceId) : undefined;
   const spaceTitle = (space: Space, folded: boolean, overlay: boolean) => {
     const unread = folded && spaceHasUnread(sidebarGroups, space.id);
@@ -251,7 +245,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
           ) : null}
           <div
             ref={listRef}
-            onScroll={trackStuckSpace}
+            onScroll={syncStuckSpace}
             data-stuck={stuckSpace ? "" : undefined}
             className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:pb-28"
           >
@@ -306,4 +300,16 @@ export function BotsSidebar(props: BotsSidebarProps) {
       </div>
     </aside>
   );
+}
+
+/** The space whose block runs under the top of the scrolled list, if any. */
+function stuckSpaceIn(list: HTMLElement): string | null {
+  if (list.scrollTop <= 2) return null;
+  let stuck: string | null = null;
+  for (const block of list.querySelectorAll<HTMLElement>("[data-space-block]")) {
+    if (block.offsetTop - list.offsetTop <= list.scrollTop + 4) {
+      stuck = block.dataset.spaceBlock ?? null;
+    }
+  }
+  return stuck;
 }

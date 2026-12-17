@@ -18,6 +18,10 @@ export type SwitcherSpace = { id: string; name: string; unread: boolean; canDele
 /** The menu's first choice, which lists every space in the column at once. */
 export const ALL_SPACES = "all";
 
+// The check sits in a left gutter, as in Mail's mailbox menu.
+const RADIO_ITEM =
+  "pr-2.5 pl-7 [&>[data-slot=dropdown-menu-radio-item-indicator]]:right-auto [&>[data-slot=dropdown-menu-radio-item-indicator]]:left-1.5";
+
 /**
  * The column's head with 2+ spaces: the active space's name, which opens their menu, over a
  * dot per space that switches to it.
@@ -62,11 +66,7 @@ export function SpaceSwitcher({
         <DropdownMenuContent align="center" sideOffset={6} className="w-60">
           <DropdownMenuRadioGroup value={activeId} onValueChange={(id) => onSelect(String(id))}>
             {/* As Mail's All Inboxes: every space at once, above the spaces themselves. */}
-            <DropdownMenuRadioItem
-              value={ALL_SPACES}
-              closeOnClick
-              className="pr-2.5 pl-7 [&>[data-slot=dropdown-menu-radio-item-indicator]]:right-auto [&>[data-slot=dropdown-menu-radio-item-indicator]]:left-1.5"
-            >
+            <DropdownMenuRadioItem value={ALL_SPACES} closeOnClick className={RADIO_ITEM}>
               {t`All spaces`}
             </DropdownMenuRadioItem>
             <DropdownMenuSeparator />
@@ -76,7 +76,7 @@ export function SpaceSwitcher({
                 value={space.id}
                 closeOnClick
                 // As in macOS menus: the check in a gutter before the name, the unread dot alone at the end.
-                className="pr-2.5 pl-7 [&>[data-slot=dropdown-menu-radio-item-indicator]]:right-auto [&>[data-slot=dropdown-menu-radio-item-indicator]]:left-1.5"
+                className={RADIO_ITEM}
               >
                 <span className="min-w-0 truncate">{space.name}</span>
                 {space.unread ? (

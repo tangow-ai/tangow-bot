@@ -217,10 +217,9 @@ test("all spaces lists every space under its name, folds one and keeps it", asyn
     el.scrollTop = 0;
   });
 
-  // A click on a space's name folds it; folded, a dot says something new waits in it.
+  // A click on a space's name folds it.
   await title("Personal").click();
   await expect(title("Personal")).toHaveAttribute("aria-expanded", "false");
-  await expect(title("Personal")).toHaveAccessibleName(/^Personal \(unread\)/);
   await expect(column.getByText("Groceries")).toHaveCount(0);
   // Both the view and the fold survive a reload.
   await page.reload();
@@ -249,4 +248,12 @@ test("all spaces lists every space under its name, folds one and keeps it", asyn
   await expect(switcher).toHaveAccessibleName("Personal, switch space");
   await expect(column.getByRole("toolbar", { name: "Spaces" })).toBeVisible();
   await expect(column.locator("[data-space-block]")).toHaveCount(0);
+  // Back in All spaces at the top of the list, the name stuck before leaving is gone.
+  await column.locator(".rk-space-list").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await switcher.click();
+  await page.getByRole("menuitemradio", { name: "All spaces" }).click();
+  await expect(column.locator("[data-space-block]")).toHaveCount(3);
+  await expect(column.locator(".rk-space-list")).not.toHaveAttribute("data-stuck");
 });

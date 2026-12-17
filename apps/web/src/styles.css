@@ -75,6 +75,8 @@ html[data-surface="quick-bar"] #root {
 /* Once a space's chats scroll under its name, the list fades out beneath that name, so late that a
    row just under it does not read. */
 .rk-space-list[data-stuck] {
+  /* Focus moved by the keyboard lands below the faded band, never hidden in it. */
+  scroll-padding-top: 88px;
   mask-image: linear-gradient(
     to bottom,
     transparent 0 44px,
