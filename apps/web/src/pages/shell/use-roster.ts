@@ -12,6 +12,7 @@ import { reorderBotTo } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { takeInitialBootstrap } from "../../lib/bootstrap";
+import { chatTargetOfPath } from "../../lib/bootstrap-target";
 import { syncDeviceContext } from "../../lib/device-context";
 import { markOnce } from "../../lib/performance";
 import { rpc, selectSpace } from "../../lib/rpc";
@@ -212,18 +213,22 @@ export function useRoster({
   }
 
   /**
-   * Reloads the roster for the space just stored with `selectSpace`. Resolves to that
-   * space's home: its first chat, or the bot list at phone width.
+   * Reloads the roster for the space just stored with `selectSpace`. Resolves to the route to
+   * open: `path`, or for the bare `/app` that space's home (its first chat, or the bot list at
+   * phone width), with that chat's thread already loaded.
    */
   // The space the column already shows while its lists load, so a switch never waits on them.
   const [switchingSpaceId, setSwitchingSpaceId] = useState<string | null>(null);
   const switchEpoch = useRef(0);
-  const switchSpace = useCallback(async (spaceId?: string) => {
+  const onBootstrapThreadRef = useRef(onBootstrapThread);
+  onBootstrapThreadRef.current = onBootstrapThread;
+  const switchSpace = useCallback(async (spaceId?: string, path = "/app") => {
     const switchRequest = ++switchEpoch.current;
     setSwitchingSpaceId(spaceId ?? null);
     let bootstrap: AppBootstrap;
     try {
-      bootstrap = await rpc.bootstrap({});
+      // The lists come back with the thread of the chat about to open, so it needs no second read.
+      bootstrap = await rpc.bootstrap(chatTargetOfPath(path));
     } finally {
       if (switchRequest === switchEpoch.current) setSwitchingSpaceId(null);
     }
@@ -235,7 +240,21 @@ export function useRoster({
     archivedBotsRefreshEpoch.current += 1;
     setBootstrapMe(bootstrap.me);
     applyBootstrapLists(bootstrap);
-    return phoneList() ? "/app" : firstThreadRoute(bootstrap.bots, bootstrap.groups);
+    const route =
+      path !== "/app"
+        ? path
+        : phoneList()
+          ? "/app"
+          : firstThreadRoute(bootstrap.bots, bootstrap.groups);
+    const { thread } = bootstrap;
+    const opened = chatTargetOfPath(route);
+    if (
+      thread &&
+      (thread.groupId ? opened.groupId === thread.groupId : opened.botId === thread.botId)
+    ) {
+      onBootstrapThreadRef.current(thread, bootstrap.routines);
+    }
+    return route;
   }, []);
 
   // A chat from another space, opened by a link or by Back after switching spaces, opens in
@@ -252,13 +271,13 @@ export function useRoster({
     const owner = otherSpaceOf(spaces, activeSpaceId, botId, groupId);
     if (!owner || !selectSpace(owner)) return;
     // Reload so the requests' space header and the UI never disagree.
-    void switchSpace(owner).catch(() => window.location.reload());
+    void switchSpace(owner, window.location.pathname).catch(() => window.location.reload());
   }, [activeSpaceId, botId, groupId, spaces, switchSpace]);
 
   useEffect(() => {
     let cancelled = false;
     const appliedAtStart = botsRefreshApplied.current;
-    void takeInitialBootstrap(botId)
+    void takeInitialBootstrap(groupId ? { groupId } : { botId })
       .then((bootstrap) => {
         if (cancelled) return;
         const groupList = bootstrap.groups;
@@ -268,7 +287,7 @@ export function useRoster({
         // committed (failed refreshes bump epoch but not botsRefreshApplied).
         const applyBotLists = appliedAtStart === botsRefreshApplied.current;
         if (applyBotLists) applyBootstrapLists(bootstrap);
-        if (!groupId && bootstrap.thread) {
+        if (bootstrap.thread && bootstrap.thread.groupId === groupId) {
           onBootstrapThread(bootstrap.thread, bootstrap.routines);
         }
         if (!applyBotLists) return;
