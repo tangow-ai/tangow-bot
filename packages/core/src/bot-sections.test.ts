@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
+import { dropTarget, groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
 
 const sections = [
   { id: "work", name: "Work" },
@@ -120,5 +120,20 @@ describe("reorderBotTo", () => {
   it("leaves the list alone when either bot is missing or unchanged", () => {
     expect(reorderBotTo(bots, "a", "missing")).toBe(bots);
     expect(reorderBotTo(bots, "a", "a")).toBe(bots);
+  });
+});
+
+describe("dropTarget", () => {
+  it.each([
+    ["bot", { kind: "section", sectionId: "work" }, { sectionId: "work" }],
+    ["bot", { kind: "direct" }, { sectionId: null }],
+    ["bot", { kind: "unassigned" }, null],
+    ["bot", { kind: "pinned" }, null],
+    ["group", { kind: "section", sectionId: "work" }, { sectionId: "work" }],
+    ["group", { kind: "direct" }, null],
+    ["group", { kind: "unassigned" }, { sectionId: null }],
+    ["group", { kind: "pinned" }, null],
+  ] as const)("%s dropped on %j gives %j", (item, target, expected) => {
+    expect(dropTarget(item, target)).toEqual(expected);
   });
 });

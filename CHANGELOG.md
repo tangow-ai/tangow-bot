@@ -25,6 +25,10 @@ How to write an entry:
 
 ### 2026-12-16
 
+#### Added
+
+- **Drag a bot or a channel onto a section.** On web and desktop, drop a bot or a channel on another section to move it there, or a bot on Direct messages to bring it back.
+
 #### Changed
 
 - On iPhone, Home shows one space at a time, named at the top with a dot per space, and you swipe sideways, or tap the name, to switch spaces; channels sit in one column under their section's object, folded with a tap, with an unread dot in the margin, and your primary bot stays on its own tab instead of the list.
