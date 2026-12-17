@@ -3,8 +3,13 @@ import type { LayoutAnimationConfig } from "react-native";
 import { LayoutAnimation } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useI18n } from "../../lib/i18n";
-import type { InboxSpace, InboxSpaceItem } from "../../lib/inbox-spaces";
-import { applyCollapsedSections, spaceHasUnread, spaceInboxItems } from "../../lib/inbox-spaces";
+import type { InboxBlock, InboxSpace } from "../../lib/inbox-spaces";
+import {
+  applyCollapsedSections,
+  inboxBlocks,
+  spaceHasUnread,
+  spaceInboxItems,
+} from "../../lib/inbox-spaces";
 import { loadCollapsedSections, saveCollapsedSections } from "../../lib/section-collapse";
 import { useInbox } from "./inbox-provider";
 
@@ -23,7 +28,8 @@ export type HomeSpacePage = {
   /** Another space with a chat waiting on the person. */
   unread: boolean;
   space: InboxSpace;
-  listData: InboxSpaceItem[];
+  /** Its sections, each a header over the card of its rows. */
+  listData: InboxBlock[];
 };
 
 /** The Home tab: one page per space, the current one on the live lists, the others on the spaces snapshot. */
@@ -69,7 +75,9 @@ export function useHomeList() {
         name: space.name,
         unread: !current && spaceHasUnread(space, me.primaryBotId),
         space,
-        listData: applyCollapsedSections(spaceInboxItems(space, me.primaryBotId), collapsed),
+        listData: inboxBlocks(
+          applyCollapsedSections(spaceInboxItems(space, me.primaryBotId), collapsed),
+        ),
       };
     });
   }, [botSections, bots, collapsed, groups, locale, me, spaces]);

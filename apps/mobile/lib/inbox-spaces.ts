@@ -144,6 +144,25 @@ export function applyCollapsedSections(
   );
 }
 
+/** One section on Home: its header, when it has one, and its rows, drawn together in one card. */
+export type InboxBlock = {
+  key: string;
+  heading?: Extract<InboxSpaceItem, { type: "heading" }>;
+  rows: Exclude<InboxSpaceItem, { type: "heading" }>[];
+};
+
+/** Gathers the list into its sections, so each section's rows can sit in one card. */
+export function inboxBlocks(items: InboxSpaceItem[]): InboxBlock[] {
+  const blocks: InboxBlock[] = [];
+  for (const item of items) {
+    const last = blocks.at(-1);
+    if (item.type === "heading") blocks.push({ key: item.key, heading: item, rows: [] });
+    else if (last && last.heading?.key === item.sectionKey) last.rows.push(item);
+    else blocks.push({ key: `rows:${blocks.length}`, rows: [item] });
+  }
+  return blocks;
+}
+
 export async function selectInboxSpace(spaceId: string, refresh: () => Promise<void>) {
   if (!(await selectSpace(spaceId).catch(() => false))) return false;
   await refresh();

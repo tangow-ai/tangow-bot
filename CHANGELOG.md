@@ -15,12 +15,18 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-17
+
+#### Changed
+
+- On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top: click a dot, or pick a space from the name's menu, to switch, and each space reopens the conversation you last had in it.
+- On iPhone, each section's chats now sit in a card under its object, as in Settings, one line per chat with a # for a channel and a face for a bot, its name in bold when there is something new.
+
 ### 2026-12-16
 
 #### Changed
 
 - On iPhone, Home shows one space at a time, named at the top with a dot per space, and you swipe sideways, or tap the name, to switch spaces; channels sit in one column under their section's object, folded with a tap, with an unread dot in the margin, and your primary bot stays on its own tab instead of the list.
-- On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top: click a dot, or pick a space from the name's menu, to switch, and each space reopens the conversation you last had in it.
 - Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
 
 ### 2026-12-15
