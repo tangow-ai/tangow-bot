@@ -2,7 +2,16 @@ import { ChatMarkdown } from "@tangow/chat-ui/native";
 import { isPreviewablePdf } from "@tangow/core";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { Alert, Linking, Modal, ScrollView, Text, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Modal,
+  Platform,
+  PlatformColor,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { mobileTokens } from "../lib/appearance";
@@ -87,13 +96,18 @@ export function MarkdownArtifactPreview({
     };
   }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType, isPdf]);
 
+  // WebKit draws a PDF on the system background (pure black or white), not the page tone: the
+  // viewer takes it too, so no line shows where the header meets the pages.
+  const background =
+    isPdf && Platform.OS === "ios" ? PlatformColor("systemBackground") : tokens.background;
+
   return (
     <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
       {/* No bottom padding: a PDF runs under the home indicator. */}
       <View
         style={{
           flex: 1,
-          backgroundColor: tokens.background,
+          backgroundColor: background,
           paddingTop: insets.top,
           paddingLeft: insets.left,
           paddingRight: insets.right,
@@ -135,7 +149,7 @@ export function MarkdownArtifactPreview({
             javaScriptEnabled={false}
             // Keeps the last page scrollable above the home indicator.
             contentInsetAdjustmentBehavior="automatic"
-            style={{ flex: 1, backgroundColor: tokens.background }}
+            style={{ flex: 1, backgroundColor: background }}
           />
         ) : (
           <ScrollView
