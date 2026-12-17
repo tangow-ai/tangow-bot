@@ -11,7 +11,7 @@ import { buildWidgetDocument } from "@tangow/core/widget";
 import { cn } from "@tangow/ui-web";
 import { FileText, Image, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
@@ -155,16 +155,16 @@ const WIDGET_READ_BYTES = 256 * 1024;
 
 function WidgetPage({ html }: { html: string }) {
   const theme = useDocumentTheme();
+  const srcDoc = useMemo(() => buildWidgetDocument({ html, theme, preview: true }), [html, theme]);
   return (
     <div className={cn(SHEET, "bg-card")}>
       {/* biome-ignore lint/a11y/useIframeTitle: a picture, hidden from assistive tech; the card is labelled below */}
       <iframe
-        key={theme}
         sandbox=""
         tabIndex={-1}
         title=""
         aria-hidden
-        srcDoc={buildWidgetDocument({ html, theme, preview: true })}
+        srcDoc={srcDoc}
         className="pointer-events-none origin-top-left border-0 bg-transparent"
         style={{
           width: WIDGET_LAYOUT_WIDTH,
@@ -200,6 +200,11 @@ export function CardPreview({ object }: { object: LibraryObject }) {
     visible && (kind !== null || family === "widget"),
     family === "widget" ? WIDGET_READ_BYTES : undefined,
   );
+  // Parsed once per read: the Library rebuilds its cards on every render.
+  const page = useMemo(
+    () => (family === "widget" && text !== null ? widgetPreviewHtml(text) : null),
+    [family, text],
+  );
   const image = useArtifactImageSrc<HTMLDivElement>(
     targetOf(object),
     object.id,
@@ -225,7 +230,6 @@ export function CardPreview({ object }: { object: LibraryObject }) {
       </div>
     );
   } else if (family === "widget") {
-    const page = text === null ? null : widgetPreviewHtml(text);
     preview = page ? (
       <WidgetPage html={page} />
     ) : (

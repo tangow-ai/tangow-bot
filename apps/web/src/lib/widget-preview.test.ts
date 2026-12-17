@@ -20,6 +20,13 @@ describe("widgetPreviewHtml", () => {
     expect(widgetPreviewHtml('<img src="data:image/gif;base64,R0lG">')).not.toBeNull();
   });
 
+  it("gives null when only blocked or fallback content would show", () => {
+    expect(widgetPreviewHtml('<img src="https://a.test/map.png">')).toBeNull();
+    expect(
+      widgetPreviewHtml("<div id=root></div><noscript>Enable JavaScript</noscript>"),
+    ).toBeNull();
+  });
+
   it("drops everything that could open a connection or navigate", () => {
     const out =
       widgetPreviewHtml(
