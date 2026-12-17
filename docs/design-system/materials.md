@@ -91,8 +91,8 @@ Content passing under the header fades out instead of meeting a band.
   Glass natively on iOS 26. The native scroll-edge effect does not reach
   the thread's inverted list, so `ThreadScrollEdge`
   (`apps/mobile/components/ambient-background.tsx`) lays the ambient itself
-  back over the bar's height plus 24 pt: at 0.94 down to 65% (opaque under
-  buttons that sit on the page), then an eased fade to 0 in 16 strips. Each
+  back over the bar's height plus 24 pt: opaque down to 65%, so nothing reads
+  behind the status bar or the buttons, then an eased fade to 0 in 16 strips. Each
   strip repeats the ambient where it sits, so the edge only shows over
   content. Don't lay `background` there: the ambient's light corner is
   brighter, so a flat page tone reads as a band ending in a line.

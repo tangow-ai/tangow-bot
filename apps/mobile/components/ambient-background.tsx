@@ -23,9 +23,9 @@ const FADE_STRIPS = 16;
 
 /** Where each strip of the edge sits and how much of the ambient it lays over the content. */
 function edgeStrips(height: number, solid: number) {
-  // `solid` points from the top stay fully opaque: buttons that sit on the page itself, not on glass, need text behind them gone, not faint.
+  // The dense part is opaque: text passing under the status bar and the buttons is gone, not faint.
+  // `solid` sets its height for buttons that sit on the page itself, not on glass.
   const dense = solid ? Math.min(solid, height) : height * 0.65;
-  const peak = solid ? 1 : 0.94;
   const edges = Array.from({ length: FADE_STRIPS + 1 }, (_, i) =>
     PixelRatio.roundToNearestPixel(dense + ((height - dense) * i) / FADE_STRIPS),
   );
@@ -33,9 +33,9 @@ function edgeStrips(height: number, solid: number) {
     top,
     height: edges[i + 1]! - top,
     // Eased at both ends, so the fade neither starts nor stops on a visible edge.
-    opacity: (peak * (1 + Math.cos((Math.PI * (i + 0.5)) / FADE_STRIPS))) / 2,
+    opacity: (1 + Math.cos((Math.PI * (i + 0.5)) / FADE_STRIPS)) / 2,
   }));
-  return [{ top: 0, height: edges[0]!, opacity: peak }, ...fade];
+  return [{ top: 0, height: edges[0]!, opacity: 1 }, ...fade];
 }
 
 /**
