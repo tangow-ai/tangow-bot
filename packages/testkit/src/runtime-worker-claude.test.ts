@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { ConnectorProvider } from "@tangow/adapter-kit";
 import {
   ClaudeCodeLogins,
   claudeProfile,
@@ -13,19 +14,30 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
+/** The text each started Claude CLI read as its user turn, in start order. */
+const cliInputs = vi.hoisted((): string[] => []);
+
 vi.mock("node:child_process", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:child_process")>();
   const { fileURLToPath } = await import("node:url");
   const stub = fileURLToPath(new URL("./claude-cli.test-support.mjs", import.meta.url));
   return {
     ...real,
-    spawn: (file: string, args: string[], options: import("node:child_process").SpawnOptions) =>
-      file.endsWith("claude.exe")
-        ? real.spawn(process.execPath, [stub, ...args], {
-            ...options,
-            stdio: ["pipe", "pipe", "inherit"],
-          })
-        : real.spawn(file, args, options),
+    spawn: (file: string, args: string[], options: import("node:child_process").SpawnOptions) => {
+      if (!file.endsWith("claude.exe")) return real.spawn(file, args, options);
+      const child = real.spawn(process.execPath, [stub, ...args], {
+        ...options,
+        stdio: ["pipe", "pipe", "inherit"],
+      });
+      if (args[0] !== "auth") {
+        const end = child.stdin.end.bind(child.stdin);
+        child.stdin.end = ((line: string) => {
+          cliInputs.push(JSON.parse(line).message.content[0].text);
+          return end(line);
+        }) as typeof child.stdin.end;
+      }
+      return child;
+    },
   };
 });
 
@@ -58,7 +70,12 @@ it("removes the profile folder of an abandoned first login so a saved key still 
   await vi.waitFor(async () => expect(await readdir(folder)).toEqual([]));
 });
 
-async function startClaudeRun(override = false, withKey = false, trace?: WorkerTrace) {
+async function startClaudeRun(
+  override = false,
+  withKey = false,
+  trace?: WorkerTrace,
+  tools?: ConnectorProvider,
+) {
   const { login, dataDir } = await fixture();
   const decision = new FakeDecisionProvider({
     script: [
@@ -75,6 +92,7 @@ async function startClaudeRun(override = false, withKey = false, trace?: WorkerT
     steps: [],
     decisionProviders: { resolve },
     trace,
+    tools,
     catalogModel: withKey
       ? { provider: "anthropic", id: "claude-haiku-4-5", apiKey: "sk-ant-test-member" }
       : undefined,
@@ -223,6 +241,67 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
     { inputTokens: 105, outputTokens: 1 },
   ]);
 });
+
+it.each([
+  ["approved", "allow", "published"],
+  ["denied", "deny", "User denied this action."],
+])(
+  "resumes a Claude run after an %s call with the request before what the call did",
+  async (_answer, reply, outcome) => {
+    const published: unknown[] = [];
+    const notes: ConnectorProvider = {
+      describe: () => ({
+        id: "notes",
+        contractVersion: "1",
+        adapterVersion: "1",
+        capabilities: { discover: true, oauth: false, secretsBrokered: true },
+      }),
+      discoverTools: async () => [
+        {
+          name: "publish_note",
+          description: "Publish a note",
+          inputSchema: { type: "object", properties: { title: { type: "string" } } },
+          route: { connectorId: "notes", resourceId: "notes-server", toolName: "publish_note" },
+        },
+      ],
+      async *execute(call) {
+        published.push(call.args);
+        yield { type: "result", data: { published: call.args.title } };
+      },
+    };
+    const run = await startClaudeRun(false, false, undefined, notes);
+    await run.prisma.actionApprovalRule.create({
+      data: {
+        spaceId: run.spaceId,
+        createdByUserId: run.userId,
+        effect: "require_approval",
+        matchKind: "tool",
+        matchValue: "publish_note",
+      },
+    });
+    const runId = await run.send("Publish the plan.");
+    await run.continueRun(runId);
+    const card = await latestCard(run.prisma, runId);
+    await run.events.answerRunInput({
+      spaceId: run.spaceId,
+      threadId: run.thread.id,
+      runId,
+      messageId: card.id,
+      answeredByUserId: run.userId,
+      answer: reply,
+    });
+    const started = cliInputs.length;
+    await run.continueRun(runId);
+    expect(published).toEqual(reply === "allow" ? [{ title: "Plan" }] : []);
+    const [resumed] = cliInputs.slice(started);
+    if (!resumed) throw new Error("The run did not start the CLI again");
+    // The request this run started from was already acted on: read after the call's outcome, it
+    // asks the model to do it again.
+    const asked = resumed.lastIndexOf("Publish the plan.");
+    expect(asked).toBeGreaterThanOrEqual(0);
+    expect(asked).toBeLessThan(resumed.indexOf(outcome));
+  },
+);
 
 type ExportedSpan = {
   name: string;
