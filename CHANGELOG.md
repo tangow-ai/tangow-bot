@@ -27,7 +27,7 @@ How to write an entry:
 
 #### Fixed
 
-- On iPhone, desktop and web, creating or deleting a space and other changes saved at the same moment as someone else's no longer fail now and then with an error.
+- On iPhone, desktop and web, creating or deleting a space or a bot no longer fails now and then, or leaves the list empty or stale, when another change lands at the same moment.
 - On iPhone, desktop and web, opening a space on an older server no longer crashes the app when the server omits the list of cards waiting for you.
 - On iPhone, a file you share or save to Files from a conversation or the Library now keeps its own name and extension, such as "memo.docx", instead of an internal code.
 

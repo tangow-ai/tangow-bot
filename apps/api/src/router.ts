@@ -5213,7 +5213,7 @@ async function spaceNavigationDto(
   repos: ReturnType<typeof createRepos>,
   groupRepos: ReturnType<typeof createGroupRepos>,
 ): Promise<SpaceNavigation> {
-  const memberships = await deps.prisma.spaceMember.findMany({
+  const rows = await deps.prisma.spaceMember.findMany({
     where: { userId: actor.userId },
     select: {
       spaceId: true,
@@ -5224,6 +5224,8 @@ async function spaceNavigationDto(
     },
     orderBy: { createdAt: "asc" },
   });
+  // A space deleted between the read of the memberships and the read of their spaces is gone.
+  const memberships = rows.filter((row) => (row.space as typeof row.space | null) !== null);
   const spaceIds = memberships.map((membership) => membership.spaceId);
   const inactiveSpaceIds = spaceIds.filter((spaceId) => spaceId !== actor.spaceId);
   const [
