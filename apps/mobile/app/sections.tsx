@@ -217,6 +217,8 @@ export default function Sections() {
       await rpc("botSections/remove", { sectionId: section.id });
       closeEditor();
       setSections((current) => current?.filter((item) => item.id !== section.id) ?? current);
+      // The server shifts Direct messages' place when a section before it goes: read it back.
+      await load();
     } catch (reason) {
       Alert.alert(errorMessage(reason, t("Could not update sections")));
       setListKey((key) => key + 1);
