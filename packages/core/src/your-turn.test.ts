@@ -1,6 +1,6 @@
 import type { PendingItem } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { yourTurnItems } from "./your-turn.js";
+import { withDraftEdits, yourTurnItems } from "./your-turn.js";
 
 const card = (entryId: string, createdAt: string): PendingItem => ({
   botId: "bot-1",
@@ -28,5 +28,30 @@ describe("yourTurnItems", () => {
       ["early", "b", "Work"],
       ["late", "a", "Personal"],
     ]);
+  });
+});
+
+describe("withDraftEdits", () => {
+  const mail: PendingItem["card"] = {
+    kind: "ask",
+    text: "Send this mail?",
+    draft: {
+      app: { name: "Gmail", logo: null },
+      recipients: [{ role: "to", address: "bo@example.com" }],
+      subject: "Wednesday",
+      body: "Could we do Wednesday?",
+    },
+  };
+
+  it("shows the mail as the person sent it, not as the bot wrote it", () => {
+    const sent = withDraftEdits(mail, {
+      recipients: [{ role: "to", address: "cy@example.com" }],
+      subject: "Thursday",
+    });
+    expect(sent.draft).toMatchObject({
+      recipients: [{ role: "to", address: "cy@example.com" }],
+      subject: "Thursday",
+      body: "Could we do Wednesday?",
+    });
   });
 });

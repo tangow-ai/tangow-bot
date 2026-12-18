@@ -19,7 +19,6 @@ import { useMediaQuery } from "../../lib/use-media-query";
 import type { ContextMenuPosition } from "../BotContextMenu";
 import { runStatusLabel } from "../run-status-label";
 import type { SidebarGroup } from "./layout";
-import { PHONE_MEDIA } from "./layout";
 import { useLongPress } from "./use-long-press";
 import type { SectionMenu } from "./use-shell-overlays";
 
@@ -68,7 +67,8 @@ export function SidebarRoster({
   activeGroup,
 }: SidebarRosterProps) {
   const { t, i18n } = useLingui();
-  const phone = useMediaQuery(PHONE_MEDIA);
+  // Touch holds a chat or a heading to open its menu and swipes to scroll, so only a mouse drags.
+  const touch = useMediaQuery("(pointer: coarse)");
   const longPress = useLongPress();
   // The chat being dragged and where it sits, and the group a drop would land in.
   const [dragged, setDragged] = useState<{
@@ -235,7 +235,7 @@ export function SidebarRoster({
               <div className="flex items-center pt-5.5 pb-1 group-first/sec:pt-1">
                 <button
                   type="button"
-                  draggable={!phone && Boolean(slot)}
+                  draggable={!touch && Boolean(slot)}
                   data-section-slot={slot}
                   aria-keyshortcuts={slot ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
                   onDragStart={(event) => {
@@ -261,7 +261,7 @@ export function SidebarRoster({
                     if (target) moveSectionTo(group.spaceId, slot, target);
                   }}
                   className={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row ps-0.5 pe-0.5 py-1.25 text-meta font-semibold text-foreground max-md:touch-callout-none max-md:select-none hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
-                    slot ? "md:cursor-grab md:active:cursor-grabbing" : ""
+                    slot && !touch ? "cursor-grab active:cursor-grabbing" : ""
                   }`}
                   onClick={() => toggleSidebarSection(group.key)}
                   {...longPress((target, point) => openGroupMenu(group, target, point))}
@@ -314,7 +314,7 @@ export function SidebarRoster({
                   <button
                     key={`${item.kind}:${item.chat.id}`}
                     type="button"
-                    draggable={!phone && movable}
+                    draggable={!touch && movable}
                     data-roster-bot-id={item.kind === "bot" ? item.chat.id : undefined}
                     aria-keyshortcuts={
                       item.kind === "bot" && movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined
@@ -371,9 +371,9 @@ export function SidebarRoster({
                       );
                     }}
                     {...longPress((target, point) => openChatMenu(item, target, point))}
-                    className={`flex w-full items-center gap-2.5 rounded-row py-1.5 ps-2 pe-2.5 text-start max-md:py-2 max-md:touch-callout-none max-md:select-none md:cursor-grab md:active:cursor-grabbing ${
-                      index > 0 && !selected && !previousSelected ? "rk-row-rule" : ""
-                    } ${
+                    className={`flex w-full items-center gap-2.5 rounded-row py-1.5 ps-2 pe-2.5 text-start max-md:py-2 max-md:touch-callout-none max-md:select-none ${
+                      touch ? "" : "cursor-grab active:cursor-grabbing"
+                    } ${index > 0 && !selected && !previousSelected ? "rk-row-rule" : ""} ${
                       selected
                         ? "bg-sidebar-accent max-md:bg-transparent"
                         : dragged?.id === item.chat.id

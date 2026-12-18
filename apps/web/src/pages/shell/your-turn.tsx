@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { YourTurnItem } from "@tangow/core";
-import { askFormOf } from "@tangow/core";
+import { askFormOf, withDraftEdits } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
 import { BotAvatar } from "@tangow/ui-web";
-import { ChevronRight, Inbox, Mail } from "lucide-react";
+import { ChevronRight, Inbox } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { AskBlock, CardEdits } from "../../components/AskCard";
@@ -79,6 +79,7 @@ export function YourTurnFeed({
   openEntryId,
   onOpen,
   onAnswered,
+  onReconnect,
   className = "",
 }: {
   items: YourTurnItem[];
@@ -90,6 +91,8 @@ export function YourTurnFeed({
   onOpen: (item: YourTurnItem) => void;
   /** A card was answered here: refresh what waits, so the sidebar count follows. */
   onAnswered: () => void;
+  /** A draft whose app is disconnected: open Integrations, as its conversation does. */
+  onReconnect: () => void;
   className?: string;
 }) {
   const [leaving, setLeaving] = useState<ReadonlyMap<string, Leaving>>(new Map());
@@ -163,10 +166,10 @@ export function YourTurnFeed({
       { context: { spaceId: item.spaceId } },
     );
     // A question card settles itself once its answer resolves; other cards read the answer
-    // from the block.
+    // from the block, and a draft shows what was sent.
     const card: AskBlock = askFormOf(item.card)
       ? item.card
-      : { ...item.card, status: "answered", answer: text };
+      : { ...withDraftEdits(item.card, edits), status: "answered", answer: text };
     setLeaving((current) => new Map(current).set(item.entryId, { item, card, folding: false }));
     later(RECEIPT_MS, () => fold(item, card));
     onAnswered();
@@ -225,28 +228,21 @@ export function YourTurnFeed({
                         showSpace={showSpace}
                         onOpen={() => onOpen(item)}
                       />
-                      {item.card.draft ? (
-                        <DraftRow
-                          item={item}
-                          open={openEntryId === item.entryId}
-                          onOpen={() => onOpen(item)}
+                      <div
+                        className={`rounded-card ${
+                          openEntryId === item.entryId ? "ring-selected ring-foreground" : ""
+                        }`}
+                      >
+                        <AskCard
+                          block={left?.card ?? item.card}
+                          canAnswer={!left?.folding}
+                          viewerUserId={viewerUserId}
+                          onAnswer={(text, edits) => answer(item, text, edits)}
+                          onReconnect={onReconnect}
+                          messageId={item.entryId}
+                          botId={item.botId}
                         />
-                      ) : (
-                        <div
-                          className={`rounded-card ${
-                            openEntryId === item.entryId ? "ring-selected ring-foreground" : ""
-                          }`}
-                        >
-                          <AskCard
-                            block={left?.card ?? item.card}
-                            canAnswer={!left?.folding}
-                            viewerUserId={viewerUserId}
-                            onAnswer={(text, edits) => answer(item, text, edits)}
-                            messageId={item.entryId}
-                            botId={item.botId}
-                          />
-                        </div>
-                      )}
+                      </div>
                     </div>
                   </div>
                 </li>
@@ -277,59 +273,16 @@ function YourTurnContext({
       data-testid="your-turn-open"
       onClick={onOpen}
       aria-label={t`Open the conversation with ${where}`}
-      className="group mb-2 flex w-full min-w-0 items-center gap-2 px-1 text-start text-meta text-muted-foreground"
+      className="group mb-2 flex w-full min-w-0 items-center gap-2 px-1 text-start text-meta text-muted-foreground duration-(--duration-hover) ease-quiet hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <BotAvatar character={item.avatarCharacter} size={20} />
       <span dir="auto" className="min-w-0 truncate">
         <span className="text-foreground">{where}</span>
         {showSpace ? ` · ${item.spaceName}` : null}
       </span>
-      <span className="ms-auto shrink-0 tabular-nums">
+      <span className="ms-auto flex shrink-0 items-center gap-1 tabular-nums">
         {relativeTime(item.createdAt, i18n.locale || "en")}
-      </span>
-    </button>
-  );
-}
-
-/** A mail or message draft is long: one line here, read and sent in its conversation. */
-function DraftRow({
-  item,
-  open,
-  onOpen,
-}: {
-  item: YourTurnItem;
-  open: boolean;
-  onOpen: () => void;
-}) {
-  const draft = item.card.draft;
-  if (!draft) return null;
-  const to = draft.recipients.find((recipient) => recipient.role === "to") ?? draft.recipients[0];
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={`flex w-full flex-col gap-0.5 rounded-bubble bg-chat-bot px-4 py-3 text-start shadow-bubble ${
-        open ? "ring-selected ring-foreground" : ""
-      }`}
-    >
-      <span className="flex w-full min-w-0 items-center gap-2 text-body">
-        <Mail size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-        <span dir="auto" className="shrink-0 font-semibold text-foreground">
-          {to?.address}
-        </span>
-        {draft.subject ? (
-          <span dir="auto" className="min-w-0 truncate text-muted-foreground">
-            {draft.subject}
-          </span>
-        ) : null}
-        <ChevronRight
-          size={14}
-          aria-hidden
-          className="ms-auto shrink-0 text-foreground-subtle rtl:-scale-x-100"
-        />
-      </span>
-      <span dir="auto" className="truncate ps-6 text-meta text-muted-foreground">
-        {draft.body.replace(/\s+/g, " ")}
+        <ChevronRight className="size-3.5 rtl:-scale-x-100" aria-hidden />
       </span>
     </button>
   );
