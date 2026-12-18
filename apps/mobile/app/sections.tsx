@@ -15,6 +15,7 @@ import {
   foregroundStyle,
   labelsHidden,
   onTapGesture,
+  padding,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import type { BotSection, Space } from "@tangow/contracts";
@@ -46,6 +47,9 @@ import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from 
 import { movedSectionOrder } from "../lib/sections";
 
 const ICON_ROWS = [SECTION_ICONS.slice(0, 4), SECTION_ICONS.slice(4)];
+
+/** Edit mode draws no delete button on Direct messages; its width keeps the row aligned (iOS 27). */
+const DELETE_BUTTON_WIDTH = 40;
 
 type Editing = { section: BotSection | null } | null;
 type DirectMessages = Space["directMessages"];
@@ -225,7 +229,11 @@ export default function Sections() {
                     if (!section) {
                       // Direct messages: shown or hidden, never deleted.
                       return (
-                        <HStack key={slot} spacing={12} modifiers={[deleteDisabled()]}>
+                        <HStack
+                          key={slot}
+                          spacing={12}
+                          modifiers={[deleteDisabled(), padding({ leading: DELETE_BUTTON_WIDTH })]}
+                        >
                           <RNHostView matchContents>
                             <SectionIcon id={BOTS_SECTION_ICON} size={28} />
                           </RNHostView>
