@@ -79,6 +79,7 @@ export function YourTurnFeed({
   openEntryId,
   onOpen,
   onAnswered,
+  onReconnect,
   className = "",
 }: {
   items: YourTurnItem[];
@@ -90,6 +91,8 @@ export function YourTurnFeed({
   onOpen: (item: YourTurnItem) => void;
   /** A card was answered here: refresh what waits, so the sidebar count follows. */
   onAnswered: () => void;
+  /** A draft whose app is disconnected: open Integrations, as its conversation does. */
+  onReconnect: () => void;
   className?: string;
 }) {
   const [leaving, setLeaving] = useState<ReadonlyMap<string, Leaving>>(new Map());
@@ -235,6 +238,7 @@ export function YourTurnFeed({
                           canAnswer={!left?.folding}
                           viewerUserId={viewerUserId}
                           onAnswer={(text, edits) => answer(item, text, edits)}
+                          onReconnect={onReconnect}
                           messageId={item.entryId}
                           botId={item.botId}
                         />
