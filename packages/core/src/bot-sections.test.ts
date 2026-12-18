@@ -224,6 +224,23 @@ describe("groupLibraryShelves", () => {
       ["bots", ["brief", "shared-bot-file", "report"]],
     ]);
   });
+
+  it("titles the unassigned shelf only when it is not alone", () => {
+    const space = { groups: [{ id: "loose", sectionId: null }], botSections: [] };
+    const alone = groupLibraryShelves([{ id: "f", botId: "boba", groupId: "loose" }], space);
+    expect(alone.map((shelf) => [shelf.key, shelf.titled])).toEqual([["unassigned", false]]);
+    const withBots = groupLibraryShelves(
+      [
+        { id: "f", botId: "boba", groupId: "loose" },
+        { id: "g", botId: "chief", groupId: null },
+      ],
+      space,
+    );
+    expect(withBots.map((shelf) => [shelf.key, shelf.titled])).toEqual([
+      ["unassigned", true],
+      ["bots", true],
+    ]);
+  });
 });
 
 describe("dropTarget", () => {

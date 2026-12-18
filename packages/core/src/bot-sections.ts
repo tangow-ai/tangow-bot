@@ -84,6 +84,9 @@ type ShelfSpace = {
   botSections: readonly Section[];
 };
 
+/** A Library shelf: `title` is a section's own name; "Other" and "Bots" are worded by the clients, and `titled` says whether its heading shows. */
+export type LibraryShelf<T> = { key: string; title: string | null; titled: boolean; bots: T[] };
+
 /**
  * The Library's shelves, as Home lists the space: a shelf per section in Home's order for what
  * its channels hold, then "Other" for channels outside a section, then "Bots" for what bots
@@ -92,7 +95,7 @@ type ShelfSpace = {
 export function groupLibraryShelves<T extends ShelvedObject>(
   objects: readonly T[],
   space: ShelfSpace,
-): BotListSection<T>[] {
+): LibraryShelf<T>[] {
   const groupSections = new Map(space.groups.map((group) => [group.id, group.sectionId]));
   const known = new Set(space.botSections.map((section) => section.id));
   const bySection = new Map<string, T[]>();
@@ -108,16 +111,22 @@ export function groupLibraryShelves<T extends ShelvedObject>(
       other.push(object);
     }
   }
-  const shelves: BotListSection<T>[] = space.botSections.flatMap((section) => {
+  const shelves: LibraryShelf<T>[] = space.botSections.flatMap((section) => {
     const members = bySection.get(section.id);
-    return members ? [{ key: `section:${section.id}`, title: section.name, bots: members }] : [];
+    return members
+      ? [{ key: `section:${section.id}`, title: section.name, titled: true, bots: members }]
+      : [];
   });
+  // Alone, the unassigned shelf needs no title.
   if (other.length > 0) {
-    // Alone, the shelf needs no title.
-    const titled = shelves.length > 0 || bots.length > 0;
-    shelves.push({ key: "unassigned", title: titled ? "Other" : null, bots: other });
+    shelves.push({
+      key: "unassigned",
+      title: null,
+      titled: shelves.length > 0 || bots.length > 0,
+      bots: other,
+    });
   }
-  if (bots.length > 0) shelves.push({ key: "bots", title: "Bots", bots });
+  if (bots.length > 0) shelves.push({ key: "bots", title: null, titled: true, bots });
   return shelves;
 }
 

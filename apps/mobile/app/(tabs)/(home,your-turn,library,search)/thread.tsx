@@ -51,12 +51,12 @@ import {
   isSecretAskBlock,
   isWorkingStatus,
   latestTakeoverItemId,
-  libraryPreviewText,
   linkMentionsKey,
   linkMentionsOf,
   mentionChipKey,
   mentionQueryAt,
   mentionsInDraft,
+  opensInReader,
   projectThreadView,
   resolveComposerSendPlan,
   routineResultMessage,
@@ -3947,15 +3947,13 @@ const MessageBubble = memo(function MessageBubble({
                 key={`${attachment.artifactId ?? attachment.name ?? "file"}-${index}`}
                 onPress={() =>
                   attachment.artifactId
-                    ? attachment.mimeType === "text/markdown" ||
-                      libraryPreviewText({
-                        name: attachment.name ?? "",
-                        mimeType: attachment.mimeType ?? "",
-                      }) === "csv" ||
-                      opensPdfInApp({
-                        name: attachment.name ?? "",
-                        mimeType: attachment.mimeType ?? "",
-                      })
+                    ? opensInReader(
+                        { name: attachment.name ?? "", mimeType: attachment.mimeType ?? "" },
+                        opensPdfInApp({
+                          name: attachment.name ?? "",
+                          mimeType: attachment.mimeType ?? "",
+                        }),
+                      )
                       ? onPreviewMarkdown({
                           artifactId: attachment.artifactId,
                           name: attachment.name ?? t("File"),
