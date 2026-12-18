@@ -952,7 +952,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "{name}, 1 task running": "{name}, 1 задача выполняется",
   "{name}, {count} tasks running": "{name}, задач выполняется: {count}",
   Sections: "Разделы",
-  "Edit sections": "Изменить разделы",
+  Organize: "Упорядочить",
   "Hide direct messages": "Скрыть личные сообщения",
   "Show direct messages": "Показать личные сообщения",
   Other: "Другое",

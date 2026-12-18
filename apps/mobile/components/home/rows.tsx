@@ -289,7 +289,7 @@ export function SectionHeader({
           onPrimaryAction={onToggle}
           actions={[
             directMessagesAction,
-            { label: t("Edit sections"), systemImage: "list.bullet", onPress: onEditAll },
+            { label: t("Organize"), systemImage: "list.bullet", onPress: onEditAll },
           ]}
           style={headerStyle}
         >
@@ -327,7 +327,7 @@ export function SectionHeader({
         onPrimaryAction={onToggle}
         actions={[
           { label: t("Edit section"), systemImage: "pencil", onPress: () => onEdit(sectionId) },
-          { label: t("Edit sections"), systemImage: "list.bullet", onPress: onEditAll },
+          { label: t("Organize"), systemImage: "list.bullet", onPress: onEditAll },
           ...(directMessagesAction ? [directMessagesAction] : []),
         ]}
         style={headerStyle}
