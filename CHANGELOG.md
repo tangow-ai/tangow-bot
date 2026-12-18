@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Fixed
 
+- On iPhone, desktop and web, opening a space on an older server no longer crashes the app when the server omits the list of cards waiting for you.
 - On iPhone, a file you share or save to Files from a conversation or the Library now keeps its own name and extension, such as "memo.docx", instead of an internal code.
 
 ### 2026-12-17
