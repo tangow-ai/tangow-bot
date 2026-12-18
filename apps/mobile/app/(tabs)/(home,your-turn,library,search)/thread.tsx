@@ -247,7 +247,6 @@ import {
 } from "../../../lib/message-presentation";
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
-import { opensPdfInApp } from "../../../lib/pdf-preview";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import { pickDocuments, pickFromLibrary, takePhoto } from "../../../lib/pick-attachments";
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
@@ -3949,10 +3948,7 @@ const MessageBubble = memo(function MessageBubble({
                   attachment.artifactId
                     ? opensInReader(
                         { name: attachment.name ?? "", mimeType: attachment.mimeType ?? "" },
-                        opensPdfInApp({
-                          name: attachment.name ?? "",
-                          mimeType: attachment.mimeType ?? "",
-                        }),
+                        Platform.OS === "ios",
                       )
                       ? onPreviewMarkdown({
                           artifactId: attachment.artifactId,
