@@ -674,7 +674,8 @@ export function createKubernetesComputerRuntime(options: {
 
   async function destroyWorker(attemptId: string) {
     let destroyed = true;
-    // The controller frees the volumes' writer leases on this answer: it waits for the pod to go.
+    // The controller frees writer leases once the pod object is gone from the API.
+    // The old containers may still be shutting down.
     await deletePod(workerName(attemptId), 0, () => {
       destroyed = false;
     });

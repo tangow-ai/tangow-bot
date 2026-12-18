@@ -38,6 +38,9 @@ lists `TranslateStreamCloseWebsocketRequests` in Kubernetes 1.29 (opt-in) and 1.
 `SANDBOX_SUPERVISOR_TOKEN`, `SANDBOX_SUPERVISOR_URL` and `DATA_DIR` work as on Docker. Mount
 `DATA_DIR` at the same path in every app pod: the supervisor checks the home paths the API sends.
 
+When upgrading the computer image, update `TANGOW_COMPUTER_IMAGE` to its new digest. The supervisor
+replaces existing computers on their next start and keeps their persistent files.
+
 ## Supervisor deployment
 
 - `replicas: 1` with the `Recreate` strategy: its locks are in memory.
@@ -97,9 +100,10 @@ Account for that when granting pod read access or auditing pod request and respo
   was lost, its computers stayed assigned to that node until eviction after the toleration window.
   They booted again when reopened, with their files intact.
 - The supervisor force-deletes pods (grace period 0) when it recreates or removes a computer and when
-  it replaces or destroys a worker; only a normal stop waits for the node. If a node is cut off from
-  the network but still running, a replacement pod can start on another node while the old one is
-  still writing to the same home or space files, which can corrupt them. Fence a node that is
+  it replaces or destroys a worker. Force deletion completes once the pod object is gone from the
+  API. Even on a healthy node, the old containers can keep running briefly and overlap with a
+  replacement. An unreachable node may keep writing to the same home or space files for longer,
+  which can corrupt them. Fence a node that is
   unreachable but may still be running (power it off or cut its storage access) before its toleration
   window ends: bot runs and scheduled tasks reopen computers and restart workers on their own. Tangow
   does not fence nodes.

@@ -245,8 +245,12 @@ def run_control_argv(argv, display):
         if code:
             raise RuntimeError("computer action failed")
         return
+    text_input = None
+    if argv[2:6] == ["xdotool", "type", "--clearmodifiers", "--"]:
+        text_input = argv[6].encode()
+        argv = argv[:5] + ["--file", "-"]
     try:
-        result = subprocess.run(argv, env=env, timeout=CONTROL_TIMEOUT_SEC)
+        result = subprocess.run(argv, env=env, timeout=CONTROL_TIMEOUT_SEC, input=text_input)
     except subprocess.TimeoutExpired as error:
         raise RuntimeError("computer action timed out") from error
     if result.returncode:

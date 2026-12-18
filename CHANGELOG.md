@@ -182,7 +182,11 @@ How to write an entry:
 
 #### Added
 
-- **Run bot computers and workers on Kubernetes.** A self-hosted server sets `SUPERVISOR_BACKEND=kubernetes`, and the supervisor starts each computer and each bot run as a pod in a dedicated namespace instead of a Docker container, with Docker and E2B still available. The namespace, storage, permissions and network it needs are in [Kubernetes computers](docs/self-host-kubernetes.md). After upgrading, run **Settings > Computer > Update all computers** to restore page navigation and actions on existing computers, where bots fall back to mouse and keyboard until the update.
+- **Run bot computers and workers on Kubernetes.** A self-hosted server sets `SUPERVISOR_BACKEND=kubernetes`, and the supervisor starts each computer and each bot run as a pod in a dedicated namespace instead of a Docker container, with Docker and E2B still available. The namespace, storage, permissions and network it needs are in [Kubernetes computers](docs/self-host-kubernetes.md). Run **Settings > Computer > Update all computers** after upgrading: on the old image, page navigation reports that only HTTP(S) URLs are supported, and page actions return “actions must be an array” with an uncertain result.
+
+#### Changed
+
+- When a Docker space reaches its computer limit, the computer panel shows “No room right now. Try again in a moment.” and the bot receives a capacity message instead of the configured maximum.
 
 ### 2026-12-01
 

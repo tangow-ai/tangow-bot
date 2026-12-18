@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { browserProfilePathForScreen } from "@tangow/core/node/desktop-runtime";
 import { describe, expect, it } from "vitest";
@@ -71,6 +73,46 @@ describe.each([undefined, profile])(
     });
   },
 );
+
+it("sends typed text to xdotool on stdin", () => {
+  const text = "--example café\nsecond line";
+  const step = containerActionStep({ kind: "clipboard", text }, display);
+  const binDir = mkdtempSync(path.join(tmpdir(), "tangow-control-"));
+  try {
+    writeFileSync(
+      path.join(binDir, "xdotool"),
+      '#!/usr/bin/env python3\nimport json, sys\nprint(json.dumps({"argv": sys.argv[1:], "stdin": sys.stdin.read()}))\n',
+      { mode: 0o755 },
+    );
+    const probe = spawnSync(
+      "python3",
+      [
+        "-B",
+        "-c",
+        [
+          "import json, runpy, sys",
+          "control = runpy.run_path(sys.argv[1])",
+          "argv = json.load(sys.stdin)['argv']",
+          "assert control['allowed_control_argv'](argv, sys.argv[2])",
+          "control['run_control_argv'](argv, sys.argv[2])",
+        ].join("\n"),
+        controlPath,
+        display,
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ""}` },
+        input: JSON.stringify(step),
+      },
+    );
+    expect(probe.status, probe.stderr).toBe(0);
+    const received = JSON.parse(probe.stdout);
+    expect(received.argv).not.toContain(text);
+    expect(received.stdin).toBe(text);
+  } finally {
+    rmSync(binDir, { recursive: true, force: true });
+  }
+});
 
 describe("controller argv restrictions", () => {
   it.each([
