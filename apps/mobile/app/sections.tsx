@@ -13,12 +13,13 @@ import {
   deleteDisabled,
   environment,
   foregroundStyle,
+  labelsHidden,
   onTapGesture,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import type { BotSection, Space } from "@tangow/contracts";
 import { BOTS_SECTION_ICON, SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
-import { DIRECT_MESSAGES_SLOT, sectionSlots } from "@tangow/core";
+import { sectionSlots } from "@tangow/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -42,7 +43,7 @@ import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
-import { moveItems } from "../lib/sections";
+import { movedSectionOrder } from "../lib/sections";
 
 const ICON_ROWS = [SECTION_ICONS.slice(0, 4), SECTION_ICONS.slice(4)];
 
@@ -120,23 +121,19 @@ export default function Sections() {
 
   async function reorder(from: number[], to: number) {
     const previous = { sections: latest.current, directMessages: latestDirect.current };
-    const next = moveItems(slots(), from, to);
-    const sectionIds = next.filter((slot) => slot !== DIRECT_MESSAGES_SLOT);
-    const directMessagesAt = next.indexOf(DIRECT_MESSAGES_SLOT);
+    const order = movedSectionOrder(slots(), from, to);
+    const { sectionIds, directMessagesAt } = order;
     setSections(
       sectionIds.flatMap((id) => (latest.current ?? []).filter((section) => section.id === id)),
     );
-    if (previous.directMessages) {
+    if (previous.directMessages && directMessagesAt !== undefined) {
       setDirectMessages({
         ...previous.directMessages,
         position: directMessagesAt === sectionIds.length ? null : directMessagesAt,
       });
     }
     try {
-      await rpc("botSections/reorder", {
-        sectionIds,
-        ...(previous.directMessages ? { directMessagesAt } : {}),
-      });
+      await rpc("botSections/reorder", order);
     } catch (reason) {
       setSections(previous.sections);
       setDirectMessages(previous.directMessages);
@@ -228,19 +225,19 @@ export default function Sections() {
                     if (!section) {
                       // Direct messages: shown or hidden, never deleted.
                       return (
-                        <Toggle
-                          key={slot}
-                          isOn={!directMessages?.hidden}
-                          onIsOnChange={(shown) => void showDirectMessages(shown)}
-                          modifiers={[deleteDisabled()]}
-                        >
-                          <HStack spacing={12}>
-                            <RNHostView matchContents>
-                              <SectionIcon id={BOTS_SECTION_ICON} size={28} />
-                            </RNHostView>
-                            <SwiftText>{t("Direct messages")}</SwiftText>
-                          </HStack>
-                        </Toggle>
+                        <HStack key={slot} spacing={12} modifiers={[deleteDisabled()]}>
+                          <RNHostView matchContents>
+                            <SectionIcon id={BOTS_SECTION_ICON} size={28} />
+                          </RNHostView>
+                          <SwiftText>{t("Direct messages")}</SwiftText>
+                          <Spacer />
+                          <Toggle
+                            label={t("Direct messages")}
+                            isOn={!directMessages?.hidden}
+                            onIsOnChange={(shown) => void showDirectMessages(shown)}
+                            modifiers={[labelsHidden()]}
+                          />
+                        </HStack>
                       );
                     }
                     return (
