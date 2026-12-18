@@ -243,11 +243,12 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
 });
 
 it.each([
-  ["approved", "allow", "published"],
-  ["denied", "deny", "User denied this action."],
+  ["approved", "user", "allow", "published"],
+  ["denied", "user", "deny", "User denied this action."],
+  ["approved", "follow_up", "allow", "published"],
 ])(
-  "resumes a Claude run after an %s call with the request before what the call did",
-  async (_answer, reply, outcome) => {
+  "resumes a Claude run after an %s call with the request before what the call did (%s run)",
+  async (_answer, trigger, reply, outcome) => {
     const published: unknown[] = [];
     const notes: ConnectorProvider = {
       describe: () => ({
@@ -280,6 +281,8 @@ it.each([
       },
     });
     const runId = await run.send("Publish the plan.");
+    // A message sent while the bot was busy starts a follow-up run from the same kind of request.
+    await run.prisma.run.update({ where: { id: runId }, data: { trigger } });
     await run.continueRun(runId);
     const card = await latestCard(run.prisma, runId);
     await run.events.answerRunInput({
