@@ -14,6 +14,13 @@ body,
   font-family: var(--font-sans);
 }
 
+/* The macOS quick bar's window is transparent: only its panel draws. */
+html[data-surface="quick-bar"],
+html[data-surface="quick-bar"] body,
+html[data-surface="quick-bar"] #root {
+  background: transparent;
+}
+
 .rk-scroll::-webkit-scrollbar {
   width: 6px;
 }
@@ -63,4 +70,30 @@ body,
 .rk-scroll.rk-thread-mask::-webkit-scrollbar-track {
   margin-top: var(--thread-fade-top-end);
   margin-bottom: var(--thread-overlap, 0px);
+}
+
+/* Once a space's chats scroll under its name, the list fades out beneath that name, so late that a
+   row just under it does not read. */
+.rk-space-list[data-stuck] {
+  /* Focus moved by the keyboard lands below the faded band, never hidden in it. */
+  scroll-padding-top: 88px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0 44px,
+    rgb(0 0 0 / 0.02) 62px,
+    rgb(0 0 0 / 0.15) 76px,
+    #000 88px
+  );
+}
+@media (max-width: 767px) {
+  .rk-space-list[data-stuck] {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0 44px,
+      rgb(0 0 0 / 0.02) 62px,
+      rgb(0 0 0 / 0.15) 76px,
+      #000 88px calc(100% - var(--size-fade-foot)),
+      transparent
+    );
+  }
 }

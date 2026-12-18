@@ -286,15 +286,26 @@ describe("model setup gate", () => {
     },
   );
 
-  it("rejects legacy Claude login and key submissions from older clients", async () => {
+  it("rejects legacy Anthropic OAuth through login or a pasted credential", async () => {
     const { actor, handler } = modelGateDeps({ agentRuntime: "worker" });
     for (const [path, input] of [
       ["models/beginOAuth", { provider: "anthropic" }],
-      ["models/connect", { provider: "anthropic", apiKey: "fake-key" }],
+      [
+        "models/connect",
+        {
+          provider: "anthropic",
+          apiKey: JSON.stringify({
+            type: "oauth",
+            access: "access",
+            refresh: "refresh",
+            expires: 123,
+          }),
+        },
+      ],
     ] as const) {
       const response = await call(handler, actor, path, input);
       expect(response.status).toBe(400);
-      expect((await response.json()).json.message).toContain("Claude Code");
+      expect((await response.json()).json.message).toContain("Connect Claude in Connections.");
     }
   });
 

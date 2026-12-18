@@ -1,7 +1,14 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ClaudeCodeLogins, FakeDecisionProvider, SIGN_IN_REQUIRED } from "@tangow/adapters";
+import {
+  ClaudeCodeLogins,
+  claudeProfile,
+  FakeDecisionProvider,
+  SIGN_IN_REQUIRED,
+  TraceExporter,
+} from "@tangow/adapters";
+import type { WorkerTrace } from "@tangow/adapters/runtime-worker";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
@@ -41,7 +48,17 @@ async function signIn(login: ClaudeCodeLogins, userId: string) {
   expect(await login.auth(userId, submit)).toEqual({ status: "connected" });
 }
 
-async function startClaudeRun(override = false) {
+it("removes the profile folder of an abandoned first login so a saved key still works", async () => {
+  const { login, dataDir } = await fixture();
+  const pending = await login.auth("member", { action: "begin" });
+  if (pending.status !== "pending") throw new Error("Missing CLI authorization link");
+  const folder = path.join(dataDir, "claude-code");
+  expect((await stat(folder)).isDirectory()).toBe(true);
+  await login.auth("member", { action: "cancel", loginId: pending.loginId });
+  await vi.waitFor(async () => expect(await readdir(folder)).toEqual([]));
+});
+
+async function startClaudeRun(override = false, withKey = false, trace?: WorkerTrace) {
   const { login, dataDir } = await fixture();
   const decision = new FakeDecisionProvider({
     script: [
@@ -53,7 +70,15 @@ async function startClaudeRun(override = false) {
     ],
   });
   const resolve = vi.fn(async (): Promise<FakeDecisionProvider | null> => decision);
-  const run = await startWorkerRun({ dataDir, steps: [], decisionProviders: { resolve } });
+  const run = await startWorkerRun({
+    dataDir,
+    steps: [],
+    decisionProviders: { resolve },
+    trace,
+    catalogModel: withKey
+      ? { provider: "anthropic", id: "claude-haiku-4-5", apiKey: "sk-ant-test-member" }
+      : undefined,
+  });
   onTestFinished(() => run.close());
   await run.prisma.bot.update({
     where: { id: run.bot.id },
@@ -67,7 +92,7 @@ async function startClaudeRun(override = false) {
       data: { agentHarness: "claude-code", modelAuto: true },
     });
   await signIn(login, run.userId);
-  return { ...run, login, decision, resolve };
+  return { ...run, login, decision, resolve, dataDir };
 }
 
 it("isolates the CLI account and fails closed after logout even with a configured model", async () => {
@@ -83,6 +108,18 @@ it("isolates the CLI account and fails closed after logout even with a configure
   );
   expect(run.decision.calls).toHaveLength(0);
   run.model.assertComplete();
+});
+
+it("stops when the subscription expires instead of billing a saved key", async () => {
+  const run = await startClaudeRun(true, true);
+  const home = await claudeProfile(run.dataDir, run.userId);
+  await rm(path.join(home!, "signed-in"));
+  const runId = await run.send("Check with a helper.");
+  await run.continueRun(runId);
+  expect(await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining(SIGN_IN_REQUIRED),
+  });
 });
 
 it.each([
@@ -117,13 +154,16 @@ it("delivers a follow-up to the running Claude CLI with the next tool result", a
 });
 
 it("resumes a question through Claude after switching the personal default to Pi", async () => {
-  const run = await startClaudeRun();
+  const run = await startClaudeRun(false, true);
+  await run.prisma.bot.update({ where: { id: run.bot.id }, data: { thinkingLevel: "high" } });
+  await run.login.auth(run.userId, { action: "logout" });
   const runId = await run.send("1. Pick a city.\n2. Ask me.\n3. Confirm.");
   await run.continueRun(runId);
   expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
     status: "waiting_input",
     modelProvider: "anthropic",
     modelId: "haiku",
+    thinkingLevel: "high",
     error: null,
   });
   await run.prisma.spaceMember.update({
@@ -151,7 +191,8 @@ it("resumes a question through Claude after switching the personal default to Pi
 });
 
 it("runs a Claude bot and its helper on Claude even with a Pi default", async () => {
-  const run = await startClaudeRun(true);
+  const run = await startClaudeRun(true, true);
+  await run.prisma.bot.update({ where: { id: run.bot.id }, data: { thinkingLevel: "minimal" } });
   const runId = await run.send("Check with a helper.");
   await run.continueRun(runId);
   run.model.assertComplete();
@@ -171,6 +212,76 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
       e.type === "tool.call" ? e.payload.name : [],
     ),
   ).toContain("search_runs");
+  // Cached prompt tokens count as input, as they do for every other harness.
+  expect(
+    await run.prisma.usageRecord.findMany({
+      where: { runId: { in: [runId, helper.id] } },
+      select: { inputTokens: true, outputTokens: true },
+    }),
+  ).toEqual([
+    { inputTokens: 105, outputTokens: 1 },
+    { inputTokens: 105, outputTokens: 1 },
+  ]);
+});
+
+type ExportedSpan = {
+  name: string;
+  parentSpanId?: string;
+  startTimeUnixNano: string;
+  endTimeUnixNano: string;
+  attributes: Array<{ key: string; value: { stringValue?: string } }>;
+};
+
+it("exports a Claude run with each model response, tool call and usage", async () => {
+  const payloads: unknown[] = [];
+  const exporter = new TraceExporter({ send: async (payload) => void payloads.push(payload) });
+  const run = await startClaudeRun(true, true, { exporter });
+  const runId = await run.send("Check with a helper.");
+  await run.continueRun(runId);
+  await exporter.flush();
+
+  expect(payloads).toHaveLength(1);
+  const spans = (payloads[0] as { resourceSpans: [{ scopeSpans: [{ spans: ExportedSpan[] }] }] })
+    .resourceSpans[0].scopeSpans[0].spans;
+  const attributes = (span: ExportedSpan) =>
+    Object.fromEntries(span.attributes.map(({ key, value }) => [key, value.stringValue]));
+  const [root, ...children] = spans;
+  expect(root?.name).toBe("tangow.run");
+  expect(attributes(root!)["langfuse.trace.metadata.runId"]).toBe(runId);
+  expect(children.every((span) => span.parentSpanId)).toBe(true);
+  expect(
+    children.flatMap((span) => (span.name.startsWith("tool") ? span.name : [])).sort(),
+  ).toEqual(["tool message_user", "tool run_subagent", "tool search_runs"]);
+  // The bot asks a helper, then messages the user, then ends; the helper searches, answers, then
+  // ends.
+  const spansOfGenerations = children.filter((span) => span.name.startsWith("generation"));
+  const generations = spansOfGenerations.map(attributes);
+  expect(generations).toHaveLength(6);
+  const helper = spansOfGenerations.filter(
+    (span) => attributes(span)["langfuse.observation.metadata.agent"] === "Checker",
+  );
+  expect(helper).toHaveLength(3);
+  // With no tool call in between, a request starts as the previous response ends.
+  expect(helper[2]!.startTimeUnixNano).toBe(helper[1]!.endTimeUnixNano);
+  for (const g of generations) {
+    expect(g["langfuse.observation.model.name"]).toBe("claude-opus-test");
+    expect(JSON.parse(g["langfuse.observation.usage_details"]!)).toEqual({
+      input: 4,
+      output: 3,
+      cache_read: 100,
+      cache_write: 2,
+      total: 109,
+    });
+  }
+  // Blocks of one response land in one generation.
+  const first = JSON.parse(generations[0]!["langfuse.observation.output"]!);
+  expect(first.content.map((block: { type: string }) => block.type)).toEqual([
+    "thinking",
+    "tool_use",
+  ]);
+  expect(
+    generations.some((g) => g["langfuse.observation.output"]?.includes('"text":"Checked."')),
+  ).toBe(true);
 });
 
 it("checks Claude Auto availability at wake time without classifying the run", async () => {

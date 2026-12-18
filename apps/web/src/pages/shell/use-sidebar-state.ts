@@ -1,11 +1,24 @@
+import { useLingui } from "@lingui/react/macro";
+import type { DropTarget } from "@tangow/core";
 import { groupBotsForSidebar } from "@tangow/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
-import { readActivityMode, writeActivityMode } from "../../lib/activity-mode";
-import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/bots-sidebar-pref";
+import {
+  readAllSpaces,
+  readBotsSidebarCollapsed,
+  writeAllSpaces,
+  writeBotsSidebarCollapsed,
+} from "../../lib/bots-sidebar-pref";
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { SidebarGroup } from "./layout";
 import type { Roster } from "./use-roster";
+
+function dropTargetOf(key: string): DropTarget | undefined {
+  if (key.startsWith("section:"))
+    return { kind: "section", sectionId: key.slice("section:".length) };
+  if (key === "bots") return { kind: "direct" };
+  return key === "pinned" ? { kind: "pinned" } : { kind: "unassigned" };
+}
 
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
   if (!userId) return null;
@@ -28,7 +41,7 @@ function readCollapsedSidebarSections(userId: string | null | undefined): Set<st
 
 /**
  * The sidebar's own state: its sections across spaces, which are collapsed,
- * whether it is hidden, and the activity list toggle.
+ * and whether it is hidden.
  */
 export function useSidebarState({
   userId,
@@ -39,14 +52,12 @@ export function useSidebarState({
   roster: Roster;
   navigate: NavigateFunction;
 }) {
+  const { t } = useLingui();
   const { bootstrapMe, botSections, bots, groups, spaces, switchSpace } = roster;
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [collapsedSidebarSections, setCollapsedSidebarSections] = useState(() => new Set<string>());
   const [botsSidebarCollapsed, setBotsSidebarCollapsed] = useState(false);
-  const botsSidebarEdgeDragRef = useRef<{ startX: number; mode: "expand" | "collapse" } | null>(
-    null,
-  );
-  const [draggedBotId, setDraggedBotId] = useState<string | null>(null);
+  const [allSpaces, setAllSpaces] = useState(false);
 
   useEffect(() => {
     setCollapsedSidebarSections(readCollapsedSidebarSections(userId));
@@ -54,14 +65,9 @@ export function useSidebarState({
   useEffect(() => {
     setBotsSidebarCollapsed(readBotsSidebarCollapsed(userId));
   }, [userId]);
-  const [activityMode, setActivityMode] = useState(readActivityMode);
-  const toggleActivityMode = useCallback(() => {
-    setActivityMode((on) => {
-      const next = !on;
-      writeActivityMode(next);
-      return next;
-    });
-  }, []);
+  useEffect(() => {
+    setAllSpaces(readAllSpaces(userId));
+  }, [userId]);
 
   // Above every space: the primary bot, wherever it lives.
   const primaryBotId = bootstrapMe?.primaryBotId ?? null;
@@ -100,7 +106,7 @@ export function useSidebarState({
           : [];
     const showSpaceNames = sidebarSpaces.length > 1;
     return sidebarSpaces.flatMap((space) => {
-      const sections = groupBotsForSidebar(
+      return groupBotsForSidebar(
         [
           ...space.bots.map((chat) => ({
             kind: "bot" as const,
@@ -115,39 +121,25 @@ export function useSidebarState({
           })),
         ],
         space.botSections,
-      ).map((group, index) => ({
-        ...group,
-        sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
-        key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
-        title: showSpaceNames
-          ? group.title
-            ? `${space.name} · ${group.title}`
-            : space.name
-          : group.title,
-        showLock: showSpaceNames,
-        emptySpaceId: undefined as string | undefined,
-        spaceId: space.id,
-        spaceName: space.name,
-        canDeleteSpace: index === 0 && space.canDelete === true,
-      }));
-      if (sections.length > 0) return sections;
-      // Keep empty spaces selectable; chat clicks are the only switch control.
-      if (!showSpaceNames) return [];
-      return [
-        {
-          key: `space:${space.id}:empty`,
-          title: space.name,
-          bots: [],
-          sectionId: null,
-          showLock: true,
-          emptySpaceId: space.id,
+        (item) => item.kind === "bot",
+      )
+        .map((group) =>
+          group.key === "bots"
+            ? { ...group, title: t`Direct messages` }
+            : group.key === "unassigned" && group.title
+              ? { ...group, title: t`Unassigned` }
+              : group,
+        )
+        .map((group) => ({
+          ...group,
+          sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
+          isBotsZone: group.key === "bots",
+          drop: dropTargetOf(group.key),
+          key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
           spaceId: space.id,
-          spaceName: space.name,
-          canDeleteSpace: space.canDelete === true,
-        },
-      ];
+        }));
     });
-  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot]);
+  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot, t]);
 
   // Every chat the sidebar shows, the primary bot above the spaces first: what search finds.
   const chatGroups = useMemo((): SidebarGroup[] => {
@@ -157,37 +149,37 @@ export function useSidebarState({
       title: null,
       bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
-      showLock: false,
-      emptySpaceId: undefined,
       spaceId: primaryBot.spaceId,
-      spaceName: "",
-      canDeleteSpace: false,
     };
     return [above, ...sidebarGroups];
   }, [primaryBot, sidebarGroups]);
 
   const openSpaceChat = useCallback(
-    (spaceId: string, path: string) => {
+    (spaceId: string, path: string, state?: object) => {
       const previousSpaceId = selectedSpaceId();
       // Persist the active space (including primary) so voice/RPC headers match the chat.
       const selectionStored = selectSpace(spaceId);
       if (!selectionStored) return;
       const previousEffective = previousSpaceId ?? bootstrapMe?.spaceId;
       // Opened from the phone's bot list: the chat's Back returns to it by popping this entry.
-      const open = (target: string) =>
+      const open = (target: string) => {
+        const listed = window.location.pathname === "/app" && target !== "/app";
         navigate(
           target,
-          window.location.pathname === "/app" && target !== "/app"
-            ? { state: { fromList: true } }
+          listed || state
+            ? { state: { ...(listed ? { fromList: true } : {}), ...state } }
             : undefined,
         );
+      };
       if (previousEffective === spaceId) {
         open(path);
         return;
       }
       // The bare /app asks for the new space's home rather than a specific chat.
-      void switchSpace().then(
-        (home) => open(path === "/app" ? home : path),
+      void switchSpace(spaceId, path).then(
+        (route) => {
+          if (route !== null) open(route);
+        },
         // Fall back to a reload so the requests' space header and the UI never disagree.
         () => window.location.assign(path),
       );
@@ -218,18 +210,20 @@ export function useSidebarState({
     writeBotsSidebarCollapsed(userId, collapsed);
   }
 
+  function setAllSpacesPref(all: boolean) {
+    setAllSpaces(all);
+    writeAllSpaces(userId, all);
+  }
+
   return {
+    allSpaces,
+    setAllSpacesPref,
     archivedOpen,
     setArchivedOpen,
     collapsedSidebarSections,
     toggleSidebarSection,
     botsSidebarCollapsed,
     setBotsSidebarCollapsedPref,
-    botsSidebarEdgeDragRef,
-    draggedBotId,
-    setDraggedBotId,
-    activityMode,
-    toggleActivityMode,
     primaryBot,
     sidebarGroups,
     chatGroups,

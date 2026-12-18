@@ -1,4 +1,5 @@
 import type { Bot, BotSection, Group, Space, SpaceMemoryConfig } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
@@ -37,6 +38,7 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
   }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
+  const [settingsAccount, setSettingsAccount] = useState<MissingModelAccount | null>(null);
   const [messagingSettingsOpen, setMessagingSettingsOpen] = useState(false);
   const [messagingSurfaceEnabled, setMessagingSurfaceEnabled] = useState(false);
   const [messagingProviders, setMessagingProviders] = useState<string[]>([]);
@@ -71,21 +73,14 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
   const [deleteGroupTarget, setDeleteGroupTarget] = useState<Group | null>(null);
   const [leaveGroupTarget, setLeaveGroupTarget] = useState<Group | null>(null);
   const [deleteSpaceTarget, setDeleteSpaceTarget] = useState<Space | null>(null);
-  const [spaceMenu, setSpaceMenu] = useState<{
-    id: string;
-    position: ContextMenuPosition;
-  } | null>(null);
-  const spaceMenuAnchor = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (spaceMenu || !spaceMenuAnchor.current) return;
-    spaceMenuAnchor.current.focus();
-    spaceMenuAnchor.current = null;
-  }, [spaceMenu]);
-  const closeSpaceMenu = useCallback(() => setSpaceMenu(null), []);
   const [clearTarget, setClearTarget] = useState<ChatTarget | null>(null);
   const [shareTarget, setShareTarget] = useState<Bot | null>(null);
   const [newSectionTarget, setNewSectionTarget] = useState<ChatTarget | null>(null);
   const [renameSectionTarget, setRenameSectionTarget] = useState<{
+    section: BotSection;
+    spaceId: string;
+  } | null>(null);
+  const [changeIconSectionTarget, setChangeIconSectionTarget] = useState<{
     section: BotSection;
     spaceId: string;
   } | null>(null);
@@ -149,8 +144,13 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  function openSettings(section: SettingsSection | null = null) {
+  /** `account` opens Connections straight on the account a model needs. */
+  function openSettings(
+    section: SettingsSection | null = null,
+    account: MissingModelAccount | null = null,
+  ) {
     setSettingsSection(section);
+    setSettingsAccount(account);
     setSettingsOpen(true);
   }
 
@@ -168,6 +168,7 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setSettingsOpen,
     settingsSection,
     setSettingsSection,
+    settingsAccount,
     openSettings,
     messagingSettingsOpen,
     setMessagingSettingsOpen,
@@ -201,10 +202,6 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setLeaveGroupTarget,
     deleteSpaceTarget,
     setDeleteSpaceTarget,
-    spaceMenu,
-    setSpaceMenu,
-    spaceMenuAnchor,
-    closeSpaceMenu,
     clearTarget,
     setClearTarget,
     shareTarget,
@@ -213,6 +210,8 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setNewSectionTarget,
     renameSectionTarget,
     setRenameSectionTarget,
+    changeIconSectionTarget,
+    setChangeIconSectionTarget,
     sectionMenu,
     setSectionMenu,
     sectionMenuAnchor,

@@ -5,13 +5,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@tangow/ui-web";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Shapes } from "lucide-react";
 import { lazy, Suspense } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { rpc, selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { BotAction } from "./bot-commands";
 import { CommandPalette } from "./command-palette";
 import {
+  ChangeBotSectionIconDialog,
   ClearConversationDialog,
   DeleteBotDialog,
   DeleteItemDialog,
@@ -64,6 +65,7 @@ export function ShellOverlays({
   refreshAgentSkills,
   openSpaceChat,
   sidebarGroups,
+  primaryBotName,
   userName,
   initials,
   userImage,
@@ -80,6 +82,8 @@ export function ShellOverlays({
   refreshAgentSkills: () => void;
   openSpaceChat: (spaceId: string, path: string) => void;
   sidebarGroups: SidebarGroup[];
+  /** Names the desktop shortcut row in Settings. */
+  primaryBotName: string | undefined;
   userName: string;
   initials: string;
   userImage: string | null;
@@ -89,7 +93,7 @@ export function ShellOverlays({
   const { bots, groups, setGroups, botSections, spaces, bootstrapMe, refreshBots } = roster;
   const { active, activeGroup } = roster;
   const { setPanel, showBotPage } = panels;
-  const { botMenu, setBotMenu, closeBotMenu, spaceMenu, setSpaceMenu, closeSpaceMenu } = overlays;
+  const { botMenu, setBotMenu, closeBotMenu } = overlays;
   const { sectionMenu, setSectionMenu, closeSectionMenu } = overlays;
   const { deleteTarget, setDeleteTarget, deleteGroupTarget, setDeleteGroupTarget } = overlays;
   const { deleteSpaceTarget, setDeleteSpaceTarget, clearTarget, setClearTarget } = overlays;
@@ -97,6 +101,7 @@ export function ShellOverlays({
   const { shareTarget, setShareTarget } = overlays;
   const { newSectionTarget, setNewSectionTarget } = overlays;
   const { renameSectionTarget, setRenameSectionTarget } = overlays;
+  const { changeIconSectionTarget, setChangeIconSectionTarget } = overlays;
   const { peerConversation, setPeerConversation } = overlays;
   const contextBot =
     botMenu?.kind === "bot" ? bots.find((bot) => bot.id === botMenu.id) : undefined;
@@ -123,6 +128,7 @@ export function ShellOverlays({
         {contextChat && botMenu ? (
           <BotContextMenu
             bot={contextChat}
+            direct={Boolean(contextBot)}
             owned={contextBot?.isOwner ?? true}
             position={botMenu.position}
             onClose={closeBotMenu}
@@ -133,6 +139,16 @@ export function ShellOverlays({
                     setBotMenu(null);
                     void rpc.groups
                       .update({ groupId: contextGroup.id, pinned: !contextGroup.pinned })
+                      .then(() => refreshBots());
+                  }
+                : undefined
+            }
+            onToggleMuted={
+              contextGroup
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.groups
+                      .update({ groupId: contextGroup.id, muted: !contextGroup.muted })
                       .then(() => refreshBots());
                   }
                 : undefined
@@ -163,10 +179,11 @@ export function ShellOverlays({
             onMoveToSection={(sectionId) => {
               setBotMenu(null);
               if (sectionId === contextChat.sectionId) return;
-              const request = contextBot
-                ? rpc.bots.update({ botId: contextBot.id, sectionId })
-                : rpc.groups.update({ groupId: contextGroup!.id, sectionId });
-              void request.then(() => refreshBots());
+              void roster.moveChatToSection(
+                contextBot ? "bot" : "group",
+                contextChat.id,
+                sectionId,
+              );
             }}
             onCreateSection={() => {
               setNewSectionTarget(
@@ -287,46 +304,6 @@ export function ShellOverlays({
           />
         ) : null}
 
-        {spaceMenu ? (
-          <DropdownMenu
-            open
-            onOpenChange={(open) => {
-              if (!open) closeSpaceMenu();
-            }}
-          >
-            {/* Invisible anchor at the pointer position, mirroring the bot menu. */}
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  aria-hidden
-                  className="fixed size-0 p-0 opacity-0"
-                  style={{ left: spaceMenu.position.x, top: spaceMenu.position.y }}
-                />
-              }
-            />
-            <DropdownMenuContent
-              aria-label={t`Actions for space`}
-              align="start"
-              sideOffset={0}
-              className="w-[220px]"
-            >
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  const target = spaces.find((space) => space.id === spaceMenu.id);
-                  if (target) setDeleteSpaceTarget(target);
-                  setSpaceMenu(null);
-                }}
-              >
-                <Trash2 />
-                {t`Delete space`}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-
         {deleteTarget ? (
           <DeleteBotDialog
             bot={deleteTarget}
@@ -427,6 +404,21 @@ export function ShellOverlays({
           />
         ) : null}
 
+        {changeIconSectionTarget ? (
+          <ChangeBotSectionIconDialog
+            section={changeIconSectionTarget.section}
+            onCancel={() => setChangeIconSectionTarget(null)}
+            onConfirm={async (icon) => {
+              await rpc.botSections.update(
+                { sectionId: changeIconSectionTarget.section.id, icon },
+                { context: { spaceId: changeIconSectionTarget.spaceId } },
+              );
+              setChangeIconSectionTarget(null);
+              await refreshBots();
+            }}
+          />
+        ) : null}
+
         {sectionMenu ? (
           <DropdownMenu
             open
@@ -462,6 +454,18 @@ export function ShellOverlays({
               >
                 <Pencil />
                 {t`Rename section`}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setChangeIconSectionTarget({
+                    section: sectionMenu.section,
+                    spaceId: sectionMenu.spaceId,
+                  });
+                  setSectionMenu(null);
+                }}
+              >
+                <Shapes />
+                {t`Change icon`}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -555,7 +559,9 @@ export function ShellOverlays({
             image={userImage}
             email={email}
             initialSection={overlays.settingsSection}
+            initialAccount={overlays.settingsAccount}
             isDeploymentOwner={bootstrapMe?.isDeploymentOwner === true}
+            primaryBotName={primaryBotName}
             messagingEnabled={overlays.messagingSurfaceEnabled}
             onOpenMessaging={() => {
               overlays.setSettingsOpen(false);

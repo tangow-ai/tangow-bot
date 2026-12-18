@@ -21,4 +21,5 @@ export * from "./rpc.js";
 export * from "./run-recap.js";
 export * from "./runs.js";
 export * from "./search.js";
+export * from "./section-icons.js";
 export * from "./session-log.js";

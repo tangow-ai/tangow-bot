@@ -112,7 +112,10 @@ import {
   RunsListOutputSchema,
 } from "./runs.js";
 import { SearchQueryOutputSchema } from "./search.js";
+import { SectionIconIdSchema } from "./section-icons.js";
 import { EntryId, SessionEntrySchema, SessionId } from "./session-log.js";
+
+const SectionNameSchema = z.string().trim().min(1).max(60);
 
 const botId = z.object({ botId: Id });
 const groupId = z.object({ groupId: Id });
@@ -212,7 +215,8 @@ const HarnessAuthStateSchema = z.discriminatedUnion("status", [
     verificationUri: z.string().url(),
   }),
   z.object({ status: z.literal("connected") }),
-  z.object({ status: z.literal("disconnected") }),
+  /** `expired`: a sign-in made here no longer works, so it needs signing in again. */
+  z.object({ status: z.literal("disconnected"), expired: z.boolean().optional() }),
 ]);
 export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
 export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
@@ -271,7 +275,10 @@ export const appContract = {
       .input(z.object({ token: SpaceInviteTokenSchema }))
       .output(z.object({ spaceId: Id })),
   },
-  bootstrap: oc.input(z.object({ botId: Id.optional() })).output(AppBootstrapSchema),
+  /** `botId` or `groupId` names the conversation whose thread comes back with the lists. */
+  bootstrap: oc
+    .input(z.object({ botId: Id.optional(), groupId: Id.optional() }))
+    .output(AppBootstrapSchema),
   deployment: {
     get: oc.output(DeploymentSettingsSchema),
     update: oc
@@ -415,12 +422,59 @@ export const appContract = {
   },
   botSections: {
     list: oc.output(z.array(BotSectionSchema)),
+    // Without a target the section starts empty; a name already taken is then a CONFLICT.
     create: oc
-      .input(threadTarget.safeExtend({ name: z.string().trim().min(1).max(60) }))
+      .input(
+        z
+          .object({
+            botId: Id.optional(),
+            groupId: Id.optional(),
+            name: SectionNameSchema,
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => !(input.botId && input.groupId), {
+            message: "Provide at most one of botId or groupId",
+            path: ["botId"],
+          }),
+      )
       .output(BotSectionSchema),
     update: oc
-      .input(z.object({ sectionId: Id, name: z.string().trim().min(1).max(60) }))
+      .input(
+        z
+          .object({
+            sectionId: Id,
+            name: SectionNameSchema.optional(),
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => input.name !== undefined || input.icon !== undefined, {
+            message: "Provide a name or an icon",
+          }),
+      )
       .output(BotSectionSchema),
+    // The person's full list of sections in the space, in the new order. `directMessagesAt`
+    // is the index of "Direct messages" in that list; without it, it keeps its place.
+    reorder: oc
+      .input(
+        z
+          .object({
+            sectionIds: z
+              .array(Id)
+              .refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate section" }),
+            directMessagesAt: z.number().int().nonnegative().optional(),
+          })
+          .refine(
+            (input) =>
+              input.directMessagesAt === undefined ||
+              input.directMessagesAt <= input.sectionIds.length,
+            { message: "Direct messages index out of range", path: ["directMessagesAt"] },
+          ),
+      )
+      .output(z.array(BotSectionSchema)),
+    setDirectMessagesHidden: oc
+      .input(z.object({ hidden: z.boolean() }))
+      .output(z.object({ ok: z.literal(true) })),
+    // Its conversations go back to no section.
+    remove: oc.input(z.object({ sectionId: Id })).output(z.object({ ok: z.literal(true) })),
   },
   threads: {
     head: oc.input(threadTarget).output(

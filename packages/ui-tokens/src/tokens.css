@@ -39,6 +39,7 @@
   --surface: #3c3c3f;
   --sheet: #232326;
   --group: #333336;
+  --inbox-card: #262628;
   --well: #4e4e50;
   --success: #4ecb71;
   --warning: #e9c46a;
@@ -69,6 +70,7 @@
     0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 24px 48px -20px rgba(0, 0, 0, 0.7);
   --elevation-group: 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --elevation-inbox-card: 0 0 0 0.5px rgba(255, 255, 255, 0.07);
   --material-chrome-fill: rgba(36, 36, 40, 0.45);
   --material-chrome-edge:
     inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.07),
@@ -132,6 +134,7 @@
   --surface: #ffffff;
   --sheet: #f5f5f7;
   --group: #ffffff;
+  --inbox-card: #ffffff;
   --well: #eeeef1;
   --success: #228b3b;
   --warning: #b7791f;
@@ -162,6 +165,7 @@
     0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08),
     0 24px 48px -24px rgba(0, 0, 0, 0.22);
   --elevation-group: 0 0 0 1px rgba(0, 0, 0, 0.05);
+  --elevation-inbox-card: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
   --material-chrome-fill: rgba(255, 255, 255, 0.58);
   --material-chrome-edge:
     inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.07),
@@ -265,12 +269,17 @@
   --type-link-tracking: 0;
   --type-link-weight: 400;
   --space-sidebar: 280px;
+  --space-sidebar-pane: 272px;
+  --space-rail: 56px;
+  --space-rail-chrome: 88px;
   --space-thread: 800px;
   --space-header: 56px;
   --space-panel: 384px;
   --space-panel-wide: 640px;
   --space-block: 520px;
   --space-composer-field: 220px;
+  --space-quick-bar: 680px;
+  --space-quick-bar-thread: 404px;
   --corner-chip: 6px;
   --corner-row: 8px;
   --corner-card: 14px;
@@ -299,6 +308,15 @@
   --size-composer-target: 44px;
   --size-composer-action: 36px;
   --size-capsule: 36px;
+  --size-rail-avatar: 44px;
+  --size-rail-tab: 40px;
+  --size-rail-account: 32px;
+  --size-tab-bar: 54px;
+  --size-tab-bar-avatar: 42px;
+  --size-tab-bar-padding: 4px;
+  --size-tab-bar-inset: 14px;
+  --size-hairline: 0.5px;
+  --size-fade-foot: 48px;
   --size-mobile-stack: 44px;
   --size-mobile-primary: 56px;
   --size-mobile-action: 48px;
@@ -316,6 +334,8 @@
   --size-link-mention-gap: 5px;
   --size-mention-glyph: 16px;
   --size-mention-gap: 4px;
+  --size-section-icon: 20px;
+  --size-section-icon-choice: 56px;
   --size-share-bar: 8px;
   --size-field: 56px;
   --size-field-short: 52px;

@@ -40,6 +40,7 @@ import {
   dismissProposalWithTextInTransaction,
   expireComputerExecutionLeases,
   groupMembershipFilter,
+  groupThreadAuthorBots,
   groupThreadPeople,
   IsolationError,
   listBackgroundTasks,
@@ -706,6 +707,10 @@ export async function threadSnapshot(
       groupId: target.groupId,
       sessionId: core.sessionId,
     }),
+    authorBots: await groupThreadAuthorBots(deps.prisma, {
+      groupId: target.groupId,
+      sessionId: core.sessionId,
+    }),
     threadId: target.threadId,
     cursor: core.last?.seq ?? -1,
     entries: await withoutHiddenPeerRuns(deps.prisma, page.entries),
@@ -1295,12 +1300,12 @@ export async function stopThreadRuns(
   deps: {
     prisma: PrismaClient;
     sandbox: SandboxProvider;
-    events: ThreadEvents;
+    events: Pick<ThreadEvents, "append" | "notify">;
   },
   actor: Actor,
   target: ThreadTarget,
 ) {
-  const { runIds, computers, leases, heldRuns } = await deps.prisma.$transaction(async (tx) => {
+  const stopped = await deps.prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
     const active = await tx.run.findMany({
       where: {
@@ -1354,6 +1359,7 @@ export async function stopThreadRuns(
       : [];
     return {
       runIds: ids,
+      eventSeq: ids.length ? await threadEventSeq(tx, target.threadId) : null,
       computers,
       leases,
       heldRuns: active.flatMap((run) => {
@@ -1362,6 +1368,13 @@ export async function stopThreadRuns(
       }),
     };
   });
+  const { runIds, computers, leases, heldRuns, eventSeq } = stopped;
+  // Wake other devices for run.finished even when there is no screen teardown to report.
+  if (eventSeq !== null) {
+    await deps.events.notify(target.threadId, eventSeq).catch((error) => {
+      getLogger().error("thread stop realtime notification", error);
+    });
+  }
   // Keep the DB lease until after teardown so a replacement run cannot claim the
   // screen while we still need the cancelled run's screenLeaseId to release it.
   const computerById = new Map(computers.map((computer) => [computer.id, computer]));

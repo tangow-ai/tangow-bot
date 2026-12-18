@@ -5,7 +5,7 @@ import {
   BOT_TITLE_MAX_LENGTH,
   normalizeCreateBotProfile,
 } from "@tangow/contracts";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { ComputerModePicker } from "../components/computer-mode-picker";
@@ -13,11 +13,13 @@ import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { openChat } from "../lib/tab-navigation";
 
 export default function NewBot() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
+  const navigation = useNavigation();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -47,7 +49,10 @@ export default function NewBot() {
         notifyOnFinish: true,
         computerMode,
       });
-      router.replace({ pathname: "/thread", params: { botId: bot.id, name: bot.name } });
+      openChat(router, navigation.getState(), {
+        pathname: "/thread",
+        params: { botId: bot.id, name: bot.name },
+      });
       void rpc("onboarding/start", { botId: bot.id })
         .then(() => rpc("onboarding/promptFocus", { botId: bot.id }))
         .catch(() => undefined);

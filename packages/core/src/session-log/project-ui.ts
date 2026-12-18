@@ -382,7 +382,8 @@ export function projectThread(
         break;
       }
       case "effect.applied": {
-        const { target, routineId, change, failed, sent, failure } = segment.payload;
+        const { target, routineId, groupId, spaceId, change, failed, sent, failure } =
+          segment.payload;
         const slot = cards.get(target)?.find((slot) => cardOf(slot)?.kind === "ask");
         const block = slot && cardOf(slot);
         if (slot && block?.kind === "ask") {
@@ -390,6 +391,16 @@ export function projectThread(
             ...block,
             ...(routineId
               ? { created: { kind: "routine", id: routineId, label: block.routine?.name ?? "" } }
+              : {}),
+            ...(groupId
+              ? {
+                  created: {
+                    kind: "channel",
+                    id: groupId,
+                    label: block.channel?.name ?? "",
+                    ...(spaceId ? { spaceId } : {}),
+                  },
+                }
               : {}),
             ...(change ? { confirms: change } : {}),
             ...(failed ? { failed } : {}),

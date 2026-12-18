@@ -216,20 +216,23 @@ model Space {
 }
 
 model SpaceMember {
-  id               String                 @id
-  spaceId          String
-  organizationId   String
-  space            Space                  @relation(fields: [spaceId, organizationId], references: [id, organizationId], onDelete: Cascade)
-  userId           String
-  member           Member                 @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Cascade)
-  role             String                 @default("member")
-  createdAt        DateTime
-  modelPreferences SpaceModelPreference[]
-  modelCategories  SpaceModelCategory[]
-  agentHarness     String                 @default("pi-native")
-  harnessModel     String?
-  modelAuto        Boolean                @default(false)
-  voicePreferences SpaceVoicePreference[]
+  id                     String                 @id
+  spaceId                String
+  organizationId         String
+  space                  Space                  @relation(fields: [spaceId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  userId                 String
+  member                 Member                 @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Cascade)
+  role                   String                 @default("member")
+  createdAt              DateTime
+  modelPreferences       SpaceModelPreference[]
+  modelCategories        SpaceModelCategory[]
+  agentHarness           String                 @default("pi-native")
+  harnessModel           String?
+  modelAuto              Boolean                @default(false)
+  voicePreferences       SpaceVoicePreference[]
+  /// How many of the person's sections come before "Direct messages"; null keeps it last.
+  directMessagesPosition Int?
+  directMessagesHidden   Boolean                @default(false)
 
   @@unique([spaceId, userId])
   @@index([organizationId, userId])
@@ -294,6 +297,7 @@ model UserModelCredential {
   label          String
   secretId       String
   supportsImages Boolean                @default(false)
+  authFailedAt   DateTime?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
   preferences    SpaceModelPreference[]
@@ -470,6 +474,7 @@ model BotSection {
   userId    String
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
+  icon      String            @default("briefcase")
   position  Int               @default(0)
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
@@ -527,6 +532,7 @@ model ChatGroupPerson {
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   unread    Boolean     @default(false)
   pinned    Boolean     @default(false)
+  muted     Boolean     @default(false)
   sectionId String?
   section   BotSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   createdAt DateTime    @default(now())

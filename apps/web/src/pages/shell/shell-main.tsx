@@ -4,8 +4,8 @@ import { EntityMentionsProvider } from "@tangow/chat-ui/web";
 import type { AgentSkillCatalogEntry } from "@tangow/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
-import { BotAvatar, Button } from "@tangow/ui-web";
-import { Paperclip, Plus } from "lucide-react";
+import { BotAvatar } from "@tangow/ui-web";
+import { Paperclip } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { dictation } from "../../lib/dictation";
@@ -47,13 +47,14 @@ export function ShellMain({
   navigate,
   userId,
   mobileSidebarOpen,
-  botsSidebarCollapsed,
-  setBotsSidebarCollapsedPref,
   recording,
   mentionTargets,
   agentSkills,
   refreshAgentSkills,
   onOpenComputer,
+  yourTurn,
+  onCloseBeside,
+  onOpenSpaceChat,
 }: {
   roster: Roster;
   store: ThreadStore;
@@ -68,14 +69,20 @@ export function ShellMain({
   navigate: NavigateFunction;
   userId: string | undefined;
   mobileSidebarOpen: boolean;
-  botsSidebarCollapsed: boolean;
-  setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   recording: boolean;
   mentionTargets: ComposerMention[];
   agentSkills: AgentSkillCatalogEntry[];
+  /**
+   * While Your turn is open the conversation is hidden behind it, or, on a wide screen, open
+   * beside it on the card the person picked.
+   */
+  yourTurn?: "hidden" | "beside";
+  onCloseBeside?: () => void;
   refreshAgentSkills: () => void;
   /** Opens the bot's screen from its live Needs you card. */
   onOpenComputer: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat: (spaceId: string, path: string) => void;
 }) {
   const { active, activeGroup, groupId, inGroup, initialBotsLoaded, refreshBots } = roster;
   // A group of several people keeps its history: no one edits it alone.
@@ -128,8 +135,12 @@ export function ShellMain({
         // the header and thread column reflow into what is left, so the header
         // button and the composer stay reachable. Narrower than that the panel
         // covers the thread instead, and closes with Escape or its X.
-        className={`relative flex min-w-0 flex-1 flex-col ${
-          panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""
+        className={`relative flex min-w-0 flex-col ${
+          yourTurn === "hidden"
+            ? "hidden"
+            : yourTurn === "beside"
+              ? "flex-1 lg:m-2 lg:w-panel lg:flex-none xl:w-panel-wide lg:overflow-hidden lg:rounded-pane lg:bg-sheet lg:shadow-sheet"
+              : `flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
         }`}
       >
         {callOpen && active ? (
@@ -163,13 +174,9 @@ export function ShellMain({
           className="relative flex min-h-0 flex-1 flex-col"
         >
           {draggingFiles ? (
-            // A pane floating 8 from the edges like the sidebar, on the composer's lighter glass; beside an open sidebar
-            // the column already starts 8 past it.
-            <div
-              className={`rk-glass-control pointer-events-none absolute inset-2 z-40 flex animate-in flex-col items-center justify-center gap-1 rounded-pane fade-in px-6 text-center duration-(--duration-arrive) ${
-                botsSidebarCollapsed ? "" : "md:start-0"
-              }`}
-            >
+            // A pane floating 8 from the edges like the sidebar, on the composer's lighter glass; beside
+            // the sidebar the column already starts 8 past it.
+            <div className="rk-glass-control pointer-events-none absolute inset-2 z-40 flex animate-in flex-col items-center justify-center gap-1 rounded-pane fade-in px-6 text-center duration-(--duration-arrive) md:start-0">
               <Paperclip size={24} aria-hidden="true" className="mb-2" />
               <p className="text-title">
                 <Trans>Drop files to attach</Trans>
@@ -180,19 +187,17 @@ export function ShellMain({
             </div>
           ) : null}
           <ThreadHeader
-            botsSidebarCollapsed={botsSidebarCollapsed}
-            setBotsSidebarCollapsedPref={setBotsSidebarCollapsedPref}
             inGroup={inGroup}
             active={active}
             activeGroup={activeGroup}
             activeSnapshot={activeSnapshot}
-            botsLoaded={initialBotsLoaded}
             // An archived bot's page is not this conversation's bot page: the gear opens the latter.
             panel={panel === "bot" && pickedBotId ? null : panel}
             setPanel={setPanel}
             onOpenBotPage={showBotPage}
             refreshThread={sync.refreshThread}
             disabled={recording}
+            onClose={yourTurn === "beside" ? onCloseBeside : undefined}
             onVoice={
               !inGroup && active
                 ? () => {
@@ -213,12 +218,9 @@ export function ShellMain({
           />
           <div className="mx-auto flex min-h-0 w-full max-w-thread flex-1 flex-col px-3.5">
             {!active && !activeGroup && initialBotsLoaded ? (
-              <div className="grid flex-1 place-items-center">
-                <Button onClick={() => setPanel("create")}>
-                  <Plus size={16} aria-hidden="true" />
-                  <Trans>Create new Bot</Trans>
-                </Button>
-              </div>
+              <p className="grid flex-1 place-items-center pb-30 text-center text-body text-muted-foreground">
+                <Trans>Nobody works here. Yet.</Trans>
+              </p>
             ) : (
               <Transcript
                 key={activeSnapshot?.threadId}
@@ -259,6 +261,7 @@ export function ShellMain({
                   inGroup || active?.isOwner === false ? undefined : openActivity
                 }
                 onOpenIntegrations={() => overlays.openCustomize("integrations")}
+                onOpenSpaceChat={onOpenSpaceChat}
                 voiceReady={Boolean(voiceStatus?.ready)}
                 speakingMessageId={voice.speakingMessageId}
                 onSpeak={voice.speakMessage}

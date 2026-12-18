@@ -611,8 +611,11 @@ describe("routine proposal card contract", () => {
     }
   });
 
-  it("refuses an unknown proposal kind or a routine without its schedule", () => {
-    expect(MessageBlock.safeParse({ ...card, proposal: "bot" }).success).toBe(false);
+  it("reads an unknown proposal kind as a plain card, and refuses a routine without its schedule", () => {
+    expect(MessageBlock.parse({ ...card, proposal: "bot" })).toMatchObject({
+      kind: "ask",
+      proposal: undefined,
+    });
     const { schedule: _schedule, ...routine } = card.routine;
     expect(MessageBlock.safeParse({ ...card, routine }).success).toBe(false);
     expect(MessageBlock.safeParse({ ...card, failed: false }).success).toBe(false);

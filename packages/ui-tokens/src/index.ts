@@ -56,6 +56,8 @@ export type ColorTokens = {
   sheet: string;
   /** A settings or activity group on a sheet, or on the page at phone width. */
   group: string;
+  /** A section's card of chats on the iPhone's Home: lighter than a settings group in the dark. */
+  inboxCard: string;
   /** Reading matter and fields inside a decision card; a file's or the computer's icon tile. */
   well: string;
   success: string;
@@ -120,6 +122,7 @@ export const darkTokens = {
   surface: "#3C3C3F",
   sheet: "#232326",
   group: "#333336",
+  inboxCard: "#262628",
   well: "#4E4E50",
   success: "#4ECB71",
   warning: "#E9C46A",
@@ -173,6 +176,7 @@ export const lightTokens = {
   surface: "#FFFFFF",
   sheet: "#F5F5F7",
   group: "#FFFFFF",
+  inboxCard: "#FFFFFF",
   well: "#EEEEF1",
   success: "#228B3B",
   warning: "#B7791F",
@@ -251,6 +255,11 @@ export type TypographyTokens = typeof typography;
 /** Space — layout dimensions from the Quiet grid, in px. */
 export const space = {
   sidebar: 280,
+  /** The sidebar's list column, 272 wide beside the 56 rail. */
+  sidebarPane: 272,
+  /** The sidebar's rail of tabs; wider in the desktop app while the column is hidden, to hold the window controls. */
+  rail: 56,
+  railChrome: 88,
   thread: 800,
   header: 56,
   panel: 384,
@@ -260,6 +269,10 @@ export const space = {
   block: 520,
   /** Web/desktop composer field: `max-h-composer-field` before it scrolls internally. */
   composerField: 220,
+  /** The macOS quick bar opened by the global shortcut: `w-quick-bar`. */
+  quickBar: 680,
+  /** The quick bar's messages before they scroll inside it: `max-h-quick-bar-thread`. */
+  quickBarThread: 404,
 } as const satisfies Record<string, number>;
 
 export type SpaceKey = keyof typeof space;
@@ -308,6 +321,8 @@ export const lightShadows = {
     "0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)",
   /** A group's hairline on its sheet. */
   group: "0 0 0 1px rgba(0, 0, 0, 0.05)",
+  /** A Home card's edge on iPhone: a half-point hairline and a breath of lift. */
+  inboxCard: "0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)",
 } as const satisfies Record<string, string>;
 
 export type ShadowKey = keyof typeof lightShadows;
@@ -325,6 +340,7 @@ export const darkShadows = {
   sheet:
     "0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)",
   group: "0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
+  inboxCard: "0 0 0 0.5px rgba(255, 255, 255, 0.07)",
 } as const satisfies ShadowTokens;
 
 export function shadowsForAppearance(appearance: ResolvedAppearance): ShadowTokens {
@@ -429,6 +445,21 @@ export const sizes = {
   /** Mobile: the send / stop disc inside a target. */
   composerAction: 36,
   capsule: 36,
+  /** The rail: the primary bot's avatar, a tab, and the account. */
+  railAvatar: 44,
+  railTab: 40,
+  railAccount: 32,
+  /** The phone tab bar, on iPhone and on the web at phone width: its height (the primary bot's
+   *  disc beside it too), the bot's face in that disc, the glass around the tabs, and the bar's
+   *  margin from the screen's sides. */
+  tabBar: 54,
+  tabBarAvatar: 42,
+  tabBarPadding: 4,
+  tabBarInset: 14,
+  /** A hairline between panes: the rail and the list column. */
+  hairline: 0.5,
+  /** How far a list fades out under a bar floating over its foot. */
+  fadeFoot: 48,
   mobileStack: 44,
   /** Mobile: the primary bot's avatar, pinned above every space in the inbox. */
   mobilePrimary: 56,
@@ -461,6 +492,9 @@ export const sizes = {
   mentionGlyph: 16,
   /** Space between a mention's glyph and its name. */
   mentionGap: 4,
+  /** A section's clay object in the sidebar header, and in the grid where it is chosen. */
+  sectionIcon: 20,
+  sectionIconChoice: 56,
   /** Height of a share bar: the usage screen's split of spend. */
   shareBar: 8,
   /** A field with a floating label, and the same on a short phone screen. */

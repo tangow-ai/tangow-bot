@@ -41,7 +41,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
   const tokens = (value: number) => formatTokenCount(value, i18n.locale);
   const categoryLabel = (category: UsageCategoryKey) =>
     ({
-      fast: t`Fast`,
+      fast: t`Quick`,
       everyday: t`Everyday`,
       complex: t`Complex`,
       fixed: t`Fixed`,

@@ -12,10 +12,28 @@ import { reorderBotTo } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { takeInitialBootstrap } from "../../lib/bootstrap";
+import { chatTargetOfPath } from "../../lib/bootstrap-target";
 import { syncDeviceContext } from "../../lib/device-context";
 import { markOnce } from "../../lib/performance";
-import { rpc } from "../../lib/rpc";
+import { rpc, selectSpace } from "../../lib/rpc";
 import { firstThreadRoute, PHONE_MEDIA } from "./layout";
+
+/** The other space holding the route's chat, when the active space does not hold it. */
+function otherSpaceOf(
+  spaces: Space[],
+  activeSpaceId: string,
+  botId: string | undefined,
+  groupId: string | undefined,
+): string | undefined {
+  if (!botId && !groupId) return undefined;
+  return spaces.find(
+    (space) =>
+      space.id !== activeSpaceId &&
+      (groupId
+        ? space.groups.some((group) => group.id === groupId)
+        : space.bots.some((bot) => bot.id === botId)),
+  )?.id;
+}
 
 /**
  * The bots, groups, sections and spaces the person can open, which one the
@@ -57,9 +75,14 @@ export function useRoster({
   // to the list and into the same chat neither reloads it nor presents what it covered.
   const lastBotId = useRef(botId);
   if (botId) lastBotId.current = botId;
-  const active = inGroup
-    ? undefined
-    : (bots.find((b) => b.id === (botId ?? lastBotId.current)) ?? bots[0]);
+  // The route's chat lives in another space: nothing is active until that space loads, so
+  // the screen never shows (or sends to) this space's first chat under the other's URL.
+  const routeElsewhere =
+    bootstrapMe != null && otherSpaceOf(spaces, bootstrapMe.spaceId, botId, groupId) != null;
+  const active =
+    inGroup || routeElsewhere
+      ? undefined
+      : (bots.find((b) => b.id === (botId ?? lastBotId.current)) ?? bots[0]);
   const activeGroup = groups.find((group) => group.id === groupId);
   const routeBotId = useRef<string | undefined>(botId);
   routeBotId.current = botId;
@@ -152,13 +175,17 @@ export function useRoster({
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
         const currentGroupId = routeGroupId.current;
+        const currentBotId = routeBotId.current;
+        // Another space's chat: the effect below switches to that space instead.
+        if (otherSpaceOf(navigation.spaces, navigation.current.id, currentBotId, currentGroupId)) {
+          return;
+        }
         if (currentGroupId) {
           if (!groupList.some((group) => group.id === currentGroupId)) {
             navigate(firstThreadRoute(list, groupList), { replace: true });
           }
           return;
         }
-        const currentBotId = routeBotId.current;
         if (currentBotId ? !list.some((bot) => bot.id === currentBotId) : !phoneList()) {
           const lastBot = currentBotId ? undefined : activeBotId.current;
           navigate(
@@ -186,24 +213,71 @@ export function useRoster({
   }
 
   /**
-   * Reloads the roster for the space just stored with `selectSpace`. Resolves to that
-   * space's home: its first chat, or the bot list at phone width.
+   * Reloads the roster for the space just stored with `selectSpace`. Resolves to the route to
+   * open: `path`, or for the bare `/app` that space's home (its first chat, or the bot list at
+   * phone width), with that chat's thread already loaded.
    */
-  const switchSpace = useCallback(async () => {
-    const bootstrap = await rpc.bootstrap({});
+  // The space the column already shows while its lists load, so a switch never waits on them.
+  const [switchingSpaceId, setSwitchingSpaceId] = useState<string | null>(null);
+  const switchEpoch = useRef(0);
+  const onBootstrapThreadRef = useRef(onBootstrapThread);
+  onBootstrapThreadRef.current = onBootstrapThread;
+  const switchSpace = useCallback(async (spaceId?: string, path = "/app") => {
+    const switchRequest = ++switchEpoch.current;
+    setSwitchingSpaceId(spaceId ?? null);
+    let bootstrap: AppBootstrap;
+    try {
+      // The lists come back with the thread of the chat about to open, so it needs no second read.
+      bootstrap = await rpc.bootstrap(chatTargetOfPath(path));
+    } finally {
+      if (switchRequest === switchEpoch.current) setSwitchingSpaceId(null);
+    }
+    // A later switch owns the lists and the route.
+    if (switchRequest !== switchEpoch.current) return null;
     // Drop refreshes still in flight, some sent with the previous space's header, so none
     // lands after this and swaps the lists or the route back.
     botsRefreshEpoch.current += 1;
     archivedBotsRefreshEpoch.current += 1;
     setBootstrapMe(bootstrap.me);
     applyBootstrapLists(bootstrap);
-    return phoneList() ? "/app" : firstThreadRoute(bootstrap.bots, bootstrap.groups);
+    const route =
+      path !== "/app"
+        ? path
+        : phoneList()
+          ? "/app"
+          : firstThreadRoute(bootstrap.bots, bootstrap.groups);
+    const { thread } = bootstrap;
+    const opened = chatTargetOfPath(route);
+    if (
+      thread &&
+      (thread.groupId ? opened.groupId === thread.groupId : opened.botId === thread.botId)
+    ) {
+      onBootstrapThreadRef.current(thread, bootstrap.routines);
+    }
+    return route;
   }, []);
+
+  // A chat from another space, opened by a link or by Back after switching spaces, opens in
+  // its own space rather than falling back to this one's first chat. Each route is checked
+  // once: a switch made elsewhere (the sidebar, Settings) changes the space before it moves
+  // the route, and must not be undone in between.
+  const checkedRoute = useRef<string | null>(null);
+  const activeSpaceId = bootstrapMe?.spaceId;
+  useEffect(() => {
+    if (!activeSpaceId) return;
+    const route = groupId ? `group:${groupId}` : `bot:${botId ?? ""}`;
+    if (checkedRoute.current === route) return;
+    checkedRoute.current = route;
+    const owner = otherSpaceOf(spaces, activeSpaceId, botId, groupId);
+    if (!owner || !selectSpace(owner)) return;
+    // Reload so the requests' space header and the UI never disagree.
+    void switchSpace(owner, window.location.pathname).catch(() => window.location.reload());
+  }, [activeSpaceId, botId, groupId, spaces, switchSpace]);
 
   useEffect(() => {
     let cancelled = false;
     const appliedAtStart = botsRefreshApplied.current;
-    void takeInitialBootstrap(botId)
+    void takeInitialBootstrap(groupId ? { groupId } : { botId })
       .then((bootstrap) => {
         if (cancelled) return;
         const groupList = bootstrap.groups;
@@ -213,7 +287,7 @@ export function useRoster({
         // committed (failed refreshes bump epoch but not botsRefreshApplied).
         const applyBotLists = appliedAtStart === botsRefreshApplied.current;
         if (applyBotLists) applyBootstrapLists(bootstrap);
-        if (!groupId && bootstrap.thread) {
+        if (bootstrap.thread && bootstrap.thread.groupId === groupId) {
           onBootstrapThread(bootstrap.thread, bootstrap.routines);
         }
         if (!applyBotLists) return;
@@ -221,6 +295,7 @@ export function useRoster({
           navigate("/onboarding", { replace: true });
           return;
         }
+        if (otherSpaceOf(bootstrap.spaces, bootstrap.me.spaceId, botId, groupId)) return;
         if (groupId) {
           if (!groupList.some((group) => group.id === groupId)) {
             navigate(firstThreadRoute(bootstrap.bots, groupList), { replace: true });
@@ -318,6 +393,17 @@ export function useRoster({
     [flushBotOrder],
   );
 
+  /** Moves a bot or channel into a section, or out of every section with `null`. */
+  const moveChatToSection = useCallback(
+    async (kind: "bot" | "group", id: string, sectionId: string | null) => {
+      await (kind === "bot"
+        ? rpc.bots.update({ botId: id, sectionId })
+        : rpc.groups.update({ groupId: id, sectionId }));
+      await refreshBots();
+    },
+    [refreshBots],
+  );
+
   function supersedeBotsRefresh() {
     if (botsRefreshInFlight.current > 0) void refreshBots().catch(() => undefined);
   }
@@ -332,7 +418,8 @@ export function useRoster({
     spaces,
     archivedBots,
     archivedGroups,
-    initialBotsLoaded,
+    // Not loaded for this route while it waits on another space's lists.
+    initialBotsLoaded: initialBotsLoaded && !routeElsewhere,
     bootstrapMe,
     setBootstrapMe,
     groupId,
@@ -349,6 +436,8 @@ export function useRoster({
     switchSpace,
     supersedeBotsRefresh,
     reorderRosterBot,
+    moveChatToSection,
+    switchingSpaceId,
   };
 }
 

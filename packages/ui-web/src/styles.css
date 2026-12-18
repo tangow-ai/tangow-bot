@@ -87,12 +87,17 @@
   --shadow-group: var(--elevation-group);
 
   --spacing-sidebar: var(--space-sidebar);
+  --spacing-sidebar-pane: var(--space-sidebar-pane);
+  --spacing-rail: var(--space-rail);
+  --spacing-rail-chrome: var(--space-rail-chrome);
   --spacing-thread: var(--space-thread);
   --spacing-header: var(--space-header);
   --spacing-panel: var(--space-panel);
   --spacing-panel-wide: var(--space-panel-wide);
   --spacing-block: var(--space-block);
   --spacing-composer-field: var(--space-composer-field);
+  --spacing-quick-bar: var(--space-quick-bar);
+  --spacing-quick-bar-thread: var(--space-quick-bar-thread);
 
   /* Control and avatar sizes, so primitives spend `--size-*` through the
      spacing namespace (`size-composer-icon`) instead of a literal. */
@@ -100,12 +105,20 @@
   --spacing-quick-reply: var(--size-quick-reply);
   --spacing-composer-icon: var(--size-composer-icon);
   --spacing-capsule: var(--size-capsule);
+  --spacing-rail-avatar: var(--size-rail-avatar);
+  --spacing-rail-tab: var(--size-rail-tab);
+  --spacing-rail-account: var(--size-rail-account);
+  --spacing-tab-bar: var(--size-tab-bar);
+  --spacing-tab-bar-padding: var(--size-tab-bar-padding);
+  --spacing-tab-bar-inset: var(--size-tab-bar-inset);
   --spacing-mobile-stack: var(--size-mobile-stack);
   --spacing-call-button: var(--size-call-button);
   --spacing-message: var(--size-message);
   --spacing-composer-attachment-thumb: var(--size-composer-attachment-thumb);
   --spacing-link-card: var(--size-link-card);
   --spacing-link-thumb: var(--size-link-thumb);
+  --spacing-section-icon: var(--size-section-icon);
+  --spacing-section-icon-choice: var(--size-section-icon-choice);
   --spacing-viewer-thumb: var(--size-viewer-thumb);
   --spacing-link-icon-inset: var(--size-link-icon-inset);
   --spacing-link-photo-max: var(--size-link-photo-max);
@@ -209,6 +222,29 @@
   --font-sans:
     -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* A hairline on a pane's leading edge, drawn by a pseudo-element so a `before:top-*` can start it lower. */
+@utility rk-hairline-start {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-start: var(--size-hairline) solid var(--border);
+    pointer-events: none;
+  }
+}
+
+/* A scrolling list that fades out under a bar floating over its foot. */
+@utility rk-fade-foot {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--size-fade-foot)), transparent);
+}
+
+/* Clear of the home indicator at the bottom of a phone's screen. */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* iOS's long-press callout, on rows whose own long press opens a menu. */
@@ -526,5 +562,22 @@
   [data-long-pressing="true"] [data-slot="image-stack"] {
     transform: none;
     transition: none;
+  }
+}
+
+/* A hairline above a list row, from its text to its end; it gives way to a hovered row. */
+@utility rk-row-rule {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--size-hairline) / -2);
+    inset-inline: calc(var(--spacing) * 11.5) calc(var(--spacing) * 3);
+    border-top: var(--size-hairline) solid var(--border);
+    pointer-events: none;
+  }
+  &:hover::before,
+  :hover + &::before {
+    opacity: 0;
   }
 }

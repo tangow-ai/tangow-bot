@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance";
 import { native } from "../../lib/native";
 
-/** Shared look of the Providers screen and its parts. */
+/** Shared look of the Connections screen and its parts. */
 export function createProvidersStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
@@ -18,12 +18,6 @@ export function createProvidersStyles() {
       padding: 20,
       gap: 12,
       paddingBottom: 40,
-    },
-    eyebrow: {
-      color: native.tertiaryLabel,
-      fontSize: 12,
-      textTransform: "uppercase",
-      letterSpacing: 1,
     },
     secondary: {
       color: native.secondaryLabel,
@@ -62,6 +56,10 @@ export function createProvidersStyles() {
     },
     connected: {
       color: tokens.success,
+      fontSize: 13,
+    },
+    reconnect: {
+      color: tokens.destructive,
       fontSize: 13,
     },
     modelRow: {
@@ -114,18 +112,6 @@ export function createProvidersStyles() {
       fontSize: 13,
       marginTop: 8,
       textDecorationLine: "underline",
-    },
-    credentialCard: {
-      borderRadius: 14,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: native.fillPressed,
-      padding: 16,
-      marginTop: 8,
-    },
-    credentialTitle: {
-      color: native.label,
-      fontSize: 16,
-      marginTop: 6,
     },
     oauthCard: {
       borderRadius: 14,

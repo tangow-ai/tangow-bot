@@ -8,7 +8,7 @@ import {
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("settings shell is two-pane and deep-links Providers Models Memory Decision Model Voice Usage", async ({
+test("settings shell is two-pane and deep-links Connections Models Memory Voice Usage", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
@@ -43,17 +43,19 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   // Keys belong to the account; each space keeps only its model and voice choice.
   await settings.getByTestId("settings-nav-providers").click();
   await expect(settings).toHaveAttribute("data-settings-section", "providers");
-  await expect(settings.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   const providers = settings.getByTestId("providers-settings");
   await expect(providers.getByRole("region", { name: "Models", exact: true })).toBeVisible();
   await expect(providers.getByRole("region", { name: "Voice", exact: true })).toBeVisible();
-  await expect(providers.getByRole("button", { name: /ChatGPT Plus\/Pro/ }).first()).toBeVisible();
-  await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "settings-shell-providers");
+  await expect(providers.getByRole("button", { name: /^ChatGPT/ }).first()).toBeVisible();
+  await expect(providers.getByRole("button", { name: /Anthropic/ })).toHaveText([
+    "Anthropic API key",
+  ]);
+  await captureScreenshot(page, testInfo, "connections");
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(providers).toBeVisible();
-  await captureScreenshot(page, testInfo, "settings-shell-providers-phone");
+  await captureScreenshot(page, testInfo, "connections-phone");
   await page.setViewportSize(desktop);
 
   await settings.getByTestId("settings-nav-space").click();
@@ -66,14 +68,32 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   await expect(settings).toHaveAttribute("data-settings-section", "models");
   await expect(settings.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
   await expect(settings.getByTestId("model-settings")).toBeVisible();
-  await expect(settings.getByLabel("Active model", { exact: true })).toBeVisible();
-  await expect(settings.getByPlaceholder("Search providers")).toHaveCount(0);
+  await expect(settings.getByRole("combobox", { name: "Your default" })).toBeVisible();
+  await expect(settings.getByPlaceholder("Search connections")).toHaveCount(0);
+  const decisionModelSettings = settings
+    .getByTestId("model-settings")
+    .getByTestId("decision-model-settings");
+  await expect(
+    decisionModelSettings.getByRole("heading", { name: "Decision model" }),
+  ).toBeVisible();
+  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeVisible();
+  await expect(decisionModelSettings.getByRole("button", { name: "Connect" })).toBeDisabled();
   // The window keeps one size whatever the section holds. Let any resize transition finish first.
   await settings.evaluate((element) =>
     Promise.all(element.getAnimations().map((animation) => animation.finished)),
   );
   expect(await settings.boundingBox()).toEqual(profileBox);
   await captureScreenshot(page, testInfo, "settings-shell-models");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeInViewport();
+  await captureScreenshot(page, testInfo, "settings-shell-models-phone");
+  await page.setViewportSize(desktop);
+
+  await decisionModelSettings.getByText("Advanced").click();
+  await expect(decisionModelSettings.getByLabel("Base URL")).toBeVisible();
+  await expect(decisionModelSettings.getByLabel("Model")).toBeVisible();
+  await captureScreenshot(page, testInfo, "settings-shell-decision-model");
 
   await settings.getByTestId("settings-nav-memory").click();
   await expect(settings).toHaveAttribute("data-settings-section", "memory");
@@ -86,26 +106,6 @@ test("settings shell is two-pane and deep-links Providers Models Memory Decision
   await expect(memory.getByLabel("Bearer token")).toBeVisible();
   await expect(memory.getByRole("button", { name: "Recall only" })).toBeVisible();
   await captureScreenshot(page, testInfo, "settings-shell-memory-serenity");
-
-  await settings.getByTestId("settings-nav-decision-model").click();
-  await expect(settings).toHaveAttribute("data-settings-section", "decision-model");
-  await expect(
-    settings.getByRole("heading", { name: "Decision Model", exact: true }),
-  ).toBeVisible();
-  const decisionModelSettings = settings.getByTestId("decision-model-settings");
-  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeVisible();
-  await expect(decisionModelSettings.getByRole("button", { name: "Connect" })).toBeDisabled();
-  await decisionModelSettings.getByText("Advanced").click();
-  await expect(decisionModelSettings.getByLabel("Base URL")).toBeVisible();
-  await expect(decisionModelSettings.getByLabel("Model")).toBeVisible();
-  await captureScreenshot(page, testInfo, "settings-shell-decision-model");
-  await decisionModelSettings.getByLabel("OpenRouter API key").fill("test-key-not-real");
-  await decisionModelSettings.getByRole("button", { name: "Connect" }).click();
-  await expect(decisionModelSettings.getByText("Connected", { exact: true })).toBeVisible();
-  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toHaveCount(0);
-  await decisionModelSettings.getByRole("button", { name: "Disconnect" }).click();
-  await expect(decisionModelSettings.getByLabel("OpenRouter API key")).toBeVisible();
-  await expect(decisionModelSettings.getByText("Connected", { exact: true })).toHaveCount(0);
 
   await settings.getByTestId("settings-nav-voice").click();
   await expect(settings).toHaveAttribute("data-settings-section", "voice");
@@ -177,70 +177,121 @@ test("Claude Code can be the personal default or a single bot's model", async ({
 }, testInfo) => {
   await signup(page, `harness-${Date.now()}@tangow.test`, "password12", "Alex");
   await completeOnboarding(page);
+  await rpc(page, "models/connect", {
+    provider: "scripted",
+    apiKey: "fake-scripted-key",
+    modelId: "scripted",
+    label: "Scripted",
+  });
   const desktop = page.viewportSize()!;
+  // The offline fixture has no Claude CLI. Simulate only its login, independent of HTTP caching.
+  let signedIn = false;
+  await page.route("**/rpc/models/harnessAuth", async (route) => {
+    const { action } = route.request().postDataJSON().json;
+    if (action === "begin") signedIn = true;
+    if (action === "logout") signedIn = false;
+    await route.fulfill({ json: { json: { status: signedIn ? "connected" : "disconnected" } } });
+  });
   const settings = await openUserSettings(page, "models");
-  const active = settings.getByLabel("Active model", { exact: true });
-  const harness = settings.getByLabel("Harness", { exact: true });
-  await expect(active.getByRole("option", { name: "Opus", exact: true })).toHaveCount(0);
+  const active = settings.getByRole("combobox", { name: "Your default" });
   const signIn = settings.getByRole("button", { name: "Sign in", exact: true });
-  await expect(harness).toBeEnabled();
+  await active.click();
   await expect(signIn).toHaveCount(0);
-  await captureScreenshot(page, testInfo, "models-pi");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await captureScreenshot(page, testInfo, "models-pi-phone");
-  await page.setViewportSize(desktop);
-  await harness.selectOption("claude-code");
-  await expect(active.getByRole("option")).toHaveText(["Auto", "Sonnet", "Opus", "Haiku"]);
-  const key = "claude-code::auto";
-  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", true);
-  await expect(settings.getByRole("alert")).toContainText(
-    "Claude Code Auto requires a Decision Model.",
-  );
-  await captureScreenshot(page, testInfo, "models-claude-warning");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await captureScreenshot(page, testInfo, "models-claude-warning-phone");
-  await page.setViewportSize(desktop);
-  await settings.getByTestId("settings-nav-decision-model").click();
+  const options = settings.getByRole("listbox", { name: "Model options" });
+  await expect(options.getByRole("option")).toHaveText(["Auto", /Scripted runtime/]);
+  await page.keyboard.press("Escape");
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
+  const subscription = settings.getByRole("button", { name: /Claude subscription/ });
+  await expect(subscription).toHaveAccessibleName("Claude subscription");
+  await subscription.click();
+  await expect(signIn).toBeEnabled();
+  await captureScreenshot(page, testInfo, "claude-subscription");
+  await signIn.click();
+  await expect(subscription).toHaveAccessibleName("Claude subscription Connected");
+  await captureScreenshot(page, testInfo, "claude-connected");
+  const disconnect = settings.getByRole("button", { name: "Disconnect", exact: true });
+  await disconnect.click();
+  await expect(subscription).toHaveAccessibleName("Claude subscription");
+  await signIn.click();
+  await expect(disconnect).toBeEnabled();
+  await settings.getByTestId("settings-nav-models").click();
+  await active.click();
+  const claude = options.getByRole("group", { name: "Claude Code" });
+  const claudeAuto = claude.getByRole("option", { name: "Auto", exact: true });
+  await expect(claude).toBeVisible();
+  await expect(claudeAuto).toHaveCount(0);
+  await options.getByRole("option", { name: "Sonnet" }).click();
+  await expect(active).toHaveText("Sonnet");
   const decision = settings.getByTestId("decision-model-settings");
   await decision.getByLabel("OpenRouter API key").fill("test-key-not-real");
   await decision.getByRole("button", { name: "Connect" }).click();
   await expect(decision.getByText("Connected", { exact: true })).toBeVisible();
-  await settings.getByTestId("settings-nav-models").click();
-  await expect(active.getByRole("option", { name: "Auto" })).toHaveJSProperty("disabled", false);
-  await active.selectOption(key);
-  await expect(active).toHaveValue(key);
-  await expect(signIn).toBeEnabled();
-  await captureScreenshot(page, testInfo, "models-claude");
+  await active.click();
+  await expect(claudeAuto).toBeVisible();
+  await captureScreenshot(page, testInfo, "space-model-picker");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(active).toHaveValue(key);
-  await captureScreenshot(page, testInfo, "models-claude-phone");
+  await captureScreenshot(page, testInfo, "space-model-picker-phone");
+  await claudeAuto.click();
+  await expect(active).toHaveText("Claude Code · Auto");
+  await expect(settings.getByText("How Auto chooses")).toBeHidden();
   await page.setViewportSize(desktop);
+  await page.unroute("**/rpc/models/harnessAuth");
   await page.getByRole("button", { name: "Close model settings" }).click();
+  // A real CLI login is unavailable offline. Delay only its status to exercise a picker
+  // already in use when it arrives. This flow does not depend on HTTP caching.
+  let connected!: () => void;
+  const status = new Promise<void>((resolve) => {
+    connected = resolve;
+  });
+  let checks = 0;
+  await page.route("**/rpc/models/harnessAuth", async (route) => {
+    checks++;
+    await status;
+    await route.fulfill({ json: { json: { status: "connected" } } });
+  });
+  await page.reload();
   const bot = await openBotSettings(page);
   const row = bot.getByRole("button", { name: /^Model/ });
-  await expect(row).toContainText("Default (Claude Code · Auto)");
+  await expect(row).toContainText("Default · Auto");
   await row.click();
   const model = page.getByTestId("bot-page").getByRole("combobox", { name: "Model", exact: true });
-  const botHarness = page
-    .getByTestId("bot-page")
-    .getByRole("combobox", { name: "Harness", exact: true });
   const saved = () =>
     page.waitForResponse(
       (response) => response.url().includes("/rpc/bots/update") && response.ok(),
     );
-  await Promise.all([saved(), botHarness.selectOption({ label: "Claude Code" })]);
-  await Promise.all([saved(), model.selectOption({ label: "Opus" })]);
-  await expect(model).toHaveValue("claude-code::opus");
-  await captureScreenshot(page, testInfo, "bot-claude");
+  await model.click();
+  const list = page.getByRole("listbox", { name: "Model options" });
+  await Promise.all([saved(), list.getByRole("option", { name: /Scripted runtime/ }).click()]);
+  await model.click();
+  connected();
+  const opus = list.getByRole("option", { name: "Opus", exact: true });
+  await expect(opus).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Search models" })).toHaveAttribute(
+    "aria-activedescendant",
+    (await list.getByRole("option", { selected: true }).getAttribute("id"))!,
+  );
+  await captureScreenshot(page, testInfo, "bot-model-picker");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(model).toBeVisible();
-  await captureScreenshot(page, testInfo, "bot-claude-phone");
+  await expect(opus).toBeVisible();
+  await captureScreenshot(page, testInfo, "bot-model-picker-phone");
+  await Promise.all([saved(), opus.click()]);
+  await expect(model).toHaveText("Opus");
+  await captureScreenshot(page, testInfo, "bot-model-phone");
   await page.setViewportSize(desktop);
+  await captureScreenshot(page, testInfo, "bot-model");
   await page.getByRole("button", { name: "Close panel", exact: true }).click();
   await openUserSettings(page, "models");
-  await harness.selectOption("pi-native");
-  await expect(harness).toHaveValue("pi-native");
-  await expect(signIn).toBeEnabled();
+  await active.click();
+  await options.getByRole("option", { name: /Scripted runtime/ }).click();
+  await expect(active).toHaveText(/Scripted runtime/);
+  await decision.getByRole("button", { name: "Disconnect" }).click();
+  await expect(decision.getByLabel("OpenRouter API key")).toBeEnabled();
+  await expect(disconnect).toHaveCount(0);
+  await active.click();
+  await expect(claude).toBeVisible();
+  await expect(claudeAuto).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(checks).toBe(1);
   await captureScreenshot(page, testInfo, "models-pi-claude-bot");
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "models-pi-claude-bot-phone");

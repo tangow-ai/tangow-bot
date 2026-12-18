@@ -8,23 +8,38 @@ type Section = { id: string; name: string };
 /** Only a group pins; a bot is never pinned within its space. */
 type SectionedBot = { pinned?: boolean; sectionId: string | null };
 
+/**
+ * A direct chat (`isDirect`) sits in the section it was moved to, after that section's
+ * channels, or else in the "Direct messages" group (key `bots`); it never pins. That group
+ * comes after `directMessages.position` sections, or last; hiding it needs a drawn
+ * section to show it again from.
+ */
 export function groupBotsForSidebar<T extends SectionedBot>(
   bots: readonly T[],
   sections: readonly Section[],
+  isDirect: (item: T) => boolean,
+  options: {
+    keepEmpty?: boolean;
+    directMessages?: { position: number | null; hidden: boolean };
+  } = {},
 ): BotListSection<T>[] {
   const knownSectionIds = new Set(sections.map((section) => section.id));
   const pinned: T[] = [];
   const sectionMembers = new Map<string, T[]>();
   const unassigned: T[] = [];
+  const direct: T[] = [];
   const grouped: BotListSection<T>[] = [];
 
   for (const bot of bots) {
-    if (bot.pinned) {
+    const inSection = Boolean(bot.sectionId && knownSectionIds.has(bot.sectionId));
+    if (isDirect(bot) && !inSection) {
+      direct.push(bot);
+    } else if (bot.pinned && !isDirect(bot)) {
       pinned.push(bot);
-    } else if (bot.sectionId && knownSectionIds.has(bot.sectionId)) {
-      const members = sectionMembers.get(bot.sectionId) ?? [];
+    } else if (inSection) {
+      const members = sectionMembers.get(bot.sectionId!) ?? [];
       members.push(bot);
-      sectionMembers.set(bot.sectionId, members);
+      sectionMembers.set(bot.sectionId!, members);
     } else {
       unassigned.push(bot);
     }
@@ -33,19 +48,32 @@ export function groupBotsForSidebar<T extends SectionedBot>(
   if (pinned.length > 0) {
     grouped.push({ key: "pinned", title: "Pinned", bots: pinned });
   }
-  for (const section of sections) {
+  const placement = options.directMessages;
+  const sectionShown = options.keepEmpty ? sections.length > 0 : sectionMembers.size > 0;
+  const directGroup: BotListSection<T> | null =
+    direct.length > 0 && !(placement?.hidden && sectionShown)
+      ? { key: "bots", title: "Direct messages", bots: direct }
+      : null;
+  const directAt = placement?.position ?? sections.length;
+  for (const [index, section] of sections.entries()) {
+    if (directGroup && index === directAt) grouped.push(directGroup);
     const members = sectionMembers.get(section.id) ?? [];
-    if (members.length > 0) {
-      grouped.push({ key: `section:${section.id}`, title: section.name, bots: members });
+    if (members.length > 0 || options.keepEmpty) {
+      grouped.push({
+        key: `section:${section.id}`,
+        title: section.name,
+        bots: [...members.filter((item) => !isDirect(item)), ...members.filter(isDirect)],
+      });
     }
   }
   if (unassigned.length > 0) {
     grouped.push({
       key: "unassigned",
-      title: pinned.length > 0 || sections.length > 0 ? "Unassigned" : null,
+      title: pinned.length > 0 || sections.length > 0 || direct.length > 0 ? "Unassigned" : null,
       bots: unassigned,
     });
   }
+  if (directGroup && directAt >= sections.length) grouped.push(directGroup);
 
   return grouped;
 }
@@ -63,4 +91,31 @@ export function reorderBotTo<T extends { id: string }>(
   if (!source) return bots;
   reordered.splice(targetIndex, 0, source);
   return reordered;
+}
+
+export type DropTarget =
+  | { kind: "section"; sectionId: string }
+  | { kind: "direct" }
+  | { kind: "unassigned" }
+  | { kind: "pinned" };
+
+/**
+ * Where dropping a bot or a channel on a sidebar group moves it: the section it lands
+ * in (`null` clears it), or `null` when the group refuses it. Direct messages hold bots
+ * only, Unassigned holds channels only, Pinned is never a target.
+ */
+export function dropTarget(
+  item: "bot" | "group",
+  target: DropTarget,
+): { sectionId: string | null } | null {
+  switch (target.kind) {
+    case "section":
+      return { sectionId: target.sectionId };
+    case "direct":
+      return item === "bot" ? { sectionId: null } : null;
+    case "unassigned":
+      return item === "group" ? { sectionId: null } : null;
+    case "pinned":
+      return null;
+  }
 }

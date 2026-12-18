@@ -46,6 +46,7 @@ way: `sheet`, then its `group`s.
 | `surface` | `#FFFFFF` | `#3C3C3F` | the one elevation: the decision card |
 | `sheet` | `#F5F5F7` | `#232326` | the opaque plane of the side panel and the overlay windows |
 | `group` | `#FFFFFF` | `#333336` | a settings group or an activity day on a sheet |
+| `inboxCard` | `#FFFFFF` | `#262628` | a section's card of chats on the iPhone Home, a step above `background` (white at 7 % in dark, flattened) |
 | `well` | `#EEEEF1` | `#4E4E50` | reading matter and fields inside a decision card; a file's or the computer's icon tile |
 | `sidebar` | `#F5F5F7` | `#2C2C2E` | the opaque fallback of the sidebar's glass |
 | `sidebarForeground` | `#1D1D1F` | `#F5F5F7` | |
@@ -143,7 +144,8 @@ Layout, in px: `sidebar 280`, `thread 800`, `header 56`, `panel 384`,
 `pe-panel-wide` on the thread beside it), `max-w-block` (a framed block standing
 alone in the thread, §3.3); `composerField 220` —
 `max-h-composer-field`, the web/desktop composer field before it scrolls
-internally. Gaps use the native Tailwind scale, which accepts any
+internally; `quickBar 680` and `quickBarThread 404` — `w-quick-bar` and
+`max-h-quick-bar-thread`, the macOS quick bar and its messages before they scroll. Gaps use the native Tailwind scale, which accepts any
 multiple of 0.25 rem: `gap-3` is 12, `gap-5` is 20, `gap-7` is 28. Never
 `gap-[…]`. Spacing sits on a 4 px grid; a hairline sits on a whole pixel.
 
@@ -185,6 +187,7 @@ navigation panel 16 (24 − 8). Media inside a panel is 12. Settings groups are
 | `settled` | `0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05)` | `inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.05)` | an answered framed block: back on the bot's paper, the `bubble` edge |
 | `sheet` | `0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)` | `0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)` | the side panel, an overlay window |
 | `group` | `0 0 0 1px rgba(0, 0, 0, 0.05)` | `0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)` | a group's hairline |
+| `inboxCard` | `0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)` | `0 0 0 0.5px rgba(255, 255, 255, 0.07)` | an iPhone Home card's edge: a half-point hairline, and a breath of lift in light |
 
 Utilities `shadow-row`, `shadow-bubble`, `shadow-card`, `shadow-composer-rest`,
 `shadow-composer-focus`, `shadow-floating`, `shadow-settled`, `shadow-sheet`,
@@ -235,6 +238,8 @@ format's maximum height). Link mention: `linkMentionIcon 16` (the site icon in t
 text, web and iOS) and `linkMentionGap 5` (between that icon and the label). Entity
 mention: `mentionGlyph 16` (a bot, group, everyone or skill glyph in the text, web and iOS)
 and `mentionGap 4` (between that glyph and the name).
+Section icon: `sectionIcon 20` (a section's clay object before its name in the sidebar) and
+`sectionIconChoice 56` (the same in the grid where it is chosen).
 Onboarding: `field 56` and `fieldShort 52` (a floating-label field, and on a phone
 under 760 px tall), `primaryButton 52` (the full-width main button), `logo 30` with
 `logoTop 18` and `logoBottom 12` (its clear space at phone width: at least the
@@ -248,7 +253,8 @@ namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
 `--spacing-mobile-stack`, `--spacing-call-button`, `--spacing-message`,
 `--spacing-composer-attachment-thumb`, `--spacing-composer-attachment-tile`,
 `--spacing-composer-remove`, `--spacing-link-card`, `--spacing-link-thumb`,
-`--spacing-link-icon-inset`, `--spacing-link-photo-max` — so `size-composer-icon`, `h-capsule` and
+`--spacing-link-icon-inset`, `--spacing-link-photo-max`, `--spacing-section-icon`,
+`--spacing-section-icon-choice` — so `size-composer-icon`, `h-capsule` and
 `w-message` resolve to the token instead of an arbitrary value. `selectedRing`
 is mapped to `--ring-width-selected`, so `ring-selected` draws it. The rest are
 spent through a `size` prop.
