@@ -933,6 +933,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{name}, 1 task running": "{name}，1 个任务进行中",
   "{name}, {count} tasks running": "{name}，{count} 个任务进行中",
   Sections: "分组",
+  Conversations: "会话",
   Organize: "整理",
   "Hide direct messages": "隐藏私信",
   "Show direct messages": "显示私信",

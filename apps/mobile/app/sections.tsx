@@ -336,7 +336,7 @@ export default function Sections() {
               </HStack>
             </Section>
             {chatItems.some((item) => item.type !== "heading") ? (
-              <Section>
+              <Section title={t("Conversations")}>
                 <List.ForEach onMove={(from, to) => void moveChat(from, to)}>
                   {chatItems.map((item) => {
                     if (item.type === "heading") {
@@ -389,6 +389,7 @@ export default function Sections() {
                           ...(pinned ? [moveDisabled()] : []),
                           deleteDisabled(),
                           listRowBackground("clear"),
+                          listRowSeparator("hidden"),
                         ]}
                       >
                         {item.type === "bot" ? (
