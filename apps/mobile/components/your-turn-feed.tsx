@@ -1,7 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
 import type { YourTurnItem } from "@tangow/core";
-import { clipText, isSecretAskBlock } from "@tangow/core";
-import { motion, radii, sizes } from "@tangow/ui-tokens";
+import { isSecretAskBlock } from "@tangow/core";
+import { motion, sizes } from "@tangow/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefreshControlProps } from "react-native";
@@ -15,22 +15,20 @@ import Animated, {
 } from "react-native-reanimated";
 import type { MobileSpace } from "../lib/api";
 import { captureApiRequestContext, rpc } from "../lib/api";
-import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
+import { resolveMobileAppearance } from "../lib/appearance";
 import { questionCardOf } from "../lib/ask-card";
 import { CHAT_MOTION } from "../lib/chat-motion";
 import type { CardEdits } from "../lib/draft-edit";
 import { useI18n } from "../lib/i18n";
 import { formatThreadTime } from "../lib/inbox";
-import { native, useMobileTokens, useThemedStyles } from "../lib/native";
+import { native, useThemedStyles } from "../lib/native";
 import { sharedWithMe } from "../lib/shared-bot";
-import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
 import type { Answered, Phase } from "../lib/your-turn-feed";
 import { visibleItems } from "../lib/your-turn-feed";
 import { ApprovalCard } from "./approval-card";
 import { BotAvatar } from "./bot-avatar";
 import type { MessageActionProps } from "./message-actions-sheet";
-import { NativeSymbol } from "./native-symbol";
 import { QuestionCard } from "./question-card";
 import { SecretAskBlock } from "./secret-ask-block";
 
@@ -168,18 +166,14 @@ export function YourTurnFeed({
                 onFolded={() => setPhase(item, "gone")}
               >
                 <ItemContext item={item} showSpace={showSpace} onOpen={() => onOpen(item)} />
-                {item.card.draft ? (
-                  <DraftRow item={item} onOpen={() => onOpen(item)} />
-                ) : (
-                  <ItemCard
-                    item={item}
-                    question={question}
-                    spaces={spaces}
-                    canAnswer={!folding}
-                    viewerUserId={viewerUserId}
-                    onAnswer={(text, edits) => answer(item, Boolean(question), text, edits)}
-                  />
-                )}
+                <ItemCard
+                  item={item}
+                  question={question}
+                  spaces={spaces}
+                  canAnswer={!folding}
+                  viewerUserId={viewerUserId}
+                  onAnswer={(text, edits) => answer(item, Boolean(question), text, edits)}
+                />
               </FoldRow>
             );
           })}
@@ -339,50 +333,7 @@ function ItemCard({
   );
 }
 
-/** A mail or message draft is long: one line here, read and sent in its conversation. */
-function DraftRow({ item, onOpen }: { item: YourTurnItem; onOpen: () => void }) {
-  const styles = useThemedStyles(createStyles);
-  const tokens = useMobileTokens();
-  const draft = item.card.draft;
-  if (!draft) return null;
-  const to = draft.recipients.find((recipient) => recipient.role === "to") ?? draft.recipients[0];
-  const body = draft.body.replace(/\s+/g, " ");
-  const label = [to?.address, draft.subject, clipText(body, 200)].filter(Boolean).join(", ");
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.draft, pressed ? styles.pressed : undefined]}
-    >
-      <View style={styles.draftLine}>
-        <NativeSymbol
-          ios={draft.chat ? "message" : "envelope"}
-          android={draft.chat ? "chatbubble-outline" : "mail-outline"}
-          size={15}
-          color={tokens.mutedForeground}
-        />
-        <Text numberOfLines={1} style={styles.draftTo}>
-          {to?.address}
-        </Text>
-        <NativeSymbol
-          ios="chevron.right"
-          android="chevron-forward"
-          size={12}
-          color={tokens.mutedForeground}
-        />
-      </View>
-      <Text numberOfLines={2} style={styles.draftBody}>
-        {draft.subject ? <Text style={styles.draftSubject}>{draft.subject} </Text> : null}
-        {body}
-      </Text>
-    </Pressable>
-  );
-}
-
 function createStyles() {
-  const tokens = mobileTokens();
-  const shadows = shadowsForAppearance(resolveMobileAppearance());
   return StyleSheet.create({
     list: { flexGrow: 1 },
     item: { paddingHorizontal: 16, paddingBottom: 24 },
@@ -405,27 +356,6 @@ function createStyles() {
       marginStart: "auto",
       color: native.secondaryLabel,
       fontVariant: ["tabular-nums"],
-      ...nativeTextStyle("meta"),
-    },
-    // The settled card's paper: a draft reads as the bot's message it is.
-    draft: {
-      gap: 2,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderRadius: radii.bubble,
-      backgroundColor: tokens.chatBot,
-      boxShadow: shadows.settled,
-    },
-    draftLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-    draftTo: {
-      flex: 1,
-      color: tokens.foreground,
-      ...nativeTextStyle("body", { weight: 600 }),
-    },
-    draftSubject: { color: tokens.foreground },
-    draftBody: {
-      paddingStart: 23,
-      color: tokens.mutedForeground,
       ...nativeTextStyle("meta"),
     },
   });

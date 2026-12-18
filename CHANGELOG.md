@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Changed
 
+- In Your turn on iPhone, desktop and web, a mail or message draft now shows in full, so you can edit it, send it or discard it there instead of opening its conversation first.
 - Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
 
 #### Fixed
