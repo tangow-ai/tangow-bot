@@ -30,6 +30,10 @@ How to write an entry:
 - In a section of the list, on web, desktop and iPhone, channels now come before bots.
 - On iPhone, the dots under the space's name now only show which space you are in. Something new in another space shows as a small dot after its name in the space menu.
 
+#### Fixed
+
+- On iPhone, the top of Home, Your turn and a conversation no longer shows a darker band ending in a line above the first title, most visibly in dark mode: the list now fades out softly under the header.
+
 ### 2026-12-16
 
 #### Added
