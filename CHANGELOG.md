@@ -20,10 +20,10 @@ How to write an entry:
 #### Added
 
 - **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
+- **Sort your sections, Direct messages included, on web and desktop.** Drag a section's heading to a new place, or press Alt+↑ or Alt+↓ on a focused heading. Direct messages can be hidden from its heading's menu and shown again from any section's.
 
 #### Changed
 
-- On web and desktop, sections now sort by dragging their heading, Direct messages included, or with Alt+↑ and Alt+↓ on a heading, and Direct messages can be hidden from its heading's menu and shown again from any section's.
 - Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
 
 #### Fixed
