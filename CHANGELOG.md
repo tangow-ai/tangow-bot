@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Fixed
+
+- A bot that works for another bot no longer sends you a notification for an update meant for that bot, which then appeared in none of your conversations.
+
 ### 2026-12-18
 
 #### Added
