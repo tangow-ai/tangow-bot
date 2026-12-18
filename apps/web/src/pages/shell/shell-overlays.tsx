@@ -486,7 +486,8 @@ export function ShellOverlays({
                         { context: { spaceId } },
                       )
                       .catch(() => undefined)
-                      .then(() => refreshBots());
+                      .then(() => refreshBots())
+                      .catch(() => undefined);
                   }}
                 >
                   {sectionMenu.directMessages === "hide" ? <EyeOff /> : <Eye />}
