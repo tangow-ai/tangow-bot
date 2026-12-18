@@ -1,6 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
 import { buildWidgetDocument, parseWidgetHeightMessage } from "@tangow/core/widget";
 import { radii, sizes } from "@tangow/ui-tokens";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -22,6 +23,7 @@ import { useResolvedAppearance } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { NativeSymbol } from "./native-symbol";
 import { Surface } from "./surface";
+import { ViewerHeader } from "./viewer-header";
 
 function openWidgetLink(url: string) {
   if (url.startsWith("https:")) void Linking.openURL(url).catch(() => undefined);
@@ -105,6 +107,120 @@ function WidgetWebView({
   );
 }
 
+type WidgetHtml = { status: "loading" } | { status: "ready"; html: string } | { status: "error" };
+
+/** A widget's document, read through the thread (and space) it was stored in. */
+function useWidgetHtml(artifactTarget: MobileArtifactTarget, artifactId: string): WidgetHtml {
+  const [state, setState] = useState<WidgetHtml>({ status: "loading" });
+  const botId = "botId" in artifactTarget ? artifactTarget.botId : undefined;
+  const groupId = "groupId" in artifactTarget ? artifactTarget.groupId : undefined;
+  const spaceId = artifactTarget.spaceId;
+  useEffect(() => {
+    let cancelled = false;
+    setState({ status: "loading" });
+    const target: MobileArtifactTarget =
+      botId !== undefined ? { botId, spaceId } : { groupId: groupId!, spaceId };
+    void readMobileArtifactText(target, artifactId, "text/html").then(
+      (html) => {
+        if (!cancelled) setState({ status: "ready", html });
+      },
+      () => {
+        if (!cancelled) setState({ status: "error" });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [botId, groupId, spaceId, artifactId]);
+  return state;
+}
+
+/** The widget full screen, the page that scrolls on its own. */
+function WidgetFullscreen({
+  visible,
+  title,
+  artifactId,
+  html,
+  failed = false,
+  onClose,
+  onShowInConversation,
+  headerAccessory,
+}: {
+  visible: boolean;
+  title: string;
+  artifactId: string;
+  /** Absent while the document loads, or when it could not. */
+  html?: string;
+  /** The document could not be read: say so instead of loading for ever. */
+  failed?: boolean;
+  onClose: () => void;
+  onShowInConversation?: () => void;
+  headerAccessory?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const tokens = mobileTokens();
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={onClose}
+    >
+      <SafeAreaView style={[styles.fullscreen, { backgroundColor: tokens.background }]}>
+        <ViewerHeader
+          title={title}
+          onClose={onClose}
+          versions={headerAccessory}
+          onShowInConversation={onShowInConversation}
+        />
+        {visible && html !== undefined ? (
+          <WidgetWebView key={artifactId} html={html} fullscreen />
+        ) : null}
+        {visible && html === undefined ? (
+          <Text style={{ color: tokens.mutedForeground, padding: 16, ...nativeTextStyle("meta") }}>
+            {failed ? t("Could not load this file.") : t("Loading preview…")}
+          </Text>
+        ) : null}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+/**
+ * A widget opened on its own, outside a thread: the Library's. Nothing runs until it is on screen,
+ * so a card for it never loads the widget's script.
+ */
+export function WidgetViewer({
+  target,
+  artifactId,
+  title,
+  onClose,
+  onShowInConversation,
+  headerAccessory,
+}: {
+  target: MobileArtifactTarget;
+  artifactId: string;
+  title: string;
+  onClose: () => void;
+  onShowInConversation?: () => void;
+  /** Leads the header's actions: the Library puts its version picker here. */
+  headerAccessory?: ReactNode;
+}) {
+  const state = useWidgetHtml(target, artifactId);
+  return (
+    <WidgetFullscreen
+      visible
+      title={title}
+      artifactId={artifactId}
+      html={state.status === "ready" ? state.html : undefined}
+      failed={state.status === "error"}
+      onClose={onClose}
+      onShowInConversation={onShowInConversation}
+      headerAccessory={headerAccessory}
+    />
+  );
+}
+
 export function WidgetCard({
   block,
   artifactTarget,
@@ -117,27 +233,7 @@ export function WidgetCard({
   const [expanded, setExpanded] = useState(false);
   const [painted, setPainted] = useState(false);
   const markPainted = useCallback(() => setPainted(true), []);
-  const [state, setState] = useState<
-    { status: "loading" } | { status: "ready"; html: string } | { status: "error" }
-  >({ status: "loading" });
-  const botId = "botId" in artifactTarget ? artifactTarget.botId : undefined;
-  const groupId = "groupId" in artifactTarget ? artifactTarget.groupId : undefined;
-  useEffect(() => {
-    let cancelled = false;
-    setState({ status: "loading" });
-    const target: MobileArtifactTarget = botId !== undefined ? { botId } : { groupId: groupId! };
-    void readMobileArtifactText(target, block.artifactId, "text/html").then(
-      (html) => {
-        if (!cancelled) setState({ status: "ready", html });
-      },
-      () => {
-        if (!cancelled) setState({ status: "error" });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [botId, groupId, block.artifactId]);
+  const state = useWidgetHtml(artifactTarget, block.artifactId);
   if (state.status === "loading") {
     return (
       <Surface style={styles.card}>
@@ -175,32 +271,13 @@ export function WidgetCard({
           />
         </Pressable>
       </Surface>
-      <Modal
+      <WidgetFullscreen
         visible={expanded}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        onRequestClose={() => setExpanded(false)}
-      >
-        <SafeAreaView style={[styles.fullscreen, { backgroundColor: tokens.background }]}>
-          <View style={styles.header}>
-            <Text
-              numberOfLines={1}
-              style={{ flex: 1, color: tokens.foreground, ...nativeTextStyle("title") }}
-            >
-              {block.title}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("Close preview")}
-              onPress={() => setExpanded(false)}
-              style={styles.close}
-            >
-              <NativeSymbol ios="xmark" android="close" size={19} color={tokens.foreground} />
-            </Pressable>
-          </View>
-          {expanded ? <WidgetWebView key={block.artifactId} html={state.html} fullscreen /> : null}
-        </SafeAreaView>
-      </Modal>
+        title={block.title}
+        artifactId={block.artifactId}
+        html={state.html}
+        onClose={() => setExpanded(false)}
+      />
     </>
   );
 }
@@ -224,6 +301,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12 },
-  close: { padding: 12 },
 });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dropTarget, groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
+import {
+  dropTarget,
+  groupBotsForSidebar,
+  groupLibraryShelves,
+  reorderBotTo,
+} from "./bot-sections.js";
 
 const sections = [
   { id: "work", name: "Work" },
@@ -191,6 +196,50 @@ describe("reorderBotTo", () => {
   it("leaves the list alone when either bot is missing or unchanged", () => {
     expect(reorderBotTo(bots, "a", "missing")).toBe(bots);
     expect(reorderBotTo(bots, "a", "a")).toBe(bots);
+  });
+});
+
+describe("groupLibraryShelves", () => {
+  it("shelves a channel's object by the channel's section, and what bots handed over directly under Bots", () => {
+    const shelves = groupLibraryShelves(
+      [
+        { id: "trip-plan", botId: "boba", groupId: "trip" },
+        { id: "brief", botId: "chief", groupId: null },
+        { id: "shared-bot-file", botId: "shared", groupId: null },
+        { id: "loose-channel-file", botId: "boba", groupId: "loose" },
+        { id: "report", botId: "warren", groupId: null },
+      ],
+      {
+        groups: [
+          { id: "trip", sectionId: "home" },
+          { id: "loose", sectionId: null },
+        ],
+        botSections: sections,
+      },
+    );
+
+    expect(shelves.map((shelf) => [shelf.key, shelf.bots.map((object) => object.id)])).toEqual([
+      ["section:home", ["trip-plan"]],
+      ["unassigned", ["loose-channel-file"]],
+      ["bots", ["brief", "shared-bot-file", "report"]],
+    ]);
+  });
+
+  it("titles the unassigned shelf only when it is not alone", () => {
+    const space = { groups: [{ id: "loose", sectionId: null }], botSections: [] };
+    const alone = groupLibraryShelves([{ id: "f", botId: "boba", groupId: "loose" }], space);
+    expect(alone.map((shelf) => [shelf.key, shelf.titled])).toEqual([["unassigned", false]]);
+    const withBots = groupLibraryShelves(
+      [
+        { id: "f", botId: "boba", groupId: "loose" },
+        { id: "g", botId: "chief", groupId: null },
+      ],
+      space,
+    );
+    expect(withBots.map((shelf) => [shelf.key, shelf.titled])).toEqual([
+      ["unassigned", true],
+      ["bots", true],
+    ]);
   });
 });
 

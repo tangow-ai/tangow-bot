@@ -893,6 +893,27 @@ export const ArtifactSchema = z.object({
   createdAt: z.string(),
 });
 
+/** One version of a Library entry: its artifact and the latest message that carries it. */
+export const LibraryVersionSchema = z.object({
+  id: Id,
+  messageId: Id,
+  size: z.number().int(),
+  createdAt: z.string(),
+});
+export type LibraryVersion = z.infer<typeof LibraryVersionSchema>;
+
+/**
+ * One deliverable a bot handed over, as the Library lists it: the newest of its versions, with
+ * every version newest first (the entry itself first).
+ */
+export const LibraryArtifactSchema = ArtifactSchema.omit({ runId: true }).extend({
+  botName: z.string().nullable(),
+  isWidget: z.boolean(),
+  messageId: Id,
+  versions: z.array(LibraryVersionSchema).min(1),
+});
+export type LibraryArtifact = z.infer<typeof LibraryArtifactSchema>;
+
 export const ArtifactWithContentSchema = ArtifactSchema.extend({
   contentBase64: z.string(),
 });

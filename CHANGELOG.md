@@ -15,6 +15,21 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-18
+
+#### Added
+
+- **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
+
+#### Changed
+
+- Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
+
+#### Fixed
+
+- On iPhone, desktop and web, opening a space on an older server no longer crashes the app when the server omits the list of cards waiting for you.
+- On iPhone, a file you share or save to Files from a conversation or the Library now keeps its own name and extension, such as "memo.docx", instead of an internal code.
+
 ### 2026-12-17
 
 #### Added
@@ -23,6 +38,7 @@ How to write an entry:
 
 #### Changed
 
+- OpenRouter decisions now use Jev 1.16 by default, up from 1.13, unless you selected a specific model.
 - On web and desktop, switching spaces, or opening Tangow on a channel, shows the conversation about half a second sooner: it now arrives with the space's lists instead of after them.
 - On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top, the longer one for the space you are in: click a dot, or pick a space from the name's menu, to switch, and each space reopens the conversation you last had in it. Something new in another space shows as a dot beside its name in that menu.
 - On iPhone, each section's chats now sit in a card under its object, as in Settings, one line per chat with a # for a channel and a face for a bot, its name in bold when there is something new.

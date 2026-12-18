@@ -15,6 +15,10 @@ const card = (entryId: string, createdAt: string): PendingItem => ({
 });
 
 describe("yourTurnItems", () => {
+  it("shows an empty queue when an older server omits pending cards", () => {
+    expect(yourTurnItems([{ id: "a", name: "Personal" }])).toEqual([]);
+  });
+
   it("merges every space into one queue, the longest wait first", () => {
     const items = yourTurnItems([
       { id: "a", name: "Personal", pending: [card("late", "2026-01-05T00:00:00.000Z")] },

@@ -21,7 +21,7 @@ export const OPENROUTER_DECISION_PATH = "/api/alpha/decisions";
  * Versioned id, not the `~typesafe/jev-latest` alias: a moving alias would silently
  * invalidate the calibrated confidence threshold.
  */
-export const OPENROUTER_DEFAULT_DECISION_MODEL = "typesafe/jev-1.13";
+export const OPENROUTER_DEFAULT_DECISION_MODEL = "typesafe/jev-1.16";
 /** Documented option limit of one `choice` question (TypeSafe API reference). */
 export const OPENROUTER_DECISION_MAX_OPTIONS = 255;
 

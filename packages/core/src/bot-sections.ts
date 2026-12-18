@@ -78,6 +78,58 @@ export function groupBotsForSidebar<T extends SectionedBot>(
   return grouped;
 }
 
+type ShelvedObject = { botId: string | null; groupId: string | null };
+type ShelfSpace = {
+  groups: readonly { id: string; sectionId: string | null }[];
+  botSections: readonly Section[];
+};
+
+/** A Library shelf: `title` is a section's own name; "Other" and "Bots" are worded by the clients, and `titled` says whether its heading shows. */
+export type LibraryShelf<T> = { key: string; title: string | null; titled: boolean; bots: T[] };
+
+/**
+ * The Library's shelves, as Home lists the space: a shelf per section in Home's order for what
+ * its channels hold, then "Other" for channels outside a section, then "Bots" for what bots
+ * handed over in their own conversations. Objects keep their order within a shelf.
+ */
+export function groupLibraryShelves<T extends ShelvedObject>(
+  objects: readonly T[],
+  space: ShelfSpace,
+): LibraryShelf<T>[] {
+  const groupSections = new Map(space.groups.map((group) => [group.id, group.sectionId]));
+  const known = new Set(space.botSections.map((section) => section.id));
+  const bySection = new Map<string, T[]>();
+  const other: T[] = [];
+  const bots: T[] = [];
+  for (const object of objects) {
+    const sectionId = object.groupId ? groupSections.get(object.groupId) : null;
+    if (sectionId && known.has(sectionId)) {
+      bySection.set(sectionId, [...(bySection.get(sectionId) ?? []), object]);
+    } else if (!object.groupId && object.botId) {
+      bots.push(object);
+    } else {
+      other.push(object);
+    }
+  }
+  const shelves: LibraryShelf<T>[] = space.botSections.flatMap((section) => {
+    const members = bySection.get(section.id);
+    return members
+      ? [{ key: `section:${section.id}`, title: section.name, titled: true, bots: members }]
+      : [];
+  });
+  // Alone, the unassigned shelf needs no title.
+  if (other.length > 0) {
+    shelves.push({
+      key: "unassigned",
+      title: null,
+      titled: shelves.length > 0 || bots.length > 0,
+      bots: other,
+    });
+  }
+  if (bots.length > 0) shelves.push({ key: "bots", title: null, titled: true, bots });
+  return shelves;
+}
+
 export function reorderBotTo<T extends { id: string }>(
   bots: readonly T[],
   sourceId: string,
