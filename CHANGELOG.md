@@ -24,11 +24,15 @@ How to write an entry:
 
 #### Changed
 
+- In Your turn on iPhone, desktop and web, a mail or message draft now shows in full, so you can edit it, send it or discard it there instead of opening its conversation first.
+- In Your turn on iPhone, desktop and web, the line above each card now ends with a chevron after its time, so you can see it opens that card's conversation.
 - Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
 
 #### Fixed
 
+- On web, desktop and iPhone, a mail or chat message a bot running on Claude Code or Codex proposes to send now opens as an editable draft instead of the Allow once / Deny card, as do mail tools whose copy fields accept either one address or a list.
 - On iPhone, desktop and web, opening a space on an older server no longer crashes the app when the server omits the list of cards waiting for you.
+- After you approve or refuse an action, a bot on the Claude Code or Codex engine no longer offers to do it again or says it did not happen.
 - On iPhone, a file you share or save to Files from a conversation or the Library now keeps its own name and extension, such as "memo.docx", instead of an internal code.
 
 ### 2026-12-17
