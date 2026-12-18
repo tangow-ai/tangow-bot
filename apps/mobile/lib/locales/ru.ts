@@ -168,11 +168,23 @@ export const RU_MESSAGES: Record<string, string> = {
   "Archive keeps everything and can be undone. Delete is permanent.":
     "Архивирование сохраняет всё и обратимо. Удаление необратимо.",
   "Archived bots": "Архивированные боты",
+  "Archive group": "Архивировать группу",
+  "Archived groups": "Архивированные группы",
+  "Restore {name}": "Восстановить {name}",
+  "Delete {name}": "Удалить {name}",
+  "Leave {name}": "Покинуть {name}",
+  "Could not archive group": "Не удалось архивировать группу",
+  "Could not leave group": "Не удалось выйти из группы",
+  "Could not restore group": "Не удалось восстановить группу",
+  Leave: "Выйти",
   "Archived. Chat, memory, and files kept.": "В архиве. Чат, память и файлы сохраняются.",
   Asleep: "Спит",
   Attach: "Вложение",
   "Attach file": "Прикрепить файл",
   Authorize: "Авторизовать",
+  "Claude Code Auto requires a Decision Model.":
+    "Для режима «Авто» в Claude Code нужна модель принятия решений.",
+  Harness: "Среда выполнения",
   "Authorization code": "Код авторизации",
   "Authorization timed out. Please try again.":
     "Время авторизации истекло. Пожалуйста, попробуйте еще раз.",

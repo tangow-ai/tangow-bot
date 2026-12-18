@@ -1,3 +1,4 @@
+import { AVATAR_CHARACTERS } from "@tangow/contracts";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -35,9 +36,21 @@ test("create opens form, then the chat with its focus card; picker lists bots; s
   await expect(form.getByTestId("create-bot-computer")).toBeVisible();
   await expect(form.getByTestId("create-bot-team")).toBeVisible();
   await expect(form.getByTestId("create-bot-private")).toBeVisible();
+  const nameInput = form.locator("label:has-text('Name') input");
+  const characterNames = AVATAR_CHARACTERS.map((character) => character.name);
+  await expect(nameInput).toHaveValue(new RegExp(`^(${characterNames.join("|")})$`));
   await captureScreenshot(page, testInfo, "create-bot-form");
 
-  await form.locator("label:has-text('Name') input").fill("New Bot");
+  const drawnName = await nameInput.inputValue();
+  const other = characterNames.find((name) => name !== drawnName) ?? characterNames[0];
+  await form.getByTestId("bot-appearance-trigger").click();
+  await page.getByTestId("bot-appearance-picker").getByRole("button", { name: other }).click();
+  await expect(nameInput).toHaveValue(other);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("bot-appearance-picker")).toHaveCount(0);
+  await expect(form).toBeVisible();
+
+  await nameInput.fill("New Bot");
   await form.getByRole("button", { name: "Create", exact: true }).click();
   await page.waitForURL(/\/app\/[^/]+$/);
   await expect(page.getByPlaceholder("Message New Bot")).toBeVisible();

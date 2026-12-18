@@ -94,7 +94,9 @@ describePostgres("model category settings (PostgreSQL)", () => {
       },
     });
     otherCredentialId = other.id;
-    handler = new RPCHandler(createRouter({ prisma } as RouterDeps));
+    handler = new RPCHandler(
+      createRouter({ prisma, decisionProviders: { resolve: async () => null } } as RouterDeps),
+    );
   });
 
   afterAll(async () => {
@@ -117,7 +119,11 @@ describePostgres("model category settings (PostgreSQL)", () => {
   }
 
   it("upserts category settings and exposes Auto only in the active member's Space", async () => {
-    expect((await rpc("routing")).body.json).toMatchObject({ auto: false, categories: [] });
+    expect((await rpc("routing")).body.json).toMatchObject({
+      auto: false,
+      claudeAutoAvailable: false,
+      categories: [],
+    });
     expect(
       (
         await rpc("setCategory", {
@@ -173,11 +179,11 @@ describePostgres("model category settings (PostgreSQL)", () => {
   it("rejects another user's connection and unknown models without saving an assignment", async () => {
     expect(
       (
-        await rpc("setCategory", {
-          category: "complex",
-          provider: "anthropic",
-          modelId: "claude-opus-4-6",
-        })
+        await rpc(
+          "setCategory",
+          { category: "complex", provider: "scripted", modelId: "scripted" },
+          { ...actor, userId: otherUserId },
+        )
       ).status,
     ).toBe(400);
     expect(

@@ -15,6 +15,21 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-12
+
+#### Added
+
+- **Choose a [harness](docs/self-host.md#agent-harness) and model for each bot on web, desktop and mobile.** Set your own default per space and let your Decision Model choose between Sonnet, Opus and Haiku in Claude Code Auto. Direct Anthropic choices move to Claude Code and require its official sign-in, shown when you or one of your bots uses it. Claude through OpenRouter or another third party stays on Pi.
+- **Archive a group from its settings instead of only deleting it.** On web, desktop and iPhone, a group's settings now offer Archive group next to Delete group. Archived groups wait in the sidebar's Archived list on web and in a new Archived groups section of Settings on iPhone, where you can restore or delete them.
+- **New bots start with a random clay character and its name.** On web and desktop, the New bot form draws a character among the ones you use least and prefills the name; tap the avatar to pick another, and the name follows until you type your own. Bots created without a choice (by another bot, duplicated) get the same draw.
+
+#### Fixed
+
+- Routines of an archived group now pause instead of posting in the bot's own chat, and repeating ones pick up again when the group is restored, while a one-time routine whose time passes in the meantime is turned off; deleting a group deletes its routines.
+- A bot's computer no longer opens a second Chrome on top of the one already running, which used to leave a "Profile error occurred" window and two stacked browsers on its screen.
+- The New bot and New group panels show a single close button instead of two stacked ones.
+- Your primary bot can no longer be added to a group with other people, and a bot already in one can no longer become your primary bot, since it only answers you.
+
 ### 2026-12-09
 
 #### Added

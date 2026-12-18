@@ -145,11 +145,26 @@ tags:
 - extendedWaitUntil:
     visible: "Active model"
     timeout: 10000
+- tapOn: "Harness"
+- tapOn: "Claude Code"
+- extendedWaitUntil:
+    visible: ".*Claude Code Auto requires a Decision Model.*"
+    timeout: 10000
+- tapOn: "Active model"
+- tapOn: "Opus"
+- extendedWaitUntil:
+    visible: ".*Sign in.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "11-claude"
+- tapOn: "Harness"
+- tapOn: "Pi"
 - tapOn: "Active model"
 - tapOn: "Auto"
 - assertVisible: "Fast"
 - assertVisible: "Everyday"
 - assertVisible: "Complex"
+- assertNotVisible: ".*Sign in.*"
 - takeScreenshot: "11-auto-models"
 - tapOn: "Active model"
 - tapOn: "Scripted.*"
@@ -293,8 +308,24 @@ tags:
     timeout: 10000
 - assertVisible: "Voice and replies(, .*)?"
 - assertVisible: "Model(, .*)?"
-- assertVisible: "(.*, )?Space default.*"
+- assertVisible: "(.*, )?Default.*"
 - takeScreenshot: "17-bot-settings"
+- tapOn: "Model(, .*)?"
+- tapOn: "Harness(, .*)?"
+- tapOn: "Claude Code"
+- extendedWaitUntil:
+    visible: ".*Claude Code Auto requires a Decision Model.*"
+    timeout: 10000
+- tapOn: "Model, .*Sonnet.*"
+- tapOn: "Haiku"
+- extendedWaitUntil:
+    visible: ".*Haiku.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-claude"
+- tapOn: "Harness, Claude Code.*"
+- tapOn: "Default.*"
+- back
 - tapOn: "Appearance"
 - extendedWaitUntil:
     visible: "Floppy"
@@ -369,6 +400,8 @@ tags:
 - scrollUntilVisible:
     element: "Delete group"
     direction: DOWN
+- assertVisible: "Archive group"
+- takeScreenshot: "20b-group-settings-actions"
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -488,6 +521,19 @@ tags:
 - assertVisible: "Grace Hopper"
 - assertNotVisible: "Delete group"
 - takeScreenshot: "35-group-settings-member"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
+- extendedWaitUntil:
+    visible: "Integrations(, .*)?"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Archived groups"
+    direction: DOWN
+- assertVisible: "Spring offsite"
+- takeScreenshot: "10f-archived-groups"
 
 - runFlow: subflows/restart-app.yaml
 

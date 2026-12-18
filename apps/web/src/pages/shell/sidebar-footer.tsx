@@ -7,10 +7,21 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   UserAvatar,
 } from "@tangow/ui-web";
-import { Gauge, LogOut, Settings, SlidersHorizontal } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import {
+  ArchiveRestore,
+  DoorOpen,
+  Gauge,
+  LogOut,
+  Settings,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { authClient } from "../../lib/auth";
 import { clearSpaceSelection, rpc } from "../../lib/rpc";
 import type { SettingsSection } from "../settings-sections";
@@ -74,24 +85,25 @@ export function SidebarArchived({
               >
                 <BotAvatar character={bot.avatarCharacter} size={28} status={bot.status} />
                 <span
-                  className="min-w-0 flex-1 truncate text-capsule text-foreground/75 hover:text-foreground"
+                  className="min-w-0 flex-1 line-clamp-2 break-words text-capsule text-foreground/75 hover:text-foreground"
                   dir="auto"
                 >
                   {bot.name}
                 </span>
               </button>
-              <Button variant="ghost" size="xs" onClick={() => onRestoreBot(bot.id)}>
-                <Trans>Restore</Trans>
-              </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-destructive hover:text-destructive"
-                aria-label={t`Delete ${bot.name}`}
+              <ArchivedAction
+                label={t`Restore ${bot.name}`}
+                tip={t`Restore`}
+                icon={<ArchiveRestore />}
+                onClick={() => onRestoreBot(bot.id)}
+              />
+              <ArchivedAction
+                label={t`Delete ${bot.name}`}
+                tip={t`Delete`}
+                icon={<Trash2 />}
+                destructive
                 onClick={() => setDeleteTarget(bot)}
-              >
-                <Trans>Delete</Trans>
-              </Button>
+              />
             </div>
           ))}
           {archivedGroups.map((group) => (
@@ -102,46 +114,78 @@ export function SidebarArchived({
                 userInitials={initials}
                 userImage={userImage}
               />
-              <span className="min-w-0 flex-1 truncate text-capsule text-foreground/75" dir="auto">
+              <span
+                className="min-w-0 flex-1 line-clamp-2 break-words text-capsule text-foreground/75"
+                dir="auto"
+              >
                 {group.name}
               </span>
               {group.canManage ? (
                 <>
-                  <Button
-                    variant="ghost"
-                    size="xs"
+                  <ArchivedAction
+                    label={t`Restore ${group.name}`}
+                    tip={t`Restore`}
+                    icon={<ArchiveRestore />}
                     onClick={() =>
                       void rpc.groups.restore({ groupId: group.id }).then(() => refreshBots(true))
                     }
-                  >
-                    <Trans>Restore</Trans>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-destructive hover:text-destructive"
-                    aria-label={t`Delete ${group.name}`}
+                  />
+                  <ArchivedAction
+                    label={t`Delete ${group.name}`}
+                    tip={t`Delete`}
+                    icon={<Trash2 />}
+                    destructive
                     onClick={() => setDeleteGroupTarget(group)}
-                  >
-                    <Trans>Delete</Trans>
-                  </Button>
+                  />
                 </>
               ) : (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="text-destructive hover:text-destructive"
-                  aria-label={t`Leave ${group.name}`}
+                <ArchivedAction
+                  label={t`Leave ${group.name}`}
+                  tip={t`Leave`}
+                  icon={<DoorOpen />}
+                  destructive
                   onClick={() => setLeaveGroupTarget(group)}
-                >
-                  <Trans>Leave</Trans>
-                </Button>
+                />
               )}
             </div>
           ))}
         </>
       ) : null}
     </div>
+  );
+}
+
+/** An archived row's action: an icon, so the name keeps the row's width, named by its tooltip. */
+function ArchivedAction({
+  label,
+  tip,
+  icon,
+  destructive,
+  onClick,
+}: {
+  label: string;
+  tip: string;
+  icon: ReactNode;
+  destructive?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="roundIcon"
+            size="roundIconSm"
+            aria-label={label}
+            className={destructive ? "text-destructive hover:text-destructive" : undefined}
+            onClick={onClick}
+          />
+        }
+      >
+        {icon}
+      </TooltipTrigger>
+      <TooltipContent side="top">{tip}</TooltipContent>
+    </Tooltip>
   );
 }
 

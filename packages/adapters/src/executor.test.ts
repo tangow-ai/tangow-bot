@@ -1596,8 +1596,8 @@ description: Prepare standup notes
       userModelCredential: { findFirst: vi.fn(async () => null) },
       deploymentSettings: {
         findUnique: vi.fn(async () => ({
-          defaultModelProvider: "anthropic",
-          defaultModelId: "claude-sonnet-5",
+          defaultModelProvider: "google",
+          defaultModelId: "gemini-2.5-flash",
         })),
       },
       secret: { findFirst: vi.fn(async () => null), findUnique: vi.fn(async () => null) },
@@ -1611,7 +1611,7 @@ description: Prepare standup notes
 
     const model = await executor.resolveModel({ userId: "user-1", spaceId: "ws-1" });
 
-    expect(model.provider).toBe("anthropic");
+    expect(model.provider).toBe("google");
     expect(model.apiKey).toBeUndefined();
   });
 
@@ -1773,6 +1773,16 @@ describe("buildSystemInstructions", () => {
     expect(addendum).not.toContain("subagent");
     expect(addendum).toContain("mcp__tangow__message_user");
     expect(addendum).not.toMatch(/(?<!mcp__tangow__)message_user/);
+  });
+
+  it("keeps the CLI prompt on Tangow tools and omits the host environment", () => {
+    const instructions = buildHarnessAddendum(parts, "claude-code");
+    expect(instructions).toContain(
+      "Run commands and access files only through the Tangow computer tools",
+    );
+    expect(instructions).toContain("mcp__tangow__run_subagent");
+    expect(instructions).not.toContain("Use native read, write, edit and bash");
+    expect(instructions).not.toContain(parts.agentEnvironmentInstruction);
   });
 
   it("is byte-identical across runs when the directory is unchanged", () => {

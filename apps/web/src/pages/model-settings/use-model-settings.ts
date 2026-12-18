@@ -12,7 +12,7 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
 } from "@tangow/contracts";
-import { createModelProbe, initialModelProbeState } from "@tangow/core";
+import { createModelProbe, initialModelProbeState, isPiProvider } from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry, ModelCredential } from "../../lib/model-auth";
 import { rpc } from "../../lib/rpc";
@@ -22,6 +22,7 @@ export function useModelSettings() {
   const { t } = useLingui();
   const [routing, setRouting] = useState<Awaited<ReturnType<typeof rpc.models.routing>>>({
     auto: false,
+    claudeAutoAvailable: false,
     categories: [],
   });
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
@@ -64,7 +65,11 @@ export function useModelSettings() {
     onFinished: async (controller) => {
       await refresh();
       if (controller.signal.aborted) return;
-      setNotice(t`Connected and using ${selectedLabelRef.current ?? "this model"}.`);
+      setNotice(
+        me?.defaultProvider && !isPiProvider(me.defaultProvider, routing)
+          ? t`Saved.`
+          : t`Connected and using ${selectedLabelRef.current ?? "this model"}.`,
+      );
     },
   });
 
@@ -81,7 +86,9 @@ export function useModelSettings() {
     const nextProvider =
       provider && nextCatalog.some((entry) => entry.provider === provider)
         ? provider
-        : (nextMe.defaultProvider ?? nextCatalog[0]?.provider ?? "");
+        : (nextCatalog.find((entry) => entry.provider === nextMe.defaultProvider)?.provider ??
+          nextCatalog[0]?.provider ??
+          "");
     const nextCredential = nextCredentials.find((entry) => entry.provider === nextProvider);
     const nextModel =
       nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID
@@ -234,7 +241,6 @@ export function useModelSettings() {
     setNotice(null);
     setPending("default");
     try {
-      await rpc.models.setAuto({ enabled: false });
       await rpc.models.setDefault({ provider: selected.provider, modelId: activeModelId });
       await refresh();
       setNotice(isOpenAiCompatible ? t`Model updated.` : t`Now using ${selected.label}.`);
@@ -281,7 +287,7 @@ export function useModelSettings() {
     setNotice(null);
     setPending("connect");
     try {
-      await rpc.models.connect(
+      const connected = await rpc.models.connect(
         isOpenAiCompatible
           ? {
               provider: selected.provider,
@@ -308,7 +314,13 @@ export function useModelSettings() {
       // A window scrolls the detail itself; a phone scrolls the page around it.
       detailScrollRef.current?.scrollTo({ top: 0 });
       detailScrollRef.current?.scrollIntoView({ block: "start" });
-      setNotice(isOpenAiCompatible ? t`Saved.` : t`Connected and using ${selected.label}.`);
+      setNotice(
+        isOpenAiCompatible ||
+          !connected.isDefault ||
+          (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
+          ? t`Saved.`
+          : t`Connected and using ${selected.label}.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Could not connect this provider`);
     } finally {

@@ -111,6 +111,7 @@ export async function startWorkerRun<
 >(options: {
   steps: ModelEmulatorStep[];
   memory?: MemoryStore;
+  decisionProviders?: Parameters<typeof createRunExecutor>[0]["decisionProviders"];
   memoryProviders?: Parameters<typeof createRunExecutor>[0]["memoryProviders"];
   databaseUrl?: string;
   tools?: ConnectorProvider;
@@ -327,6 +328,7 @@ export async function startWorkerRun<
       dataDir,
       artifacts: new LocalArtifactStore(dataDir),
       memory: options.memory ?? emptyMemory,
+      decisionProviders: options.decisionProviders,
       memoryProviders: options.memoryProviders ?? { resolve: async () => null },
       secretStore,
       jobs: new InMemoryJobQueue(),

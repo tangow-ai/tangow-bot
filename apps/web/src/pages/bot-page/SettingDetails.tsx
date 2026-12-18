@@ -2,9 +2,10 @@ import { useLingui } from "@lingui/react/macro";
 import type { ThinkingLevel } from "@tangow/contracts";
 import { BOT_DESCRIPTION_MAX_LENGTH, BOT_INSTRUCTIONS_MAX_LENGTH } from "@tangow/contracts";
 import {
+  botHarnessOptions,
   botModelKey,
-  connectedModelOptions,
   defaultModelLabel,
+  harnessChoices,
   parseModelOptionKey,
   thinkingChoices,
 } from "@tangow/core";
@@ -95,11 +96,30 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
       thinkingLevel: level || null,
     }),
   );
-  const options = connectedModelOptions(catalog.credentials, catalog.catalog);
+  const { autoUnavailable, options } = harnessChoices(catalog, model.value, t`Auto`);
   const { levels, fallback } = thinkingChoices(catalog, model.value);
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-1 pb-4">
+      <div className="flex flex-col gap-3">
+        <label
+          htmlFor={`${ids}-harness`}
+          className="text-title text-foreground"
+        >{t`Harness`}</label>
+        <NativeSelect
+          id={`${ids}-harness`}
+          value={model.value}
+          disabled={!catalog.ready}
+          className="w-full"
+          onChange={(event) => void model.save(event.target.value)}
+        >
+          {botHarnessOptions(catalog, model.value, t`Default`).map(({ value, label }) => (
+            <NativeSelectOption key={value} value={value}>
+              {label}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
       <div className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
           <label htmlFor={`${ids}-model`} className="text-title text-foreground">
@@ -117,7 +137,6 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             {defaultModelLabel(catalog, {
               default: t`Default`,
               auto: t`Auto`,
-              fixed: t`Space default`,
             })}
           </NativeSelectOption>
           {model.value && !options.some((option) => option.key === model.value) ? (
@@ -126,11 +145,21 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             </NativeSelectOption>
           ) : null}
           {options.map((option) => (
-            <NativeSelectOption key={option.key} value={option.key}>
+            <NativeSelectOption
+              key={option.key}
+              value={option.key}
+              disabled={autoUnavailable && option.modelId === "auto"}
+            >
               {option.label}
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        {autoUnavailable ? (
+          <p
+            role="alert"
+            className="text-sm text-destructive"
+          >{t`Claude Code Auto requires a Decision Model.`}</p>
+        ) : null}
       </div>
       {levels.length ? (
         <div className="flex flex-col gap-1.5">

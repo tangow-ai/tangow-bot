@@ -268,7 +268,7 @@ msgid "{failures, plural, one {# failure since {since}} other {# failures since 
 msgstr "{failures, plural, one {# échec depuis {since}} other {# échecs depuis {since}}}"
 
 #: src/pages/shell/message-view.tsx:387
-#: src/pages/shell/thread-row.tsx:369
+#: src/pages/shell/thread-row.tsx:364
 msgid "{from} handed the thread to {to}"
 msgstr "{from} a passé le fil à {to}"
 
@@ -634,8 +634,8 @@ msgstr "URL de l'app"
 
 #: src/pages/AccountSettingsOverlay.tsx:65
 #: src/pages/AccountSettingsOverlay.tsx:147
-#: src/pages/bot-page/BotHero.tsx:131
-#: src/pages/bot-page/BotHero.tsx:155
+#: src/pages/bot-page/CharacterPicker.tsx:44
+#: src/pages/bot-page/CharacterPicker.tsx:68
 msgid "Appearance"
 msgstr "Apparence"
 
@@ -667,13 +667,21 @@ msgstr "Apps utilisables par ce bot"
 msgid "Archive"
 msgstr "Archiver"
 
-#: src/pages/shell/sidebar-footer.tsx:59
+#: src/pages/GroupPanel.tsx:509
+msgid "Archive group"
+msgstr "Archiver le groupe"
+
+#: src/pages/shell/sidebar-footer.tsx:70
 msgid "Archived"
 msgstr "Archivés"
 
 #: src/pages/shell/block-views.tsx:87
 msgid "Archived. Chat, memory, and files kept."
 msgstr "Archivé. Discussion, mémoire et fichiers conservés."
+
+#: src/pages/GroupPanel.tsx:509
+msgid "Archiving…"
+msgstr "Archivage…"
 
 #: src/pages/custom-apps/AppEditor.tsx:110
 #: src/pages/custom-apps/AppEditor.tsx:111
@@ -744,6 +752,20 @@ msgstr "Joindre un fichier"
 #: src/pages/shell/message-view.tsx:90
 msgid "Attachment"
 msgstr "Pièce jointe"
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
+msgid "Claude Code Auto requires a Decision Model."
+msgstr "Le mode Auto de Claude Code nécessite un modèle de décision."
+
+#: src/pages/model-settings/routing-settings.tsx
+#: src/pages/bot-page/SettingDetails.tsx
+msgid "Harness"
+msgstr "Moteur"
+
+#: src/pages/model-settings/routing-settings.tsx
+msgid "Authorization code"
+msgstr "Code d’autorisation"
 
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
@@ -819,14 +841,14 @@ msgid "Booting live desktop…"
 msgstr "Démarrage du bureau en direct…"
 
 #. placeholder {0}: bot?.name
-#: src/pages/shell/side-panel.tsx:302
+#: src/pages/shell/side-panel.tsx:307
 msgid "Booting up {0}’s computer"
 msgstr "Démarrage de l'ordinateur de {0}"
 
 #: src/pages/shell/message-view.tsx:375
 #: src/pages/shell/message-view.tsx:376
-#: src/pages/shell/thread-row.tsx:360
-#: src/pages/shell/thread-row.tsx:361
+#: src/pages/shell/thread-row.tsx:355
+#: src/pages/shell/thread-row.tsx:356
 msgid "bot"
 msgstr "bot"
 
@@ -834,7 +856,7 @@ msgstr "bot"
 #: src/pages/onboarding-picker.tsx:273
 #: src/pages/shell/message-view.tsx:266
 #: src/pages/shell/message-view.tsx:479
-#: src/pages/shell/thread-row.tsx:328
+#: src/pages/shell/thread-row.tsx:323
 #: src/pages/shell/use-composer-draft.ts:53
 msgid "Bot"
 msgstr "Bot"
@@ -848,7 +870,7 @@ msgstr "Bot"
 msgid "Bot name"
 msgstr "Nom du bot"
 
-#: src/pages/shell/side-panel.tsx:426
+#: src/pages/shell/side-panel.tsx:431
 msgid "Bot screen"
 msgstr "Écran du bot"
 
@@ -929,14 +951,6 @@ msgstr "Annuler la dictée"
 #: src/pages/shell/composer-notices.tsx:137
 msgid "Cancel edit"
 msgstr "Annuler la modification"
-
-#: src/pages/shell/bot-panel.tsx:95
-msgid "Cancel new bot"
-msgstr "Annuler le nouveau bot"
-
-#: src/pages/GroupPanel.tsx:241
-msgid "Cancel new group"
-msgstr "Annuler le nouveau groupe"
 
 #: src/pages/shell/composer-notices.tsx:118
 msgid "Cancel reply"
@@ -1068,7 +1082,7 @@ msgstr "Effacement…"
 msgid "Close"
 msgstr "Fermer"
 
-#: src/pages/shell/side-panel.tsx:403
+#: src/pages/shell/side-panel.tsx:408
 msgid "Close computer"
 msgstr "Fermer l'ordinateur"
 
@@ -1099,7 +1113,7 @@ msgid "Close model settings"
 msgstr "Fermer les réglages de modèle"
 
 #: src/pages/bot-page/BotPage.tsx:184
-#: src/pages/shell/side-panel.tsx:169
+#: src/pages/shell/side-panel.tsx:171
 msgid "Close panel"
 msgstr "Fermer le panneau"
 
@@ -1160,7 +1174,7 @@ msgstr "Complexe"
 #: src/pages/bot-page/SettingsTab.tsx:119
 #: src/pages/settings-sections.ts:47
 #: src/pages/shell/block-views.tsx:136
-#: src/pages/shell/bot-panel.tsx:28
+#: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
 msgstr "Ordinateur"
 
@@ -1168,7 +1182,7 @@ msgstr "Ordinateur"
 msgid "Computer failed to boot"
 msgstr "L'ordinateur n'a pas pu démarrer"
 
-#: src/pages/shell/side-panel.tsx:453
+#: src/pages/shell/side-panel.tsx:458
 msgid "Computer is asleep"
 msgstr "L'ordinateur est en veille"
 
@@ -1304,7 +1318,7 @@ msgstr "Continuer"
 msgid "Continue in Background"
 msgstr "Continuer en arrière-plan"
 
-#: src/pages/shell/thread-row.tsx:446
+#: src/pages/shell/thread-row.tsx:441
 msgid "Conversation cleared"
 msgstr "Conversation effacée"
 
@@ -1338,6 +1352,10 @@ msgstr "Impossible d'ajouter"
 #: src/pages/shell/message-cards.tsx:264
 msgid "Could not approve this server"
 msgstr "Impossible d'approuver ce serveur"
+
+#: src/pages/GroupPanel.tsx:366
+msgid "Could not archive group"
+msgstr "Impossible d'archiver le groupe"
 
 #: src/pages/shell/message-cards.tsx:159
 msgid "Could not authorize this app"
@@ -1408,11 +1426,11 @@ msgstr "Impossible de se connecter à l'écran de l'ordinateur"
 msgid "Could not continue"
 msgstr "Impossible de continuer"
 
-#: src/pages/shell/bot-panel.tsx:83
+#: src/pages/shell/bot-panel.tsx:90
 msgid "Could not create bot"
 msgstr "Impossible de créer le bot"
 
-#: src/pages/GroupPanel.tsx:226
+#: src/pages/GroupPanel.tsx:224
 msgid "Could not create group"
 msgstr "Impossible de créer le groupe"
 
@@ -1473,7 +1491,7 @@ msgstr "Impossible de télécharger {name}. Réessayez."
 msgid "Could not import skill"
 msgstr "Impossible d'importer la compétence"
 
-#: src/pages/GroupPanel.tsx:372
+#: src/pages/GroupPanel.tsx:369
 #: src/pages/shell/dialogs.tsx:514
 msgid "Could not leave group"
 msgstr "Impossible de quitter le groupe"
@@ -1578,7 +1596,7 @@ msgstr "Impossible de lire ce fichier"
 msgid "Could not remove"
 msgstr "Impossible de retirer"
 
-#: src/pages/GroupPanel.tsx:371
+#: src/pages/GroupPanel.tsx:368
 msgid "Could not remove group"
 msgstr "Impossible de retirer le groupe"
 
@@ -1618,7 +1636,7 @@ msgstr "Impossible d'enregistrer"
 msgid "Could not save Auto Review"
 msgstr "Impossible d'enregistrer la vérification automatique"
 
-#: src/pages/GroupPanel.tsx:369
+#: src/pages/GroupPanel.tsx:364
 msgid "Could not save group"
 msgstr "Impossible d'enregistrer le groupe"
 
@@ -1755,7 +1773,7 @@ msgid "Couldn't update messaging settings"
 msgstr "Impossible de mettre à jour les réglages de messagerie"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
-#: src/pages/shell/bot-panel.tsx:155
+#: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:202
 #: src/pages/shell/sidebar-header.tsx:116
 msgid "Create"
@@ -1779,7 +1797,7 @@ msgstr "Créer un bot"
 msgid "Create bot?"
 msgstr "Créer le bot ?"
 
-#: src/pages/GroupPanel.tsx:292
+#: src/pages/GroupPanel.tsx:281
 msgid "Create group"
 msgstr "Créer le groupe"
 
@@ -1810,8 +1828,8 @@ msgid "Created"
 msgstr "Créé"
 
 #: src/components/AskCard.tsx:65
-#: src/pages/GroupPanel.tsx:292
-#: src/pages/shell/bot-panel.tsx:155
+#: src/pages/GroupPanel.tsx:281
+#: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:91
 #: src/pages/shell/dialogs.tsx:202
 msgid "Creating…"
@@ -1846,7 +1864,7 @@ msgstr "Support client"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar-footer.tsx:185
+#: src/pages/shell/sidebar-footer.tsx:229
 msgid "Customize"
 msgstr "Personnaliser"
 
@@ -1899,15 +1917,15 @@ msgstr "Portée par défaut"
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:409
 #: src/pages/shell/dialogs.tsx:470
-#: src/pages/shell/sidebar-footer.tsx:93
-#: src/pages/shell/sidebar-footer.tsx:126
+#: src/pages/shell/sidebar-footer.tsx:102
+#: src/pages/shell/sidebar-footer.tsx:135
 msgid "Delete"
 msgstr "Supprimer"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:90
-#: src/pages/shell/sidebar-footer.tsx:123
+#: src/pages/shell/sidebar-footer.tsx:101
+#: src/pages/shell/sidebar-footer.tsx:134
 msgid "Delete {0}"
 msgstr "Supprimer {0}"
 
@@ -1918,7 +1936,7 @@ msgstr "Supprimer {0}"
 msgid "Delete {0}?"
 msgstr "Supprimer {0} ?"
 
-#: src/pages/GroupPanel.tsx:505
+#: src/pages/GroupPanel.tsx:518
 msgid "Delete group"
 msgstr "Supprimer le groupe"
 
@@ -1943,7 +1961,7 @@ msgstr "Supprimé"
 msgid "Deleted bot"
 msgstr "Bot supprimé"
 
-#: src/pages/GroupPanel.tsx:505
+#: src/pages/GroupPanel.tsx:518
 #: src/pages/shell/dialogs.tsx:409
 #: src/pages/shell/dialogs.tsx:470
 msgid "Deleting…"
@@ -1961,15 +1979,15 @@ msgstr "Refuser"
 msgid "Deployment default"
 msgstr "Valeur par défaut du déploiement"
 
-#: src/pages/shell/bot-panel.tsx:126
+#: src/pages/shell/bot-panel.tsx:131
 msgid "Describe what this bot does"
 msgstr "Décrivez ce que fait ce bot"
 
 #: src/pages/bot-page/SettingDetails.tsx:53
 #: src/pages/bot-page/SettingsTab.tsx:28
-#: src/pages/GroupPanel.tsx:264
+#: src/pages/GroupPanel.tsx:251
 #: src/pages/GroupPanel.tsx:448
-#: src/pages/shell/bot-panel.tsx:131
+#: src/pages/shell/bot-panel.tsx:136
 msgid "Description"
 msgstr "Description"
 
@@ -2096,7 +2114,7 @@ msgstr "Dupliquer"
 msgid "Earlier message"
 msgstr "Message précédent"
 
-#: src/pages/shell/thread-row.tsx:443
+#: src/pages/shell/thread-row.tsx:438
 msgid "Earlier messages summarized"
 msgstr "Messages précédents résumés"
 
@@ -2345,7 +2363,7 @@ msgstr "De"
 msgid "Fullscreen"
 msgstr "Plein écran"
 
-#: src/pages/shell/thread-row.tsx:395
+#: src/pages/shell/thread-row.tsx:390
 msgid "FYI"
 msgstr "Pour info"
 
@@ -2385,7 +2403,7 @@ msgstr "Prenez un peu de pâte."
 msgid "Group"
 msgstr "Groupe"
 
-#: src/pages/GroupPanel.tsx:394
+#: src/pages/GroupPanel.tsx:391
 #: src/pages/GroupPanel.tsx:430
 msgid "Group settings"
 msgstr "Réglages du groupe"
@@ -2474,7 +2492,7 @@ msgstr "Comment ce bot doit se comporter"
 msgid "How to check"
 msgstr "Comment vérifier"
 
-#: src/pages/shell/side-panel.tsx:502
+#: src/pages/shell/side-panel.tsx:507
 msgid "I’m done"
 msgstr "J'ai terminé"
 
@@ -2636,12 +2654,12 @@ msgstr "Bot principal"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
 #: src/pages/shell/dialogs.tsx:519
-#: src/pages/shell/sidebar-footer.tsx:137
+#: src/pages/shell/sidebar-footer.tsx:144
 msgid "Leave"
 msgstr "Quitter"
 
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:134
+#: src/pages/shell/sidebar-footer.tsx:143
 msgid "Leave {0}"
 msgstr "Quitter {0}"
 
@@ -2651,11 +2669,11 @@ msgid "Leave {0}?"
 msgstr "Quitter {0} ?"
 
 #: src/pages/BotContextMenu.tsx:223
-#: src/pages/GroupPanel.tsx:420
+#: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Quitter le groupe"
 
-#: src/pages/GroupPanel.tsx:420
+#: src/pages/GroupPanel.tsx:419
 #: src/pages/shell/dialogs.tsx:519
 msgid "Leaving…"
 msgstr "Départ…"
@@ -2733,7 +2751,7 @@ msgstr "Chargement…"
 msgid "Local"
 msgstr "Local"
 
-#: src/pages/shell/sidebar-footer.tsx:237
+#: src/pages/shell/sidebar-footer.tsx:281
 msgid "Log out"
 msgstr "Se déconnecter"
 
@@ -2803,7 +2821,7 @@ msgstr "Membres"
 msgid "Members ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "Membres ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 
-#: src/pages/GroupPanel.tsx:277
+#: src/pages/GroupPanel.tsx:264
 msgid "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "Membres (choisir {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 
@@ -2850,7 +2868,7 @@ msgstr "Actions du message"
 msgid "Message composer"
 msgstr "Zone de saisie du message"
 
-#: src/pages/shell/thread-row.tsx:445
+#: src/pages/shell/thread-row.tsx:440
 msgid "Message edited"
 msgstr "Message modifié"
 
@@ -2858,8 +2876,8 @@ msgstr "Message modifié"
 msgid "Message event"
 msgstr "Événement de message"
 
-#: src/pages/shell/thread-row.tsx:397
-#: src/pages/shell/thread-row.tsx:436
+#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/thread-row.tsx:431
 msgid "Message from {peer}"
 msgstr "Message de {peer}"
 
@@ -2867,8 +2885,8 @@ msgstr "Message de {peer}"
 msgid "Message…"
 msgstr "Message…"
 
-#: src/pages/shell/thread-row.tsx:397
-#: src/pages/shell/thread-row.tsx:436
+#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/thread-row.tsx:431
 msgid "Messaged {peer}"
 msgstr "Message envoyé à {peer}"
 
@@ -2984,12 +3002,12 @@ msgstr "Couper le micro"
 #: src/components/AskCard.tsx:351
 #: src/components/teach/SkillDraftCard.tsx:79
 #: src/pages/Auth.tsx:319
-#: src/pages/bot-page/BotHero.tsx:46
+#: src/pages/bot-page/BotHero.tsx:38
 #: src/pages/bot-page/RoutineCreateForm.tsx:76
 #: src/pages/bot-page/RoutineDetail.tsx:112
-#: src/pages/GroupPanel.tsx:254
+#: src/pages/GroupPanel.tsx:241
 #: src/pages/GroupPanel.tsx:439
-#: src/pages/shell/bot-panel.tsx:109
+#: src/pages/shell/bot-panel.tsx:114
 #: src/pages/shell/dialogs.tsx:72
 #: src/pages/shell/dialogs.tsx:187
 #: src/pages/shell/dialogs.tsx:250
@@ -2997,11 +3015,11 @@ msgstr "Couper le micro"
 msgid "Name"
 msgstr "Nom"
 
-#: src/pages/shell/bot-panel.tsx:115
+#: src/pages/shell/bot-panel.tsx:120
 msgid "Name this bot"
 msgstr "Nommez ce bot"
 
-#: src/pages/GroupPanel.tsx:259
+#: src/pages/GroupPanel.tsx:246
 msgid "Name this group"
 msgstr "Nommez ce groupe"
 
@@ -3013,7 +3031,7 @@ msgstr "Nommez cette routine"
 msgid "Needs takeover"
 msgstr "Intervention requise"
 
-#: src/pages/shell/side-panel.tsx:345
+#: src/pages/shell/side-panel.tsx:350
 msgid "Needs you"
 msgstr "À traiter"
 
@@ -3021,11 +3039,11 @@ msgstr "À traiter"
 msgid "Needs your call"
 msgstr "Votre décision est requise"
 
-#: src/pages/shell/bot-panel.tsx:93
+#: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
 msgstr "Nouveau bot"
 
-#: src/pages/GroupPanel.tsx:236
+#: src/pages/GroupPanel.tsx:233
 msgid "New group"
 msgstr "Nouveau groupe"
 
@@ -3447,7 +3465,7 @@ msgid "Previous image"
 msgstr "Image précédente"
 
 #: src/pages/bot-page/SettingsTab.tsx:123
-#: src/pages/shell/bot-panel.tsx:42
+#: src/pages/shell/bot-panel.tsx:44
 msgid "Private"
 msgstr "Privé"
 
@@ -3477,7 +3495,7 @@ msgstr "Fournisseur"
 msgid "Providers"
 msgstr "Fournisseurs"
 
-#: src/pages/shell/thread-row.tsx:393
+#: src/pages/shell/thread-row.tsx:388
 msgid "Question"
 msgstr "Question"
 
@@ -3604,7 +3622,7 @@ msgstr "Actualiser la vue"
 msgid "Refreshing…"
 msgstr "Actualisation…"
 
-#: src/pages/shell/side-panel.tsx:492
+#: src/pages/shell/side-panel.tsx:497
 msgid "Release"
 msgstr "Rendre la main"
 
@@ -3709,7 +3727,7 @@ msgstr "Répondre en plusieurs messages courts"
 msgid "Replying to {replyName}"
 msgstr "Réponse à {replyName}"
 
-#: src/pages/shell/thread-row.tsx:391
+#: src/pages/shell/thread-row.tsx:386
 msgid "Request"
 msgstr "Demande"
 
@@ -3748,10 +3766,17 @@ msgid "Restart to update"
 msgstr "Redémarrer pour mettre à jour"
 
 #: src/pages/bot-page/BotPage.tsx:362
-#: src/pages/shell/sidebar-footer.tsx:84
-#: src/pages/shell/sidebar-footer.tsx:117
+#: src/pages/shell/sidebar-footer.tsx:96
+#: src/pages/shell/sidebar-footer.tsx:127
 msgid "Restore"
 msgstr "Restaurer"
+
+#. placeholder {0}: bot.name
+#. placeholder {0}: group.name
+#: src/pages/shell/sidebar-footer.tsx:95
+#: src/pages/shell/sidebar-footer.tsx:126
+msgid "Restore {0}"
+msgstr "Restaurer {0}"
 
 #: src/components/ComputerMaintenanceActions.tsx:94
 msgid "Restore the last saved workspace. Unsaved work on the computer is lost."
@@ -3765,7 +3790,7 @@ msgstr "Restaurer le texte non enregistré"
 msgid "Restoring your workspace"
 msgstr "Restauration de votre espace de travail"
 
-#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/thread-row.tsx:387
 msgid "Result"
 msgstr "Résultat"
 
@@ -3874,7 +3899,7 @@ msgstr "S'exécute quand ce bot reçoit un message vérifié de ce fournisseur."
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/ExternalConversationSettings.tsx:255
-#: src/pages/GroupPanel.tsx:497
+#: src/pages/GroupPanel.tsx:499
 #: src/pages/KnowledgeSection.tsx:235
 #: src/pages/KnowledgeSection.tsx:706
 #: src/pages/model-settings/model-detail.tsx:332
@@ -3889,7 +3914,7 @@ msgstr "Enregistrer"
 msgid "Saved"
 msgstr "Enregistré"
 
-#: src/pages/shell/thread-row.tsx:501
+#: src/pages/shell/thread-row.tsx:496
 msgid "Saved for the team"
 msgstr "Enregistré pour l'équipe"
 
@@ -3913,7 +3938,7 @@ msgstr "Enregistrement..."
 #: src/components/AskCard.tsx:412
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/bot-page/page-kit.tsx:51
-#: src/pages/GroupPanel.tsx:497
+#: src/pages/GroupPanel.tsx:499
 #: src/pages/model-settings/model-detail.tsx:330
 #: src/pages/shell/dialogs.tsx:266
 msgid "Saving…"
@@ -4036,8 +4061,8 @@ msgstr "Configurer"
 #: src/pages/SettingsOverlay.tsx:218
 #: src/pages/SettingsOverlay.tsx:269
 #: src/pages/shell/command-palette.tsx:281
-#: src/pages/shell/sidebar-footer.tsx:205
-#: src/pages/shell/sidebar-footer.tsx:212
+#: src/pages/shell/sidebar-footer.tsx:249
+#: src/pages/shell/sidebar-footer.tsx:256
 msgid "Settings"
 msgstr "Réglages"
 
@@ -4159,7 +4184,7 @@ msgstr "Compétences que ce bot peut utiliser"
 
 #: src/components/ask/QuestionCard.tsx:198
 #: src/components/integrations/IntegrationSetup.tsx:244
-#: src/pages/shell/side-panel.tsx:499
+#: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "Passer"
 
@@ -4231,7 +4256,7 @@ msgstr "Démarrage"
 msgid "Starting…"
 msgstr "Démarrage…"
 
-#: src/pages/shell/thread-row.tsx:394
+#: src/pages/shell/thread-row.tsx:389
 msgid "Status"
 msgstr "Statut"
 
@@ -4245,8 +4270,8 @@ msgstr "Étapes"
 
 #: src/pages/bot-page/BotActivity.tsx:448
 #: src/pages/shell/composer.tsx:373
-#: src/pages/shell/side-panel.tsx:361
 #: src/pages/shell/side-panel.tsx:366
+#: src/pages/shell/side-panel.tsx:371
 msgid "Stop"
 msgstr "Arrêter"
 
@@ -4305,7 +4330,7 @@ msgstr "Changement…"
 msgid "System"
 msgstr "Système"
 
-#: src/pages/shell/side-panel.tsx:477
+#: src/pages/shell/side-panel.tsx:482
 msgid "Take control"
 msgstr "Prendre la main"
 
@@ -4315,12 +4340,12 @@ msgstr "Prendre la main"
 msgid "Teach a task"
 msgstr "Apprendre une tâche"
 
-#: src/pages/shell/shell-main.tsx:288
+#: src/pages/shell/shell-main.tsx:290
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Apprentissage en cours. Arrêtez l'apprentissage avant d'envoyer un nouveau message."
 
 #: src/pages/bot-page/SettingsTab.tsx:122
-#: src/pages/shell/bot-panel.tsx:42
+#: src/pages/shell/bot-panel.tsx:44
 msgid "Team"
 msgstr "Équipe"
 
@@ -4424,8 +4449,8 @@ msgstr "Réflexion pendant {duration} · {stepCount, plural, one {# étape} othe
 msgid "Time of day"
 msgstr "Heure"
 
-#: src/pages/bot-page/BotHero.tsx:58
-#: src/pages/shell/bot-panel.tsx:120
+#: src/pages/bot-page/BotHero.tsx:50
+#: src/pages/shell/bot-panel.tsx:125
 msgid "Title"
 msgstr "Titre"
 
@@ -4444,7 +4469,7 @@ msgstr "À :"
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:164
-#: src/pages/shell/thread-row.tsx:124
+#: src/pages/shell/thread-row.tsx:119
 msgid "Today"
 msgstr "Aujourd'hui"
 
@@ -4580,8 +4605,8 @@ msgid "Updating…"
 msgstr "Mise à jour…"
 
 #: src/pages/settings-sections.ts:48
-#: src/pages/shell/sidebar-footer.tsx:217
-#: src/pages/shell/sidebar-footer.tsx:224
+#: src/pages/shell/sidebar-footer.tsx:261
+#: src/pages/shell/sidebar-footer.tsx:268
 msgid "Usage"
 msgstr "Utilisation"
 
@@ -4671,7 +4696,7 @@ msgstr "Chaque semaine le {weekday} à {time}"
 msgid "What about its memories?"
 msgstr "Et sa mémoire ?"
 
-#: src/pages/bot-page/BotHero.tsx:65
+#: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
 msgstr "Ce qu'il fait, en une ligne"
 
@@ -4685,11 +4710,11 @@ msgid "What should this routine do each time it runs?"
 msgstr "Que doit faire cette routine à chaque exécution ?"
 
 #: src/pages/bot-page/SettingDetails.tsx:63
-#: src/pages/shell/bot-panel.tsx:137
+#: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "À quoi sert ce bot"
 
-#: src/pages/GroupPanel.tsx:270
+#: src/pages/GroupPanel.tsx:257
 #: src/pages/GroupPanel.tsx:454
 msgid "What this group is for"
 msgstr "À quoi sert ce groupe"
@@ -4726,7 +4751,7 @@ msgstr "Chaque année le {date} à {time}"
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:165
-#: src/pages/shell/thread-row.tsx:125
+#: src/pages/shell/thread-row.tsx:120
 msgid "Yesterday"
 msgstr "Hier"
 
@@ -4746,7 +4771,7 @@ msgid "You can close this window."
 msgstr "Vous pouvez fermer cette fenêtre."
 
 #: src/pages/ComputerSettingsPanel.tsx:121
-#: src/pages/shell/side-panel.tsx:349
+#: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "Vous avez le contrôle"
 
