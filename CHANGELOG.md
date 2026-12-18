@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Changed
 
+- On web and desktop, sections now sort by dragging their heading, Direct messages included, or with Alt+↑ and Alt+↓ on a heading, and Direct messages can be hidden from its heading's menu and shown again from any section's, the same on every device.
 - Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
 
 #### Fixed

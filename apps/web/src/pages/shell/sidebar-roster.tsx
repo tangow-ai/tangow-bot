@@ -1,7 +1,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection, Group, Me, Space } from "@tangow/contracts";
 import { BOTS_SECTION_ICON } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES, chatRowTime, chatRowTone, dropTarget } from "@tangow/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  chatRowTime,
+  chatRowTone,
+  DIRECT_MESSAGES_SLOT,
+  dropTarget,
+  moveSection,
+  sectionSlots,
+} from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { ChevronDown, Hash } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
@@ -13,6 +21,7 @@ import { runStatusLabel } from "../run-status-label";
 import type { SidebarGroup } from "./layout";
 import { PHONE_MEDIA } from "./layout";
 import { useLongPress } from "./use-long-press";
+import type { SectionMenu } from "./use-shell-overlays";
 
 export type SidebarRosterProps = {
   sidebarGroups: SidebarGroup[];
@@ -20,17 +29,15 @@ export type SidebarRosterProps = {
   openSpaceChat: (spaceId: string, path: string) => void;
   toggleSidebarSection: (key: string) => void;
   sectionMenuAnchor: RefObject<HTMLElement | null>;
-  setSectionMenu: Dispatch<
-    SetStateAction<{
-      section: BotSection;
-      spaceId: string;
-      position: ContextMenuPosition;
-    } | null>
-  >;
+  setSectionMenu: Dispatch<SetStateAction<SectionMenu | null>>;
   botSections: BotSection[];
   spaces: Space[];
   reorderRosterBot: (sourceId: string, targetId: string, groupBotIds: string[]) => void;
   moveChatToSection: (kind: "bot" | "group", id: string, sectionId: string | null) => Promise<void>;
+  reorderSections: (
+    spaceId: string,
+    order: { sectionIds: string[]; directMessagesAt: number },
+  ) => Promise<void>;
   bootstrapMe: Me | null | undefined;
   botMenuAnchor: RefObject<HTMLElement | null>;
   setBotMenu: Dispatch<
@@ -52,6 +59,7 @@ export function SidebarRoster({
   spaces,
   reorderRosterBot,
   moveChatToSection,
+  reorderSections,
   bootstrapMe,
   botMenuAnchor,
   setBotMenu,
@@ -72,6 +80,39 @@ export function SidebarRoster({
   } | null>(null);
   const [dropGroupKey, setDropGroupKey] = useState<string | null>(null);
   const draggedBotId = dragged?.kind === "bot" ? dragged.id : null;
+  // A section header being dragged, and the line where it would land.
+  const [draggedSection, setDraggedSection] = useState<{ slot: string; spaceId: string } | null>(
+    null,
+  );
+  const [sectionDrop, setSectionDrop] = useState<{
+    key: string;
+    edge: "before" | "after";
+  } | null>(null);
+  const drawnGroups = sidebarGroups.filter((group) => !group.hidden);
+
+  // Sections and Direct messages sort among themselves; Pinned and Unassigned stay put.
+  const slotOf = (group: SidebarGroup) =>
+    group.sectionId ?? (group.isBotsZone ? DIRECT_MESSAGES_SLOT : undefined);
+  const slotsOf = (spaceId: string) => {
+    const space = spaces.find((item) => item.id === spaceId);
+    return sectionSlots(
+      spaceId === bootstrapMe?.spaceId ? botSections : (space?.botSections ?? []),
+      space?.directMessages,
+    );
+  };
+  const sectionDropEdge = (group: SidebarGroup) => {
+    const target = slotOf(group);
+    if (!draggedSection || !target || draggedSection.spaceId !== group.spaceId) return null;
+    const slots = slotsOf(group.spaceId);
+    const from = slots.indexOf(draggedSection.slot);
+    const to = slots.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return null;
+    return from < to ? "after" : "before";
+  };
+  const moveSectionTo = (spaceId: string, source: string, target: string) => {
+    const order = moveSection(slotsOf(spaceId), source, target);
+    if (order) void reorderSections(spaceId, order).catch(() => undefined);
+  };
 
   // A pinned chat stays in Pinned whatever its section, so it is never dragged out of it.
   const dropOutcome = (group: SidebarGroup) =>
@@ -97,10 +138,19 @@ export function SidebarRoster({
     target: HTMLElement,
     position: ContextMenuPosition,
   ): boolean => {
-    const section = sectionOf(group);
-    if (!section) return false;
+    const section = sectionOf(group) ?? null;
+    const inSpace = (item: SidebarGroup) => item.spaceId === group.spaceId;
+    // Hidden, Direct messages come back from a section; hiding needs a section to come back from.
+    const directMessages = group.isBotsZone
+      ? drawnGroups.some((item) => inSpace(item) && item.sectionId)
+        ? "hide"
+        : null
+      : section && sidebarGroups.some((item) => inSpace(item) && item.hidden)
+        ? "show"
+        : null;
+    if (!section && !directMessages) return false;
     sectionMenuAnchor.current = target;
-    setSectionMenu({ section, spaceId: group.spaceId, position });
+    setSectionMenu({ section, spaceId: group.spaceId, position, directMessages });
     return true;
   };
 
@@ -117,7 +167,9 @@ export function SidebarRoster({
 
   return (
     <>
-      {sidebarGroups.map((group) => {
+      {drawnGroups.map((group) => {
+        const slot = slotOf(group);
+        const sectionEdge = sectionDrop?.key === group.key ? sectionDrop.edge : null;
         const collapsed = Boolean(group.title) && collapsedSidebarSections.has(group.key);
         const section = sectionOf(group);
         const groupBotIds = group.bots.flatMap((item) =>
@@ -128,12 +180,31 @@ export function SidebarRoster({
           <div
             key={group.key}
             data-sidebar-group={group.key}
-            className={`group/sec px-0.5 ${
+            className={`group/sec relative px-0.5 ${
+              slot && draggedSection?.slot === slot && draggedSection.spaceId === group.spaceId
+                ? "opacity-55"
+                : ""
+            } ${
               dropGroupKey === group.key
                 ? "rounded-row outline outline-2 outline-offset-2 outline-ring"
                 : ""
+            } ${
+              // The line where the section lands sits midway between two sections.
+              sectionEdge === "before"
+                ? "before:absolute before:inset-x-2 before:top-2.5 before:h-0.5 before:rounded-full before:bg-ring first:before:top-0"
+                : sectionEdge === "after"
+                  ? "after:absolute after:inset-x-2 after:-bottom-3 after:h-0.5 after:rounded-full after:bg-ring"
+                  : ""
             }`}
             onDragOver={(event) => {
+              if (draggedSection) {
+                const edge = sectionDropEdge(group);
+                if (!edge) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                setSectionDrop({ key: group.key, edge });
+                return;
+              }
               if (!dropOutcome(group)) return;
               event.preventDefault();
               event.dataTransfer.dropEffect = "move";
@@ -142,9 +213,16 @@ export function SidebarRoster({
             onDragLeave={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
                 setDropGroupKey((current) => (current === group.key ? null : current));
+                setSectionDrop((current) => (current?.key === group.key ? null : current));
               }
             }}
             onDrop={(event) => {
+              if (draggedSection) {
+                if (!slot || !sectionDropEdge(group)) return;
+                event.preventDefault();
+                moveSectionTo(group.spaceId, draggedSection.slot, slot);
+                return;
+              }
               const outcome = dropOutcome(group);
               if (!outcome || !dragged) return;
               event.preventDefault();
@@ -157,7 +235,34 @@ export function SidebarRoster({
               <div className="flex items-center pt-5.5 pb-1 group-first/sec:pt-1">
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row ps-0.5 pe-0.5 py-1.25 text-meta font-semibold text-foreground max-md:touch-callout-none max-md:select-none hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                  draggable={!phone && Boolean(slot)}
+                  data-section-slot={slot}
+                  aria-keyshortcuts={slot ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                  onDragStart={(event) => {
+                    if (!slot) return;
+                    setDraggedSection({ slot, spaceId: group.spaceId });
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", group.title ?? "");
+                  }}
+                  onDragEnd={() => {
+                    setDraggedSection(null);
+                    setSectionDrop(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (!slot || !event.altKey) return;
+                    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                    const sortable = drawnGroups.filter(
+                      (item) => item.spaceId === group.spaceId && slotOf(item),
+                    );
+                    const index = sortable.findIndex((item) => item.key === group.key);
+                    const neighbour = sortable[index + (event.key === "ArrowUp" ? -1 : 1)];
+                    const target = neighbour && slotOf(neighbour);
+                    event.preventDefault();
+                    if (target) moveSectionTo(group.spaceId, slot, target);
+                  }}
+                  className={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row ps-0.5 pe-0.5 py-1.25 text-meta font-semibold text-foreground max-md:touch-callout-none max-md:select-none hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${
+                    slot ? "md:cursor-grab md:active:cursor-grabbing" : ""
+                  }`}
                   onClick={() => toggleSidebarSection(group.key)}
                   {...longPress((target, point) => openGroupMenu(group, target, point))}
                   aria-expanded={!collapsed}

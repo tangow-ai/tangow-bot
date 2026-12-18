@@ -3,9 +3,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@tangow/ui-web";
-import { Pencil, Shapes } from "lucide-react";
+import { Eye, EyeOff, Pencil, Shapes } from "lucide-react";
 import { lazy, Suspense } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { rpc, selectedSpaceId, selectSpace } from "../../lib/rpc";
@@ -95,6 +96,7 @@ export function ShellOverlays({
   const { setPanel, showBotPage } = panels;
   const { botMenu, setBotMenu, closeBotMenu } = overlays;
   const { sectionMenu, setSectionMenu, closeSectionMenu } = overlays;
+  const menuSection = sectionMenu?.section ?? null;
   const { deleteTarget, setDeleteTarget, deleteGroupTarget, setDeleteGroupTarget } = overlays;
   const { deleteSpaceTarget, setDeleteSpaceTarget, clearTarget, setClearTarget } = overlays;
   const { leaveGroupTarget, setLeaveGroupTarget } = overlays;
@@ -438,35 +440,59 @@ export function ShellOverlays({
               }
             />
             <DropdownMenuContent
-              aria-label={t`Actions for ${sectionMenu.section.name}`}
+              aria-label={t`Actions for ${menuSection?.name ?? t`Direct messages`}`}
               align="start"
               sideOffset={0}
               className="w-[220px]"
             >
-              <DropdownMenuItem
-                onClick={() => {
-                  setRenameSectionTarget({
-                    section: sectionMenu.section,
-                    spaceId: sectionMenu.spaceId,
-                  });
-                  setSectionMenu(null);
-                }}
-              >
-                <Pencil />
-                {t`Rename section`}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  setChangeIconSectionTarget({
-                    section: sectionMenu.section,
-                    spaceId: sectionMenu.spaceId,
-                  });
-                  setSectionMenu(null);
-                }}
-              >
-                <Shapes />
-                {t`Change icon`}
-              </DropdownMenuItem>
+              {menuSection ? (
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setRenameSectionTarget({
+                        section: menuSection,
+                        spaceId: sectionMenu.spaceId,
+                      });
+                      setSectionMenu(null);
+                    }}
+                  >
+                    <Pencil />
+                    {t`Rename section`}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setChangeIconSectionTarget({
+                        section: menuSection,
+                        spaceId: sectionMenu.spaceId,
+                      });
+                      setSectionMenu(null);
+                    }}
+                  >
+                    <Shapes />
+                    {t`Change icon`}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+              {menuSection && sectionMenu.directMessages ? <DropdownMenuSeparator /> : null}
+              {sectionMenu.directMessages ? (
+                <DropdownMenuItem
+                  onClick={() => {
+                    const { spaceId, directMessages } = sectionMenu;
+                    setSectionMenu(null);
+                    void rpc.botSections
+                      .setDirectMessagesHidden(
+                        { hidden: directMessages === "hide" },
+                        { context: { spaceId } },
+                      )
+                      .finally(() => refreshBots());
+                  }}
+                >
+                  {sectionMenu.directMessages === "hide" ? <EyeOff /> : <Eye />}
+                  {sectionMenu.directMessages === "hide"
+                    ? t`Hide direct messages`
+                    : t`Show direct messages`}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}

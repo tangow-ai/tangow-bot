@@ -404,6 +404,34 @@ export function useRoster({
     [refreshBots],
   );
 
+  /** Saves a space's new section order, Direct messages included, showing it at once. */
+  const reorderSections = useCallback(
+    async (spaceId: string, order: { sectionIds: string[]; directMessagesAt: number }) => {
+      const position =
+        order.directMessagesAt === order.sectionIds.length ? null : order.directMessagesAt;
+      const sorted = (sections: BotSection[]) =>
+        order.sectionIds.flatMap((id) => sections.filter((section) => section.id === id));
+      setSpaces((current) =>
+        current.map((space) =>
+          space.id === spaceId
+            ? {
+                ...space,
+                botSections: sorted(space.botSections),
+                directMessages: { ...space.directMessages, position },
+              }
+            : space,
+        ),
+      );
+      if (spaceId === bootstrapMe?.spaceId) setBotSections(sorted);
+      try {
+        await rpc.botSections.reorder(order, { context: { spaceId } });
+      } finally {
+        await refreshBots();
+      }
+    },
+    [bootstrapMe?.spaceId, refreshBots],
+  );
+
   function supersedeBotsRefresh() {
     if (botsRefreshInFlight.current > 0) void refreshBots().catch(() => undefined);
   }
@@ -437,6 +465,7 @@ export function useRoster({
     supersedeBotsRefresh,
     reorderRosterBot,
     moveChatToSection,
+    reorderSections,
     switchingSpaceId,
   };
 }
