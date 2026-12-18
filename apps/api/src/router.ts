@@ -5225,7 +5225,7 @@ async function spaceNavigationDto(
     orderBy: { createdAt: "asc" },
   });
   // A space deleted between the read of the memberships and the read of their spaces is gone.
-  const memberships = rows.filter((row) => (row.space as typeof row.space | null) !== null);
+  const memberships = rows.filter((row) => row.space);
   const spaceIds = memberships.map((membership) => membership.spaceId);
   const inactiveSpaceIds = spaceIds.filter((spaceId) => spaceId !== actor.spaceId);
   const [
