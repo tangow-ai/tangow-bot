@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-18
+
+#### Added
+
+- **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
+
 ### 2026-12-17
 
 #### Added
@@ -46,10 +52,6 @@ How to write an entry:
 - Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
 
 ### 2026-12-15
-
-#### Added
-
-- **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page on web and desktop, with its code never run. Open one to view it (a PDF opens as a preview), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
 
 #### Changed
 
