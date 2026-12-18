@@ -358,6 +358,11 @@ function accountsForEveryArgument(
   return leaves(args).every((leaf) => named.some((path) => within(path, leaf)));
 }
 
+/** Every argument outside the fields a card shows, each as the path to one value. */
+export function unshownLeaves(args: Record<string, unknown>, shown: DraftPath[]): DraftPath[] {
+  return leaves(args).filter((leaf) => !shown.some((path) => within(path, leaf)));
+}
+
 function within(outer: DraftPath, path: DraftPath): boolean {
   return outer.length <= path.length && outer.every((key, index) => key === path[index]);
 }
