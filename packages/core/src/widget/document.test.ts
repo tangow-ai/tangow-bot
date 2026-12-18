@@ -26,6 +26,12 @@ describe("widget document", () => {
     expect(document).toContain("<p>Hi</p>");
   });
 
+  it("fades only a preview's foot, into the page's own background", () => {
+    const preview = buildWidgetDocument({ html: "<p>Hi</p>", theme: "light", preview: true });
+    expect(preview).toContain("mask-image");
+    expect(buildWidgetDocument({ html: "<p>Hi</p>", theme: "light" })).not.toContain("mask-image");
+  });
+
   it("accepts only finite positive height messages encoded as JSON strings", () => {
     expect(parseWidgetHeightMessage('{"tangowWidgetHeight":215}')).toBe(215);
     for (const message of [
