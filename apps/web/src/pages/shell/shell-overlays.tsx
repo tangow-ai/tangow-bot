@@ -479,12 +479,14 @@ export function ShellOverlays({
                   onClick={() => {
                     const { spaceId, directMessages } = sectionMenu;
                     setSectionMenu(null);
+                    // On failure the refresh shows the list as the server still has it.
                     void rpc.botSections
                       .setDirectMessagesHidden(
                         { hidden: directMessages === "hide" },
                         { context: { spaceId } },
                       )
-                      .finally(() => refreshBots());
+                      .catch(() => undefined)
+                      .then(() => refreshBots());
                   }}
                 >
                   {sectionMenu.directMessages === "hide" ? <EyeOff /> : <Eye />}
