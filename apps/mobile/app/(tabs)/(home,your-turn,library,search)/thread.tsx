@@ -51,6 +51,7 @@ import {
   isSecretAskBlock,
   isWorkingStatus,
   latestTakeoverItemId,
+  libraryPreviewText,
   linkMentionsKey,
   linkMentionsOf,
   mentionChipKey,
@@ -246,6 +247,7 @@ import {
 } from "../../../lib/message-presentation";
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
+import { opensPdfInApp } from "../../../lib/pdf-preview";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import { pickDocuments, pickFromLibrary, takePhoto } from "../../../lib/pick-attachments";
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
@@ -3945,11 +3947,19 @@ const MessageBubble = memo(function MessageBubble({
                 key={`${attachment.artifactId ?? attachment.name ?? "file"}-${index}`}
                 onPress={() =>
                   attachment.artifactId
-                    ? attachment.mimeType === "text/markdown"
+                    ? attachment.mimeType === "text/markdown" ||
+                      libraryPreviewText({
+                        name: attachment.name ?? "",
+                        mimeType: attachment.mimeType ?? "",
+                      }) === "csv" ||
+                      opensPdfInApp({
+                        name: attachment.name ?? "",
+                        mimeType: attachment.mimeType ?? "",
+                      })
                       ? onPreviewMarkdown({
                           artifactId: attachment.artifactId,
-                          name: attachment.name ?? t("Markdown file"),
-                          mimeType: attachment.mimeType,
+                          name: attachment.name ?? t("File"),
+                          mimeType: attachment.mimeType ?? "",
                         })
                       : void openMobileArtifact(
                           artifactTarget,

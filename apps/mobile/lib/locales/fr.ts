@@ -440,7 +440,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Removed with chat, computer, and memory.":
     "Supprimé avec sa discussion, son ordinateur et sa mémoire.",
   "Opened its thread.": "Son fil a été ouvert.",
-  "Markdown file": "Fichier Markdown",
   "Could not open file": "Impossible d'ouvrir le fichier",
   "Needs your call": "Votre décision est requise",
   "Couldn't create": "Impossible de créer",
@@ -656,6 +655,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Could not share file": "Impossible de partager le fichier",
   "Close preview": "Fermer l'aperçu",
   "Loading preview…": "Chargement de l'aperçu…",
+  "First {shown} of {total} rows": "Les {shown} premières lignes sur {total}",
   "Finish signing in in your browser:": "Terminez la connexion dans votre navigateur :",
   "The final page may not load. Paste its URL or code here.":
     "La dernière page peut ne pas se charger. Collez son URL ou son code ici.",
@@ -919,6 +919,16 @@ export const FR_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} ne peut pas répondre tant que vous n'avez pas reconnecté le compte de son modèle.",
   "Reconnect account": "Reconnecter le compte",
+  Library: "Bibliothèque",
+  "All spaces": "Tous les espaces",
+  "{count} versions": "{count} versions",
+  "Version {n} of {total}": "Version {n} sur {total}",
+  "v{n}": "v{n}",
+  "Show in conversation": "Voir dans la conversation",
+  "Could not load {name}": "Impossible de charger {name}",
+  "Could not load the library": "Impossible de charger la bibliothèque",
+  "What your bots prepare for you will show up here.":
+    "Ce que vos bots préparent pour vous arrivera ici.",
   Pinned: "Épinglées",
   "Edit section": "Modifier la section",
 };

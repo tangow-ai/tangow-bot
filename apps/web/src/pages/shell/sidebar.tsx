@@ -138,8 +138,8 @@ export function BotsSidebar(props: BotsSidebarProps) {
   // Below `md` the sidebar is the bot list's own page, on the page background.
   const desktopWidth = useMediaQuery("(min-width: 768px)");
   const desktop = Boolean(desktopBridge());
-  // Only the column hides, behind its preference or Your turn; the rail stays.
-  const columnHidden = desktopWidth && (botsSidebarCollapsed || rail.tab === "your-turn");
+  // Only the column hides, behind its preference or another tab's page; the rail stays.
+  const columnHidden = desktopWidth && (botsSidebarCollapsed || rail.tab !== "home");
   const account = (onCustomize?: () => void) => (
     <UserMenu
       {...props}

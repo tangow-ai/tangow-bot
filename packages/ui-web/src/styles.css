@@ -50,6 +50,10 @@
   --color-sheet: var(--sheet);
   --color-group: var(--group);
   --color-well: var(--well);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-text: var(--paper-text);
+  --color-paper-rule: var(--paper-rule);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-overlay: var(--overlay);
@@ -85,6 +89,7 @@
   --shadow-floating: var(--elevation-floating);
   --shadow-sheet: var(--elevation-sheet);
   --shadow-group: var(--elevation-group);
+  --shadow-paper-edge: var(--elevation-paper-edge);
 
   --spacing-sidebar: var(--space-sidebar);
   --spacing-sidebar-pane: var(--space-sidebar-pane);
@@ -119,6 +124,9 @@
   --spacing-link-thumb: var(--size-link-thumb);
   --spacing-section-icon: var(--size-section-icon);
   --spacing-section-icon-choice: var(--size-section-icon-choice);
+  --spacing-library-card: var(--size-library-card);
+  --spacing-library-preview: var(--size-library-preview);
+  --spacing-library-shelf-icon: var(--size-library-shelf-icon);
   --spacing-viewer-thumb: var(--size-viewer-thumb);
   --spacing-link-icon-inset: var(--size-link-icon-inset);
   --spacing-link-photo-max: var(--size-link-photo-max);
@@ -166,6 +174,18 @@
   --text-row-status--line-height: var(--type-row-status-leading);
   --text-row-status--letter-spacing: var(--type-row-status-tracking);
   --text-row-status--font-weight: var(--type-row-status-weight);
+  --text-preview-title: var(--type-preview-title-size);
+  --text-preview-title--line-height: var(--type-preview-title-leading);
+  --text-preview-title--letter-spacing: var(--type-preview-title-tracking);
+  --text-preview-title--font-weight: var(--type-preview-title-weight);
+  --text-preview-text: var(--type-preview-text-size);
+  --text-preview-text--line-height: var(--type-preview-text-leading);
+  --text-preview-text--letter-spacing: var(--type-preview-text-tracking);
+  --text-preview-text--font-weight: var(--type-preview-text-weight);
+  --text-shelf-title: var(--type-shelf-title-size);
+  --text-shelf-title--line-height: var(--type-shelf-title-leading);
+  --text-shelf-title--letter-spacing: var(--type-shelf-title-tracking);
+  --text-shelf-title--font-weight: var(--type-shelf-title-weight);
   --text-title: var(--type-title-size);
   --text-title--line-height: var(--type-title-leading);
   --text-title--letter-spacing: var(--type-title-tracking);
