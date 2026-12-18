@@ -247,6 +247,7 @@ export function registerScreenRoutes(app: Hono, session: ComputerSession) {
       const screenId = c.req.header("x-tangow-screen-id");
       const screenLeaseId = c.req.header("x-tangow-screen-lease-id");
       const computer = await managedComputer(id, botId, spaceId);
+      if (computer.terminal) throw new ComputerNotFoundError("computer not found");
       const screen = await withComputerScreenLock(id, async () => {
         const screen = await ensureManagedScreen(id, computer, botId, screenId, screenLeaseId);
         viewToken = screen.viewToken;

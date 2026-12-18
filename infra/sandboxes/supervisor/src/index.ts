@@ -175,27 +175,28 @@ export function createSupervisor(runtime: ComputerRuntime) {
         const spec: ComputerSpec = { ...body, homePath: path.resolve(body.homePath) };
         assertBotHomePath(spec.homePath, body.botId);
         const existing = await runtime.getComputer({ spec });
+        const ensureComputer = async (replace: boolean) => {
+          const result = await runtime.ensureComputer(spec, existing && { ...existing, replace });
+          if (!result.resumed) {
+            await withComputerScreenLock(result.id, async () => {
+              clearComputerScreenRegistry(computerScreens, result.id);
+            });
+          }
+          return c.json({ ...result, image: COMPUTER_IMAGE });
+        };
         // A computer from another release or spec is replaced; anything else is resumed.
         if (existing?.matchesSpec && existing.releaseRef === (await runtime.release())) {
-          const resumed = await runtime.ensureComputer(spec, { ...existing, replace: false });
-          return c.json({ ...resumed, image: COMPUTER_IMAGE });
+          return await ensureComputer(false);
         }
 
         // Under a space cap, serialize count+create and incompatible replace (remove+create)
         // per space inside the bot lock. Replacements skip the admission check but still
         // take the lock so a temporary free slot cannot be stolen by another bot's create.
         // Lock order is always bot → space; never take a bot lock while holding a space lock.
-        const createComputer = async () => {
-          const created = await runtime.ensureComputer(
-            spec,
-            existing && { ...existing, replace: true },
-          );
-          return c.json({ ...created, image: COMPUTER_IMAGE });
-        };
         if (resolveSpaceComputerLimit() > 0) {
-          return await withSpaceComputerLock(body.spaceId, createComputer);
+          return await withSpaceComputerLock(body.spaceId, () => ensureComputer(true));
         }
-        return await createComputer();
+        return await ensureComputer(true);
       });
     } catch (error) {
       if (error instanceof ComputerLimitError) return c.json({ error: error.message }, 429);
@@ -215,7 +216,9 @@ export function createSupervisor(runtime: ComputerRuntime) {
       return c.json({ id, running: computer.running, image: computer.image });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return c.json({ error: message }, 404);
+      if (error instanceof ComputerNotFoundError || error instanceof ComputerIdentityError)
+        return c.json({ error: message }, 404);
+      return c.json({ error: "computer status unavailable" }, 500);
     }
   });
 
@@ -382,18 +385,21 @@ export function createSupervisor(runtime: ComputerRuntime) {
   app.delete("/computers/:id", async (c) => {
     const id = c.req.param("id");
     const botId = c.req.header("x-tangow-bot-id");
+    const spaceId = c.req.header("x-tangow-space-id");
+    if (!botId || !spaceId) return c.json({ error: "computer not found" }, 404);
     try {
-      if (!botId) throw new Error("missing computer identity");
       return await withBotLifecycleLock(botId, async () => {
-        await managedComputer(id, botId, c.req.header("x-tangow-space-id"));
+        await managedComputer(id, botId, spaceId);
         await withComputerScreenLock(id, async () => {
           await runtime.removeComputer(id, botId);
           clearComputerScreenRegistry(computerScreens, id);
         });
         return c.json({ ok: true });
       });
-    } catch {
-      return c.json({ error: "computer not found" }, 404);
+    } catch (error) {
+      if (error instanceof ComputerNotFoundError)
+        return c.json({ error: "computer not found" }, 404);
+      return c.json({ error: "computer failed to delete" }, 500);
     }
   });
 

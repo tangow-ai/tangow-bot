@@ -21,6 +21,7 @@ export interface Computer {
   /** The container or pod name, or the Docker container id the API already holds. */
   id: string;
   running: boolean;
+  terminal?: boolean;
   image: string;
   /** The release it runs. One that differs from `release()` is replaced. */
   releaseRef: string;

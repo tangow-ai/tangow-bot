@@ -270,6 +270,23 @@ export class DockerSandboxProvider implements SandboxProvider {
     return readSandboxJson<PageBrowserResult>(res, context.signal, 512 * 1024);
   }
 
+  async isComputerRunning(computer: ComputerRef, context: AdapterContext): Promise<boolean> {
+    const res = await fetch(this.url(`/computers/${computer.id}`), {
+      headers: this.headers(context, computer.botId),
+      signal: context.signal,
+    });
+    if (res.status === 404) {
+      cancelResponseBody(res);
+      return false;
+    }
+    if (!res.ok) {
+      cancelResponseBody(res);
+      throw new Error(`sandbox status failed: ${res.status}`);
+    }
+    const status = await readSandboxJson<{ running: boolean }>(res, context.signal);
+    return status.running !== false;
+  }
+
   async connectScreen(
     computer: ComputerRef,
     request: ScreenRequest,
@@ -316,6 +333,10 @@ export class DockerSandboxProvider implements SandboxProvider {
       body: JSON.stringify({ interactive, controlToken }),
       signal: context.signal,
     });
+    if (!interactive && res.status === 404) {
+      cancelResponseBody(res);
+      return;
+    }
     if (!res.ok) throw new Error(`sandbox screen mode failed: ${res.status}`);
   }
 

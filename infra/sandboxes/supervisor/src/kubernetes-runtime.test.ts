@@ -483,6 +483,20 @@ describe("Kubernetes commands", () => {
     expect(response.status).toBe(404);
   });
 
+  it("returns 404 for a failed computer pod so the API can recover", async () => {
+    const { app, pods, provision } = kubernetes();
+    expect((await provision()).status).toBe(200);
+    pods.get(pod)!.status = { phase: "Failed" };
+
+    const response = await app.request(`/computers/${pod}/screen-mode`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ interactive: false }),
+    });
+
+    expect(response.status).toBe(404);
+  });
+
   it("returns 400 when the screen request identity differs from the pod owner", async () => {
     const { app, provision } = kubernetes();
     await provision();
@@ -602,6 +616,48 @@ describe("Kubernetes computers", () => {
     expect(await moved.json()).toMatchObject({ resumed: false });
     expect(state.deletes).toEqual([{ name: pod, grace: 0 }]);
     expect(pods.get(pod)!.spec!.containers[0]!.workingDir).toBe("/workspace/two");
+  });
+
+  it("issues a fresh screen token when a replacement reuses the pod name", async () => {
+    const { app, pods, provision, state } = kubernetes();
+    const screenToken = async () => {
+      // Inspect the token delivered to the guest without connecting to a real screen.
+      delete pods.get(pod)!.status!.podIP;
+      const response = await app.request(`/computers/${pod}/screen-mode`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ interactive: false, revokeControl: false }),
+      });
+      await expect(response.json()).resolves.toEqual({
+        error: "computer screen port was not published",
+      });
+      const token = state.execs
+        .at(-1)
+        ?.stdin.toString()
+        .match(/TANGOW_SCREEN_VIEW_TOKEN=(.+)/)?.[1];
+      expect(token).toBeTruthy();
+      return token;
+    };
+    expect((await provision()).status).toBe(200);
+    const previousToken = await screenToken();
+    pods.get(pod)!.status!.phase = "Failed";
+
+    expect(await (await provision()).json()).toMatchObject({ id: pod, resumed: false });
+
+    expect(await screenToken()).not.toBe(previousToken);
+  });
+
+  it("returns a server error when the cluster fails to delete the pod", async () => {
+    const cluster = fakeCluster();
+    cluster.client.pods.deleteNamespacedPod = async () => {
+      throw new Error("cluster unavailable");
+    };
+    const { app, provision } = kubernetes(cluster);
+    expect((await provision()).status).toBe(200);
+
+    const response = await app.request(`/computers/${pod}`, { method: "DELETE", headers });
+
+    expect(response.status).toBe(500);
   });
 
   it("removes a computer without grace and only answers once the pod is gone", async () => {
@@ -736,6 +792,21 @@ describe("Kubernetes computers", () => {
     expect(((await response.json()) as { error: string }).error).toContain("ErrImageNeverPull");
     expect(cluster.state.deletes).toEqual([{ name: pod, grace: 0 }]);
     expect([...pods.values()].every((pod) => pod.metadata?.deletionTimestamp)).toBe(true);
+  });
+
+  it("deletes a running pod when its control service stays unreachable", async () => {
+    const cluster = fakeCluster();
+    cluster.client.probeControl = async () => false;
+    const { provision, pods, runtime } = kubernetes(cluster);
+
+    const response = await provision();
+
+    expect(response.status).toBe(500);
+    expect(((await response.json()) as { error: string }).error).toContain(
+      "the control service did not answer",
+    );
+    await expect(runtime.getComputer({ id: pod, owner })).rejects.toThrow("not found");
+    expect(pods.size).toBe(0);
   });
 
   it("writes a file through the command's stdin and reports a command's exit code", async () => {
