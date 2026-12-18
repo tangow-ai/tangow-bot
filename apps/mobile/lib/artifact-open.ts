@@ -1,7 +1,7 @@
-import { File, FileMode, Paths } from "expo-file-system";
+import { Directory, File, FileMode, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { captureApiRequestContext, rpc } from "./api";
-import { artifactCacheFileName } from "./artifact-file";
+import { artifactCacheFileName, artifactShareFileName, safeArtifactId } from "./artifact-file";
 import { t } from "./i18n";
 
 /**
@@ -89,13 +89,31 @@ export async function readMobileArtifactHead(
   }
 }
 
+/**
+ * The cached artifact copied under its own name, since the share sheet names a file after its
+ * path. Each artifact gets its own folder, so two versions with one name never overwrite each other.
+ */
+async function sharedMobileArtifact(
+  target: MobileArtifactTarget,
+  artifactId: string,
+  name: string,
+  mimeType: string,
+): Promise<File> {
+  const cached = await cachedMobileArtifact(target, artifactId, mimeType);
+  const folder = new Directory(Paths.cache, "shared", safeArtifactId(artifactId));
+  folder.create({ intermediates: true, idempotent: true });
+  const shared = new File(folder, artifactShareFileName(name, artifactId, mimeType));
+  if (!(shared.exists && shared.size > 0)) await cached.copy(shared, { overwrite: true });
+  return shared;
+}
+
 export async function openMobileArtifact(
   target: MobileArtifactTarget,
   artifactId: string,
   name: string,
   mimeType: string,
 ): Promise<void> {
-  const file = await cachedMobileArtifact(target, artifactId, mimeType);
+  const file = await sharedMobileArtifact(target, artifactId, name, mimeType);
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, { mimeType });
     return;
