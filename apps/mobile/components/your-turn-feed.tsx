@@ -29,6 +29,7 @@ import { visibleItems } from "../lib/your-turn-feed";
 import { ApprovalCard } from "./approval-card";
 import { BotAvatar } from "./bot-avatar";
 import type { MessageActionProps } from "./message-actions-sheet";
+import { NativeSymbol } from "./native-symbol";
 import { QuestionCard } from "./question-card";
 import { SecretAskBlock } from "./secret-ask-block";
 
@@ -270,7 +271,16 @@ function ItemContext({
           · {item.spaceName}
         </Text>
       ) : null}
-      <Text style={styles.contextTime}>{formatThreadTime(item.createdAt)}</Text>
+      {/* As in Mail: the time, then the chevron that says the row leads to the conversation. */}
+      <View style={styles.contextEnd}>
+        <Text style={styles.contextTime}>{formatThreadTime(item.createdAt)}</Text>
+        <NativeSymbol
+          ios="chevron.right"
+          android="chevron-forward"
+          size={12}
+          color={native.secondaryLabel}
+        />
+      </View>
     </Pressable>
   );
 }
@@ -352,8 +362,8 @@ function createStyles() {
       color: native.secondaryLabel,
       ...nativeTextStyle("meta"),
     },
+    contextEnd: { marginStart: "auto", flexDirection: "row", alignItems: "center", gap: 4 },
     contextTime: {
-      marginStart: "auto",
       color: native.secondaryLabel,
       fontVariant: ["tabular-nums"],
       ...nativeTextStyle("meta"),

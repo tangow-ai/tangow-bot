@@ -3,7 +3,7 @@ import type { YourTurnItem } from "@tangow/core";
 import { askFormOf, withDraftEdits } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
 import { BotAvatar } from "@tangow/ui-web";
-import { Inbox } from "lucide-react";
+import { ChevronRight, Inbox } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { AskBlock, CardEdits } from "../../components/AskCard";
@@ -269,15 +269,17 @@ function YourTurnContext({
       data-testid="your-turn-open"
       onClick={onOpen}
       aria-label={t`Open the conversation with ${where}`}
-      className="group mb-2 flex w-full min-w-0 items-center gap-2 px-1 text-start text-meta text-muted-foreground"
+      className="group mb-2 flex w-full min-w-0 items-center gap-2 px-1 text-start text-meta text-muted-foreground duration-(--duration-hover) ease-quiet hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <BotAvatar character={item.avatarCharacter} size={20} />
       <span dir="auto" className="min-w-0 truncate">
         <span className="text-foreground">{where}</span>
         {showSpace ? ` · ${item.spaceName}` : null}
       </span>
-      <span className="ms-auto shrink-0 tabular-nums">
+      {/* As in Mail: the time, then the chevron that says the row leads to the conversation. */}
+      <span className="ms-auto flex shrink-0 items-center gap-1 tabular-nums">
         {relativeTime(item.createdAt, i18n.locale || "en")}
+        <ChevronRight className="size-3.5 rtl:-scale-x-100" aria-hidden />
       </span>
     </button>
   );
