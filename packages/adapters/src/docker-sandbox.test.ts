@@ -219,6 +219,24 @@ describe("Docker sandbox", () => {
     ).resolves.toEqual(new Uint8Array());
   });
 
+  it("completes screen control revocation if the computer is gone", async () => {
+    const cancel = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(new ReadableStream({ cancel }), { status: 404 }),
+    );
+    const provider = new DockerSandboxProvider("http://supervisor.test", "test-token");
+
+    await expect(
+      provider.setScreenControl(
+        { id: "computer", botId: "bot", kind: "docker", providerRef: "computer" },
+        false,
+        context,
+      ),
+    ).resolves.toBeUndefined();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it("releases this bot's screen assignment through the supervisor", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);

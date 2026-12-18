@@ -299,6 +299,18 @@ describe("computer routes on the docker backend", () => {
     expect(harness.computers()).toEqual([{ id: second.id, running: true }]);
   });
 
+  it("keeps a sleeping Docker computer resumable after a screen request fails", async () => {
+    const { id } = await provision();
+    expect((await post(`/computers/${id}/stop`, {})).status).toBe(200);
+    harness.run(() => ({ code: 1, stderr: "container is stopped" }));
+
+    const response = await post(`/computers/${id}/screen-mode`, { interactive: false });
+
+    // A 404 would make the API discard the provider reference if the row still says running.
+    expect(response.status).toBe(400);
+    expect(await provision()).toMatchObject({ id, resumed: true });
+  });
+
   it("stops and removes only a computer that exists and belongs to the caller", async () => {
     const { id } = await provision();
 

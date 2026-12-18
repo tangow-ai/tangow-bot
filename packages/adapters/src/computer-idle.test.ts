@@ -11,6 +11,7 @@ import {
   sleepComputerIfIdle,
 } from "./computer-idle.js";
 import { DEFAULT_SANDBOX_IDLE_MS, sandboxIdleMs } from "./computer-support.js";
+import { DockerSandboxProvider } from "./docker-sandbox.js";
 import { e2bCreateOptions } from "./e2b-sandbox.js";
 
 describe("sandbox idle", () => {
@@ -128,6 +129,24 @@ describe("sandbox idle", () => {
     expect(harness.sandbox.inspectBackgroundWork).toHaveBeenCalledTimes(2);
     expect(harness.sandbox.execute).not.toHaveBeenCalled();
     expect(harness.sandbox.stop).toHaveBeenCalledOnce();
+  });
+
+  it("suspends a computer whose supervisor reports it has stopped", async () => {
+    const harness = idleHarness({ backgroundWorkProbeFailed: true });
+    const provider = new DockerSandboxProvider("http://supervisor.test", "test-token");
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ running: false }));
+    try {
+      harness.deps.sandbox.isComputerRunning = provider.isComputerRunning.bind(provider);
+
+      await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+      expect(harness.computer.state).toBe("suspended");
+      expect(harness.sandbox.execute).not.toHaveBeenCalled();
+    } finally {
+      fetch.mockRestore();
+    }
   });
 
   it("checkpoints before suspending a stable idle computer", async () => {

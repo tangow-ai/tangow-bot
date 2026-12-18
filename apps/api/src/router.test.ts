@@ -1327,7 +1327,7 @@ describe("integration setup authorization", () => {
   });
 });
 
-it("returns retry guidance when a computer boot reaches provider capacity", async () => {
+it.each(["boot", "reset"])("maps computer %s capacity errors", async (operation) => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "computer-capacity-"));
   try {
     const computer = {
@@ -1345,6 +1345,7 @@ it("returns retry guidance when a computer boot reaches provider capacity", asyn
         findUniqueOrThrow: vi.fn().mockResolvedValue(computer),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
+      run: { findFirst: vi.fn().mockResolvedValue(null) },
     };
     const handler = new RPCHandler(
       createRouter({
@@ -1355,7 +1356,7 @@ it("returns retry guidance when a computer boot reaches provider capacity", asyn
       } as unknown as RouterDeps),
     );
     const { response } = await handler.handle(
-      new Request("https://tangow.test/rpc/computer/boot", {
+      new Request(`https://tangow.test/rpc/computer/${operation}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ json: { botId: "bot-1" } }),

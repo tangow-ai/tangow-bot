@@ -270,10 +270,12 @@ function inClusterClient(): KubernetesClient {
       try {
         const response = await fetch(url, {
           method: "POST",
+          redirect: "error",
           headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
           body: JSON.stringify({ steps: [], observe: false }),
           signal: AbortSignal.timeout(1_500),
         });
+        await response.body?.cancel().catch(() => undefined);
         return response.ok;
       } catch {
         return false;
@@ -439,6 +441,7 @@ export function createKubernetesComputerRuntime(options: {
     return {
       id: pod.metadata!.name!,
       running: pod.status?.phase === "Running" && !pod.metadata?.deletionTimestamp,
+      terminal: pod.status?.phase === "Failed" || pod.status?.phase === "Succeeded",
       image: pod.spec!.containers[0]!.image!,
       releaseRef: pod.spec!.containers[0]!.image!,
       matchesSpec: true,
