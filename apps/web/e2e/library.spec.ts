@@ -165,6 +165,8 @@ const GUIDE = [
 ].join("\n");
 // A trip card with its own look, as bots write them, and a page only its script draws.
 const TRIP_BUDGET = `<style>body{margin:0;padding:16px;background:#fff4e0;color:#3b2a14;font-family:sans-serif}h1{margin:0 0 8px;font-size:28px}p{font-size:18px;margin:4px 0}table{width:100%;margin-top:12px;border-collapse:collapse;font-size:18px}td{padding:6px 0;border-bottom:1px solid #d9b98a}</style><h1>Trip budget</h1><p>Four days in Lisbon</p><p>Flights and rooms are booked</p><table><tr><td>Flights</td><td>420</td></tr><tr><td>Rooms</td><td>360</td></tr><tr><td>Food</td><td>180</td></tr></table>`;
+// Taller than its card: the crop falls mid-paragraph and fades into the card.
+const OFFSITE_AGENDA = `<style>body{margin:0;padding:16px;font-family:sans-serif}h1{margin:0 0 8px;font-size:24px}p{font-size:17px;margin:0 0 10px;line-height:1.4}</style><h1>Spring offsite</h1><p>Two days by the lake for the design and product teams, with the roadmap review on the first morning.</p><p>Afternoons are kept free for walks, a boat trip and long lunches, and the evenings for a shared dinner.</p><p>Travel is booked for everyone; rooms are in the main house.</p>`;
 const LIVE_MAP =
   "<div id=\"root\"></div><script>document.getElementById('root').textContent='Drawn'</script>";
 const SEEDS: Seed[] = [
@@ -187,6 +189,13 @@ const SEEDS: Seed[] = [
   { name: "Itinerary", mimeType: "text/html", bot: "Travel", isWidget: true, body: "<p>Day 1</p>" },
   { name: "Trip budget", mimeType: "text/html", bot: "Travel", isWidget: true, body: TRIP_BUDGET },
   { name: "Live map", mimeType: "text/html", bot: "Travel", isWidget: true, body: LIVE_MAP },
+  {
+    name: "Spring offsite agenda for the design and product teams by the lake",
+    mimeType: "text/html",
+    bot: "Travel",
+    isWidget: true,
+    body: OFFSITE_AGENDA,
+  },
   {
     name: "A-very-long-file-name-for-the-spring-offsite-planning-notes-final-v2-reviewed.docx",
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -320,7 +329,7 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await page.setViewportSize({ width: 1280, height: 800 });
   const travelShelf = library.getByRole("heading", { name: "Travel" });
   await travelShelf.scrollIntoViewIfNeeded();
-  for (const name of ["Itinerary", "Trip budget"]) {
+  for (const name of ["Itinerary", "Trip budget", "Spring offsite agenda"]) {
     await expect(cards.filter({ hasText: name }).locator("iframe")).toHaveAttribute("sandbox", "");
   }
   await expect(cards.filter({ hasText: "Live map" }).locator("iframe")).toHaveCount(0);
