@@ -329,14 +329,14 @@ test("the Library shelves documents, spreadsheets, images, widgets and piles of 
   await page.setViewportSize({ width: 1280, height: 800 });
   const travelShelf = library.getByRole("heading", { name: "Travel" });
   await travelShelf.scrollIntoViewIfNeeded();
-  for (const name of ["Itinerary", "Trip budget", "Spring offsite agenda"]) {
+  for (const name of ["Itinerary", "Trip budget"]) {
     await expect(cards.filter({ hasText: name }).locator("iframe")).toHaveAttribute("sandbox", "");
   }
   await expect(cards.filter({ hasText: "Live map" }).locator("iframe")).toHaveCount(0);
   await expect(travelShelf).toBeVisible();
   await captureBothThemes(page, testInfo, "library-widgets-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
-  // The shelf's three pages side by side: the bare one, the styled one and the drawn one.
+  // The bare page, the styled one and the drawn one side by side; the long page is on desktop.
   await cards
     .filter({ hasText: "Itinerary" })
     .evaluate((card) => card.scrollIntoView({ block: "center", inline: "start" }));

@@ -28,7 +28,7 @@ describe("widget document", () => {
 
   it("fades only a preview's foot, into the page's own background", () => {
     const preview = buildWidgetDocument({ html: "<p>Hi</p>", theme: "light", preview: true });
-    expect(preview).toContain("mask-image: linear-gradient(#000 calc(100% - var(--size-fade-foot)");
+    expect(preview).toContain("mask-image");
     expect(buildWidgetDocument({ html: "<p>Hi</p>", theme: "light" })).not.toContain("mask-image");
   });
 

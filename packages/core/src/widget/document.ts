@@ -21,7 +21,7 @@ const PREVIEW_CSP =
 const PREVIEW_CSS = `
 html { height: 100%; }
 body {
-  box-sizing: border-box; height: 100%; mask-repeat: no-repeat;
+  height: 100%; mask-repeat: no-repeat;
   mask-image: linear-gradient(#000 calc(100% - var(--size-fade-foot) * ${WIDGET_LAYOUT_WIDTH / sizes.libraryCard}), transparent);
 }`;
 
