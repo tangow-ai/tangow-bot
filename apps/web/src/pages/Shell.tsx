@@ -367,6 +367,7 @@ export function ShellPage() {
         spaces={roster.spaces}
         reorderRosterBot={roster.reorderRosterBot}
         moveChatToSection={roster.moveChatToSection}
+        reorderSections={roster.reorderSections}
         bootstrapMe={bootstrapMe}
         botMenuAnchor={overlays.botMenuAnchor}
         setBotMenu={overlays.setBotMenu}

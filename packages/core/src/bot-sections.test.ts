@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIRECT_MESSAGES_SLOT,
   dropTarget,
   groupBotsForSidebar,
   groupLibraryShelves,
+  moveSection,
   reorderBotTo,
+  sectionSlots,
 } from "./bot-sections.js";
 
 const sections = [
@@ -196,6 +199,29 @@ describe("reorderBotTo", () => {
   it("leaves the list alone when either bot is missing or unchanged", () => {
     expect(reorderBotTo(bots, "a", "missing")).toBe(bots);
     expect(reorderBotTo(bots, "a", "a")).toBe(bots);
+  });
+});
+
+describe("moveSection", () => {
+  const three = [{ id: "a" }, { id: "b" }, { id: "c" }];
+
+  it("places Direct messages among the sections, last when it has no place", () => {
+    expect(sectionSlots(three, { position: 1 })).toEqual(["a", DIRECT_MESSAGES_SLOT, "b", "c"]);
+    expect(sectionSlots(three, { position: null })).toEqual(["a", "b", "c", DIRECT_MESSAGES_SLOT]);
+    expect(sectionSlots(three, { position: 9 })).toEqual(["a", "b", "c", DIRECT_MESSAGES_SLOT]);
+  });
+
+  it("reorders the sections around Direct messages and says where it lands", () => {
+    const slots = sectionSlots(three, { position: 1 });
+    expect(moveSection(slots, "c", "a")).toEqual({
+      sectionIds: ["c", "a", "b"],
+      directMessagesAt: 2,
+    });
+    expect(moveSection(slots, DIRECT_MESSAGES_SLOT, "c")).toEqual({
+      sectionIds: ["a", "b", "c"],
+      directMessagesAt: 3,
+    });
+    expect(moveSection(slots, "a", "a")).toBeNull();
   });
 });
 
