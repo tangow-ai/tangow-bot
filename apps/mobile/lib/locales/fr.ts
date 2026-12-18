@@ -924,6 +924,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "{count} versions": "{count} versions",
   "Version {n} of {total}": "Version {n} sur {total}",
   "v{n}": "v{n}",
+  Versions: "Versions",
   "Show in conversation": "Voir dans la conversation",
   "Could not load {name}": "Impossible de charger {name}",
   "Could not load the library": "Impossible de charger la bibliothèque",
