@@ -951,7 +951,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Bot name": "Имя бота",
   "{name}, 1 task running": "{name}, 1 задача выполняется",
   "{name}, {count} tasks running": "{name}, задач выполняется: {count}",
-  Sections: "Разделы",
   Conversations: "Чаты",
   Organize: "Упорядочить",
   "Hide direct messages": "Скрыть личные сообщения",

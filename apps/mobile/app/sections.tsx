@@ -191,6 +191,7 @@ export default function Sections() {
     try {
       await rpc(`${move.kind}s/update`, { [`${move.kind}Id`]: move.id, sectionId: move.sectionId });
     } catch (reason) {
+      setChats(chats);
       Alert.alert(errorMessage(reason, t("Could not update sections")));
       setListKey((key) => key + 1);
     }
@@ -237,7 +238,7 @@ export default function Sections() {
   }
 
   const list = sections ?? [];
-  // Direct messages shows here even while hidden on Home, so bots can still be dragged there.
+  // Direct messages keeps its heading here while hidden on Home, as long as a bot sits in it.
   const chatItems =
     chats && list.length > 0
       ? spaceInboxItems(
