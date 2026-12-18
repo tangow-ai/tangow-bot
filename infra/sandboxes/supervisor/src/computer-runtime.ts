@@ -86,7 +86,7 @@ export interface ComputerRuntime {
   workers: {
     /** One worker per attempt: a second call returns the first. */
     ensure(attempt: WorkerAttempt): Promise<{ id: string }>;
-    /** Resolves only once no worker of the attempt is left. */
+    /** In Kubernetes, resolves once the pod object is gone from the API; containers may briefly keep running. */
     destroy(attemptId: string): Promise<{ destroyed: boolean }>;
     /** Starts the guest with the attempt's capability. Undefined when `id` is not a worker. */
     openGuest(id: string, capability: string): Promise<WorkerGuest | undefined>;
