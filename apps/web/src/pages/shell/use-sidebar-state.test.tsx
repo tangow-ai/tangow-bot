@@ -3,6 +3,9 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
+}));
 vi.mock("../../lib/rpc", () => ({ selectedSpaceId: () => null, selectSpace: () => true }));
 
 import type { Roster } from "./use-roster";
@@ -54,6 +57,12 @@ it("puts the primary bot alone above every space, wherever it lives", async () =
     "Personal bot",
     "Team bot",
   ]);
+  expect(state?.sidebarGroups.map((group) => [group.spaceId, group.title])).toEqual([
+    ["personal", "Direct messages"],
+    ["team", "Direct messages"],
+  ]);
+  // Each space's Direct messages heading keeps its object, even though its key now names the space.
+  expect(state?.sidebarGroups.map((group) => group.isBotsZone)).toEqual([true, true]);
   act(() => root.unmount());
   vi.unstubAllGlobals();
 });

@@ -162,7 +162,7 @@ export function DecisionModelSettingsPanel({
                     value={model}
                     disabled={busy}
                     onChange={(event) => setModel(event.target.value)}
-                    placeholder="typesafe/jev-1.13"
+                    placeholder="typesafe/jev-1.16"
                   />
                 </Field>
               </div>

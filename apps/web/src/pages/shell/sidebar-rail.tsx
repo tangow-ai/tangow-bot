@@ -3,7 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
 import { motion, sizes, springEasing } from "@tangow/ui-tokens";
 import { BotAvatar, Button, Kbd, Tooltip, TooltipContent, TooltipTrigger } from "@tangow/ui-web";
-import { House, Inbox, Search } from "lucide-react";
+import { House, Inbox, Library, Search } from "lucide-react";
 import type { Dispatch, KeyboardEvent, ReactNode, RefObject, SetStateAction } from "react";
 import { useRef } from "react";
 import { desktopBridge } from "../../lib/desktop";
@@ -25,7 +25,14 @@ export type RailState = {
   onCommand: (command: RailCommand) => void;
 };
 
-const TABS: RailTab[] = ["home", "your-turn"];
+const TABS: RailTab[] = ["home", "your-turn", "library"];
+
+const TAB_ICONS = { home: House, "your-turn": Inbox, library: Library };
+
+function TabIcon({ id, size }: { id: RailTab; size: number }) {
+  const Icon = TAB_ICONS[id];
+  return <Icon size={size} strokeWidth={1.8} aria-hidden="true" />;
+}
 
 function Dot({ unread = true }: { unread?: boolean }) {
   return (
@@ -45,8 +52,8 @@ function Dot({ unread = true }: { unread?: boolean }) {
 }
 
 /**
- * The iPhone's tab bar turned a quarter: the primary bot, Home and Your turn, Search, then
- * Customize and the account. At phone width the same rail lies along the bottom of the list.
+ * The iPhone's tab bar turned a quarter: the primary bot, Home, Your turn and the Library, Search,
+ * then Customize and the account. At phone width the same rail lies along the bottom of the list.
  */
 export function SidebarRail({
   orientation,
@@ -82,13 +89,22 @@ export function SidebarRail({
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const vertical = orientation === "vertical";
   const side = vertical ? "inline-end" : "top";
+  // At phone width the tabs share the capsule's width, at the iPhone bar's height.
+  const tabSize = vertical ? "size-rail-tab" : "h-full flex-1";
+  const iconSize = vertical ? 18 : 24;
   const modKey = commandModifierKey();
-  // The browser keeps ⌘1, ⌘2 and ⌘J for itself; the desktop app hands them to the rail.
+  // The browser keeps ⌘1–3 and ⌘J for itself; the desktop app hands them to the rail.
   const appShortcuts = Boolean(desktopBridge());
-  const label = { home: t`Home`, "your-turn": t`Your turn` };
+  const label = { home: t`Home`, "your-turn": t`Your turn`, library: t`Library` };
+  // The thumb's place under each tab, a tab's height apart.
+  const thumbAt: Record<RailTab, string> = {
+    home: "",
+    "your-turn": vertical ? "translate-y-full" : "translate-x-full rtl:-translate-x-full",
+    library: vertical ? "translate-y-[200%]" : "translate-x-[200%] rtl:-translate-x-[200%]",
+  };
   // The tab's name counts what waits, where Home's dot only says unread.
   const tabName = {
-    home: label.home,
+    ...label,
     "your-turn":
       yourTurnCount > 0
         ? t`Your turn, ${plural(yourTurnCount, { one: "# waiting", other: "# waiting" })}`
@@ -114,8 +130,12 @@ export function SidebarRail({
       className={`flex shrink-0 gap-2 ${vertical ? "flex-col items-center pb-3" : "items-end"} ${className}`}
     >
       {primaryBot ? (
-        // At phone width the avatar rides in its own glass disc beside the capsule.
-        <div className={vertical ? "mb-0.5" : "rk-glass-control rounded-full p-0.5"}>
+        // At phone width the avatar rides in its own glass disc beside the capsule, as on iPhone.
+        <div
+          className={
+            vertical ? "mb-0.5" : "rk-glass-control grid size-tab-bar shrink-0 rounded-full"
+          }
+        >
           <Tooltip>
             <TooltipTrigger
               render={
@@ -133,7 +153,7 @@ export function SidebarRail({
                     setBotMenu({ kind: "bot", id: primaryBot.id, position: point });
                     return true;
                   })}
-                  className={`app-no-drag max-md:touch-callout-none relative grid shrink-0 ${vertical ? "size-rail-avatar" : "size-rail-tab"} place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                  className={`app-no-drag max-md:touch-callout-none relative grid shrink-0 ${vertical ? "size-rail-avatar" : "size-full"} place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
                     primaryOpen ? "ring-selected ring-foreground" : ""
                   }`}
                 />
@@ -141,8 +161,8 @@ export function SidebarRail({
             >
               <BotAvatar
                 character={primaryBot.avatarCharacter}
-                // The face inside its hit box is as wide as a tab.
-                size={sizes.railTab}
+                // On the rail the face is as wide as a tab.
+                size={vertical ? sizes.railTab : sizes.tabBarAvatar}
                 status={primaryBot.status}
                 live
               />
@@ -155,28 +175,32 @@ export function SidebarRail({
           </Tooltip>
         </div>
       ) : primaryReserved ? (
-        <span aria-hidden="true" className="mb-0.5 size-rail-avatar shrink-0" />
+        <span
+          aria-hidden="true"
+          className={`shrink-0 ${vertical ? "mb-0.5 size-rail-avatar" : "size-tab-bar"}`}
+        />
       ) : null}
 
-      {/* A filled track on the rail's glass; at phone width, over the list, glass of its own. */}
+      {/* A filled track on the rail's glass; at phone width, over the list, a glass capsule as
+          wide as the screen allows, as on iPhone. */}
       <div
-        className={`flex rounded-full p-0.5 ${vertical ? "flex-col bg-muted" : "rk-glass-control"}`}
+        className={`flex rounded-full ${
+          vertical
+            ? "flex-col bg-muted p-0.5"
+            : "rk-glass-control h-tab-bar flex-1 p-tab-bar-padding"
+        }`}
       >
         <div
           role="tablist"
           aria-orientation={orientation}
-          className={`relative flex ${vertical ? "flex-col" : ""}`}
+          className={`relative flex ${vertical ? "flex-col" : "flex-3"}`}
         >
           {thumb ? (
             <span
               aria-hidden="true"
               data-testid="rail-thumb"
-              className={`absolute start-0 top-0 size-rail-tab rounded-full bg-surface shadow-row transition-transform dark:bg-sidebar-accent motion-reduce:transition-none ${
-                thumb === "home"
-                  ? ""
-                  : vertical
-                    ? "translate-y-full"
-                    : "translate-x-full rtl:-translate-x-full"
+              className={`absolute start-0 top-0 rounded-full ${vertical ? "size-rail-tab" : "h-full w-1/3"} bg-surface shadow-row transition-transform dark:bg-sidebar-accent motion-reduce:transition-none ${
+                thumbAt[thumb]
               }`}
               style={{
                 transitionDuration: `${motion.flight}ms`,
@@ -199,20 +223,20 @@ export function SidebarRail({
                     aria-selected={tab === id}
                     // Only the chosen tab's panel is on screen.
                     aria-controls={
-                      tab === id ? (id === "home" ? "sidebar-column" : "your-turn") : undefined
+                      tab === id
+                        ? { home: "sidebar-column", "your-turn": "your-turn", library: "library" }[
+                            id
+                          ]
+                        : undefined
                     }
                     tabIndex={tab === id ? 0 : -1}
                     onClick={() => onCommand(id)}
                     onKeyDown={(event) => onTabKey(event, index)}
-                    className="app-no-drag rk-press-round relative grid size-rail-tab place-items-center rounded-full text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                    className={`app-no-drag rk-press-round relative grid ${tabSize} place-items-center rounded-full text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset`}
                   />
                 }
               >
-                {id === "home" ? (
-                  <House size={18} strokeWidth={1.8} aria-hidden="true" />
-                ) : (
-                  <Inbox size={18} strokeWidth={1.8} aria-hidden="true" />
-                )}
+                <TabIcon id={id} size={iconSize} />
                 <span className="sr-only">{tabName[id]}</span>
                 {(id === "home" ? homeDot : yourTurnCount > 0) ? (
                   <Dot unread={id === "home"} />
@@ -237,7 +261,7 @@ export function SidebarRail({
               <Button
                 variant="roundIcon"
                 size="roundIcon"
-                className="app-no-drag size-rail-tab text-foreground"
+                className={`app-no-drag text-foreground ${tabSize}`}
                 aria-label={t`Search`}
                 aria-keyshortcuts={modKey === "⌘" ? "Meta+K" : "Control+K"}
                 data-testid="sidebar-search"
@@ -245,7 +269,13 @@ export function SidebarRail({
               />
             }
           >
-            <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+            <Search
+              size={iconSize}
+              strokeWidth={1.8}
+              aria-hidden="true"
+              // The button sizes an icon without a size class: at phone width it matches the tabs'.
+              className={vertical ? undefined : "size-6"}
+            />
           </TooltipTrigger>
           <TooltipContent side={side}>
             {t`Search`}

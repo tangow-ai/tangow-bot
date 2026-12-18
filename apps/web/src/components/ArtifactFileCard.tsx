@@ -2,12 +2,20 @@ import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@tangow/chat-ui/web";
+import {
+  csvToMarkdownTable,
+  fileTypeLabel,
+  isPreviewablePdf,
+  libraryPreviewText,
+  opensInReader,
+} from "@tangow/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Surface } from "@tangow/ui-web";
 import { Download, FileText, X } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../lib/artifact-open";
 import { downloadArtifact, downloadArtifactBytes, fetchArtifactBytes } from "../lib/artifact-open";
+import { openPdfInTab, pdfBlobUrl, pdfOpening } from "../lib/pdf-open";
 
 type ArtifactFileCardProps = {
   target: ArtifactTarget;
@@ -19,9 +27,10 @@ type ArtifactFileCardProps = {
 
 export function ArtifactFileCard(props: ArtifactFileCardProps) {
   const { t } = useLingui();
-  const markdown = props.mimeType === "text/markdown";
+  // A PDF is read by the platform's viewer; where there is none, it stays a download.
+  const pdf = isPreviewablePdf(props) && pdfOpening() !== "download";
+  const markdown = opensInReader(props, pdf);
   const previewButton = useRef<HTMLButtonElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -29,6 +38,19 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
     setDownloadError(null);
     try {
       await downloadArtifact(props.target, props.artifactId, props.name, props.mimeType);
+    } catch {
+      setDownloadError(t`Could not download ${props.name}. Try again.`);
+    }
+  }
+
+  async function openPreview() {
+    if (!pdf || pdfOpening() === "dialog") return setPreviewOpen(true);
+    setDownloadError(null);
+    try {
+      const opened = await openPdfInTab(props.name, () =>
+        fetchArtifactBytes(props.target, props.artifactId),
+      );
+      if (!opened) await startDownload();
     } catch {
       setDownloadError(t`Could not download ${props.name}. Try again.`);
     }
@@ -44,7 +66,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
             className="flex w-full items-center gap-3 px-4 py-3 text-start text-foreground duration-(--duration-hover) ease-quiet hover:bg-pressed/40"
           >
             <FileTile />
-            <FileName name={props.name} detail={`${props.mimeType} · ${formatBytes(props.size)}`} />
+            <FileName name={props.name} detail={fileDetail(props)} />
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground">
               <Download className="size-4" aria-hidden />
             </span>
@@ -65,11 +87,11 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
               ref={previewButton}
               type="button"
               aria-label={t`Preview ${props.name}`}
-              onClick={() => setPreviewOpen(true)}
+              onClick={() => void openPreview()}
               className="flex min-w-0 flex-1 items-center gap-3 py-3 ps-4 pe-2 text-start"
             >
               <FileTile />
-              <FileName name={props.name} detail={formatBytes(props.size)} />
+              <FileName name={props.name} detail={fileDetail(props)} />
             </button>
             <button
               type="button"
@@ -84,17 +106,43 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
         </Surface>
         {downloadError ? <DownloadError message={downloadError} /> : null}
       </div>
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent
-          showCloseButton={false}
-          initialFocus={closeButton}
-          finalFocus={previewButton}
-          className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
-        >
-          <MarkdownPreview {...props} closeButtonRef={closeButton} />
-        </DialogContent>
-      </Dialog>
+      <MarkdownPreviewDialog
+        {...props}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        finalFocus={previewButton}
+      />
     </>
+  );
+}
+
+/** The Markdown file, or the PDF in the platform's viewer, read in a dialog; `actions` sit in its header beside Download. */
+export function MarkdownPreviewDialog({
+  open,
+  onOpenChange,
+  finalFocus,
+  actions,
+  ...file
+}: ArtifactFileCardProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  finalFocus?: RefObject<HTMLButtonElement | null>;
+  actions?: ReactNode;
+}) {
+  // Focus rests on the window, so no control wears a focus ring until Tab.
+  const popup = useRef<HTMLDivElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        ref={popup}
+        showCloseButton={false}
+        initialFocus={popup}
+        finalFocus={finalFocus}
+        className="flex h-[min(88vh,900px)] w-[min(960px,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+      >
+        <MarkdownPreview {...file} actions={actions} />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -103,30 +151,48 @@ function MarkdownPreview({
   artifactId,
   name,
   mimeType,
-  closeButtonRef,
-}: ArtifactFileCardProps & { closeButtonRef: RefObject<HTMLButtonElement | null> }) {
+  actions,
+}: ArtifactFileCardProps & {
+  actions?: ReactNode;
+}) {
   const { t } = useLingui();
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; bytes: Uint8Array; markdown: string }
+    | { status: "pdf"; bytes: Uint8Array; url: string }
     | { status: "error"; message: string }
   >({ status: "loading" });
   const targetBotId = "botId" in target ? target.botId : undefined;
   const targetGroupId = "groupId" in target ? target.groupId : undefined;
+  const targetSpaceId = target.spaceId;
 
   useEffect(() => {
     let cancelled = false;
+    let pdfUrl: string | undefined;
+    // Another file (a pile's other version) shows nothing stale while it loads.
+    setState({ status: "loading" });
     const artifactTarget: ArtifactTarget =
-      targetBotId !== undefined ? { botId: targetBotId } : { groupId: targetGroupId! };
+      targetBotId !== undefined
+        ? { botId: targetBotId, spaceId: targetSpaceId }
+        : { groupId: targetGroupId!, spaceId: targetSpaceId };
     void fetchArtifactBytes(artifactTarget, artifactId)
       .then((bytes) => {
         if (cancelled) return;
+        if (isPreviewablePdf({ name, mimeType })) {
+          pdfUrl = pdfBlobUrl(bytes);
+          setState({ status: "pdf", bytes, url: pdfUrl });
+          return;
+        }
         try {
-          const markdown = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          const markdown =
+            libraryPreviewText({ name, mimeType }) === "csv"
+              ? csvToMarkdownTable(text, (shown, total) => t`First ${shown} of ${total} rows`)
+              : text;
           setState({ status: "ready", bytes, markdown });
         } catch {
-          setState({ status: "error", message: t`This file is not valid UTF-8 Markdown.` });
+          setState({ status: "error", message: t`This file is not valid UTF-8 text.` });
         }
       })
       .catch((error) => {
@@ -138,15 +204,22 @@ function MarkdownPreview({
       });
     return () => {
       cancelled = true;
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     };
-  }, [artifactId, targetBotId, targetGroupId, t]);
+  }, [artifactId, name, mimeType, targetBotId, targetGroupId, targetSpaceId, t]);
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-5">
-        <DialogTitle className="min-w-0 flex-1 truncate text-[14px] leading-5 font-medium text-foreground">
+      {/* At phone width the opener's actions take their own row under the title. */}
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-1 gap-y-2 border-b border-border px-5 py-2">
+        <DialogTitle className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-5 font-medium text-foreground wrap-anywhere">
           {name}
         </DialogTitle>
+        {actions ? (
+          <div className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
+            {actions}
+          </div>
+        ) : null}
         <Button
           variant="ghost"
           size="icon-lg"
@@ -157,7 +230,8 @@ function MarkdownPreview({
             void (async () => {
               setDownloadError(null);
               try {
-                if (state.status === "ready") downloadArtifactBytes(name, mimeType, state.bytes);
+                if (state.status === "ready" || state.status === "pdf")
+                  downloadArtifactBytes(name, mimeType, state.bytes);
                 else await downloadArtifact(target, artifactId, name, mimeType);
               } catch {
                 setDownloadError(t`Could not download ${name}. Try again.`);
@@ -168,7 +242,6 @@ function MarkdownPreview({
           <Download />
         </Button>
         <DialogClose
-          ref={closeButtonRef}
           aria-label={t`Close preview`}
           render={
             <Button variant="ghost" size="icon-lg" className="rounded-full text-muted-foreground" />
@@ -182,21 +255,32 @@ function MarkdownPreview({
           <DownloadError message={downloadError} />
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <article className="mx-auto w-full max-w-[760px] px-8 py-10 text-[16px] leading-7 text-foreground sm:px-12 sm:py-12">
-          {state.status === "loading" ? (
-            <div className="text-muted-foreground">
-              <Trans>Loading preview…</Trans>
-            </div>
-          ) : state.status === "error" ? (
-            <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-destructive">
-              {state.message}
-            </div>
-          ) : (
-            <ChatMarkdown>{state.markdown}</ChatMarkdown>
-          )}
-        </article>
-      </div>
+      {state.status === "pdf" ? (
+        // Not sandboxed: the PDF viewer refuses a sandboxed frame. The blob is always typed PDF. The
+        // viewer's own bar would title it with the blob's random address and repeat Download; the
+        // page fills the width so little of the viewer's grey shows around it.
+        <iframe
+          src={`${state.url}#toolbar=0&navpanes=0&view=FitH`}
+          title={name}
+          className="min-h-0 w-full flex-1 border-0"
+        />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <article className="mx-auto w-full max-w-[760px] px-8 py-10 text-[16px] leading-7 text-foreground sm:px-12 sm:py-12">
+            {state.status === "loading" ? (
+              <div className="text-muted-foreground">
+                <Trans>Loading preview…</Trans>
+              </div>
+            ) : state.status === "error" ? (
+              <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-destructive">
+                {state.message}
+              </div>
+            ) : (
+              <ChatMarkdown>{state.markdown}</ChatMarkdown>
+            )}
+          </article>
+        </div>
+      )}
     </>
   );
 }
@@ -207,6 +291,12 @@ function DownloadError({ message }: { message: string }) {
       {message}
     </div>
   );
+}
+
+/** "PDF · 7.2 KB": the kind a person names, never the raw MIME type. */
+function fileDetail({ name, mimeType, size }: { name: string; mimeType: string; size: number }) {
+  const kind = fileTypeLabel({ name, mimeType });
+  return kind ? `${kind} · ${formatBytes(size)}` : formatBytes(size);
 }
 
 export function formatBytes(size: number) {
@@ -233,7 +323,7 @@ function FileTile() {
 function FileName({ name, detail }: { name: string; detail: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-row-name font-medium">{name}</span>
+      <span className="line-clamp-3 text-row-name font-medium wrap-anywhere">{name}</span>
       <span className="block text-meta text-muted-foreground">{detail}</span>
     </span>
   );

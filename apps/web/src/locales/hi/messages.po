@@ -94,9 +94,11 @@ msgid "Email isn't set up on this server."
 msgstr "इस सर्वर पर ईमेल सेट अप नहीं है।"
 
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-rail.tsx:40
-#: src/pages/shell/sidebar-rail.tsx:127
-#: src/pages/shell/sidebar-roster.tsx:293
+#: src/pages/shell/sidebar-rail.tsx:47
+#: src/pages/shell/sidebar-rail.tsx:147
+#: src/pages/shell/sidebar-roster.tsx:313
+#: src/pages/shell/sidebar.tsx:107
+#: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
 msgstr " (अपठित)"
 
@@ -139,6 +141,11 @@ msgstr ""
 #: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
+
+#. placeholder {0}: object.versions.length
+#: src/pages/shell/library.tsx:90
+msgid "{0, plural, one {# version} other {# versions}}"
+msgstr "{0, plural, one {# संस्करण} other {# संस्करण}}"
 
 #. placeholder {0}: file.name
 #: src/pages/shell/use-composer-draft.ts:86
@@ -198,12 +205,12 @@ msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:220
+#: src/components/ArtifactFileCard.tsx:310
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:221
+#: src/components/ArtifactFileCard.tsx:311
 msgid "{0} MB"
 msgstr "{0} MB"
 
@@ -223,7 +230,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:115
+#: src/pages/shell/thread-header.tsx:112
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -305,6 +312,10 @@ msgstr "{name} पूरा हुआ"
 msgid "{name} stopped"
 msgstr "{name} रोक दिया गया"
 
+#: src/pages/shell/space-switcher.tsx:61
+msgid "{name}, switch space"
+msgstr ""
+
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "{primaryBotName} shortcut"
 msgstr ""
@@ -318,7 +329,7 @@ msgstr "{remaining} शेष · बॉट देख रहा है, कार
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · अगला {next}"
 
-#: src/components/ArtifactFileCard.tsx:214
+#: src/components/ArtifactFileCard.tsx:304
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -405,19 +416,14 @@ msgid "Action confirmations"
 msgstr "कार्रवाई की पुष्टि"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: group.spaceName
 #. placeholder {0}: sectionMenu.section.name
+#. placeholder {0}: server.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:148
+#: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:479
-#: src/pages/shell/sidebar-roster.tsx:171
+#: src/pages/shell/shell-overlays.tsx:441
 msgid "Actions for {0}"
 msgstr "{0} के लिए कार्रवाइयां"
-
-#: src/pages/shell/shell-overlays.tsx:325
-msgid "Actions for space"
-msgstr ""
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:119
 #: src/pages/bot-page/RoutineCreateForm.tsx:121
@@ -440,6 +446,10 @@ msgstr "गतिविधि"
 #: src/pages/bot-page/BotPage.tsx:274
 msgid "Activity, last run failed"
 msgstr "गतिविधि, पिछला रन विफल रहा"
+
+#: src/pages/shell/image-viewer.tsx:72
+msgid "Actual size"
+msgstr "वास्तविक आकार"
 
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/custom-apps/CustomApps.tsx:239
@@ -527,6 +537,13 @@ msgstr "सभी"
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr "सभी इंटीग्रेशन"
+
+#: src/pages/shell/library.tsx:290
+#: src/pages/shell/library.tsx:349
+#: src/pages/shell/space-switcher.tsx:46
+#: src/pages/shell/space-switcher.tsx:70
+msgid "All spaces"
+msgstr "सभी स्पेस"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -666,7 +683,7 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:226
+#: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "आर्काइव करें"
 
@@ -804,7 +821,7 @@ msgstr "{0} के खाली होने पर उपलब्ध"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:98
+#: src/pages/shell/thread-header.tsx:95
 msgid "Back"
 msgstr "वापस"
 
@@ -827,7 +844,7 @@ msgstr "बेस URL"
 msgid "Bcc"
 msgstr ""
 
-#: src/components/section-icon.tsx:47
+#: src/components/section-icon.tsx:48
 msgid "Beanies"
 msgstr ""
 
@@ -839,7 +856,7 @@ msgstr "बियरर टोकन"
 msgid "Billed to your Anthropic account."
 msgstr "शुल्क आपके Anthropic खाते पर लगेगा।"
 
-#: src/components/section-icon.tsx:53
+#: src/components/section-icon.tsx:54
 msgid "Book"
 msgstr ""
 
@@ -861,6 +878,7 @@ msgstr "बॉट"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
+#: src/pages/shell/library.tsx:201
 #: src/pages/shell/message-view.tsx:269
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/thread-row.tsx:326
@@ -886,9 +904,9 @@ msgid "Bot screen preview"
 msgstr "बॉट स्क्रीन प्रीव्यू"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:200
-#: src/pages/shell/thread-header.tsx:189
-#: src/pages/shell/thread-header.tsx:190
+#: src/pages/shell/shell-overlays.tsx:202
+#: src/pages/shell/thread-header.tsx:186
+#: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
 msgstr ""
 
@@ -898,6 +916,7 @@ msgstr "जोड़ने के लिए बॉट"
 
 #: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
+#: src/pages/shell/library.tsx:420
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
@@ -923,7 +942,7 @@ msgstr ""
 msgid "Breakdown"
 msgstr ""
 
-#: src/components/section-icon.tsx:43
+#: src/components/section-icon.tsx:44
 msgid "Briefcase"
 msgstr ""
 
@@ -989,7 +1008,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:506
+#: src/pages/shell/shell-overlays.tsx:468
 msgid "Change icon"
 msgstr ""
 
@@ -1069,7 +1088,7 @@ msgstr "Claude Auto के लिए मॉडल चुनें और मं�
 msgid "Claude subscription"
 msgstr "Claude सदस्यता"
 
-#: src/components/section-icon.tsx:57
+#: src/components/section-icon.tsx:58
 msgid "Clay"
 msgstr ""
 
@@ -1084,8 +1103,8 @@ msgid "Clear {0}’s conversation?"
 msgstr "{0} की बातचीत साफ़ करें?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:220
-#: src/pages/BotContextMenu.tsx:251
+#: src/pages/BotContextMenu.tsx:224
+#: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
 msgstr "बातचीत साफ़ करें"
 
@@ -1109,9 +1128,9 @@ msgstr "साफ़ किया जा रहा है…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/thread-header.tsx:207
-#: src/pages/shell/thread-header.tsx:208
-#: src/pages/shell/widget-block.tsx:177
+#: src/pages/shell/thread-header.tsx:204
+#: src/pages/shell/thread-header.tsx:205
+#: src/pages/shell/widget-block.tsx:166
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
 msgstr "बंद करें"
@@ -1124,7 +1143,7 @@ msgstr "कंप्यूटर बंद करें"
 msgid "Close custom apps"
 msgstr "कस्टम ऐप बंद करें"
 
-#: src/pages/shell/image-viewer.tsx:171
+#: src/pages/shell/image-viewer.tsx:277
 msgid "Close image preview"
 msgstr "छवि प्रीव्यू बंद करें"
 
@@ -1150,7 +1169,7 @@ msgstr "मॉडल सेटिंग्स बंद करें"
 msgid "Close panel"
 msgstr "पैनल बंद करें"
 
-#: src/components/ArtifactFileCard.tsx:172
+#: src/components/ArtifactFileCard.tsx:245
 msgid "Close preview"
 msgstr "प्रीव्यू बंद करें"
 
@@ -1180,7 +1199,7 @@ msgid "Code or URL"
 msgstr "कोड या URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:146
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Collapse {0}"
 msgstr "{0} संक्षिप्त करें"
 
@@ -1519,11 +1538,12 @@ msgid "Could not dismiss"
 msgstr "बंद नहीं किया जा सका"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:33
+#: src/components/ArtifactFileCard.tsx:42
+#: src/components/ArtifactFileCard.tsx:55
 msgid "Could not download {0}. Try again."
 msgstr "{0} डाउनलोड नहीं हो सका। पुनः प्रयास करें।"
 
-#: src/components/ArtifactFileCard.tsx:163
+#: src/components/ArtifactFileCard.tsx:237
 msgid "Could not download {name}. Try again."
 msgstr "{name} डाउनलोड नहीं हो सका। पुनः प्रयास करें।"
 
@@ -1550,6 +1570,11 @@ msgstr "लोड नहीं हो सका"
 #: src/pages/bot-page/BotActivity.tsx:306
 msgid "Could not load · Retry"
 msgstr "लोड नहीं हो सका · फिर से कोशिश करें"
+
+#. placeholder {0}: space.name
+#: src/pages/shell/library.tsx:395
+msgid "Could not load {0}."
+msgstr "{0} लोड नहीं हो सका।"
 
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
@@ -1590,13 +1615,18 @@ msgstr "स्किल लोड नहीं हो सकी"
 msgid "Could not load skills"
 msgstr "स्किल्स लोड नहीं हो सकीं"
 
+#: src/pages/shell/library.tsx:365
+msgid "Could not load the Library."
+msgstr "लाइब्रेरी लोड नहीं हो सकी।"
+
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
 msgid "Could not load this chat."
 msgstr "यह चैट लोड नहीं हो सकी."
 
-#: src/components/ArtifactFileCard.tsx:136
-#: src/pages/shell/widget-block.tsx:144
+#: src/components/ArtifactFileCard.tsx:202
+#: src/pages/shell/widget-block.tsx:216
+#: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
 msgstr "यह फ़ाइल लोड नहीं हो सकी।"
 
@@ -1820,7 +1850,7 @@ msgstr "मैसेजिंग सेटिंग्स अपडेट नह
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:204
-#: src/pages/shell/sidebar-header.tsx:38
+#: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "बनाएं"
 
@@ -1855,7 +1885,7 @@ msgid "Create group"
 msgstr "समूह बनाएं"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:225
+#: src/pages/shell/sidebar.tsx:294
 msgid "Create new Bot"
 msgstr "नया बॉट बनाएं"
 
@@ -1917,8 +1947,8 @@ msgstr "ग्राहक सहायता"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar.tsx:112
-#: src/pages/shell/sidebar.tsx:121
+#: src/pages/shell/sidebar.tsx:204
+#: src/pages/shell/sidebar.tsx:213
 #: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "कस्टमाइज़ करें"
@@ -1968,7 +1998,7 @@ msgid "Default scope"
 msgstr "डिफ़ॉल्ट स्कोप"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:232
+#: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
 #: src/pages/shell/dialogs.tsx:501
@@ -2004,7 +2034,7 @@ msgstr "मेमोरी भी डिलीट करें"
 msgid "Delete routine"
 msgstr "रूटीन डिलीट करें"
 
-#: src/pages/shell/shell-overlays.tsx:339
+#: src/pages/shell/space-switcher.tsx:102
 msgid "Delete space"
 msgstr ""
 
@@ -2067,6 +2097,11 @@ msgstr ""
 #: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
 msgstr "सीधा MCP"
+
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:128
+msgid "Direct messages"
+msgstr ""
 
 #: src/pages/KnowledgeSection.tsx:387
 #: src/pages/KnowledgeSection.tsx:448
@@ -2131,13 +2166,13 @@ msgid "Download"
 msgstr "डाउनलोड"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:76
-#: src/components/ArtifactFileCard.tsx:77
+#: src/components/ArtifactFileCard.tsx:98
+#: src/components/ArtifactFileCard.tsx:99
 msgid "Download {0}"
 msgstr "{0} डाउनलोड करें"
 
-#: src/components/ArtifactFileCard.tsx:154
-#: src/components/ArtifactFileCard.tsx:155
+#: src/components/ArtifactFileCard.tsx:227
+#: src/components/ArtifactFileCard.tsx:228
 msgid "Download {name}"
 msgstr "{name} डाउनलोड करें"
 
@@ -2163,7 +2198,7 @@ msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:207
+#: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "डुप्लिकेट"
 
@@ -2189,7 +2224,7 @@ msgstr "संपादित करके फिर भेजें"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:200
+#: src/pages/shell/shell-overlays.tsx:202
 msgid "Edit Profile"
 msgstr "प्रोफ़ाइल संपादित करें"
 
@@ -2296,7 +2331,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:145
+#: src/pages/shell/sidebar-roster.tsx:164
 msgid "Expand {0}"
 msgstr "{0} विस्तृत करें"
 
@@ -2397,6 +2432,10 @@ msgstr "पूरा हुआ।"
 msgid "Finishing MCP connection…"
 msgstr "MCP कनेक्शन पूरा हो रहा है…"
 
+#: src/components/ArtifactFileCard.tsx:191
+msgid "First {shown} of {total} rows"
+msgstr ""
+
 #: src/pages/usage-settings.tsx:47
 msgid "Fixed"
 msgstr ""
@@ -2453,7 +2492,7 @@ msgid "Grab some clay."
 msgstr "थोड़ी मिट्टी उठाइए।"
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:130
+#: src/pages/shell/thread-header.tsx:127
 msgid "Group"
 msgstr "समूह"
 
@@ -2513,7 +2552,7 @@ msgstr "पासवर्ड छिपाएँ"
 msgid "High"
 msgstr "उच्च"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:98
 msgid "Home"
 msgstr ""
 
@@ -2526,7 +2565,7 @@ msgstr "घंटा"
 msgid "hours"
 msgstr "घंटे"
 
-#: src/components/section-icon.tsx:45
+#: src/components/section-icon.tsx:46
 msgid "House"
 msgstr ""
 
@@ -2578,9 +2617,10 @@ msgstr ""
 msgid "Image {n} of {total}, from {sender}"
 msgstr ""
 
+#: src/pages/shell/library.tsx:219
 #: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
-msgstr ""
+msgstr "{sender} की इमेज"
 
 #: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
@@ -2730,7 +2770,7 @@ msgstr ""
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:238
+#: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "समूह छोड़ें"
@@ -2740,11 +2780,16 @@ msgstr "समूह छोड़ें"
 msgid "Leaving…"
 msgstr "छोड़ रहे हैं…"
 
+#: src/pages/shell/library.tsx:338
+#: src/pages/shell/sidebar-rail.tsx:98
+msgid "Library"
+msgstr "लाइब्रेरी"
+
 #: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
 msgstr "लाइट"
 
-#: src/components/section-icon.tsx:55
+#: src/components/section-icon.tsx:56
 msgid "Light bulb"
 msgstr ""
 
@@ -2781,7 +2826,7 @@ msgstr "मेमोरी सेटिंग्स लोड हो रही �
 msgid "Loading model catalog…"
 msgstr "मॉडल कैटलॉग लोड हो रहा है…"
 
-#: src/components/ArtifactFileCard.tsx:189
+#: src/components/ArtifactFileCard.tsx:272
 msgid "Loading preview…"
 msgstr "प्रीव्यू लोड हो रहा है…"
 
@@ -2835,13 +2880,13 @@ msgstr "मैसेजिंग सेटिंग्स प्रबंधि�
 msgid "Manage the Space semantic memory provider."
 msgstr "वर्कस्पेस के सिमेंटिक मेमोरी प्रोवाइडर को प्रबंधित करें।"
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Read"
 msgstr "पढ़ा हुआ चिह्नित करें"
 
-#: src/pages/BotContextMenu.tsx:189
-#: src/pages/BotContextMenu.tsx:246
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Unread"
 msgstr "अपठित चिह्नित करें"
 
@@ -3041,8 +3086,8 @@ msgstr "और कंप्यूटर क्रियाएँ"
 msgid "Move them to your shared memory."
 msgstr "उन्हें अपनी साझा मेमोरी में ले जाएं।"
 
-#: src/pages/BotContextMenu.tsx:171
-#: src/pages/BotContextMenu.tsx:180
+#: src/pages/BotContextMenu.tsx:175
+#: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "यहां ले जाएं"
 
@@ -3078,7 +3123,7 @@ msgstr "इस समूह को नाम दें"
 msgid "Name this routine"
 msgstr "इस रूटीन का नाम दें"
 
-#: src/pages/shell/sidebar-rail.tsx:112
+#: src/pages/shell/sidebar-rail.tsx:128
 msgid "Navigation"
 msgstr ""
 
@@ -3117,7 +3162,7 @@ msgstr "नया पासवर्ड"
 msgid "New routine"
 msgstr "नया रूटीन"
 
-#: src/pages/BotContextMenu.tsx:117
+#: src/pages/BotContextMenu.tsx:121
 #: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "नया सेक्शन"
@@ -3127,6 +3172,7 @@ msgid "New skill"
 msgstr "नई स्किल"
 
 #: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "नया स्पेस"
 
@@ -3139,7 +3185,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "अगला बॉट"
 
-#: src/pages/shell/image-viewer.tsx:206
+#: src/pages/shell/image-viewer.tsx:312
 msgid "Next image"
 msgstr ""
 
@@ -3245,6 +3291,10 @@ msgstr "कोई ट्रिगर नहीं"
 msgid "No usage in this period."
 msgstr ""
 
+#: src/pages/shell/shell-main.tsx:222
+msgid "Nobody works here. Yet."
+msgstr ""
+
 #: src/pages/ScratchpadSection.tsx:110
 msgid "None yet"
 msgstr "अभी तक कोई नहीं"
@@ -3321,7 +3371,7 @@ msgstr "1 तारीख को {0} बजे"
 msgid "One-time"
 msgstr "एक बार"
 
-#: src/pages/shell/shell-overlays.tsx:390
+#: src/pages/shell/shell-overlays.tsx:352
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3340,11 +3390,6 @@ msgstr "एजेंट को केवल पहली 50 स्किल्�
 msgid "Open"
 msgstr "खोलें"
 
-#. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:143
-msgid "Open {0}"
-msgstr "{0} खोलें"
-
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
 msgstr ""
@@ -3353,7 +3398,7 @@ msgstr ""
 msgid "Open in chat"
 msgstr "चैट में खोलें"
 
-#: src/pages/shell/widget-block.tsx:163
+#: src/pages/shell/widget-block.tsx:264
 msgid "Open in full screen"
 msgstr "फ़ुल स्क्रीन में खोलें"
 
@@ -3412,6 +3457,10 @@ msgstr "या एक API कुंजी पेस्ट करें"
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
 msgid "Organization API key"
 msgstr "संगठन API कुंजी"
+
+#: src/pages/shell/library.tsx:418
+msgid "Other"
+msgstr "अन्य"
 
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
@@ -3489,7 +3538,7 @@ msgstr "लोग"
 msgid "Period"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:162
 msgid "Pin"
 msgstr "पिन करें"
 
@@ -3510,7 +3559,7 @@ msgid "Press keys…"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:67
+#: src/components/ArtifactFileCard.tsx:89
 msgid "Preview {0}"
 msgstr "{0} का प्रीव्यू"
 
@@ -3518,7 +3567,7 @@ msgstr "{0} का प्रीव्यू"
 msgid "Previous bot"
 msgstr "पिछला बॉट"
 
-#: src/pages/shell/image-viewer.tsx:195
+#: src/pages/shell/image-viewer.tsx:301
 msgid "Previous image"
 msgstr ""
 
@@ -3753,9 +3802,9 @@ msgstr "हटाया गया, लेकिन सूची रिफ़्�
 msgid "Removing…"
 msgstr "हटाया जा रहा है…"
 
-#: src/pages/BotContextMenu.tsx:122
+#: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:494
+#: src/pages/shell/shell-overlays.tsx:456
 msgid "Rename section"
 msgstr ""
 
@@ -3858,7 +3907,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:168
 msgid "Resume notifications"
 msgstr ""
 
@@ -3866,7 +3915,9 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:96
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/image-viewer.tsx:142
+#: src/pages/shell/library.tsx:367
+#: src/pages/shell/library.tsx:401
 msgid "Retry"
 msgstr "फिर से कोशिश करें"
 
@@ -3963,7 +4014,7 @@ msgstr "चल रहा है…"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr ""
 
-#: src/components/section-icon.tsx:49
+#: src/components/section-icon.tsx:50
 msgid "Safe"
 msgstr ""
 
@@ -4022,8 +4073,8 @@ msgstr "सहेजा जा रहा है…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "हां या ना कहें, या एक वाक्य में उत्तर दें।"
 
-#: src/pages/shell/thread-header.tsx:170
-#: src/pages/shell/thread-header.tsx:171
+#: src/pages/shell/thread-header.tsx:167
+#: src/pages/shell/thread-header.tsx:168
 msgid "Screen"
 msgstr "स्क्रीन"
 
@@ -4031,8 +4082,8 @@ msgstr "स्क्रीन"
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-rail.tsx:241
-#: src/pages/shell/sidebar-rail.tsx:251
+#: src/pages/shell/sidebar-rail.tsx:265
+#: src/pages/shell/sidebar-rail.tsx:281
 msgid "Search"
 msgstr "खोजें"
 
@@ -4067,10 +4118,6 @@ msgstr "खोजा जा रहा है…"
 #: src/components/AskCard.tsx:175
 msgid "Section"
 msgstr ""
-
-#: src/pages/shell/thread-header.tsx:131
-msgid "Select a bot"
-msgstr "एक बॉट चुनें"
 
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
@@ -4124,7 +4171,7 @@ msgstr "सर्वर का नाम"
 msgid "Server URL"
 msgstr "सर्वर URL"
 
-#: src/pages/BotContextMenu.tsx:213
+#: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
 msgstr ""
 
@@ -4157,7 +4204,7 @@ msgid "Setup help"
 msgstr "सेटअप सहायता"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:201
+#: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr ""
 
@@ -4227,7 +4274,7 @@ msgstr "साइन इन करें"
 msgid "Sign up"
 msgstr "साइन अप करें"
 
-#: src/pages/BotContextMenu.tsx:164
+#: src/pages/BotContextMenu.tsx:168
 msgid "Silence notifications"
 msgstr ""
 
@@ -4288,6 +4335,7 @@ msgid "Software update"
 msgstr "सॉफ़्टवेयर अपडेट"
 
 #: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:112
 msgid "Spaces"
 msgstr ""
 
@@ -4378,7 +4426,7 @@ msgstr ""
 msgid "Submit"
 msgstr "सबमिट करें"
 
-#: src/components/section-icon.tsx:51
+#: src/components/section-icon.tsx:52
 msgid "Suitcase"
 msgstr ""
 
@@ -4413,7 +4461,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "कोई कार्य सिखाएं"
 
-#: src/pages/shell/shell-main.tsx:297
+#: src/pages/shell/shell-main.tsx:293
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "सिखाना जारी है। नया संदेश भेजने से पहले सिखाना रोकें।"
 
@@ -4489,9 +4537,9 @@ msgstr "इसे पूर्ववत नहीं किया जा सक�
 msgid "This chat is view-only"
 msgstr "यह चैट केवल देखने के लिए है"
 
-#: src/components/ArtifactFileCard.tsx:129
-msgid "This file is not valid UTF-8 Markdown."
-msgstr "यह फ़ाइल मान्य UTF-8 Markdown नहीं है।"
+#: src/components/ArtifactFileCard.tsx:195
+msgid "This file is not valid UTF-8 text."
+msgstr "यह फ़ाइल मान्य UTF-8 टेक्स्ट नहीं है।"
 
 #: src/pages/Invite.tsx:148
 msgid "This invite is for {email}."
@@ -4541,7 +4589,8 @@ msgstr "प्रति:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:164
+#: src/pages/shell/image-viewer.tsx:265
+#: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "आज"
@@ -4578,7 +4627,8 @@ msgstr "फिर से कोशिश करें"
 msgid "Type your answer"
 msgstr "अपना उत्तर लिखें"
 
-#: src/pages/BotContextMenu.tsx:111
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:130
 msgid "Unassigned"
 msgstr "असाइन नहीं किया गया"
 
@@ -4599,7 +4649,7 @@ msgstr ""
 msgid "Unlink"
 msgstr "अनलिंक करें"
 
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
 msgstr "पिन हटाएं"
 
@@ -4708,13 +4758,29 @@ msgstr ""
 msgid "Use this model"
 msgstr "यह मॉडल उपयोग करें"
 
+#. placeholder {0}: total - at
+#. placeholder {0}: total - index
+#: src/pages/shell/library.tsx:137
+#: src/pages/shell/library.tsx:144
+msgid "v{0}"
+msgstr "v{0}"
+
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:128
+msgid "Version {0} of {total}"
+msgstr "संस्करण {0} / {total}"
+
+#: src/pages/shell/library.tsx:193
+msgid "View in conversation"
+msgstr "बातचीत में देखें"
+
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
 #: src/pages/settings-sections.ts:42
-#: src/pages/shell/thread-header.tsx:157
-#: src/pages/shell/thread-header.tsx:158
+#: src/pages/shell/thread-header.tsx:154
+#: src/pages/shell/thread-header.tsx:155
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
@@ -4799,6 +4865,10 @@ msgstr "यह समूह किस लिए है"
 msgid "What to return"
 msgstr "क्या लौटाना है"
 
+#: src/pages/shell/library.tsx:377
+msgid "What your bots make shows up here."
+msgstr "आपके बॉट जो बनाते हैं, वह यहाँ दिखता है।"
+
 #: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
@@ -4826,13 +4896,14 @@ msgstr "हर साल {date} को {time} बजे"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:165
+#: src/pages/shell/image-viewer.tsx:266
+#: src/pages/shell/library.tsx:149
 #: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "कल"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:264
+#: src/pages/Shell.tsx:273
 #: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
@@ -4864,11 +4935,11 @@ msgstr ""
 msgid "Your default"
 msgstr "आपका डिफ़ॉल्ट मॉडल"
 
-#: src/pages/shell/sidebar-rail.tsx:88
+#: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:188
 msgid "Your turn"
 msgstr ""
 
-#: src/pages/shell/sidebar-rail.tsx:94
+#: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

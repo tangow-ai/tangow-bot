@@ -1,3 +1,4 @@
+import type { ProductEvent } from "@tangow/contracts";
 import { captureScreenshot } from "./helpers";
 import { expect, test } from "./test";
 
@@ -5,27 +6,58 @@ const viewports = [
   { name: "desktop-1440x900", width: 1440, height: 900 },
   { name: "mobile-390x844", width: 390, height: 844 },
 ];
-const states = [
-  { name: "active", live: true },
-  { name: "complete", live: false },
-];
 
-test("chat shows mid-turn progress without Working…", async ({ page }, testInfo) => {
+test("a reply grows in one bubble and the published message replaces it", async ({
+  page,
+}, testInfo) => {
+  const bubbles = page.getByTestId("message-bot-bubble");
+  const run = { runId: "run-1", botId: "bot-1" };
+  const createdAt = "2026-12-15T10:00:00.000Z";
+  const send = (seq: number, type: ProductEvent["type"], payload: ProductEvent["payload"]) =>
+    page.evaluate(
+      (detail) => {
+        window.dispatchEvent(new CustomEvent("thread-update", { detail }));
+      },
+      {
+        ...run,
+        seq,
+        type,
+        payload,
+        id: `event-${seq}`,
+        spaceId: "space-1",
+        threadId: "thread-1",
+        createdAt,
+      } satisfies ProductEvent,
+    );
+  const publish = (seq: number, id: string, parentId: string | null, text: string) =>
+    send(seq, "session.entry.appended", {
+      entries: [
+        {
+          ...run,
+          id,
+          parentId,
+          seq: parentId === null ? 0 : 1,
+          ts: createdAt,
+          type: "assistant.text",
+          payload: { toPerson: true, midTurn: true, blocks: [{ kind: "text", text }] },
+        },
+      ],
+    });
+  const first = "Checking your calendars…";
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
-    for (const state of states) {
-      await page.goto(`/e2e/fixtures/chat-progress-messages.html?live=${state.live ? 1 : 0}`);
-      await expect(page.getByTestId("progress-message")).toBeVisible();
-      await expect(page.getByTestId("progress-message")).toHaveText("Checking your calendars…");
-      await expect(page.getByTestId("response")).toBeVisible();
-      await expect(page.getByTestId("response")).toHaveText(
-        state.live ? "Still finding a free slot…" : "Tuesday afternoon is free.",
-      );
-      await expect(page.getByTestId("tool-activity")).toHaveCount(0);
-      await expect(page.getByText("Working…")).toHaveCount(0);
-      await expect(page.getByText("Done")).toHaveCount(0);
-      await expect(page.locator("body")).toHaveJSProperty("scrollWidth", viewport.width);
-      await captureScreenshot(page, testInfo, `${state.name}-${viewport.name}`);
-    }
+    await page.goto("/e2e/fixtures/chat-progress-messages.html");
+    await publish(1, "first", null, first);
+    await send(2, "thread.progress", { text: "Reading calendars", activity: true });
+    await expect(bubbles).toHaveText([first]);
+    await send(3, "thread.progress", { text: "Tuesday" });
+    await expect(bubbles).toHaveText([first, "Tuesday"]);
+    await send(4, "thread.progress", { delta: " **afternoon**" });
+    await expect(bubbles).toHaveText([first, "Tuesday afternoon"]);
+    await captureScreenshot(page, testInfo, `active-${viewport.name}`);
+    await publish(5, "second", "first", "Tuesday **afternoon** is free.");
+    await expect(bubbles).toHaveText([first, "Tuesday afternoon is free."]);
+    await expect(page.locator("body")).toHaveJSProperty("scrollWidth", viewport.width);
+    await captureScreenshot(page, testInfo, `complete-${viewport.name}`);
   }
 });

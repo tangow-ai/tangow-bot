@@ -16,7 +16,7 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   await completeOnboarding(page);
 
   const sidebar = page.locator("aside").first();
-  await expect(sidebar.getByText("Personal", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("space-switcher")).toHaveCount(0);
   await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
   await captureScreenshot(page, testInfo, "single-space-sidebar");
 
@@ -35,32 +35,33 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   });
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Always allow this tool" })).toHaveCount(0);
-  await expect(sidebar.getByText("Customer support", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("space-switcher")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "create-space-chat-approval");
   await page.getByRole("button", { name: "Create space", exact: true }).click();
   await expect(page.getByText("Created", { exact: true })).toBeVisible();
 
-  await expect(sidebar.getByText("Personal", { exact: true })).toBeVisible();
-  await expect(sidebar.getByText("Customer support", { exact: true })).toBeVisible({
-    timeout: 15_000,
-  });
-
-  // By its header: the Personal group's preview shows the message that asked for the space.
-  const supportSpace = sidebar
-    .locator('[data-sidebar-group^="space:"]')
-    .filter({ has: page.getByRole("button", { name: "Open Customer support" }) });
-  const supportSpaceGroup = await supportSpace.getAttribute("data-sidebar-group");
-  const supportSpaceId = supportSpaceGroup?.split(":")[1];
+  // Two spaces: the column shows one, and its header names it and offers the other.
+  const switcher = page.getByTestId("space-switcher");
+  await expect(switcher).toBeVisible({ timeout: 15_000 });
+  await expect(switcher).toHaveAccessibleName(/, switch space$/);
+  const { spaces: listed } = await rpc<{ spaces: Array<{ id: string; name: string }> }>(
+    page,
+    "spaces/list",
+    {},
+  );
+  const supportSpaceId = listed.find((space) => space.name === "Customer support")?.id;
   expect(supportSpaceId).toBeTruthy();
-  await supportSpace.getByRole("button", { name: "Open Customer support" }).click();
-  await page.waitForURL(/\/app/);
+  await switcher.click();
+  // All spaces, then the two spaces.
+  await expect(page.getByRole("menuitemradio")).toHaveCount(3);
+  await page.getByRole("menuitemradio", { name: "Customer support" }).click();
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("tangow:space-id")))
     .toBe(supportSpaceId);
 
   // The new space starts empty; Chief, the primary bot, stays above every space.
-  await expect(sidebar.getByText("Personal", { exact: true })).toBeVisible();
-  await expect(sidebar.getByText("Customer support", { exact: true })).toBeVisible();
+  await expect(switcher).toHaveAccessibleName("Customer support, switch space");
+  await expect(sidebar.getByTestId("column-create-bot")).toBeVisible();
   await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
   await captureScreenshot(page, testInfo, "spaces-sidebar");
 
@@ -79,10 +80,12 @@ test("spaces stay invisible by default and chat creation requires approval", asy
   await expect
     .poll(() => page.evaluate(() => window.localStorage.getItem("tangow:space-id")))
     .toBe(personalSpaceId);
-  await expect(sidebar.getByText("Customer support", { exact: true })).toBeVisible();
+  await expect(switcher).toHaveAccessibleName("Personal, switch space");
 });
 
-test("a new space starts empty and can be deleted from its menu", async ({ page }, testInfo) => {
+test("a new space starts empty and can be deleted from the space menu", async ({
+  page,
+}, testInfo) => {
   const stamp = Date.now();
   await signup(page, `spaces-delete-${stamp}@tangow.test`, "password12", "Space Owner");
   await completeOnboarding(page);
@@ -95,19 +98,21 @@ test("a new space starts empty and can be deleted from its menu", async ({ page 
 
   // No bot is made in it: Chief, the primary bot, stays the only one, above the spaces.
   await page.waitForURL(/\/app/);
-  await expect(sidebar.getByRole("button", { name: "Open Temporary" })).toBeVisible();
+  const switcher = page.getByTestId("space-switcher");
+  await expect(switcher).toHaveAccessibleName("Temporary, switch space");
   await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
+  await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
   await captureScreenshot(page, testInfo, "new-space-empty");
 
-  // Deletion is discoverable through the visible Space actions menu.
-  await sidebar.getByRole("button", { name: "Actions for Temporary" }).click();
+  // Deletion sits in the space menu, for the active space.
+  await switcher.click();
   await captureScreenshot(page, testInfo, "space-actions-menu");
   await page.getByRole("menuitem", { name: "Delete space" }).click();
   const deleteSpaceDialog = page.getByRole("alertdialog", { name: "Delete Temporary?" });
   await expect(deleteSpaceDialog).toBeVisible();
   await captureScreenshot(page, testInfo, "delete-space-dialog");
   await deleteSpaceDialog.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(sidebar.getByText("Temporary", { exact: true })).toHaveCount(0);
+  await expect(switcher).toHaveCount(0);
   await expect(page).not.toHaveURL(/\/onboarding/);
   await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
 
@@ -132,15 +137,12 @@ test("deleting the last bot in a space stays in the app after first use", async 
   await dialog.getByLabel("Name").fill("Side");
   await dialog.getByRole("button", { name: "Create space", exact: true }).click();
   await page.waitForURL(/\/app/);
-  await expect(sidebar.getByText("Side", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("space-switcher")).toHaveAccessibleName("Side, switch space");
   await createBotFromPicker(page, { name: "Helper" });
 
   // Delete the only bot in the new space: the app must stay put instead of
   // forcing onboarding again.
-  const sideBot = sidebar
-    .locator('[data-sidebar-group^="space:"]')
-    .filter({ hasText: "Side" })
-    .getByRole("button", { name: /^Helper/ });
+  const sideBot = sidebar.getByRole("button", { name: /^Helper/ });
   await sideBot.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const deleteDialog = page.getByRole("alertdialog", { name: /Delete Helper/ });
@@ -150,17 +152,162 @@ test("deleting the last bot in a space stays in the app after first use", async 
   await expect(page).not.toHaveURL(/\/onboarding/);
   await page.reload();
   await expect(page).not.toHaveURL(/\/onboarding/);
-  await expect(sidebar.getByRole("button", { name: "Open Side" })).toBeVisible();
-  await expect(
-    page.locator("main").getByRole("button", { name: "Create new Bot", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByTestId("space-switcher")).toHaveAccessibleName("Side, switch space");
+  await expect(sidebar.getByTestId("column-create-bot")).toBeVisible();
+  await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
 
-  await sidebar.getByRole("button", { name: "Actions for Side" }).click();
+  await page.getByTestId("space-switcher").click();
   await page.getByRole("menuitem", { name: "Delete space" }).click();
   await page
     .getByRole("alertdialog", { name: "Delete Side?" })
     .getByRole("button", { name: "Delete", exact: true })
     .click();
-  await expect(sidebar.getByText("Side", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("space-switcher")).toHaveCount(0);
   await expect(sidebar.getByTestId("sidebar-pinned-bot")).toHaveAccessibleName(/^Chief/);
+});
+
+test("a chat from another space opens in that space, by link or by Back", async ({ page }) => {
+  await signup(page, `spaces-link-${Date.now()}@tangow.test`, "password12", "Space Owner");
+  await completeOnboarding(page);
+  const sidebar = page.locator("aside").first();
+  const title = page.getByTestId("bot-settings-trigger");
+  await openNewSpace(page);
+  const dialog = page.getByRole("dialog", { name: "New space" });
+  await dialog.getByLabel("Name").fill("Side");
+  await dialog.getByRole("button", { name: "Create space", exact: true }).click();
+  await page.waitForURL(/\/app/);
+  await createBotFromPicker(page, { name: "Helper" });
+  const helperPath = new URL(page.url()).pathname;
+
+  // Back to the primary bot's space, then Back again lands on Helper, in Side.
+  await sidebar.getByTestId("sidebar-pinned-bot").click();
+  await expect(title).toContainText("Chief");
+  await page.goBack();
+  await expect(title).toContainText("Helper");
+  await expect(page).toHaveURL(helperPath);
+
+  // A link to Helper opened while the primary bot's space is active.
+  await sidebar.getByTestId("sidebar-pinned-bot").click();
+  await expect(title).toContainText("Chief");
+  await page.goto(helperPath);
+  await expect(title).toContainText("Helper");
+  await expect(page).toHaveURL(helperPath);
+});
+
+test("each space reopens its last conversation, and an empty one offers a new bot", async ({
+  page,
+}) => {
+  await signup(page, `spaces-switch-${Date.now()}@tangow.test`, "password12", "Space Owner");
+  await completeOnboarding(page);
+  const sidebar = page.locator("aside").first();
+  const switcher = page.getByTestId("space-switcher");
+  const title = page.getByTestId("bot-settings-trigger");
+  const switchTo = async (name: string) => {
+    await switcher.click();
+    await page.getByRole("menuitemradio", { name }).click();
+  };
+  const addSpace = async (name: string) => {
+    await openNewSpace(page);
+    const dialog = page.getByRole("dialog", { name: "New space" });
+    await dialog.getByLabel("Name").fill(name);
+    await dialog.getByRole("button", { name: "Create space", exact: true }).click();
+    await expect(switcher).toHaveAccessibleName(`${name}, switch space`);
+  };
+
+  await addSpace("Side");
+  await createBotFromPicker(page, { name: "Helper" });
+  await createBotFromPicker(page, { name: "Scout" });
+  // Open the bot that is not first in the column, so reopening it cannot be the first-bot fallback.
+  const firstName =
+    (await sidebar
+      .getByRole("button", { name: /^(Helper|Scout)/ })
+      .first()
+      .textContent()) ?? "";
+  const last = firstName.startsWith("Helper") ? "Scout" : "Helper";
+  const other = last === "Helper" ? "Scout" : "Helper";
+  await sidebar.getByRole("button", { name: new RegExp(`^${last}`) }).click();
+  await expect(title).toContainText(last);
+
+  await addSpace("Empty");
+  await expect(sidebar.getByTestId("column-create-bot")).toBeVisible();
+  await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
+
+  // Side reopens on the last one opened there, not on its first bot.
+  await switchTo("Side");
+  await expect(title).toContainText(last);
+  await expect(sidebar.getByRole("button", { name: new RegExp(`^${other}`) })).toBeVisible();
+
+  // A space's dot switches to it directly, and the arrows walk along the dots.
+  await sidebar.getByRole("button", { name: "Empty", exact: true }).click();
+  await expect(switcher).toHaveAccessibleName("Empty, switch space");
+  await expect(page.locator("main").getByText("Nobody works here. Yet.")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(switcher).toHaveAccessibleName("Side, switch space");
+  // A dot says only where a space sits: Side's never-opened bot stays out of its name.
+  await expect(sidebar.getByRole("button", { name: "Side", exact: true })).toBeFocused();
+  await sidebar.getByRole("button", { name: "Empty", exact: true }).click();
+  await expect(switcher).toHaveAccessibleName("Empty, switch space");
+
+  // At phone width the list is the page: switching spaces stays on it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/app");
+  await switchTo("Side");
+  await expect(switcher).toHaveAccessibleName("Side, switch space");
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(sidebar.getByRole("button", { name: new RegExp(`^${last}`) })).toBeVisible();
+});
+
+test("switching spaces brings the chat it opens with the space's lists, bot or channel", async ({
+  page,
+}) => {
+  await signup(page, `spaces-one-read-${Date.now()}@tangow.test`, "password12", "Space Owner");
+  await completeOnboarding(page);
+  const switcher = page.getByTestId("space-switcher");
+  const composer = page.getByPlaceholder(/^Message /);
+  await openNewSpace(page);
+  const dialog = page.getByRole("dialog", { name: "New space" });
+  await dialog.getByLabel("Name").fill("Side");
+  await dialog.getByRole("button", { name: "Create space", exact: true }).click();
+  await expect(switcher).toHaveAccessibleName("Side, switch space");
+  await createBotFromPicker(page, { name: "Helper" });
+  const helperId = new URL(page.url()).pathname.split("/").pop() ?? "";
+  const { spaces } = await rpc<{ spaces: Array<{ id: string; name: string }> }>(
+    page,
+    "spaces/list",
+    {},
+  );
+  const side = spaces.find((space) => space.name === "Side")?.id ?? "";
+  // A channel of Side, made the way the app asks: with Side as the request's space.
+  const created = await page.request.post("/rpc/groups/create", {
+    data: { json: { name: "Plans", botIds: [helperId] } },
+    headers: { "x-tangow-space-id": side },
+  });
+  const channel = ((await created.json()) as { json: { id: string } }).json;
+  const switchTo = async (name: string) => {
+    await switcher.click();
+    await page.getByRole("menuitemradio", { name }).click();
+    await expect(switcher).toHaveAccessibleName(`${name}, switch space`);
+  };
+  const threadReads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/rpc/threads/get")) threadReads.push(request.url());
+  });
+
+  // Side reopens on its channel, Personal on its bot: neither waits on a second read.
+  await page.goto(`/app/g/${channel.id}`);
+  await expect(composer).toHaveAttribute("placeholder", "Message Plans");
+  await switchTo("Personal");
+  await expect(composer).toBeVisible();
+  threadReads.length = 0;
+  await switchTo("Side");
+  await expect(page).toHaveURL(new RegExp(`/app/g/${channel.id}$`));
+  await expect(composer).toHaveAttribute("placeholder", "Message Plans");
+  const bootstrapped = page.waitForResponse((response) =>
+    response.url().includes("/rpc/bootstrap"),
+  );
+  await switchTo("Personal");
+  await bootstrapped;
+  // Personal's own chat is on screen, so a second read would already have been sent.
+  await expect(composer).toHaveAttribute("placeholder", "Message Chief");
+  expect(threadReads).toEqual([]);
 });

@@ -121,6 +121,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["botSections/create", { botId: "missing-bot", name: "Planning" }],
       ["botSections/update", { sectionId: "missing-section", name: "Planning" }],
       ["botSections/reorder", { sectionIds: ["missing-section"] }],
+      ["botSections/setDirectMessagesHidden", { hidden: true }],
       ["botSections/remove", { sectionId: "missing-section" }],
       ["threads/get", { botId: "missing-bot" }],
       ["threads/get", { groupId: "missing-group" }],
@@ -200,7 +201,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
         { effect: "require_approval", matchKind: "category", matchValue: "email" },
       ],
       ["approvalRules/remove", { id: "missing-rule" }],
-      ["artifacts/list", { botId: "missing-bot" }],
+      ["artifacts/list"],
       ["usage/breakdown", { period: "30d" }],
       ["export/bot", { botId: "missing-bot" }],
       ["notifications/registerPush", { token: "ExponentPushToken[not-real]" }],
@@ -370,7 +371,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["scratchpad/create", { botId: ownerBot.id, title: "Stolen item" }],
       ["skills/list", { botId: ownerBot.id }],
       ["skills/start", { botId: ownerBot.id, goal: "Intruder demo" }],
-      ["artifacts/list", { botId: ownerBot.id }],
       [
         "artifacts/create",
         {
@@ -1008,6 +1008,44 @@ describeWithDatabase("API authorization and resource isolation", () => {
       }
     },
   );
+
+  it("keeps where Direct messages sits and whether it hides to each person and space", async () => {
+    const ann = await signup(app, `dm-ann-${stamp}@tangow.test`, "Ann");
+    const ben = await signup(app, `dm-ben-${stamp}@tangow.test`, "Ben");
+    const home = (await rpc<Actor>(app, ann, "me")).spaceId;
+    const other = await rpc<Space>(app, ann, "spaces/create", { name: "Other" });
+    const work = await rpc<{ id: string }>(app, ann, "botSections/create", { name: "Work" }, home);
+    const later = await rpc<{ id: string }>(
+      app,
+      ann,
+      "botSections/create",
+      { name: "Later" },
+      home,
+    );
+    const sectionIds = [work.id, later.id];
+
+    await rpc(app, ann, "botSections/reorder", { sectionIds, directMessagesAt: 1 }, home);
+    await rpc(app, ann, "botSections/setDirectMessagesHidden", { hidden: true }, home);
+    expect(
+      (await raw(app, ann, "botSections/reorder", { sectionIds, directMessagesAt: 3 }, home))
+        .status,
+    ).toBe(400);
+    // Naming a space Ben is not in falls back to his own: Ann's stays as it was.
+    await rpc(app, ben, "botSections/setDirectMessagesHidden", { hidden: true }, other.id);
+
+    const placements = async (cookie: string) =>
+      Object.fromEntries(
+        (await rpc<SpaceNavigation>(app, cookie, "spaces/list")).spaces.map((space) => [
+          space.id,
+          space.directMessages,
+        ]),
+      );
+    expect(await placements(ann)).toEqual({
+      [home]: { position: 1, hidden: true },
+      [other.id]: { position: null, hidden: false },
+    });
+    expect(Object.values(await placements(ben))).toEqual([{ position: null, hidden: true }]);
+  });
 
   it("deletes only empty, non-default spaces", async () => {
     const cookie = await signup(app, `space-delete-${stamp}@tangow.test`, "Space Delete");

@@ -258,7 +258,7 @@ import {
 import type { RoutineLastRun } from "./runs.js";
 import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
-import { querySpaceSearch } from "./search.js";
+import { listLibraryArtifacts, querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import type { UpdaterProxyConfig } from "./server-update.js";
 import {
@@ -290,7 +290,6 @@ import {
   threadHead,
   threadSnapshot,
 } from "./thread-target.js";
-import { userFileArtifact } from "./user-file-artifact.js";
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
@@ -808,6 +807,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           groups: [],
           externalConversations: [],
           botSections: [],
+          directMessages: { position: null, hidden: false },
           pending: [],
         };
       }),
@@ -1039,16 +1039,19 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         groupRepos.listGroups(actor, { archived: true }),
       ]);
       const { bots, groups, botSections } = navigation.current;
-      const active = bots.find((bot) => bot.id === input.botId) ?? bots[0];
-      const [thread, routines] = active
-        ? await Promise.all([
-            resolveThreadTarget(deps.prisma, actor, { botId: active.id }).then((target) =>
-              threadSnapshot(deps, target),
-            ),
-            // A shared bot's routines are its owner's.
-            active.isOwner ? listRoutinesDto(deps, actor, active.id) : [],
-          ])
-        : [null, []];
+      // A channel of this space asked for by name: its thread, without routines.
+      const group = input.groupId ? groups.find((item) => item.id === input.groupId) : undefined;
+      const active = group ? undefined : (bots.find((bot) => bot.id === input.botId) ?? bots[0]);
+      const target = group ? { groupId: group.id } : active ? { botId: active.id } : null;
+      const [thread, routines] = await Promise.all([
+        target
+          ? resolveThreadTarget(deps.prisma, actor, target).then((resolved) =>
+              threadSnapshot(deps, resolved),
+            )
+          : null,
+        // A shared bot's routines are its owner's; a channel has none.
+        active?.isOwner ? listRoutinesDto(deps, actor, active.id) : [],
+      ]);
       return {
         me,
         bots,
@@ -1845,7 +1848,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       reorder: authed.botSections.reorder.handler(async ({ context, input }) =>
-        repos.reorderBotSections(context.actor, input.sectionIds),
+        repos.reorderBotSections(context.actor, input.sectionIds, input.directMessagesAt),
+      ),
+      setDirectMessagesHidden: authed.botSections.setDirectMessagesHidden.handler(
+        async ({ context, input }) => {
+          await repos.setDirectMessagesHidden(context.actor, input.hidden);
+          return { ok: true as const };
+        },
       ),
       remove: authed.botSections.remove.handler(async ({ context, input }) => {
         await repos.removeBotSection(context.actor, input.sectionId);
@@ -4866,29 +4875,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     artifacts: {
-      list: authed.artifacts.list.handler(async ({ context, input }) => {
-        await repos.getBot(context.actor, input.botId);
-        const rows = await deps.prisma.artifact.findMany({
-          where: {
-            botId: input.botId,
-            groupId: null,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
-            // Card images of link previews are not files the person owns.
-            ...userFileArtifact,
-          },
-        });
-        return rows.map((row) => ({
-          id: row.id,
-          botId: row.botId,
-          groupId: row.groupId,
-          runId: row.runId,
-          name: row.name,
-          mimeType: row.mimeType,
-          size: row.size,
-          createdAt: row.createdAt.toISOString(),
-        }));
-      }),
+      list: authed.artifacts.list.handler(({ context }) =>
+        listLibraryArtifacts(deps.prisma, context.actor),
+      ),
       create: authed.artifacts.create.handler(async ({ context, input }) => {
         // A bot shared with the actor is reached through their own thread with it; the artifact
         // is theirs, as every file of a thread is its person's.
@@ -5229,6 +5218,8 @@ async function spaceNavigationDto(
     select: {
       spaceId: true,
       role: true,
+      directMessagesPosition: true,
+      directMessagesHidden: true,
       space: { select: { name: true, isDefault: true, deletingAt: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -5339,6 +5330,10 @@ async function spaceNavigationDto(
           (conversation) => conversation.spaceId === membership.spaceId,
         ),
         botSections: sectionsFor(membership.spaceId),
+        directMessages: {
+          position: membership.directMessagesPosition,
+          hidden: membership.directMessagesHidden,
+        },
         pending: pending.get(membership.spaceId) ?? [],
       };
     }),

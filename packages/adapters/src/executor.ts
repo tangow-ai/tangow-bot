@@ -491,6 +491,7 @@ import {
 import { getActiveTeachingSession, parsePlaybook } from "./teaching-session.js";
 import {
   attachWorkspaceFileToThread,
+  captureFileName,
   currentTurnFilesInstruction,
   MAX_WIDGET_BYTES,
   materializeCurrentTurnFiles,
@@ -504,6 +505,7 @@ import {
   buildSteeringMessageText,
   extractNarrationText,
   finalBlocksAfterMidTurnProgress,
+  normalizeForRepeatCheck,
   repeatsSentUserText,
 } from "./user-progress.js";
 import { createWebProvider } from "./web-provider-factory.js";
@@ -2000,11 +2002,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const isRoutineCardRun = showsRoutineRunCard(run, bot.parentBotId != null);
         const routineRun =
           run.routineId != null && (run.trigger === "routine" || run.trigger === "webhook");
+        const userInitiated = runStartedByUser({ trigger: run.trigger, sourceRole });
         // A helper's final text is its report to its parent.
         const messageUserExposed =
-          !routineRun &&
-          !backgroundHelper &&
-          (bot.parentBotId == null || runStartedByUser({ trigger: run.trigger, sourceRole }));
+          !routineRun && !backgroundHelper && (bot.parentBotId == null || userInitiated);
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
         // Text the model writes outside message_user is private scratch, and a turn that never
         // calls it stays silent. A delegated run's text is its result for the ordering bot, but a
@@ -2618,6 +2619,49 @@ export function createRunExecutor(deps: ExecutorDeps) {
             publishedMidTurnUserMessage = true;
           }
         }
+        const pluginProviders = connectedPlugins.map((plugin) => plugin.provider);
+        const directReply =
+          worker && userInitiated && messageUserExposed && !thread.groupId && !channelId;
+        let replyPreview = "";
+        const showReplyPreview = async (prefix: string) => {
+          if (!directReply || (!prefix && !replyPreview)) return;
+          if (prefix && !replyPreview) {
+            if (
+              steeredByOthers ||
+              approvedEffectReplays.nextToolName() ||
+              toolRequiresApproval("message_user", false)
+            )
+              return;
+            const approval = resolveActionApprovalDetail({
+              toolName: "message_user",
+              connectorKind: connectorKindFromToolName("message_user", pluginProviders),
+              rules: await loadApprovalRules(),
+            });
+            if (approval.decision !== "allow") return;
+          }
+          const text = redactSecrets(prefix, runSecrets).trim();
+          if (text === replyPreview) return;
+          // A repeat may differ only in punctuation. Wait until it diverges before showing it.
+          if (text && midTurnUserTexts.length) {
+            const normalized = normalizeForRepeatCheck(text);
+            if (
+              midTurnUserTexts.some((sent) => normalizeForRepeatCheck(sent).startsWith(normalized))
+            )
+              return;
+          }
+          await deps.events.append({
+            spaceId: run.spaceId,
+            threadId: thread.id,
+            botId: bot.id,
+            runId,
+            type: "thread.progress",
+            payload:
+              replyPreview && text.startsWith(replyPreview)
+                ? { delta: text.slice(replyPreview.length) }
+                : { text },
+          });
+          replyPreview = text;
+        };
         // Tool calls that land mid-sentence wait here until the narration catches up to a
         // sentence boundary, so the step chips never render in the middle of a clause.
         let pendingToolNames: Array<{ name: string; detail: ToolCallDetail }> = [];
@@ -3697,7 +3741,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
               localTools.get(name),
               effect === "consequential",
             );
-          const pluginProviders = connectedPlugins.map((plugin) => plugin.provider);
           const connectorKind = connectorKindFromToolName(name, pluginProviders);
           const ownToolName = connectorCall.route?.toolName ?? name;
           const messageApp = connectorKindFromToolName(ownToolName, pluginProviders);
@@ -4401,7 +4444,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return computerScreenToolResult(async () => {
               const observation = await deps.sandbox.observe(requireComputer(), context);
               if (args.attach !== true || !deps.artifacts) return formatObservation(observation);
-              const extension = observation.mimeType === "image/jpeg" ? "jpg" : "png";
               const attached = await attachWorkspaceFileToThread(
                 { prisma: deps.prisma, artifacts: deps.artifacts },
                 {
@@ -4410,7 +4452,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   botId: bot.id,
                   groupId: thread.groupId ?? undefined,
                   runId: run.id,
-                  filePath: `screen-${observation.frameId.slice(0, 12)}.${extension}`,
+                  filePath: captureFileName(observation.frameId, observation.mimeType),
                   bytes: observation.image,
                   operationId: executionId,
                 },
@@ -4865,8 +4907,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const timezone = args.timezone ? String(args.timezone) : undefined;
             const notify = typeof args.notify === "boolean" ? args.notify : undefined;
             const currentHop = await resolveRunHop(deps.prisma, run);
-            const startedByUser =
-              runStartedByUser({ trigger: run.trigger, sourceRole }) && !steeredByOthers;
+            const startedByUser = userInitiated && !steeredByOthers;
             if (typeof args.routineId === "string") {
               const updated = await updateScheduleFromTool(deps, {
                 spaceId: run.spaceId,
@@ -5573,6 +5614,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               midTurn: true,
               toPerson: true,
             });
+            replyPreview = "";
             midTurnUserTexts.push(text);
             publishedMidTurnUserMessage = true;
             return finish({ ok: true });
@@ -6660,7 +6702,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               currentTextSegment += event.text;
               toolCallStreak = { key: undefined, count: 0 };
               tryFlushPendingTools();
+            } else if (event.type === "reply_preview") {
+              await showReplyPreview(event.text);
             } else if (event.type === "progress") {
+              // Pi announces tool activity just before message_user replaces its live bubble.
+              if (replyPreview) continue;
               toolCallStreak = { key: undefined, count: 0 };
               if (wakeRun && event.activity) wakeTextAtStart = dropMidTurnNarration();
               // A routine card run's only surface is its run card: skip the activity line.
@@ -7058,7 +7104,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         } catch (error) {
           if (draftReopened || handedBack) return;
           // A guest that could not start or was lost requeues the run like a failed setup.
-          if (error instanceof AgentRuntimeUnavailableError) throw error;
+          if (error instanceof AgentRuntimeUnavailableError) {
+            if (leaseValid && replyPreview) await showReplyPreview("").catch(() => undefined);
+            throw error;
+          }
           if (!terminalCheckpointComplete) {
             await workspaceCheckpoint.flush().catch(() => undefined);
           }

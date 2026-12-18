@@ -1,12 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, BotSection, Group, Me, Space, ThreadSnapshot } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES } from "@tangow/core";
-import { BotAvatar, Button, GroupAvatar } from "@tangow/ui-web";
-import { ChevronDown, MoreHorizontal } from "lucide-react";
+import type { Bot, BotSection, Group, Me, Space } from "@tangow/contracts";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
+import { ACTIVE_RUN_STATUSES, chatRowTime, chatRowTone, dropTarget } from "@tangow/core";
+import { BotAvatar } from "@tangow/ui-web";
+import { ChevronDown, Hash } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import { useState } from "react";
 import { SectionIcon } from "../../components/section-icon";
 import { useMediaQuery } from "../../lib/use-media-query";
-import { userInitials } from "../../lib/user-initials";
 import type { ContextMenuPosition } from "../BotContextMenu";
 import { runStatusLabel } from "../run-status-label";
 import type { SidebarGroup } from "./layout";
@@ -18,8 +19,6 @@ export type SidebarRosterProps = {
   collapsedSidebarSections: Set<string>;
   openSpaceChat: (spaceId: string, path: string) => void;
   toggleSidebarSection: (key: string) => void;
-  spaceMenuAnchor: RefObject<HTMLElement | null>;
-  setSpaceMenu: Dispatch<SetStateAction<{ id: string; position: ContextMenuPosition } | null>>;
   sectionMenuAnchor: RefObject<HTMLElement | null>;
   setSectionMenu: Dispatch<
     SetStateAction<{
@@ -30,9 +29,8 @@ export type SidebarRosterProps = {
   >;
   botSections: BotSection[];
   spaces: Space[];
-  draggedBotId: string | null;
-  setDraggedBotId: Dispatch<SetStateAction<string | null>>;
   reorderRosterBot: (sourceId: string, targetId: string, groupBotIds: string[]) => void;
+  moveChatToSection: (kind: "bot" | "group", id: string, sectionId: string | null) => Promise<void>;
   bootstrapMe: Me | null | undefined;
   botMenuAnchor: RefObject<HTMLElement | null>;
   setBotMenu: Dispatch<
@@ -41,9 +39,6 @@ export type SidebarRosterProps = {
   inGroup: boolean;
   active: Bot | undefined;
   activeGroup: Group | undefined;
-  activeSnapshot: Pick<ThreadSnapshot, "groupId" | "groupName" | "members"> | null;
-  initials: string;
-  userImage: string | null;
 };
 
 export function SidebarRoster({
@@ -51,28 +46,42 @@ export function SidebarRoster({
   collapsedSidebarSections,
   openSpaceChat,
   toggleSidebarSection,
-  spaceMenuAnchor,
-  setSpaceMenu,
   sectionMenuAnchor,
   setSectionMenu,
   botSections,
   spaces,
-  draggedBotId,
-  setDraggedBotId,
   reorderRosterBot,
+  moveChatToSection,
   bootstrapMe,
   botMenuAnchor,
   setBotMenu,
   inGroup,
   active,
   activeGroup,
-  activeSnapshot,
-  initials,
-  userImage,
 }: SidebarRosterProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const phone = useMediaQuery(PHONE_MEDIA);
   const longPress = useLongPress();
+  // The chat being dragged and where it sits, and the group a drop would land in.
+  const [dragged, setDragged] = useState<{
+    kind: "bot" | "group";
+    id: string;
+    groupKey: string;
+    spaceId: string;
+    pinned: boolean;
+  } | null>(null);
+  const [dropGroupKey, setDropGroupKey] = useState<string | null>(null);
+  const draggedBotId = dragged?.kind === "bot" ? dragged.id : null;
+
+  // A pinned chat stays in Pinned whatever its section, so it is never dragged out of it.
+  const dropOutcome = (group: SidebarGroup) =>
+    dragged &&
+    !dragged.pinned &&
+    dragged.groupKey !== group.key &&
+    dragged.spaceId === group.spaceId &&
+    group.drop
+      ? dropTarget(dragged.kind, group.drop)
+      : null;
 
   const sectionOf = (group: SidebarGroup): BotSection | undefined => {
     if (!group.sectionId) return undefined;
@@ -88,18 +97,10 @@ export function SidebarRoster({
     target: HTMLElement,
     position: ContextMenuPosition,
   ): boolean => {
-    if (group.sectionId) {
-      // Prefer section rename over delete-space when both apply;
-      // the dedicated space-actions button still opens the space menu.
-      const section = sectionOf(group);
-      if (!section) return false;
-      sectionMenuAnchor.current = target;
-      setSectionMenu({ section, spaceId: group.spaceId, position });
-      return true;
-    }
-    if (!group.canDeleteSpace) return false;
-    spaceMenuAnchor.current = target;
-    setSpaceMenu({ id: group.spaceId, position });
+    const section = sectionOf(group);
+    if (!section) return false;
+    sectionMenuAnchor.current = target;
+    setSectionMenu({ section, spaceId: group.spaceId, position });
     return true;
   };
 
@@ -123,86 +124,104 @@ export function SidebarRoster({
           item.kind === "bot" ? [item.chat.id] : [],
         );
         return (
-          <div key={group.key} data-sidebar-group={group.key}>
+          // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for mouse drag; Move to is the keyboard path.
+          <div
+            key={group.key}
+            data-sidebar-group={group.key}
+            className={`group/sec px-0.5 ${
+              dropGroupKey === group.key
+                ? "rounded-row outline outline-2 outline-offset-2 outline-ring"
+                : ""
+            }`}
+            onDragOver={(event) => {
+              if (!dropOutcome(group)) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              setDropGroupKey(group.key);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setDropGroupKey((current) => (current === group.key ? null : current));
+              }
+            }}
+            onDrop={(event) => {
+              const outcome = dropOutcome(group);
+              if (!outcome || !dragged) return;
+              event.preventDefault();
+              void moveChatToSection(dragged.kind, dragged.id, outcome.sectionId).catch(
+                () => undefined,
+              );
+            }}
+          >
             {group.title ? (
-              <div className="flex items-center pt-2">
+              <div className="flex items-center pt-5.5 pb-1 group-first/sec:pt-1">
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row px-2.5 py-1.5 text-label max-md:touch-callout-none max-md:select-none text-muted-foreground hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-                  onClick={() => {
-                    if (group.emptySpaceId) {
-                      openSpaceChat(group.emptySpaceId, "/app");
-                      return;
-                    }
-                    toggleSidebarSection(group.key);
-                  }}
+                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-row ps-0.5 pe-0.5 py-1.25 text-meta font-semibold text-foreground max-md:touch-callout-none max-md:select-none hover:bg-sidebar-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                  onClick={() => toggleSidebarSection(group.key)}
                   {...longPress((target, point) => openGroupMenu(group, target, point))}
-                  aria-expanded={group.emptySpaceId ? undefined : !collapsed}
-                  aria-label={
-                    group.emptySpaceId
-                      ? t`Open ${group.title}`
-                      : collapsed
-                        ? t`Expand ${group.title}`
-                        : t`Collapse ${group.title}`
-                  }
+                  aria-expanded={!collapsed}
+                  aria-label={collapsed ? t`Expand ${group.title}` : t`Collapse ${group.title}`}
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    {section ? (
-                      // Centred on the avatars below, 8 px before the name.
-                      <SectionIcon id={section.icon} className="ms-1 me-0.5" />
+                    {section || group.isBotsZone ? (
+                      // A step left of the rows' icons, 8 px before the name.
+                      <SectionIcon
+                        id={section ? section.icon : BOTS_SECTION_ICON}
+                        className="me-0.5"
+                      />
                     ) : null}
                     <span className="truncate">{group.title}</span>
                   </span>
-                  {group.emptySpaceId ? null : (
-                    <ChevronDown
-                      size={14}
-                      strokeWidth={1.8}
-                      className={
-                        collapsed ? "-rotate-90 transition-transform" : "transition-transform"
-                      }
-                      aria-hidden="true"
-                    />
-                  )}
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={1.8}
+                    className={`text-foreground-subtle transition-transform ${
+                      collapsed ? "-rotate-90" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
-                {group.canDeleteSpace ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t`Actions for ${group.spaceName}`}
-                    onClick={(event) => {
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      spaceMenuAnchor.current = event.currentTarget;
-                      setSpaceMenu({
-                        id: group.spaceId,
-                        position: { x: rect.left, y: rect.bottom },
-                      });
-                    }}
-                  >
-                    <MoreHorizontal size={14} aria-hidden="true" />
-                  </Button>
-                ) : null}
               </div>
             ) : null}
             {!collapsed &&
-              group.bots.map((item) => {
-                const selected =
-                  (item.kind === "bot" && !inGroup && active?.id === item.chat.id) ||
-                  (item.kind === "group" && inGroup && activeGroup?.id === item.chat.id);
+              group.bots.map((item, index) => {
+                const isSelected = (row: (typeof group.bots)[number] | undefined) =>
+                  row !== undefined &&
+                  ((row.kind === "bot" && !inGroup && active?.id === row.chat.id) ||
+                    (row.kind === "group" && inGroup && activeGroup?.id === row.chat.id));
+                const selected = isSelected(item);
+                const previousSelected = isSelected(group.bots[index - 1]);
+                // The avatar shows a run only by moving, so its state is spoken after the name.
                 const running =
                   item.kind === "bot" &&
                   ACTIVE_RUN_STATUSES.some((status) => status === item.chat.status);
+                const tone = chatRowTone({
+                  unread: item.chat.unread,
+                  muted: item.kind === "group" && item.chat.muted,
+                });
+                const time = item.chat.updatedAt
+                  ? chatRowTime(item.chat.updatedAt, i18n.locale)
+                  : "";
+                // The server moves only the active space's chats; All spaces lists the others too.
+                const movable = !bootstrapMe || item.chat.spaceId === bootstrapMe.spaceId;
                 return (
                   <button
                     key={`${item.kind}:${item.chat.id}`}
                     type="button"
-                    draggable={item.kind === "bot" && !phone}
+                    draggable={!phone && movable}
                     data-roster-bot-id={item.kind === "bot" ? item.chat.id : undefined}
                     aria-keyshortcuts={
-                      item.kind === "bot" ? "Alt+ArrowUp Alt+ArrowDown" : undefined
+                      item.kind === "bot" && movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined
                     }
                     onDragStart={(event) => {
-                      if (item.kind !== "bot") return;
-                      setDraggedBotId(item.chat.id);
+                      setDragged({
+                        kind: item.kind,
+                        id: item.chat.id,
+                        groupKey: group.key,
+                        spaceId: item.chat.spaceId,
+                        pinned: group.drop?.kind === "pinned",
+                      });
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData("text/plain", item.chat.id);
                     }}
@@ -220,12 +239,16 @@ export function SidebarRoster({
                       if (item.kind !== "bot" || !draggedBotId) return;
                       event.preventDefault();
                       reorderRosterBot(draggedBotId, item.chat.id, groupBotIds);
-                      setDraggedBotId(null);
+                      setDragged(null);
                     }}
-                    onDragEnd={() => setDraggedBotId(null)}
+                    onDragEnd={() => {
+                      setDragged(null);
+                      setDropGroupKey(null);
+                    }}
                     onKeyDown={(event) => {
                       if (
                         item.kind !== "bot" ||
+                        !movable ||
                         !event.altKey ||
                         (event.key !== "ArrowUp" && event.key !== "ArrowDown")
                       )
@@ -243,73 +266,70 @@ export function SidebarRoster({
                       );
                     }}
                     {...longPress((target, point) => openChatMenu(item, target, point))}
-                    className={`flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start max-md:touch-callout-none max-md:select-none ${
-                      item.kind === "bot" ? "md:cursor-grab md:active:cursor-grabbing" : ""
-                    } ${selected ? "bg-sidebar-accent max-md:bg-transparent" : "hover:bg-sidebar-accent"}`}
+                    className={`flex w-full items-center gap-2.5 rounded-row py-1.5 ps-2 pe-2.5 text-start max-md:py-2 max-md:touch-callout-none max-md:select-none md:cursor-grab md:active:cursor-grabbing ${
+                      index > 0 && !selected && !previousSelected ? "rk-row-rule" : ""
+                    } ${
+                      selected
+                        ? "bg-sidebar-accent max-md:bg-transparent"
+                        : dragged?.id === item.chat.id
+                          ? ""
+                          : "hover:bg-sidebar-accent"
+                    }`}
                     style={{
-                      opacity: item.kind === "bot" && draggedBotId === item.chat.id ? 0.55 : 1,
+                      opacity: dragged?.id === item.chat.id ? 0.55 : 1,
                     }}
                   >
-                    {item.kind === "bot" ? (
-                      <BotAvatar
-                        character={item.chat.avatarCharacter}
-                        size={28}
-                        status={item.chat.status}
-                      />
-                    ) : (
-                      <GroupAvatar
-                        members={
-                          item.chat.id === activeSnapshot?.groupId
-                            ? (activeSnapshot.members ?? item.chat.members)
-                            : item.chat.members
-                        }
-                        people={item.chat.people
-                          .filter((person) => person.userId !== bootstrapMe?.userId)
-                          .map((person) => ({
-                            initials: userInitials(person.name),
-                            image: person.image,
-                          }))}
-                        size={28}
-                        userInitials={initials}
-                        userImage={userImage}
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          dir="auto"
-                          data-roster-bot-name={item.kind === "bot" ? "" : undefined}
-                          // The type token sets a weight that does not inherit,
-                          // so the selected bump belongs on the name itself.
-                          className={`truncate text-row-name ${
-                            item.kind === "group" && item.chat.muted
-                              ? "text-muted-foreground"
-                              : "text-foreground"
-                          } ${selected ? "font-medium" : ""}`}
-                        >
-                          {item.chat.name}
-                          {item.chat.unread ? (
-                            <span className="sr-only">
-                              <Trans> (unread)</Trans>
-                            </span>
-                          ) : null}
+                    {/* A bot shows its face, a channel its sign; a silenced chat dims either. */}
+                    <span
+                      className={`grid size-7 shrink-0 place-items-center ${
+                        tone === "muted" ? "opacity-55 saturate-35" : ""
+                      } ${tone === "new" ? "text-foreground" : "text-foreground-subtle"}`}
+                    >
+                      {item.kind === "bot" ? (
+                        <BotAvatar
+                          character={item.chat.avatarCharacter}
+                          size={28}
+                          status={item.chat.status}
+                        />
+                      ) : (
+                        <Hash size={16} strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span
+                      dir="auto"
+                      data-roster-bot-name={item.kind === "bot" ? "" : undefined}
+                      // The type token sets a weight that does not inherit, so bold sits on the name.
+                      className={`min-w-0 flex-1 truncate text-row-name ${
+                        tone === "new"
+                          ? "font-bold text-foreground"
+                          : tone === "muted"
+                            ? "text-foreground-subtle"
+                            : "text-foreground"
+                      }`}
+                    >
+                      {item.chat.name}
+                      {item.chat.unread ? (
+                        <span className="sr-only">
+                          <Trans> (unread)</Trans>
                         </span>
-                        {item.chat.unread ? (
-                          <span
-                            aria-hidden="true"
-                            className="size-1.25 shrink-0 rounded-full bg-foreground"
-                          />
-                        ) : null}
-                      </div>
-                      <div dir="auto" className="truncate text-row-status text-foreground-subtle">
-                        {running
-                          ? runStatusLabel(item.chat.status)
-                          : item.kind === "bot"
-                            ? item.chat.title || item.chat.preview
-                            : item.chat.preview ||
-                              item.chat.members.map((member) => member.name).join(", ")}
-                      </div>
-                    </div>
+                      ) : null}
+                    </span>
+                    {running ? (
+                      <span className="sr-only">, {runStatusLabel(item.chat.status)}</span>
+                    ) : null}
+                    {time ? (
+                      <span
+                        className={`shrink-0 text-time tabular-nums ${
+                          tone === "new"
+                            ? "text-foreground"
+                            : tone === "muted"
+                              ? "text-foreground-subtle opacity-75"
+                              : "text-foreground-subtle"
+                        }`}
+                      >
+                        {time}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}

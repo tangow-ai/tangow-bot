@@ -1,4 +1,4 @@
-import { motion } from "@tangow/ui-tokens";
+import { motion, sizes } from "@tangow/ui-tokens";
 import type { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -26,9 +26,9 @@ import { useInbox } from "./inbox-provider";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
-const BAR_HEIGHT = 54;
-const BAR_PADDING = 4;
-const AVATAR = 42;
+const BAR_HEIGHT = sizes.tabBar;
+const BAR_PADDING = sizes.tabBarPadding;
+const AVATAR = sizes.tabBarAvatar;
 // Leaves an even 2 pt gap on each side of the 2 pt ring, between the avatar and the button's edge.
 const RING = AVATAR + 8;
 // `motion.ease`, the design system's one curve, as the other mobile animations spell it.
@@ -56,8 +56,8 @@ function createTabBarStyles() {
   return StyleSheet.create({
     row: {
       position: "absolute",
-      left: 14,
-      right: 14,
+      left: sizes.tabBarInset,
+      right: sizes.tabBarInset,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -146,6 +146,11 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
       ios: ["tray", "tray.fill"],
       android: ["file-tray-outline", "file-tray"],
     },
+    "(library)": {
+      label: t("Library"),
+      ios: ["books.vertical", "books.vertical.fill"],
+      android: ["library-outline", "library"],
+    },
     "(search)": {
       label: t("Search"),
       ios: ["magnifyingglass", "magnifyingglass"],
@@ -186,7 +191,11 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
   return (
     <>
       {/* The list fades into the ambient from just above the bar down, as the iOS scroll edge does: rows don't read beside or under it. */}
-      <BottomScrollEdge height={bottom + BAR_HEIGHT + 24} />
+      {/* Solid from halfway down, so a row passing the gap between the two pills has already faded. */}
+      <BottomScrollEdge
+        height={bottom + BAR_HEIGHT + 24}
+        fade={Math.round((bottom + BAR_HEIGHT + 24) / 2)}
+      />
       <View style={[styles.row, { bottom }]}>
         {principal && principalRoute ? (
           <View style={styles.principal}>

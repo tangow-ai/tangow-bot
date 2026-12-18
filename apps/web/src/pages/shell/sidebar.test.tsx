@@ -58,6 +58,8 @@ afterEach(() => {
 function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = {}) {
   const ref = { current: null };
   const props = {
+    allSpaces: false,
+    setAllSpacesPref: vi.fn(),
     botsSidebarCollapsed: false,
     mobileSidebarOpen: true,
     createMenuOpen: false,
@@ -72,22 +74,22 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     collapsedSidebarSections: new Set<string>(),
     openSpaceChat: vi.fn(),
     toggleSidebarSection: vi.fn(),
-    spaceMenuAnchor: ref,
-    setSpaceMenu: vi.fn(),
+    rosterLoaded: true,
+    shownSpaceId: "",
+    onSelectSpace: vi.fn(),
+    setDeleteSpaceTarget: vi.fn(),
     sectionMenuAnchor: ref,
     setSectionMenu: vi.fn(),
     botSections: [],
     spaces: [],
-    draggedBotId: null,
-    setDraggedBotId: vi.fn(),
     reorderRosterBot: vi.fn(),
+    moveChatToSection: vi.fn(),
     bootstrapMe: null,
     botMenuAnchor: ref,
     setBotMenu: vi.fn(),
     inGroup: false,
     active: undefined,
     activeGroup: undefined,
-    activeSnapshot: null,
     initials: "AO",
     userImage: null,
     archivedBots: [ARCHIVED],
@@ -140,7 +142,7 @@ it("restores an archived bot from its row without opening its page", () => {
   expect(props.onOpenArchivedBot).not.toHaveBeenCalled();
 });
 
-it("reads a bot waiting on the person as Waiting for you, with its avatar at rest", () => {
+it("leaves a bot waiting on the person to Your turn: one line, its avatar at rest", () => {
   const waiting = {
     ...ARCHIVED,
     id: "bot-1",
@@ -158,16 +160,38 @@ it("reads a bot waiting on the person as Waiting for you, with its avatar at res
         title: null,
         bots: [{ kind: "bot", chat: waiting, sectionId: null }],
         sectionId: null,
-        emptySpaceId: undefined,
         spaceId: "space-1",
-        spaceName: "Home",
-        canDeleteSpace: false,
       },
     ],
   });
   const row = container.querySelector<HTMLButtonElement>('[data-roster-bot-id="bot-1"]')!;
-  expect(row.textContent).toBe("MayaWaiting for you");
+  expect(row.querySelector("[data-roster-bot-name]")?.textContent).toBe("Maya");
+  expect(row.textContent).not.toContain("Which city");
   expect(row.querySelector("[data-working]")?.getAttribute("data-working")).toBe("false");
+});
+
+it("says a running bot's state after its name, which its avatar shows only by moving", () => {
+  const working = {
+    ...ARCHIVED,
+    id: "bot-1",
+    name: "Maya",
+    status: "running",
+    archivedAt: null,
+  } as unknown as Bot;
+  renderSidebar({
+    archivedBots: [],
+    sidebarGroups: [
+      {
+        key: "space-1",
+        title: null,
+        bots: [{ kind: "bot", chat: working, sectionId: null }],
+        sectionId: null,
+        spaceId: "space-1",
+      },
+    ],
+  });
+  const row = container.querySelector<HTMLButtonElement>('[data-roster-bot-id="bot-1"]')!;
+  expect(row.textContent).toContain("Maya, Running");
 });
 
 it("floats on the chrome glass at desktop width and sits on the page as the phone bot list", () => {
@@ -195,10 +219,7 @@ it("shows each real section's object before its name, and none on the other zone
     title,
     bots: [],
     sectionId,
-    emptySpaceId: undefined,
     spaceId: "space-1",
-    spaceName: "Home",
-    canDeleteSpace: false,
   });
   const section = (id: string, icon: string) =>
     ({ id, name: id, icon, position: 0, createdAt: "", updatedAt: "" }) as const;
@@ -225,4 +246,99 @@ it("shows each real section's object before its name, and none on the other zone
       .querySelector<HTMLButtonElement>('[data-sidebar-group="s1"] button')
       ?.getAttribute("aria-label"),
   ).toBe("Collapse Planning");
+});
+
+it("shows only the active space's chats under a switcher named after it, with 2+ spaces", () => {
+  const bot = (id: string, spaceId: string) =>
+    ({ kind: "bot", chat: { id, spaceId, name: id }, sectionId: null }) as never;
+  const group = (spaceId: string) => ({
+    key: `space:${spaceId}:default`,
+    title: null,
+    bots: [bot(`${spaceId}-bot`, spaceId)],
+    sectionId: null,
+    spaceId,
+  });
+  renderSidebar({
+    bootstrapMe: { spaceId: "b" } as never,
+    shownSpaceId: "b",
+    spaces: [
+      { id: "a", name: "Alpha" },
+      { id: "b", name: "Beta" },
+    ] as never,
+    sidebarGroups: [group("a"), group("b")],
+  });
+
+  const names = [...container.querySelectorAll("[data-roster-bot-id]")].map((row) =>
+    row.getAttribute("data-roster-bot-id"),
+  );
+  expect(names).toEqual(["b-bot"]);
+  expect(
+    container.querySelector('[data-testid="space-switcher"]')?.getAttribute("aria-label"),
+  ).toBe("Beta, switch space");
+  expect(container.querySelector('[data-testid="column-create-bot"]')).toBeNull();
+});
+
+it("lists every space under its own name in All spaces, and moves only the active space's chats", async () => {
+  const bot = (id: string, spaceId: string, unread = false) =>
+    ({ kind: "bot", chat: { id, spaceId, name: id, unread }, sectionId: null }) as never;
+  const group = (spaceId: string, unread = false) => ({
+    key: `space:${spaceId}:default`,
+    title: null,
+    bots: [bot(`${spaceId}-bot`, spaceId, unread)],
+    sectionId: null,
+    spaceId,
+  });
+  const base = {
+    allSpaces: true,
+    bootstrapMe: { spaceId: "b" } as never,
+    shownSpaceId: "b",
+    spaces: [
+      { id: "a", name: "Alpha" },
+      { id: "b", name: "Beta" },
+    ] as never,
+    sidebarGroups: [group("a", true), group("b")],
+  };
+  const props = renderSidebar(base);
+
+  const rows = [...container.querySelectorAll<HTMLElement>("[data-roster-bot-id]")];
+  expect(rows.map((row) => [row.dataset.rosterBotId, row.draggable])).toEqual([
+    ["a-bot", false],
+    ["b-bot", true],
+  ]);
+  const switcher = container.querySelector<HTMLElement>('[data-testid="space-switcher"]')!;
+  expect(switcher.getAttribute("aria-label")).toBe("All spaces, switch space");
+  expect(container.querySelector('[role="toolbar"]')).toBeNull();
+
+  // A click on a space's name folds it; folded, it says something new waits in it.
+  const title = (name: string) =>
+    [...container.querySelectorAll<HTMLElement>("[data-space-block] > button")].find((button) =>
+      button.textContent?.startsWith(name),
+    )!;
+  act(() => title("Alpha").click());
+  expect(props.toggleSidebarSection.mock.calls).toEqual([["space:a"]]);
+  const folded = renderSidebar({ ...base, collapsedSidebarSections: new Set(["space:a"]) });
+  expect(title("Alpha").getAttribute("aria-expanded")).toBe("false");
+  expect(title("Alpha").textContent).toContain("(unread)");
+  expect(container.querySelector('[data-roster-bot-id="a-bot"]')).toBeNull();
+
+  // Picking a space in the menu leaves All spaces for it.
+  await act(async () => {
+    switcher.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    switcher.click();
+  });
+  const alpha = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((item) =>
+    item.textContent?.startsWith("Alpha"),
+  )!;
+  await act(async () => alpha.click());
+  expect(folded.setAllSpacesPref.mock.calls).toEqual([[false]]);
+  expect(folded.onSelectSpace.mock.calls).toEqual([["a"]]);
+});
+
+it("offers to create a bot in a space with no conversation", () => {
+  const props = renderSidebar({ sidebarGroups: [], rosterLoaded: true });
+  const row = container.querySelector<HTMLButtonElement>('[data-testid="column-create-bot"]')!;
+
+  act(() => row.click());
+
+  expect(props.setPanel.mock.calls).toEqual([["create"]]);
 });

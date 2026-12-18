@@ -1,3 +1,4 @@
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -17,6 +18,7 @@ export type BotOrganizationUpdate = {
 /** Pin a group, silence or file either; shown in the native sheet on a long press. */
 export function BotOrganizeSheet({
   bot,
+  kind,
   pinned,
   sections,
   onClose,
@@ -25,6 +27,8 @@ export function BotOrganizeSheet({
   onRenameSection,
 }: {
   bot: Pick<MobileBot, "name" | "sectionId"> & Partial<Pick<MobileBot, "notifyOnFinish">>;
+  /** Outside a section, a direct chat with a bot sits in Direct messages and a channel in Other. */
+  kind: "bot" | "group";
   /** Groups only: the primary bot is the one bot pinned, and always. */
   pinned?: boolean;
   sections: MobileBotSection[];
@@ -124,7 +128,8 @@ export function BotOrganizeSheet({
           />
         ))}
         <SectionOption
-          label={t("Other")}
+          label={kind === "bot" ? t("Direct messages") : t("Other")}
+          icon={kind === "bot" ? <SectionIcon id={BOTS_SECTION_ICON} size={24} /> : undefined}
           selected={bot.sectionId === null}
           disabled={saving || bot.sectionId === null}
           onPress={() => void save(() => onUpdate({ sectionId: null }))}

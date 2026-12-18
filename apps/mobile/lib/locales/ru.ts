@@ -45,6 +45,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Complex: "Сложно",
   "Private Computer": "Личный компьютер",
   Bots: "Боты",
+  "Direct messages": "Личные сообщения",
   "Busy. Try again when idle.": "Занят. Повторите, когда освободится.",
   "Could not queue update. Try again.":
     "Не удалось поставить обновление в очередь. Повторите попытку.",
@@ -306,6 +307,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Delete: "Удалить",
   "Delete account": "Удалить аккаунт",
   "Delete group": "Удалить группу",
+  "Space {index} of {count}": "Пространство {index} из {count}",
   "Delete space": "Удалить пространство",
   "Delete memories too": "Удалить также память",
   "Delete {name}?": "Удалить {name}?",
@@ -377,6 +379,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Load earlier messages": "Загрузить более ранние сообщения",
   Loading: "Загрузка",
   "Loading preview…": "Загрузка предварительного просмотра…",
+  "First {shown} of {total} rows": "Первые {shown} из {total} строк",
   "Loading tools…": "Загрузка инструментов…",
   "Loading…": "Загрузка…",
   "Long press to pin, move, or silence notifications":
@@ -523,7 +526,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Silence notifications": "Отключить уведомления",
   Skip: "Пропустить",
   Space: "Пространство",
-  "Space actions for {name}": "Действия пространства {name}",
   "Space created": "Пространство создано",
   "Switch space": "Сменить пространство",
   "Speak + transcribe": "Озвучить и расшифровать",
@@ -619,7 +621,6 @@ export const RU_MESSAGES: Record<string, string> = {
   Image: "Изображение",
   "Image {n} of {total}, from {author}": "Изображение {n} из {total}, от {author}",
   "Image, from {author}": "Изображение, от {author}",
-  "Markdown file": "Файл Markdown",
   "Message from {peer}": "Сообщение от {peer}",
   "Messaged {peer}": "Отправлено сообщение {peer}",
   Request: "Запрос",
@@ -979,4 +980,17 @@ export const RU_MESSAGES: Record<string, string> = {
   "{bot} can't reply until you reconnect its model's account.":
     "{bot} не сможет отвечать, пока вы не переподключите аккаунт его модели.",
   "Reconnect account": "Переподключить аккаунт",
+  Library: "Библиотека",
+  "All spaces": "Все пространства",
+  "{count} versions": "Версий: {count}",
+  "Version {n} of {total}": "Версия {n} из {total}",
+  "v{n}": "v{n}",
+  Versions: "Версии",
+  "Show in conversation": "Показать в разговоре",
+  "Could not load {name}": "Не удалось загрузить {name}",
+  "Could not load the library": "Не удалось загрузить библиотеку",
+  "What your bots prepare for you will show up here.":
+    "Здесь появится всё, что боты подготовят для вас.",
+  Pinned: "Закреплённые",
+  "Edit section": "Изменить раздел",
 };

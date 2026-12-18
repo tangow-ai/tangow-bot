@@ -56,6 +56,7 @@ import {
   mentionChipKey,
   mentionQueryAt,
   mentionsInDraft,
+  opensInReader,
   projectThreadView,
   resolveComposerSendPlan,
   routineResultMessage,
@@ -3945,11 +3946,14 @@ const MessageBubble = memo(function MessageBubble({
                 key={`${attachment.artifactId ?? attachment.name ?? "file"}-${index}`}
                 onPress={() =>
                   attachment.artifactId
-                    ? attachment.mimeType === "text/markdown"
+                    ? opensInReader(
+                        { name: attachment.name ?? "", mimeType: attachment.mimeType ?? "" },
+                        Platform.OS === "ios",
+                      )
                       ? onPreviewMarkdown({
                           artifactId: attachment.artifactId,
-                          name: attachment.name ?? t("Markdown file"),
-                          mimeType: attachment.mimeType,
+                          name: attachment.name ?? t("File"),
+                          mimeType: attachment.mimeType ?? "",
                         })
                       : void openMobileArtifact(
                           artifactTarget,

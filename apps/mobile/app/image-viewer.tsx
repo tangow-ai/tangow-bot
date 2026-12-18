@@ -12,7 +12,6 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -27,6 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { THREAD_GUTTER } from "../components/bot-bubble";
 import { useArtifactImage } from "../components/link-preview-card";
 import { NativeSymbol } from "../components/native-symbol";
+import { ViewerHeader, ViewerHeaderIcon } from "../components/viewer-header";
 import { ZoomablePicture } from "../components/zoomable-picture";
 import { openMobileArtifact } from "../lib/artifact-open";
 import { useChatReducedMotion } from "../lib/chat-motion";
@@ -44,11 +44,9 @@ import {
   imageViewerPayload,
 } from "../lib/image-viewer";
 import { useMobileTokens } from "../lib/native";
-import { nativeTextStyle } from "../lib/typography";
 
 const THUMB = sizes.viewerThumb;
 const THUMB_GAP = 8;
-const BUTTON = sizes.composerTarget;
 const BAND_GAP = 12;
 
 /**
@@ -56,24 +54,36 @@ const BAND_GAP = 12;
  * opened with: an image that arrives afterwards does not change what is paged through.
  */
 export default function ImageViewerScreen() {
-  const [opened] = useState(imageViewerPayload);
+  const [first] = useState(imageViewerPayload);
+  // A Library pile swaps in the version picked from its menu.
+  const [opened, setOpened] = useState(first);
   useEffect(() => {
-    const release = opened?.zoomed ? holdThreadForViewer() : undefined;
+    const release = first?.zoomed ? holdThreadForViewer() : undefined;
     return () => {
       release?.();
       clearImageViewerPayload();
     };
-  }, [opened]);
+  }, [first]);
   return (
     <>
       <StatusBar style="light" />
-      {opened ? <Viewer opened={opened} /> : <Redirect href="/" />}
+      {opened ? (
+        <Viewer key={imageKey(opened.images[0]!)} opened={opened} onPick={setOpened} />
+      ) : (
+        <Redirect href="/" />
+      )}
     </>
   );
 }
 
-function Viewer({ opened }: { opened: ImageViewerPayload }) {
-  const { images, author, target } = opened;
+function Viewer({
+  opened,
+  onPick,
+}: {
+  opened: ImageViewerPayload;
+  onPick: (next: ImageViewerPayload) => void;
+}) {
+  const { images, author, target, onShowInConversation, versions } = opened;
   const router = useRouter();
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -91,8 +101,7 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
   const current = images[index];
 
   const topBand = insets.top + space.header;
-  const bottomBand =
-    insets.bottom + BAND_GAP + BUTTON + (total > 1 ? THUMB + BAND_GAP : 0) + BAND_GAP;
+  const bottomBand = insets.bottom + BAND_GAP + (total > 1 ? THUMB + BAND_GAP : 0);
   const area = { width, height: Math.max(0, height - topBand - bottomBand) };
 
   useEffect(() => {
@@ -188,28 +197,17 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
           )}
         />
         <View pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top }]}>
-          <View pointerEvents="none" style={styles.who}>
-            <Text
-              numberOfLines={1}
-              style={[{ color: tokens.mediaBackdropForeground }, nativeTextStyle("author")]}
-            >
-              {author}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[{ color: tokens.mediaBackdropMuted }, nativeTextStyle("time")]}
-            >
-              {when}
-            </Text>
-          </View>
-          <View style={[styles.close, { top: insets.top + (space.header - BUTTON) / 2 }]}>
-            <RoundButton
-              label={t("Close")}
-              ios="xmark"
-              android="close"
-              onPress={() => router.back()}
-            />
-          </View>
+          <ViewerHeader
+            dark
+            title={author}
+            subtitle={when}
+            closeLabel={t("Close")}
+            onClose={() => router.back()}
+            versions={versions?.menu(<ViewerHeaderIcon symbol="versions" dark />, onPick)}
+            onShowInConversation={onShowInConversation}
+            shareLabel={t("Share")}
+            onShare={share}
+          />
         </View>
         <View
           pointerEvents="box-none"
@@ -242,15 +240,6 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
               )}
             />
           ) : null}
-          <View style={styles.actions}>
-            <RoundButton
-              label={t("Share")}
-              ios="square.and.arrow.up"
-              android="share-outline"
-              disabled={sharing}
-              onPress={share}
-            />
-          </View>
         </View>
       </DragToClose>
     </View>
@@ -438,64 +427,13 @@ function Thumb({
   );
 }
 
-function RoundButton({
-  label,
-  ios,
-  android,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  ios: string;
-  android: Parameters<typeof NativeSymbol>[0]["android"];
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const tokens = useMobileTokens();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.round,
-        { backgroundColor: tokens.mediaBackdropControl, opacity: pressed ? 0.6 : 1 },
-      ]}
-    >
-      <NativeSymbol
-        ios={ios}
-        android={android}
-        size={17}
-        color={tokens.mediaBackdropForeground}
-        weight="semibold"
-      />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   drag: { flex: 1 },
   zoomTarget: { position: "absolute" },
   header: { position: "absolute", top: 0, left: 0, right: 0 },
-  who: {
-    height: space.header,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: BUTTON + THREAD_GUTTER * 2,
-  },
-  close: { position: "absolute", right: THREAD_GUTTER },
   bottom: { position: "absolute", left: 0, right: 0, bottom: 0, gap: BAND_GAP },
   strip: { flexGrow: 0 },
-  actions: { paddingHorizontal: THREAD_GUTTER, alignItems: "flex-start" },
-  round: {
-    width: BUTTON,
-    height: BUTTON,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   placeholder: {
     borderRadius: radii.bubble,
     alignItems: "center",

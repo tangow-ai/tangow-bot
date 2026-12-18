@@ -171,6 +171,9 @@
 
 .rk-chat-markdown table {
   display: block;
+  /* The frame hugs the table, so a narrow one leaves no empty strip at its end; a wide one is
+     held at the container's width and scrolls. */
+  width: fit-content;
   max-width: 100%;
   overflow-x: auto;
   /* Separate borders so the surface can round its own corners; the hairlines

@@ -10,7 +10,11 @@ import {
 import { clipShape, disabled as disabledWhen, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import type { NativeStackHeaderItem } from "expo-router";
 import type { ReactElement, ReactNode } from "react";
-import type { PressableProps } from "react-native";
+import type {
+  AccessibilityActionEvent,
+  AccessibilityActionInfo,
+  PressableProps,
+} from "react-native";
 import { Platform, Pressable, View } from "react-native";
 import { presentAndroidActionSheet } from "../lib/android-action-sheet";
 import { useI18n } from "../lib/i18n";
@@ -19,7 +23,12 @@ import type { MenuAction } from "../lib/native-menu";
 import { headerMenuItems, splitMenuActions } from "../lib/native-menu";
 import { NativeSymbol } from "./native-symbol";
 
-type MenuOption = { value: string; label: string };
+/** `news` marks an option with something new for this person: a small dot after its label. */
+type MenuOption = { value: string; label: string; news?: boolean };
+
+function optionLabel(option: MenuOption) {
+  return option.news ? `${option.label} •` : option.label;
+}
 
 type NativeMenuProps = {
   children: ReactNode;
@@ -38,6 +47,11 @@ type NativeMenuProps = {
   hitSlop?: PressableProps["hitSlop"];
   accessibilityLabel?: string;
   accessibilityValue?: string;
+  /** For a trigger that folds something: announces open or closed. */
+  accessibilityExpanded?: boolean;
+  /** VoiceOver and TalkBack alternatives to the menu's own items. */
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 } & (
   | { actions: MenuAction[] }
   | {
@@ -72,7 +86,9 @@ function IosMenu(props: NativeMenuProps) {
               accessibilityRole="button"
               accessibilityLabel={accessibilityLabel}
               accessibilityValue={accessibilityValue ? { text: accessibilityValue } : undefined}
-              accessibilityState={{ disabled: !!disabled }}
+              accessibilityState={{ disabled: !!disabled, expanded: props.accessibilityExpanded }}
+              accessibilityActions={props.accessibilityActions}
+              onAccessibilityAction={props.onAccessibilityAction}
               style={style}
             >
               {children}
@@ -140,7 +156,7 @@ function ValueItems({
     >
       {options.map((option) => (
         <SwiftText key={option.value} modifiers={[tag(option.value)]}>
-          {option.label}
+          {optionLabel(option)}
         </SwiftText>
       ))}
     </Picker>
@@ -154,7 +170,7 @@ function AndroidMenu(props: NativeMenuProps) {
     "options" in props
       ? [
           ...props.options.map((option) => ({
-            label: option.label,
+            label: optionLabel(option),
             onPress: () => props.onSelect(option.value),
           })),
           ...(props.actions ?? []),
@@ -166,7 +182,9 @@ function AndroidMenu(props: NativeMenuProps) {
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
       accessibilityValue={props.accessibilityValue ? { text: props.accessibilityValue } : undefined}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, expanded: props.accessibilityExpanded }}
+      accessibilityActions={props.accessibilityActions}
+      onAccessibilityAction={props.onAccessibilityAction}
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={onPrimaryAction ?? open}
