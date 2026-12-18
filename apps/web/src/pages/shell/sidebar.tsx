@@ -96,7 +96,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
         tabIndex={overlay ? -1 : undefined}
         onClick={() => toggleSidebarSection(foldKey(space.id))}
         className={`flex items-center gap-2 rounded-row ps-1 pe-1 pt-1.5 pb-0.5 text-start text-question font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-          overlay ? "absolute inset-x-2.5 top-1" : "w-full"
+          overlay ? "absolute inset-x-2.5 top-1 max-md:inset-x-3" : "w-full"
         }`}
       >
         <span className="min-w-0 truncate">{space.name}</span>
@@ -237,7 +237,8 @@ export function BotsSidebar(props: BotsSidebarProps) {
               )
             }
           />
-          {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it. */}
+          {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it.
+              The list's titles sit 16 from the screen's edge, as content does on every page. */}
           {stuckSpace ? (
             <div className="relative z-10 h-0">
               {spaceTitle(stuckSpace, collapsedSidebarSections.has(foldKey(stuckSpace.id)), true)}
@@ -247,7 +248,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
             ref={listRef}
             onScroll={syncStuckSpace}
             data-stuck={stuckSpace ? "" : undefined}
-            className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:pb-28"
+            className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:px-3 max-md:pb-28"
           >
             {everySpace ? (
               spaces.map((space, index) => {
