@@ -20,8 +20,8 @@ export function artifactCacheFileName(artifactId: string, mimeType: string): str
 export function artifactShareFileName(name: string, artifactId: string, mimeType: string): string {
   const cleaned = name
     .trim()
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it strips.
-    .replace(/[/\\:\u0000-\u001f\u007f]/g, "-")
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control and direction characters are what it strips.
+    .replace(/[/\\:\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "-")
     .replace(/^[\s.]+/, "");
   const dot = cleaned.lastIndexOf(".");
   const ownExtension =

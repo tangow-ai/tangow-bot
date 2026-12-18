@@ -27,6 +27,7 @@ describe("artifactShareFileName", () => {
     );
     expect(artifactShareFileName("Q3/Q4: plan\n", "art-1", "text/markdown")).toBe("Q3-Q4- plan.md");
     expect(artifactShareFileName(".hidden.pdf", "art-1", "application/pdf")).toBe("hidden.pdf");
+    expect(artifactShareFileName("x\u202efdp.exe", "art-1", DOCX)).toBe("x-fdp.exe");
   });
 
   it("falls back to the id when nothing of the name is left", () => {
