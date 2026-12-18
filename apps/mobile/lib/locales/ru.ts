@@ -985,6 +985,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "{count} versions": "Версий: {count}",
   "Version {n} of {total}": "Версия {n} из {total}",
   "v{n}": "v{n}",
+  Versions: "Версии",
   "Show in conversation": "Показать в разговоре",
   "Could not load {name}": "Не удалось загрузить {name}",
   "Could not load the library": "Не удалось загрузить библиотеку",

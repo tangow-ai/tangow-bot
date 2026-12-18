@@ -21,6 +21,10 @@ How to write an entry:
 
 - **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
 
+#### Fixed
+
+- In the Library, on iPhone a file with several versions now lets you pick which one to open, a Markdown file opens in the reader the same way everywhere, and on web and desktop a lone Other shelf no longer carries a heading.
+
 ### 2026-12-17
 
 #### Added

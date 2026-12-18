@@ -964,6 +964,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{count} versions": "{count} 个版本",
   "Version {n} of {total}": "第 {n} 个版本，共 {total} 个",
   "v{n}": "v{n}",
+  Versions: "版本",
   "Show in conversation": "在对话中查看",
   "Could not load {name}": "无法加载 {name}",
   "Could not load the library": "无法加载资料库",
