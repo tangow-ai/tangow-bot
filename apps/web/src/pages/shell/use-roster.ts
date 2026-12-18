@@ -18,6 +18,9 @@ import { markOnce } from "../../lib/performance";
 import { rpc, selectSpace } from "../../lib/rpc";
 import { firstThreadRoute, PHONE_MEDIA } from "./layout";
 
+/** A space's section order, with where Direct messages sits among them. */
+type SectionOrder = { sectionIds: string[]; directMessagesAt: number };
+
 /** The other space holding the route's chat, when the active space does not hold it. */
 function otherSpaceOf(
   spaces: Space[],
@@ -58,6 +61,10 @@ export function useRoster({
   const botOrderEpochRef = useRef(0);
   const pendingBotOrderRef = useRef<string[] | null>(null);
   const savingBotOrderRef = useRef(false);
+  // Section orders wait here, one per space, and save one at a time.
+  const pendingSectionOrdersRef = useRef(new Map<string, SectionOrder>());
+  const savingSectionOrderRef = useRef(false);
+  const sectionOrderEpochRef = useRef(0);
   const [botSections, setBotSections] = useState<BotSection[]>([]);
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [archivedBots, setArchivedBots] = useState<Bot[]>([]);
@@ -143,6 +150,10 @@ export function useRoster({
       const request = ++botsRefreshEpoch.current;
       const botOrderEpoch = botOrderEpochRef.current;
       const preserveBotOrder = savingBotOrderRef.current || pendingBotOrderRef.current !== null;
+      const sectionOrderEpoch = sectionOrderEpochRef.current;
+      const savingSectionOrder = () =>
+        savingSectionOrderRef.current || pendingSectionOrdersRef.current.size > 0;
+      const sectionOrderSavingAtStart = savingSectionOrder();
       const archivedRequest = includeArchived ? ++archivedBotsRefreshEpoch.current : null;
       botsRefreshInFlight.current += 1;
       try {
@@ -169,9 +180,25 @@ export function useRoster({
         ) {
           setBots(list);
         }
-        setBotSections(sections);
+        // A list read before a section move saved would put the old order back.
+        const keepSectionOrder =
+          sectionOrderSavingAtStart ||
+          savingSectionOrder() ||
+          sectionOrderEpoch !== sectionOrderEpochRef.current;
+        if (keepSectionOrder) {
+          setSpaces((current) =>
+            navigation.spaces.map((space) => {
+              const shown = current.find((item) => item.id === space.id);
+              return shown
+                ? { ...space, botSections: shown.botSections, directMessages: shown.directMessages }
+                : space;
+            }),
+          );
+        } else {
+          setBotSections(sections);
+          setSpaces(navigation.spaces);
+        }
         setGroups(groupList);
-        setSpaces(navigation.spaces);
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
         const currentGroupId = routeGroupId.current;
@@ -404,9 +431,24 @@ export function useRoster({
     [refreshBots],
   );
 
+  const flushSectionOrders = useCallback(async () => {
+    if (savingSectionOrderRef.current) return;
+    savingSectionOrderRef.current = true;
+    try {
+      for (const [spaceId, order] of pendingSectionOrdersRef.current) {
+        pendingSectionOrdersRef.current.delete(spaceId);
+        await rpc.botSections.reorder(order, { context: { spaceId } }).catch(() => undefined);
+      }
+    } finally {
+      savingSectionOrderRef.current = false;
+    }
+    // Shows what the server kept, which also undoes a failed save.
+    await refreshBots().catch(() => undefined);
+  }, [refreshBots]);
+
   /** Saves a space's new section order, Direct messages included, showing it at once. */
   const reorderSections = useCallback(
-    async (spaceId: string, order: { sectionIds: string[]; directMessagesAt: number }) => {
+    (spaceId: string, order: SectionOrder) => {
       const position =
         order.directMessagesAt === order.sectionIds.length ? null : order.directMessagesAt;
       const sorted = (sections: BotSection[]) =>
@@ -423,13 +465,11 @@ export function useRoster({
         ),
       );
       if (spaceId === bootstrapMe?.spaceId) setBotSections(sorted);
-      try {
-        await rpc.botSections.reorder(order, { context: { spaceId } });
-      } finally {
-        await refreshBots();
-      }
+      sectionOrderEpochRef.current += 1;
+      pendingSectionOrdersRef.current.set(spaceId, order);
+      void flushSectionOrders();
     },
-    [bootstrapMe?.spaceId, refreshBots],
+    [bootstrapMe?.spaceId, flushSectionOrders],
   );
 
   function supersedeBotsRefresh() {
