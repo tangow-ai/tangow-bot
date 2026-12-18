@@ -280,7 +280,6 @@ function YourTurnContext({
         <span className="text-foreground">{where}</span>
         {showSpace ? ` · ${item.spaceName}` : null}
       </span>
-      {/* As in Mail: the time, then the chevron that says the row leads to the conversation. */}
       <span className="ms-auto flex shrink-0 items-center gap-1 tabular-nums">
         {relativeTime(item.createdAt, i18n.locale || "en")}
         <ChevronRight className="size-3.5 rtl:-scale-x-100" aria-hidden />

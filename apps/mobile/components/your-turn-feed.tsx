@@ -271,7 +271,6 @@ function ItemContext({
           · {item.spaceName}
         </Text>
       ) : null}
-      {/* As in Mail: the time, then the chevron that says the row leads to the conversation. */}
       <View style={styles.contextEnd}>
         <Text style={styles.contextTime}>{formatThreadTime(item.createdAt)}</Text>
         <NativeSymbol
