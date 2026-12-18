@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   Text,
@@ -190,7 +191,8 @@ export default function LibraryTab() {
       // A file opens in the system's share sheet, which has no room for the action: offer it first.
       Alert.alert(entry.name, undefined, [
         { text: t("Open"), onPress: () => openFile(entry) },
-        ...(entry.versions.length > 1
+        // Android shows three alert buttons at most, so it keeps opening the newest version.
+        ...(entry.versions.length > 1 && Platform.OS === "ios"
           ? [
               {
                 text: t("Versions"),
