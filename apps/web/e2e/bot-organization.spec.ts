@@ -193,6 +193,12 @@ test("bots and channels can be dragged onto a section, and bots back onto Direct
   await page.getByRole("link", { name: "Back" }).click();
   await expect(projects).toBeVisible();
   await captureBothThemes(page, testInfo, "drag-to-section-phone-list");
+
+  // A mouse still drags in a phone-wide window: only touch gives the hold to the menu.
+  await row("Rover").dragTo(projectsHeader);
+  await expect(projects).toContainText("Rover");
+  await page.reload();
+  await expect(projects).toContainText("Rover");
 });
 
 test("sections sort by their header, Direct messages included, and Direct messages hide", async ({
@@ -283,6 +289,22 @@ test("sections sort by their header, Direct messages included, and Direct messag
   await page.getByRole("link", { name: "Back" }).click();
   await expect(header("Direct messages")).toBeVisible();
   await captureBothThemes(page, testInfo, "sorted-sections-phone-list");
+
+  // A mouse still sorts sections in a phone-wide window.
+  const opsBox = await header("Ops").boundingBox();
+  const dmBox = await header("Direct messages").boundingBox();
+  if (!opsBox || !dmBox) throw new Error("headers not laid out");
+  await page.mouse.move(opsBox.x + opsBox.width / 2, opsBox.y + opsBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(opsBox.x + opsBox.width / 2, opsBox.y + opsBox.height / 2 - 4);
+  await page.mouse.move(dmBox.x + dmBox.width / 2, dmBox.y + dmBox.height / 2, { steps: 8 });
+  await page.mouse.move(dmBox.x + dmBox.width / 2 + 4, dmBox.y + dmBox.height / 2);
+  const phoneSaved = saved();
+  await page.mouse.up();
+  await phoneSaved;
+  await expect.poll(order).toEqual([O, "bots", P]);
+  await page.reload();
+  await expect.poll(order).toEqual([O, "bots", P]);
 });
 
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {

@@ -86,6 +86,7 @@ import type {
 } from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
+  acceptDraftProposal,
   appendTextSegment,
   appendToolCallSegment,
   applyJudgeDecision,
@@ -135,6 +136,7 @@ import {
   normalizeSpawnBotArgs,
   notificationBody,
   notificationsEnabled,
+  outboundDraftProposal,
   PENDING_CARD_EFFECT_KINDS,
   PROPOSAL_EFFECT_KINDS,
   PROPOSAL_EFFECTS,
@@ -1005,13 +1007,18 @@ export function buildApprovalContinuation(
 const SETTLED_APPROVAL_NOTE =
   "Tangow is resuming after the user answered your approval request. Tangow already ran what they approved, or recorded their refusal, and its result is in your history. Continue from it and do not call the tool again for the same action.";
 
+const RESUMED_REQUEST_NOTE =
+  "Tangow is resuming this run. The request it started from is above in your history, not a new message: continue from your last step and any later messages.";
+
 /**
- * A resumed attempt gets the run's source message after the run's own steps, where it reads as the
- * user asking again. A draft is never settled, so nothing else tells the model it is a resume, and
- * that the send it just read back is not a reason to stop sending.
+ * A draft is never settled, so nothing else tells the model it is a resume, and that the send it
+ * just read back is not a reason to stop sending.
  */
-const DRAFT_RESUME_NOTE =
-  "Tangow is resuming this run after the user answered your draft card. Its outcome is that call's result in your history. The request above is the one this run started from, not a new message: carry on with what is left of it and of later messages, and to send another message call the send tool again.";
+const DRAFT_ANSWERED_NOTE =
+  "Your draft card's outcome is its call's result in your history. A sent draft does not end the work: to send another message call the send tool again.";
+
+/** For a resume that hands the model its source message after the run's own steps. */
+const DRAFT_RESUME_NOTE = `Tangow is resuming this run after the user answered your draft card. The request above is the one this run started from, not a new message: carry on with what is left of it and of later messages. ${DRAFT_ANSWERED_NOTE}`;
 
 /**
  * The call that replays an answered effect under the tools the run exposes now: a catalog or bound
@@ -2068,6 +2075,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           historyEntries,
           run.sourceMessageId,
         );
+        const freshHarness = Boolean(nativeLoop) && !declaration?.capabilities.includes("resume");
         const projectHistory = (entries: readonly SessionEntry[]) => {
           const turns = projectInferenceTurns(entries, {
             selfBotId: bot.id,
@@ -2087,21 +2095,31 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : uncompacted.findIndex((turn) => turn.id !== undefined && activeIds.has(turn.id));
           // The guest removes the source user turn by ID because the prompt already carries it.
           // Find the active boundary first so later steering stays protected on a resumed run.
+          const active = activeStart < 0 ? [] : uncompacted.slice(activeStart);
+          const sourceAt = active.findIndex(
+            (turn) => turn.role === "user" && turn.id === run.sourceMessageId,
+          );
+          // A harness that cannot resume starts afresh on every attempt: once the run has acted on
+          // its request, the request stays where it was asked, before what the run did about it.
+          const resumesRequest =
+            freshHarness &&
+            sourceAt >= 0 &&
+            active
+              .slice(sourceAt + 1)
+              .some((turn) => turn.id !== undefined && activeIds.has(turn.id));
           return {
             summaryTurn: compaction ? turns[0] : undefined,
             uncompactedHistory: uncompacted,
-            activeHistory:
-              activeStart < 0
-                ? []
-                : uncompacted
-                    .slice(activeStart)
-                    .filter((turn) => turn.role !== "user" || turn.id !== run.sourceMessageId),
+            activeHistory: resumesRequest
+              ? active
+              : active.filter((turn) => turn.role !== "user" || turn.id !== run.sourceMessageId),
             finishedHistory: activeStart < 0 ? uncompacted : uncompacted.slice(0, activeStart),
+            resumesRequest,
           };
         };
         const projected = projectHistory(historyEntries);
         const { summaryTurn } = projected;
-        let { uncompactedHistory, activeHistory, finishedHistory } = projected;
+        let { uncompactedHistory, activeHistory, finishedHistory, resumesRequest } = projected;
         historyMs += performance.now() - projectStartedAt;
         const includeSemanticRecall = run.routineId == null && !messagingChannelRun;
         const recallRequest = async (query: string) => {
@@ -4100,7 +4118,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
 
           let drafted: DraftBinding | undefined;
           if (
-            directModel &&
+            (directModel || outbound.kind === "message") &&
             viaConnector &&
             gateDecision === "ask" &&
             applied &&
@@ -4108,37 +4126,50 @@ export function createRunExecutor(deps: ExecutorDeps) {
             !approvedReplayConsumed &&
             !containsSecret(args, runSecrets)
           ) {
-            const recentEntries = callLog
-              ? await deps.sessionLog.readRun(callLog.runId, { limit: 24 })
-              : [];
-            const prepared = await prepareDraft({
-              runtime: directModel,
-              model: runtimeModel,
-              tool: {
-                name: ownToolName,
-                description: exposedConnectorTools.find((tool) => tool.name === name)?.description,
-                schema: resolvedTool?.inputSchema ?? connectorSchemas.get(name),
-                app: messageApp,
-              },
-              args,
-              userRequest: task.prompt,
-              recentToolContext: recentEntries.flatMap((entry) =>
-                entry.type === "tool.call"
-                  ? [JSON.stringify({ call: entry.payload })]
-                  : entry.type === "tool.result"
-                    ? [JSON.stringify({ result: entry.payload })]
-                    : [],
-              ),
-              run: {
-                id: runId,
-                botId: bot.id,
-                threadId: thread.id,
-                spaceId: run.spaceId,
-                userId: run.userId,
-              },
-              signal: context.signal,
-            });
-            context.signal.throwIfAborted();
+            const schema = resolvedTool?.inputSchema ?? connectorSchemas.get(name);
+            let prepared: DraftBinding | undefined;
+            if (directModel) {
+              const recentEntries = callLog
+                ? await deps.sessionLog.readRun(callLog.runId, { limit: 24 })
+                : [];
+              prepared = await prepareDraft({
+                runtime: directModel,
+                model: runtimeModel,
+                tool: {
+                  name: ownToolName,
+                  description: exposedConnectorTools.find((tool) => tool.name === name)
+                    ?.description,
+                  schema,
+                  app: messageApp,
+                },
+                args,
+                userRequest: task.prompt,
+                recentToolContext: recentEntries.flatMap((entry) =>
+                  entry.type === "tool.call"
+                    ? [JSON.stringify({ call: entry.payload })]
+                    : entry.type === "tool.result"
+                      ? [JSON.stringify({ result: entry.payload })]
+                      : [],
+                ),
+                run: {
+                  id: runId,
+                  botId: bot.id,
+                  threadId: thread.id,
+                  spaceId: run.spaceId,
+                  userId: run.userId,
+                },
+                signal: context.signal,
+              });
+              context.signal.throwIfAborted();
+            } else {
+              // A harness that runs its own model has none to fill the card in: read it from the
+              // arguments, which the reader explains whole.
+              const proposal = outboundDraftProposal(
+                { toolName: ownToolName, args },
+                pluginProviders,
+              );
+              prepared = proposal && acceptDraftProposal(args, proposal, schema);
+            }
             drafted = prepared && draftRequest(effectRequest, CATALOG_APPROVAL_TOOL, prepared);
             if (drafted) {
               const waiting = await deps.prisma.externalEffect.findMany({
@@ -5973,8 +6004,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
         );
         // A wake's prompt carries untrusted data: nothing in it may activate a skill.
         const promptSkills = worker || wakeRun ? [] : agentSkills;
+        const turnNotes = [attachedFilesPrompt, missingImagesInstruction];
         const taskPrompt = expandSkillReferencesInPrompt(
-          [task.prompt, attachedFilesPrompt, missingImagesInstruction].filter(Boolean).join("\n\n"),
+          [task.prompt, ...turnNotes].filter(Boolean).join("\n\n"),
           promptSkills,
           sandboxSkillDir,
         );
@@ -5984,12 +6016,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const invokedSkill = wakeRun
           ? undefined
           : savedSkills.find((skill) => promptInvokesSkill(taskPrompt, skill.name || skill.goal));
-        const basePrompt = invokedSkill
-          ? `${formatSkillRunPrompt(
+        const skillPrompt = invokedSkill
+          ? formatSkillRunPrompt(
               invokedSkill.name || invokedSkill.goal.slice(0, 80),
               parsePlaybook(invokedSkill.playbook),
-            )}\n\n${taskPrompt}`
-          : taskPrompt;
+            )
+          : undefined;
         if (persistence?.start.mode !== "resume" && !(await sendApprovedDrafts())) return;
         const draftOutcomes = await logDraftOutcomes(
           deps,
@@ -6023,9 +6055,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               select: { state: true },
             })
           : null;
-        const turnTail = [
+        const turnTail = (resumed: boolean) => [
           replyContext,
-          basePrompt,
+          skillPrompt,
+          ...(resumed ? [RESUMED_REQUEST_NOTE, ...turnNotes] : [taskPrompt]),
           routineState
             ? routineStateBlock(routineState.state, computerToolName("routine_state_save"))
             : undefined,
@@ -6040,11 +6073,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
               outcome.type === "tool.result" &&
               historyEntries.some((entry) => entry.id === outcome.payload.replaces),
           ) || answeredDrafts.some((effect) => hasDraftOutcome(historyEntries, effect.id))
-            ? DRAFT_RESUME_NOTE
+            ? resumed
+              ? DRAFT_ANSWERED_NOTE
+              : DRAFT_RESUME_NOTE
             : undefined,
         ];
         const turnPrompt = (recall: string | undefined) =>
-          [clock, ...turnHead, recall, ...turnTail].filter(Boolean).join("\n\n");
+          [clock, ...turnHead, recall, ...turnTail(resumesRequest)].filter(Boolean).join("\n\n");
         const summary = summaryTurn
           ? { ...summaryTurn, content: redactSecrets(summaryTurn.content, runSecrets) }
           : undefined;
@@ -6167,10 +6202,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
           }
           if (settled.length > 0) {
-            ({ uncompactedHistory, activeHistory, finishedHistory } = projectHistory([
-              ...historyEntries,
-              ...settled,
-            ]));
+            ({ uncompactedHistory, activeHistory, finishedHistory, resumesRequest } =
+              projectHistory([...historyEntries, ...settled]));
           }
           const instructionParts: SystemInstructionParts = {
             botInstructions: bot.instructions || `${bot.name}: ${bot.title}\n${bot.description}`,
@@ -6213,7 +6246,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const requiredPromptTokens =
             instructionTokens +
             toolSchemaTokens +
-            estimateTextTokens([...turnHead, ...turnTail].filter(Boolean).join("\n\n")) +
+            estimateTextTokens(
+              [...turnHead, ...turnTail(resumesRequest)].filter(Boolean).join("\n\n"),
+            ) +
             // Fixed clock reserve, including separators, so weekday length cannot move the cut.
             128;
           const policy = archiveHistory ? "bounded" : "channel";
