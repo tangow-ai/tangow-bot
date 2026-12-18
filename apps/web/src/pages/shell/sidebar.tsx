@@ -247,7 +247,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
             ref={listRef}
             onScroll={syncStuckSpace}
             data-stuck={stuckSpace ? "" : undefined}
-            className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:rk-fade-foot max-md:pb-28"
+            className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5"
           >
             {everySpace ? (
               spaces.map((space, index) => {
