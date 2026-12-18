@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { YourTurnItem } from "@tangow/core";
-import { askFormOf } from "@tangow/core";
+import { askFormOf, withDraftEdits } from "@tangow/core";
 import { motion } from "@tangow/ui-tokens";
 import { BotAvatar } from "@tangow/ui-web";
 import { Inbox } from "lucide-react";
@@ -163,10 +163,10 @@ export function YourTurnFeed({
       { context: { spaceId: item.spaceId } },
     );
     // A question card settles itself once its answer resolves; other cards read the answer
-    // from the block.
+    // from the block, and a draft shows what was sent.
     const card: AskBlock = askFormOf(item.card)
       ? item.card
-      : { ...item.card, status: "answered", answer: text };
+      : { ...withDraftEdits(item.card, edits), status: "answered", answer: text };
     setLeaving((current) => new Map(current).set(item.entryId, { item, card, folding: false }));
     later(RECEIPT_MS, () => fold(item, card));
     onAnswered();

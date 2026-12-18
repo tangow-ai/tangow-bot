@@ -1,6 +1,6 @@
 import type { MessageBlock } from "@tangow/contracts";
 import type { YourTurnItem } from "@tangow/core";
-import { isSecretAskBlock } from "@tangow/core";
+import { isSecretAskBlock, withDraftEdits } from "@tangow/core";
 import { motion, sizes } from "@tangow/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -124,7 +124,7 @@ export function YourTurnFeed({
       : {
           ...item,
           card: {
-            ...item.card,
+            ...withDraftEdits(item.card, edits),
             status: "answered" as const,
             ...(isSecretAskBlock(item.card) ? {} : { answer: text }),
           },
