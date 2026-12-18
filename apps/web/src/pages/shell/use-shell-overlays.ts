@@ -11,10 +11,6 @@ import { isCommandPaletteHotkey } from "./command-palette";
 
 type ChatTarget = { kind: "bot"; chat: Bot } | { kind: "group"; chat: Group };
 
-/**
- * What opens over the shell: context menus, confirmations, the command palette
- * and the settings overlays, with the account data those overlays show.
- */
 /** A section header's menu; `section` is null on Direct messages, which only hides. */
 export type SectionMenu = {
   section: BotSection | null;
@@ -24,6 +20,10 @@ export type SectionMenu = {
   directMessages: "hide" | "show" | null;
 };
 
+/**
+ * What opens over the shell: context menus, confirmations, the command palette
+ * and the settings overlays, with the account data those overlays show.
+ */
 export function useShellOverlays(sessionUser: unknown, spaceId: string | undefined) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [params, setParams] = useSearchParams();

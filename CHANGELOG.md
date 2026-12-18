@@ -23,7 +23,7 @@ How to write an entry:
 
 #### Changed
 
-- On web and desktop, sections now sort by dragging their heading, Direct messages included, or with Alt+↑ and Alt+↓ on a heading, and Direct messages can be hidden from its heading's menu and shown again from any section's, the same on every device.
+- On web and desktop, sections now sort by dragging their heading, Direct messages included, or with Alt+↑ and Alt+↓ on a heading, and Direct messages can be hidden from its heading's menu and shown again from any section's.
 - On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Sections screen, and hides or shows from a heading's menu or its switch there.
 - Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
 

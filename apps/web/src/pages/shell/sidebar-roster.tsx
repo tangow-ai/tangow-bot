@@ -37,7 +37,7 @@ export type SidebarRosterProps = {
   reorderSections: (
     spaceId: string,
     order: { sectionIds: string[]; directMessagesAt: number },
-  ) => Promise<void>;
+  ) => void;
   bootstrapMe: Me | null | undefined;
   botMenuAnchor: RefObject<HTMLElement | null>;
   setBotMenu: Dispatch<
@@ -111,7 +111,7 @@ export function SidebarRoster({
   };
   const moveSectionTo = (spaceId: string, source: string, target: string) => {
     const order = moveSection(slotsOf(spaceId), source, target);
-    if (order) void reorderSections(spaceId, order).catch(() => undefined);
+    if (order) reorderSections(spaceId, order);
   };
 
   // A pinned chat stays in Pinned whatever its section, so it is never dragged out of it.
