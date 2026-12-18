@@ -145,9 +145,10 @@ export const piNativeHarness: GuestHarness = {
     const model = guestRuntimeModel(relayedModel(run.model));
     const modelRuntime = await relayModelRuntime(
       model,
-      piAiProviderStream(async (body, onPart, signal) => {
-        return host.model({ ...body, agent }, onPart, signal);
-      }),
+      piAiProviderStream(
+        (body, onPart, signal) => host.model({ ...body, agent }, onPart, signal),
+        run.model.maxImagesPerPrompt,
+      ),
     );
     // Pi's config home for this attempt only: nothing from the image or an earlier run loads.
     const agentDir = await mkdtemp(path.join(tmpdir(), "tangow-pi-"));
