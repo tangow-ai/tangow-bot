@@ -182,7 +182,7 @@ How to write an entry:
 
 #### Added
 
-- **Run bot computers and workers on Kubernetes.** A self-hosted server sets `SUPERVISOR_BACKEND=kubernetes`, and the supervisor starts each computer and each bot run as a pod in a dedicated namespace instead of a Docker container, with Docker and E2B still available. The namespace, storage, permissions and network it needs are in [Kubernetes computers](docs/self-host-kubernetes.md). Run **Settings > Computer > Update all computers** after upgrading: on the old image, page navigation reports that only HTTP(S) URLs are supported, and page actions return “actions must be an array” with an uncertain result.
+- **Run bot computers and workers on Kubernetes.** A self-hosted server sets `SUPERVISOR_BACKEND=kubernetes`, and the supervisor starts each computer and each bot run as a pod in a dedicated namespace instead of a Docker container, with Docker and E2B still available. The namespace, storage, permissions and network it needs are in [Kubernetes computers](docs/self-host-kubernetes.md). After upgrading, run **Settings > Computer > Update all computers**: until then, page navigation and page actions fail on existing computers and bots fall back to mouse and keyboard.
 
 #### Changed
 

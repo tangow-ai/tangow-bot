@@ -41,6 +41,10 @@ lists `TranslateStreamCloseWebsocketRequests` in Kubernetes 1.29 (opt-in) and 1.
 When upgrading the computer image, update `TANGOW_COMPUTER_IMAGE` to its new digest. The supervisor
 replaces existing computers on their next start and keeps their persistent files.
 
+A computer still on the previous image keeps working, but its page tools do not: page navigation
+answers that only HTTP(S) URLs are supported, and page actions answer "actions must be an array" and
+are marked uncertain, so the bot uses mouse and keyboard instead until the computer is updated.
+
 ## Supervisor deployment
 
 - `replicas: 1` with the `Recreate` strategy: its locks are in memory.
