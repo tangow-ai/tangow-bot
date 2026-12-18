@@ -2223,7 +2223,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               userId: context.actor.userId,
             });
           }
-          result.push({ botId: bot.id, name: bot.name, bots: computer.bots, status });
+          result.push({
+            botId: bot.id,
+            name: bot.name,
+            bots: computer.bots,
+            status,
+            browserProxy: computer.browserProxy,
+          });
         }
         return result;
       }),
@@ -2292,6 +2298,17 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           await releaseComputerExecutionLease(deps.prisma, lease);
         }
         return computerStatus(deps, context.actor, input.botId);
+      }),
+      // The owner of an active bot sets it; it applies at the computer's next start.
+      setBrowserProxy: authed.computer.setBrowserProxy.handler(async ({ context, input }) => {
+        const bot = await repos.getBot(context.actor, input.botId);
+        if (!bot.computer) throw new IsolationError();
+        const { browserProxy } = await deps.prisma.computer.update({
+          where: { id: bot.computer.id },
+          data: { browserProxy: input.browserProxy },
+          select: { browserProxy: true },
+        });
+        return { browserProxy };
       }),
       stop: authed.computer.stop.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
@@ -5483,6 +5500,7 @@ function listAccessibleComputers(prisma: PrismaClient, actor: Actor) {
       kind: true,
       providerRef: true,
       releaseRef: true,
+      browserProxy: true,
       bots: {
         where: ownedActiveBot,
         select: { id: true, name: true },

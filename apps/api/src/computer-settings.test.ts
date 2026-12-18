@@ -211,3 +211,79 @@ it("lists each owned active computer once and queues only idle computers in the 
     await releaseComputerExecutionLease(prisma, lease);
   }
 });
+
+it("lets only a bot's owner set the computer's browser proxy, and only to a valid one", async () => {
+  const prisma = database.prisma;
+  const spaceId = await fixture.seedSpace();
+  const otherSpaceId = await fixture.seedSpace();
+  const outsider = workerFixture(prisma);
+  await outsider.seedOwner();
+  const computer = await fixture.seedComputer(spaceId);
+  const bot = await fixture.seedBot(spaceId, computer.id);
+  await prisma.bot.update({ where: { id: bot.id }, data: { visibility: "space" } });
+  const foreign = await fixture.seedComputer(otherSpaceId);
+  const foreignBot = await fixture.seedBot(otherSpaceId, foreign.id);
+  const handler = new RPCHandler(
+    createRouter({
+      prisma,
+      sandbox: new FakeSandboxProvider(),
+      jobs: new InMemoryJobQueue(),
+      dataDir: "unused",
+      env: { screenProxySecret: "fake-test-secret" },
+    } as RouterDeps),
+  );
+  const actorFor = (userId: string, space = spaceId) =>
+    ({
+      spaceId: space,
+      userId,
+      email: "test@tangow.test",
+      isDeploymentOwner: false,
+    }) satisfies Actor;
+  async function call(actor: Actor, path: string, input: unknown = null) {
+    const { response } = await handler.handle(
+      new Request(`http://127.0.0.1/rpc/computer/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json: input }),
+      }),
+      { prefix: "/rpc", context: { actor } },
+    );
+    return response;
+  }
+  const stored = async () =>
+    (await prisma.computer.findUniqueOrThrow({ where: { id: computer.id } })).browserProxy;
+  const owner = actorFor(fixture.userId);
+  const set = (actor: Actor, botId: string, browserProxy: string | null) =>
+    call(actor, "setBrowserProxy", { botId, browserProxy });
+
+  const saved = await set(owner, bot.id, "HTTPS://Proxy.Example.com:443/");
+  expect(saved.status).toBe(200);
+  expect(((await saved.json()) as { json: unknown }).json).toEqual({
+    browserProxy: "https://proxy.example.com:443",
+  });
+  const listed = ComputerListItemSchema.array().parse(
+    ((await (await call(owner, "list")).json()) as { json: unknown }).json,
+  );
+  expect(listed.find((item) => item.botId === bot.id)?.browserProxy).toBe(
+    "https://proxy.example.com:443",
+  );
+
+  const refused = [
+    await set(actorFor(outsider.userId), bot.id, "http://10.0.0.5:3128"),
+    await set(actorFor(fixture.userId, otherSpaceId), bot.id, "http://10.0.0.5:3128"),
+    await set(owner, foreignBot.id, "http://10.0.0.5:3128"),
+    ...(await Promise.all(
+      ["socks5://u:p@proxy.example.com:1080", "socks5://h:1;direct://"].map((value) =>
+        set(owner, bot.id, value),
+      ),
+    )),
+  ];
+  for (const response of refused) expect(response.ok).toBe(false);
+  expect(await stored()).toBe("https://proxy.example.com:443");
+
+  for (const cleared of [null, ""]) {
+    await set(owner, bot.id, "socks5://10.0.0.5:1080");
+    expect((await set(owner, bot.id, cleared)).status).toBe(200);
+    expect(await stored()).toBeNull();
+  }
+});
