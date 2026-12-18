@@ -2303,12 +2303,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       setBrowserProxy: authed.computer.setBrowserProxy.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
-        const { browserProxy } = await deps.prisma.computer.update({
-          where: { id: bot.computer.id },
-          data: { browserProxy: input.browserProxy },
-          select: { browserProxy: true },
-        });
-        return { browserProxy };
+        // Raw on purpose: a Prisma update bumps updatedAt, the fence of in-flight boot and suspend claims.
+        await deps.prisma
+          .$executeRaw`UPDATE "computers" SET "browserProxy" = ${input.browserProxy} WHERE "id" = ${bot.computer.id}`;
+        return { browserProxy: input.browserProxy };
       }),
       stop: authed.computer.stop.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);

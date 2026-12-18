@@ -256,11 +256,16 @@ it("lets only a bot's owner set the computer's browser proxy, and only to a vali
   const set = (actor: Actor, botId: string, browserProxy: string | null) =>
     call(actor, "setBrowserProxy", { botId, browserProxy });
 
+  const before = await prisma.computer.findUniqueOrThrow({ where: { id: computer.id } });
   const saved = await set(owner, bot.id, "HTTPS://Proxy.Example.com:443/");
   expect(saved.status).toBe(200);
   expect(((await saved.json()) as { json: unknown }).json).toEqual({
     browserProxy: "https://proxy.example.com:443",
   });
+  // A save must not move updatedAt: boot and suspend claims fence on it.
+  expect(
+    (await prisma.computer.findUniqueOrThrow({ where: { id: computer.id } })).updatedAt,
+  ).toEqual(before.updatedAt);
   const listed = ComputerListItemSchema.array().parse(
     ((await (await call(owner, "list")).json()) as { json: unknown }).json,
   );
