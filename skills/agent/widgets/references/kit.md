@@ -24,7 +24,7 @@ tokens for a property the kit does not cover, or SVG sizing such as `width:100%`
 | --- | --- |
 | `.stack` | Column layout with 16px gaps. Use for the root and vertical card content. |
 | `.row` | Horizontal layout, wraps, centers items, 8px gaps. Use for controls and badges. |
-| `.grid` | Auto-fit columns of at least 200px (136px when it holds `.stat`s). Exactly two children stay side by side on phones, for comparisons. |
+| `.grid` | Auto-fit columns of at least 200px (136px when it holds `.stat`s). Exactly two children stay side by side on phones, for comparisons; a `dl` in a narrow card stacks each term above its value. |
 | `.card` | Inner content tile: a soft fill, no border, 16px padding. Never wrap the whole widget in it; a card inside a card loses its fill. |
 | `.muted` | Secondary text. Keep important values in the normal foreground. |
 | `.badge` | Small filled label. Use for a fact or status, never as an action. |

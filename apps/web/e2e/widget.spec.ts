@@ -158,6 +158,10 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
     <section data-tab="Notes"><p>Notes panel</p><pre><code>const total = rows.map((row) => row.cells[1].textContent).filter(Boolean).reduce(add, 0);</code></pre></section>
   </div>
   <table data-kit="chart"><thead><tr><th>Fund</th><th>Value</th></tr></thead><tbody><tr><th>Main</th><td>$123,456,789.00</td></tr></tbody></table>
+  <div class="grid">
+    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>San Francisco</th><td>12</td></tr><tr><th>Los Angeles</th><td>4</td></tr></tbody></table></div>
+    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>Portland</th><td>30</td></tr><tr><th>Seattle</th><td>38</td></tr></tbody></table></div>
+  </div>
 </div>`;
   // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
   await page.route("**/rpc/artifacts/get", (route) =>
@@ -231,6 +235,13 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await captureScreenshot(page, testInfo, "widget-kit-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await frame.getByRole("tab", { name: "Notes" }).click();
+  // Bars in two side-by-side cards keep a visible length on a phone.
+  const narrow = await frame
+    .locator(".card .kit-chart-bar")
+    .evaluateAll((elements) =>
+      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+    );
+  expect(Math.min(...narrow)).toBeGreaterThan(8);
   // A long line of code and a long chart value wrap instead of widening the page on a phone.
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
     true,

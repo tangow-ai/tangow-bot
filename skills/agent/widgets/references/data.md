@@ -55,7 +55,8 @@ No interaction is needed when reading the options side by side is enough.
 
 ### Phone interactions
 
-Cards stack on a phone. Keep each option self-contained so the user need not
+Two cards stay side by side on a phone, where their facts stack term above value;
+three or four cards stack. Keep each option self-contained so the user need not
 remember a column heading. Use external `.button` links only for sourced actions.
 Avoid a wide comparison table, a carousel, and a badge that declares a winner
 without explaining the criterion. Do not rely on color to mark a preferred option.
@@ -95,6 +96,6 @@ Copy this entire file. Suggested tool title: `Choose a backup schedule`.
 - Cap charts at two series. Extra series make opacity differences hard to read.
 - Start bar lengths at zero and share the same scale for every series and region.
 - Reserve room for the largest value label. Do not put text inside narrow bars.
-- Remove fields before shrinking a table. Never add a horizontal scroll container.
+- Remove fields before shrinking a table. Wrap a table that must stay wide in `.scroll`.
 - Give missing data a visible label; never convert it to a zero or invent a KPI.
 - Keep the chart's labels and accessible description consistent with the table.
