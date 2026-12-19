@@ -16,14 +16,16 @@ const PREVIEW_CSP =
  * A card crops its page at the foot, where the page fades out over its own background: the body,
  * as tall as the card, is masked, while the background it hands to the canvas is not; a page with
  * no background shows the card. The page is laid out wide, so the fade is scaled up to read as
- * fadeFoot once the card scales it down.
+ * fadeFoot once the card scales it down. With no script to draw a chart, its hidden source table
+ * shows instead.
  */
 const PREVIEW_CSS = `
 html { height: 100%; }
 body {
   height: 100%; mask-repeat: no-repeat;
   mask-image: linear-gradient(#000 calc(100% - var(--size-fade-foot) * ${WIDGET_LAYOUT_WIDTH / sizes.libraryCard}), transparent);
-}`;
+}
+table[data-kit~="chart"][hidden] { display: table !important; }`;
 
 const HOST_SCRIPT = `<script>
 window.addEventListener("message", (event) => {

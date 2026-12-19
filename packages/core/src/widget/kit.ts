@@ -89,6 +89,7 @@ th[aria-sort="descending"] > button.kit-sort::after { content: "↓"; }
 .kit-chart-legend span + span::before, .kit-chart-bar + .kit-chart-bar::before { opacity: 0.45; }
 .kit-chart-row { display: flex; flex-direction: column; gap: 4px; }
 .kit-chart-bar { display: flex; align-items: center; gap: 8px; }
+.kit-chart-bar > span { min-width: 0; overflow-wrap: anywhere; }
 .kit-chart-bar::before { flex: none; height: 16px; width: calc(var(--kit-chart-value) * (100% - 80px)); }
 [hidden] { display: none !important; }
 @media (max-width: 480px) { body { padding: 12px; } .grid { grid-template-columns: 1fr; } }
@@ -131,6 +132,16 @@ document.addEventListener("DOMContentLoaded", () => {
     return node;
   };
 
+  // A table that is itself a tab panel moves into a wrapper, so it keeps its table role and its
+  // chart stays in the panel with it.
+  for (const table of document.querySelectorAll('[data-kit~="tabs"] > table[data-tab]')) {
+    const panel = element("div", "stack");
+    panel.setAttribute("data-tab", table.getAttribute("data-tab"));
+    table.removeAttribute("data-tab");
+    table.before(panel);
+    panel.append(table);
+  }
+
   enhance("chart", (table) => {
     const head = table.tHead?.rows[0];
     const rows = [...(table.tBodies[0]?.rows ?? [])];
@@ -167,20 +178,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const group = element("div", "kit-chart-row");
       group.append(element("div", "", label));
       for (const serie of series) {
-        const bar = element("div", "kit-chart-bar", serie.texts[i]);
+        const bar = element("div", "kit-chart-bar");
+        bar.append(element("span", "", serie.texts[i]));
         bar.style.setProperty("--kit-chart-value", String(serie.values[i] / max));
         group.append(bar);
       }
       chart.append(group);
     });
-    if (table.hasAttribute("data-tab")) {
-      // A table that is itself a tab panel takes its chart into the panel with it.
-      const panel = element("div", "stack");
-      panel.setAttribute("data-tab", table.getAttribute("data-tab"));
-      table.removeAttribute("data-tab");
-      table.before(panel);
-      panel.append(table);
-    }
     table.before(chart);
   });
 

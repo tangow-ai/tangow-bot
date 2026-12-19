@@ -157,6 +157,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
     </table>
     <section data-tab="Notes"><p>Notes panel</p><pre><code>const total = rows.map((row) => row.cells[1].textContent).filter(Boolean).reduce(add, 0);</code></pre></section>
   </div>
+  <table data-kit="chart"><thead><tr><th>Fund</th><th>Value</th></tr></thead><tbody><tr><th>Main</th><td>$123,456,789.00</td></tr></tbody></table>
 </div>`;
   // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
   await page.route("**/rpc/artifacts/get", (route) =>
@@ -186,17 +187,16 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await expect(frame.getByText("Single panel")).toBeVisible();
   await expect(frame.getByRole("tab", { name: "Only" })).toHaveCount(0);
 
-  const bars = frame.locator("figure:not([role=img]) .kit-chart-bar");
+  const bars = frame.locator("figure:not([role=img])").first().locator(".kit-chart-bar");
   await expect(bars).toHaveText(["240", "220", "1,320", "280", "180", "200"]);
   const widths = await bars.evaluateAll((elements) =>
     elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
   );
   expect(widths[2]).toBeGreaterThan(widths[0]!);
   expect(widths[0]).toBeGreaterThan(widths[4]!);
-  await expect(frame.locator("figure:not([role=img]) .kit-chart-legend span")).toHaveText([
-    "March",
-    "February",
-  ]);
+  await expect(
+    frame.locator("figure:not([role=img])").first().locator(".kit-chart-legend span"),
+  ).toHaveText(["March", "February"]);
 
   const region = () => frame.locator("table[data-kit~=sort] tbody th").allTextContents();
   const march = frame.getByRole("columnheader", { name: "March" });
@@ -231,7 +231,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await captureScreenshot(page, testInfo, "widget-kit-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await frame.getByRole("tab", { name: "Notes" }).click();
-  // A long line of code wraps instead of widening the page on a phone.
+  // A long line of code and a long chart value wrap instead of widening the page on a phone.
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
     true,
   );
