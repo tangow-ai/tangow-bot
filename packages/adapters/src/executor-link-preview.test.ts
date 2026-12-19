@@ -676,6 +676,30 @@ describe("show_widget", () => {
     ]);
   });
 
+  it("reads a computer image whose escaped name holds an ampersand or apostrophe", async () => {
+    const f = fixture({
+      requireToolApproval: false,
+      async *runtimeRun(request) {
+        const input = {
+          title: "Chart",
+          markdown: `<Media src="/home/user/Q&A's chart.png" alt="Chart"/>`,
+        };
+        yield { type: "tool", name: "show_widget", args: input, executionId: "widget-0" };
+        await request.executeTool!("show_widget", input, "widget-0");
+        yield { type: "done" };
+      },
+    });
+    await f.run();
+    expect(f.readFile).toHaveBeenCalledWith(
+      expect.anything(),
+      "/home/user/Q&A's chart.png",
+      expect.anything(),
+      expect.anything(),
+    );
+    const [html] = [...f.widgetBytes.values()].map((bytes) => new TextDecoder().decode(bytes));
+    expect(html).toContain('src="data:image/png;base64,iVBORw=="');
+  });
+
   it("refuses a missing image and a body over 2 MiB once images are embedded", async () => {
     const results: unknown[] = [];
     const f = fixture({
