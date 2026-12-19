@@ -116,6 +116,7 @@ export interface SandboxProvider {
     request: CommandRequest,
     context: AdapterContext,
   ): AsyncIterable<ProcessEvent>;
+  isComputerRunning?(computer: ComputerRef, context: AdapterContext): Promise<boolean>;
   inspectBackgroundWork?(
     computer: ComputerRef,
     markerId: string,

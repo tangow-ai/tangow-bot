@@ -312,14 +312,8 @@ export function stopExtraScreenCommand(index: number, screenId: string, env = DE
   return renderStopExtraScreenCommand(index, screenId, env);
 }
 
-export function ensureScreenCommand(
-  index: number,
-  screenId: string,
-  viewToken: string,
-  env = DEFAULT_DESKTOP_ENV,
-) {
-  return renderEnsureScreenCommand(index, screenId, viewToken, env);
-}
+export const SCREEN_VIEW_TOKEN_ENV = "TANGOW_SCREEN_VIEW_TOKEN";
+export const SCREEN_CONTROL_TOKEN_ENV = "TANGOW_SCREEN_CONTROL_TOKEN";
 
 function renderStopScreenTransportsCommand(index: number | undefined, env = DEFAULT_DESKTOP_ENV) {
   const layout = commandLayout(index, env);
@@ -375,10 +369,9 @@ function proxyEnvironmentCommand() {
   ].join("\n");
 }
 
-function renderEnsureScreenCommand(
+export function ensureScreenCommand(
   index: number | undefined,
   screenId: string,
-  viewToken: string,
   env = DEFAULT_DESKTOP_ENV,
 ) {
   const layout = commandLayout(index, env);
@@ -424,7 +417,7 @@ function renderEnsureScreenCommand(
   return [
     "set -eu",
     ...layoutVariables(index, env),
-    `desktop_view_token=${shellQuote(viewToken)}`,
+    `desktop_view_token="\${${SCREEN_VIEW_TOKEN_ENV}:-}"; unset ${SCREEN_VIEW_TOKEN_ENV}`,
     '[[ "$desktop_view_token" =~ ^[a-zA-Z0-9_-]{1,64}$ ]] || exit 75',
     proxyEnvironmentCommand(),
     `mkdir -p /tmp/tangow`,
@@ -460,33 +453,38 @@ export function interactiveScreenCommand(
     stopVncCommand("control", layout),
     `rm -f ${tokenFile}`,
   ].join("\n");
+  if (!controlToken) {
+    if (interactive) throw new Error("interactive screen requires a control token");
+    return stopProcesses;
+  }
+  const readToken = `desktop_control_token="\${${SCREEN_CONTROL_TOKEN_ENV}:-}"; unset ${SCREEN_CONTROL_TOKEN_ENV}`;
   if (!interactive) {
-    if (!controlToken) return stopProcesses;
     return [
-      `if [ -f ${tokenFile} ] && [ "$(cat ${tokenFile})" = ${shellQuote(controlToken)} ]; then`,
+      readToken,
+      `if [ -f ${tokenFile} ] && [ "$(cat ${tokenFile})" = "$desktop_control_token" ]; then`,
       stopProcesses,
       "printf 'TANGOW_CONTROL_RELEASED\\n'",
       "fi",
     ].join("\n");
   }
-  if (!controlToken) throw new Error("interactive screen requires a control token");
   const socket = `/tmp/tangow/sockets/control-${layout.displayNumber}-${browserKeyForScreen(controlToken)}`;
   return [
-    `[ -f ${tokenFile} ] && [ "$(cat ${tokenFile})" = ${shellQuote(controlToken)} ] && [ -S ${socket} ] && pgrep -f ${quoteLayout(`^([^ ]*/)?x11vnc .* -unixsock ${socket}( |$)`)} >/dev/null && (echo >/dev/tcp/127.0.0.1/${layout.controlPort}) >/dev/null 2>&1 && exit 0 || true`,
+    readToken,
+    '[[ "$desktop_control_token" =~ ^[a-zA-Z0-9_-]{1,128}$ ]] || exit 75',
+    `[ -f ${tokenFile} ] && [ "$(cat ${tokenFile})" = "$desktop_control_token" ] && [ -S ${socket} ] && pgrep -f ${quoteLayout(`^([^ ]*/)?x11vnc .* -unixsock ${socket}( |$)`)} >/dev/null && (echo >/dev/tcp/127.0.0.1/${layout.controlPort}) >/dev/null 2>&1 && exit 0 || true`,
     stopProcesses,
     `mkdir -p ${TARGETS} /tmp/tangow/sockets`,
-    `printf %s ${shellQuote(controlToken)} >${tokenFile}`,
+    `printf %s "$desktop_control_token" >${tokenFile}`,
     `nohup x11vnc -display ${layout.display} -forever -shared -nopw -rfbport 0 -unixsock ${socket} -xkb -ncache 0 8>&- 9>&- </dev/null >/tmp/tangow/x11vnc-control-${layout.displayNumber}.log 2>&1 &`,
     `for i in $(seq 1 50); do [ -S ${socket} ] && break; sleep 0.1; done`,
     `[ -S ${socket} ] || exit 1`,
-    `printf '%s: unix_socket:%s\\n' ${shellQuote(controlToken)} ${socket} >/tmp/tangow/control-target-next-${layout.displayNumber}`,
+    `printf '%s: unix_socket:%s\\n' "$desktop_control_token" ${socket} >/tmp/tangow/control-target-next-${layout.displayNumber}`,
     `mv /tmp/tangow/control-target-next-${layout.displayNumber} ${targetFile}`,
     gatewayCommand(layout.controlPort),
   ].join("\n");
 }
 
 const REGISTRY = "/tmp/tangow/desktop-assignments";
-const TOKEN_PLACEHOLDER = "TANGOW_INTERNAL_VIEW_TOKEN";
 
 function registryLockCommand(screenId: string, waitSeconds = 120) {
   return [
@@ -585,7 +583,7 @@ print(index)
     'mv "$slot.next" "$slot"',
     "flock -u 9; exec 9>&-",
     profileCommands?.(browserProfilePathForScreen(screenId, env)).ensure ?? "",
-    `bash -eu -c ${shellQuote(renderEnsureScreenCommand(undefined, screenId, TOKEN_PLACEHOLDER, env).replace(shellQuote(TOKEN_PLACEHOLDER), '"$2"'))} desktop "$index" "$view_token"`,
+    `${SCREEN_VIEW_TOKEN_ENV}="$view_token" bash -eu -c ${shellQuote(ensureScreenCommand(undefined, screenId, env))} desktop "$index"`,
     'printf "TANGOW_DESKTOP=%s:%s\\n" "$index" "$view_token"',
   ].join("\n");
 }
@@ -625,7 +623,7 @@ export function desktopControlCommand(
     ...acceptLeaseCommand(leaseId, !interactive),
     'index=$(sed -n "1p" "$slot")',
     "flock -u 9; exec 9>&-",
-    `bash -eu -c ${shellQuote([...layoutVariables(undefined, env), interactiveScreenCommand(interactive, token, commandLayout(undefined, env))].join("\n"))} desktop "$index"`,
+    `${SCREEN_CONTROL_TOKEN_ENV}=${shellQuote(token)} bash -eu -c ${shellQuote([...layoutVariables(undefined, env), interactiveScreenCommand(interactive, token, commandLayout(undefined, env))].join("\n"))} desktop "$index"`,
   ].join("\n");
 }
 

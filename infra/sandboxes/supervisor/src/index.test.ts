@@ -6,16 +6,14 @@ import { resolveSupervisorToken } from "@tangow/core";
 import { stopBrowserCommand } from "@tangow/core/node/desktop-runtime";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
 import { afterEach, describe, expect, it } from "vitest";
+import { waitForScreenReady } from "./computer-session.js";
+import { relayWorkerGuest, resolveDockerSocketPath, skillsBindsFor } from "./docker-engine.js";
 import {
   MAX_SUPERVISOR_FILE_REQUEST_BYTES,
   MAX_SUPERVISOR_REQUEST_BYTES,
-  relayWorkerGuest,
-  resolveDockerSocketPath,
-  skillsBindsFor,
   supervisorApp,
   supervisorRequestBodyLimit,
   upgradeWorkerGuest,
-  waitForScreenReady,
 } from "./index.js";
 import type { ScreenAssignment } from "./supervisor-logic.js";
 import {
@@ -552,7 +550,7 @@ describe("sandbox supervisor input containment", () => {
     );
     expect(interactiveScreenCommand(true, "lease-new")).toMatch(/6080/);
     expect(interactiveScreenCommand(true, "lease-new")).not.toContain("sockets/view-1-");
-    expect(interactiveScreenCommand(false, "lease-old")).toContain("= 'lease-old'");
+    expect(interactiveScreenCommand(false, "lease-old")).toContain(' = "$desktop_control_token"');
     expect(interactiveScreenCommand(false, "lease-old")).toContain("TANGOW_CONTROL_RELEASED");
   });
 
@@ -561,11 +559,11 @@ describe("sandbox supervisor input containment", () => {
     expect(nextScreenIndex(assigned, "writer")).toBe(0);
     expect(nextScreenIndex(assigned, "researcher")).toBe(1);
     expect(nextScreenIndex(assigned, "writer")).toBe(0);
-    expect(ensureScreenCommand(0, "writer", "view-token")).toContain("-display :1");
-    expect(ensureScreenCommand(0, "writer", "view-token")).toContain("seq 1 100");
-    expect(ensureScreenCommand(1, "researcher", "view-token")).toContain("Xvfb :2");
-    expect(ensureScreenCommand(1, "researcher", "view-token")).toContain("sockets/view-2-");
-    expect(ensureScreenCommand(1, "researcher", "view-token")).toContain("0.0.0.0:6080");
+    expect(ensureScreenCommand(0, "writer")).toContain("-display :1");
+    expect(ensureScreenCommand(0, "writer")).toContain("seq 1 100");
+    expect(ensureScreenCommand(1, "researcher")).toContain("Xvfb :2");
+    expect(ensureScreenCommand(1, "researcher")).toContain("sockets/view-2-");
+    expect(ensureScreenCommand(1, "researcher")).toContain("0.0.0.0:6080");
     expect(() => nextScreenIndex(assigned, "overflow", undefined, 1)).toThrow(
       /cannot allocate another screen/,
     );
@@ -573,8 +571,8 @@ describe("sandbox supervisor input containment", () => {
 
   it("generates syntactically valid shell to start an extra display", () => {
     for (const command of [
-      ensureScreenCommand(0, "writer", "view-token"),
-      ensureScreenCommand(1, "researcher", "view-token"),
+      ensureScreenCommand(0, "writer"),
+      ensureScreenCommand(1, "researcher"),
       stopExtraScreenCommand(0, "writer"),
       stopExtraScreenCommand(1, "researcher"),
       interactiveScreenCommand(false, "lease-old"),
@@ -622,12 +620,12 @@ describe("sandbox supervisor input containment", () => {
   it("keeps a persistent independent profile per bot across display slots", () => {
     const writer = browserProfilePathForScreen("writer");
     const researcher = browserProfilePathForScreen("researcher");
-    const command = ensureScreenCommand(0, "writer", "view-token");
+    const command = ensureScreenCommand(0, "writer");
 
     expect(writer).not.toBe(researcher);
     expect(command).toContain(writer);
-    expect(ensureScreenCommand(3, "writer", "view-token")).toContain(writer);
-    expect(ensureScreenCommand(0, "researcher", "view-token")).toContain(researcher);
+    expect(ensureScreenCommand(3, "writer")).toContain(writer);
+    expect(ensureScreenCommand(0, "researcher")).toContain(researcher);
     expect(command).not.toContain("/home/tangow/.browser-profiles/chromium/.");
     expect(command).not.toContain(".tangow-base-generation");
     expect(command).toContain("browser-pid-");
