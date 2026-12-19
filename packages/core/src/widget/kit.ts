@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-radius: calc(var(--radius) - 4px); background: var(--muted);
 }
 .tabs button[role="tab"] {
-  flex: 0 0 auto; min-height: 44px; padding: 0 12px; border: 0; border-radius: calc(var(--radius) - 6px);
+  flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: calc(var(--radius) - 6px);
   background: transparent; color: var(--muted-foreground); font-size: 14px; font-weight: 500;
 }
 .tabs button[role="tab"][aria-selected="true"] { background: var(--background); color: var(--foreground); }
@@ -91,6 +91,7 @@ th[aria-sort="descending"] > button.kit-sort::after { content: "↓"; }
 .kit-chart-bar { display: flex; align-items: center; gap: 8px; }
 .kit-chart-bar > span { min-width: 0; overflow-wrap: anywhere; }
 .kit-chart-bar::before { flex: none; height: 16px; width: calc(var(--kit-chart-value) * (100% - 80px)); }
+.scroll { max-width: 100%; overflow-x: auto; }
 [hidden] { display: none !important; }
 @media (max-width: 480px) { body { padding: 12px; } .grid { grid-template-columns: 1fr; } }
 `;
