@@ -166,6 +166,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   </div>
   <a class="item" href="https://example.test/inn"><img src="${photo}" alt="Courtyard"><span><strong>Kyoto Machiya Inn</strong><small>Gion · 5 min to Yasaka</small></span><span class="value">€240</span></a>
   <div class="item"><span><strong>Ace Hotel Kyoto</strong><small>Karasuma</small></span><span class="value">€310</span></div>
+  <div class="item"><img src="${photo}" alt="Suite"><span><strong>Garden suite</strong></span><span class="value">€1,299.00 per night including taxes and fees</span></div>
   <div class="rail" tabindex="0" aria-label="Watches">
     <div class="card stack"><figure class="media"><img src="${photo}" alt="Dress watch"></figure><p><strong>36 mm</strong> · Classic</p></div>
     <div class="card stack"><figure class="media"><img src="${photo}" alt="Field watch"></figure><p><strong>40 mm</strong> · Everyday</p></div>
@@ -259,6 +260,12 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
     await frame
       .locator(".card .item > span:not(.value)")
       .evaluate((title) => title.getBoundingClientRect().width),
+  ).toBeGreaterThan(40);
+  // So does an item whose value is longer than the row, at full width on a phone.
+  expect(
+    await frame
+      .getByText("Garden suite")
+      .evaluate((title) => title.parentElement!.getBoundingClientRect().width),
   ).toBeGreaterThan(40);
   // A long line of code and a long chart value wrap instead of widening the page on a phone,
   // and a rail of cards scrolls inside itself.

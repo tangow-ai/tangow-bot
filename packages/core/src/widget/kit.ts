@@ -181,8 +181,8 @@ figure { margin: 0 0 16px; }
 figcaption a, .muted a { color: inherit; }
 
 .item {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px;
-  padding-block: 8px; color: inherit; text-decoration: none; container: kit-item / inline-size;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(40%); align-items: center; gap: 12px; width: 100%;
+  min-height: 56px; padding-block: 8px; color: inherit; text-decoration: none; container: kit-item / inline-size;
 }
 .item + .item { border-top: 1px solid var(--border); }
 .item > img { width: var(--size-link-thumb); height: var(--size-link-thumb); object-fit: cover; border-radius: var(--corner-row); background: var(--chat-bot-fill); }
