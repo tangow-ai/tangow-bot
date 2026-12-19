@@ -792,10 +792,19 @@ export async function compactHistory(
   // Local compaction is first-party behavior and must not depend on an optional external store.
   let semanticMemory: ConfiguredMemoryProvider | null = null;
   try {
-    semanticMemory = await onOwnBot(
-      { userId: thread.userId, botUserId: botThread.bot.userId },
-      () => deps.memoryProviders.resolve(thread.spaceId, thread.userId),
-    );
+    // A channel's content never reaches durable memory, even through an earlier summary.
+    const [{ hasChannelPost }] = await deps.prisma.$queryRaw<[{ hasChannelPost: boolean }]>`
+      SELECT EXISTS (
+        SELECT 1 FROM session_entries
+        WHERE "sessionId" = ${sessionId} AND type = 'user.message'
+          AND payload -> 'blocks' @> '[{"kind":"channel_message"}]'::jsonb
+      ) AS "hasChannelPost"`;
+    if (!hasChannelPost) {
+      semanticMemory = await onOwnBot(
+        { userId: thread.userId, botUserId: botThread.bot.userId },
+        () => deps.memoryProviders.resolve(thread.spaceId, thread.userId),
+      );
+    }
   } catch (error) {
     getLogger().error("Failed to load semantic memory provider for history compaction", error);
   }

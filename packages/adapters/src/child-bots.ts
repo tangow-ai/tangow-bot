@@ -414,14 +414,14 @@ export async function destroyBot(
       });
       if (!options.deleteMemories) {
         const directory = archivedMemoryDirectory(bot.name, bot.id);
+        // Each person keeps their own memory of the bot. Team memory holds every member's words
+        // under the owner, so it stays on the bot and the bot's deletion cascades it away.
         await tx.$executeRaw`
           UPDATE "memory_documents"
           SET "botId" = NULL,
               "scope" = 'user',
-              -- A shared bot's team memory keeps its own folder beside the owner's bot memory.
-              "path" = ${directory} || CASE WHEN "scope" = 'team' THEN '/team/' ELSE '/' END || "path",
-              "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "botId" = ${bot.id}
+              "path" = ${directory} || '/' || "path"
+          WHERE "botId" = ${bot.id} AND "scope" = 'bot'
         `;
       }
       await tx.botDeletion.create({

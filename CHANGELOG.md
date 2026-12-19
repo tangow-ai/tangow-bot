@@ -133,6 +133,8 @@ How to write an entry:
 #### Fixed
 
 - Adding a model connection no longer changes your default model in that space.
+- What people say in a channel no longer reaches a bot's long-term memory through its conversation summaries, so it can't come back in a private conversation with that bot.
+- Deleting a shared bot while keeping its memories no longer turns its team memory into the owner's personal memory: the team memory is deleted with the bot, each person keeps their own memory of it, and archived memories no longer push recent ones out of your bots' context.
 
 ### 2026-12-12
 
