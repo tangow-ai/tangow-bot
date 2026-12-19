@@ -998,6 +998,8 @@ export const ComputerListItemSchema = z.object({
   botId: Id,
   name: z.string(),
   status: ComputerStatusSchema,
+  /** The proxy Chrome exits through on this computer; null leaves it direct. */
+  browserProxy: z.string().nullable(),
 });
 export type ComputerListItem = z.infer<typeof ComputerListItemSchema>;
 

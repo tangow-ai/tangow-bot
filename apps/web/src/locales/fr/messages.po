@@ -200,7 +200,7 @@ msgid "{0} in · {1} out"
 msgstr "{0} en entrée · {1} en sortie"
 
 #. placeholder {0}: item.status.busyBotName
-#: src/pages/ComputerSettingsPanel.tsx:124
+#: src/pages/ComputerSettingsPanel.tsx:125
 msgid "{0} is using it"
 msgstr "{0} l'utilise"
 
@@ -659,6 +659,10 @@ msgstr "URL de l'app"
 msgid "Appearance"
 msgstr "Apparence"
 
+#: src/pages/ComputerSettingsPanel.tsx:210
+msgid "Applies the next time the computer starts"
+msgstr "S'applique au prochain démarrage de l'ordinateur"
+
 #: src/components/teach/SkillDraftCard.tsx:126
 msgid "Approval boundaries"
 msgstr "Limites d'approbation"
@@ -930,7 +934,7 @@ msgid "Bots are working"
 msgstr "Les bots travaillent"
 
 #. placeholder {0}: item.bots.map((bot) => bot.name).join(", ")
-#: src/pages/ComputerSettingsPanel.tsx:116
+#: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
 msgstr "Bots : {0}"
 
@@ -946,7 +950,11 @@ msgstr "Détail"
 msgid "Briefcase"
 msgstr "Mallette"
 
-#: src/pages/ComputerSettingsPanel.tsx:80
+#: src/pages/ComputerSettingsPanel.tsx:186
+msgid "Browser proxy"
+msgstr "Proxy du navigateur"
+
+#: src/pages/ComputerSettingsPanel.tsx:81
 msgid "Busy. Try again when idle."
 msgstr "Occupé. Réessayez quand il sera inactif."
 
@@ -1588,7 +1596,7 @@ msgstr "Impossible de charger la vérification automatique"
 msgid "Could not load bots. Reload to try again."
 msgstr "Impossible de charger les bots. Rechargez pour réessayer."
 
-#: src/pages/ComputerSettingsPanel.tsx:91
+#: src/pages/ComputerSettingsPanel.tsx:92
 msgid "Could not load computers"
 msgstr "Impossible de charger les ordinateurs"
 
@@ -1715,6 +1723,10 @@ msgstr "Impossible d'enregistrer le groupe"
 msgid "Could not save model"
 msgstr "Impossible d'enregistrer le modèle"
 
+#: src/pages/ComputerSettingsPanel.tsx:216
+msgid "Could not save proxy"
+msgstr "Impossible d'enregistrer le proxy"
+
 #: src/pages/bot-page/RoutineCreateForm.tsx:61
 msgid "Could not save routine"
 msgstr "Impossible d'enregistrer la routine"
@@ -1767,11 +1779,11 @@ msgid "Could not update agent access"
 msgstr "Impossible de mettre à jour l'accès des agents"
 
 #: src/components/ComputerMaintenanceActions.tsx:67
-#: src/pages/ComputerSettingsPanel.tsx:83
+#: src/pages/ComputerSettingsPanel.tsx:84
 msgid "Could not update computer"
 msgstr "Impossible de mettre à jour l'ordinateur"
 
-#: src/pages/ComputerSettingsPanel.tsx:93
+#: src/pages/ComputerSettingsPanel.tsx:94
 msgid "Could not update computers"
 msgstr "Impossible de mettre à jour les ordinateurs"
 
@@ -2540,7 +2552,7 @@ msgstr "Écouter un extrait"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Bonjour, voici ma voix quand je lis les réponses à voix haute."
 
-#: src/pages/shell/shell-overlays.tsx:492
+#: src/pages/shell/shell-overlays.tsx:495
 msgid "Hide direct messages"
 msgstr "Masquer les messages directs"
 
@@ -3214,7 +3226,7 @@ msgstr "Aucun bot ne correspond"
 msgid "No chat apps linked yet."
 msgstr "Aucune app de discussion associée pour l'instant."
 
-#: src/pages/ComputerSettingsPanel.tsx:103
+#: src/pages/ComputerSettingsPanel.tsx:104
 msgid "No computers"
 msgstr "Aucun ordinateur"
 
@@ -3327,7 +3339,7 @@ msgstr "Non envoyé"
 msgid "Nothing is still running"
 msgstr "Plus rien n'est en cours"
 
-#: src/pages/shell/your-turn.tsx:205
+#: src/pages/shell/your-turn.tsx:208
 msgid "Nothing on your plate."
 msgstr "Rien sur le feu."
 
@@ -3415,7 +3427,7 @@ msgstr "Ouvrir en pleine fenêtre"
 msgid "Open in Tangow"
 msgstr "Ouvrir dans Tangow"
 
-#: src/pages/shell/your-turn.tsx:279
+#: src/pages/shell/your-turn.tsx:275
 msgid "Open the conversation with {where}"
 msgstr "Ouvrir la conversation avec {where}"
 
@@ -3581,7 +3593,7 @@ msgstr "Image précédente"
 msgid "Private"
 msgstr "Privé"
 
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 msgid "Private Computer"
 msgstr "Ordinateur privé"
 
@@ -3918,7 +3930,7 @@ msgstr "Réactiver les notifications"
 
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
-#: src/pages/ComputerSettingsPanel.tsx:96
+#: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
 #: src/pages/shell/library.tsx:367
@@ -4239,7 +4251,7 @@ msgstr "Raccourci"
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Afficher les étapes de l'agent et chaque exécution dans l'activité d'un bot."
 
-#: src/pages/shell/shell-overlays.tsx:493
+#: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"
 msgstr "Afficher les messages directs"
 
@@ -4480,7 +4492,7 @@ msgid "Team"
 msgstr "Équipe"
 
 #: src/components/ComputerUpdateProgress.tsx:62
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 #: src/pages/shell/computer-preview.tsx:98
 msgid "Team Computer"
 msgstr "Ordinateur d'équipe"
@@ -4676,7 +4688,7 @@ msgstr "À jour"
 msgid "Update"
 msgstr "Mettre à jour"
 
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Update all computers"
 msgstr "Mettre à jour tous les ordinateurs"
 
@@ -4715,12 +4727,12 @@ msgstr "Mis à jour"
 msgid "Updates"
 msgstr "Mises à jour"
 
-#: src/pages/ComputerSettingsPanel.tsx:82
+#: src/pages/ComputerSettingsPanel.tsx:83
 msgid "Updates are unavailable on this device"
 msgstr "Les mises à jour sont indisponibles sur cet appareil"
 
 #. placeholder {0}: result.queued.length
-#: src/pages/ComputerSettingsPanel.tsx:74
+#: src/pages/ComputerSettingsPanel.tsx:75
 msgid "Updates queued: {0}"
 msgstr "Mises à jour en file d'attente : {0}"
 
@@ -4735,7 +4747,7 @@ msgstr "Mise à jour de l'ordinateur d'équipe"
 
 #: src/components/ComputerMaintenanceActions.tsx:127
 #: src/components/SoftwareUpdateSection.tsx:81
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Updating…"
 msgstr "Mise à jour…"
 
@@ -4762,6 +4774,10 @@ msgstr "Utiliser un autre e-mail"
 #: src/pages/ExternalConversationSettings.tsx:130
 msgid "Use default guidance"
 msgstr "Utiliser les consignes par défaut"
+
+#: src/pages/ComputerSettingsPanel.tsx:215
+msgid "Use socks5://, http:// or https:// with a host and port, without a username or password"
+msgstr "Utilisez socks5://, http:// ou https:// avec un hôte et un port, sans nom d'utilisateur ni mot de passe"
 
 #: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
@@ -4926,7 +4942,7 @@ msgstr "Vous pouvez fermer cet onglet s'il ne redirige pas automatiquement."
 msgid "You can close this window."
 msgstr "Vous pouvez fermer cette fenêtre."
 
-#: src/pages/ComputerSettingsPanel.tsx:121
+#: src/pages/ComputerSettingsPanel.tsx:122
 #: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "Vous avez le contrôle"
@@ -4945,7 +4961,7 @@ msgid "Your default"
 msgstr "Votre modèle par défaut"
 
 #: src/pages/shell/sidebar-rail.tsx:98
-#: src/pages/shell/your-turn.tsx:188
+#: src/pages/shell/your-turn.tsx:191
 msgid "Your turn"
 msgstr "À toi"
 
