@@ -314,3 +314,34 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await frame.getByRole("tab", { name: "Share" }).click();
   await captureScreenshot(page, testInfo, "widget-kit-phone");
 });
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("the full-screen button sits under the widget instead of over its top corner", async ({
+    page,
+  }, testInfo) => {
+    // Interception supplies a widget whose top end corner holds a value the button used to cover.
+    await page.route("**/rpc/artifacts/get", (route) =>
+      route.fulfill({
+        json: {
+          json: {
+            contentBase64: Buffer.from(
+              `<div class="grid"><div class="stat"><div class="label">March</div><div class="value">1,220</div></div><div class="stat"><div class="label">February</div><div class="value">1,160</div></div></div>`,
+            ).toString("base64"),
+          },
+        },
+      }),
+    );
+    await page.goto("/e2e/fixtures/widget.html");
+    await expect(page.frameLocator("iframe").getByText("1,160")).toBeVisible();
+    const open = page.getByRole("button", { name: "Open in full screen" });
+    await expect(open).toBeVisible();
+    const frame = await page.locator("iframe").boundingBox();
+    const button = await open.boundingBox();
+    expect(button!.y).toBeGreaterThanOrEqual(frame!.y + frame!.height - 1);
+    await captureScreenshot(page, testInfo, "widget-touch-phone");
+    await open.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+});
