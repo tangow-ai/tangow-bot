@@ -72,22 +72,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 figcaption a, .muted a { color: inherit; }
 [data-kit~="tabs"] { display: flex; flex-direction: column; gap: 12px; }
 [data-kit~="tabs"] > .tabs { align-self: flex-start; }
-th > button.sort {
+th > button.kit-sort {
   display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px -12px; padding: 8px 12px;
   border: 0; background: transparent; color: inherit; font: inherit; text-align: start;
 }
-th[aria-sort="ascending"] > button.sort::after { content: "↑"; }
-th[aria-sort="descending"] > button.sort::after { content: "↓"; }
-.chart { display: flex; flex-direction: column; gap: 8px; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted-foreground); }
-.chart-legend span::before, .chart-bar::before {
+th[aria-sort="ascending"] > button.kit-sort::after { content: "↑"; }
+th[aria-sort="descending"] > button.kit-sort::after { content: "↓"; }
+.kit-chart { display: flex; flex-direction: column; gap: 8px; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.kit-chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted-foreground); }
+.kit-chart-legend span::before, .kit-chart-bar::before {
   content: ""; display: inline-block; border-radius: calc(var(--radius) - 6px); background: var(--foreground);
 }
-.chart-legend span::before { width: 12px; height: 12px; margin-inline-end: 8px; vertical-align: -1px; }
-.chart-legend span + span::before, .chart-bar + .chart-bar::before { opacity: 0.45; }
-.chart-row { display: flex; flex-direction: column; gap: 4px; }
-.chart-bar { display: flex; align-items: center; gap: 8px; }
-.chart-bar::before { flex: none; height: 16px; width: calc(var(--chart-value) * (100% - 80px)); }
+.kit-chart-legend span::before { width: 12px; height: 12px; margin-inline-end: 8px; vertical-align: -1px; }
+.kit-chart-legend span + span::before, .kit-chart-bar + .kit-chart-bar::before { opacity: 0.45; }
+.kit-chart-row { display: flex; flex-direction: column; gap: 4px; }
+.kit-chart-bar { display: flex; align-items: center; gap: 8px; }
+.kit-chart-bar::before { flex: none; height: 16px; width: calc(var(--kit-chart-value) * (100% - 80px)); }
 [hidden] { display: none !important; }
 @media (max-width: 480px) { body { padding: 12px; } .grid { grid-template-columns: 1fr; } }
 `;
@@ -103,12 +103,19 @@ document.addEventListener("DOMContentLoaded", () => {
   let count = 0;
   const uid = (prefix) => "kit-" + prefix + "-" + ++count;
   const number = (text) => {
-    let value = text.replace(/[\\s\\u00a0\\u202f]/g, "").replace(/\\u2212/g, "-")
-      .replace(/^[^\\p{L}\\d+.,-]+|[^\\d.,]+$/gu, "");
+    const match = /^[^\\p{L}\\d.+-]*([+-]?[\\d.,\\s\\u00a0\\u202f]*\\d)(?:[^\\p{L}\\d.,][^\\d]*)?$/u
+      .exec(text.trim().replace(/\\u2212/g, "-"));
+    if (!match) return null;
+    let value = match[1].replace(/[\\s\\u00a0\\u202f]/g, "");
     if (/^[+-]?\\d{1,3}(,\\d{3})+(\\.\\d+)?$/.test(value)) value = value.replace(/,/g, "");
-    else if (/^[+-]?\\d{1,3}(\\.\\d{3})+(,\\d+)?$/.test(value)) value = value.replace(/\\./g, "").replace(",", ".");
-    else value = value.replace(",", ".");
-    return /^[+-]?(\\d+\\.?\\d*|\\.\\d+)$/.test(value) ? Number(value) : null;
+    else if (/^[+-]?\\d+,\\d+$/.test(value)) value = value.replace(",", ".");
+    return /^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)$/.test(value) ? Number(value) : null;
+  };
+  /** A cell's number: its data-value when the text is formatted or abbreviated, else its text. */
+  const read = (cell) => {
+    const raw = cell?.getAttribute("data-value")?.trim();
+    if (raw) return Number.isFinite(Number(raw)) ? Number(raw) : null;
+    return number(cell?.textContent ?? "");
   };
   const enhance = (token, apply) => {
     for (const element of document.querySelectorAll('[data-kit~="' + token + '"]')) {
@@ -121,6 +128,59 @@ document.addEventListener("DOMContentLoaded", () => {
     if (text !== undefined) node.textContent = text;
     return node;
   };
+
+  enhance("chart", (table) => {
+    const head = table.tHead?.rows[0];
+    const rows = [...(table.tBodies[0]?.rows ?? [])];
+    const series = [];
+    for (let column = 1; head && column < head.cells.length && series.length < 2; column++) {
+      const texts = rows.map((row) => row.cells[column]?.textContent.trim() ?? "");
+      const values = rows.map((row) => read(row.cells[column]));
+      if (values.every((value) => value !== null && value >= 0)) {
+        series.push({ name: head.cells[column].textContent.trim(), texts, values });
+      }
+    }
+    const max = Math.max(...series.flatMap((serie) => serie.values));
+    if (rows.length === 0 || series.length === 0 || !(max > 0)) {
+      table.hidden = false;
+      return;
+    }
+    const labels = rows.map((row) => row.cells[0]?.textContent.trim() ?? "");
+    const chart = element("figure", "kit-chart");
+    if (table.hidden) {
+      const caption = table.caption?.textContent.trim();
+      const points = labels.map((label, i) =>
+        label + ": " + series.map((serie) => serie.name + " " + serie.texts[i]).join(", "));
+      chart.setAttribute("role", "img");
+      chart.setAttribute("aria-label", [caption, ...points].filter(Boolean).join(". "));
+    } else {
+      chart.setAttribute("aria-hidden", "true");
+    }
+    if (series.length > 1 || table.hidden) {
+      const legend = element("div", "kit-chart-legend");
+      legend.append(...series.map((serie) => element("span", "", serie.name)));
+      chart.append(legend);
+    }
+    labels.forEach((label, i) => {
+      const group = element("div", "kit-chart-row");
+      group.append(element("div", "", label));
+      for (const serie of series) {
+        const bar = element("div", "kit-chart-bar", serie.texts[i]);
+        bar.style.setProperty("--kit-chart-value", String(serie.values[i] / max));
+        group.append(bar);
+      }
+      chart.append(group);
+    });
+    if (table.hasAttribute("data-tab")) {
+      // A table that is itself a tab panel takes its chart into the panel with it.
+      const panel = element("div", "stack");
+      panel.setAttribute("data-tab", table.getAttribute("data-tab"));
+      table.removeAttribute("data-tab");
+      table.before(panel);
+      panel.append(table);
+    }
+    table.before(chart);
+  });
 
   enhance("tabs", (root) => {
     const panels = [...root.children].filter((child) => child.getAttribute("data-tab")?.trim());
@@ -152,7 +212,10 @@ document.addEventListener("DOMContentLoaded", () => {
       tab.addEventListener("click", () => select(i));
       tab.addEventListener("keydown", (event) => {
         const last = tabs.length - 1;
-        const target = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[event.key];
+        const next = i === last ? 0 : i + 1;
+        const previous = i === 0 ? last : i - 1;
+        const rtl = getComputedStyle(list).direction === "rtl";
+        const target = { ArrowRight: rtl ? previous : next, ArrowLeft: rtl ? next : previous, Home: 0, End: last }[event.key];
         if (target === undefined) return;
         event.preventDefault();
         select(target, true);
@@ -163,72 +226,30 @@ document.addEventListener("DOMContentLoaded", () => {
     select(0);
   });
 
-  enhance("chart", (table) => {
-    const head = table.tHead?.rows[0];
-    const rows = [...(table.tBodies[0]?.rows ?? [])];
-    if (!head || rows.length === 0) return;
-    const series = [];
-    for (let column = 1; column < head.cells.length && series.length < 2; column++) {
-      const texts = rows.map((row) => row.cells[column]?.textContent.trim() ?? "");
-      const values = texts.map(number);
-      if (values.every((value) => value !== null && value >= 0)) {
-        series.push({ name: head.cells[column].textContent.trim(), texts, values });
-      }
-    }
-    const max = Math.max(...series.flatMap((serie) => serie.values));
-    if (series.length === 0 || !(max > 0)) return;
-    const labels = rows.map((row) => row.cells[0]?.textContent.trim() ?? "");
-    const chart = element("figure", "chart");
-    if (table.hidden) {
-      const caption = table.caption?.textContent.trim();
-      const points = labels.map((label, i) =>
-        label + ": " + series.map((serie) => (series.length > 1 ? serie.name + " " : "") + serie.texts[i]).join(", "));
-      chart.setAttribute("role", "img");
-      chart.setAttribute("aria-label", [caption, ...points].filter(Boolean).join(". "));
-    } else {
-      chart.setAttribute("aria-hidden", "true");
-    }
-    if (series.length > 1 || table.hidden) {
-      const legend = element("div", "chart-legend");
-      legend.append(...series.map((serie) => element("span", "", serie.name)));
-      chart.append(legend);
-    }
-    labels.forEach((label, i) => {
-      const group = element("div", "chart-row");
-      group.append(element("div", "", label));
-      for (const serie of series) {
-        const bar = element("div", "chart-bar", serie.texts[i]);
-        bar.style.setProperty("--chart-value", String(serie.values[i] / max));
-        group.append(bar);
-      }
-      chart.append(group);
-    });
-    table.before(chart);
-  });
-
   enhance("sort", (table) => {
     const head = table.tHead?.rows[0];
     const body = table.tBodies[0];
     if (!head || !body) return;
     const cells = [...head.cells];
     cells.forEach((cell, column) => {
-      const button = element("button", "sort");
+      const button = element("button", "kit-sort");
       button.type = "button";
       button.append(...cell.childNodes);
       cell.append(button);
       cell.setAttribute("aria-sort", "none");
       button.addEventListener("click", () => {
         const rows = [...body.rows].map((row) => {
+          const value = read(row.cells[column]);
           const text = row.cells[column]?.textContent.trim() ?? "";
-          return { row, text, value: number(text) };
+          return { row, text, value, empty: text === "" && value === null };
         });
-        const numeric = rows.every((item) => item.text === "" || item.value !== null);
+        const numeric = rows.every((item) => item.empty || item.value !== null);
         const current = cell.getAttribute("aria-sort");
         const order = current === "none" ? (numeric ? "descending" : "ascending")
           : current === "ascending" ? "descending" : "ascending";
         const sign = order === "ascending" ? 1 : -1;
         rows.sort((a, b) => {
-          if (a.text === "" || b.text === "") return (a.text === "") - (b.text === "");
+          if (a.empty || b.empty) return a.empty - b.empty;
           return sign * (numeric ? a.value - b.value : a.text.localeCompare(b.text, undefined, { numeric: true }));
         });
         for (const other of cells) other.setAttribute("aria-sort", "none");

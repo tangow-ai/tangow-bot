@@ -149,6 +149,14 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
     </tbody>
   </table>
   <div data-kit="tabs"><section data-tab="Only"><p>Single panel</p></section></div>
+  <div data-kit="tabs">
+    <table data-tab="Share" data-kit="chart" hidden>
+      <caption>Share of time</caption>
+      <thead><tr><th>Task</th><th>Share</th></tr></thead>
+      <tbody><tr><th>Reading</th><td>0.125</td></tr><tr><th>Writing</th><td data-value="0.5">half</td></tr></tbody>
+    </table>
+    <section data-tab="Notes"><p>Notes panel</p></section>
+  </div>
 </div>`;
   // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
   await page.route("**/rpc/artifacts/get", (route) =>
@@ -157,16 +165,17 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await page.goto("/e2e/fixtures/widget.html");
   const frame = page.frameLocator("iframe");
   const tabs = frame.getByRole("tablist", { name: "Trip days" });
+  const trip = frame.locator('[aria-label="Trip days"][data-kit]');
   await expect(tabs.getByRole("tab")).toHaveText(["Day 1", "Day 2", "Day 3"]);
-  await expect(frame.getByRole("tabpanel")).toHaveText("Canal walk");
+  await expect(trip.getByRole("tabpanel")).toHaveText("Canal walk");
   await tabs.getByRole("tab", { name: "Day 1" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(tabs.getByRole("tab", { name: "Day 2" })).toBeFocused();
-  await expect(frame.getByRole("tabpanel")).toHaveText("Museum");
+  await expect(trip.getByRole("tabpanel")).toHaveText("Museum");
   await page.keyboard.press("End");
-  await expect(frame.getByRole("tabpanel")).toHaveText("Gardens");
+  await expect(trip.getByRole("tabpanel")).toHaveText("Gardens");
   await tabs.getByRole("tab", { name: "Day 1" }).click();
-  await expect(frame.getByRole("tabpanel")).toHaveText("Canal walk");
+  await expect(trip.getByRole("tabpanel")).toHaveText("Canal walk");
   expect(
     await tabs
       .getByRole("tab", { name: "Day 1" })
@@ -177,16 +186,19 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await expect(frame.getByText("Single panel")).toBeVisible();
   await expect(frame.getByRole("tab", { name: "Only" })).toHaveCount(0);
 
-  const bars = frame.locator(".chart-bar");
+  const bars = frame.locator("figure:not([role=img]) .kit-chart-bar");
   await expect(bars).toHaveText(["240", "220", "1,320", "280", "180", "200"]);
   const widths = await bars.evaluateAll((elements) =>
     elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
   );
   expect(widths[2]).toBeGreaterThan(widths[0]!);
   expect(widths[0]).toBeGreaterThan(widths[4]!);
-  await expect(frame.locator(".chart-legend span")).toHaveText(["March", "February"]);
+  await expect(frame.locator("figure:not([role=img]) .kit-chart-legend span")).toHaveText([
+    "March",
+    "February",
+  ]);
 
-  const region = () => frame.locator("tbody th").allTextContents();
+  const region = () => frame.locator("table[data-kit~=sort] tbody th").allTextContents();
   const march = frame.getByRole("columnheader", { name: "March" });
   await march.getByRole("button").click();
   await expect(march).toHaveAttribute("aria-sort", "descending");
@@ -199,6 +211,22 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await expect(name).toHaveAttribute("aria-sort", "ascending");
   await expect(march).toHaveAttribute("aria-sort", "none");
   expect(await region()).toEqual(["North", "South", "West"]);
+
+  // A hidden table charted as a tab panel: its chart stays in the panel and carries the data.
+  const share = frame.getByRole("img", { name: /Share of time/ });
+  await expect(share).toHaveAccessibleName(
+    "Share of time. Reading: Share 0.125. Writing: Share half",
+  );
+  const shares = await share
+    .locator(".kit-chart-bar")
+    .evaluateAll((elements) =>
+      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+    );
+  expect(shares[1]! / shares[0]!).toBeCloseTo(4, 1);
+  await frame.getByRole("tab", { name: "Notes" }).click();
+  await expect(share).toBeHidden();
+  await expect(frame.getByText("Notes panel")).toBeVisible();
+  await frame.getByRole("tab", { name: "Share" }).click();
 
   await captureScreenshot(page, testInfo, "widget-kit-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
