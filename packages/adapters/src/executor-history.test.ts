@@ -151,6 +151,7 @@ function fixture(
     parentBotId?: string;
     helperBrief?: string;
     runtime?: (request: AgentRunRequest) => AsyncGenerator<AgentRuntimeEvent>;
+    notifications?: { describe: () => unknown; send: (message: unknown) => Promise<void> };
   } = {},
 ) {
   const run = {
@@ -400,6 +401,7 @@ function fixture(
           }),
         },
     jobs,
+    notifications: options.notifications,
     secrets: options.secrets ?? [],
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   return {
@@ -2234,6 +2236,29 @@ describe("interactive executor sessions with durable history", () => {
         (item) => item.kind === "message" && item.role === "bot",
       ),
     ).toEqual([expect.objectContaining({ blocks: [{ kind: "text", text: notice }] })]);
+  });
+
+  it("pages nobody for a sub-bot's follow-up that ends in its own session", async () => {
+    const c = await conversation("follow_up");
+    // Woken by its helper's report, not by its person.
+    const run = await c.prisma.run.update({
+      where: { id: c.run.id },
+      data: { sourceMessageId: null },
+    });
+    const send = vi.fn(async (_message: unknown) => undefined);
+    await fixture({
+      database: c.prisma,
+      run,
+      parentBotId: "parent-1",
+      notifications: { describe: () => ({}), send },
+      runtime: async function* () {
+        yield { type: "done", text: "Progress note sent to the parent bot." };
+      },
+    }).execute();
+    expect((await c.prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
+      "completed",
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("does not publish a terminal notice after cancellation", async () => {

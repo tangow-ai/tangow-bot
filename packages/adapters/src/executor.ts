@@ -2014,9 +2014,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const messageUserExposed =
           !routineRun && !backgroundHelper && (bot.parentBotId == null || userInitiated);
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
-        // Neither message_user nor the thread: what the run ends on stays where it ran.
-        const outOfThread =
-          !messageUserExposed && run.sessionId !== (thread.sessionId ?? run.sessionId);
+        // A follow_up with no message_user ends in the session it ran in, which opening its log
+        // moves out of the thread: read where it is now.
+        const followUpOutOfThread = async () => {
+          if (run.trigger !== "follow_up" || messageUserExposed) return false;
+          const current = await deps.prisma.run.findUnique({
+            where: { id: runId },
+            select: { sessionId: true },
+          });
+          return (current?.sessionId ?? run.sessionId) !== (thread.sessionId ?? run.sessionId);
+        };
         // Text the model writes outside message_user is private scratch, and a turn that never
         // calls it stays silent. A delegated run's text is its result for the ordering bot, but a
         // peer's result or status answers nobody, and a run no peer sent, such as a channel's lead,
@@ -2249,7 +2256,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
-              outOfThread,
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -7111,7 +7118,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
-              outOfThread,
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -7197,7 +7204,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
-              outOfThread,
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(

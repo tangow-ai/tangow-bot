@@ -79,11 +79,6 @@ describe("notifiesUserOnRunEnd", () => {
     expect(notifiesUserOnRunEnd("bot_message", { isSubBot: true })).toBe(false);
   });
 
-  it("stays silent when a sub-bot is woken back into the exchange its ordering bot opened", () => {
-    expect(notifiesUserOnRunEnd("follow_up", { isSubBot: true, outOfThread: true })).toBe(false);
-    expect(notifiesUserOnRunEnd("follow_up", { isSubBot: true })).toBe(true);
-  });
-
   it("pages the human for a top-level bot's relay of work it delegated", () => {
     // A top-level bot's `bot_message` run IS the user-facing relay of what a peer reported
     // (background-work-visibility CA5/CA6); it must notify like any other reply.
