@@ -2244,41 +2244,44 @@ describe("interactive executor sessions with durable history", () => {
       final: "The school moved Friday's pickup to 3 pm.",
       shown: "The school moved Friday's pickup to 3 pm.",
     },
-  ])("pages a notifying routine only when its final reply is news: $final", async ({ final, shown }) => {
-    const c = await conversation();
-    const routine = await c.prisma.routine.create({
-      data: {
-        spaceId: "space-1",
-        userId: "user-1",
-        botId: BOT,
-        threadId: c.thread.id,
-        name: "Check",
-        prompt: "Check",
-        crons: [],
-        notify: true,
-      },
-    });
-    const run = await c.prisma.run.update({
-      where: { id: c.run.id },
-      data: { trigger: "routine", routineId: routine.id },
-    });
-    const send = vi.fn(async (_message: unknown) => undefined);
-    await fixture({
-      database: c.prisma,
-      run,
-      notifications: { describe: () => ({}), send },
-      runtime: async function* () {
-        yield { type: "done", text: final };
-      },
-    }).execute();
-    const parent = await c.parent();
-    expect(
-      parent
-        .filter((entry) => entry.type === "routine.finished")
-        .map((entry) => entry.payload.result),
-    ).toEqual([shown]);
-    expect(send).toHaveBeenCalledTimes(shown ? 1 : 0);
-  });
+  ])(
+    "pages a notifying routine only when its final reply is news: $final",
+    async ({ final, shown }) => {
+      const c = await conversation();
+      const routine = await c.prisma.routine.create({
+        data: {
+          spaceId: "space-1",
+          userId: "user-1",
+          botId: BOT,
+          threadId: c.thread.id,
+          name: "Check",
+          prompt: "Check",
+          crons: [],
+          notify: true,
+        },
+      });
+      const run = await c.prisma.run.update({
+        where: { id: c.run.id },
+        data: { trigger: "routine", routineId: routine.id },
+      });
+      const send = vi.fn(async (_message: unknown) => undefined);
+      await fixture({
+        database: c.prisma,
+        run,
+        notifications: { describe: () => ({}), send },
+        runtime: async function* () {
+          yield { type: "done", text: final };
+        },
+      }).execute();
+      const parent = await c.parent();
+      expect(
+        parent
+          .filter((entry) => entry.type === "routine.finished")
+          .map((entry) => entry.payload.result),
+      ).toEqual([shown]);
+      expect(send).toHaveBeenCalledTimes(shown ? 1 : 0);
+    },
+  );
 
   it("does not publish a terminal notice after cancellation", async () => {
     const c = await conversation();
