@@ -95,7 +95,7 @@ export async function ensureComputerWorkspaceLayout(
 /** tangow-browser reads this file each time it launches Chrome. */
 const BROWSER_PROXY_FILE = "/tmp/tangow/browser-proxy";
 
-/** Writes the computer's browser proxy, or removes it, before anything can launch Chrome. */
+/** Writes the computer's browser proxy, or removes it, before the computer's screens launch Chrome. */
 export async function writeComputerBrowserProxy(
   sandbox: SandboxProvider,
   computer: ComputerRef,
