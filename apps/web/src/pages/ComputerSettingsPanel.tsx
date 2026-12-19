@@ -182,7 +182,7 @@ function BrowserProxyRow({ botId, saved }: { botId: string; saved: string | null
   return (
     <div>
       <div className="flex min-h-9 items-center justify-between gap-4">
-        <label htmlFor={inputId} className="text-row-name text-foreground">
+        <label htmlFor={inputId} className="shrink-0 text-row-name text-foreground">
           <Trans>Browser proxy</Trans>
         </label>
         <Input
@@ -202,7 +202,7 @@ function BrowserProxyRow({ botId, saved }: { botId: string; saved: string | null
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur();
           }}
-          className="max-w-65"
+          className="min-w-0 max-w-65"
         />
       </div>
       {message === "applied" ? (
