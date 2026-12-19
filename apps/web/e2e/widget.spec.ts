@@ -271,7 +271,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   const dot = await runs.locator(".kit-line-dot").boundingBox();
   expect(dot!.x + dot!.width / 2).toBeCloseTo(plot!.x + plot!.width, 0);
   expect(dot!.y + dot!.height / 2).toBeCloseTo(plot!.y + plot!.height - 1, 0);
-  await expect(frame.locator(".scroll > table").filter({ hasText: "Mon" })).toBeVisible();
+  await expect(frame.getByRole("table").filter({ hasText: "Mon" })).toBeVisible();
   // A negative amount with a currency sign still counts, so the first column leads.
   await expect(frame.getByRole("img", { name: /Profit/ }).locator(".kit-line-head")).toHaveText(
     "$75",
