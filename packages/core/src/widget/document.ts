@@ -1,6 +1,6 @@
 import { sizes } from "@tangow/ui-tokens";
 import { renderTokensCss } from "@tangow/ui-tokens/render-css";
-import { WIDGET_KIT_CSS } from "./kit.js";
+import { WIDGET_KIT_CSS, WIDGET_KIT_SCRIPT } from "./kit.js";
 import { WIDGET_LAYOUT_WIDTH } from "./preview.js";
 
 export { WIDGET_LAYOUT_WIDTH, WIDGET_READ_BYTES, widgetPreviewPage } from "./preview.js";
@@ -57,7 +57,7 @@ export function buildWidgetDocument({
   preview?: boolean;
 }): string {
   const csp = preview ? PREVIEW_CSP : WIDGET_CSP;
-  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}${preview ? PREVIEW_CSS : ""}</style></head><body>${preview ? "" : HOST_SCRIPT}${html}</body></html>`;
+  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}${preview ? PREVIEW_CSS : ""}</style></head><body>${preview ? "" : WIDGET_KIT_SCRIPT + HOST_SCRIPT}${html}</body></html>`;
 }
 
 export function parseWidgetHeightMessage(message: unknown): number | null {
