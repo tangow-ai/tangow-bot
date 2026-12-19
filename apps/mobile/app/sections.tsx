@@ -41,6 +41,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bot-avatar";
+import { noteOrganized } from "../components/home/inbox-provider";
 import { createHomeStyles, ROW_MARK_SIZE, SECTION_OBJECT_SIZE } from "../components/home/styles";
 import { NativeSymbol } from "../components/native-symbol";
 import { SectionIcon } from "../components/section-icon";
@@ -126,6 +127,19 @@ export default function Sections() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Home, under this screen, follows every change as it happens.
+  useEffect(() => {
+    if (!sections || !chats) return;
+    noteOrganized({
+      spaceId: chats.id,
+      botSections: sections,
+      sectionOf: new Map(
+        [...chats.bots, ...chats.groups].map((chat) => [chat.id, chat.sectionId ?? null]),
+      ),
+      ...(directMessages ? { directMessages } : {}),
+    });
+  }, [sections, chats, directMessages]);
 
   useEffect(() => {
     if (opened.current || !requested || sections === null) return;
