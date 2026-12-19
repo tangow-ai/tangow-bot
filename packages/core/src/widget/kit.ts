@@ -159,6 +159,7 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
 }
 .kit-chart-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted-foreground); }
 .kit-chart-legend span::before, .kit-chart-bar::before { content: ""; display: inline-block; border-radius: var(--corner-pill); background: var(--foreground); }
+.kit-chart-legend span { min-width: 0; overflow-wrap: anywhere; }
 .kit-chart-legend span::before { width: 8px; height: 8px; margin-inline-end: 6px; vertical-align: 1px; }
 .kit-chart-legend span + span::before, .kit-chart-bar + .kit-chart-bar::before { background: var(--muted-foreground); }
 .kit-chart-row { display: contents; }
