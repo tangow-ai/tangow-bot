@@ -4,7 +4,7 @@ export const MAX_WIDGET_IMAGE_BYTES = 1024 * 1024;
 
 const SRC_ATTRIBUTE = /(\ssrc\s*=\s*)(["'])([^"']*)\2/gi;
 
-const isComputerPath = (value: string) =>
+export const isComputerPath = (value: string) =>
   (value.startsWith("/") && !value.startsWith("//")) || value.startsWith("~/");
 
 export async function inlineWidgetImages(
