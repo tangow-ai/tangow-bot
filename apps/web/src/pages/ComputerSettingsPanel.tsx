@@ -187,7 +187,6 @@ function BrowserProxyRow({ botId, saved }: { botId: string; saved: string | null
         </label>
         <Input
           id={inputId}
-          data-testid="computer-browser-proxy-input"
           value={value}
           placeholder="socks5://host:port"
           spellCheck={false}

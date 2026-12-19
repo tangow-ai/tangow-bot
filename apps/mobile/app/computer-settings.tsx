@@ -69,10 +69,11 @@ export default function ComputerSettings() {
     if (browserProxy === computer.browserProxy) return;
     try {
       await rpc("computer/setBrowserProxy", { botId: computer.botId, browserProxy });
-      await refresh();
     } catch {
       Alert.alert(t("Could not save proxy"), t("Try again."));
+      return;
     }
+    await refresh();
   }
 
   function statusLabel({ status }: ComputerListItem) {

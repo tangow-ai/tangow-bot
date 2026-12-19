@@ -231,7 +231,6 @@ test("Computer settings saves a browser proxy per computer and refuses an invali
     "Use socks5://, http:// or https:// with a host and port, without a username or password",
   );
   await expect(input).toHaveValue("socks5://user:secret@proxy.example.com:1080");
-  expect(saves).toEqual([]);
 
   await input.fill("SOCKS5://Proxy.Example.com:1080");
   await input.press("Enter");
@@ -246,9 +245,10 @@ test("Computer settings saves a browser proxy per computer and refuses an invali
   await expect(row.getByRole("status")).toHaveCount(0);
   await input.press("Enter");
   await expect(input).toHaveValue("socks5://proxy.example.com:1080");
-  expect(saves).toEqual(["save"]);
   const listed = await rpc<ComputerListItem[]>(page, "computer/list", {});
   expect(listed[0]?.browserProxy).toBe("socks5://proxy.example.com:1080");
+  // Asserted after a round trip, so a stray save from the invalid or unchanged value has landed.
+  expect(saves).toEqual(["save"]);
 
   await input.fill("");
   await input.press("Enter");
