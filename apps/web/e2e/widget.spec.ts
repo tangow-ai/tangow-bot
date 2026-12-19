@@ -155,7 +155,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
       <thead><tr><th>Task</th><th>Share</th></tr></thead>
       <tbody><tr><th>Reading</th><td>0.125</td></tr><tr><th>Writing</th><td data-value="0.5">half</td></tr></tbody>
     </table>
-    <section data-tab="Notes"><p>Notes panel</p></section>
+    <section data-tab="Notes"><p>Notes panel</p><pre><code>const total = rows.map((row) => row.cells[1].textContent).filter(Boolean).reduce(add, 0);</code></pre></section>
   </div>
 </div>`;
   // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
@@ -230,5 +230,11 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
 
   await captureScreenshot(page, testInfo, "widget-kit-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
+  await frame.getByRole("tab", { name: "Notes" }).click();
+  // A long line of code wraps instead of widening the page on a phone.
+  expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
+    true,
+  );
+  await frame.getByRole("tab", { name: "Share" }).click();
   await captureScreenshot(page, testInfo, "widget-kit-phone");
 });

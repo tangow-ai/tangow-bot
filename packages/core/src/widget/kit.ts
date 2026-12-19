@@ -17,10 +17,12 @@ h1 { font-size: 22px; }
 h2 { font-size: 17px; }
 h3, h4 { font-size: 15px; }
 p, ul, ol { margin: 0 0 12px; }
-:is(h1, h2, h3, h4, p, ul, ol):last-child { margin-bottom: 0; }
+:is(h1, h2, h3, h4, p, ul, ol, pre):last-child { margin-bottom: 0; }
 ul, ol { padding-inline-start: 24px; }
 a { color: var(--foreground); text-underline-offset: 3px; }
 small { font-size: 13px; }
+pre { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 img, video { display: block; max-width: 100%; height: auto; border-radius: calc(var(--radius) - 4px); }
 audio { max-width: 100%; }
