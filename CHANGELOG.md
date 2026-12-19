@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Fixed
+
+- A routine of a bot on the Claude Code engine that has nothing new to report stays quiet again, instead of posting a line such as "I'm ending this turn without a reply." and notifying you about it.
+
 ### 2026-12-18
 
 #### Added
