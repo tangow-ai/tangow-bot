@@ -85,7 +85,10 @@ export function spaceHasUnread(
  * One space's inbox: its chats by section, empty sections included, then the bots left in no
  * section under Direct messages. The primary bot has its own tab.
  */
-export function spaceInboxItems(space: InboxSpace, primaryBotId?: string | null): InboxSpaceItem[] {
+export function spaceInboxItems(
+  space: Pick<InboxSpace, "id" | "bots" | "groups" | "botSections" | "directMessages">,
+  primaryBotId?: string | null,
+): InboxSpaceItem[] {
   const chats = [
     ...space.bots
       .filter((chat) => chat.id !== primaryBotId)
