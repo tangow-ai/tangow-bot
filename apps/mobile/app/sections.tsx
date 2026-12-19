@@ -6,12 +6,14 @@ import {
   Section,
   Spacer,
   Text as SwiftText,
+  Toggle,
 } from "@expo/ui/swift-ui";
 import {
   contentShape,
   deleteDisabled,
   environment,
   foregroundStyle,
+  labelsHidden,
   listRowBackground,
   listRowInsets,
   listRowSeparator,
@@ -72,7 +74,7 @@ function errorMessage(reason: unknown, fallback: string) {
 
 /**
  * Organize: the person's sections, Direct messages among them (reorder, rename, pick the object,
- * delete), then the space's chats under their sections, each draggable to another one.
+ * delete, show), then the space's chats under their sections, each draggable to another one.
  */
 export default function Sections() {
   const styles = useThemedStyles(createStyles);
@@ -171,6 +173,18 @@ export default function Sections() {
       setDirectMessages(previous.directMessages);
       Alert.alert(errorMessage(reason, t("Could not update sections")));
       await load();
+    }
+  }
+
+  async function showDirectMessages(shown: boolean) {
+    const previous = latestDirect.current;
+    if (!previous) return;
+    setDirectMessages({ ...previous, hidden: !shown });
+    try {
+      await rpc("botSections/setDirectMessagesHidden", { hidden: !shown });
+    } catch (reason) {
+      setDirectMessages(previous);
+      Alert.alert(errorMessage(reason, t("Could not update sections")));
     }
   }
 
@@ -281,7 +295,7 @@ export default function Sections() {
                   {slots().map((slot) => {
                     const section = list.find((item) => item.id === slot);
                     if (!section) {
-                      // Direct messages moves like a section but is never deleted; Home's menu hides it.
+                      // Direct messages: shown or hidden, never deleted.
                       return (
                         <HStack
                           key={rowKey(slot)}
@@ -293,6 +307,12 @@ export default function Sections() {
                           </RNHostView>
                           <SwiftText>{t("Direct messages")}</SwiftText>
                           <Spacer />
+                          <Toggle
+                            label={t("Direct messages")}
+                            isOn={!directMessages?.hidden}
+                            onIsOnChange={(shown) => void showDirectMessages(shown)}
+                            modifiers={[labelsHidden()]}
+                          />
                         </HStack>
                       );
                     }
