@@ -30,6 +30,7 @@ way: `sheet`, then its `group`s.
 | `secondary` | `#E8E8EA` | `#56565A` | secondary capsule, Stop |
 | `secondaryForeground` | `#1D1D1F` | `#F5F5F7` | |
 | `chatBot` | `#FFFFFF` | `#2C2C2F` | the bot's paper: every bot bubble, and everything the bot produces |
+| `chatBotFill` | `#F5F5F7` | `#363639` | a fill on the bot's paper: a widget's card, code block, chart track or picture placeholder; `mutedForeground` on it stays ≥ 4.5:1 in both themes, which `well` and `linkMentionTile` do not |
 | `chatUser` | `#1D1D1F` | `#636366` | user bubble and avatar: ink in light, a clear step above the bot's paper in dark |
 | `chatUserForeground` | `#FFFFFF` | `#F5F5F7` | |
 | `mentionChip` | `#EDEDF0` | `#3A3A3D` | a mention token selected in the composer |

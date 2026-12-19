@@ -25,8 +25,8 @@ Sorting changes the table order only.
 <main class="stack">
   <p class="muted">March 2026 · Units sold · Example data</p>
   <div class="grid">
-    <div class="card stat"><div class="value">740</div><div class="label">March units</div></div>
-    <div class="card stat"><div class="value">+5.7%</div><div class="label">Since February</div></div>
+    <div class="stat"><div class="label">March units</div><div class="value">740</div></div>
+    <div class="stat"><div class="label">Since February</div><div class="value">+5.7%</div></div>
   </div>
   <table data-kit="chart sort">
     <caption>Units sold by region</caption>

@@ -37,10 +37,12 @@ describe("compileWidget", () => {
 | West | 190 | 205 | -15 |
 
 </Table>`);
-    const change = page.querySelector(".grid > .card.stat:last-child");
-    expect(change?.querySelector(".value")?.textContent).toBe("+60");
-    expect(change?.querySelector(".label")?.textContent).toBe("Change");
-    expect(change?.querySelector("small.muted")?.textContent).toBe("+5.2%");
+    const change = page.querySelector(".grid > .stat:last-child");
+    expect(Array.from(change?.children ?? [], (part) => part.textContent)).toEqual([
+      "Change",
+      "+60",
+      "+5.2%",
+    ]);
     const chart = 'table[data-kit="chart"][hidden]';
     const headings = page.querySelectorAll(`${chart} thead th[scope="col"]`);
     expect(Array.from(headings, (cell) => cell.textContent)).toEqual([
@@ -51,6 +53,16 @@ describe("compileWidget", () => {
     expect(page.querySelectorAll(`${chart} tbody tr`)).toHaveLength(4);
     const table = page.querySelector('table[data-kit="sort"]:not([hidden])');
     expect(table?.querySelector("tbody tr:nth-child(2) td:last-child")?.textContent).toBe("+70");
+  });
+
+  it("end-aligns the columns a table's divider row marks ---:", () => {
+    const page = widget("| Region | March |\n| --- | ---: |\n| North | 412 |");
+    expect(Array.from(page.querySelectorAll("th, td"), (cell) => cell.className)).toEqual([
+      "",
+      "end",
+      "",
+      "end",
+    ]);
   });
 
   it("only enables sorting on the table wrapped in the bare sortable flag", () => {
