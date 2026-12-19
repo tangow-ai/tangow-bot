@@ -158,6 +158,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
     <section data-tab="Notes"><p>Notes panel</p><pre><code>const total = rows.map((row) => row.cells[1].textContent).filter(Boolean).reduce(add, 0);</code></pre></section>
   </div>
   <table data-kit="chart"><thead><tr><th>Fund</th><th>Value</th></tr></thead><tbody><tr><th>Main</th><td>$123,456,789.00</td></tr></tbody></table>
+  <div class="row"><span class="badge">Live</span><dl><dt>Check-in</dt><dd>3 pm</dd></dl></div>
   <div class="grid">
     <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>San Francisco</th><td>12</td></tr><tr><th>Los Angeles</th><td>4</td></tr></tbody></table></div>
     <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>Portland</th><td>30</td></tr><tr><th>Seattle</th><td>38</td></tr></tbody></table></div>
@@ -242,6 +243,8 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
       elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
     );
   expect(Math.min(...narrow)).toBeGreaterThan(8);
+  // Facts beside a badge in a row keep their width instead of collapsing to a letter per line.
+  expect(await frame.locator(".row dl").evaluate((list) => list.clientWidth)).toBeGreaterThan(100);
   // A long line of code and a long chart value wrap instead of widening the page on a phone.
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
     true,

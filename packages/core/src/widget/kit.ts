@@ -92,7 +92,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .stat small { overflow-wrap: anywhere; }
 dl {
-  display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); container: kit-facts / inline-size;
+  display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); width: 100%; container: kit-facts / inline-size;
   font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-row-name-leading) var(--kit-font);
 }
 dt, dd { margin: 0; padding-block: 8px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -131,16 +131,18 @@ caption { padding-bottom: 8px; text-align: start; color: var(--muted-foreground)
 :is(th, td).end { text-align: end; }
 th:has(> button.kit-sort) { padding-block: 0; }
 th > button.kit-sort {
-  display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0;
+  display: inline-flex; align-items: center; gap: 4px; min-width: 24px; min-height: 44px; padding: 0;
   border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit;
 }
+/* A table that scrolls has room for full-size targets; one that does not keeps its old width. */
+.scroll th > button.kit-sort { min-width: 44px; }
 th[aria-sort="ascending"] > button.kit-sort::after { content: "↑"; }
 th[aria-sort="descending"] > button.kit-sort::after { content: "↓"; }
 th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground); }
 
 /* Charts */
 .kit-chart {
-  display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr); gap: 8px 12px; align-items: center; margin: 0;
+  display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr); gap: 8px 12px; align-items: center; width: 100%; margin: 0;
   container: kit-chart / inline-size;
   font: var(--type-meta-weight) var(--type-meta-size) / var(--type-meta-leading) var(--kit-font); font-variant-numeric: tabular-nums;
 }
