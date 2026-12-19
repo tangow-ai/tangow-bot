@@ -153,6 +153,12 @@ export const FR_MESSAGES: Record<string, string> = {
   "Computer failed to boot": "L'ordinateur n'a pas pu démarrer",
   Stopped: "Arrêté",
   "Could not update computers": "Impossible de mettre à jour les ordinateurs",
+  "Browser proxy": "Proxy du navigateur",
+  "Use socks5://, http:// or https:// with a host and port, without a username or password":
+    "Utilisez socks5://, http:// ou https:// avec un hôte et un port, sans nom d'utilisateur ni mot de passe",
+  "Applies the next time the computer starts": "S'applique au prochain démarrage de l'ordinateur",
+  "Could not save proxy": "Impossible d'enregistrer le proxy",
+  Off: "Désactivé",
   "No computers": "Aucun ordinateur",
   "Updating…": "Mise à jour…",
   "Update all computers": "Mettre à jour tous les ordinateurs",
