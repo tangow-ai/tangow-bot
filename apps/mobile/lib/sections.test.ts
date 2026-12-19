@@ -125,4 +125,12 @@ describe("organizeDrop", () => {
   ] as const)("%s", (_, from, to, expected) => {
     expect(organizeDrop(items, [...from], to)).toEqual(expected);
   });
+
+  it("leaves Direct messages' place alone when it has no heading", () => {
+    const withoutDirect = items.slice(0, 6);
+    expect(organizeDrop(withoutDirect, [0], 3)).toEqual({
+      type: "sections",
+      sectionIds: ["o", "p", "t"],
+    });
+  });
 });

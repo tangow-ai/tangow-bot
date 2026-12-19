@@ -50,19 +50,13 @@ import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { spaceInboxItems } from "../lib/inbox-spaces";
 import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
-import { organizeDrop } from "../lib/sections";
+import { chatId, organizeDrop } from "../lib/sections";
 
 const ICON_ROWS = [SECTION_ICONS.slice(0, 4), SECTION_ICONS.slice(4)];
 
 type Editing = { section: BotSection | null } | null;
 type DirectMessages = Space["directMessages"];
 type Chats = Pick<MobileSpaceNavigation["current"], "id" | "bots" | "groups">;
-
-function chatId(
-  item: { type: "bot"; bot: { id: string } } | { type: "group"; group: { id: string } },
-) {
-  return item.type === "bot" ? item.bot.id : item.group.id;
-}
 
 function errorMessage(reason: unknown, fallback: string) {
   return reason instanceof Error && reason.message ? reason.message : fallback;
@@ -94,10 +88,10 @@ export default function Sections() {
   // Where Direct messages sits and whether it shows; null on a server older than this app.
   const [directMessages, setDirectMessages] = useState<DirectMessages | null>(null);
   const latestDirect = useRef(directMessages);
+  latestDirect.current = directMessages;
   // The space's bots and channels; the primary bot has its own tab, as on Home.
   const [chats, setChats] = useState<Chats | null>(null);
   const [primaryBotId, setPrimaryBotId] = useState<string | null>(null);
-  latestDirect.current = directMessages;
   // Home opens one section's editor (`<id>`) or the creation one (`new`), once.
   const { section: requested } = useLocalSearchParams<{ section?: string }>();
   const opened = useRef(false);

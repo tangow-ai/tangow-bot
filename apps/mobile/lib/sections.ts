@@ -17,6 +17,13 @@ export function moveItems<T>(
   return kept;
 }
 
+/** A chat row's bot or channel id. */
+export function chatId(
+  item: { type: "bot"; bot: { id: string } } | { type: "group"; group: { id: string } },
+) {
+  return item.type === "bot" ? item.bot.id : item.group.id;
+}
+
 function headingAbove(items: readonly InboxSpaceItem[], index: number) {
   for (let at = index - 1; at >= 0; at--) {
     const item = items[at];
@@ -48,8 +55,7 @@ export function organizeMove(
       : { kind: zone === "bots" ? "direct" : zone === "unassigned" ? "unassigned" : "pinned" };
   const place = dropTarget(moved.type, target);
   if (!place) return null;
-  const id = moved.type === "bot" ? moved.bot.id : moved.group.id;
-  return { kind: moved.type, id, sectionId: place.sectionId };
+  return { kind: moved.type, id: chatId(moved), sectionId: place.sectionId };
 }
 
 function slotOf(item: InboxSpaceItem): string[] {
