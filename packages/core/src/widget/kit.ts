@@ -182,7 +182,7 @@ figcaption a, .muted a { color: inherit; }
 
 .item {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px;
-  padding-block: 8px; color: inherit; text-decoration: none;
+  padding-block: 8px; color: inherit; text-decoration: none; container: kit-item / inline-size;
 }
 .item + .item { border-top: 1px solid var(--border); }
 .item > img { width: var(--size-link-thumb); height: var(--size-link-thumb); object-fit: cover; border-radius: var(--corner-row); background: var(--chat-bot-fill); }
@@ -190,7 +190,13 @@ figcaption a, .muted a { color: inherit; }
 .item > span { display: flex; flex-direction: column; min-width: 0; }
 .item strong { font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); overflow-wrap: anywhere; }
 .item small { overflow-wrap: anywhere; }
-.item > .value { font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-row-name-leading) var(--kit-font); font-variant-numeric: tabular-nums; text-align: end; }
+.item > .value { overflow-wrap: anywhere; font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-row-name-leading) var(--kit-font); font-variant-numeric: tabular-nums; text-align: end; }
+/* In a narrow card the value moves under the title, so the title keeps its width. */
+@container kit-item (max-width: 280px) {
+  .item > img { grid-row: span 2; align-self: start; }
+  .item > span { grid-column: 2 / -1; }
+  .item > .value { text-align: start; }
+}
 a.item:hover strong { text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px; }
 
 [hidden] { display: none !important; }

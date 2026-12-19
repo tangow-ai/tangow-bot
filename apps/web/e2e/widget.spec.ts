@@ -162,7 +162,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   <div class="row"><span class="badge">Live</span><dl><dt>Check-in</dt><dd>3 pm</dd></dl></div>
   <div class="grid">
     <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>San Francisco</th><td>12</td></tr><tr><th>Los Angeles</th><td>4</td></tr></tbody></table></div>
-    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>Portland</th><td>30</td></tr><tr><th>Seattle</th><td>38</td></tr></tbody></table></div>
+    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>Portland</th><td>30</td></tr><tr><th>Seattle</th><td>38</td></tr></tbody></table><div class="item"><img src="${photo}" alt="Laptop"><span><strong>Studio laptop</strong></span><span class="value">€1,299.00</span></div></div>
   </div>
   <a class="item" href="https://example.test/inn"><img src="${photo}" alt="Courtyard"><span><strong>Kyoto Machiya Inn</strong><small>Gion · 5 min to Yasaka</small></span><span class="value">€240</span></a>
   <div class="item"><span><strong>Ace Hotel Kyoto</strong><small>Karasuma</small></span><span class="value">€310</span></div>
@@ -254,6 +254,12 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   expect(Math.min(...narrow)).toBeGreaterThan(8);
   // Facts beside a badge in a row keep their width instead of collapsing to a letter per line.
   expect(await frame.locator(".row dl").evaluate((list) => list.clientWidth)).toBeGreaterThan(100);
+  // An item in a narrow card keeps its title readable next to a long price.
+  expect(
+    await frame
+      .locator(".card .item > span:not(.value)")
+      .evaluate((title) => title.getBoundingClientRect().width),
+  ).toBeGreaterThan(40);
   // A long line of code and a long chart value wrap instead of widening the page on a phone,
   // and a rail of cards scrolls inside itself.
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
