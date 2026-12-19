@@ -11,6 +11,8 @@ type Context = "block" | "inline" | "link" | "tabs";
 
 const allowedProps = new Map([
   ["Stat", ["label", "value", "detail"]],
+  ["Badge", ["tone"]],
+  ["Item", ["title", "detail", "value", "src", "alt", "href"]],
   ["Media", ["src", "alt", "caption"]],
   ["Button", ["href"]],
   ["Tab", ["label"]],
@@ -228,7 +230,12 @@ export function compileWidget(source: string): { html: string } | { errors: stri
           first?.type === "paragraph" ? first.children : children,
           name === "Button" || context === "link" ? "link" : "inline",
         );
-        if (name === "Badge") return `<span class="badge">${label}</span>`;
+        if (name === "Badge") {
+          const tone = props.get("tone");
+          if (tone !== undefined && !["success", "warning", "destructive"].includes(tone))
+            return fail(node, "Invalid Badge tone", "Use success, warning or destructive.");
+          return `<span class="badge"${tone ? ` data-tone="${tone}"` : ""}>${label}</span>`;
+        }
         const href = required("href");
         if (href && !isHttps(href)) return fail(node, "Invalid Button href", "Use an HTTPS URL.");
         return `<a class="button" href="${escapeHtml(href)}">${label}</a>`;
@@ -256,6 +263,37 @@ export function compileWidget(source: string): { html: string } | { errors: stri
             "Provide one Markdown table with blank lines around it.",
           );
         return table(data, name);
+      }
+      case "Rail": {
+        const cards = children.filter(isComponent);
+        if (
+          !cards.length ||
+          cards.length !== children.length ||
+          cards.some((child) => child.name !== "Card" && child.name !== "Media")
+        )
+          return fail(node, "Invalid Rail", "Put only Card or Media components in Rail.");
+        return `<div class="rail" tabindex="0">${render(children)}</div>`;
+      }
+      case "Item": {
+        if (children.length)
+          return fail(node, "Item content", "Use title, detail and value props.");
+        const title = required("title");
+        const detail = props.get("detail");
+        const value = props.get("value");
+        const href = props.get("href");
+        if (href !== undefined && !isHttps(href))
+          return fail(node, "Invalid Item href", "Use an HTTPS URL.");
+        const src = props.get("src");
+        if (src !== undefined && !isComputerPath(src) && !isHttps(src))
+          return fail(node, "Invalid Item src", "Use an HTTPS URL or computer path.");
+        const picture =
+          src === undefined
+            ? ""
+            : `<img src="${escapeHtml(src)}" alt="${escapeHtml(required("alt"))}">`;
+        const body = `${picture}<span><strong>${escapeHtml(title)}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</span>${value ? `<span class="value">${escapeHtml(value)}</span>` : ""}`;
+        return href === undefined
+          ? `<div class="item">${body}</div>`
+          : `<a class="item" href="${escapeHtml(href)}">${body}</a>`;
       }
       case "Media": {
         if (children.length) return fail(node, "Media content", "Use the caption prop.");

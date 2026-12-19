@@ -23,7 +23,8 @@ around Markdown inside them.
 
 - `<Grid>` groups responsive columns. `<Row>` groups inline items. `<Card>` groups related content.
 - `<Stat label="Sales" value="120" detail="+5%"/>` shows a metric.
-  `<Badge>Done</Badge>` marks a status.
+  `<Badge>Done</Badge>` marks a fact; `<Badge tone="success">Open</Badge>` adds a
+  status dot (`success`, `warning` or `destructive`, the last for failures only).
   `<Button href="https://example.test/">Details</Button>` links to an HTTPS page.
 - `<Facts>` contains Markdown bullets in the form `- Name: value`.
 - `<Tabs>` contains two or more `<Tab label="One">`, each with Markdown or components.
@@ -33,6 +34,9 @@ around Markdown inside them.
 - `<Table sortable>` contains a GFM table whose columns the user can sort. Use it
   for a visible breakdown, even when a chart shows the same values. Keep totals out
   of it (a total row would sort among the rows); show them with a `<Stat>`.
+- `<Item title="Hotel" detail="Area · note" value="€240" src="https://…" alt="…" href="https://…"/>`
+  is a row with an optional thumbnail and link. Stack several for places, products or people.
+- `<Rail>` holds `<Card>` or `<Media>` children that scroll sideways, for 3+ options with photos.
 - `<Media src="https://…" alt="Descriptive text" caption="Source"/>` shows a photo.
   Copy image URLs from a real search result, page or tool result; never invent them.
   An absolute or `~/` path to an image on the computer, up to 1 MiB, also works.
