@@ -2018,10 +2018,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // moves out of the thread: read where it is now.
         const followUpOutOfThread = async () => {
           if (run.trigger !== "follow_up" || messageUserExposed) return false;
-          const current = await deps.prisma.run.findUnique({
-            where: { id: runId },
-            select: { sessionId: true },
-          });
+          // Never fatal: it runs after finalizeRun, so a throw would skip the push and compaction.
+          const current = await deps.prisma.run
+            .findUnique({ where: { id: runId }, select: { sessionId: true } })
+            .catch((error) => {
+              getLogger().error("follow-up session lookup", error);
+              return null;
+            });
           return (current?.sessionId ?? run.sessionId) !== (thread.sessionId ?? run.sessionId);
         };
         // Text the model writes outside message_user is private scratch, and a turn that never
