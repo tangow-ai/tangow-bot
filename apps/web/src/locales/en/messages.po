@@ -200,7 +200,7 @@ msgid "{0} in · {1} out"
 msgstr "{0} in · {1} out"
 
 #. placeholder {0}: item.status.busyBotName
-#: src/pages/ComputerSettingsPanel.tsx:124
+#: src/pages/ComputerSettingsPanel.tsx:125
 msgid "{0} is using it"
 msgstr "{0} is using it"
 
@@ -659,6 +659,10 @@ msgstr "App URL"
 msgid "Appearance"
 msgstr "Appearance"
 
+#: src/pages/ComputerSettingsPanel.tsx:210
+msgid "Applies the next time the computer starts"
+msgstr "Applies the next time the computer starts"
+
 #: src/components/teach/SkillDraftCard.tsx:126
 msgid "Approval boundaries"
 msgstr "Approval boundaries"
@@ -930,7 +934,7 @@ msgid "Bots are working"
 msgstr "Bots are working"
 
 #. placeholder {0}: item.bots.map((bot) => bot.name).join(", ")
-#: src/pages/ComputerSettingsPanel.tsx:116
+#: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
 msgstr "Bots: {0}"
 
@@ -946,7 +950,11 @@ msgstr "Breakdown"
 msgid "Briefcase"
 msgstr "Briefcase"
 
-#: src/pages/ComputerSettingsPanel.tsx:80
+#: src/pages/ComputerSettingsPanel.tsx:186
+msgid "Browser proxy"
+msgstr "Browser proxy"
+
+#: src/pages/ComputerSettingsPanel.tsx:81
 msgid "Busy. Try again when idle."
 msgstr "Busy. Try again when idle."
 
@@ -1588,7 +1596,7 @@ msgstr "Could not load Auto Review"
 msgid "Could not load bots. Reload to try again."
 msgstr "Could not load bots. Reload to try again."
 
-#: src/pages/ComputerSettingsPanel.tsx:91
+#: src/pages/ComputerSettingsPanel.tsx:92
 msgid "Could not load computers"
 msgstr "Could not load computers"
 
@@ -1715,6 +1723,10 @@ msgstr "Could not save group"
 msgid "Could not save model"
 msgstr "Could not save model"
 
+#: src/pages/ComputerSettingsPanel.tsx:216
+msgid "Could not save proxy"
+msgstr "Could not save proxy"
+
 #: src/pages/bot-page/RoutineCreateForm.tsx:61
 msgid "Could not save routine"
 msgstr "Could not save routine"
@@ -1767,11 +1779,11 @@ msgid "Could not update agent access"
 msgstr "Could not update agent access"
 
 #: src/components/ComputerMaintenanceActions.tsx:67
-#: src/pages/ComputerSettingsPanel.tsx:83
+#: src/pages/ComputerSettingsPanel.tsx:84
 msgid "Could not update computer"
 msgstr "Could not update computer"
 
-#: src/pages/ComputerSettingsPanel.tsx:93
+#: src/pages/ComputerSettingsPanel.tsx:94
 msgid "Could not update computers"
 msgstr "Could not update computers"
 
@@ -2540,7 +2552,7 @@ msgstr "Hear a sample"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Hi, this is how I'll sound when I read replies out loud."
 
-#: src/pages/shell/shell-overlays.tsx:492
+#: src/pages/shell/shell-overlays.tsx:495
 msgid "Hide direct messages"
 msgstr "Hide direct messages"
 
@@ -3214,7 +3226,7 @@ msgstr "No bots match"
 msgid "No chat apps linked yet."
 msgstr "No chat apps linked yet."
 
-#: src/pages/ComputerSettingsPanel.tsx:103
+#: src/pages/ComputerSettingsPanel.tsx:104
 msgid "No computers"
 msgstr "No computers"
 
@@ -3327,7 +3339,7 @@ msgstr "Not sent"
 msgid "Nothing is still running"
 msgstr "Nothing is still running"
 
-#: src/pages/shell/your-turn.tsx:205
+#: src/pages/shell/your-turn.tsx:208
 msgid "Nothing on your plate."
 msgstr "Nothing on your plate."
 
@@ -3415,7 +3427,7 @@ msgstr "Open in full window"
 msgid "Open in Tangow"
 msgstr "Open in Tangow"
 
-#: src/pages/shell/your-turn.tsx:279
+#: src/pages/shell/your-turn.tsx:275
 msgid "Open the conversation with {where}"
 msgstr "Open the conversation with {where}"
 
@@ -3581,7 +3593,7 @@ msgstr "Previous image"
 msgid "Private"
 msgstr "Private"
 
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 msgid "Private Computer"
 msgstr "Private Computer"
 
@@ -3918,7 +3930,7 @@ msgstr "Resume notifications"
 
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
-#: src/pages/ComputerSettingsPanel.tsx:96
+#: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
 #: src/pages/shell/library.tsx:367
@@ -4239,7 +4251,7 @@ msgstr "Shortcut"
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Show agent steps, and every run in a bot's activity."
 
-#: src/pages/shell/shell-overlays.tsx:493
+#: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"
 msgstr "Show direct messages"
 
@@ -4480,7 +4492,7 @@ msgid "Team"
 msgstr "Team"
 
 #: src/components/ComputerUpdateProgress.tsx:62
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 #: src/pages/shell/computer-preview.tsx:98
 msgid "Team Computer"
 msgstr "Team Computer"
@@ -4676,7 +4688,7 @@ msgstr "Up to date"
 msgid "Update"
 msgstr "Update"
 
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Update all computers"
 msgstr "Update all computers"
 
@@ -4715,12 +4727,12 @@ msgstr "Updated"
 msgid "Updates"
 msgstr "Updates"
 
-#: src/pages/ComputerSettingsPanel.tsx:82
+#: src/pages/ComputerSettingsPanel.tsx:83
 msgid "Updates are unavailable on this device"
 msgstr "Updates are unavailable on this device"
 
 #. placeholder {0}: result.queued.length
-#: src/pages/ComputerSettingsPanel.tsx:74
+#: src/pages/ComputerSettingsPanel.tsx:75
 msgid "Updates queued: {0}"
 msgstr "Updates queued: {0}"
 
@@ -4735,7 +4747,7 @@ msgstr "Updating Team Computer"
 
 #: src/components/ComputerMaintenanceActions.tsx:127
 #: src/components/SoftwareUpdateSection.tsx:81
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Updating…"
 msgstr "Updating…"
 
@@ -4762,6 +4774,10 @@ msgstr "Use another email"
 #: src/pages/ExternalConversationSettings.tsx:130
 msgid "Use default guidance"
 msgstr "Use default guidance"
+
+#: src/pages/ComputerSettingsPanel.tsx:215
+msgid "Use socks5://, http:// or https:// with a host and port, without a username or password"
+msgstr "Use socks5://, http:// or https:// with a host and port, without a username or password"
 
 #: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
@@ -4926,7 +4942,7 @@ msgstr "You can close this tab if it does not redirect automatically."
 msgid "You can close this window."
 msgstr "You can close this window."
 
-#: src/pages/ComputerSettingsPanel.tsx:121
+#: src/pages/ComputerSettingsPanel.tsx:122
 #: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "You have control"
@@ -4945,7 +4961,7 @@ msgid "Your default"
 msgstr "Your default"
 
 #: src/pages/shell/sidebar-rail.tsx:98
-#: src/pages/shell/your-turn.tsx:188
+#: src/pages/shell/your-turn.tsx:191
 msgid "Your turn"
 msgstr "Your turn"
 

@@ -1,6 +1,7 @@
 import type { ComputerListItem, ComputerUpdateAllResult } from "@tangow/contracts";
+import { parseBrowserProxy } from "@tangow/contracts";
 import { useState, useSyncExternalStore } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { Alert, Platform, ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Group,
@@ -11,6 +12,7 @@ import {
   useFocusedRead,
 } from "../components/bot-page/kit";
 import { ComputerMaintenanceActions } from "../components/computer-maintenance-actions";
+import { NamePrompt } from "../components/name-prompt";
 import { rpc } from "../lib/api";
 import { computerUpdates } from "../lib/computer-updates";
 import { useI18n } from "../lib/i18n";
@@ -31,6 +33,47 @@ export default function ComputerSettings() {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<ComputerUpdateAllResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [proxyPrompt, setProxyPrompt] = useState<{
+    computer: ComputerListItem;
+    value: string;
+    message: string;
+  } | null>(null);
+
+  function promptProxy(computer: ComputerListItem, value: string, invalid = false) {
+    const message = invalid
+      ? t("Use socks5://, http:// or https:// with a host and port, without a username or password")
+      : t("Applies the next time the computer starts");
+    if (Platform.OS !== "ios") {
+      setProxyPrompt({ computer, value, message });
+      return;
+    }
+    Alert.prompt(
+      t("Browser proxy"),
+      message,
+      [
+        { text: t("Cancel"), style: "cancel" },
+        { text: t("Save"), onPress: (next?: string) => void saveProxy(computer, next ?? "") },
+      ],
+      "plain-text",
+      value,
+    );
+  }
+
+  async function saveProxy(computer: ComputerListItem, raw: string) {
+    const value = raw.trim();
+    const browserProxy = value ? parseBrowserProxy(value) : null;
+    if (value && browserProxy === null) {
+      promptProxy(computer, value, true);
+      return;
+    }
+    if (browserProxy === computer.browserProxy) return;
+    try {
+      await rpc("computer/setBrowserProxy", { botId: computer.botId, browserProxy });
+      await refresh();
+    } catch {
+      Alert.alert(t("Could not save proxy"), t("Try again."));
+    }
+  }
 
   function statusLabel({ status }: ComputerListItem) {
     if (status.controlHolder === "user") return t("You have control");
@@ -107,6 +150,13 @@ export default function ComputerSettings() {
                     sublineLines={0}
                   />
                   <Row label={statusLabel(computer)} />
+                  <Row
+                    label={t("Browser proxy")}
+                    subline={computer.browserProxy ?? t("Off")}
+                    sublineLines={0}
+                    chevron
+                    onPress={() => promptProxy(computer, computer.browserProxy ?? "")}
+                  />
                   <ComputerMaintenanceActions
                     botId={computer.botId}
                     computer={computer.status}
@@ -149,6 +199,20 @@ export default function ComputerSettings() {
           </Group>
         ) : null}
       </ScrollView>
+      {proxyPrompt ? (
+        <NamePrompt
+          title={t("Browser proxy")}
+          message={proxyPrompt.message}
+          initialValue={proxyPrompt.value}
+          maxLength={300}
+          onCancel={() => setProxyPrompt(null)}
+          onSave={(value) => {
+            const { computer } = proxyPrompt;
+            setProxyPrompt(null);
+            void saveProxy(computer, value);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

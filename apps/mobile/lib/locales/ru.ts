@@ -50,6 +50,12 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not queue update. Try again.":
     "Не удалось поставить обновление в очередь. Повторите попытку.",
   "Could not update computers": "Не удалось обновить компьютеры",
+  "Browser proxy": "Прокси браузера",
+  "Use socks5://, http:// or https:// with a host and port, without a username or password":
+    "Используйте socks5://, http:// или https:// с хостом и портом, без имени пользователя и пароля",
+  "Applies the next time the computer starts": "Применяется при следующем запуске компьютера",
+  "Could not save proxy": "Не удалось сохранить прокси",
+  Off: "Выкл.",
   "No computers": "Нет компьютеров",
   Stopped: "Остановлен",
   "Update all computers": "Обновить все компьютеры",

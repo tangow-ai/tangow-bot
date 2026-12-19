@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Added
+
+- **Route a computer's browser through your own proxy, on iPhone, web and desktop.** In Computer settings, each computer has a Browser proxy field (a socks5, http or https address with a host and port) that applies the next time the computer starts, for a self-hosted proxy or a provider that allows by IP. Addresses with a username or password are refused for now.
+
 ### 2026-12-18
 
 #### Added
