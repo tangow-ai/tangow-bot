@@ -11,15 +11,14 @@ import {
 import {
   contentShape,
   deleteDisabled,
-  environment,
   foregroundStyle,
   labelsHidden,
   listRowBackground,
   listRowInsets,
   listRowSeparator,
   moveDisabled,
+  onLongPressGesture,
   onTapGesture,
-  padding,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import type { BotSection, Space } from "@tangow/contracts";
@@ -64,8 +63,9 @@ function errorMessage(reason: unknown, fallback: string) {
 }
 
 /**
- * Organize: one list of the space's headings and chats. A section or Direct messages moves by its
- * heading, a chat moves to the heading it is dropped under; a tap on a section opens its editor.
+ * Organize: one list of the space's headings and chats. A held section or Direct messages folds its
+ * chats into its heading and moves with them; a chat moves to the heading it is dropped under; a tap
+ * on a section opens its editor.
  */
 export default function Sections() {
   const styles = useThemedStyles(createStyles);
@@ -76,6 +76,8 @@ export default function Sections() {
   const [sections, setSections] = useState<BotSection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
+  // A held heading folds its chats into it, so the section visibly leaves with them.
+  const [folded, setFolded] = useState<string | null>(null);
   /**
    * SwiftUI moves or drops a row before we accept it; a new key puts that row back alone when the
    * change is refused, cancelled or fails, so the list keeps where it was scrolled.
@@ -250,7 +252,7 @@ export default function Sections() {
 
   const list = sections ?? [];
   // Direct messages keeps its heading here while hidden on Home, as long as a bot sits in it.
-  const chatItems =
+  const allItems =
     chats && list.length > 0
       ? spaceInboxItems(
           {
@@ -261,6 +263,15 @@ export default function Sections() {
           primaryBotId,
         )
       : [];
+  // Only the held section's own chats fold: they sit below its heading, which stays under the finger.
+  let carried = 0;
+  let under: string | undefined;
+  const chatItems = allItems.filter((item) => {
+    if (item.type === "heading") under = item.key;
+    const hidden = item.type !== "heading" && folded !== null && under === folded;
+    if (hidden) carried += 1;
+    return !hidden;
+  });
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
@@ -277,10 +288,15 @@ export default function Sections() {
         </View>
       ) : Platform.OS === "ios" ? (
         <Host style={styles.host} colorScheme={scheme}>
-          <List modifiers={[environment({ key: "editMode", value: "active" })]}>
+          <List>
             {chatItems.length > 0 ? (
               <Section>
-                <List.ForEach onMove={(from, to) => void drop(from, to)}>
+                <List.ForEach
+                  onMove={(from, to) => {
+                    setFolded(null);
+                    void drop(from, to);
+                  }}
+                >
                   {chatItems.map((item) => {
                     if (item.type === "heading") {
                       const { zone, icon, id } = item.section;
@@ -300,12 +316,13 @@ export default function Sections() {
                             listRowBackground("clear"),
                             listRowSeparator("hidden"),
                             listRowInsets({ top: 8, bottom: 8, leading: 0, trailing: 0 }),
-                            ...(section
-                              ? [
-                                  contentShape(shapes.rectangle()),
-                                  onTapGesture(() => setEditing({ section })),
-                                ]
-                              : []),
+                            contentShape(shapes.rectangle()),
+                            // Held, a heading folds its chats just before iOS lifts it; a tap unfolds them.
+                            ...(fixed ? [] : [onLongPressGesture(() => setFolded(item.key), 0.1)]),
+                            onTapGesture(() => {
+                              if (folded === item.key) setFolded(null);
+                              else if (section) setEditing({ section });
+                            }),
                           ]}
                         >
                           <RNHostView matchContents>
@@ -327,6 +344,11 @@ export default function Sections() {
                                       ? t("Direct messages")
                                       : item.title}
                               </Text>
+                              {folded === item.key && carried > 0 ? (
+                                <Text style={[homeStyles.sectionName, styles.carried]}>
+                                  {carried}
+                                </Text>
+                              ) : null}
                             </View>
                           </RNHostView>
                           <Spacer />
@@ -335,8 +357,7 @@ export default function Sections() {
                               label={t("Direct messages")}
                               isOn={!directMessages.hidden}
                               onIsOnChange={(shown) => void showDirectMessages(shown)}
-                              // Clear of the drag handle, as a chat row's text is.
-                              modifiers={[labelsHidden(), padding({ trailing: 12 })]}
+                              modifiers={[labelsHidden()]}
                             />
                           ) : null}
                         </HStack>
@@ -610,6 +631,7 @@ function createStyles() {
     chatHeading: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },
     // Other and Pinned have no object; their name still lines up with the others.
     chatHeadingObject: { width: SECTION_OBJECT_SIZE },
+    carried: { color: native.secondaryLabel, fontWeight: "400" },
     host: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
     headerAction: { color: tokens.primary, fontSize: 17 },
