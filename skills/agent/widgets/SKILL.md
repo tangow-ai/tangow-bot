@@ -38,7 +38,8 @@ around Markdown inside them.
   An absolute or `~/` path to an image on the computer, up to 1 MiB, also works.
 
 Markdown headings, lists, emphasis, HTTPS links, code blocks, tables and quotes work
-as usual. If the call fails, fix what the error names and call again.
+as usual. A numbered list shows as steps; `---:` in a table's divider row end-aligns
+a numeric column. If the call fails, fix what the error names and call again.
 
 ```markdown
 <Grid>

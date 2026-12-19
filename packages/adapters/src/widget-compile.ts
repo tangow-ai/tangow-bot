@@ -123,9 +123,10 @@ export function compileWidget(source: string): { html: string } | { errors: stri
     const attrs =
       kit === "Chart" ? ' data-kit="chart" hidden' : kit === "Table" ? ' data-kit="sort"' : "";
     const [head, ...rows] = node.children.map((row, i) => {
-      const cells = row.children.map((cell) => {
+      const cells = row.children.map((cell, column) => {
         const content = render(cell.children, "inline");
-        return i === 0 ? `<th scope="col">${content}</th>` : `<td>${content}</td>`;
+        const end = node.align?.[column] === "right" ? ' class="end"' : "";
+        return i === 0 ? `<th scope="col"${end}>${content}</th>` : `<td${end}>${content}</td>`;
       });
       return `<tr>${cells.join("")}</tr>`;
     });
@@ -209,7 +210,7 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         const label = required("label");
         const value = required("value");
         const detail = props.get("detail");
-        return `<div class="card stat"><div class="value">${escapeHtml(value)}</div><div class="label">${escapeHtml(label)}</div>${detail ? `<small class="muted">${escapeHtml(detail)}</small>` : ""}</div>`;
+        return `<div class="stat"><div class="label">${escapeHtml(label)}</div><div class="value">${escapeHtml(value)}</div>${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</div>`;
       }
       case "Badge":
       case "Button": {
