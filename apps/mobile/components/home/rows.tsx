@@ -288,8 +288,8 @@ export function SectionHeader({
           onAccessibilityAction={directMessagesAction.onPress}
           onPrimaryAction={onToggle}
           actions={[
-            directMessagesAction,
             { label: t("Organize"), systemImage: "list.bullet", onPress: onEditAll },
+            directMessagesAction,
           ]}
           style={headerStyle}
         >

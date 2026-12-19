@@ -6,14 +6,12 @@ import {
   Section,
   Spacer,
   Text as SwiftText,
-  Toggle,
 } from "@expo/ui/swift-ui";
 import {
   contentShape,
   deleteDisabled,
   environment,
   foregroundStyle,
-  labelsHidden,
   listRowBackground,
   listRowInsets,
   listRowSeparator,
@@ -62,13 +60,19 @@ type Editing = { section: BotSection | null } | null;
 type DirectMessages = Space["directMessages"];
 type Chats = Pick<MobileSpaceNavigation["current"], "id" | "bots" | "groups">;
 
+function chatId(
+  item: { type: "bot"; bot: { id: string } } | { type: "group"; group: { id: string } },
+) {
+  return item.type === "bot" ? item.bot.id : item.group.id;
+}
+
 function errorMessage(reason: unknown, fallback: string) {
   return reason instanceof Error && reason.message ? reason.message : fallback;
 }
 
 /**
  * Organize: the person's sections, Direct messages among them (reorder, rename, pick the object,
- * delete, show), then the space's chats under their sections, each draggable to another one.
+ * delete), then the space's chats under their sections, each draggable to another one.
  */
 export default function Sections() {
   const styles = useThemedStyles(createStyles);
@@ -79,8 +83,14 @@ export default function Sections() {
   const [sections, setSections] = useState<BotSection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
-  /** SwiftUI drops a swiped row before we confirm; a new key puts it back when the delete is cancelled or fails. */
-  const [listKey, setListKey] = useState(0);
+  /**
+   * SwiftUI moves or drops a row before we accept it; a new key puts that row back alone when the
+   * change is refused, cancelled or fails, so the list keeps where it was scrolled.
+   */
+  const [putBack, setPutBack] = useState<Record<string, number>>({});
+  const bounce = (id: string) =>
+    setPutBack((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }));
+  const rowKey = (id: string) => `${id}:${putBack[id] ?? 0}`;
   const latest = useRef<BotSection[] | null>(null);
   latest.current = sections;
   // Where Direct messages sits and whether it shows; null on a server older than this app.
@@ -159,28 +169,19 @@ export default function Sections() {
     } catch (reason) {
       setSections(previous.sections);
       setDirectMessages(previous.directMessages);
-      setListKey((key) => key + 1);
       Alert.alert(errorMessage(reason, t("Could not update sections")));
       await load();
     }
   }
 
-  async function showDirectMessages(shown: boolean) {
-    const previous = latestDirect.current;
-    if (!previous) return;
-    setDirectMessages({ ...previous, hidden: !shown });
-    try {
-      await rpc("botSections/setDirectMessagesHidden", { hidden: !shown });
-    } catch (reason) {
-      setDirectMessages(previous);
-      Alert.alert(errorMessage(reason, t("Could not update sections")));
-    }
-  }
-
   /** Moves a chat to the section it was dropped under; a refused drop puts the list back. */
   async function moveChat(from: number[], to: number) {
+    const dragged = chatItems[from[0] ?? -1];
     const move = organizeMove(chatItems, from, to);
-    if (!move || !chats) return setListKey((key) => key + 1);
+    if (!move || !chats) {
+      if (dragged && dragged.type !== "heading") bounce(chatId(dragged));
+      return;
+    }
     const place = <T extends { id: string; sectionId?: string | null }>(chat: T): T =>
       chat.id === move.id ? { ...chat, sectionId: move.sectionId } : chat;
     setChats({
@@ -192,8 +193,8 @@ export default function Sections() {
       await rpc(`${move.kind}s/update`, { [`${move.kind}Id`]: move.id, sectionId: move.sectionId });
     } catch (reason) {
       setChats(chats);
+      bounce(move.id);
       Alert.alert(errorMessage(reason, t("Could not update sections")));
-      setListKey((key) => key + 1);
     }
     await load();
   }
@@ -203,7 +204,7 @@ export default function Sections() {
       t("Delete “{name}”?", { name: section.name }),
       t("Its conversations move to Other."),
       [
-        { text: t("Cancel"), style: "cancel", onPress: () => setListKey((key) => key + 1) },
+        { text: t("Cancel"), style: "cancel", onPress: () => bounce(section.id) },
         {
           text: t("Delete section"),
           style: "destructive",
@@ -222,7 +223,7 @@ export default function Sections() {
       await load();
     } catch (reason) {
       Alert.alert(errorMessage(reason, t("Could not update sections")));
-      setListKey((key) => key + 1);
+      bounce(section.id);
       await load();
     }
   }
@@ -266,7 +267,7 @@ export default function Sections() {
         </View>
       ) : Platform.OS === "ios" ? (
         <Host style={styles.host} colorScheme={scheme}>
-          <List key={listKey} modifiers={[environment({ key: "editMode", value: "active" })]}>
+          <List modifiers={[environment({ key: "editMode", value: "active" })]}>
             {list.length > 0 ? (
               <Section>
                 <List.ForEach
@@ -280,10 +281,10 @@ export default function Sections() {
                   {slots().map((slot) => {
                     const section = list.find((item) => item.id === slot);
                     if (!section) {
-                      // Direct messages: shown or hidden, never deleted.
+                      // Direct messages moves like a section but is never deleted; Home's menu hides it.
                       return (
                         <HStack
-                          key={slot}
+                          key={rowKey(slot)}
                           spacing={12}
                           modifiers={[deleteDisabled(), padding({ leading: DELETE_BUTTON_WIDTH })]}
                         >
@@ -292,18 +293,12 @@ export default function Sections() {
                           </RNHostView>
                           <SwiftText>{t("Direct messages")}</SwiftText>
                           <Spacer />
-                          <Toggle
-                            label={t("Direct messages")}
-                            isOn={!directMessages?.hidden}
-                            onIsOnChange={(shown) => void showDirectMessages(shown)}
-                            modifiers={[labelsHidden()]}
-                          />
                         </HStack>
                       );
                     }
                     return (
                       <HStack
-                        key={section.id}
+                        key={rowKey(section.id)}
                         spacing={12}
                         modifiers={[
                           contentShape(shapes.rectangle()),
@@ -385,7 +380,7 @@ export default function Sections() {
                     const pinned = item.type === "group" && item.group.pinned;
                     return (
                       <HStack
-                        key={item.type === "bot" ? item.bot.id : item.group.id}
+                        key={rowKey(chatId(item))}
                         spacing={12}
                         // Pinned stays on top whatever its section; unpin from a long press on Home.
                         modifiers={[
