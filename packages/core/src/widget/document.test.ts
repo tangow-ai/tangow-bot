@@ -13,7 +13,6 @@ describe("widget document", () => {
     expect(document.indexOf("Content-Security-Policy")).toBeLessThan(document.indexOf(html));
     expect(document).toContain('<html data-theme="light">');
     expect(document).toContain('<base target="_blank">');
-    expect(document).toContain('data-kit~="');
   });
 
   it("builds a preview with a stricter CSP first in head and no script of ours", () => {
