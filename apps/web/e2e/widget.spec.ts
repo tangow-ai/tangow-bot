@@ -340,6 +340,12 @@ test.describe("on a touch screen", () => {
     const frame = await page.locator("iframe").boundingBox();
     const button = await open.boundingBox();
     expect(button!.y).toBeGreaterThanOrEqual(frame!.y + frame!.height - 1);
+    // A tap on the widget's bottom end corner still reaches the widget, not the button.
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+      [frame!.x + frame!.width - 4, frame!.y + frame!.height - 2],
+    );
+    expect(hit).toBe("IFRAME");
     await captureScreenshot(page, testInfo, "widget-touch-phone");
     await open.tap();
     await expect(page.getByRole("dialog")).toBeVisible();

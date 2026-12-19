@@ -264,8 +264,9 @@ export function WidgetBlockView({
           aria-label={t`Open in full screen`}
           onClick={() => setExpanded(true)}
           // A pointer reveals it over the corner on hover. A touch screen has no hover, so it sits
-          // under the widget instead of covering the content in that corner.
-          className="rk-tap absolute end-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:relative pointer-coarse:inset-auto pointer-coarse:ms-auto pointer-coarse:me-2 pointer-coarse:mb-2 pointer-coarse:flex pointer-coarse:bg-transparent pointer-coarse:text-muted-foreground pointer-coarse:opacity-100"
+          // under the widget instead of covering the content in that corner, at full touch size so
+          // its tap area does not reach back over the widget.
+          className="rk-tap absolute end-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:relative pointer-coarse:size-mobile-stack pointer-coarse:inset-auto pointer-coarse:ms-auto pointer-coarse:me-2 pointer-coarse:mb-2 pointer-coarse:flex pointer-coarse:bg-transparent pointer-coarse:text-muted-foreground pointer-coarse:opacity-100"
         >
           <Maximize2 />
         </Button>
