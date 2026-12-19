@@ -892,6 +892,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "{name}, {count} tasks running": "{name}, {count} tâches en cours",
   Sections: "Sections",
   "Edit sections": "Modifier les sections",
+  "Hide direct messages": "Masquer les messages directs",
+  "Show direct messages": "Afficher les messages directs",
   Other: "Autres",
   "Delete section": "Supprimer la section",
   "Delete “{name}”?": "Supprimer « {name} » ?",
