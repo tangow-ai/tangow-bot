@@ -17,21 +17,6 @@ export function moveItems<T>(
   return kept;
 }
 
-/**
- * A move on the Sections screen as the server saves it: the sections in their new order, and
- * where Direct messages now sits when the list shows it (a server older than this app does not).
- */
-export function movedSectionOrder(
-  slots: readonly string[],
-  sourceIndices: number[],
-  destination: number,
-): { sectionIds: string[]; directMessagesAt?: number } {
-  const next = moveItems(slots, sourceIndices, destination);
-  const sectionIds = next.filter((slot) => slot !== DIRECT_MESSAGES_SLOT);
-  const directMessagesAt = next.indexOf(DIRECT_MESSAGES_SLOT);
-  return directMessagesAt < 0 ? { sectionIds } : { sectionIds, directMessagesAt };
-}
-
 function headingAbove(items: readonly InboxSpaceItem[], index: number) {
   for (let at = index - 1; at >= 0; at--) {
     const item = items[at];
@@ -65,4 +50,48 @@ export function organizeMove(
   if (!place) return null;
   const id = moved.type === "bot" ? moved.bot.id : moved.group.id;
   return { kind: moved.type, id, sectionId: place.sectionId };
+}
+
+function slotOf(item: InboxSpaceItem): string[] {
+  if (item.type !== "heading") return [];
+  if (item.section.zone === "bots") return [DIRECT_MESSAGES_SLOT];
+  return item.section.zone === "named" && item.section.id ? [item.section.id] : [];
+}
+
+/**
+ * A drop on the one-list Organize screen as the server saves it. A heading carries its section,
+ * which lands after the last heading above where it was dropped; a chat goes to the section of the
+ * nearest heading above. `null` when nothing changes or the drop is refused.
+ */
+export function organizeDrop(
+  items: readonly InboxSpaceItem[],
+  sourceIndices: number[],
+  destination: number,
+):
+  | { type: "sections"; sectionIds: string[]; directMessagesAt?: number }
+  | ({ type: "chat" } & NonNullable<ReturnType<typeof organizeMove>>)
+  | null {
+  const from = sourceIndices[0] ?? -1;
+  const moved = items[from];
+  if (!moved) return null;
+  if (moved.type !== "heading") {
+    const move = organizeMove(items, [from], destination);
+    return move ? { type: "chat", ...move } : null;
+  }
+  const before = items.flatMap(slotOf);
+  let after = moveItems(items, [from], destination).flatMap(slotOf);
+  // Direct messages drawn after Other keeps that place: a section dropped under its chats becomes
+  // the last section instead of pulling Direct messages above Other.
+  const afterOther = items.some(
+    (item) => item.type === "heading" && item.section.zone === "unassigned",
+  );
+  if (moved.section.zone === "named" && afterOther && before.at(-1) === DIRECT_MESSAGES_SLOT) {
+    after = [...after.filter((slot) => slot !== DIRECT_MESSAGES_SLOT), DIRECT_MESSAGES_SLOT];
+  }
+  if (after.join() === before.join()) return null;
+  const sectionIds = after.filter((slot) => slot !== DIRECT_MESSAGES_SLOT);
+  const directMessagesAt = after.indexOf(DIRECT_MESSAGES_SLOT);
+  return directMessagesAt < 0
+    ? { type: "sections", sectionIds }
+    : { type: "sections", sectionIds, directMessagesAt };
 }

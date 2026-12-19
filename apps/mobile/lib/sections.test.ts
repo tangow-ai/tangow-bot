@@ -1,8 +1,7 @@
-import { DIRECT_MESSAGES_SLOT } from "@tangow/core";
 import { describe, expect, it } from "vitest";
 import type { MobileBot, MobileGroup } from "./api";
 import type { InboxSection, InboxSpaceItem } from "./inbox-spaces";
-import { movedSectionOrder, moveItems, organizeMove } from "./sections";
+import { moveItems, organizeDrop, organizeMove } from "./sections";
 
 describe("moveItems", () => {
   const ids = ["a", "b", "c", "d"];
@@ -21,24 +20,6 @@ describe("moveItems", () => {
 
   it("keeps every id exactly once, so the whole list can be sent to reorder", () => {
     expect(moveItems(ids, [1, 2], 4).sort()).toEqual(ids);
-  });
-});
-
-describe("movedSectionOrder", () => {
-  it("saves where Direct messages lands among the sections", () => {
-    const slots = ["a", DIRECT_MESSAGES_SLOT, "b"];
-    expect(movedSectionOrder(slots, [1], 3)).toEqual({
-      sectionIds: ["a", "b"],
-      directMessagesAt: 2,
-    });
-    expect(movedSectionOrder(slots, [2], 0)).toEqual({
-      sectionIds: ["b", "a"],
-      directMessagesAt: 2,
-    });
-  });
-
-  it("sends only the sections when the list has no Direct messages row", () => {
-    expect(movedSectionOrder(["a", "b"], [0], 2)).toEqual({ sectionIds: ["b", "a"] });
   });
 });
 
@@ -86,5 +67,62 @@ describe("organizeMove", () => {
     ["a channel is refused under Direct messages", [2], 7, null],
   ] as const)("%s", (_, from, to, expected) => {
     expect(organizeMove(items, [...from], to)).toEqual(expected);
+  });
+});
+
+describe("organizeDrop", () => {
+  const heading = (key: string, zone: InboxSection["zone"], id?: string): InboxSpaceItem => ({
+    type: "heading",
+    key,
+    title: key,
+    section: { zone, id, spaceId: "s" },
+  });
+  const bot = (id: string): InboxSpaceItem => ({ type: "bot", bot: { id } as MobileBot });
+  // 0 Projects, 1 writer, 2 Ops, 3 Travel (empty), 4 Other, 5 news, 6 Direct messages, 7 planner
+  const items = [
+    heading("projects", "named", "p"),
+    bot("writer"),
+    heading("ops", "named", "o"),
+    heading("travel", "named", "t"),
+    heading("other", "unassigned"),
+    { type: "group", group: { id: "news" } as MobileGroup } as InboxSpaceItem,
+    heading("direct", "bots"),
+    bot("planner"),
+  ];
+
+  it.each([
+    [
+      "a heading moves its section after the last heading above the drop",
+      [0],
+      3,
+      { type: "sections", sectionIds: ["o", "p", "t"], directMessagesAt: 3 },
+    ],
+    [
+      "a heading dropped among another section's chats lands after that section",
+      [3],
+      1,
+      { type: "sections", sectionIds: ["p", "t", "o"], directMessagesAt: 3 },
+    ],
+    [
+      "a section dropped under Direct messages' chats stays before Other",
+      [0],
+      8,
+      { type: "sections", sectionIds: ["o", "t", "p"], directMessagesAt: 3 },
+    ],
+    [
+      "Direct messages moves between two sections",
+      [6],
+      3,
+      { type: "sections", sectionIds: ["p", "o", "t"], directMessagesAt: 2 },
+    ],
+    ["a heading dropped where it was changes nothing", [2], 3, null],
+    [
+      "a chat lands in an empty section",
+      [7],
+      4,
+      { type: "chat", kind: "bot", id: "planner", sectionId: "t" },
+    ],
+  ] as const)("%s", (_, from, to, expected) => {
+    expect(organizeDrop(items, [...from], to)).toEqual(expected);
   });
 });
