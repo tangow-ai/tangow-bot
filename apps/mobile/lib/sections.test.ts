@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MobileBot, MobileGroup } from "./api";
 import type { InboxSection, InboxSpaceItem } from "./inbox-spaces";
-import { moveItems, organizeDrop, organizeMove } from "./sections";
+import { foldSection, moveItems, organizeDrop, organizeMove } from "./sections";
 
 describe("moveItems", () => {
   const ids = ["a", "b", "c", "d"];
@@ -132,5 +132,18 @@ describe("organizeDrop", () => {
       type: "sections",
       sectionIds: ["o", "p", "t"],
     });
+  });
+
+  it("a held heading folds only its own chats and still moves as a section", () => {
+    const { items: folded, carried } = foldSection(items, "projects");
+    expect(carried).toBe(1);
+    expect(folded).toEqual(items.filter((_, index) => index !== 1));
+    // 0 Projects (holding writer), 1 Ops, 2 Travel: dropped after Ops.
+    expect(organizeDrop(folded, [0], 2)).toEqual({
+      type: "sections",
+      sectionIds: ["o", "p", "t"],
+      directMessagesAt: 3,
+    });
+    expect(foldSection(items, null)).toEqual({ items, carried: 0 });
   });
 });

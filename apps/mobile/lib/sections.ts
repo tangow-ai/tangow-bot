@@ -58,6 +58,25 @@ export function organizeMove(
   return { kind: moved.type, id: chatId(moved), sectionId: place.sectionId };
 }
 
+/**
+ * Organize while a heading is held: that section's chats fold into it, so it moves with them.
+ * `carried` counts them; every other row stays, so the held heading keeps its place.
+ */
+export function foldSection(
+  items: readonly InboxSpaceItem[],
+  heldKey: string | null,
+): { items: InboxSpaceItem[]; carried: number } {
+  let under: string | undefined;
+  let carried = 0;
+  const kept = items.filter((item) => {
+    if (item.type === "heading") under = item.key;
+    const hidden = heldKey !== null && item.type !== "heading" && under === heldKey;
+    if (hidden) carried += 1;
+    return !hidden;
+  });
+  return { items: kept, carried };
+}
+
 function slotOf(item: InboxSpaceItem): string[] {
   if (item.type !== "heading") return [];
   if (item.section.zone === "bots") return [DIRECT_MESSAGES_SLOT];

@@ -51,7 +51,7 @@ import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { spaceInboxItems } from "../lib/inbox-spaces";
 import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
-import { chatId, organizeDrop } from "../lib/sections";
+import { chatId, foldSection, organizeDrop } from "../lib/sections";
 
 const ICON_ROWS = [SECTION_ICONS.slice(0, 4), SECTION_ICONS.slice(4)];
 
@@ -84,6 +84,9 @@ export default function Sections() {
   const [editing, setEditing] = useState<Editing>(null);
   // A held heading folds its chats into it, so the section visibly leaves with them.
   const [folded, setFolded] = useState<string | null>(null);
+  // A drop's pending unfold, cleared when another heading is held before it runs.
+  const unfoldLater = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(unfoldLater.current), []);
   /**
    * SwiftUI moves or drops a row before we accept it; a new key puts that row back alone when the
    * change is refused, cancelled or fails, so the list keeps where it was scrolled.
@@ -269,15 +272,7 @@ export default function Sections() {
           primaryBotId,
         )
       : [];
-  // Only the held section's own chats fold: they sit below its heading, which stays under the finger.
-  let carried = 0;
-  let under: string | undefined;
-  const chatItems = allItems.filter((item) => {
-    if (item.type === "heading") under = item.key;
-    const hidden = item.type !== "heading" && folded !== null && under === folded;
-    if (hidden) carried += 1;
-    return !hidden;
-  });
+  const { items: chatItems, carried } = foldSection(allItems, folded);
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
@@ -300,7 +295,7 @@ export default function Sections() {
                 <List.ForEach
                   onMove={(from, to) => {
                     // The chats unfold once the heading has landed, not on top of its drop.
-                    setTimeout(() => setFolded(null), DROP_SETTLE_MS);
+                    unfoldLater.current = setTimeout(() => setFolded(null), DROP_SETTLE_MS);
                     void drop(from, to);
                   }}
                 >
@@ -331,7 +326,14 @@ export default function Sections() {
                             }),
                             contentShape(shapes.rectangle()),
                             // Held, a heading folds its chats just before iOS lifts it; a tap unfolds them.
-                            ...(fixed ? [] : [onLongPressGesture(() => setFolded(item.key), 0.25)]),
+                            ...(fixed
+                              ? []
+                              : [
+                                  onLongPressGesture(() => {
+                                    clearTimeout(unfoldLater.current);
+                                    setFolded(item.key);
+                                  }, 0.25),
+                                ]),
                             onTapGesture(() => {
                               if (folded === item.key) setFolded(null);
                               else if (section) setEditing({ section });
