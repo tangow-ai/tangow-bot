@@ -64,7 +64,9 @@ function errorMessage(reason: unknown, fallback: string) {
 }
 
 /** At least a chat row's height, so the room left for folded chats never falls short. */
-const FOLDED_ROW_ROOM = 88;
+const FOLDED_ROW_ROOM = 56;
+/** About how long iOS takes to settle a dropped row into its slot. */
+const DROP_SETTLE_MS = 350;
 
 /**
  * Organize: one list of the space's headings and chats. A held section or Direct messages folds its
@@ -297,11 +299,12 @@ export default function Sections() {
               <Section>
                 <List.ForEach
                   onMove={(from, to) => {
-                    setFolded(null);
+                    // The chats unfold once the heading has landed, not on top of its drop.
+                    setTimeout(() => setFolded(null), DROP_SETTLE_MS);
                     void drop(from, to);
                   }}
                 >
-                  {chatItems.map((item) => {
+                  {chatItems.map((item, index) => {
                     if (item.type === "heading") {
                       const { zone, icon, id } = item.section;
                       const section = list.find((candidate) => candidate.id === id);
@@ -320,10 +323,15 @@ export default function Sections() {
                             listRowBackground("clear"),
                             listRowSeparator("hidden"),
                             // Air above a heading, close to its chats, so a section reads as one group.
-                            listRowInsets({ top: 20, bottom: 2, leading: 0, trailing: 0 }),
+                            listRowInsets({
+                              top: index === 0 ? 4 : 24,
+                              bottom: 0,
+                              leading: 0,
+                              trailing: 0,
+                            }),
                             contentShape(shapes.rectangle()),
                             // Held, a heading folds its chats just before iOS lifts it; a tap unfolds them.
-                            ...(fixed ? [] : [onLongPressGesture(() => setFolded(item.key), 0.1)]),
+                            ...(fixed ? [] : [onLongPressGesture(() => setFolded(item.key), 0.25)]),
                             onTapGesture(() => {
                               if (folded === item.key) setFolded(null);
                               else if (section) setEditing({ section });
@@ -379,7 +387,7 @@ export default function Sections() {
                           deleteDisabled(),
                           listRowBackground("clear"),
                           listRowSeparator("hidden"),
-                          listRowInsets({ top: 4, bottom: 4, leading: 16, trailing: 16 }),
+                          listRowInsets({ top: 0, bottom: 0, leading: 16, trailing: 16 }),
                         ]}
                       >
                         {item.type === "bot" ? (
@@ -409,6 +417,21 @@ export default function Sections() {
                 </List.ForEach>
               </Section>
             ) : null}
+            {carried > 0 ? (
+              // Room for the folded chats: a list scrolled to its end keeps its offset, so the
+              // held heading stays under the finger instead of the list jumping to another one.
+              <Section>
+                <HStack
+                  modifiers={[
+                    frame({ height: carried * FOLDED_ROW_ROOM }),
+                    listRowBackground("clear"),
+                    listRowSeparator("hidden"),
+                  ]}
+                >
+                  <Spacer />
+                </HStack>
+              </Section>
+            ) : null}
             <Section>
               <HStack
                 spacing={12}
@@ -426,21 +449,6 @@ export default function Sections() {
                 <Spacer />
               </HStack>
             </Section>
-            {carried > 0 ? (
-              // Room for the folded chats: a list scrolled to its end keeps its offset, so the
-              // held heading stays under the finger instead of the list jumping to another one.
-              <Section>
-                <HStack
-                  modifiers={[
-                    frame({ height: carried * FOLDED_ROW_ROOM }),
-                    listRowBackground("clear"),
-                    listRowSeparator("hidden"),
-                  ]}
-                >
-                  <Spacer />
-                </HStack>
-              </Section>
-            ) : null}
           </List>
         </Host>
       ) : (
