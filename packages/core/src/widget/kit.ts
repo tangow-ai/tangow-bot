@@ -227,10 +227,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // A clock reading (25:40, 1:02:03) counts in its smallest unit, so times compare and sort.
     const time = /^(\\d+):([0-5]\\d)(?::([0-5]\\d))?$/.exec(text.trim());
     if (time) return time.slice(1).filter(Boolean).reduce((total, part) => total * 60 + Number(part), 0);
-    const match = /^[^\\p{L}\\d.+-]*([+-]?[\\d.,\\s\\u00a0\\u202f]*\\d)(?:[^\\p{L}\\d.,][^\\d]*)?$/u
+    // A sign may come before a currency symbol (-$50) or after it ($-50), not both.
+    const match = /^([+-]?)[^\\p{L}\\d.+-]*([+-]?[\\d.,\\s\\u00a0\\u202f]*\\d)(?:[^\\p{L}\\d.,][^\\d]*)?$/u
       .exec(text.trim().replace(/\\u2212/g, "-"));
-    if (!match) return null;
-    let value = match[1].replace(/[\\s\\u00a0\\u202f]/g, "");
+    if (!match || (match[1] && /^[+-]/.test(match[2]))) return null;
+    let value = (match[1] + match[2]).replace(/[\\s\\u00a0\\u202f]/g, "");
     if (/^[+-]?\\d{1,3}(,\\d{3})+(\\.\\d+)?$/.test(value)) value = value.replace(/,/g, "");
     else if (/^[+-]?\\d+,\\d+$/.test(value)) value = value.replace(",", ".");
     return /^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)$/.test(value) ? Number(value) : null;
@@ -273,6 +274,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const values = rows.map((row) => read(row.cells[column]));
       if (values.every((value) => value !== null && (line || value >= 0))) {
         series.push({ name: head.cells[column].textContent.trim(), texts, values });
+      } else if (line && series.length === 0) {
+        // A line leads with its first column; charting a later one instead would misname the data.
+        break;
       }
     }
     const all = series.flatMap((serie) => serie.values);
@@ -280,6 +284,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const min = Math.min(...all);
     const flat = series.every((serie) => Math.max(...serie.values) === Math.min(...serie.values));
     if (rows.length < (line ? 2 : 1) || series.length === 0 || (line ? flat : !(max > 0))) {
+      // A table meant to stay hidden scrolls inside its own box when it shows instead.
+      if (table.hidden && !table.parentElement?.classList.contains("scroll")) {
+        const box = element("div", "scroll");
+        table.before(box);
+        box.append(table);
+      }
       table.hidden = false;
       return;
     }
@@ -299,7 +309,8 @@ document.addEventListener("DOMContentLoaded", () => {
       // The latest point leads, in the author's own words; the axis below names its row.
       chart.append(element("div", "kit-line-head", series[0].texts[last]));
     }
-    if (series.length > 1 || (table.hidden && !line)) {
+    // With its table hidden, the chart names its series itself.
+    if (series.length > 1 || table.hidden) {
       const legend = element("div", "kit-chart-legend");
       legend.append(...series.map((serie) => element("span", "", serie.name)));
       chart.append(legend);
