@@ -12,6 +12,7 @@ type Context = "block" | "inline" | "link" | "tabs";
 const allowedProps = new Map([
   ["Stat", ["label", "value", "detail"]],
   ["Badge", ["tone"]],
+  ["Chart", ["type"]],
   ["Item", ["title", "detail", "value", "src", "alt", "href"]],
   ["Media", ["src", "alt", "caption"]],
   ["Button", ["href"]],
@@ -121,9 +122,15 @@ export function compileWidget(source: string): { html: string } | { errors: stri
     }
   }
 
-  function table(node: Extract<Node, { type: "table" }>, kit?: "Chart" | "Table") {
+  function table(node: Extract<Node, { type: "table" }>, kit?: "Chart" | "Line" | "Table") {
     const attrs =
-      kit === "Chart" ? ' data-kit="chart" hidden' : kit === "Table" ? ' data-kit="sort"' : "";
+      kit === "Chart"
+        ? ' data-kit="chart" hidden'
+        : kit === "Line"
+          ? ' data-kit="chart" data-type="line" hidden'
+          : kit === "Table"
+            ? ' data-kit="sort"'
+            : "";
     const [head, ...rows] = node.children.map((row, i) => {
       const cells = row.children.map((cell, column) => {
         const content = render(cell.children, "inline");
@@ -134,7 +141,7 @@ export function compileWidget(source: string): { html: string } | { errors: stri
     });
     const markup = `<table${attrs}><thead>${head}</thead><tbody>${rows.join("")}</tbody></table>`;
     // A visible table scrolls inside its own box, so wide columns never widen the page.
-    return kit === "Chart" ? markup : `<div class="scroll">${markup}</div>`;
+    return kit === "Table" || !kit ? `<div class="scroll">${markup}</div>` : markup;
   }
 
   function facts(list: Extract<Node, { type: "list" }>) {
@@ -262,7 +269,10 @@ export function compileWidget(source: string): { html: string } | { errors: stri
             `Invalid ${name}`,
             "Provide one Markdown table with blank lines around it.",
           );
-        return table(data, name);
+        const type = props.get("type");
+        if (type !== undefined && type !== "line")
+          return fail(node, "Invalid Chart type", 'Use type="line" or no type for bars.');
+        return table(data, type === "line" ? "Line" : name);
       }
       case "Rail": {
         const cards = children.filter(isComponent);

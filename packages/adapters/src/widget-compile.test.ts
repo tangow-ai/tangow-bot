@@ -214,6 +214,16 @@ describe("compileWidget", () => {
     ]);
   });
 
+  it("hands a line chart its data as a hidden table", () => {
+    const page = widget(
+      '<Chart type="line">\n\n| Run | Time |\n| --- | ---: |\n| 1 | 28:10 |\n| 2 | 25:40 |\n\n</Chart>',
+    );
+    const chart = page.querySelector("table");
+    expect(chart?.getAttribute("data-kit")).toBe("chart");
+    expect(chart?.getAttribute("data-type")).toBe("line");
+    expect(chart?.hidden).toBe(true);
+  });
+
   it("marks a badge's status with its tone", () => {
     const page = widget('<Badge tone="success">Open</Badge> <Badge>Mild</Badge>');
     expect(
@@ -223,6 +233,10 @@ describe("compileWidget", () => {
 
   it.each([
     ['<Badge tone="blue">Open</Badge>', /tone at .*success/],
+    [
+      '<Chart type="pie">\n\n| A | B |\n| --- | --- |\n| x | 1 |\n\n</Chart>',
+      /Chart type at .*line/,
+    ],
     ['<Item title="Inn" href="http://example.test"/>', /Item href at .*HTTPS/],
     ['<Item title="Inn" src="https://example.test/a.jpg"/>', /Missing Item alt at/],
     ['<Item detail="Gion"/>', /Missing Item title at/],

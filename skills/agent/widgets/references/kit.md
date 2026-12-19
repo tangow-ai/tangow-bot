@@ -66,8 +66,12 @@ for previews, where scripts do not run.
   a `caption`. The chart gets a legend and an accessible name from the data.
   Use `data-kit="chart sort"` for bars and a sortable table. Sorting moves rows
   only. A table with `data-tab` keeps its chart in the same panel.
-- **Numbers.** Both features read cell text like `1,234`, `0.125`, `1,5`, `€80`,
-  `18°C` and `320 units`. Supply the raw number for abbreviated or ambiguous text,
+- **Line.** Add `data-type="line"` to a chart table for a trend over ordered rows. It takes
+  one or two numeric columns (negatives allowed), shows the latest value of the first
+  above the line and the first and last row labels below. A flat or single-row series
+  shows the table instead.
+- **Numbers.** These features read cell text like `1,234`, `0.125`, `1,5`, `€80`,
+  `18°C`, `320 units` and clock times like `25:40`. Supply the raw number for abbreviated or ambiguous text,
   e.g. `<td data-value="2500000">2.5M</td>` or `<td data-value="1234.5">1.234,5</td>`.
 
 Write `.tabs` by hand only when you need custom scripted behavior. Preserve the
