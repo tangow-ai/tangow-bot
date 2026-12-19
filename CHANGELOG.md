@@ -21,6 +21,10 @@ How to write an entry:
 
 - On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
 
+#### Fixed
+
+- A bot that works for another bot no longer sends you a notification for an update meant for that bot, which then appeared in none of your conversations.
+
 ### 2026-12-18
 
 #### Added

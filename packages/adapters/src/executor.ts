@@ -2014,6 +2014,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const messageUserExposed =
           !routineRun && !backgroundHelper && (bot.parentBotId == null || userInitiated);
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
+        // A follow_up with no message_user ends in the session it ran in, which opening its log
+        // moves out of the thread: read where it is now.
+        const followUpOutOfThread = async () => {
+          if (run.trigger !== "follow_up" || messageUserExposed) return false;
+          // Never fatal: it runs after finalizeRun, so a throw would skip the push and compaction.
+          const current = await deps.prisma.run
+            .findUnique({ where: { id: runId }, select: { sessionId: true } })
+            .catch((error) => {
+              getLogger().error("follow-up session lookup", error);
+              return null;
+            });
+          return (current?.sessionId ?? run.sessionId) !== (thread.sessionId ?? run.sessionId);
+        };
         // Text the model writes outside message_user is private scratch, and a turn that never
         // calls it stays silent. A delegated run's text is its result for the ordering bot, but a
         // peer's result or status answers nobody, and a run no peer sent, such as a channel's lead,
@@ -2246,6 +2259,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -7107,6 +7121,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -7192,6 +7207,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -7784,10 +7800,19 @@ export function completionMarksUnread(trigger: string, text: string, routineCard
  */
 export function notifiesUserOnRunEnd(
   trigger: string,
-  opts?: { isSubBot?: boolean; notify?: boolean; relaysToUser?: boolean; routineCard?: boolean },
+  opts?: {
+    isSubBot?: boolean;
+    notify?: boolean;
+    outOfThread?: boolean;
+    relaysToUser?: boolean;
+    routineCard?: boolean;
+  },
 ): boolean {
   // A background helper's end wakes its parent, whose reply pages instead.
   if (trigger === "helper") return false;
+  // A sub-bot woken back into the exchange its ordering bot opened ends on words for that bot,
+  // which the person's thread never shows: a push would open on nothing.
+  if (trigger === "follow_up" && opts?.outOfThread) return false;
   if (trigger === "bot_message") return !opts?.isSubBot && opts?.relaysToUser === true;
   if (opts?.routineCard) return opts.notify === true;
   return true;
