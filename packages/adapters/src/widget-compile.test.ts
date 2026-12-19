@@ -180,7 +180,53 @@ describe("compileWidget", () => {
     expect(page.querySelector("ul + dl dd")?.textContent).toBe("09:30");
   });
 
+  it("renders hotel rows as linked items and photo cards in a scrolling rail", () => {
+    const page =
+      widget(`<Item src="https://example.test/a.jpg" alt="Courtyard" title="Inn &amp; Spa" detail="Gion" value="€240" href="https://example.test/inn"/>
+<Item title="Ace Hotel" value="€310"/>
+
+<Rail>
+<Card>
+
+<Media src="https://example.test/b.jpg" alt="Watch"/>
+
+**36 mm**
+
+</Card>
+<Media src="https://example.test/c.jpg" alt="Diver"/>
+</Rail>`);
+    const [linked, plain] = page.querySelectorAll(".item");
+    expect(linked?.tagName).toBe("A");
+    expect(linked?.getAttribute("href")).toBe("https://example.test/inn");
+    expect(linked?.querySelector("img")?.getAttribute("alt")).toBe("Courtyard");
+    expect(Array.from(linked?.children ?? [], (part) => part.textContent)).toEqual([
+      "",
+      "Inn & SpaGion",
+      "€240",
+    ]);
+    expect(plain?.tagName).toBe("DIV");
+    expect(plain?.querySelector("img, small")).toBeNull();
+    const rail = page.querySelector(".rail");
+    expect(rail?.getAttribute("tabindex")).toBe("0");
+    expect(Array.from(rail?.children ?? [], (child) => child.className)).toEqual([
+      "card stack",
+      "media",
+    ]);
+  });
+
+  it("marks a badge's status with its tone", () => {
+    const page = widget('<Badge tone="success">Open</Badge> <Badge>Mild</Badge>');
+    expect(
+      Array.from(page.querySelectorAll(".badge"), (badge) => badge.getAttribute("data-tone")),
+    ).toEqual(["success", null]);
+  });
+
   it.each([
+    ['<Badge tone="blue">Open</Badge>', /tone at .*success/],
+    ['<Item title="Inn" href="http://example.test"/>', /Item href at .*HTTPS/],
+    ['<Item title="Inn" src="https://example.test/a.jpg"/>', /Missing Item alt at/],
+    ['<Item detail="Gion"/>', /Missing Item title at/],
+    ["<Rail>\n\nText\n\n</Rail>", /Rail at .*Card or Media/],
     ["<script>alert(1)</script>", /<script> at/],
     ['<Card onclick="go"/>', /onclick at/],
     ['<Stat label="A" label="B" value="1"/>', /Duplicate label at/],
