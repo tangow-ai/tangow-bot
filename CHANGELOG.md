@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-19
+
+#### Changed
+
+- On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
+
 ### 2026-12-18
 
 #### Added
