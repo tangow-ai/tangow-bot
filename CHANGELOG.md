@@ -20,6 +20,7 @@ How to write an entry:
 #### Changed
 
 - On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
+- Bots build most widgets faster, about a quarter quicker in our tests, and a wide table in a widget now scrolls on its own instead of widening the page on iPhone.
 
 #### Fixed
 

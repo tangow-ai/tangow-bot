@@ -129,7 +129,9 @@ export function compileWidget(source: string): { html: string } | { errors: stri
       });
       return `<tr>${cells.join("")}</tr>`;
     });
-    return `<table${attrs}><thead>${head}</thead><tbody>${rows.join("")}</tbody></table>`;
+    const markup = `<table${attrs}><thead>${head}</thead><tbody>${rows.join("")}</tbody></table>`;
+    // A visible table scrolls inside its own box, so wide columns never widen the page.
+    return kit === "Chart" ? markup : `<div class="scroll">${markup}</div>`;
   }
 
   function facts(list: Extract<Node, { type: "list" }>) {

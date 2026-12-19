@@ -738,6 +738,7 @@ describe("show_widget", () => {
           { title: "Too big", html: "é".repeat(1024 * 1024 + 1) },
           { title: "Missing", path: "missing.html" },
           { title: "Script", markdown: "<script>alert(1)</script>" },
+          { title: "Blank", markdown: " \n " },
           ...["100vh", "10dvh", "3.5svh", ".5lvh"].map((unit) => ({
             title: "Viewport",
             html: `<div style="height: ${unit}"></div>`,
@@ -759,6 +760,7 @@ describe("show_widget", () => {
       { error: "Widget exceeds the 2 MiB limit" },
       { error: "file not found" },
       { error: expect.stringContaining("script") },
+      { error: "markdown must be a nonempty string" },
       ...Array.from({ length: 4 }, () => ({
         error: "Viewport height units are not supported. Use fixed pixel heights instead.",
       })),

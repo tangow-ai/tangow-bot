@@ -31,10 +31,11 @@ around Markdown inside them.
 - `<Chart>` contains a GFM table: a label column, then one or two non-negative
   numeric columns. It draws bars.
 - `<Table sortable>` contains a GFM table whose columns the user can sort. Use it
-  for a visible breakdown, even when a chart shows the same values.
+  for a visible breakdown, even when a chart shows the same values. Keep totals out
+  of it (a total row would sort among the rows); show them with a `<Stat>`.
 - `<Media src="https://…" alt="Descriptive text" caption="Source"/>` shows a photo.
   Copy image URLs from a real search result, page or tool result; never invent them.
-  A path to an image on the computer also works.
+  An absolute or `~/` path to an image on the computer, up to 1 MiB, also works.
 
 Markdown headings, lists, emphasis, HTTPS links, code blocks, tables and quotes work
 as usual. If the call fails, fix what the error names and call again.
@@ -59,6 +60,9 @@ as usual. If the call fails, fix what the error names and call again.
 
 For a custom script such as a calculator or simulation, an SVG diagram, or a layout
 the components cannot express, read [html.md](references/html.md) and pass `html`.
+Its essentials: colours only from the app's CSS variables (`var(--foreground)`,
+`var(--muted-foreground)`, `var(--border)`), controls at least 44 px tall, fixed
+pixel heights, nothing wider than the page.
 
 ## 4. Publish and refine
 

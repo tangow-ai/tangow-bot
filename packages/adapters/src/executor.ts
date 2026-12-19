@@ -4586,7 +4586,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const compiled = args.markdown !== undefined;
             let bytes: Uint8Array;
             if (compiled) {
-              if (typeof args.markdown !== "string") return { error: "markdown must be a string" };
+              if (typeof args.markdown !== "string" || !args.markdown.trim())
+                return { error: "markdown must be a nonempty string" };
               const result = compileWidget(args.markdown);
               if ("errors" in result) return { error: result.errors.join("\n") };
               bytes = new TextEncoder().encode(result.html);

@@ -59,6 +59,7 @@ describe("compileWidget", () => {
     expect(
       Array.from(page.querySelectorAll("table"), (table) => table.getAttribute("data-kit")),
     ).toEqual([null, "sort"]);
+    expect(page.querySelectorAll(".scroll > table")).toHaveLength(2);
   });
 
   it("keeps recipe facts in the right tab and panels readable before enhancement", () => {
