@@ -12,6 +12,7 @@ import {
   contentShape,
   deleteDisabled,
   foregroundStyle,
+  frame,
   labelsHidden,
   listRowBackground,
   listRowInsets,
@@ -61,6 +62,9 @@ type Chats = Pick<MobileSpaceNavigation["current"], "id" | "bots" | "groups">;
 function errorMessage(reason: unknown, fallback: string) {
   return reason instanceof Error && reason.message ? reason.message : fallback;
 }
+
+/** At least a chat row's height, so the room left for folded chats never falls short. */
+const FOLDED_ROW_ROOM = 88;
 
 /**
  * Organize: one list of the space's headings and chats. A held section or Direct messages folds its
@@ -315,7 +319,8 @@ export default function Sections() {
                             deleteDisabled(),
                             listRowBackground("clear"),
                             listRowSeparator("hidden"),
-                            listRowInsets({ top: 8, bottom: 8, leading: 0, trailing: 0 }),
+                            // Air above a heading, close to its chats, so a section reads as one group.
+                            listRowInsets({ top: 20, bottom: 2, leading: 0, trailing: 0 }),
                             contentShape(shapes.rectangle()),
                             // Held, a heading folds its chats just before iOS lifts it; a tap unfolds them.
                             ...(fixed ? [] : [onLongPressGesture(() => setFolded(item.key), 0.1)]),
@@ -374,6 +379,7 @@ export default function Sections() {
                           deleteDisabled(),
                           listRowBackground("clear"),
                           listRowSeparator("hidden"),
+                          listRowInsets({ top: 4, bottom: 4, leading: 16, trailing: 16 }),
                         ]}
                       >
                         {item.type === "bot" ? (
@@ -420,6 +426,21 @@ export default function Sections() {
                 <Spacer />
               </HStack>
             </Section>
+            {carried > 0 ? (
+              // Room for the folded chats: a list scrolled to its end keeps its offset, so the
+              // held heading stays under the finger instead of the list jumping to another one.
+              <Section>
+                <HStack
+                  modifiers={[
+                    frame({ height: carried * FOLDED_ROW_ROOM }),
+                    listRowBackground("clear"),
+                    listRowSeparator("hidden"),
+                  ]}
+                >
+                  <Spacer />
+                </HStack>
+              </Section>
+            ) : null}
           </List>
         </Host>
       ) : (
