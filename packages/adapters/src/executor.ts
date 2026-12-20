@@ -86,6 +86,7 @@ import type {
 } from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
+  acceptDraftProposal,
   appendTextSegment,
   appendToolCallSegment,
   applyJudgeDecision,
@@ -135,6 +136,7 @@ import {
   normalizeSpawnBotArgs,
   notificationBody,
   notificationsEnabled,
+  outboundDraftProposal,
   PENDING_CARD_EFFECT_KINDS,
   PROPOSAL_EFFECT_KINDS,
   PROPOSAL_EFFECTS,
@@ -4123,7 +4125,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
 
           let drafted: DraftBinding | undefined;
           if (
-            directModel &&
+            (directModel || outbound.kind === "message") &&
             viaConnector &&
             gateDecision === "ask" &&
             applied &&
@@ -4131,37 +4133,50 @@ export function createRunExecutor(deps: ExecutorDeps) {
             !approvedReplayConsumed &&
             !containsSecret(args, runSecrets)
           ) {
-            const recentEntries = callLog
-              ? await deps.sessionLog.readRun(callLog.runId, { limit: 24 })
-              : [];
-            const prepared = await prepareDraft({
-              runtime: directModel,
-              model: runtimeModel,
-              tool: {
-                name: ownToolName,
-                description: exposedConnectorTools.find((tool) => tool.name === name)?.description,
-                schema: resolvedTool?.inputSchema ?? connectorSchemas.get(name),
-                app: messageApp,
-              },
-              args,
-              userRequest: task.prompt,
-              recentToolContext: recentEntries.flatMap((entry) =>
-                entry.type === "tool.call"
-                  ? [JSON.stringify({ call: entry.payload })]
-                  : entry.type === "tool.result"
-                    ? [JSON.stringify({ result: entry.payload })]
-                    : [],
-              ),
-              run: {
-                id: runId,
-                botId: bot.id,
-                threadId: thread.id,
-                spaceId: run.spaceId,
-                userId: run.userId,
-              },
-              signal: context.signal,
-            });
-            context.signal.throwIfAborted();
+            const schema = resolvedTool?.inputSchema ?? connectorSchemas.get(name);
+            let prepared: DraftBinding | undefined;
+            if (directModel) {
+              const recentEntries = callLog
+                ? await deps.sessionLog.readRun(callLog.runId, { limit: 24 })
+                : [];
+              prepared = await prepareDraft({
+                runtime: directModel,
+                model: runtimeModel,
+                tool: {
+                  name: ownToolName,
+                  description: exposedConnectorTools.find((tool) => tool.name === name)
+                    ?.description,
+                  schema,
+                  app: messageApp,
+                },
+                args,
+                userRequest: task.prompt,
+                recentToolContext: recentEntries.flatMap((entry) =>
+                  entry.type === "tool.call"
+                    ? [JSON.stringify({ call: entry.payload })]
+                    : entry.type === "tool.result"
+                      ? [JSON.stringify({ result: entry.payload })]
+                      : [],
+                ),
+                run: {
+                  id: runId,
+                  botId: bot.id,
+                  threadId: thread.id,
+                  spaceId: run.spaceId,
+                  userId: run.userId,
+                },
+                signal: context.signal,
+              });
+              context.signal.throwIfAborted();
+            } else {
+              // A harness that runs its own model has none to fill the card in: read it from the
+              // arguments, which the reader explains whole.
+              const proposal = outboundDraftProposal(
+                { toolName: ownToolName, args },
+                pluginProviders,
+              );
+              prepared = proposal && acceptDraftProposal(args, proposal, schema);
+            }
             drafted = prepared && draftRequest(effectRequest, CATALOG_APPROVAL_TOOL, prepared);
             if (drafted) {
               const waiting = await deps.prisma.externalEffect.findMany({
