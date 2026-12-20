@@ -2,7 +2,7 @@ import { radii } from "@tangow/ui-tokens";
 import * as Haptics from "expo-haptics";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
@@ -23,17 +23,17 @@ import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import type { InboxSpaceItem } from "../lib/inbox-spaces";
 import { native, useThemedStyles } from "../lib/native";
+import type { OrganizeGeometry } from "../lib/organize-geometry";
+import { landingTop, restingTop, slotAt, stepSlot } from "../lib/organize-geometry";
 import type { OrganizeResult } from "../lib/sections";
 import { dropSlots, foldSection, organizeDrop, rowId } from "../lib/sections";
 import { shadowsForAppearance } from "../lib/theme";
 import { NativeSymbol } from "./native-symbol";
 
-/** Fixed heights, so a gap is found from the finger alone: a heading carries the air above it. */
-export const ORGANIZE_HEADING_HEIGHT = 68;
-export const ORGANIZE_CHAT_HEIGHT = 48;
 const HANDLE_SIZE = 44;
 /** The air above a heading, which keeps a section apart from the chats of the one before. */
-const HEADING_AIR = ORGANIZE_HEADING_HEIGHT - HANDLE_SIZE;
+const HEADING_AIR = 24;
+const CHAT_HEIGHT = 48;
 const LIFT_SCALE = 1.02;
 /** Within this distance of the list's top or bottom edge, a drag scrolls the list. */
 const EDGE = 72;
@@ -43,20 +43,17 @@ const LIFT = { duration: 200, dampingRatio: 1 } as const;
 /** Rows make way quickly, so the held card is rarely over a row's text. */
 const MAKE_WAY = { duration: 250, dampingRatio: 1 } as const;
 
-type Geometry = { keys: string[]; tops: number[]; heights: number[]; slots: number[] };
-
-/** Where a row's content starts and is centred: a heading's sits below the air it carries. */
-const contentTopOf = (height: number) => {
-  "worklet";
-  return height === ORGANIZE_HEADING_HEIGHT ? HEADING_AIR : 0;
-};
-const middleOf = (height: number) => {
-  "worklet";
-  return (contentTopOf(height) + height) / 2;
-};
-
-const heightOf = (item: InboxSpaceItem) =>
-  item.type === "heading" ? ORGANIZE_HEADING_HEIGHT : ORGANIZE_CHAT_HEIGHT;
+/**
+ * Rows have fixed heights, so a gap is found from the finger alone. They grow with the text size,
+ * whose names stay on one line.
+ */
+function rowHeights(fontScale: number) {
+  const scale = Math.max(fontScale, 1);
+  return {
+    heading: HEADING_AIR + Math.round(HANDLE_SIZE * scale),
+    chat: Math.round(CHAT_HEIGHT * scale),
+  };
+}
 
 /**
  * Organize's list: every movable row has a ≡ handle. A row lifts as a card under the finger, the
@@ -86,6 +83,9 @@ export function OrganizeList({
 }) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const heights = rowHeights(useWindowDimensions().fontScale);
+  const heightOf = (item: InboxSpaceItem) =>
+    item.type === "heading" ? heights.heading : heights.chat;
   const [folded, setFolded] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const { items: rows, carried } = foldSection(items, folded);
@@ -95,6 +95,8 @@ export function OrganizeList({
   const scrolled = useSharedValue(0);
   const fingerY = useSharedValue(0);
   const slot = useSharedValue(-1);
+  // Whether a finger is on a handle: auto-scroll stops at release, while the drop settles.
+  const held = useSharedValue(false);
   const contentHeight = useSharedValue(0);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const offset = useScrollOffset(scrollRef);
@@ -107,25 +109,28 @@ export function OrganizeList({
   }
   // While a section is held its chats stay as blank room, so a list scrolled to its end does not
   // shift under the finger.
-  const listHeight = total + carried * ORGANIZE_CHAT_HEIGHT;
-  const geometry = useSharedValue<Geometry>({
+  const listHeight = total + carried * heights.chat;
+  const measured = (): OrganizeGeometry => ({
     keys: rows.map(rowId),
     tops,
     heights: rows.map(heightOf),
+    starts: rows.map((row) => (row.type === "heading" ? HEADING_AIR : 0)),
     slots: [],
   });
+  const geometry = useSharedValue<OrganizeGeometry>(measured());
 
-  const latest = useRef({ rows, layout, onDrop });
-  latest.current = { rows, layout, onDrop };
+  const latest = useRef({ rows, layout, onDrop, measured });
+  latest.current = { rows, layout, onDrop, measured };
   const ended = useRef(false);
+  // The rows' order and sizes: places change only when it does, not on every render.
+  const shape = `${heights.heading}:${heights.chat}:${rows.map(rowId).join()}`;
 
   useEffect(() => {
-    const from = dragging ? rows.findIndex((row) => rowId(row) === dragging) : -1;
-    const next: Geometry = {
-      keys: rows.map(rowId),
-      tops,
-      heights: rows.map(heightOf),
-      slots: from >= 0 ? dropSlots(rows, from, layout) : [],
+    const { rows: current, layout: layoutOf, measured: measure } = latest.current;
+    const from = dragging ? current.findIndex((row) => rowId(row) === dragging) : -1;
+    const next: OrganizeGeometry = {
+      ...measure(),
+      slots: from >= 0 ? dropSlots(current, from, layoutOf) : [],
     };
     const reset = ended.current;
     ended.current = false;
@@ -139,7 +144,7 @@ export function OrganizeList({
         slot.set(-1);
       }
     });
-  }, [rows, dragging, layout, geometry, active, translation, scrolled, slot]);
+  }, [shape, dragging, geometry, active, translation, scrolled, slot]);
 
   function begin(key: string, heading: boolean) {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -166,9 +171,8 @@ export function OrganizeList({
     const key = rowId(item);
     const list = foldSection(latest.current.rows, item.type === "heading" ? key : null).items;
     const from = list.findIndex((row) => rowId(row) === key);
-    const slots = dropSlots(list, from, latest.current.layout);
-    const to = slots[slots.indexOf(from) + step];
-    if (to === undefined) return;
+    const to = stepSlot(dropSlots(list, from, latest.current.layout), from, step);
+    if (to === null) return;
     const result = organizeDrop(list, [from], to < from ? to : to + 1);
     if (result) latest.current.onDrop(result);
   }
@@ -178,32 +182,13 @@ export function OrganizeList({
     const g = geometry.get();
     const a = g.keys.indexOf(active.get());
     if (a < 0) return;
-    // A row makes way as soon as the card's leading edge passes its middle.
-    const moved = translation.get() + scrolled.get();
-    const top = g.tops[a]! + moved;
-    const edge = moved > 0 ? top + g.heights[a]! : top + contentTopOf(g.heights[a]!);
-    let raw = 0;
-    let y = 0;
-    for (let i = 0; i < g.keys.length; i += 1) {
-      if (i === a) continue;
-      const h = g.heights[i]!;
-      if (moved === 0 ? i < a : y + middleOf(h) < edge) raw += 1;
-      y += h;
-    }
-    let best = a;
-    let distance = Number.POSITIVE_INFINITY;
-    for (const candidate of g.slots.length > 0 ? g.slots : [a]) {
-      if (Math.abs(candidate - raw) < distance) {
-        best = candidate;
-        distance = Math.abs(candidate - raw);
-      }
-    }
+    const best = slotAt(g, a, translation.get() + scrolled.get());
     if (best !== slot.get()) slot.set(best);
   };
 
   // Near an edge the list scrolls under the held row, which stays under the finger.
   const autoScroll = useFrameCallback(() => {
-    if (!active.get()) return;
+    if (!held.get() || !active.get()) return;
     const frame = measure(scrollRef);
     if (!frame) return;
     const at = fingerY.get() - frame.pageY;
@@ -239,6 +224,7 @@ export function OrganizeList({
       .onBegin((event) => {
         if (active.get()) return;
         const g = geometry.get();
+        held.set(true);
         active.set(key);
         translation.set(0);
         scrolled.set(0);
@@ -254,19 +240,12 @@ export function OrganizeList({
       })
       .onFinalize(() => {
         if (active.get() !== key) return;
+        held.set(false);
         const g = geometry.get();
         const a = g.keys.indexOf(key);
         const to = slot.get();
-        let target = 0;
-        let seen = 0;
-        for (let i = 0; i < g.keys.length; i += 1) {
-          if (i === a) continue;
-          if (seen >= to) break;
-          target += g.heights[i]!;
-          seen += 1;
-        }
         translation.set(
-          withSpring(target - (g.tops[a] ?? 0) - scrolled.get(), SETTLE, () => {
+          withSpring(landingTop(g, a, to) - (g.tops[a] ?? 0) - scrolled.get(), SETTLE, () => {
             scheduleOnRN(finish, key, to);
           }),
         );
@@ -352,7 +331,7 @@ function OrganizeRow({
   top: number;
   height: number;
   heading: boolean;
-  geometry: { get: () => Geometry };
+  geometry: { get: () => OrganizeGeometry };
   active: { get: () => string };
   translation: { get: () => number };
   scrolled: { get: () => number };
@@ -376,12 +355,7 @@ function OrganizeRow({
         ],
       };
     }
-    let y = g.tops[i]!;
-    if (a >= 0) {
-      const lifted = g.heights[a]!;
-      if (i > a) y -= lifted;
-      if ((i < a ? i : i - 1) >= slot.get()) y += lifted;
-    }
+    const y = restingTop(g, i, a, slot.get());
     return {
       opacity: 1,
       zIndex: 1,
