@@ -295,7 +295,8 @@ export function compileWidget(source: string): { html: string } | { errors: stri
       case "Timeline":
         if (!children.some(isComponent))
           return fail(node, "Empty Timeline", "Put Event components inside Timeline.");
-        return `<ol class="timeline">${render(children, "timeline")}</ol>`;
+        // list-style: none drops list semantics in Safari, so the role restores them.
+        return `<ol class="timeline" role="list">${render(children, "timeline")}</ol>`;
       case "Event": {
         if (context !== "timeline")
           return fail(node, "Misplaced Event", "Put Event directly inside Timeline.");
