@@ -82,12 +82,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .button.secondary { background: var(--chat-bot-fill); color: var(--foreground); }
 .card .button.secondary { background: var(--chat-bot); }
 .button:disabled { opacity: 0.5; cursor: default; }
-/* The app's segmented control: a 36px muted track painted on the content box only, so each 44px
+/* The app's segmented control: a 36px track painted on the content box only, so each 44px
    tab reaches into the padding (which a scrolling box does not clip) while its 32px segment sits
    2px inside the track. */
 .tabs {
   display: flex; width: fit-content; max-width: 100%; gap: 2px; padding: 4px 2px; overflow-x: auto; scrollbar-width: none;
-  border-radius: var(--corner-pill); background: var(--muted); background-clip: content-box;
+  border-radius: var(--corner-pill); background: var(--chat-bot-fill); background-clip: content-box;
 }
 .tabs button[role="tab"] {
   position: relative; isolation: isolate; flex: 0 0 auto; min-width: 44px; min-height: 44px; margin-block: -4px; padding: 0 14px;
@@ -96,7 +96,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .tabs button[role="tab"]::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border-radius: var(--corner-pill); }
 .tabs button[role="tab"][aria-selected="true"] { color: var(--foreground); }
+/* The track is the bot's fill, where muted text keeps 4.5:1; the chosen segment rises as the app's does. */
 .tabs button[role="tab"][aria-selected="true"]::before { background: var(--surface); box-shadow: var(--elevation-bubble); }
+[data-theme="dark"] .tabs button[role="tab"][aria-selected="true"]::before { background: var(--option-ring); }
 .tabs button[role="tab"]:focus-visible { outline: none; }
 .tabs button[role="tab"]:focus-visible::before { outline: 2px solid var(--ring); }
 [data-kit~="tabs"] { display: flex; flex-direction: column; gap: 12px; }
@@ -272,7 +274,7 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
 .kit-line-head { overflow-wrap: anywhere; font: var(--type-shelf-title-weight) var(--type-shelf-title-size) / var(--type-shelf-title-leading) var(--kit-font); letter-spacing: var(--type-shelf-title-tracking); }
 .kit-line-plot { position: relative; height: 120px; margin: 6px 0; border-bottom: 1px solid var(--border); }
 .kit-line-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--foreground); }
-.kit-line-plot polygon { fill: currentColor; fill-opacity: 0.06; }
+.kit-line-area { fill: currentColor; fill-opacity: 0.06; }
 .kit-line-plot polyline { fill: none; stroke: var(--foreground); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .kit-line-plot polyline + polyline { stroke: var(--muted-foreground); stroke-dasharray: 4 4; }
 .kit-line-dot { position: absolute; width: 10px; height: 10px; margin: -5px; border: 2px solid var(--chat-bot); border-radius: var(--corner-pill); background: var(--foreground); }
@@ -421,6 +423,7 @@ document.addEventListener("DOMContentLoaded", () => {
       svg.setAttribute("preserveAspectRatio", "none");
       // A faint area under the first series, from the line down to the baseline.
       const area = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      area.setAttribute("class", "kit-line-area");
       const ends = x(last) + ",100 " + x(0) + ",100";
       area.setAttribute("points", series[0].values.map((value, i) => x(i) + "," + y(value)).join(" ") + " " + ends);
       svg.append(area);
