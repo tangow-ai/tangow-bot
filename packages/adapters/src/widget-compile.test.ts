@@ -241,6 +241,27 @@ describe("compileWidget", () => {
     expect(page.querySelector(".track")?.getAttribute("style")).toBe(`--kit-value:${1 / 3}`);
   });
 
+  it("renders a day's events in order, transit marked, inside a stacked tab panel", () => {
+    const page = widget(`<Tabs>
+<Tab label="Day 3">
+
+Tuesday
+
+<Timeline>
+<Event time="07:00" title="Fushimi Inari" detail="2 h on foot"/>
+<Event time="10:30" title="Train to Nara" kind="transit"/>
+</Timeline>
+
+</Tab>
+</Tabs>`);
+    expect(page.querySelector("section")?.className).toBe("stack");
+    const events = Array.from(page.querySelectorAll(".timeline > li"));
+    expect(events.map((event) => [event.getAttribute("data-kind"), event.textContent])).toEqual([
+      [null, "07:00Fushimi Inari2 h on foot"],
+      ["transit", "10:30Train to Nara"],
+    ]);
+  });
+
   it("renders a progress meter with grouped amounts, a clamped value and an optional mark", () => {
     const page = widget(
       '<Progress label="Budget" value="5400" max="5000" unit="€" mark="3600" note="Planned"/>\n<Progress label="Steps" value="12.5" max="20"/>',
@@ -294,6 +315,8 @@ describe("compileWidget", () => {
     ["<Facts>\n\n- [x] Passport\n- Check-in: 3 pm\n\n</Facts>", /Task item in Facts at/],
     ['<Checklist title="Trip">\n\n- Passport\n\n</Checklist>', /Invalid Checklist at/],
     ["<Chart>missing</Chart>", /Chart at .*table/],
+    ['<Timeline>\n<Item title="Inn"/>\n</Timeline>', /Timeline child at .*Event/],
+    ['<Event time="07:00" title="Walk"/>', /Misplaced Event at/],
     ['<Progress label="Budget" value="3,840" max="5000"/>', /Progress value at .*plain number/],
     [`<Progress label="Budget" value="${"9".repeat(400)}" max="5000"/>`, /Progress value at/],
     ['<Progress label="Budget" value="3840" max="5000" mark="3600"/>', /mark without note at/],

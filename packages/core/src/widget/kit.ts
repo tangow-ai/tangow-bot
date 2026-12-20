@@ -126,17 +126,35 @@ dt { padding-inline-end: 16px; color: var(--muted-foreground); }
   dt { padding-bottom: 0; padding-inline-end: 0; }
   dd { padding-top: 0; border-top: 0; }
 }
-ol:not([start]) { padding: 0; list-style: none; counter-reset: kit-step; }
-ol:not([start]) > li { position: relative; min-height: 24px; padding-inline-start: 36px; counter-increment: kit-step; }
-ol:not([start]) > li + li { margin-top: 16px; }
-ol:not([start]) > li::before {
+ol:not([start], .timeline) { padding: 0; list-style: none; counter-reset: kit-step; }
+ol:not([start], .timeline) > li { position: relative; min-height: 24px; padding-inline-start: 36px; counter-increment: kit-step; }
+ol:not([start], .timeline) > li + li { margin-top: 16px; }
+ol:not([start], .timeline) > li::before {
   content: counter(kit-step); position: absolute; inset-inline-start: 0; top: 0; display: grid; place-items: center;
   width: 24px; height: 24px; border-radius: var(--corner-pill); background: var(--chat-bot-fill);
   font: var(--type-label-weight) var(--type-label-size) / 1 var(--kit-font); font-variant-numeric: tabular-nums;
 }
-ol:not([start]) > li:not(:last-child)::after {
+ol:not([start], .timeline) > li:not(:last-child)::after {
   content: ""; position: absolute; inset-inline-start: 12px; top: 28px; bottom: -12px; width: 1px; background: var(--border);
 }
+/* A day hour by hour: times in one column, a dot per event joined by a line, transit hollow. */
+.timeline { display: grid; grid-template-columns: auto 10px minmax(0, 1fr); gap: 16px 12px; padding: 0; list-style: none; }
+.timeline > li { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; margin: 0; }
+.timeline > li > *, .timeline > li::before, .timeline > li::after { grid-row: 1; }
+.timeline .time {
+  grid-column: 1; white-space: nowrap;
+  font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-row-name-leading) var(--kit-font); letter-spacing: var(--type-row-name-tracking); font-variant-numeric: tabular-nums;
+}
+.timeline > li::before {
+  content: ""; box-sizing: border-box; grid-column: 2; width: 10px; height: 10px; margin-top: 5px;
+  border: 2px solid var(--foreground); border-radius: var(--corner-pill); background: var(--foreground);
+}
+.timeline > li[data-kind="transit"]::before { background: none; }
+.timeline > li:not(:last-child)::after {
+  content: ""; grid-column: 2; justify-self: center; width: 2px; margin: 19px 0 -17px; border-radius: var(--corner-pill); background: var(--border);
+}
+.timeline > li > span:last-child { grid-column: 3; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.timeline strong { font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
 /* A filled share of a full-width track, as a chart bar draws it. */
 .track { position: relative; height: var(--size-share-bar); border-radius: var(--corner-pill); background: var(--chat-bot-fill); }
 .card .track { background: var(--chat-bot); }
