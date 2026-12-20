@@ -144,6 +144,18 @@ ol:not([start]) > li:not(:last-child)::after {
   content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(min(var(--kit-value, 0), 1) * 100%);
   border-radius: inherit; background: var(--foreground);
 }
+/* An optional marker on the track, such as the spend planned to date. */
+.track[data-mark]::after {
+  content: ""; position: absolute; top: -4px; inset-inline-start: calc(min(var(--kit-mark, 0), 1) * 100%);
+  width: 6px; height: 16px; margin-inline-start: -3px; border: 2px solid var(--chat-bot); border-radius: var(--corner-pill); background: var(--muted-foreground);
+}
+.card .track[data-mark]::after { border-color: var(--chat-bot-fill); }
+.meter { display: flex; flex-direction: column; gap: 8px; }
+.meter + .meter { margin-top: 8px; }
+.meter > strong { overflow-wrap: anywhere; font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
+.meter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: -4px; font-variant-numeric: tabular-nums; }
+.meter-head .value { font: var(--type-shelf-title-weight) var(--type-shelf-title-size) / var(--type-shelf-title-leading) var(--kit-font); letter-spacing: var(--type-shelf-title-tracking); }
+.meter-head small:last-child { margin-inline-start: auto; }
 /* Read-only task lists: a native disabled checkbox drawn as an ink circle, done items muted. */
 .tasks { padding: 0; list-style: none; }
 .tasks > li + li { margin-top: 12px; }

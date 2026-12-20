@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Widgets can show progress toward a target, on iPhone, web and desktop.** A bot can show a budget, savings or a goal as an amount on a bar, with the percentage reached and an optional marker such as the spend planned to date.
 - **Widgets can show a checklist, on iPhone, web and desktop.** A bot can list what is done and what is left, such as a packing list or a routine, with a count and a progress bar; the ticks are read-only.
 
 #### Changed

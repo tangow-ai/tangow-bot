@@ -136,6 +136,8 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   const kit = `
 <div class="stack">
   <div class="checklist"><div class="checklist-head"><strong>Before you go</strong><small>2/4</small></div><div class="track" aria-hidden="true" style="--kit-value:0.5"></div><ul class="tasks" role="list"><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-1"><div id="kit-task-1"><p>Passport valid until 2030</p></div></li><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-2"><div id="kit-task-2"><p>Rail pass ordered</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-3"><div id="kit-task-3"><p>Activate the eSIM</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-4"><div id="kit-task-4"><p>Plug adapter, type A</p></div></li></ul></div>
+  <div class="meter"><strong id="kit-meter-1">Trip budget</strong><div class="meter-head"><span class="value">3 840 €</span><small>/ 5 000 €</small><small>77%</small></div><div class="track" role="meter" aria-labelledby="kit-meter-1" aria-describedby="kit-meter-1-note" aria-valuemin="0" aria-valuemax="5000" aria-valuenow="3840" aria-valuetext="3 840 € / 5 000 €" data-mark style="--kit-value:0.768;--kit-mark:0.72"></div><small id="kit-meter-1-note">Mark: €3,600 planned by now</small></div>
+  <div class="meter"><strong id="kit-meter-2">Savings</strong><div class="meter-head"><span class="value">1 200 €</span><small>/ 2 000 €</small><small>60%</small></div><div class="track" role="meter" aria-labelledby="kit-meter-2" aria-valuemin="0" aria-valuemax="2000" aria-valuenow="1200" aria-valuetext="1 200 € / 2 000 €" style="--kit-value:0.6"></div></div>
   <div data-kit="tabs" aria-label="Trip days">
     <section data-tab="Day 1"><p>Canal walk</p></section>
     <section data-tab="Day 2"><p>Museum</p></section>
@@ -212,6 +214,10 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
       .getByRole("tab", { name: "Day 1" })
       .evaluate((tab) => tab.getBoundingClientRect().height),
   ).toBeGreaterThanOrEqual(44);
+
+  // The meter takes its name and description from the visible label and note around it.
+  const budget = frame.getByRole("meter", { name: "Trip budget" });
+  await expect(budget).toHaveAccessibleDescription("Mark: €3,600 planned by now");
 
   // One panel is not a tab set: it stays as written.
   await expect(frame.getByText("Single panel")).toBeVisible();

@@ -241,6 +241,27 @@ describe("compileWidget", () => {
     expect(page.querySelector(".track")?.getAttribute("style")).toBe(`--kit-value:${1 / 3}`);
   });
 
+  it("renders a progress meter with grouped amounts, a clamped value and an optional mark", () => {
+    const page = widget(
+      '<Progress label="Budget" value="5400" max="5000" unit="€" mark="3600" note="Planned"/>\n<Progress label="Steps" value="12.5" max="20"/>',
+    );
+    const [budget, steps] = Array.from(page.querySelectorAll('[role="meter"]'));
+    expect(page.getElementById(budget!.getAttribute("aria-labelledby")!)?.textContent).toBe(
+      "Budget",
+    );
+    expect(page.getElementById(budget!.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Planned",
+    );
+    expect(budget?.getAttribute("aria-valuenow")).toBe("5000");
+    expect(budget?.getAttribute("aria-valuetext")).toBe("5\u202f400\u00a0€ / 5\u202f000\u00a0€");
+    expect(budget?.hasAttribute("data-mark")).toBe(true);
+    expect(page.querySelector(".meter-head")?.textContent).toBe(
+      "5\u202f400\u00a0€/ 5\u202f000\u00a0€108%",
+    );
+    expect(steps?.getAttribute("aria-valuetext")).toBe("12.5 / 20");
+    expect(steps?.hasAttribute("data-mark")).toBe(false);
+  });
+
   it("marks a badge's status with its tone", () => {
     const page = widget('<Badge tone="success">Open</Badge> <Badge>Mild</Badge>');
     expect(
@@ -273,6 +294,9 @@ describe("compileWidget", () => {
     ["<Facts>\n\n- [x] Passport\n- Check-in: 3 pm\n\n</Facts>", /Task item in Facts at/],
     ['<Checklist title="Trip">\n\n- Passport\n\n</Checklist>', /Invalid Checklist at/],
     ["<Chart>missing</Chart>", /Chart at .*table/],
+    ['<Progress label="Budget" value="3,840" max="5000"/>', /Progress value at .*plain number/],
+    [`<Progress label="Budget" value="${"9".repeat(400)}" max="5000"/>`, /Progress value at/],
+    ['<Progress label="Budget" value="3840" max="5000" mark="3600"/>', /mark without note at/],
   ])("returns an actionable error for %s", (source, message) => {
     expect(compileWidget(source)).toEqual({ errors: [expect.stringMatching(message)] });
   });
