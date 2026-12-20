@@ -3,11 +3,12 @@
  * boxes or lift; type, radii and colours come only from the app's tokens.
  */
 export const WIDGET_KIT_CSS = `
-/* The widget sits on the bot's paper, where the app's hairline --border vanishes in dark. */
+/* The widget sits on the bot's paper, where the app's hairline --border vanishes in dark. Its body
+   starts 8px under the title row the app draws above it. */
 :root { --border: var(--outline); --kit-font: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
 * { box-sizing: border-box; }
 body {
-  display: flow-root; margin: 0; padding: 16px; background: transparent; color: var(--foreground);
+  display: flow-root; margin: 0; padding: 8px 16px 16px; background: transparent; color: var(--foreground);
   font: var(--type-body-weight) var(--type-body-size) / var(--type-body-leading) var(--kit-font);
   letter-spacing: var(--type-body-tracking); -webkit-font-smoothing: antialiased;
 }
@@ -81,16 +82,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .button.secondary { background: var(--chat-bot-fill); color: var(--foreground); }
 .card .button.secondary { background: var(--chat-bot); }
 .button:disabled { opacity: 0.5; cursor: default; }
-.tabs { display: flex; max-width: 100%; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+/* The app's segmented control: a 36px track painted on the content box only, so each 44px
+   tab reaches into the padding (which a scrolling box does not clip) while its 32px segment sits
+   2px inside the track. */
+.tabs {
+  display: flex; width: fit-content; max-width: 100%; gap: 2px; padding: 4px 2px; overflow-x: auto; scrollbar-width: none;
+  border-radius: var(--corner-pill); background: var(--chat-bot-fill); background-clip: content-box;
+}
 .tabs button[role="tab"] {
-  position: relative; flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; background: none;
+  position: relative; isolation: isolate; flex: 0 0 auto; min-width: 44px; min-height: 44px; margin-block: -4px; padding: 0 14px;
+  border: 0; background: none;
   color: var(--muted-foreground); font: var(--type-capsule-weight) var(--type-capsule-size) / var(--type-capsule-leading) var(--kit-font);
 }
 .tabs button[role="tab"]::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border-radius: var(--corner-pill); }
 .tabs button[role="tab"][aria-selected="true"] { color: var(--foreground); }
-.tabs button[role="tab"][aria-selected="true"]::before { background: var(--chat-bot-fill); }
-.card .tabs button[role="tab"][aria-selected="true"]::before { background: var(--chat-bot); }
-.tabs button[role="tab"] { isolation: isolate; }
+/* The track is the bot's fill, where muted text keeps 4.5:1; the chosen segment rises as the app's does. */
+.tabs button[role="tab"][aria-selected="true"]::before { background: var(--surface); box-shadow: var(--elevation-bubble); }
+[data-theme="dark"] .tabs button[role="tab"][aria-selected="true"]::before { background: var(--option-ring); }
+.tabs button[role="tab"]:focus-visible { outline: none; }
+.tabs button[role="tab"]:focus-visible::before { outline: 2px solid var(--ring); }
 [data-kit~="tabs"] { display: flex; flex-direction: column; gap: 12px; }
 
 /* Data */
@@ -153,23 +163,29 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
 
 /* Charts */
 .kit-chart {
-  display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr); gap: 8px 12px; align-items: center; width: 100%; margin: 0;
+  display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr) fit-content(30%); gap: 8px 12px; align-items: center; width: 100%; margin: 0;
   container: kit-chart / inline-size;
   font: var(--type-meta-weight) var(--type-meta-size) / var(--type-meta-leading) var(--kit-font); font-variant-numeric: tabular-nums;
 }
 .kit-chart-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted-foreground); }
-.kit-chart-legend span::before, .kit-chart-bar::before { content: ""; display: inline-block; border-radius: var(--corner-pill); background: var(--foreground); }
+.kit-chart-legend span::before { content: ""; display: inline-block; border-radius: var(--corner-pill); background: var(--foreground); }
 .kit-chart-legend span { min-width: 0; overflow-wrap: anywhere; }
 .kit-chart-legend span::before { width: 8px; height: 8px; margin-inline-end: 6px; vertical-align: 1px; }
-.kit-chart-legend span + span::before, .kit-chart-bar + .kit-chart-bar::before { background: var(--muted-foreground); }
+.kit-chart-legend span + span::before { background: var(--muted-foreground); }
 .kit-chart-row { display: contents; }
 .kit-chart-row > :first-child { grid-column: 1; overflow-wrap: anywhere; }
 .kit-chart-row:has(> .kit-chart-bar + .kit-chart-bar) > :first-child { grid-row: span 2; }
-.kit-chart-bar { grid-column: 2; display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Each bar fills a full-width track, so lengths compare across rows, and its value ends the row. */
+.kit-chart-bar { grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-width: 0; }
 .kit-chart-bar + .kit-chart-bar { margin-top: -6px; }
-.kit-chart-bar > span { min-width: 0; overflow-wrap: anywhere; }
-.kit-chart-bar::before { flex: none; height: var(--size-share-bar); width: calc(var(--kit-chart-value) * (100% - 72px)); }
-/* In a narrow card each label sits above its bars, so the bars keep the full width. */
+.kit-chart-bar::before, .kit-chart-bar::after { content: ""; grid-area: 1 / 1 / 2 / -2; height: var(--size-share-bar); border-radius: var(--corner-pill); }
+.kit-chart-bar::before { background: var(--chat-bot-fill); }
+.card .kit-chart-bar::before { background: var(--chat-bot); }
+.kit-chart-bar::after { justify-self: start; width: calc(var(--kit-chart-value) * 100%); background: var(--foreground); }
+.kit-chart-bar > span { grid-area: 1 / -2 / 2 / -1; min-width: 0; overflow-wrap: anywhere; text-align: end; }
+.kit-chart-bar + .kit-chart-bar::after { background: var(--muted-foreground); }
+.kit-chart-bar + .kit-chart-bar > span { color: var(--muted-foreground); }
+/* In a narrow card each label sits above its bars, so the tracks keep the full width. */
 @container kit-chart (max-width: 320px) {
   .kit-chart-row > :first-child, .kit-chart-bar { grid-column: 1 / -1; grid-row: auto; }
   .kit-chart-bar + .kit-chart-bar, .kit-chart-row > :first-child + .kit-chart-bar { margin-top: -6px; }
@@ -177,7 +193,8 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
 .kit-line { display: flex; flex-direction: column; gap: 8px; margin: 0; font: var(--type-meta-weight) var(--type-meta-size) / var(--type-meta-leading) var(--kit-font); font-variant-numeric: tabular-nums; }
 .kit-line-head { overflow-wrap: anywhere; font: var(--type-shelf-title-weight) var(--type-shelf-title-size) / var(--type-shelf-title-leading) var(--kit-font); letter-spacing: var(--type-shelf-title-tracking); }
 .kit-line-plot { position: relative; height: 120px; margin: 6px 0; border-bottom: 1px solid var(--border); }
-.kit-line-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.kit-line-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: var(--foreground); }
+.kit-line-area { fill: currentColor; fill-opacity: 0.06; }
 .kit-line-plot polyline { fill: none; stroke: var(--foreground); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .kit-line-plot polyline + polyline { stroke: var(--muted-foreground); stroke-dasharray: 4 4; }
 .kit-line-dot { position: absolute; width: 10px; height: 10px; margin: -5px; border: 2px solid var(--chat-bot); border-radius: var(--corner-pill); background: var(--foreground); }
@@ -324,6 +341,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", "0 0 100 100");
       svg.setAttribute("preserveAspectRatio", "none");
+      // A faint area under the first series, from the line down to the baseline.
+      const area = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      area.setAttribute("class", "kit-line-area");
+      const ends = x(last) + ",100 " + x(0) + ",100";
+      area.setAttribute("points", series[0].values.map((value, i) => x(i) + "," + y(value)).join(" ") + " " + ends);
+      svg.append(area);
       for (const serie of series) {
         const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
         polyline.setAttribute("points", serie.values.map((value, i) => x(i) + "," + y(value)).join(" "));
