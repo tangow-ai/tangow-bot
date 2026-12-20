@@ -30,7 +30,8 @@ around Markdown inside them.
 - `<Facts>` contains Markdown bullets in the form `- Name: value`.
 - `<Progress label="Trip budget" value="3840" max="5000" unit="€" mark="3600" note="€3,600 planned by now"/>`
   shows progress toward a target, such as a budget, savings or a goal. Use plain numbers
-  for `value`, `max` and the optional `mark`; `unit` follows the number.
+  for `value`, `max` and the optional `mark`; `unit` follows the number. A `mark` needs a
+  `note` saying what it marks.
 - A task list (`- [x] Done`, `- [ ] To do`) shows read-only checkmarks for a
   packing list or a routine, one level deep; ticks do not persist. Wrap it in
   `<Checklist title="Before you go">` to add a count and a progress bar.

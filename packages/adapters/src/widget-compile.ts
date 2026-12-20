@@ -290,7 +290,7 @@ export function compileWidget(source: string): { html: string } | { errors: stri
           return fail(node, "Progress content", "Use label, value, max and optional props.");
         const amount = (key: string) => {
           const raw = props.get(key);
-          if (raw !== undefined && !/^\d+(\.\d+)?$/.test(raw))
+          if (raw !== undefined && !(/^\d+(\.\d+)?$/.test(raw) && Number.isFinite(Number(raw))))
             fail(node, `Invalid Progress ${key}`, "Use a plain number like 3840 or 12.5.");
           return raw;
         };
@@ -300,11 +300,14 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         const mark = amount("mark");
         if (!value || !max) return "";
         if (!(Number(max) > 0)) return fail(node, "Invalid Progress max", "Use a number above 0.");
+        const note = props.get("note");
+        // The marker is drawn only, so the note has to say what it marks.
+        if (mark && !note?.trim())
+          return fail(node, "Progress mark without note", "Add a note saying what the mark shows.");
         const unit = props.get("unit");
         const show = (raw: string) => groupDigits(raw) + (unit ? `\u00a0${escapeHtml(unit)}` : "");
         const share = Number(value) / Number(max);
         const id = `kit-meter-${++ids}`;
-        const note = props.get("note");
         // The meter role makes its children presentational, so it sits on the bar alone and takes
         // its name and description from the visible label and note.
         const meter = [

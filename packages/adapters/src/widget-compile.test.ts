@@ -295,6 +295,8 @@ describe("compileWidget", () => {
     ['<Checklist title="Trip">\n\n- Passport\n\n</Checklist>', /Invalid Checklist at/],
     ["<Chart>missing</Chart>", /Chart at .*table/],
     ['<Progress label="Budget" value="3,840" max="5000"/>', /Progress value at .*plain number/],
+    [`<Progress label="Budget" value="${"9".repeat(400)}" max="5000"/>`, /Progress value at/],
+    ['<Progress label="Budget" value="3840" max="5000" mark="3600"/>', /mark without note at/],
   ])("returns an actionable error for %s", (source, message) => {
     expect(compileWidget(source)).toEqual({ errors: [expect.stringMatching(message)] });
   });
