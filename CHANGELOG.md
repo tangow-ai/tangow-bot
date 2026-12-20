@@ -15,13 +15,18 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-20
+
+#### Added
+
+- **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats and every row has a ≡ handle. Drag a heading by its handle and its chats fold into it, so the section moves with them and lands only between sections; drag a bot or channel under another heading, an empty section included. The row lifts as a card and the list opens a space where it will land; tap a heading to edit it.
+
 ### 2026-12-18
 
 #### Added
 
 - **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
 - **Sort your sections, Direct messages included, on web and desktop.** Drag a section's heading to a new place, or press Alt+↑ or Alt+↓ on a focused heading. Direct messages can be hidden from its heading's menu and shown again from any section's.
-- **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats. Hold a heading and its chats fold into it, so the section moves with them; hold a bot or channel to drop it under another heading, an empty section included; tap a heading to edit it. Home shows the change as soon as you go back.
 
 #### Changed
 

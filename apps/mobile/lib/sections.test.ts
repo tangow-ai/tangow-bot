@@ -1,7 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MobileBot, MobileGroup } from "./api";
 import type { InboxSection, InboxSpaceItem } from "./inbox-spaces";
-import { foldSection, moveItems, organizeDrop, organizeMove } from "./sections";
+import { spaceInboxItems } from "./inbox-spaces";
+import { applyDrop, dropSlots, foldSection, moveItems, organizeDrop, rowId } from "./sections";
+
+vi.mock("./api", () => ({
+  adoptDeletedSpaceFallback: vi.fn(),
+  rpc: vi.fn(),
+  selectedSpaceId: vi.fn(),
+  selectSpace: vi.fn(),
+}));
 
 describe("moveItems", () => {
   const ids = ["a", "b", "c", "d"];
@@ -23,7 +31,7 @@ describe("moveItems", () => {
   });
 });
 
-describe("organizeMove", () => {
+describe("organizeDrop for a chat", () => {
   const heading = (key: string, zone: InboxSection["zone"], id?: string): InboxSpaceItem => ({
     type: "heading",
     key,
@@ -66,7 +74,7 @@ describe("organizeMove", () => {
     ["a drop above the first heading is refused", [4], 0, null],
     ["a channel is refused under Direct messages", [2], 7, null],
   ] as const)("%s", (_, from, to, expected) => {
-    expect(organizeMove(items, [...from], to)).toEqual(expected);
+    expect(organizeDrop(items, [...from], to)).toEqual(expected && { type: "chat", ...expected });
   });
 });
 
@@ -145,5 +153,55 @@ describe("organizeDrop", () => {
       directMessagesAt: 3,
     });
     expect(foldSection(items, null)).toEqual({ items, carried: 0 });
+  });
+});
+
+describe("dropSlots", () => {
+  const space = {
+    sections: [
+      { id: "p", name: "Projects" },
+      { id: "o", name: "Ops" },
+      { id: "t", name: "Travel" },
+    ],
+    directMessages: { position: null, hidden: false } as {
+      position: number | null;
+      hidden: boolean;
+    } | null,
+    bots: [
+      { id: "writer", name: "Writer", sectionId: "p" },
+      { id: "scout", name: "Scout", sectionId: "o" },
+      { id: "planner", name: "Planner", sectionId: null },
+    ],
+    groups: [
+      { id: "ads", name: "ads", sectionId: "o" },
+      { id: "news", name: "news", sectionId: null },
+    ],
+  };
+  const layout = (state: typeof space) =>
+    spaceInboxItems({
+      id: "s",
+      bots: state.bots,
+      groups: state.groups,
+      botSections: state.sections,
+      directMessages: state.directMessages ?? undefined,
+    } as never);
+  // Projects, writer, Ops, ads, scout, Travel, Other, news, Direct messages, planner
+  const items = layout(space);
+  const slots = (list: readonly InboxSpaceItem[], id: string) =>
+    dropSlots(
+      list,
+      list.findIndex((item) => rowId(item) === id),
+      (drop) => layout(applyDrop(space, drop)),
+    );
+
+  it("a held section opens its gap only between sections, where it lands", () => {
+    // Folded: Projects, Ops, ads, scout, Travel, Other, …; without it: before Travel or before Other.
+    expect(slots(foldSection(items, "s:section:p").items, "s:section:p")).toEqual([0, 3, 4]);
+  });
+
+  it("a channel opens one gap per section that takes it, at its sorted place", () => {
+    // Without ads: under Projects' writer, its own place, under Travel, before Other's news; never
+    // in Direct messages, which holds bots only.
+    expect(slots(items, "ads")).toEqual([1, 3, 5, 6]);
   });
 });

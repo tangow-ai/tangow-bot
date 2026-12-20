@@ -1,27 +1,3 @@
-import {
-  Host,
-  HStack,
-  List,
-  RNHostView,
-  Section,
-  Spacer,
-  Text as SwiftText,
-  Toggle,
-} from "@expo/ui/swift-ui";
-import {
-  contentShape,
-  deleteDisabled,
-  foregroundStyle,
-  frame,
-  labelsHidden,
-  listRowBackground,
-  listRowInsets,
-  listRowSeparator,
-  moveDisabled,
-  onLongPressGesture,
-  onTapGesture,
-  shapes,
-} from "@expo/ui/swift-ui/modifiers";
 import type { BotSection, Space } from "@tangow/contracts";
 import { BOTS_SECTION_ICON, SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -35,6 +11,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -44,14 +21,17 @@ import { BotAvatar } from "../components/bot-avatar";
 import { noteOrganized } from "../components/home/inbox-provider";
 import { createHomeStyles, ROW_MARK_SIZE, SECTION_OBJECT_SIZE } from "../components/home/styles";
 import { NativeSymbol } from "../components/native-symbol";
+import { OrganizeList } from "../components/organize-list";
 import { SectionIcon } from "../components/section-icon";
 import type { MobileMe, MobileSpaceNavigation } from "../lib/api";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
+import type { InboxSpaceItem } from "../lib/inbox-spaces";
 import { spaceInboxItems } from "../lib/inbox-spaces";
-import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
-import { chatId, foldSection, organizeDrop } from "../lib/sections";
+import { native, useMobileTokens, useThemedStyles } from "../lib/native";
+import type { OrganizeResult } from "../lib/sections";
+import { applyDrop } from "../lib/sections";
 
 const ICON_ROWS = [SECTION_ICONS.slice(0, 4), SECTION_ICONS.slice(4)];
 
@@ -63,38 +43,19 @@ function errorMessage(reason: unknown, fallback: string) {
   return reason instanceof Error && reason.message ? reason.message : fallback;
 }
 
-/** At least a chat row's height, so the room left for folded chats never falls short. */
-const FOLDED_ROW_ROOM = 56;
-/** About how long iOS takes to settle a dropped row into its slot. */
-const DROP_SETTLE_MS = 350;
-
 /**
- * Organize: one list of the space's headings and chats. A held section or Direct messages folds its
- * chats into its heading and moves with them; a chat moves to the heading it is dropped under; a tap
- * on a section opens its editor.
+ * Organize: one list of the space's headings and chats, each moved by its handle. A section or
+ * Direct messages carries its chats; a chat moves to the heading it is dropped under; a tap on a
+ * section opens its editor.
  */
 export default function Sections() {
   const styles = useThemedStyles(createStyles);
   const homeStyles = useThemedStyles(createHomeStyles);
   const tokens = useMobileTokens();
-  const scheme = useResolvedAppearance();
   const { t } = useI18n();
   const [sections, setSections] = useState<BotSection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
-  // A held heading folds its chats into it, so the section visibly leaves with them.
-  const [folded, setFolded] = useState<string | null>(null);
-  // A drop's pending unfold, cleared when another heading is held before it runs.
-  const unfoldLater = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(unfoldLater.current), []);
-  /**
-   * SwiftUI moves or drops a row before we accept it; a new key puts that row back alone when the
-   * change is refused, cancelled or fails, so the list keeps where it was scrolled.
-   */
-  const [putBack, setPutBack] = useState<Record<string, number>>({});
-  const bounce = (id: string) =>
-    setPutBack((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }));
-  const rowKey = (id: string) => `${id}:${putBack[id] ?? 0}`;
   const latest = useRef<BotSection[] | null>(null);
   latest.current = sections;
   // Where Direct messages sits and whether it shows; null on a server older than this app.
@@ -172,53 +133,36 @@ export default function Sections() {
     }
   }
 
-  async function reorder(order: { sectionIds: string[]; directMessagesAt?: number }) {
-    const previous = { sections: latest.current, directMessages: latestDirect.current };
-    const { sectionIds, directMessagesAt } = order;
-    setSections(
-      sectionIds.flatMap((id) => (latest.current ?? []).filter((section) => section.id === id)),
-    );
-    if (previous.directMessages && directMessagesAt !== undefined) {
-      setDirectMessages({
-        ...previous.directMessages,
-        position: directMessagesAt === sectionIds.length ? null : directMessagesAt,
-      });
-    }
+  /** A drop shows at once and is saved; a refused save puts everything back. */
+  async function commit(drop: OrganizeResult) {
+    if (!chats) return;
+    const before = {
+      sections: latest.current ?? [],
+      directMessages: latestDirect.current,
+      bots: chats.bots,
+      groups: chats.groups,
+    };
+    const after = applyDrop(before, drop);
+    setSections(after.sections);
+    setDirectMessages(after.directMessages);
+    setChats({ ...chats, bots: after.bots, groups: after.groups });
     try {
-      await rpc("botSections/reorder", order);
+      if (drop.type === "sections") {
+        const { sectionIds, directMessagesAt } = drop;
+        await rpc("botSections/reorder", { sectionIds, directMessagesAt });
+      } else {
+        await rpc(`${drop.kind}s/update`, {
+          [`${drop.kind}Id`]: drop.id,
+          sectionId: drop.sectionId,
+        });
+      }
     } catch (reason) {
-      setSections(previous.sections);
-      setDirectMessages(previous.directMessages);
+      setSections(before.sections);
+      setDirectMessages(before.directMessages);
+      setChats(chats);
       Alert.alert(errorMessage(reason, t("Could not update sections")));
       await load();
     }
-  }
-
-  /** A heading moves its section, a chat moves to the heading above; a refused drop goes back. */
-  async function drop(from: number[], to: number) {
-    const dragged = chatItems[from[0] ?? -1];
-    const result = organizeDrop(chatItems, from, to);
-    if (!result || !chats) {
-      if (dragged) bounce(dragged.type === "heading" ? dragged.key : chatId(dragged));
-      return;
-    }
-    if (result.type === "sections") return reorder(result);
-    const move = result;
-    const place = <T extends { id: string; sectionId?: string | null }>(chat: T): T =>
-      chat.id === move.id ? { ...chat, sectionId: move.sectionId } : chat;
-    setChats({
-      ...chats,
-      bots: move.kind === "bot" ? chats.bots.map(place) : chats.bots,
-      groups: move.kind === "group" ? chats.groups.map(place) : chats.groups,
-    });
-    try {
-      await rpc(`${move.kind}s/update`, { [`${move.kind}Id`]: move.id, sectionId: move.sectionId });
-    } catch (reason) {
-      setChats(chats);
-      bounce(move.id);
-      Alert.alert(errorMessage(reason, t("Could not update sections")));
-    }
-    await load();
   }
 
   function confirmDelete(section: BotSection) {
@@ -261,21 +205,108 @@ export default function Sections() {
 
   const list = sections ?? [];
   // Direct messages keeps its heading here while hidden on Home, as long as a bot sits in it.
-  const allItems =
-    chats && list.length > 0
+  const itemsOf = (state: {
+    sections: BotSection[];
+    directMessages: DirectMessages | null;
+    bots: Chats["bots"];
+    groups: Chats["groups"];
+  }): InboxSpaceItem[] =>
+    chats && state.sections.length > 0
       ? spaceInboxItems(
           {
-            ...chats,
-            botSections: list,
-            directMessages: directMessages ? { ...directMessages, hidden: false } : undefined,
+            id: chats.id,
+            bots: state.bots,
+            groups: state.groups,
+            botSections: state.sections,
+            directMessages: state.directMessages
+              ? { ...state.directMessages, hidden: false }
+              : undefined,
           },
           primaryBotId,
         )
       : [];
-  const { items: chatItems, carried } = foldSection(allItems, folded);
+  const current = {
+    sections: list,
+    directMessages,
+    bots: chats?.bots ?? [],
+    groups: chats?.groups ?? [],
+  };
+  const items = itemsOf(current);
+
+  function nameOf(item: InboxSpaceItem) {
+    if (item.type === "bot") return item.bot.name;
+    if (item.type === "group") return item.group.name;
+    const { zone } = item.section;
+    return zone === "pinned"
+      ? t("Pinned")
+      : zone === "unassigned"
+        ? t("Other")
+        : zone === "bots"
+          ? t("Direct messages")
+          : item.title;
+  }
+
+  function renderRow(item: InboxSpaceItem, carried: number) {
+    if (item.type !== "heading") {
+      return (
+        <View style={styles.chat}>
+          {item.type === "bot" ? (
+            <BotAvatar character={item.bot.avatarCharacter} size={ROW_MARK_SIZE} still />
+          ) : (
+            <View style={homeStyles.mark}>
+              <Text accessibilityElementsHidden style={homeStyles.hash}>
+                #
+              </Text>
+            </View>
+          )}
+          <Text style={styles.chatName} numberOfLines={1}>
+            {nameOf(item)}
+          </Text>
+        </View>
+      );
+    }
+    const { zone, icon, id } = item.section;
+    const section = list.find((candidate) => candidate.id === id);
+    return (
+      <View style={styles.chatHeading}>
+        <Pressable
+          accessibilityRole={section ? "button" : undefined}
+          disabled={!section}
+          onPress={() => section && setEditing({ section })}
+          style={styles.chatHeadingName}
+        >
+          {zone === "named" || zone === "bots" ? (
+            <SectionIcon
+              id={zone === "bots" ? BOTS_SECTION_ICON : icon}
+              size={SECTION_OBJECT_SIZE}
+            />
+          ) : (
+            <View style={styles.chatHeadingObject} />
+          )}
+          <Text style={homeStyles.sectionName} numberOfLines={1}>
+            {nameOf(item)}
+          </Text>
+          {carried > 0 ? (
+            <Text style={[homeStyles.sectionName, styles.carried]}>{carried}</Text>
+          ) : null}
+        </Pressable>
+        {zone === "bots" && directMessages ? (
+          // Centred on the heading's line, like the handle beside it.
+          <View style={styles.switch}>
+            <Switch
+              accessibilityLabel={t("Direct messages")}
+              value={!directMessages.hidden}
+              onValueChange={(shown) => void showDirectMessages(shown)}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.screen}>
+    // On iOS the list scrolls under the home indicator and clears it itself.
+    <SafeAreaView edges={Platform.OS === "ios" ? [] : ["bottom"]} style={styles.screen}>
       {sections === null && !error ? (
         <View style={styles.center}>
           <ActivityIndicator color={native.secondaryLabel} />
@@ -288,171 +319,33 @@ export default function Sections() {
           </Pressable>
         </View>
       ) : Platform.OS === "ios" ? (
-        <Host style={styles.host} colorScheme={scheme}>
-          <List>
-            {chatItems.length > 0 ? (
-              <Section>
-                <List.ForEach
-                  onMove={(from, to) => {
-                    // The chats unfold once the heading has landed, not on top of its drop.
-                    unfoldLater.current = setTimeout(() => setFolded(null), DROP_SETTLE_MS);
-                    void drop(from, to);
-                  }}
-                >
-                  {chatItems.map((item, index) => {
-                    if (item.type === "heading") {
-                      const { zone, icon, id } = item.section;
-                      const section = list.find((candidate) => candidate.id === id);
-                      // Pinned and Other keep their place; a section and Direct messages move, unless
-                      // the server is older than Direct messages' place.
-                      const fixed =
-                        zone === "pinned" ||
-                        zone === "unassigned" ||
-                        (zone === "bots" && !directMessages);
-                      return (
-                        <HStack
-                          key={rowKey(item.key)}
-                          modifiers={[
-                            ...(fixed ? [moveDisabled()] : []),
-                            deleteDisabled(),
-                            listRowBackground("clear"),
-                            listRowSeparator("hidden"),
-                            // Air above a heading, close to its chats, so a section reads as one group.
-                            listRowInsets({
-                              top: index === 0 ? 4 : 24,
-                              bottom: 0,
-                              leading: 0,
-                              trailing: 0,
-                            }),
-                            contentShape(shapes.rectangle()),
-                            // Held, a heading folds its chats just before iOS lifts it; a tap unfolds them.
-                            ...(fixed
-                              ? []
-                              : [
-                                  onLongPressGesture(() => {
-                                    clearTimeout(unfoldLater.current);
-                                    setFolded(item.key);
-                                  }, 0.25),
-                                ]),
-                            onTapGesture(() => {
-                              if (folded === item.key) setFolded(null);
-                              else if (section) setEditing({ section });
-                            }),
-                          ]}
-                        >
-                          <RNHostView matchContents>
-                            <View style={styles.chatHeading}>
-                              {zone === "named" || zone === "bots" ? (
-                                <SectionIcon
-                                  id={zone === "bots" ? BOTS_SECTION_ICON : icon}
-                                  size={SECTION_OBJECT_SIZE}
-                                />
-                              ) : (
-                                <View style={styles.chatHeadingObject} />
-                              )}
-                              <Text style={homeStyles.sectionName} numberOfLines={1}>
-                                {zone === "pinned"
-                                  ? t("Pinned")
-                                  : zone === "unassigned"
-                                    ? t("Other")
-                                    : zone === "bots"
-                                      ? t("Direct messages")
-                                      : item.title}
-                              </Text>
-                              {folded === item.key && carried > 0 ? (
-                                <Text style={[homeStyles.sectionName, styles.carried]}>
-                                  {carried}
-                                </Text>
-                              ) : null}
-                            </View>
-                          </RNHostView>
-                          <Spacer />
-                          {zone === "bots" && directMessages ? (
-                            <Toggle
-                              label={t("Direct messages")}
-                              isOn={!directMessages.hidden}
-                              onIsOnChange={(shown) => void showDirectMessages(shown)}
-                              modifiers={[labelsHidden()]}
-                            />
-                          ) : null}
-                        </HStack>
-                      );
-                    }
-                    const pinned = item.type === "group" && item.group.pinned;
-                    return (
-                      <HStack
-                        key={rowKey(chatId(item))}
-                        spacing={12}
-                        // Pinned stays on top whatever its section; unpin from a long press on Home.
-                        modifiers={[
-                          ...(pinned ? [moveDisabled()] : []),
-                          deleteDisabled(),
-                          listRowBackground("clear"),
-                          listRowSeparator("hidden"),
-                          listRowInsets({ top: 0, bottom: 0, leading: 16, trailing: 16 }),
-                        ]}
-                      >
-                        {item.type === "bot" ? (
-                          <RNHostView matchContents>
-                            <BotAvatar
-                              character={item.bot.avatarCharacter}
-                              size={ROW_MARK_SIZE}
-                              still
-                            />
-                          </RNHostView>
-                        ) : (
-                          <RNHostView matchContents>
-                            <View style={homeStyles.mark}>
-                              <Text accessibilityElementsHidden style={homeStyles.hash}>
-                                #
-                              </Text>
-                            </View>
-                          </RNHostView>
-                        )}
-                        <SwiftText>
-                          {item.type === "bot" ? item.bot.name : item.group.name}
-                        </SwiftText>
-                        <Spacer />
-                      </HStack>
-                    );
-                  })}
-                </List.ForEach>
-              </Section>
-            ) : null}
-            {carried > 0 ? (
-              // Room for the folded chats: a list scrolled to its end keeps its offset, so the
-              // held heading stays under the finger instead of the list jumping to another one.
-              <Section>
-                <HStack
-                  modifiers={[
-                    frame({ height: carried * FOLDED_ROW_ROOM }),
-                    listRowBackground("clear"),
-                    listRowSeparator("hidden"),
-                  ]}
-                >
-                  <Spacer />
-                </HStack>
-              </Section>
-            ) : null}
-            <Section>
-              <HStack
-                spacing={12}
-                modifiers={[
-                  contentShape(shapes.rectangle()),
-                  onTapGesture(() => setEditing({ section: null })),
-                ]}
+        <OrganizeList
+          items={items}
+          // Pinned and Other keep their place, and so do pinned channels; Direct messages moves
+          // unless the server is older than its place.
+          movable={(item) =>
+            item.type === "heading"
+              ? item.section.zone === "named" || (item.section.zone === "bots" && !!directMessages)
+              : !(item.type === "group" && item.group.pinned)
+          }
+          layout={(drop) => itemsOf(applyDrop(current, drop))}
+          onDrop={(drop) => void commit(drop)}
+          renderRow={renderRow}
+          handleLabel={(item) => t("Move {name}", { name: nameOf(item) })}
+          moveLabels={{ up: t("Move up"), down: t("Move down") }}
+          footer={
+            <View style={[styles.group, styles.newSection]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setEditing({ section: null })}
+                style={styles.row}
               >
-                <RNHostView matchContents>
-                  <NativeSymbol ios="plus.circle.fill" android="add-circle" size={26} />
-                </RNHostView>
-                <SwiftText modifiers={[foregroundStyle(tokens.primary)]}>
-                  {t("New section")}
-                </SwiftText>
-                <Spacer />
-              </HStack>
-            </Section>
-          </List>
-        </Host>
+                <NativeSymbol ios="plus.circle.fill" android="add-circle" size={26} />
+                <Text style={[styles.rowLabel, { color: tokens.primary }]}>{t("New section")}</Text>
+              </Pressable>
+            </View>
+          }
+        />
       ) : (
         <ScrollView contentContainerStyle={styles.androidList}>
           <View style={styles.group}>
@@ -659,11 +552,15 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    chatHeading: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },
+    chatHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
+    chatHeadingName: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+    chat: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 12 },
+    chatName: { flex: 1, color: native.label, fontSize: 17 },
+    newSection: { marginHorizontal: 16, marginTop: 24 },
     // Other and Pinned have no object; their name still lines up with the others.
     chatHeadingObject: { width: SECTION_OBJECT_SIZE },
-    carried: { color: native.secondaryLabel, fontWeight: "400" },
-    host: { flex: 1 },
+    switch: { height: 44, justifyContent: "center" },
+    carried: { color: native.secondaryLabel, fontWeight: "400", fontSize: 15 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
     headerAction: { color: tokens.primary, fontSize: 17 },
     headerActionBold: { fontWeight: "600" },

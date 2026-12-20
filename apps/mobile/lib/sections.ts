@@ -36,7 +36,7 @@ function headingAbove(items: readonly InboxSpaceItem[], index: number) {
  * A chat dragged on the Organize list as the server saves it: the section of the nearest heading
  * above where it lands, or `null` when it stays under its heading or that heading refuses it.
  */
-export function organizeMove(
+function organizeMove(
   items: readonly InboxSpaceItem[],
   sourceIndices: number[],
   destination: number,
@@ -119,4 +119,70 @@ export function organizeDrop(
   return directMessagesAt < 0
     ? { type: "sections", sectionIds }
     : { type: "sections", sectionIds, directMessagesAt };
+}
+
+export type OrganizeResult = NonNullable<ReturnType<typeof organizeDrop>>;
+
+/** A row's key on Organize: a heading's own key, or its bot's or channel's id. */
+export function rowId(item: InboxSpaceItem): string {
+  return item.type === "heading" ? item.key : chatId(item);
+}
+
+type Placed = { id: string; sectionId?: string | null };
+
+/** The sections, Direct messages' place and chats a drop leaves, as the server saves them. */
+export function applyDrop<
+  S extends { id: string },
+  D extends { position: number | null },
+  B extends Placed,
+  G extends Placed,
+>(
+  state: { sections: S[]; directMessages: D | null; bots: B[]; groups: G[] },
+  drop: OrganizeResult,
+): { sections: S[]; directMessages: D | null; bots: B[]; groups: G[] } {
+  if (drop.type === "sections") {
+    const { sectionIds, directMessagesAt } = drop;
+    return {
+      ...state,
+      sections: sectionIds.flatMap((id) => state.sections.filter((section) => section.id === id)),
+      directMessages:
+        state.directMessages && directMessagesAt !== undefined
+          ? {
+              ...state.directMessages,
+              position: directMessagesAt === sectionIds.length ? null : directMessagesAt,
+            }
+          : state.directMessages,
+    };
+  }
+  const place = <T extends Placed>(chat: T): T =>
+    chat.id === drop.id ? { ...chat, sectionId: drop.sectionId } : chat;
+  return {
+    ...state,
+    bots: drop.kind === "bot" ? state.bots.map(place) : state.bots,
+    groups: drop.kind === "group" ? state.groups.map(place) : state.groups,
+  };
+}
+
+/**
+ * Where a dragged row may open its gap, as indices into the list without it: its own place, and
+ * each place where the saved drop shows the row exactly there (`layout` lays out a drop's result).
+ * A held section, its chats folded, so only opens a gap between sections, a chat only where its new
+ * section sorts it, and nothing moves again after the drop.
+ */
+export function dropSlots(
+  items: readonly InboxSpaceItem[],
+  from: number,
+  layout: (drop: OrganizeResult) => readonly InboxSpaceItem[],
+): number[] {
+  const dragged = items[from];
+  if (!dragged) return [];
+  const id = rowId(dragged);
+  const slots: number[] = [];
+  for (let slot = 0; slot < items.length; slot += 1) {
+    const drop = slot === from ? null : organizeDrop(items, [from], slot < from ? slot : slot + 1);
+    if (slot === from || (drop && layout(drop).findIndex((item) => rowId(item) === id) === slot)) {
+      slots.push(slot);
+    }
+  }
+  return slots;
 }
