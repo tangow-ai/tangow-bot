@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-21
+
+#### Changed
+
+- On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Sections screen, and hides or shows from a heading's menu or its switch there.
+
 ### 2026-12-20
 
 #### Added

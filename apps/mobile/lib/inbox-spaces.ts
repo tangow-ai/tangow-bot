@@ -9,6 +9,8 @@ export type InboxSpace = Pick<
 > & {
   bots: (MobileBot | SpaceBot)[];
   groups: (MobileGroup | SpaceGroup)[];
+  /** Absent from a server older than this app: Direct messages then stays last. */
+  directMessages?: MobileSpace["directMessages"];
 };
 
 /** What a section header stands for: a named section (with its object) or a zone without one. */
@@ -21,6 +23,8 @@ export type InboxSection = {
   collapsed?: boolean;
   /** Collapsed while one of its hidden rows is unread. */
   hiddenUnread?: boolean;
+  /** Offered in the header's menu when it changes what the list shows. */
+  directMessages?: "hide" | "show";
 };
 
 export type InboxSpaceItem =
@@ -91,7 +95,17 @@ export function spaceInboxItems(space: InboxSpace, primaryBotId?: string | null)
   ];
   const zones = groupBotsForSidebar(chats, space.botSections, (chat) => chat.type === "bot", {
     keepEmpty: true,
+    directMessages: space.directMessages,
   });
+  // Hiding needs a section to show it again from; showing is offered only while bots are hidden.
+  const canHide = space.directMessages !== undefined && space.botSections.length > 0;
+  const hiddenBots =
+    canHide &&
+    space.directMessages?.hidden === true &&
+    chats.some(
+      (chat) =>
+        chat.type === "bot" && !space.botSections.some((section) => section.id === chat.sectionId),
+    );
   return zones.flatMap((zone): InboxSpaceItem[] => {
     const key = `${space.id}:${zone.key}`;
     // Rows without a header carry no key: a fold saved while it had one must not hide them for good.
@@ -113,6 +127,8 @@ export function spaceInboxItems(space: InboxSpace, primaryBotId?: string | null)
         id: sectionId,
         icon: space.botSections.find((section) => section.id === sectionId)?.icon,
         spaceId: space.id,
+        directMessages:
+          zone.key === "bots" && canHide ? "hide" : sectionId && hiddenBots ? "show" : undefined,
       },
     };
     return [heading, ...rows];

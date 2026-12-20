@@ -8,6 +8,7 @@ import { useI18n } from "../../lib/i18n";
 import { formatThreadTime } from "../../lib/inbox";
 import type { InboxSection } from "../../lib/inbox-spaces";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
+import type { MenuAction } from "../../lib/native-menu";
 import { previewSnippet } from "../../lib/preview";
 import { rosterMuted } from "../../lib/shared-bot";
 import { BotAvatar } from "../bot-avatar";
@@ -197,14 +198,16 @@ export function SectionHeader({
   onToggle,
   onEdit,
   onEditAll,
+  onDirectMessages,
 }: {
   title: string;
   section: InboxSection;
-  /** Only the current space's named sections can be edited from here. */
+  /** Only the current space's sections can be edited from here. */
   editable: boolean;
   onToggle: () => void;
   onEdit: (sectionId: string) => void;
   onEditAll: () => void;
+  onDirectMessages: (hidden: boolean) => void;
 }) {
   const { t } = useI18n();
   const styles = useThemedStyles(createHomeStyles);
@@ -257,6 +260,44 @@ export function SectionHeader({
   );
   const headerStyle = [styles.sectionHeader, !hasObject && styles.sectionHeaderZone];
   const wrapStyle = styles.sectionBlock;
+  const directMessagesAction: MenuAction | null =
+    section.directMessages === "hide"
+      ? {
+          label: t("Hide direct messages"),
+          systemImage: "eye.slash",
+          onPress: () => onDirectMessages(true),
+        }
+      : section.directMessages === "show"
+        ? {
+            label: t("Show direct messages"),
+            systemImage: "eye",
+            onPress: () => onDirectMessages(false),
+          }
+        : null;
+  if (!sectionId && directMessagesAction) {
+    return (
+      <View style={wrapStyle}>
+        <NativeMenu
+          title={name}
+          disabled={!editable}
+          accessibilityLabel={name}
+          accessibilityExpanded={!folded}
+          accessibilityActions={
+            editable ? [{ name: "directMessages", label: directMessagesAction.label }] : undefined
+          }
+          onAccessibilityAction={directMessagesAction.onPress}
+          onPrimaryAction={onToggle}
+          actions={[
+            directMessagesAction,
+            { label: t("Edit sections"), systemImage: "list.bullet", onPress: onEditAll },
+          ]}
+          style={headerStyle}
+        >
+          {content}
+        </NativeMenu>
+      </View>
+    );
+  }
   if (!sectionId) {
     return (
       <View style={wrapStyle}>
@@ -287,6 +328,7 @@ export function SectionHeader({
         actions={[
           { label: t("Edit section"), systemImage: "pencil", onPress: () => onEdit(sectionId) },
           { label: t("Edit sections"), systemImage: "list.bullet", onPress: onEditAll },
+          ...(directMessagesAction ? [directMessagesAction] : []),
         ]}
         style={headerStyle}
       >

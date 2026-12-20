@@ -934,6 +934,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "{name}, {count} tasks running": "{name}，{count} 个任务进行中",
   Sections: "分组",
   "Edit sections": "编辑分组",
+  "Hide direct messages": "隐藏私信",
+  "Show direct messages": "显示私信",
   Other: "其他",
   "Delete section": "删除分组",
   "Delete “{name}”?": "删除“{name}”？",

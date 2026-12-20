@@ -6,16 +6,21 @@ import {
   Section,
   Spacer,
   Text as SwiftText,
+  Toggle,
 } from "@expo/ui/swift-ui";
 import {
   contentShape,
+  deleteDisabled,
   environment,
   foregroundStyle,
+  labelsHidden,
   onTapGesture,
+  padding,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
-import type { BotSection } from "@tangow/contracts";
-import { SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
+import type { BotSection, Space } from "@tangow/contracts";
+import { BOTS_SECTION_ICON, SECTION_ICONS, sectionIconOrDefault } from "@tangow/contracts";
+import { sectionSlots } from "@tangow/core";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -34,21 +39,26 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeSymbol } from "../components/native-symbol";
 import { SectionIcon } from "../components/section-icon";
+import type { MobileSpaceNavigation } from "../lib/api";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
-import { moveItems } from "../lib/sections";
+import { movedSectionOrder } from "../lib/sections";
 
 const ICON_ROWS = [SECTION_ICONS.slice(0, 4), SECTION_ICONS.slice(4)];
 
+/** Edit mode draws no delete button on Direct messages; its width keeps the row aligned (iOS 27). */
+const DELETE_BUTTON_WIDTH = 40;
+
 type Editing = { section: BotSection | null } | null;
+type DirectMessages = Space["directMessages"];
 
 function errorMessage(reason: unknown, fallback: string) {
   return reason instanceof Error && reason.message ? reason.message : fallback;
 }
 
-/** The person's sections: reorder, rename, pick the object, delete. */
+/** The person's sections, Direct messages among them: reorder, rename, pick the object, delete, show. */
 export default function Sections() {
   const styles = useThemedStyles(createStyles);
   const tokens = useMobileTokens();
@@ -61,6 +71,10 @@ export default function Sections() {
   const [listKey, setListKey] = useState(0);
   const latest = useRef<BotSection[] | null>(null);
   latest.current = sections;
+  // Where Direct messages sits and whether it shows; null on a server older than this app.
+  const [directMessages, setDirectMessages] = useState<DirectMessages | null>(null);
+  const latestDirect = useRef(directMessages);
+  latestDirect.current = directMessages;
   // Home opens one section's editor (`<id>`) or the creation one (`new`), once.
   const { section: requested } = useLocalSearchParams<{ section?: string }>();
   const opened = useRef(false);
@@ -74,7 +88,15 @@ export default function Sections() {
 
   const load = useCallback(async () => {
     try {
-      setSections(await rpc<BotSection[]>("botSections/list"));
+      const [list, navigation] = await Promise.all([
+        rpc<BotSection[]>("botSections/list"),
+        rpc<MobileSpaceNavigation>("spaces/list"),
+      ]);
+      setSections(list);
+      setDirectMessages(
+        navigation.spaces.find((space) => space.id === navigation.current.id)?.directMessages ??
+          null,
+      );
       setError(null);
     } catch (reason) {
       setError(errorMessage(reason, t("Could not load sections")));
@@ -93,16 +115,47 @@ export default function Sections() {
     if (target) setEditing({ section: target });
   }, [requested, sections]);
 
-  async function reorder(next: BotSection[]) {
-    const previous = latest.current;
-    setSections(next);
+  /** The rows in order: each section's id, and Direct messages at its place when the server keeps one. */
+  function slots() {
+    const current = latest.current ?? [];
+    return latestDirect.current
+      ? sectionSlots(current, latestDirect.current)
+      : current.map((section) => section.id);
+  }
+
+  async function reorder(from: number[], to: number) {
+    const previous = { sections: latest.current, directMessages: latestDirect.current };
+    const order = movedSectionOrder(slots(), from, to);
+    const { sectionIds, directMessagesAt } = order;
+    setSections(
+      sectionIds.flatMap((id) => (latest.current ?? []).filter((section) => section.id === id)),
+    );
+    if (previous.directMessages && directMessagesAt !== undefined) {
+      setDirectMessages({
+        ...previous.directMessages,
+        position: directMessagesAt === sectionIds.length ? null : directMessagesAt,
+      });
+    }
     try {
-      await rpc("botSections/reorder", { sectionIds: next.map((section) => section.id) });
+      await rpc("botSections/reorder", order);
     } catch (reason) {
-      setSections(previous);
+      setSections(previous.sections);
+      setDirectMessages(previous.directMessages);
       setListKey((key) => key + 1);
       Alert.alert(errorMessage(reason, t("Could not update sections")));
       await load();
+    }
+  }
+
+  async function showDirectMessages(shown: boolean) {
+    const previous = latestDirect.current;
+    if (!previous) return;
+    setDirectMessages({ ...previous, hidden: !shown });
+    try {
+      await rpc("botSections/setDirectMessagesHidden", { hidden: !shown });
+    } catch (reason) {
+      setDirectMessages(previous);
+      Alert.alert(errorMessage(reason, t("Could not update sections")));
     }
   }
 
@@ -126,6 +179,8 @@ export default function Sections() {
       await rpc("botSections/remove", { sectionId: section.id });
       closeEditor();
       setSections((current) => current?.filter((item) => item.id !== section.id) ?? current);
+      // The server shifts Direct messages' place when a section before it goes: read it back.
+      await load();
     } catch (reason) {
       Alert.alert(errorMessage(reason, t("Could not update sections")));
       setListKey((key) => key + 1);
@@ -164,28 +219,54 @@ export default function Sections() {
             {list.length > 0 ? (
               <Section>
                 <List.ForEach
-                  onMove={(from, to) => void reorder(moveItems(latest.current ?? [], from, to))}
+                  onMove={(from, to) => void reorder(from, to)}
                   onDelete={(indices) => {
-                    const target = latest.current?.[indices[0] ?? -1];
+                    const slot = slots()[indices[0] ?? -1];
+                    const target = latest.current?.find((section) => section.id === slot);
                     if (target) confirmDelete(target);
                   }}
                 >
-                  {list.map((section) => (
-                    <HStack
-                      key={section.id}
-                      spacing={12}
-                      modifiers={[
-                        contentShape(shapes.rectangle()),
-                        onTapGesture(() => setEditing({ section })),
-                      ]}
-                    >
-                      <RNHostView matchContents>
-                        <SectionIcon id={section.icon} size={28} />
-                      </RNHostView>
-                      <SwiftText>{section.name}</SwiftText>
-                      <Spacer />
-                    </HStack>
-                  ))}
+                  {slots().map((slot) => {
+                    const section = list.find((item) => item.id === slot);
+                    if (!section) {
+                      // Direct messages: shown or hidden, never deleted.
+                      return (
+                        <HStack
+                          key={slot}
+                          spacing={12}
+                          modifiers={[deleteDisabled(), padding({ leading: DELETE_BUTTON_WIDTH })]}
+                        >
+                          <RNHostView matchContents>
+                            <SectionIcon id={BOTS_SECTION_ICON} size={28} />
+                          </RNHostView>
+                          <SwiftText>{t("Direct messages")}</SwiftText>
+                          <Spacer />
+                          <Toggle
+                            label={t("Direct messages")}
+                            isOn={!directMessages?.hidden}
+                            onIsOnChange={(shown) => void showDirectMessages(shown)}
+                            modifiers={[labelsHidden()]}
+                          />
+                        </HStack>
+                      );
+                    }
+                    return (
+                      <HStack
+                        key={section.id}
+                        spacing={12}
+                        modifiers={[
+                          contentShape(shapes.rectangle()),
+                          onTapGesture(() => setEditing({ section })),
+                        ]}
+                      >
+                        <RNHostView matchContents>
+                          <SectionIcon id={section.icon} size={28} />
+                        </RNHostView>
+                        <SwiftText>{section.name}</SwiftText>
+                        <Spacer />
+                      </HStack>
+                    );
+                  })}
                 </List.ForEach>
               </Section>
             ) : null}
