@@ -831,7 +831,7 @@ async function seedExchange(
   }
   if (exchange.widget) {
     const bytes = new TextEncoder().encode(
-      `<div class="stack"><h1>Launch checklist</h1><div class="grid"><div class="card stat"><div class="value">3</div><div class="label">Ready to launch</div></div><div class="card"><span class="badge">On track</span><p>Research, writing and support are ready.</p></div></div><button class="button" onclick="this.textContent='Reviewed'">Review checklist</button></div>`,
+      `<div class="stack"><h1>Launch checklist</h1><div class="grid"><div class="card stat"><div class="value">3</div><div class="label">Ready to launch</div></div><div class="card"><span class="badge">On track</span><p>Research, writing and support are ready.</p></div></div><table data-kit="chart sort"><thead><tr><th>Track</th><th>Done</th></tr></thead><tbody><tr><th>Research</th><td>8</td></tr><tr><th>Writing</th><td>5</td></tr><tr><th>Support</th><td>3</td></tr></tbody></table><button class="button" onclick="this.textContent='Reviewed'">Review checklist</button></div>`,
     );
     const store = new LocalArtifactStore(DATA_DIR);
     const stored = await store.put(
