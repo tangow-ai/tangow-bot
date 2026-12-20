@@ -262,6 +262,35 @@ Tuesday
     ]);
   });
 
+  it("compares options row by row and sets apart the rows that read the same", () => {
+    const page = widget(`<Compare>
+
+| Quote | Sakura | Kyoto Trails |
+| --- | --- | --- |
+| Price | €3,890 | **€4,190** |
+| Guide | French | French |
+
+</Compare>`);
+    expect(page.querySelector(".compare")?.getAttribute("data-options")).toBe("2");
+    const [differ, same] = Array.from(page.querySelectorAll("tbody"));
+    expect(Array.from(differ!.querySelectorAll("td"), (cell) => cell.innerHTML)).toEqual([
+      '<span class="compare-option" aria-hidden="true">Sakura</span><span>€3,890</span>',
+      '<span class="compare-option" aria-hidden="true">Kyoto Trails</span><span><strong>€4,190</strong></span>',
+    ]);
+    expect(same?.className).toBe("compare-same");
+    expect(same?.querySelector("th")?.getAttribute("role")).toBe("rowheader");
+    expect(same?.querySelector("td")?.outerHTML).toBe(
+      '<td role="cell" colspan="2"><span>French</span></td>',
+    );
+  });
+
+  it("keeps a comparison with no differing row as a table, its option names in view", () => {
+    const page = widget(
+      "<Compare>\n\n| Quote | A | B | C |\n| --- | --- | --- | --- |\n| Guide | French | French | French |\n\n</Compare>",
+    );
+    expect(page.querySelector(".compare")?.hasAttribute("data-options")).toBe(false);
+  });
+
   it("renders a progress meter with grouped amounts, a clamped value and an optional mark", () => {
     const page = widget(
       '<Progress label="Budget" value="5400" max="5000" unit="€" mark="3600" note="Planned"/>\n<Progress label="Steps" value="12.5" max="20"/>',
@@ -317,6 +346,14 @@ Tuesday
     ["<Chart>missing</Chart>", /Chart at .*table/],
     ['<Timeline>\n<Item title="Inn"/>\n</Timeline>', /Timeline child at .*Event/],
     ['<Event time="07:00" title="Walk"/>', /Misplaced Event at/],
+    [
+      "<Compare>\n\n| Hotel | A | B | C | D |\n| --- | --- | --- | --- | --- |\n| Price | 1 | 2 | 3 | 4 |\n\n</Compare>",
+      /Compare at .*2 or 3 option/,
+    ],
+    [
+      "<Compare>\n\n| Hotel | [A](https://example.test/) | B |\n| --- | --- | --- |\n| Price | 1 | 2 |\n\n</Compare>",
+      /Compare option at .*without links/,
+    ],
     ['<Progress label="Budget" value="3,840" max="5000"/>', /Progress value at .*plain number/],
     [`<Progress label="Budget" value="${"9".repeat(400)}" max="5000"/>`, /Progress value at/],
     ['<Progress label="Budget" value="3840" max="5000" mark="3600"/>', /mark without note at/],
