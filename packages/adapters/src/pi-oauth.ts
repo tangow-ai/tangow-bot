@@ -267,7 +267,7 @@ export async function resolveModelAuth(
       // The SDK can include the token endpoint's response in its exception.
       throw new Error("Subscription refresh failed. Sign in again.");
     }
-    if (!isUsableOAuthCredential(credential, now))
+    if (!isUsableOAuthCredential(credential, opts?.now ?? Date.now()))
       throw new Error("Subscription refresh returned an invalid credential.");
   }
   const auth = await oauth.toAuth(credential);
