@@ -25,6 +25,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-chat-bot: var(--chat-bot);
+  --color-chat-bot-fill: var(--chat-bot-fill);
   --color-chat-user: var(--chat-user);
   --color-chat-user-foreground: var(--chat-user-foreground);
   --color-mention-chip: var(--mention-chip);
