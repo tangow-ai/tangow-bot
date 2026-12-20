@@ -7,7 +7,7 @@ import { isComputerPath } from "./widget-images.js";
 
 type Node = ReturnType<typeof fromMarkdown>["children"][number];
 type Component = Extract<Node, { type: "mdxJsxFlowElement" | "mdxJsxTextElement" }>;
-type Context = "block" | "inline" | "link" | "tabs";
+type Context = "block" | "inline" | "link" | "tabs" | "timeline";
 
 const allowedProps = new Map([
   ["Stat", ["label", "value", "detail"]],
@@ -19,6 +19,7 @@ const allowedProps = new Map([
   ["Tab", ["label"]],
   ["Table", ["sortable"]],
   ["Checklist", ["title"]],
+  ["Event", ["time", "title", "detail", "kind"]],
   ["Progress", ["label", "value", "max", "unit", "mark", "note"]],
 ]);
 
@@ -77,8 +78,14 @@ export function compileWidget(source: string): { html: string } | { errors: stri
     ) {
       return render(node.children, context);
     }
-    if (context === "tabs" && !whitespace(node) && !(isComponent(node) && node.name === "Tab")) {
-      return fail(node, "Invalid Tabs child", "Use only Tab components inside Tabs.");
+    const only =
+      context === "tabs" ? ["Tabs", "Tab"] : context === "timeline" ? ["Timeline", "Event"] : null;
+    if (only && !whitespace(node) && !(isComponent(node) && node.name === only[1])) {
+      return fail(
+        node,
+        `Invalid ${only[0]} child`,
+        `Use only ${only[1]} components inside ${only[0]}.`,
+      );
     }
     if (isComponent(node)) return component(node, context);
     const inline = context === "link" ? "link" : "inline";
@@ -280,6 +287,21 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         const total = list.children.length;
         return `<div class="checklist"><div class="checklist-head"><strong>${escapeHtml(required("title"))}</strong><small>${done}/${total}</small></div><div class="track" aria-hidden="true" style="--kit-value:${done / total}"></div>${render(children)}</div>`;
       }
+      case "Timeline":
+        if (!children.some(isComponent))
+          return fail(node, "Empty Timeline", "Put Event components inside Timeline.");
+        return `<ol class="timeline">${render(children, "timeline")}</ol>`;
+      case "Event": {
+        if (context !== "timeline")
+          return fail(node, "Misplaced Event", "Put Event directly inside Timeline.");
+        if (children.length)
+          return fail(node, "Event content", "Use time, title and detail props.");
+        const kind = props.get("kind");
+        if (kind !== undefined && kind !== "transit")
+          return fail(node, "Invalid Event kind", 'Use kind="transit" or no kind.');
+        const detail = props.get("detail");
+        return `<li${kind ? ' data-kind="transit"' : ""}><span class="time">${escapeHtml(required("time"))}</span><span><strong>${escapeHtml(required("title"))}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</span></li>`;
+      }
       case "Progress": {
         if (children.length)
           return fail(node, "Progress content", "Use label, value, max and optional props.");
@@ -317,7 +339,7 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         return `<div data-kit="tabs">${render(children, "tabs")}</div>`;
       case "Tab":
         if (context !== "tabs") return fail(node, "Misplaced Tab", "Put Tab directly inside Tabs.");
-        return `<section data-tab="${escapeHtml(required("label"))}">${render(children)}</section>`;
+        return `<section class="stack" data-tab="${escapeHtml(required("label"))}">${render(children)}</section>`;
       case "Chart":
       case "Table": {
         if (name === "Table" && props.get("sortable") !== "true")

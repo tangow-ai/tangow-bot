@@ -138,6 +138,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   <div class="checklist"><div class="checklist-head"><strong>Before you go</strong><small>2/4</small></div><div class="track" aria-hidden="true" style="--kit-value:0.5"></div><ul class="tasks"><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-1"><div id="kit-task-1"><p>Passport valid until 2030</p></div></li><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-2"><div id="kit-task-2"><p>Rail pass ordered</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-3"><div id="kit-task-3"><p>Activate the eSIM</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-4"><div id="kit-task-4"><p>Plug adapter, type A</p></div></li></ul></div>
   <div class="meter"><strong id="kit-meter-1">Trip budget</strong><div class="meter-head"><span class="value">3 840 €</span><small>/ 5 000 €</small><small>77%</small></div><div class="track" role="meter" aria-labelledby="kit-meter-1" aria-describedby="kit-meter-1-note" aria-valuemin="0" aria-valuemax="5000" aria-valuenow="3840" aria-valuetext="3 840 € / 5 000 €" data-mark style="--kit-value:0.768;--kit-mark:0.72"></div><small id="kit-meter-1-note">Mark: €3,600 planned by now</small></div>
   <div class="meter"><strong id="kit-meter-2">Savings</strong><div class="meter-head"><span class="value">1 200 €</span><small>/ 2 000 €</small><small>60%</small></div><div class="track" role="meter" aria-labelledby="kit-meter-2" aria-valuemin="0" aria-valuemax="2000" aria-valuenow="1200" aria-valuetext="1 200 € / 2 000 €" style="--kit-value:0.6"></div></div>
+  <div data-kit="tabs" aria-label="Kyoto days"><section class="stack" data-tab="Day 3"><p>Tuesday, April 16 · Kyoto and Nara</p><ol class="timeline"><li><span class="time">07:00</span><span><strong>Fushimi Inari</strong><small>Before the crowds · 2 h on foot</small></span></li><li data-kind="transit"><span class="time">10:30</span><span><strong>Train to Nara</strong><small>JR Nara Line · 45 min</small></span></li><li><span class="time">12:30</span><span><strong>Lunch in Naramachi</strong><small>Booked for 2</small></span></li><li><span class="time">14:30</span><span><strong>Nara Park and Tōdai-ji</strong><small>The deer, then the Great Buddha</small></span></li><li data-kind="transit"><span class="time">18:30</span><span><strong>Back to Kyoto</strong><small>JR Nara Line · 45 min</small></span></li><li><span class="time">9:45 PM</span><span><strong>Night walk in Pontochō</strong></span></li></ol></section><section class="stack" data-tab="Day 4"><p>Wednesday, April 17 · Kyoto</p><ol class="timeline"><li><span class="time">09:00</span><span><strong>Kiyomizu-dera</strong><small>1 h 30 on foot</small></span></li><li><span class="time">13:00</span><span><strong>Lunch in Gion</strong></span></li></ol></section></div>
   <div data-kit="tabs" aria-label="Trip days">
     <section data-tab="Day 1"><p>Canal walk</p></section>
     <section data-tab="Day 2"><p>Museum</p></section>
@@ -218,6 +219,12 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   // The meter takes its name and description from the visible label and note around it.
   const budget = frame.getByRole("meter", { name: "Trip budget" });
   await expect(budget).toHaveAccessibleDescription("Mark: €3,600 planned by now");
+
+  // Every event's title starts in one column, however long its time.
+  const titles = await frame
+    .locator(".timeline strong:visible")
+    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().x));
+  expect(new Set(titles).size).toBe(1);
 
   // One panel is not a tab set: it stays as written.
   await expect(frame.getByText("Single panel")).toBeVisible();
