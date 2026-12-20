@@ -224,6 +224,23 @@ describe("compileWidget", () => {
     expect(chart?.hidden).toBe(true);
   });
 
+  it("renders a task list as labelled read-only checkboxes and counts a checklist", () => {
+    const page = widget(
+      '<Checklist title="Before you go">\n\n- [x] Passport\n- [ ] eSIM [setup](https://example.test/)\n- [ ] Adapter\n\n</Checklist>',
+    );
+    const boxes = Array.from(page.querySelectorAll<HTMLInputElement>(".tasks input"));
+    expect(boxes.map((box) => [box.disabled, box.checked])).toEqual([
+      [true, true],
+      [true, false],
+      [true, false],
+    ]);
+    expect(
+      boxes.map((box) => page.getElementById(box.getAttribute("aria-labelledby")!)?.textContent),
+    ).toEqual(["Passport", "eSIM setup", "Adapter"]);
+    expect(page.querySelector(".checklist-head")?.textContent).toBe("Before you go1/3");
+    expect(page.querySelector(".track")?.getAttribute("style")).toBe(`--kit-value:${1 / 3}`);
+  });
+
   it("marks a badge's status with its tone", () => {
     const page = widget('<Badge tone="success">Open</Badge> <Badge>Mild</Badge>');
     expect(
@@ -251,7 +268,8 @@ describe("compileWidget", () => {
     ['<Media src="//example.test/a.jpg" alt="A"/>', /src at .*HTTPS/],
     ["![A](https://example.test/a.jpg)", /image at .*Media/],
     ["Text <Card>more</Card>", /Card.*in prose at/],
-    ["- [ ] TODO", /Task item at/],
+    ["- [x] Passport\n- Adapter", /Mixed task list at/],
+    ['<Checklist title="Trip">\n\n- Passport\n\n</Checklist>', /Invalid Checklist at/],
     ["<Chart>missing</Chart>", /Chart at .*table/],
   ])("returns an actionable error for %s", (source, message) => {
     expect(compileWidget(source)).toEqual({ errors: [expect.stringMatching(message)] });

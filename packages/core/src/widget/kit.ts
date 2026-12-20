@@ -135,6 +135,33 @@ ol:not([start]) > li::before {
 ol:not([start]) > li:not(:last-child)::after {
   content: ""; position: absolute; inset-inline-start: 12px; top: 28px; bottom: -12px; width: 1px; background: var(--border);
 }
+/* A filled share of a full-width track, as a chart bar draws it. */
+.track { position: relative; height: var(--size-share-bar); border-radius: var(--corner-pill); background: var(--chat-bot-fill); }
+.card .track { background: var(--chat-bot); }
+.track::before {
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(min(var(--kit-value, 0), 1) * 100%);
+  border-radius: inherit; background: var(--foreground);
+}
+/* Read-only task lists: a native disabled checkbox drawn as an ink circle, done items muted. */
+.tasks { padding: 0; list-style: none; }
+.tasks > li + li { margin-top: 12px; }
+.task { display: flex; align-items: flex-start; gap: 12px; }
+.task > div { min-width: 0; overflow-wrap: anywhere; }
+.task > input {
+  appearance: none; flex: none; width: var(--size-section-icon); height: var(--size-section-icon); margin: 2px 0 0;
+  border: var(--size-selected-ring) solid var(--muted-foreground); border-radius: var(--corner-pill); background: none; opacity: 1;
+}
+.task > input:checked {
+  border: 0; background: var(--foreground);
+  -webkit-mask: var(--kit-check) center / 100% no-repeat; mask: var(--kit-check) center / 100% no-repeat;
+}
+.task:has(> input:checked) > div { color: var(--muted-foreground); }
+:root { --kit-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cmask id='m'%3E%3Crect width='20' height='20' fill='white'/%3E%3Cpath d='M6 10.5l2.5 2.5L14 7.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect width='20' height='20' mask='url(%23m)'/%3E%3C/svg%3E"); }
+.checklist { display: flex; flex-direction: column; gap: 8px; }
+.checklist > .tasks { margin-top: 8px; }
+.checklist-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.checklist-head strong { min-width: 0; overflow-wrap: anywhere; font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
+.checklist-head small { flex: none; font-variant-numeric: tabular-nums; }
 table {
   width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums;
   font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-row-name-leading) var(--kit-font);

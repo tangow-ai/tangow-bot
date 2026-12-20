@@ -18,6 +18,7 @@ const allowedProps = new Map([
   ["Button", ["href"]],
   ["Tab", ["label"]],
   ["Table", ["sortable"]],
+  ["Checklist", ["title"]],
 ]);
 
 function escapeHtml(value: string) {
@@ -49,6 +50,7 @@ export function compileWidget(source: string): { html: string } | { errors: stri
   if (Buffer.byteLength(source) > 256 * 1024)
     return { errors: ["Widget markdown exceeds 256 KiB"] };
   const errors: string[] = [];
+  let ids = 0;
 
   function fail(node: Pick<Node, "position">, what: string, fix: string) {
     const start = node.position?.start;
@@ -100,14 +102,21 @@ export function compileWidget(source: string): { html: string } | { errors: stri
       case "blockquote":
         return `<blockquote>${render(node.children)}</blockquote>`;
       case "list": {
+        const tasks = node.children.filter((item) => item.checked != null).length;
+        if (tasks && tasks !== node.children.length)
+          return fail(node, "Mixed task list", "Start every item with [ ] or [x], or none.");
+        if (tasks) return `<ul class="tasks">${render(node.children)}</ul>`;
         const start = node.start != null && node.start !== 1 ? ` start="${node.start}"` : "";
         return node.ordered
           ? `<ol${start}>${render(node.children)}</ol>`
           : `<ul>${render(node.children)}</ul>`;
       }
-      case "listItem":
-        if (node.checked != null) return fail(node, "Task item", "Use a plain bullet.");
-        return `<li>${render(node.children)}</li>`;
+      case "listItem": {
+        if (node.checked == null) return `<li>${render(node.children)}</li>`;
+        // A read-only native checkbox: assistive tech announces its state in the reader's language.
+        const id = `kit-task-${++ids}`;
+        return `<li class="task"><input type="checkbox" disabled${node.checked ? " checked" : ""} aria-labelledby="${id}"><div id="${id}">${render(node.children)}</div></li>`;
+      }
       case "link":
         if (!isHttps(node.url)) return fail(node, "Invalid link", "Use an HTTPS URL.");
         if (context === "link") return fail(node, "Nested link", "Use a plain label.");
@@ -252,6 +261,18 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         if (children.length !== 1 || list?.type !== "list" || list.ordered)
           return fail(node, "Invalid Facts", "Use a bullet list of Name: value pairs.");
         return facts(list);
+      }
+      case "Checklist": {
+        const [list] = children;
+        if (
+          children.length !== 1 ||
+          list?.type !== "list" ||
+          !list.children.every((item) => item.checked != null)
+        )
+          return fail(node, "Invalid Checklist", "Provide one list of - [ ] and - [x] items.");
+        const done = list.children.filter((item) => item.checked).length;
+        const total = list.children.length;
+        return `<div class="checklist"><div class="checklist-head"><strong>${escapeHtml(required("title"))}</strong><small>${done}/${total}</small></div><div class="track" aria-hidden="true" style="--kit-value:${done / total}"></div>${render(children)}</div>`;
       }
       case "Tabs":
         return `<div data-kit="tabs">${render(children, "tabs")}</div>`;
