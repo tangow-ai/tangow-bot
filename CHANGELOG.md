@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-20
+
+#### Fixed
+
+- ChatGPT, GitHub Copilot and SuperGrok sign-in keep token responses out of error messages, and a failed or incomplete refresh no longer overwrites a saved connection.
+
 ### 2026-12-19
 
 #### Added
