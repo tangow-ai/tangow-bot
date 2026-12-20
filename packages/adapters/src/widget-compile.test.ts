@@ -1,0 +1,201 @@
+import { JSDOM } from "jsdom";
+import { describe, expect, it } from "vitest";
+import { compileWidget } from "./widget-compile.js";
+
+function widget(source: string) {
+  const result = compileWidget(source);
+  if ("errors" in result) throw new Error(result.errors.join("\n"));
+  return JSDOM.fragment(result.html);
+}
+
+describe("compileWidget", () => {
+  it("renders a dashboard with separate chart data and a visible sortable breakdown", () => {
+    const page = widget(`<Grid>
+<Stat label="March total" value="1,220" detail="units"/>
+<Stat label="February total" value="1,160" detail="units"/>
+<Stat label="Change" value="+60" detail="+5.2%"/>
+</Grid>
+
+<Chart>
+
+| Region | March | February |
+|---|---|---|
+| North | 412 | 380 |
+| South | 268 | 295 |
+| East | 350 | 280 |
+| West | 190 | 205 |
+
+</Chart>
+
+<Table sortable="true">
+
+| Region | March | February | Change |
+|---|---|---|---|
+| North | 412 | 380 | +32 |
+| East | 350 | 280 | +70 |
+| South | 268 | 295 | -27 |
+| West | 190 | 205 | -15 |
+
+</Table>`);
+    const change = page.querySelector(".grid > .card.stat:last-child");
+    expect(change?.querySelector(".value")?.textContent).toBe("+60");
+    expect(change?.querySelector(".label")?.textContent).toBe("Change");
+    expect(change?.querySelector("small.muted")?.textContent).toBe("+5.2%");
+    const chart = 'table[data-kit="chart"][hidden]';
+    const headings = page.querySelectorAll(`${chart} thead th[scope="col"]`);
+    expect(Array.from(headings, (cell) => cell.textContent)).toEqual([
+      "Region",
+      "March",
+      "February",
+    ]);
+    expect(page.querySelectorAll(`${chart} tbody tr`)).toHaveLength(4);
+    const table = page.querySelector('table[data-kit="sort"]:not([hidden])');
+    expect(table?.querySelector("tbody tr:nth-child(2) td:last-child")?.textContent).toBe("+70");
+  });
+
+  it("only enables sorting on the table wrapped in the bare sortable flag", () => {
+    const data = "| Month | Total |\n|---|---|\n| May | 12 |";
+    const page = widget(`${data}\n\n<Table sortable>\n\n${data}\n\n</Table>`);
+    expect(
+      Array.from(page.querySelectorAll("table"), (table) => table.getAttribute("data-kit")),
+    ).toEqual([null, "sort"]);
+    expect(page.querySelectorAll(".scroll > table")).toHaveLength(2);
+  });
+
+  it("keeps recipe facts in the right tab and panels readable before enhancement", () => {
+    const page = widget(`<Row>
+
+<Badge>Serves 2</Badge>
+
+<Badge>4 steps</Badge>
+
+</Row>
+
+<Tabs>
+
+<Tab label="1. Toast">
+
+**Toast the bread.**
+
+<Facts>
+
+- Bread: 4 slices
+- Time: 3 minutes
+
+</Facts>
+
+</Tab>
+
+<Tab label="2. Garlic">
+
+**Rub the hot toast with garlic.**
+
+<Facts>
+
+- Garlic: 1 clove, cut in half
+- Bread: 4 toasted slices
+
+</Facts>
+
+</Tab>
+
+<Tab label="3. Tomato">
+
+**Grate and season the tomatoes.**
+
+<Facts>
+
+- Tomatoes: 2, grated
+- Salt: 1 pinch
+
+</Facts>
+
+</Tab>
+
+<Tab label="4. Finish">
+
+**Spread and finish.**
+
+<Facts>
+
+- Grated tomato: spread over 4 slices
+- Olive oil: 2 teaspoons, drizzled
+
+</Facts>
+
+</Tab>
+
+</Tabs>`);
+    expect(
+      Array.from(page.querySelectorAll(".row > .badge"), (badge) => badge.textContent),
+    ).toEqual(["Serves 2", "4 steps"]);
+    const panels = page.querySelectorAll('[data-kit="tabs"] > section[data-tab]:not([hidden])');
+    expect(Array.from(panels, (panel) => panel.getAttribute("data-tab"))).toEqual([
+      "1. Toast",
+      "2. Garlic",
+      "3. Tomato",
+      "4. Finish",
+    ]);
+    expect(panels[1]?.querySelector("dl > dt")?.textContent).toBe("Garlic");
+    expect(panels[1]?.querySelector("dl > dd")?.textContent).toBe("1 clove, cut in half");
+  });
+
+  it("unwraps adjacent components and keeps quoted text inside the image alt", () => {
+    const page = widget(
+      `<Card><Media src="~/photo.png" alt="A &quot; onerror=&quot; B" caption="A &amp; B"/><Button href="https://example.test/?a=1&amp;b=2">Details</Button></Card>`,
+    );
+    const image = page.querySelector('.card.stack > figure.media > img[src="~/photo.png"]');
+    expect(image?.getAttribute("alt")).toBe('A " onerror=" B');
+    expect(image?.hasAttribute("onerror")).toBe(false);
+    expect(image?.nextElementSibling?.textContent).toBe("A & B");
+    expect(page.querySelector(".card > a.button")?.getAttribute("href")).toBe(
+      "https://example.test/?a=1&b=2",
+    );
+  });
+
+  it("clamps headings and leaves code and braces literal alongside inline components", () => {
+    const page = widget("# Start\n\n###### End\n\nUse `<script>` with <Badge>{value}</Badge>.");
+    expect(page.querySelector("h2")?.textContent).toBe("Start");
+    expect(page.querySelector("h4")?.textContent).toBe("End");
+    expect(page.querySelector("p > code")?.textContent).toBe("<script>");
+    expect(page.querySelector("p > .badge")?.textContent).toBe("{value}");
+  });
+
+  it("preserves plain bullets between formatted facts in source order", () => {
+    const page = widget("<Facts>\n\n- Name: **Test**\n- Note\n- Time: 09:30\n\n</Facts>");
+    expect(page.querySelector("dd strong")?.textContent).toBe("Test");
+    expect(page.querySelector("dl + ul > li")?.textContent).toBe("Note");
+    expect(page.querySelector("ul + dl dd")?.textContent).toBe("09:30");
+  });
+
+  it.each([
+    ["<script>alert(1)</script>", /<script> at/],
+    ['<Card onclick="go"/>', /onclick at/],
+    ['<Stat label="A" label="B" value="1"/>', /Duplicate label at/],
+    ['<Stat label="A" value={n}/>', /expression at/],
+    ["<Card {...props}/>", /expression at/],
+    ['<Button href="javascript&#58;alert(1)">Go</Button>', /href at .*HTTPS/],
+    ["[go](http://example.test)", /link at .*HTTPS/],
+    ['<Media src="//example.test/a.jpg" alt="A"/>', /src at .*HTTPS/],
+    ["![A](https://example.test/a.jpg)", /image at .*Media/],
+    ["Text <Card>more</Card>", /Card.*in prose at/],
+    ["- [ ] TODO", /Task item at/],
+    ["<Chart>missing</Chart>", /Chart at .*table/],
+  ])("returns an actionable error for %s", (source, message) => {
+    expect(compileWidget(source)).toEqual({ errors: [expect.stringMatching(message)] });
+  });
+
+  it("limits diagnostics to the first five and locates them in the source", () => {
+    const result = compileWidget("<Unknown/>\n".repeat(7));
+    if ("html" in result) throw new Error("Expected errors");
+    expect(result.errors).toHaveLength(5);
+    expect(result.errors[4]).toMatch(/Unknown.* at 5:1/);
+  });
+
+  it("reports malformed tags and oversized UTF-8 input without throwing", () => {
+    expect(compileWidget("<Card>")).toMatchObject({ errors: [expect.stringMatching(/Card/)] });
+    expect(compileWidget("é".repeat(128 * 1024 + 1))).toEqual({
+      errors: [expect.stringMatching(/256 KiB/)],
+    });
+  });
+});

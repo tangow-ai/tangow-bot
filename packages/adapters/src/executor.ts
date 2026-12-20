@@ -517,6 +517,7 @@ import {
 import { createWebProvider } from "./web-provider-factory.js";
 import { withAbort } from "./web-ssrf.js";
 import { webFetchFromTool, webSearchFromTool } from "./web-tools.js";
+import { compileWidget } from "./widget-compile.js";
 import { inlineWidgetImages, MAX_WIDGET_IMAGE_BYTES } from "./widget-images.js";
 import { indexWorkerSkills } from "./worker-skills.js";
 
@@ -4584,12 +4585,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (typeof args.title !== "string" || !args.title.trim()) {
               return { error: "title is required" };
             }
-            const hasHtml = args.html !== undefined;
-            const hasPath = args.path !== undefined;
-            if (hasHtml === hasPath) return { error: "Provide exactly one of html or path" };
+            const sources = [args.markdown, args.html, args.path].filter((v) => v !== undefined);
+            if (sources.length !== 1) {
+              return { error: "Provide exactly one of markdown, html or path" };
+            }
             if (!deps.artifacts) return { error: "Artifact storage is unavailable" };
+            const compiled = args.markdown !== undefined;
             let bytes: Uint8Array;
-            if (hasHtml) {
+            if (compiled) {
+              if (typeof args.markdown !== "string" || !args.markdown.trim())
+                return { error: "markdown must be a nonempty string" };
+              const result = compileWidget(args.markdown);
+              if ("errors" in result) return { error: result.errors.join("\n") };
+              bytes = new TextEncoder().encode(result.html);
+            } else if (args.html !== undefined) {
               if (typeof args.html !== "string") return { error: "html must be a string" };
               bytes = new TextEncoder().encode(args.html);
             } else {
@@ -4615,7 +4624,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (bytes.byteLength > MAX_WIDGET_BYTES) {
               return { error: "Widget exceeds the 2 MiB limit" };
             }
-            if (/\b\d*\.?\d+(d|s|l)?vh\b/i.test(inlined.html)) {
+            // Compiled markdown carries no CSS, so text that mentions vh is not a unit.
+            if (!compiled && /\b\d*\.?\d+(d|s|l)?vh\b/i.test(inlined.html)) {
               return {
                 error: "Viewport height units are not supported. Use fixed pixel heights instead.",
               };

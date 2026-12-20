@@ -1,0 +1,287 @@
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { mdxJsxFromMarkdown } from "mdast-util-mdx-jsx";
+import { gfm } from "micromark-extension-gfm";
+import { mdxJsx } from "micromark-extension-mdx-jsx";
+import { isComputerPath } from "./widget-images.js";
+
+type Node = ReturnType<typeof fromMarkdown>["children"][number];
+type Component = Extract<Node, { type: "mdxJsxFlowElement" | "mdxJsxTextElement" }>;
+type Context = "block" | "inline" | "link" | "tabs";
+
+const allowedProps = new Map([
+  ["Stat", ["label", "value", "detail"]],
+  ["Media", ["src", "alt", "caption"]],
+  ["Button", ["href"]],
+  ["Tab", ["label"]],
+  ["Table", ["sortable"]],
+]);
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function isHttps(value: string) {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isComponent(node: Node): node is Component {
+  return node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement";
+}
+
+function whitespace(node: Node) {
+  return node.type === "text" && !node.value.trim();
+}
+
+export function compileWidget(source: string): { html: string } | { errors: string[] } {
+  if (Buffer.byteLength(source) > 256 * 1024)
+    return { errors: ["Widget markdown exceeds 256 KiB"] };
+  const errors: string[] = [];
+
+  function fail(node: Pick<Node, "position">, what: string, fix: string) {
+    const start = node.position?.start;
+    if (errors.length < 5) errors.push(`${what} at ${start?.line}:${start?.column}. ${fix}`);
+    return "";
+  }
+
+  function render(nodes: Node[], context: Context = "block"): string {
+    return nodes.map((node) => renderNode(node, context)).join("");
+  }
+
+  function renderNode(node: Node, context: Context): string {
+    if (errors.length >= 5) return "";
+    // Adjacent JSX tags on a single line can share a Markdown paragraph.
+    if (
+      node.type === "paragraph" &&
+      node.children.every((child) => isComponent(child) || whitespace(child))
+    ) {
+      return render(node.children, context);
+    }
+    if (context === "tabs" && !whitespace(node) && !(isComponent(node) && node.name === "Tab")) {
+      return fail(node, "Invalid Tabs child", "Use only Tab components inside Tabs.");
+    }
+    if (isComponent(node)) return component(node, context);
+    const inline = context === "link" ? "link" : "inline";
+    switch (node.type) {
+      case "text":
+        return escapeHtml(node.value);
+      case "inlineCode":
+        return `<code>${escapeHtml(node.value)}</code>`;
+      case "code":
+        return `<pre><code>${escapeHtml(node.value)}</code></pre>`;
+      case "break":
+        return "<br>";
+      case "thematicBreak":
+        return "<hr>";
+      case "paragraph":
+        return `<p>${render(node.children, inline)}</p>`;
+      case "heading": {
+        const tag = `h${Math.max(2, Math.min(4, node.depth))}`;
+        return `<${tag}>${render(node.children, inline)}</${tag}>`;
+      }
+      case "emphasis":
+        return `<em>${render(node.children, inline)}</em>`;
+      case "strong":
+        return `<strong>${render(node.children, inline)}</strong>`;
+      case "delete":
+        return `<del>${render(node.children, inline)}</del>`;
+      case "blockquote":
+        return `<blockquote>${render(node.children)}</blockquote>`;
+      case "list": {
+        const start = node.start != null && node.start !== 1 ? ` start="${node.start}"` : "";
+        return node.ordered
+          ? `<ol${start}>${render(node.children)}</ol>`
+          : `<ul>${render(node.children)}</ul>`;
+      }
+      case "listItem":
+        if (node.checked != null) return fail(node, "Task item", "Use a plain bullet.");
+        return `<li>${render(node.children)}</li>`;
+      case "link":
+        if (!isHttps(node.url)) return fail(node, "Invalid link", "Use an HTTPS URL.");
+        if (context === "link") return fail(node, "Nested link", "Use a plain label.");
+        return `<a href="${escapeHtml(node.url)}">${render(node.children, "link")}</a>`;
+      case "image":
+      case "imageReference":
+        return fail(node, "Markdown image", "Use Media with src and alt.");
+      case "table":
+        return table(node);
+      default:
+        return fail(node, `Unsupported ${node.type}`, "Use html for custom markup.");
+    }
+  }
+
+  function table(node: Extract<Node, { type: "table" }>, kit?: "Chart" | "Table") {
+    const attrs =
+      kit === "Chart" ? ' data-kit="chart" hidden' : kit === "Table" ? ' data-kit="sort"' : "";
+    const [head, ...rows] = node.children.map((row, i) => {
+      const cells = row.children.map((cell) => {
+        const content = render(cell.children, "inline");
+        return i === 0 ? `<th scope="col">${content}</th>` : `<td>${content}</td>`;
+      });
+      return `<tr>${cells.join("")}</tr>`;
+    });
+    const markup = `<table${attrs}><thead>${head}</thead><tbody>${rows.join("")}</tbody></table>`;
+    // A visible table scrolls inside its own box, so wide columns never widen the page.
+    return kit === "Chart" ? markup : `<div class="scroll">${markup}</div>`;
+  }
+
+  function facts(list: Extract<Node, { type: "list" }>) {
+    let html = "";
+    let group = "";
+    for (const item of list.children) {
+      const [first, ...rest] = item.children;
+      const parts = first?.type === "paragraph" ? first.children : [];
+      const index = parts.findIndex((part) => part.type === "text" && part.value.includes(": "));
+      const part = parts[index];
+      const fact = part?.type === "text" && item.checked == null;
+      const tag = fact ? "dl" : "ul";
+      if (tag !== group) {
+        if (group) html += `</${group}>`;
+        html += `<${tag}>`;
+        group = tag;
+      }
+      if (fact) {
+        const split = part.value.indexOf(": ");
+        const term =
+          render(parts.slice(0, index), "inline") + escapeHtml(part.value.slice(0, split));
+        const value =
+          escapeHtml(part.value.slice(split + 2)) + render(parts.slice(index + 1), "inline");
+        html += `<dt>${term}</dt><dd>${value}${render(rest)}</dd>`;
+      } else {
+        html += render([item]);
+      }
+    }
+    return `${html}</${group}>`;
+  }
+
+  function component(node: Component, context: Context): string {
+    const { name, children } = node;
+    if (!name) return fail(node, "JSX fragment", "Use Grid, Card or Row.");
+    const props = new Map<string, string>();
+    for (const attr of node.attributes) {
+      if (
+        attr.type === "mdxJsxExpressionAttribute" ||
+        (attr.value != null && typeof attr.value !== "string")
+      ) {
+        return fail(attr, "JSX expression", "Use quoted string props.");
+      }
+      if (!allowedProps.get(name)?.includes(attr.name))
+        return fail(attr, `Unknown ${name} prop ${attr.name}`, "Remove this prop.");
+      if (props.has(attr.name))
+        return fail(attr, `Duplicate ${attr.name}`, "Provide each prop once.");
+      if (attr.value == null && !(name === "Table" && attr.name === "sortable")) {
+        return fail(attr, `Missing ${attr.name} value`, "Use a quoted string.");
+      }
+      props.set(attr.name, attr.value ?? "true");
+    }
+
+    function required(key: string) {
+      const value = props.get(key);
+      if (!value?.trim()) fail(node, `Missing ${name} ${key}`, `Provide a nonempty ${key}.`);
+      return value ?? "";
+    }
+
+    const inline = context === "inline" || context === "link";
+    if (inline && name !== "Badge" && name !== "Button" && name !== "Row") {
+      return fail(node, `<${name}> in prose`, "Put block components on separate lines.");
+    }
+    switch (name) {
+      case "Grid":
+        return `<div class="grid">${render(children)}</div>`;
+      case "Card":
+        return `<div class="card stack">${render(children)}</div>`;
+      case "Row":
+        return inline
+          ? `<span class="row">${render(children, context)}</span>`
+          : `<div class="row">${render(children)}</div>`;
+      case "Stat": {
+        if (children.length)
+          return fail(node, "Stat content", "Use label, value and optional detail props.");
+        const label = required("label");
+        const value = required("value");
+        const detail = props.get("detail");
+        return `<div class="card stat"><div class="value">${escapeHtml(value)}</div><div class="label">${escapeHtml(label)}</div>${detail ? `<small class="muted">${escapeHtml(detail)}</small>` : ""}</div>`;
+      }
+      case "Badge":
+      case "Button": {
+        const [first] = children;
+        if (
+          !children.length ||
+          (node.type === "mdxJsxFlowElement" &&
+            (children.length !== 1 || first?.type !== "paragraph"))
+        ) {
+          return fail(node, `Invalid ${name} content`, "Provide an inline label.");
+        }
+        if (context === "link" && name === "Button")
+          return fail(node, "Nested Button", "Use a plain label.");
+        const label = render(
+          first?.type === "paragraph" ? first.children : children,
+          name === "Button" || context === "link" ? "link" : "inline",
+        );
+        if (name === "Badge") return `<span class="badge">${label}</span>`;
+        const href = required("href");
+        if (href && !isHttps(href)) return fail(node, "Invalid Button href", "Use an HTTPS URL.");
+        return `<a class="button" href="${escapeHtml(href)}">${label}</a>`;
+      }
+      case "Facts": {
+        const [list] = children;
+        if (children.length !== 1 || list?.type !== "list" || list.ordered)
+          return fail(node, "Invalid Facts", "Use a bullet list of Name: value pairs.");
+        return facts(list);
+      }
+      case "Tabs":
+        return `<div data-kit="tabs">${render(children, "tabs")}</div>`;
+      case "Tab":
+        if (context !== "tabs") return fail(node, "Misplaced Tab", "Put Tab directly inside Tabs.");
+        return `<section data-tab="${escapeHtml(required("label"))}">${render(children)}</section>`;
+      case "Chart":
+      case "Table": {
+        if (name === "Table" && props.get("sortable") !== "true")
+          return fail(node, "Invalid Table", "Use <Table sortable> or a plain Markdown table.");
+        const [data] = children;
+        if (children.length !== 1 || data?.type !== "table")
+          return fail(
+            node,
+            `Invalid ${name}`,
+            "Provide one Markdown table with blank lines around it.",
+          );
+        return table(data, name);
+      }
+      case "Media": {
+        if (children.length) return fail(node, "Media content", "Use the caption prop.");
+        const src = required("src");
+        if (src && !isComputerPath(src) && !isHttps(src))
+          return fail(node, "Invalid Media src", "Use an HTTPS URL or computer path.");
+        const alt = required("alt");
+        const caption = props.get("caption");
+        return `<figure class="media"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}</figure>`;
+      }
+      default:
+        return fail(node, `Unsupported <${name}>`, "Use html for custom markup.");
+    }
+  }
+
+  try {
+    const root = fromMarkdown(source, {
+      extensions: [
+        gfm(),
+        mdxJsx(),
+        { disable: { null: ["htmlFlow", "htmlText", "codeIndented", "autolink"] } },
+      ],
+      mdastExtensions: [gfmFromMarkdown(), mdxJsxFromMarkdown()],
+    });
+    const html = `<div class="stack">${render(root.children)}</div>`;
+    return errors.length ? { errors } : { html };
+  } catch (error) {
+    return { errors: [error instanceof Error ? error.message : "Invalid widget markdown"] };
+  }
+}
