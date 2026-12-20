@@ -30,6 +30,7 @@ How to write an entry:
 
 #### Fixed
 
+- On iPhone and on touch screens, a widget's full-screen button now sits under the widget instead of covering the content in its top corner.
 - A routine of a bot on the Claude Code engine that has nothing new to report stays quiet again, instead of posting a line such as "I'm ending this turn without a reply." and notifying you about it.
 - A bot that works for another bot no longer sends you a notification for an update meant for that bot, which then appeared in none of your conversations.
 

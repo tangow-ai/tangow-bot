@@ -261,13 +261,13 @@ export function WidgetCard({
           accessibilityRole="button"
           accessibilityLabel={t("Open in full screen")}
           onPress={() => setExpanded(true)}
-          style={[styles.expand, { backgroundColor: tokens.secondary }]}
+          style={styles.expand}
         >
           <NativeSymbol
             ios="arrow.up.left.and.arrow.down.right"
             android="expand-outline"
             size={18}
-            color={tokens.secondaryForeground}
+            color={tokens.mutedForeground}
           />
         </Pressable>
       </Surface>
@@ -290,10 +290,11 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   error: { padding: 16 },
   card: { width: "100%", overflow: "hidden" },
+  // Under the widget, not over its corner, where it would hide the content a touch can't reveal.
   expand: {
-    position: "absolute",
-    top: 8,
-    right: 8,
+    alignSelf: "flex-end",
+    marginEnd: 4,
+    marginBottom: 4,
     borderRadius: radii.pill,
     padding: 12,
     minWidth: sizes.composerTarget,
