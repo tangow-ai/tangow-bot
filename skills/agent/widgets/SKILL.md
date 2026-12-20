@@ -32,7 +32,7 @@ around Markdown inside them.
   shows progress toward a target, such as a budget, savings or a goal. Use plain numbers
   for `value`, `max` and the optional `mark`; `unit` follows the number.
 - A task list (`- [x] Done`, `- [ ] To do`) shows read-only checkmarks for a
-  packing list or a routine; ticks do not persist. Wrap it in
+  packing list or a routine, one level deep; ticks do not persist. Wrap it in
   `<Checklist title="Before you go">` to add a count and a progress bar.
 - `<Tabs>` contains two or more `<Tab label="One">`, each with Markdown or components.
   Number the labels for ordered steps (`1. Add`). The app switches panels.

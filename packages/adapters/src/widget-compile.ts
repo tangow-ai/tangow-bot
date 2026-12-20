@@ -111,7 +111,8 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         const tasks = node.children.filter((item) => item.checked != null).length;
         if (tasks && tasks !== node.children.length)
           return fail(node, "Mixed task list", "Start every item with [ ] or [x], or none.");
-        if (tasks) return `<ul class="tasks">${render(node.children)}</ul>`;
+        // list-style: none drops list semantics in Safari, so the role restores them.
+        if (tasks) return `<ul class="tasks" role="list">${render(node.children)}</ul>`;
         const start = node.start != null && node.start !== 1 ? ` start="${node.start}"` : "";
         return node.ordered
           ? `<ol${start}>${render(node.children)}</ol>`
@@ -119,6 +120,8 @@ export function compileWidget(source: string): { html: string } | { errors: stri
       }
       case "listItem": {
         if (node.checked == null) return `<li>${render(node.children)}</li>`;
+        if (node.children.some((child) => child.type === "list"))
+          return fail(node, "Nested task list", "Keep every task on one level.");
         // A read-only native checkbox: assistive tech announces its state in the reader's language.
         const id = `kit-task-${++ids}`;
         return `<li class="task"><input type="checkbox" disabled${node.checked ? " checked" : ""} aria-labelledby="${id}"><div id="${id}">${render(node.children)}</div></li>`;
@@ -163,11 +166,13 @@ export function compileWidget(source: string): { html: string } | { errors: stri
     let html = "";
     let group = "";
     for (const item of list.children) {
+      if (item.checked != null)
+        return fail(item, "Task item in Facts", "Use a task list outside Facts.");
       const [first, ...rest] = item.children;
       const parts = first?.type === "paragraph" ? first.children : [];
       const index = parts.findIndex((part) => part.type === "text" && part.value.includes(": "));
       const part = parts[index];
-      const fact = part?.type === "text" && item.checked == null;
+      const fact = part?.type === "text";
       const tag = fact ? "dl" : "ul";
       if (tag !== group) {
         if (group) html += `</${group}>`;
