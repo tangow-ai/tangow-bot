@@ -38,6 +38,8 @@ tokens for a property the kit does not cover, or SVG sizing such as `width:100%`
 | `.item` | A row on `<a href>` or `<div>`: optional `<img>` thumbnail, a `<span>` with `<strong>` title and `<small>` detail, then an optional `<span class="value">`. Consecutive items share a hairline. |
 | `.rail` | Cards or `figure.media` that scroll sideways and snap. Add `tabindex="0"` and an `aria-label`. |
 | `.track` | A full-width bar track filled to `--kit-value` (0–1), e.g. `style="--kit-value:0.4"`. Mark it `aria-hidden="true"` when the value is written beside it. |
+| `.track[data-mark]` | Adds a marker on the track at `--kit-mark` (0–1). |
+| `.meter` | A `<strong>` label, a `.meter-head` (`.value`, then `small` target and `small` percent), a `.track` with `role="meter"`, `aria-labelledby` the label and `aria-valuemin/max/now/text`, then an optional `small` note. |
 | `.tasks` | On a `ul` of `li.task` items: each holds `<input type="checkbox" disabled>` (`checked` when done) labelled by its text in a `div`. Read-only; done items are muted. |
 | `.checklist` | Wraps a `.checklist-head` (`<strong>` title, `<small>` count like `2/4`), a `.track` and a `ul.tasks`. |
 | `.media` | On `<figure>`. Its image/video uses a 16:9 cover crop, with a `figcaption` below. |

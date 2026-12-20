@@ -19,6 +19,7 @@ const allowedProps = new Map([
   ["Tab", ["label"]],
   ["Table", ["sortable"]],
   ["Checklist", ["title"]],
+  ["Progress", ["label", "value", "max", "unit", "mark", "note"]],
 ]);
 
 function escapeHtml(value: string) {
@@ -36,6 +37,11 @@ function isHttps(value: string) {
   } catch {
     return false;
   }
+}
+
+/** Groups an integer part by thousands with narrow no-break spaces, which read in any locale. */
+function groupDigits(value: string) {
+  return value.replace(/^\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, "\u202f"));
 }
 
 function isComponent(node: Node): node is Component {
@@ -273,6 +279,39 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         const done = list.children.filter((item) => item.checked).length;
         const total = list.children.length;
         return `<div class="checklist"><div class="checklist-head"><strong>${escapeHtml(required("title"))}</strong><small>${done}/${total}</small></div><div class="track" aria-hidden="true" style="--kit-value:${done / total}"></div>${render(children)}</div>`;
+      }
+      case "Progress": {
+        if (children.length)
+          return fail(node, "Progress content", "Use label, value, max and optional props.");
+        const amount = (key: string) => {
+          const raw = props.get(key);
+          if (raw !== undefined && !/^\d+(\.\d+)?$/.test(raw))
+            fail(node, `Invalid Progress ${key}`, "Use a plain number like 3840 or 12.5.");
+          return raw;
+        };
+        const label = required("label");
+        const value = required("value") && amount("value");
+        const max = required("max") && amount("max");
+        const mark = amount("mark");
+        if (!value || !max) return "";
+        if (!(Number(max) > 0)) return fail(node, "Invalid Progress max", "Use a number above 0.");
+        const unit = props.get("unit");
+        const show = (raw: string) => groupDigits(raw) + (unit ? `\u00a0${escapeHtml(unit)}` : "");
+        const share = Number(value) / Number(max);
+        const id = `kit-meter-${++ids}`;
+        const note = props.get("note");
+        // The meter role makes its children presentational, so it sits on the bar alone and takes
+        // its name and description from the visible label and note.
+        const meter = [
+          'class="track" role="meter"',
+          `aria-labelledby="${id}"`,
+          note ? `aria-describedby="${id}-note"` : "",
+          `aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(Number(value), Number(max))}"`,
+          `aria-valuetext="${show(value)} / ${show(max)}"`,
+          mark ? "data-mark" : "",
+          `style="--kit-value:${share}${mark ? `;--kit-mark:${Number(mark) / Number(max)}` : ""}"`,
+        ];
+        return `<div class="meter"><strong id="${id}">${escapeHtml(label)}</strong><div class="meter-head"><span class="value">${show(value)}</span><small>/ ${show(max)}</small><small>${Math.round(share * 100)}%</small></div><div ${meter.filter(Boolean).join(" ")}></div>${note ? `<small id="${id}-note">${escapeHtml(note)}</small>` : ""}</div>`;
       }
       case "Tabs":
         return `<div data-kit="tabs">${render(children, "tabs")}</div>`;

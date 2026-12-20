@@ -28,6 +28,9 @@ around Markdown inside them.
   status dot (`success`, `warning` or `destructive`, the last for failures only).
   `<Button href="https://example.test/">Details</Button>` links to an HTTPS page.
 - `<Facts>` contains Markdown bullets in the form `- Name: value`.
+- `<Progress label="Trip budget" value="3840" max="5000" unit="€" mark="3600" note="€3,600 planned by now"/>`
+  shows progress toward a target, such as a budget, savings or a goal. Use plain numbers
+  for `value`, `max` and the optional `mark`; `unit` follows the number.
 - A task list (`- [x] Done`, `- [ ] To do`) shows read-only checkmarks for a
   packing list or a routine; ticks do not persist. Wrap it in
   `<Checklist title="Before you go">` to add a count and a progress bar.
