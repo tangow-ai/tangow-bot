@@ -269,6 +269,8 @@ describe("compileWidget", () => {
     ["![A](https://example.test/a.jpg)", /image at .*Media/],
     ["Text <Card>more</Card>", /Card.*in prose at/],
     ["- [x] Passport\n- Adapter", /Mixed task list at/],
+    ["- [x] Documents\n  - [ ] Visa", /Nested task list at/],
+    ["<Facts>\n\n- [x] Passport\n- Check-in: 3 pm\n\n</Facts>", /Task item in Facts at/],
     ['<Checklist title="Trip">\n\n- Passport\n\n</Checklist>', /Invalid Checklist at/],
     ["<Chart>missing</Chart>", /Chart at .*table/],
   ])("returns an actionable error for %s", (source, message) => {

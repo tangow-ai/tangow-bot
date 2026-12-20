@@ -29,7 +29,7 @@ around Markdown inside them.
   `<Button href="https://example.test/">Details</Button>` links to an HTTPS page.
 - `<Facts>` contains Markdown bullets in the form `- Name: value`.
 - A task list (`- [x] Done`, `- [ ] To do`) shows read-only checkmarks for a
-  packing list or a routine; ticks do not persist. Wrap it in
+  packing list or a routine, one level deep; ticks do not persist. Wrap it in
   `<Checklist title="Before you go">` to add a count and a progress bar.
 - `<Tabs>` contains two or more `<Tab label="One">`, each with Markdown or components.
   Number the labels for ordered steps (`1. Add`). The app switches panels.
