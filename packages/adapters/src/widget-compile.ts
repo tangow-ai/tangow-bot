@@ -387,7 +387,20 @@ export function compileWidget(source: string): { html: string } | { errors: stri
             "Invalid Compare",
             "Use a criteria column, then 2 or 3 option columns.",
           );
-        const names = head.children.slice(1).map((cell) => escapeHtml(plainText(cell).trim()));
+        const optionCells = head.children.slice(1);
+        // On a phone the heading row is hidden and each value repeats its option's name as text,
+        // so a name must be plain words: a link in it would take focus out of sight.
+        if (
+          optionCells.some(
+            (cell) => !plainText(cell).trim() || cell.children.some((part) => part.type === "link"),
+          )
+        )
+          return fail(
+            node,
+            "Invalid Compare option",
+            "Name each option in plain text, without links.",
+          );
+        const names = optionCells.map((cell) => escapeHtml(plainText(cell).trim()));
         const differ: string[] = [];
         const same: string[] = [];
         for (const row of rows) {
@@ -396,21 +409,29 @@ export function compileWidget(source: string): { html: string } | { errors: stri
             const cell = cells[i];
             return cell ? render(cell.children, "inline") : "";
           });
-          const th = `<th scope="row">${criterion ? render(criterion.children, "inline") : ""}</th>`;
+          const th = `<th scope="row" role="rowheader">${criterion ? render(criterion.children, "inline") : ""}</th>`;
           // A row that reads the same for every option leaves the comparison, with one value.
           if (values.every((value) => value === values[0])) {
-            same.push(`<tr>${th}<td colspan="${options}">${values[0]}</td></tr>`);
+            same.push(
+              `<tr role="row">${th}<td role="cell" colspan="${options}"><span>${values[0]}</span></td></tr>`,
+            );
           } else {
             const tds = values.map(
-              (value, i) => `<td data-option="${names[i]}"><span>${value}</span></td>`,
+              (value, i) =>
+                `<td role="cell"><span class="compare-option" aria-hidden="true">${names[i]}</span><span>${value}</span></td>`,
             );
-            differ.push(`<tr>${th}${tds.join("")}</tr>`);
+            differ.push(`<tr role="row">${th}${tds.join("")}</tr>`);
           }
         }
         const heading = head.children
-          .map((cell) => `<th scope="col">${render(cell.children, "inline")}</th>`)
+          .map(
+            (cell) => `<th scope="col" role="columnheader">${render(cell.children, "inline")}</th>`,
+          )
           .join("");
-        return `<div class="compare" data-options="${options}"><table><thead><tr>${heading}</tr></thead><tbody>${differ.join("")}</tbody>${same.length ? `<tbody class="compare-same">${same.join("")}</tbody>` : ""}</table></div>`;
+        // Explicit roles keep the table's semantics when the phone layout stacks its rows. With no
+        // differing row there is nothing to stack, so the option names stay in the heading row.
+        const stack = differ.length ? ` data-options="${options}"` : "";
+        return `<div class="compare"${stack}><table role="table"><thead role="rowgroup"><tr role="row">${heading}</tr></thead><tbody role="rowgroup">${differ.join("")}</tbody>${same.length ? `<tbody class="compare-same" role="rowgroup">${same.join("")}</tbody>` : ""}</table></div>`;
       }
       case "Rail": {
         const cards = children.filter(isComponent);

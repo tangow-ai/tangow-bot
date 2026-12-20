@@ -48,7 +48,7 @@ around Markdown inside them.
   for a visible breakdown, even when a chart shows the same values. Keep totals out
   of it (a total row would sort among the rows); show them with a `<Stat>`.
 - `<Compare>` contains a GFM table comparing 2 or 3 options, such as quotes or hotels:
-  criteria in the first column, one column per option. Bold the value that decides
+  criteria in the first column, one column per option named in plain text. Bold the value that decides
   each row. Rows that read the same for every option move below the others on their own.
 - `<Item title="Hotel" detail="Area · note" value="€240" src="https://…" alt="…" href="https://…"/>`
   is a row with an optional thumbnail and link. Stack several for places, products or people.

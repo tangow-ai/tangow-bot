@@ -227,6 +227,7 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
 .compare tbody th { color: var(--muted-foreground); }
 .compare-same tr:first-child > * { padding-top: 16px; border-top: 1px solid var(--border); }
 .compare-same td { color: var(--muted-foreground); }
+.compare-option { display: none; }
 /* With three options on a phone, each criterion becomes a heading over one line per option. */
 @container kit-compare (max-width: 440px) {
   .compare[data-options="3"] :is(table, tbody, tr, th, td) { display: block; }
@@ -236,9 +237,9 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
   .compare[data-options="3"] tbody:first-child tr:first-child { padding-top: 0; }
   .compare[data-options="3"] :is(th, td) { padding: 4px 0; border: 0; }
   .compare[data-options="3"] tbody th { color: var(--foreground); font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
-  .compare[data-options="3"] td[data-option] { display: flex; justify-content: space-between; gap: 12px; }
-  .compare[data-options="3"] td[data-option]::before { content: attr(data-option); min-width: 0; color: var(--muted-foreground); }
-  .compare[data-options="3"] td > span { text-align: end; }
+  .compare[data-options="3"] td { display: flex; justify-content: space-between; gap: 12px; }
+  .compare[data-options="3"] .compare-option { display: block; min-width: 0; color: var(--muted-foreground); }
+  .compare[data-options="3"] .compare-option + span { text-align: end; }
 }
 
 /* Charts */
