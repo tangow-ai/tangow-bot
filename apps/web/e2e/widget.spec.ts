@@ -173,6 +173,20 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
     <div class="card stack"><figure class="media"><img src="${photo}" alt="Diver watch"></figure><p><strong>44 mm</strong> · Sporty</p></div>
   </div>
   <p class="row"><span class="badge" data-tone="success">Open now</span><span class="badge">Mild</span></p>
+  <table data-kit="chart" data-type="line" hidden>
+    <caption>5K times</caption>
+    <thead><tr><th>Run</th><th>Time</th></tr></thead>
+    <tbody><tr><td>Run 1</td><td>28:10</td></tr><tr><td>Run 2</td><td>26:55</td></tr><tr><td>Run 3</td><td>25:40</td></tr></tbody>
+  </table>
+  <table data-kit="chart" data-type="line" hidden>
+    <thead><tr><th>Day</th><th>Score</th><th>Goal</th></tr></thead>
+    <tbody><tr><td>Mon</td><td>3</td><td>5</td></tr><tr><td>Tue</td><td>3</td><td>5</td></tr></tbody>
+  </table>
+  <table data-kit="chart" data-type="line" hidden>
+    <caption>Profit</caption>
+    <thead><tr><th>Month</th><th>Net profit</th><th>Target</th></tr></thead>
+    <tbody><tr><td>Jan</td><td>$120</td><td>$150</td></tr><tr><td>Feb</td><td>-$50</td><td>$150</td></tr><tr><td>Mar</td><td>$75</td><td>$150</td></tr></tbody>
+  </table>
 </div>`;
   // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
   await page.route("**/rpc/artifacts/get", (route) =>
@@ -242,6 +256,26 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await expect(share).toBeHidden();
   await expect(frame.getByText("Notes panel")).toBeVisible();
   await frame.getByRole("tab", { name: "Share" }).click();
+
+  // Clock times draw a line that ends at the latest point, named from the data; a flat series
+  // has no shape to draw, so its table shows instead.
+  const runs = frame.getByRole("img", { name: /5K times/ });
+  await expect(runs).toHaveAccessibleName(
+    "5K times. Run 1: Time 28:10. Run 2: Time 26:55. Run 3: Time 25:40",
+  );
+  await expect(runs.locator(".kit-line-head")).toHaveText("25:40");
+  await expect(runs.locator(".kit-chart-legend")).toHaveText("Time");
+  await expect(runs.locator(".kit-line-axis span")).toHaveText(["Run 1", "Run 3"]);
+  // The fastest, latest run sits at the plot's bottom end.
+  const plot = await runs.locator(".kit-line-plot").boundingBox();
+  const dot = await runs.locator(".kit-line-dot").boundingBox();
+  expect(dot!.x + dot!.width / 2).toBeCloseTo(plot!.x + plot!.width, 0);
+  expect(dot!.y + dot!.height / 2).toBeCloseTo(plot!.y + plot!.height - 1, 0);
+  await expect(frame.getByRole("table").filter({ hasText: "Mon" })).toBeVisible();
+  // A negative amount with a currency sign still counts, so the first column leads.
+  await expect(frame.getByRole("img", { name: /Profit/ }).locator(".kit-line-head")).toHaveText(
+    "$75",
+  );
 
   await captureScreenshot(page, testInfo, "widget-kit-desktop");
   await page.setViewportSize({ width: 390, height: 844 });

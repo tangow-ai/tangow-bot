@@ -20,6 +20,7 @@ How to write an entry:
 #### Added
 
 - **Widgets can show places and products as rows and as a sideways rail of photo cards, on iPhone, web and desktop.** A row carries a thumbnail, a detail and a price or other value, and can open a link; status badges can carry a coloured dot.
+- **Widgets can draw a trend as a line chart, on iPhone, web and desktop.** It leads with the latest value and reads times like 25:40, so a bot can plot run times, prices or temperatures over time.
 
 #### Changed
 

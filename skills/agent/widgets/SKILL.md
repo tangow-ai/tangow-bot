@@ -30,7 +30,9 @@ around Markdown inside them.
 - `<Tabs>` contains two or more `<Tab label="One">`, each with Markdown or components.
   Number the labels for ordered steps (`1. Add`). The app switches panels.
 - `<Chart>` contains a GFM table: a label column, then one or two non-negative
-  numeric columns. It draws bars.
+  numeric columns. It draws bars. `<Chart type="line">` draws a trend instead: rows in
+  order, one or two numeric columns (negatives and times like `25:40` work), the
+  latest value shown large.
 - `<Table sortable>` contains a GFM table whose columns the user can sort. Use it
   for a visible breakdown, even when a chart shows the same values. Keep totals out
   of it (a total row would sort among the rows); show them with a `<Stat>`.

@@ -159,6 +159,7 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
 }
 .kit-chart-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted-foreground); }
 .kit-chart-legend span::before, .kit-chart-bar::before { content: ""; display: inline-block; border-radius: var(--corner-pill); background: var(--foreground); }
+.kit-chart-legend span { min-width: 0; overflow-wrap: anywhere; }
 .kit-chart-legend span::before { width: 8px; height: 8px; margin-inline-end: 6px; vertical-align: 1px; }
 .kit-chart-legend span + span::before, .kit-chart-bar + .kit-chart-bar::before { background: var(--muted-foreground); }
 .kit-chart-row { display: contents; }
@@ -173,6 +174,16 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground)
   .kit-chart-row > :first-child, .kit-chart-bar { grid-column: 1 / -1; grid-row: auto; }
   .kit-chart-bar + .kit-chart-bar, .kit-chart-row > :first-child + .kit-chart-bar { margin-top: -6px; }
 }
+.kit-line { display: flex; flex-direction: column; gap: 8px; margin: 0; font: var(--type-meta-weight) var(--type-meta-size) / var(--type-meta-leading) var(--kit-font); font-variant-numeric: tabular-nums; }
+.kit-line-head { overflow-wrap: anywhere; font: var(--type-shelf-title-weight) var(--type-shelf-title-size) / var(--type-shelf-title-leading) var(--kit-font); letter-spacing: var(--type-shelf-title-tracking); }
+.kit-line-plot { position: relative; height: 120px; margin: 6px 0; border-bottom: 1px solid var(--border); }
+.kit-line-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.kit-line-plot polyline { fill: none; stroke: var(--foreground); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.kit-line-plot polyline + polyline { stroke: var(--muted-foreground); stroke-dasharray: 4 4; }
+.kit-line-dot { position: absolute; width: 10px; height: 10px; margin: -5px; border: 2px solid var(--chat-bot); border-radius: var(--corner-pill); background: var(--foreground); }
+.kit-line-axis { display: flex; justify-content: space-between; gap: 12px; color: var(--muted-foreground); }
+.kit-line-axis span { min-width: 0; overflow-wrap: anywhere; }
+.kit-line-axis span:last-child { text-align: end; }
 
 /* Media and rows */
 figure { margin: 0 0 16px; }
@@ -214,10 +225,14 @@ document.addEventListener("DOMContentLoaded", () => {
   let count = 0;
   const uid = (prefix) => "kit-" + prefix + "-" + ++count;
   const number = (text) => {
-    const match = /^[^\\p{L}\\d.+-]*([+-]?[\\d.,\\s\\u00a0\\u202f]*\\d)(?:[^\\p{L}\\d.,][^\\d]*)?$/u
+    // A clock reading (25:40, 1:02:03) counts in its smallest unit, so times compare and sort.
+    const time = /^(\\d+):([0-5]\\d)(?::([0-5]\\d))?$/.exec(text.trim());
+    if (time) return time.slice(1).filter(Boolean).reduce((total, part) => total * 60 + Number(part), 0);
+    // A sign may come before a currency symbol (-$50) or after it ($-50), not both.
+    const match = /^([+-]?)[^\\p{L}\\d.+-]*([+-]?[\\d.,\\s\\u00a0\\u202f]*\\d)(?:[^\\p{L}\\d.,][^\\d]*)?$/u
       .exec(text.trim().replace(/\\u2212/g, "-"));
-    if (!match) return null;
-    let value = match[1].replace(/[\\s\\u00a0\\u202f]/g, "");
+    if (!match || (match[1] && /^[+-]/.test(match[2]))) return null;
+    let value = (match[1] + match[2]).replace(/[\\s\\u00a0\\u202f]/g, "");
     if (/^[+-]?\\d{1,3}(,\\d{3})+(\\.\\d+)?$/.test(value)) value = value.replace(/,/g, "");
     else if (/^[+-]?\\d+,\\d+$/.test(value)) value = value.replace(",", ".");
     return /^[+-]?(\\d+(\\.\\d+)?|\\.\\d+)$/.test(value) ? Number(value) : null;
@@ -251,23 +266,36 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   enhance("chart", (table) => {
+    const line = table.getAttribute("data-type") === "line";
     const head = table.tHead?.rows[0];
     const rows = [...(table.tBodies[0]?.rows ?? [])];
     const series = [];
     for (let column = 1; head && column < head.cells.length && series.length < 2; column++) {
       const texts = rows.map((row) => row.cells[column]?.textContent.trim() ?? "");
       const values = rows.map((row) => read(row.cells[column]));
-      if (values.every((value) => value !== null && value >= 0)) {
+      if (values.every((value) => value !== null && (line || value >= 0))) {
         series.push({ name: head.cells[column].textContent.trim(), texts, values });
+      } else if (line && series.length === 0) {
+        // A line leads with its first column; charting a later one instead would misname the data.
+        break;
       }
     }
-    const max = Math.max(...series.flatMap((serie) => serie.values));
-    if (rows.length === 0 || series.length === 0 || !(max > 0)) {
+    const all = series.flatMap((serie) => serie.values);
+    const max = Math.max(...all);
+    const min = Math.min(...all);
+    const flat = series.every((serie) => Math.max(...serie.values) === Math.min(...serie.values));
+    if (rows.length < (line ? 2 : 1) || series.length === 0 || (line ? flat : !(max > 0))) {
+      // A table meant to stay hidden scrolls inside its own box when it shows instead.
+      if (table.hidden && !table.parentElement?.classList.contains("scroll")) {
+        const box = element("div", "scroll");
+        table.before(box);
+        box.append(table);
+      }
       table.hidden = false;
       return;
     }
     const labels = rows.map((row) => row.cells[0]?.textContent.trim() ?? "");
-    const chart = element("figure", "kit-chart");
+    const chart = element("figure", line ? "kit-line" : "kit-chart");
     if (table.hidden) {
       const caption = table.caption?.textContent.trim();
       const points = labels.map((label, i) =>
@@ -277,22 +305,50 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       chart.setAttribute("aria-hidden", "true");
     }
+    const last = labels.length - 1;
+    if (line) {
+      // The latest point leads, in the author's own words; the axis below names its row.
+      chart.append(element("div", "kit-line-head", series[0].texts[last]));
+    }
+    // With its table hidden, the chart names its series itself.
     if (series.length > 1 || table.hidden) {
       const legend = element("div", "kit-chart-legend");
       legend.append(...series.map((serie) => element("span", "", serie.name)));
       chart.append(legend);
     }
-    labels.forEach((label, i) => {
-      const group = element("div", "kit-chart-row");
-      group.append(element("div", "", label));
+    if (line) {
+      const rtl = getComputedStyle(table.parentElement ?? document.body).direction === "rtl";
+      const x = (i) => (rtl ? 100 - (i / last) * 100 : (i / last) * 100);
+      const y = (value) => 100 - ((value - min) / (max - min)) * 100;
+      const plot = element("div", "kit-line-plot");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 100 100");
+      svg.setAttribute("preserveAspectRatio", "none");
       for (const serie of series) {
-        const bar = element("div", "kit-chart-bar");
-        bar.append(element("span", "", serie.texts[i]));
-        bar.style.setProperty("--kit-chart-value", String(serie.values[i] / max));
-        group.append(bar);
+        const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        polyline.setAttribute("points", serie.values.map((value, i) => x(i) + "," + y(value)).join(" "));
+        svg.append(polyline);
       }
-      chart.append(group);
-    });
+      const dot = element("span", "kit-line-dot");
+      dot.style.left = x(last) + "%";
+      dot.style.top = y(series[0].values[last]) + "%";
+      plot.append(svg, dot);
+      const axis = element("div", "kit-line-axis");
+      axis.append(element("span", "", labels[0]), element("span", "", labels[last]));
+      chart.append(plot, axis);
+    } else {
+      labels.forEach((label, i) => {
+        const group = element("div", "kit-chart-row");
+        group.append(element("div", "", label));
+        for (const serie of series) {
+          const bar = element("div", "kit-chart-bar");
+          bar.append(element("span", "", serie.texts[i]));
+          bar.style.setProperty("--kit-chart-value", String(serie.values[i] / max));
+          group.append(bar);
+        }
+        chart.append(group);
+      });
+    }
     table.before(chart);
   });
 
