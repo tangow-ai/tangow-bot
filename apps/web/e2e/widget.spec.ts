@@ -135,6 +135,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#8a9a7b"/></svg>')}`;
   const kit = `
 <div class="stack">
+  <div class="checklist"><div class="checklist-head"><strong>Before you go</strong><small>2/4</small></div><div class="track" aria-hidden="true" style="--kit-value:0.5"></div><ul class="tasks" role="list"><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-1"><div id="kit-task-1"><p>Passport valid until 2030</p></div></li><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-2"><div id="kit-task-2"><p>Rail pass ordered</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-3"><div id="kit-task-3"><p>Activate the eSIM</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-4"><div id="kit-task-4"><p>Plug adapter, type A</p></div></li></ul></div>
   <div data-kit="tabs" aria-label="Trip days">
     <section data-tab="Day 1"><p>Canal walk</p></section>
     <section data-tab="Day 2"><p>Museum</p></section>
