@@ -40,6 +40,20 @@ function WidgetSkeleton({ className }: { className?: string }) {
   );
 }
 
+/** A widget that could not load: one line on the bot's paper, and a way to try again. */
+function WidgetLoadError({ retry }: { retry: () => void }) {
+  const { t } = useLingui();
+  return (
+    <Surface className="flex items-center gap-2 py-1.5 ps-4 pe-1.5 text-meta">
+      <CircleX aria-hidden className="size-3.5 shrink-0 fill-destructive text-chat-bot" />
+      <span className="min-w-0 flex-1">{t`Could not load this file.`}</span>
+      <Button variant="capsuleSecondary" size="quickReply" onClick={retry} className="rk-tap">
+        {t`Retry`}
+      </Button>
+    </Surface>
+  );
+}
+
 function WidgetFrame({
   html,
   theme,
@@ -183,7 +197,10 @@ function WidgetDialog({
             </DialogClose>
           </div>
         </div>
-        <WidgetFrame html={html} theme={theme} title={title} fullscreen />
+        {/* The widget's page is transparent, so it keeps the bot's paper under it here too. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-chat-bot">
+          <WidgetFrame html={html} theme={theme} title={title} fullscreen />
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -206,7 +223,6 @@ export function WidgetViewer({
   onClose: () => void;
   actions?: ReactNode;
 }) {
-  const { t } = useLingui();
   const state = useWidgetHtml(target, artifactId);
   const theme = useDocumentTheme();
   if (state.status === "ready") {
@@ -223,13 +239,9 @@ export function WidgetViewer({
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="p-0">
+      <DialogContent showCloseButton={false} className="bg-chat-bot p-0">
         <DialogTitle className="sr-only">{title}</DialogTitle>
-        {state.status === "loading" ? (
-          <WidgetSkeleton />
-        ) : (
-          <p className="p-4 text-meta text-destructive">{t`Could not load this file.`}</p>
-        )}
+        {state.status === "loading" ? <WidgetSkeleton /> : <WidgetLoadError retry={state.retry} />}
       </DialogContent>
     </Dialog>
   );
@@ -248,17 +260,7 @@ export function WidgetBlockView({
   const [painted, setPainted] = useState(false);
   const markPainted = useCallback(() => setPainted(true), []);
   const theme = useDocumentTheme();
-  if (state.status === "error") {
-    return (
-      <Surface className="flex items-center gap-2 py-1.5 ps-4 pe-1.5 text-meta">
-        <CircleX aria-hidden className="size-3.5 shrink-0 fill-destructive text-chat-bot" />
-        <span className="min-w-0 flex-1">{t`Could not load this file.`}</span>
-        <Button variant="capsuleSecondary" size="quickReply" onClick={state.retry}>
-          {t`Retry`}
-        </Button>
-      </Surface>
-    );
-  }
+  if (state.status === "error") return <WidgetLoadError retry={state.retry} />;
   return (
     <>
       <Surface className="w-full overflow-hidden">
