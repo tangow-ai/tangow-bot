@@ -267,7 +267,7 @@ export async function resolveModelAuth(
       // The SDK can include the token endpoint's response in its exception.
       throw new Error("Subscription refresh failed. Sign in again.");
     }
-    if (!isUsableOAuthCredential(credential))
+    if (!isUsableOAuthCredential(credential, now))
       throw new Error("Subscription refresh returned an invalid credential.");
   }
   const auth = await oauth.toAuth(credential);
@@ -326,7 +326,10 @@ export class PiOAuthLogins {
         spaceId: input.spaceId,
         provider: input.provider,
         modelId: input.modelId,
-        label: input.label?.trim() || providerCatalog().getProvider(input.provider)?.name,
+        label:
+          input.label?.trim() ||
+          SUBSCRIPTION_SIGN_IN_PROVIDERS[input.provider]?.name ||
+          providerCatalog().getProvider(input.provider)?.name,
         abort,
         state: "pending",
       };

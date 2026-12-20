@@ -374,10 +374,18 @@ describe("PiOAuthLogins", () => {
       provider: CHATGPT_OAUTH_PROVIDER,
       modelId: "gpt-5.4",
     });
-    const persisted = await logins.finish(loginId, actor, async (login) => login.credential);
+    const persisted = await logins.finish(loginId, actor, async (login) => ({
+      ...login.credential,
+      label: login.label,
+    }));
     expect(persisted).toMatchObject({
       status: "connected",
-      value: { access, refresh: "fixture-refresh", accountId: "fixture-account" },
+      value: {
+        access,
+        refresh: "fixture-refresh",
+        accountId: "fixture-account",
+        label: "ChatGPT",
+      },
     });
     expect(logins.complete(loginId, actor).status).toBe("error");
   });

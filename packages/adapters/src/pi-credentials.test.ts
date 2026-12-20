@@ -28,13 +28,22 @@ describe("PiRuntimeCredentialStore", () => {
     expect(await store.list()).toEqual([{ providerId: "openai-codex", type: "oauth" }]);
   });
 
-  it("keeps the previous credential when the runtime gets a malformed OAuth refresh", async () => {
+  it.each([
+    ["malformed", async () => credential({ expires: Number.NaN })],
+    ["expired", async () => credential({ expires: Date.now() - 1 })],
+    [
+      "failed",
+      async (): Promise<OAuthCredential> => {
+        throw new Error("token endpoint said private-refresh-details");
+      },
+    ],
+  ])("keeps the previous credential when a runtime refresh is %s", async (_case, refresh) => {
     const current = credential();
     const persist = vi.fn();
     const store = new PiRuntimeCredentialStore("anthropic", current, persist);
-    await expect(
-      store.modify("anthropic", async () => credential({ expires: Number.NaN })),
-    ).rejects.toThrow(/refresh/i);
+    const result = store.modify("anthropic", refresh);
+    await expect(result).rejects.toThrow(/^Subscription refresh/);
+    await expect(result).rejects.not.toThrow(/private-refresh-details/);
     expect(await store.read("anthropic")).toEqual(current);
     expect(persist).not.toHaveBeenCalled();
   });

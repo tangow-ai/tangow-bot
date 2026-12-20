@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Fixed
 
-- Claude and ChatGPT sign-in keep private verification details and token responses out of browser links and error messages, and an incomplete refresh no longer overwrites a saved connection.
+- ChatGPT, GitHub Copilot and SuperGrok sign-in keep token responses out of error messages, and a failed or incomplete refresh no longer overwrites a saved connection.
 
 ### 2026-12-19
 
