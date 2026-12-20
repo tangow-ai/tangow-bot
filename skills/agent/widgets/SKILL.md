@@ -14,7 +14,8 @@ Use short visible labels and real values. Remove any part that does not help.
 
 ## 2. Write it in markdown
 
-Call `show_widget` with a `title` of 3–6 words naming the subject and `markdown`:
+Call `show_widget` with a `title` of 3–6 words naming the subject and `markdown`.
+The app shows the title above the widget, so do not repeat it as a heading. Pass
 Markdown plus the components below. Tangow compiles it in the app's design, so
 layout, theme, phone width, tap targets and interactions come from the components.
 Write no HTML, CSS or JS. Use quoted string props only and close every tag.

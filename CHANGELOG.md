@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-20
+
+#### Changed
+
+- On iPhone, web and desktop, a widget now sits in the thread like the bot's other messages, under a row with its title and an always-visible full-screen button; its tabs look like the app's segmented control, bars run along full-width tracks with their values at the end, line charts shade the area under the line, and a widget that could not load offers Retry on web and desktop.
+
 ### 2026-12-19
 
 #### Added

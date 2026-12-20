@@ -17,12 +17,12 @@ const PREVIEW_CSP =
  * as tall as the card, is masked, while the background it hands to the canvas is not; a page with
  * no background shows the card. The page is laid out wide, so the fade is scaled up to read as
  * fadeFoot once the card scales it down. With no script to draw a chart, its hidden source table
- * shows instead.
+ * shows instead. No title row sits above a card, so the page keeps its full top inset.
  */
 const PREVIEW_CSS = `
 html { height: 100%; }
 body {
-  height: 100%; mask-repeat: no-repeat;
+  height: 100%; padding-top: 16px; mask-repeat: no-repeat;
   mask-image: linear-gradient(#000 calc(100% - var(--size-fade-foot) * ${WIDGET_LAYOUT_WIDTH / sizes.libraryCard}), transparent);
 }
 table[data-kit~="chart"][hidden] { display: table !important; }`;
