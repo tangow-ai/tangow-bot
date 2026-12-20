@@ -311,11 +311,15 @@ Tuesday
     ["![A](https://example.test/a.jpg)", /image at .*Media/],
     ["Text <Card>more</Card>", /Card.*in prose at/],
     ["- [x] Passport\n- Adapter", /Mixed task list at/],
+    ["- [x] Documents\n  - [ ] Visa", /Nested task list at/],
+    ["<Facts>\n\n- [x] Passport\n- Check-in: 3 pm\n\n</Facts>", /Task item in Facts at/],
     ['<Checklist title="Trip">\n\n- Passport\n\n</Checklist>', /Invalid Checklist at/],
     ["<Chart>missing</Chart>", /Chart at .*table/],
     ['<Timeline>\n<Item title="Inn"/>\n</Timeline>', /Timeline child at .*Event/],
     ['<Event time="07:00" title="Walk"/>', /Misplaced Event at/],
     ['<Progress label="Budget" value="3,840" max="5000"/>', /Progress value at .*plain number/],
+    [`<Progress label="Budget" value="${"9".repeat(400)}" max="5000"/>`, /Progress value at/],
+    ['<Progress label="Budget" value="3840" max="5000" mark="3600"/>', /mark without note at/],
   ])("returns an actionable error for %s", (source, message) => {
     expect(compileWidget(source)).toEqual({ errors: [expect.stringMatching(message)] });
   });
