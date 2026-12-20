@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-19
 
+#### Changed
+
+- On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
+
 #### Fixed
 
 - A routine of a bot on the Claude Code engine that has nothing new to report stays quiet again, instead of posting a line such as "I'm ending this turn without a reply." and notifying you about it.

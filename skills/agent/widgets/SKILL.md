@@ -84,9 +84,11 @@ schedule…) and as the baseline for every template.
   `rect` with the card corner, lines and arrows in `currentColor`, labels as
   `text` at the label size. Lay out top-to-bottom so it reads on a phone; start
   from the flow diagram template in `explain.md`.
-- **Interactions.** Local and obvious: tabs, steps, toggles, sort, filters, a
-  slider for a single number. Every control works by tap and keyboard; every
-  state is visible without hover. Few inputs, no persistence.
+- **Interactions.** Use `data-kit="tabs"` for topics or numbered steps and
+  `data-kit="chart sort"` for bars and a sortable table. No script needed.
+  Keep toggles, filters and single-number sliders local and obvious. Every
+  control works by tap and keyboard. Every state is visible without hover.
+  Few inputs, no persistence.
 - **Restraint.** If a part does not help the answer, remove it. No decorative
   icons, emojis as bullets, intros or captions that repeat the title.
 
