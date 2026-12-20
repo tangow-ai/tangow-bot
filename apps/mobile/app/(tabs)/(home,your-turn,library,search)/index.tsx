@@ -110,6 +110,15 @@ export default function Home() {
   const [topHeight, setTopHeight] = useState(Math.max(insets.top, 20) + 62);
   const router = useRouter();
 
+  async function setDirectMessagesHidden(hidden: boolean) {
+    try {
+      await rpc("botSections/setDirectMessagesHidden", { hidden });
+    } catch (reason) {
+      Alert.alert(reason instanceof Error ? reason.message : t("Could not update sections"));
+    }
+    await loadBots();
+  }
+
   function organize(kind: "bot" | "group", id: string) {
     const group = kind === "group" ? groups.find((candidate) => candidate.id === id) : undefined;
     const chat = group ?? (kind === "bot" ? bots.find((bot) => bot.id === id) : undefined);
@@ -345,10 +354,11 @@ export default function Home() {
           <SectionHeader
             title={heading.title}
             section={heading.section}
-            editable={heading.section.zone === "named" && heading.section.spaceId === me?.spaceId}
+            editable={heading.section.spaceId === me?.spaceId}
             onToggle={() => toggleSection(heading.key)}
             onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
             onEditAll={() => router.push("/sections")}
+            onDirectMessages={(hidden) => void setDirectMessagesHidden(hidden)}
           />
         ) : null}
         {rows.length ? (

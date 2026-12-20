@@ -101,28 +101,36 @@ export function useSidebarState({
                 bots: below(bots),
                 groups,
                 botSections,
+                directMessages: { position: null, hidden: false },
               },
             ]
           : [];
     const showSpaceNames = sidebarSpaces.length > 1;
     return sidebarSpaces.flatMap((space) => {
-      return groupBotsForSidebar(
-        [
-          ...space.bots.map((chat) => ({
-            kind: "bot" as const,
-            chat,
-            sectionId: chat.sectionId,
-          })),
-          ...space.groups.map((chat) => ({
-            kind: "group" as const,
-            chat,
-            pinned: chat.pinned,
-            sectionId: chat.sectionId,
-          })),
-        ],
-        space.botSections,
-        (item) => item.kind === "bot",
-      )
+      const chats = [
+        ...space.bots.map((chat) => ({
+          kind: "bot" as const,
+          chat,
+          sectionId: chat.sectionId,
+        })),
+        ...space.groups.map((chat) => ({
+          kind: "group" as const,
+          chat,
+          pinned: chat.pinned,
+          sectionId: chat.sectionId,
+        })),
+      ];
+      const isDirect = (item: (typeof chats)[number]) => item.kind === "bot";
+      const placement = space.directMessages;
+      // Hidden Direct messages still feed search and the unread dots, so only drawing skips them.
+      const drawsDirect =
+        !placement.hidden ||
+        groupBotsForSidebar(chats, space.botSections, isDirect, {
+          directMessages: placement,
+        }).some((group) => group.key === "bots");
+      return groupBotsForSidebar(chats, space.botSections, isDirect, {
+        directMessages: { position: placement.position, hidden: false },
+      })
         .map((group) =>
           group.key === "bots"
             ? { ...group, title: t`Direct messages` }
@@ -137,6 +145,7 @@ export function useSidebarState({
           drop: dropTargetOf(group.key),
           key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
           spaceId: space.id,
+          hidden: group.key === "bots" && !drawsDirect,
         }));
     });
   }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot, t]);

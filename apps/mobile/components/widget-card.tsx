@@ -15,14 +15,14 @@ import Animated, {
 } from "react-native-reanimated";
 import type { WebViewMessageEvent } from "react-native-webview";
 import WebView from "react-native-webview";
-import { mobileTokens } from "../lib/appearance";
+import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
 import { readMobileArtifactText } from "../lib/artifact-open";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
+import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
 import { NativeSymbol } from "./native-symbol";
-import { Surface } from "./surface";
 import { ViewerHeader } from "./viewer-header";
 
 function openWidgetLink(url: string) {
@@ -234,43 +234,66 @@ export function WidgetCard({
   const [painted, setPainted] = useState(false);
   const markPainted = useCallback(() => setPainted(true), []);
   const state = useWidgetHtml(artifactTarget, block.artifactId);
-  if (state.status === "loading") {
-    return (
-      <Surface style={styles.card}>
-        <WidgetSkeleton />
-      </Surface>
-    );
-  }
+  // The bot's paper, exactly as its bubble draws it.
+  const paper = {
+    borderRadius: radii.bubble,
+    backgroundColor: tokens.chatBot,
+    boxShadow: shadowsForAppearance(resolveMobileAppearance()).bubble,
+  };
   if (state.status === "error") {
     return (
-      <Surface style={styles.error}>
+      <View style={[styles.error, paper]}>
         <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>
           {t("Could not load this file.")}
         </Text>
-      </Surface>
+      </View>
     );
   }
-  return (
-    <>
-      <Surface style={styles.card}>
-        <View style={painted ? null : styles.hidden}>
-          <WidgetWebView key={block.artifactId} html={state.html} onReady={markPainted} />
-        </View>
-        {painted ? null : <WidgetSkeleton overlay />}
+  // The title row the widget's page starts under, on the bot's paper like a bubble.
+  const header = (
+    <View style={styles.header}>
+      <Text
+        numberOfLines={1}
+        style={[styles.title, { color: tokens.mutedForeground }, nativeTextStyle("blockHeader")]}
+      >
+        {block.title}
+      </Text>
+      {state.status === "ready" ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("Open in full screen")}
           onPress={() => setExpanded(true)}
-          style={[styles.expand, { backgroundColor: tokens.secondary }]}
+          style={styles.expand}
         >
           <NativeSymbol
             ios="arrow.up.left.and.arrow.down.right"
             android="expand-outline"
             size={18}
-            color={tokens.secondaryForeground}
+            color={tokens.mutedForeground}
           />
         </Pressable>
-      </Surface>
+      ) : null}
+    </View>
+  );
+  if (state.status === "loading") {
+    return (
+      <View style={[styles.card, paper]}>
+        {header}
+        <WidgetSkeleton />
+      </View>
+    );
+  }
+  return (
+    <>
+      <View style={[styles.card, paper]}>
+        {header}
+        <View>
+          <View style={painted ? null : styles.hidden}>
+            <WidgetWebView key={block.artifactId} html={state.html} onReady={markPainted} />
+          </View>
+          {painted ? null : <WidgetSkeleton overlay />}
+        </View>
+      </View>
       <WidgetFullscreen
         visible={expanded}
         title={block.title}
@@ -290,14 +313,19 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   error: { padding: 16 },
   card: { width: "100%", overflow: "hidden" },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: sizes.mobileStack,
+    paddingStart: 16,
+    paddingEnd: 4,
+  },
+  title: { flex: 1, minWidth: 0 },
   expand: {
-    position: "absolute",
-    top: 8,
-    right: 8,
     borderRadius: radii.pill,
-    padding: 12,
-    minWidth: sizes.composerTarget,
-    minHeight: sizes.composerTarget,
+    width: sizes.mobileStack,
+    height: sizes.mobileStack,
     alignItems: "center",
     justifyContent: "center",
   },

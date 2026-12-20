@@ -15,20 +15,71 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-21
+
+#### Added
+
+- **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats and every row has a ≡ handle. Drag a heading by its handle and its chats fold into it, so the section lands only between sections, or drag a bot or channel under another heading, an empty section included; the row lifts as a card and the list opens a space where it will land.
+- **See every space at once on iPhone.** On Home, swipe past your last space, or pick All spaces in the space name's menu: each space is listed under its name, which stays at the top while you scroll its chats. Tap a name to fold that space, marked with a dot when something new waits in it.
+
+#### Changed
+
+- On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Organize screen, and hides or shows from a heading's menu or its switch on Organize.
+
+### 2026-12-20
+
+#### Added
+
+- **Widgets can compare two or three options side by side, on iPhone, web and desktop.** A bot can line up quotes from several agencies or hotels criterion by criterion, with the deciding values in bold and what they share set apart; on iPhone three options stack per criterion.
+- **Widgets can lay out a day hour by hour, on iPhone, web and desktop.** A bot can show a trip's programme as a timeline of times, places and details, with journeys between places marked, and one tab per day.
+- **Widgets can show progress toward a target, on iPhone, web and desktop.** A bot can show a budget, savings or a goal as an amount on a bar, with the percentage reached and an optional marker such as the spend planned to date.
+- **Widgets can show a checklist, on iPhone, web and desktop.** A bot can list what is done and what is left, such as a packing list or a routine, with a count and a progress bar; the ticks are read-only.
+
+#### Changed
+
+- On iPhone, web and desktop, a widget now sits in the thread like the bot's other messages, under a row with its title and an always-visible full-screen button; its tabs look like the app's segmented control, bars run along full-width tracks with their values at the end, line charts shade the area under the line, and a widget that could not load offers Retry on web and desktop.
+
+#### Fixed
+
+- ChatGPT, GitHub Copilot and SuperGrok sign-in keep token responses out of error messages, and a failed or incomplete refresh no longer overwrites a saved connection.
+
+### 2026-12-19
+
+#### Added
+
+- **Widgets can show places and products as rows and as a sideways rail of photo cards, on iPhone, web and desktop.** A row carries a thumbnail, a detail and a price or other value, and can open a link; status badges can carry a coloured dot.
+- **Widgets can draw a trend as a line chart, on iPhone, web and desktop.** It leads with the latest value and reads times like 25:40, so a bot can plot run times, prices or temperatures over time.
+
+#### Changed
+
+- On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
+- On iPhone, web and desktop, widgets have a quieter, denser design: figures sit side by side without boxes, bar charts and tables are compact, numbered lists read as steps, and cards, tabs and buttons match the app.
+- Bots build most widgets faster, about a quarter quicker in our tests, and a wide table in a widget now scrolls on its own instead of widening the page on iPhone.
+
+#### Fixed
+
+- On iPhone and on touch screens, a widget's full-screen button now sits under the widget instead of covering the content in its top corner.
+- A routine of a bot on the Claude Code engine that has nothing new to report stays quiet again, instead of posting a line such as "I'm ending this turn without a reply." and notifying you about it.
+- A bot that works for another bot no longer sends you a notification for an update meant for that bot, which then appeared in none of your conversations.
+
 ### 2026-12-18
 
 #### Added
 
 - **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
-- **See every space at once on iPhone.** On Home, swipe past your last space, or pick All spaces in the space name's menu: each space is listed under its name, which stays at the top while you scroll its chats. Tap a name to fold that space, marked with a dot when something new waits in it.
+- **Sort your sections, Direct messages included, on web and desktop.** Drag a section's heading to a new place, or press Alt+↑ or Alt+↓ on a focused heading. Direct messages can be hidden from its heading's menu and shown again from any section's.
 
 #### Changed
 
+- In Your turn on iPhone, desktop and web, a mail or message draft now shows in full, so you can edit it, send it or discard it there instead of opening its conversation first.
+- In Your turn on iPhone, desktop and web, the line above each card now ends with a chevron after its time, so you can see it opens that card's conversation.
 - Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
 
 #### Fixed
 
+- On web, desktop and iPhone, a mail or chat message a bot running on Claude Code or Codex proposes to send now opens as an editable draft instead of the Allow once / Deny card, as do mail tools whose copy fields accept either one address or a list.
 - On iPhone, desktop and web, opening a space on an older server no longer crashes the app when the server omits the list of cards waiting for you.
+- After you approve or refuse an action, a bot on the Claude Code or Codex engine no longer offers to do it again or says it did not happen.
 - On iPhone, a file you share or save to Files from a conversation or the Library now keeps its own name and extension, such as "memo.docx", instead of an internal code.
 
 ### 2026-12-17

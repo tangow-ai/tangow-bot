@@ -4,7 +4,21 @@ export const MAX_WIDGET_IMAGE_BYTES = 1024 * 1024;
 
 const SRC_ATTRIBUTE = /(\ssrc\s*=\s*)(["'])([^"']*)\2/gi;
 
-const isComputerPath = (value: string) =>
+const NAMED_ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
+
+/** An attribute value as the browser reads it, so an escaped path names the file it escapes. */
+function decodeAttribute(value: string) {
+  return value.replace(
+    /&(?:#(\d+)|#x([\da-f]+)|(amp|quot|apos|lt|gt));/gi,
+    (entity, dec, hex, name) => {
+      if (name) return NAMED_ENTITIES[name.toLowerCase()]!;
+      const code = dec ? Number(dec) : Number.parseInt(hex, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+    },
+  );
+}
+
+export const isComputerPath = (value: string) =>
   (value.startsWith("/") && !value.startsWith("//")) || value.startsWith("~/");
 
 export async function inlineWidgetImages(
@@ -13,7 +27,8 @@ export async function inlineWidgetImages(
 ): Promise<{ html: string } | { error: string }> {
   const paths = new Set<string>();
   for (const match of html.matchAll(SRC_ATTRIBUTE)) {
-    if (isComputerPath(match[3]!)) paths.add(match[3]!);
+    const path = decodeAttribute(match[3]!);
+    if (isComputerPath(path)) paths.add(path);
   }
   if (paths.size === 0) return { html };
   const dataUrls = new Map<string, string>();
@@ -34,7 +49,7 @@ export async function inlineWidgetImages(
   }
   return {
     html: html.replace(SRC_ATTRIBUTE, (whole, prefix: string, quote: string, value: string) => {
-      const dataUrl = dataUrls.get(value);
+      const dataUrl = dataUrls.get(decodeAttribute(value));
       return dataUrl ? `${prefix}${quote}${dataUrl}${quote}` : whole;
     }),
   };
