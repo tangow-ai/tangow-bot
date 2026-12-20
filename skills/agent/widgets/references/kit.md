@@ -38,11 +38,11 @@ tokens for a property the kit does not cover, or SVG sizing such as `width:100%`
 | `.item` | A row on `<a href>` or `<div>`: optional `<img>` thumbnail, a `<span>` with `<strong>` title and `<small>` detail, then an optional `<span class="value">`. Consecutive items share a hairline. |
 | `.compare` | Wraps a table comparing 2 or 3 options: `th scope="row"` criteria, then one `td data-option="Option name"` per option, its value in a `span`; `data-options="2|3"` on the wrapper. A trailing `tbody.compare-same` holds rows identical for all, one `td colspan` each, muted. With three options on a phone each criterion stacks over one line per option. |
 | `.rail` | Cards or `figure.media` that scroll sideways and snap. Add `tabindex="0"` and an `aria-label`. |
-| `.timeline` | On an `ol` of events: each `li` holds `<span class="time">`, then a `<span>` with `<strong>` title and optional `<small>` detail. Times share one column; a dot per event, joined by a line. `data-kind="transit"` on the `li` draws a hollow dot. |
+| `.timeline` | On an `ol role="list"` of events: each `li` holds `<span class="time">`, then a `<span>` with `<strong>` title and optional `<small>` detail. Times share one column; a dot per event, joined by a line. `data-kind="transit"` on the `li` draws a hollow dot. |
 | `.track` | A full-width bar track filled to `--kit-value` (0–1), e.g. `style="--kit-value:0.4"`. Mark it `aria-hidden="true"` when the value is written beside it. |
 | `.track[data-mark]` | Adds a marker on the track at `--kit-mark` (0–1). |
 | `.meter` | A `<strong>` label, a `.meter-head` (`.value`, then `small` target and `small` percent), a `.track` with `role="meter"`, `aria-labelledby` the label and `aria-valuemin/max/now/text`, then an optional `small` note. |
-| `.tasks` | On a `ul` of `li.task` items: each holds `<input type="checkbox" disabled>` (`checked` when done) labelled by its text in a `div`. Read-only; done items are muted. |
+| `.tasks` | On a `ul role="list"` (Safari drops list semantics without it) of `li.task` items: each holds `<input type="checkbox" disabled>` (`checked` when done) labelled by its text in a `div`. Read-only; done items are muted. |
 | `.checklist` | Wraps a `.checklist-head` (`<strong>` title, `<small>` count like `2/4`), a `.track` and a `ul.tasks`. |
 | `.media` | On `<figure>`. Its image/video uses a 16:9 cover crop, with a `figcaption` below. |
 
