@@ -1098,6 +1098,13 @@ export type SystemInstructionParts = {
   channelOffer?: { botId: string; places: readonly ChannelPlace[] };
 };
 
+/** The whole final reply of a run that chose to say nothing, when its final reply is its output. */
+const SILENT_REPLY = "NO_REPLY";
+
+function isSilentReply(text: string): boolean {
+  return text.trim().replace(/^[`"']+|[`"'.]+$/g, "") === SILENT_REPLY;
+}
+
 /** Human conversation uses message_user; delegated work returns its final reply. */
 export function chatVoiceInstructions(
   messageUserExposed: boolean,
@@ -1108,9 +1115,10 @@ export function chatVoiceInstructions(
     ? `${tool} is the only way to reach the user. Everything else you write, your final reply included, is private scratch space they never see, like your reasoning and tool output. A turn that ends without ${tool} is a turn where you said nothing. Send answers, useful updates, questions, and the final outcome with ${tool}, then end the turn without repeating them.`
     : "Your final reply is what gets seen. Text you write before a tool call is discarded, so put everything that matters in your final reply.";
   const viaMessageUser = messageUserExposed ? ` with ${tool}` : "";
+  // An empty final reply makes some harnesses prompt for visible output, so silence has a word.
   const silence = messageUserExposed
-    ? `end the turn without ${tool}`
-    : "end the turn with no reply";
+    ? `: end the turn without ${tool}.`
+    : `. To stay silent, make your whole final reply exactly ${SILENT_REPLY}, with nothing before or after it. Never explain or announce that you are staying silent.`;
   const rules = [
     // Nobody waits on a routine's run: it has no one to answer right away.
     interactive
@@ -1138,7 +1146,7 @@ ${rules}
 
 ## When to stay silent
 
-Silence is a deliberate choice, not a failure to respond: ${silence}.
+Silence is a deliberate choice, not a failure to respond${silence}
 - For thanks or agreement, react with an emoji instead of writing a reply.
 - When a scheduled check finds nothing new, send nothing. No "no updates" messages.
 - Drop stale or duplicate results instead of narrating them.
@@ -7021,7 +7029,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             // Signal only: the text already streamed to the thread, so a nudge would leave it visible.
             getLogger().warn("agent reply contains a text tool call", { runId, botId: bot.id });
           }
-          if (freeTextIsPrivate) {
+          if (freeTextIsPrivate || isSilentReply(assembled)) {
             messageSegments = messageSegments.filter((block) => block.kind !== "text");
             assembled = runtimeNotice ?? "";
           }
