@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Widgets can compare two or three options side by side, on iPhone, web and desktop.** A bot can line up quotes from several agencies or hotels criterion by criterion, with the deciding values in bold and what they share set apart; on iPhone three options stack per criterion.
 - **Widgets can lay out a day hour by hour, on iPhone, web and desktop.** A bot can show a trip's programme as a timeline of times, places and details, with journeys between places marked, and one tab per day.
 - **Widgets can show progress toward a target, on iPhone, web and desktop.** A bot can show a budget, savings or a goal as an amount on a bar, with the percentage reached and an optional marker such as the spend planned to date.
 - **Widgets can show a checklist, on iPhone, web and desktop.** A bot can list what is done and what is left, such as a packing list or a routine, with a count and a progress bar; the ticks are read-only.

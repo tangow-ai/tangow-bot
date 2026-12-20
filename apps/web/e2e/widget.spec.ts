@@ -139,6 +139,8 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   <div class="meter"><strong id="kit-meter-1">Trip budget</strong><div class="meter-head"><span class="value">3 840 €</span><small>/ 5 000 €</small><small>77%</small></div><div class="track" role="meter" aria-labelledby="kit-meter-1" aria-describedby="kit-meter-1-note" aria-valuemin="0" aria-valuemax="5000" aria-valuenow="3840" aria-valuetext="3 840 € / 5 000 €" data-mark style="--kit-value:0.768;--kit-mark:0.72"></div><small id="kit-meter-1-note">Mark: €3,600 planned by now</small></div>
   <div class="meter"><strong id="kit-meter-2">Savings</strong><div class="meter-head"><span class="value">1 200 €</span><small>/ 2 000 €</small><small>60%</small></div><div class="track" role="meter" aria-labelledby="kit-meter-2" aria-valuemin="0" aria-valuemax="2000" aria-valuenow="1200" aria-valuetext="1 200 € / 2 000 €" style="--kit-value:0.6"></div></div>
   <div data-kit="tabs" aria-label="Kyoto days"><section class="stack" data-tab="Day 3"><p>Tuesday, April 16 · Kyoto and Nara</p><ol class="timeline"><li><span class="time">07:00</span><span><strong>Fushimi Inari</strong><small>Before the crowds · 2 h on foot</small></span></li><li data-kind="transit"><span class="time">10:30</span><span><strong>Train to Nara</strong><small>JR Nara Line · 45 min</small></span></li><li><span class="time">12:30</span><span><strong>Lunch in Naramachi</strong><small>Booked for 2</small></span></li><li><span class="time">14:30</span><span><strong>Nara Park and Tōdai-ji</strong><small>The deer, then the Great Buddha</small></span></li><li data-kind="transit"><span class="time">18:30</span><span><strong>Back to Kyoto</strong><small>JR Nara Line · 45 min</small></span></li><li><span class="time">9:45 PM</span><span><strong>Night walk in Pontochō</strong></span></li></ol></section><section class="stack" data-tab="Day 4"><p>Wednesday, April 17 · Kyoto</p><ol class="timeline"><li><span class="time">09:00</span><span><strong>Kiyomizu-dera</strong><small>1 h 30 on foot</small></span></li><li><span class="time">13:00</span><span><strong>Lunch in Gion</strong></span></li></ol></section></div>
+  <div class="compare" data-options="3"><table><thead><tr><th scope="col">Quote</th><th scope="col">Sakura Voyages</th><th scope="col">Kyoto Trails</th><th scope="col">Japan Authentic</th></tr></thead><tbody><tr><th scope="row">Price per person</th><td data-option="Sakura Voyages"><span>€3,890</span></td><td data-option="Kyoto Trails"><span>€4,190</span></td><td data-option="Japan Authentic"><span><strong>€3,650</strong></span></td></tr><tr><th scope="row">Length</th><td data-option="Sakura Voyages"><span>12 days</span></td><td data-option="Kyoto Trails"><span><strong>14 days</strong></span></td><td data-option="Japan Authentic"><span>11 days</span></td></tr><tr><th scope="row">Nights in Kyoto</th><td data-option="Sakura Voyages"><span>2</span></td><td data-option="Kyoto Trails"><span><strong>4</strong></span></td><td data-option="Japan Authentic"><span>2</span></td></tr><tr><th scope="row">Pace</th><td data-option="Sakura Voyages"><span>Brisk</span></td><td data-option="Kyoto Trails"><span>Relaxed</span></td><td data-option="Japan Authentic"><span>Brisk</span></td></tr></tbody><tbody class="compare-same"><tr><th scope="row">Flights</th><td colspan="3">Return, included</td></tr><tr><th scope="row">Guide</th><td colspan="3">French-speaking</td></tr></tbody></table></div>
+  <div class="compare" data-options="2"><table><thead><tr><th scope="col">Hotel</th><th scope="col">Gion Inn</th><th scope="col">Station Hotel</th></tr></thead><tbody><tr><th scope="row">Per night</th><td data-option="Gion Inn"><span><strong>€240</strong></span></td><td data-option="Station Hotel"><span>€310</span></td></tr><tr><th scope="row">Walk to Yasaka</th><td data-option="Gion Inn"><span>5 min</span></td><td data-option="Station Hotel"><span>25 min</span></td></tr></tbody><tbody class="compare-same"><tr><th scope="row">Breakfast</th><td colspan="2">Included</td></tr></tbody></table></div>
   <div data-kit="tabs" aria-label="Trip days">
     <section data-tab="Day 1"><p>Canal walk</p></section>
     <section data-tab="Day 2"><p>Museum</p></section>
@@ -333,6 +335,16 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await rail.focus();
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => rail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  // On a phone, three options turn each criterion into a heading over one line per option,
+  // while two options stay side by side in the table.
+  await expect(frame.locator('.compare[data-options="3"] tr').first()).toHaveCSS(
+    "display",
+    "block",
+  );
+  await expect(frame.locator('.compare[data-options="2"] tr').first()).toHaveCSS(
+    "display",
+    "table-row",
+  );
   await frame.getByRole("tab", { name: "Share" }).click();
   await captureScreenshot(page, testInfo, "widget-kit-phone");
 });

@@ -45,6 +45,12 @@ function groupDigits(value: string) {
   return value.replace(/^\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, "\u202f"));
 }
 
+/** A node's plain text, for an attribute. */
+function plainText(node: { value?: unknown; children?: unknown[] }): string {
+  if (typeof node.value === "string") return node.value;
+  return (node.children ?? []).map((child) => plainText(child as typeof node)).join("");
+}
+
 function isComponent(node: Node): node is Component {
   return node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement";
 }
@@ -355,6 +361,47 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         if (type !== undefined && type !== "line")
           return fail(node, "Invalid Chart type", 'Use type="line" or no type for bars.');
         return table(data, type === "line" ? "Line" : name);
+      }
+      case "Compare": {
+        const [data] = children;
+        if (children.length !== 1 || data?.type !== "table")
+          return fail(
+            node,
+            "Invalid Compare",
+            "Provide one Markdown table with blank lines around it.",
+          );
+        const [head, ...rows] = data.children;
+        const options = (head?.children.length ?? 0) - 1;
+        if (!head || options < 2 || options > 3)
+          return fail(
+            node,
+            "Invalid Compare",
+            "Use a criteria column, then 2 or 3 option columns.",
+          );
+        const names = head.children.slice(1).map((cell) => escapeHtml(plainText(cell).trim()));
+        const differ: string[] = [];
+        const same: string[] = [];
+        for (const row of rows) {
+          const [criterion, ...cells] = row.children;
+          const values = names.map((_, i) => {
+            const cell = cells[i];
+            return cell ? render(cell.children, "inline") : "";
+          });
+          const th = `<th scope="row">${criterion ? render(criterion.children, "inline") : ""}</th>`;
+          // A row that reads the same for every option leaves the comparison, with one value.
+          if (values.every((value) => value === values[0])) {
+            same.push(`<tr>${th}<td colspan="${options}">${values[0]}</td></tr>`);
+          } else {
+            const tds = values.map(
+              (value, i) => `<td data-option="${names[i]}"><span>${value}</span></td>`,
+            );
+            differ.push(`<tr>${th}${tds.join("")}</tr>`);
+          }
+        }
+        const heading = head.children
+          .map((cell) => `<th scope="col">${render(cell.children, "inline")}</th>`)
+          .join("");
+        return `<div class="compare" data-options="${options}"><table><thead><tr>${heading}</tr></thead><tbody>${differ.join("")}</tbody>${same.length ? `<tbody class="compare-same">${same.join("")}</tbody>` : ""}</table></div>`;
       }
       case "Rail": {
         const cards = children.filter(isComponent);

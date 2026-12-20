@@ -216,6 +216,29 @@ th[aria-sort="ascending"] > button.kit-sort::after { content: "↑"; }
 th[aria-sort="descending"] > button.kit-sort::after { content: "↓"; }
 th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground); }
 
+/* Options aligned criterion by criterion; rows that read the same for all sit apart, muted. */
+.compare { container: kit-compare / inline-size; }
+.compare table { table-layout: fixed; }
+.compare thead th:first-child { width: 30%; }
+.compare thead th + th { color: var(--foreground); font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
+.compare :is(th, td) { overflow-wrap: anywhere; }
+.compare tbody th { color: var(--muted-foreground); }
+.compare-same tr:first-child > * { padding-top: 16px; border-top: 1px solid var(--border); }
+.compare-same td { color: var(--muted-foreground); }
+/* With three options on a phone, each criterion becomes a heading over one line per option. */
+@container kit-compare (max-width: 440px) {
+  .compare[data-options="3"] :is(table, tbody, tr, th, td) { display: block; }
+  .compare[data-options="3"] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .compare[data-options="3"] tr { padding-block: 8px; border-bottom: 1px solid var(--border); }
+  .compare[data-options="3"] tbody:last-child tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .compare[data-options="3"] tbody:first-child tr:first-child { padding-top: 0; }
+  .compare[data-options="3"] :is(th, td) { padding: 4px 0; border: 0; }
+  .compare[data-options="3"] tbody th { color: var(--foreground); font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
+  .compare[data-options="3"] td[data-option] { display: flex; justify-content: space-between; gap: 12px; }
+  .compare[data-options="3"] td[data-option]::before { content: attr(data-option); min-width: 0; color: var(--muted-foreground); }
+  .compare[data-options="3"] td > span { text-align: end; }
+}
+
 /* Charts */
 .kit-chart {
   display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr) fit-content(30%); gap: 8px 12px; align-items: center; width: 100%; margin: 0;

@@ -262,6 +262,31 @@ Tuesday
     ]);
   });
 
+  it("compares options row by row and sets apart the rows that read the same", () => {
+    const page = widget(`<Compare>
+
+| Quote | Sakura | Kyoto Trails |
+| --- | --- | --- |
+| Price | €3,890 | **€4,190** |
+| Guide | French | French |
+
+</Compare>`);
+    expect(page.querySelector(".compare")?.getAttribute("data-options")).toBe("2");
+    const [differ, same] = Array.from(page.querySelectorAll("tbody"));
+    expect(
+      Array.from(differ!.querySelectorAll("td"), (cell) => [
+        cell.getAttribute("data-option"),
+        cell.innerHTML,
+      ]),
+    ).toEqual([
+      ["Sakura", "<span>€3,890</span>"],
+      ["Kyoto Trails", "<span><strong>€4,190</strong></span>"],
+    ]);
+    expect(same?.className).toBe("compare-same");
+    expect(same?.querySelector("th")?.getAttribute("scope")).toBe("row");
+    expect(same?.querySelector("td")?.outerHTML).toBe('<td colspan="2">French</td>');
+  });
+
   it("renders a progress meter with grouped amounts, a clamped value and an optional mark", () => {
     const page = widget(
       '<Progress label="Budget" value="5400" max="5000" unit="€" mark="3600" note="Planned"/>\n<Progress label="Steps" value="12.5" max="20"/>',
@@ -315,6 +340,10 @@ Tuesday
     ["<Chart>missing</Chart>", /Chart at .*table/],
     ['<Timeline>\n<Item title="Inn"/>\n</Timeline>', /Timeline child at .*Event/],
     ['<Event time="07:00" title="Walk"/>', /Misplaced Event at/],
+    [
+      "<Compare>\n\n| Hotel | A | B | C | D |\n| --- | --- | --- | --- | --- |\n| Price | 1 | 2 | 3 | 4 |\n\n</Compare>",
+      /Compare at .*2 or 3 option/,
+    ],
     ['<Progress label="Budget" value="3,840" max="5000"/>', /Progress value at .*plain number/],
   ])("returns an actionable error for %s", (source, message) => {
     expect(compileWidget(source)).toEqual({ errors: [expect.stringMatching(message)] });
