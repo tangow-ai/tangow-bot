@@ -28,6 +28,9 @@ around Markdown inside them.
   status dot (`success`, `warning` or `destructive`, the last for failures only).
   `<Button href="https://example.test/">Details</Button>` links to an HTTPS page.
 - `<Facts>` contains Markdown bullets in the form `- Name: value`.
+- `<Timeline>` contains `<Event time="07:00" title="Fushimi Inari" detail="2 h on foot"/>`
+  rows for a day hour by hour; add `kind="transit"` to a journey between places. Put
+  one Timeline per day in a `<Tab>`, with the date as a line of text above it.
 - `<Progress label="Trip budget" value="3840" max="5000" unit="€" mark="3600" note="€3,600 planned by now"/>`
   shows progress toward a target, such as a budget, savings or a goal. Use plain numbers
   for `value`, `max` and the optional `mark`; `unit` follows the number. A `mark` needs a
