@@ -37,7 +37,7 @@ tokens for a property the kit does not cover, or SVG sizing such as `width:100%`
 | `.scroll` | Wraps a wide table so it scrolls on its own instead of widening the page. |
 | `.item` | A row on `<a href>` or `<div>`: optional `<img>` thumbnail, a `<span>` with `<strong>` title and `<small>` detail, then an optional `<span class="value">`. Consecutive items share a hairline. |
 | `.rail` | Cards or `figure.media` that scroll sideways and snap. Add `tabindex="0"` and an `aria-label`. |
-| `.timeline` | On an `ol` of events: each `li` holds `<span class="time">`, then a `<span>` with `<strong>` title and optional `<small>` detail. Times share one column; a dot per event, joined by a line. `data-kind="transit"` on the `li` draws a hollow dot. |
+| `.timeline` | On an `ol role="list"` of events: each `li` holds `<span class="time">`, then a `<span>` with `<strong>` title and optional `<small>` detail. Times share one column; a dot per event, joined by a line. `data-kind="transit"` on the `li` draws a hollow dot. |
 | `.track` | A full-width bar track filled to `--kit-value` (0–1), e.g. `style="--kit-value:0.4"`. Mark it `aria-hidden="true"` when the value is written beside it. |
 | `.track[data-mark]` | Adds a marker on the track at `--kit-mark` (0–1). |
 | `.meter` | A `<strong>` label, a `.meter-head` (`.value`, then `small` target and `small` percent), a `.track` with `role="meter"`, `aria-labelledby` the label and `aria-valuemin/max/now/text`, then an optional `small` note. |

@@ -143,10 +143,10 @@ ol:not([start], .timeline) > li:not(:last-child)::after {
 .timeline > li > *, .timeline > li::before, .timeline > li::after { grid-row: 1; }
 .timeline .time {
   grid-column: 1; white-space: nowrap;
-  font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-title-leading) var(--kit-font); font-variant-numeric: tabular-nums;
+  font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-row-name-leading) var(--kit-font); letter-spacing: var(--type-row-name-tracking); font-variant-numeric: tabular-nums;
 }
 .timeline > li::before {
-  content: ""; grid-column: 2; width: 10px; height: 10px; margin-top: 5px;
+  content: ""; box-sizing: border-box; grid-column: 2; width: 10px; height: 10px; margin-top: 5px;
   border: 2px solid var(--foreground); border-radius: var(--corner-pill); background: var(--foreground);
 }
 .timeline > li[data-kind="transit"]::before { background: none; }
