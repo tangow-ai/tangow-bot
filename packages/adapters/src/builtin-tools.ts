@@ -464,11 +464,12 @@ that merely narrate internal operations.`,
   {
     name: "show_widget",
     description:
-      "Show a visual, interactive view in the thread. Read the widgets skill before building a view. Provide a title and exactly one of html (inline HTML) or path (one HTML file on your computer). The HTML is saved as an immutable artifact, up to 2 MiB in UTF-8 bytes. Local scripts and HTTPS media are allowed; other network access is blocked. Use fixed pixel heights, never vh, dvh, svh or lvh units.",
+      "Show a visual, interactive view in the thread. Read the widgets skill before building a view. Provide a title and exactly one of markdown (the widget format from the widgets skill), html (inline HTML) or path (one HTML file on your computer). The view is saved as an immutable artifact, up to 2 MiB in UTF-8 bytes. HTML may use local scripts and HTTPS media; other network access is blocked. In HTML, use fixed pixel heights, never vh, dvh, svh or lvh units.",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string", minLength: 1 },
+        markdown: { type: "string" },
         html: { type: "string" },
         path: { type: "string" },
       },

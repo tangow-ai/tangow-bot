@@ -367,6 +367,7 @@ export function ShellPage() {
         spaces={roster.spaces}
         reorderRosterBot={roster.reorderRosterBot}
         moveChatToSection={roster.moveChatToSection}
+        reorderSections={roster.reorderSections}
         bootstrapMe={bootstrapMe}
         botMenuAnchor={overlays.botMenuAnchor}
         setBotMenu={overlays.setBotMenu}
@@ -398,6 +399,7 @@ export function ShellPage() {
           viewerUserId={userId}
           showSpace={roster.spaces.length > 1}
           onAnswered={() => void refreshBots()}
+          onReconnect={() => overlays.openCustomize("integrations")}
           openEntryId={yourTurn.peek}
           onOpen={yourTurn.openItem}
           className={yourTurn.peek ? "max-lg:hidden" : ""}

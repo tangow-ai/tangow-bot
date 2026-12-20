@@ -1,7 +1,7 @@
 import type { AskDraftRecipient } from "@tangow/contracts";
 import { ASK_DRAFT_SUBJECT_MAX_LENGTH } from "@tangow/contracts";
 import { connectorKindFromToolName, isEmailConnectorKind } from "./action-approval.js";
-import type { RecipientRole } from "./draft-fields.js";
+import type { DraftPath, RecipientRole, RecipientSlot } from "./draft-fields.js";
 import {
   addressesIn,
   isMailAddress,
@@ -10,6 +10,8 @@ import {
   OUTBOUND_RECIPIENTS_MAX_LENGTH,
   serializedLength,
 } from "./draft-fields.js";
+import type { DraftProposal } from "./draft-proposal.js";
+import { unshownLeaves } from "./draft-proposal.js";
 import { draftTextError } from "./outbound-draft.js";
 
 /** One tool invocation a connector call performs, in the connector's own naming. */
@@ -40,6 +42,7 @@ type FieldRole =
   | "attachment"
   | "conversation"
   | "toggle"
+  | "audience"
   | "inert";
 
 const FIELD_ROLES: Record<string, FieldRole> = {
@@ -93,7 +96,7 @@ const FIELD_ROLES: Record<string, FieldRole> = {
   messageid: "inert",
   savetosentitems: "inert",
   thought: "inert",
-  replybroadcast: "toggle",
+  replybroadcast: "audience",
   unfurllinks: "toggle",
   unfurlmedia: "toggle",
   unfurlapplinks: "toggle",
@@ -122,6 +125,8 @@ type Reading = {
   tooDeep: boolean;
   /** A recipient sits inside another argument, where the classic card could cut it. */
   buried: boolean;
+  /** Where each recipient argument, message string and audience toggle sits. */
+  located: Array<{ role: FieldRole; path: DraftPath; value: unknown }>;
 };
 
 /** Reads an outgoing call: a mail send, or a send on one of the chat apps. */
@@ -129,11 +134,76 @@ export function readOutboundCall(
   action: OutboundAction,
   connectorKinds: string[] = [],
 ): OutboundCall {
+  return readCall(action, connectorKinds).call;
+}
+
+/**
+ * The draft card of a send whose every argument the reader explains, read from where each field
+ * sits, for a run with no model to fill the card in. A chat card names no conversation, and a
+ * reply that also posts to the whole channel keeps the classic card.
+ */
+export function outboundDraftProposal(
+  action: OutboundAction,
+  connectorKinds: string[] = [],
+): DraftProposal | undefined {
+  const { call, reading } = readCall(action, connectorKinds);
+  if (call.kind !== "message") return undefined;
+  const { located } = reading;
+  const first = (role: FieldRole) => located.find((field) => field.role === role);
+  const body = first("text");
+  if (!body || located.some((field) => field.role === "audience" && field.value === true)) {
+    return undefined;
+  }
+  const shownAt = (field: { path: DraftPath; value: unknown }) => ({
+    path: field.path,
+    value: String(field.value),
+  });
+  const conversation = first("conversation");
+  if (conversation) {
+    const shown = [body.path, conversation.path];
+    return {
+      card: "chat",
+      conversation: shownAt(conversation),
+      body: shownAt(body),
+      unshown: unshownLeaves(action.args, shown),
+    };
+  }
+  const recipients: Array<RecipientSlot & { addresses: string[] }> = [];
+  for (const { role, path, value } of located) {
+    if (!isRecipientRole(role) || value == null) continue;
+    if (typeof value === "string") {
+      const addresses = value.trim() ? (addressesIn(value) ?? []) : [];
+      recipients.push({ role, path, shape: addresses.length > 1 ? "list" : "one", addresses });
+    } else if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+      recipients.push({ role, path, shape: "array", addresses: value });
+    } else return undefined;
+  }
+  const subject = first("subject");
+  const sender = first("sender");
+  const shown = [
+    body.path,
+    ...recipients.map((slot) => slot.path),
+    ...(subject ? [subject.path] : []),
+    ...(sender ? [sender.path] : []),
+  ];
+  return {
+    card: "mail",
+    recipients,
+    ...(subject ? { subject: shownAt(subject) } : {}),
+    body: shownAt(body),
+    ...(sender ? { account: shownAt(sender) } : {}),
+    unshown: unshownLeaves(action.args, shown),
+  };
+}
+
+function readCall(
+  action: OutboundAction,
+  connectorKinds: string[],
+): { call: OutboundCall; reading: Reading } {
   const words = toolWords(action.toolName);
   const connectorKind = connectorKindFromToolName(action.toolName, connectorKinds);
   const sends = words.some((word) => SEND_VERBS.has(word));
   const chats = CHAT_APPS.has(connectorKind) && words.some((word) => CHAT_VERBS.has(word));
-  if (!sends && !chats) return { kind: "none" };
   const reading: Reading = {
     recipients: [],
     texts: [],
@@ -144,8 +214,21 @@ export function readOutboundCall(
     recipientValues: [],
     tooDeep: false,
     buried: false,
+    located: [],
   };
-  readValue(action.args, undefined, reading, 0);
+  if (!sends && !chats) return { call: { kind: "none" }, reading };
+  readValue(action.args, undefined, reading, 0, []);
+  return { call: classify(action, reading, words, sends, chats, connectorKind), reading };
+}
+
+function classify(
+  action: OutboundAction,
+  reading: Reading,
+  words: string[],
+  sends: boolean,
+  chats: boolean,
+  connectorKind: string,
+): OutboundCall {
   const mail =
     sends &&
     (reading.addressed ||
@@ -220,6 +303,7 @@ function readValue(
   role: FieldRole | undefined,
   reading: Reading,
   depth: number,
+  path: DraftPath,
 ): void {
   if (depth > MAX_ARGUMENT_DEPTH) {
     reading.unexplained = true;
@@ -231,8 +315,9 @@ function readValue(
     return;
   }
   // An option that changes nothing the card shows, sent as the bot set it.
-  if (role === "toggle") {
+  if (role === "toggle" || role === "audience") {
     if (typeof value !== "boolean" && value != null) reading.unexplained = true;
+    if (role === "audience") reading.located.push({ role, path, value });
     return;
   }
   if (role === "inert" && value && typeof value === "object") {
@@ -244,32 +329,41 @@ function readValue(
     reading.unexplained = true;
   }
   if (Array.isArray(value)) {
-    for (const item of value) readValue(item, role, reading, depth + 1);
+    for (const [index, item] of value.entries()) {
+      readValue(item, role, reading, depth + 1, [...path, index]);
+    }
     return;
   }
   if (value && typeof value === "object") {
     for (const [key, child] of Object.entries(value)) {
+      const childPath = [...path, key];
       if (INHERITED_ROLES.has(role)) {
-        readValue(child, role, reading, depth + 1);
+        readValue(child, role, reading, depth + 1, childPath);
         continue;
       }
       const childRole = FIELD_ROLES[fieldKey(key)];
       if (isRecipientRole(childRole)) {
         reading.recipientValues.push(child);
+        reading.located.push({ role: childRole, path: childPath, value: child });
         if (depth > 0) reading.buried = true;
       }
       if (childRole === "conversation" && depth > 0) reading.unexplained = true;
-      readValue(child, childRole, reading, depth + 1);
+      readValue(child, childRole, reading, depth + 1, childPath);
     }
     return;
   }
-  if (typeof value === "string" && value.trim()) readString(value, role, reading);
+  if (typeof value === "string" && value.trim()) readString(value, role, reading, path);
   if ((typeof value === "boolean" || typeof value === "number") && role !== "inert") {
     reading.unexplained = true;
   }
 }
 
-function readString(value: string, role: FieldRole | undefined, reading: Reading): void {
+function readString(
+  value: string,
+  role: FieldRole | undefined,
+  reading: Reading,
+  path: DraftPath,
+): void {
   switch (role) {
     case "to":
     case "cc":
@@ -282,9 +376,11 @@ function readString(value: string, role: FieldRole | undefined, reading: Reading
     }
     case "text":
       reading.texts.push(value);
+      reading.located.push({ role, path, value });
       return;
     case "subject":
       reading.subjects.push(value);
+      reading.located.push({ role, path, value });
       return;
     case "sender": {
       // The card names one sending account, so only that bare address (or "me") is explained.
@@ -293,11 +389,15 @@ function readString(value: string, role: FieldRole | undefined, reading: Reading
       const { sender: first } = reading;
       if (!isMailAddress(sender) || (first && first.toLowerCase() !== sender.toLowerCase())) {
         reading.unexplained = true;
-      } else reading.sender ??= sender;
+      } else if (!reading.sender) {
+        reading.sender = sender;
+        reading.located.push({ role, path, value });
+      }
       return;
     }
     case "conversation":
       reading.conversations.push(value);
+      reading.located.push({ role, path, value });
       return;
     case "inert":
       return;
