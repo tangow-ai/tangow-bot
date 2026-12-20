@@ -132,6 +132,7 @@ test("caps and shrinks content height, then hides a widget that navigates its ow
 test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays readable when it does not fit", async ({
   page,
 }, testInfo) => {
+  const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#8a9a7b"/></svg>')}`;
   const kit = `
 <div class="stack">
   <div data-kit="tabs" aria-label="Trip days">
@@ -161,8 +162,17 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   <div class="row"><span class="badge">Live</span><dl><dt>Check-in</dt><dd>3 pm</dd></dl></div>
   <div class="grid">
     <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>San Francisco</th><td>12</td></tr><tr><th>Los Angeles</th><td>4</td></tr></tbody></table></div>
-    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>Portland</th><td>30</td></tr><tr><th>Seattle</th><td>38</td></tr></tbody></table></div>
+    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>Portland</th><td>30</td></tr><tr><th>Seattle</th><td>38</td></tr></tbody></table><div class="item"><img src="${photo}" alt="Laptop"><span><strong>Studio laptop</strong></span><span class="value">€1,299.00</span></div></div>
   </div>
+  <a class="item" href="https://example.test/inn"><img src="${photo}" alt="Courtyard"><span><strong>Kyoto Machiya Inn</strong><small>Gion · 5 min to Yasaka</small></span><span class="value">€240</span></a>
+  <div class="item"><span><strong>Ace Hotel Kyoto</strong><small>Karasuma</small></span><span class="value">€310</span></div>
+  <div class="item"><img src="${photo}" alt="Suite"><span><strong>Garden suite</strong></span><span class="value">€1,299.00 per night including taxes and fees</span></div>
+  <div class="rail" tabindex="0" aria-label="Watches">
+    <div class="card stack"><figure class="media"><img src="${photo}" alt="Dress watch"></figure><p><strong>36 mm</strong> · Classic</p></div>
+    <div class="card stack"><figure class="media"><img src="${photo}" alt="Field watch"></figure><p><strong>40 mm</strong> · Everyday</p></div>
+    <div class="card stack"><figure class="media"><img src="${photo}" alt="Diver watch"></figure><p><strong>44 mm</strong> · Sporty</p></div>
+  </div>
+  <p class="row"><span class="badge" data-tone="success">Open now</span><span class="badge">Mild</span></p>
 </div>`;
   // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
   await page.route("**/rpc/artifacts/get", (route) =>
@@ -245,10 +255,28 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   expect(Math.min(...narrow)).toBeGreaterThan(8);
   // Facts beside a badge in a row keep their width instead of collapsing to a letter per line.
   expect(await frame.locator(".row dl").evaluate((list) => list.clientWidth)).toBeGreaterThan(100);
-  // A long line of code and a long chart value wrap instead of widening the page on a phone.
+  // An item in a narrow card keeps its title readable next to a long price.
+  expect(
+    await frame
+      .locator(".card .item > span:not(.value)")
+      .evaluate((title) => title.getBoundingClientRect().width),
+  ).toBeGreaterThan(40);
+  // So does an item whose value is longer than the row, at full width on a phone.
+  expect(
+    await frame
+      .getByText("Garden suite")
+      .evaluate((title) => title.parentElement!.getBoundingClientRect().width),
+  ).toBeGreaterThan(40);
+  // A long line of code and a long chart value wrap instead of widening the page on a phone,
+  // and a rail of cards scrolls inside itself.
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
     true,
   );
+  const rail = frame.locator(".rail");
+  expect(await rail.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await rail.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => rail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await frame.getByRole("tab", { name: "Share" }).click();
   await captureScreenshot(page, testInfo, "widget-kit-phone");
 });

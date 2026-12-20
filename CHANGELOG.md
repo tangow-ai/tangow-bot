@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-19
 
+#### Added
+
+- **Widgets can show places and products as rows and as a sideways rail of photo cards, on iPhone, web and desktop.** A row carries a thumbnail, a detail and a price or other value, and can open a link; status badges can carry a coloured dot.
+
 #### Changed
 
 - On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
