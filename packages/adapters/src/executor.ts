@@ -86,6 +86,7 @@ import type {
 } from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
+  acceptDraftProposal,
   appendTextSegment,
   appendToolCallSegment,
   applyJudgeDecision,
@@ -135,6 +136,7 @@ import {
   normalizeSpawnBotArgs,
   notificationBody,
   notificationsEnabled,
+  outboundDraftProposal,
   PENDING_CARD_EFFECT_KINDS,
   PROPOSAL_EFFECT_KINDS,
   PROPOSAL_EFFECTS,
@@ -511,6 +513,7 @@ import {
 import { createWebProvider } from "./web-provider-factory.js";
 import { withAbort } from "./web-ssrf.js";
 import { webFetchFromTool, webSearchFromTool } from "./web-tools.js";
+import { compileWidget } from "./widget-compile.js";
 import { inlineWidgetImages, MAX_WIDGET_IMAGE_BYTES } from "./widget-images.js";
 import { indexWorkerSkills } from "./worker-skills.js";
 
@@ -1005,13 +1008,18 @@ export function buildApprovalContinuation(
 const SETTLED_APPROVAL_NOTE =
   "Tangow is resuming after the user answered your approval request. Tangow already ran what they approved, or recorded their refusal, and its result is in your history. Continue from it and do not call the tool again for the same action.";
 
+const RESUMED_REQUEST_NOTE =
+  "Tangow is resuming this run. The request it started from is above in your history, not a new message: continue from your last step and any later messages.";
+
 /**
- * A resumed attempt gets the run's source message after the run's own steps, where it reads as the
- * user asking again. A draft is never settled, so nothing else tells the model it is a resume, and
- * that the send it just read back is not a reason to stop sending.
+ * A draft is never settled, so nothing else tells the model it is a resume, and that the send it
+ * just read back is not a reason to stop sending.
  */
-const DRAFT_RESUME_NOTE =
-  "Tangow is resuming this run after the user answered your draft card. Its outcome is that call's result in your history. The request above is the one this run started from, not a new message: carry on with what is left of it and of later messages, and to send another message call the send tool again.";
+const DRAFT_ANSWERED_NOTE =
+  "Your draft card's outcome is its call's result in your history. A sent draft does not end the work: to send another message call the send tool again.";
+
+/** For a resume that hands the model its source message after the run's own steps. */
+const DRAFT_RESUME_NOTE = `Tangow is resuming this run after the user answered your draft card. The request above is the one this run started from, not a new message: carry on with what is left of it and of later messages. ${DRAFT_ANSWERED_NOTE}`;
 
 /**
  * The call that replays an answered effect under the tools the run exposes now: a catalog or bound
@@ -1087,6 +1095,13 @@ export type SystemInstructionParts = {
   channelOffer?: { botId: string; places: readonly ChannelPlace[] };
 };
 
+/** The whole final reply of a run that chose to say nothing, when its final reply is its output. */
+const SILENT_REPLY = "NO_REPLY";
+
+function isSilentReply(text: string): boolean {
+  return text.trim().replace(/^[`"']+|[`"'.]+$/g, "") === SILENT_REPLY;
+}
+
 /** Human conversation uses message_user; delegated work returns its final reply. */
 export function chatVoiceInstructions(
   messageUserExposed: boolean,
@@ -1097,9 +1112,10 @@ export function chatVoiceInstructions(
     ? `${tool} is the only way to reach the user. Everything else you write, your final reply included, is private scratch space they never see, like your reasoning and tool output. A turn that ends without ${tool} is a turn where you said nothing. Send answers, useful updates, questions, and the final outcome with ${tool}, then end the turn without repeating them.`
     : "Your final reply is what gets seen. Text you write before a tool call is discarded, so put everything that matters in your final reply.";
   const viaMessageUser = messageUserExposed ? ` with ${tool}` : "";
+  // An empty final reply makes some harnesses prompt for visible output, so silence has a word.
   const silence = messageUserExposed
-    ? `end the turn without ${tool}`
-    : "end the turn with no reply";
+    ? `: end the turn without ${tool}.`
+    : `. To stay silent, make your whole final reply exactly ${SILENT_REPLY}, with nothing before or after it. Never explain or announce that you are staying silent.`;
   const rules = [
     // Nobody waits on a routine's run: it has no one to answer right away.
     interactive
@@ -1127,7 +1143,7 @@ ${rules}
 
 ## When to stay silent
 
-Silence is a deliberate choice, not a failure to respond: ${silence}.
+Silence is a deliberate choice, not a failure to respond${silence}
 - For thanks or agreement, react with an emoji instead of writing a reply.
 - When a scheduled check finds nothing new, send nothing. No "no updates" messages.
 - Drop stale or duplicate results instead of narrating them.
@@ -2007,6 +2023,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const messageUserExposed =
           !routineRun && !backgroundHelper && (bot.parentBotId == null || userInitiated);
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
+        // A follow_up with no message_user ends in the session it ran in, which opening its log
+        // moves out of the thread: read where it is now.
+        const followUpOutOfThread = async () => {
+          if (run.trigger !== "follow_up" || messageUserExposed) return false;
+          // Never fatal: it runs after finalizeRun, so a throw would skip the push and compaction.
+          const current = await deps.prisma.run
+            .findUnique({ where: { id: runId }, select: { sessionId: true } })
+            .catch((error) => {
+              getLogger().error("follow-up session lookup", error);
+              return null;
+            });
+          return (current?.sessionId ?? run.sessionId) !== (thread.sessionId ?? run.sessionId);
+        };
         // Text the model writes outside message_user is private scratch, and a turn that never
         // calls it stays silent. A delegated run's text is its result for the ordering bot, but a
         // peer's result or status answers nobody, and a run no peer sent, such as a channel's lead,
@@ -2068,6 +2097,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           historyEntries,
           run.sourceMessageId,
         );
+        const freshHarness = Boolean(nativeLoop) && !declaration?.capabilities.includes("resume");
         const projectHistory = (entries: readonly SessionEntry[]) => {
           const turns = projectInferenceTurns(entries, {
             selfBotId: bot.id,
@@ -2087,21 +2117,31 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : uncompacted.findIndex((turn) => turn.id !== undefined && activeIds.has(turn.id));
           // The guest removes the source user turn by ID because the prompt already carries it.
           // Find the active boundary first so later steering stays protected on a resumed run.
+          const active = activeStart < 0 ? [] : uncompacted.slice(activeStart);
+          const sourceAt = active.findIndex(
+            (turn) => turn.role === "user" && turn.id === run.sourceMessageId,
+          );
+          // A harness that cannot resume starts afresh on every attempt: once the run has acted on
+          // its request, the request stays where it was asked, before what the run did about it.
+          const resumesRequest =
+            freshHarness &&
+            sourceAt >= 0 &&
+            active
+              .slice(sourceAt + 1)
+              .some((turn) => turn.id !== undefined && activeIds.has(turn.id));
           return {
             summaryTurn: compaction ? turns[0] : undefined,
             uncompactedHistory: uncompacted,
-            activeHistory:
-              activeStart < 0
-                ? []
-                : uncompacted
-                    .slice(activeStart)
-                    .filter((turn) => turn.role !== "user" || turn.id !== run.sourceMessageId),
+            activeHistory: resumesRequest
+              ? active
+              : active.filter((turn) => turn.role !== "user" || turn.id !== run.sourceMessageId),
             finishedHistory: activeStart < 0 ? uncompacted : uncompacted.slice(0, activeStart),
+            resumesRequest,
           };
         };
         const projected = projectHistory(historyEntries);
         const { summaryTurn } = projected;
-        let { uncompactedHistory, activeHistory, finishedHistory } = projected;
+        let { uncompactedHistory, activeHistory, finishedHistory, resumesRequest } = projected;
         historyMs += performance.now() - projectStartedAt;
         const includeSemanticRecall = run.routineId == null && !messagingChannelRun;
         const recallRequest = async (query: string) => {
@@ -2228,6 +2268,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -4100,7 +4141,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
 
           let drafted: DraftBinding | undefined;
           if (
-            directModel &&
+            (directModel || outbound.kind === "message") &&
             viaConnector &&
             gateDecision === "ask" &&
             applied &&
@@ -4108,37 +4149,50 @@ export function createRunExecutor(deps: ExecutorDeps) {
             !approvedReplayConsumed &&
             !containsSecret(args, runSecrets)
           ) {
-            const recentEntries = callLog
-              ? await deps.sessionLog.readRun(callLog.runId, { limit: 24 })
-              : [];
-            const prepared = await prepareDraft({
-              runtime: directModel,
-              model: runtimeModel,
-              tool: {
-                name: ownToolName,
-                description: exposedConnectorTools.find((tool) => tool.name === name)?.description,
-                schema: resolvedTool?.inputSchema ?? connectorSchemas.get(name),
-                app: messageApp,
-              },
-              args,
-              userRequest: task.prompt,
-              recentToolContext: recentEntries.flatMap((entry) =>
-                entry.type === "tool.call"
-                  ? [JSON.stringify({ call: entry.payload })]
-                  : entry.type === "tool.result"
-                    ? [JSON.stringify({ result: entry.payload })]
-                    : [],
-              ),
-              run: {
-                id: runId,
-                botId: bot.id,
-                threadId: thread.id,
-                spaceId: run.spaceId,
-                userId: run.userId,
-              },
-              signal: context.signal,
-            });
-            context.signal.throwIfAborted();
+            const schema = resolvedTool?.inputSchema ?? connectorSchemas.get(name);
+            let prepared: DraftBinding | undefined;
+            if (directModel) {
+              const recentEntries = callLog
+                ? await deps.sessionLog.readRun(callLog.runId, { limit: 24 })
+                : [];
+              prepared = await prepareDraft({
+                runtime: directModel,
+                model: runtimeModel,
+                tool: {
+                  name: ownToolName,
+                  description: exposedConnectorTools.find((tool) => tool.name === name)
+                    ?.description,
+                  schema,
+                  app: messageApp,
+                },
+                args,
+                userRequest: task.prompt,
+                recentToolContext: recentEntries.flatMap((entry) =>
+                  entry.type === "tool.call"
+                    ? [JSON.stringify({ call: entry.payload })]
+                    : entry.type === "tool.result"
+                      ? [JSON.stringify({ result: entry.payload })]
+                      : [],
+                ),
+                run: {
+                  id: runId,
+                  botId: bot.id,
+                  threadId: thread.id,
+                  spaceId: run.spaceId,
+                  userId: run.userId,
+                },
+                signal: context.signal,
+              });
+              context.signal.throwIfAborted();
+            } else {
+              // A harness that runs its own model has none to fill the card in: read it from the
+              // arguments, which the reader explains whole.
+              const proposal = outboundDraftProposal(
+                { toolName: ownToolName, args },
+                pluginProviders,
+              );
+              prepared = proposal && acceptDraftProposal(args, proposal, schema);
+            }
             drafted = prepared && draftRequest(effectRequest, CATALOG_APPROVAL_TOOL, prepared);
             if (drafted) {
               const waiting = await deps.prisma.externalEffect.findMany({
@@ -4524,12 +4578,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (typeof args.title !== "string" || !args.title.trim()) {
               return { error: "title is required" };
             }
-            const hasHtml = args.html !== undefined;
-            const hasPath = args.path !== undefined;
-            if (hasHtml === hasPath) return { error: "Provide exactly one of html or path" };
+            const sources = [args.markdown, args.html, args.path].filter((v) => v !== undefined);
+            if (sources.length !== 1) {
+              return { error: "Provide exactly one of markdown, html or path" };
+            }
             if (!deps.artifacts) return { error: "Artifact storage is unavailable" };
+            const compiled = args.markdown !== undefined;
             let bytes: Uint8Array;
-            if (hasHtml) {
+            if (compiled) {
+              if (typeof args.markdown !== "string" || !args.markdown.trim())
+                return { error: "markdown must be a nonempty string" };
+              const result = compileWidget(args.markdown);
+              if ("errors" in result) return { error: result.errors.join("\n") };
+              bytes = new TextEncoder().encode(result.html);
+            } else if (args.html !== undefined) {
               if (typeof args.html !== "string") return { error: "html must be a string" };
               bytes = new TextEncoder().encode(args.html);
             } else {
@@ -4555,7 +4617,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (bytes.byteLength > MAX_WIDGET_BYTES) {
               return { error: "Widget exceeds the 2 MiB limit" };
             }
-            if (/\b\d*\.?\d+(d|s|l)?vh\b/i.test(inlined.html)) {
+            // Compiled markdown carries no CSS, so text that mentions vh is not a unit.
+            if (!compiled && /\b\d*\.?\d+(d|s|l)?vh\b/i.test(inlined.html)) {
               return {
                 error: "Viewport height units are not supported. Use fixed pixel heights instead.",
               };
@@ -5973,8 +6036,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
         );
         // A wake's prompt carries untrusted data: nothing in it may activate a skill.
         const promptSkills = worker || wakeRun ? [] : agentSkills;
+        const turnNotes = [attachedFilesPrompt, missingImagesInstruction];
         const taskPrompt = expandSkillReferencesInPrompt(
-          [task.prompt, attachedFilesPrompt, missingImagesInstruction].filter(Boolean).join("\n\n"),
+          [task.prompt, ...turnNotes].filter(Boolean).join("\n\n"),
           promptSkills,
           sandboxSkillDir,
         );
@@ -5984,12 +6048,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const invokedSkill = wakeRun
           ? undefined
           : savedSkills.find((skill) => promptInvokesSkill(taskPrompt, skill.name || skill.goal));
-        const basePrompt = invokedSkill
-          ? `${formatSkillRunPrompt(
+        const skillPrompt = invokedSkill
+          ? formatSkillRunPrompt(
               invokedSkill.name || invokedSkill.goal.slice(0, 80),
               parsePlaybook(invokedSkill.playbook),
-            )}\n\n${taskPrompt}`
-          : taskPrompt;
+            )
+          : undefined;
         if (persistence?.start.mode !== "resume" && !(await sendApprovedDrafts())) return;
         const draftOutcomes = await logDraftOutcomes(
           deps,
@@ -6023,9 +6087,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               select: { state: true },
             })
           : null;
-        const turnTail = [
+        const turnTail = (resumed: boolean) => [
           replyContext,
-          basePrompt,
+          skillPrompt,
+          ...(resumed ? [RESUMED_REQUEST_NOTE, ...turnNotes] : [taskPrompt]),
           routineState
             ? routineStateBlock(routineState.state, computerToolName("routine_state_save"))
             : undefined,
@@ -6040,11 +6105,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
               outcome.type === "tool.result" &&
               historyEntries.some((entry) => entry.id === outcome.payload.replaces),
           ) || answeredDrafts.some((effect) => hasDraftOutcome(historyEntries, effect.id))
-            ? DRAFT_RESUME_NOTE
+            ? resumed
+              ? DRAFT_ANSWERED_NOTE
+              : DRAFT_RESUME_NOTE
             : undefined,
         ];
         const turnPrompt = (recall: string | undefined) =>
-          [clock, ...turnHead, recall, ...turnTail].filter(Boolean).join("\n\n");
+          [clock, ...turnHead, recall, ...turnTail(resumesRequest)].filter(Boolean).join("\n\n");
         const summary = summaryTurn
           ? { ...summaryTurn, content: redactSecrets(summaryTurn.content, runSecrets) }
           : undefined;
@@ -6167,10 +6234,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
           }
           if (settled.length > 0) {
-            ({ uncompactedHistory, activeHistory, finishedHistory } = projectHistory([
-              ...historyEntries,
-              ...settled,
-            ]));
+            ({ uncompactedHistory, activeHistory, finishedHistory, resumesRequest } =
+              projectHistory([...historyEntries, ...settled]));
           }
           const instructionParts: SystemInstructionParts = {
             botInstructions: bot.instructions || `${bot.name}: ${bot.title}\n${bot.description}`,
@@ -6213,7 +6278,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const requiredPromptTokens =
             instructionTokens +
             toolSchemaTokens +
-            estimateTextTokens([...turnHead, ...turnTail].filter(Boolean).join("\n\n")) +
+            estimateTextTokens(
+              [...turnHead, ...turnTail(resumesRequest)].filter(Boolean).join("\n\n"),
+            ) +
             // Fixed clock reserve, including separators, so weekday length cannot move the cut.
             128;
           const policy = archiveHistory ? "bounded" : "channel";
@@ -6965,7 +7032,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             // Signal only: the text already streamed to the thread, so a nudge would leave it visible.
             getLogger().warn("agent reply contains a text tool call", { runId, botId: bot.id });
           }
-          if (freeTextIsPrivate) {
+          if (freeTextIsPrivate || isSilentReply(assembled)) {
             messageSegments = messageSegments.filter((block) => block.kind !== "text");
             assembled = runtimeNotice ?? "";
           }
@@ -7072,6 +7139,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -7157,6 +7225,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               routineCard: isRoutineCardRun,
               notify: routine?.notify,
               relaysToUser: botMessageRelaysToUser(peerMessage),
+              outOfThread: await followUpOutOfThread(),
             })
           ) {
             await notifyRun(
@@ -7749,10 +7818,19 @@ export function completionMarksUnread(trigger: string, text: string, routineCard
  */
 export function notifiesUserOnRunEnd(
   trigger: string,
-  opts?: { isSubBot?: boolean; notify?: boolean; relaysToUser?: boolean; routineCard?: boolean },
+  opts?: {
+    isSubBot?: boolean;
+    notify?: boolean;
+    outOfThread?: boolean;
+    relaysToUser?: boolean;
+    routineCard?: boolean;
+  },
 ): boolean {
   // A background helper's end wakes its parent, whose reply pages instead.
   if (trigger === "helper") return false;
+  // A sub-bot woken back into the exchange its ordering bot opened ends on words for that bot,
+  // which the person's thread never shows: a push would open on nothing.
+  if (trigger === "follow_up" && opts?.outOfThread) return false;
   if (trigger === "bot_message") return !opts?.isSubBot && opts?.relaysToUser === true;
   if (opts?.routineCard) return opts.notify === true;
   return true;

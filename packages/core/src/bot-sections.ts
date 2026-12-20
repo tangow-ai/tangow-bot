@@ -145,6 +145,44 @@ export function reorderBotTo<T extends { id: string }>(
   return reordered;
 }
 
+/** "Direct messages" among a space's sections, where it has no id of its own. */
+export const DIRECT_MESSAGES_SLOT = "direct-messages";
+
+/** A space's sections in their order, with "Direct messages" at its place among them. */
+export function sectionSlots(
+  sections: readonly { id: string }[],
+  directMessages: { position: number | null } | undefined,
+): string[] {
+  const slots = sections.map((section) => section.id);
+  slots.splice(
+    Math.min(directMessages?.position ?? slots.length, slots.length),
+    0,
+    DIRECT_MESSAGES_SLOT,
+  );
+  return slots;
+}
+
+/**
+ * What `botSections.reorder` takes once `source` (a section id or the Direct messages slot)
+ * moves to `target`'s place, or `null` when nothing moves.
+ */
+export function moveSection(
+  slots: readonly string[],
+  source: string,
+  target: string,
+): { sectionIds: string[]; directMessagesAt: number } | null {
+  const moved = reorderBotTo(
+    slots.map((id) => ({ id })),
+    source,
+    target,
+  ).map((slot) => slot.id);
+  if (moved.every((id, index) => id === slots[index])) return null;
+  return {
+    sectionIds: moved.filter((id) => id !== DIRECT_MESSAGES_SLOT),
+    directMessagesAt: moved.indexOf(DIRECT_MESSAGES_SLOT),
+  };
+}
+
 export type DropTarget =
   | { kind: "section"; sectionId: string }
   | { kind: "direct" }

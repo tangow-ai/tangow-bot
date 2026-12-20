@@ -25,6 +25,8 @@ export type ColorTokens = {
   secondaryForeground: string;
   /** A bot's words: the paper every bot bubble, and what the bot produces, sits on. */
   chatBot: string;
+  /** A fill on the bot's paper: a widget's card, code block, chart track or picture placeholder. */
+  chatBotFill: string;
   chatUser: string;
   chatUserForeground: string;
   mentionChip: string;
@@ -103,6 +105,7 @@ export const darkTokens = {
   secondary: "#56565A",
   secondaryForeground: "#F5F5F7",
   chatBot: "#2C2C2F",
+  chatBotFill: "#363639",
   chatUser: "#636366",
   chatUserForeground: "#F5F5F7",
   mentionChip: "#3A3A3D",
@@ -161,6 +164,7 @@ export const lightTokens = {
   secondary: "#E8E8EA",
   secondaryForeground: "#1D1D1F",
   chatBot: "#FFFFFF",
+  chatBotFill: "#F5F5F7",
   chatUser: "#1D1D1F",
   chatUserForeground: "#FFFFFF",
   mentionChip: "#EDEDF0",

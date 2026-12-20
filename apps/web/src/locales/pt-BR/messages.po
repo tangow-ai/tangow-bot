@@ -96,7 +96,7 @@ msgstr "O e-mail não está configurado neste servidor."
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:47
 #: src/pages/shell/sidebar-rail.tsx:147
-#: src/pages/shell/sidebar-roster.tsx:313
+#: src/pages/shell/sidebar-roster.tsx:418
 #: src/pages/shell/sidebar.tsx:107
 #: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
@@ -416,12 +416,12 @@ msgid "Action confirmations"
 msgstr "Confirmações de ação"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: sectionMenu.section.name
+#. placeholder {0}: menuSection?.name ?? t`Direct messages`
 #. placeholder {0}: server.name
 #: src/pages/bot-page/BotPage.tsx:352
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:441
+#: src/pages/shell/shell-overlays.tsx:443
 msgid "Actions for {0}"
 msgstr "Ações para {0}"
 
@@ -904,7 +904,7 @@ msgid "Bot screen preview"
 msgstr "Pré-visualização da tela"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:202
+#: src/pages/shell/shell-overlays.tsx:204
 #: src/pages/shell/thread-header.tsx:186
 #: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
@@ -1008,7 +1008,7 @@ msgid "Cc"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:468
+#: src/pages/shell/shell-overlays.tsx:472
 msgid "Change icon"
 msgstr ""
 
@@ -1199,7 +1199,7 @@ msgid "Code or URL"
 msgstr "Código ou URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:164
+#: src/pages/shell/sidebar-roster.tsx:269
 msgid "Collapse {0}"
 msgstr "Recolher {0}"
 
@@ -2099,7 +2099,8 @@ msgid "Direct MCP"
 msgstr "MCP direto"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:128
+#: src/pages/shell/shell-overlays.tsx:443
+#: src/pages/shell/use-sidebar-state.ts:136
 msgid "Direct messages"
 msgstr ""
 
@@ -2224,7 +2225,7 @@ msgstr "Editar e reenviar"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:202
+#: src/pages/shell/shell-overlays.tsx:204
 msgid "Edit Profile"
 msgstr "Editar Perfil"
 
@@ -2331,7 +2332,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:164
+#: src/pages/shell/sidebar-roster.tsx:269
 msgid "Expand {0}"
 msgstr "Expandir {0}"
 
@@ -2538,6 +2539,10 @@ msgstr "Ouvir uma amostra"
 #: src/pages/VoiceSettingsOverlay.tsx:118
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Olá, é assim que vou soar quando ler as respostas em voz alta."
+
+#: src/pages/shell/shell-overlays.tsx:492
+msgid "Hide direct messages"
+msgstr ""
 
 #: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Hide key"
@@ -3371,7 +3376,7 @@ msgstr "no dia 1º às {0}"
 msgid "One-time"
 msgstr "Uma vez"
 
-#: src/pages/shell/shell-overlays.tsx:352
+#: src/pages/shell/shell-overlays.tsx:354
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
@@ -3804,7 +3809,7 @@ msgstr "Removendo…"
 
 #: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:456
+#: src/pages/shell/shell-overlays.tsx:460
 msgid "Rename section"
 msgstr ""
 
@@ -4234,6 +4239,10 @@ msgstr ""
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Mostra as etapas do agente e cada execução na atividade de um bot."
 
+#: src/pages/shell/shell-overlays.tsx:493
+msgid "Show direct messages"
+msgstr ""
+
 #: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
 msgstr "Mostrar anteriores"
@@ -4628,7 +4637,7 @@ msgid "Type your answer"
 msgstr "Digite sua resposta"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/use-sidebar-state.ts:130
+#: src/pages/shell/use-sidebar-state.ts:138
 msgid "Unassigned"
 msgstr "Não atribuído"
 
