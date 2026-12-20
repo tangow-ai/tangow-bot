@@ -15,14 +15,14 @@ import Animated, {
 } from "react-native-reanimated";
 import type { WebViewMessageEvent } from "react-native-webview";
 import WebView from "react-native-webview";
-import { mobileTokens } from "../lib/appearance";
+import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
 import { readMobileArtifactText } from "../lib/artifact-open";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
+import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
 import { NativeSymbol } from "./native-symbol";
-import { Surface } from "./surface";
 import { ViewerHeader } from "./viewer-header";
 
 function openWidgetLink(url: string) {
@@ -234,13 +234,19 @@ export function WidgetCard({
   const [painted, setPainted] = useState(false);
   const markPainted = useCallback(() => setPainted(true), []);
   const state = useWidgetHtml(artifactTarget, block.artifactId);
+  // The bot's paper, exactly as its bubble draws it.
+  const paper = {
+    borderRadius: radii.bubble,
+    backgroundColor: tokens.chatBot,
+    boxShadow: shadowsForAppearance(resolveMobileAppearance()).bubble,
+  };
   if (state.status === "error") {
     return (
-      <Surface style={styles.error}>
+      <View style={[styles.error, paper]}>
         <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>
           {t("Could not load this file.")}
         </Text>
-      </Surface>
+      </View>
     );
   }
   // The title row the widget's page starts under, on the bot's paper like a bubble.
@@ -271,15 +277,15 @@ export function WidgetCard({
   );
   if (state.status === "loading") {
     return (
-      <Surface style={styles.card}>
+      <View style={[styles.card, paper]}>
         {header}
         <WidgetSkeleton />
-      </Surface>
+      </View>
     );
   }
   return (
     <>
-      <Surface style={styles.card}>
+      <View style={[styles.card, paper]}>
         {header}
         <View>
           <View style={painted ? null : styles.hidden}>
@@ -287,7 +293,7 @@ export function WidgetCard({
           </View>
           {painted ? null : <WidgetSkeleton overlay />}
         </View>
-      </Surface>
+      </View>
       <WidgetFullscreen
         visible={expanded}
         title={block.title}
