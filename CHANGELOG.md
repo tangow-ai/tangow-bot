@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Route a computer's browser through your own proxy, on iPhone, web and desktop.** In Computer settings, each computer has a Browser proxy field (a socks5, http or https address with a host and port) that applies the next time the computer starts, for a self-hosted proxy or a provider that allows by IP. Addresses with a username or password are refused for now.
 - **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats and every row has a ≡ handle. Drag a heading by its handle and its chats fold into it, so the section lands only between sections, or drag a bot or channel under another heading, an empty section included; the row lifts as a card and the list opens a space where it will land.
 - **See every space at once on iPhone.** On Home, swipe past your last space, or pick All spaces in the space name's menu: each space is listed under its name, which stays at the top while you scroll its chats. Tap a name to fold that space, marked with a dot when something new waits in it.
 
@@ -52,7 +53,6 @@ How to write an entry:
 
 #### Added
 
-- **Route a computer's browser through your own proxy, on iPhone, web and desktop.** In Computer settings, each computer has a Browser proxy field (a socks5, http or https address with a host and port) that applies the next time the computer starts, for a self-hosted proxy or a provider that allows by IP. Addresses with a username or password are refused for now.
 - **Widgets can show places and products as rows and as a sideways rail of photo cards, on iPhone, web and desktop.** A row carries a thumbnail, a detail and a price or other value, and can open a link; status badges can carry a coloured dot.
 - **Widgets can draw a trend as a line chart, on iPhone, web and desktop.** It leads with the latest value and reads times like 25:40, so a bot can plot run times, prices or temperatures over time.
 
