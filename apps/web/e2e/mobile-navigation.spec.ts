@@ -89,47 +89,63 @@ async function longPress(page: Page, target: Locator) {
   await target.dispatchEvent("click", point);
 }
 
-test("on the phone bot list a long press opens a channel's menu, with Move to in the menu itself", async ({
-  page,
-}, testInfo) => {
-  await startOnBotList(page, `mobile-press-${Date.now()}@tangow.test`);
+/** Whether a chat can be dragged follows the pointer, not the width: a mouse drags, a finger never. */
+test("a mouse can drag a chat on the phone bot list, whatever the width", async ({ page }) => {
+  await startOnBotList(page, `mobile-mouse-drag-${Date.now()}@tangow.test`);
   await createNamedGroup(page, "Crew");
-  const list = page.getByTestId("bots-sidebar");
-  const bot = list.getByRole("button", { name: /^Crew/ });
-  const menu = page.getByRole("menu", { name: "Actions for Crew" });
+  const bot = page.getByTestId("bots-sidebar").getByRole("button", { name: /^Crew/ });
 
-  // Dragging would fight the scroll and the hold, so the phone reorders from the keyboard only.
-  await expect(bot).toHaveAttribute("draggable", "false");
-  await expect(bot).toHaveCSS("user-select", "none");
+  expect(await page.evaluate(() => matchMedia("(pointer: fine)").matches)).toBe(true);
+  await expect(bot).toHaveAttribute("draggable", "true");
+});
 
-  await longPress(page, bot);
-  await expect(menu).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe("/app");
-  await expect(menu.getByRole("menuitem", { name: "Move to" })).toHaveCount(0);
-  await expect(menu.getByRole("menuitem", { name: "Unassigned" })).toBeVisible();
-  await captureScreenshot(page, testInfo, "mobile-bot-menu-long-press");
+test.describe("touch phone bot list", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  await menu.getByRole("menuitem", { name: "New section" }).click();
-  const dialog = page.getByRole("dialog", { name: "New section" });
-  await dialog.getByLabel("Name").fill("Projects");
-  await dialog.getByRole("button", { name: "Create" }).click();
-  const projects = list.locator('[data-sidebar-group^="section:"]');
-  await expect(projects).toContainText("Crew");
-  await expect(
-    list.getByRole("button", { name: "Collapse Projects" }).locator("img"),
-  ).toBeVisible();
-  await captureBothThemes(page, testInfo, "mobile-bot-section-icon");
+  test("on the phone bot list a long press opens a channel's menu, with Move to in the menu itself", async ({
+    page,
+  }, testInfo) => {
+    await startOnBotList(page, `mobile-press-${Date.now()}@tangow.test`);
+    await createNamedGroup(page, "Crew");
+    const list = page.getByTestId("bots-sidebar");
+    const bot = list.getByRole("button", { name: /^Crew/ });
+    const menu = page.getByRole("menu", { name: "Actions for Crew" });
 
-  // A section's header opens its own menu the same way, without folding the section.
-  const header = list.getByRole("button", { name: "Collapse Projects" });
-  await longPress(page, header);
-  await expect(page.getByRole("menu", { name: "Actions for Projects" })).toBeVisible();
-  await expect(header).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Escape");
+    // Dragging would fight the scroll and the hold, so a finger reorders from the keyboard only.
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    await expect(bot).toHaveAttribute("draggable", "false");
+    await expect(bot).toHaveCSS("user-select", "none");
 
-  await longPress(page, bot);
-  await menu.getByRole("menuitem", { name: "Unassigned" }).click();
-  await expect(list.locator('[data-sidebar-group="unassigned"]')).toContainText("Crew");
+    await longPress(page, bot);
+    await expect(menu).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/app");
+    await expect(menu.getByRole("menuitem", { name: "Move to" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Unassigned" })).toBeVisible();
+    await captureScreenshot(page, testInfo, "mobile-bot-menu-long-press");
+
+    await menu.getByRole("menuitem", { name: "New section" }).click();
+    const dialog = page.getByRole("dialog", { name: "New section" });
+    await dialog.getByLabel("Name").fill("Projects");
+    await dialog.getByRole("button", { name: "Create" }).click();
+    const projects = list.locator('[data-sidebar-group^="section:"]');
+    await expect(projects).toContainText("Crew");
+    await expect(
+      list.getByRole("button", { name: "Collapse Projects" }).locator("img"),
+    ).toBeVisible();
+    await captureBothThemes(page, testInfo, "mobile-bot-section-icon");
+
+    // A section's header opens its own menu the same way, without folding the section.
+    const header = list.getByRole("button", { name: "Collapse Projects" });
+    await expect(header).toHaveAttribute("draggable", "false");
+    await longPress(page, header);
+    await expect(page.getByRole("menu", { name: "Actions for Projects" })).toBeVisible();
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+
+    await longPress(page, bot);
+    await menu.getByRole("menuitem", { name: "Unassigned" }).click();
+    await expect(list.locator('[data-sidebar-group="unassigned"]')).toContainText("Crew");
+  });
 });
 
 async function openUserMenuEntry(page: Page, name: "Settings" | "Usage") {
