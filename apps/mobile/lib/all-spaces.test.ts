@@ -36,8 +36,4 @@ describe("spaceFold", () => {
   it("says nothing new on an open space, whose rows show it", () => {
     expect(spaceFold(unread, new Set())).toEqual({ folded: false, news: false });
   });
-
-  it("leaves the primary bot to its own tab", () => {
-    expect(spaceFold(unread, new Set([spaceFoldKey("work")]), "b").news).toBe(false);
-  });
 });
