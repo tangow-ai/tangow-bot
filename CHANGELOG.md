@@ -28,6 +28,7 @@ How to write an entry:
 
 #### Fixed
 
+- After a computer restarts, a bot can browse web pages again instead of failing with "Page browser unavailable" whenever the browser reopens old tabs in the background.
 - On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
 - On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
 

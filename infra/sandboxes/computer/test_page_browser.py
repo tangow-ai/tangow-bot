@@ -1,11 +1,14 @@
 """Offline protocol/error regressions for the live browser helper."""
 import importlib.machinery
 import importlib.util
+import json
 from pathlib import Path
 import struct
 import os
+import socket
 import subprocess
 import sys
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -112,6 +115,39 @@ class PageBrowserTest(unittest.TestCase):
             client._handle_event({"method": "Runtime.executionContextCreated", "sessionId": session,
                                   "params": {"context": {"id": 42, "name": helper.WORLD_NAME, "auxData": aux}}})
             self.assertIsNone(client.find_world_context(helper.WORLD_NAME, "frame-1", "session-a"))
+
+    def test_attach_skips_restored_tabs_that_never_answer(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        client._sock = Mock()
+        replies = []
+
+        def fake_chrome(payload):
+            request = json.loads(payload)
+            session, method = request.get("sessionId"), request["method"]
+            if session == "dormant":
+                return  # an unloaded background tab has no renderer to answer
+            results = {
+                "Target.getTargets": {"targetInfos": [{"type": "page", "targetId": "dormant"},
+                                                      {"type": "page", "targetId": "live"}]},
+                "Target.attachToTarget": {"sessionId": request["params"].get("targetId")},
+                "Page.getFrameTree": {"frameTree": {"frame": {"id": "frame-1"}}},
+                "Page.createIsolatedWorld": {"executionContextId": 7},
+                "Runtime.evaluate": {"result": {"value": True}},
+            }
+            replies.append(json.dumps({"id": request["id"], "result": results.get(method, {})}).encode())
+
+        def read_frame():
+            if not replies:
+                raise socket.timeout()
+            return replies.pop(0)
+
+        client._send_frame = fake_chrome  # type: ignore[method-assign]
+        client._read_frame = read_frame  # type: ignore[method-assign]
+        started = time.monotonic()
+        with patch.object(helper, "TAB_PROBE_TIMEOUT_S", 0.2):
+            self.assertEqual(helper.attach_page(client), "live")
+        # The supervisor kills the helper after 25 s; a silent tab must cost one probe wait, not a call timeout.
+        self.assertLess(time.monotonic() - started, 2)
 
     def test_ensure_world_creates_when_missing(self):
         client = helper.CdpClient("ws://127.0.0.1:9222/test")
