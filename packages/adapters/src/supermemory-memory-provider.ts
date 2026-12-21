@@ -7,11 +7,11 @@ import type {
   SemanticMemoryResult,
   SemanticMemorySaveRequest,
 } from "@tangow/adapter-kit";
+import type { SupermemoryConnectionConfig } from "./supermemory-client.js";
 import {
   deleteSupermemoryContainer,
   parseSupermemoryBaseUrl,
   probeSupermemory,
-  type SupermemoryConnectionConfig,
   saveSupermemoryMemoryToContainers,
   searchSupermemoryContainers,
 } from "./supermemory-client.js";

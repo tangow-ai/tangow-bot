@@ -16,6 +16,22 @@ hand. It composes tokens and primitives from `@tangow/ui-web`.** A hex, a
 screen is a bug: the value belongs in `packages/ui-tokens/src/index.ts`, and the
 arrangement belongs in a primitive.
 
+## Where components come from
+
+- Colours are semantic tokens (background, card, muted, border, primary,
+  destructive, …) with one TypeScript source that generates `tokens.css`. Never
+  hardcode a product hex or use a `[var(--…)]` arbitrary value. Biome flags
+  them as Tailwind arbitrary values in web and desktop screens; a hex in a
+  `style` object still needs a reviewer's eye.
+- Web and Electron use shadcn/ui on Base UI, vendored into `packages/ui-web`.
+  Reuse those components before writing chrome by hand, and reuse
+  `apps/web/src/components/ai/` for AI moments (loading, shimmer, success).
+- Mobile is native-first: Expo Router, Expo UI, and native sheets, menus,
+  alerts and pickers wherever one exists. Custom surfaces (thread, composer,
+  avatars, cards) use plain StyleSheet with the shared tokens through
+  `apps/mobile/lib/appearance`, and system chrome stays PlatformColor via
+  `lib/native`. Mobile may diverge from web when the native pattern is better.
+
 ## Principles
 
 - Two panes, no chrome in between: the sidebar floats over the same ambient
@@ -24,13 +40,15 @@ arrangement belongs in a primitive.
 - Messages are bubbles, not cards. Bot prose sits on the `chatBot` paper, the
   person's words in the dark `chatUser` bubble; the thread elevates exactly one
   thing: a decision only a person can make.
-- Ink everywhere. A bot's colour lives in its avatar and nowhere else. Red is
-  for failures only.
+- Ink everywhere. A bot's colour is its character's clay colour
+  (`botDisplayColor`), used only where a surface borrows it, such as the call
+  background and the Stop contour. Red is for failures only.
 - Glass on navigation and controls, never on content: bubbles, cards and
   panels stay opaque.
 - One elevation in the thread: the decision card. Glass is not an elevation.
   Everything else is a fill and a hairline.
-- Nothing loops except the avatar of a bot that is working.
+- Nothing loops except the avatar of a bot that is working and the marks of a
+  background task that is still running.
 - Every visible word is UI: if it can be removed, remove it.
 
 ## Parts
@@ -60,13 +78,20 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
 - `animate-arrive` for a message, block or capsule entering; capsules in one row
   stagger 60 ms apart.
 - `rk-press` on anything pressable; `duration-(--duration-hover)` for hover.
-- **Nothing loops continuously except the avatar of a bot that is working**, and
-  its idle breathing.
+- **Nothing loops continuously except a live clay face**: always on the bot
+  page hero and in the conversation header, elsewhere only while its bot works
+  and for its brief end-of-run reaction, never at 20 px and below. The one other
+  loops are the three dots of the first bot's "is stretching" screen and Dan's
+  blink on the onboarding plate, which live only as long as the bot choice. On web all
+  live faces share one frame loop, which stops when none is left; on iPhone
+  each face runs native animations that stop when it unmounts. A running
+  background task also loops, and only while it runs: the ink arc of
+  `BackgroundTaskRing` in the conversation header (`.rk-task-ring`) and the
+  spinning icon of its line under the message that started it.
 - `prefers-reduced-motion: reduce` stops `animate-arrive`, `rk-press`,
-  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, the avatar morph and body
-  and the working eye loop, and freezes every `useElapsed` duration. **The idle
-  eye blink keeps running** on both avatar variants — it is the one motion the
-  contract preserves — and the working glow stays, static.
+  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots and Dan's blink, freezes every `useElapsed`
+  duration and holds every live face still: no blink or glance, and an
+  expression changes without a fade.
 - `prefers-reduced-transparency: reduce` (Reduce Transparency on macOS and
   iOS, `AccessibilityInfo.isReduceTransparencyEnabled` on iPhone) turns every
   material opaque (see [Material](design-system/materials.md#material)). The ambient light and the layout stay.

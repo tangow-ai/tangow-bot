@@ -1,6 +1,7 @@
 import type { ReplyFinal, WorkerEventV1, WorkerReplyV1 } from "@tangow/adapter-kit";
 import { describe, expect, it } from "vitest";
-import { createSessionInbox, type InboxHandler } from "./inbox.js";
+import type { InboxHandler } from "./inbox.js";
+import { createSessionInbox } from "./inbox.js";
 
 const worker = { runId: "run_1", attemptId: "attempt_1", fence: 2 };
 const call = { type: "tool.call", agent: "root", callId: "c1", name: "bash", args: {} } as const;

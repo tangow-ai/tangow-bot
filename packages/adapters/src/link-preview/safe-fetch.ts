@@ -3,16 +3,13 @@ import { isIP } from "node:net";
 import { LINK_PREVIEW_URL_MAX_LENGTH } from "@tangow/contracts";
 import { isAuthenticationDestination } from "@tangow/core";
 import { Agent } from "undici";
-import {
-  createAddressCheckedLookup,
-  isPrivateAddress,
-  type ResolvedAddress,
-  type ResolveHostname,
-} from "../network-address.js";
+import type { ResolvedAddress, ResolveHostname } from "../network-address.js";
+import { createAddressCheckedLookup, isPrivateAddress } from "../network-address.js";
 import { dispatcherFetch } from "../undici-fetch.js";
 import { cancelResponseBody, isBlockedHostname, withAbort } from "../web-ssrf.js";
 import { LinkPreviewError } from "./errors.js";
-import { processReadLimiter, type ReadLimiter } from "./limits.js";
+import type { ReadLimiter } from "./limits.js";
+import { processReadLimiter } from "./limits.js";
 import { sameSite } from "./site.js";
 
 export const LINK_PREVIEW_PAGE_TIMEOUT_MS = 8_000;

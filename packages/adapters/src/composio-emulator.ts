@@ -4,16 +4,15 @@ import type {
   ConnectorEvent,
   ConnectorTool,
 } from "@tangow/adapter-kit";
-import {
-  type ComposioCatalogItem,
-  type ComposioProvider,
-  type ConnectionScope,
-  composioEntityId,
-  filterCatalog,
+import type {
+  ComposioCatalogItem,
+  ComposioProvider,
+  ConnectionScope,
 } from "./composio-connector.js";
+import { composioEntityId, filterCatalog } from "./composio-connector.js";
+import type { EmulatedGithubRelease } from "./release-watch.js";
 import {
   DEFAULT_TANGOW_EMULATED_RELEASES,
-  type EmulatedGithubRelease,
   RELEASE_WATCH_GITHUB_TOOL_NAMES,
 } from "./release-watch.js";
 
@@ -290,7 +289,7 @@ function githubReleaseTools(): ConnectorTool[] {
       inputSchema: {
         type: "object",
         properties: {
-          owner: { type: "string", description: "Repository owner, e.g. elie222" },
+          owner: { type: "string", description: "Repository owner, e.g. tangow-ai" },
           repo: { type: "string", description: "Repository name, e.g. tangow" },
         },
         required: ["owner", "repo"],
@@ -481,8 +480,8 @@ export class ComposioEmulator implements ComposioProvider {
   }
 
   private executeGithub(tool: string, args: Record<string, unknown>): Record<string, unknown> {
-    const owner = String(args.owner ?? args.owner_name ?? "elie222");
-    const repo = String(args.repo ?? args.repository ?? "tangow");
+    const owner = String(args.owner ?? args.owner_name ?? "tangow-ai");
+    const repo = String(args.repo ?? args.repository ?? "tangow-bot");
     const matched = this.githubReleases.filter(
       (release) =>
         release.owner.toLowerCase() === owner.toLowerCase() &&

@@ -1,43 +1,36 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { AvatarStyle } from "@tangow/contracts";
-import { BotAvatar, Switch, Toggle } from "@tangow/ui-web";
+import { Switch, Toggle } from "@tangow/ui-web";
 import { ChevronDown } from "lucide-react";
-import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { DesktopUpdateSection } from "../components/DesktopUpdates";
 import { SoftwareUpdateSection } from "../components/SoftwareUpdateSection";
 import { getDebugMode, setDebugMode } from "../lib/debug-mode";
 import { getActiveUiLocale, setUiLocale } from "../lib/i18n";
-import {
-  type AppearancePreference,
-  getUiAppearancePreference,
-  setUiAppearance,
-} from "../lib/ui-appearance";
-import { UI_LOCALE_LABELS, UI_LOCALES, type UiLocale } from "../lib/ui-locale";
+import { rpc } from "../lib/rpc";
+import type { AppearancePreference } from "../lib/ui-appearance";
+import { getUiAppearancePreference, setUiAppearance } from "../lib/ui-appearance";
+import type { UiLocale } from "../lib/ui-locale";
+import { UI_LOCALE_LABELS, UI_LOCALES } from "../lib/ui-locale";
 import { ChangePasswordSection, ProfilePhoto } from "./AccountProfileSettings";
+import { DesktopShortcutRow } from "./DesktopShortcutRow";
 
 export type ProfileSettingsProps = {
   email?: string | null;
   name: string;
   initials: string;
-  avatarStyle: AvatarStyle;
-  onAvatarStyleChange: (style: AvatarStyle) => Promise<void>;
   isDeploymentOwner?: boolean;
+  /** Names the desktop shortcut that opens the primary bot. */
+  primaryBotName?: string;
 };
 
 export function ProfileSettingsPanels({
   email,
   name,
   initials,
-  avatarStyle,
-  onAvatarStyleChange,
   isDeploymentOwner = false,
+  primaryBotName,
 }: ProfileSettingsProps) {
   const { t } = useLingui();
   const [locale, setLocale] = useState<UiLocale>(() => getActiveUiLocale());
@@ -46,8 +39,6 @@ export function ProfileSettingsPanels({
     getUiAppearancePreference(),
   );
   const [debug, setDebug] = useState<boolean>(() => getDebugMode());
-  const [avatarPending, setAvatarPending] = useState(false);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   function chooseLocale(next: UiLocale) {
     if (next === locale) return;
@@ -56,20 +47,8 @@ export function ProfileSettingsPanels({
     void setUiLocale(next).then((activated) => {
       if (requestId !== localeRequestRef.current) return;
       setLocale(activated);
+      void rpc.preferences.update({ locale: activated }).catch(() => undefined);
     });
-  }
-
-  async function chooseAvatarStyle(next: AvatarStyle) {
-    if (avatarPending || next === avatarStyle) return;
-    setAvatarPending(true);
-    setAvatarError(null);
-    try {
-      await onAvatarStyleChange(next);
-    } catch {
-      setAvatarError(t`Couldn't update avatars`);
-    } finally {
-      setAvatarPending(false);
-    }
   }
 
   return (
@@ -98,6 +77,8 @@ export function ProfileSettingsPanels({
         />
       </section>
 
+      <DesktopShortcutRow primaryBotName={primaryBotName} />
+
       <section className="rounded-card bg-group shadow-group px-4 py-4">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -125,37 +106,6 @@ export function ProfileSettingsPanels({
           <Trans>Language</Trans>
         </h3>
         <UiLocalePicker value={locale} onChange={chooseLocale} />
-      </section>
-
-      <section className="rounded-card bg-group shadow-group px-4 py-4">
-        <h3 className="text-[15px] font-medium text-foreground">
-          <Trans>Avatars</Trans>
-        </h3>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {(["robot", "organic"] as const).map((style) => (
-            <Toggle
-              key={style}
-              variant="outline"
-              pressed={style === avatarStyle}
-              disabled={avatarPending}
-              onPressedChange={() => void chooseAvatarStyle(style)}
-              className="h-auto justify-start gap-3 px-3.5 py-3 text-[14px] font-normal"
-            >
-              <BotAvatar
-                color="#E45C9C"
-                identity="avatar-style-preview"
-                size={32}
-                variant={style}
-              />
-              <span>{style === "robot" ? <Trans>Robot</Trans> : <Trans>Organic</Trans>}</span>
-            </Toggle>
-          ))}
-        </div>
-        {avatarError ? (
-          <p role="alert" className="mt-3 text-[12.5px] text-destructive">
-            {avatarError}
-          </p>
-        ) : null}
       </section>
 
       {isDeploymentOwner ? (

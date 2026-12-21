@@ -1,26 +1,25 @@
 import dns from "node:dns";
 import { readdirSync, readFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { createServer } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { createGzip } from "node:zlib";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { isTransientReason, LinkPreviewError, type LinkPreviewFailureReason } from "./errors.js";
+import type { LinkPreviewFailureReason } from "./errors.js";
+import { isTransientReason, LinkPreviewError } from "./errors.js";
 import { createReadLimiter } from "./limits.js";
+import type { LinkPreviewFetchMode, LinkPreviewFetchOptions } from "./safe-fetch.js";
 import {
   caresResolveHostname,
   fetchLinkPreviewResource,
-  type LinkPreviewFetchMode,
-  type LinkPreviewFetchOptions,
   MAX_HTML_BYTES,
   MAX_ICON_BYTES,
   MAX_IMAGE_BYTES,
 } from "./safe-fetch.js";
-import {
-  createLinkPreviewFetcherForTests,
-  type LinkPreviewFetchSeams,
-} from "./safe-fetch-for-tests.js";
+import type { LinkPreviewFetchSeams } from "./safe-fetch-for-tests.js";
+import { createLinkPreviewFetcherForTests } from "./safe-fetch-for-tests.js";
 
 /** The options of a read plus the test seams, which only the test factory can reach. */
 type TestFetchOptions = LinkPreviewFetchOptions & LinkPreviewFetchSeams;

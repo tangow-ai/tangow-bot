@@ -2,14 +2,17 @@ import { randomBytes } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import { LinkPreviewError, type LinkPreviewFailureReason } from "./errors.js";
+import type { LinkPreviewFailureReason } from "./errors.js";
+import { LinkPreviewError } from "./errors.js";
 import {
   createThumbnailDataUrl,
+  encodeModelImage,
   encodePreviewImage,
   MAX_PREVIEW_IMAGE_BYTES,
   MAX_THUMBNAIL_DATA_URL_LENGTH,
 } from "./image.js";
-import { createSemaphore, type Semaphore } from "./limits.js";
+import type { Semaphore } from "./limits.js";
+import { createSemaphore } from "./limits.js";
 
 const solid = (width: number, height: number, background = "#3366cc") =>
   sharp({ create: { width, height, channels: 3, background } });
@@ -296,5 +299,21 @@ describe("createThumbnailDataUrl", () => {
       .toBuffer();
     const url = await createThumbnailDataUrl(noise);
     expect(url.length).toBeLessThanOrEqual(MAX_THUMBNAIL_DATA_URL_LENGTH);
+  });
+});
+
+describe("encodeModelImage", () => {
+  it("passes a small image through and shrinks a large photo to a JPEG within 1568 px", async () => {
+    const small = { mimeType: "image/png" as const, data: await solid(64, 64).png().toBuffer() };
+    expect(await encodeModelImage(small)).toBe(small);
+
+    const noise = randomBytes(4000 * 3000 * 3);
+    const photo = await sharp(noise, { raw: { width: 4000, height: 3000, channels: 3 } })
+      .png({ compressionLevel: 0 })
+      .toBuffer();
+    const encoded = await encodeModelImage({ mimeType: "image/png", data: photo });
+    expect(encoded.mimeType).toBe("image/jpeg");
+    const metadata = await sharp(encoded.data).metadata();
+    expect([metadata.format, metadata.width, metadata.height]).toEqual(["jpeg", 1568, 1176]);
   });
 });

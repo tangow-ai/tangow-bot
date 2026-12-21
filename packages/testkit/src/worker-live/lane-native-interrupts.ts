@@ -2,7 +2,8 @@ import { performance } from "node:perf_hooks";
 import { cancelRunsInTransaction } from "@tangow/db";
 import { Sandbox } from "e2b";
 import { call, finish, liveRun } from "./run.js";
-import { context, type Lane, type Live } from "./session.js";
+import type { Lane, Live } from "./session.js";
+import { context } from "./session.js";
 
 const MARKER = "p5-started";
 /** Appends one marker line, then sleeps past the lane, so only an interruption ends it. */

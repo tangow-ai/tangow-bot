@@ -135,6 +135,8 @@ function fixture(
     /** The entry that woke the run, as its type and payload. */
     source?: { type: string; payload: Record<string, unknown> };
     groupMembers?: Array<{ id: string; name: string }>;
+    /** The bot is its owner's primary bot. */
+    primary?: boolean;
     compaction?: boolean;
     model?: { provider: string; id: string };
     botModel?: { modelProvider: string; modelId: string; thinkingLevel: string | null };
@@ -149,6 +151,7 @@ function fixture(
     parentBotId?: string;
     helperBrief?: string;
     runtime?: (request: AgentRunRequest) => AsyncGenerator<AgentRuntimeEvent>;
+    notifications?: { describe: () => unknown; send: (message: unknown) => Promise<void> };
   } = {},
 ) {
   const run = {
@@ -197,7 +200,15 @@ function fixture(
           : [],
       ),
       findUnique: vi.fn(async () => run),
-      findUniqueOrThrow: vi.fn(async () => run),
+      findUniqueOrThrow: vi.fn(async () => ({
+        ...run,
+        bot: { userId: "user-1", ...options.botModel },
+        space: {
+          memberships: [
+            { modelAuto: options.auto ?? false, agentHarness: "pi-native", harnessModel: null },
+          ],
+        },
+      })),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         Object.assign(run, data);
         return { count: 1 };
@@ -241,16 +252,22 @@ function fixture(
         })),
         people: [],
       })),
+      findMany: async () => [],
     },
+    botSection: { findMany: async () => [] },
     task: {
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
         prompt: options.prompt ?? "What did Ava decide?",
       })),
     },
-    routine: { findUnique: vi.fn(async () => null) },
+    routine: { findUnique: vi.fn(async () => null), findFirst: async () => null },
     connection: { findMany: vi.fn(async () => []) },
-    spaceMember: { findUnique: async () => ({ modelAuto: options.auto ?? false }) },
+    user: { findUnique: async () => (options.primary ? { primaryBotId: BOT } : null) },
+    spaceMember: {
+      findFirst: async () => ({ spaceId: run.spaceId }),
+      findMany: async () => [],
+    },
     spaceModelCategory: { findMany: async () => options.categories ?? [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
     userModelCredential: {
@@ -384,6 +401,7 @@ function fixture(
           }),
         },
     jobs,
+    notifications: options.notifications,
     secrets: options.secrets ?? [],
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   return {
@@ -1091,6 +1109,24 @@ describe("the history a run reads from its session log", () => {
   });
 });
 
+describe("wake_me_at for the primary bot", () => {
+  const offered = async (groupMembers?: Array<{ id: string; name: string }>) => {
+    const request = await fixture({ primary: true, groupMembers }).request();
+    return {
+      tool: request.tools.some((tool) => tool.name === "wake_me_at"),
+      prompt: request.instructions.includes("wake_me_at"),
+    };
+  };
+
+  it("is offered and described in its own thread", async () => {
+    await expect(offered()).resolves.toEqual({ tool: true, prompt: true });
+  });
+
+  it("is neither offered nor described in a group", async () => {
+    await expect(offered([])).resolves.toEqual({ tool: false, prompt: false });
+  });
+});
+
 describe("a channel run's history, read from the database", () => {
   let database: PgliteDatabase;
 
@@ -1238,7 +1274,10 @@ describe("interactive executor sessions with durable history", () => {
       },
       update: {},
     });
-    await database.prisma.bot.update({ where: { id: BOT }, data: { parentBotId: null } });
+    await database.prisma.bot.update({
+      where: { id: BOT },
+      data: { parentBotId: null, modelProvider: null, modelId: null, thinkingLevel: null },
+    });
   });
 
   async function conversation(trigger: "user" | "follow_up" = "user") {
@@ -1351,11 +1390,12 @@ describe("interactive executor sessions with durable history", () => {
             thinkingLevel: "high",
           },
         });
+      } else {
+        await c.prisma.bot.update({ where: { id: BOT }, data: original });
       }
       const first = await fixture({
         database: c.prisma,
         run: c.run,
-        botModel: connection === "Auto" ? undefined : original,
         decision,
         runtime,
       }).request();
@@ -1390,13 +1430,15 @@ describe("interactive executor sessions with durable history", () => {
       } else if (connection === "secret deleted") {
         await c.prisma.secret.delete({ where: { id: secret.id } });
       }
+      await c.prisma.bot.update({
+        where: { id: BOT },
+        data: { modelProvider: "xai", modelId: "grok-4.6", thinkingLevel: "low" },
+      });
       const resumed = await fixture({
         database: c.prisma,
-        auto: true,
         decision,
         runtime,
         run: c.run,
-        botModel: { modelProvider: "xai", modelId: "grok-4.6", thinkingLevel: "low" },
         model: { provider: "scripted", id: "different-default" },
       }).execute();
       expect(decision.calls).toHaveLength(connection === "Auto" ? 1 : 0);
@@ -1802,6 +1844,32 @@ describe("interactive executor sessions with durable history", () => {
     },
   );
 
+  it("holds a sourceless bot_message run, like a channel's lead, to message_user", async () => {
+    const c = await conversation();
+    const run = await c.prisma.run.update({
+      where: { id: c.run.id },
+      data: { trigger: "bot_message", sourceMessageId: null },
+    });
+    const request = await fixture({
+      database: c.prisma,
+      run,
+      runtime: async function* (request) {
+        await request.executeTool!("message_user", { message: "First step: the plan." }, "say");
+        yield { type: "text", text: "Private closing words" };
+        yield { type: "done", text: "Private closing words" };
+      },
+    }).request();
+    expect(
+      projectThreadItems(await c.parent()).filter(
+        (item) => item.kind === "message" && item.role === "bot",
+      ),
+    ).toEqual([
+      expect.objectContaining({ blocks: [{ kind: "text", text: "First step: the plan." }] }),
+    ]);
+    expect(JSON.stringify(await c.parent())).not.toContain("Private closing words");
+    expect(request.freeTextIsPrivate).toBe(true);
+  });
+
   it.each([
     [
       "budget",
@@ -2168,6 +2236,74 @@ describe("interactive executor sessions with durable history", () => {
         (item) => item.kind === "message" && item.role === "bot",
       ),
     ).toEqual([expect.objectContaining({ blocks: [{ kind: "text", text: notice }] })]);
+  });
+
+  it.each([
+    { final: "NO_REPLY", shown: "" },
+    {
+      final: "The school moved Friday's pickup to 3 pm.",
+      shown: "The school moved Friday's pickup to 3 pm.",
+    },
+  ])(
+    "pages a notifying routine only when its final reply is news: $final",
+    async ({ final, shown }) => {
+      const c = await conversation();
+      const routine = await c.prisma.routine.create({
+        data: {
+          spaceId: "space-1",
+          userId: "user-1",
+          botId: BOT,
+          threadId: c.thread.id,
+          name: "Check",
+          prompt: "Check",
+          crons: [],
+          notify: true,
+        },
+      });
+      const run = await c.prisma.run.update({
+        where: { id: c.run.id },
+        data: { trigger: "routine", routineId: routine.id },
+      });
+      const send = vi.fn(async (_message: unknown) => undefined);
+      await fixture({
+        database: c.prisma,
+        run,
+        notifications: { describe: () => ({}), send },
+        runtime: async function* () {
+          yield { type: "done", text: final };
+        },
+      }).execute();
+      const parent = await c.parent();
+      expect(
+        parent
+          .filter((entry) => entry.type === "routine.finished")
+          .map((entry) => entry.payload.result),
+      ).toEqual([shown]);
+      expect(send).toHaveBeenCalledTimes(shown ? 1 : 0);
+    },
+  );
+
+  it("pages nobody for a sub-bot's follow-up that ends in its own session", async () => {
+    const c = await conversation("follow_up");
+    // Woken by its helper's report, not by its person.
+    const run = await c.prisma.run.update({
+      where: { id: c.run.id },
+      data: { sourceMessageId: null },
+    });
+    const send = vi.fn(async (_message: unknown) => undefined);
+    await fixture({
+      database: c.prisma,
+      run,
+      parentBotId: "parent-1",
+      notifications: { describe: () => ({}), send },
+      runtime: async function* () {
+        yield { type: "done", text: "Progress note sent to the parent bot." };
+      },
+    }).execute();
+    expect((await c.prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
+      "completed",
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("does not publish a terminal notice after cancellation", async () => {

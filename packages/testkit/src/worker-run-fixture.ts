@@ -7,6 +7,7 @@ import type {
   AgentRuntime,
   ConnectorProvider,
   MemoryStore,
+  NotificationProvider,
   SandboxProvider,
   WorkerProvider,
 } from "@tangow/adapter-kit";
@@ -110,6 +111,7 @@ export async function startWorkerRun<
 >(options: {
   steps: ModelEmulatorStep[];
   memory?: MemoryStore;
+  decisionProviders?: Parameters<typeof createRunExecutor>[0]["decisionProviders"];
   memoryProviders?: Parameters<typeof createRunExecutor>[0]["memoryProviders"];
   databaseUrl?: string;
   tools?: ConnectorProvider;
@@ -157,6 +159,8 @@ export async function startWorkerRun<
   maxImagesPerPrompt?: number;
   /** Exports each worker run's trace here. */
   trace?: WorkerTrace;
+  /** Receives the run's pushes. */
+  notifications?: NotificationProvider;
 }) {
   const database = options.databaseUrl
     ? await openBenchPostgres(options.databaseUrl)
@@ -324,6 +328,7 @@ export async function startWorkerRun<
       dataDir,
       artifacts: new LocalArtifactStore(dataDir),
       memory: options.memory ?? emptyMemory,
+      decisionProviders: options.decisionProviders,
       memoryProviders: options.memoryProviders ?? { resolve: async () => null },
       secretStore,
       jobs: new InMemoryJobQueue(),
@@ -331,8 +336,10 @@ export async function startWorkerRun<
       skillLearning: "off",
       secrets: options.secrets ?? [],
       connector: options.tools,
+      notifications: options.notifications,
       runtime,
       workers,
+      trace: options.trace,
     });
     return { provider, lifecycle, runtime, executor };
   };

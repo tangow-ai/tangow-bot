@@ -12,8 +12,8 @@ import {
   spawnBotEdits,
   spawnBotReadOnlyDetail,
 } from "@tangow/core";
-import { Button, FramedBlock, Input, Textarea } from "@tangow/ui-web";
-import { ChevronRight, Repeat } from "lucide-react";
+import { Button, buttonVariants, cn, FramedBlock, Input, Textarea } from "@tangow/ui-web";
+import { ChevronRight, Hash, Repeat } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Fragment, useId, useState } from "react";
 import { Link } from "react-router-dom";
@@ -53,9 +53,26 @@ function formatAnsweredState(
   return t`Answered: ${answer}`;
 }
 
-/** What became of a routine card: a link to the routine, or why there is none. */
-function RoutineSettled({ block, botId }: { block: AskBlock; botId?: string }) {
-  if (!block.created || !botId) {
+/** What became of a routine or channel card: a way to what it created, or why there is none. */
+function ProposalSettled({
+  block,
+  botId,
+  onOpenSpaceChat,
+}: {
+  block: AskBlock;
+  botId?: string;
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
+}) {
+  const created = block.created;
+  const channelPath =
+    created?.kind === "channel" ? `/app/g/${encodeURIComponent(created.id)}` : undefined;
+  const to =
+    channelPath !== undefined
+      ? channelPath
+      : created && botId
+        ? { pathname: `/app/${botId}`, search: `?routine=${encodeURIComponent(created.id)}` }
+        : undefined;
+  if (!created || !to) {
     switch (routineCardSettlement(block)) {
       case "failed":
         return t`Couldn't create`;
@@ -67,18 +84,49 @@ function RoutineSettled({ block, botId }: { block: AskBlock; botId?: string }) {
         return t`Answered`;
     }
   }
+  const label = (
+    // One text run, so a long name wraps as a sentence and not as flex columns.
+    <span className="min-w-0">
+      {created.kind === "channel"
+        ? t`Channel created`
+        : block.confirms === "updated"
+          ? t`Routine updated`
+          : t`Routine created`}{" "}
+      · <span className="font-medium text-foreground">{created.label}</span>
+    </span>
+  );
+  if (channelPath === undefined) {
+    return (
+      <Link
+        to={to}
+        className="inline-flex items-center gap-1 duration-(--duration-hover) ease-quiet hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {label}
+        <ChevronRight className="size-3 shrink-0" aria-hidden />
+      </Link>
+    );
+  }
   return (
-    <Link
-      to={{
-        pathname: `/app/${botId}`,
-        search: `?routine=${encodeURIComponent(block.created.id)}`,
-      }}
-      className="inline-flex items-center gap-1 duration-(--duration-hover) ease-quiet hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      {block.confirms === "updated" ? t`Routine updated` : t`Routine created`} ·{" "}
-      <span className="font-medium text-foreground">{block.created.label}</span>
-      <ChevronRight className="size-3 shrink-0" aria-hidden />
-    </Link>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {label}
+      <Link
+        to={channelPath}
+        onClick={(event) => {
+          // A channel in another space opens once the shell has switched to that space.
+          const spaceId = created.spaceId;
+          if (!spaceId || !onOpenSpaceChat) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onOpenSpaceChat(spaceId, channelPath);
+        }}
+        className={cn(
+          buttonVariants({ variant: "capsuleSecondary", size: "capsule" }),
+          "ms-auto no-underline",
+        )}
+      >
+        {t`Open channel`}
+      </Link>
+    </span>
   );
 }
 
@@ -100,6 +148,42 @@ function RoutinePreview({ routine }: { routine: NonNullable<AskBlock["routine"]>
       {routine.notify ? (
         <span className="mt-1 text-meta text-muted-foreground">{t`Notifies you each run`}</span>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * What a channel card creates: its space when not the person's own, its name, section and bots,
+ * and the brief its first message carries.
+ */
+function ChannelPreview({ channel }: { channel: NonNullable<AskBlock["channel"]> }) {
+  return (
+    <div
+      data-testid="channel-preview"
+      className="flex flex-col gap-1 rounded-card bg-well px-4 py-3"
+    >
+      {channel.space ? (
+        <span className="break-words text-meta text-muted-foreground">{channel.space}</span>
+      ) : null}
+      <span className="flex items-center gap-1.5 text-label text-foreground">
+        <Hash className="size-3.5 shrink-0" aria-hidden />
+        <span className="min-w-0 break-words">{channel.name}</span>
+      </span>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-meta">
+        {channel.section ? (
+          <>
+            <dt className="text-muted-foreground">{t`Section`}</dt>
+            <dd className="min-w-0 break-words text-foreground">{channel.section}</dd>
+          </>
+        ) : null}
+        <dt className="text-muted-foreground">{t`Bots`}</dt>
+        <dd className="min-w-0 break-words text-foreground">
+          {channel.bots.map((bot) => bot.name).join(", ")}
+        </dd>
+      </dl>
+      <p className="mt-1 whitespace-pre-wrap break-words text-meta text-foreground">
+        {channel.brief}
+      </p>
     </div>
   );
 }
@@ -157,6 +241,7 @@ export function AskCard({
   messageId,
   botId,
   onReconnect,
+  onOpenSpaceChat,
 }: {
   block: AskBlock;
   canAnswer: boolean;
@@ -170,6 +255,8 @@ export function AskCard({
   botId?: string;
   /** Opens where a disconnected app is reconnected, for a mail draft that could not leave. */
   onReconnect?: () => void;
+  /** Switches to a space, then opens a path in it: where a created channel in another space opens. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
 }) {
   const { t } = useLingui();
   const fieldId = useId();
@@ -236,13 +323,15 @@ export function AskCard({
     );
   }
 
-  // A routine card, proposed by the bot or confirming one set up, shows what it creates instead
-  // of the plain-text detail.
+  // A routine or channel card, proposed by the bot or confirming one set up, shows what it creates
+  // instead of the plain-text detail.
   const routineCard = approval ? block.routine : undefined;
+  const channelCard = approval ? block.channel : undefined;
+  const proposalCard = routineCard !== undefined || channelCard !== undefined;
   // The row above already names the bot; the card only repeats itself for a consequential
-  // approval, name-less. A plain question or a routine card opens with no header.
-  const header = approval && !routineCard ? { who: t`Needs your call` } : undefined;
-  const consequence = routineCard ? undefined : secretInput ? (
+  // approval, name-less. A plain question or a proposal card opens with no header.
+  const header = approval && !proposalCard ? { who: t`Needs your call` } : undefined;
+  const consequence = proposalCard ? undefined : secretInput ? (
     block.credential?.origin ? (
       <span className="break-all">{block.credential.origin}</span>
     ) : undefined
@@ -252,8 +341,8 @@ export function AskCard({
 
   const answered: ReactNode =
     block.status === "answered" ? (
-      routineCard ? (
-        <RoutineSettled block={block} botId={botId} />
+      proposalCard ? (
+        <ProposalSettled block={block} botId={botId} onOpenSpaceChat={onOpenSpaceChat} />
       ) : (
         formatAnsweredState(
           block.answer,
@@ -304,7 +393,7 @@ export function AskCard({
           <Button
             variant={approvalActionVariant(action.id)}
             size="capsule"
-            consequential={action.id === "allow" && !routineCard}
+            consequential={action.id === "allow" && !proposalCard}
             disabled={submitting || (action.id === "allow" && botEditing && !draft?.name.trim())}
             onClick={() => submitApproval(action.id)}
           >
@@ -338,6 +427,7 @@ export function AskCard({
         .sort((a, b) => a.rank - b.rank)
         .map(({ key, node }) => <Fragment key={key}>{node}</Fragment>);
       if (routineCard) children = <RoutinePreview routine={routineCard} />;
+      if (channelCard) children = <ChannelPreview channel={channelCard} />;
       if (spawnBot && draft) {
         const readOnly = spawnBotReadOnlyDetail(spawnBot);
         const invalid = invalidBotFields(error);
@@ -421,7 +511,9 @@ export function AskCard({
       header={header ? { ...header, dot: answered === undefined } : undefined}
       // An approval question can carry model-written text (a bot's name): never fetch an image for it.
       question={
-        routineCard ? (
+        channelCard ? (
+          t`Create channel?`
+        ) : routineCard ? (
           block.text
         ) : (
           <ChatMarkdown allowImages={!approval}>

@@ -298,8 +298,11 @@ describeJourneys("required product journeys", () => {
     const forbidden = await raw(app, bob, "bots/get", { botId: chief.id });
     expect(forbidden.status).toBeGreaterThanOrEqual(400);
 
-    const pinned = await rpc<Bot>(app, ada, "bots/update", { botId: coder.id, pinned: true });
-    expect(pinned.pinned).toBe(true);
+    const viking = await rpc<Bot>(app, ada, "bots/update", {
+      botId: coder.id,
+      avatarCharacter: "viking",
+    });
+    expect(viking).toMatchObject({ avatarCharacter: "viking", color: "#8287AD" });
     const [section, concurrentSection] = await Promise.all([
       rpc<{ id: string; name: string }>(app, ada, "botSections/create", {
         botId: chief.id,
@@ -352,6 +355,43 @@ describeJourneys("required product journeys", () => {
     expect(await rpc<Array<{ id: string; name: string }>>(app, ada, "botSections/list")).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: section.id, name: "Delivery" })]),
     );
+    expect(section).toMatchObject({ icon: "briefcase" });
+    const reicon = await rpc<{ name: string; icon: string }>(app, ada, "botSections/update", {
+      sectionId: section.id,
+      icon: "bulb",
+    });
+    expect(reicon).toMatchObject({ name: "Delivery", icon: "bulb" });
+    for (const invalid of [{ sectionId: section.id }, { sectionId: section.id, icon: "nope" }]) {
+      expect((await raw(app, ada, "botSections/update", invalid)).status).toBe(400);
+    }
+    const foreignIcon = await raw(app, bob, "botSections/update", {
+      sectionId: section.id,
+      icon: "safe",
+    });
+    expect(foreignIcon.status).toBeGreaterThanOrEqual(400);
+    expect(await rpc<Array<{ id: string; icon: string }>>(app, ada, "botSections/list")).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: section.id, icon: "bulb" })]),
+    );
+    const empty = await rpc<{ id: string; name: string }>(app, ada, "botSections/create", {
+      name: "Empty",
+    });
+    expect(empty.name).toBe("Empty");
+    expect((await raw(app, ada, "botSections/create", { name: "Empty" })).status).toBe(409);
+    const ids = (await rpc<Array<{ id: string }>>(app, ada, "botSections/list")).map(
+      (item) => item.id,
+    );
+    expect(
+      (await raw(app, bob, "botSections/reorder", { sectionIds: [...ids].reverse() })).status,
+    ).toBe(404);
+    expect((await raw(app, bob, "botSections/remove", { sectionId: empty.id })).status).toBe(404);
+    const reordered = await rpc<Array<{ id: string }>>(app, ada, "botSections/reorder", {
+      sectionIds: [...ids].reverse(),
+    });
+    expect(reordered.map((item) => item.id)).toEqual([...ids].reverse());
+    await rpc(app, ada, "botSections/remove", { sectionId: empty.id });
+    expect(
+      (await rpc<Array<{ id: string }>>(app, ada, "botSections/list")).map((item) => item.id),
+    ).toEqual([...ids].reverse().filter((id) => id !== empty.id));
     const duplicate = await rpc<Bot>(app, ada, "bots/duplicate", { botId: chief.id });
     expect(duplicate).toMatchObject({
       name: "Chief copy",
@@ -359,13 +399,12 @@ describeJourneys("required product journeys", () => {
       description: chief.description,
       instructions: chief.instructions,
       notifyOnFinish: chief.notifyOnFinish,
-      color: chief.color,
-      pinned: false,
       sectionId: null,
       unread: false,
     });
     expect(duplicate.id).not.toBe(chief.id);
-    expect((await rpc<Bot[]>(app, ada, "bots/list"))[0]?.id).toBe(coder.id);
+    expect(duplicate.avatarCharacter).toBeTruthy();
+    expect(duplicate.avatarCharacter).not.toBe(chief.avatarCharacter);
 
     await sendAndWait(
       app,
@@ -1897,8 +1936,19 @@ describeJourneys("required product journeys", () => {
       }),
     );
 
+    const home = await rpc<Bot>(app, cookie, "bots/create", {
+      name: "Home",
+      title: "",
+      description: "",
+      instructions: "",
+      notifyOnFinish: true,
+    });
+    await rpc(app, cookie, "bots/setPrimary", { botId: home.id });
     await rpc(app, cookie, "bots/remove", { botId: parent.id });
-    expect((await rpc<Bot[]>(app, cookie, "bots/list")).map((bot) => bot.name)).toEqual(["Nested"]);
+    expect((await rpc<Bot[]>(app, cookie, "bots/list")).map((bot) => bot.name).sort()).toEqual([
+      "Home",
+      "Nested",
+    ]);
   });
 
   it("13: a subagent shows up in the parent thread without creating a bot", async () => {
@@ -3206,7 +3256,6 @@ type Bot = {
   instructions: string;
   notifyOnFinish: boolean;
   color: string;
-  pinned: boolean;
   sectionId: string | null;
   unread: boolean;
   computerMode: "team" | "dedicated";

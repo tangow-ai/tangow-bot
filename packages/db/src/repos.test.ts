@@ -21,7 +21,6 @@ const baseBot = {
   instructions: "",
   color: "#000",
   notifyOnFinish: true,
-  pinned: false,
   position: 0,
   sectionId: null,
   archivedAt: null,
@@ -60,6 +59,19 @@ describe("createRepos.listBots", () => {
       expect.objectContaining({ memoryScope: "shared" }),
     ]);
   });
+  it("leaves out a bot deleted while its thread was read", async () => {
+    const prisma = {
+      bot: {
+        findMany: vi
+          .fn()
+          .mockResolvedValueOnce([baseBot, { ...baseBot, id: "bot-gone", thread: null }])
+          .mockResolvedValueOnce([]),
+      },
+      $queryRaw: vi.fn(async () => []),
+    };
+    const bots = await createRepos(prisma as unknown as PrismaClient).listBots(actor);
+    expect(bots.map((bot) => bot.id)).toEqual(["bot-1"]);
+  });
 });
 
 describe("createRepos.listSpaceBotsForSpaces", () => {
@@ -76,7 +88,6 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
                 title: "Customer support",
                 color: "#123456",
                 notifyOnFinish: false,
-                pinned: true,
                 sectionId: null,
                 updatedAt: new Date("2026-08-20T00:00:00.000Z"),
                 thread: { unread: true, sessionId: "session-2" },
@@ -107,7 +118,6 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
         title: "Customer support",
         color: "#123456",
         notifyOnFinish: false,
-        pinned: true,
         sectionId: null,
         unread: true,
         preview: "Waiting for a reply",
@@ -122,6 +132,31 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
     expect(query.select).not.toHaveProperty("description");
     expect(query.select).not.toHaveProperty("instructions");
     expect(query.select).not.toHaveProperty("computer");
+  });
+  it("leaves out a bot deleted while its thread was read", async () => {
+    const findMany = vi.fn(async (query: { where: { OR?: unknown } }) =>
+      query.where.OR
+        ? []
+        : [
+            {
+              id: "bot-gone",
+              spaceId: "ws-2",
+              name: "Gone",
+              title: "",
+              color: "#123456",
+              notifyOnFinish: false,
+              sectionId: null,
+              updatedAt: new Date("2026-08-20T00:00:00.000Z"),
+              thread: null,
+              runs: [],
+            },
+          ],
+    );
+    const repos = createRepos({
+      bot: { findMany },
+      $queryRaw: vi.fn(async () => []),
+    } as unknown as PrismaClient);
+    await expect(repos.listSpaceBotsForSpaces(actor, ["ws-2"])).resolves.toEqual([]);
   });
 });
 

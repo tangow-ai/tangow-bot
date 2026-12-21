@@ -6,7 +6,8 @@ import {
   toStringRecord,
 } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
-import { findSpaceDecisionConfig, Prisma, type PrismaClient } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { findSpaceDecisionConfig, Prisma } from "@tangow/db";
 import { requireSpaceOwner } from "./memory-provider-config.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 

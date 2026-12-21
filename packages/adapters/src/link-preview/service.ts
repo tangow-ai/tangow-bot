@@ -1,26 +1,18 @@
 import type { AdapterContext, ArtifactStore } from "@tangow/adapter-kit";
 import { isEligibleLink, normalizePreviewUrl } from "@tangow/core";
+import type { CachedLinkRead, LinkPreviewReadSource, PrismaClient } from "@tangow/db";
 import {
-  type CachedLinkRead,
   findCachedLinkPreview,
-  type LinkPreviewReadSource,
   linkPreviewDeviceKeyHash,
   linkPreviewKeyHash,
-  type PrismaClient,
   reserveLinkPreviewRead,
   storeLinkPreviewCache,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import type { LinkPreviewFailureReason } from "./errors.js";
 import type { EncodedPreviewImage } from "./image.js";
-import {
-  cardOf,
-  type IconReads,
-  type LinkPreviewReadDeps,
-  type LinkPreviewReadResult,
-  readLinkPreview,
-  readLinkPreviewFromHead,
-} from "./read-link-preview.js";
+import type { IconReads, LinkPreviewReadDeps, LinkPreviewReadResult } from "./read-link-preview.js";
+import { cardOf, readLinkPreview, readLinkPreviewFromHead } from "./read-link-preview.js";
 import { MAX_HTML_BYTES } from "./safe-fetch.js";
 
 export interface LinkPreviewServiceDeps {

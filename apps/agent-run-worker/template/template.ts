@@ -1,5 +1,5 @@
 import path from "node:path";
-import { E2B_WORKER_GUEST_ENTRY } from "@tangow/adapters/e2b-worker";
+import { E2B_WORKER_COMPILE_CACHE, E2B_WORKER_GUEST_ENTRY } from "@tangow/adapters/e2b-worker";
 import type { TemplateBuilder } from "e2b";
 import { Template } from "e2b";
 
@@ -33,12 +33,25 @@ const HARNESS_LAYERS: Readonly<Record<string, (template: TemplateBuilder) => Tem
 export function workerTemplate(harness: string, bundle: string): TemplateBuilder {
   const layer = HARNESS_LAYERS[harness];
   if (!layer) throw new Error(`No worker template layer for the harness "${harness}"`);
-  // The bundle changes most often, so it comes last and keeps the layers above cached.
-  return layer(base(bundle))
-    .setEnvs({ TANGOW_WORKER_HARNESS: harness })
-    .copy("managed-skills", "/managed-skills", { user: "root" })
-    .runCmd("chown -R root:root /managed-skills && chmod -R a+rX,a-w /managed-skills", {
-      user: "root",
-    })
-    .copy(path.basename(bundle), E2B_WORKER_GUEST_ENTRY, { user: "root" });
+  // Keep the installed bundle and its compile cache after the shared layers.
+  return (
+    layer(base(bundle))
+      .setEnvs({ TANGOW_WORKER_HARNESS: harness })
+      .copy("managed-skills", "/managed-skills", { user: "root" })
+      .runCmd("chown -R root:root /managed-skills && chmod -R a+rX,a-w /managed-skills", {
+        user: "root",
+      })
+      .copy(path.basename(bundle), E2B_WORKER_GUEST_ENTRY, { user: "root" })
+      .setEnvs({ NODE_COMPILE_CACHE: E2B_WORKER_COMPILE_CACHE })
+      .runCmd(`install -d -o user -g user ${E2B_WORKER_COMPILE_CACHE}`, { user: "root" })
+      // The capability check exits after Node compiles the installed bundle.
+      .runCmd(
+        `status=0; TANGOW_WORKER_CAPABILITY= node ${E2B_WORKER_GUEST_ENTRY} || status=$?; test "$status" -eq 2`,
+        { user: "user" },
+      )
+      .runCmd(
+        `chown -R root:root ${E2B_WORKER_COMPILE_CACHE} && chmod -R a+rX,a-w ${E2B_WORKER_COMPILE_CACHE}`,
+        { user: "root" },
+      )
+  );
 }

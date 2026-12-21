@@ -1,8 +1,8 @@
 import type { ArtifactStore } from "@tangow/adapter-kit";
+import type { PrismaClient } from "@tangow/db";
 import {
   deleteLinkPreviewArtifactRows,
   findOrphanPreviewArtifacts,
-  type PrismaClient,
   purgeLinkPreviewState,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";

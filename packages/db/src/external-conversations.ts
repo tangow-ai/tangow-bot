@@ -1,9 +1,5 @@
-import {
-  type Actor,
-  AutomatedSenderPoliciesSchema,
-  type ExternalConversation,
-  type ExternalConversationPolicy,
-} from "@tangow/contracts";
+import type { Actor, ExternalConversation, ExternalConversationPolicy } from "@tangow/contracts";
+import { AutomatedSenderPoliciesSchema } from "@tangow/contracts";
 import type { PrismaClient } from "./client.js";
 import { IsolationError } from "./scope.js";
 import { sessionPreviews } from "./thread-listing.js";
@@ -44,10 +40,9 @@ export function createExternalConversationRepos(prisma: PrismaClient) {
         prisma,
         conversations.flatMap((conversation) => conversation.thread?.sessionId ?? []),
       );
-      return conversations.map((conversation) => {
-        if (!conversation.thread) {
-          throw new IsolationError("External conversation is missing its thread");
-        }
+      // A conversation deleted between the read of the conversations and of their threads is gone.
+      return conversations.flatMap((conversation) => {
+        if (!conversation.thread) return [];
         return {
           id: conversation.id,
           spaceId: conversation.spaceId,

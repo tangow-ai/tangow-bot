@@ -3,8 +3,8 @@ import type {
   ComputerMode,
   Me,
   ModelCatalogEntry,
-  ModelCategoryAssignment,
   ModelCredential,
+  ModelRouting,
   Routine,
   VoiceInfo,
 } from "@tangow/contracts";
@@ -16,6 +16,7 @@ import {
   botRecords,
   botSaves,
   modelCatalogRead,
+  noteBotSaved,
   routineRecords,
   viewer,
   voicesRead,
@@ -29,8 +30,7 @@ export type BotPatch = Partial<
     | "title"
     | "description"
     | "instructions"
-    | "color"
-    | "shapeSeed"
+    | "avatarCharacter"
     | "notifyOnFinish"
     | "voiceId"
     | "autoSpeak"
@@ -42,8 +42,11 @@ export type BotPatch = Partial<
   >
 >;
 
-/** What every part of the page works on: the bot, whose saves these are, and whether it may change. */
-export type BotPageContext = { bot: Bot; userId: string; readOnly: boolean };
+/**
+ * What every part of the page works on: the bot, whose saves these are, whether it may change, and
+ * whether it is the person's primary bot, which only talks to them and other Tangow bots.
+ */
+export type BotPageContext = { bot: Bot; userId: string; readOnly: boolean; primary: boolean };
 
 export function readBotPage(botId: string): Promise<void> {
   return botRecords.read(botId, () => rpc<Bot>("bots/get", { botId }));
@@ -60,12 +63,14 @@ export function readViewer(): Promise<Me> {
   return read;
 }
 
-export function updateBot(botId: string, patch: BotPatch): Promise<Bot> {
-  return botRecords.write(
+export async function updateBot(botId: string, patch: BotPatch): Promise<Bot> {
+  const bot = await botRecords.write(
     botId,
     () => rpc<Bot>("bots/update", { botId, ...patch }),
     Object.keys(patch),
   );
+  if ("avatarCharacter" in patch) noteBotSaved(bot);
+  return bot;
 }
 
 /** Its own call, never chained with `updateBot`: the server refuses it while the bot runs. */
@@ -217,7 +222,7 @@ export function loadModelCatalog(): Promise<ModelCatalog> {
     rpc<ModelCredential[]>("models/credentials"),
     rpc<ModelCatalogEntry[]>("models/list"),
     rpc<Me>("me"),
-    rpc<{ auto: boolean; categories: ModelCategoryAssignment[] }>("models/routing"),
+    rpc<ModelRouting>("models/routing"),
   ]).then(([credentials, catalog, me, routing]) => ({ credentials, catalog, me, routing }));
 }
 
@@ -242,23 +247,30 @@ export function useVoices(): { state: ReadState<VoiceInfo[]>; retry: () => void 
 /** The bot page's context once the bot and the signed-in person are known; reads the bot if this client has not. */
 export function useBotPageContext(botId: string): BotPageContext | null {
   const bot = useBotRecord(botId);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   // A failed read of the viewer is tried again whenever the bot is read again (a Retry).
   useEffect(() => {
-    if (userId) return;
+    if (me) return;
     let cancelled = false;
     void readViewer()
-      .then((me) => {
-        if (!cancelled) setUserId(me.userId);
+      .then((read) => {
+        if (!cancelled) setMe(read);
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [userId, bot]);
+  }, [me, bot]);
   const known = bot !== undefined;
   useEffect(() => {
     if (!known && botId) void readBotPage(botId).catch(() => undefined);
   }, [known, botId]);
-  return bot && userId ? { bot, userId, readOnly: bot.archivedAt != null } : null;
+  return bot && me
+    ? {
+        bot,
+        userId: me.userId,
+        readOnly: bot.archivedAt != null,
+        primary: bot.id === me.primaryBotId,
+      }
+    : null;
 }

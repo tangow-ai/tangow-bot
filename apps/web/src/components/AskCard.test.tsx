@@ -19,7 +19,8 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children?: unknown }) => children,
 }));
 
-import { type AskBlock, AskCard } from "./AskCard";
+import type { AskBlock } from "./AskCard";
+import { AskCard } from "./AskCard";
 
 const cities: AskBlock = {
   kind: "ask",

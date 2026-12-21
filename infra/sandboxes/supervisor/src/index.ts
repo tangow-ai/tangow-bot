@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
@@ -91,6 +91,7 @@ import {
   stopScreensCommand,
   teardownReleasedScreen,
   toSandboxInput,
+  UnknownApplicationError,
   withKeyedLock,
   workspaceTarget,
 } from "./supervisor-logic.js";
@@ -571,7 +572,7 @@ app.post("/computers/:id/actions", async (c) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return c.json({ error: message }, 500);
+    return c.json({ error: message }, error instanceof UnknownApplicationError ? 400 : 500);
   }
 });
 
@@ -1150,27 +1151,10 @@ async function ensureComputerImage() {
       const stream = await docker.buildImage(
         {
           context: computerContext,
-          src: [
-            "Dockerfile",
-            "start.sh",
-            "control.py",
-            "xcapture.c",
-            "tangow-browser",
-            "tangow-page-browser",
-            "tangow-terminal",
-            "terminalrc",
-            "zshrc",
-            "tangow-browser.desktop",
-            "embed.html",
-            "clipboard-bridge.js",
-            "mobile-keyboard.js",
-            "screen-link-machine.js",
-            "screen-link-session.js",
-            "fluxbox.init",
-            "fluxbox.apps",
-            "fluxbox.menu",
-            "libreoffice.xcd",
-          ],
+          // Every top-level file, so the list never drifts from the Dockerfile's COPY lines.
+          src: readdirSync(computerContext, { withFileTypes: true })
+            .filter((entry) => entry.isFile())
+            .map((entry) => entry.name),
         },
         { t: COMPUTER_IMAGE },
       );
@@ -1415,13 +1399,13 @@ const SCREEN_READY_TIMEOUT_MS = 45_000;
 // serving — the same race can still slip through between "port open" and
 // "websockify ready" (e.g. right after setInteractiveScreen starts a new
 // x11vnc/websockify pair on the control port for a takeover). An HTTP GET
-// against the same embed.html path the browser will load only succeeds once
-// websockify itself is answering requests, closing that gap too.
+// for noVNC's stock page only succeeds once websockify itself is answering
+// requests, closing that gap too.
 export async function waitForScreenReady(host: string, port: number, timeoutMs: number) {
   const deadline = Date.now() + timeoutMs;
   do {
     const ready = await new Promise<boolean>((resolve) => {
-      const req = http.get({ host, port, path: "/embed.html", timeout: 1_500 }, (res) => {
+      const req = http.get({ host, port, path: "/vnc.html", timeout: 1_500 }, (res) => {
         res.resume();
         const status = res.statusCode ?? 0;
         resolve(status >= 200 && status < 300);

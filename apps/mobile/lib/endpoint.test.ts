@@ -210,7 +210,7 @@ describe("mobile custom server UI", () => {
     const sheet = read("../components/server-sheet.tsx");
     const signIn = read("../app/sign-in.tsx");
     const api = read("api.ts");
-    expect(signIn).toContain("Use a custom server");
+    expect(signIn).toContain(`t("Server")`);
     expect(signIn).toContain("ServerSheet");
     expect(sheet).toContain("saveApiBase");
     expect(sheet).toContain("probeApiBase");

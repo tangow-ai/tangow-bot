@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FieldSaveState, SaveEvent } from "./field-save.js";
 import {
   createSaveStore,
   decideTextCommit,
   draftConflicts,
-  type FieldSaveState,
   fieldValue,
   reduceFieldSave,
-  type SaveEvent,
   saveKey,
 } from "./field-save.js";
 

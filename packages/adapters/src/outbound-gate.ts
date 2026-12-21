@@ -106,6 +106,8 @@ export async function outboundAskDraft(
     connections: ReadonlyArray<{ connectorId: string; provider: string; displayName: string }>;
     catalog: (connectorId: string) => Promise<ConnectorCatalogItem[]> | undefined;
     toolAppName?: string;
+    /** The MCP server the call goes to names its app, ahead of any app its tool name suggests. */
+    serverAppName?: string;
   },
 ): Promise<AskDraft | undefined> {
   const message = draftMessage(request, draft);
@@ -127,6 +129,7 @@ export async function outboundAskDraft(
   return {
     app: {
       name:
+        sources.serverAppName ??
         item?.name ??
         connection?.displayName ??
         (featured ? FEATURED_CONNECTOR_LABELS[featured] : undefined) ??

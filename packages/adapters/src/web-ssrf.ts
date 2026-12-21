@@ -2,12 +2,11 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { readBoundedResponseBytes } from "@tangow/core";
 import { Agent } from "undici";
+import type { ResolvedAddress, ResolveHostname } from "./network-address.js";
 import {
   createAddressCheckedLookup,
   isPrivateAddress,
   parseLegacyIpv4,
-  type ResolvedAddress,
-  type ResolveHostname,
 } from "./network-address.js";
 import { dispatcherFetch } from "./undici-fetch.js";
 
@@ -115,7 +114,7 @@ export async function fetchSafeWebText(
       resolve,
       dispatcher,
       maxBytes,
-      userAgent: options.userAgent ?? "Tangow/0.1 (+https://github.com/elie222/rakazo)",
+      userAgent: options.userAgent ?? "Tangow/0.1 (+https://github.com/tangow-ai/tangow-bot)",
       headers: options.headers,
       signal,
       redirectsRemaining: MAX_REDIRECTS,

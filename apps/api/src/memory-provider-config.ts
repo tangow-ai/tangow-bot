@@ -8,7 +8,8 @@ import {
   toStringRecord,
 } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
-import { findSpaceMemoryConfig, Prisma, type PrismaClient } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { findSpaceMemoryConfig, Prisma } from "@tangow/db";
 import { withSerializableRetry } from "./serializable-retry.js";
 
 export interface MemoryProviderConfigDeps {

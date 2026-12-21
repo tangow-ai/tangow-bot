@@ -1,4 +1,90 @@
-import type { ModelCatalogEntry } from "@tangow/contracts";
+import type { ModelCatalogEntry, ModelCredential } from "@tangow/contracts";
+import { claudeCodeChoices, OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
+
+export function connectedFirst<T extends { id: string }>(
+  entries: readonly T[],
+  credentials: readonly { provider: string }[],
+) {
+  const connected = new Set(credentials.map((credential) => credential.provider));
+  return entries
+    .map((entry) => ({ ...entry, connected: connected.has(entry.id) }))
+    .sort((a, b) => Number(b.connected) - Number(a.connected));
+}
+
+/** `missing` with no connection to `provider`; `reconnect` when every one no longer signs in. */
+export function providerConnection(credentials: readonly ModelCredential[], provider: string) {
+  const own = credentials.filter((item) => item.provider === provider);
+  if (!own.length) return "missing" as const;
+  return own.every((item) => item.needsReconnect) ? ("reconnect" as const) : null;
+}
+
+export function hasAnthropicKey(credentials: readonly ModelCredential[]) {
+  return credentials.some((item) => item.provider === "anthropic" && item.hasKey);
+}
+
+/** Only Connections needs a key form. Claude models come from the managed harness. */
+export function anthropicKeyConnection(
+  credentials: readonly ModelCredential[],
+  name: string,
+  billing: string,
+) {
+  const provider = "anthropic";
+  const entry: ModelCatalogEntry = {
+    provider,
+    providerName: "Anthropic",
+    id: claudeCodeChoices.models.defaultModel,
+    label: claudeCodeChoices.label,
+    auth: "api-key",
+    billing,
+  };
+  return {
+    id: provider,
+    name,
+    entries: [entry],
+    connected: hasAnthropicKey(credentials),
+    needsReconnect: providerConnection(credentials, provider) === "reconnect",
+  };
+}
+
+export function modelProviderGroups(
+  catalog: readonly ModelCatalogEntry[],
+  credentials: readonly ModelCredential[],
+) {
+  const grouped = new Map<string, ModelCatalogEntry[]>();
+  for (const entry of catalog) {
+    const entries = grouped.get(entry.provider) ?? [];
+    entries.push(entry);
+    grouped.set(entry.provider, entries);
+  }
+  return connectedFirst(
+    [...grouped].map(([id, entries]) => ({
+      id,
+      name: entries[0]?.providerName ?? id,
+      entries,
+      needsReconnect: providerConnection(credentials, id) === "reconnect",
+    })),
+    credentials,
+  );
+}
+
+/** Reconnecting should reuse the space's choice. A custom server has no catalog fallback. */
+export function providerModelId(
+  catalog: readonly ModelCatalogEntry[],
+  provider: string,
+  savedId?: string | null,
+): string {
+  if (provider === OPENAI_COMPATIBLE_PROVIDER_ID) return savedId ?? "";
+  const entries = catalog.filter((entry) => entry.provider === provider);
+  return entries.find((entry) => entry.id === savedId)?.id ?? entries[0]?.id ?? "";
+}
+
+/** Models lists only the saved server ID. A new ID can be used without editing the shared connection. */
+export function canSwitchServerModel(credential: ModelCredential | undefined, modelId: string) {
+  const id = modelId.trim();
+  return (
+    credential?.provider === OPENAI_COMPATIBLE_PROVIDER_ID && id !== "" && id !== credential.modelId
+  );
+}
 
 export const POPULAR_MODEL_PROVIDER_IDS = [
   "openrouter",

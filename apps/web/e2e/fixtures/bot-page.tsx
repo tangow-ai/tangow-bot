@@ -44,6 +44,7 @@ const BUSY = params.get("busy") === "1";
 const ACTIVITY = params.get("activity");
 const REFUSE = params.get("refuse") === "1";
 const READ = params.get("read");
+const PRIMARY = params.get("primary") === "1";
 const SAVE_DELAY = 400;
 
 applyResolvedAppearance(params.get("theme") === "dark" ? "dark" : "light");
@@ -63,8 +64,8 @@ const BOT: Bot = {
     : "You watch the shared inbox for the team and surface only what needs a person. You never reply to a sender yourself.\n\nEvery weekday morning, group what arrived overnight into three buckets: needs a decision, needs a reply, can wait.",
   color: "#3BC9A0",
   shapeSeed: null,
+  avatarCharacter: "scout",
   notifyOnFinish: true,
-  pinned: false,
   sectionId: null,
   archivedAt: null,
   unread: false,
@@ -348,11 +349,13 @@ function listActivity(input: BotActivityInput) {
 
 const READS: Record<string, unknown> = {
   "bots/sharing": { visibility: "private", userIds: [], connectors: [] },
+  "models/routing": { auto: false, categories: [], claudeAutoAvailable: false },
+  "models/harnessAuth": { status: "disconnected" },
   "models/credentials": [
     {
       id: "credential-1",
-      provider: "anthropic",
-      label: "Anthropic",
+      provider: "openrouter",
+      label: "OpenRouter",
       hasKey: true,
       isDefault: true,
       thinkingLevel: "medium",
@@ -360,16 +363,16 @@ const READS: Record<string, unknown> = {
   ],
   "models/list": [
     {
-      provider: "anthropic",
-      providerName: "Anthropic",
+      provider: "openrouter",
+      providerName: "OpenRouter",
       id: "claude-sonnet",
       label: "Claude Sonnet",
       billing: "api",
       thinkingLevels: ["low", "medium", "high"],
     },
     {
-      provider: "anthropic",
-      providerName: "Anthropic",
+      provider: "openrouter",
+      providerName: "OpenRouter",
       id: "claude-haiku",
       label: "Claude Haiku",
       billing: "api",
@@ -382,7 +385,7 @@ const READS: Record<string, unknown> = {
     spaceId: "space-1",
     isDeploymentOwner: true,
     needsModel: false,
-    defaultProvider: "anthropic",
+    defaultProvider: "openrouter",
     defaultModel: "claude-sonnet",
     sandboxProvider: "docker",
     avatarStyle: "organic",
@@ -589,8 +592,10 @@ function Fixture() {
       },
       refreshRoutines: async () => undefined,
       activityEpoch: 0,
+      settingsOpen: false,
       openRun: (row) => console.info(`open run from ${row.sourceMessageId ?? "the end"}`),
       viewRun: setRunView,
+      openProviders: () => undefined,
       skillsChanged: () => undefined,
     };
   }, []);
@@ -634,6 +639,7 @@ function Fixture() {
         <BotPage
           bot={bot}
           userId="user-1"
+          primary={PRIMARY}
           routines={routinesRead ? routines : null}
           memoryProviderConfigured={false}
           view={view}

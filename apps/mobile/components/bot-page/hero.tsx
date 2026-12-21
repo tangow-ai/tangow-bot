@@ -1,10 +1,13 @@
 import { BOT_NAME_MAX_LENGTH, BOT_TITLE_MAX_LENGTH } from "@tangow/contracts";
 import { radii, shadowsForAppearance } from "@tangow/ui-tokens";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, type TextStyle, View } from "react-native";
+import type { TextStyle } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { mobileTokens, resolveMobileAppearance } from "../../lib/appearance";
-import { type BotPageContext, type FieldSave, shownSave, useBotSetting } from "../../lib/bot-page";
-import { BOT_TABS, type BotTab } from "../../lib/bot-tab";
+import type { BotPageContext, FieldSave } from "../../lib/bot-page";
+import { shownSave, useBotSetting } from "../../lib/bot-page";
+import type { BotTab } from "../../lib/bot-tab";
+import { BOT_TABS } from "../../lib/bot-tab";
 import { useI18n } from "../../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
 import { leaveTextField, restingText } from "../../lib/text-field";
@@ -25,9 +28,8 @@ export function BotHero({
   const { bot, readOnly } = page;
   const name = useBotSetting(page, "name");
   const title = useBotSetting(page, "title");
-  const color = useBotSetting(page, "color");
-  const shape = useBotSetting(page, "shapeSeed");
-  const meta = shownSave([name, title, color, shape]);
+  const character = useBotSetting(page, "avatarCharacter");
+  const meta = shownSave([name, title, character]);
 
   return (
     <View style={styles.hero}>
@@ -38,13 +40,7 @@ export function BotHero({
         onPress={onAppearance}
         hitSlop={8}
       >
-        <BotAvatar
-          color={color.value}
-          identity={bot.id}
-          shapeSeed={shape.value}
-          size={88}
-          status={bot.status}
-        />
+        <BotAvatar character={character.value} size={88} status={bot.status} live />
       </Pressable>
       <HeroText
         field={name}

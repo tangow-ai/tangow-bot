@@ -97,9 +97,12 @@ async function main() {
         "packages/testkit/src/tangow-setup.postgres.test.ts",
         "packages/testkit/src/bot-secrets.test.ts",
         "apps/api/src/model-routing.postgres.test.ts",
+        "apps/api/src/background-tasks.postgres.test.ts",
+        "apps/api/src/library.postgres.test.ts",
         "packages/db/src/sessions.postgres.test.ts",
         "packages/db/src/drop-messages.postgres.test.ts",
         "packages/db/src/messaging.postgres.test.ts",
+        "packages/db/src/transaction-retry.postgres.test.ts",
         "packages/memory/src/commit.postgres.test.ts",
         "packages/adapters/src/wakeup.postgres.test.ts",
         "packages/adapters/src/realtime.postgres.test.ts",
@@ -160,34 +163,20 @@ async function main() {
       await mkdir(impactDir, { recursive: true });
       process.env.E2E_IMPACT_DIR = impactDir;
     }
-    const [
-      { ComposioEmulator, EmailEmulator, PipedreamConnector, ThirdPartyConnectorEmulator },
-      { createApp },
-    ] = await Promise.all([import("@tangow/adapters"), import("../../../../apps/api/src/app.ts")]);
+    const [{ ComposioEmulator, EmailEmulator, ThirdPartyConnectorEmulator }, { createApp }] =
+      await Promise.all([import("@tangow/adapters"), import("../../../../apps/api/src/app.ts")]);
     const { serve } = await import("@hono/node-server");
     const thirdParties = new ThirdPartyConnectorEmulator();
-    const pipedream = new PipedreamConnector(
-      {
-        clientId: "fake-client-id",
-        clientSecret: "fake-client-secret",
-        projectId: "fake-project-id",
-        environment: "development",
-        identitySecret: process.env.ENCRYPTION_KEY,
-      },
-      { fetch: thirdParties.fetch, resolveHostname: thirdParties.resolveHostname },
-    );
     const email = new EmailEmulator();
     const handles = await createApp({
       databaseUrl,
       prisma: undefined,
       composio: new ComposioEmulator(),
-      pipedream,
       email,
       remoteConnectors: {
         fetch: thirdParties.fetch,
         resolveHostname: thirdParties.resolveHostname,
       },
-      integrationsCatalogUrl: "https://catalog.example.test/",
     });
     let activeRequests = 0;
     const requestWaiters = new Set<() => void>();

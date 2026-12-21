@@ -17,7 +17,7 @@ import {
   FRAME_CAPABILITY,
   WORKER_PROTOCOL_VERSION,
 } from "@tangow/adapter-kit";
-import { redactSecrets, secretRedactor } from "@tangow/core";
+import { redactSecretPrefix, redactSecrets, secretRedactor } from "@tangow/core";
 import { getLogger } from "@tangow/logging";
 import { isFailedToolResult, isToolPauseResult } from "../approval-effect.js";
 import {
@@ -28,7 +28,7 @@ import {
   helperProfileOf,
   isHelperTool,
 } from "../builtin-tools.js";
-import { redactPayloadWith } from "../connector-safety.js";
+import { redactTranscript } from "../connector-safety.js";
 import { loadCatalogEntry } from "../lazy-tool-catalog.js";
 import type { RunTraceRecorder } from "../pi-run-trace.js";
 import type { CapabilityKey } from "./capability.js";
@@ -127,22 +127,6 @@ type Helper = {
 };
 
 /**
- * Masks secrets in a transcript's text. An image's base64 data is kept as it is: it would spend
- * the redaction budget and come back as a bare `[redacted]` in place of the image.
- */
-function redactTranscript(value: unknown, redact: (text: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((item) => redactTranscript(item, redact));
-  if (value === null || typeof value !== "object") return redactPayloadWith(value, redact);
-  const image = (value as { type?: unknown }).type === "image";
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      redact(key),
-      image && key === "data" ? item : redactTranscript(item, redact),
-    ]),
-  );
-}
-
-/**
  * One attempt's guest, from launch to confirmed stop. Lives as long as the executor's run: a
  * controller restart ends the attempt, so everything here may stay in memory.
  */
@@ -177,6 +161,7 @@ export function createSession(
   const open = new Map<string, Promise<unknown>>();
   const helpers = new Map<string, Helper>();
   const relays = new Map<number, AbortController>();
+  let previewPending = false;
   const reportedSkills: WorkerSkill[] = [];
   let reportedSkillBytes = 0;
   let skillIndexEnded = false;
@@ -590,6 +575,11 @@ export function createSession(
       const call = redactTranscript(body.call, secretRedactor([...(request.secrets ?? [])]));
       // A background helper is the root of its own attempt, keyed apart from its parent's turns.
       const agentId = helper ? body.agent : request.helper ? request.runId : undefined;
+      // A retry or a failed tool validation can begin another turn without posting anything.
+      if (!agentId && previewPending) {
+        previewPending = false;
+        await events.push({ type: "reply_preview", text: "" });
+      }
       // Measurements describe the same redacted transcript the provider receives.
       prefix = measureRelayPrefix(
         {
@@ -607,6 +597,17 @@ export function createSession(
         {
           signal: abort.signal,
           trace: generation,
+          previewReply:
+            !agentId && !paused && rootTools.has("message_user") && request.freeTextIsPrivate
+              ? (text) => {
+                  if (!live() || paused || (text && abort.signal.aborted)) return;
+                  const safe = redactSecretPrefix(text, [...(request.secrets ?? [])]);
+                  if (!safe && !previewPending) return;
+                  previewPending = Boolean(safe);
+                  // Queue before the guest can announce its tool. Never stall the model on a UI update.
+                  void events.push({ type: "reply_preview", text: safe });
+                }
+              : undefined,
           conversation: {
             threadId: request.threadId,
             botId: request.botId,
@@ -727,7 +728,8 @@ export function createSession(
         await events.push({ type: "text", text: clean(body.text) });
         return { type: "ack" };
       case "progress":
-        if (paused) return { type: "ack" };
+        // Only the controller can preview a reply on runs with private narration.
+        if (paused || (request.freeTextIsPrivate && !body.activity)) return { type: "ack" };
         await events.push({
           type: "progress",
           text: clean(body.text),
@@ -958,6 +960,11 @@ export function createSession(
             fail(error instanceof Error ? error : new Error(String(error)));
             return;
           }
+          const startFrame = encodeMessage(start);
+          if (startFrame.byteLength > WORKER_LIMITS.controllerFrameBytes) {
+            fail(new Error("The message and its images exceed the worker transfer limit"));
+            return;
+          }
           rootTools = new Set(start.run.tools.map((tool) => tool.name));
           try {
             if (expected.capabilities.includes("resume")) await request.persistence?.begin();
@@ -965,7 +972,7 @@ export function createSession(
             fail(error instanceof Error ? error : new Error(String(error)));
             return;
           }
-          await channel.send(encodeMessage(start));
+          await channel.send(startFrame);
           inbox.attach((reply) => void channel.send(encodeMessage(reply)));
           continue;
         }

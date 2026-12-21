@@ -2,7 +2,8 @@ import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import type { ModelConnectInput, ModelCredential, ThinkingLevel } from "@tangow/contracts";
 import { OPENAI_COMPATIBLE_PROVIDER_ID as CONTRACT_OPENAI_COMPAT } from "@tangow/contracts";
 import { modelIdSupportsImages, updateModelImageCapabilities } from "./model-vision.js";
-import { parseModelSecret, type StoredModelSecret, serializeModelSecret } from "./pi-oauth.js";
+import type { StoredModelSecret } from "./pi-oauth.js";
+import { parseModelSecret, serializeModelSecret } from "./pi-oauth.js";
 import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   openAiCompatibleModel,
@@ -88,6 +89,7 @@ export function modelCredentialDto(
     provider: string;
     label: string;
     isDefault: boolean;
+    authFailedAt?: Date | null;
     defaultModel?: string | null;
     supportsImages?: boolean;
   },
@@ -99,6 +101,7 @@ export function modelCredentialDto(
     label: row.label,
     hasKey: true,
     isDefault: row.isDefault,
+    ...(row.authFailedAt ? { needsReconnect: true } : {}),
     ...(row.defaultModel ? { modelId: row.defaultModel } : {}),
   };
   if (row.provider !== CONTRACT_OPENAI_COMPAT) return credential;
