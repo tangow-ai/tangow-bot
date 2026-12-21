@@ -33,6 +33,7 @@ How to write an entry:
 - After a computer's browser restarts, a bot can browse web pages again instead of failing while the browser's reopened background tabs are still unloaded.
 - On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
 - On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
+- After Tangow is updated, bots can click, type and scroll on their computer again right away, where every click used to fail until someone opened the computer's screen.
 
 ### 2026-12-20
 
