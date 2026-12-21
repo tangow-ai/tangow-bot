@@ -1,6 +1,8 @@
 import { ambient, ambientFloor } from "@tangow/ui-tokens";
 import type { StyleProp, ViewStyle } from "react-native";
 import { PixelRatio, StyleSheet, useWindowDimensions, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useResolvedAppearance } from "../lib/native";
 import { hexWithAlpha } from "../lib/stop-contour-math";
 
@@ -45,10 +47,25 @@ function edgeStrips(height: number, solid: number) {
  * light corner is brighter than it. The native scroll-edge effect does not reach the thread's
  * inverted list.
  */
-export function ThreadScrollEdge({ height, solid = 0 }: { height: number; solid?: number }) {
+export function ThreadScrollEdge({
+  height,
+  solid = 0,
+  page,
+}: {
+  height: number;
+  solid?: number;
+  /**
+   * On a full-width page of a pager, its index and the pager's offset in pages: the ambient then
+   * stays where the screen's is while the page slides, instead of showing a step between pages.
+   */
+  page?: { index: number; position: SharedValue<number> };
+}) {
   const appearance = useResolvedAppearance();
   // The ambient fills the screen: its gradients are sized by it, so each copy takes its height.
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, width } = useWindowDimensions();
+  const still = useAnimatedStyle(() =>
+    page ? { transform: [{ translateX: (page.position.get() - page.index) * width }] } : {},
+  );
   return (
     <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height }}>
       {edgeStrips(height, solid).map((strip) => (
@@ -64,15 +81,18 @@ export function ThreadScrollEdge({ height, solid = 0 }: { height: number; solid?
             overflow: "hidden",
           }}
         >
-          <View
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: -strip.top,
-              height: screenHeight,
-              experimental_backgroundImage: ambient.narrow[appearance],
-            }}
+          <Animated.View
+            style={[
+              {
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: -strip.top,
+                height: screenHeight,
+                experimental_backgroundImage: ambient.narrow[appearance],
+              },
+              still,
+            ]}
           />
         </View>
       ))}
