@@ -36,9 +36,9 @@ describe("the model a run calls", () => {
 });
 
 describe("a run's OAuth credential across model calls", () => {
-  it("refreshes with the rotated refresh token on the run's next call", async () => {
-    // Anthropic rotates the refresh token on every refresh and accepts each one once.
-    // expires_in 60 is inside pi-ai's 5-minute skew, so every token is expired on arrival.
+  it("reuses the refreshed credential on the run's next call", async () => {
+    // Anthropic rotates the refresh token on every refresh and accepts each one once,
+    // so a second refresh from the request's stale snapshot would fail with invalid_grant.
     const unused = new Set(["refresh-0"]);
     const sent: string[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
@@ -53,7 +53,7 @@ describe("a run's OAuth credential across model calls", () => {
         JSON.stringify({
           access_token: `access-${n}`,
           refresh_token: `refresh-${n}`,
-          expires_in: 60,
+          expires_in: 3600,
         }),
       );
     });
@@ -78,8 +78,8 @@ describe("a run's OAuth credential across model calls", () => {
     const second = await modelsForRequest({ model }, "anthropic").getAuth("anthropic");
 
     expect(first?.auth.apiKey).toBe("access-1");
-    expect(second?.auth.apiKey).toBe("access-2");
-    expect(sent).toEqual(["refresh-0", "refresh-1"]);
-    expect(persisted).toEqual(["refresh-1", "refresh-2"]);
+    expect(second?.auth.apiKey).toBe("access-1");
+    expect(sent).toEqual(["refresh-0"]);
+    expect(persisted).toEqual(["refresh-1"]);
   });
 });
