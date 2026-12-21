@@ -6,7 +6,8 @@ import { Input } from "./components/ui/input.js";
 import { Label } from "./components/ui/label.js";
 import { Textarea } from "./components/ui/textarea.js";
 import { cn } from "./lib/utils.js";
-import { SaveMeta, type SaveMetaLabels } from "./save-meta.js";
+import type { SaveMetaLabels } from "./save-meta.js";
+import { SaveMeta } from "./save-meta.js";
 import type { FieldSave } from "./save-store.js";
 
 export interface TextSettingFieldProps

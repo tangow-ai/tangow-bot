@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type {
+  AvatarCharacterId,
   Bot,
   ComputerMode,
   ComputerReleaseReason,
@@ -41,6 +42,7 @@ export function SidePanel({
   onBotPage,
   commands,
   userId,
+  primaryBotId,
   spaceId,
   pageBot,
   active,
@@ -73,6 +75,7 @@ export function SidePanel({
   onBotPage: (view: BotPageView) => void;
   commands: BotCommands;
   userId: string;
+  primaryBotId: string | null;
   /** The open Space, whose people a new group can take in. */
   spaceId: string | undefined;
   /** The bot the bot page shows: the thread's, or an archived one opened from the sidebar. */
@@ -103,6 +106,7 @@ export function SidePanel({
     name: string;
     title: string;
     description: string;
+    avatarCharacter: AvatarCharacterId;
     computerMode: ComputerMode;
   }) => Promise<void>;
 }) {
@@ -113,13 +117,13 @@ export function SidePanel({
     [onBotPage, botPage.tab],
   );
   const closePanel = useCallback(() => setPanel(null), [setPanel]);
-  /** The group is gone for this person, deleted or left: open their next thread. */
-  async function closeGroup(groupId: string) {
+  /** The group is gone for this person, archived, deleted or left: open their next thread. */
+  async function closeGroup(groupId: string, archived = false) {
     const remainingGroups = groups.filter((group) => group.id !== groupId);
     setGroups(remainingGroups);
     setPanel(null);
     navigate(firstThreadRoute(bots, remainingGroups), { replace: true });
-    await refreshBots().catch(() => undefined);
+    await refreshBots(archived).catch(() => undefined);
   }
   usePanelEscape({
     enabled: open && escapeCloses,
@@ -148,6 +152,7 @@ export function SidePanel({
               key={pageBot.id}
               bot={pageBot}
               userId={userId}
+              primary={pageBot.id === primaryBotId}
               routines={pageBot.id === active?.id ? activeRoutines : null}
               memoryProviderConfigured={memoryProviderConfig != null}
               view={botPage}
@@ -170,7 +175,7 @@ export function SidePanel({
                   </Button>
                 </div>
               </div>
-              <div className="rk-scroll min-h-0 w-full flex-1 overflow-y-auto px-5 pb-4">
+              <div className="rk-scroll min-h-0 w-full flex-1 overflow-y-auto px-5 pb-5">
                 {panel === "computer" && active ? (
                   <ComputerPreview
                     bot={active}
@@ -188,7 +193,6 @@ export function SidePanel({
                     bots={bots}
                     spaceId={spaceId}
                     userId={userId}
-                    onCancel={() => setPanel(null)}
                     onCreate={(input) => createGroup(input)}
                   />
                 ) : null}
@@ -211,6 +215,10 @@ export function SidePanel({
                         () => undefined,
                       );
                     }}
+                    onArchive={async () => {
+                      await rpc.groups.archive({ groupId: activeGroup.id });
+                      await closeGroup(activeGroup.id, true);
+                    }}
                     onRemove={async () => {
                       await rpc.groups.remove({ groupId: activeGroup.id });
                       await closeGroup(activeGroup.id);
@@ -223,7 +231,7 @@ export function SidePanel({
                 ) : null}
                 {panel === "create" ? (
                   <CreateBotForm
-                    onCancel={() => setPanel(null)}
+                    usedCharacters={bots.map((bot) => bot.avatarCharacter)}
                     onCreate={(input) => createBot(input)}
                   />
                 ) : null}
@@ -319,13 +327,7 @@ export function ComputerOverlay({
           <div className="app-no-drag flex min-w-0 flex-1 items-center gap-3">
             {/* The overlay covers the shell header, so it reserves room for the window controls itself. */}
             {desktopBridge() ? <WindowChrome /> : null}
-            <BotAvatar
-              color={bot.color}
-              identity={bot.id}
-              shapeSeed={bot.shapeSeed}
-              size={28}
-              status={bot.status}
-            />
+            <BotAvatar character={bot.avatarCharacter} size={28} status={bot.status} />
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
               {recordingSkill ? (
                 <TeachRecordingChrome

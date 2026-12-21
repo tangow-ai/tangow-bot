@@ -5,8 +5,8 @@ import type {
   ToolCallGenerationResult,
   ToolCallTrace,
 } from "@tangow/adapter-kit";
-
-import { RunTrace, type RunTraceSpan } from "./run-trace.js";
+import type { RunTraceSpan } from "./run-trace.js";
+import { RunTrace } from "./run-trace.js";
 
 /** Upper bound on a single exported string, so one huge tool result cannot bloat a trace. */
 const MAX_TRACE_TEXT = 20_000;
@@ -174,13 +174,21 @@ export class RunTraceRecorder {
   }
 
   /**
-   * Opens a generation for one model request relayed for a worker. Requests can overlap, so each
-   * gets its own span, including its transcript and the model response.
+   * Opens a generation for one model request relayed for a worker, or reported by an agent CLI
+   * after the fact, which backdates it with `startedAt` and `endedAt`. Requests can overlap, so
+   * each gets its own span, including its transcript and the model response.
    */
-  modelRequest(agent: string): {
+  modelRequest(
+    agent: string,
+    startedAt?: number,
+  ): {
     input(messages: readonly Message[]): void;
-    output(message: Message): void;
-    end(usage?: Extract<AgentRuntimeEvent, { type: "usage" }>, error?: unknown): void;
+    output(message: Pick<Message, "role" | "content"> | { role: string; content: unknown }): void;
+    end(
+      usage?: Extract<AgentRuntimeEvent, { type: "usage" }>,
+      error?: unknown,
+      endedAt?: number,
+    ): void;
   } {
     this.turns += 1;
     const span = this.trace.openSpan(
@@ -194,6 +202,7 @@ export class RunTraceRecorder {
         },
       },
       this.root,
+      startedAt,
     );
     return {
       input: (messages) => {
@@ -211,7 +220,7 @@ export class RunTraceRecorder {
           }),
         });
       },
-      end: (usage, error) => {
+      end: (usage, error, endedAt) => {
         if (!span) return;
         if (usage) {
           const cacheRead = usage.cacheReadTokens ?? 0;
@@ -228,7 +237,7 @@ export class RunTraceRecorder {
             }),
           });
         }
-        span.end(error === undefined ? { ok: true } : { ok: false, error });
+        span.end(error === undefined ? { ok: true } : { ok: false, error }, endedAt);
       },
     };
   }

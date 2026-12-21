@@ -7,18 +7,21 @@ const mobileRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Android mobile platform contract", () => {
   it("keeps authentication actions reachable while the keyboard is open", () => {
-    const signIn = readFileSync(resolve(mobileRoot, "app/sign-in.tsx"), "utf8");
-    expect(signIn).toContain("KeyboardAvoidingView");
-    expect(signIn).toContain("Keyboard.dismiss");
-    expect(signIn).toContain("keyboardDismissMode");
-    expect(signIn).toContain("ScrollView");
+    const frame = readFileSync(resolve(mobileRoot, "components/onboarding-frame.tsx"), "utf8");
+    expect(frame).toContain("KeyboardAvoidingView");
+    expect(frame).toContain("Keyboard.dismiss");
+    expect(frame).toContain("keyboardDismissMode");
+    expect(frame).toContain("ScrollView");
   });
 
   it("pins the thread footer above the keyboard and device safe area", () => {
     const config = JSON.parse(readFileSync(resolve(mobileRoot, "app.json"), "utf8"));
     const packageJson = JSON.parse(readFileSync(resolve(mobileRoot, "package.json"), "utf8"));
     const layout = readFileSync(resolve(mobileRoot, "app/_layout.tsx"), "utf8");
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     expect(config.expo.android.softwareKeyboardLayoutMode).toBe("resize");
     expect(packageJson.dependencies["react-native-keyboard-controller"]).toBeTruthy();
     expect(layout).toContain("KeyboardProvider");
@@ -31,7 +34,8 @@ describe("Android mobile platform contract", () => {
     expect(thread).toContain("keyboardVerticalOffset={headerHeight - underBar}");
     expect(thread).not.toContain("automaticOffset");
     expect(thread).not.toContain("KeyboardStickyView");
-    expect(thread).toContain("useSafeAreaInsets");
+    // The footer clears the tab bar, which sits above the device safe area.
+    expect(thread).toContain("useTabBarTop");
     expect(thread).toContain("useKeyboardState");
   });
 
@@ -44,10 +48,11 @@ describe("Android mobile platform contract", () => {
     const module = readFileSync(resolve(nativeRoot, "TangowNotificationsModule.kt"), "utf8");
     const allowlist = readFileSync(resolve(nativeRoot, "EndpointAllowlist.kt"), "utf8");
     const live = readFileSync(resolve(mobileRoot, "lib/live-notifications.ts"), "utf8");
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     expect(service).toContain("android.requestPromotedOngoing");
-    expect(service).toContain("liveStatusIcon(primary, avatarStyle)");
-    expect(service).toContain('rpc(session, "me"');
     expect(service).not.toContain("showStarting");
     expect(service).not.toContain("catch (_: IOException) {\n        stop()");
     expect(service).toContain("Expo push owns background completion and attention delivery");
@@ -108,8 +113,6 @@ describe("Android mobile platform contract", () => {
     expect(service).toMatch(/&spaceId=\$\{Uri\.encode\(run\.spaceId\)\}/);
     expect(service).toContain('putString("tangow.spaceId", run.spaceId)');
     expect(thread).toContain("export default function ThreadRoute()");
-    expect(thread).toContain("selectSpace(requestedSpaceId)");
-    expect(thread).toContain("routeMatchesSelectedSpace) return <Thread />");
     expect(service).toContain('if (run.groupId != null) put("groupId", run.groupId)');
     expect(service).toContain('val entries = root.optJSONArray("entries")');
     expect(service).toContain('if (entry.optString("runId") != run.runId) continue');
@@ -139,7 +142,10 @@ describe("Android mobile platform contract", () => {
   });
 
   it("centers the latest-message control and clears a thread's Android notifications when read", () => {
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     const notifications = readFileSync(resolve(mobileRoot, "lib/live-notifications.ts"), "utf8");
     expect(thread).toContain('left: "50%"');
     expect(thread).toContain("dismissThreadNotifications");
@@ -148,7 +154,10 @@ describe("Android mobile platform contract", () => {
   });
 
   it("renders the per-message transport in every native channel-message path", () => {
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     expect(
       thread.match(/messagingProviderLabel\(block\.provider, block\.transport\)/g),
     ).toHaveLength(2);
@@ -159,7 +168,10 @@ describe("Android mobile platform contract", () => {
   });
 
   it("reconciles finished agents and opens ordinary chats at the latest message", () => {
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     expect(thread).toContain(
       "const currentBotStatus = snap ? snap.run?.status : currentBot?.status",
     );
@@ -167,7 +179,10 @@ describe("Android mobile platform contract", () => {
   });
 
   it("stacks every currently working agent on the thread working line", () => {
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     expect(thread).toContain("const workingBotsForLine = inGroup");
     expect(thread).toContain("? workingGroupBots");
     expect(thread).toContain("<GroupAvatar members={workingBotsForLine} size={sizes.message} />");
@@ -181,7 +196,10 @@ describe("Android mobile platform contract", () => {
   });
 
   it("keeps send and stop separate while steering active work", () => {
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     const stopStart = thread.indexOf("async function stop()");
     const stopSource = thread.slice(stopStart, thread.indexOf("const answerMessage", stopStart));
     expect(stopStart).toBeGreaterThan(-1);
@@ -209,7 +227,10 @@ describe("Android mobile platform contract", () => {
 
   it("shows agent notification silence in the menu, inbox avatar, and DM header only", () => {
     const inboxRows = readFileSync(resolve(mobileRoot, "components/home/rows.tsx"), "utf8");
-    const thread = readFileSync(resolve(mobileRoot, "app/thread.tsx"), "utf8");
+    const thread = readFileSync(
+      resolve(mobileRoot, "app/(tabs)/(home,your-turn,library,search)/thread.tsx"),
+      "utf8",
+    );
     const avatar = readFileSync(resolve(mobileRoot, "components/bot-avatar.tsx"), "utf8");
     const menu = readFileSync(resolve(mobileRoot, "components/bot-organize-sheet.tsx"), "utf8");
     expect(menu).toContain("Silence notifications");

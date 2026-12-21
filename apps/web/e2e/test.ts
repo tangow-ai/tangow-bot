@@ -1,8 +1,9 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { type BrowserContext, test as base, type Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { test as base } from "@playwright/test";
+import type { ScriptCoverage } from "../../../packages/testkit/src/e2e-impact";
 import {
-  type ScriptCoverage,
   touchedFiles,
   viteDocumentToRepoFile,
   viteUrlToRepoFile,

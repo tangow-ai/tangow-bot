@@ -1,8 +1,8 @@
 import { ORPCError } from "@orpc/server";
 import type { AdapterContext } from "@tangow/adapter-kit";
+import type { EncryptedSecretStore } from "@tangow/adapters";
 import {
   createVoiceProvider,
-  type EncryptedSecretStore,
   isVoiceProviderId,
   listVoiceCatalog,
   MAX_SPEAK_CHARS,
@@ -12,6 +12,7 @@ import {
 } from "@tangow/adapters";
 import type { Actor, VoiceCredential, VoiceStatus } from "@tangow/contracts";
 import { toUtterances } from "@tangow/core";
+import type { PrismaClient } from "@tangow/db";
 import {
   deleteUnreferencedCredentialSecret,
   findDefaultVoiceCredential,
@@ -19,7 +20,6 @@ import {
   IsolationError,
   newestVoiceCredentialOrder,
   Prisma,
-  type PrismaClient,
   selectSpaceVoicePreference,
   sharedWithFilter,
 } from "@tangow/db";

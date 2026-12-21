@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { sameWorker, type WorkerIdentity, WorkerIdentitySchema } from "@tangow/adapter-kit";
+import type { WorkerIdentity } from "@tangow/adapter-kit";
+import { sameWorker, WorkerIdentitySchema } from "@tangow/adapter-kit";
 import { z } from "zod";
 import { WORKER_LIMITS } from "./limits.js";
 

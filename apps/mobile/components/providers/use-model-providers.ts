@@ -1,4 +1,4 @@
-import type { ModelCategoryAssignment, ModelOAuthBegin, ThinkingLevel } from "@tangow/contracts";
+import type { ModelOAuthBegin, ModelRouting, ThinkingLevel } from "@tangow/contracts";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW,
   DEFAULT_MODEL_MAX_TOKENS,
@@ -10,7 +10,16 @@ import {
   parseModelMaxImagesPerPrompt,
   parseModelMaxTokens,
 } from "@tangow/contracts";
-import { createModelProbe, featuredModelProviders, initialModelProbeState } from "@tangow/core";
+import {
+  anthropicKeyConnection,
+  canSwitchServerModel,
+  createModelProbe,
+  featuredModelProviders,
+  initialModelProbeState,
+  isPiProvider,
+  modelProviderGroups,
+  providerModelId,
+} from "@tangow/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
@@ -23,22 +32,19 @@ import {
   waitForModelOAuth,
 } from "../../lib/model-auth";
 
-type ModelSelection = {
-  provider?: string;
-  modelId?: string;
-};
-
 /** Model provider keys: catalog, credentials, the picked provider's form and subscription sign-in. */
-export function useModelProviders() {
+/** `initialProvider` opens on that provider instead of the space default's. */
+export function useModelProviders(initialProvider?: string) {
   const { t } = useI18n();
-  const [routing, setRouting] = useState<{ auto: boolean; categories: ModelCategoryAssignment[] }>({
+  const [routing, setRouting] = useState<ModelRouting>({
     auto: false,
+    claudeAutoAvailable: false,
     categories: [],
   });
   const [catalog, setCatalog] = useState<MobileModel[]>([]);
   const [credentials, setCredentials] = useState<MobileModelCredential[]>([]);
   const [me, setMe] = useState<MobileMe | null>(null);
-  const [provider, setProvider] = useState("");
+  const [provider, setProvider] = useState(initialProvider ?? "");
   const [showAllProviders, setShowAllProviders] = useState(false);
   const [modelId, setModelId] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -76,42 +82,37 @@ export function useModelProviders() {
     if (loginId) void rpc("models/cancelOAuth", { loginId }).catch(() => undefined);
   }, []);
 
-  const load = useCallback(async (preferred: ModelSelection = {}) => {
+  const load = useCallback(async (preferredProvider?: string) => {
     setError(null);
     const [nextMe, nextCatalog, nextCredentials, nextRouting] = await Promise.all([
       rpc<MobileMe>("me"),
       rpc<MobileModel[]>("models/list"),
       rpc<MobileModelCredential[]>("models/credentials"),
-      rpc<{ auto: boolean; categories: ModelCategoryAssignment[] }>("models/routing"),
+      rpc<ModelRouting>("models/routing"),
     ]);
     const nextProvider =
-      (preferred.provider && nextCatalog.some((entry) => entry.provider === preferred.provider)
-        ? preferred.provider
-        : nextMe.defaultProvider) ??
+      (preferredProvider &&
+      (preferredProvider === "anthropic" ||
+        nextCatalog.some((entry) => entry.provider === preferredProvider))
+        ? preferredProvider
+        : nextCatalog.find((entry) => entry.provider === nextMe.defaultProvider)?.provider) ??
       nextCatalog[0]?.provider ??
       "";
     const nextCredential = nextCredentials.find((entry) => entry.provider === nextProvider);
-    const nextModel =
-      nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID
-        ? preferred.modelId?.trim() ||
-          nextCredential?.modelId ||
-          (nextMe.defaultProvider === OPENAI_COMPATIBLE_PROVIDER_ID ? nextMe.defaultModel : "") ||
-          ""
-        : (nextCatalog.find(
-            (entry) => entry.provider === nextProvider && entry.id === preferred.modelId,
-          )?.id ??
-          nextCatalog.find(
-            (entry) => entry.provider === nextProvider && entry.id === nextMe.defaultModel,
-          )?.id ??
-          nextCatalog.find((entry) => entry.provider === nextProvider)?.id ??
-          "");
     setMe(nextMe);
     setRouting(nextRouting);
     setCatalog(nextCatalog);
     setCredentials(nextCredentials);
     resetOpenAiCompatibleProbe();
     setProvider(nextProvider);
-    setModelId(nextModel);
+    setModelId(
+      providerModelId(
+        nextCatalog,
+        nextProvider,
+        nextCredential?.modelId ??
+          (nextMe.defaultProvider === nextProvider ? nextMe.defaultModel : null),
+      ),
+    );
     if (nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
       setBaseUrl(nextCredential?.baseUrl ?? "");
       setReasoning(nextCredential?.reasoning ?? false);
@@ -123,54 +124,50 @@ export function useModelProviders() {
     }
   }, []);
 
+  const reload = useCallback(() => {
+    setLoading(true);
+    void load(initialProvider)
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : t("Could not load model settings")),
+      )
+      .finally(() => setLoading(false));
+  }, [load, initialProvider]);
+
   useFocusEffect(
     useCallback(() => {
-      void load()
-        .catch((err: unknown) =>
-          setError(err instanceof Error ? err.message : t("Could not load model settings")),
-        )
-        .finally(() => setLoading(false));
+      reload();
       return () => {
         modelProbe.invalidate();
         cancelOAuth();
       };
-    }, [cancelOAuth, load]),
+    }, [cancelOAuth, reload]),
   );
 
-  const groups = useMemo(() => {
-    const grouped = new Map<string, MobileModel[]>();
-    for (const entry of catalog) {
-      const entries = grouped.get(entry.provider) ?? [];
-      entries.push(entry);
-      grouped.set(entry.provider, entries);
-    }
-    return [...grouped].map(([id, entries]) => ({
-      id,
-      name: entries[0]?.providerName ?? id,
-      entries,
-    }));
-  }, [catalog]);
-  const featuredProviders = useMemo(
-    () =>
-      featuredModelProviders(
-        groups.map((group) => group.entries[0]!),
-        provider,
-      ),
-    [groups, provider],
-  );
-  const visibleGroups = useMemo(() => {
-    if (showAllProviders) return groups;
+  const groups = useMemo(() => modelProviderGroups(catalog, credentials), [catalog, credentials]);
+  const featuredProviders = useMemo(() => {
+    const featured = featuredModelProviders(
+      groups.map((group) => group.entries[0]!),
+      provider,
+    );
     const byId = new Map(groups.map((group) => [group.id, group]));
-    return featuredProviders.map((entry) => byId.get(entry.provider)!);
-  }, [groups, featuredProviders, showAllProviders]);
-  const modelsForProvider = catalog.filter((entry) => entry.provider === provider);
-  const selected = modelsForProvider.find((entry) => entry.id === modelId) ?? modelsForProvider[0];
+    return [
+      ...groups.filter((group) => group.connected),
+      ...featured.map((entry) => byId.get(entry.provider)!).filter((group) => !group.connected),
+    ];
+  }, [groups, provider]);
   const isOpenAiCompatible = provider === OPENAI_COMPATIBLE_PROVIDER_ID;
   const credential = credentials.find((entry) => entry.provider === provider);
-  const isActive =
-    !routing.auto &&
-    me?.defaultProvider === selected?.provider &&
-    me?.defaultModel === (isOpenAiCompatible ? modelId.trim() : selected?.id);
+  const anthropic = anthropicKeyConnection(
+    credentials,
+    t("Anthropic API key"),
+    t("Billed to your Anthropic account."),
+  );
+  const modelsForProvider =
+    provider === anthropic.id
+      ? anthropic.entries
+      : catalog.filter((entry) => entry.provider === provider);
+  const selected = modelsForProvider.find((entry) => entry.id === modelId) ?? modelsForProvider[0];
+  const canSwitchModel = canSwitchServerModel(credential, modelId);
   const acceptsKey = selected?.auth !== "oauth";
   const subscriptionSignIn = selected?.signIn !== undefined;
   const busy = pending !== null || oauthPending;
@@ -202,11 +199,7 @@ export function useModelProviders() {
     setContextWindow(String(nextCredential?.contextWindow ?? DEFAULT_MODEL_CONTEXT_WINDOW));
     setSupportsImages(nextCredential?.supportsImages ?? false);
     setMaxImagesPerPrompt(String(nextCredential?.maxImagesPerPrompt ?? ""));
-    setModelId(
-      nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID
-        ? (nextCredential?.modelId ?? "")
-        : (catalog.find((entry) => entry.provider === nextProvider)?.id ?? ""),
-    );
+    setModelId(providerModelId(catalog, nextProvider, nextCredential?.modelId));
     setBaseUrl(
       nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID ? (nextCredential?.baseUrl ?? "") : "",
     );
@@ -240,16 +233,13 @@ export function useModelProviders() {
   }
 
   async function setModelDefault() {
-    if (!selected || !credential) return;
-    const activeModelId = modelId.trim();
-    if (!activeModelId) return;
+    if (!selected || !canSwitchModel) return;
     setError(null);
     setNotice(null);
     setPending("default");
     try {
-      await rpc("models/setAuto", { enabled: false });
-      await rpc("models/setDefault", { provider: selected.provider, modelId: activeModelId });
-      await load({ provider, modelId: activeModelId });
+      await rpc("models/setDefault", { provider: selected.provider, modelId: modelId.trim() });
+      await load(provider);
       setNotice(t("Model updated."));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not change the default model"));
@@ -298,7 +288,7 @@ export function useModelProviders() {
     setNotice(null);
     setPending("connect");
     try {
-      await rpc(
+      const connected = await rpc<MobileModelCredential>(
         "models/connect",
         isOpenAiCompatible
           ? {
@@ -322,9 +312,11 @@ export function useModelProviders() {
             },
       );
       setApiKey("");
-      await load({ provider, modelId });
+      await load(provider);
       setNotice(
-        isOpenAiCompatible
+        isOpenAiCompatible ||
+          !connected.isDefault ||
+          (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
           ? t("Saved.")
           : t("Connected and using {label}.", { label: selected.label }),
       );
@@ -338,13 +330,21 @@ export function useModelProviders() {
   async function finishSubscriptionSignIn(loginId: string, controller: AbortController) {
     await waitForModelOAuth(loginId, controller.signal);
     if (controller.signal.aborted) return;
-    await rpc("models/finishOAuth", { loginId }, { signal: controller.signal });
+    const connected = await rpc<MobileModelCredential>(
+      "models/finishOAuth",
+      { loginId },
+      { signal: controller.signal },
+    );
     if (controller.signal.aborted) return;
     oauthLoginIdRef.current = null;
     setOauth(null);
-    await load({ provider, modelId });
+    await load(provider);
     if (controller.signal.aborted) return;
-    setNotice(t("Connected and using {label}.", { label: selected?.label ?? t("this model") }));
+    setNotice(
+      !connected.isDefault || (me?.defaultProvider && !isPiProvider(me.defaultProvider, routing))
+        ? t("Saved.")
+        : t("Connected and using {label}.", { label: selected?.label ?? t("this model") }),
+    );
   }
 
   async function startSubscriptionSignIn() {
@@ -436,15 +436,15 @@ export function useModelProviders() {
     connectKey,
     contextWindow,
     credential,
-    credentials,
     effectiveBaseUrl,
     error,
     featuredProviders,
     groups,
-    isActive,
+    canSwitchModel,
     isOpenAiCompatible,
     loading,
     maxImagesPerPrompt,
+    me,
     maxTokens,
     modelId,
     modelsForProvider,
@@ -459,6 +459,7 @@ export function useModelProviders() {
     probing,
     provider,
     reasoning,
+    reload,
     selected,
     setContextWindow,
     setError,
@@ -466,7 +467,6 @@ export function useModelProviders() {
     setMaxTokens,
     setModelDefault,
     setModelId,
-    setNotice,
     setPasteCode,
     setReasoning,
     setShowAdvanced,
@@ -486,6 +486,6 @@ export function useModelProviders() {
     thinkingLevel,
     updateApiKey,
     updateBaseUrl,
-    visibleGroups,
+    visibleGroups: [anthropic, ...(showAllProviders ? groups : featuredProviders)],
   };
 }

@@ -13,7 +13,92 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: src/pages/shell/sidebar-roster.tsx:283
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:9
+msgid "Black belt in to-do lists."
+msgstr "Чёрный пояс по спискам дел."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:10
+msgid "Ties up loose ends."
+msgstr "Не оставляет хвостов."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:11
+msgid "Never cuts corners."
+msgstr "Никогда не халтурит."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:12
+msgid "Valhalla can wait."
+msgstr "Вальхалла подождёт."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:13
+msgid "Finds a way around anything."
+msgstr "Всегда найдёт лазейку."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:14
+msgid "Patient since 1300 BC."
+msgstr "Терпелив с 1300 года до н. э."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:15
+msgid "Never forgets a thing."
+msgstr "Ничего не забывает."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:16
+msgid "A bit wired. Always on."
+msgstr "Слегка на взводе. Всегда на связи."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:17
+msgid "Comes in peace. And in tune."
+msgstr "Пришёл с миром. И с песней."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:18
+msgid "Builds big. Rules gently."
+msgstr "Строит с размахом. Правит мягко."
+
+#. js-lingui-explicit-id
+#: ../../packages/contracts/src/onboarding-bots.ts:19
+msgid "Plays nice. Mostly."
+msgstr "Ведёт себя хорошо. Обычно."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:37
+msgid "Wrong email or password."
+msgstr "Неверная почта или пароль."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:38
+msgid "This email already has an account."
+msgstr "Для этого адреса уже есть аккаунт."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:39
+msgid "Sign-ups are closed on this server."
+msgstr "Регистрация на этом сервере закрыта."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:40
+msgid "This email can't sign up on this server."
+msgstr "С этим адресом нельзя зарегистрироваться на этом сервере."
+
+#. js-lingui-explicit-id
+#: ../../packages/core/src/signup-policy.ts:41
+msgid "Email isn't set up on this server."
+msgstr "Отправка почты на этом сервере не настроена."
+
+#: src/pages/shell/command-palette.tsx:322
+#: src/pages/shell/sidebar-rail.tsx:47
+#: src/pages/shell/sidebar-rail.tsx:147
+#: src/pages/shell/sidebar-roster.tsx:418
+#: src/pages/shell/sidebar.tsx:107
+#: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
 msgstr " (непрочитано)"
 
@@ -24,38 +109,43 @@ msgstr ""
 #. placeholder {0}: totals.compactions.count
 #. placeholder {1}: tokens(totals.compactions.inputTokens)
 #. placeholder {2}: tokens(totals.compactions.outputTokens)
-#: src/pages/usage-settings.tsx:138
+#: src/pages/usage-settings.tsx:136
 msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} out"
 msgstr ""
 
 #. placeholder {0}: value.count
 #. placeholder {1}: tokens(value.inputTokens)
 #. placeholder {2}: tokens(value.outputTokens)
-#: src/pages/usage-settings.tsx:62
+#: src/pages/usage-settings.tsx:60
 msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} out / compaction"
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:166
+#: src/pages/ProvidersSettings.tsx:212
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# модель} few {# модели} many {# моделей} other {# модели}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:79
+#: src/pages/bot-page/routine-copy.ts:63
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# задача} few {# задачи} many {# задач} other {# задачи}}"
 
 #. placeholder {0}: runs.length
-#: src/pages/bot-page/BotActivity.tsx:577
+#: src/pages/bot-page/BotActivity.tsx:688
 msgid "{0, plural, one {# run} other {# runs}}"
 msgstr ""
 
 #. placeholder {0}: value.count
 #. placeholder {1}: tokens(value.inputTokens)
 #. placeholder {2}: tokens(value.outputTokens)
-#: src/pages/usage-settings.tsx:61
+#: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
+
+#. placeholder {0}: object.versions.length
+#: src/pages/shell/library.tsx:90
+msgid "{0, plural, one {# version} other {# versions}}"
+msgstr "{0, plural, one {# версия} few {# версии} many {# версий} other {# версии}}"
 
 #. placeholder {0}: file.name
 #: src/pages/shell/use-composer-draft.ts:86
@@ -68,17 +158,17 @@ msgid "{0} (over 10 MiB)"
 msgstr "{0} (более 10 МБ)"
 
 #. placeholder {0}: preset.n
-#: src/pages/RoutineSchedule.tsx:148
+#: src/pages/RoutineSchedule.tsx:146
 msgid "{0} {unitLabel}"
 msgstr "{0} {unitLabel}"
 
 #. placeholder {0}: tokens(totals.inputTokens)
-#: src/pages/usage-settings.tsx:122
+#: src/pages/usage-settings.tsx:120
 msgid "{0} <0>in</0>"
 msgstr ""
 
 #. placeholder {0}: tokens(totals.outputTokens)
-#: src/pages/usage-settings.tsx:128
+#: src/pages/usage-settings.tsx:126
 msgid "{0} <0>out</0>"
 msgstr ""
 
@@ -99,7 +189,7 @@ msgid "{0} handling"
 msgstr "Обработка {0}"
 
 #. placeholder {0}: tokens(row.inputTokens)
-#: src/pages/usage-settings.tsx:205
+#: src/pages/usage-settings.tsx:198
 msgid "{0} in"
 msgstr ""
 
@@ -110,22 +200,22 @@ msgid "{0} in · {1} out"
 msgstr "{0} на входе · {1} на выходе"
 
 #. placeholder {0}: item.status.busyBotName
-#: src/pages/ComputerSettingsPanel.tsx:124
+#: src/pages/ComputerSettingsPanel.tsx:125
 msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:223
+#: src/components/ArtifactFileCard.tsx:310
 msgid "{0} KB"
 msgstr "{0} КБ"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:224
+#: src/components/ArtifactFileCard.tsx:311
 msgid "{0} MB"
 msgstr "{0} МБ"
 
 #. placeholder {0}: tokens(row.outputTokens)
-#: src/pages/usage-settings.tsx:206
+#: src/pages/usage-settings.tsx:199
 msgid "{0} out"
 msgstr ""
 
@@ -139,6 +229,11 @@ msgstr "{0} ч. сводки"
 msgid "{0} will still respond to direct mentions."
 msgstr "{0} по-прежнему будет отвечать на прямые упоминания."
 
+#. placeholder {0}: active.name
+#: src/pages/shell/thread-header.tsx:112
+msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
+msgstr ""
+
 #. placeholder {0}: bot.name
 #: src/pages/shell/computer-preview.tsx:79
 msgid "{0}'s screen"
@@ -148,7 +243,23 @@ msgstr "Экран {0}"
 msgid "{app} is disconnected."
 msgstr ""
 
-#: src/pages/CallView.tsx:369
+#: src/pages/bot-page/SettingDetails.tsx:97
+msgid "{bot} can't reply until {name} is connected."
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:99
+msgid "{bot} can't reply until its model's account is connected."
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:88
+msgid "{bot} can't reply until you reconnect {name}."
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:92
+msgid "{bot} can't reply until you reconnect its model's account."
+msgstr ""
+
+#: src/pages/CallView.tsx:365
 msgid "{botName} is speaking"
 msgstr ""
 
@@ -156,7 +267,7 @@ msgstr ""
 msgid "{botName}’s computer"
 msgstr "Компьютер {botName}"
 
-#: src/pages/bot-page/routine-copy.ts:87
+#: src/pages/bot-page/routine-copy.ts:71
 msgid "{count} · next {next}"
 msgstr "{count} · следующая {next}"
 
@@ -164,32 +275,25 @@ msgstr "{count} · следующая {next}"
 msgid "{count} more"
 msgstr ""
 
-#: src/pages/SpaceGeneralSettings.tsx:254
+#: src/pages/SpaceGeneralSettings.tsx:259
 msgid "{days, plural, one {Expires in # day} other {Expires in # days}}"
 msgstr ""
-
-#: src/pages/ActivityList.tsx:140
-msgid "{days}d ago"
-msgstr "{days} дн. назад"
 
 #: src/pages/shell/routine-run-line.tsx:25
 msgid "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:363
-#: src/pages/shell/thread-row.tsx:354
+#: src/pages/shell/message-view.tsx:390
+#: src/pages/shell/thread-row.tsx:367
 msgid "{from} handed the thread to {to}"
 msgstr ""
 
-#: src/pages/ActivityList.tsx:138
-msgid "{hours}h ago"
-msgstr "{hours} ч назад"
+#: src/pages/Invite.tsx:99
+#: src/pages/Invite.tsx:129
+msgid "{inviterName} sent you a gift."
+msgstr "{inviterName} прислал(а) вам подарок."
 
-#: src/pages/ActivityList.tsx:136
-msgid "{minutes}m ago"
-msgstr "{minutes} мин назад"
-
-#: src/pages/bot-page/BotActivity.tsx:324
+#: src/pages/bot-page/BotActivity.tsx:352
 msgid "{name} created"
 msgstr "{name} создан"
 
@@ -208,16 +312,24 @@ msgstr "{name}: завершено"
 msgid "{name} stopped"
 msgstr "{name}: остановлено"
 
+#: src/pages/shell/space-switcher.tsx:61
+msgid "{name}, switch space"
+msgstr ""
+
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "{primaryBotName} shortcut"
+msgstr ""
+
 #: src/components/teach/TeachRecordingChrome.tsx:46
 #: src/components/teach/TeachRecordingChrome.tsx:64
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "Осталось: {remaining} · бот наблюдает, но не действует"
 
-#: src/pages/bot-page/routine-copy.ts:74
+#: src/pages/bot-page/routine-copy.ts:58
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · следующая {next}"
 
-#: src/components/ArtifactFileCard.tsx:217
+#: src/components/ArtifactFileCard.tsx:304
 msgid "{size} B"
 msgstr "{size} Б"
 
@@ -225,34 +337,44 @@ msgstr "{size} Б"
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr ""
 
-#: src/pages/ActivityList.tsx:97
-msgid "{title}, {label}"
-msgstr "{title}, {label}"
-
 #: src/pages/plugins/connection-detail.tsx:138
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {# инструмент} few {# инструмента} many {# инструментов} other {# инструмента}}"
 
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:43
 msgid "{what} · paused"
 msgstr "{what} · приостановлено"
 
-#: src/pages/shell/transcript.tsx:235
+#: src/pages/quick-bar/QuickBarPage.tsx:252
+#: src/pages/shell/transcript.tsx:271
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} работает"
 
 #. placeholder {0}: mention.name
-#: src/pages/shell/composer-pickers.tsx:153
+#: src/pages/shell/composer-pickers.tsx:163
 msgid "@{0}"
 msgstr "@{0}"
 
-#: src/pages/usage-settings.tsx:102
+#: src/pages/onboarding-picker.tsx:196
+msgid "<0>{name}</0> is stretching"
+msgstr "<0>{name}</0> потягивается"
+
+#: src/pages/usage-settings.tsx:100
 msgid "30d"
 msgstr ""
 
-#: src/pages/usage-settings.tsx:101
+#: src/pages/usage-settings.tsx:99
 msgid "7d"
 msgstr ""
+
+#: src/pages/Auth.tsx:214
+msgid "A new key is on its way."
+msgstr "Новый ключ уже в пути."
+
+#: src/pages/Invite.tsx:120
+#: src/pages/Invite.tsx:146
+msgid "A seat in {spaceName}."
+msgstr "Место в пространстве {spaceName}."
 
 #: src/pages/shell/bot-picker.tsx:105
 #: src/pages/shell/bot-picker.tsx:106
@@ -264,20 +386,20 @@ msgstr "О группах"
 msgid "About spaces"
 msgstr "О пространствах"
 
-#: src/components/integrations/IntegrationSetup.tsx:305
+#: src/components/integrations/IntegrationSetup.tsx:193
+#: src/pages/custom-apps/AppEditor.tsx:136
+#: src/pages/custom-apps/CustomApps.tsx:220
+#: src/pages/onboarding-integrations.tsx:188
 msgid "Access token"
 msgstr "Токен доступа"
 
-#: src/pages/McpServersOverlay.tsx:437
-msgid "Access token (optional)"
-msgstr "Токен доступа (необязательно)"
-
-#: src/pages/AccountSettingsOverlay.tsx:79
+#: src/pages/AccountSettingsOverlay.tsx:58
+#: src/pages/SettingsOverlay.tsx:104
 msgid "Account"
 msgstr "Аккаунт"
 
-#: src/pages/bot-page/SettingDetails.tsx:194
-#: src/pages/bot-page/SettingsTab.tsx:37
+#: src/pages/bot-page/SettingDetails.tsx:244
+#: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "Учетная запись по умолчанию"
 
@@ -289,127 +411,83 @@ msgstr "Ярлык аккаунта"
 msgid "Accounts"
 msgstr "Аккаунты"
 
-#: src/components/ApprovalRulesSettings.tsx:112
+#: src/components/AutoReviewSettings.tsx:62
 msgid "Action confirmations"
 msgstr "Подтверждения действий"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: group.spaceName
-#. placeholder {0}: sectionMenu.section.name
-#: src/pages/bot-page/BotPage.tsx:344
-#: src/pages/BotContextMenu.tsx:134
-#: src/pages/shell/shell-overlays.tsx:424
-#: src/pages/shell/sidebar-roster.tsx:161
+#. placeholder {0}: menuSection?.name ?? t`Direct messages`
+#. placeholder {0}: server.name
+#: src/pages/bot-page/BotPage.tsx:352
+#: src/pages/BotContextMenu.tsx:152
+#: src/pages/custom-apps/CustomApps.tsx:307
+#: src/pages/shell/shell-overlays.tsx:443
 msgid "Actions for {0}"
 msgstr "Действия для {0}"
 
-#: src/pages/shell/shell-overlays.tsx:285
-msgid "Actions for space"
-msgstr "Действия для пространства"
-
-#: src/pages/bot-page/RoutineCreateForm.tsx:116
-#: src/pages/bot-page/RoutineCreateForm.tsx:118
-#: src/pages/bot-page/RoutineDetail.tsx:127
-#: src/pages/bot-page/RoutinesTab.tsx:107
+#: src/pages/bot-page/RoutineCreateForm.tsx:119
+#: src/pages/bot-page/RoutineCreateForm.tsx:121
+#: src/pages/bot-page/RoutineDetail.tsx:128
+#: src/pages/bot-page/RoutinesTab.tsx:109
 #: src/pages/KnowledgeSection.tsx:447
 msgid "Active"
 msgstr "Активный"
 
-#: src/pages/model-settings/routing-settings.tsx:54
-#: src/pages/model-settings/routing-settings.tsx:57
-msgid "Active model"
-msgstr "Активная модель"
-
 #. placeholder {0}: routine.name
-#: src/pages/bot-page/RoutinesTab.tsx:128
+#: src/pages/bot-page/RoutinesTab.tsx:130
 msgid "Active: {0}"
 msgstr "Активна: {0}"
 
-#: src/pages/bot-page/BotPage.tsx:99
-#: src/pages/bot-page/RoutineDetail.tsx:191
-#: src/pages/shell/sidebar-header.tsx:61
-#: src/pages/shell/sidebar-header.tsx:63
+#: src/pages/bot-page/BotPage.tsx:103
+#: src/pages/bot-page/RoutineDetail.tsx:193
 msgid "Activity"
 msgstr "Активность"
 
-#: src/pages/bot-page/BotPage.tsx:269
+#: src/pages/bot-page/BotPage.tsx:274
 msgid "Activity, last run failed"
 msgstr "Активность, последний запуск не удался"
 
-#: src/pages/plugins/advanced-integrations.tsx:171
-#: src/pages/PluginsOverlay.tsx:83
+#: src/pages/shell/image-viewer.tsx:72
+msgid "Actual size"
+msgstr "Реальный размер"
+
+#: src/pages/custom-apps/AppEditor.tsx:154
+#: src/pages/custom-apps/CustomApps.tsx:239
+#: src/pages/PluginsOverlay.tsx:72
 #: src/pages/ScratchpadSection.tsx:196
 #: src/pages/shell/message-cards.tsx:201
 msgid "Add"
 msgstr "Добавить"
 
-#: src/components/ApprovalRulesSettings.tsx:151
+#: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
 msgstr "Чтобы использовать это, добавьте модель в настройках."
 
-#: src/pages/bot-page/routine-copy.ts:103
+#: src/pages/bot-page/routine-copy.ts:87
 msgid "Add a run time for this one-shot."
 msgstr "Добавьте время выполнения для разового запуска."
 
-#: src/pages/bot-page/routine-copy.ts:101
+#: src/pages/bot-page/routine-copy.ts:85
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr "Добавьте расписание, вебхук, GitHub или триггер сообщения."
-
-#: src/pages/McpServersOverlay.tsx:166
-msgid "Add a server name."
-msgstr "Добавьте имя сервера."
-
-#: src/pages/McpServersOverlay.tsx:174
-msgid "Add a stdio command."
-msgstr "Добавьте команду stdio."
-
-#: src/pages/McpServersOverlay.tsx:170
-msgid "Add an HTTPS server URL."
-msgstr "Добавьте URL-адрес HTTPS-сервера."
 
 #: src/pages/plugins/connection-detail.tsx:122
 msgid "Add another"
 msgstr "Добавить еще"
 
-#: src/pages/plugins/advanced-integrations.tsx:217
-msgid "Add Executor"
-msgstr "Добавить Executor"
-
-#: src/pages/plugins/advanced-integrations.tsx:208
-msgid "Add GraphQL"
-msgstr "Добавить GraphQL"
-
-#: src/pages/plugins/advanced-integrations.tsx:243
-msgid "Add GraphQL endpoint"
-msgstr "Добавить конечную точку GraphQL"
+#: src/pages/Onboarding.tsx:439
+msgid "Add API key"
+msgstr "Добавить API-ключ"
 
 #: src/pages/ScratchpadSection.tsx:185
 msgid "Add item"
 msgstr "Добавить элемент"
 
-#: src/components/integrations/IntegrationSetup.tsx:129
-#: src/pages/plugins/advanced-integrations.tsx:190
-msgid "Add MCP server"
-msgstr "Добавить MCP-сервер"
-
-#: src/pages/plugins/advanced-integrations.tsx:199
-msgid "Add OpenAPI"
-msgstr "Добавить OpenAPI"
-
 #: src/pages/AccountProfileSettings.tsx:115
 msgid "Add photo"
 msgstr ""
 
-#: src/pages/plugins/advanced-integrations.tsx:241
-msgid "Add remote MCP server"
-msgstr "Добавить удалённый MCP-сервер"
-
-#: src/pages/McpServersOverlay.tsx:334
-#: src/pages/McpServersOverlay.tsx:498
-msgid "Add server"
-msgstr "Добавить сервер"
-
-#: src/components/integrations/IntegrationSetup.tsx:273
+#: src/components/integrations/IntegrationSetup.tsx:162
 msgid "Add server URL"
 msgstr "Добавьте URL сервера"
 
@@ -417,41 +495,33 @@ msgstr "Добавьте URL сервера"
 msgid "Add to routine"
 msgstr "Добавить в задачу"
 
-#: src/pages/plugins/advanced-integrations.tsx:226
-msgid "Add Treg"
-msgstr "Добавить Treg"
-
-#: src/pages/bot-page/RoutineTriggers.tsx:95
+#: src/pages/bot-page/RoutineTriggers.tsx:98
 msgid "Add trigger"
 msgstr "Добавить триггер"
 
-#: src/pages/PluginsOverlay.tsx:67
+#: src/pages/PluginsOverlay.tsx:56
 msgid "Added"
 msgstr "Добавлен"
 
-#: src/pages/McpServersOverlay.tsx:498
 #: src/pages/plugins/connection-detail.tsx:122
-#: src/pages/PluginsOverlay.tsx:67
-#: src/pages/PluginsOverlay.tsx:83
+#: src/pages/PluginsOverlay.tsx:56
+#: src/pages/PluginsOverlay.tsx:72
 msgid "Adding…"
 msgstr "Добавление…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:132
-#: src/pages/McpServersOverlay.tsx:425
-#: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:118
-#: src/pages/Onboarding.tsx:496
-#: src/pages/plugins/advanced-integrations.tsx:77
-#: src/pages/RoutineSchedule.tsx:47
-#: src/pages/SpaceGeneralSettings.tsx:49
+#: src/pages/DecisionModelSettingsPanel.tsx:134
+#: src/pages/model-settings/model-detail.tsx:168
+#: src/pages/model-settings/routing-settings.tsx:106
+#: src/pages/RoutineSchedule.tsx:45
+#: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
 msgstr "Расширенные"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:83
+#: src/pages/bot-page/RoutineTriggers.tsx:86
 msgid "Advanced..."
 msgstr "Расширенные..."
 
-#: src/pages/MessagingSettingsOverlay.tsx:262
+#: src/pages/MessagingSettingsOverlay.tsx:274
 msgid "Agent connections"
 msgstr "Подключения агента"
 
@@ -459,19 +529,21 @@ msgstr "Подключения агента"
 msgid "Agents"
 msgstr ""
 
-#: src/pages/McpServersOverlay.tsx:468
-#: src/pages/McpServersOverlay.tsx:535
-msgid "Agents:"
-msgstr "Агенты:"
-
 #: src/pages/KnowledgeSection.tsx:446
-#: src/pages/usage-settings.tsx:103
+#: src/pages/usage-settings.tsx:101
 msgid "All"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx:287
+#: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
 msgstr ""
+
+#: src/pages/shell/library.tsx:290
+#: src/pages/shell/library.tsx:349
+#: src/pages/shell/space-switcher.tsx:46
+#: src/pages/shell/space-switcher.tsx:70
+msgid "All spaces"
+msgstr "Все пространства"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -492,7 +564,7 @@ msgstr "Разрешить {0} без запроса"
 msgid "Allow email actions without asking"
 msgstr "Разрешить действия по электронной почте без запроса"
 
-#: src/lib/approval-labels.ts:27
+#: src/lib/approval-labels.ts:29
 msgid "Allow once"
 msgstr "Разрешить один раз"
 
@@ -508,7 +580,8 @@ msgstr ""
 msgid "Allowed once"
 msgstr "Разрешено один раз"
 
-#: src/pages/Auth.tsx:231
+#: src/pages/Auth.tsx:308
+#: src/pages/Invite.tsx:111
 msgid "Already have an account?"
 msgstr "У вас уже есть аккаунт?"
 
@@ -516,7 +589,7 @@ msgstr "У вас уже есть аккаунт?"
 msgid "Always act"
 msgstr "Всегда выполнять"
 
-#: src/lib/approval-labels.ts:28
+#: src/lib/approval-labels.ts:30
 msgid "Always allow this tool"
 msgstr "Всегда разрешать этот инструмент"
 
@@ -524,20 +597,24 @@ msgstr "Всегда разрешать этот инструмент"
 msgid "Always allowed"
 msgstr "Всегда разрешено"
 
+#: src/pages/DesktopShortcutRow.tsx:62
+msgid "Another app uses {combo}"
+msgstr ""
+
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Answer"
 msgstr "Ответ"
 
-#: src/pages/shell/composer.tsx:290
+#: src/pages/shell/composer.tsx:369
 msgid "Answer {answerName}…"
 msgstr ""
 
-#: src/pages/CallView.tsx:400
+#: src/pages/CallView.tsx:396
 msgid "Answer in text"
 msgstr ""
 
 #: src/components/AskCard.tsx:47
-#: src/components/AskCard.tsx:67
+#: src/components/AskCard.tsx:84
 msgid "Answered"
 msgstr "Ответил"
 
@@ -550,50 +627,58 @@ msgstr "Ответ: {0}"
 msgid "Answered: {answer}"
 msgstr "Ответ: {answer}"
 
+#: src/pages/model-settings/use-model-settings.ts:142
+msgid "Anthropic API key"
+msgstr "API-ключ Anthropic"
+
 #: src/components/SoftwareUpdateSection.tsx:205
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "API вернулся, но обновление не завершилось. Проверьте журналы хоста."
 
-#: src/components/AskCard.tsx:123
-#: src/components/integrations/IntegrationSetup.tsx:189
-#: src/lib/localized-provider-hint.ts:9
-#: src/pages/model-settings/model-detail.tsx:284
-#: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/model-settings/model-detail.tsx:306
-#: src/pages/Onboarding.tsx:630
-#: src/pages/Onboarding.tsx:633
-#: src/pages/Onboarding.tsx:647
-#: src/pages/ProvidersSettings.tsx:247
+#: src/components/AskCard.tsx:207
+#: src/components/integrations/IntegrationSetup.tsx:124
+#: src/pages/model-settings/model-detail.tsx:241
+#: src/pages/model-settings/model-detail.tsx:244
+#: src/pages/model-settings/model-detail.tsx:263
+#: src/pages/onboarding-integrations.tsx:148
+#: src/pages/Onboarding.tsx:342
+#: src/pages/ProvidersSettings.tsx:296
 msgid "API key"
 msgstr "API-ключ"
 
-#: src/pages/plugins/advanced-integrations.tsx:283
-msgid "API key header"
-msgstr "Заголовок ключа API"
+#: src/pages/custom-apps/AppEditor.tsx:119
+#: src/pages/custom-apps/CustomApps.tsx:180
+#: src/pages/custom-apps/CustomApps.tsx:199
+msgid "App URL"
+msgstr "URL приложения"
 
-#: src/pages/AccountSettingsOverlay.tsx:90
-#: src/pages/AccountSettingsOverlay.tsx:203
-#: src/pages/bot-page/BotHero.tsx:123
-#: src/pages/bot-page/BotHero.tsx:144
+#: src/pages/AccountSettingsOverlay.tsx:69
+#: src/pages/AccountSettingsOverlay.tsx:153
+#: src/pages/bot-page/CharacterPicker.tsx:44
+#: src/pages/bot-page/CharacterPicker.tsx:68
 msgid "Appearance"
 msgstr "Внешний вид"
+
+#: src/pages/ComputerSettingsPanel.tsx:210
+msgid "Applies the next time the computer starts"
+msgstr "Применяется при следующем запуске компьютера"
 
 #: src/components/teach/SkillDraftCard.tsx:126
 msgid "Approval boundaries"
 msgstr "Границы одобрения"
 
-#: src/pages/MessagingSettingsOverlay.tsx:224
-#: src/pages/MessagingSettingsOverlay.tsx:297
-#: src/pages/shell/message-cards.tsx:294
+#: src/pages/MessagingSettingsOverlay.tsx:235
+#: src/pages/MessagingSettingsOverlay.tsx:309
+#: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "Утвердить"
 
-#: src/pages/CallView.tsx:74
-#: src/pages/CallView.tsx:75
+#: src/pages/CallView.tsx:72
+#: src/pages/CallView.tsx:73
 msgid "Approve it in the chat, or say no to cancel."
 msgstr "Подтвердите в чате или скажите «нет», чтобы отменить."
 
-#: src/pages/shell/message-cards.tsx:285
+#: src/pages/shell/message-cards.tsx:286
 msgid "Approve this server to let your agent use its tools."
 msgstr "Одобрите этот сервер, чтобы ваш агент мог использовать его инструменты."
 
@@ -601,12 +686,16 @@ msgstr "Одобрите этот сервер, чтобы ваш агент м�
 msgid "Apps this bot can use"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:377
-#: src/pages/BotContextMenu.tsx:198
+#: src/pages/bot-page/BotPage.tsx:386
+#: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "Архивировать"
 
-#: src/pages/shell/sidebar-footer.tsx:59
+#: src/pages/GroupPanel.tsx:509
+msgid "Archive group"
+msgstr ""
+
+#: src/pages/shell/sidebar-footer.tsx:56
 msgid "Archived"
 msgstr "В архиве"
 
@@ -614,7 +703,12 @@ msgstr "В архиве"
 msgid "Archived. Chat, memory, and files kept."
 msgstr "В архиве. Чат, память и файлы сохраняются."
 
-#: src/pages/McpServersOverlay.tsx:383
+#: src/pages/GroupPanel.tsx:509
+msgid "Archiving…"
+msgstr ""
+
+#: src/pages/custom-apps/AppEditor.tsx:110
+#: src/pages/custom-apps/AppEditor.tsx:111
 msgid "Arguments"
 msgstr "Аргументы"
 
@@ -637,10 +731,10 @@ msgstr "Спрашивать перед подключением {0}"
 msgid "Ask before email actions"
 msgstr "Спросите перед действиями по электронной почте"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:124
-#: src/pages/bot-page/RoutineCreateForm.tsx:126
-#: src/pages/bot-page/RoutineDetail.tsx:165
-#: src/pages/bot-page/RoutineDetail.tsx:169
+#: src/pages/bot-page/RoutineCreateForm.tsx:127
+#: src/pages/bot-page/RoutineCreateForm.tsx:129
+#: src/pages/bot-page/RoutineDetail.tsx:167
+#: src/pages/bot-page/RoutineDetail.tsx:171
 msgid "Ask before every action"
 msgstr "Спрашивать перед каждым действием"
 
@@ -648,26 +742,30 @@ msgstr "Спрашивать перед каждым действием"
 msgid "Ask before purchase actions"
 msgstr "Спросите перед действиями по покупке"
 
-#: src/components/ApprovalRulesSettings.tsx:133
+#: src/components/ApprovalRulesSettings.tsx:109
 msgid "Ask before purchases"
 msgstr "Спрашивайте перед покупкой"
 
-#: src/components/ApprovalRulesSettings.tsx:126
+#: src/components/ApprovalRulesSettings.tsx:102
 msgid "Ask before sending external email"
 msgstr "Спросите перед отправкой внешнего электронного письма"
 
-#: src/components/integrations/IntegrationSetup.tsx:223
+#: src/pages/Invite.tsx:88
+msgid "Ask for a new invite."
+msgstr "Попросите новое приглашение."
+
+#: src/components/integrations/IntegrationSetup.tsx:154
 msgid "Ask the server owner to configure this provider."
 msgstr "Попросите владельца сервера настроить этого провайдера."
 
 #. placeholder {0}: preset.time
-#: src/pages/RoutineSchedule.tsx:158
-#: src/pages/RoutineSchedule.tsx:161
-#: src/pages/RoutineSchedule.tsx:166
+#: src/pages/RoutineSchedule.tsx:156
+#: src/pages/RoutineSchedule.tsx:159
+#: src/pages/RoutineSchedule.tsx:164
 msgid "at {0}"
 msgstr "в {0}"
 
-#: src/pages/RoutineSchedule.tsx:306
+#: src/pages/RoutineSchedule.tsx:304
 msgid "at {timeSelect}"
 msgstr "в {timeSelect}"
 
@@ -675,12 +773,17 @@ msgstr "в {timeSelect}"
 msgid "Attach file"
 msgstr "Прикрепить файл"
 
-#: src/pages/shell/message-view.tsx:91
+#: src/pages/shell/message-view.tsx:90
 msgid "Attachment"
 msgstr "Вложение"
 
+#: src/pages/Onboarding.tsx:473
+#: src/pages/ProvidersSettings.tsx:369
+#: src/pages/ProvidersSettings.tsx:370
+msgid "Authorization code"
+msgstr "Код авторизации"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
-#: src/pages/Onboarding.tsx:579
 msgid "Authorization code or callback URL"
 msgstr "Код авторизации или URL обратного вызова"
 
@@ -689,20 +792,23 @@ msgid "Authorization timed out. Please try again."
 msgstr "Время авторизации истекло. Пожалуйста, попробуйте еще раз."
 
 #: src/pages/shell/message-cards.tsx:201
-#: src/pages/shell/message-cards.tsx:294
+#: src/pages/shell/message-cards.tsx:295
 msgid "Authorize"
 msgstr "Авторизовать"
 
-#: src/pages/shell/message-cards.tsx:284
+#: src/pages/shell/message-cards.tsx:285
 msgid "Authorize this server so agents can use its tools. A popup opens."
 msgstr ""
 
-#: src/pages/bot-page/BotHero.tsx:161
-#: src/pages/bot-page/model-options.ts:29
-#: src/pages/bot-page/SettingDetails.tsx:119
-#: src/pages/model-settings/routing-settings.tsx:74
+#: src/pages/bot-page/model-options.ts:34
+#: src/pages/bot-page/SettingDetails.tsx:133
+#: src/pages/model-settings/routing-settings.tsx:17
 msgid "Auto"
 msgstr "Авто"
+
+#: src/components/AutoReviewSettings.tsx:75
+msgid "Auto-review bot actions"
+msgstr "Автопроверка действий ботов"
 
 #: src/pages/ExternalConversationSettings.tsx:160
 msgid "Automated senders"
@@ -712,35 +818,28 @@ msgstr "Автоматические отправители"
 msgid "Automated senders will appear after they post here."
 msgstr "Автоматические отправители появятся после публикации здесь."
 
-#: src/pages/bot-page/BotHero.tsx:152
-msgid "Automatic shape"
-msgstr ""
-
 #. placeholder {0}: bot.name
-#: src/pages/bot-page/SettingsTab.tsx:103
+#: src/pages/bot-page/SettingsTab.tsx:104
 msgid "Available when {0} is idle"
 msgstr "Доступно, когда {0} свободен"
 
-#: src/pages/AccountSettingsOverlay.tsx:132
-msgid "Avatars"
-msgstr "Аватары"
-
+#: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/shell/thread-header.tsx:70
+#: src/pages/shell/thread-header.tsx:95
 msgid "Back"
 msgstr "Назад"
 
-#: src/pages/usage-settings.tsx:86
+#: src/pages/usage-settings.tsx:84
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/Auth.tsx:124
-#: src/pages/Auth.tsx:238
-#: src/pages/Auth.tsx:323
+#: src/pages/Auth.tsx:230
+#: src/pages/Auth.tsx:402
+#: src/pages/Auth.tsx:411
 msgid "Back to sign in"
 msgstr "Вернуться ко входу"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:144
+#: src/pages/DecisionModelSettingsPanel.tsx:146
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:47
 msgid "Base URL"
 msgstr "Базовый URL"
@@ -749,31 +848,44 @@ msgstr "Базовый URL"
 msgid "Bcc"
 msgstr ""
 
+#: src/components/section-icon.tsx:48
+msgid "Beanies"
+msgstr ""
+
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:48
-#: src/pages/plugins/advanced-integrations.tsx:280
 msgid "Bearer token"
 msgstr "Bearer-токен"
+
+#: src/pages/model-settings/use-model-settings.ts:143
+msgid "Billed to your Anthropic account."
+msgstr "Оплата списывается с вашего аккаунта Anthropic."
+
+#: src/components/section-icon.tsx:54
+msgid "Book"
+msgstr ""
 
 #: src/pages/shell/computer-preview.tsx:90
 msgid "Booting live desktop…"
 msgstr "Загрузка рабочего стола…"
 
 #. placeholder {0}: bot?.name
-#: src/pages/shell/side-panel.tsx:299
+#: src/pages/shell/side-panel.tsx:307
 msgid "Booting up {0}’s computer"
 msgstr "Загрузка компьютера {0}"
 
-#: src/pages/shell/message-view.tsx:351
-#: src/pages/shell/message-view.tsx:352
-#: src/pages/shell/thread-row.tsx:345
-#: src/pages/shell/thread-row.tsx:346
+#: src/pages/shell/message-view.tsx:378
+#: src/pages/shell/message-view.tsx:379
+#: src/pages/shell/thread-row.tsx:358
+#: src/pages/shell/thread-row.tsx:359
 msgid "bot"
 msgstr "бот"
 
-#: src/pages/IntegrationSetup.tsx:51
-#: src/pages/shell/message-view.tsx:248
-#: src/pages/shell/message-view.tsx:455
-#: src/pages/shell/thread-row.tsx:313
+#: src/pages/IntegrationSetup.tsx:55
+#: src/pages/onboarding-picker.tsx:273
+#: src/pages/shell/library.tsx:201
+#: src/pages/shell/message-view.tsx:269
+#: src/pages/shell/message-view.tsx:482
+#: src/pages/shell/thread-row.tsx:326
 #: src/pages/shell/use-composer-draft.ts:53
 msgid "Bot"
 msgstr "Бот"
@@ -783,7 +895,11 @@ msgstr "Бот"
 msgid "Bot"
 msgstr "Бот"
 
-#: src/pages/shell/side-panel.tsx:429
+#: src/pages/onboarding-picker.tsx:310
+msgid "Bot name"
+msgstr "Имя бота"
+
+#: src/pages/shell/side-panel.tsx:431
 msgid "Bot screen"
 msgstr "Экран бота"
 
@@ -791,31 +907,34 @@ msgstr "Экран бота"
 msgid "Bot screen preview"
 msgstr "Предварительный просмотр экрана бота"
 
-#: src/pages/shell/composer-pickers.tsx:300
-#: src/pages/shell/shell-overlays.tsx:174
-#: src/pages/shell/thread-header.tsx:174
-#: src/pages/shell/thread-header.tsx:175
+#: src/pages/shell/composer-pickers.tsx:247
+#: src/pages/shell/shell-overlays.tsx:204
+#: src/pages/shell/thread-header.tsx:186
+#: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:152
+#: src/pages/MessagingSettingsOverlay.tsx:162
 msgid "Bot to link"
 msgstr "Бот для ссылки"
 
-#: src/pages/usage-settings.tsx:68
+#: src/components/AskCard.tsx:179
+#: src/pages/shell/command-palette.tsx:241
+#: src/pages/shell/library.tsx:420
+#: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
 
-#: src/components/ApprovalRulesSettings.tsx:115
+#: src/components/ApprovalRulesSettings.tsx:91
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "По умолчанию боты действуют, не спрашивая. Добавляйте исключение только в том случае, если вы хотите сначала просмотреть тип действия."
 
-#: src/pages/shell/transcript.tsx:236
+#: src/pages/shell/transcript.tsx:272
 msgid "Bots are working"
 msgstr "Боты работают"
 
 #. placeholder {0}: item.bots.map((bot) => bot.name).join(", ")
-#: src/pages/ComputerSettingsPanel.tsx:116
+#: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
 msgstr ""
 
@@ -823,38 +942,46 @@ msgstr ""
 msgid "Brain label"
 msgstr ""
 
-#: src/pages/usage-settings.tsx:153
+#: src/pages/usage-settings.tsx:151
 msgid "Breakdown"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx:163
-msgid "Browse MCP servers"
-msgstr "Просмотреть MCP-серверы"
+#: src/components/section-icon.tsx:44
+msgid "Briefcase"
+msgstr ""
 
-#: src/pages/ComputerSettingsPanel.tsx:80
+#: src/pages/ComputerSettingsPanel.tsx:186
+msgid "Browser proxy"
+msgstr "Прокси браузера"
+
+#: src/pages/ComputerSettingsPanel.tsx:81
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:184
+#: src/App.tsx:196
 msgid "Can't reach the server."
 msgstr "Не удаётся связаться с сервером."
 
 #: src/components/ComputerMaintenanceActions.tsx:100
-#: src/components/ComputerUpdateProgress.tsx:258
+#: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
 #: src/lib/approval-labels.ts:14
-#: src/pages/bot-page/page-kit.tsx:148
-#: src/pages/bot-page/RoutineTriggers.tsx:296
+#: src/pages/bot-page/page-kit.tsx:150
+#: src/pages/bot-page/RoutineTriggers.tsx:305
+#: src/pages/custom-apps/AppEditor.tsx:157
+#: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/plugins/advanced-integrations.tsx:337
-#: src/pages/shell/dialogs.tsx:88
-#: src/pages/shell/dialogs.tsx:199
-#: src/pages/shell/dialogs.tsx:263
-#: src/pages/shell/dialogs.tsx:305
-#: src/pages/shell/dialogs.tsx:395
-#: src/pages/shell/dialogs.tsx:448
-#: src/pages/shell/dialogs.tsx:505
+#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:434
+#: src/pages/ProvidersSettings.tsx:378
+#: src/pages/shell/dialogs.tsx:90
+#: src/pages/shell/dialogs.tsx:201
+#: src/pages/shell/dialogs.tsx:265
+#: src/pages/shell/dialogs.tsx:397
+#: src/pages/shell/dialogs.tsx:487
+#: src/pages/shell/dialogs.tsx:540
+#: src/pages/shell/dialogs.tsx:597
 msgid "Cancel"
 msgstr "Отмена"
 
@@ -862,29 +989,21 @@ msgstr "Отмена"
 msgid "Cancel dictation"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:131
+#: src/pages/shell/composer-notices.tsx:137
 msgid "Cancel edit"
 msgstr ""
 
-#: src/pages/shell/bot-panel.tsx:95
-msgid "Cancel new bot"
-msgstr "Отменить создание бота"
-
-#: src/pages/GroupPanel.tsx:247
-msgid "Cancel new group"
-msgstr "Отменить создание группы"
-
-#: src/pages/shell/composer-notices.tsx:112
+#: src/pages/shell/composer-notices.tsx:118
 msgid "Cancel reply"
 msgstr "Отменить ответ"
 
 #: src/components/AskCard.tsx:49
-#: src/pages/ActivityList.tsx:162
-#: src/pages/bot-page/BotActivity.tsx:348
+#: src/pages/bot-page/BotActivity.tsx:376
+#: src/pages/run-status-label.ts:21
 msgid "Cancelled"
 msgstr "Отменено"
 
-#: src/pages/usage-settings.tsx:70
+#: src/pages/usage-settings.tsx:68
 msgid "Categories"
 msgstr ""
 
@@ -894,6 +1013,11 @@ msgstr "Категория"
 
 #: src/components/DraftCard.tsx:258
 msgid "Cc"
+msgstr ""
+
+#: src/pages/shell/dialogs.tsx:325
+#: src/pages/shell/shell-overlays.tsx:472
+msgid "Change icon"
 msgstr ""
 
 #: src/pages/AccountProfileSettings.tsx:223
@@ -908,41 +1032,49 @@ msgstr ""
 msgid "Changing…"
 msgstr "Изменение…"
 
-#: src/pages/MessagingSettingsOverlay.tsx:191
+#: src/components/AskCard.tsx:91
+msgid "Channel created"
+msgstr ""
+
+#: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
 msgstr "Каналы"
 
-#: src/pages/bot-page/BotPage.tsx:167
+#: src/pages/bot-page/BotPage.tsx:171
 msgid "Chat"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:113
+#: src/pages/MessagingSettingsOverlay.tsx:123
 msgid "Chat apps"
 msgstr "Приложения для чата"
 
-#: src/pages/SpaceGeneralSettings.tsx:37
+#: src/pages/SpaceGeneralSettings.tsx:40
 msgid "Chat apps, group channels, and agent connections."
 msgstr "Приложения чата, групповые каналы и подключения агентов."
+
+#: src/pages/shell/command-palette.tsx:244
+msgid "Chats"
+msgstr ""
 
 #: src/components/SoftwareUpdateSection.tsx:157
 msgid "Check failed"
 msgstr "Проверка не удалась"
 
-#: src/components/DesktopUpdates.tsx:106
-#: src/components/DesktopUpdates.tsx:156
+#: src/components/DesktopUpdates.tsx:107
+#: src/components/DesktopUpdates.tsx:157
 #: src/components/SoftwareUpdateSection.tsx:77
 msgid "Check for updates"
 msgstr "Проверьте наличие обновлений"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:45
+#: src/pages/bot-page/RoutineCreateForm.tsx:47
 msgid "Check in."
 msgstr "Проверить."
 
-#: src/pages/Auth.tsx:35
-msgid "Check your email"
-msgstr "Проверьте свою электронную почту"
+#: src/pages/Auth.tsx:260
+msgid "Check your email.<0/>The clay will keep."
+msgstr "Проверьте почту.<0/>Глина подождёт."
 
-#: src/components/DesktopUpdates.tsx:154
+#: src/components/DesktopUpdates.tsx:155
 #: src/components/SoftwareUpdateSection.tsx:77
 msgid "Checking…"
 msgstr "Проверка…"
@@ -951,114 +1083,113 @@ msgstr "Проверка…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "В checkout есть локальные изменения. Очистите его перед обновлением."
 
-#: src/pages/MessagingSettingsOverlay.tsx:159
+#: src/pages/MessagingSettingsOverlay.tsx:169
 msgid "Choose a bot…"
 msgstr "Выбрать бота…"
 
-#: src/pages/Auth.tsx:284
-msgid "Choose a new password"
-msgstr "Выберите новый пароль"
+#: src/pages/DecisionModelSettingsPanel.tsx:91
+msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
+msgstr "Выбирает модели для Claude Auto и помогает классифицировать действия для подтверждений и автопроверки."
 
-#: src/pages/ModelSettingsOverlay.tsx:35
-msgid "Choose which connected model Tangow uses."
-msgstr "Выберите, какую подключенную модель использует Tangow."
+#: src/pages/Onboarding.tsx:451
+#: src/pages/ProvidersSettings.tsx:95
+msgid "Claude subscription"
+msgstr "Подписка Claude"
 
-#: src/pages/bot-page/page-kit.tsx:150
-#: src/pages/shell/dialogs.tsx:319
+#: src/components/section-icon.tsx:58
+msgid "Clay"
+msgstr ""
+
+#: src/pages/bot-page/page-kit.tsx:152
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clear"
 msgstr "Очистить"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:293
+#: src/pages/shell/dialogs.tsx:385
 msgid "Clear {0}’s conversation?"
 msgstr "Очистить диалог {0}?"
 
-#: src/pages/bot-page/BotPage.tsx:373
-#: src/pages/BotContextMenu.tsx:192
-#: src/pages/BotContextMenu.tsx:223
+#: src/pages/bot-page/BotPage.tsx:381
+#: src/pages/BotContextMenu.tsx:224
+#: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
 msgstr "Очистить диалог"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:68
 msgid "Clear description?"
 msgstr "Очистить описание?"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:68
 msgid "Clear instructions?"
 msgstr "Очистить инструкции?"
 
-#: src/pages/shell/dialogs.tsx:319
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clearing…"
 msgstr "Очистка…"
 
-#: src/components/integrations/IntegrationSetup.tsx:167
-msgid "Client ID"
-msgstr "ID клиента"
-
-#: src/components/integrations/IntegrationSetup.tsx:189
-msgid "Client secret"
-msgstr "Секрет клиента"
-
-#: src/pages/CustomizeOverlay.tsx:130
+#: src/pages/bot-page/BotActivity.tsx:593
+#: src/pages/CustomizeOverlay.tsx:141
 #: src/pages/KnowledgeSection.tsx:692
 #: src/pages/KnowledgeSection.tsx:848
-#: src/pages/MessagingSettingsOverlay.tsx:362
-#: src/pages/PeerMessagesOverlay.tsx:133
-#: src/pages/PeerMessagesOverlay.tsx:136
+#: src/pages/MessagingSettingsOverlay.tsx:374
+#: src/pages/PeerMessagesOverlay.tsx:156
+#: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/widget-block.tsx:177
+#: src/pages/shell/thread-header.tsx:204
+#: src/pages/shell/thread-header.tsx:205
+#: src/pages/shell/widget-block.tsx:166
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
 msgstr "Закрыть"
 
-#: src/pages/shell/side-panel.tsx:406
+#: src/pages/shell/side-panel.tsx:408
 msgid "Close computer"
 msgstr "Закрыть компьютер"
 
-#: src/pages/shell/image-viewer.tsx:171
+#: src/pages/CustomizeOverlay.tsx:140
+msgid "Close custom apps"
+msgstr "Закрыть пользовательские приложения"
+
+#: src/pages/shell/image-viewer.tsx:277
 msgid "Close image preview"
 msgstr "Закрыть предварительный просмотр изображения"
 
-#: src/pages/CustomizeOverlay.tsx:127
+#: src/pages/CustomizeOverlay.tsx:136
 msgid "Close integrations"
 msgstr "Закрыть интеграции"
 
-#: src/pages/McpServersOverlay.tsx:317
-msgid "Close MCP servers"
-msgstr "Закрыть серверы MCP"
-
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:170
+#: src/pages/SettingsOverlay.tsx:158
 msgid "Close memory settings"
 msgstr "Закрыть настройки памяти"
 
-#: src/pages/MessagingSettingsOverlay.tsx:102
+#: src/pages/MessagingSettingsOverlay.tsx:112
 msgid "Close messaging settings"
 msgstr "Закрыть настройки обмена сообщениями"
 
-#: src/pages/ModelSettingsOverlay.tsx:51
-#: src/pages/SettingsOverlay.tsx:168
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Close model settings"
 msgstr "Закрыть настройки модели"
 
-#: src/pages/bot-page/BotPage.tsx:179
-#: src/pages/shell/side-panel.tsx:166
+#: src/pages/bot-page/BotPage.tsx:184
+#: src/pages/shell/side-panel.tsx:171
 msgid "Close panel"
 msgstr "Закрыть панель"
 
-#: src/components/ArtifactFileCard.tsx:175
+#: src/components/ArtifactFileCard.tsx:245
 msgid "Close preview"
 msgstr "Закрыть предварительный просмотр"
 
-#: src/pages/CustomizeOverlay.tsx:129
+#: src/pages/CustomizeOverlay.tsx:138
 msgid "Close skills"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:173
+#: src/pages/SettingsOverlay.tsx:161
 msgid "Close user settings"
 msgstr "Закрыть настройки пользователя"
 
-#: src/pages/SettingsOverlay.tsx:172
+#: src/pages/SettingsOverlay.tsx:160
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Закрыть настройки голоса"
@@ -1067,25 +1198,26 @@ msgstr "Закрыть настройки голоса"
 msgid "Cloud"
 msgstr "Облако"
 
-#: src/components/AskCard.tsx:124
+#: src/components/AskCard.tsx:208
 msgid "Code"
 msgstr "Код"
 
+#: src/pages/Onboarding.tsx:498
+msgid "Code or URL"
+msgstr "Код или URL"
+
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:139
+#: src/pages/shell/sidebar-roster.tsx:269
 msgid "Collapse {0}"
 msgstr "Свернуть {0}"
 
-#. placeholder {0}: index + 1
-#: src/pages/bot-page/BotHero.tsx:181
-msgid "Color {0}"
-msgstr "Цвет {0}"
-
-#: src/pages/McpServersOverlay.tsx:371
+#: src/pages/custom-apps/AppEditor.tsx:103
+#: src/pages/custom-apps/AppEditor.tsx:104
+#: src/pages/custom-apps/CustomApps.tsx:180
 msgid "Command"
 msgstr "Команда"
 
-#: src/pages/usage-settings.tsx:50
+#: src/pages/usage-settings.tsx:48
 msgid "Compaction"
 msgstr ""
 
@@ -1093,16 +1225,16 @@ msgstr ""
 msgid "Complete"
 msgstr "Завершить"
 
-#: src/pages/model-settings/routing-settings.tsx:20
-#: src/pages/usage-settings.tsx:48
+#: src/pages/model-settings/routing-settings.tsx:21
+#: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "Сложно"
 
-#: src/pages/bot-page/SettingsTab.tsx:109
-#: src/pages/bot-page/SettingsTab.tsx:118
-#: src/pages/SettingsOverlay.tsx:156
+#: src/pages/bot-page/SettingsTab.tsx:110
+#: src/pages/bot-page/SettingsTab.tsx:119
+#: src/pages/settings-sections.ts:44
 #: src/pages/shell/block-views.tsx:136
-#: src/pages/shell/bot-panel.tsx:28
+#: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
 msgstr "Компьютер"
 
@@ -1110,7 +1242,7 @@ msgstr "Компьютер"
 msgid "Computer failed to boot"
 msgstr "Компьютер не смог загрузиться"
 
-#: src/pages/shell/side-panel.tsx:456
+#: src/pages/shell/side-panel.tsx:458
 msgid "Computer is asleep"
 msgstr "Компьютер спит"
 
@@ -1122,152 +1254,138 @@ msgstr "Компьютер спит. Откройте его, чтобы раз�
 msgid "Computer is stopped"
 msgstr "Компьютер остановлен"
 
-#: src/components/ComputerUpdateProgress.tsx:65
+#: src/components/ComputerUpdateProgress.tsx:66
 msgid "Computer recovered"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:44
+#: src/pages/bot-page/routine-copy.ts:28
 msgid "Computer unavailable"
 msgstr "Компьютер недоступен"
 
-#: src/components/ComputerUpdateProgress.tsx:66
+#: src/components/ComputerUpdateProgress.tsx:67
 msgid "Computer updated"
 msgstr ""
 
-#: src/pages/McpServersOverlay.tsx:504
-msgid "Configured servers"
-msgstr "Настроенные серверы"
-
+#: src/pages/custom-apps/CustomApps.tsx:346
 #: src/pages/KnowledgeSection.tsx:687
-#: src/pages/McpServersOverlay.tsx:589
 msgid "Confirm delete"
 msgstr "Подтвердить удаление"
 
 #: src/pages/AccountProfileSettings.tsx:206
-#: src/pages/Auth.tsx:304
+#: src/pages/Auth.tsx:448
 msgid "Confirm password"
 msgstr "Подтвердите пароль"
 
-#: src/components/integrations/IntegrationSetup.tsx:217
-#: src/components/integrations/IntegrationSetup.tsx:262
-#: src/components/integrations/IntegrationSetup.tsx:286
-#: src/components/integrations/IntegrationSetup.tsx:319
-#: src/pages/DecisionModelSettingsPanel.tsx:176
+#: src/components/integrations/IntegrationSetup.tsx:148
+#: src/components/integrations/IntegrationSetup.tsx:175
+#: src/components/integrations/IntegrationSetup.tsx:207
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
-#: src/pages/ProvidersSettings.tsx:269
+#: src/pages/onboarding-integrations.tsx:118
+#: src/pages/onboarding-integrations.tsx:139
+#: src/pages/ProvidersSettings.tsx:318
 msgid "Connect"
 msgstr "Подключить"
 
-#: src/pages/Onboarding.tsx:384
-msgid "Connect a model"
-msgstr "Подключить модель"
+#: src/pages/bot-page/SettingDetails.tsx:97
+#: src/pages/onboarding-integrations.tsx:138
+msgid "Connect {name}"
+msgstr "Подключить {name}"
 
 #: src/pages/VoiceSettingsOverlay.tsx:205
 msgid "Connect a voice provider"
 msgstr "Подключить провайдера голоса"
 
-#: src/pages/model-settings/model-detail.tsx:336
+#: src/pages/bot-page/SettingDetails.tsx:100
+msgid "Connect account"
+msgstr ""
+
+#: src/pages/model-settings/model-detail.tsx:293
 msgid "Connect API key"
 msgstr "Подключить API-ключ"
 
-#: src/pages/plugins/advanced-integrations.tsx:239
-msgid "Connect Executor"
-msgstr "Подключить Executor"
-
-#: src/pages/shell/message-cards.tsx:276
+#: src/pages/shell/message-cards.tsx:277
 msgid "Connect MCP server “{name}”"
 msgstr "Подключите MCP-сервер «{name}»"
 
-#: src/pages/McpServersOverlay.tsx:39
-msgid "Connect OAuth"
-msgstr "Подключить OAuth"
-
-#: src/pages/model-settings/model-detail.tsx:260
-msgid "Connect this provider to use it as your personal model."
-msgstr "Подключите этого провайдера, чтобы использовать его в качестве своей личной модели."
-
-#: src/pages/plugins/advanced-integrations.tsx:237
-msgid "Connect Treg"
-msgstr "Подключить Treg"
-
-#: src/components/integrations/IntegrationSetup.tsx:159
-#: src/components/integrations/IntegrationSetup.tsx:262
-#: src/pages/DecisionModelSettingsPanel.tsx:98
+#: src/components/integrations/IntegrationSetup.tsx:118
+#: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
-#: src/pages/ProvidersSettings.tsx:173
-#: src/pages/ProvidersSettings.tsx:225
+#: src/pages/onboarding-integrations.tsx:135
+#: src/pages/ProvidersSettings.tsx:186
+#: src/pages/ProvidersSettings.tsx:222
+#: src/pages/ProvidersSettings.tsx:272
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Подключено"
 
-#. placeholder {0}: credential.label
-#: src/pages/model-settings/model-detail.tsx:251
-msgid "Connected · {0}"
-msgstr "Подключено · {0}"
-
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:90
+#: src/pages/ProvidersSettings.tsx:114
 msgid "Connected {0}."
 msgstr "Подключено: {0}."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:67
+#: src/pages/model-settings/use-model-settings.ts:80
 #: src/pages/model-settings/use-model-settings.ts:311
 msgid "Connected and using {0}."
 msgstr "Подключено и используется {0}."
 
-#: src/pages/shell/message-cards.tsx:308
+#: src/pages/shell/message-cards.tsx:309
 msgid "Connected. Its tools are available from your next message."
 msgstr "Подключено. Его инструменты доступны из вашего следующего сообщения."
 
-#: src/components/integrations/IntegrationSetup.tsx:217
-#: src/components/integrations/IntegrationSetup.tsx:356
-#: src/pages/DecisionModelSettingsPanel.tsx:176
-#: src/pages/McpServersOverlay.tsx:38
+#: src/components/integrations/IntegrationSetup.tsx:148
+#: src/components/integrations/IntegrationSetup.tsx:241
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
-#: src/pages/ProvidersSettings.tsx:265
-#: src/pages/shell/message-cards.tsx:294
-#: src/pages/shell/screen-frame.tsx:44
+#: src/pages/onboarding-integrations.tsx:106
+#: src/pages/Onboarding.tsx:375
+#: src/pages/ProvidersSettings.tsx:314
+#: src/pages/shell/message-cards.tsx:295
+#: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
 msgstr "Подключение…"
 
 #. placeholder {0}: item.name
-#: src/pages/plugins/use-integrations.ts:230
+#: src/pages/plugins/use-integrations.ts:195
 msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "Соединение с {0} все еще не завершено. Вы можете закрыть это и проверить еще раз."
+
+#: src/pages/settings-sections.ts:38
+#: src/pages/VoiceSettingsOverlay.tsx:154
+msgid "Connections"
+msgstr "Подключения"
 
 #: src/pages/KnowledgeSection.tsx:658
 msgid "Content lives on the shared volume."
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:202
-#: src/pages/Onboarding.tsx:517
+#: src/pages/model-settings/model-detail.tsx:199
 msgid "Context limit"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:356
-#: src/pages/Invite.tsx:108
-#: src/pages/Onboarding.tsx:664
+#: src/components/integrations/IntegrationSetup.tsx:241
+#: src/pages/Invite.tsx:83
+#: src/pages/onboarding-integrations.tsx:113
+#: src/pages/onboarding-picker.tsx:249
+#: src/pages/Onboarding.tsx:396
+#: src/pages/Onboarding.tsx:427
 msgid "Continue"
 msgstr "Продолжить"
 
-#: src/components/ComputerUpdateProgress.tsx:219
+#: src/components/ComputerUpdateProgress.tsx:220
 msgid "Continue in Background"
 msgstr "Продолжить в фоне"
 
-#: src/pages/Auth.tsx:214
-msgid "Continue with email"
-msgstr "Продолжить по электронной почте"
-
-#: src/pages/shell/thread-row.tsx:431
+#: src/pages/shell/thread-row.tsx:444
 msgid "Conversation cleared"
 msgstr ""
 
-#: src/pages/SpaceGeneralSettings.tsx:260
+#: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr ""
 
@@ -1278,7 +1396,7 @@ msgstr ""
 msgid "Copy"
 msgstr "Копировать"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:449
+#: src/pages/bot-page/RoutineTriggers.tsx:458
 msgid "Copy {label}"
 msgstr ""
 
@@ -1286,7 +1404,7 @@ msgstr ""
 msgid "Copy diagnostic"
 msgstr "Скопировать диагностику"
 
-#: src/pages/SpaceGeneralSettings.tsx:260
+#: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copy link"
 msgstr ""
 
@@ -1294,25 +1412,28 @@ msgstr ""
 msgid "Could not add"
 msgstr "Не удалось добавить"
 
-#: src/pages/McpServersOverlay.tsx:157
-#: src/pages/McpServersOverlay.tsx:228
-msgid "Could not add MCP server"
-msgstr "Не удалось добавить сервер MCP."
-
-#: src/pages/shell/message-cards.tsx:263
+#: src/pages/shell/message-cards.tsx:264
 msgid "Could not approve this server"
 msgstr "Не удалось одобрить этот сервер"
+
+#: src/pages/GroupPanel.tsx:366
+msgid "Could not archive group"
+msgstr ""
 
 #: src/pages/shell/message-cards.tsx:159
 msgid "Could not authorize this app"
 msgstr "Не удалось авторизовать это приложение"
 
+#: src/pages/shell/dialogs.tsx:299
+msgid "Could not change icon"
+msgstr ""
+
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "Не удалось изменить пароль"
 
-#: src/pages/model-settings/routing-settings.tsx:30
-#: src/pages/model-settings/use-model-settings.ts:242
+#: src/pages/model-settings/routing-settings.tsx:31
+#: src/pages/model-settings/use-model-settings.ts:237
 msgid "Could not change the default model"
 msgstr "Не удалось изменить модель по умолчанию."
 
@@ -1320,11 +1441,11 @@ msgstr "Не удалось изменить модель по умолчани�
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "Не удалось проверить статус преподавания. Обновите вид, чтобы продолжить."
 
-#: src/pages/shell/dialogs.tsx:314
+#: src/pages/shell/dialogs.tsx:406
 msgid "Could not clear conversation"
 msgstr "Не удалось очистить диалог"
 
-#: src/components/ComputerUpdateProgress.tsx:195
+#: src/components/ComputerUpdateProgress.tsx:196
 msgid "Could not complete action"
 msgstr "Не удалось выполнить действие"
 
@@ -1332,12 +1453,16 @@ msgstr "Не удалось выполнить действие"
 msgid "Could not complete OAuth"
 msgstr "Не удалось завершить OAuth"
 
-#: src/components/DesktopUpdates.tsx:70
+#: src/components/DesktopUpdates.tsx:71
 msgid "Could not complete the update. Try again."
 msgstr "Не удалось завершить обновление. Попробуйте снова."
 
-#: src/components/integrations/IntegrationSetup.tsx:76
-#: src/pages/plugins/use-integrations.ts:235
+#: src/components/integrations/IntegrationSetup.tsx:51
+#: src/pages/custom-apps/AppEditor.tsx:63
+#: src/pages/custom-apps/CustomApps.tsx:54
+#: src/pages/custom-apps/CustomApps.tsx:110
+#: src/pages/onboarding-integrations.tsx:83
+#: src/pages/plugins/use-integrations.ts:200
 msgid "Could not connect"
 msgstr "Не удалось подключиться"
 
@@ -1346,15 +1471,15 @@ msgstr "Не удалось подключиться"
 msgid "Could not connect {0}"
 msgstr "Не удалось подключить {0}"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:66
+#: src/pages/DecisionModelSettingsPanel.tsx:68
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:313
+#: src/pages/model-settings/use-model-settings.ts:314
 msgid "Could not connect this provider"
 msgstr "Не удалось подключить этого провайдера"
 
-#: src/pages/ProvidersSettings.tsx:92
+#: src/pages/ProvidersSettings.tsx:116
 msgid "Could not connect this voice provider"
 msgstr "Не удалось подключить этого голосового провайдера."
 
@@ -1363,44 +1488,36 @@ msgstr "Не удалось подключить этого голосового
 msgid "Could not connect to the computer screen"
 msgstr "Не удалось подключиться к экрану компьютера"
 
-#: src/pages/Auth.tsx:102
+#: src/pages/Auth.tsx:138
 #: src/pages/shell/use-computer-control.ts:203
 msgid "Could not continue"
 msgstr "Не удалось продолжить"
 
-#: src/pages/shell/bot-panel.tsx:83
+#: src/pages/shell/bot-panel.tsx:90
 msgid "Could not create bot"
 msgstr "Не удалось создать бота"
 
-#: src/pages/GroupPanel.tsx:232
+#: src/pages/GroupPanel.tsx:224
 msgid "Could not create group"
 msgstr "Не удалось создать группу"
 
-#: src/pages/shell/dialogs.tsx:173
+#: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
 msgstr "Не удалось создать раздел"
 
-#: src/pages/shell/dialogs.tsx:52
+#: src/pages/shell/dialogs.tsx:54
 msgid "Could not create space"
 msgstr "Не удалось создать пространство"
 
-#: src/pages/Onboarding.tsx:364
-msgid "Could not create your bot"
-msgstr "Не удалось создать бота"
-
-#: src/pages/shell/dialogs.tsx:404
+#: src/pages/shell/dialogs.tsx:496
 msgid "Could not delete bot"
 msgstr "Не удалось удалить бота"
 
-#: src/pages/shell/dialogs.tsx:461
+#: src/pages/shell/dialogs.tsx:553
 msgid "Could not delete group"
 msgstr "Не удалось удалить группу"
 
-#: src/pages/McpServersOverlay.tsx:283
-msgid "Could not delete MCP server"
-msgstr "Не удалось удалить сервер MCP."
-
-#: src/pages/shell/dialogs.tsx:464
+#: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
 msgstr "Не удалось удалить задачу"
 
@@ -1408,7 +1525,7 @@ msgstr "Не удалось удалить задачу"
 msgid "Could not delete skill"
 msgstr "Не удалось удалить навык"
 
-#: src/pages/shell/dialogs.tsx:463
+#: src/pages/shell/dialogs.tsx:555
 msgid "Could not delete space"
 msgstr "Не удалось удалить пространство"
 
@@ -1416,15 +1533,11 @@ msgstr "Не удалось удалить пространство"
 msgid "Could not disconnect memory provider"
 msgstr "Не удалось отключить поставщика памяти."
 
-#: src/pages/McpServersOverlay.tsx:294
-msgid "Could not disconnect OAuth"
-msgstr "Не удалось отключить OAuth"
-
-#: src/pages/DecisionModelSettingsPanel.tsx:79
+#: src/pages/DecisionModelSettingsPanel.tsx:82
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:108
+#: src/pages/ProvidersSettings.tsx:132
 msgid "Could not disconnect this voice provider"
 msgstr ""
 
@@ -1433,11 +1546,12 @@ msgid "Could not dismiss"
 msgstr "Не удалось отклонить"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:36
+#: src/components/ArtifactFileCard.tsx:42
+#: src/components/ArtifactFileCard.tsx:55
 msgid "Could not download {0}. Try again."
 msgstr "Не удалось загрузить {0}. Попробуйте еще раз."
 
-#: src/components/ArtifactFileCard.tsx:166
+#: src/components/ArtifactFileCard.tsx:237
 msgid "Could not download {name}. Try again."
 msgstr "Не удалось загрузить {name}. Попробуйте еще раз."
 
@@ -1445,17 +1559,13 @@ msgstr "Не удалось загрузить {name}. Попробуйте ещ
 msgid "Could not import skill"
 msgstr ""
 
-#: src/pages/plugins/use-integrations.ts:386
-msgid "Could not install connector"
-msgstr "Не удалось установить коннектор"
-
-#: src/pages/GroupPanel.tsx:378
-#: src/pages/shell/dialogs.tsx:514
+#: src/pages/GroupPanel.tsx:369
+#: src/pages/shell/dialogs.tsx:606
 msgid "Could not leave group"
 msgstr "Не удалось покинуть группу"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:180
-#: src/pages/bot-page/page-kit.tsx:80
+#: src/pages/bot-page/KnowledgeTab.tsx:182
+#: src/pages/bot-page/page-kit.tsx:82
 #: src/pages/KnowledgeSection.tsx:90
 #: src/pages/KnowledgeSection.tsx:119
 #: src/pages/KnowledgeSection.tsx:301
@@ -1465,38 +1575,42 @@ msgstr "Не удалось покинуть группу"
 msgid "Could not load"
 msgstr "Не удалось загрузить"
 
-#: src/pages/bot-page/BotActivity.tsx:283
+#: src/pages/bot-page/BotActivity.tsx:306
 msgid "Could not load · Retry"
 msgstr "Не удалось загрузить · Повторить"
 
-#: src/components/ApprovalRulesSettings.tsx:48
+#. placeholder {0}: space.name
+#: src/pages/shell/library.tsx:395
+msgid "Could not load {0}."
+msgstr "Не удалось загрузить {0}."
+
+#: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
 msgstr "Не удалось загрузить правила одобрения."
 
-#: src/pages/IntegrationSetup.tsx:72
+#: src/components/AutoReviewSettings.tsx:26
+msgid "Could not load Auto Review"
+msgstr "Не удалось загрузить автопроверку"
+
+#: src/pages/IntegrationSetup.tsx:74
 msgid "Could not load bots. Reload to try again."
 msgstr "Не удалось загрузить ботов. Обновите страницу и попробуйте снова."
 
-#: src/pages/ComputerSettingsPanel.tsx:91
+#: src/pages/ComputerSettingsPanel.tsx:92
 msgid "Could not load computers"
 msgstr ""
 
-#: src/pages/DecisionModelSettingsPanel.tsx:37
+#: src/pages/DecisionModelSettingsPanel.tsx:38
 msgid "Could not load decision model settings"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:67
-#: src/pages/plugins/use-integrations.ts:109
-#: src/pages/PluginsOverlay.tsx:173
+#: src/components/integrations/IntegrationSetup.tsx:42
+#: src/pages/plugins/use-integrations.ts:74
 msgid "Could not load integrations"
 msgstr "Не удалось загрузить интеграции"
 
-#: src/pages/McpServersOverlay.tsx:95
-#: src/pages/McpServersOverlay.tsx:113
-msgid "Could not load MCP servers"
-msgstr "Не удалось загрузить серверы MCP."
-
-#: src/pages/model-settings/use-model-settings.ts:121
+#: src/pages/model-settings/use-model-settings.ts:133
+#: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Не удалось загрузить настройки модели."
 
@@ -1509,13 +1623,18 @@ msgstr "Не удалось загрузить навык"
 msgid "Could not load skills"
 msgstr ""
 
-#: src/pages/PeerMessagesOverlay.tsx:147
+#: src/pages/shell/library.tsx:365
+msgid "Could not load the Library."
+msgstr "Не удалось загрузить библиотеку."
+
+#: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
 msgid "Could not load this chat."
 msgstr "Не удалось загрузить этот чат."
 
-#: src/components/ArtifactFileCard.tsx:139
-#: src/pages/shell/widget-block.tsx:144
+#: src/components/ArtifactFileCard.tsx:202
+#: src/pages/shell/widget-block.tsx:216
+#: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
 msgstr "Не удалось загрузить этот файл."
 
@@ -1523,11 +1642,16 @@ msgstr "Не удалось загрузить этот файл."
 msgid "Could not load update status"
 msgstr "Не удалось загрузить статус обновления"
 
-#: src/pages/ProvidersSettings.tsx:70
+#: src/pages/ProvidersSettings.tsx:90
 #: src/pages/VoiceSettingsOverlay.tsx:82
 #: src/pages/VoiceSettingsOverlay.tsx:170
 msgid "Could not load voice settings"
 msgstr "Не удалось загрузить голосовые настройки."
+
+#: src/pages/Onboarding.tsx:305
+#: src/pages/Onboarding.tsx:318
+msgid "Could not open your bot"
+msgstr "Не удалось открыть вашего бота"
 
 #: src/pages/VoiceSettingsOverlay.tsx:125
 msgid "Could not play a test clip"
@@ -1535,13 +1659,11 @@ msgstr "Не удалось воспроизвести тестовый клип
 
 #: src/pages/AccountProfileSettings.tsx:61
 #: src/pages/AccountProfileSettings.tsx:171
-#: src/pages/Auth.tsx:113
-#: src/pages/Auth.tsx:277
 msgid "Could not reach the server"
 msgstr "Не удалось связаться с сервером"
 
-#: src/pages/model-settings/use-model-settings.ts:225
-#: src/pages/Onboarding.tsx:274
+#: src/pages/model-settings/use-model-settings.ts:223
+#: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Не удалось связаться с сервером этой модели."
 
@@ -1553,63 +1675,63 @@ msgstr ""
 msgid "Could not remove"
 msgstr "Не удалось удалить"
 
-#: src/pages/plugins/use-integrations.ts:399
-msgid "Could not remove connector"
-msgstr "Не удалось удалить коннектор"
-
-#: src/pages/GroupPanel.tsx:377
+#: src/pages/GroupPanel.tsx:368
 msgid "Could not remove group"
 msgstr "Не удалось удалить группу"
 
-#: src/components/ApprovalRulesSettings.tsx:92
+#: src/components/ApprovalRulesSettings.tsx:84
 msgid "Could not remove rule"
 msgstr "Не удалось удалить правило"
 
-#: src/pages/plugins/use-integrations.ts:300
+#: src/pages/plugins/use-integrations.ts:265
 msgid "Could not rename connection"
 msgstr "Не удалось переименовать соединение"
 
-#: src/pages/shell/dialogs.tsx:239
+#: src/pages/shell/dialogs.tsx:241
 msgid "Could not rename section"
 msgstr ""
 
-#: src/pages/Auth.tsx:272
+#: src/pages/Auth.tsx:379
 msgid "Could not reset password"
 msgstr "Не удалось сбросить пароль"
 
-#: src/pages/plugins/use-integrations.ts:256
-#: src/pages/plugins/use-integrations.ts:279
+#: src/pages/plugins/use-integrations.ts:221
+#: src/pages/plugins/use-integrations.ts:244
 msgid "Could not revoke connection"
 msgstr "Не удалось отменить соединение"
 
-#: src/pages/bot-page/RoutineDetail.tsx:99
+#: src/pages/bot-page/RoutineDetail.tsx:100
 msgid "Could not run routine"
 msgstr "Не удалось запустить задачу"
 
-#: src/pages/bot-page/page-kit.tsx:51
-#: src/pages/bot-page/RoutineDetail.tsx:87
+#: src/pages/bot-page/page-kit.tsx:53
+#: src/pages/bot-page/RoutineDetail.tsx:88
 #: src/pages/ExternalConversationSettings.tsx:250
 #: src/pages/KnowledgeSection.tsx:207
 msgid "Could not save"
 msgstr "Не удалось сохранить"
 
-#: src/components/ApprovalRulesSettings.tsx:103
+#: src/components/AutoReviewSettings.tsx:46
 msgid "Could not save Auto Review"
 msgstr "Не удалось сохранить автообзор."
 
-#: src/pages/GroupPanel.tsx:375
+#: src/pages/GroupPanel.tsx:364
 msgid "Could not save group"
 msgstr "Не удалось сохранить группу"
 
-#: src/pages/Onboarding.tsx:331
+#: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
 msgstr "Не удалось сохранить модель"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:59
+#: src/pages/ComputerSettingsPanel.tsx:216
+msgid "Could not save proxy"
+msgstr "Не удалось сохранить прокси"
+
+#: src/pages/bot-page/RoutineCreateForm.tsx:61
 msgid "Could not save routine"
 msgstr "Не удалось сохранить задачу"
 
-#: src/components/ApprovalRulesSettings.tsx:80
+#: src/components/ApprovalRulesSettings.tsx:72
 msgid "Could not save rule"
 msgstr "Не удалось сохранить правило."
 
@@ -1625,28 +1747,20 @@ msgstr "Не удалось сохранить этот голос"
 msgid "Could not save this choice"
 msgstr "Не удалось сохранить этот выбор."
 
-#: src/pages/plugins/use-integrations.ts:327
-msgid "Could not search catalog"
-msgstr "Не удалось выполнить поиск по каталогу"
-
-#: src/pages/Auth.tsx:87
+#: src/pages/Auth.tsx:104
 msgid "Could not send reset email"
 msgstr "Не удалось отправить электронное письмо для сброса"
 
-#: src/pages/CallView.tsx:185
-#: src/pages/CallView.tsx:199
+#: src/pages/CallView.tsx:183
+#: src/pages/CallView.tsx:197
 msgid "Could not send that"
 msgstr "Не удалось отправить это"
-
-#: src/pages/McpServersOverlay.tsx:252
-msgid "Could not start OAuth"
-msgstr "Не удалось запустить OAuth"
 
 #: src/components/teach/TeachComputerOverlay.tsx:169
 msgid "Could not start teaching"
 msgstr "Не удалось начать обучение"
 
-#: src/components/AskCard.tsx:202
+#: src/components/AskCard.tsx:289
 #: src/components/DraftCard.tsx:160
 #: src/components/DraftCard.tsx:173
 msgid "Could not submit this answer"
@@ -1661,20 +1775,19 @@ msgid "Could not update"
 msgstr "Не удалось обновить"
 
 #: src/pages/KnowledgeSection.tsx:344
-#: src/pages/McpServersOverlay.tsx:268
 msgid "Could not update agent access"
 msgstr "Не удалось обновить доступ агента."
 
 #: src/components/ComputerMaintenanceActions.tsx:67
-#: src/pages/ComputerSettingsPanel.tsx:83
+#: src/pages/ComputerSettingsPanel.tsx:84
 msgid "Could not update computer"
 msgstr "Не удалось обновить компьютер"
 
-#: src/pages/ComputerSettingsPanel.tsx:93
+#: src/pages/ComputerSettingsPanel.tsx:94
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:115
+#: src/pages/shell/use-thread-send.ts:110
 msgid "Could not update reaction"
 msgstr "Не удалось обновить реакцию"
 
@@ -1686,16 +1799,16 @@ msgstr "Не удалось обновить область памяти по у
 msgid "Could not update your photo"
 msgstr ""
 
-#: src/pages/SpaceGeneralSettings.tsx:194
+#: src/pages/SpaceGeneralSettings.tsx:199
 msgid "Couldn't copy the link"
 msgstr ""
 
-#: src/components/AskCard.tsx:61
-#: src/pages/bot-page/RoutineTriggers.tsx:333
+#: src/components/AskCard.tsx:78
+#: src/pages/bot-page/RoutineTriggers.tsx:342
 msgid "Couldn't create"
 msgstr "Не удалось создать"
 
-#: src/pages/SpaceGeneralSettings.tsx:184
+#: src/pages/SpaceGeneralSettings.tsx:189
 msgid "Couldn't invite them"
 msgstr ""
 
@@ -1703,24 +1816,29 @@ msgstr ""
 msgid "Couldn't load"
 msgstr ""
 
-#: src/pages/SpaceGeneralSettings.tsx:157
+#: src/pages/SpaceGeneralSettings.tsx:162
 msgid "Couldn't load members"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:53
+#: src/pages/MessagingSettingsOverlay.tsx:60
 msgid "Couldn't load messaging settings"
 msgstr "Не удалось загрузить настройки обмена сообщениями."
 
+#: src/pages/Auth.tsx:130
+#: src/pages/Auth.tsx:382
+msgid "Couldn't reach the server."
+msgstr "Не удалось связаться с сервером."
+
 #. placeholder {0}: member.name
-#: src/pages/SpaceGeneralSettings.tsx:235
+#: src/pages/SpaceGeneralSettings.tsx:240
 msgid "Couldn't remove {0}"
 msgstr ""
 
-#: src/pages/SpaceGeneralSettings.tsx:97
+#: src/pages/SpaceGeneralSettings.tsx:102
 msgid "Couldn't rename the space"
 msgstr "Не удалось переименовать пространство"
 
-#: src/pages/SpaceGeneralSettings.tsx:272
+#: src/pages/SpaceGeneralSettings.tsx:277
 msgid "Couldn't revoke the invite link"
 msgstr ""
 
@@ -1729,27 +1847,32 @@ msgstr ""
 msgid "Couldn't save"
 msgstr ""
 
-#: src/pages/AccountSettingsOverlay.tsx:69
-msgid "Couldn't update avatars"
-msgstr "Не удалось обновить аватары"
+#: src/pages/DesktopShortcutRow.tsx:60
+msgid "Couldn't save the shortcut"
+msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:66
+#: src/pages/onboarding-picker.tsx:245
+msgid "Couldn't set up {name}."
+msgstr "Не удалось подготовить {name}."
+
+#: src/pages/MessagingSettingsOverlay.tsx:73
 msgid "Couldn't update messaging settings"
 msgstr "Не удалось обновить настройки обмена сообщениями."
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:149
-#: src/pages/shell/bot-panel.tsx:155
-#: src/pages/shell/dialogs.tsx:202
-#: src/pages/shell/sidebar-header.tsx:78
+#: src/pages/bot-page/RoutineCreateForm.tsx:152
+#: src/pages/shell/bot-panel.tsx:160
+#: src/pages/shell/dialogs.tsx:204
+#: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "Создать"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:183
+#: src/pages/shell/dialogs.tsx:185
 msgid "Create a section and move {0} into it."
 msgstr "Создайте раздел и переместите в него {0}."
 
-#: src/pages/Auth.tsx:218
+#: src/pages/Auth.tsx:305
+#: src/pages/Invite.tsx:108
 msgid "Create account"
 msgstr "Зарегистрироваться"
 
@@ -1757,16 +1880,24 @@ msgstr "Зарегистрироваться"
 msgid "Create bot"
 msgstr "Создать бота"
 
-#: src/components/AskCard.tsx:428
+#: src/components/AskCard.tsx:520
 msgid "Create bot?"
 msgstr "Создать бота?"
 
-#: src/pages/GroupPanel.tsx:298
+#: src/lib/approval-labels.ts:18
+msgid "Create channel"
+msgstr ""
+
+#: src/components/AskCard.tsx:515
+msgid "Create channel?"
+msgstr ""
+
+#: src/pages/GroupPanel.tsx:281
 msgid "Create group"
 msgstr "Создать группу"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:205
+#: src/pages/shell/sidebar.tsx:294
 msgid "Create new Bot"
 msgstr "Создать нового бота"
 
@@ -1783,48 +1914,31 @@ msgid "Create routine"
 msgstr "Создать задачу"
 
 #: src/lib/approval-labels.ts:10
-#: src/pages/shell/dialogs.tsx:91
+#: src/pages/shell/dialogs.tsx:93
 msgid "Create space"
 msgstr "Создайте пространство"
-
-#: src/pages/Auth.tsx:39
-msgid "Create your Tangow"
-msgstr "Создайте свой Tangow"
 
 #: src/components/AskCard.tsx:48
 msgid "Created"
 msgstr "Создано"
 
-#: src/components/AskCard.tsx:65
-#: src/pages/GroupPanel.tsx:298
-#: src/pages/shell/bot-panel.tsx:155
-#: src/pages/shell/dialogs.tsx:91
-#: src/pages/shell/dialogs.tsx:202
+#: src/components/AskCard.tsx:82
+#: src/pages/GroupPanel.tsx:281
+#: src/pages/shell/bot-panel.tsx:160
+#: src/pages/shell/dialogs.tsx:93
+#: src/pages/shell/dialogs.tsx:204
 msgid "Creating…"
 msgstr "Создание…"
 
-#: src/pages/plugins/advanced-integrations.tsx:305
-msgid "Credential"
-msgstr "Учётные данные"
-
-#: src/pages/McpServersOverlay.tsx:34
-#: src/pages/plugins/advanced-integrations.tsx:363
-msgid "credential saved"
-msgstr "учетные данные сохранены"
-
-#: src/pages/plugins/advanced-integrations.tsx:310
-msgid "Credentials are encrypted and never sent to the model."
-msgstr "Учётные данные зашифрованы и никогда не передаются модели."
-
-#: src/pages/RoutineSchedule.tsx:155
+#: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
 msgstr "Крон"
 
-#: src/pages/RoutineSchedule.tsx:201
+#: src/pages/RoutineSchedule.tsx:199
 msgid "Cron {expression}"
 msgstr "Cron {expression}"
 
-#: src/pages/RoutineSchedule.tsx:311
+#: src/pages/RoutineSchedule.tsx:309
 msgid "Cron expression"
 msgstr "Выражение Cron"
 
@@ -1832,55 +1946,62 @@ msgstr "Выражение Cron"
 msgid "Current password"
 msgstr "Текущий пароль"
 
-#: src/pages/shell/dialogs.tsx:81
+#: src/pages/CustomizeOverlay.tsx:27
+#: src/pages/CustomizeOverlay.tsx:180
+msgid "Custom apps"
+msgstr "Пользовательские приложения"
+
+#: src/pages/shell/dialogs.tsx:83
 msgid "Customer support"
 msgstr "Поддержка клиентов"
 
-#: src/pages/CustomizeOverlay.tsx:39
-#: src/pages/CustomizeOverlay.tsx:43
-#: src/pages/CustomizeOverlay.tsx:157
-#: src/pages/CustomizeOverlay.tsx:165
-#: src/pages/shell/sidebar-footer.tsx:191
+#: src/pages/CustomizeOverlay.tsx:42
+#: src/pages/CustomizeOverlay.tsx:46
+#: src/pages/CustomizeOverlay.tsx:168
+#: src/pages/CustomizeOverlay.tsx:176
+#: src/pages/shell/sidebar.tsx:204
+#: src/pages/shell/sidebar.tsx:213
+#: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr ""
 
-#: src/pages/AccountSettingsOverlay.tsx:198
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Dark"
 msgstr "Тёмная"
 
-#: src/pages/RoutineSchedule.tsx:75
+#: src/pages/RoutineSchedule.tsx:73
 msgid "day"
 msgstr "день"
 
-#: src/pages/RoutineSchedule.tsx:61
+#: src/pages/RoutineSchedule.tsx:59
 msgid "days"
 msgstr "дни"
 
-#: src/pages/AccountSettingsOverlay.tsx:105
-#: src/pages/AccountSettingsOverlay.tsx:113
+#: src/pages/AccountSettingsOverlay.tsx:86
+#: src/pages/AccountSettingsOverlay.tsx:94
 msgid "Debug mode"
 msgstr "Режим отладки"
 
-#: src/pages/SettingsOverlay.tsx:155
-msgid "Decision Model"
-msgstr ""
+#: src/pages/ModelSettingsPanel.tsx:39
+msgid "Decision model"
+msgstr "Модель принятия решений"
 
-#: src/pages/MessagingSettingsOverlay.tsx:238
-#: src/pages/MessagingSettingsOverlay.tsx:311
+#: src/pages/MessagingSettingsOverlay.tsx:250
+#: src/pages/MessagingSettingsOverlay.tsx:323
 msgid "Decline"
 msgstr "Отклонить"
 
-#: src/pages/bot-page/model-options.ts:28
-#: src/pages/bot-page/SettingDetails.tsx:118
-#: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:106
-#: src/pages/model-settings/routing-settings.tsx:133
-#: src/pages/Onboarding.tsx:511
+#: src/pages/bot-page/model-options.ts:33
+#: src/pages/bot-page/SettingDetails.tsx:132
+#: src/pages/bot-page/SettingDetails.tsx:200
+#: src/pages/model-settings/model-detail.tsx:185
+#: src/pages/model-settings/routing-settings.tsx:94
+#: src/pages/model-settings/routing-settings.tsx:121
 msgid "Default"
 msgstr ""
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:150
+#: src/pages/bot-page/SettingDetails.tsx:200
 msgid "Default ({0})"
 msgstr ""
 
@@ -1888,59 +2009,59 @@ msgstr ""
 msgid "Default scope"
 msgstr "Область действия по умолчанию"
 
-#: src/pages/bot-page/BotPage.tsx:383
-#: src/pages/BotContextMenu.tsx:204
+#: src/pages/bot-page/BotPage.tsx:394
+#: src/pages/BotContextMenu.tsx:236
+#: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
-#: src/pages/McpServersOverlay.tsx:591
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
-#: src/pages/shell/sidebar-footer.tsx:99
-#: src/pages/shell/sidebar-footer.tsx:132
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
+#: src/pages/shell/sidebar-footer.tsx:88
+#: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
 msgstr "Удалить"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:96
-#: src/pages/shell/sidebar-footer.tsx:129
+#: src/pages/shell/sidebar-footer.tsx:87
+#: src/pages/shell/sidebar-footer.tsx:120
 msgid "Delete {0}"
 msgstr "Удалить {0}"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: item.name
-#: src/pages/shell/dialogs.tsx:346
-#: src/pages/shell/dialogs.tsx:439
+#: src/pages/shell/dialogs.tsx:438
+#: src/pages/shell/dialogs.tsx:531
 msgid "Delete {0}?"
 msgstr "Удалить {0}?"
 
-#: src/pages/GroupPanel.tsx:511
+#: src/pages/GroupPanel.tsx:518
 msgid "Delete group"
 msgstr "Удалить группу"
 
-#: src/pages/shell/dialogs.tsx:384
+#: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
 msgstr "Удалите воспоминания тоже"
 
-#: src/pages/bot-page/RoutineDetail.tsx:225
+#: src/pages/bot-page/RoutineDetail.tsx:227
 msgid "Delete routine"
 msgstr "Удалить задачу"
 
-#: src/pages/shell/shell-overlays.tsx:299
+#: src/pages/shell/space-switcher.tsx:102
 msgid "Delete space"
 msgstr "Удалить пространство"
 
 #: src/pages/ShareBotDialog.tsx:96
-#: src/pages/usage-settings.tsx:197
+#: src/pages/usage-settings.tsx:190
 msgid "Deleted"
 msgstr ""
 
-#: src/pages/usage-settings.tsx:55
+#: src/pages/usage-settings.tsx:53
 msgid "Deleted bot"
 msgstr ""
 
-#: src/pages/GroupPanel.tsx:511
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
+#: src/pages/GroupPanel.tsx:518
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
 msgid "Deleting…"
 msgstr "Удаление…"
 
@@ -1948,31 +2069,31 @@ msgstr "Удаление…"
 msgid "Denied"
 msgstr "Отклонено"
 
-#: src/lib/approval-labels.ts:29
+#: src/lib/approval-labels.ts:31
 msgid "Deny"
 msgstr "Запретить"
 
-#: src/pages/model-settings/routing-settings.tsx:79
+#: src/pages/model-settings/routing-settings.tsx:59
 msgid "Deployment default"
 msgstr "Развертывание по умолчанию"
 
-#: src/pages/shell/bot-panel.tsx:126
+#: src/pages/shell/bot-panel.tsx:131
 msgid "Describe what this bot does"
 msgstr "Опишите, что делает этот бот"
 
-#: src/pages/bot-page/SettingDetails.tsx:53
-#: src/pages/bot-page/SettingsTab.tsx:27
-#: src/pages/GroupPanel.tsx:270
-#: src/pages/GroupPanel.tsx:454
-#: src/pages/shell/bot-panel.tsx:131
+#: src/pages/bot-page/SettingDetails.tsx:59
+#: src/pages/bot-page/SettingsTab.tsx:28
+#: src/pages/GroupPanel.tsx:251
+#: src/pages/GroupPanel.tsx:448
+#: src/pages/shell/bot-panel.tsx:136
 msgid "Description"
 msgstr "Описание"
 
-#: src/components/DesktopUpdates.tsx:140
+#: src/components/DesktopUpdates.tsx:141
 msgid "Desktop app"
 msgstr "Настольное приложение"
 
-#: src/components/DesktopUpdates.tsx:94
+#: src/components/DesktopUpdates.tsx:95
 msgid "Desktop update"
 msgstr "Обновление настольного приложения"
 
@@ -1980,13 +2101,20 @@ msgstr "Обновление настольного приложения"
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:433
+#: src/pages/shell/composer.tsx:502
 msgid "Dictating"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:40
+#: src/components/integrations/IntegrationSetup.tsx:30
+#: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
 msgstr "Прямой MCP"
+
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/shell-overlays.tsx:443
+#: src/pages/shell/use-sidebar-state.ts:136
+msgid "Direct messages"
+msgstr "Личные сообщения"
 
 #: src/pages/KnowledgeSection.tsx:387
 #: src/pages/KnowledgeSection.tsx:448
@@ -2002,50 +2130,47 @@ msgstr ""
 msgid "Discarded"
 msgstr ""
 
-#: src/pages/DecisionModelSettingsPanel.tsx:111
-#: src/pages/McpServersOverlay.tsx:576
+#: src/pages/custom-apps/CustomApps.tsx:327
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:282
+#: src/pages/ProvidersSettings.tsx:331
+#: src/pages/ProvidersSettings.tsx:390
 msgid "Disconnect"
 msgstr "Отключить"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:111
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:280
+#: src/pages/ProvidersSettings.tsx:329
 msgid "Disconnecting…"
 msgstr "Отключение…"
 
-#: src/components/ComputerUpdateProgress.tsx:215
+#: src/components/ComputerUpdateProgress.tsx:216
 #: src/components/teach/TeachComputerOverlay.tsx:285
 #: src/pages/shell/message-cards.tsx:83
 msgid "Dismiss"
 msgstr "Закрыть"
 
-#: src/pages/shell/composer-notices.tsx:95
+#: src/pages/shell/composer-notices.tsx:101
 msgid "Dismiss error"
 msgstr "Закрыть ошибку"
 
-#: src/pages/shell/message-cards.tsx:313
+#: src/pages/shell/message-cards.tsx:314
 msgid "Dismissed. Reconnect anytime from MCP settings."
 msgstr "Закрыто. Подключиться снова можно в любое время в настройках MCP."
-
-#: src/pages/plugins/advanced-integrations.tsx:253
-msgid "Display name"
-msgstr "Отображаемое имя"
 
 #: src/components/teach/TeachRecordingChrome.tsx:49
 #: src/components/teach/TeachRecordingChrome.tsx:67
 msgid "Do not type passwords into the demo. Use Take control for credentials."
 msgstr "Не вводите пароли в демо. Используйте «Взять управление» для учётных данных."
 
-#: src/pages/Auth.tsx:224
+#: src/pages/Auth.tsx:173
 msgid "Don’t have an account?"
 msgstr "У вас нет учетной записи?"
 
-#: src/components/ComputerUpdateProgress.tsx:206
-#: src/pages/ActivityList.tsx:158
-#: src/pages/bot-page/BotActivity.tsx:346
-#: src/pages/bot-page/RoutineTriggers.tsx:304
+#: src/components/ComputerUpdateProgress.tsx:207
+#: src/pages/bot-page/BotActivity.tsx:374
+#: src/pages/bot-page/RoutineTriggers.tsx:313
+#: src/pages/run-status-label.ts:17
 msgid "Done"
 msgstr "Готово"
 
@@ -2054,13 +2179,13 @@ msgid "Download"
 msgstr ""
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:79
-#: src/components/ArtifactFileCard.tsx:80
+#: src/components/ArtifactFileCard.tsx:98
+#: src/components/ArtifactFileCard.tsx:99
 msgid "Download {0}"
 msgstr "Скачать {0}"
 
-#: src/components/ArtifactFileCard.tsx:157
-#: src/components/ArtifactFileCard.tsx:158
+#: src/components/ArtifactFileCard.tsx:227
+#: src/components/ArtifactFileCard.tsx:228
 msgid "Download {name}"
 msgstr "Скачать {name}"
 
@@ -2068,11 +2193,12 @@ msgstr "Скачать {name}"
 msgid "Download as markdown"
 msgstr "Скачать как Markdown"
 
-#: src/components/integrations/IntegrationSetup.tsx:331
+#: src/components/integrations/IntegrationSetup.tsx:219
+#: src/pages/onboarding-integrations.tsx:180
 msgid "Download Executor"
 msgstr "Скачать Executor"
 
-#: src/components/DesktopUpdates.tsx:152
+#: src/components/DesktopUpdates.tsx:153
 msgid "Downloading…"
 msgstr "Скачивание…"
 
@@ -2080,24 +2206,25 @@ msgstr "Скачивание…"
 msgid "Draft skill"
 msgstr "Черновик навыка"
 
-#: src/pages/shell/shell-main.tsx:162
+#: src/pages/shell/shell-main.tsx:182
 msgid "Drop files to attach"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:364
-#: src/pages/BotContextMenu.tsx:185
+#: src/pages/bot-page/BotPage.tsx:372
+#: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "Дублировать"
 
-#: src/pages/shell/message-view.tsx:213
+#: src/pages/shell/message-view.tsx:240
 msgid "Earlier message"
 msgstr "Предыдущее сообщение"
 
-#: src/pages/shell/thread-row.tsx:428
+#: src/pages/shell/thread-row.tsx:441
 msgid "Earlier messages summarized"
 msgstr ""
 
-#: src/components/AskCard.tsx:332
+#: src/components/AskCard.tsx:421
+#: src/pages/custom-apps/CustomApps.tsx:315
 msgid "Edit"
 msgstr "Изменить"
 
@@ -2110,7 +2237,7 @@ msgstr ""
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:174
+#: src/pages/shell/shell-overlays.tsx:204
 msgid "Edit Profile"
 msgstr "Редактировать профиль"
 
@@ -2123,7 +2250,7 @@ msgid "Editing"
 msgstr ""
 
 #. placeholder {0}: rewindRemovedCount ?? 0
-#: src/pages/shell/composer-notices.tsx:127
+#: src/pages/shell/composer-notices.tsx:133
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr ""
 
@@ -2131,15 +2258,17 @@ msgstr ""
 msgid "Effort"
 msgstr "Усилие"
 
-#: src/pages/Auth.tsx:147
+#: src/pages/Auth.tsx:184
+#: src/pages/Auth.tsx:243
+#: src/pages/Auth.tsx:327
 msgid "Email"
 msgstr "Электронная почта"
 
-#: src/pages/SpaceGeneralSettings.tsx:291
+#: src/pages/SpaceGeneralSettings.tsx:296
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/CallView.tsx:422
+#: src/pages/CallView.tsx:418
 msgid "End call"
 msgstr ""
 
@@ -2147,64 +2276,61 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr "Включайтесь, когда... Игнорируйте..."
 
-#: src/pages/model-settings/use-model-settings.ts:276
-#: src/pages/Onboarding.tsx:304
+#: src/pages/model-settings/use-model-settings.ts:271
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:269
-#: src/pages/Onboarding.tsx:297
+#: src/pages/model-settings/use-model-settings.ts:264
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:260
-#: src/pages/Onboarding.tsx:288
+#: src/pages/model-settings/use-model-settings.ts:255
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr ""
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
-#: src/pages/Onboarding.tsx:598
+#: src/pages/Onboarding.tsx:509
 msgid "Enter this code at <0>{0}</0>"
 msgstr "Введите этот код по адресу <0>{0}</0>."
 
 #: src/pages/ExternalConversationSettings.tsx:196
-#: src/pages/RoutineSchedule.tsx:147
+#: src/pages/RoutineSchedule.tsx:145
 msgid "Every"
 msgstr "Каждые"
 
-#: src/pages/RoutineSchedule.tsx:301
+#: src/pages/RoutineSchedule.tsx:299
 msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "каждые {intervalAmountSelect} {intervalUnitSelect}"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:78
-#: src/pages/RoutineSchedule.tsx:37
-#: src/pages/RoutineSchedule.tsx:166
+#: src/pages/bot-page/RoutineTriggers.tsx:81
+#: src/pages/RoutineSchedule.tsx:35
+#: src/pages/RoutineSchedule.tsx:164
 msgid "Every day"
 msgstr "Каждый день"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:77
-#: src/pages/RoutineSchedule.tsx:35
-#: src/pages/RoutineSchedule.tsx:152
+#: src/pages/bot-page/RoutineTriggers.tsx:80
+#: src/pages/RoutineSchedule.tsx:33
+#: src/pages/RoutineSchedule.tsx:150
 msgid "Every hour"
 msgstr "Каждый час"
 
-#: src/pages/RoutineSchedule.tsx:161
+#: src/pages/RoutineSchedule.tsx:159
 msgid "Every Monday"
 msgstr "Каждый понедельник"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:81
-#: src/pages/RoutineSchedule.tsx:43
+#: src/pages/bot-page/RoutineTriggers.tsx:84
+#: src/pages/RoutineSchedule.tsx:41
 msgid "Every month"
 msgstr "Каждый месяц"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:80
-#: src/pages/RoutineSchedule.tsx:41
+#: src/pages/bot-page/RoutineTriggers.tsx:83
+#: src/pages/RoutineSchedule.tsx:39
 msgid "Every week"
 msgstr "Каждую неделю"
 
-#: src/pages/model-settings/routing-settings.tsx:19
-#: src/pages/usage-settings.tsx:47
+#: src/pages/model-settings/routing-settings.tsx:20
+#: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "Повседневно"
 
@@ -2217,16 +2343,12 @@ msgstr ""
 msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
-#: src/pages/plugins/advanced-integrations.tsx:304
-msgid "Executor token"
-msgstr "Токен Executor"
-
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:138
+#: src/pages/shell/sidebar-roster.tsx:269
 msgid "Expand {0}"
 msgstr "Развернуть {0}"
 
-#: src/pages/bot-page/BotPage.tsx:368
+#: src/pages/bot-page/BotPage.tsx:376
 msgid "Export"
 msgstr "Экспорт"
 
@@ -2235,35 +2357,36 @@ msgid "Export this week's list from the CRM and drop it in the shared folder"
 msgstr "Экспортируйте список этой недели из CRM и поместите его в общую папку."
 
 #: src/pages/ExternalConversationSettings.tsx:84
-#: src/pages/MessagingSettingsOverlay.tsx:352
+#: src/pages/MessagingSettingsOverlay.tsx:364
 msgid "External conversation"
 msgstr "Внешний диалог"
 
-#: src/pages/bot-page/model-options.ts:14
-#: src/pages/model-settings/model-detail.tsx:184
-#: src/pages/Onboarding.tsx:507
+#: src/pages/bot-page/model-options.ts:19
+#: src/pages/model-settings/model-detail.tsx:181
 msgid "Extra high"
 msgstr "Очень высокий"
 
-#: src/pages/ActivityList.tsx:160
-#: src/pages/bot-page/BotActivity.tsx:347
-#: src/pages/bot-page/routine-copy.ts:63
+#: src/pages/bot-page/BotActivity.tsx:375
+#: src/pages/bot-page/routine-copy.ts:47
+#: src/pages/run-status-label.ts:19
 #: src/pages/shell/routine-run-line.tsx:48
 msgid "Failed"
 msgstr "Ошибка"
 
-#: src/pages/bot-page/routine-copy.ts:63
+#: src/pages/bot-page/routine-copy.ts:47
 msgid "Failed {when}"
 msgstr "Ошибка {when}"
 
-#: src/pages/shell/use-thread-send.ts:287
-#: src/pages/shell/use-thread-send.ts:289
-#: src/pages/shell/use-thread-send.ts:291
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
+#: src/pages/shell/use-thread-send.ts:262
+#: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "Не удалось отправить сообщение"
 
-#: src/pages/shell/use-thread-send.ts:327
-#: src/pages/shell/use-thread-send.ts:346
+#: src/pages/bot-page/BotActivity.tsx:438
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
+#: src/pages/shell/use-thread-send.ts:299
+#: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
 msgstr "Не удалось остановить"
 
@@ -2280,16 +2403,12 @@ msgstr "Обработка сбоев"
 msgid "Fallback"
 msgstr "Запасной вариант"
 
-#: src/pages/model-settings/routing-settings.tsx:18
-#: src/pages/usage-settings.tsx:46
-msgid "Fast"
-msgstr "Быстро"
-
-#: src/pages/PluginsOverlay.tsx:227
+#: src/pages/PluginsOverlay.tsx:194
 msgid "Featured"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:67
+#: src/pages/bot-page/KnowledgeTab.tsx:69
+#: src/pages/shell/command-palette.tsx:172
 msgid "Files"
 msgstr ""
 
@@ -2297,19 +2416,23 @@ msgstr ""
 msgid "Filter skills"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:428
+#: src/pages/model-settings/model-detail.tsx:104
+#: src/pages/Onboarding.tsx:546
 msgid "Find models"
 msgstr "Найти модели"
 
-#: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:428
+#: src/pages/model-settings/model-detail.tsx:104
+#: src/pages/Onboarding.tsx:543
 msgid "Finding…"
 msgstr "Поиск…"
 
 #. placeholder {0}: new URL(oauth.verificationUri).hostname
+#: src/pages/Onboarding.tsx:483
+msgid "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
+msgstr "Завершите вход на <0>{0}</0>, затем вставьте сюда код или адрес страницы."
+
+#. placeholder {0}: new URL(oauth.verificationUri).hostname
 #: src/pages/model-settings/subscription-sign-in.tsx:32
-#: src/pages/Onboarding.tsx:562
 msgid "Finish signing in at <0>{0}</0>. The final page may not load; paste its URL or code here."
 msgstr "Завершите вход на странице <0>{0}</0>. Если последняя страница не загрузится, вставьте сюда её URL или код."
 
@@ -2322,19 +2445,19 @@ msgstr "Завершено."
 msgid "Finishing MCP connection…"
 msgstr "Завершение подключения MCP…"
 
-#: src/pages/usage-settings.tsx:49
+#: src/components/ArtifactFileCard.tsx:191
+msgid "First {shown} of {total} rows"
+msgstr ""
+
+#: src/pages/usage-settings.tsx:47
 msgid "Fixed"
 msgstr ""
 
-#: src/components/ApprovalRulesSettings.tsx:147
-msgid "Flag unexpected actions"
-msgstr "Пометить неожиданные действия"
-
-#: src/pages/Auth.tsx:194
+#: src/pages/Auth.tsx:169
 msgid "Forgot password?"
 msgstr "Забыли пароль?"
 
-#: src/pages/model-settings/model-picker.tsx:311
+#: src/pages/model-settings/model-picker.tsx:313
 msgid "Free"
 msgstr "Бесплатно"
 
@@ -2346,25 +2469,26 @@ msgstr ""
 msgid "Fullscreen"
 msgstr "Полноэкранный"
 
-#: src/pages/shell/thread-row.tsx:380
+#: src/pages/shell/thread-row.tsx:393
 msgid "FYI"
 msgstr "К сведению"
 
-#: src/pages/SettingsOverlay.tsx:151
+#: src/pages/settings-sections.ts:40
 msgid "General"
 msgstr "Общие"
 
-#: src/components/integrations/IntegrationSetup.tsx:209
+#: src/components/integrations/IntegrationSetup.tsx:140
+#: src/pages/onboarding-integrations.tsx:160
 msgid "Get credentials"
 msgstr "Получить учетные данные"
 
-#: src/components/ComputerUpdateProgress.tsx:54
+#: src/components/ComputerUpdateProgress.tsx:55
 msgid "Getting ready"
 msgstr "Подготовка"
 
-#: src/pages/bot-page/routine-copy.ts:38
-#: src/pages/bot-page/RoutineTriggers.tsx:129
-#: src/pages/bot-page/RoutineTriggers.tsx:209
+#: src/pages/bot-page/routine-copy.ts:22
+#: src/pages/bot-page/RoutineTriggers.tsx:136
+#: src/pages/bot-page/RoutineTriggers.tsx:218
 msgid "Git event"
 msgstr "Git-событие"
 
@@ -2372,13 +2496,21 @@ msgstr "Git-событие"
 msgid "Global"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:205
-#: src/pages/shell/thread-header.tsx:116
+#: src/pages/Auth.tsx:159
+msgid "Got the key?"
+msgstr "Есть ключ?"
+
+#: src/pages/Auth.tsx:299
+msgid "Grab some clay."
+msgstr "Возьмите глину."
+
+#: src/pages/MessagingSettingsOverlay.tsx:215
+#: src/pages/shell/thread-header.tsx:127
 msgid "Group"
 msgstr "Группа"
 
-#: src/pages/GroupPanel.tsx:400
-#: src/pages/GroupPanel.tsx:436
+#: src/pages/GroupPanel.tsx:391
+#: src/pages/GroupPanel.tsx:430
 msgid "Group settings"
 msgstr "Настройки группы"
 
@@ -2386,32 +2518,31 @@ msgstr "Настройки группы"
 msgid "Group updates"
 msgstr "Обновления группы"
 
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
 msgid "Groups"
 msgstr "Группы"
 
-#: src/pages/CallView.tsx:72
-#: src/pages/CallView.tsx:73
+#: src/pages/onboarding-integrations.tsx:100
+msgid "Hand it some tools."
+msgstr "Дайте ему инструменты."
+
+#: src/pages/CallView.tsx:70
+#: src/pages/CallView.tsx:71
 msgid "Hang up first, then enter the code on screen."
 msgstr "Сначала повесьте трубку, затем введите код на экране."
 
-#: src/pages/CallView.tsx:155
+#: src/pages/CallView.tsx:153
 msgid "Hang up, then enter the code on screen."
 msgstr "Повесьте трубку, затем введите код на экране."
 
-#: src/pages/bot-page/RoutineTriggers.tsx:382
-#: src/pages/bot-page/RoutineTriggers.tsx:385
+#: src/pages/bot-page/RoutineTriggers.tsx:391
+#: src/pages/bot-page/RoutineTriggers.tsx:394
 msgid "header"
 msgstr "заголовок"
 
-#: src/pages/McpServersOverlay.tsx:450
-#: src/pages/plugins/advanced-integrations.tsx:291
+#: src/pages/custom-apps/AppEditor.tsx:127
 msgid "Header name"
 msgstr "Название заголовка"
-
-#: src/pages/McpServersOverlay.tsx:455
-msgid "Header value"
-msgstr "Значение заголовка"
 
 #: src/pages/VoiceSettingsOverlay.tsx:236
 msgid "Hear a sample"
@@ -2421,46 +2552,57 @@ msgstr "Прослушать образец"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Привет, вот как я буду звучать, когда буду читать ответы вслух."
 
-#: src/pages/shell/sidebar.tsx:133
-msgid "Hide bots"
-msgstr "Скрыть ботов"
+#: src/pages/shell/shell-overlays.tsx:495
+msgid "Hide direct messages"
+msgstr ""
 
-#: src/pages/bot-page/RoutineTriggers.tsx:367
+#: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Hide key"
 msgstr ""
 
-#: src/pages/Auth.tsx:184
+#: src/pages/Auth.tsx:147
 msgid "Hide password"
 msgstr "Скрыть пароль"
 
-#: src/pages/bot-page/model-options.ts:17
-#: src/pages/model-settings/model-detail.tsx:183
-#: src/pages/Onboarding.tsx:506
+#: src/pages/bot-page/model-options.ts:22
+#: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
 msgstr "Высокий"
 
-#: src/pages/RoutineSchedule.tsx:73
+#: src/pages/shell/sidebar-rail.tsx:98
+msgid "Home"
+msgstr ""
+
+#: src/pages/RoutineSchedule.tsx:71
 msgid "hour"
 msgstr "час"
 
 #: src/pages/ExternalConversationSettings.tsx:216
-#: src/pages/RoutineSchedule.tsx:59
+#: src/pages/RoutineSchedule.tsx:57
 msgid "hours"
 msgstr "часы"
 
-#: src/pages/bot-page/SettingsTab.tsx:25
+#: src/components/section-icon.tsx:46
+msgid "House"
+msgstr ""
+
+#: src/pages/model-settings/routing-settings.tsx:77
+msgid "How Auto chooses"
+msgstr "Как выбирает авторежим"
+
+#: src/pages/bot-page/SettingsTab.tsx:26
 msgid "How it behaves"
 msgstr "Как он себя ведёт"
 
-#: src/pages/bot-page/SettingsTab.tsx:43
+#: src/pages/bot-page/SettingsTab.tsx:44
 msgid "How it runs"
 msgstr "Как он работает"
 
-#: src/pages/RoutineSchedule.tsx:279
+#: src/pages/RoutineSchedule.tsx:277
 msgid "How often"
 msgstr "Как часто"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:69
 msgid "How this bot should behave"
 msgstr ""
 
@@ -2468,9 +2610,17 @@ msgstr ""
 msgid "How to check"
 msgstr "Как проверить"
 
-#: src/pages/shell/side-panel.tsx:505
+#: src/pages/shell/side-panel.tsx:507
 msgid "I’m done"
 msgstr "Готово"
+
+#: src/pages/shell/dialogs.tsx:330
+msgid "Icon"
+msgstr ""
+
+#: src/pages/Auth.tsx:237
+msgid "If {sentTo} has an account, the link is in its inbox."
+msgstr "Если у {sentTo} есть аккаунт, ссылка уже во входящих."
 
 #: src/pages/VoiceSettingsOverlay.tsx:123
 msgid "If you heard that, voice is ready."
@@ -2480,15 +2630,16 @@ msgstr "Если вы это услышали, голос готов."
 msgid "Ignore"
 msgstr "игнорировать"
 
-#: src/pages/shell/message-view.tsx:465
+#: src/pages/shell/message-view.tsx:492
 msgid "Image {n} of {total}, from {sender}"
 msgstr "Изображение {n} из {total}, от {sender}"
 
-#: src/pages/shell/message-view.tsx:465
+#: src/pages/shell/library.tsx:219
+#: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
 msgstr "Изображение, от {sender}"
 
-#: src/pages/shell/shell-main.tsx:165
+#: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2496,11 +2647,15 @@ msgstr ""
 msgid "Import"
 msgstr ""
 
-#: src/pages/plugins/advanced-integrations.tsx:245
-msgid "Import OpenAPI JSON"
-msgstr "Импортировать OpenAPI JSON"
+#: src/components/AutoReviewSettings.tsx:91
+msgid "Improve accuracy by setting up a decision model."
+msgstr "Настройте модель решений, чтобы точнее отмечать действия."
 
-#: src/pages/bot-page/KnowledgeTab.tsx:136
+#: src/pages/bot-page/BotActivity.tsx:282
+msgid "In progress"
+msgstr ""
+
+#: src/pages/bot-page/KnowledgeTab.tsx:138
 msgid "Inherit default"
 msgstr "Наследовать значение по умолчанию"
 
@@ -2516,7 +2671,7 @@ msgstr "Входы"
 msgid "Insert dictation"
 msgstr ""
 
-#: src/pages/PluginsOverlay.tsx:201
+#: src/pages/PluginsOverlay.tsx:168
 msgid "Installed integrations"
 msgstr ""
 
@@ -2524,97 +2679,79 @@ msgstr ""
 msgid "Instance API key"
 msgstr "Ключ API экземпляра"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:90
-#: src/pages/bot-page/RoutineDetail.tsx:138
+#: src/pages/bot-page/RoutineCreateForm.tsx:92
+#: src/pages/bot-page/RoutineDetail.tsx:139
 msgid "Instruction"
 msgstr "Инструкция"
 
-#: src/components/AskCard.tsx:370
-#: src/pages/bot-page/SettingDetails.tsx:53
-#: src/pages/bot-page/SettingsTab.tsx:26
+#: src/components/AskCard.tsx:460
+#: src/pages/bot-page/SettingDetails.tsx:59
+#: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "Инструкции"
 
-#: src/pages/plugins/advanced-integrations.tsx:110
-msgid "Integration domain"
-msgstr "Домен интеграции"
-
-#: src/components/integrations/IntegrationSetup.tsx:133
+#: src/components/integrations/IntegrationSetup.tsx:93
 msgid "Integration options"
 msgstr "Параметры интеграции"
 
-#: src/pages/CustomizeOverlay.tsx:24
-#: src/pages/CustomizeOverlay.tsx:167
+#: src/pages/CustomizeOverlay.tsx:26
+#: src/pages/CustomizeOverlay.tsx:178
 msgid "Integrations"
 msgstr "Интеграции"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:82
-#: src/pages/RoutineSchedule.tsx:45
+#: src/pages/bot-page/RoutineTriggers.tsx:85
+#: src/pages/RoutineSchedule.tsx:43
 msgid "Interval"
 msgstr "Интервал"
 
-#: src/pages/RoutineSchedule.tsx:225
+#: src/pages/RoutineSchedule.tsx:223
 msgid "Interval amount"
 msgstr "Значение интервала"
 
-#: src/pages/RoutineSchedule.tsx:240
+#: src/pages/RoutineSchedule.tsx:238
 msgid "Interval unit"
 msgstr "Единица интервала"
 
-#: src/pages/SpaceGeneralSettings.tsx:295
+#: src/pages/SpaceGeneralSettings.tsx:300
 msgid "Invite"
 msgstr ""
 
-#. placeholder {0}: state.inviterName
-#: src/pages/Invite.tsx:70
-msgid "Invited by {0}"
-msgstr ""
-
-#: src/pages/bot-page/KnowledgeTab.tsx:137
+#: src/pages/bot-page/KnowledgeTab.tsx:139
 #: src/pages/MemorySettingsOverlay.tsx:49
 msgid "Isolated"
 msgstr "изолированный"
 
-#: src/pages/shell/dialogs.tsx:349
+#: src/pages/shell/dialogs.tsx:441
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Его диалог, файлы и задачи будут безвозвратно удалены. Созданные им боты останутся в вашем списке."
 
-#: src/pages/Invite.tsx:78
+#: src/pages/Invite.tsx:140
 msgid "Join"
-msgstr ""
-
-#. placeholder {0}: state.spaceName
-#: src/pages/Invite.tsx:65
-msgid "Join {0}"
-msgstr ""
+msgstr "Присоединиться"
 
 #: src/pages/shell/jump-to-latest.tsx:20
 msgid "Jump to latest"
 msgstr "Перейти к последнему"
 
-#: src/pages/shell/message-view.tsx:208
+#: src/pages/shell/message-view.tsx:235
 msgid "Jump to replied message"
 msgstr "Перейти к ответному сообщению"
 
-#: src/pages/ActivityList.tsx:134
-msgid "just now"
-msgstr "только что"
-
-#: src/pages/shell/dialogs.tsx:368
+#: src/pages/shell/dialogs.tsx:460
 msgid "Keep memories"
 msgstr "Сохранить память"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:380
+#: src/pages/bot-page/RoutineTriggers.tsx:389
 msgid "key"
 msgstr "ключ"
 
-#: src/pages/bot-page/BotPage.tsx:101
+#: src/pages/bot-page/BotPage.tsx:105
 msgid "Knowledge"
 msgstr "Знание"
 
-#: src/pages/AccountSettingsOverlay.tsx:125
-#: src/pages/AccountSettingsOverlay.tsx:319
-#: src/pages/AccountSettingsOverlay.tsx:336
+#: src/pages/AccountSettingsOverlay.tsx:106
+#: src/pages/AccountSettingsOverlay.tsx:269
+#: src/pages/AccountSettingsOverlay.tsx:286
 msgid "Language"
 msgstr "Язык"
 
@@ -2622,55 +2759,64 @@ msgstr "Язык"
 msgid "Last one"
 msgstr ""
 
-#: src/pages/bot-page/RoutinesTab.tsx:107
+#: src/pages/bot-page/RoutinesTab.tsx:109
 msgid "Last run failed"
 msgstr "Последний запуск не удался"
 
-#: src/components/DesktopUpdates.tsx:114
+#: src/components/DesktopUpdates.tsx:115
 msgid "Later"
 msgstr "Позже"
 
-#: src/pages/GroupPanel.tsx:479
+#: src/pages/GroupPanel.tsx:473
 msgid "Lead bot"
 msgstr "Ведущий бот"
 
-#: src/pages/MessagingSettingsOverlay.tsx:250
-#: src/pages/shell/dialogs.tsx:519
-#: src/pages/shell/sidebar-footer.tsx:143
+#: src/pages/MessagingSettingsOverlay.tsx:262
+#: src/pages/shell/dialogs.tsx:611
+#: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
 msgstr "Выйти"
 
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:140
+#: src/pages/shell/sidebar-footer.tsx:129
 msgid "Leave {0}"
 msgstr ""
 
 #. placeholder {0}: group.name
-#: src/pages/shell/dialogs.tsx:496
+#: src/pages/shell/dialogs.tsx:588
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:210
-#: src/pages/GroupPanel.tsx:426
+#: src/pages/BotContextMenu.tsx:242
+#: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Покинуть группу"
 
-#: src/pages/GroupPanel.tsx:426
-#: src/pages/shell/dialogs.tsx:519
+#: src/pages/GroupPanel.tsx:419
+#: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "Выход…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:91
-msgid "Let bots complete multi-step web page tasks faster."
-msgstr ""
+#: src/pages/shell/library.tsx:338
+#: src/pages/shell/sidebar-rail.tsx:98
+msgid "Library"
+msgstr "Библиотека"
 
-#: src/pages/AccountSettingsOverlay.tsx:197
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
 msgstr "Светлая"
 
-#: src/pages/MessagingSettingsOverlay.tsx:176
+#: src/components/section-icon.tsx:56
+msgid "Light bulb"
+msgstr ""
+
+#: src/pages/MessagingSettingsOverlay.tsx:186
 msgid "Link a chat app"
 msgstr "Связать приложение чата"
+
+#: src/pages/shell/command-palette.tsx:173
+msgid "Links"
+msgstr ""
 
 #: src/pages/ExternalConversationSettings.tsx:99
 msgid "Listen"
@@ -2680,15 +2826,11 @@ msgstr "Слушать"
 msgid "Listening"
 msgstr "Прослушивание"
 
-#: src/pages/shell/transcript.tsx:275
+#: src/pages/shell/transcript.tsx:311
 msgid "Load earlier messages"
 msgstr "Загрузить более ранние сообщения"
 
-#: src/pages/ActivityList.tsx:60
-msgid "Loading activity…"
-msgstr "Загрузка активности…"
-
-#: src/pages/PluginsOverlay.tsx:188
+#: src/pages/PluginsOverlay.tsx:155
 msgid "Loading integrations…"
 msgstr "Загрузка интеграций…"
 
@@ -2696,16 +2838,16 @@ msgstr "Загрузка интеграций…"
 msgid "Loading memory settings…"
 msgstr "Загрузка настроек памяти…"
 
-#: src/pages/model-settings/model-detail.tsx:369
-#: src/pages/ModelSettingsOverlay.tsx:33
+#: src/pages/model-settings/model-detail.tsx:325
+#: src/pages/ModelSettingsPanel.tsx:30
 msgid "Loading model catalog…"
 msgstr "Загрузка каталога моделей…"
 
-#: src/components/ArtifactFileCard.tsx:192
+#: src/components/ArtifactFileCard.tsx:272
 msgid "Loading preview…"
 msgstr "Загрузка предварительного просмотра…"
 
-#: src/components/ApprovalRulesSettings.tsx:159
+#: src/components/ApprovalRulesSettings.tsx:115
 msgid "Loading rules…"
 msgstr "Загрузка правил…"
 
@@ -2717,12 +2859,11 @@ msgstr "Загрузка инструментов…"
 msgid "Loading voice providers…"
 msgstr "Загрузка поставщиков голосовой связи…"
 
-#: src/App.tsx:71
-#: src/pages/IntegrationSetup.tsx:72
-#: src/pages/Onboarding.tsx:378
-#: src/pages/PeerMessagesOverlay.tsx:142
+#: src/App.tsx:79
+#: src/pages/IntegrationSetup.tsx:74
+#: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
-#: src/pages/shell/transcript.tsx:275
+#: src/pages/shell/transcript.tsx:311
 msgid "Loading…"
 msgstr "Загрузка…"
 
@@ -2730,25 +2871,24 @@ msgstr "Загрузка…"
 msgid "Local"
 msgstr "Местный"
 
-#: src/pages/shell/sidebar-footer.tsx:243
+#: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "Выйти"
 
-#: src/pages/bot-page/model-options.ts:15
-#: src/pages/model-settings/model-detail.tsx:181
-#: src/pages/Onboarding.tsx:504
+#: src/pages/Auth.tsx:214
+msgid "Lost the key?"
+msgstr "Потеряли ключ?"
+
+#: src/pages/bot-page/model-options.ts:20
+#: src/pages/model-settings/model-detail.tsx:178
 msgid "Low"
 msgstr "Низкий"
 
-#: src/components/ComputerUpdateProgress.tsx:253
+#: src/components/ComputerUpdateProgress.tsx:254
 msgid "Make sure nothing is still running on this computer."
 msgstr ""
 
-#: src/pages/plugins/advanced-integrations.tsx:389
-msgid "Manage MCP servers"
-msgstr "Управление серверами MCP"
-
-#: src/pages/SpaceGeneralSettings.tsx:40
+#: src/pages/SpaceGeneralSettings.tsx:43
 msgid "Manage messaging settings"
 msgstr "Управление настройками обмена сообщениями"
 
@@ -2757,37 +2897,26 @@ msgstr "Управление настройками обмена сообщен�
 msgid "Manage the Space semantic memory provider."
 msgstr "Управляйте провайдером семантической памяти Space."
 
-#: src/pages/plugins/advanced-integrations.tsx:171
-msgid "Manual"
-msgstr "Вручную"
-
-#: src/pages/plugins/advanced-integrations.tsx:168
-msgid "Manual setup required"
-msgstr "Требуется ручная настройка"
-
-#: src/pages/BotContextMenu.tsx:167
-#: src/pages/BotContextMenu.tsx:218
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Read"
 msgstr "Отметить как прочитанное"
 
-#: src/pages/BotContextMenu.tsx:167
-#: src/pages/BotContextMenu.tsx:218
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Unread"
 msgstr "Отметить как непрочитанное"
 
-#: src/pages/bot-page/model-options.ts:19
-#: src/pages/model-settings/model-detail.tsx:185
-#: src/pages/Onboarding.tsx:508
+#: src/pages/bot-page/model-options.ts:24
+#: src/pages/model-settings/model-detail.tsx:182
 msgid "Max"
 msgstr "Макс"
 
-#: src/pages/model-settings/model-detail.tsx:216
-#: src/pages/Onboarding.tsx:523
+#: src/pages/model-settings/model-detail.tsx:213
 msgid "Maximum images per request"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:195
-#: src/pages/Onboarding.tsx:514
+#: src/pages/model-settings/model-detail.tsx:192
 msgid "Maximum output tokens"
 msgstr ""
 
@@ -2795,40 +2924,39 @@ msgstr ""
 msgid "MCP endpoint"
 msgstr ""
 
-#: src/pages/McpServersOverlay.tsx:314
-msgid "MCP servers"
-msgstr "MCP-серверы"
-
-#: src/pages/bot-page/model-options.ts:16
-#: src/pages/model-settings/model-detail.tsx:182
-#: src/pages/Onboarding.tsx:505
+#: src/pages/bot-page/model-options.ts:21
+#: src/pages/model-settings/model-detail.tsx:179
 msgid "Medium"
 msgstr "Средний"
 
-#: src/pages/SpaceGeneralSettings.tsx:209
+#: src/pages/onboarding-picker.tsx:208
+msgid "Meet {name}."
+msgstr "Это {name}."
+
+#: src/pages/SpaceGeneralSettings.tsx:214
 msgid "Members"
 msgstr ""
 
-#: src/pages/GroupPanel.tsx:467
+#: src/pages/GroupPanel.tsx:461
 msgid "Members ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "Участники ({GROUP_MEMBER_MIN} – {GROUP_MEMBER_MAX})"
 
-#: src/pages/GroupPanel.tsx:283
+#: src/pages/GroupPanel.tsx:264
 msgid "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "Участники (выберите {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:38
+#: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/MemorySettingsOverlay.tsx:159
-#: src/pages/SettingsOverlay.tsx:154
+#: src/pages/settings-sections.ts:43
 msgid "Memory"
 msgstr "Память"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:127
-#: src/pages/bot-page/KnowledgeTab.tsx:131
+#: src/pages/bot-page/KnowledgeTab.tsx:129
+#: src/pages/bot-page/KnowledgeTab.tsx:133
 msgid "Memory scope"
 msgstr "Область памяти"
 
-#: src/pages/shell/composer-pickers.tsx:139
+#: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "Упоминания"
 
@@ -2836,9 +2964,10 @@ msgstr "Упоминания"
 msgid "Mentions only"
 msgstr "Только упоминания"
 
-#: src/pages/bot-page/BotActivity.tsx:358
-#: src/pages/shell/composer.tsx:293
-#: src/pages/shell/message-view.tsx:93
+#: src/pages/bot-page/BotActivity.tsx:386
+#: src/pages/shell/composer.tsx:372
+#: src/pages/shell/message-view.tsx:92
+#: src/pages/shell/message-view.tsx:306
 msgid "Message"
 msgstr "Сообщение"
 
@@ -2847,7 +2976,7 @@ msgstr "Сообщение"
 msgid "Message"
 msgstr "Сообщение"
 
-#: src/pages/shell/composer.tsx:292
+#: src/pages/shell/composer.tsx:371
 msgid "Message {activeName}"
 msgstr "Сообщение {activeName}"
 
@@ -2855,44 +2984,47 @@ msgstr "Сообщение {activeName}"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:311
+#: src/pages/shell/composer.tsx:390
 msgid "Message composer"
 msgstr "Поле сообщения"
 
-#: src/pages/shell/thread-row.tsx:430
+#: src/pages/shell/thread-row.tsx:443
 msgid "Message edited"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:33
+#: src/pages/bot-page/routine-copy.ts:17
 msgid "Message event"
 msgstr "Событие сообщения"
 
-#: src/pages/shell/thread-row.tsx:382
-#: src/pages/shell/thread-row.tsx:421
+#: src/pages/shell/thread-row.tsx:395
+#: src/pages/shell/thread-row.tsx:434
 msgid "Message from {peer}"
 msgstr "Сообщение от {peer}"
 
-#: src/pages/shell/composer.tsx:505
+#: src/pages/shell/composer.tsx:579
 msgid "Message…"
 msgstr "Сообщение…"
 
-#: src/pages/shell/thread-row.tsx:382
-#: src/pages/shell/thread-row.tsx:421
+#: src/pages/shell/thread-row.tsx:395
+#: src/pages/shell/thread-row.tsx:434
 msgid "Messaged {peer}"
 msgstr "Отправлено сообщение {peer}"
 
-#: src/pages/MessagingSettingsOverlay.tsx:99
-#: src/pages/SpaceGeneralSettings.tsx:34
+#: src/pages/shell/command-palette.tsx:170
+msgid "Messages"
+msgstr ""
+
+#: src/pages/MessagingSettingsOverlay.tsx:109
+#: src/pages/SpaceGeneralSettings.tsx:37
 msgid "Messaging"
 msgstr "Обмен сообщениями"
 
-#: src/pages/CallView.tsx:141
+#: src/pages/CallView.tsx:139
 msgid "Microphone failed"
 msgstr "Ошибка микрофона"
 
-#: src/pages/bot-page/model-options.ts:18
-#: src/pages/model-settings/model-detail.tsx:180
-#: src/pages/Onboarding.tsx:503
+#: src/pages/bot-page/model-options.ts:23
+#: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
 msgstr "Минимальный"
 
@@ -2900,71 +3032,66 @@ msgstr "Минимальный"
 msgid "Minimize"
 msgstr "Свернуть"
 
-#: src/pages/shell/sidebar-header.tsx:48
-#: src/pages/shell/sidebar-header.tsx:49
-msgid "Minimize bots"
-msgstr "Свернуть ботов"
-
-#: src/pages/RoutineSchedule.tsx:71
+#: src/pages/RoutineSchedule.tsx:69
 msgid "minute"
 msgstr "минута"
 
-#: src/pages/RoutineSchedule.tsx:57
+#: src/pages/RoutineSchedule.tsx:55
 msgid "minutes"
 msgstr "минуты"
 
-#: src/pages/bot-page/SettingDetails.tsx:106
-#: src/pages/bot-page/SettingsTab.tsx:29
-#: src/pages/DecisionModelSettingsPanel.tsx:156
-#: src/pages/model-settings/model-detail.tsx:112
-#: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:198
-#: src/pages/Onboarding.tsx:433
-#: src/pages/Onboarding.tsx:529
-#: src/pages/Onboarding.tsx:541
+#: src/pages/bot-page/SettingDetails.tsx:146
+#: src/pages/bot-page/SettingsTab.tsx:30
+#: src/pages/DecisionModelSettingsPanel.tsx:158
+#: src/pages/model-settings/model-detail.tsx:109
+#: src/pages/model-settings/model-picker.tsx:195
+#: src/pages/Onboarding.tsx:554
+#: src/pages/Onboarding.tsx:572
+#: src/pages/Onboarding.tsx:601
 #: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "Модель"
 
-#: src/pages/bot-page/routine-copy.ts:45
+#: src/pages/bot-page/routine-copy.ts:29
 msgid "Model error"
 msgstr "Ошибка модели"
 
-#: src/pages/model-settings/model-detail.tsx:146
-#: src/pages/Onboarding.tsx:471
+#: src/pages/model-settings/model-detail.tsx:143
 msgid "Model id"
 msgstr "Идентификатор модели"
 
-#: src/pages/model-settings/model-picker.tsx:235
+#: src/pages/model-settings/model-picker.tsx:232
 msgid "Model options"
 msgstr "Варианты модели"
 
-#: src/pages/usage-settings.tsx:222
+#: src/pages/usage-settings.tsx:215
 msgid "Model spend uses your provider keys."
 msgstr "Расходы на модель оплачиваются ключами вашего провайдера."
 
-#: src/pages/model-settings/use-model-settings.ts:240
+#: src/pages/model-settings/use-model-settings.ts:235
 msgid "Model updated."
 msgstr "Модель обновлена."
 
-#: src/pages/ModelSettingsOverlay.tsx:44
-#: src/pages/ProvidersSettings.tsx:140
-#: src/pages/ProvidersSettings.tsx:142
-#: src/pages/SettingsOverlay.tsx:152
-#: src/pages/usage-settings.tsx:69
+#: src/pages/ProvidersSettings.tsx:164
+#: src/pages/ProvidersSettings.tsx:166
+#: src/pages/settings-sections.ts:41
+#: src/pages/usage-settings.tsx:67
 msgid "Models"
 msgstr "Модели"
 
-#: src/pages/model-settings/model-detail.tsx:125
-#: src/pages/Onboarding.tsx:450
+#: src/pages/model-settings/model-detail.tsx:122
 msgid "Models from server"
 msgstr "Модели с сервера"
 
-#: src/pages/RoutineSchedule.tsx:164
+#: src/pages/Welcome.tsx:19
+msgid "Mold a bot.<0/>Give it a job."
+msgstr "Вылепите бота.<0/>Поручите ему дело."
+
+#: src/pages/RoutineSchedule.tsx:162
 msgid "Monthly"
 msgstr "Ежемесячно"
 
-#: src/pages/RoutineSchedule.tsx:191
+#: src/pages/RoutineSchedule.tsx:189
 msgid "Monthly on day {day} at {time}"
 msgstr "Ежемесячно {day}-го числа в {time}"
 
@@ -2972,64 +3099,68 @@ msgstr "Ежемесячно {day}-го числа в {time}"
 msgid "More computer actions"
 msgstr "Больше действий с компьютером"
 
-#: src/pages/shell/dialogs.tsx:371
+#: src/pages/shell/dialogs.tsx:463
 msgid "Move them to your shared memory."
 msgstr "Переместите их в свою общую память."
 
-#: src/pages/BotContextMenu.tsx:149
-#: src/pages/BotContextMenu.tsx:158
+#: src/pages/BotContextMenu.tsx:175
+#: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "Переместить в"
 
-#: src/pages/CallView.tsx:412
+#: src/pages/CallView.tsx:408
 msgid "Mute"
 msgstr ""
 
-#: src/components/AskCard.tsx:351
+#: src/components/AskCard.tsx:441
 #: src/components/teach/SkillDraftCard.tsx:79
-#: src/pages/Auth.tsx:132
-#: src/pages/bot-page/BotHero.tsx:49
-#: src/pages/bot-page/RoutineCreateForm.tsx:74
-#: src/pages/bot-page/RoutineDetail.tsx:111
-#: src/pages/GroupPanel.tsx:260
-#: src/pages/GroupPanel.tsx:445
-#: src/pages/shell/bot-panel.tsx:109
-#: src/pages/shell/dialogs.tsx:72
-#: src/pages/shell/dialogs.tsx:187
-#: src/pages/shell/dialogs.tsx:250
-#: src/pages/SpaceGeneralSettings.tsx:113
+#: src/pages/Auth.tsx:319
+#: src/pages/bot-page/BotHero.tsx:38
+#: src/pages/bot-page/RoutineCreateForm.tsx:76
+#: src/pages/bot-page/RoutineDetail.tsx:112
+#: src/pages/GroupPanel.tsx:241
+#: src/pages/GroupPanel.tsx:439
+#: src/pages/shell/bot-panel.tsx:114
+#: src/pages/shell/dialogs.tsx:74
+#: src/pages/shell/dialogs.tsx:189
+#: src/pages/shell/dialogs.tsx:252
+#: src/pages/SpaceGeneralSettings.tsx:118
 msgid "Name"
 msgstr "Имя"
 
-#: src/pages/shell/bot-panel.tsx:115
+#: src/pages/shell/bot-panel.tsx:120
 msgid "Name this bot"
 msgstr "Назовите этого бота"
 
-#: src/pages/GroupPanel.tsx:265
+#: src/pages/GroupPanel.tsx:246
 msgid "Name this group"
 msgstr "Назовите эту группу"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:80
+#: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
 msgstr "Назовите эту задачу"
 
-#: src/pages/ActivityList.tsx:156
+#: src/pages/shell/sidebar-rail.tsx:128
+msgid "Navigation"
+msgstr ""
+
+#: src/pages/run-status-label.ts:15
 msgid "Needs takeover"
 msgstr "Требуется передача управления"
 
-#: src/pages/shell/side-panel.tsx:348
+#: src/pages/shell/side-panel.tsx:350
 msgid "Needs you"
 msgstr "Требуется ваше участие"
 
-#: src/components/AskCard.tsx:244
+#: src/components/AskCard.tsx:333
 msgid "Needs your call"
 msgstr ""
 
-#: src/pages/shell/bot-panel.tsx:93
+#: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
 msgstr "Новый бот"
 
-#: src/pages/GroupPanel.tsx:242
+#: src/pages/GroupPanel.tsx:233
 msgid "New group"
 msgstr "Новая группа"
 
@@ -3038,18 +3169,18 @@ msgid "New open-work item"
 msgstr "Новая задача"
 
 #: src/pages/AccountProfileSettings.tsx:200
-#: src/pages/Auth.tsx:298
+#: src/pages/Auth.tsx:437
 msgid "New password"
 msgstr "Новый пароль"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:68
-#: src/pages/bot-page/RoutinesTab.tsx:54
-#: src/pages/bot-page/RoutinesTab.tsx:70
+#: src/pages/bot-page/RoutineCreateForm.tsx:70
+#: src/pages/bot-page/RoutinesTab.tsx:56
+#: src/pages/bot-page/RoutinesTab.tsx:72
 msgid "New routine"
 msgstr "Новая задача"
 
-#: src/pages/BotContextMenu.tsx:103
-#: src/pages/shell/dialogs.tsx:180
+#: src/pages/BotContextMenu.tsx:121
+#: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "Новый раздел"
 
@@ -3057,7 +3188,8 @@ msgstr "Новый раздел"
 msgid "New skill"
 msgstr "Новый навык"
 
-#: src/pages/shell/dialogs.tsx:68
+#: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "Новое пространство"
 
@@ -3066,47 +3198,43 @@ msgstr "Новое пространство"
 msgid "Next"
 msgstr ""
 
-#: src/pages/shell/image-viewer.tsx:206
+#: src/pages/onboarding-picker.tsx:303
+msgid "Next bot"
+msgstr "Следующий бот"
+
+#: src/pages/shell/image-viewer.tsx:312
 msgid "Next image"
 msgstr "Следующее изображение"
 
-#: src/pages/bot-page/BotActivity.tsx:239
+#: src/pages/bot-page/BotActivity.tsx:262
 msgid "No activity yet"
 msgstr "Пока нет активности"
 
-#: src/pages/MessagingSettingsOverlay.tsx:266
+#: src/pages/MessagingSettingsOverlay.tsx:278
 msgid "No agent connections yet."
 msgstr "Агентских подключений пока нет."
 
-#: src/pages/PluginsOverlay.tsx:280
+#: src/pages/PluginsOverlay.tsx:247
 msgid "No apps match your search."
 msgstr "Нет приложений, соответствующих вашему запросу."
-
-#: src/pages/plugins/advanced-integrations.tsx:365
-msgid "no auth"
-msgstr "нет авторизации"
-
-#: src/pages/plugins/advanced-integrations.tsx:277
-msgid "No authentication"
-msgstr "Нет аутентификации"
-
-#: src/pages/shell/command-palette.tsx:107
-msgid "No bots"
-msgstr "Нет ботов"
 
 #: src/pages/shell/bot-picker.tsx:63
 msgid "No bots match"
 msgstr "Ни один бот не подходит"
 
-#: src/pages/MessagingSettingsOverlay.tsx:147
+#: src/pages/MessagingSettingsOverlay.tsx:157
 msgid "No chat apps linked yet."
 msgstr "Приложения для чата пока не связаны."
 
-#: src/pages/ComputerSettingsPanel.tsx:103
+#: src/pages/ComputerSettingsPanel.tsx:104
 msgid "No computers"
 msgstr ""
 
-#: src/components/ApprovalRulesSettings.tsx:163
+#: src/pages/ProvidersSettings.tsx:229
+msgid "No connections found."
+msgstr "Подключения не найдены."
+
+#: src/components/ApprovalRulesSettings.tsx:119
 msgid "No exceptions. Actions run automatically."
 msgstr "Никаких исключений. Действия выполняются автоматически."
 
@@ -3114,62 +3242,45 @@ msgstr "Никаких исключений. Действия выполняют
 msgid "No files yet"
 msgstr ""
 
-#: src/pages/MessagingSettingsOverlay.tsx:195
+#: src/pages/MessagingSettingsOverlay.tsx:205
 msgid "No group chats yet."
 msgstr "Групповых чатов пока нет."
 
-#: src/pages/PluginsOverlay.tsx:211
+#: src/pages/PluginsOverlay.tsx:178
 msgid "No integrations installed yet."
 msgstr ""
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:267
+#: src/components/AskCard.tsx:356
 #: src/components/DraftCard.tsx:242
 msgid "No longer active"
 msgstr "Больше не активен"
 
-#: src/pages/PluginsOverlay.tsx:275
+#: src/pages/PluginsOverlay.tsx:242
 msgid "No managed app catalog is configured on this deployment."
 msgstr "В этом развертывании не настроен каталог управляемых приложений."
 
-#: src/pages/model-settings/model-picker.tsx:263
+#: src/pages/model-settings/model-picker.tsx:265
 msgid "No matching models"
 msgstr "Нет подходящих моделей"
 
-#: src/pages/plugins/advanced-integrations.tsx:350
-msgid "No MCP or API tool sources installed yet."
-msgstr "Источники инструментов MCP или API пока не установлены."
-
-#: src/pages/McpServersOverlay.tsx:509
-msgid "No MCP servers yet."
-msgstr "Серверов MCP пока нет."
-
-#: src/pages/PeerMessagesOverlay.tsx:159
+#: src/pages/PeerMessagesOverlay.tsx:182
 msgid "No messages with {peerBotName} yet."
 msgstr "Сообщений с {peerBotName} пока нет."
 
-#: src/pages/model-settings/model-detail.tsx:373
+#: src/pages/model-settings/model-detail.tsx:329
 msgid "No model catalog is available."
 msgstr "Каталога моделей нет."
 
-#: src/pages/bot-page/routine-copy.ts:43
+#: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "Модель не подключена"
 
-#: src/pages/ProvidersSettings.tsx:181
-msgid "No providers found."
-msgstr "Поставщики не найдены."
-
-#: src/components/integrations/IntegrationSetup.tsx:268
-msgid "No remote MCP servers found"
-msgstr "Удаленные MCP-серверы не найдены"
-
-#: src/pages/bot-page/BotActivity.tsx:479
+#: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "Без отчёта"
 
-#: src/pages/plugins/advanced-integrations.tsx:127
-#: src/pages/SpaceSearch.tsx:23
+#: src/pages/shell/command-palette.tsx:238
 msgid "No results"
 msgstr "Нет результатов"
 
@@ -3181,7 +3292,7 @@ msgstr ""
 msgid "No skills yet"
 msgstr "Навыков пока нет"
 
-#: src/pages/MessagingSettingsOverlay.tsx:341
+#: src/pages/MessagingSettingsOverlay.tsx:353
 msgid "No team conversations yet."
 msgstr "Командных диалогов пока нет."
 
@@ -3189,33 +3300,34 @@ msgstr "Командных диалогов пока нет."
 msgid "No tools available."
 msgstr "Нет доступных инструментов."
 
-#: src/pages/bot-page/routine-copy.ts:53
+#: src/pages/bot-page/routine-copy.ts:37
 msgid "No trigger"
 msgstr "Нет триггера"
 
-#: src/pages/usage-settings.tsx:110
+#: src/pages/usage-settings.tsx:108
 msgid "No usage in this period."
+msgstr ""
+
+#: src/pages/shell/shell-main.tsx:222
+msgid "Nobody works here. Yet."
 msgstr ""
 
 #: src/pages/ScratchpadSection.tsx:110
 msgid "None yet"
 msgstr "Пока нет"
 
-#: src/pages/model-settings/model-detail.tsx:253
-msgid "Not connected"
-msgstr "Не подключено"
-
-#: src/pages/PluginsOverlay.tsx:261
+#: src/pages/PluginsOverlay.tsx:228
 msgid "Not in the plugin catalog"
 msgstr "Нет в каталоге плагинов"
 
-#: src/components/AskCard.tsx:63
-#: src/lib/approval-labels.ts:18
-#: src/pages/shell/message-cards.tsx:301
+#: src/components/AskCard.tsx:80
+#: src/lib/approval-labels.ts:20
+#: src/pages/onboarding-integrations.tsx:113
+#: src/pages/shell/message-cards.tsx:302
 msgid "Not now"
 msgstr "Не сейчас"
 
-#: src/pages/usage-settings.tsx:51
+#: src/pages/usage-settings.tsx:49
 msgid "Not recorded"
 msgstr ""
 
@@ -3223,77 +3335,64 @@ msgstr ""
 msgid "Not sent"
 msgstr ""
 
-#: src/components/ComputerUpdateProgress.tsx:276
+#: src/components/ComputerUpdateProgress.tsx:277
 msgid "Nothing is still running"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:44
-#: src/pages/bot-page/KnowledgeTab.tsx:56
+#: src/pages/shell/your-turn.tsx:208
+msgid "Nothing on your plate."
+msgstr "Ничего не горит."
+
+#: src/pages/bot-page/KnowledgeTab.tsx:46
+#: src/pages/bot-page/KnowledgeTab.tsx:58
 #: src/pages/KnowledgeSection.tsx:42
 msgid "Nothing remembered yet"
 msgstr "Пока ничего не запомнено"
 
-#: src/pages/bot-page/SettingsTab.tsx:139
-#: src/pages/bot-page/SettingsTab.tsx:143
+#: src/pages/bot-page/SettingsTab.tsx:140
+#: src/pages/bot-page/SettingsTab.tsx:144
 msgid "Notifications"
 msgstr ""
 
-#: src/components/AskCard.tsx:101
+#: src/components/AskCard.tsx:149
 msgid "Notifies you each run"
 msgstr "Уведомляет вас при каждом запуске"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:133
-#: src/pages/bot-page/RoutineCreateForm.tsx:135
-#: src/pages/bot-page/RoutineDetail.tsx:177
-#: src/pages/bot-page/RoutineDetail.tsx:181
+#: src/pages/bot-page/RoutineCreateForm.tsx:136
+#: src/pages/bot-page/RoutineCreateForm.tsx:138
+#: src/pages/bot-page/RoutineDetail.tsx:179
+#: src/pages/bot-page/RoutineDetail.tsx:183
 msgid "Notify me"
 msgstr "Уведомлять меня"
-
-#: src/pages/ActivityList.tsx:72
-msgid "Now"
-msgstr "Сейчас"
-
-#. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:240
-msgid "Now using {0}."
-msgstr "Теперь используется {0}."
 
 #: src/pages/McpOAuthCallback.tsx:24
 msgid "OAuth authorization was cancelled."
 msgstr "Авторизация OAuth отменена."
 
-#: src/pages/McpServersOverlay.tsx:32
-msgid "OAuth connected"
-msgstr "OAuth подключен"
-
 #: src/pages/McpOAuthCallback.tsx:52
 msgid "OAuth connection failed"
 msgstr "Соединение OAuth не удалось"
 
-#: src/pages/McpServersOverlay.tsx:33
-msgid "OAuth expired"
-msgstr "Срок действия OAuth истек"
-
-#: src/pages/bot-page/routine-copy.ts:93
-#: src/pages/bot-page/RoutineTriggers.tsx:101
-#: src/pages/bot-page/RoutineTriggers.tsx:205
+#: src/pages/bot-page/routine-copy.ts:77
+#: src/pages/bot-page/RoutineTriggers.tsx:104
+#: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
 msgstr "По расписанию"
 
 #. placeholder {0}: preset.time
-#: src/pages/RoutineSchedule.tsx:164
+#: src/pages/RoutineSchedule.tsx:162
 msgid "on the 1st at {0}"
 msgstr "1-го числа в {0}"
 
-#: src/pages/RoutineSchedule.tsx:172
+#: src/pages/RoutineSchedule.tsx:170
 msgid "One-time"
 msgstr "Однократно"
 
-#: src/pages/shell/shell-overlays.tsx:350
+#: src/pages/shell/shell-overlays.tsx:354
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr "Удалить можно только пустые пространства. Сначала удалите их ботов и группы."
 
-#: src/pages/shell/dialogs.tsx:499
+#: src/pages/shell/dialogs.tsx:591
 msgid "Only its creator can add you back."
 msgstr ""
 
@@ -3308,16 +3407,15 @@ msgstr ""
 msgid "Open"
 msgstr "Открыть"
 
-#. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:136
-msgid "Open {0}"
-msgstr "Открыть {0}"
+#: src/components/AskCard.tsx:127
+msgid "Open channel"
+msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:483
+#: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
 msgstr "Открыть в чате"
 
-#: src/pages/shell/widget-block.tsx:163
+#: src/pages/shell/widget-block.tsx:264
 msgid "Open in full screen"
 msgstr "Открыть на весь экран"
 
@@ -3325,12 +3423,23 @@ msgstr "Открыть на весь экран"
 msgid "Open in full window"
 msgstr "Открыть в полном окне"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:268
+msgid "Open in Tangow"
+msgstr ""
+
+#: src/pages/shell/your-turn.tsx:275
+msgid "Open the conversation with {where}"
+msgstr ""
+
+#: src/pages/Auth.tsx:286
+msgid "Open the link sent to <0>{checkEmail}</0>."
+msgstr "Откройте ссылку, отправленную на <0>{checkEmail}</0>."
+
 #: src/pages/ScratchpadSection.tsx:106
 msgid "Open work"
 msgstr "Открытые задачи"
 
-#: src/pages/model-settings/model-detail.tsx:85
-#: src/pages/Onboarding.tsx:416
+#: src/pages/model-settings/model-detail.tsx:82
 msgid "OpenAI-compatible server URL"
 msgstr "URL-адрес сервера, совместимого с OpenAI"
 
@@ -3338,54 +3447,44 @@ msgstr "URL-адрес сервера, совместимого с OpenAI"
 msgid "Opened its thread."
 msgstr "Диалог открыт."
 
-#: src/pages/Onboarding.tsx:690
-msgid "Opening chat…"
-msgstr ""
-
-#: src/App.tsx:226
+#: src/App.tsx:240
 msgid "Opening your Space…"
 msgstr "Открытие вашего пространства…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:118
+#: src/pages/DecisionModelSettingsPanel.tsx:120
 msgid "OpenRouter API key"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:290
-#: src/pages/Onboarding.tsx:636
+#: src/pages/model-settings/model-detail.tsx:247
 msgid "Optional"
 msgstr "Необязательно"
 
-#: src/pages/SpaceGeneralSettings.tsx:52
+#: src/pages/SpaceGeneralSettings.tsx:57
 msgid "Optional controls most people never need"
 msgstr "Дополнительные элементы управления, которые большинству людей никогда не понадобятся"
 
-#: src/pages/McpServersOverlay.tsx:459
-msgid "Optional header value"
-msgstr "Необязательное значение заголовка"
-
-#: src/pages/model-settings/model-detail.tsx:304
+#: src/pages/model-settings/model-detail.tsx:261
 msgid "Or connect an API key"
 msgstr "Или подключить API-ключ"
 
-#: src/pages/Onboarding.tsx:647
+#: src/pages/Onboarding.tsx:431
 msgid "Or paste an API key"
 msgstr "Или вставьте ключ API"
-
-#: src/pages/AccountSettingsOverlay.tsx:150
-msgid "Organic"
-msgstr "Органичный"
 
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
 msgid "Organization API key"
 msgstr "Ключ API организации"
 
+#: src/pages/shell/library.tsx:418
+msgid "Other"
+msgstr "Другое"
+
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:133
-#: src/pages/Onboarding.tsx:198
-#: src/pages/Onboarding.tsx:460
+#: src/pages/model-settings/model-detail.tsx:130
+#: src/pages/Onboarding.tsx:567
 msgid "Other model…"
 msgstr "Другая модель…"
 
@@ -3398,7 +3497,7 @@ msgstr ""
 msgid "Output"
 msgstr ""
 
-#: src/pages/SpaceGeneralSettings.tsx:222
+#: src/pages/SpaceGeneralSettings.tsx:227
 msgid "Owner"
 msgstr ""
 
@@ -3407,56 +3506,56 @@ msgstr ""
 msgid "Park"
 msgstr "Приостановить"
 
-#: src/components/AskCard.tsx:122
+#: src/components/AskCard.tsx:206
 #: src/pages/AccountProfileSettings.tsx:180
-#: src/pages/Auth.tsx:164
-#: src/pages/Auth.tsx:173
+#: src/pages/Auth.tsx:194
+#: src/pages/Auth.tsx:338
 msgid "Password"
 msgstr "Пароль"
 
-#: src/pages/Auth.tsx:79
+#: src/pages/Auth.tsx:96
 msgid "Password recovery is not configured for this server"
 msgstr "Восстановление пароля не настроено для этого сервера"
 
 #: src/pages/AccountProfileSettings.tsx:225
-#: src/pages/Auth.tsx:288
+#: src/pages/Auth.tsx:426
 msgid "Password updated"
 msgstr "Пароль обновлён"
 
 #: src/pages/AccountProfileSettings.tsx:150
-#: src/pages/Auth.tsx:264
+#: src/pages/Auth.tsx:371
 msgid "Passwords do not match"
 msgstr "Пароли не совпадают"
 
-#: src/pages/ProvidersSettings.tsx:255
+#: src/pages/ProvidersSettings.tsx:304
 msgid "Paste a replacement key"
 msgstr "Вставьте запасной ключ"
 
-#: src/pages/model-settings/model-detail.tsx:96
+#: src/pages/custom-apps/CustomApps.tsx:288
+msgid "Paste an app's MCP URL to give it to your agents."
+msgstr "Вставьте MCP URL приложения, чтобы предоставить его своим агентам."
+
+#: src/pages/model-settings/model-detail.tsx:93
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Вставьте OpenAI-совместимый адрес со своего сервера. При необходимости Tangow добавляет /v1."
 
-#: src/pages/ProvidersSettings.tsx:255
+#: src/pages/ProvidersSettings.tsx:304
 msgid "Paste your API key"
 msgstr "Вставьте свой ключ API"
 
-#: src/pages/bot-page/RoutinesTab.tsx:107
+#: src/pages/bot-page/RoutinesTab.tsx:109
 msgid "Paused"
 msgstr "Приостановлено"
 
-#: src/pages/GroupPanel.tsx:139
+#: src/pages/GroupPanel.tsx:133
 msgid "People"
 msgstr "Люди"
 
-#: src/pages/usage-settings.tsx:97
+#: src/pages/usage-settings.tsx:95
 msgid "Period"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:247
-msgid "Personal credential"
-msgstr "Личные учётные данные"
-
-#: src/pages/BotContextMenu.tsx:143
+#: src/pages/BotContextMenu.tsx:162
 msgid "Pin"
 msgstr "Закрепить"
 
@@ -3464,33 +3563,45 @@ msgstr "Закрепить"
 msgid "Playing…"
 msgstr "Воспроизведение…"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:377
+#: src/pages/Onboarding.tsx:360
+msgid "Plug in a brain."
+msgstr "Подключите мозг."
+
+#: src/pages/bot-page/RoutineTriggers.tsx:386
 msgid "POST to"
 msgstr "ОТПРАВИТЬ в"
 
+#: src/pages/DesktopShortcutRow.tsx:91
+msgid "Press keys…"
+msgstr ""
+
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:70
+#: src/components/ArtifactFileCard.tsx:89
 msgid "Preview {0}"
 msgstr "Предварительный просмотр {0}"
 
-#: src/pages/shell/image-viewer.tsx:195
+#: src/pages/onboarding-picker.tsx:264
+msgid "Previous bot"
+msgstr "Предыдущий бот"
+
+#: src/pages/shell/image-viewer.tsx:301
 msgid "Previous image"
 msgstr "Предыдущее изображение"
 
-#: src/pages/bot-page/SettingsTab.tsx:122
-#: src/pages/shell/bot-panel.tsx:42
+#: src/pages/bot-page/SettingsTab.tsx:123
+#: src/pages/shell/bot-panel.tsx:44
 msgid "Private"
 msgstr "Личный"
 
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 msgid "Private Computer"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:137
+#: src/pages/shell/dialogs.tsx:139
 msgid "Private workspace with its own bots and groups."
 msgstr "Приватное пространство со своими ботами и группами."
 
-#: src/pages/SettingsOverlay.tsx:148
+#: src/pages/settings-sections.ts:37
 msgid "Profile"
 msgstr "Профиль"
 
@@ -3498,28 +3609,23 @@ msgstr "Профиль"
 msgid "Profile photo"
 msgstr ""
 
-#: src/components/integrations/IntegrationSetup.tsx:177
-msgid "Project ID"
-msgstr "ID проекта"
-
 #: src/pages/MemorySettingsOverlay.tsx:219
-#: src/pages/Onboarding.tsx:388
-#: src/pages/Onboarding.tsx:395
+#: src/pages/Onboarding.tsx:445
 msgid "Provider"
 msgstr "Поставщик"
 
-#: src/pages/SettingsOverlay.tsx:149
-#: src/pages/VoiceSettingsOverlay.tsx:154
-msgid "Providers"
-msgstr "Провайдеры"
-
-#: src/pages/shell/thread-row.tsx:378
+#: src/pages/shell/thread-row.tsx:391
 msgid "Question"
 msgstr "Вопрос"
 
-#: src/pages/ActivityList.tsx:148
+#: src/pages/run-status-label.ts:7
 msgid "Queued"
 msgstr "В очереди"
+
+#: src/pages/model-settings/routing-settings.tsx:19
+#: src/pages/usage-settings.tsx:44
+msgid "Quick"
+msgstr "Быстро"
 
 #: src/pages/shell/message-hover-actions.tsx:71
 msgid "React"
@@ -3530,8 +3636,8 @@ msgstr ""
 msgid "Reactions"
 msgstr ""
 
-#: src/pages/bot-page/SettingDetails.tsx:204
-#: src/pages/bot-page/SettingDetails.tsx:208
+#: src/pages/bot-page/SettingDetails.tsx:254
+#: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
 msgstr "Читать ответы вслух"
 
@@ -3539,9 +3645,8 @@ msgstr "Читать ответы вслух"
 msgid "read-only"
 msgstr "только для чтения"
 
-#: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:132
-#: src/pages/Onboarding.tsx:510
+#: src/pages/model-settings/model-detail.tsx:184
+#: src/pages/model-settings/routing-settings.tsx:120
 msgid "Reasoning effort"
 msgstr ""
 
@@ -3553,10 +3658,6 @@ msgstr ""
 msgid "Recall only"
 msgstr ""
 
-#: src/pages/ActivityList.tsx:82
-msgid "Recent"
-msgstr "Недавние"
-
 #: src/components/ask/QuestionCard.tsx:164
 msgid "Recommended"
 msgstr ""
@@ -3565,17 +3666,31 @@ msgstr ""
 msgid "Recommended · {description}"
 msgstr ""
 
+#: src/pages/custom-apps/CustomApps.tsx:365
+#: src/pages/ProvidersSettings.tsx:190
+#: src/pages/ProvidersSettings.tsx:218
+msgid "Reconnect"
+msgstr "Подключить заново"
+
 #: src/components/DraftCard.tsx:318
 msgid "Reconnect {app}"
 msgstr ""
 
-#: src/pages/McpServersOverlay.tsx:39
-msgid "Reconnect OAuth"
-msgstr "Переподключить OAuth"
+#: src/pages/bot-page/SettingDetails.tsx:89
+msgid "Reconnect {name}"
+msgstr ""
 
-#: src/App.tsx:182
-#: src/components/ComputerUpdateProgress.tsx:58
-#: src/pages/shell/screen-frame.tsx:44
+#: src/pages/bot-page/SettingDetails.tsx:93
+msgid "Reconnect account"
+msgstr ""
+
+#: src/pages/custom-apps/CustomApps.tsx:357
+msgid "Reconnect needed"
+msgstr "Нужно подключить заново"
+
+#: src/App.tsx:194
+#: src/components/ComputerUpdateProgress.tsx:59
+#: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
 msgstr "Повторное подключение"
 
@@ -3596,16 +3711,16 @@ msgid "Recording: {0}"
 msgstr "Запись: {0}"
 
 #: src/components/ComputerMaintenanceActions.tsx:136
-#: src/components/ComputerUpdateProgress.tsx:234
+#: src/components/ComputerUpdateProgress.tsx:235
 msgid "Recover computer"
 msgstr "Восстановить компьютер"
 
 #. placeholder {0}: update.name
-#: src/components/ComputerUpdateProgress.tsx:74
+#: src/components/ComputerUpdateProgress.tsx:75
 msgid "Recovering {0}’s Computer"
 msgstr "Восстановление компьютера {0}"
 
-#: src/components/ComputerUpdateProgress.tsx:73
+#: src/components/ComputerUpdateProgress.tsx:74
 msgid "Recovering Team Computer"
 msgstr "Восстановление компьютера команды"
 
@@ -3613,19 +3728,19 @@ msgstr "Восстановление компьютера команды"
 msgid "Recovering…"
 msgstr "Восстановление…"
 
-#: src/components/ComputerUpdateProgress.tsx:69
+#: src/components/ComputerUpdateProgress.tsx:70
 msgid "Recovery failed"
 msgstr "Не удалось восстановить"
 
-#: src/components/ComputerUpdateProgress.tsx:181
+#: src/components/ComputerUpdateProgress.tsx:182
 msgid "Recovery is unavailable until the previous operation has stopped."
 msgstr "Восстановление недоступно, пока не завершится предыдущая операция."
 
-#: src/components/ComputerUpdateProgress.tsx:183
+#: src/components/ComputerUpdateProgress.tsx:184
 msgid "Recovery restores the last saved workspace. Unsaved work may be lost."
 msgstr "Восстановление возвращает последнее сохраненное рабочее пространство. Несохраненные изменения могут быть потеряны."
 
-#: src/components/ComputerUpdateProgress.tsx:56
+#: src/components/ComputerUpdateProgress.tsx:57
 msgid "Recreating the computer"
 msgstr "Повторное создание компьютера"
 
@@ -3637,26 +3752,25 @@ msgstr "Обновить экран"
 msgid "Refreshing…"
 msgstr "Обновление…"
 
-#: src/pages/shell/side-panel.tsx:495
+#: src/pages/shell/side-panel.tsx:497
 msgid "Release"
 msgstr "Освободить управление"
 
-#: src/components/ComputerUpdateProgress.tsx:201
+#: src/components/ComputerUpdateProgress.tsx:202
 msgid "Release computer"
 msgstr "Освободить компьютер"
 
-#: src/components/ComputerUpdateProgress.tsx:250
+#: src/components/ComputerUpdateProgress.tsx:251
 msgid "Release interrupted computer?"
 msgstr "Освободить прерванный компьютер?"
 
-#: src/components/ApprovalRulesSettings.tsx:179
+#: src/components/ApprovalRulesSettings.tsx:135
 #: src/pages/AccountProfileSettings.tsx:124
-#: src/pages/bot-page/RoutineTriggers.tsx:237
-#: src/pages/bot-page/RoutineTriggers.tsx:291
-#: src/pages/plugins/advanced-integrations.tsx:377
+#: src/pages/bot-page/RoutineTriggers.tsx:246
+#: src/pages/bot-page/RoutineTriggers.tsx:300
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
-#: src/pages/SpaceGeneralSettings.tsx:239
+#: src/pages/SpaceGeneralSettings.tsx:244
 msgid "Remove"
 msgstr "Удалить"
 
@@ -3671,16 +3785,11 @@ msgstr "Удалить {0}"
 msgid "Remove {address}"
 msgstr ""
 
-#: src/pages/bot-page/RoutineTriggers.tsx:235
+#: src/pages/bot-page/RoutineTriggers.tsx:244
 msgid "Remove Git event?"
 msgstr "Удалить Git-событие?"
 
-#. placeholder {0}: mention.name
-#: src/pages/shell/composer-pickers.tsx:284
-msgid "Remove mention {0}"
-msgstr "Удалить упоминание {0}"
-
-#: src/pages/bot-page/RoutineTriggers.tsx:236
+#: src/pages/bot-page/RoutineTriggers.tsx:245
 msgid "Remove message trigger?"
 msgstr "Удалить триггер сообщений?"
 
@@ -3693,12 +3802,7 @@ msgstr "Удалить триггер сообщений?"
 msgid "Remove preview"
 msgstr "Убрать предпросмотр"
 
-#. placeholder {0}: skill.name
-#: src/pages/shell/composer-pickers.tsx:262
-msgid "Remove skill {0}"
-msgstr "Удалить навык {0}"
-
-#: src/pages/bot-page/RoutineTriggers.tsx:233
+#: src/pages/bot-page/RoutineTriggers.tsx:242
 msgid "Remove webhook?"
 msgstr "Удалить вебхук?"
 
@@ -3710,15 +3814,14 @@ msgstr "Удалено вместе с чатом, компьютером и п�
 msgid "Removed, but list refresh failed"
 msgstr "Удалено, но обновить список не удалось."
 
-#: src/pages/plugins/advanced-integrations.tsx:377
 #: src/pages/plugins/connection-detail.tsx:75
 #: src/pages/plugins/connection-detail.tsx:110
 msgid "Removing…"
 msgstr "Удаление…"
 
-#: src/pages/BotContextMenu.tsx:108
-#: src/pages/shell/dialogs.tsx:246
-#: src/pages/shell/shell-overlays.tsx:439
+#: src/pages/BotContextMenu.tsx:126
+#: src/pages/shell/dialogs.tsx:248
+#: src/pages/shell/shell-overlays.tsx:460
 msgid "Rename section"
 msgstr ""
 
@@ -3727,12 +3830,12 @@ msgstr ""
 msgid "Reopen"
 msgstr "Открыть заново"
 
-#: src/pages/model-settings/model-detail.tsx:302
-#: src/pages/model-settings/model-detail.tsx:334
+#: src/pages/model-settings/model-detail.tsx:259
+#: src/pages/model-settings/model-detail.tsx:291
 msgid "Replace API key"
 msgstr "Заменить ключ API"
 
-#: src/pages/ProvidersSettings.tsx:267
+#: src/pages/ProvidersSettings.tsx:316
 msgid "Replace key"
 msgstr "Заменить ключ"
 
@@ -3745,16 +3848,16 @@ msgstr ""
 msgid "Reply"
 msgstr "Ответить"
 
-#: src/pages/bot-page/SettingDetails.tsx:214
-#: src/pages/bot-page/SettingDetails.tsx:218
+#: src/pages/bot-page/SettingDetails.tsx:264
+#: src/pages/bot-page/SettingDetails.tsx:268
 msgid "Reply in several short messages"
 msgstr ""
 
-#: src/pages/shell/composer-notices.tsx:109
+#: src/pages/shell/composer-notices.tsx:115
 msgid "Replying to {replyName}"
 msgstr "Ответ на {replyName}"
 
-#: src/pages/shell/thread-row.tsx:376
+#: src/pages/shell/thread-row.tsx:389
 msgid "Request"
 msgstr "Запрос"
 
@@ -3774,11 +3877,11 @@ msgstr "Сбросить компьютер"
 msgid "Reset computer?"
 msgstr "Сбросить компьютер?"
 
-#: src/pages/Auth.tsx:320
+#: src/pages/Auth.tsx:408
 msgid "Reset password"
 msgstr "Сбросить пароль"
 
-#: src/pages/Auth.tsx:41
+#: src/pages/Auth.tsx:419
 msgid "Reset your password"
 msgstr "Сбросить пароль"
 
@@ -3787,43 +3890,56 @@ msgstr "Сбросить пароль"
 msgid "Resetting…"
 msgstr "Сброс…"
 
-#: src/components/DesktopUpdates.tsx:104
-#: src/components/DesktopUpdates.tsx:150
+#: src/components/DesktopUpdates.tsx:105
+#: src/components/DesktopUpdates.tsx:151
 msgid "Restart to update"
 msgstr "Перезапустить для обновления"
 
-#: src/pages/bot-page/BotPage.tsx:354
-#: src/pages/shell/sidebar-footer.tsx:90
-#: src/pages/shell/sidebar-footer.tsx:123
+#: src/pages/bot-page/BotPage.tsx:362
+#: src/pages/shell/sidebar-footer.tsx:82
+#: src/pages/shell/sidebar-footer.tsx:113
 msgid "Restore"
 msgstr "Восстановить"
+
+#. placeholder {0}: bot.name
+#. placeholder {0}: group.name
+#: src/pages/shell/sidebar-footer.tsx:81
+#: src/pages/shell/sidebar-footer.tsx:112
+msgid "Restore {0}"
+msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:94
 msgid "Restore the last saved workspace. Unsaved work on the computer is lost."
 msgstr "Восстановите последнее сохраненное рабочее пространство. Несохраненная работа на компьютере теряется."
 
-#: src/pages/bot-page/page-kit.tsx:53
+#: src/pages/bot-page/page-kit.tsx:55
 msgid "Restore unsaved text"
 msgstr "Восстановить несохранённый текст"
 
-#: src/components/ComputerUpdateProgress.tsx:57
+#: src/components/ComputerUpdateProgress.tsx:58
 msgid "Restoring your workspace"
 msgstr "Восстановление вашего рабочего пространства"
 
-#: src/pages/shell/thread-row.tsx:377
+#: src/pages/shell/thread-row.tsx:390
 msgid "Result"
 msgstr "Результат"
 
-#: src/pages/bot-page/page-kit.tsx:52
-#: src/pages/bot-page/page-kit.tsx:88
-#: src/pages/ComputerSettingsPanel.tsx:96
+#: src/pages/BotContextMenu.tsx:168
+msgid "Resume notifications"
+msgstr ""
+
+#: src/pages/bot-page/page-kit.tsx:54
+#: src/pages/bot-page/page-kit.tsx:90
+#: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/image-viewer.tsx:142
+#: src/pages/shell/library.tsx:367
+#: src/pages/shell/library.tsx:401
 msgid "Retry"
 msgstr "Повторить"
 
-#: src/App.tsx:196
-#: src/pages/PeerMessagesOverlay.tsx:153
+#: src/App.tsx:208
+#: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
 msgstr "Повторить попытку сейчас"
@@ -3841,50 +3957,47 @@ msgstr "Вернуться в Tangow"
 msgid "rev {0}"
 msgstr "версия {0}"
 
-#: src/pages/MessagingSettingsOverlay.tsx:325
-#: src/pages/SpaceGeneralSettings.tsx:276
+#: src/pages/MessagingSettingsOverlay.tsx:337
+#: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "Отозвать"
-
-#: src/pages/AccountSettingsOverlay.tsx:150
-msgid "Robot"
-msgstr "Робот"
 
 #: src/pages/ExternalConversationSettings.tsx:125
 msgid "Room guidance"
 msgstr "Инструкции для комнаты"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:348
+#: src/pages/bot-page/RoutineTriggers.tsx:357
 msgid "Rotate"
 msgstr ""
 
-#: src/pages/bot-page/RoutineTriggers.tsx:406
+#: src/pages/bot-page/RoutineTriggers.tsx:415
 msgid "Rotate key"
 msgstr "Сменить ключ"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:348
+#: src/pages/bot-page/RoutineTriggers.tsx:357
 msgid "Rotate key?"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:358
-#: src/pages/bot-page/RoutineCreateForm.tsx:44
+#: src/pages/bot-page/BotActivity.tsx:386
+#: src/pages/bot-page/RoutineCreateForm.tsx:46
 msgid "Routine"
 msgstr "Задача"
 
-#: src/components/AskCard.tsx:78
-#: src/pages/bot-page/BotActivity.tsx:315
+#: src/components/AskCard.tsx:94
+#: src/pages/bot-page/BotActivity.tsx:343
 msgid "Routine created"
 msgstr "Задача создана"
 
-#: src/pages/bot-page/BotActivity.tsx:315
+#: src/pages/bot-page/BotActivity.tsx:343
 msgid "Routine created by {by}"
 msgstr "Задачу создал {by}"
 
-#: src/components/AskCard.tsx:78
+#: src/components/AskCard.tsx:93
 msgid "Routine updated"
 msgstr "Задача обновлена"
 
-#: src/pages/bot-page/BotPage.tsx:100
+#: src/pages/bot-page/BotPage.tsx:104
+#: src/pages/shell/command-palette.tsx:171
 msgid "Routines"
 msgstr "Задачи"
 
@@ -3896,46 +4009,52 @@ msgstr "Маршрутизация"
 msgid "Run"
 msgstr "Запуск"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:259
+#: src/pages/bot-page/RoutineTriggers.tsx:268
 msgid "Run at"
 msgstr "Запустить в"
 
-#: src/pages/bot-page/routine-copy.ts:105
+#: src/pages/bot-page/routine-copy.ts:89
 msgid "Run time must be in the future."
 msgstr "Время выполнения должно быть в будущем."
 
-#: src/pages/ActivityList.tsx:152
-#: src/pages/bot-page/BotActivity.tsx:349
+#: src/pages/bot-page/BotActivity.tsx:377
+#: src/pages/run-status-label.ts:11
+#: src/pages/shell/message-view.tsx:306
 msgid "Running"
 msgstr "Выполняется"
 
-#: src/pages/bot-page/RoutineDetail.tsx:199
+#: src/pages/bot-page/RoutineDetail.tsx:201
 msgid "Running…"
 msgstr "Выполняется…"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:272
+#: src/pages/bot-page/RoutineTriggers.tsx:281
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "Запускается, когда этот бот получает проверенное сообщение от этого провайдера."
 
-#: src/components/AskCard.tsx:412
+#: src/components/section-icon.tsx:50
+msgid "Safe"
+msgstr ""
+
+#: src/components/AskCard.tsx:502
 #: src/components/teach/SkillDraftCard.tsx:142
+#: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/ExternalConversationSettings.tsx:255
-#: src/pages/GroupPanel.tsx:503
+#: src/pages/GroupPanel.tsx:499
 #: src/pages/KnowledgeSection.tsx:235
 #: src/pages/KnowledgeSection.tsx:706
-#: src/pages/model-settings/model-detail.tsx:332
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/model-settings/model-detail.tsx:289
+#: src/pages/shell/dialogs.tsx:268
 msgid "Save"
 msgstr "Сохранить"
 
 #: src/components/AskCard.tsx:46
 #: src/components/teach/SkillDraftCard.tsx:142
-#: src/pages/bot-page/page-kit.tsx:50
+#: src/pages/bot-page/page-kit.tsx:52
 #: src/pages/ExternalConversationSettings.tsx:257
 msgid "Saved"
 msgstr "Сохранено"
 
-#: src/pages/shell/thread-row.tsx:486
+#: src/pages/shell/thread-row.tsx:500
 msgid "Saved for the team"
 msgstr ""
 
@@ -3944,11 +4063,12 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Сохранено, но обновить список не удалось."
 
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:79
+#: src/pages/model-settings/use-model-settings.ts:310
 msgid "Saved."
 msgstr "Сохранено."
 
-#: src/components/ComputerUpdateProgress.tsx:55
+#: src/components/ComputerUpdateProgress.tsx:56
 msgid "Saving your workspace"
 msgstr "Сохранение вашего рабочего пространства"
 
@@ -3956,147 +4076,152 @@ msgstr "Сохранение вашего рабочего пространст�
 msgid "Saving..."
 msgstr "Сохранение..."
 
-#: src/components/AskCard.tsx:412
+#: src/components/AskCard.tsx:502
 #: src/components/teach/SkillDraftCard.tsx:142
-#: src/pages/bot-page/page-kit.tsx:49
-#: src/pages/GroupPanel.tsx:503
-#: src/pages/model-settings/model-detail.tsx:330
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/bot-page/page-kit.tsx:51
+#: src/pages/GroupPanel.tsx:499
+#: src/pages/model-settings/model-detail.tsx:287
+#: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "Сохранение…"
 
-#: src/pages/CallView.tsx:70
-#: src/pages/CallView.tsx:71
+#: src/pages/CallView.tsx:68
+#: src/pages/CallView.tsx:69
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Скажите «да» или «нет» или ответьте предложением."
 
-#: src/pages/shell/thread-header.tsx:155
-#: src/pages/shell/thread-header.tsx:156
+#: src/pages/shell/thread-header.tsx:167
+#: src/pages/shell/thread-header.tsx:168
 msgid "Screen"
 msgstr "Экран"
 
-#: src/pages/model-settings/model-picker.tsx:224
-#: src/pages/plugins/advanced-integrations.tsx:119
+#: src/pages/model-settings/model-picker.tsx:221
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
-#: src/pages/shell/command-palette.tsx:102
-#: src/pages/shell/sidebar.tsx:99
+#: src/pages/shell/command-palette.tsx:221
+#: src/pages/shell/sidebar-rail.tsx:265
+#: src/pages/shell/sidebar-rail.tsx:281
 msgid "Search"
 msgstr "Поиск"
 
-#: src/components/integrations/IntegrationSetup.tsx:245
-#: src/components/integrations/IntegrationSetup.tsx:246
-#: src/pages/PluginsOverlay.tsx:150
-#: src/pages/PluginsOverlay.tsx:151
+#: src/pages/PluginsOverlay.tsx:139
+#: src/pages/PluginsOverlay.tsx:140
 msgid "Search apps"
 msgstr "Поиск приложений"
 
-#: src/pages/shell/command-palette.tsx:91
-msgid "Search bots and switch conversations"
-msgstr "Искать ботов и переключать диалоги"
+#: src/pages/shell/command-palette.tsx:222
+#: src/pages/shell/command-palette.tsx:233
+msgid "Search bots, chats, settings"
+msgstr ""
 
-#: src/pages/plugins/advanced-integrations.tsx:89
-msgid "Search by domain"
-msgstr "Поиск по домену"
+#: src/pages/ProvidersSettings.tsx:154
+#: src/pages/ProvidersSettings.tsx:160
+msgid "Search connections"
+msgstr "Поиск подключений"
 
-#: src/components/integrations/IntegrationSetup.tsx:251
-msgid "Search integrations.sh"
-msgstr "Поиск integrations.sh"
-
-#: src/pages/model-settings/model-picker.tsx:219
+#: src/pages/model-settings/model-picker.tsx:216
 msgid "Search models"
 msgstr "Поиск моделей"
-
-#: src/pages/ProvidersSettings.tsx:130
-#: src/pages/ProvidersSettings.tsx:136
-msgid "Search providers"
-msgstr "Поиск поставщиков"
 
 #: src/pages/KnowledgeSection.tsx:433
 #: src/pages/KnowledgeSection.tsx:434
 msgid "Search skills"
 msgstr ""
 
-#: src/pages/plugins/advanced-integrations.tsx:119
-#: src/pages/SpaceSearch.tsx:16
+#: src/pages/shell/command-palette.tsx:238
 msgid "Searching…"
 msgstr "Поиск…"
 
-#: src/pages/shell/thread-header.tsx:117
-msgid "Select a bot"
-msgstr "Выберите бота"
+#: src/components/AskCard.tsx:175
+msgid "Section"
+msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:403
+#: src/pages/shell/composer.tsx:472
 msgid "Send"
 msgstr "Отправить"
 
-#: src/pages/MessagingSettingsOverlay.tsx:181
+#: src/pages/MessagingSettingsOverlay.tsx:191
 msgid "Send <0>{linkCode}</0> to the line from your chat app within 10 minutes. You'll get a confirmation reply once linked."
 msgstr "Отправьте <0>{linkCode}</0> в строку из вашего чата в течение 10 минут. После подключения вы получите подтверждение."
 
-#: src/pages/Auth.tsx:216
+#: src/pages/Auth.tsx:399
+msgid "Send a new link"
+msgstr "Отправить новую ссылку"
+
+#: src/pages/Auth.tsx:277
+msgid "Send again"
+msgstr "Отправить снова"
+
+#: src/pages/Auth.tsx:226
 msgid "Send reset link"
 msgstr "Отправить ссылку для сброса"
 
-#: src/components/AskCard.tsx:311
+#: src/components/AskCard.tsx:400
 #: src/components/DraftCard.tsx:329
 msgid "Sending…"
 msgstr "Отправка…"
 
 #: src/components/DraftSent.tsx:22
+#: src/pages/Auth.tsx:277
 msgid "Sent"
-msgstr ""
+msgstr "Отправлено"
 
-#: src/components/integrations/IntegrationSetup.tsx:129
-#: src/pages/AccountSettingsOverlay.tsx:166
+#: src/components/integrations/IntegrationSetup.tsx:91
+#: src/pages/AccountSettingsOverlay.tsx:116
 msgid "Server integrations"
 msgstr "Интеграции сервера"
 
-#: src/pages/McpServersOverlay.tsx:341
+#: src/pages/custom-apps/AppEditor.tsx:79
+#: src/pages/custom-apps/AppEditor.tsx:80
+#: src/pages/custom-apps/CustomApps.tsx:178
 msgid "Server name"
 msgstr "Имя сервера"
 
-#: src/components/integrations/IntegrationSetup.tsx:277
-#: src/components/integrations/IntegrationSetup.tsx:295
-#: src/pages/McpServersOverlay.tsx:397
-#: src/pages/model-settings/model-detail.tsx:80
-#: src/pages/Onboarding.tsx:411
+#: src/components/integrations/IntegrationSetup.tsx:166
+#: src/components/integrations/IntegrationSetup.tsx:183
+#: src/pages/model-settings/model-detail.tsx:77
+#: src/pages/onboarding-integrations.tsx:168
+#: src/pages/Onboarding.tsx:529
 msgid "Server URL"
 msgstr "URL-адрес сервера"
 
-#: src/pages/bot-page/BotPage.tsx:102
-#: src/pages/MessagingSettingsOverlay.tsx:362
-#: src/pages/SettingsOverlay.tsx:164
-#: src/pages/SettingsOverlay.tsx:239
-#: src/pages/SettingsOverlay.tsx:290
-#: src/pages/shell/sidebar-footer.tsx:211
-#: src/pages/shell/sidebar-footer.tsx:218
+#: src/pages/BotContextMenu.tsx:217
+msgid "Set as primary bot"
+msgstr ""
+
+#: src/components/AutoReviewSettings.tsx:98
+msgid "Set up"
+msgstr "Настроить"
+
+#: src/pages/bot-page/BotPage.tsx:106
+#: src/pages/MessagingSettingsOverlay.tsx:374
+#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:228
+#: src/pages/SettingsOverlay.tsx:279
+#: src/pages/shell/command-palette.tsx:281
+#: src/pages/shell/user-menu.tsx:63
+#: src/pages/shell/user-menu.tsx:70
 msgid "Settings"
 msgstr "Настройки"
 
-#: src/pages/shell/composer-pickers.tsx:302
+#: src/pages/shell/composer-pickers.tsx:249
 msgid "Settings: General"
 msgstr "Настройки: Общие"
 
-#: src/pages/shell/composer-pickers.tsx:304
+#: src/pages/shell/composer-pickers.tsx:251
 msgid "Settings: Usage"
 msgstr "Настройки: Использование"
 
-#: src/components/integrations/IntegrationSetup.tsx:323
-#: src/pages/model-settings/model-detail.tsx:93
+#: src/components/integrations/IntegrationSetup.tsx:211
+#: src/pages/model-settings/model-detail.tsx:90
 msgid "Setup help"
 msgstr "Помощь по настройке"
 
-#. placeholder {0}: seed + 1
-#: src/pages/bot-page/BotHero.tsx:152
-msgid "Shape {0}"
-msgstr ""
-
-#: src/pages/bot-page/BotPage.tsx:360
-#: src/pages/BotContextMenu.tsx:179
+#: src/pages/bot-page/BotPage.tsx:368
+#: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr ""
 
@@ -4105,12 +4230,12 @@ msgstr ""
 msgid "Share {0}"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:138
+#: src/pages/bot-page/KnowledgeTab.tsx:140
 #: src/pages/MemorySettingsOverlay.tsx:49
 msgid "Shared"
 msgstr "Общий"
 
-#: src/pages/shell/dialogs.tsx:135
+#: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr "Общий чат с 2-6 ботами. Все отвечают в одной ветке."
 
@@ -4118,21 +4243,23 @@ msgstr "Общий чат с 2-6 ботами. Все отвечают в одн
 msgid "Shared documents"
 msgstr "Общие документы"
 
-#: src/pages/AccountSettingsOverlay.tsx:108
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "Shortcut"
+msgstr ""
+
+#: src/pages/AccountSettingsOverlay.tsx:89
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Показывать шаги агента и все запуски в активности бота."
 
-#: src/pages/shell/sidebar.tsx:133
-#: src/pages/shell/thread-header.tsx:86
-#: src/pages/shell/thread-header.tsx:87
-msgid "Show bots"
-msgstr "Показать ботов"
+#: src/pages/shell/shell-overlays.tsx:496
+msgid "Show direct messages"
+msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:283
+#: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
 msgstr "Показать более ранние"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:367
+#: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Show key"
 msgstr ""
 
@@ -4141,54 +4268,61 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:511
 #: src/pages/KnowledgeSection.tsx:893
-#: src/pages/PluginsOverlay.tsx:309
+#: src/pages/PluginsOverlay.tsx:276
 #: src/pages/shell/block-views.tsx:54
 msgid "Show more"
 msgstr "Показать ещё"
 
-#: src/pages/Auth.tsx:184
+#: src/pages/Auth.tsx:147
 msgid "Show password"
 msgstr "Показать пароль"
 
-#: src/lib/localized-provider-hint.ts:7
-#: src/pages/Auth.tsx:233
-#: src/pages/Auth.tsx:291
+#: src/pages/Auth.tsx:165
+#: src/pages/Auth.tsx:310
+#: src/pages/Auth.tsx:391
+#: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:187
+#: src/pages/Onboarding.tsx:150
+#: src/pages/Onboarding.tsx:398
+#: src/pages/ProvidersSettings.tsx:390
+#: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Войти"
 
-#: src/pages/Auth.tsx:37
-msgid "Sign in to Tangow"
-msgstr "Войти в Tangow"
-
-#: src/pages/Auth.tsx:226
-#: src/pages/Welcome.tsx:32
+#: src/pages/Auth.tsx:175
+#: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "Зарегистрироваться"
 
+#: src/pages/BotContextMenu.tsx:168
+msgid "Silence notifications"
+msgstr ""
+
+#: src/pages/bot-page/BotActivity.tsx:428
+msgid "Since {time}"
+msgstr ""
+
 #. placeholder {0}: skill.name
-#: src/pages/shell/composer-pickers.tsx:200
+#: src/pages/shell/composer-pickers.tsx:210
 msgid "Skill {0}"
 msgstr "Навык {0}"
 
-#: src/pages/shell/message-view.tsx:108
+#: src/pages/shell/message-view.tsx:107
 msgid "Skill deleted · {name}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:105
+#: src/pages/shell/message-view.tsx:104
 msgid "Skill learned · {name}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:107
+#: src/pages/shell/message-view.tsx:106
 msgid "Skill updated · {name}"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:70
-#: src/pages/CustomizeOverlay.tsx:25
-#: src/pages/CustomizeOverlay.tsx:169
+#: src/pages/bot-page/KnowledgeTab.tsx:72
+#: src/pages/CustomizeOverlay.tsx:28
+#: src/pages/CustomizeOverlay.tsx:182
 msgid "Skills"
 msgstr "Навыки"
 
@@ -4197,14 +4331,10 @@ msgid "Skills this bot can use"
 msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:198
-#: src/components/integrations/IntegrationSetup.tsx:359
-#: src/pages/shell/side-panel.tsx:502
+#: src/components/integrations/IntegrationSetup.tsx:244
+#: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "Пропустить"
-
-#: src/lib/localized-provider-hint.ts:8
-msgid "Skip or deploy key"
-msgstr "Пропустить или добавить ключ"
 
 #: src/components/ask/AskSettled.tsx:20
 #: src/components/ask/QuestionCard.tsx:221
@@ -4216,7 +4346,7 @@ msgstr ""
 msgid "Skipped {0}"
 msgstr "Пропущен {0}"
 
-#: src/pages/bot-page/routine-copy.ts:31
+#: src/pages/bot-page/routine-copy.ts:15
 msgid "Slack message"
 msgstr "Сообщение Slack"
 
@@ -4225,21 +4355,17 @@ msgstr "Сообщение Slack"
 msgid "Software update"
 msgstr "Обновление программного обеспечения"
 
-#: src/pages/bot-page/model-options.ts:30
-#: src/pages/bot-page/SettingDetails.tsx:120
-msgid "Space default"
-msgstr "Пространство по умолчанию"
-
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:112
 msgid "Spaces"
 msgstr "Пространства"
 
-#: src/pages/ProvidersSettings.tsx:217
+#: src/pages/ProvidersSettings.tsx:264
 #: src/pages/VoiceSettingsOverlay.tsx:183
 msgid "Speak + transcribe"
 msgstr "Озвучить + расшифровать"
 
-#: src/pages/ProvidersSettings.tsx:219
+#: src/pages/ProvidersSettings.tsx:266
 #: src/pages/VoiceSettingsOverlay.tsx:185
 msgid "Speak only"
 msgstr "Только озвучить"
@@ -4261,27 +4387,31 @@ msgstr "Начать запись"
 msgid "Started"
 msgstr "Начало"
 
-#: src/pages/ActivityList.tsx:150
+#: src/pages/run-status-label.ts:9
 msgid "Starting"
 msgstr "Запуск"
 
 #: src/components/teach/TeachComputerOverlay.tsx:259
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:621
 msgid "Starting…"
 msgstr "Запуск…"
 
-#: src/pages/shell/thread-row.tsx:379
+#: src/pages/shell/thread-row.tsx:392
 msgid "Status"
 msgstr "Статус"
+
+#: src/pages/custom-apps/CustomApps.tsx:268
+msgid "stdio command"
+msgstr "команда stdio"
 
 #: src/components/teach/SkillDraftCard.tsx:100
 msgid "Steps"
 msgstr "Шаги"
 
-#: src/pages/shell/composer.tsx:299
-#: src/pages/shell/side-panel.tsx:364
-#: src/pages/shell/side-panel.tsx:369
+#: src/pages/bot-page/BotActivity.tsx:448
+#: src/pages/shell/composer.tsx:378
+#: src/pages/shell/side-panel.tsx:366
+#: src/pages/shell/side-panel.tsx:371
 msgid "Stop"
 msgstr "Остановить"
 
@@ -4300,14 +4430,10 @@ msgstr "Остановить обучение"
 msgid "Stopped."
 msgstr "Остановлено."
 
-#: src/pages/McpServersOverlay.tsx:418
-#: src/pages/McpServersOverlay.tsx:444
+#: src/pages/custom-apps/AppEditor.tsx:142
+#: src/pages/custom-apps/CustomApps.tsx:226
 msgid "Stored encrypted"
 msgstr "Хранится в зашифрованном виде"
-
-#: src/pages/model-settings/model-detail.tsx:258
-msgid "Stored securely. Never shown here."
-msgstr "Хранится безопасно. Здесь не отображается."
 
 #: src/components/DraftCard.tsx:378
 #: src/components/DraftCard.tsx:385
@@ -4315,38 +4441,38 @@ msgid "Subject"
 msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:62
-#: src/pages/Onboarding.tsx:588
+#: src/pages/Onboarding.tsx:394
+#: src/pages/Onboarding.tsx:418
+#: src/pages/ProvidersSettings.tsx:375
 msgid "Submit"
 msgstr "Отправить"
 
-#: src/pages/model-settings/model-detail.tsx:209
-#: src/pages/Onboarding.tsx:520
+#: src/components/section-icon.tsx:52
+msgid "Suitcase"
+msgstr ""
+
+#: src/pages/model-settings/model-detail.tsx:206
 msgid "Supports images"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:119
-#: src/pages/Onboarding.tsx:497
+#: src/pages/model-settings/model-detail.tsx:169
+#: src/pages/model-settings/routing-settings.tsx:107
 msgid "Supports thinking"
 msgstr "Поддерживает рассуждения"
 
-#: src/pages/shell/command-palette.tsx:90
-msgid "Switch bot"
-msgstr "Сменить бота"
-
-#: src/pages/SettingsOverlay.tsx:533
+#: src/pages/SettingsOverlay.tsx:522
 msgid "Switch space"
 msgstr "Сменить пространство"
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Switching…"
 msgstr "Переключение…"
 
-#: src/pages/AccountSettingsOverlay.tsx:196
+#: src/pages/AccountSettingsOverlay.tsx:146
 msgid "System"
 msgstr "Системная"
 
-#: src/pages/shell/side-panel.tsx:480
+#: src/pages/shell/side-panel.tsx:482
 msgid "Take control"
 msgstr ""
 
@@ -4356,30 +4482,30 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Научить задачу"
 
-#: src/pages/shell/shell-main.tsx:272
+#: src/pages/shell/shell-main.tsx:293
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Обучение в процессе. Прекратите обучение, прежде чем отправлять новое сообщение."
 
-#: src/pages/bot-page/SettingsTab.tsx:121
-#: src/pages/shell/bot-panel.tsx:42
+#: src/pages/bot-page/SettingsTab.tsx:122
+#: src/pages/shell/bot-panel.tsx:44
 msgid "Team"
 msgstr "Команда"
 
-#: src/components/ComputerUpdateProgress.tsx:61
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/components/ComputerUpdateProgress.tsx:62
+#: src/pages/ComputerSettingsPanel.tsx:116
 #: src/pages/shell/computer-preview.tsx:98
 msgid "Team Computer"
 msgstr "Командный компьютер"
 
-#: src/pages/MessagingSettingsOverlay.tsx:337
+#: src/pages/MessagingSettingsOverlay.tsx:349
 msgid "Team conversations"
 msgstr "Командные диалоги"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:50
+#: src/pages/bot-page/KnowledgeTab.tsx:52
 msgid "Team memory"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:32
+#: src/pages/bot-page/routine-copy.ts:16
 msgid "Teams message"
 msgstr "Сообщение Teams"
 
@@ -4387,7 +4513,7 @@ msgstr "Сообщение Teams"
 msgid "Test"
 msgstr "Тест"
 
-#: src/pages/bot-page/RoutineDetail.tsx:199
+#: src/pages/bot-page/RoutineDetail.tsx:201
 msgid "Test run"
 msgstr "Тестовый запуск"
 
@@ -4407,57 +4533,53 @@ msgstr "API не вернулся. Обновите эту страницу."
 msgid "The selected memory provider is not available in this build."
 msgstr "Выбранный поставщик памяти недоступен в этой сборке."
 
-#: src/pages/bot-page/SettingDetails.tsx:139
+#: src/pages/bot-page/SettingDetails.tsx:189
 msgid "Thinking"
 msgstr "рассуждение"
+
+#: src/pages/custom-apps/CustomApps.tsx:101
+msgid "This access token was refused."
+msgstr "Этот токен доступа отклонён."
+
+#: src/pages/custom-apps/CustomApps.tsx:102
+msgid "This app needs an access token."
+msgstr "Этому приложению нужен токен доступа."
 
 #: src/components/AgentSteps.tsx:101
 msgid "This call ran before step details were recorded."
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:387
-#: src/pages/shell/dialogs.tsx:442
+#: src/pages/shell/dialogs.tsx:479
+#: src/pages/shell/dialogs.tsx:534
 msgid "This cannot be undone."
 msgstr "Это невозможно отменить."
 
-#: src/pages/PeerMessagesOverlay.tsx:234
+#: src/pages/PeerMessagesOverlay.tsx:240
 msgid "This chat is view-only"
 msgstr "Этот чат доступен только для просмотра"
 
-#: src/components/ArtifactFileCard.tsx:132
-msgid "This file is not valid UTF-8 Markdown."
-msgstr "Этот файл недействителен в формате UTF-8 Markdown."
+#: src/components/ArtifactFileCard.tsx:195
+msgid "This file is not valid UTF-8 text."
+msgstr "Этот файл не является корректным текстом в UTF-8."
 
-#. placeholder {0}: state.email
-#: src/pages/Invite.tsx:84
-msgid "This invite is for {0}."
-msgstr ""
+#: src/pages/Invite.tsx:148
+msgid "This invite is for {email}."
+msgstr "Это приглашение для {email}."
 
-#: src/pages/Invite.tsx:101
-msgid "This invite link has expired or was already used."
-msgstr ""
+#: src/pages/Auth.tsx:430
+#: src/pages/Invite.tsx:75
+msgid "This link has expired or was already used."
+msgstr "Срок действия ссылки истёк, или она уже использована."
 
-#: src/pages/shell/dialogs.tsx:296
+#: src/pages/shell/dialogs.tsx:388
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "Это навсегда удалит все сообщения и остановит текущую работу. Чат останется доступным."
 
-#: src/pages/Auth.tsx:256
-msgid "This reset link is invalid or expired"
-msgstr "Эта ссылка для сброса недействительна или срок ее действия истек."
-
-#: src/pages/shell/message-cards.tsx:247
+#: src/pages/shell/message-cards.tsx:248
 msgid "This server cannot be assigned without a bot."
 msgstr "Этот сервер невозможно назначить без бота."
 
-#: src/pages/McpServersOverlay.tsx:247
-msgid "This server did not request browser authorization."
-msgstr "Этот сервер не запрашивал авторизацию браузера."
-
-#: src/pages/McpServersOverlay.tsx:243
-msgid "This server is already connected. Disconnect it first to authorize again."
-msgstr "Этот сервер уже подключен. Сначала отключите его, чтобы авторизоваться снова."
-
-#: src/pages/model-settings/model-detail.tsx:344
+#: src/pages/model-settings/model-detail.tsx:301
 msgid "This subscription sign-in is not available in Tangow yet. Use a deployment credential or choose another provider."
 msgstr "Вход по этой подписке пока недоступен в Tangow. Используйте учетные данные развертывания или выберите другого поставщика."
 
@@ -4465,12 +4587,12 @@ msgstr "Вход по этой подписке пока недоступен в
 msgid "Thought for {duration} · {stepCount, plural, one {# step} other {# steps}}"
 msgstr ""
 
-#: src/pages/RoutineSchedule.tsx:255
+#: src/pages/RoutineSchedule.tsx:253
 msgid "Time of day"
 msgstr "Время суток"
 
-#: src/pages/bot-page/BotHero.tsx:61
-#: src/pages/shell/bot-panel.tsx:120
+#: src/pages/bot-page/BotHero.tsx:50
+#: src/pages/shell/bot-panel.tsx:125
 msgid "Title"
 msgstr "Заголовок"
 
@@ -4486,10 +4608,11 @@ msgstr ""
 msgid "To:"
 msgstr "К:"
 
-#: src/pages/bot-page/BotActivity.tsx:256
-#: src/pages/PeerMessagesOverlay.tsx:180
-#: src/pages/shell/image-viewer.tsx:164
-#: src/pages/shell/thread-row.tsx:111
+#: src/pages/bot-page/BotActivity.tsx:278
+#: src/pages/PeerMessagesOverlay.tsx:205
+#: src/pages/shell/image-viewer.tsx:265
+#: src/pages/shell/library.tsx:148
+#: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr ""
 
@@ -4497,40 +4620,41 @@ msgstr ""
 msgid "Tokens"
 msgstr "Токены"
 
-#: src/pages/plugins/advanced-integrations.tsx:346
-msgid "Tool sources"
-msgstr "Источники инструментов"
-
 #: src/pages/plugins/connection-detail.tsx:136
 msgid "Tools"
 msgstr "Инструменты"
 
+#: src/pages/custom-apps/AppEditor.tsx:86
+msgid "Transport"
+msgstr "Транспорт"
+
 #: src/pages/ExternalConversationSettings.tsx:61
 msgid "Treat like a person"
 msgstr "Считать человеком"
-
-#: src/pages/plugins/advanced-integrations.tsx:302
-msgid "Treg token"
-msgstr "Токен Treg"
 
 #: src/pages/shell/session-view.tsx:231
 msgid "Trigger"
 msgstr "Триггер"
 
 #: src/components/DraftCard.tsx:329
-#: src/pages/Onboarding.tsx:685
+#: src/pages/onboarding-picker.tsx:253
+#: src/pages/Onboarding.tsx:370
+#: src/pages/Onboarding.tsx:643
+#: src/pages/ProvidersSettings.tsx:395
 msgid "Try again"
-msgstr ""
+msgstr "Повторить"
 
 #: src/components/ask/QuestionCard.tsx:314
 msgid "Type your answer"
 msgstr "Введите ответ"
 
-#: src/pages/BotContextMenu.tsx:97
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:138
 msgid "Unassigned"
 msgstr "Без раздела"
 
 #: src/components/SoftwareUpdateSection.tsx:272
+#: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"
 msgstr "Недоступно"
 
@@ -4542,20 +4666,20 @@ msgstr ""
 msgid "Uninstall"
 msgstr "Удалить"
 
-#: src/pages/MessagingSettingsOverlay.tsx:140
+#: src/pages/MessagingSettingsOverlay.tsx:150
 msgid "Unlink"
 msgstr "Отсоединить"
 
-#: src/pages/BotContextMenu.tsx:143
+#: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
 msgstr "Открепить"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:195
+#: src/pages/shell/use-thread-send.ts:178
 msgid "Unsupported file type: {0}"
 msgstr "Неподдерживаемый тип файла: {0}."
 
-#: src/components/DesktopUpdates.tsx:166
+#: src/components/DesktopUpdates.tsx:167
 #: src/components/SoftwareUpdateSection.tsx:253
 msgid "Up to date"
 msgstr "Актуально"
@@ -4564,14 +4688,14 @@ msgstr "Актуально"
 msgid "Update"
 msgstr "Обновить"
 
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Update all computers"
 msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:430
-#: src/pages/SettingsOverlay.tsx:430
+#: src/pages/SettingsOverlay.tsx:417
+#: src/pages/SettingsOverlay.tsx:417
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Доступно обновление"
@@ -4580,7 +4704,7 @@ msgstr "Доступно обновление"
 msgid "Update computer"
 msgstr "Обновить компьютер"
 
-#: src/components/ComputerUpdateProgress.tsx:70
+#: src/components/ComputerUpdateProgress.tsx:71
 #: src/components/SoftwareUpdateSection.tsx:185
 msgid "Update failed"
 msgstr "Обновление не выполнено"
@@ -4590,7 +4714,7 @@ msgstr "Обновление не выполнено"
 msgid "Update finished with errors"
 msgstr "Обновление завершено с ошибками"
 
-#: src/components/ComputerUpdateProgress.tsx:139
+#: src/components/ComputerUpdateProgress.tsx:140
 msgid "Update progress"
 msgstr "Ход обновления"
 
@@ -4599,89 +4723,105 @@ msgstr "Ход обновления"
 msgid "Updated"
 msgstr "Обновлено"
 
-#: src/pages/SettingsOverlay.tsx:150
+#: src/pages/settings-sections.ts:39
 msgid "Updates"
 msgstr "Обновления"
 
-#: src/pages/ComputerSettingsPanel.tsx:82
+#: src/pages/ComputerSettingsPanel.tsx:83
 msgid "Updates are unavailable on this device"
 msgstr ""
 
 #. placeholder {0}: result.queued.length
-#: src/pages/ComputerSettingsPanel.tsx:74
+#: src/pages/ComputerSettingsPanel.tsx:75
 msgid "Updates queued: {0}"
 msgstr ""
 
 #. placeholder {0}: update.name
-#: src/components/ComputerUpdateProgress.tsx:77
+#: src/components/ComputerUpdateProgress.tsx:78
 msgid "Updating {0}’s Computer"
 msgstr "Обновление компьютера {0}"
 
-#: src/components/ComputerUpdateProgress.tsx:76
+#: src/components/ComputerUpdateProgress.tsx:77
 msgid "Updating Team Computer"
 msgstr "Обновление компьютера команды"
 
 #: src/components/ComputerMaintenanceActions.tsx:127
 #: src/components/SoftwareUpdateSection.tsx:81
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Updating…"
 msgstr "Обновление…"
 
-#: src/pages/SettingsOverlay.tsx:157
-#: src/pages/shell/sidebar-footer.tsx:223
-#: src/pages/shell/sidebar-footer.tsx:230
+#: src/pages/settings-sections.ts:45
+#: src/pages/shell/user-menu.tsx:75
+#: src/pages/shell/user-menu.tsx:82
 msgid "Usage"
 msgstr "Использование"
 
-#: src/pages/model-settings/model-detail.tsx:158
-#: src/pages/Onboarding.tsx:486
+#: src/pages/model-settings/model-detail.tsx:155
+#: src/pages/Onboarding.tsx:589
 msgid "Use a found model"
 msgstr "Использовать найденную модель"
 
-#: src/pages/Invite.tsx:92
+#: src/pages/Invite.tsx:140
 msgid "Use another account"
-msgstr ""
+msgstr "Другой аккаунт"
+
+#: src/pages/Auth.tsx:280
+msgid "Use another email"
+msgstr "Указать другой адрес"
 
 #: src/pages/ExternalConversationSettings.tsx:129
 #: src/pages/ExternalConversationSettings.tsx:130
 msgid "Use default guidance"
 msgstr "Использовать рекомендации по умолчанию"
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/ComputerSettingsPanel.tsx:215
+msgid "Use socks5://, http:// or https:// with a host and port, without a username or password"
+msgstr "Используйте socks5://, http:// или https:// с хостом и портом, без имени пользователя и пароля"
+
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
 msgstr "Используйте эту модель"
 
-#: src/pages/plugins/advanced-integrations.tsx:327
-msgid "Verify and add"
-msgstr "Проверить и добавить"
+#. placeholder {0}: total - at
+#. placeholder {0}: total - index
+#: src/pages/shell/library.tsx:137
+#: src/pages/shell/library.tsx:144
+msgid "v{0}"
+msgstr "v{0}"
 
-#: src/pages/plugins/advanced-integrations.tsx:325
-msgid "Verifying…"
-msgstr "Проверка…"
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:128
+msgid "Version {0} of {total}"
+msgstr "Версия {0} из {total}"
 
-#: src/pages/bot-page/SettingDetails.tsx:185
-#: src/pages/bot-page/SettingDetails.tsx:189
-#: src/pages/ProvidersSettings.tsx:187
-#: src/pages/ProvidersSettings.tsx:189
-#: src/pages/SettingsOverlay.tsx:153
-#: src/pages/shell/thread-header.tsx:142
-#: src/pages/shell/thread-header.tsx:143
+#: src/pages/shell/library.tsx:193
+msgid "View in conversation"
+msgstr "Показать в разговоре"
+
+#: src/pages/bot-page/SettingDetails.tsx:235
+#: src/pages/bot-page/SettingDetails.tsx:239
+#: src/pages/ProvidersSettings.tsx:235
+#: src/pages/ProvidersSettings.tsx:237
+#: src/pages/settings-sections.ts:42
+#: src/pages/shell/thread-header.tsx:154
+#: src/pages/shell/thread-header.tsx:155
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
 msgstr "Голос"
 
-#: src/pages/bot-page/SettingDetails.tsx:181
-#: src/pages/bot-page/SettingsTab.tsx:36
+#: src/pages/bot-page/SettingDetails.tsx:231
+#: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Голос и ответы"
 
-#: src/pages/bot-page/BotActivity.tsx:350
+#: src/pages/bot-page/BotActivity.tsx:378
 msgid "Waiting"
 msgstr "Ожидает"
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:265
+#: src/components/AskCard.tsx:354
 #: src/components/DraftCard.tsx:242
 #: src/pages/shell/block-views.tsx:161
 msgid "Waiting for {waitingOn}"
@@ -4689,8 +4829,7 @@ msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:66
 #: src/pages/model-settings/subscription-sign-in.tsx:88
-#: src/pages/Onboarding.tsx:592
-#: src/pages/Onboarding.tsx:614
+#: src/pages/Onboarding.tsx:379
 msgid "Waiting for sign-in…"
 msgstr "Ожидание входа в систему…"
 
@@ -4698,7 +4837,7 @@ msgstr "Ожидание входа в систему…"
 msgid "Waiting for the API to come back…"
 msgstr "Ждём возвращения API…"
 
-#: src/pages/ActivityList.tsx:154
+#: src/pages/run-status-label.ts:13
 msgid "Waiting for you"
 msgstr ""
 
@@ -4706,25 +4845,25 @@ msgstr ""
 msgid "Waiting…"
 msgstr "Ожидание…"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:136
+#: src/pages/bot-page/RoutineTriggers.tsx:143
 msgid "Webhook"
 msgstr "Вебхук"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:79
-#: src/pages/RoutineSchedule.tsx:39
-#: src/pages/RoutineSchedule.tsx:158
+#: src/pages/bot-page/RoutineTriggers.tsx:82
+#: src/pages/RoutineSchedule.tsx:37
+#: src/pages/RoutineSchedule.tsx:156
 msgid "Weekdays"
 msgstr "Будни"
 
-#: src/pages/RoutineSchedule.tsx:187
+#: src/pages/RoutineSchedule.tsx:185
 msgid "Weekly on {weekday} at {time}"
 msgstr "Еженедельно, {weekday}, в {time}"
 
-#: src/pages/shell/dialogs.tsx:357
+#: src/pages/shell/dialogs.tsx:449
 msgid "What about its memories?"
 msgstr "Что делать с его памятью?"
 
-#: src/pages/bot-page/BotHero.tsx:68
+#: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
 msgstr "Чем он занят, одной строкой"
 
@@ -4732,18 +4871,18 @@ msgstr "Чем он занят, одной строкой"
 msgid "What result will you demonstrate?"
 msgstr "Какой результат вы продемонстрируете?"
 
-#: src/pages/bot-page/RoutineCreateForm.tsx:96
-#: src/pages/bot-page/RoutineDetail.tsx:145
+#: src/pages/bot-page/RoutineCreateForm.tsx:98
+#: src/pages/bot-page/RoutineDetail.tsx:146
 msgid "What should this routine do each time it runs?"
 msgstr "Что должна делать эта задача при каждом запуске?"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
-#: src/pages/shell/bot-panel.tsx:137
+#: src/pages/bot-page/SettingDetails.tsx:69
+#: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "Для чего нужен этот бот"
 
-#: src/pages/GroupPanel.tsx:276
-#: src/pages/GroupPanel.tsx:460
+#: src/pages/GroupPanel.tsx:257
+#: src/pages/GroupPanel.tsx:454
 msgid "What this group is for"
 msgstr ""
 
@@ -4751,12 +4890,16 @@ msgstr ""
 msgid "What to return"
 msgstr "Что вернуть"
 
-#: src/pages/bot-page/routine-copy.ts:37
-#: src/pages/bot-page/RoutineTriggers.tsx:210
+#: src/pages/shell/library.tsx:377
+msgid "What your bots make shows up here."
+msgstr "Здесь появляется то, что создают ваши боты."
+
+#: src/pages/bot-page/routine-copy.ts:21
+#: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
 msgstr "Когда срабатывает вебхук"
 
-#: src/pages/bot-page/RoutineTriggers.tsx:89
+#: src/pages/bot-page/RoutineTriggers.tsx:92
 msgid "When to run"
 msgstr "Когда запускать"
 
@@ -4764,33 +4907,29 @@ msgstr "Когда запускать"
 msgid "When to use"
 msgstr "Когда использовать"
 
-#: src/pages/Auth.tsx:212
-#: src/pages/Auth.tsx:320
-msgid "Working…"
-msgstr "Выполняется…"
-
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:332
+#: src/pages/bot-page/BotActivity.tsx:360
 msgid "Write its first instructions"
 msgstr "Написать первые инструкции"
 
-#: src/pages/RoutineSchedule.tsx:198
+#: src/pages/RoutineSchedule.tsx:196
 msgid "Yearly on {date} at {time}"
 msgstr "Ежегодно {date} в {time}"
 
-#: src/pages/bot-page/BotActivity.tsx:257
-#: src/pages/PeerMessagesOverlay.tsx:181
-#: src/pages/shell/image-viewer.tsx:165
-#: src/pages/shell/thread-row.tsx:112
+#: src/pages/bot-page/BotActivity.tsx:279
+#: src/pages/PeerMessagesOverlay.tsx:206
+#: src/pages/shell/image-viewer.tsx:266
+#: src/pages/shell/library.tsx:149
+#: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr ""
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:154
-#: src/pages/shell/message-view.tsx:455
+#: src/pages/Shell.tsx:273
+#: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
 msgstr "Вы"
@@ -4803,23 +4942,29 @@ msgstr "Вы можете закрыть эту вкладку, если она 
 msgid "You can close this window."
 msgstr "Вы можете закрыть это окно."
 
-#: src/pages/ComputerSettingsPanel.tsx:121
-#: src/pages/shell/side-panel.tsx:352
+#: src/pages/ComputerSettingsPanel.tsx:122
+#: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "Вы управляете"
+
+#: src/components/AutoReviewSettings.tsx:81
+msgid "You'll be asked to confirm actions flagged as dangerous."
+msgstr "Действия, помеченные как опасные, потребуют вашего подтверждения."
 
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
 
-#: src/pages/Auth.tsx:155
-msgid "Your email address"
-msgstr "Ваш адрес электронной почты"
+#: src/pages/model-settings/routing-settings.tsx:55
+#: src/pages/model-settings/routing-settings.tsx:57
+msgid "Your default"
+msgstr "Ваша модель по умолчанию"
 
-#: src/pages/Auth.tsx:140
-msgid "Your name"
-msgstr "Ваше имя"
+#: src/pages/shell/sidebar-rail.tsx:98
+#: src/pages/shell/your-turn.tsx:191
+msgid "Your turn"
+msgstr ""
 
-#: src/pages/Welcome.tsx:21
-msgid "Your team of always-on agents<0/>that you can give real work to."
-msgstr "Ваша команда постоянно работающих агентов<0/>, которым вы можете дать настоящую работу."
+#: src/pages/shell/sidebar-rail.tsx:110
+msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
+msgstr ""

@@ -1,6 +1,8 @@
 import { activeBotId, captureScreenshot, completeOnboarding, signup } from "./helpers";
-import { expect, type Locator, type Page, test } from "./test";
-import { at, type EntryDraft, runFinished, runStarted, showThread } from "./thread-log";
+import type { Locator, Page } from "./test";
+import { expect, test } from "./test";
+import type { EntryDraft } from "./thread-log";
+import { at, runFinished, runStarted, showThread } from "./thread-log";
 
 /** A thread that shows the whole message grammar at once, with stable content. */
 function quietThread(botId: string): EntryDraft[] {

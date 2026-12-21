@@ -1,7 +1,8 @@
 import { radii, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { Fragment, useState } from "react";
-import { Alert, Pressable, type PressableProps, Text, View, type ViewProps } from "react-native";
+import type { PressableProps, ViewProps } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 import Animated, { withTiming } from "react-native-reanimated";
 import { askActionLabel } from "../lib/ask-action-label";
 import { CHAT_MOTION, useChatReducedMotion, usePressScaleStyle } from "../lib/chat-motion";

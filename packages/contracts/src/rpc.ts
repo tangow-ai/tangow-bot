@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
 import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachments.js";
+import { BrowserProxySettingSchema } from "./browser-proxy.js";
 import {
   ActionApprovalRuleSchema,
   ActionAutoReviewSettingsSchema,
@@ -36,7 +37,7 @@ import {
   ExternalConversationPolicySchema,
   GroupSchema,
   ImportAgentSkillInput,
-  IntegrationCatalogResultSchema,
+  LibraryArtifactSchema,
   McpServerConfigInput,
   McpServerSchema,
   MemoryDocumentSchema,
@@ -100,7 +101,11 @@ import {
   LinkPreviewDraftSchema,
 } from "./link-preview.js";
 import { McpHeadersSchema } from "./mcp.js";
-import { ModelCategoryAssignmentSchema, ModelCategorySchema } from "./model-routing.js";
+import {
+  ModelCategoryAssignmentSchema,
+  ModelCategorySchema,
+  ModelRoutingSchema,
+} from "./model-routing.js";
 import { MessageReactionSchema } from "./reactions.js";
 import {
   BotActivityInputSchema,
@@ -109,7 +114,10 @@ import {
   RunsListOutputSchema,
 } from "./runs.js";
 import { SearchQueryOutputSchema } from "./search.js";
+import { SectionIconIdSchema } from "./section-icons.js";
 import { EntryId, SessionEntrySchema, SessionId } from "./session-log.js";
+
+const SectionNameSchema = z.string().trim().min(1).max(60);
 
 const botId = z.object({ botId: Id });
 const groupId = z.object({ groupId: Id });
@@ -186,6 +194,35 @@ const threadSendInput = threadTarget
 const SpaceNameSchema = z.string().trim().min(1).max(60);
 const SpaceInviteTokenSchema = z.string().min(1).max(128);
 
+const HarnessAuthActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("status"), loginId: z.string().uuid().optional() }),
+  z.object({ action: z.literal("begin") }),
+  z.object({ action: z.literal("cancel"), loginId: z.string().uuid() }),
+  z.object({
+    action: z.literal("submit"),
+    loginId: z.string().uuid(),
+    code: z
+      .string()
+      .trim()
+      .min(1)
+      .max(8192)
+      .regex(/^[^\r\n]+#[^\r\n]+$/),
+  }),
+  z.object({ action: z.literal("logout") }),
+]);
+const HarnessAuthStateSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("pending"),
+    loginId: z.string().uuid(),
+    verificationUri: z.string().url(),
+  }),
+  z.object({ status: z.literal("connected") }),
+  /** `expired`: a sign-in made here no longer works, so it needs signing in again. */
+  z.object({ status: z.literal("disconnected"), expired: z.boolean().optional() }),
+]);
+export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
+export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
+
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
   aiConsent: {
@@ -194,7 +231,16 @@ export const appContract = {
   health: oc.output(z.object({ ok: z.literal(true), version: z.string() })),
   me: oc.output(MeSchema),
   preferences: {
-    update: oc.input(z.object({ avatarStyle: AvatarStyleSchema })).output(MeSchema),
+    // The device's IANA time zone and the app's UI language. Values the server cannot use are ignored.
+    update: oc
+      .input(
+        z.object({
+          avatarStyle: AvatarStyleSchema.optional(),
+          timezone: z.string().max(100).optional(),
+          locale: z.string().max(35).optional(),
+        }),
+      )
+      .output(MeSchema),
   },
   spaces: {
     list: oc.output(SpaceNavigationSchema),
@@ -214,13 +260,14 @@ export const appContract = {
     removeMember: oc
       .input(z.object({ spaceId: Id, userId: Id }))
       .output(z.object({ ok: z.literal(true) })),
-    /** Null once the link has expired, been used or been revoked. */
+    /** Open without a session. Null once the link has expired, been used or been revoked. */
     invitation: oc.input(z.object({ token: SpaceInviteTokenSchema })).output(
       z
         .object({
           spaceName: z.string(),
           inviterName: z.string(),
-          email: z.string(),
+          /** Only for a signed-in caller. */
+          email: z.string().optional(),
           /** False when the caller's account has another email: they can't accept. */
           forYou: z.boolean(),
         })
@@ -230,7 +277,10 @@ export const appContract = {
       .input(z.object({ token: SpaceInviteTokenSchema }))
       .output(z.object({ spaceId: Id })),
   },
-  bootstrap: oc.input(z.object({ botId: Id.optional() })).output(AppBootstrapSchema),
+  /** `botId` or `groupId` names the conversation whose thread comes back with the lists. */
+  bootstrap: oc
+    .input(z.object({ botId: Id.optional(), groupId: Id.optional() }))
+    .output(AppBootstrapSchema),
   deployment: {
     get: oc.output(DeploymentSettingsSchema),
     update: oc
@@ -253,10 +303,9 @@ export const appContract = {
     apply: oc.input(ServerUpdateRequestSchema).output(ServerUpdateRunSchema),
   },
   models: {
+    harnessAuth: oc.input(HarnessAuthActionSchema).output(HarnessAuthStateSchema),
     list: oc.output(z.array(ModelCatalogEntrySchema)),
-    routing: oc.output(
-      z.object({ auto: z.boolean(), categories: z.array(ModelCategoryAssignmentSchema) }),
-    ),
+    routing: oc.output(ModelRoutingSchema),
     credentials: oc.output(z.array(ModelCredentialSchema)),
     connect: oc.input(ModelConnectInputSchema).output(ModelCredentialSchema),
     probeOpenAiCompatible: oc
@@ -313,6 +362,8 @@ export const appContract = {
     setComputer: oc.input(z.object({ botId: Id, mode: ComputerModeSchema })).output(BotSchema),
     archive: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     restore: oc.input(botId).output(z.object({ ok: z.literal(true) })),
+    /** Makes one of the person's own top-level bots in their personal space their primary bot. */
+    setPrimary: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     remove: oc
       .input(z.object({ botId: Id, deleteMemories: z.boolean().default(false) }))
       .output(z.object({ ok: z.literal(true) })),
@@ -373,12 +424,59 @@ export const appContract = {
   },
   botSections: {
     list: oc.output(z.array(BotSectionSchema)),
+    // Without a target the section starts empty; a name already taken is then a CONFLICT.
     create: oc
-      .input(threadTarget.safeExtend({ name: z.string().trim().min(1).max(60) }))
+      .input(
+        z
+          .object({
+            botId: Id.optional(),
+            groupId: Id.optional(),
+            name: SectionNameSchema,
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => !(input.botId && input.groupId), {
+            message: "Provide at most one of botId or groupId",
+            path: ["botId"],
+          }),
+      )
       .output(BotSectionSchema),
     update: oc
-      .input(z.object({ sectionId: Id, name: z.string().trim().min(1).max(60) }))
+      .input(
+        z
+          .object({
+            sectionId: Id,
+            name: SectionNameSchema.optional(),
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => input.name !== undefined || input.icon !== undefined, {
+            message: "Provide a name or an icon",
+          }),
+      )
       .output(BotSectionSchema),
+    // The person's full list of sections in the space, in the new order. `directMessagesAt`
+    // is the index of "Direct messages" in that list; without it, it keeps its place.
+    reorder: oc
+      .input(
+        z
+          .object({
+            sectionIds: z
+              .array(Id)
+              .refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate section" }),
+            directMessagesAt: z.number().int().nonnegative().optional(),
+          })
+          .refine(
+            (input) =>
+              input.directMessagesAt === undefined ||
+              input.directMessagesAt <= input.sectionIds.length,
+            { message: "Direct messages index out of range", path: ["directMessagesAt"] },
+          ),
+      )
+      .output(z.array(BotSectionSchema)),
+    setDirectMessagesHidden: oc
+      .input(z.object({ hidden: z.boolean() }))
+      .output(z.object({ ok: z.literal(true) })),
+    // Its conversations go back to no section.
+    remove: oc.input(z.object({ sectionId: Id })).output(z.object({ ok: z.literal(true) })),
   },
   threads: {
     head: oc.input(threadTarget).output(
@@ -396,6 +494,10 @@ export const appContract = {
           around: z.object({ entryId: EntryId }).optional(),
         }),
       )
+      .output(ThreadMessagePageSchema),
+    /** What the bot and one peer, a bot or a connected agent, said to each other, newest page first. */
+    peerMessages: oc
+      .input(botId.extend({ peerBotId: z.string().min(1), before: EntryId.optional() }))
       .output(ThreadMessagePageSchema),
     subscribe: oc
       .input(threadTarget.safeExtend({ cursor: z.number().int().min(-1) }))
@@ -466,6 +568,14 @@ export const appContract = {
     boot: oc.input(botId).output(ComputerStatusSchema),
     stop: oc.input(botId).output(ComputerStatusSchema),
     recover: oc.input(botId).output(ComputerUpdateSchema),
+    setBrowserProxy: oc
+      .input(
+        z.object({
+          botId: Id,
+          browserProxy: BrowserProxySettingSchema,
+        }),
+      )
+      .output(z.object({ browserProxy: z.string().nullable() })),
     reset: oc.input(botId).output(ComputerStatusSchema),
     update: oc.input(botId).output(ComputerUpdateSchema),
     updates: oc
@@ -695,27 +805,13 @@ export const appContract = {
   },
   capabilities: {
     list: oc.output(z.array(CapabilityInstallSchema)),
-    catalogSearch: oc
-      .input(
-        z.object({
-          query: z.string().trim().max(253).default(""),
-          usePublicCatalog: z.boolean().default(false),
-        }),
-      )
-      .output(
-        z.object({
-          enabled: z.boolean(),
-          results: z.array(IntegrationCatalogResultSchema),
-        }),
-      ),
     install: oc
       .input(
         z.object({
-          kind: z.enum(["skill", "plugin", "mcp", "api", "graphql"]),
+          kind: z.enum(["skill", "plugin"]),
           name: z.string().min(1).max(120),
           source: z.string().min(1).max(2048),
           config: z.record(z.string(), z.unknown()).default({}),
-          credential: z.string().max(16_384).optional(),
         }),
       )
       .output(CapabilityInstallSchema),
@@ -724,7 +820,9 @@ export const appContract = {
   mcp: {
     servers: {
       list: oc.output(z.array(McpServerSchema)),
-      create: oc.input(McpServerConfigInput).output(McpServerSchema),
+      create: oc
+        .input(McpServerConfigInput.and(z.object({ botIds: z.array(Id).optional() })))
+        .output(McpServerSchema),
       update: oc
         .input(
           z.union([
@@ -763,7 +861,7 @@ export const appContract = {
             authorizationUrl: z.string().url(),
           }),
           z.object({
-            status: z.enum(["already_connected", "authorization_not_requested"]),
+            status: z.enum(["already_connected", "authorization_not_requested", "token_required"]),
           }),
         ]),
       ),
@@ -876,7 +974,7 @@ export const appContract = {
     set: oc.input(z.object({ enabled: z.boolean() })).output(ActionAutoReviewSettingsSchema),
   },
   artifacts: {
-    list: oc.input(botId).output(z.array(ArtifactSchema)),
+    list: oc.output(z.array(LibraryArtifactSchema)),
     create: oc
       .input(
         threadTarget.and(
@@ -932,6 +1030,10 @@ export const appContract = {
   runs: {
     list: oc.input(z.object({ filter: z.enum(["active", "recent"]) })).output(RunsListOutputSchema),
     recap: oc.input(z.object({ runId: Id })).output(RunRecapSchema),
+    /** Stops one of the caller's background tasks; `stopped` is false when there was nothing to stop. */
+    stop: oc
+      .input(z.object({ runId: Id }))
+      .output(z.object({ ok: z.literal(true), stopped: z.boolean() })),
     /** A run's entries from every session it wrote to, joined with the person's answers. */
     entries: oc.input(z.object({ runId: Id })).output(SessionEntriesSchema),
   },

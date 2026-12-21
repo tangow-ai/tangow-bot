@@ -1,4 +1,5 @@
 import type { Bot, Group, SpaceBot, SpaceGroup } from "@tangow/contracts";
+import type { DropTarget } from "@tangow/core";
 
 export type Panel = "computer" | "bot" | "create" | "create-group" | "group-settings" | null;
 
@@ -116,9 +117,6 @@ export function panelIsOpen(
   return Boolean(panel && (active || activeGroup || panel === "create"));
 }
 
-/** Identity colour for bots the roster no longer knows about. */
-export const FALLBACK_BOT_COLOR = "#85858A";
-
 /** Below Tailwind's `md`: the phone layout, where the bot list is its own page. */
 export const PHONE_MEDIA = "(max-width: 767px)";
 
@@ -133,7 +131,7 @@ export function firstThreadRoute(
 
 /** One roster row: a bot or a group, carrying the fields the sidebar sections key on. */
 export type SidebarChat =
-  | { kind: "bot"; chat: SpaceBot; pinned: boolean; sectionId: string | null }
+  | { kind: "bot"; chat: SpaceBot; sectionId: string | null }
   | { kind: "group"; chat: SpaceGroup; pinned: boolean; sectionId: string | null };
 
 /** One rendered sidebar section, already resolved against its space. */
@@ -141,11 +139,13 @@ export type SidebarGroup = {
   key: string;
   title: string | null;
   bots: SidebarChat[];
-  /** The bot section this group renders, when the group is a section rather than a space. */
+  /** The bot section this group renders, when the group is a section. */
   sectionId: string | null;
-  showLock: boolean;
-  emptySpaceId: string | undefined;
+  /** The fixed group of direct chats, which shows its own object. Optional for groups built outside a space. */
+  isBotsZone?: boolean;
+  /** What dropping a chat here means, for groups that can receive one. */
+  drop?: DropTarget;
   spaceId: string;
-  spaceName: string;
-  canDeleteSpace: boolean;
+  /** Direct messages hidden by the person: still searched and counted, never drawn. */
+  hidden?: boolean;
 };

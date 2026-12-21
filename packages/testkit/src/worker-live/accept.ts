@@ -10,7 +10,8 @@ import type { Seen } from "../worker-channel-tap.js";
 import { parse, tapConnector } from "../worker-channel-tap.js";
 import { startWorkerRun } from "../worker-run-fixture.js";
 import type { MeasuredModel } from "./measure.js";
-import { forward, type Live, sh } from "./session.js";
+import type { Live } from "./session.js";
+import { forward, sh } from "./session.js";
 
 export type TaskId = "code" | "app" | "browser" | "mcp";
 export const TASKS: TaskId[] = ["code", "app", "browser", "mcp"];

@@ -6,7 +6,8 @@ import {
   rpc,
   signup,
 } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 async function createBot(page: Page, name: string) {
   return createNamedBot(page, name);
@@ -94,10 +95,12 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
     .getByRole("button", { name: /^Draft team/ })
     .locator(".tangow-group-avatar");
   await expect(groupAvatar).toBeVisible();
-  await expect(groupAvatar.locator(".tangow-organic-avatar")).toHaveCount(2);
-  const workingAvatar = groupAvatar.locator('.tangow-organic-avatar[data-working="true"]');
+  await expect(groupAvatar.locator(".tangow-clay-avatar")).toHaveCount(2);
+  const workingAvatar = groupAvatar.locator('.tangow-clay-avatar[data-working="true"]');
   await expect(workingAvatar).toHaveCount(1);
-  await expect(workingAvatar).toHaveAttribute("data-working", "true");
+  // A member in the sidebar's stack is under 20 px: the simplified still, even while it works.
+  await expect(workingAvatar.locator("img")).toHaveAttribute("src", /-mini\.webp/);
+  await expect(groupAvatar.locator(".tangow-clay-face")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "group-avatar-active");
   await page.unroute("**/rpc/groups/list");
   await page.unroute("**/rpc/threads/get");
@@ -131,13 +134,15 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await composer.fill("@Res");
   await captureScreenshot(page, testInfo, "group-mention-picker");
   await page.getByRole("option", { name: "@Research Writer", exact: true }).click();
-  await expect(
-    page.getByTestId("mention-chip").filter({ hasText: "Research Writer" }),
-  ).toBeVisible();
-  await composer.fill("turn the sources into a draft. @Res");
+  const tokens = page.getByTestId("composer-bar").locator('[data-slot="entity-mention-field"]');
+  await expect(tokens.filter({ hasText: "Research Writer" })).toBeVisible();
+  await page.keyboard.insertText("turn the sources into a draft. @Res");
   await page.getByRole("option", { name: "@Researcher", exact: true }).click();
-  await expect(page.getByTestId("mention-chip").filter({ hasText: "Researcher" })).toBeVisible();
-  await composer.fill(`${await composer.inputValue()}gather sources.`);
+  await expect(tokens.filter({ hasText: /^@Researcher$/ })).toBeVisible();
+  await page.keyboard.insertText("gather sources.");
+  await expect(composer).toHaveValue(
+    "@Research Writer turn the sources into a draft. @Researcher gather sources.",
+  );
   await composer.press("Enter");
 
   await expect(page.getByTestId("transcript")).toContainText(/handled|on it|gather/i, {
@@ -146,9 +151,10 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   const transcript = page.getByTestId("transcript");
   await expect(transcript.getByText("Researcher", { exact: true }).first()).toBeVisible();
   await expect(transcript.getByText("Research Writer", { exact: true }).first()).toBeVisible();
+  // Messages name Researcher inline too; its own row is the one under its name.
   const researcherRow = transcript
     .locator("[data-message-id]")
-    .filter({ has: page.getByText("Researcher", { exact: true }) })
+    .filter({ has: page.locator('[data-slot="message-row-author"]', { hasText: /^Researcher$/ }) })
     .first();
   const researcherSpeak = researcherRow.getByRole("button", { name: "Speak this reply" });
   // The hover pill only takes pointer events while its row is hovered.
@@ -169,10 +175,8 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
 
   await composer.fill("@Res");
   await page.getByRole("option", { name: "@Research Writer", exact: true }).click();
-  await expect(
-    page.getByTestId("mention-chip").filter({ hasText: "Research Writer" }),
-  ).toBeVisible();
-  await composer.fill("ask me which city to use");
+  await expect(tokens.filter({ hasText: "Research Writer" })).toBeVisible();
+  await page.keyboard.insertText("ask me which city to use");
   await composer.press("Enter");
   // threads/get can observe waiting_input before the shell realtime feed paints the ask card.
   await expect
@@ -262,4 +266,37 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await page.goto(`/app/g/${reviewGroup.id}`);
   await page.waitForURL(/\/app\/(?!g\/)[^/]+$/);
   await expect(page.getByRole("combobox", { name: /Message/ })).toBeVisible();
+});
+
+test("archive a group from its panel, then restore it from the archived list", async ({
+  page,
+}, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `group-archive-${stamp}@tangow.test`, "password12", "Archive E2E");
+  await completeOnboarding(page);
+  const plannerId = await createBot(page, "Planner");
+  const scoutId = await createBot(page, "Scout");
+  const group = await rpc<{ id: string }>(page, "groups/create", {
+    name: "Kitchen renovation",
+    botIds: [plannerId, scoutId],
+  });
+  await page.goto(`/app/g/${group.id}`);
+
+  await page.getByTestId("bot-settings-trigger").click();
+  const panel = page.getByTestId("side-panel");
+  await expect(panel.getByRole("button", { name: "Archive group", exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "group-panel-archive");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "group-panel-archive-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await panel.getByRole("button", { name: "Archive group", exact: true }).click();
+  const sidebar = page.locator("aside").first();
+  await expect(sidebar.getByRole("button", { name: /^Kitchen renovation/ })).toHaveCount(0);
+  await sidebar.getByRole("button", { name: /^Archived/ }).click();
+  await expect(sidebar.getByText("Kitchen renovation", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "group-archived-list");
+
+  await sidebar.getByRole("button", { name: "Restore Kitchen renovation" }).click();
+  await expect(sidebar.getByRole("button", { name: /^Kitchen renovation/ })).toBeVisible();
 });

@@ -6,15 +6,14 @@ import type {
   OAuthCredential,
 } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import type { ModelOAuthBegin, ModelOAuthSignInMode, ThinkingLevel } from "@tangow/contracts";
 import {
   MAX_MODEL_CONTEXT_WINDOW,
   MAX_MODEL_MAX_TOKENS,
-  type ModelOAuthBegin,
-  type ModelOAuthSignInMode,
-  type ThinkingLevel,
   ThinkingLevelSchema,
 } from "@tangow/contracts";
 import { createManualAnthropicOAuthLogin } from "./pi-anthropic-oauth.js";
+import { isUsableOAuthCredential } from "./pi-credentials.js";
 
 export const CHATGPT_OAUTH_PROVIDER = "openai-codex";
 export const COPILOT_OAUTH_PROVIDER = "github-copilot";
@@ -23,9 +22,19 @@ export const ANTHROPIC_OAUTH_PROVIDER = "anthropic";
 
 export const SUBSCRIPTION_SIGN_IN_PROVIDERS: Record<
   string,
-  { mode: ModelOAuthSignInMode; loginLabel: string; hint: string; billing: string }
+  {
+    mode: ModelOAuthSignInMode;
+    loginLabel: string;
+    hint: string;
+    billing: string;
+    /** The account people sign in to, when Pi's provider name says something else. */
+    name?: string;
+  }
 > = {
   [CHATGPT_OAUTH_PROVIDER]: {
+    // Pi calls this provider "OpenAI Codex (legacy)" next to its own newer OpenAI sign-in,
+    // which Tangow does not offer: here it is the ChatGPT sign-in the Codex harness runs on.
+    name: "ChatGPT",
     mode: "device-code",
     loginLabel: "Sign in with ChatGPT Plus/Pro",
     hint: "ChatGPT Plus/Pro",
@@ -121,10 +130,6 @@ type Session = {
   codeSubmitted?: boolean;
   expiresTimer?: ReturnType<typeof setTimeout>;
 };
-
-function isOAuthCredential(value: Credential): value is OAuthCredential {
-  return value.type === "oauth";
-}
 
 export function parseModelSecret(plaintext: string): StoredModelSecret {
   const trimmed = plaintext.trim();
@@ -253,14 +258,23 @@ export async function resolveModelAuth(
   }
   const now = opts?.now ?? Date.now();
   let credential = parsed.credential;
-  if (credential.expires - now < MIN_OAUTH_VALIDITY_MS) {
-    credential = await oauth.refresh(credential, opts?.signal ?? new AbortController().signal);
-    await opts?.persist?.(serializeModelSecret({ kind: "oauth", credential }));
+  const refresh = credential.expires - now < MIN_OAUTH_VALIDITY_MS;
+  if (refresh) {
+    try {
+      credential = await oauth.refresh(credential, opts?.signal ?? new AbortController().signal);
+    } catch {
+      opts?.signal?.throwIfAborted();
+      // The SDK can include the token endpoint's response in its exception.
+      throw new Error("Subscription refresh failed. Sign in again.");
+    }
+    if (!isUsableOAuthCredential(credential, opts?.now ?? Date.now()))
+      throw new Error("Subscription refresh returned an invalid credential.");
   }
   const auth = await oauth.toAuth(credential);
   if (!auth.apiKey) {
     throw new Error("Subscription sign-in did not produce a usable token. Sign in again.");
   }
+  if (refresh) await opts?.persist?.(serializeModelSecret({ kind: "oauth", credential }));
   return { secret: { kind: "oauth", credential }, apiKey: auth.apiKey };
 }
 
@@ -312,7 +326,10 @@ export class PiOAuthLogins {
         spaceId: input.spaceId,
         provider: input.provider,
         modelId: input.modelId,
-        label: input.label,
+        label:
+          input.label?.trim() ||
+          SUBSCRIPTION_SIGN_IN_PROVIDERS[input.provider]?.name ||
+          providerCatalog().getProvider(input.provider)?.name,
         abort,
         state: "pending",
       };
@@ -382,7 +399,7 @@ export class PiOAuthLogins {
         },
       })
         .then((credential) => {
-          if (!isOAuthCredential(credential)) {
+          if (!isUsableOAuthCredential(credential)) {
             throw new Error("Subscription sign-in did not return an OAuth credential.");
           }
           session.credential = credential;
@@ -592,7 +609,13 @@ function defaultLogin(
   if (providerId === ANTHROPIC_OAUTH_PROVIDER) {
     return createManualAnthropicOAuthLogin()(interaction);
   }
-  return builtinModels().login(providerId, type, interaction);
+  // SDK exceptions can quote credentials. Only the public error reaches OAuth polling.
+  return builtinModels()
+    .login(providerId, type, interaction)
+    .catch(() => {
+      interaction.signal?.throwIfAborted();
+      throw new Error("Subscription sign-in failed. Try again.");
+    });
 }
 
 function deferred<T>() {

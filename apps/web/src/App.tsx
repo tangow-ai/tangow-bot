@@ -1,10 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, Skeleton } from "@tangow/ui-web";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Navigate, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoadingState } from "./components/ai/primitives";
 import { authClient } from "./lib/auth";
-import { holdInvite, invitePath, pendingInvite } from "./lib/pending-invite";
+import { QUICK_BAR_PATH } from "./lib/desktop";
+import { invitePath, pendingInvite } from "./lib/pending-invite";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { saveStore } from "./lib/save-store";
 import {
@@ -31,6 +32,9 @@ const InvitePage = lazy(() =>
 );
 const WelcomePage = lazy(() =>
   import("./pages/Welcome").then((module) => ({ default: module.WelcomePage })),
+);
+const QuickBarPage = lazy(() =>
+  import("./pages/quick-bar/QuickBarPage").then((module) => ({ default: module.QuickBarPage })),
 );
 
 export function App() {
@@ -61,6 +65,10 @@ export function App() {
     return <SessionUnavailable refetch={session.refetch} />;
   }
   if (gate === "loading") {
+    // The quick bar's window is transparent: it stays empty until its bar can draw.
+    if (window.location.pathname === QUICK_BAR_PATH) {
+      return <div data-tangow-app-state="session-pending" />;
+    }
     return window.location.pathname.startsWith("/app") ? (
       <ShellSkeleton />
     ) : (
@@ -78,7 +86,13 @@ export function App() {
   const afterAuth = (destination: string) => (invite ? invitePath(invite) : destination);
   return (
     <div className="h-full" data-tangow-app-state="ready">
-      <Suspense fallback={<div className="h-full bg-background" />}>
+      <Suspense
+        fallback={
+          window.location.pathname === QUICK_BAR_PATH ? null : (
+            <div className="h-full bg-background" />
+          )
+        }
+      >
         <Routes>
           <Route path="/" element={user ? <Navigate to="/app" replace /> : <WelcomePage />} />
           <Route
@@ -108,7 +122,10 @@ export function App() {
             }
           />
           <Route path="/reset-password" element={<PasswordResetPage />} />
-          <Route path="/invite/:token" element={user ? <InvitePage /> : <HoldInvite />} />
+          <Route
+            path="/invite/:token"
+            element={<InvitePage key={user?.id ?? "guest"} signedIn={Boolean(user)} />}
+          />
           <Route
             path="/onboarding"
             element={user ? <OnboardingPage /> : <Navigate to="/sign-in" replace />}
@@ -128,6 +145,7 @@ export function App() {
             }
           />
           <Route path="/app" element={user ? <ShellPage /> : <Navigate to="/sign-in" replace />} />
+          <Route path={QUICK_BAR_PATH} element={<QuickBarPage signedIn={Boolean(user)} />} />
           <Route
             path="/app/g/:groupId"
             element={user ? <ShellPage /> : <Navigate to="/sign-in" replace />}
@@ -140,12 +158,6 @@ export function App() {
       </Suspense>
     </div>
   );
-}
-
-function HoldInvite() {
-  const { token = "" } = useParams();
-  holdInvite(token);
-  return <Navigate to="/sign-in" replace />;
 }
 
 /**
@@ -207,8 +219,10 @@ function ShellSkeleton() {
       className="flex h-full overflow-hidden bg-background"
       data-tangow-app-state="session-pending"
     >
-      <aside className="hidden w-sidebar shrink-0 bg-sidebar px-2.5 pt-header md:block">
-        <div className="space-y-0.5">
+      {/* Sized like the shell's sidebar, its rail then its column, so the thread does not jump. */}
+      <aside className="hidden shrink-0 p-2 md:flex">
+        <div className="w-rail" />
+        <div className="w-sidebar-pane space-y-0.5 px-2.5 pt-header">
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="flex items-center gap-2.75 rounded-row px-2.5 py-2.25">
               <Skeleton className="size-7 rounded-full" />

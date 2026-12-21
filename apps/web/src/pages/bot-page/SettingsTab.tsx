@@ -4,7 +4,8 @@ import { botModelKey, saveKey } from "@tangow/core";
 import { SaveMeta, SegmentedControl, SettingRow, Switch, useFieldSave } from "@tangow/ui-web";
 import type { BotDetail } from "../shell/layout";
 import { modelSummary, useModelCatalog, useVoices } from "./model-options";
-import { type BotPageContext, SettingsGroup, useBotField, useSaveLabels } from "./page-kit";
+import type { BotPageContext } from "./page-kit";
+import { SettingsGroup, useBotField, useSaveLabels } from "./page-kit";
 
 /** How the bot behaves and where it runs: rows that open an editor, or save on change. */
 export function SettingsTab({

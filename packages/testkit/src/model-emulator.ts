@@ -44,8 +44,12 @@ export type ModelEmulatorResponse =
       arguments: Record<string, unknown>;
       /** Concatenation must equal the JSON arguments. Each fragment is a separate SSE delta. */
       argumentChunks?: string[];
+      /** Hold a chat-completions stream while its consumer observes an incomplete call. */
+      afterArgumentChunk?: (index: number) => Promise<void>;
       /** Further calls the same assistant turn makes, after this one. */
       siblings?: Array<{ id: string; name: string; arguments: Record<string, unknown> }>;
+      /** Text the same assistant turn writes before its calls. */
+      text?: string;
       usage?: ModelEmulatorUsage;
     }
   | { type: "error"; status: number; message: string }
@@ -163,6 +167,7 @@ export async function startModelEmulator(options: {
       };
       emit({ role: "assistant" });
       if (reply.type === "tool") {
+        if (reply.text) emit({ content: reply.text });
         emit({
           tool_calls: [
             {
@@ -173,8 +178,11 @@ export async function startModelEmulator(options: {
             },
           ],
         });
-        for (const fragment of reply.argumentChunks ?? [JSON.stringify(reply.arguments)]) {
+        for (const [index, fragment] of (
+          reply.argumentChunks ?? [JSON.stringify(reply.arguments)]
+        ).entries()) {
           emit({ tool_calls: [{ index: 0, function: { arguments: fragment } }] });
+          if (reply.afterArgumentChunk) await reply.afterArgumentChunk(index);
         }
         for (const [offset, sibling] of (reply.siblings ?? []).entries()) {
           emit({
@@ -366,6 +374,7 @@ async function streamAnthropic(
     ]);
   }
   if (reply.type === "tool") {
+    if (reply.text) block({ type: "text", text: "" }, [{ type: "text_delta", text: reply.text }]);
     block(
       { type: "tool_use", id: reply.id, name: reply.name, input: {} },
       (reply.argumentChunks ?? [JSON.stringify(reply.arguments)]).map((partial_json) => ({

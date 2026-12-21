@@ -1,14 +1,17 @@
 import { useLingui } from "@lingui/react/macro";
+import { useHarnessSignIn } from "@tangow/chat-ui/harness-auth";
 import type { ThinkingLevel } from "@tangow/contracts";
 import { BOT_DESCRIPTION_MAX_LENGTH, BOT_INSTRUCTIONS_MAX_LENGTH } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
 import {
   botModelKey,
-  connectedModelOptions,
-  defaultModelLabel,
+  missingModelAccount,
+  modelChoiceGroups,
   parseModelOptionKey,
   thinkingChoices,
 } from "@tangow/core";
 import {
+  Button,
   NativeSelect,
   NativeSelectOption,
   SaveMeta,
@@ -16,8 +19,11 @@ import {
   Switch,
   TextSettingField,
 } from "@tangow/ui-web";
+import { Unplug } from "lucide-react";
 import type { FocusEvent } from "react";
 import { useId, useRef } from "react";
+import { harnessAuth } from "../../lib/rpc";
+import { ModelPicker } from "../model-settings/model-picker";
 import { thinkingLevelLabel, useModelCatalog, useVoices } from "./model-options";
 import type { BotPageContext } from "./page-kit";
 import { SettingsGroup, useBotField, useSaveLabels } from "./page-kit";
@@ -71,12 +77,38 @@ export function TextDetail({
   );
 }
 
+/** What the Model card says when the model's account is missing or needs reconnecting. */
+function useAccountCopy(bot: string, missing: MissingModelAccount | null) {
+  const { t } = useLingui();
+  if (!missing) return null;
+  const { name, reason } = missing;
+  if (reason === "reconnect") {
+    return name
+      ? {
+          sentence: t`${bot} can't reply until you reconnect ${name}.`,
+          action: t`Reconnect ${name}`,
+        }
+      : {
+          sentence: t`${bot} can't reply until you reconnect its model's account.`,
+          action: t`Reconnect account`,
+        };
+  }
+  return name
+    ? { sentence: t`${bot} can't reply until ${name} is connected.`, action: t`Connect ${name}` }
+    : {
+        sentence: t`${bot} can't reply until its model's account is connected.`,
+        action: t`Connect account`,
+      };
+}
+
 /** The model the bot runs and how hard it thinks; each choice saves when picked. */
 export function ModelDetail({ page }: { page: BotPageContext }) {
   const { t } = useLingui();
   const labels = useSaveLabels();
   const ids = useId();
-  const catalog = useModelCatalog();
+  // Connecting an account happens in Settings, so its closing reads the connections again.
+  const reload = page.commands.settingsOpen;
+  const catalog = useModelCatalog(reload);
   const { bot } = page;
   const model = useBotField(page, "model", botModelKey(bot), (key) => {
     const selected = parseModelOptionKey(key);
@@ -95,42 +127,60 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
       thinkingLevel: level || null,
     }),
   );
-  const options = connectedModelOptions(catalog.credentials, catalog.catalog);
+  const { signedIn, expired } = useHarnessSignIn(page.userId, harnessAuth, reload);
+  const options = modelChoiceGroups(catalog, catalog.ready ? signedIn : undefined, model.value, {
+    default: t`Default`,
+    auto: t`Auto`,
+    unavailable: t`Unavailable`,
+  });
   const { levels, fallback } = thinkingChoices(catalog, model.value);
+  const missing = catalog.ready
+    ? missingModelAccount(catalog, signedIn, model.value, expired)
+    : null;
+  const copy = useAccountCopy(bot.name, missing);
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-1 pb-4">
-      <div className="flex flex-col gap-3">
+      <div>
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={`${ids}-model`} className="text-title text-foreground">
-            {t`Model`}
-          </label>
+          <h2 className="text-title text-foreground">{t`Model`}</h2>
           <SaveMeta state={model.state} labels={labels} onRetry={model.retry} />
         </div>
-        <NativeSelect
-          id={`${ids}-model`}
-          className="w-full"
+        <ModelPicker
           value={model.value}
-          onChange={(event) => void model.save(event.target.value)}
-        >
-          <NativeSelectOption value="">
-            {defaultModelLabel(catalog, {
-              default: t`Default`,
-              auto: t`Auto`,
-              fixed: t`Space default`,
-            })}
-          </NativeSelectOption>
-          {model.value && !options.some((option) => option.key === model.value) ? (
-            <NativeSelectOption value={model.value}>
-              {parseModelOptionKey(model.value)?.modelId ?? model.value}
-            </NativeSelectOption>
-          ) : null}
-          {options.map((option) => (
-            <NativeSelectOption key={option.key} value={option.key}>
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          options={options.map(({ value, group, label }) => ({
+            id: value,
+            provider: parseModelOptionKey(value)?.provider ?? "",
+            providerName: group,
+            label,
+            billing: "",
+          }))}
+          onChange={(key) => {
+            if (key !== model.value) void model.save(key);
+          }}
+        />
+        {missing ? (
+          <div
+            data-testid="bot-model-missing-account"
+            className="mt-3 flex flex-col items-start gap-3 rounded-card bg-group px-4 py-3.5 shadow-group"
+          >
+            <div className="flex items-start gap-2.5">
+              <Unplug aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
+              <p role="alert" className="text-meta text-foreground">
+                {copy?.sentence}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="capsule"
+              size="capsule"
+              className="max-md:min-h-mobile-stack"
+              onClick={() => page.commands.openProviders(missing)}
+            >
+              {copy?.action}
+            </Button>
+          </div>
+        ) : null}
       </div>
       {levels.length ? (
         <div className="flex flex-col gap-1.5">
@@ -147,7 +197,7 @@ export function ModelDetail({ page }: { page: BotPageContext }) {
             onChange={(event) => void thinking.save(event.target.value as ThinkingLevel | "")}
           >
             <NativeSelectOption value="">
-              {t`Default (${thinkingLevelLabel(fallback)})`}
+              {fallback ? t`Default (${thinkingLevelLabel(fallback)})` : t`Default`}
             </NativeSelectOption>
             {levels.map((level) => (
               <NativeSelectOption key={level} value={level}>

@@ -1,8 +1,8 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
-import type { MessageReaction, ThreadItem } from "@tangow/contracts";
+import type { BackgroundTask, MessageReaction, ThreadItem } from "@tangow/contracts";
 import type { SkillSourceBlock, ThreadView } from "@tangow/core";
-import { isToolActivityBlock } from "@tangow/core";
+import { backgroundTasksByMessage, isToolActivityBlock, routineResultMessage } from "@tangow/core";
 import type { GroupAvatarMember } from "@tangow/ui-web";
 import { cn } from "@tangow/ui-web";
 import type { RefObject } from "react";
@@ -11,6 +11,7 @@ import type { CardEdits } from "../../components/AskCard";
 import { ActiveBotGlyph } from "../../components/ai/CollaborationMarker";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useDebugMode } from "../../lib/debug-mode";
+import { hasRenderableBlock } from "../../lib/message-blocks";
 import { messageTimeLabel } from "../../lib/message-time";
 import type { CardAnswerTarget, MessageItem, SessionViewTarget } from "../../lib/thread-items";
 import { isLiveItem } from "../../lib/thread-items";
@@ -40,6 +41,14 @@ function actionTarget(item: ThreadItem): MessageItem | null {
   };
 }
 
+/** A routine's result takes the actions of a bot message. */
+function routineTarget(row: ThreadView["rows"][number]): MessageItem | null {
+  const { item, routine } = row;
+  return item.kind === "routine" && routine?.kind === "message"
+    ? routineResultMessage(item, routine.text)
+    : null;
+}
+
 /**
  * What a row's actions act on. A stack of images acts on its newest message, which draws no row of
  * its own, unless its host draws more than images: then the words keep the host's actions.
@@ -51,7 +60,9 @@ function rowTarget(row: ThreadView["rows"][number]): MessageItem | null {
     item.blocks.every((block) => block.kind === "image") &&
     !(item.role === "user" && item.replyTo) &&
     row.previewMessageId === undefined;
-  return actionTarget(imagesOnly && imageStack ? imageStack.front.item : item);
+  return (
+    routineTarget(row) ?? actionTarget(imagesOnly && imageStack ? imageStack.front.item : item)
+  );
 }
 
 export const Transcript = memo(function Transcript({
@@ -85,7 +96,10 @@ export const Transcript = memo(function Transcript({
   onBotChanged,
   onAddRoutine,
   onOpenSkill,
+  backgroundTasks,
+  onOpenBackgroundTask,
   onOpenIntegrations,
+  onOpenSpaceChat,
   voiceReady,
   speakingMessageId,
   onSpeak,
@@ -127,8 +141,13 @@ export const Transcript = memo(function Transcript({
   onBotChanged: () => Promise<void>;
   onAddRoutine: (name: string, prompt: string) => void;
   onOpenSkill?: (skill: SkillSourceBlock) => void;
+  /** The thread's running background tasks: a line each under the message that started it. */
+  backgroundTasks?: readonly BackgroundTask[];
+  onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
   voiceReady: boolean;
   speakingMessageId: string | null;
   onSpeak: (message: MessageItem) => void;
@@ -180,6 +199,10 @@ export const Transcript = memo(function Transcript({
       : rows.findIndex((row) => rowTarget(row)?.id === rewindFromItemId);
   const context = useMemo<RowContext>(() => {
     const messageById = new Map(messages.map((message) => [message.id as string, message]));
+    for (const row of rows) {
+      const routine = routineTarget(row);
+      if (routine) messageById.set(routine.id as string, routine);
+    }
     return {
       artifactTarget,
       inGroup,
@@ -200,7 +223,15 @@ export const Transcript = memo(function Transcript({
       onBotChanged,
       onAddRoutine,
       onOpenSkill,
+      backgroundTasks:
+        backgroundTasks &&
+        backgroundTasksByMessage(
+          backgroundTasks,
+          messages.filter((message) => hasRenderableBlock(message.blocks, showSteps)),
+        ),
+      onOpenBackgroundTask,
       onOpenIntegrations,
+      onOpenSpaceChat,
       messageOfEntry: (entryId) => {
         const itemId = rowOf.get(entryId);
         return itemId ? messageById.get(itemId) : undefined;
@@ -225,8 +256,13 @@ export const Transcript = memo(function Transcript({
     onBotChanged,
     onAddRoutine,
     onOpenSkill,
+    backgroundTasks,
+    onOpenBackgroundTask,
     onOpenIntegrations,
+    onOpenSpaceChat,
+    showSteps,
     messages,
+    rows,
     rowOf,
   ]);
   const workingBotName = workingBots.length === 1 ? workingBots[0]?.name : undefined;

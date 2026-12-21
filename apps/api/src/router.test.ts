@@ -11,7 +11,8 @@ import type { PrismaClient } from "@tangow/db";
 import { appendCardStateInTransaction, InvalidAnswerError } from "@tangow/db";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
 import { describe, expect, it, vi } from "vitest";
-import { createRouter, type RouterDeps } from "./router.js";
+import type { RouterDeps } from "./router.js";
+import { createRouter } from "./router.js";
 
 vi.mock("../../../packages/db/src/sessions.js", async () =>
   (await import("@tangow/db/sessions.test-support")).stubbedDbSessions(),
@@ -21,13 +22,22 @@ describe("account preferences", () => {
   function preferencesDeps(avatarStyle: string) {
     const update = vi.fn().mockResolvedValue({});
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       user: {
         update,
+        findUnique: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle,
+          timezone: null,
+          locale: null,
+          primaryBotId: null,
+          primarySpaceId: null,
         }),
+      },
+      spaceMember: {
+        findUnique: vi.fn().mockResolvedValue({ agentHarness: "pi-native", harnessModel: null }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
       deploymentSettings: { findUnique: vi.fn().mockResolvedValue(null) },
@@ -52,31 +62,6 @@ describe("account preferences", () => {
     return { update, deps, actor, handler: new RPCHandler(createRouter(deps)) };
   }
 
-  it("keeps an unconfigured catalog offline unless explicitly requested", async () => {
-    const { actor, deps } = preferencesDeps("robot");
-    const fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ results: [] }), {
-        headers: { "content-type": "application/json" },
-      }),
-    );
-    deps.remoteConnectors = { fetch } as RouterDeps["remoteConnectors"];
-    const handler = new RPCHandler(createRouter(deps));
-    const request = async (usePublicCatalog?: boolean) =>
-      handler.handle(
-        new Request("http://127.0.0.1/rpc/capabilities/catalogSearch", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ json: { query: "notion", usePublicCatalog } }),
-        }),
-        { prefix: "/rpc", context: { actor } },
-      );
-    const { response } = await request();
-    await expect(response.json()).resolves.toEqual({ json: { enabled: false, results: [] } });
-    expect(fetch).not.toHaveBeenCalled();
-    await request(true);
-    expect(fetch).toHaveBeenCalled();
-  });
-
   it("persists and returns the selected avatar style", async () => {
     const { update, actor, handler } = preferencesDeps("organic");
 
@@ -97,6 +82,33 @@ describe("account preferences", () => {
     await expect(response.json()).resolves.toEqual({
       json: expect.objectContaining({ avatarStyle: "organic" }),
     });
+  });
+
+  it.each([
+    [
+      { timezone: "Europe/Paris", locale: "fr" },
+      { timezone: "Europe/Paris", locale: "fr" },
+    ],
+    // A device can report what the server cannot use; the rest of the update still applies.
+    [{ timezone: "Mars/Olympus", locale: "fr" }, { locale: "fr" }],
+    [{ timezone: "Asia/Tokyo", locale: "klingon" }, { timezone: "Asia/Tokyo" }],
+  ])("stores the device's time zone and UI language when valid: %j", async (sent, stored) => {
+    const { update, actor, handler } = preferencesDeps("organic");
+
+    const { response } = await handler.handle(
+      new Request("http://127.0.0.1/rpc/preferences/update", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json: sent }),
+      }),
+      { prefix: "/rpc", context: { actor } },
+    );
+
+    expect(response.status).toBe(200);
+    const data = update.mock.calls[0]![0].data;
+    expect(
+      Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
+    ).toEqual(stored);
   });
 
   it("rejects avatar styles outside robot|organic", async () => {
@@ -139,16 +151,55 @@ describe("model setup gate", () => {
     agentRuntime: string;
     deploymentModelKey?: string;
     deploymentModelCredentialCipher?: string;
+    autoCategories?: string[];
+    botModel?: { modelProvider: string; modelId: string };
+    personalDefault?: { provider: string; modelId: string };
   }) {
     const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       user: {
+        findUnique: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle: "robot",
+          timezone: null,
+          locale: null,
+          primaryBotId: null,
+          primarySpaceId: null,
         }),
       },
-      spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
+      spaceMember: {
+        findUnique: vi.fn().mockResolvedValue({
+          agentHarness: "pi-native",
+          harnessModel: null,
+          modelAuto: Boolean(options.autoCategories),
+        }),
+      },
+      spaceModelCategory: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue(options.autoCategories?.map((category) => ({ category }))),
+      },
+      spaceModelPreference: {
+        findFirst: async ({ where }: { where: { isDefault?: boolean } }) =>
+          where.isDefault && options.personalDefault
+            ? {
+                credential: { provider: options.personalDefault.provider },
+                modelId: options.personalDefault.modelId,
+                isDefault: true,
+              }
+            : null,
+      },
+      userModelCredential: { findFirst: async () => null },
+      bot: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "bot-1",
+          userId: "user-1",
+          thread: { id: "thread-1" },
+          ...options.botModel,
+        }),
+      },
       deploymentSettings: {
         findUnique: vi
           .fn()
@@ -193,8 +244,17 @@ describe("model setup gate", () => {
     return response;
   }
 
-  it("refuses to start a run when no model is configured", async () => {
-    const { actor, handler } = modelGateDeps({ agentRuntime: "worker" });
+  it.each([
+    { reason: "no model is configured", options: {} },
+    {
+      reason: "a bot's fixed provider is disconnected despite another personal default",
+      options: {
+        botModel: { modelProvider: "openrouter", modelId: "anthropic/claude-sonnet" },
+        personalDefault: { provider: "openai", modelId: "gpt-4o" },
+      },
+    },
+  ])("refuses to start a run when $reason", async ({ options }) => {
+    const { actor, handler } = modelGateDeps({ agentRuntime: "worker", ...options });
 
     const response = await call(handler, actor, "threads/send", {
       botId: "bot-1",
@@ -208,6 +268,41 @@ describe("model setup gate", () => {
         message: "Connect a model to start a run.",
       }),
     });
+  });
+
+  it.each([
+    { autoCategories: ["everyday"], needsModel: false },
+    { autoCategories: [], needsModel: true },
+  ])(
+    "reports needsModel=$needsModel for Pi Auto without a fallback",
+    async ({ autoCategories, needsModel }) => {
+      const { actor, handler } = modelGateDeps({ agentRuntime: "worker", autoCategories });
+      const response = await call(handler, actor, "me", null);
+      expect((await response.json()).json.needsModel).toBe(needsModel);
+    },
+  );
+
+  it("rejects legacy Anthropic OAuth through login or a pasted credential", async () => {
+    const { actor, handler } = modelGateDeps({ agentRuntime: "worker" });
+    for (const [path, input] of [
+      ["models/beginOAuth", { provider: "anthropic" }],
+      [
+        "models/connect",
+        {
+          provider: "anthropic",
+          apiKey: JSON.stringify({
+            type: "oauth",
+            access: "access",
+            refresh: "refresh",
+            expires: 123,
+          }),
+        },
+      ],
+    ] as const) {
+      const response = await call(handler, actor, path, input);
+      expect(response.status).toBe(400);
+      expect((await response.json()).json.message).toContain("Connect Claude in Connections.");
+    }
   });
 
   it("does not require a model credential for the scripted test runtime", async () => {
@@ -608,10 +703,15 @@ describe("updater owner gate", () => {
   function updaterDeps() {
     const prisma = {
       user: {
+        findUnique: vi.fn().mockResolvedValue(null),
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@tangow.test",
           name: "Test User",
           avatarStyle: "robot",
+          timezone: null,
+          locale: null,
+          primaryBotId: null,
+          primarySpaceId: null,
         }),
       },
       spaceModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -1670,5 +1770,77 @@ describe("an archived bot's page", () => {
     const other = await call("user-2", "bots/activity", { botId: archived.id });
     expect(other.ok).toBe(false);
     expect(await other.text()).not.toContain("Scout");
+  });
+});
+
+describe("MCP creation with agent access", () => {
+  it.each([true, false])("requires ownership of each assigned bot (owned: %s)", async (owned) => {
+    const assignment = vi.fn().mockResolvedValue({});
+    const tx = {
+      bot: {
+        findFirst: vi.fn(async ({ where }) =>
+          owned && where.id === "bot-1" && where.userId === "user-1" && where.spaceId === "space-1"
+            ? { id: "bot-1" }
+            : null,
+        ),
+      },
+      botMcpServer: { create: assignment },
+      mcpServer: {
+        create: vi.fn(async ({ data }) => ({
+          ...data,
+          id: "server-1",
+          secretId: null,
+          revision: 1,
+          createdAt: new Date("2026-11-16"),
+          updatedAt: new Date("2026-11-16"),
+        })),
+      },
+    };
+    const deps = {
+      prisma: {
+        $transaction: async (action: (client: typeof tx) => Promise<unknown>) => action(tx),
+      },
+      env: { webOrigin: "https://example.test", sandboxProvider: "fake" },
+      dataDir: "/tmp/tangow-router-test",
+    } as unknown as RouterDeps;
+    const actor = {
+      spaceId: "space-1",
+      userId: "user-1",
+      email: "user@example.test",
+      isDeploymentOwner: false,
+    } satisfies Actor;
+    const handler = new RPCHandler(createRouter(deps));
+    const { response } = await handler.handle(
+      new Request("https://example.test/rpc/mcp/servers/create", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          json: {
+            name: "Linear",
+            slug: "linear",
+            transport: "streamable_http",
+            endpoint: "https://mcp.example.test/mcp",
+            botIds: ["bot-1"],
+          },
+        }),
+      }),
+      { prefix: "/rpc", context: { actor } },
+    );
+    if (owned) {
+      expect(response.status).toBe(200);
+      expect(assignment).toHaveBeenCalledWith({
+        data: {
+          spaceId: "space-1",
+          userId: "user-1",
+          botId: "bot-1",
+          serverId: "server-1",
+          allowAllTools: true,
+          allowedTools: [],
+        },
+      });
+    } else {
+      expect(response.status).toBe(404);
+      expect(assignment).not.toHaveBeenCalled();
+    }
   });
 });

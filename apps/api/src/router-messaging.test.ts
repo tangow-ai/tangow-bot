@@ -2,7 +2,8 @@ import { RPCHandler } from "@orpc/server/fetch";
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
-import { createRouter, type RouterDeps } from "./router.js";
+import type { RouterDeps } from "./router.js";
+import { createRouter } from "./router.js";
 
 /** Prisma filters the handlers use when scoping memberships to the caller. */
 type MembershipWhere = { id?: string; identityId?: { in: string[] } };
@@ -195,8 +196,11 @@ function messagingDeps(
       deleteMany: vi.fn(async () => ({ count: 0 })),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => data),
     },
+    // No bot here is a primary bot.
     user: {
-      findUnique: vi.fn(async () => ({ id: "user-9", name: "Bob Owner" })),
+      findUnique: vi.fn(async ({ where }: { where: { primaryBotId?: string } }) =>
+        where.primaryBotId ? null : { id: "user-9", name: "Bob Owner" },
+      ),
     },
   } as unknown as PrismaClient;
   const outboundRows: Array<Record<string, unknown>> = [];

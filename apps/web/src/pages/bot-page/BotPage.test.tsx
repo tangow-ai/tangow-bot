@@ -2,8 +2,10 @@
 import type { Bot, Routine } from "@tangow/contracts";
 import { createSaveStore } from "@tangow/core";
 import { SaveStoreProvider } from "@tangow/ui-web";
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { ReactNode } from "react";
+import { act } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { BotCommands } from "../shell/bot-commands";
 import type { BotPageView } from "../shell/layout";
@@ -116,6 +118,7 @@ async function render(
         <BotPage
           bot={bot}
           userId="user-1"
+          primary={false}
           routines={routines}
           memoryProviderConfigured={false}
           view={view}
@@ -340,8 +343,16 @@ it("shows an archived bot's page read-only, with Restore and Delete as its only 
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[data-testid="activity-run"]')!.click(),
   );
-  const recap = container.querySelector('[data-testid="activity-recap"]')!;
-  expect(recap.textContent).toBe("Two emails need a reply.");
+  const result = document.querySelector('[data-testid="run-report"]')!;
+  expect(result.textContent).toContain("Two emails need a reply.");
+  expect([...result.querySelectorAll("button")].map((item) => item.textContent)).not.toContain(
+    "Open in chat",
+  );
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')
+      ?.click(),
+  );
 
   const more = container.querySelector<HTMLElement>('[aria-label="Actions for Scout"]')!;
   await act(async () => {

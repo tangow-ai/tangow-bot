@@ -37,8 +37,8 @@ function before(entry: { createdAt: Date; id: string }, cursor: RunsCursor | und
 }
 
 /**
- * One bot's activity: the runs of its routines (whatever woke them), the routines it was given,
- * and its own creation, newest first by creation time. Active runs lead the first page and are
+ * One bot's activity: the runs of its routines (whatever woke them), its background tasks, the
+ * routines it was given, and its own creation, newest first by creation time. Active runs lead the first page and are
  * never paged; everything else is paged by `(createdAt, id)` across every kind of entry. The bot
  * is the caller's own (`repos.getBot`), and every read is narrowed to the caller's space and user
  * as well, so no id can reach past them. With `routineId`, only that routine's runs; with
@@ -52,6 +52,11 @@ export async function listBotActivity(
 ): Promise<BotActivityOutput> {
   const limit = input.limit ?? RUNS_PAGE_DEFAULT;
   const owner = { spaceId: actor.spaceId, userId: actor.userId, botId: bot.id };
+  // The primary bot's wakes are Tangow's, not the person's routines: their runs show only as
+  // the messages they post.
+  const notWake: Prisma.RunWhereInput = {
+    OR: [{ routineId: null }, { routine: { is: { internal: null } } }],
+  };
   const runScope: Prisma.RunWhereInput = input.routineId
     ? { ...owner, routineId: input.routineId }
     : input.allRuns
@@ -60,19 +65,19 @@ export async function listBotActivity(
           ...owner,
           // Only routine wakes use the "routine" trigger, so a deleted routine's scheduled runs stay.
           // A webhook wake whose routine is gone cannot be told from a plain webhook message: it goes.
-          OR: [{ routineId: { not: null } }, { trigger: "routine" }],
+          OR: [{ routineId: { not: null } }, { trigger: "routine" }, { trigger: "helper" }],
         };
   const keyset = input.cursor ? afterCursor(input.cursor) : {};
   const [active, finished, routines] = await Promise.all([
     input.cursor
       ? []
       : prisma.run.findMany({
-          where: { ...runScope, status: { in: [...ACTIVE_RUN_STATUSES] } },
+          where: { AND: [runScope, notWake, { status: { in: [...ACTIVE_RUN_STATUSES] } }] },
           include: RUN_INCLUDE,
           orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
         }),
     prisma.run.findMany({
-      where: { AND: [runScope, { status: { in: [...TERMINAL_STATUSES] } }, keyset] },
+      where: { AND: [runScope, notWake, { status: { in: [...TERMINAL_STATUSES] } }, keyset] },
       include: RUN_INCLUDE,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
@@ -80,7 +85,7 @@ export async function listBotActivity(
     input.routineId
       ? []
       : prisma.routine.findMany({
-          where: { ...owner, ...keyset },
+          where: { ...owner, ...keyset, internal: null },
           select: { id: true, name: true, createdAt: true, threadId: true },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: limit + 1,
@@ -147,13 +152,17 @@ export async function readCappedRun(sessionLog: RunLog, runId: string): Promise<
     : { entries };
 }
 
-async function ownRunId(prisma: PrismaClient, actor: Actor, runId: string): Promise<string> {
+async function ownRun(prisma: PrismaClient, actor: Actor, runId: string) {
   const run = await prisma.run.findFirst({
     where: { id: runId, ...visibleRuns(actor) },
-    select: { id: true },
+    select: { id: true, trigger: true },
   });
   if (!run) throw new IsolationError();
-  return run.id;
+  return run;
+}
+
+async function ownRunId(prisma: PrismaClient, actor: Actor, runId: string): Promise<string> {
+  return (await ownRun(prisma, actor, runId)).id;
 }
 
 export async function readRunEntries(
@@ -169,14 +178,15 @@ export async function readRunRecap(
   actor: Actor,
   runId: string,
 ): Promise<RunRecap> {
-  const items = projectThreadItems(
-    await deps.sessionLog.readRun(await ownRunId(deps.prisma, actor, runId)),
-  );
+  const run = await ownRun(deps.prisma, actor, runId);
+  const items = projectThreadItems(await deps.sessionLog.readRun(run.id));
   const recap = runRecap(
     items.flatMap((item) =>
       item.kind === "message" && item.role === "bot" ? [{ id: item.id, blocks: item.blocks }] : [],
     ),
   );
+  // A background task's report lives in its own session: no message of the thread to open.
+  if (run.trigger === "helper") return { text: recap.text, messageId: null };
   const routine = items.find((item) => item.kind === "routine");
   if (!routine) return recap;
   return {

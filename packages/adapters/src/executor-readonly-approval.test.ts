@@ -1,5 +1,6 @@
 import type {
   AgentRunRequest,
+  AgentRuntime,
   ConnectorCall,
   ConnectorEvent,
   ConnectorTool,
@@ -16,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isApprovalPausedResult } from "./approval-effect.js";
 import type * as AutoReviewModule from "./auto-review.js";
 import { runAutoReviewJudge } from "./auto-review.js";
+import type * as ClaudeCodeAuthModule from "./claude-code-auth.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor, settleCancelledRunCards } from "./executor.js";
 import { FakeDecisionProvider } from "./fake-decision.js";
@@ -26,6 +28,19 @@ vi.mock("./computer-lifecycle.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ComputerLifecycleModule>()),
   acquireComputerExecutionLease: async () => null,
   provisionComputer: async () => ({ id: "computer-1", kind: "docker" }),
+}));
+
+/** The runtime a Claude Code run uses, standing in for the CLI. */
+const claudeCode = vi.hoisted(() => ({ run: undefined as AgentRuntime["run"] | undefined }));
+vi.mock("./claude-code-runtime.js", () => ({
+  createClaudeCodeRuntime: () => ({
+    describe: () => ({ capabilities: { scripted: false } }),
+    run: (...args: Parameters<AgentRuntime["run"]>) => claudeCode.run!(...args),
+  }),
+}));
+vi.mock("./claude-code-auth.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof ClaudeCodeAuthModule>()),
+  claudeKey: async () => "sk-ant-test",
 }));
 
 vi.mock("./auto-review.js", async (importOriginal) => ({
@@ -91,12 +106,16 @@ function fixture({
     required: ["id"],
   } as Record<string, unknown>,
   routeToolName = undefined as string | undefined,
+  /** The tool is a catalog's own control, reached on no resource. */
+  catalogControl = false,
   secrets = [] as string[],
   connectorFailure = undefined as Extract<ConnectorEvent, { type: "error" }> | undefined,
   prepare = proposeDraft,
   readOnly = true as boolean | null,
   decision = null as DecisionProvider | null,
   shutdownSignal = undefined as AbortSignal | undefined,
+  /** Run on Claude Code, which brings its own model and lends none to fill a draft in. */
+  onClaudeCode = false,
 } = {}) {
   const tool: ConnectorTool = {
     name,
@@ -106,7 +125,7 @@ function fixture({
     inputSchema,
     route: {
       connectorId: "demo",
-      resourceId: "resource-1",
+      ...(catalogControl ? {} : { resourceId: "resource-1" }),
       toolName: routeToolName ?? name,
     },
   };
@@ -124,6 +143,9 @@ function fixture({
     trigger,
     requireToolApproval,
     leaseFence: 0,
+    ...(onClaudeCode
+      ? { agentHarness: "claude-code", modelProvider: "anthropic", modelId: "sonnet" }
+      : {}),
   };
   const externalEffect = {
     findMany: vi.fn(
@@ -303,6 +325,7 @@ function fixture({
     },
     connection: { findMany: vi.fn(async () => []) },
     user: { findUnique: vi.fn(async () => ({ name: "Ana Lima" })) },
+    routine: { findFirst: async () => null },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
@@ -365,6 +388,7 @@ function fixture({
     }
     yield { type: "done" as const, text: "Done" };
   });
+  claudeCode.run = runtimeRun;
   const events = {
     append: vi.fn(async () => undefined),
     pauseRunForInput,
@@ -527,6 +551,19 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(runAutoReviewJudge).not.toHaveBeenCalled();
     },
   );
+
+  it("loads a catalog's tool without approval or automatic review, whatever its name says", async () => {
+    const f = fixture({
+      name: "demo_load_tool",
+      routeToolName: "__catalog_load",
+      catalogControl: true,
+      autoReview: true,
+    });
+    await f.run();
+    expect(f.execute).toHaveBeenCalledOnce();
+    expect(f.pauseRunForInput).not.toHaveBeenCalled();
+    expect(runAutoReviewJudge).not.toHaveBeenCalled();
+  });
 
   describe.each([false, true])("catalog = %s", (catalog) => {
     it.each(["tool", "connector"] as const)(
@@ -912,6 +949,19 @@ describe("connector read-only metadata and approval enforcement", () => {
       await f.run();
       expect(f.execute).not.toHaveBeenCalled();
       expect(runAutoReviewJudge).not.toHaveBeenCalled();
+      expect(f.pauseRunForInput).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blocks: [expect.objectContaining(draftCard)],
+        }),
+      );
+    });
+
+    it("pauses a Claude Code run's mail send on a draft read from its arguments", async () => {
+      const f = fixture({ name: ALWAYS_ASKS, inputSchema, onClaudeCode: true });
+      f.setCalls([{ args: send, executionId: "c1" }]);
+      await f.run();
+      expect(f.preparations).toEqual([]);
+      expect(f.execute).not.toHaveBeenCalled();
       expect(f.pauseRunForInput).toHaveBeenCalledWith(
         expect.objectContaining({
           blocks: [expect.objectContaining(draftCard)],
@@ -1815,7 +1865,7 @@ describe("connector calls classified by the decision model", () => {
     });
   });
 
-  it("stops before executing when the run is cancelled during classification", async () => {
+  it("on shutdown during classification, stops before executing and hands the run back", async () => {
     const shutdown = new AbortController();
     const decision = new FakeDecisionProvider({
       script: [
@@ -1836,6 +1886,11 @@ describe("connector calls classified by the decision model", () => {
     expect(decision.calls).toHaveLength(1);
     expect(f.execute).not.toHaveBeenCalled();
     expect(runAutoReviewJudge).not.toHaveBeenCalled();
+    // Not failed: its lease is already over, so the reconciler resumes it on another worker.
+    expect(f.events.finalizeRun).not.toHaveBeenCalled();
+    const { status, leaseExpiresAt } = f.runRow as { status: string; leaseExpiresAt?: Date };
+    expect(status).toBe("running");
+    expect(leaseExpiresAt!.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   it.each([

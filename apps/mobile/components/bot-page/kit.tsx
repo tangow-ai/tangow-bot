@@ -1,11 +1,11 @@
 import type { FieldSaveState } from "@tangow/core";
 import { radii, tokensForAppearance } from "@tangow/ui-tokens";
 import { useFocusEffect } from "expo-router";
+import type { ReactNode } from "react";
 import {
   Children,
   Fragment,
   isValidElement,
-  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -59,6 +59,43 @@ export function Group({
         </View>
       ) : null}
     </View>
+  );
+}
+
+export function ChoiceSections({
+  options,
+  selected,
+  disabled,
+  onChoose,
+}: {
+  options: Array<{ id: string; label: string; group?: string }>;
+  selected: string | undefined;
+  disabled: boolean;
+  onChoose: (id: string) => void;
+}) {
+  const sections = new Map<string, typeof options>();
+  for (const option of options) {
+    const group = option.group ?? "";
+    const section = sections.get(group);
+    if (section) section.push(option);
+    else sections.set(group, [option]);
+  }
+  return (
+    <>
+      {[...sections].map(([group, options]) => (
+        <Group key={group} label={group}>
+          {options.map((option) => (
+            <Row
+              key={option.id}
+              label={option.label}
+              checked={option.id === selected}
+              disabled={disabled}
+              onPress={() => onChoose(option.id)}
+            />
+          ))}
+        </Group>
+      ))}
+    </>
   );
 }
 

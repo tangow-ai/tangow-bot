@@ -1,10 +1,11 @@
 import { tokensForAppearance } from "@tangow/ui-tokens";
 import { useMemo, useSyncExternalStore } from "react";
-import { type ColorValue, Platform, PlatformColor } from "react-native";
+import type { ColorValue } from "react-native";
+import { Platform, PlatformColor } from "react-native";
+import type { ResolvedAppearance } from "./appearance";
 import {
   getCachedAppearancePreference,
   mobileTokens,
-  type ResolvedAppearance,
   resolveMobileAppearance,
   subscribeAppearance,
 } from "./appearance";

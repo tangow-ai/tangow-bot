@@ -1,15 +1,19 @@
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { useEffect } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Group, LoadFailed, LoadingRows, Row, SaveMeta } from "../components/bot-page/kit";
-import { mobileTokens } from "../lib/appearance";
 import {
-  BOT_CHOICES,
-  type BotChoice,
-  type BotChoiceKind,
-  isBotChoiceKind,
-} from "../lib/bot-choices";
-import { type BotPageContext, useBotPageContext } from "../lib/bot-page";
+  ChoiceSections,
+  Group,
+  LoadFailed,
+  LoadingRows,
+  SaveMeta,
+} from "../components/bot-page/kit";
+import { mobileTokens } from "../lib/appearance";
+import type { BotChoice, BotChoiceKind } from "../lib/bot-choices";
+import { BOT_CHOICES, isBotChoiceKind } from "../lib/bot-choices";
+import type { BotPageContext } from "../lib/bot-page";
+import { useBotPageContext } from "../lib/bot-page";
 import { useI18n } from "../lib/i18n";
 import { useThemedStyles } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
@@ -95,17 +99,12 @@ function ChoiceBody({ choice }: { choice: BotChoice }) {
 
   return (
     <>
-      <Group>
-        {choice.options.map((option) => (
-          <Row
-            key={option.id}
-            label={option.label}
-            checked={option.id === choice.selected?.id}
-            disabled={choice.disabled}
-            onPress={() => void choose(option.id)}
-          />
-        ))}
-      </Group>
+      <ChoiceSections
+        options={choice.options}
+        selected={choice.selected?.id}
+        disabled={choice.disabled}
+        onChoose={choose}
+      />
       <View style={styles.footer}>
         {choice.note ? <Text style={styles.note}>{choice.note}</Text> : null}
         {load.kind === "failed" ? (

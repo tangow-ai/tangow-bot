@@ -1,6 +1,7 @@
 import { runContinueJob } from "@tangow/adapter-kit";
 import type { SessionId } from "@tangow/contracts";
 import { botMessageHopExhausted, nextBotMessageHop, renderGroupMembersContext } from "@tangow/core";
+import type { PrismaClient } from "@tangow/db";
 import {
   appendEventInTransaction,
   appendSessionEntryInTransaction,
@@ -8,7 +9,6 @@ import {
   IsolationError,
   lockGroupForPerson,
   markThreadsUnread,
-  type PrismaClient,
   touchGroupUpdatedAt,
   usableBotIds,
 } from "@tangow/db";

@@ -22,7 +22,14 @@ import { providerLabel } from "../lib/messaging";
 import { rpc } from "../lib/rpc";
 import { ExternalConversationSettings } from "./ExternalConversationSettings";
 
-export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
+export function MessagingSettingsOverlay({
+  primaryBotId,
+  onClose,
+}: {
+  /** The primary bot only talks to its owner: it joins no group. */
+  primaryBotId: string | null;
+  onClose: () => void;
+}) {
   const { t } = useLingui();
   const [status, setStatus] = useState<MessagingStatus | null>(null);
   const [channels, setChannels] = useState<MessagingChannelMembership[]>([]);
@@ -68,6 +75,9 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
   }
 
   const agentByIdentity = new Map(status?.identities.map((i) => [i.id, i.botName]) ?? []);
+  const primaryIdentityIds = new Set(
+    status?.identities.filter((i) => i.botId === primaryBotId).map((i) => i.id) ?? [],
+  );
   function channelMeta(channel: MessagingChannelMembership): string {
     return [
       providerLabel(channel.provider),
@@ -210,19 +220,21 @@ export function MessagingSettingsOverlay({ onClose }: { onClose: () => void }) {
                   <span className="flex gap-2">
                     {channel.status === "invited" ? (
                       <>
-                        <Button
-                          className="rounded-full"
-                          onClick={() =>
-                            void act(() =>
-                              rpc.messaging.channels.respond({
-                                membershipId: channel.id,
-                                accept: true,
-                              }),
-                            )
-                          }
-                        >
-                          <Trans>Approve</Trans>
-                        </Button>
+                        {primaryIdentityIds.has(channel.identityId) ? null : (
+                          <Button
+                            className="rounded-full"
+                            onClick={() =>
+                              void act(() =>
+                                rpc.messaging.channels.respond({
+                                  membershipId: channel.id,
+                                  accept: true,
+                                }),
+                              )
+                            }
+                          >
+                            <Trans>Approve</Trans>
+                          </Button>
+                        )}
                         <Button
                           variant="secondary"
                           className="rounded-full"

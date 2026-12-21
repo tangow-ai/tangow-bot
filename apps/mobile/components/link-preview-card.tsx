@@ -12,7 +12,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { type MobileArtifactTarget, mobileArtifactImageUri } from "../lib/artifact-open";
+import type { MobileArtifactTarget } from "../lib/artifact-open";
+import { mobileArtifactImageUri } from "../lib/artifact-open";
 import {
   linkCardWidth,
   linkPreviewImageFit,

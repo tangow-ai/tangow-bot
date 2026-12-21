@@ -3,18 +3,22 @@ import {
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
 } from "@tangow/contracts";
+
 import { applyPicks, groupLeadBotId } from "@tangow/core";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, TextInput } from "react-native";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Fragment, useEffect, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bot-avatar";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
 import { NativeMenu } from "../components/native-menu";
 import { NativeSymbol } from "../components/native-symbol";
-import { listGroups, type MobileBot, type MobileGroup, rpc } from "../lib/api";
+import type { MobileBot, MobileGroup } from "../lib/api";
+import { listGroups, rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { useMobileTokens } from "../lib/native";
+import { native, useMobileTokens } from "../lib/native";
 import { serverMessage } from "../lib/server-error";
+import { backToTabList } from "../lib/tab-navigation";
 
 /**
  * The lead the creator picked while it is still in the group, else the group's own, else its first
@@ -43,8 +47,10 @@ function sameIds(left: readonly string[], right: readonly string[]) {
 
 export default function GroupSettingsScreen() {
   const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   const tokens = useMobileTokens();
   const router = useRouter();
+  const navigation = useNavigation();
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const [group, setGroup] = useState<MobileGroup | null>(null);
   const [bots, setBots] = useState<MobileBot[]>([]);
@@ -55,7 +61,8 @@ export default function GroupSettingsScreen() {
   const [userIds, setUserIds] = useState<string[]>([]);
   const [leadBotId, setLeadBotId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"save" | "archive" | null>(null);
+  const busy = pending !== null;
 
   useEffect(() => {
     if (!groupId) return;
@@ -97,8 +104,8 @@ export default function GroupSettingsScreen() {
   const leadBot = selectable.find((bot) => bot.id === lead);
 
   async function save() {
-    if (!groupId || !group || pending) return;
-    setPending(true);
+    if (!groupId || !group || busy) return;
+    setPending("save");
     setError(null);
     try {
       const input: {
@@ -131,8 +138,18 @@ export default function GroupSettingsScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not save group"));
     } finally {
-      setPending(false);
+      setPending(null);
     }
+  }
+
+  function archive() {
+    if (!groupId || busy) return;
+    setPending("archive");
+    setError(null);
+    rpc("groups/archive", { groupId })
+      .then(() => backToTabList(router, navigation.getState()))
+      .catch((err) => setError(serverMessage(err) || t("Could not archive group")))
+      .finally(() => setPending(null));
   }
 
   function remove() {
@@ -144,7 +161,7 @@ export default function GroupSettingsScreen() {
         style: "destructive",
         onPress: () =>
           void rpc("groups/remove", { groupId })
-            .then(() => router.replace("/"))
+            .then(() => backToTabList(router, navigation.getState()))
             .catch((err) =>
               Alert.alert(
                 t("Could not delete group"),
@@ -164,7 +181,7 @@ export default function GroupSettingsScreen() {
         style: "destructive",
         onPress: () =>
           void rpc("groups/leave", { groupId })
-            .then(() => router.replace("/"))
+            .then(() => backToTabList(router, navigation.getState()))
             .catch((err) => setError(serverMessage(err) || t("Try again."))),
       },
     ]);
@@ -220,19 +237,7 @@ export default function GroupSettingsScreen() {
             bots={group.members.map((member) => ({ ...member, id: member.botId }))}
           />
           {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
-          <Pressable
-            onPress={leave}
-            style={{
-              marginTop: 24,
-              borderRadius: 11,
-              borderWidth: 1,
-              borderColor: tokens.border,
-              padding: 14,
-              alignItems: "center",
-            }}
-          >
-            <Text style={{ color: tokens.destructive, fontSize: 16 }}>{t("Leave group")}</Text>
-          </Pressable>
+          <ActionRows rows={[{ label: t("Leave group"), destructive: true, onPress: leave }]} />
         </ScrollView>
       </>
     );
@@ -244,7 +249,8 @@ export default function GroupSettingsScreen() {
       <ScrollView
         testID="group-settings"
         style={{ flex: 1, backgroundColor: tokens.background }}
-        contentContainerStyle={{ padding: 24 }}
+        // The last button clears the home indicator.
+        contentContainerStyle={{ padding: 24, paddingBottom: 24 + insets.bottom }}
       >
         <Text style={{ color: tokens.mutedForeground, fontSize: 14 }}>{t("Name")}</Text>
         <TextInput
@@ -271,7 +277,7 @@ export default function GroupSettingsScreen() {
               people={people}
               selected={userIds}
               onChange={setUserIds}
-              disabled={pending}
+              disabled={busy}
             />
           </>
         ) : null}
@@ -280,7 +286,7 @@ export default function GroupSettingsScreen() {
           bots={selectable}
           selected={selected}
           onChange={setSelected}
-          disabled={pending}
+          disabled={busy}
         />
         {nextBotIds.length > 1 && lead ? (
           <>
@@ -290,7 +296,7 @@ export default function GroupSettingsScreen() {
               title={t("Lead bot")}
               accessibilityLabel={t("Lead bot")}
               accessibilityValue={leadBot?.name}
-              disabled={pending}
+              disabled={busy}
               options={nextBotIds.flatMap((id) => {
                 const bot = selectable.find((candidate) => candidate.id === id);
                 return bot ? [{ value: bot.id, label: bot.name }] : [];
@@ -299,14 +305,7 @@ export default function GroupSettingsScreen() {
               onSelect={setLeadBotId}
               style={{ ...field, flexDirection: "row", alignItems: "center", gap: 10 }}
             >
-              {leadBot ? (
-                <BotAvatar
-                  color={leadBot.color}
-                  identity={leadBot.id}
-                  shapeSeed={leadBot.shapeSeed}
-                  size={22}
-                />
-              ) : null}
+              {leadBot ? <BotAvatar character={leadBot.avatarCharacter} size={22} /> : null}
               <Text style={{ flex: 1, color: tokens.foreground, fontSize: 16 }}>
                 {leadBot?.name}
               </Text>
@@ -326,7 +325,7 @@ export default function GroupSettingsScreen() {
             !name.trim() ||
             selected.length < GROUP_MEMBER_MIN ||
             selected.length > GROUP_MEMBER_MAX ||
-            pending
+            busy
           }
           style={{
             marginTop: 24,
@@ -335,7 +334,7 @@ export default function GroupSettingsScreen() {
               !name.trim() ||
               selected.length < GROUP_MEMBER_MIN ||
               selected.length > GROUP_MEMBER_MAX ||
-              pending
+              busy
                 ? 0.5
                 : 1,
             borderRadius: 11,
@@ -344,23 +343,60 @@ export default function GroupSettingsScreen() {
           }}
         >
           <Text style={{ color: tokens.primaryForeground, fontSize: 16, fontWeight: "600" }}>
-            {pending ? t("Saving…") : t("Save")}
+            {pending === "save" ? t("Saving…") : t("Save")}
           </Text>
         </Pressable>
-        <Pressable
-          onPress={remove}
-          style={{
-            marginTop: 16,
-            borderRadius: 11,
-            borderWidth: 1,
-            borderColor: tokens.border,
-            padding: 14,
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ color: tokens.destructive, fontSize: 16 }}>{t("Delete group")}</Text>
-        </Pressable>
+        <ActionRows
+          rows={[
+            { label: t("Archive group"), disabled: busy, onPress: archive },
+            { label: t("Delete group"), destructive: true, disabled: busy, onPress: remove },
+          ]}
+        />
       </ScrollView>
     </>
+  );
+}
+
+type ActionRow = { label: string; destructive?: boolean; disabled?: boolean; onPress: () => void };
+
+/** What happens to the whole group, apart from the form: one inset group of rows, as in Settings. */
+function ActionRows({ rows }: { rows: ActionRow[] }) {
+  const tokens = useMobileTokens();
+  return (
+    <View
+      style={{ marginTop: 32, borderRadius: 16, backgroundColor: native.fill, overflow: "hidden" }}
+    >
+      {rows.map((row, index) => (
+        <Fragment key={row.label}>
+          {index > 0 ? (
+            <View
+              style={{
+                height: StyleSheet.hairlineWidth,
+                marginLeft: 16,
+                backgroundColor: native.tertiaryLabel,
+              }}
+            />
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: row.disabled }}
+            disabled={row.disabled}
+            onPress={row.onPress}
+            style={({ pressed }) => ({
+              minHeight: 50,
+              paddingHorizontal: 16,
+              justifyContent: "center",
+              opacity: row.disabled ? 0.5 : pressed ? 0.7 : 1,
+            })}
+          >
+            <Text
+              style={{ color: row.destructive ? tokens.destructive : native.label, fontSize: 17 }}
+            >
+              {row.label}
+            </Text>
+          </Pressable>
+        </Fragment>
+      ))}
+    </View>
   );
 }

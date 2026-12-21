@@ -234,6 +234,8 @@ function fixture({
     thread: { findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })) },
     task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Create a bot" })) },
     connection: { findMany: vi.fn(async () => []) },
+    user: { findUnique: async () => null },
+    routine: { findFirst: async () => null },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },

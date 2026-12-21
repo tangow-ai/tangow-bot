@@ -1,8 +1,7 @@
+import type { LinkPreviewJobDeps, LinkPreviewReadResult } from "@tangow/adapters";
 import {
   createLinkPreviewFetcherForTests,
   createReadLimiter,
-  type LinkPreviewJobDeps,
-  type LinkPreviewReadResult,
   runLinkPreviewJob,
 } from "@tangow/adapters";
 import type { MessageBlock } from "@tangow/contracts";
@@ -10,7 +9,8 @@ import { appendLinkBlocks, removeLinkPreviewBlock } from "@tangow/db";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
 import { PNG } from "pngjs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { openThreadDb, type ThreadDb } from "./thread-db.js";
+import type { ThreadDb } from "./thread-db.js";
+import { openThreadDb } from "./thread-db.js";
 
 const PAGE = "https://example.test/articles/one?id=7";
 const png = new Uint8Array([1, 2, 3, 4]);

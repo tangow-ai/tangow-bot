@@ -1,4 +1,5 @@
 import type { RunActivityRow, RunFailureKind } from "@tangow/contracts";
+import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { t } from "./i18n";
 
 export type StateWord = "done" | "failed" | "cancelled" | "running" | "waiting";
@@ -64,4 +65,14 @@ export function runOpening(
       ? below?.botId === to.params.botId
       : below?.groupId === to.params.groupId;
   return { via: same ? "dismissTo" : "push", to };
+}
+
+/** A background task a bot started itself: its report opens in a sheet, with no chat to open. */
+export function isBackgroundTask(row: Pick<RunActivityRow, "trigger">): boolean {
+  return row.trigger === "helper";
+}
+
+/** Only a background task still running can be stopped; routine runs are never stopped here. */
+export function canStopTask(row: Pick<RunActivityRow, "trigger" | "status">): boolean {
+  return isBackgroundTask(row) && (ACTIVE_RUN_STATUSES as readonly string[]).includes(row.status);
 }

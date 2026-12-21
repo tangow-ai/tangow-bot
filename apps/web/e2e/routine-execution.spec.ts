@@ -1,10 +1,10 @@
 import { createHmac } from "node:crypto";
-import type { Routine } from "@tangow/contracts";
+import type { Routine, RunsListOutput } from "@tangow/contracts";
 import {
-  activeBotId,
   addRoutineTrigger,
   captureScreenshot,
   completeOnboarding,
+  createNamedBot,
   createRoutine,
   openRoutineCreate,
   openRoutines,
@@ -27,7 +27,8 @@ test("Slack message trigger uses the mounted messaging provider and persists", a
   const stamp = Date.now();
   await signup(page, `routine-slack-${stamp}@tangow.test`, "password12", "Slack Routine");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  const botId = await createNamedBot(page, "Scout");
 
   await openRoutineCreate(page);
   await page.getByPlaceholder("Name this routine").fill("Triage Slack updates");
@@ -62,7 +63,8 @@ test("GitHub event trigger exposes signed delivery settings and persists", async
   const stamp = Date.now();
   await signup(page, `routine-github-${stamp}@tangow.test`, "password12", "GitHub Routine");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  const botId = await createNamedBot(page, "Scout");
 
   await openRoutineCreate(page);
   await page.getByPlaceholder("Name this routine").fill("Review repository events");
@@ -102,7 +104,8 @@ test("picking Webhook shows the key the bot already has, and that key signs a de
   const stamp = Date.now();
   await signup(page, `routine-live-key-${stamp}@tangow.test`, "password12", "Live Key");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  const botId = await createNamedBot(page, "Scout");
   await openRoutineCreate(page);
   const { secret } = await rpc<{ secret: string }>(page, "bots/rotateWebhookSecret", { botId });
 
@@ -133,6 +136,8 @@ test("Korean webhook routine keeps technical field labels in English", async ({
   const userName = `Korean Routine ${stamp}`;
   await signup(page, `routine-ko-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
+  // The primary bot only talks to its owner: inbound triggers belong to another bot.
+  await createNamedBot(page, "Scout");
 
   await page.getByRole("button", { name: new RegExp(userName) }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -179,11 +184,24 @@ test("routine test-run completes and survives reload", async ({ page }, testInfo
   await captureScreenshot(page, testInfo, "33-routine-scheduled");
 
   await routine.click();
+  const started = page.waitForResponse(
+    (response) => response.url().includes("/rpc/routines/testRun") && response.ok(),
+  );
   await page.getByRole("button", { name: "Test run" }).click();
+  const {
+    json: { runId },
+  } = await (await started).json();
   await expect(page.getByText(/routine-run-now-ok/i).first()).toBeVisible({ timeout: 30_000 });
-  // The composer draft is empty, so Send stays hidden; the combobox being enabled is the
-  // signal that the thread is back and interactive.
-  await expect(page.getByRole("combobox", { name: /^Message/ })).toBeEnabled({ timeout: 30_000 });
+  // The composer stays enabled during a run; reload only after its result is durable.
+  await expect
+    .poll(
+      async () => {
+        const { runs } = await rpc<RunsListOutput>(page, "runs/list", { filter: "recent" });
+        return runs.find((run) => run.runId === runId)?.status;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe("completed");
   await captureScreenshot(page, testInfo, "34-routine-run-completed");
 
   await page.reload();

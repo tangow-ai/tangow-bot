@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { AskBlock } from "./voice-ask";
 import {
-  type AskBlock,
   callAskActions,
   canAnswerAskByVoice,
   isScreenOnlyApproval,

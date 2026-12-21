@@ -1,4 +1,5 @@
-import { type ToolCallStreak, trackToolCallStreak } from "@tangow/core";
+import type { ToolCallStreak } from "@tangow/core";
+import { trackToolCallStreak } from "@tangow/core";
 
 // Same tool, same arguments, this many times in a row means the agent is stuck, not paginating.
 const MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS = 6;

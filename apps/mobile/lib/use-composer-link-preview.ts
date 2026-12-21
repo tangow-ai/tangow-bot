@@ -1,12 +1,11 @@
 import type { LinkPreviewDraft } from "@tangow/contracts";
 import { LINK_PREVIEW_COMPOSER_DEADLINE_MS } from "@tangow/contracts";
-import {
-  type ComposerLinkPreviewController,
-  type ComposerLinkPreviewView,
-  type ComposerPageHead,
-  createComposerLinkPreview,
-  inferComposerChange,
+import type {
+  ComposerLinkPreviewController,
+  ComposerLinkPreviewView,
+  ComposerPageHead,
 } from "@tangow/core";
+import { createComposerLinkPreview, inferComposerChange } from "@tangow/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { rpc } from "./api";
 import { readPageHeadOnDevice } from "./page-head";

@@ -11,7 +11,7 @@ describe("filterPickedAttachments", () => {
         contentBase64: "aGVsbG8=",
       },
       {
-        name: "evil.zip",
+        name: "x.exe",
         mimeType: null,
         size: 12,
         contentBase64: "aGVsbG8=",
@@ -25,7 +25,7 @@ describe("filterPickedAttachments", () => {
     ]);
     expect(result.attachments).toHaveLength(1);
     expect(result.attachments[0]?.name).toBe("notes.txt");
-    expect(result.skipped.map((item) => item.name)).toEqual(["evil.zip", "big.bin"]);
+    expect(result.skipped.map((item) => item.name)).toEqual(["x.exe", "big.bin"]);
   });
 
   it("assigns distinct ids to duplicate files", () => {

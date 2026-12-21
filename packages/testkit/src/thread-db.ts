@@ -1,12 +1,12 @@
 import type { ArtifactStore, SessionEntryDraft } from "@tangow/adapter-kit";
 import type { LinkMentionBlock, LinkPreviewCard, MessageBlock } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
+import type { PrismaClient } from "@tangow/db";
 import {
   appendRunBlocksInTransaction,
   appendRunFinishedInTransaction,
   appendSessionEntryInTransaction,
   openRoutineSessionInTransaction,
-  type PrismaClient,
 } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 

@@ -1,8 +1,5 @@
-import {
-  fetchLinkPreviewResourceWithSeams,
-  type LinkPreviewFetchSeams,
-  type LinkPreviewResourceFetcher,
-} from "./safe-fetch.js";
+import type { LinkPreviewFetchSeams, LinkPreviewResourceFetcher } from "./safe-fetch.js";
+import { fetchLinkPreviewResourceWithSeams } from "./safe-fetch.js";
 
 export type { LinkPreviewFetchSeams };
 

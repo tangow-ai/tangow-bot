@@ -1,6 +1,7 @@
 import type { ComputerFileEntry } from "@tangow/adapter-kit";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
-import { applyTextEdit, readLineWindow, type TextEditResult } from "./file-text.js";
+import type { TextEditResult } from "./file-text.js";
+import { applyTextEdit, readLineWindow } from "./file-text.js";
 import { textContentArg } from "./tool-text.js";
 
 /** The bot's files on its computer, used by the in-process tools. */

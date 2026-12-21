@@ -81,9 +81,13 @@ export function foldActivity(
   return items;
 }
 
-/** A run's line title: its routine's name, else the start of the message that started it. */
+/**
+ * A run's line title: its routine's name, a background task's own name, else the start of the
+ * message that started it.
+ */
 export function runTitle(row: RunActivityRow, words: { routine: string; message: string }): string {
   if (row.routineId !== null || row.trigger === "routine") return row.routineName ?? words.routine;
+  if (row.trigger === "helper" && row.helperName) return row.helperName;
   return row.promptSnippet || words.message;
 }
 
@@ -230,7 +234,7 @@ export function runRecap(messages: readonly { id: string; blocks: unknown }[]): 
   };
 }
 
-/** A run's recap as read on demand, the first time its line opens. */
+/** A run's recap as read on demand, when its result sheet opens. */
 export type RecapRead =
   | { kind: "loading" }
   | { kind: "failed" }
@@ -244,19 +248,17 @@ export type RecapBody =
   | { kind: "none" };
 
 /**
- * What an open run line shows under it, and where "Open in chat" lands. A failed run's reason is
- * already on its line, so a failed run without text shows nothing more. The way into the chat
+ * What the result sheet shows for a run, and where "Open in chat" lands. A failed run's reason is
+ * already in its subtitle, so a failed run without text shows nothing more. The way into the chat
  * never waits on the read: until the recap names its message, it is where the run began.
  */
 export function recapView(
-  read: RecapRead | null,
+  read: RecapRead,
   run: { failed: boolean; sourceMessageId: string | null },
 ): { body: RecapBody; jumpTo: string | null; opensChat: boolean } {
-  if (!read || read.kind === "loading") {
-    return { body: { kind: "loading" }, jumpTo: run.sourceMessageId, opensChat: true };
-  }
-  if (read.kind === "failed") {
-    return { body: { kind: "failed" }, jumpTo: run.sourceMessageId, opensChat: true };
+  if (read.kind === "loading" || read.kind === "failed") {
+    const jumpTo = run.sourceMessageId;
+    return { body: { kind: read.kind }, jumpTo, opensChat: jumpTo !== null };
   }
   const { text, messageId } = read.recap;
   const jumpTo = messageId ?? run.sourceMessageId;

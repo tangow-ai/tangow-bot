@@ -4,7 +4,8 @@ import { PostgresSessionLog, ScriptedAgentRuntime } from "@tangow/adapters";
 import { HARNESSES } from "@tangow/agent-run-worker";
 import { createRepos } from "@tangow/db";
 import { afterEach, expect, it, vi } from "vitest";
-import { stopThreadRuns, threadSnapshot } from "../../../apps/api/src/thread-target.js";
+import { stopBackgroundTask } from "../../../apps/api/src/runs.js";
+import { threadSnapshot } from "../../../apps/api/src/thread-target.js";
 import { toolResult } from "./file-task.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
@@ -107,6 +108,18 @@ async function fixture(
     ).map((entry) => entry.payload);
   const childOf = (parentRunId: string) =>
     run.prisma.run.findFirstOrThrow({ where: { parentRunId } });
+  /** The running tasks each `thread.background_tasks` event of the thread lists: one event at most. */
+  const announced = async () =>
+    (
+      await run.prisma.event.findMany({
+        where: { threadId: run.thread.id, type: "thread.background_tasks" },
+        orderBy: { seq: "asc" },
+      })
+    ).map((event) =>
+      (event.payload as { backgroundTasks: Array<{ runId: string }> }).backgroundTasks.map(
+        (task) => task.runId,
+      ),
+    );
   const botStatus = async () => {
     const [bot] = await createRepos(run.prisma).listBots({
       userId: run.userId,
@@ -116,7 +129,7 @@ async function fixture(
     });
     return bot?.status;
   };
-  return { run, runs, reports, childOf, botStatus };
+  return { run, runs, reports, childOf, botStatus, announced };
 }
 
 it("answers at once, keeps the helper running past the turn, and wakes the bot with its report", async () => {
@@ -124,7 +137,7 @@ it("answers at once, keeps the helper running past the turn, and wakes the bot w
   const childAsked = Promise.withResolvers<ModelEmulatorRequest>();
   const releaseChild = Promise.withResolvers<void>();
   let followupRequest: ModelEmulatorRequest | undefined;
-  const { run, runs, reports, childOf, botStatus } = await fixture([
+  const { run, runs, reports, childOf, botStatus, announced } = await fixture([
     spawn,
     {
       async expect(request) {
@@ -164,6 +177,7 @@ it("answers at once, keeps the helper running past the turn, and wakes the bot w
   await parentWaits.promise;
   expect(await botStatus()).toBe("running");
   const child = await childOf(parentId);
+  expect(await announced()).toEqual([[child.id]]);
   const childDone = run.continueRun(child.id);
   const childRequest = await childAsked.promise;
   await parentDone;
@@ -185,6 +199,7 @@ it("answers at once, keeps the helper running past the turn, and wakes the bot w
   await run.continueRun(await run.send("Où est-ce que ça en est ?"));
   releaseChild.resolve();
   await childDone;
+  expect(await announced()).toEqual([[]]);
   expect(await reports()).toEqual([
     { helperId: child.id, profile: null, status: "completed", report: REPORT },
   ]);
@@ -620,10 +635,19 @@ it("answers another user turn while a stopped helper cannot be destroyed, withou
     return destroy(target, context);
   });
   try {
-    await stopThreadRuns(
-      run,
-      { spaceId: run.spaceId, userId: run.userId },
-      { kind: "bot", botId: run.bot.id, threadId: run.thread.id, bot: run.bot },
+    await stopBackgroundTask(
+      {
+        prisma: run.prisma,
+        jobs: { enqueue: async () => {}, cancel: async () => {} },
+        events: run.events,
+      },
+      {
+        spaceId: run.spaceId,
+        userId: run.userId,
+        email: "user@tangow.test",
+        isDeploymentOwner: false,
+      },
+      child.id,
     );
     releaseChild.resolve();
     await childDone;
@@ -685,7 +709,7 @@ it("answers another user turn while a stopped helper cannot be destroyed, withou
 });
 
 it("fails a helper whose profile is gone and wakes the bot with why", async () => {
-  const { run, runs, reports, childOf } = await fixture([
+  const { run, runs, reports, childOf, announced } = await fixture([
     ...startedTurn,
     {
       expect(request) {
@@ -701,8 +725,10 @@ it("fails a helper whose profile is gone and wakes the bot with why", async () =
   await run.continueRun(parentId);
   const child = await childOf(parentId);
   await run.prisma.run.update({ where: { id: child.id }, data: { helper: "ghost" } });
+  expect(await announced()).toEqual([[child.id]]);
   await run.continueRun(child.id);
 
+  expect(await announced()).toEqual([[]]);
   expect(await reports()).toEqual([
     {
       helperId: child.id,
@@ -1307,7 +1333,7 @@ it("hands a helper each message of its parent once, across its question and its 
 it("stops one helper by id, then every other one with all, and no report follows", async () => {
   const ids = { hotels: "", trains: "" };
   const stopped: string[] = [];
-  const { run, runs, reports } = await fixture([
+  const { run, runs, reports, announced } = await fixture([
     {
       expect() {},
       response: {
@@ -1364,9 +1390,12 @@ it("stops one helper by id, then every other one with all, and no report follows
   });
   ids.hotels = hotels!.id;
   ids.trains = trains!.id;
+  expect(await announced()).toEqual([[hotels!.id, trains!.id]]);
   await run.continueRun(await run.send("Stop the hotel search."));
   const afterOne = (await runs()).map(({ trigger, status }) => [trigger, status]);
+  expect(await announced()).toEqual([[trains!.id]]);
   await run.continueRun(await run.send("Stop everything."));
+  expect(await announced()).toEqual([[]]);
   await run.continueRun(hotels!.id);
   await run.continueRun(trains!.id);
   run.model.assertComplete();

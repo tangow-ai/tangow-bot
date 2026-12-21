@@ -1,11 +1,13 @@
 import type { MessagingInboundMessage } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
+import { PrimaryBotError } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
 import { TeamChatBridge } from "./team-chat-bridge.js";
 import {
   PendingTeamChatInbound,
   prefersTeamChatSurface,
   settleWithTimeout,
+  startTeamChatBridge,
 } from "./team-chat-startup.js";
 
 function message(overrides: Partial<MessagingInboundMessage> = {}): MessagingInboundMessage {
@@ -29,6 +31,21 @@ function message(overrides: Partial<MessagingInboundMessage> = {}): MessagingInb
 }
 
 describe("team chat startup helpers", () => {
+  it("retries a failed start, but turns the bridge off for a primary bot", async () => {
+    const options = { stopped: () => false, wait: vi.fn(async () => {}), log: vi.fn() };
+    const flaky = { start: vi.fn() };
+    flaky.start.mockRejectedValueOnce(new Error("db down")).mockResolvedValueOnce(undefined);
+    await expect(startTeamChatBridge(flaky, options)).resolves.toBe("started");
+    expect(options.wait).toHaveBeenCalledWith(2_000);
+
+    options.wait.mockClear();
+    const primary = { start: vi.fn() };
+    primary.start.mockRejectedValueOnce(new PrimaryBotError("no")).mockResolvedValueOnce(undefined);
+    await expect(startTeamChatBridge(primary, options)).resolves.toBe("disabled");
+    expect(primary.start).toHaveBeenCalledOnce();
+    expect(options.wait).not.toHaveBeenCalled();
+  });
+
   it("prefers TeamChat for configured workspace surfaces even before the bridge is ready", () => {
     expect(prefersTeamChatSurface(message(), "bot-1")).toBe(true);
     expect(
@@ -171,6 +188,7 @@ describe("TeamChatBridge start cancellation", () => {
             updateMany: vi.fn(async () => ({ count: 0 })),
           },
           run: { findMany: vi.fn(async () => []) },
+          user: { findUnique: vi.fn(async () => null) },
         } as unknown as PrismaClient,
         events: { sendUserMessage: vi.fn() },
         jobs: { enqueue: vi.fn() },

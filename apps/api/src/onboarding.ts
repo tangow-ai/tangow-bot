@@ -2,19 +2,19 @@ import type { ConnectorRegistry } from "@tangow/adapters";
 import type { Actor, MessageBlock, SessionEntryOf } from "@tangow/contracts";
 import { appConnectAnswerId, EntryId } from "@tangow/contracts";
 import { featuredConnectorProvidersMatch } from "@tangow/core";
+import type { Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   appendCardStateInTransaction,
   blocksOf,
   botConnectors,
   createBotMessageInTransaction,
   IsolationError,
-  type Prisma,
-  type PrismaClient,
-  type ThreadEvents,
   threadEventSeq,
 } from "@tangow/db";
-import { type McpStdioRule, missingDeclaredMcpCards } from "./declared-mcp.js";
-import { resolveThreadTarget, type ThreadTarget } from "./thread-target.js";
+import type { McpStdioRule } from "./declared-mcp.js";
+import { missingDeclaredMcpCards } from "./declared-mcp.js";
+import type { ThreadTarget } from "./thread-target.js";
+import { resolveThreadTarget } from "./thread-target.js";
 
 /**
  * First-run conversational onboarding, seeded deterministically into the bot's
@@ -209,9 +209,8 @@ export async function startOnboarding(
   const { thread } = await requireBotThread(deps, actor, botId);
   const existing = await deps.prisma.sessionEntry.count({ where: { sessionId: thread.sessionId } });
   if (existing > 0) return;
-  // Fresh chats start empty (same as web). The focus card is posted later via
-  // promptFocus so non-first bots can wait ~10s for free typing, or skip if the
-  // user already engaged.
+  // Fresh chats start empty (same as web). The client posts the focus card next
+  // via promptFocus, which skips it if the user already engaged.
 }
 
 export async function promptFocus(

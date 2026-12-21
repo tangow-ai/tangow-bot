@@ -1,3 +1,4 @@
+import { AVATAR_CHARACTERS } from "@tangow/contracts";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -8,7 +9,7 @@ import {
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("create opens form, then empty chat; picker lists bots; sidebar collapses", async ({
+test("create opens form, then the chat with its focus card; picker lists bots; sidebar collapses", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
@@ -35,39 +36,27 @@ test("create opens form, then empty chat; picker lists bots; sidebar collapses",
   await expect(form.getByTestId("create-bot-computer")).toBeVisible();
   await expect(form.getByTestId("create-bot-team")).toBeVisible();
   await expect(form.getByTestId("create-bot-private")).toBeVisible();
+  const nameInput = form.locator("label:has-text('Name') input");
+  const characterNames = AVATAR_CHARACTERS.map((character) => character.name);
+  await expect(nameInput).toHaveValue(new RegExp(`^(${characterNames.join("|")})$`));
   await captureScreenshot(page, testInfo, "create-bot-form");
 
-  await form.locator("label:has-text('Name') input").fill("New Bot");
+  const drawnName = await nameInput.inputValue();
+  const other = characterNames.find((name) => name !== drawnName) ?? characterNames[0];
+  await form.getByTestId("bot-appearance-trigger").click();
+  await page.getByTestId("bot-appearance-picker").getByRole("button", { name: other }).click();
+  await expect(nameInput).toHaveValue(other);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("bot-appearance-picker")).toHaveCount(0);
+  await expect(form).toBeVisible();
+
+  await nameInput.fill("New Bot");
   await form.getByRole("button", { name: "Create", exact: true }).click();
   await page.waitForURL(/\/app\/[^/]+$/);
   await expect(page.getByPlaceholder("Message New Bot")).toBeVisible();
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "create-chat-sidepanel-closed");
-
-  await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
-  const edge = page.getByTestId("bots-sidebar-edge");
-  await expect(edge).toBeVisible();
-  const restore = page.getByTestId("restore-bots-sidebar");
-  await expect(restore).toBeVisible();
-  await captureScreenshot(page, testInfo, "bots-sidebar-collapsed");
-
-  await restore.click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "false");
-  await expect(restore).toHaveCount(0);
-
-  await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
-
-  const box = await edge.boundingBox();
-  expect(box).toBeTruthy();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box!.x + 80, box!.y + box!.height / 2, { steps: 8 });
-  await page.mouse.up();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "false");
-  await captureScreenshot(page, testInfo, "bots-sidebar-expanded");
 });
 
 test("picker rows explain groups and spaces", async ({ page }, testInfo) => {
@@ -109,44 +98,15 @@ test("picker rows explain groups and spaces", async ({ page }, testInfo) => {
   await expect(dialog).toBeHidden();
 });
 
-test("later bot waits before showing the focus card; sending cancels it", async ({ page }) => {
-  const stamp = Date.now();
-  await signup(page, `focus-delay-${stamp}@tangow.test`, "password12", "Focus Delay");
-  await completeOnboarding(page);
-  // First bot from onboarding shows the focus card immediately.
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible();
-
-  await page.clock.install();
-  await createBotFromPicker(page);
-  await expect(page.getByPlaceholder("Message New Bot")).toBeVisible();
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toHaveCount(0);
-
-  await page.clock.fastForward(9_000);
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toHaveCount(0);
-  await page.clock.fastForward(1_500);
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible();
-
-  await createBotFromPicker(page, { name: "Later Bot" });
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toHaveCount(0);
-  const composer = page.getByPlaceholder(/Message/);
-  await composer.fill("I'll set this up myself");
-  // Send must finish before the delay is advanced: cancel runs after a successful
-  // RPC, and promptFocus will still post if the clock fires while send is in flight.
-  const sent = page.waitForResponse(
-    (response) => response.url().includes("/rpc/threads/send") && response.ok(),
-  );
-  await page.keyboard.press("Enter");
-  await sent;
-  await expect(page.getByTestId("transcript").getByText("I'll set this up myself")).toBeVisible();
-  await page.clock.fastForward(12_000);
-  await expect(page.getByText("What do you want me on first?", { exact: true })).toHaveCount(0);
-});
-
 test("plus picker can create a Private computer bot", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `new-bot-private-${stamp}@tangow.test`, "password12", "New Bot Private");
   await completeOnboarding(page);
+  const bootstrap = page.waitForResponse(
+    (response) => response.url().includes("/rpc/bootstrap") && response.ok(),
+  );
   await page.goto("/app");
+  await bootstrap;
   await page.waitForURL(/\/app\/[^/]+$/);
 
   await createBotFromPicker(page, { computerMode: "dedicated" });

@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/web";
-import type { GroupPerson, MessageBlock, ThreadItem } from "@tangow/contracts";
+import type { BackgroundTask, GroupPerson, MessageBlock, ThreadItem } from "@tangow/contracts";
 import { isLinkPreviewCard } from "@tangow/contracts";
 import type { RoutineItem, SkillSourceBlock, ThreadRow, WaitingCard } from "@tangow/core";
 import {
@@ -34,13 +34,17 @@ import type {
   SessionViewTarget,
 } from "../../lib/thread-items";
 import { LinkPreviewRow } from "./block-views";
-import { FALLBACK_BOT_COLOR, threadJumpLocation } from "./layout";
+import { threadJumpLocation } from "./layout";
 import { MessageView, skillLine, useLinkMentions } from "./message-view";
 import { RoutineFailureLine } from "./routine-run-line";
 
-type PeerBot = (
-  botId: string,
-) => { color: string; name?: string; shapeSeed?: number | null; status?: string } | undefined;
+type PeerBot = (botId: string) =>
+  | {
+      name?: string;
+      avatarCharacter?: string | null;
+      status?: string;
+    }
+  | undefined;
 
 export type RowContext = {
   artifactTarget: ArtifactTarget;
@@ -65,8 +69,14 @@ export type RowContext = {
   onBotChanged: () => Promise<void>;
   onAddRoutine: (name: string, prompt: string) => void;
   onOpenSkill?: (skill: SkillSourceBlock) => void;
+  /** The running background tasks, by the message each hangs under. */
+  backgroundTasks?: ReadonlyMap<string, readonly BackgroundTask[]>;
+  /** Opens the bot's Activity from a task line; absent when the bot has no page for this person. */
+  onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
   messageOfEntry: (entryId: string) => MessageItem | undefined;
 };
 
@@ -243,6 +253,7 @@ function MessageRowView({
       }
       waitingOn={context.waitingOn?.get(item.id)}
       onOpenComputer={context.takeoverItemId === item.id ? context.onOpenComputer : undefined}
+      onOpenSpaceChat={context.onOpenSpaceChat}
       onOpenBot={context.onOpenBot}
       speakerName={
         chrome !== "row" || item.role !== "bot" ? undefined : context.memberName?.(item.botId)
@@ -257,6 +268,8 @@ function MessageRowView({
       onAddRoutine={context.onAddRoutine}
       onOpenSkill={context.onOpenSkill}
       onOpenSession={context.onOpenSession}
+      backgroundTasks={context.backgroundTasks?.get(item.id)}
+      onOpenBackgroundTask={context.onOpenBackgroundTask}
       arrivesLive={arrivesLive}
       imageStack={imageStack}
     />
@@ -307,7 +320,7 @@ function RoutineMessage({
     <>
       {inGroup ? null : origin}
       <MessageRow
-        avatar={<BotAvatar {...avatarLookup(context.peerBot)(item.botId)} size={26} />}
+        avatar={<BotAvatar {...avatarLookup(context.peerBot)(item.botId)} size={32} />}
         author={
           <>
             <span dir="auto">{context.memberName?.(item.botId) ?? bot?.name ?? t`Bot`}</span>
@@ -459,6 +472,7 @@ function EffectCard({ item, context }: { item: ItemOf<"effect">; context: RowCon
       viewerUserId={context.viewerUserId}
       onAnswer={answer ?? noAnswer}
       onReconnect={context.onOpenIntegrations}
+      onOpenSpaceChat={context.onOpenSpaceChat}
       messageId={item.id}
       botId={item.botId}
     />
@@ -524,7 +538,10 @@ function OriginLabel({
 function avatarLookup(peerBot: PeerBot) {
   return (botId: string): StackedAvatarItem => {
     const bot = peerBot(botId);
-    return { color: bot?.color ?? FALLBACK_BOT_COLOR, identity: botId, shapeSeed: bot?.shapeSeed };
+    return {
+      identity: botId,
+      character: bot?.avatarCharacter,
+    };
   };
 }
 

@@ -10,7 +10,8 @@ import type {
   MemoryStore,
   PortableFile,
 } from "@tangow/adapter-kit";
-import { Prisma, type PrismaClient, withTransactionRetry } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { Prisma, withTransactionRetry } from "@tangow/db";
 
 export class MarkdownMemoryStore implements MemoryStore {
   constructor(private readonly prisma: PrismaClient) {}

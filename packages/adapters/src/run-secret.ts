@@ -1,7 +1,8 @@
 import type { AdapterContext, ManagedConnectorProvider } from "@tangow/adapter-kit";
 import { SecretAskPurpose } from "@tangow/contracts";
 import type { PrismaClient, RunSecretWriter } from "@tangow/db";
-import { type ApprovalPausedToolResult, resolveDuplicateEffectGate } from "./approval-effect.js";
+import type { ApprovalPausedToolResult } from "./approval-effect.js";
+import { resolveDuplicateEffectGate } from "./approval-effect.js";
 import { storeBotSecret } from "./bot-secrets.js";
 import type { EncryptedSecretStore } from "./secrets.js";
 

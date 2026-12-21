@@ -12,6 +12,8 @@ export const RunActivityRowSchema = z.object({
   trigger: RunTrigger,
   notificationsEnabled: z.boolean(),
   promptSnippet: z.string(),
+  /** The bot's short name for a background task; absent from servers that predate it. */
+  helperName: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   routineId: Id.nullable(),

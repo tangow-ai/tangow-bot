@@ -6,13 +6,8 @@ import type {
   McpServerConfigInput,
   MessageBlock,
 } from "@tangow/contracts";
-import {
-  botConnectors,
-  IsolationError,
-  type Prisma,
-  type PrismaClient,
-  sharedWithFilter,
-} from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
+import { botConnectors, IsolationError, sharedWithFilter } from "@tangow/db";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
 
 /** This deployment's stdio rule, as the MCP connector applies it when it runs a server. */

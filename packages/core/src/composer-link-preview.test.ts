@@ -1,10 +1,9 @@
 import type { LinkPreviewDraft } from "@tangow/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ComposerPageHead } from "./composer-link-preview.js";
+import type { ComposerLinkPreviewView, ComposerPageHead } from "./composer-link-preview.js";
 import {
   acceptPreviewThumbnail,
   COMPOSER_LINK_PREVIEW_DEBOUNCE_MS,
-  type ComposerLinkPreviewView,
   composerLinkPreviewTrigger,
   createComposerLinkPreview,
   inferComposerChange,
