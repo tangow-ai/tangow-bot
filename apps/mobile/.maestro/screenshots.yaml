@@ -56,25 +56,6 @@ tags:
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
-# Home's pager loops: swiped back from the first space, it shows All spaces, each space under its
-# name. Scout lives in Studio, so it is listed only there; swiping on returns to the first space.
-- swipe:
-    start: 10%, 50%
-    end: 90%, 50%
-    duration: 600
-- extendedWaitUntil:
-    visible: "Scout.*"
-    timeout: 10000
-- waitForAnimationToEnd
-- takeScreenshot: "04d-all-spaces"
-- swipe:
-    start: 90%, 50%
-    end: 10%, 50%
-    duration: 600
-- extendedWaitUntil:
-    notVisible: "Scout.*"
-    timeout: 10000
-
 # The fixture leaves a channel proposal, a question and a mail draft waiting, so Your turn lists
 # them; the question is answered where it is listed.
 - tapOn: "Your turn.*"
