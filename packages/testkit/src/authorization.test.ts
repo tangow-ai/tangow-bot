@@ -3091,10 +3091,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const other = await signup(app, `deployment-other-${stamp}@tangow.test`, "Deployment Other");
     const ownerActor = await rpc<Actor>(app, owner, "me");
     const otherActor = await rpc<Actor>(app, other, "me");
-    // This test changes a live allowlist; the operator has already proved
-    // ownership of the mailbox. Endpoint verification has offline auth tests.
-    await handles.prisma.user.update({
-      where: { id: ownerActor.userId },
+    // This test changes a live allowlist; both accounts have already proved
+    // ownership of their mailbox. Endpoint verification has offline auth tests.
+    await handles.prisma.user.updateMany({
+      where: { id: { in: [ownerActor.userId, otherActor.userId] } },
       data: { emailVerified: true },
     });
     await handles.prisma.deploymentSettings.update({
@@ -3186,12 +3186,25 @@ describeWithDatabase("API authorization and resource isolation", () => {
           headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },
           body: JSON.stringify({ email, password: "password123", name: "Invited", inviteToken }),
         });
+      const notAllowed = { code: "EMAIL_NOT_ALLOWED", message: "Email is not allowed to register" };
       const otherEmail = await inviteSignup(`not-invited-${stamp}@tangow.test`, invitation!.id);
       expect(otherEmail.status).toBe(400);
-      expect(await otherEmail.json()).toEqual({
-        code: "EMAIL_NOT_ALLOWED",
-        message: "Email is not allowed to register",
+      expect(await otherEmail.json()).toEqual(notAllowed);
+      const unknownLink = await inviteSignup(invitedEmail, crypto.randomUUID());
+      expect(unknownLink.status).toBe(400);
+      expect(await unknownLink.json()).toEqual(notAllowed);
+
+      // Only the deployment owner extends the allowlist: another member's invite does not.
+      const memberInvitedEmail = `member-invited-${stamp}@tangow.test`;
+      const {
+        invitations: [memberInvitation],
+      } = await rpc<{ invitations: Array<{ id: string }> }>(app, other, "spaces/createInvite", {
+        spaceId: otherActor.spaceId,
+        emails: [memberInvitedEmail],
       });
+      const memberInvited = await inviteSignup(memberInvitedEmail, memberInvitation!.id);
+      expect(memberInvited.status).toBe(400);
+      expect(await memberInvited.json()).toEqual(notAllowed);
 
       const invitedSignup = await inviteSignup(invitedEmail, invitation!.id);
       expect(invitedSignup.status).toBe(200);

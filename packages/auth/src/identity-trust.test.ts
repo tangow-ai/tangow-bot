@@ -1,5 +1,5 @@
 import type { TransactionalEmail } from "@tangow/adapter-kit";
-import { bootstrapUserSpace, hasLiveSpaceInvitation } from "@tangow/db";
+import { bootstrapUserSpace, hasLiveOwnerInvitation } from "@tangow/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuth } from "./index.js";
 
@@ -14,7 +14,7 @@ vi.mock("better-auth/adapters/prisma", async () => {
 });
 vi.mock("@tangow/db", () => ({
   bootstrapUserSpace: vi.fn(async () => ({ spaceId: "space-1" })),
-  hasLiveSpaceInvitation: vi.fn(async () => false),
+  hasLiveOwnerInvitation: vi.fn(async () => false),
 }));
 
 function fixture({
@@ -57,7 +57,7 @@ function fixture({
     return { spaceId: "space-1" };
   });
   // One live invite: link "invite-token" for guest@example.test.
-  vi.mocked(hasLiveSpaceInvitation).mockImplementation(
+  vi.mocked(hasLiveOwnerInvitation).mockImplementation(
     async (_prisma, { email, token }) =>
       email === "guest@example.test" && (token === undefined || token === "invite-token"),
   );

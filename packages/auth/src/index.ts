@@ -8,7 +8,7 @@ import {
   signupPolicyFromEnv,
 } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { bootstrapUserSpace, hasLiveSpaceInvitation } from "@tangow/db";
+import { bootstrapUserSpace, hasLiveOwnerInvitation } from "@tangow/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -176,8 +176,8 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           ctx.path === "/sign-up/email" || ctx.path === "/sign-in/email"
             ? await resolveSignupPolicy(prisma, env)
             : undefined;
-        // An invite link admits its invited email past the allowlist. Without email delivery
-        // it also stands in for mailbox proof, since nothing else can provide it.
+        // The deployment owner's invite link admits its invited email past the allowlist. Without
+        // email delivery it also stands in for mailbox proof, since nothing else can provide it.
         let invited = false;
         if (ctx.path === "/sign-up/email") {
           if (!policy?.enabled) {
@@ -243,7 +243,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             if (!membership) {
               const admitted =
                 emailAllowed(user.email, policy.allowlist) ||
-                (await hasLiveSpaceInvitation(prisma, { email: user.email }));
+                (await hasLiveOwnerInvitation(prisma, { email: user.email }));
               if (!policy.enabled || !admitted) {
                 throw new APIError("FORBIDDEN", { message: "Registration is closed" });
               }
@@ -283,12 +283,12 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
   });
 }
 
-/** Whether a sign-up body carries a live invite link issued to its own email. */
+/** Whether a sign-up body carries the owner's live invite link issued to its own email. */
 async function signupHoldsInvite(prisma: PrismaClient, body: unknown): Promise<boolean> {
   if (!body || typeof body !== "object") return false;
   const { email, inviteToken } = body as { email?: unknown; inviteToken?: unknown };
   if (typeof email !== "string" || typeof inviteToken !== "string" || !inviteToken) return false;
-  return hasLiveSpaceInvitation(prisma, { email, token: inviteToken });
+  return hasLiveOwnerInvitation(prisma, { email, token: inviteToken });
 }
 
 export function verificationEmail(email: string, url: string): TransactionalEmail {
