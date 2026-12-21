@@ -1,6 +1,6 @@
 import { sizes } from "@tangow/ui-tokens";
 import { renderTokensCss } from "@tangow/ui-tokens/render-css";
-import { WIDGET_KIT_CSS } from "./kit.js";
+import { WIDGET_KIT_CSS, WIDGET_KIT_SCRIPT } from "./kit.js";
 import { WIDGET_LAYOUT_WIDTH } from "./preview.js";
 
 export { WIDGET_LAYOUT_WIDTH, WIDGET_READ_BYTES, widgetPreviewPage } from "./preview.js";
@@ -16,14 +16,16 @@ const PREVIEW_CSP =
  * A card crops its page at the foot, where the page fades out over its own background: the body,
  * as tall as the card, is masked, while the background it hands to the canvas is not; a page with
  * no background shows the card. The page is laid out wide, so the fade is scaled up to read as
- * fadeFoot once the card scales it down.
+ * fadeFoot once the card scales it down. With no script to draw a chart, its hidden source table
+ * shows instead. No title row sits above a card, so the page keeps its full top inset.
  */
 const PREVIEW_CSS = `
 html { height: 100%; }
 body {
-  height: 100%; mask-repeat: no-repeat;
+  height: 100%; padding-top: 16px; mask-repeat: no-repeat;
   mask-image: linear-gradient(#000 calc(100% - var(--size-fade-foot) * ${WIDGET_LAYOUT_WIDTH / sizes.libraryCard}), transparent);
-}`;
+}
+table[data-kit~="chart"][hidden] { display: table !important; }`;
 
 const HOST_SCRIPT = `<script>
 window.addEventListener("message", (event) => {
@@ -57,7 +59,7 @@ export function buildWidgetDocument({
   preview?: boolean;
 }): string {
   const csp = preview ? PREVIEW_CSP : WIDGET_CSP;
-  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}${preview ? PREVIEW_CSS : ""}</style></head><body>${preview ? "" : HOST_SCRIPT}${html}</body></html>`;
+  return `<!doctype html><html data-theme="${theme}"><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>${renderTokensCss()}\n${WIDGET_KIT_CSS}${preview ? PREVIEW_CSS : ""}</style></head><body>${preview ? "" : WIDGET_KIT_SCRIPT + HOST_SCRIPT}${html}</body></html>`;
 }
 
 export function parseWidgetHeightMessage(message: unknown): number | null {

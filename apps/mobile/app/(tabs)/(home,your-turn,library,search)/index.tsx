@@ -21,6 +21,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { BotOrganizeSheet } from "../../../components/bot-organize-sheet";
 import { GlassBackdrop } from "../../../components/glass";
+import { AllSpacesList } from "../../../components/home/all-spaces-list";
 import { useInbox } from "../../../components/home/inbox-provider";
 import { BotRow, GroupRow, SectionHeader } from "../../../components/home/rows";
 import { SpaceSwitcher } from "../../../components/home/space-switcher";
@@ -31,6 +32,7 @@ import { useHomeList } from "../../../components/home/use-home-list";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { UserAvatar } from "../../../components/user-avatar";
+import { spaceFoldKey } from "../../../lib/all-spaces";
 import type { MobileBot } from "../../../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../../../lib/api";
 import { mobileTokens, resolveMobileAppearance } from "../../../lib/appearance";
@@ -38,6 +40,7 @@ import { selectionHaptic } from "../../../lib/haptics";
 import { useI18n } from "../../../lib/i18n";
 import { userInitials } from "../../../lib/inbox";
 import type { InboxBlock, InboxSpace } from "../../../lib/inbox-spaces";
+import { ALL_SPACES } from "../../../lib/library";
 import {
   dismissThreadNotifications,
   resumeLiveNotifications,
@@ -48,7 +51,7 @@ import { openMobileSpace } from "../../../lib/open-space";
 import { useProfilePhoto } from "../../../lib/profile-photo";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openSheet } from "../../../lib/sheet";
-import { spaceToCommit } from "../../../lib/space-pager";
+import { ringIndex, spaceToCommit } from "../../../lib/space-pager";
 
 export default function Home() {
   const tokens = mobileTokens();
@@ -71,17 +74,26 @@ export default function Home() {
     chooseInboxSpace,
     deleteInboxSpace,
   } = useInbox();
-  const { pages, currentId, toggleSection } = useHomeList();
+  const { pages, currentId, toggleSection, allSpaces, showAllSpaces } = useHomeList();
   const { width } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
-  const pager = useRef<FlatList<HomeSpacePage>>(null);
+  const pager = useRef<FlatList<string>>(null);
+  // One page per space, then every space at once, once there are several.
+  const several = pages.length > 1;
+  const pageIds = [...pages.map((page) => page.id), ...(several ? [ALL_SPACES] : [])];
+  // The pager loops through a copy of each end: swiped past, the copy jumps to its page.
+  const lead = several ? 1 : 0;
+  const ring = several ? [pageIds.at(-1)!, ...pageIds, pageIds[0]!] : pageIds;
+  // A copy never scrolls, so its page is brought back to its start as the copy jumps to it.
+  const toTop = useRef(new Map<string, () => void>());
   // The page under the finger, which the header names; the inbox follows it once the pager rests.
   const [shownId, setShownId] = useState(currentId);
-  const shownIndex = Math.max(
-    0,
-    pages.findIndex((page) => page.id === (shownId ?? currentId)),
-  );
-  const shown = pages[shownIndex];
+  const shownIndex = Math.max(0, pageIds.indexOf(shownId ?? currentId ?? ""));
+  const onAll = pageIds[shownIndex] === ALL_SPACES;
+  // On All spaces the header keeps the inbox's space for its menu.
+  const shown = onAll
+    ? (pages.find((page) => page.id === currentId) ?? pages[0])
+    : pages[shownIndex];
   // Pager offset in pages, read by the dots on the UI thread.
   const position = useSharedValue(shownIndex);
   // Set from the person's touch-down to the pager's rest: their swipe, not a scroll the app made.
@@ -97,6 +109,15 @@ export default function Home() {
   // The header's height, measured: the list starts below it and runs under it.
   const [topHeight, setTopHeight] = useState(Math.max(insets.top, 20) + 62);
   const router = useRouter();
+
+  async function setDirectMessagesHidden(hidden: boolean) {
+    try {
+      await rpc("botSections/setDirectMessagesHidden", { hidden });
+    } catch (reason) {
+      Alert.alert(reason instanceof Error ? reason.message : t("Could not update sections"));
+    }
+    await loadBots();
+  }
 
   function organize(kind: "bot" | "group", id: string) {
     const group = kind === "group" ? groups.find((candidate) => candidate.id === id) : undefined;
@@ -196,27 +217,36 @@ export default function Home() {
 
   const crossPage = useCallback(
     (index: number) => {
-      const page = pages[index];
-      if (!page) return;
-      setShownId(page.id);
+      const id = pageIds[ringIndex(index, pageIds.length)];
+      if (!id) return;
+      setShownId(id);
       selectionHaptic();
     },
     [pages],
   );
   const settle = useCallback(
     (index: number) => {
-      const page = pages[index];
-      if (page) setShownId(page.id);
+      const real = ringIndex(index, pageIds.length);
+      if (real !== index) {
+        toTop.current.get(pageIds[real] ?? "")?.();
+        position.set(real);
+        pager.current?.scrollToOffset({ offset: (real + lead) * width, animated: false });
+      }
+      const id = pageIds[real];
+      if (id) {
+        setShownId(id);
+        showAllSpaces(id === ALL_SPACES);
+      }
       setResting(true);
     },
-    [pages],
+    [pages, position, showAllSpaces, width],
   );
-  const scrollToSpace = useCallback(
+  const scrollToPage = useCallback(
     (id: string | undefined, animated: boolean) => {
-      const index = pages.findIndex((page) => page.id === id);
+      const index = pageIds.indexOf(id ?? "");
       if (index < 0) return;
       position.set(index);
-      pager.current?.scrollToIndex({ index, animated });
+      pager.current?.scrollToIndex({ index: index + lead, animated });
     },
     [pages, position],
   );
@@ -227,11 +257,11 @@ export default function Home() {
       scheduleOnRN(setResting, false);
     },
     onScroll: (event) => {
-      position.set(event.contentOffset.x / width);
+      position.set(event.contentOffset.x / width - lead);
     },
     onEndDrag: (event) => {
       // A still release on a page boundary has no momentum to wait for.
-      const offset = event.contentOffset.x / width;
+      const offset = event.contentOffset.x / width - lead;
       if (Math.abs(offset - Math.round(offset)) < 0.01 && !event.velocity?.x) {
         swiping.set(false);
         scheduleOnRN(settle, Math.round(offset));
@@ -239,7 +269,7 @@ export default function Home() {
     },
     onMomentumEnd: (event) => {
       swiping.set(false);
-      scheduleOnRN(settle, Math.round(event.contentOffset.x / width));
+      scheduleOnRN(settle, Math.round(event.contentOffset.x / width - lead));
     },
   });
   // The name changes, with a tick, as the swipe crosses halfway to the next space.
@@ -254,7 +284,8 @@ export default function Home() {
   // so a second swipe made meanwhile is followed too.
   useEffect(() => {
     const target = spaceToCommit({
-      shownId,
+      // All spaces is no space to switch the inbox to.
+      shownId: shownId === ALL_SPACES ? undefined : shownId,
       requestedId: requestedRef.current,
       resting,
       blocked: switching || spaceBusy || !!spaceRecoveryId,
@@ -266,7 +297,7 @@ export default function Home() {
       if (!switched) {
         requestedRef.current = currentId;
         setShownId(currentId);
-        scrollToSpace(currentId, !reducedMotion);
+        scrollToPage(currentId, !reducedMotion);
       }
       setSwitching(false);
     });
@@ -277,13 +308,22 @@ export default function Home() {
     if (resting) position.set(shownIndex);
   }, [resting, shownIndex]);
 
-  // The space changed without a swipe (a chat opened from another space, a deletion): show it.
+  // The space changed without a swipe (a chat opened from another space, a deletion): show it,
+  // unless every space is on screen already.
   useEffect(() => {
     if (!currentId || currentId === requestedRef.current) return;
     requestedRef.current = currentId;
+    if (onAll) return;
     setShownId(currentId);
-    scrollToSpace(currentId, false);
+    scrollToPage(currentId, false);
   }, [currentId]);
+
+  // Left on All spaces, Home opens on it again once this device's choice is read.
+  useEffect(() => {
+    if (!allSpaces || onAll) return;
+    setShownId(ALL_SPACES);
+    scrollToPage(ALL_SPACES, false);
+  }, [allSpaces]);
 
   const createActions: MenuAction[] = [
     { label: t("New bot"), onPress: () => void createQuickBot() },
@@ -295,100 +335,144 @@ export default function Home() {
     },
   ];
 
-  /** One space's sections, each header over a card of its rows, scrolling on their own under the header. */
-  function renderSpaceList({ listData }: HomeSpacePage) {
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={() => void refreshBots()}
+      progressViewOffset={topHeight}
+      tintColor={native.secondaryLabel}
+      colors={[tokens.mutedForeground]}
+      progressBackgroundColor={tokens.muted}
+    />
+  );
+
+  /** A section: its header, when it has one, over the card of its rows. */
+  function renderBlock({ heading, rows }: InboxBlock) {
     return (
-      <FlatList<InboxBlock>
-        style={{ width }}
-        data={listData}
-        keyExtractor={(block) => block.key}
-        indicatorStyle={appearance === "dark" ? "white" : "black"}
-        contentContainerStyle={[
-          styles.list,
-          { paddingTop: topHeight, paddingBottom: clearance + SECTION_SPACING },
-        ]}
-        scrollIndicatorInsets={{ top: topHeight }}
-        // iOS would add the safe area on top, which `topHeight` already holds.
-        automaticallyAdjustsScrollIndicatorInsets={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void refreshBots()}
-            progressViewOffset={topHeight}
-            tintColor={native.secondaryLabel}
-            colors={[tokens.mutedForeground]}
-            progressBackgroundColor={tokens.muted}
+      <View>
+        {heading ? (
+          <SectionHeader
+            title={heading.title}
+            section={heading.section}
+            editable={heading.section.spaceId === me?.spaceId}
+            onToggle={() => toggleSection(heading.key)}
+            onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
+            onEditAll={() => router.push("/sections")}
+            onDirectMessages={(hidden) => void setDirectMessagesHidden(hidden)}
           />
-        }
-        ListEmptyComponent={<Text style={styles.empty}>{t("Tap + to create a bot")}</Text>}
-        renderItem={({ item: { heading, rows } }) => (
-          <View>
-            {heading ? (
-              <SectionHeader
-                title={heading.title}
-                section={heading.section}
-                editable={
-                  heading.section.zone === "named" && heading.section.spaceId === me?.spaceId
-                }
-                onToggle={() => toggleSection(heading.key)}
-                onEdit={(section) => router.push({ pathname: "/sections", params: { section } })}
-                onEditAll={() => router.push("/sections")}
-              />
-            ) : null}
-            {rows.length ? (
-              <View style={[styles.card, !heading && styles.cardAlone]}>
-                {rows.map((row, index) =>
-                  row.type === "group" ? (
-                    <GroupRow
-                      key={`group-${row.group.id}`}
-                      group={row.group}
-                      separated={index > 0}
-                      onPress={() => {
-                        if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId)
-                          return;
-                        void openMobileSpace(row.group.spaceId, () =>
-                          router.push({
-                            pathname: "/group-thread",
-                            params: { groupId: row.group.id, name: row.group.name },
-                          }),
-                        );
-                      }}
-                      onLongPress={
-                        row.group.spaceId === me?.spaceId
-                          ? () => organize("group", row.group.id)
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    <BotRow
-                      key={row.bot.id}
-                      bot={row.bot}
-                      separated={index > 0}
-                      onPress={() => {
-                        if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId)
-                          return;
-                        void openMobileSpace(row.bot.spaceId, () =>
-                          router.push({
-                            pathname: "/thread",
-                            params: { botId: row.bot.id, name: row.bot.name },
-                          }),
-                        );
-                      }}
-                      onLongPress={
-                        // A bot shared with you keeps its owner's pin, section and notifications.
-                        row.bot.spaceId === me?.spaceId && !sharedWithMe(row.bot)
-                          ? () => organize("bot", row.bot.id)
-                          : undefined
-                      }
-                    />
-                  ),
-                )}
-              </View>
-            ) : null}
+        ) : null}
+        {rows.length ? (
+          <View style={[styles.card, !heading && styles.cardAlone]}>
+            {rows.map((row, index) =>
+              row.type === "group" ? (
+                <GroupRow
+                  key={`group-${row.group.id}`}
+                  group={row.group}
+                  separated={index > 0}
+                  onPress={() => {
+                    if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
+                    void openMobileSpace(row.group.spaceId, () =>
+                      router.push({
+                        pathname: "/group-thread",
+                        params: { groupId: row.group.id, name: row.group.name },
+                      }),
+                    );
+                  }}
+                  onLongPress={
+                    row.group.spaceId === me?.spaceId
+                      ? () => organize("group", row.group.id)
+                      : undefined
+                  }
+                />
+              ) : (
+                <BotRow
+                  key={row.bot.id}
+                  bot={row.bot}
+                  separated={index > 0}
+                  onPress={() => {
+                    if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
+                    void openMobileSpace(row.bot.spaceId, () =>
+                      router.push({
+                        pathname: "/thread",
+                        params: { botId: row.bot.id, name: row.bot.name },
+                      }),
+                    );
+                  }}
+                  onLongPress={
+                    // A bot shared with you keeps its owner's pin, section and notifications.
+                    row.bot.spaceId === me?.spaceId && !sharedWithMe(row.bot)
+                      ? () => organize("bot", row.bot.id)
+                      : undefined
+                  }
+                />
+              ),
+            )}
           </View>
-        )}
-      />
+        ) : null}
+      </View>
     );
+  }
+
+  /** Registers a page's way back to its start; a copy at either end of the pager has none. */
+  function topRef(id: string, index: number) {
+    if (index < 0 || index >= pageIds.length) return undefined;
+    return (scrollToTop: (() => void) | undefined) => {
+      if (scrollToTop) toTop.current.set(id, scrollToTop);
+      else toTop.current.delete(id);
+    };
+  }
+
+  /** One space's sections, each header over a card of its rows, scrolling on their own under the header. */
+  function renderSpaceList({ id, listData }: HomeSpacePage, index: number) {
+    const register = topRef(id, index);
+    return (
+      <View style={{ width }}>
+        <FlatList<InboxBlock>
+          ref={
+            register &&
+            ((list) =>
+              register(
+                list ? () => list.scrollToOffset({ offset: 0, animated: false }) : undefined,
+              ))
+          }
+          data={listData}
+          keyExtractor={(block) => block.key}
+          indicatorStyle={appearance === "dark" ? "white" : "black"}
+          contentContainerStyle={[
+            styles.list,
+            { paddingTop: topHeight, paddingBottom: clearance + SECTION_SPACING },
+          ]}
+          scrollIndicatorInsets={{ top: topHeight }}
+          // iOS would add the safe area on top, which `topHeight` already holds.
+          automaticallyAdjustsScrollIndicatorInsets={false}
+          refreshControl={refreshControl}
+          ListEmptyComponent={<Text style={styles.empty}>{t("Tap + to create a bot")}</Text>}
+          renderItem={({ item }) => renderBlock(item)}
+        />
+        {/* The list runs under the header and fades out beneath the capsule, as the thread does. */}
+        <ThreadScrollEdge height={topHeight + 24} solid={topHeight} page={{ index, position }} />
+      </View>
+    );
+  }
+
+  function renderPage(id: string, index: number) {
+    if (id === ALL_SPACES) {
+      return (
+        <AllSpacesList
+          ref={(handle) => topRef(id, index)?.(handle?.scrollToTop)}
+          width={width}
+          pager={{ index, position }}
+          pages={pages}
+          topHeight={topHeight}
+          bottomInset={clearance}
+          refreshControl={refreshControl}
+          renderBlock={renderBlock}
+          onToggle={(spaceId) => toggleSection(spaceFoldKey(spaceId))}
+        />
+      );
+    }
+    const page = pages.find((candidate) => candidate.id === id);
+    return page ? renderSpaceList(page, index) : null;
   }
 
   return (
@@ -396,23 +480,25 @@ export default function Home() {
       <AmbientBackground />
       <Animated.FlatList
         ref={pager}
-        data={pages}
+        data={ring}
         horizontal
         pagingEnabled
-        scrollEnabled={pages.length > 1 && !spaceRecoveryId}
+        scrollEnabled={several && !spaceRecoveryId}
         showsHorizontalScrollIndicator={false}
-        keyExtractor={(page) => page.id}
+        keyExtractor={(id, index) =>
+          index === 0 && lead ? `${id}:before` : index > pageIds.length ? `${id}:after` : id
+        }
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-        // Remounted when spaces come or go, so it opens on the shown space.
+        // Remounted when spaces come or go, so it opens on the shown page.
         key={pages.length}
-        initialScrollIndex={shownIndex}
-        windowSize={3}
+        initialScrollIndex={shownIndex + lead}
+        // Every page stays drawn, so the page a copy jumps to is there on the very next frame.
+        windowSize={2 * ring.length + 1}
+        initialNumToRender={ring.length}
         onScroll={onPagerScroll}
         scrollEventThrottle={16}
-        renderItem={({ item: page }) => renderSpaceList(page)}
+        renderItem={({ item: id, index }) => renderPage(id, index - lead)}
       />
-      {/* The list runs under the header and fades out beneath the capsule, as the thread does. */}
-      <ThreadScrollEdge height={topHeight + 24} solid={topHeight} />
       <View
         onLayout={(event) => setTopHeight(Math.round(event.nativeEvent.layout.height))}
         style={[styles.top, { paddingTop: Math.max(insets.top, 20) }]}
@@ -444,10 +530,12 @@ export default function Home() {
               space={shown.space}
               pages={pages}
               position={position}
+              all={onAll}
               disabled={spaceBusy || !!spaceRecoveryId}
               onChoose={(id) => {
+                showAllSpaces(id === ALL_SPACES);
                 setShownId(id);
-                scrollToSpace(id, !reducedMotion);
+                scrollToPage(id, !reducedMotion);
               }}
               onDelete={confirmDeleteSpace}
             />
