@@ -717,6 +717,28 @@ export async function cleanupActors(
         failures.push(error);
       }
     }
+    // Stop leaves helpers running on purpose; stop each one as the person would.
+    let helpers: Array<{ id: string; userId: string; spaceId: string }> = [];
+    try {
+      helpers = await handles.prisma.run.findMany({
+        where: { OR: scopes, trigger: "helper", status: { in: [...ACTIVE_RUN_STATUSES] } },
+        select: { id: true, userId: true, spaceId: true },
+      });
+    } catch (error) {
+      failures.push(error);
+    }
+    for (const helper of helpers) {
+      const actorCookie = cookieForBot(helper, actors);
+      if (!actorCookie) {
+        failures.push(new Error("No actor session for scoped helper"));
+        continue;
+      }
+      try {
+        await rpc(handles.app, actorCookie, "runs/stop", { runId: helper.id });
+      } catch (error) {
+        failures.push(error);
+      }
+    }
 
     let runsAfterStop: Array<{ id: string }> = [];
     try {
