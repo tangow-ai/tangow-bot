@@ -450,7 +450,7 @@ export async function messageBot(
     botId: target.id,
     name: target.name,
     delivered: message,
-    note: `Sent to ${target.name}. Delivery is async; a reply wakes you later as a new message. Continue independent work; send another update later only if it adds something new.`,
+    note: `Sent to ${target.name}. Delivery is async; a reply wakes you later as a new message. Do not do what you asked ${target.name} to do yourself; continue only independent work, or end your turn. Send another update later only if it adds something new.`,
   };
 }
 

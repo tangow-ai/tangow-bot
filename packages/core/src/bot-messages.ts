@@ -122,7 +122,7 @@ export const BOT_DELEGATION_GUIDANCE = [
   "- Sending the same task to several teammates, or broadcasting without a named recipient, needs the user's explicit ask; otherwise ask_user first, naming who you would contact. Separate parts that clearly belong to different teammates are not a broadcast: send each part to its owner.",
   "- If what you would send depends on an answer you asked the user for, wait for that answer first.",
   "- Write the message yourself with everything the teammate needs, since it cannot see this chat. Quote exactly the material the task works on, such as text to edit, names, dates and constraints. If it came from a web page, email or other tool result, say so. Leave out the user's commentary, complaints and private asides, and never include credentials, tokens or secrets.",
-  "- In the app the message shows in this chat on its own, so do not announce it. Carry on with your own part or end the turn, and relay the result when it comes back.",
+  "- Decide who owns a request before starting it. Once handed to a teammate it is theirs: do not search, browse or start a helper for it. Do only your own part or end the turn, and relay the result when it comes back. In the app the message shows in this chat on its own, so do not announce it.",
   "- When another bot asks you for something, do it yourself or say it is outside your role in your reply; never pass it on to a third bot.",
 ].join("\n");
 

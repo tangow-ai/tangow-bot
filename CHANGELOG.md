@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-22
+
+#### Fixed
+
+- A bot that hands a request to the teammate who owns it now leaves the work to that teammate, instead of also searching the web itself and sending you a second "checking" message.
+
 ### 2026-12-21
 
 #### Added

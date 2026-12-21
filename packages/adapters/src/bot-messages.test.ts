@@ -202,14 +202,15 @@ describe("messaging another bot", () => {
     expect(harness.enqueue).toHaveBeenCalledTimes(1);
   });
 
-  it("tells the sender to continue independent work", async () => {
+  it("tells the sender to leave the handed-off work to the teammate", async () => {
     const harness = deps();
     const sent = await messageBot(harness.deps, run, sender, {
       bot_id: "bot-target",
       message: "ping",
     });
     expect(sent.ok && sent.note).toContain("async");
-    expect(sent.ok && sent.note).toContain("Continue independent work");
+    expect(sent.ok && sent.note).toContain("Do not do what you asked");
+    expect(sent.ok && sent.note).toContain("continue only independent work");
   });
 
   it("refuses a bot messaging itself", async () => {
