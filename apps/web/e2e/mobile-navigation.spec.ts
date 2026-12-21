@@ -90,7 +90,7 @@ async function longPress(page: Page, target: Locator) {
 }
 
 /** Whether a chat can be dragged follows the pointer, not the width: a mouse drags, a finger never. */
-test("a mouse can drag a chat on the phone bot list, whatever the width", async ({ page }) => {
+test("a mouse can still drag a chat on the phone bot list", async ({ page }) => {
   await startOnBotList(page, `mobile-mouse-drag-${Date.now()}@tangow.test`);
   await createNamedGroup(page, "Crew");
   const bot = page.getByTestId("bots-sidebar").getByRole("button", { name: /^Crew/ });
