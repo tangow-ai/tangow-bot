@@ -41,6 +41,7 @@ import {
   archiveBot,
   buildModelConnectPlaintext,
   ComputerBusyError,
+  ComputerCapacityError,
   cancelComputerRunWork,
   checkpointAndRecordComputerWorkspace,
   clearInactiveUserComputerControl,
@@ -2284,6 +2285,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
           scheduleComputerSleep(deps.jobs, bot.computer.id);
         } catch (error) {
+          if (error instanceof ComputerCapacityError) {
+            throw computerCapacityRpcError();
+          }
           if (error instanceof ComputerBusyError) {
             throw new ORPCError("CONFLICT", { message: "Computer is busy" });
           }
@@ -2871,7 +2875,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               error,
             );
             await deps.prisma.computer.updateMany({
-              where: { id: computer.id, providerRef: computer.providerRef },
+              where: { id: computer.id, providerRef: computer.providerRef, state: "running" },
               data: { state: "stopped", providerRef: null },
             });
             return null;
@@ -5619,6 +5623,12 @@ async function memberComputerRun(
   });
 }
 
+function computerCapacityRpcError() {
+  return new ORPCError("TOO_MANY_REQUESTS", {
+    message: "No room right now. Try again in a moment.",
+  });
+}
+
 async function runComputerReplace(
   deps: RouterDeps,
   context: { actor: Actor },
@@ -5650,6 +5660,7 @@ async function runComputerReplace(
     });
     scheduleComputerSleep(deps.jobs, bot.computer.id);
   } catch (error) {
+    if (error instanceof ComputerCapacityError) throw computerCapacityRpcError();
     if (error instanceof ComputerBusyError) {
       throw new ORPCError("CONFLICT", { message: "Computer is busy" });
     }
