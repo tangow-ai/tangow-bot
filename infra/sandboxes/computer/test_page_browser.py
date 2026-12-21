@@ -124,10 +124,11 @@ class PageBrowserTest(unittest.TestCase):
         def fake_chrome(payload):
             request = json.loads(payload)
             session, method = request.get("sessionId"), request["method"]
-            if session == "dormant":
+            if session and session.startswith("dormant"):
                 return  # an unloaded background tab has no renderer to answer
             results = {
-                "Target.getTargets": {"targetInfos": [{"type": "page", "targetId": "dormant"},
+                "Target.getTargets": {"targetInfos": [{"type": "page", "targetId": "dormant-1"},
+                                                      {"type": "page", "targetId": "dormant-2"},
                                                       {"type": "page", "targetId": "live"}]},
                 "Target.attachToTarget": {"sessionId": request["params"].get("targetId")},
                 "Page.getFrameTree": {"frameTree": {"frame": {"id": "frame-1"}}},
@@ -146,8 +147,8 @@ class PageBrowserTest(unittest.TestCase):
         started = time.monotonic()
         with patch.object(helper, "TAB_PROBE_TIMEOUT_S", 0.2):
             self.assertEqual(helper.attach_page(client), "live")
-        # The supervisor kills the helper after 25 s; a silent tab must cost one probe wait, not a call timeout.
-        self.assertLess(time.monotonic() - started, 2)
+        # The supervisor kills the helper after 25 s, so silent tabs share one probe wait.
+        self.assertLess(time.monotonic() - started, 0.35)
 
     def test_ensure_world_creates_when_missing(self):
         client = helper.CdpClient("ws://127.0.0.1:9222/test")
