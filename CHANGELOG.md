@@ -33,6 +33,7 @@ How to write an entry:
 - After a computer's browser restarts, a bot can browse web pages again instead of failing while the browser's reopened background tabs are still unloaded.
 - On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
 - On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
+- A long task a bot hands to a helper no longer stops midway with a Claude sign-in error when the Claude subscription token renews during the task.
 
 ### 2026-12-20
 
