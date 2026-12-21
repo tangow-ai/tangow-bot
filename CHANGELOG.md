@@ -26,6 +26,11 @@ How to write an entry:
 
 - On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Organize screen, and hides or shows from a heading's menu or its switch on Organize.
 
+#### Fixed
+
+- On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
+- On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
+
 ### 2026-12-20
 
 #### Added
