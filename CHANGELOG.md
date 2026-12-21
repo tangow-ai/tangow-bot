@@ -29,6 +29,7 @@ How to write an entry:
 #### Fixed
 
 - On iPhone, desktop and web, creating or deleting a space or a bot no longer fails now and then, or leaves the list empty or stale, when another change lands at the same moment.
+- After a computer's browser restarts, a bot can browse web pages again instead of failing while the browser's reopened background tabs are still unloaded.
 - On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
 - On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
 
