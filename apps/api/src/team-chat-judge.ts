@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AgentModelOAuthCredential, AgentRuntime } from "@tangow/adapter-kit";
+import type { AgentRunModel, AgentRuntime } from "@tangow/adapter-kit";
 import type { EncryptedSecretStore } from "@tangow/adapters";
 import { formatCurrentTimeInstruction, resolveModelKey } from "@tangow/adapters";
 import { CODEX_PROVIDER, directModelProvider } from "@tangow/contracts";
@@ -180,10 +180,7 @@ export class ModelTeamChatEngagementJudge implements TeamChatEngagementJudge {
       id: string;
       apiKey?: string;
       baseUrl?: string;
-      oauth?: {
-        credential: AgentModelOAuthCredential;
-        persist?: (credential: AgentModelOAuthCredential) => Promise<void>;
-      };
+      oauth?: AgentRunModel["oauth"];
     };
   } | null> {
     const settings = await this.deps.prisma.deploymentSettings.findUnique({
@@ -237,7 +234,7 @@ export class ModelTeamChatEngagementJudge implements TeamChatEngagementJudge {
         provider,
         id: modelId,
         ...(auth.oauth
-          ? { oauth: { credential: auth.oauth, persist: auth.persistOAuth } }
+          ? { oauth: { credential: auth.oauth, update: auth.updateOAuth } }
           : { apiKey: auth.apiKey || undefined, baseUrl: auth.baseUrl }),
       },
     };
