@@ -591,6 +591,25 @@ export async function revokeSpaceInvitation(
 }
 
 /**
+ * Whether a live invite names this email; with a token, only that link counts. Lets an invited
+ * person register on a server whose sign-up is restricted to an allowlist.
+ */
+export async function hasLiveSpaceInvitation(
+  prisma: Pick<PrismaClient, "spaceInvitation">,
+  input: { email: string; token?: string },
+): Promise<boolean> {
+  const invitation = await prisma.spaceInvitation.findFirst({
+    where: {
+      ...(input.token === undefined ? {} : { id: input.token }),
+      email: normalizeEmail(input.email),
+      expiresAt: { gt: new Date() },
+    },
+    select: { id: true },
+  });
+  return invitation !== null;
+}
+
+/**
  * What the invite screen shows before the person commits; null once the link is spent.
  * Without an account, only who invites and where: the screen shows nothing else.
  */

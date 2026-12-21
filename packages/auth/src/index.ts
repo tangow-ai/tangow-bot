@@ -8,7 +8,7 @@ import {
   signupPolicyFromEnv,
 } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { bootstrapUserSpace } from "@tangow/db";
+import { bootstrapUserSpace, hasLiveSpaceInvitation } from "@tangow/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -183,10 +183,11 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           if (!policy?.enabled) {
             throw signupRefusal("REGISTRATION_CLOSED", "Registration is closed");
           }
-          if (!emailAllowed(String(ctx.body?.email ?? ""), policy.allowlist)) {
+          invited = policy.allowlist.length > 0 && (await signupHoldsInvite(prisma, ctx.body));
+          if (!invited && !emailAllowed(String(ctx.body?.email ?? ""), policy.allowlist)) {
             throw signupRefusal("EMAIL_NOT_ALLOWED", "Email is not allowed to register");
           }
-          if (policy.allowlist.length > 0 && !env.email) {
+          if (!invited && policy.allowlist.length > 0 && !env.email) {
             throw signupRefusal("EMAIL_DELIVERY_REQUIRED", "Registration requires email delivery");
           }
         }

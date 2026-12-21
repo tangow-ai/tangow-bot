@@ -352,6 +352,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   );
 }
 
+function inviteBody(): { inviteToken?: string } {
+  const inviteToken = pendingInvite();
+  return inviteToken ? { inviteToken } : {};
+}
+
 type ResetStep = "form" | "expired" | "done";
 
 export function PasswordResetPage() {
