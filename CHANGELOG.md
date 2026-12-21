@@ -20,6 +20,7 @@ How to write an entry:
 #### Added
 
 - **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats and every row has a ≡ handle. Drag a heading by its handle and its chats fold into it, so the section lands only between sections, or drag a bot or channel under another heading, an empty section included; the row lifts as a card and the list opens a space where it will land.
+- **See every space at once on iPhone.** On Home, swipe past your last space, or pick All spaces in the space name's menu: each space is listed under its name, which stays at the top while you scroll its chats. Tap a name to fold that space, marked with a dot when something new waits in it.
 
 #### Changed
 
@@ -28,6 +29,8 @@ How to write an entry:
 #### Fixed
 
 - On iPhone, desktop and web, creating or deleting a space or a bot no longer fails now and then, or leaves the list empty or stale, when another change lands at the same moment.
+- On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
+- On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
 
 ### 2026-12-20
 
