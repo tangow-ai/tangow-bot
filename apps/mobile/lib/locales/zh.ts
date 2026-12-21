@@ -46,6 +46,12 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Busy. Try again when idle.": "正在使用。请在空闲时重试。",
   "Could not queue update. Try again.": "无法将更新加入队列。请重试。",
   "Could not update computers": "无法更新电脑",
+  "Browser proxy": "浏览器代理",
+  "Use socks5://, http:// or https:// with a host and port, without a username or password":
+    "使用 socks5://、http:// 或 https://，需包含主机和端口，不含用户名或密码",
+  "Applies the next time the computer starts": "下次电脑启动时生效",
+  "Could not save proxy": "无法保存代理",
+  Off: "关",
   "No computers": "没有电脑",
   Stopped: "已停止",
   "Update all computers": "更新所有电脑",
