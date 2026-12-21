@@ -11,14 +11,17 @@ const actors: EvalActor[] = [
   },
 ];
 
-function fixture(options: { failDisable?: boolean; failStop?: boolean } = {}) {
+function fixture(options: { failDisable?: boolean; failStop?: boolean; helper?: boolean } = {}) {
   const bots = [
     { id: "root-bot", userId: "eval-user", spaceId: "eval-space" },
     { id: "child-bot", userId: "eval-user", spaceId: "eval-space" },
   ];
   const runs = [
-    { id: "root-run", botId: "root-bot", status: "running" },
-    { id: "child-run", botId: "child-bot", status: "running" },
+    { id: "root-run", botId: "root-bot", status: "running", trigger: "user" },
+    { id: "child-run", botId: "child-bot", status: "running", trigger: "bot_message" },
+    ...(options.helper
+      ? [{ id: "helper-run", botId: "child-bot", status: "running", trigger: "helper" }]
+      : []),
   ];
   const order: string[] = [];
   let lateChildCreated = false;
@@ -31,10 +34,17 @@ function fixture(options: { failDisable?: boolean; failStop?: boolean } = {}) {
     if (options.failDisable) throw new Error("database unavailable");
     return { count: 1 };
   });
-  const request = vi.fn(async (_url: string, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body)) as { json: { botId: string } };
+  const request = vi.fn(async (url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { json: { botId?: string; runId?: string } };
+    if (url === "/rpc/runs/stop") {
+      order.push(`stop-helper:${body.json.runId}`);
+      for (const run of runs) if (run.id === body.json.runId) run.status = "cancelled";
+      return Response.json({ json: { ok: true, stopped: true } });
+    }
     order.push(`stop:${body.json.botId}`);
-    for (const run of runs) if (run.botId === body.json.botId) run.status = "cancelled";
+    // Like the product's Stop, a thread stop leaves helpers running.
+    for (const run of runs)
+      if (run.botId === body.json.botId && run.trigger !== "helper") run.status = "cancelled";
     return Response.json({ json: { ok: true } }, { status: options.failStop ? 500 : 200 });
   });
   const cancel = vi.fn(async (key: string) => {
@@ -45,12 +55,30 @@ function fixture(options: { failDisable?: boolean; failStop?: boolean } = {}) {
     if (runId === "root-run" && !lateChildCreated) {
       lateChildCreated = true;
       bots.push({ id: "late-child-bot", userId: "eval-user", spaceId: "eval-space" });
-      runs.push({ id: "late-child-run", botId: "late-child-bot", status: "running" });
+      runs.push({
+        id: "late-child-run",
+        botId: "late-child-bot",
+        status: "running",
+        trigger: "bot_message",
+      });
     }
     if (runId === "child-run") await quietAbort;
   });
-  const findRuns = vi.fn(async (args: { select: { status?: boolean } }) =>
-    runs.map((run) => (args.select.status ? { id: run.id, status: run.status } : { id: run.id })),
+  const findRuns = vi.fn(
+    async (args: { where: { trigger?: string }; select: { status?: boolean } }) =>
+      runs
+        .filter((run) =>
+          args.where.trigger
+            ? run.trigger === args.where.trigger && run.status === "running"
+            : true,
+        )
+        .map((run) =>
+          args.where.trigger
+            ? { id: run.id, userId: "eval-user", spaceId: "eval-space" }
+            : args.select.status
+              ? { id: run.id, status: run.status }
+              : { id: run.id },
+        ),
   );
   const handles = {
     app: { request },
@@ -99,6 +127,18 @@ describe("eval trial isolation", () => {
       where: { OR: [{ userId: "eval-user", spaceId: "eval-space" }] },
       data: { active: false, nextRunAt: null },
     });
+  });
+
+  it("stops a teammate's helper, which a thread stop leaves running", async () => {
+    const f = fixture({ helper: true });
+    f.releaseQuietAbort();
+    await cleanupActors(f.handles, actors);
+
+    expect(f.order).toContain("stop-helper:helper-run");
+    expect(f.request).toHaveBeenCalledWith(
+      "/rpc/runs/stop",
+      expect.objectContaining({ headers: expect.objectContaining({ cookie: "root-session" }) }),
+    );
   });
 
   it.each([[{ failDisable: true }], [{ failStop: true }]])(
