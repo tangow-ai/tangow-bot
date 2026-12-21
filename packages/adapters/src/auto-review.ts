@@ -1,4 +1,4 @@
-import type { AgentModelOAuthCredential, AgentRuntime } from "@tangow/adapter-kit";
+import type { AgentRunModel, AgentRuntime } from "@tangow/adapter-kit";
 import type { ActionApprovalRule, AutoReviewJudgeDecision } from "@tangow/core";
 import { escapePromptData, redactSecrets } from "@tangow/core";
 import { formatCurrentTimeInstruction } from "./current-time.js";
@@ -214,10 +214,7 @@ export async function runAutoReviewJudge(input: {
   apiKey?: string;
   baseUrl?: string;
   reasoning?: boolean;
-  oauth?: {
-    credential: AgentModelOAuthCredential;
-    persist?: (credential: AgentModelOAuthCredential) => Promise<void>;
-  };
+  oauth?: AgentRunModel["oauth"];
   prompt: string;
   runId: string;
   spaceId: string;

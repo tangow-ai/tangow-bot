@@ -1,4 +1,8 @@
-import type { AgentModelOAuthCredential, AgentRunRequest } from "@tangow/adapter-kit";
+import type {
+  AgentModelOAuthCredential,
+  AgentModelOAuthUpdate,
+  AgentRunRequest,
+} from "@tangow/adapter-kit";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { resolveDeploymentModel } from "./deployment-model.js";
@@ -71,7 +75,7 @@ async function resolveCredentialModelKey(
   acceptsImages?: boolean;
   maxImagesPerPrompt?: number;
   oauth?: AgentModelOAuthCredential;
-  persistOAuth?: (credential: AgentModelOAuthCredential) => Promise<void>;
+  updateOAuth?: AgentModelOAuthUpdate;
   redact: string[];
 }> {
   if (credential) {
@@ -147,33 +151,27 @@ async function resolveCredentialModelKey(
             ? resolved.secret.maxImagesPerPrompt
             : undefined,
         oauth,
-        persistOAuth: oauth
-          ? async (next) => {
-              await withModelCredentialLock(credential.secretId, async () => {
+        updateOAuth: oauth
+          ? (((refresh) =>
+              withModelCredentialLock(credential.secretId, async () => {
                 const currentRow = await deps.prisma.secret.findFirst({
                   where: { id: credential.secretId, userId, spaceId: null },
                 });
-                if (!currentRow) return;
-                const current = parseModelSecret(
-                  deps.secretStore.load(currentRow.ciphertext, currentRow.id),
-                );
-                if (current.kind === "oauth") {
-                  const stored = current.credential;
-                  if (stored.expires > next.expires) return;
-                  if (
-                    stored.access === next.access &&
-                    stored.refresh === next.refresh &&
-                    stored.expires === next.expires
-                  ) {
-                    return;
-                  }
+                const current = currentRow
+                  ? parseModelSecret(deps.secretStore.load(currentRow.ciphertext, currentRow.id))
+                  : undefined;
+                if (current?.kind !== "oauth") {
+                  throw new Error("Subscription sign-in was removed. Sign in again.");
                 }
+                const stored = toOAuthCredential(current.credential);
+                const next = await refresh(stored);
+                if (!next) return stored;
                 await persist(
                   serializeModelSecret({ kind: "oauth", credential: toOAuthCredential(next) }),
                 );
                 await recordAuth(null);
-              });
-            }
+                return next;
+              })) satisfies AgentModelOAuthUpdate)
           : undefined,
         redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
           (value): value is string => Boolean(value),
