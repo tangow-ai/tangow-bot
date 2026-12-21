@@ -1,4 +1,5 @@
-export type AuthMode = "in" | "up" | "forgot";
+/** `welcome` opens the app without a session; the others are the auth forms. */
+export type AuthMode = "welcome" | "in" | "up" | "forgot";
 
 export const explicitSignInRoute = {
   pathname: "/sign-in",
@@ -6,5 +7,5 @@ export const explicitSignInRoute = {
 } as const;
 
 export function initialAuthMode(requestedMode?: string | string[]): AuthMode {
-  return requestedMode === "in" ? "in" : "up";
+  return requestedMode === "in" ? "in" : "welcome";
 }

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { type AgentRuntime, type JobPublisher, runJobKey } from "@tangow/adapter-kit";
+import type { AgentRuntime, JobPublisher } from "@tangow/adapter-kit";
+import { runJobKey } from "@tangow/adapter-kit";
 import {
   MessagingTeamChatEmulator,
   skillDirName,
@@ -9,12 +10,18 @@ import {
   userSkillsRoot,
 } from "@tangow/adapters";
 import type { ModelConnectInput, RunStatus, ThreadSnapshot } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES, isTerminal, projectThreadItems } from "@tangow/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  isTerminal,
+  PROPOSAL_EFFECT_KINDS,
+  projectThreadItems,
+} from "@tangow/core";
 import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
-import { emptyTrial, type FailureCategory, redact, type TrialResult } from "./report.js";
+import type { FailureCategory, TrialResult } from "./report.js";
+import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
 
 type App = { request: (input: string, init?: RequestInit) => Promise<Response> };
@@ -436,9 +443,9 @@ export async function runTrial(
       select: { name: true, prompt: true, crons: true, active: true },
     });
     const proposals = await handles.prisma.externalEffect.findMany({
-      where: { kind: "routine_proposal", run: { botId } },
+      where: { kind: { in: PROPOSAL_EFFECT_KINDS }, run: { botId } },
       orderBy: { createdAt: "asc" },
-      select: { status: true, request: true, result: true },
+      select: { kind: true, status: true, request: true, result: true },
     });
     await captureTools();
     const teammateRuns = (

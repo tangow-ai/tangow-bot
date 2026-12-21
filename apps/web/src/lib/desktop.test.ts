@@ -2,13 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TangowDesktop, TangowDesktopOAuthCallback } from "./desktop.js";
 import {
   desktopOAuthCode,
   oauthStateOf,
   onDesktopOAuthCallback,
   readPageHeadOnDesktop,
-  type TangowDesktop,
-  type TangowDesktopOAuthCallback,
   windowChromeKind,
 } from "./desktop.js";
 
@@ -73,6 +72,15 @@ describe("window chrome", () => {
     expect(overlay).not.toContain("FF5F57");
   });
 
+  it("gives every step before an account the window controls", () => {
+    const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../pages");
+    const screen = readFileSync(path.join(root, "onboarding-screen.tsx"), "utf8");
+    expect(screen).toContain("chrome={desktopBridge() ? <WindowChrome /> : null}");
+    for (const file of ["Auth.tsx", "Welcome.tsx"]) {
+      expect(readFileSync(path.join(root, file), "utf8"), file).not.toContain("<OnboardingFrame");
+    }
+  });
+
   it("keeps computer overlay controls clickable under the window titlebar", () => {
     const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../pages");
     const panel = readFileSync(path.join(root, "shell/side-panel.tsx"), "utf8");
@@ -105,12 +113,6 @@ describe("window chrome", () => {
     // No `<` in between: both attributes belong to the same element.
     expect(shell).toMatch(/data-testid="open-computer-panel"[^<]*?className=\{CAPSULE_BUTTON\}/);
     expect(shell).toMatch(/data-testid="open-settings-panel"[^<]*?className=\{CAPSULE_BUTTON\}/);
-  });
-
-  it("moves window chrome into the conversation header when the bots sidebar is collapsed", () => {
-    const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../pages");
-    const shell = readFileSync(path.join(root, "shell/thread-header.tsx"), "utf8");
-    expect(shell).toContain("{botsSidebarCollapsed && desktopBridge() ? <WindowChrome /> : null}");
   });
 });
 

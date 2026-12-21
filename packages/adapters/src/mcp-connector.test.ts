@@ -1,7 +1,9 @@
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowlistDrift, McpConnector } from "./mcp-connector.js";
-import { type McpOAuthBroker, StoredMcpOAuthProvider } from "./mcp-oauth.js";
+import type { McpOAuthBroker } from "./mcp-oauth.js";
+import { StoredMcpOAuthProvider } from "./mcp-oauth.js";
+import { EncryptedSecretStore } from "./secrets.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -685,9 +687,12 @@ describe("MCP connector session cache", () => {
   it("does not reuse one session across workspaces", async () => {
     const state = { failNext: false, initializations: 0 };
     vi.stubGlobal("fetch", mcpFetch(state));
+    // Each space has its own row of the server, as the store keeps them.
     const prisma = {
       botMcpServer: {
-        findMany: vi.fn().mockResolvedValue([ASSIGNMENT]),
+        findMany: vi.fn(async ({ where }: { where: { spaceId: string } }) => [
+          { ...ASSIGNMENT, server: { ...ASSIGNMENT.server, spaceId: where.spaceId } },
+        ]),
       },
     };
     const connector = new McpConnector(prisma as never, {} as never, {
@@ -843,5 +848,102 @@ describe("allowlistDrift", () => {
       offered: 2,
       stringAllowedCount: 1,
     });
+  });
+});
+
+describe("MCP servers of a primary bot's wake", () => {
+  it("reaches its person's servers in every live space they belong to, each as its space's", async () => {
+    const database = await openPgliteDatabase();
+    const { prisma } = database;
+    await prisma.user.create({ data: { id: "me", name: "Me", email: "me@tangow.test" } });
+    const joined = new Date();
+    const spaces = [
+      { id: "home", org: "Personal", name: "Home", isDefault: true },
+      { id: "general", org: "Acme", name: "General" },
+      { id: "gone", org: "Gone", name: "Old", deletingAt: joined },
+      { id: "left", org: "Elsewhere", name: "Other", member: false },
+    ];
+    for (const { id, org, name, isDefault, deletingAt, member } of spaces) {
+      const organizationId = `org-${id}`;
+      await prisma.organization.create({
+        data: { id: organizationId, name: org, slug: organizationId, createdAt: joined },
+      });
+      await prisma.space.create({
+        data: { id, organizationId, name, isDefault: !!isDefault, deletingAt },
+      });
+      if (member === false) continue;
+      await prisma.member.create({
+        data: { id: `m-${id}`, organizationId, userId: "me", role: "owner", createdAt: joined },
+      });
+      await prisma.spaceMember.create({
+        data: {
+          id: `sm-${id}`,
+          spaceId: id,
+          organizationId,
+          userId: "me",
+          role: "owner",
+          createdAt: joined,
+        },
+      });
+    }
+    const secrets = new EncryptedSecretStore("primary-mcp-test-key");
+    const sealed = await secrets.put(JSON.stringify({ secret: "tok-general" }), {} as never);
+    await prisma.secret.create({
+      data: { ...sealed, userId: "me", spaceId: "general", kind: "mcp" },
+    });
+    for (const [spaceId, slug, secretId] of [
+      ["home", "notion"],
+      ["general", "notion", sealed.id],
+      ["gone", "linear"],
+      ["left", "jira"],
+    ]) {
+      await prisma.mcpServer.create({
+        data: {
+          spaceId: spaceId!,
+          userId: "me",
+          slug: slug!,
+          name: slug === "notion" ? "Notion" : slug!,
+          transport: "streamable_http",
+          endpoint: "https://mcp.example.test/mcp",
+          secretId,
+        },
+      });
+    }
+    const bot = await prisma.bot.create({
+      data: { spaceId: "home", userId: "me", name: "Chief", color: "#00C46A" },
+    });
+    const state = { failNext: false, initializations: 0, headers: [] as Record<string, string>[] };
+    vi.stubGlobal("fetch", mcpFetch(state));
+    const connector = new McpConnector(prisma, secrets, { network: TEST_NETWORK });
+    const context = (allSpaces: boolean) =>
+      ({
+        spaceId: "home",
+        userId: "me",
+        botId: bot.id,
+        ...(allSpaces ? { allSpaces } : {}),
+        signal: new AbortController().signal,
+      }) as never;
+
+    const tools = await connector.discoverTools(context(true));
+    expect(tools.map(({ name, appName }) => [name, appName])).toEqual([
+      ["mcp__notion--personal__echo", "Notion"],
+      ["mcp__notion--acme-general-eral__echo", "Notion (Acme · General)"],
+    ]);
+    // Any other run keeps the servers given to the bot.
+    expect(await connector.discoverTools(context(false))).toEqual([]);
+
+    state.headers.length = 0;
+    const events: unknown[] = [];
+    for await (const event of connector.execute(
+      { tool: tools[1]!.name, args: {}, route: tools[1]!.route } as never,
+      context(true),
+    )) {
+      events.push(event);
+    }
+    expect(events).toMatchObject([{ type: "result" }]);
+    expect(state.headers.map((headers) => headers.authorization)).toContain("Bearer tok-general");
+
+    await connector.close();
+    await database.close();
   });
 });

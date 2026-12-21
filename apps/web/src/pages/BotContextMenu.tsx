@@ -1,9 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection } from "@tangow/contracts";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -13,29 +16,40 @@ import {
 import {
   Archive,
   Bell,
-  BellDot,
+  BellOff,
   Check,
   Copy,
   Eraser,
   Folder,
   FolderPlus,
   LogOut,
+  Mail,
+  MailOpen,
   Pencil,
   Pin,
+  Star,
   Trash2,
   UserPlus,
 } from "lucide-react";
+import { SectionIcon } from "../components/section-icon";
+import { useMediaQuery } from "../lib/use-media-query";
+import { PHONE_MEDIA } from "./shell/layout";
 
 export type ContextMenuPosition = { x: number; y: number };
 
-type ChatMenuTarget = Pick<Bot, "name" | "pinned" | "sectionId" | "unread">;
+type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & {
+  pinned?: boolean;
+  muted?: boolean;
+};
 
 export function BotContextMenu({
   bot,
+  direct = false,
   owned = true,
   position,
   onClose,
   onTogglePinned,
+  onToggleMuted,
   sections,
   onMoveToSection,
   onCreateSection,
@@ -45,17 +59,23 @@ export function BotContextMenu({
   onEdit,
   onShare,
   onDuplicate,
+  onSetPrimary,
   onClear,
   onArchive,
   onDelete,
   onLeave,
 }: {
   bot: ChatMenuTarget;
+  /** A direct chat with a bot: outside a section it sits in Direct messages, not Unassigned. */
+  direct?: boolean;
   /** False on a bot shared with you: only your own thread with it is yours to act on. */
   owned?: boolean;
   position: ContextMenuPosition;
   onClose: () => void;
-  onTogglePinned: () => void;
+  /** Groups only: the primary bot is the one bot pinned, and always. */
+  onTogglePinned?: () => void;
+  /** Groups only: silences their notifications for this person. */
+  onToggleMuted?: () => void;
   sections: BotSection[];
   onMoveToSection: (sectionId: string | null) => void;
   onCreateSection: () => void;
@@ -67,6 +87,8 @@ export function BotContextMenu({
   /** Bots only. */
   onShare?: () => void;
   onDuplicate?: () => void;
+  /** One of your bots that could be your primary bot and is not. */
+  onSetPrimary?: () => void;
   /** Absent where the history is not only yours: a group of several people. */
   onClear?: () => void;
   onArchive?: () => void;
@@ -75,8 +97,37 @@ export function BotContextMenu({
   onLeave?: () => void;
 }) {
   const { t } = useLingui();
-  const manages = Boolean(onEdit || onShare || onDuplicate);
+  const manages = Boolean(onEdit || onShare || onDuplicate || onSetPrimary);
   const ends = Boolean(onClear || onArchive || onDelete || onLeave);
+  // A side submenu would open off a phone's screen, so there the targets sit in the menu itself.
+  const phone = useMediaQuery(PHONE_MEDIA);
+  const moveTargets = (
+    <>
+      {sections.map((section) => (
+        <DropdownMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
+          <SectionIcon id={section.icon} className="size-4" />
+          <span dir="auto">{section.name}</span>
+          {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuItem onClick={() => onMoveToSection(null)}>
+        {direct ? <SectionIcon id={BOTS_SECTION_ICON} className="size-4" /> : <Folder />}
+        {direct ? t`Direct messages` : t`Unassigned`}
+        {bot.sectionId === null ? <Check className="ms-auto" /> : null}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={onCreateSection}>
+        <FolderPlus />
+        {t`New section`}
+      </DropdownMenuItem>
+      {bot.sectionId && onRenameSection ? (
+        <DropdownMenuItem onClick={() => onRenameSection(bot.sectionId!)}>
+          <Pencil />
+          {t`Rename section`}
+        </DropdownMenuItem>
+      ) : null}
+    </>
+  );
 
   return (
     <DropdownMenu
@@ -105,43 +156,40 @@ export function BotContextMenu({
       >
         {owned ? (
           <>
-            <DropdownMenuItem onClick={onTogglePinned}>
-              <Pin />
-              {bot.pinned ? t`Unpin` : t`Pin`}
-            </DropdownMenuItem>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <Folder />
-                {t`Move to`}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
-                {sections.map((section) => (
-                  <DropdownMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
-                    <Folder />
-                    <span dir="auto">{section.name}</span>
-                    {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuItem onClick={() => onMoveToSection(null)}>
-                  <Folder />
-                  {t`Unassigned`}
-                  {bot.sectionId === null ? <Check className="ms-auto" /> : null}
-                </DropdownMenuItem>
+            {onTogglePinned ? (
+              <DropdownMenuItem onClick={onTogglePinned}>
+                <Pin />
+                {bot.pinned ? t`Unpin` : t`Pin`}
+              </DropdownMenuItem>
+            ) : null}
+            {onToggleMuted ? (
+              <DropdownMenuItem onClick={onToggleMuted}>
+                {bot.muted ? <Bell /> : <BellOff />}
+                {bot.muted ? t`Resume notifications` : t`Silence notifications`}
+              </DropdownMenuItem>
+            ) : null}
+            {phone ? (
+              <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onCreateSection}>
-                  <FolderPlus />
-                  {t`New section`}
-                </DropdownMenuItem>
-                {bot.sectionId && onRenameSection ? (
-                  <DropdownMenuItem onClick={() => onRenameSection(bot.sectionId!)}>
-                    <Pencil />
-                    {t`Rename section`}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t`Move to`}</DropdownMenuLabel>
+                  {moveTargets}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            ) : (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Folder />
+                  {t`Move to`}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
+                  {moveTargets}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
             <DropdownMenuItem onClick={onToggleUnread}>
-              {bot.unread ? <BellDot /> : <Bell />}
+              {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
             </DropdownMenuItem>
             {manages ? <DropdownMenuSeparator /> : null}
@@ -161,6 +209,12 @@ export function BotContextMenu({
               <DropdownMenuItem onClick={onDuplicate}>
                 <Copy />
                 {t`Duplicate`}
+              </DropdownMenuItem>
+            ) : null}
+            {onSetPrimary ? (
+              <DropdownMenuItem onClick={onSetPrimary}>
+                <Star />
+                {t`Set as primary bot`}
               </DropdownMenuItem>
             ) : null}
             {ends ? <DropdownMenuSeparator /> : null}
@@ -192,7 +246,7 @@ export function BotContextMenu({
         ) : (
           <>
             <DropdownMenuItem onClick={onToggleUnread}>
-              {bot.unread ? <BellDot /> : <Bell />}
+              {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
             </DropdownMenuItem>
             {onClear ? (

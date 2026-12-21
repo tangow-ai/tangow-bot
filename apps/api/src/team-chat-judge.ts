@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { AgentModelOAuthCredential, AgentRuntime } from "@tangow/adapter-kit";
-import {
-  type EncryptedSecretStore,
-  formatCurrentTimeInstruction,
-  resolveModelAuth,
-  serializeModelSecret,
-  toOAuthCredential,
-} from "@tangow/adapters";
-import { findDefaultModelCredential, findModelCredential, type PrismaClient } from "@tangow/db";
+import type { EncryptedSecretStore } from "@tangow/adapters";
+import { formatCurrentTimeInstruction, resolveModelKey } from "@tangow/adapters";
+import { CODEX_PROVIDER, directModelProvider } from "@tangow/contracts";
+import type { PrismaClient } from "@tangow/db";
+import { findDefaultModelCredential, findModelCredential } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 
 const MAX_RULES_CHARS = 4_000;
@@ -194,11 +191,15 @@ export class ModelTeamChatEngagementJudge implements TeamChatEngagementJudge {
     });
     const scope = { userId: bot.userId, spaceId: bot.spaceId };
     const defaultCredential = await findDefaultModelCredential(this.deps.prisma, scope);
-    const requestedProvider = this.deps.providerOverride ?? bot.modelProvider;
+    const requestedProvider =
+      this.deps.providerOverride ?? (bot.modelProvider && directModelProvider(bot.modelProvider));
     const requestedModel = this.deps.modelOverride ?? bot.modelId;
     const overrideCredential = requestedProvider
-      ? await findModelCredential(this.deps.prisma, scope, requestedProvider)
+      ? await findModelCredential(this.deps.prisma, scope, requestedProvider, requestedModel)
       : null;
+    // A Codex bot only ever runs on its owner's ChatGPT connection, never a deployment key.
+    if (!this.deps.providerOverride && bot.modelProvider === CODEX_PROVIDER && !overrideCredential)
+      return null;
     const explicitJudgeOverride = Boolean(this.deps.providerOverride && this.deps.modelOverride);
     const useOverride = Boolean(
       requestedProvider && requestedModel && (explicitJudgeOverride || overrideCredential),
@@ -222,61 +223,24 @@ export class ModelTeamChatEngagementJudge implements TeamChatEngagementJudge {
       return { model: { provider, id: modelId, ...(apiKey ? { apiKey } : {}) } };
     }
 
-    const secret = await this.deps.prisma.secret.findFirst({
-      where: { id: credential.secretId, userId: bot.userId, spaceId: null },
-    });
-    if (!secret) return null;
-    const persist = async (plaintext: string) => {
-      const stored = await this.deps.secrets.put(
-        plaintext,
-        {
-          operationId: "team-chat-judge-credential",
-          traceId: "team-chat-judge-credential",
-          spaceId: bot.spaceId,
-          userId: bot.userId,
-          botId: bot.id,
-          signal: new AbortController().signal,
-        },
-        secret.id,
-      );
-      await this.deps.prisma.secret.update({
-        where: { id: secret.id },
-        data: { ciphertext: stored.ciphertext },
-      });
+    const auth = await resolveModelKey(
+      { prisma: this.deps.prisma, secretStore: this.deps.secrets },
+      bot.userId,
+      bot.spaceId,
+      credential,
+      provider,
+      modelId,
+    );
+    if (auth.apiKey === undefined) return null;
+    return {
+      model: {
+        provider,
+        id: modelId,
+        ...(auth.oauth
+          ? { oauth: { credential: auth.oauth, persist: auth.persistOAuth } }
+          : { apiKey: auth.apiKey || undefined, baseUrl: auth.baseUrl }),
+      },
     };
-    const plaintext = this.deps.secrets.load(secret.ciphertext, secret.id);
-    const auth = await resolveModelAuth(plaintext, provider, { persist });
-    const parsed = auth.secret;
-    if (parsed.kind === "oauth") {
-      return {
-        model: {
-          provider,
-          id: modelId,
-          oauth: {
-            credential: { ...parsed.credential },
-            persist: async (credential) => {
-              await persist(
-                serializeModelSecret({
-                  kind: "oauth",
-                  credential: toOAuthCredential(credential),
-                }),
-              );
-            },
-          },
-        },
-      };
-    }
-    if (parsed.kind === "openai_compatible") {
-      return {
-        model: {
-          provider,
-          id: modelId,
-          apiKey: parsed.apiKey,
-          baseUrl: parsed.baseUrl,
-        },
-      };
-    }
-    return { model: { provider, id: modelId, apiKey: auth.apiKey } };
   }
 }
 

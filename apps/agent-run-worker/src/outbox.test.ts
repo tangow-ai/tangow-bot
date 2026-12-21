@@ -1,14 +1,15 @@
 import type { GuestBody, ReplyPart } from "@tangow/adapter-kit";
+import type { FrameChannel } from "@tangow/adapters/runtime-worker";
 import {
   createSessionInbox,
   encodeMessage,
-  type FrameChannel,
   memoryChannelPair,
   readControllerFrame,
   readGuestFrame,
 } from "@tangow/adapters/runtime-worker";
 import { describe, expect, it } from "vitest";
-import { createOutbox, type Outbox } from "./outbox.js";
+import type { Outbox } from "./outbox.js";
+import { createOutbox } from "./outbox.js";
 
 const worker = { runId: "run_1", attemptId: "attempt_1", fence: 1 };
 const text = (value: string): GuestBody => ({ type: "text", text: value });

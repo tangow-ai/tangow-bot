@@ -8,8 +8,8 @@ import { desktopBridge } from "../lib/desktop";
 import { dictation } from "../lib/dictation";
 import type { CardAnswerTarget, MessageItem } from "../lib/thread-items";
 import { speaker } from "../lib/tts";
+import type { AskBlock } from "../lib/voice-ask";
 import {
-  type AskBlock,
   callAskActions,
   canAnswerAskByVoice,
   isScreenOnlyApproval,
@@ -32,8 +32,7 @@ export function CallView({
   botId,
   botName,
   botColor,
-  botShapeSeed,
-  botIdentity,
+  botAvatarCharacter,
   transcribe,
   thread,
   onSend,
@@ -44,8 +43,7 @@ export function CallView({
   botId: string;
   botName: string;
   botColor: string;
-  botShapeSeed?: number | null;
-  botIdentity?: string;
+  botAvatarCharacter?: string | null;
   transcribe: boolean;
   thread: CallThread | null;
   onSend: (text: string) => Promise<void>;
@@ -256,7 +254,7 @@ export function CallView({
     if (closing.current || phaseRef.current === "listening") return;
     const messages = thread?.messages ?? [];
     const lastBot = [...messages].reverse().find((message) => message.role === "bot");
-    if (lastBot && lastBot.id !== spokenMessage.current) {
+    if (lastBot && !lastBot.live && lastBot.id !== spokenMessage.current) {
       const text = speechFromBlocks(lastBot.blocks);
       const ask = lastBot.blocks.find(
         (block): block is AskBlock => block.kind === "ask" && block.status !== "answered",
@@ -291,7 +289,7 @@ export function CallView({
       let lastKey = "";
       for (const message of messages) {
         for (const block of message.blocks) {
-          if (block.kind !== "progress") continue;
+          if (block.kind !== "progress" || !block.activity) continue;
           const key = `${message.id}:${block.kind}:${block.text}`;
           if (narrated.current.has(key)) continue;
           const phrase =
@@ -347,9 +345,7 @@ export function CallView({
           />
           <BotAvatar
             className="relative"
-            color={botColor}
-            identity={botIdentity}
-            shapeSeed={botShapeSeed}
+            character={botAvatarCharacter}
             size={120}
             status={phase !== "listening" ? "running" : undefined}
           />

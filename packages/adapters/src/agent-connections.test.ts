@@ -180,7 +180,12 @@ function createDeps(
       ),
     },
     routine: { findUnique: vi.fn(async () => ({ inheritedHop: overrides.routineHop ?? null })) },
-    user: { findUnique: vi.fn(async () => ({ id: "user-1", name: "Alice Owner" })) },
+    // No bot here is a primary bot.
+    user: {
+      findUnique: vi.fn(async ({ where }: { where: { primaryBotId?: string } }) =>
+        where.primaryBotId ? null : { id: "user-1", name: "Alice Owner" },
+      ),
+    },
     thread: { findFirst: vi.fn(async () => ({ id: "thread-2" })) },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(txMock)),
     $queryRaw: txMock.$queryRaw,

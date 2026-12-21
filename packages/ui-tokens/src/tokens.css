@@ -15,6 +15,7 @@
   --secondary: #56565a;
   --secondary-foreground: #f5f5f7;
   --chat-bot: #2c2c2f;
+  --chat-bot-fill: #363639;
   --chat-user: #636366;
   --chat-user-foreground: #f5f5f7;
   --mention-chip: #3a3a3d;
@@ -22,6 +23,7 @@
   --link-mention-tile: #444447;
   --muted: #2a2a2d;
   --muted-foreground: #aeaeb2;
+  --avatar-disc: rgba(118, 118, 128, 0.24);
   --accent: #252527;
   --accent-foreground: #f5f5f7;
   --destructive: #ef4444;
@@ -38,7 +40,12 @@
   --surface: #3c3c3f;
   --sheet: #232326;
   --group: #333336;
+  --inbox-card: #262628;
   --well: #4e4e50;
+  --paper: #ffffff;
+  --paper-ink: #1d1d1f;
+  --paper-text: #3a3a3c;
+  --paper-rule: #e3e3e6;
   --success: #4ecb71;
   --warning: #e9c46a;
   --overlay: rgba(4, 4, 5, 0.72);
@@ -51,7 +58,9 @@
   --media-backdrop-foreground: #f5f5f7;
   --media-backdrop-muted: #aeaeb2;
   --media-backdrop-control: #2c2c2e;
+  --plate: #dcd8d9;
   --radius: 0.75rem;
+  --scene-brightness: 0.9;
   --elevation-row: none;
   --elevation-bubble: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.05);
   --elevation-card:
@@ -66,6 +75,8 @@
     0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 24px 48px -20px rgba(0, 0, 0, 0.7);
   --elevation-group: 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --elevation-paper-edge: 0 0 0 1px rgba(255, 255, 255, 0.2);
+  --elevation-inbox-card: 0 0 0 0.5px rgba(255, 255, 255, 0.07);
   --material-chrome-fill: rgba(36, 36, 40, 0.45);
   --material-chrome-edge:
     inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.07),
@@ -105,6 +116,7 @@
   --secondary: #e8e8ea;
   --secondary-foreground: #1d1d1f;
   --chat-bot: #ffffff;
+  --chat-bot-fill: #f5f5f7;
   --chat-user: #1d1d1f;
   --chat-user-foreground: #ffffff;
   --mention-chip: #ededf0;
@@ -112,6 +124,7 @@
   --link-mention-tile: #f2f2f4;
   --muted: #e8e8ea;
   --muted-foreground: #6e6e73;
+  --avatar-disc: rgba(118, 118, 128, 0.12);
   --accent: #ebebed;
   --accent-foreground: #1d1d1f;
   --destructive: #dc2626;
@@ -128,7 +141,12 @@
   --surface: #ffffff;
   --sheet: #f5f5f7;
   --group: #ffffff;
+  --inbox-card: #ffffff;
   --well: #eeeef1;
+  --paper: #ffffff;
+  --paper-ink: #1d1d1f;
+  --paper-text: #3a3a3c;
+  --paper-rule: #e3e3e6;
   --success: #228b3b;
   --warning: #b7791f;
   --overlay: rgba(20, 20, 22, 0.45);
@@ -141,7 +159,9 @@
   --media-backdrop-foreground: #f5f5f7;
   --media-backdrop-muted: #aeaeb2;
   --media-backdrop-control: #2c2c2e;
+  --plate: #dcd8d9;
   --radius: 0.75rem;
+  --scene-brightness: 1;
   --elevation-row: none;
   --elevation-bubble: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05);
   --elevation-card:
@@ -156,6 +176,8 @@
     0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08),
     0 24px 48px -24px rgba(0, 0, 0, 0.22);
   --elevation-group: 0 0 0 1px rgba(0, 0, 0, 0.05);
+  --elevation-paper-edge: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --elevation-inbox-card: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
   --material-chrome-fill: rgba(255, 255, 255, 0.58);
   --material-chrome-edge:
     inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.07),
@@ -242,13 +264,46 @@
   --type-composer-leading: 1.2941176470588236;
   --type-composer-tracking: -0.01em;
   --type-composer-weight: 400;
+  --type-large-title-size: 34px;
+  --type-large-title-leading: 1.088235294117647;
+  --type-large-title-tracking: -0.025em;
+  --type-large-title-weight: 650;
+  --type-large-title-compact-size: 30px;
+  --type-large-title-compact-leading: 1.1;
+  --type-large-title-compact-tracking: -0.025em;
+  --type-large-title-compact-weight: 650;
+  --type-poster-size: 60px;
+  --type-poster-leading: 0.94;
+  --type-poster-tracking: -0.045em;
+  --type-poster-weight: 760;
+  --type-shelf-title-size: 22px;
+  --type-shelf-title-leading: 1.2727272727272727;
+  --type-shelf-title-tracking: -0.01em;
+  --type-shelf-title-weight: 700;
+  --type-preview-title-size: 11px;
+  --type-preview-title-leading: 1.1818181818181819;
+  --type-preview-title-tracking: 0;
+  --type-preview-title-weight: 700;
+  --type-preview-text-size: 8px;
+  --type-preview-text-leading: 1.375;
+  --type-preview-text-tracking: 0;
+  --type-preview-text-weight: 400;
+  --type-link-size: 15px;
+  --type-link-leading: 1.3333333333333333;
+  --type-link-tracking: 0;
+  --type-link-weight: 400;
   --space-sidebar: 280px;
+  --space-sidebar-pane: 272px;
+  --space-rail: 56px;
+  --space-rail-chrome: 88px;
   --space-thread: 800px;
   --space-header: 56px;
   --space-panel: 384px;
   --space-panel-wide: 640px;
   --space-block: 520px;
   --space-composer-field: 220px;
+  --space-quick-bar: 680px;
+  --space-quick-bar-thread: 404px;
   --corner-chip: 6px;
   --corner-row: 8px;
   --corner-card: 14px;
@@ -259,6 +314,7 @@
   --corner-link-mention: 4px;
   --corner-composer: 24px;
   --corner-pane: 18px;
+  --corner-scene: 28px;
   --corner-mobile-group: 22px;
   --corner-pill: 9999px;
   --size-receipt: 14px;
@@ -266,7 +322,7 @@
   --size-interstitial: 17px;
   --size-chip: 18px;
   --size-stack: 20px;
-  --size-message: 26px;
+  --size-message: 32px;
   --size-row: 28px;
   --size-call: 120px;
   --size-hover-icon: 28px;
@@ -276,7 +332,17 @@
   --size-composer-target: 44px;
   --size-composer-action: 36px;
   --size-capsule: 36px;
+  --size-rail-avatar: 44px;
+  --size-rail-tab: 40px;
+  --size-rail-account: 32px;
+  --size-tab-bar: 54px;
+  --size-tab-bar-avatar: 42px;
+  --size-tab-bar-padding: 4px;
+  --size-tab-bar-inset: 14px;
+  --size-hairline: 0.5px;
+  --size-fade-foot: 48px;
   --size-mobile-stack: 44px;
+  --size-mobile-primary: 56px;
   --size-mobile-action: 48px;
   --size-call-button: 52px;
   --size-selected-ring: 1.5px;
@@ -290,11 +356,29 @@
   --size-link-photo-max: 320px;
   --size-link-mention-icon: 16px;
   --size-link-mention-gap: 5px;
+  --size-mention-glyph: 16px;
+  --size-mention-gap: 4px;
+  --size-section-icon: 20px;
+  --size-section-icon-choice: 56px;
+  --size-library-card: 148px;
+  --size-library-preview: 184px;
+  --size-library-shelf-icon: 26px;
   --size-share-bar: 8px;
+  --size-field: 56px;
+  --size-field-short: 52px;
+  --size-primary-button: 52px;
+  --size-logo: 30px;
+  --size-logo-top: 18px;
+  --size-logo-bottom: 12px;
+  --size-logo-short: 24px;
+  --size-logo-top-short: 12px;
+  --size-logo-bottom-short: 10px;
+  --size-onboarding-bot: 52px;
+  --size-onboarding-bot-gap: 8px;
+  --size-onboarding-bot-step: 32px;
   --duration-arrive: 240ms;
   --duration-press: 160ms;
   --duration-hover: 160ms;
-  --duration-breathe: 5600ms;
   --duration-caret: 1000ms;
   --duration-pivot: 320ms;
   --duration-morph: 260ms;
@@ -303,6 +387,11 @@
   --duration-flight: 520ms;
   --duration-step-out: 100ms;
   --duration-step-in: 160ms;
+  --duration-label: 150ms;
+  --duration-slide: 420ms;
+  --duration-dots: 1200ms;
+  --duration-blink: 130ms;
+  --duration-blink-every: 5200ms;
   --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --material-chrome-blur: 30px;
   --material-chrome-saturate: 160%;

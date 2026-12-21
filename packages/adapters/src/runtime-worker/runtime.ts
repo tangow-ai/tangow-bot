@@ -8,9 +8,12 @@ import type { TraceExporter } from "../trace-export.js";
 import type { WorkerLifecycle } from "../worker-lifecycle.js";
 import { createCapabilityKey } from "./capability.js";
 import { WORKER_NATIVE_TOOLS } from "./guest-input.js";
-import { createLifecycleLauncher, type GuestConnector, type WorkerLauncher } from "./launcher.js";
-import { createSession, type WorkerClock } from "./session.js";
-import { createStopJournal, type StopJournal } from "./stop-journal.js";
+import type { GuestConnector, WorkerLauncher } from "./launcher.js";
+import { createLifecycleLauncher } from "./launcher.js";
+import type { WorkerClock } from "./session.js";
+import { createSession } from "./session.js";
+import type { StopJournal } from "./stop-journal.js";
+import { createStopJournal } from "./stop-journal.js";
 
 /** Where worker runs are exported as traces; without an exporter nothing is recorded. */
 export type WorkerTrace = { exporter?: TraceExporter; serviceName?: string };
@@ -91,6 +94,8 @@ export function createWorkerAgentRuntime(options: {
       let text = "";
       let failure: unknown;
       try {
+        // An abort that landed before the listener must not launch a guest.
+        if (context?.signal?.aborted) throw new Error("The run was cancelled");
         await session.open();
         while (true) {
           const event = await session.events.next();

@@ -3,6 +3,7 @@ import {
   activeBotId,
   captureScreenshot,
   completeOnboarding,
+  createNamedBot,
   openBotPage,
   rpc,
   signup,
@@ -91,11 +92,11 @@ test("renders a routine run's words as a message in a sub-bot's own thread", asy
   await botPage.getByRole("tab", { name: "Activity" }).click();
   const activity = botPage.getByTestId("bot-activity");
   await activity.getByRole("button", { name: /^Status check, Done/ }).click();
-  const recap = activity.getByTestId("activity-recap");
-  await expect(recap.locator("strong")).toBeVisible();
-  await expect(recap).not.toContainText("No report");
-  await captureScreenshot(page, testInfo, "routine-activity-recap");
-  await recap.getByRole("button", { name: "Open in chat" }).click();
+  const result = page.getByTestId("run-report");
+  await expect(result.locator("strong")).toBeVisible();
+  await expect(result).not.toContainText("No report");
+  await captureScreenshot(page, testInfo, "routine-activity-result");
+  await result.getByRole("button", { name: "Open in chat" }).click();
   await expect(page).toHaveURL(/[?&]m=/);
 });
 
@@ -105,7 +106,8 @@ test("renders a webhook-woken routine as a routine message, not a user message",
   const stamp = Date.now();
   await signup(page, `webhook-run-card-${stamp}@tangow.test`, "password12", "Webhook Run Card");
   await completeOnboarding(page);
-  const botId = activeBotId(page);
+  // The primary bot only talks to its owner: a webhook reaches another bot.
+  const botId = await createNamedBot(page, "Scout");
 
   await rpc<Routine>(page, "routines/create", {
     botId,
@@ -140,4 +142,33 @@ test("renders a webhook-woken routine as a routine message, not a user message",
       (entry) => entry.type === "user.message" && JSON.stringify(entry.payload).includes("deploy."),
     ),
   ).toBe(false);
+
+  // A routine's words take the same actions as any bot message: time, reply, react, copy.
+  const routineRow = page
+    .locator("[data-message-id]")
+    .filter({ has: page.getByTestId("routine-message") });
+  const pill = routineRow.getByTestId("message-hover-rail");
+  await expect
+    .poll(async () => {
+      await routineRow.hover();
+      return pill.evaluate((element) => getComputedStyle(element).opacity);
+    })
+    .toBe("1");
+  await expect(pill.getByTestId("message-hover-time")).toHaveText(/\d/);
+  await expect(pill.getByRole("button", { name: "React" })).toBeVisible();
+  await expect(pill.getByRole("button", { name: "Copy" })).toBeVisible();
+  const reply = pill.getByRole("button", { name: "Reply" });
+  await reply.focus();
+  await captureRoutineMessage(page, testInfo, "routine-message-actions");
+
+  const routineWords = (await page.getByTestId("routine-message").innerText()).trim();
+  await reply.click();
+  const replyText = `routine-reply-${stamp}`;
+  await page.getByRole("combobox", { name: /^Message/ }).fill(replyText);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const replyRow = page.locator("[data-message-id]").filter({ hasText: replyText }).first();
+  await expect(replyRow.getByTestId("reply-parent-preview")).toContainText(
+    (routineWords.split("\n")[0] ?? "").slice(0, 20),
+  );
+  await captureScreenshot(page, testInfo, "routine-message-reply");
 });

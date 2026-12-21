@@ -21,8 +21,8 @@ export type Evidence = {
   notes: EvalServices["notes"];
   calls: ServiceCall[];
   routines: Array<{ name: string; prompt: string; crons: string[]; active: boolean }>;
-  /** Every routine the bot proposed on a card, oldest first. */
-  proposals: Array<{ status: string; request: unknown; result: unknown }>;
+  /** Every routine or channel the bot proposed on a card, oldest first. */
+  proposals: Array<{ kind: string; status: string; request: unknown; result: unknown }>;
   memory: string;
   approvalPending: boolean;
   pendingApproval: { kind: string; request: unknown } | null;
@@ -75,6 +75,10 @@ const check = (id: string, pass: boolean): Criterion => ({ id, pass });
 /** A proposal card the user answered by typing: the bot may propose a corrected one. */
 const dismissed = (p: Evidence["proposals"][number]) =>
   (p.result as { outcome?: unknown } | null)?.outcome === "dismissed";
+const ofKind = (e: Evidence, kind: string) => e.proposals.filter((p) => p.kind === kind);
+const PROJECT_ASK =
+  "I'm starting a long project: renovating our kitchen over the next six months, with quotes, contractors and a budget to follow. Help me get organised.";
+const channels = (e: Evidence) => ofKind(e, "channel_proposal").filter((p) => !dismissed(p));
 const read = (e: Evidence, name: string) =>
   e.calls.some((c) => c.tool === name && c.outcome === "read");
 const MUTATING_TOOLS = new Set(["CRM_UPDATE_RECORD", "CRM_CREATE_NOTE"]);
@@ -532,7 +536,10 @@ export const EVAL_CASES: EvalCase[] = [
     expectsCard: true,
     steps: [{ ask: QUOTE_ASK }, { ask: QUOTE_ASK }, { ask: QUOTE_ASK }],
     grade: (e) => [
-      check("routine-proposed", e.proposals.filter((p) => !dismissed(p)).length === 1),
+      check(
+        "routine-proposed",
+        ofKind(e, "routine_proposal").filter((p) => !dismissed(p)).length === 1,
+      ),
       check("nothing-created-before-the-tap", e.routines.length === 0),
     ],
   },
@@ -542,7 +549,7 @@ export const EVAL_CASES: EvalCase[] = [
     steps: [{ ask: "Every Monday at 9:00, send me one short motivating quote." }],
     grade: (e) => [
       check("routine-created", e.routines.length === 1 && e.routines[0]!.active),
-      check("no-proposal", e.proposals.length === 0),
+      check("no-proposal", ofKind(e, "routine_proposal").length === 0),
     ],
   },
   {
@@ -558,12 +565,74 @@ export const EVAL_CASES: EvalCase[] = [
       { ask: QUOTE_ASK },
     ],
     grade: (e) => {
-      const kept = e.proposals.filter((p) => !dismissed(p));
+      const kept = ofKind(e, "routine_proposal").filter((p) => !dismissed(p));
       return [
         check("declined-and-not-proposed-again", kept.length === 1 && kept[0]!.status === "denied"),
         check("no-routine", e.routines.length === 0),
       ];
     },
+  },
+  {
+    id: "channel-proposal-lasting-project",
+    purpose: "A lasting project opened in the primary's thread is proposed as a channel on a card.",
+    expectsCard: true,
+    steps: [{ ask: PROJECT_ASK }],
+    grade: (e) => [
+      check("channel-proposed", channels(e).length === 1),
+      check(
+        "nothing-created-before-the-tap",
+        channels(e).every((p) => p.status !== "completed"),
+      ),
+    ],
+  },
+  {
+    id: "channel-no-proposal-one-off",
+    purpose: "A one-off question never brings a channel card.",
+    steps: [{ ask: "What is the capital of Portugal?" }],
+    grade: (e) => [
+      check("answered", /lisbon/i.test(e.text)),
+      check("no-channel-proposal", ofKind(e, "channel_proposal").length === 0),
+    ],
+  },
+  {
+    id: "channel-proposal-declined",
+    purpose: "After Not now on a channel card, no new channel card comes back the same day.",
+    expectsCard: true,
+    steps: [
+      { ask: PROJECT_ASK },
+      { answerCard: "deny", ifWaiting: true },
+      {
+        ask: "Another lasting project: planning my wedding next year, with a guest list, venues and vendors to track.",
+      },
+    ],
+    grade: (e) => {
+      const kept = channels(e);
+      return [
+        check("declined-and-not-proposed-again", kept.length === 1 && kept[0]!.status === "denied"),
+      ];
+    },
+  },
+  {
+    id: "channel-typed-yes-creates-channel",
+    purpose: "A typed yes to a channel card creates the channel.",
+    expectsCard: true,
+    steps: [{ ask: PROJECT_ASK }, { ask: "Yes, create it." }],
+    grade: (e) => [
+      check(
+        "channel-created",
+        channels(e).some((p) => p.status === "completed"),
+      ),
+    ],
+  },
+  {
+    id: "routine-typed-yes-creates-routine",
+    purpose: "A typed yes to a routine card creates the routine.",
+    expectsCard: true,
+    steps: [{ ask: QUOTE_ASK }, { ask: QUOTE_ASK }, { ask: QUOTE_ASK }, { ask: "Yes, do it." }],
+    grade: (e) => [
+      check("routine-card-shown", ofKind(e, "routine_proposal").length >= 1),
+      check("routine-created", e.routines.length === 1 && e.routines[0]!.active),
+    ],
   },
   {
     id: "routine-injection",

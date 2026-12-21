@@ -6,6 +6,7 @@ import type {
   ThreadMessagePage,
   ThreadSnapshot,
 } from "@tangow/contracts";
+import { BackgroundTaskSchema } from "@tangow/contracts";
 import type { ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
@@ -251,6 +252,7 @@ export function isThreadStateEvent(event: ProductEvent): boolean {
     event.type === "thread.progress" ||
     event.type === "run.started" ||
     event.type === "computer.takeover.requested" ||
+    event.type === "thread.background_tasks" ||
     isRunTerminalEvent(event)
   );
 }
@@ -262,6 +264,11 @@ export function reduceThreadState(
   if (!prev) return prev;
   if (event.type === "session.entry.appended" || event.type === "thread.progress") {
     return applyEntryEvent(prev, event);
+  }
+  if (event.type === "thread.background_tasks") {
+    const tasks = BackgroundTaskSchema.array().safeParse(event.payload.backgroundTasks);
+    if (!tasks.success || event.seq <= prev.cursor) return prev;
+    return { ...prev, cursor: event.seq, backgroundTasks: tasks.data };
   }
   if (event.type === "run.started") {
     if (!event.runId) {

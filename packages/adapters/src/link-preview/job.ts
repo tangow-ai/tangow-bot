@@ -1,30 +1,21 @@
 import { createHash } from "node:crypto";
 import type { ArtifactStore, BackgroundJobPayloads } from "@tangow/adapter-kit";
-import { LinkMentionBlock, LinkPreviewBlock, type LinkPreviewCard } from "@tangow/contracts";
+import type { LinkPreviewCard } from "@tangow/contracts";
+import { LinkMentionBlock, LinkPreviewBlock } from "@tangow/contracts";
+import type { LinkCandidate } from "@tangow/core";
 import {
   isLinkOnlyMessage,
-  type LinkCandidate,
   linkMentionCandidates,
   messageHostsLinkPreview,
   routineShownText,
 } from "@tangow/core";
-import {
-  appendLinkBlocks,
-  blocksOf,
-  deleteLinkPreviewArtifactRows,
-  type PrismaClient,
-  runMessages,
-  type ThreadEvents,
-} from "@tangow/db";
+import type { PrismaClient, ThreadEvents } from "@tangow/db";
+import { appendLinkBlocks, blocksOf, deleteLinkPreviewArtifactRows, runMessages } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
-import { type IconReads, mentionOf } from "./read-link-preview.js";
-import {
-  type LinkPreviewServiceDeps,
-  previewStoreContext,
-  type ResolvedLinkPreview,
-  removePreviewBytes,
-  resolveLinkPreviewDetailed,
-} from "./service.js";
+import type { IconReads } from "./read-link-preview.js";
+import { mentionOf } from "./read-link-preview.js";
+import type { LinkPreviewServiceDeps, ResolvedLinkPreview } from "./service.js";
+import { previewStoreContext, removePreviewBytes, resolveLinkPreviewDetailed } from "./service.js";
 
 /** The whole job, from the first read to the last write. */
 export const LINK_PREVIEW_JOB_TIMEOUT_MS = 20_000;

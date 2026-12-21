@@ -1,7 +1,6 @@
+import type { AppearancePreference, ResolvedAppearance } from "@tangow/ui-tokens";
 import {
-  type AppearancePreference,
   persistAppearancePreference,
-  type ResolvedAppearance,
   resolveAppearance,
   resolveAppearancePreference,
   tokensForAppearance,

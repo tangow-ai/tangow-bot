@@ -6,11 +6,12 @@ import { rpc } from "../lib/rpc";
 
 const DECISION_PROVIDER = "openrouter";
 
-/** Space decision provider: lets bots delegate multi-step page tasks to browser_run. */
 export function DecisionModelSettingsPanel({
   onBusyChange,
+  onChange,
 }: {
-  onBusyChange?: (busy: boolean) => void;
+  onBusyChange: (busy: boolean) => void;
+  onChange: () => Promise<void>;
 }) {
   const { t } = useLingui();
   const apiKeyId = useId();
@@ -41,11 +42,11 @@ export function DecisionModelSettingsPanel({
     };
   }, [t]);
 
-  useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
+  useEffect(() => () => onBusyChange(false), [onBusyChange]);
 
   function markPending(next: "connect" | "disconnect" | null) {
     setPending(next);
-    onBusyChange?.(next !== null);
+    onBusyChange(next !== null);
   }
 
   async function connect() {
@@ -62,6 +63,7 @@ export function DecisionModelSettingsPanel({
       });
       setConfig(next);
       setApiKey("");
+      await onChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Could not connect OpenRouter`);
     } finally {
@@ -75,6 +77,7 @@ export function DecisionModelSettingsPanel({
     try {
       await rpc.decision.disconnectProvider();
       setConfig(null);
+      await onChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Could not disconnect OpenRouter`);
     } finally {
@@ -83,14 +86,13 @@ export function DecisionModelSettingsPanel({
   }
 
   return (
-    <div
-      data-testid="decision-model-settings"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden"
-    >
-      <p className="px-6 pt-1 text-reasoning text-muted-foreground sm:px-8">
-        <Trans>Let bots complete multi-step web page tasks faster.</Trans>
+    <div className="p-4">
+      <p className="mb-4 text-reasoning text-muted-foreground">
+        <Trans>
+          Choose models for Claude Auto and help classify actions for approvals and Auto Review.
+        </Trans>
       </p>
-      <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
+      <div>
         {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
         {config === undefined ? null : config ? (
           <div className="rounded-card border border-border bg-surface px-4 py-3">
@@ -160,7 +162,7 @@ export function DecisionModelSettingsPanel({
                     value={model}
                     disabled={busy}
                     onChange={(event) => setModel(event.target.value)}
-                    placeholder="typesafe/jev-1.13"
+                    placeholder="typesafe/jev-1.16"
                   />
                 </Field>
               </div>

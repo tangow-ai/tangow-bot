@@ -3,15 +3,17 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@tangow/ui-web";
-import { Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Shapes } from "lucide-react";
 import { lazy, Suspense } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { rpc, selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { BotAction } from "./bot-commands";
 import { CommandPalette } from "./command-palette";
 import {
+  ChangeBotSectionIconDialog,
   ClearConversationDialog,
   DeleteBotDialog,
   DeleteItemDialog,
@@ -21,7 +23,8 @@ import {
   PickerInfoDialog,
   RenameBotSectionDialog,
 } from "./dialogs";
-import { botPageFor, FALLBACK_BOT_COLOR } from "./layout";
+import type { SidebarGroup } from "./layout";
+import { botPageFor, threadJumpLocation } from "./layout";
 import type { Panels } from "./use-panels";
 import type { Roster } from "./use-roster";
 import type { ShellOverlayState } from "./use-shell-overlays";
@@ -49,9 +52,6 @@ const PeerMessagesOverlay = lazy(() =>
 const CustomizeOverlay = lazy(() =>
   import("../CustomizeOverlay").then((module) => ({ default: module.CustomizeOverlay })),
 );
-const McpServersOverlay = lazy(() =>
-  import("../McpServersOverlay").then((module) => ({ default: module.McpServersOverlay })),
-);
 
 /** Everything that opens over the shell: context menus, confirmations, palette and overlays. */
 export function ShellOverlays({
@@ -65,6 +65,8 @@ export function ShellOverlays({
   runBotAction,
   refreshAgentSkills,
   openSpaceChat,
+  sidebarGroups,
+  primaryBotName,
   userName,
   initials,
   userImage,
@@ -80,6 +82,9 @@ export function ShellOverlays({
   runBotAction: (botId: string, action: BotAction) => void;
   refreshAgentSkills: () => void;
   openSpaceChat: (spaceId: string, path: string) => void;
+  sidebarGroups: SidebarGroup[];
+  /** Names the desktop shortcut row in Settings. */
+  primaryBotName: string | undefined;
   userName: string;
   initials: string;
   userImage: string | null;
@@ -89,14 +94,16 @@ export function ShellOverlays({
   const { bots, groups, setGroups, botSections, spaces, bootstrapMe, refreshBots } = roster;
   const { active, activeGroup } = roster;
   const { setPanel, showBotPage } = panels;
-  const { botMenu, setBotMenu, closeBotMenu, spaceMenu, setSpaceMenu, closeSpaceMenu } = overlays;
+  const { botMenu, setBotMenu, closeBotMenu } = overlays;
   const { sectionMenu, setSectionMenu, closeSectionMenu } = overlays;
+  const menuSection = sectionMenu?.section ?? null;
   const { deleteTarget, setDeleteTarget, deleteGroupTarget, setDeleteGroupTarget } = overlays;
   const { deleteSpaceTarget, setDeleteSpaceTarget, clearTarget, setClearTarget } = overlays;
   const { leaveGroupTarget, setLeaveGroupTarget } = overlays;
   const { shareTarget, setShareTarget } = overlays;
   const { newSectionTarget, setNewSectionTarget } = overlays;
   const { renameSectionTarget, setRenameSectionTarget } = overlays;
+  const { changeIconSectionTarget, setChangeIconSectionTarget } = overlays;
   const { peerConversation, setPeerConversation } = overlays;
   const contextBot =
     botMenu?.kind === "bot" ? bots.find((bot) => bot.id === botMenu.id) : undefined;
@@ -105,6 +112,17 @@ export function ShellOverlays({
   const contextChat = contextBot ?? contextGroup;
   // Only a group's creator manages it; everyone else can leave it.
   const manages = contextGroup?.canManage ?? true;
+  // The primary bot stays until another takes its place, which must be a top-level bot of yours
+  // in your personal space: the space it lives in.
+  const primaryBotId = bootstrapMe?.primaryBotId ?? null;
+  const primarySpaceId = bootstrapMe?.primarySpaceId ?? null;
+  const contextIsPrimary = contextBot !== undefined && contextBot.id === primaryBotId;
+  const canBecomePrimary =
+    contextBot !== undefined &&
+    !contextIsPrimary &&
+    contextBot.isOwner &&
+    !contextBot.parentBotId &&
+    contextBot.spaceId === primarySpaceId;
 
   return (
     <>
@@ -112,20 +130,31 @@ export function ShellOverlays({
         {contextChat && botMenu ? (
           <BotContextMenu
             bot={contextChat}
+            direct={Boolean(contextBot)}
             owned={contextBot?.isOwner ?? true}
             position={botMenu.position}
             onClose={closeBotMenu}
             sections={botSections}
-            onTogglePinned={() => {
-              setBotMenu(null);
-              const request = contextBot
-                ? rpc.bots.update({ botId: contextBot.id, pinned: !contextBot.pinned })
-                : rpc.groups.update({
-                    groupId: contextGroup!.id,
-                    pinned: !contextGroup!.pinned,
-                  });
-              void request.then(() => refreshBots());
-            }}
+            onTogglePinned={
+              contextGroup
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.groups
+                      .update({ groupId: contextGroup.id, pinned: !contextGroup.pinned })
+                      .then(() => refreshBots());
+                  }
+                : undefined
+            }
+            onToggleMuted={
+              contextGroup
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.groups
+                      .update({ groupId: contextGroup.id, muted: !contextGroup.muted })
+                      .then(() => refreshBots());
+                  }
+                : undefined
+            }
             onToggleUnread={() => {
               const unread = !contextChat.unread;
               setBotMenu(null);
@@ -152,10 +181,11 @@ export function ShellOverlays({
             onMoveToSection={(sectionId) => {
               setBotMenu(null);
               if (sectionId === contextChat.sectionId) return;
-              const request = contextBot
-                ? rpc.bots.update({ botId: contextBot.id, sectionId })
-                : rpc.groups.update({ groupId: contextGroup!.id, sectionId });
-              void request.then(() => refreshBots());
+              void roster.moveChatToSection(
+                contextBot ? "bot" : "group",
+                contextChat.id,
+                sectionId,
+              );
             }}
             onCreateSection={() => {
               setNewSectionTarget(
@@ -209,6 +239,20 @@ export function ShellOverlays({
                   }
                 : undefined
             }
+            onSetPrimary={
+              canBecomePrimary
+                ? () => {
+                    setBotMenu(null);
+                    void rpc.bots
+                      .setPrimary({ botId: contextBot.id })
+                      .then(() =>
+                        roster.setBootstrapMe((me) =>
+                          me ? { ...me, primaryBotId: contextBot.id } : me,
+                        ),
+                      );
+                  }
+                : undefined
+            }
             onClear={
               // A group of several people keeps its history: no one clears it alone.
               (contextGroup?.people.length ?? 0) > 1
@@ -220,7 +264,7 @@ export function ShellOverlays({
                   }
             }
             onArchive={
-              manages
+              manages && !contextIsPrimary
                 ? () => {
                     setBotMenu(null);
                     if (contextBot) {
@@ -234,7 +278,7 @@ export function ShellOverlays({
                 : undefined
             }
             onDelete={
-              manages
+              manages && !contextIsPrimary
                 ? () => {
                     setBotMenu(null);
                     if (contextBot) runBotAction(contextBot.id, "delete");
@@ -260,46 +304,6 @@ export function ShellOverlays({
             userId={bootstrapMe.userId}
             onClose={() => setShareTarget(null)}
           />
-        ) : null}
-
-        {spaceMenu ? (
-          <DropdownMenu
-            open
-            onOpenChange={(open) => {
-              if (!open) closeSpaceMenu();
-            }}
-          >
-            {/* Invisible anchor at the pointer position, mirroring the bot menu. */}
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  aria-hidden
-                  className="fixed size-0 p-0 opacity-0"
-                  style={{ left: spaceMenu.position.x, top: spaceMenu.position.y }}
-                />
-              }
-            />
-            <DropdownMenuContent
-              aria-label={t`Actions for space`}
-              align="start"
-              sideOffset={0}
-              className="w-[220px]"
-            >
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  const target = spaces.find((space) => space.id === spaceMenu.id);
-                  if (target) setDeleteSpaceTarget(target);
-                  setSpaceMenu(null);
-                }}
-              >
-                <Trash2 />
-                {t`Delete space`}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         ) : null}
 
         {deleteTarget ? (
@@ -402,6 +406,21 @@ export function ShellOverlays({
           />
         ) : null}
 
+        {changeIconSectionTarget ? (
+          <ChangeBotSectionIconDialog
+            section={changeIconSectionTarget.section}
+            onCancel={() => setChangeIconSectionTarget(null)}
+            onConfirm={async (icon) => {
+              await rpc.botSections.update(
+                { sectionId: changeIconSectionTarget.section.id, icon },
+                { context: { spaceId: changeIconSectionTarget.spaceId } },
+              );
+              setChangeIconSectionTarget(null);
+              await refreshBots();
+            }}
+          />
+        ) : null}
+
         {sectionMenu ? (
           <DropdownMenu
             open
@@ -421,23 +440,62 @@ export function ShellOverlays({
               }
             />
             <DropdownMenuContent
-              aria-label={t`Actions for ${sectionMenu.section.name}`}
+              aria-label={t`Actions for ${menuSection?.name ?? t`Direct messages`}`}
               align="start"
               sideOffset={0}
               className="w-[220px]"
             >
-              <DropdownMenuItem
-                onClick={() => {
-                  setRenameSectionTarget({
-                    section: sectionMenu.section,
-                    spaceId: sectionMenu.spaceId,
-                  });
-                  setSectionMenu(null);
-                }}
-              >
-                <Pencil />
-                {t`Rename section`}
-              </DropdownMenuItem>
+              {menuSection ? (
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setRenameSectionTarget({
+                        section: menuSection,
+                        spaceId: sectionMenu.spaceId,
+                      });
+                      setSectionMenu(null);
+                    }}
+                  >
+                    <Pencil />
+                    {t`Rename section`}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setChangeIconSectionTarget({
+                        section: menuSection,
+                        spaceId: sectionMenu.spaceId,
+                      });
+                      setSectionMenu(null);
+                    }}
+                  >
+                    <Shapes />
+                    {t`Change icon`}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+              {menuSection && sectionMenu.directMessages ? <DropdownMenuSeparator /> : null}
+              {sectionMenu.directMessages ? (
+                <DropdownMenuItem
+                  onClick={() => {
+                    const { spaceId, directMessages } = sectionMenu;
+                    setSectionMenu(null);
+                    // On failure the refresh shows the list as the server still has it.
+                    void rpc.botSections
+                      .setDirectMessagesHidden(
+                        { hidden: directMessages === "hide" },
+                        { context: { spaceId } },
+                      )
+                      .catch(() => undefined)
+                      .then(() => refreshBots())
+                      .catch(() => undefined);
+                  }}
+                >
+                  {sectionMenu.directMessages === "hide" ? <EyeOff /> : <Eye />}
+                  {sectionMenu.directMessages === "hide"
+                    ? t`Hide direct messages`
+                    : t`Show direct messages`}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
@@ -445,10 +503,18 @@ export function ShellOverlays({
         <CommandPalette
           open={overlays.commandPaletteOpen}
           onOpenChange={overlays.setCommandPaletteOpen}
-          bots={bots}
-          onSelectBot={(id) => {
-            navigate(`/app/${id}`);
-          }}
+          groups={sidebarGroups}
+          userId={bootstrapMe?.userId}
+          initials={initials}
+          userImage={userImage}
+          onSelectChat={(item) =>
+            openSpaceChat(
+              item.chat.spaceId,
+              item.kind === "bot" ? `/app/${item.chat.id}` : `/app/g/${item.chat.id}`,
+            )
+          }
+          onSelectSettings={overlays.openSettings}
+          onSelectHit={(hit) => navigate(threadJumpLocation(hit))}
         />
 
         {overlays.newSpaceOpen ? (
@@ -461,7 +527,8 @@ export function ShellOverlays({
                 await refreshBots();
                 return;
               }
-              window.location.assign("/onboarding");
+              // A new space starts empty: only Tangow creates a bot, the primary one.
+              window.location.assign("/app");
             }}
           />
         ) : null}
@@ -501,16 +568,15 @@ export function ShellOverlays({
           <CustomizeOverlay
             activeBotId={roster.activeBotId.current}
             onClose={() => overlays.setCustomizeOpen(false)}
-            onOpenMcp={() => {
-              overlays.setCustomizeOpen(false);
-              overlays.setMcpOpen(true);
-            }}
+            initialSection={overlays.customizeSection}
             onSkillsChanged={refreshAgentSkills}
           />
         ) : null}
-        {overlays.mcpOpen ? <McpServersOverlay onClose={() => overlays.setMcpOpen(false)} /> : null}
         {overlays.messagingSettingsOpen ? (
-          <MessagingSettingsOverlay onClose={() => overlays.setMessagingSettingsOpen(false)} />
+          <MessagingSettingsOverlay
+            primaryBotId={primaryBotId}
+            onClose={() => overlays.setMessagingSettingsOpen(false)}
+          />
         ) : null}
       </Suspense>
 
@@ -522,16 +588,13 @@ export function ShellOverlays({
             image={userImage}
             email={email}
             initialSection={overlays.settingsSection}
-            avatarStyle={bootstrapMe?.avatarStyle ?? "organic"}
+            initialAccount={overlays.settingsAccount}
             isDeploymentOwner={bootstrapMe?.isDeploymentOwner === true}
+            primaryBotName={primaryBotName}
             messagingEnabled={overlays.messagingSurfaceEnabled}
             onOpenMessaging={() => {
               overlays.setSettingsOpen(false);
               overlays.setMessagingSettingsOpen(true);
-            }}
-            onAvatarStyleChange={async (avatarStyle) => {
-              const nextMe = await rpc.preferences.update({ avatarStyle });
-              roster.setBootstrapMe(nextMe);
             }}
             memoryConfig={overlays.memoryProviderConfig}
             onMemoryConfigChange={overlays.changeMemoryConfig}
@@ -542,7 +605,7 @@ export function ShellOverlays({
             onVoiceStatusMaybeChanged={voice.refreshVoiceStatus}
             onClose={() => {
               overlays.setSettingsOpen(false);
-              overlays.setSettingsSection("profile");
+              overlays.setSettingsSection(null);
             }}
           />
         ) : null}
@@ -550,14 +613,12 @@ export function ShellOverlays({
           <PeerMessagesOverlay
             botId={active.id}
             botName={active.name}
-            botColor={active.color}
-            botShapeSeed={active.shapeSeed}
+            botAvatarCharacter={active.avatarCharacter}
             peerBotId={peerConversation.peerBotId}
             peerBotName={peerConversation.peerBotName}
-            peerBotColor={
-              thread.resolveTranscriptBot(peerConversation.peerBotId)?.color ?? FALLBACK_BOT_COLOR
+            peerBotAvatarCharacter={
+              thread.resolveTranscriptBot(peerConversation.peerBotId)?.avatarCharacter
             }
-            peerBotShapeSeed={thread.resolveTranscriptBot(peerConversation.peerBotId)?.shapeSeed}
             onClose={() => setPeerConversation(null)}
           />
         ) : null}

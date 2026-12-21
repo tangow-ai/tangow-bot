@@ -6,7 +6,8 @@ import { parseArgs } from "node:util";
 import { ModelConnectInputSchema } from "@tangow/contracts";
 import { DEFAULT_SKILL_LEARNING } from "@tangow/core";
 import { loadRootEnv } from "@tangow/core/node/load-root-env";
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { EVAL_CASES } from "../evals/cases.js";
 import { MODEL_ROUTE_CASES } from "../evals/model-route.js";
 import { emptyTrial, redact, summarize, validateControls } from "../evals/report.js";
@@ -170,9 +171,6 @@ async function main() {
       WEB_PROVIDER: "fake",
       LOG_LEVEL: "off",
       COMPOSIO_API_KEY: "",
-      PIPEDREAM_CLIENT_ID: "",
-      PIPEDREAM_CLIENT_SECRET: "",
-      PIPEDREAM_PROJECT_ID: "",
       SMTP_URL: "",
       SLACK_BOT_TOKEN: "",
       TELEGRAM_BOT_TOKEN: "",
@@ -227,9 +225,6 @@ async function main() {
             signupsEnabled: "true",
             signupAllowlist: "",
             emailEmulator: true,
-            pipedreamClientId: undefined,
-            pipedreamClientSecret: undefined,
-            pipedreamProjectId: undefined,
             smtpUrl: undefined,
             emailFrom: undefined,
             sendblueApiKeyId: undefined,

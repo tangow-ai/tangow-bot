@@ -1,9 +1,13 @@
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
+import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { MobileBot, MobileBotSection } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 import { NativeSymbol } from "./native-symbol";
+import { SectionIcon } from "./section-icon";
 
 export type BotOrganizationUpdate = {
   pinned?: boolean;
@@ -11,17 +15,22 @@ export type BotOrganizationUpdate = {
   notifyOnFinish?: boolean;
 };
 
-/** Pin, silence or file a chat; shown in the native sheet on a long press. */
+/** Pin a group, silence or file either; shown in the native sheet on a long press. */
 export function BotOrganizeSheet({
   bot,
+  kind,
+  pinned,
   sections,
   onClose,
   onUpdate,
   onCreateSection,
   onRenameSection,
 }: {
-  bot: Pick<MobileBot, "name" | "pinned" | "sectionId"> &
-    Partial<Pick<MobileBot, "notifyOnFinish">>;
+  bot: Pick<MobileBot, "name" | "sectionId"> & Partial<Pick<MobileBot, "notifyOnFinish">>;
+  /** Outside a section, a direct chat with a bot sits in Direct messages and a channel in Other. */
+  kind: "bot" | "group";
+  /** Groups only: the primary bot is the one bot pinned, and always. */
+  pinned?: boolean;
   sections: MobileBotSection[];
   onClose: () => void;
   onUpdate: (update: BotOrganizationUpdate) => Promise<void>;
@@ -30,6 +39,7 @@ export function BotOrganizeSheet({
 }) {
   const styles = useThemedStyles(createBotOrganizeStyles);
   const { t } = useI18n();
+  const router = useRouter();
   const currentSection = sections.find((section) => section.id === bot.sectionId) ?? null;
   const [mode, setMode] = useState<"idle" | "create" | "rename">("idle");
   const [name, setName] = useState("");
@@ -67,19 +77,23 @@ export function BotOrganizeSheet({
       <Text style={styles.title} numberOfLines={1}>
         {bot.name}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        disabled={saving}
-        onPress={() => void save(() => onUpdate({ pinned: !bot.pinned }))}
-        style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-      >
-        <NativeSymbol
-          ios={bot.pinned ? "pin.slash" : "pin"}
-          android={bot.pinned ? "pin-outline" : "pin"}
-          size={18}
-        />
-        <Text style={styles.actionLabel}>{bot.pinned ? t("Unpin") : t("Pin")}</Text>
-      </Pressable>
+      {pinned !== undefined ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={saving}
+          onPress={() => void save(() => onUpdate({ pinned: !pinned }))}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <View style={styles.optionIcon}>
+            <NativeSymbol
+              ios={pinned ? "pin.slash" : "pin"}
+              android={pinned ? "pin-outline" : "pin"}
+              size={18}
+            />
+          </View>
+          <Text style={styles.actionLabel}>{pinned ? t("Unpin") : t("Pin")}</Text>
+        </Pressable>
+      ) : null}
       {typeof bot.notifyOnFinish === "boolean" ? (
         <Pressable
           accessibilityRole="button"
@@ -87,11 +101,13 @@ export function BotOrganizeSheet({
           onPress={() => void save(() => onUpdate({ notifyOnFinish: !bot.notifyOnFinish }))}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
-          <NativeSymbol
-            ios={bot.notifyOnFinish ? "bell.slash" : "bell"}
-            android={bot.notifyOnFinish ? "notifications-off-outline" : "notifications-outline"}
-            size={18}
-          />
+          <View style={styles.optionIcon}>
+            <NativeSymbol
+              ios={bot.notifyOnFinish ? "bell.slash" : "bell"}
+              android={bot.notifyOnFinish ? "notifications-off-outline" : "notifications-outline"}
+              size={18}
+            />
+          </View>
           <Text style={styles.actionLabel}>
             {bot.notifyOnFinish ? t("Silence notifications") : t("Resume notifications")}
           </Text>
@@ -105,13 +121,15 @@ export function BotOrganizeSheet({
           <SectionOption
             key={section.id}
             label={section.name}
+            icon={<SectionIcon id={section.icon} size={24} />}
             selected={bot.sectionId === section.id}
             disabled={saving || bot.sectionId === section.id}
             onPress={() => void save(() => onUpdate({ sectionId: section.id }))}
           />
         ))}
         <SectionOption
-          label={t("Unassigned")}
+          label={kind === "bot" ? t("Direct messages") : t("Other")}
+          icon={kind === "bot" ? <SectionIcon id={BOTS_SECTION_ICON} size={24} /> : undefined}
           selected={bot.sectionId === null}
           disabled={saving || bot.sectionId === null}
           onPress={() => void save(() => onUpdate({ sectionId: null }))}
@@ -156,8 +174,23 @@ export function BotOrganizeSheet({
             onPress={startCreate}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}
           >
-            <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
+            <View style={styles.optionIcon}>
+              <NativeSymbol ios="folder.badge.plus" android="folder-outline" size={18} />
+            </View>
             <Text style={styles.actionLabel}>{t("New section")}</Text>
+          </Pressable>
+          <Pressable
+            disabled={saving}
+            onPress={() => {
+              onClose();
+              router.push("/sections");
+            }}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          >
+            <View style={styles.optionIcon}>
+              <NativeSymbol ios="slider.horizontal.3" android="options-outline" size={18} />
+            </View>
+            <Text style={styles.actionLabel}>{t("Organize")}</Text>
           </Pressable>
           {currentSection ? (
             <Pressable
@@ -165,7 +198,9 @@ export function BotOrganizeSheet({
               onPress={startRename}
               style={({ pressed }) => [styles.action, pressed && styles.pressed]}
             >
-              <NativeSymbol ios="pencil" android="pencil-outline" size={18} />
+              <View style={styles.optionIcon}>
+                <NativeSymbol ios="pencil" android="pencil-outline" size={18} />
+              </View>
               <Text style={styles.actionLabel}>{t("Rename section")}</Text>
             </Pressable>
           ) : null}
@@ -181,11 +216,13 @@ export function BotOrganizeSheet({
 
 function SectionOption({
   label,
+  icon,
   selected,
   disabled,
   onPress,
 }: {
   label: string;
+  icon?: ReactNode;
   selected: boolean;
   disabled: boolean;
   onPress: () => void;
@@ -199,7 +236,9 @@ function SectionOption({
       onPress={onPress}
       style={({ pressed }) => [styles.sectionOption, pressed && styles.pressed]}
     >
-      <NativeSymbol ios="folder" android="folder-outline" size={18} />
+      <View style={styles.optionIcon}>
+        {icon ?? <NativeSymbol ios="folder" android="folder-outline" size={18} />}
+      </View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -254,6 +293,8 @@ function createBotOrganizeStyles() {
       borderRadius: 11,
       paddingHorizontal: 10,
     },
+    // One icon slot for every row, so clay objects and symbols share a label edge.
+    optionIcon: { width: 24, alignItems: "center" },
     newSectionRow: {
       flexDirection: "row",
       alignItems: "center",

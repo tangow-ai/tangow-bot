@@ -1,0 +1,15 @@
+{
+  "name": "@tangow/avatars",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "exports": {
+    "./bodies/*": "./bodies/*",
+    "./brand/*": "./brand/*.ts",
+    "./characters/*": "./characters/*",
+    "./face/*": "./face/*",
+    "./onboarding/*": "./onboarding/*",
+    "./sections/*": "./sections/*"
+  }
+}

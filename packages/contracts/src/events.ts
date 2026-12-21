@@ -11,6 +11,8 @@ export const ProductEventType = z.enum([
   "thread.choice",
   "thread.meta",
   "thread.computer",
+  /** A one-to-one thread's running background tasks changed; payload { backgroundTasks }, the whole list. */
+  "thread.background_tasks",
   "run.started",
   "run.checkpointed",
   "run.completed",
@@ -106,7 +108,7 @@ export type AskOutcome = z.infer<typeof AskOutcome>;
 /** The `answer` of a proposal card the user put away by typing instead of tapping. */
 export const ASK_DISMISSED_ANSWER = "dismissed";
 /** What a card a bot shows on its own initiative proposes to create. */
-export const ProposalKind = z.enum(["routine"]);
+export const ProposalKind = z.enum(["routine", "channel"]);
 export type ProposalKind = z.infer<typeof ProposalKind>;
 
 /** The longest message body a draft card sends. */
@@ -228,13 +230,36 @@ export const AskBlock = z.object({
       ownerUserId: z.string().optional(),
     })
     .optional(),
-  proposal: ProposalKind.optional(),
+  /** A kind this build does not know reads as the plain card, so a newer card never fails a read. */
+  proposal: ProposalKind.optional().catch(undefined),
   /** A routine card: what it sets up, the schedule as the server resolved it. */
   routine: z
     .object({ name: z.string(), schedule: z.string(), prompt: z.string(), notify: z.boolean() })
     .optional(),
-  /** Written once the routine exists: the card links to it. */
-  created: z.object({ kind: ProposalKind, id: z.string(), label: z.string() }).optional(),
+  /**
+   * A channel card: the group it creates, as resolved when the bot proposed it. `space` is set only
+   * when it is not the person's personal space; the first bot answers by default.
+   */
+  channel: z
+    .object({
+      name: z.string(),
+      space: z.string().optional(),
+      section: z.string().optional(),
+      bots: z.array(z.object({ id: z.string(), name: z.string() })),
+      brief: z.string(),
+    })
+    .optional(),
+  /** Written once what the card proposes exists: the card links to it. */
+  created: z
+    .object({
+      kind: ProposalKind,
+      id: z.string(),
+      label: z.string(),
+      /** The space the created channel lives in, which may not be the one open. */
+      spaceId: z.string().optional(),
+    })
+    .optional()
+    .catch(undefined),
   /** The proposal was approved but could not be created. */
   failed: z.literal(true).optional(),
   /**
@@ -439,6 +464,51 @@ export const MessageBlock = z.discriminatedUnion("kind", [
   LinkMentionBlock,
 ]);
 export type MessageBlock = z.infer<typeof MessageBlock>;
+
+const KNOWN_BLOCK_KINDS: ReadonlySet<string> = new Set(
+  MessageBlock.options.flatMap((option) => [...option.shape.kind.values]),
+);
+
+/** Whether this build draws blocks of `kind`; a newer or retired kind is dropped on read. */
+export function isKnownBlockKind(kind: unknown): boolean {
+  return typeof kind === "string" && KNOWN_BLOCK_KINDS.has(kind);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * The block kinds and proposal kinds in a session entry's payload that this build does not know,
+ * for the warning a read logs when it drops or flattens them. Names only: the payload stays out.
+ */
+export function unknownPayloadKinds(payload: unknown): string[] {
+  const body = asRecord(payload);
+  if (!body) return [];
+  const unknown = new Set<string>();
+  const note = (kind: unknown, known: (kind: unknown) => boolean) => {
+    if (kind !== undefined && !known(kind)) unknown.add(String(kind));
+  };
+  const isProposal = (kind: unknown) => ProposalKind.safeParse(kind).success;
+  const card = (value: unknown) => {
+    const ask = asRecord(value);
+    if (ask?.kind !== "ask") return;
+    note(ask.proposal, isProposal);
+    note(asRecord(ask.created)?.kind, isProposal);
+  };
+  if (Array.isArray(body.blocks)) {
+    for (const block of body.blocks) {
+      const kind = asRecord(block)?.kind;
+      note(kind, isKnownBlockKind);
+      card(block);
+    }
+  }
+  card(body.block);
+  card(body.card);
+  return [...unknown];
+}
 
 export const ProductEventSchema = z.object({
   id: Id,

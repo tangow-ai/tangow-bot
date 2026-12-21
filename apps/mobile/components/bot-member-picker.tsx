@@ -3,13 +3,16 @@ import { GROUP_MEMBER_MAX } from "@tangow/contracts";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
-import { type MobileBot, type MobileMe, rpc } from "../lib/api";
+import type { MobileBot, MobileMe } from "../lib/api";
+import { rpc } from "../lib/api";
 import { userInitials } from "../lib/inbox";
 import { useMobileTokens } from "../lib/native";
 import { BotAvatar } from "./bot-avatar";
 import { UserAvatar } from "./user-avatar";
 
-type PickerBot = Pick<MobileBot, "id" | "name" | "color" | "shapeSeed"> & { status?: string };
+type PickerBot = Pick<MobileBot, "id" | "name" | "avatarCharacter"> & {
+  status?: string;
+};
 
 /** A group's bots, each switched in or out; without `onChange`, only listed. */
 export function BotMemberPicker({
@@ -26,15 +29,7 @@ export function BotMemberPicker({
   return bots.map((bot) => (
     <MemberRow
       key={bot.id}
-      avatar={
-        <BotAvatar
-          color={bot.color}
-          identity={bot.id}
-          shapeSeed={bot.shapeSeed}
-          size={34}
-          status={bot.status}
-        />
-      }
+      avatar={<BotAvatar character={bot.avatarCharacter} size={34} status={bot.status} />}
       name={bot.name}
       checked={selected.includes(bot.id)}
       disabled={disabled || (!selected.includes(bot.id) && selected.length >= GROUP_MEMBER_MAX)}

@@ -37,6 +37,7 @@ size carries the height or the square.
 | `roundIconSm` | 28 | `size-hover-icon` |
 | `stack` | 44 | `h-mobile-stack` |
 | `call` | 52 | `size-call-button` |
+| `full` | 52, full width | `h-primary-button` (pair with the default variant: an onboarding step's main button) |
 
 `consequential` prefixes a 13 px lock and sets `data-consequential="true"`, so
 an action that cannot be taken back reads as one before it is pressed. The size
@@ -50,6 +51,35 @@ written inside the primitive.
 
 Used by: the framed block's actions, quick replies, the composer, the hover
 pill, the call view.
+
+## OnboardingFrame and FloatingField
+
+`packages/ui-web/src/onboarding-frame.tsx`, `floating-field.tsx`, laid out by
+`onboarding.css`. One frame for every step before an account exists: the
+wordmark, the clay scene card (`plate`, 10:9 at phone width, smaller but never
+cropped tighter on a short screen) and a step box as tall as the tallest step,
+with its actions anchored at the foot so the title and the main button land at
+the same place on every step. Under 860 px wide the card sits above the box and
+the actions sit under the thumb; while a phone keyboard is up only the main
+button and its status line show, just above it. Under 760 px tall the form
+tightens (`fieldShort`). An error goes in `status`: one centered line under the
+main button (`rowName`, `destructive`, so it does not read as one more line of the links), in room the actions always reserve, so it
+never moves the button; the field at fault only takes the ink border (`invalid`).
+A step with no field, such as a sent link, says its sentence in a `p` under the
+title (body size, `muted-foreground`). A busy main button keeps its label and its
+size while a sweep crosses it (its own rule, on the `rk-shimmer` keyframes) (held still under reduced motion).
+
+The card shows the clay stop-motion (`PlateScene` on web). Its tables live once in
+`@tangow/contracts` (`onboarding-plate.ts`) for every client: the still each step
+rests on, and the frames played at 150 ms each when moving forward. Going back, a
+reload or reduced motion shows the still alone. Once a still has loaded, the
+frames toward the next steps decode in the background; a transition skips a frame
+that has not, rather than wait for it.
+
+`FloatingField` is a Base UI `Field`: its real `<label>` is the accessible name,
+sits inside the empty field at 16 px and rises to 12 px on focus or once filled
+(`label` duration). Its error sits in the gap under the field and pushes
+nothing; `invalid` marks the value itself as wrong.
 
 ## FramedBlock
 
@@ -276,6 +306,35 @@ names a nested link by its text; the host shows when the link opens in the brows
 inside a table stay plain on iPhone, since `TableGrid` draws its own links.
 
 Used by: the web and desktop thread, and the iPhone thread.
+
+## EntityMention
+
+A bot, group, `@everyone` or skill named in a message, in place in the sentence: a
+`mentionGlyph` (16) glyph glued to the semibold name, `mentionGap` (4) between them, no `@`
+or `/`. The glyph says what it is: a bot's clay face (the only colour), a circle on
+`avatarDisc` for who can answer (group, everyone), a square on the `linkMentionTile` with a
+10% `foreground` hairline for what gets used (skill, routine, connector); in the person's
+bubble the tile is a 16% veil of its ink. No fill and no underline, so it never reads as a
+link mention. `packages/chat-ui/src/entity-mention.web.tsx`, drawn by `LinkifiedText` and, for
+a bot, `ChatMarkdown` (never inside code or a link), from the thread's catalog given once by
+`EntityMentionsProvider` in `shell-main.tsx`: what the composer can name plus the skills.
+Nothing is stored: the sent text keeps `@Name` and a leading `/skill` line, and
+`messageSegments` (`@tangow/core`) matches them longest name first on word boundaries; a
+name the client does not know stays text. Web anatomy is a link mention's: `inline-flex`,
+one line box tall, `nowrap`, at most `min(22ch, 100%)` with the name ellipsized in a `<bdi>`.
+
+In the web composer the textarea stays; `DraftMirror` (`composer-mirror.tsx`) draws the draft
+over it with the textarea's own text transparent, so the caret and selection are native.
+`EntityMentionField` keeps every character, so advance widths match: the glyph is drawn over
+the `@`, as wide as it allows, or for a leading skill in a first-line indent of
+`mentionGlyph` before its `/`; the weight is a stroke. Arrow keys step over a token, and
+Backspace or Delete next to one selects it (a `mentionChip` fill) before removing it whole.
+Editing a token's text drops the mention.
+
+iPhone (`entity-mention.native.tsx`, `NativeEntityMentionsProvider` in `thread.tsx`): the
+bubble draws the glyph as an inline view glued with a word joiner, as a link mention; the
+composer's `TextInput` cannot hold a view, so a token is styled text in it, a muted `@` or
+`/` and a semibold name.
 
 ## ComposerLinkPreview
 

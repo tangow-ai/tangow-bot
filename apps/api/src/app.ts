@@ -5,7 +5,6 @@ import { RPCHandler } from "@orpc/server/fetch";
 import type {
   AgentRuntime,
   JobPublisher,
-  ManagedConnectorProvider,
   MessagingSurface,
   RealtimeFanout,
   SandboxProvider,
@@ -16,11 +15,12 @@ import type {
   ComposioProvider,
   ConnectorRegistry,
   DestinationEmulator,
-  RemoteConnectorDependencies,
+  RemoteTransportDependencies,
 } from "@tangow/adapters";
 import {
   applyMessagingOutboundStatus,
   ChatSdkMessagingSurface,
+  ClaudeCodeLogins,
   ComposioConnector,
   composeInProcessRuntime,
   composeWorkers,
@@ -46,21 +46,17 @@ import {
   GraphileJobPublisher,
   InMemoryJobQueue,
   InMemoryRealtimeFanout,
-  InstalledConnectorProvider,
   IntegrationProviderSettings,
   isComposioEnabled,
   isMessagingSurfaceEnabled,
-  isPipedreamEnabled,
   LocalAgentHomeStore,
   LocalArtifactStore,
   McpConnector,
   McpOAuthBroker,
   messagingPlatformsFromEnv,
   PiOAuthLogins,
-  PipedreamConnector,
   PostgresRealtimeFanout,
   PostgresSessionLog,
-  pipedreamConfigFromEnv,
   pushTokenPath,
   reconcileComputerUpdates,
   removeUserSkillDirs,
@@ -102,6 +98,7 @@ import {
   wakeMessageRoutines,
 } from "./messaging-inbound.js";
 import { mountMessagingWebhookRoutes } from "./messaging-webhook.js";
+import { moveMcpSources } from "./move-mcp-sources.js";
 import { mountApiRequestBodyLimits } from "./request-body-limit.js";
 import { createRouter } from "./router.js";
 import { mountScreenTarget } from "./screen-proxy.js";
@@ -111,6 +108,7 @@ import {
   PendingTeamChatInbound,
   prefersTeamChatSurface,
   settleWithTimeout,
+  startTeamChatBridge,
   TEAM_CHAT_STARTUP_SHUTDOWN_MS,
 } from "./team-chat-startup.js";
 import { mountVoiceHttpRoutes } from "./voice.js";
@@ -138,10 +136,9 @@ export async function createApp(
     sandbox?: SandboxProvider;
     workers?: WorkerProvider & GuestConnector;
     composio?: ComposioProvider;
-    pipedream?: ManagedConnectorProvider;
     messaging?: MessagingSurface;
     email?: TransactionalEmailProvider;
-    remoteConnectors?: RemoteConnectorDependencies;
+    remoteConnectors?: RemoteTransportDependencies;
     logger?: Logger;
   } = {},
 ): Promise<AppHandles> {
@@ -151,7 +148,6 @@ export async function createApp(
     sandbox: sandboxOverride,
     workers: workersOverride,
     composio: composioOverride,
-    pipedream: pipedreamOverride,
     messaging: messagingOverride,
     email: emailOverride,
     remoteConnectors,
@@ -177,6 +173,7 @@ export async function createApp(
         })
       : new InMemoryRealtimeFanout());
   const secrets = new EncryptedSecretStore(env.encryptionKey);
+  await moveMcpSources(prisma, secrets, (message) => logger.warn(message));
   const events = createThreadEvents(prisma, realtime, {
     runSecretWriter: createRunSecretWriter(secrets),
   });
@@ -237,6 +234,7 @@ export async function createApp(
   const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
   const decisionProviders = new SpaceDecisionProviderResolver(prisma, secrets);
   const oauthLogins = new PiOAuthLogins();
+  const harnessLogins = new ClaudeCodeLogins(env.dataDir);
   const home = new LocalAgentHomeStore(env.dataDir);
   const artifacts = new LocalArtifactStore(env.dataDir);
   // Optional trace export of worker runs and the controller's model calls. Without configuration
@@ -261,10 +259,6 @@ export async function createApp(
     },
     mcpOAuth,
   );
-  const pipedreamConfig = pipedreamConfigFromEnv(env);
-  const pipedream =
-    pipedreamOverride ??
-    (isPipedreamEnabled(pipedreamConfig) ? new PipedreamConnector(pipedreamConfig) : undefined);
   // This process registers the inbound sink (messaging.onInbound below),
   // so it's the one that must hold Telegram's live getUpdates connection —
   // see messagingPlatformsFromEnv's docstring for why a second poller
@@ -294,17 +288,14 @@ export async function createApp(
     (env.smtpUrl
       ? new SmtpEmailProvider({ url: env.smtpUrl, from: env.emailFrom ?? "" })
       : localEmailEmulator);
-  const installed = new InstalledConnectorProvider(prisma, secrets, remoteConnectors);
-  const integrationSettings = new IntegrationProviderSettings(prisma, secrets, env.encryptionKey, {
+  const integrationSettings = new IntegrationProviderSettings(prisma, secrets, {
     composio:
       composioOverride ??
       (isComposioEnabled(env.composioApiKey)
         ? new ComposioConnector(env.composioApiKey)
         : undefined),
-    pipedream,
   });
   const stack = createConnectorStack(false, composioOverride, [
-    installed,
     ...integrationSettings
       .providers()
       .filter((provider) => !composioOverride || provider.describe().id !== "composio"),
@@ -380,6 +371,7 @@ export async function createApp(
           .catch((error) => getLogger().error("volume sweep after account deletion", error));
       }
       await rm(pushTokenPath(env.dataDir, userId), { force: true }).catch(() => undefined);
+      await harnessLogins.remove(userId);
       await removeUserSkillDirs(env.dataDir, userId);
     },
   });
@@ -398,6 +390,7 @@ export async function createApp(
     skillLock,
     runtime,
     workers: workers.runWorkers,
+    trace,
     sandbox,
     memory,
     memoryProviders,
@@ -492,6 +485,8 @@ export async function createApp(
     home,
     secrets,
     oauthLogins,
+    harnessLogins,
+    decisionProviders,
     integrationSettings,
     mcpOAuth,
     composio: stack.composio,
@@ -518,7 +513,6 @@ export async function createApp(
       updaterUrl: env.updaterUrl,
       updaterToken: env.updaterToken,
       imageTag: env.imageTag,
-      integrationsCatalogUrl: env.integrationsCatalogUrl,
       mcpStdioEnabled: env.mcpStdioEnabled,
       mcpStdioAllowedCommands: env.mcpStdioAllowedCommands,
     },
@@ -596,6 +590,8 @@ export async function createApp(
   let messagingInitTask: Promise<void> | undefined;
   let clearTeamChatRetryDelay: (() => void) | undefined;
   let teamChatInitTask: Promise<void> | undefined;
+  /** The team chat bridge aims at a primary bot: its events are dropped. */
+  let teamChatDisabled = false;
   // Messaging webhooks only exist when the surface is enabled.
   let teamChatBridge: TeamChatBridge | undefined;
   /** Constructed even before start() succeeds so stop() can cancel in-flight startup. */
@@ -750,46 +746,36 @@ export async function createApp(
         judge,
       });
       teamChatBridgeInstance = bridge;
-      try {
-        await bridge.start();
-        teamChatBridge = bridge;
-      } catch (error) {
-        getLogger().error("team chat bridge failed to start; retrying", error);
-        teamChatInitTask = (async () => {
-          let delayMs = 2_000;
-          while (!messagingStopped) {
-            await new Promise<void>((resolve) => {
-              const timer = setTimeout(resolve, delayMs);
-              clearTeamChatRetryDelay = () => {
-                clearTimeout(timer);
-                clearTeamChatRetryDelay = undefined;
-                resolve();
-              };
-            });
+      teamChatInitTask = startTeamChatBridge(bridge, {
+        stopped: () => messagingStopped,
+        wait: (ms) =>
+          new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, ms);
+            clearTeamChatRetryDelay = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          }).finally(() => {
             clearTeamChatRetryDelay = undefined;
-            if (messagingStopped) return;
-            try {
-              await bridge.start();
-              if (messagingStopped) {
-                await bridge.stop();
-                return;
-              }
-              teamChatBridge = bridge;
-              flushPendingTeamChatInbound(bridge);
-              return;
-            } catch (retryError) {
-              if (
-                retryError instanceof Error &&
-                retryError.message === "Team chat bridge start cancelled"
-              ) {
-                return;
-              }
-              getLogger().error("team chat bridge failed to start; retrying", retryError);
-              delayMs = Math.min(delayMs * 5, 30_000);
-            }
+          }),
+        log: (message, error) => getLogger().error(message, error),
+      })
+        .then(async (outcome) => {
+          if (outcome === "disabled") {
+            // A policy refusal, not a passing failure: drop what waited, and what comes later.
+            teamChatDisabled = true;
+            pendingTeamChatInbound.flush(async () => undefined);
+            return;
           }
-        })();
-      }
+          if (outcome !== "started") return;
+          if (messagingStopped) {
+            await bridge.stop();
+            return;
+          }
+          teamChatBridge = bridge;
+          flushPendingTeamChatInbound(bridge);
+        })
+        .catch((error) => getLogger().error("team chat bridge startup error", error));
     }
     messaging.onInbound(async (event) => {
       if (event.type !== "message") {
@@ -802,6 +788,7 @@ export async function createApp(
           await handleTeamChatInbound(bridge, event);
           return;
         }
+        if (teamChatDisabled) return;
         // Bridge is still starting (or retrying). Do not fall through to the
         // personal-line inbound path — that bypasses externalMessage ownership
         // and can wake routines for unlinked TeamChat senders.
@@ -864,7 +851,6 @@ export async function createApp(
       runtime: env.agentRuntime,
       sandbox: env.sandboxProvider,
       composio: Boolean(stack.composio),
-      pipedream: Boolean(pipedream),
       messaging: Boolean(messaging),
       email: email?.describe().id ?? null,
       jobs: jobKind,
@@ -890,6 +876,7 @@ export async function createApp(
       // on waitForComputerReady for the full boot-wait window during shared Postgres journeys.
       shutdown.abort();
       oauthLogins.abortAll();
+      harnessLogins.abortAll();
       messagingStopped = true;
       clearMessagingRetryDelay?.();
       clearTeamChatRetryDelay?.();

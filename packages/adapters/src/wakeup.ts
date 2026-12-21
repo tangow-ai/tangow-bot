@@ -1,13 +1,14 @@
-import {
-  type BackgroundJob,
-  type BackgroundJobHandlers,
-  dispatchBackgroundJob,
-  type JobPublisher,
-  type JobWorkerHost,
+import type {
+  BackgroundJob,
+  BackgroundJobHandlers,
+  JobPublisher,
+  JobWorkerHost,
 } from "@tangow/adapter-kit";
+import { dispatchBackgroundJob } from "@tangow/adapter-kit";
 import { isTooManyDatabaseConnections } from "@tangow/db";
 import { runCorrelatedJob, unwrapJobPayload, wrapJobPayload } from "@tangow/logging";
-import { makeWorkerUtils, type Runner, run, type WorkerUtils } from "graphile-worker";
+import type { Runner, WorkerUtils } from "graphile-worker";
+import { makeWorkerUtils, run } from "graphile-worker";
 import type { Pool } from "pg";
 
 // Share the caller's pg.Pool instead of opening a separate connectionString-based

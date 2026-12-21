@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
-import { decodeArtifactBase64 } from "../../lib/artifact-open";
-import { rpc } from "../../lib/rpc";
+import { decodeArtifactBase64, readArtifact } from "../../lib/artifact-open";
 
 type ImageEntry = { status: "loading" } | { status: "ready"; url: string } | { status: "failed" };
 
@@ -58,8 +57,7 @@ function load(target: ArtifactTarget, artifactId: string) {
   waiting.push({
     artifactId,
     read: () =>
-      rpc.artifacts
-        .get({ ...target, artifactId })
+      readArtifact(target, artifactId)
         .then((artifact) => {
           const bytes = decodeArtifactBase64(artifact.contentBase64);
           const blob = new Blob([new Uint8Array(bytes)], { type: artifact.mimeType });
@@ -107,6 +105,7 @@ export function useArtifactImageSrc<Container extends HTMLElement = HTMLDivEleme
   const entry = useArtifactImage(artifactId);
   const targetBotId = "botId" in target ? target.botId : undefined;
   const targetGroupId = "groupId" in target ? target.groupId : undefined;
+  const targetSpaceId = target.spaceId;
 
   useEffect(() => {
     const element = container.current;
@@ -129,8 +128,14 @@ export function useArtifactImageSrc<Container extends HTMLElement = HTMLDivEleme
 
   useEffect(() => {
     if (!visible || !enabled) return;
-    load(targetBotId ? { botId: targetBotId } : { groupId: targetGroupId ?? "" }, artifactId);
-  }, [artifactId, targetBotId, targetGroupId, visible, enabled]);
+    load(
+      {
+        ...(targetBotId ? { botId: targetBotId } : { groupId: targetGroupId ?? "" }),
+        spaceId: targetSpaceId,
+      },
+      artifactId,
+    );
+  }, [artifactId, targetBotId, targetGroupId, targetSpaceId, visible, enabled]);
 
   return {
     container,

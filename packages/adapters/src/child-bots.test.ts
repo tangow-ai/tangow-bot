@@ -213,6 +213,7 @@ describe("spawned bot archival", () => {
   it("reconciles a retry when the child is already archived", async () => {
     const archivedAt = new Date("2026-08-16T12:00:00.000Z");
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findMany: vi.fn().mockResolvedValue([
           {
@@ -289,6 +290,7 @@ describe("destroyBot", () => {
       }),
     );
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findUnique: vi.fn(),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -360,6 +362,7 @@ describe("destroyBot", () => {
 
   it("dissolves its owner's groups left with no active members, and archives others'", async () => {
     const deleteGroups = vi.fn().mockResolvedValue({ count: 1 });
+    const deleteRoutines = vi.fn().mockResolvedValue({ count: 0 });
     const archiveGroups = vi.fn().mockResolvedValue({ count: 1 });
     const deleteMemberships = vi.fn().mockResolvedValue({ count: 1 });
     const cancel = vi.fn().mockResolvedValue(undefined);
@@ -381,9 +384,6 @@ describe("destroyBot", () => {
           id: "group-run",
           taskId: "group-task",
           botId: "bot-2",
-          bot: {
-            computer: { homeKey: "team-home", kind: "fake", providerRef: "screen-1" },
-          },
         },
       ])
       .mockResolvedValue([]);
@@ -428,6 +428,7 @@ describe("destroyBot", () => {
           updateMany: archiveGroups,
         },
         chatGroupPerson: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        routine: { deleteMany: deleteRoutines },
         run: {
           findMany: findRuns,
           updateMany: cancelRuns,
@@ -440,16 +441,30 @@ describe("destroyBot", () => {
           deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
         computerExecutionLease: {
+          findMany: vi.fn().mockResolvedValue([]),
           deleteMany: deleteExecutionLeases,
           updateMany: expireExecutionLeases,
         },
-        computer: { updateMany: clearExecution },
+        computer: {
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: clearExecution,
+        },
+        event: { deleteMany: vi.fn() },
         $executeRaw: vi.fn(),
         botDeletion: { create: vi.fn() },
-        bot: { delete: vi.fn() },
+        bot: {
+          delete: vi.fn(),
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: "bot-2",
+              computer: { homeKey: "team-home", kind: "fake", providerRef: "screen-1" },
+            },
+          ]),
+        },
       }),
     );
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       computer: { findUnique: vi.fn().mockResolvedValue(null) },
       run: {
         findMany: vi.fn().mockResolvedValue([]),
@@ -486,6 +501,12 @@ describe("destroyBot", () => {
     );
 
     expect(deleteGroups).toHaveBeenCalledWith({ where: { id: { in: ["group-1", "group-3"] } } });
+    expect(deleteRoutines).toHaveBeenCalledWith({
+      where: { thread: { groupId: { in: ["group-1", "group-3"] } } },
+    });
+    expect(deleteRoutines.mock.invocationCallOrder[0]!).toBeLessThan(
+      deleteGroups.mock.invocationCallOrder[0]!,
+    );
     expect(archiveGroups).toHaveBeenCalledWith({
       where: { id: { in: ["group-4"] }, archivedAt: null },
       data: { archivedAt: expect.any(Date) },
@@ -570,6 +591,7 @@ describe("destroyBot", () => {
       bot: { delete: vi.fn().mockResolvedValue({}) },
     };
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       computer: { findUnique: vi.fn().mockResolvedValue(null) },
       run: {
@@ -606,6 +628,7 @@ describe("destroyBot", () => {
   it("surfaces transaction failures instead of reporting deletion success", async () => {
     const transaction = vi.fn().mockRejectedValue(new Error("delete failed"));
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findUnique: vi.fn(),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -655,6 +678,7 @@ describe("destroyBot", () => {
     const finalError = new Error("second attempt reached");
     const transaction = vi.fn().mockRejectedValueOnce(conflict).mockRejectedValueOnce(finalError);
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       computer: { findUnique: vi.fn().mockResolvedValue(null) },
       run: {
@@ -705,6 +729,7 @@ describe("archiveBot", () => {
     );
     const cancel = vi.fn().mockResolvedValue(undefined);
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       bot: {
         findUnique: vi.fn().mockResolvedValue({
           id: "bot-1",
@@ -736,7 +761,7 @@ describe("archiveBot", () => {
     });
     expect(updateBot).toHaveBeenCalledWith({
       where: { id: "bot-1" },
-      data: { archivedAt: expect.any(Date), pinned: false },
+      data: { archivedAt: expect.any(Date) },
     });
     expect(groupCleanup.chatGroup.deleteMany).not.toHaveBeenCalled();
     expect(groupCleanup.chatGroupMember.deleteMany).not.toHaveBeenCalled();
@@ -766,6 +791,7 @@ describe("archiveBot", () => {
     };
     const stop = vi.fn().mockRejectedValue(new Error("stop failed"));
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       computer: {
         findUnique: vi.fn().mockResolvedValue(dedicated),
         update: updateComputer,
@@ -824,6 +850,7 @@ describe("archiveBot", () => {
       }),
     );
     const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue(null) },
       computer: {
         findUnique: vi.fn().mockResolvedValueOnce(booting).mockResolvedValueOnce(running),
         updateMany,

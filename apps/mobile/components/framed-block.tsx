@@ -6,10 +6,8 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import { CHAT_MOTION, useChatReducedMotion } from "../lib/chat-motion";
-import {
-  type FramedBlockPhase,
-  framedBlockDidTransitionToAnswered,
-} from "../lib/framed-block-transition";
+import type { FramedBlockPhase } from "../lib/framed-block-transition";
+import { framedBlockDidTransitionToAnswered } from "../lib/framed-block-transition";
 import { successHaptic } from "../lib/haptics";
 import { useThemedStyles } from "../lib/native";
 import { shadowsForAppearance } from "../lib/theme";
@@ -52,6 +50,8 @@ export interface FramedBlockProps extends Omit<ViewProps, "children"> {
    * leaves nothing in front, for an answer that draws its own.
    */
   answeredMark?: ReactNode;
+  /** A way onward from what the answer made, such as opening a created channel, under its line. */
+  answeredAction?: ReactNode;
 }
 
 /**
@@ -77,6 +77,7 @@ export function FramedBlock({
   actions,
   answered,
   answeredMark,
+  answeredAction,
   style,
   ...props
 }: FramedBlockProps) {
@@ -140,18 +141,21 @@ export function FramedBlock({
                 )
               : undefined
           }
-          style={styles.answered}
+          style={styles.settled}
         >
-          {answeredMark === undefined ? (
-            <AnsweredCheck color={tokens.foreground} animate={didTransition && !reducedMotion} />
-          ) : (
-            answeredMark
-          )}
-          {typeof answered === "string" ? (
-            <Text style={styles.answeredText}>{answered}</Text>
-          ) : (
-            answered
-          )}
+          <View style={styles.answered}>
+            {answeredMark === undefined ? (
+              <AnsweredCheck color={tokens.foreground} animate={didTransition && !reducedMotion} />
+            ) : (
+              answeredMark
+            )}
+            {typeof answered === "string" ? (
+              <Text style={styles.answeredText}>{answered}</Text>
+            ) : (
+              answered
+            )}
+          </View>
+          {answeredAction ? <View style={styles.answeredAction}>{answeredAction}</View> : null}
         </Animated.View>
       ) : children || actions ? (
         <Animated.View exiting={FadeOut.duration(collapseMs)} style={styles.open}>
@@ -212,6 +216,8 @@ function createFramedBlockStyles() {
       color: tokens.mutedForeground,
       ...nativeTextStyle("meta"),
     },
+    settled: { gap: 10 },
+    answeredAction: { alignSelf: "flex-end" },
     answered: {
       flexDirection: "row",
       alignItems: "center",

@@ -6,7 +6,8 @@ import { clearThread, rewindThread, sessionEntryFromRow } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { querySpaceSearch } from "../../../apps/api/src/search.ts";
 import { loadChain } from "../../../apps/api/src/thread-message-pages.ts";
-import { openThreadDb, type ThreadDb } from "./thread-db.js";
+import type { ThreadDb } from "./thread-db.js";
+import { openThreadDb } from "./thread-db.js";
 
 const actor = { spaceId: "space-1", userId: "user-1" };
 const said = (text: string): MessageBlock[] => [{ kind: "text", text }];

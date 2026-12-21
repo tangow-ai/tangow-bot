@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { explicitSignInRoute, initialAuthMode } from "./auth-routing.js";
 
 describe("mobile authentication routing", () => {
-  it("defaults ordinary logged-out visitors to sign-up", () => {
-    expect(initialAuthMode()).toBe("up");
+  it("welcomes ordinary logged-out visitors", () => {
+    expect(initialAuthMode()).toBe("welcome");
   });
 
   it("honors the explicit sign-in route used after logout", () => {

@@ -1,20 +1,58 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
 import type { VoiceCatalogEntry, VoiceCredential } from "@tangow/contracts";
+import { CLAUDE_CODE_PROVIDER } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
+import { connectedFirst } from "@tangow/core";
 import { Button, Field, FieldLabel, Input } from "@tangow/ui-web";
-import { useEffect, useId, useState } from "react";
-import { localizedProviderHint } from "../lib/localized-provider-hint";
-import { rpc } from "../lib/rpc";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { harnessAuth, rpc } from "../lib/rpc";
 import { ModelDetail } from "./model-settings/model-detail";
 import { useModelSettings } from "./model-settings/use-model-settings";
 
-/** Model and voice keys belong to the account: the same keys serve every space. */
-export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
+/** A provider pushed over the list at phone width: `key` names the row that opened it. */
+export type ProviderDetail = { key: string; title: string };
+
+/** The row a model's missing account opens: the Claude sign-in, else its provider. */
+export function providerDetailOf(
+  { provider, name }: MissingModelAccount,
+  unnamed: string,
+): ProviderDetail {
+  return {
+    key: provider === CLAUDE_CODE_PROVIDER ? "claude" : `model:${provider}`,
+    title: name ?? unnamed,
+  };
+}
+
+/**
+ * Model and voice keys belong to the account: the same keys serve every space.
+ * When `stacked` (phone width) the list and the chosen provider are separate pages,
+ * and the caller owns which one shows through `detailOpen`.
+ */
+export function ProvidersSettings({
+  onBusyChange,
+  initialProvider,
+  stacked = false,
+  detailOpen = false,
+  onOpenDetail,
+}: {
+  onBusyChange?: (busy: boolean) => void;
+  /** Opens on this provider's row, `claude-code` being the Claude sign-in. */
+  initialProvider?: string;
+  stacked?: boolean;
+  detailOpen?: boolean;
+  onOpenDetail?: (detail: ProviderDetail) => void;
+}) {
   const { t } = useLingui();
-  const settings = useModelSettings();
-  const { providerQuery, setProviderQuery, filteredGroups, credentials, provider, chooseProvider } =
-    settings;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const claudeFirst = initialProvider === CLAUDE_CODE_PROVIDER;
+  const settings = useModelSettings(claudeFirst ? undefined : initialProvider);
+  const { providerQuery, setProviderQuery, filteredGroups, provider, chooseProvider } = settings;
+  const auth = useHarnessAuth(settings.me?.userId, harnessAuth, (url) =>
+    window.open(url, "_blank", "noopener,noreferrer"),
+  );
   const apiKeyId = useId();
-  const [kind, setKind] = useState<"model" | "voice">("model");
+  const [kind, setKind] = useState<"model" | "voice" | "claude">(claudeFirst ? "claude" : "model");
   const [voiceCatalog, setVoiceCatalog] = useState<VoiceCatalogEntry[]>([]);
   const [voiceCredentials, setVoiceCredentials] = useState<VoiceCredential[]>([]);
   const [voiceProvider, setVoiceProvider] = useState("");
@@ -24,6 +62,10 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
   const [notice, setNotice] = useState<string | null>(null);
 
   const busy = pending !== null;
+
+  useLayoutEffect(() => {
+    if (stacked && rootRef.current) rootRef.current.scrollTop = 0;
+  }, [stacked, detailOpen]);
 
   useEffect(() => {
     return () => onBusyChange?.(false);
@@ -50,6 +92,10 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
   }, []);
 
   const query = providerQuery.trim().toLowerCase();
+  const claudeTitle = t`Claude subscription`;
+  const showClaude =
+    settings.me &&
+    [claudeTitle, "Claude Code", "Anthropic"].some((name) => name.toLowerCase().includes(query));
   const filteredVoice = query
     ? voiceCatalog.filter((entry) => [entry.id, entry.name].join(" ").toLowerCase().includes(query))
     : voiceCatalog;
@@ -91,23 +137,27 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
 
   const rowClass = (selected: boolean) =>
     `flex w-full items-center gap-3 border-b border-border px-3.5 py-3 text-start transition-colors last:border-0 disabled:pointer-events-none disabled:opacity-50 ${
-      selected ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"
+      selected && !stacked ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"
     }`;
 
   return (
     <div
+      ref={rootRef}
       data-testid="providers-settings"
-      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 sm:px-8 md:flex-row md:overflow-hidden"
+      className="rk-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 sm:px-8 md:flex-row md:overflow-hidden"
     >
-      <div className="flex shrink-0 flex-col md:min-h-0 md:w-[310px]">
+      <div
+        hidden={stacked && detailOpen}
+        className="flex shrink-0 flex-col md:min-h-0 md:w-[310px]"
+      >
         <label className="sr-only" htmlFor="model-provider-search">
-          <Trans>Search providers</Trans>
+          <Trans>Search connections</Trans>
         </label>
         <Input
           id="model-provider-search"
           value={providerQuery}
           onChange={(event) => setProviderQuery(event.target.value)}
-          placeholder={t`Search providers`}
+          placeholder={t`Search connections`}
           className="h-10 rounded-xl px-3.5"
         />
         <div className="rk-scroll mt-3 flex flex-col gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
@@ -115,44 +165,70 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
             <div className="mb-2 text-[13.5px] text-muted-foreground">
               <Trans>Models</Trans>
             </div>
-            <div className="rk-scroll max-h-[240px] overflow-y-auto rounded-card bg-group shadow-group md:max-h-64">
-              {filteredGroups.length ? (
-                filteredGroups.map((group) => {
-                  const connected = credentials.some((entry) => entry.provider === group.id);
-                  return (
-                    <button
-                      key={group.id}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setKind("model");
-                        chooseProvider(group.id);
-                      }}
-                      className={rowClass(kind === "model" && group.id === provider)}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] text-foreground">
-                          {group.name}
-                        </span>
-                        <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
-                          <Plural value={group.entries.length} one="# model" other="# models" />
-                          {" · "}
-                          {localizedProviderHint(group.entries[0]!)}
-                        </span>
+            <div className="rk-scroll rounded-card bg-group shadow-group md:max-h-64 md:overflow-y-auto">
+              {showClaude ? (
+                <button
+                  type="button"
+                  data-opens="claude"
+                  disabled={busy}
+                  onClick={() => {
+                    settings.cancelOAuthAttempt();
+                    setKind("claude");
+                    onOpenDetail?.({ key: "claude", title: claudeTitle });
+                  }}
+                  className={rowClass(kind === "claude")}
+                >
+                  <span className="min-w-0 flex-1 text-row-name text-foreground">
+                    {claudeTitle}
+                  </span>
+                  {auth.connected ? (
+                    <span className="text-meta text-success">
+                      <Trans>Connected</Trans>
+                    </span>
+                  ) : auth.expired ? (
+                    <span className="text-meta text-destructive">
+                      <Trans>Reconnect</Trans>
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
+              {filteredGroups.map((group) => (
+                <button
+                  key={group.id}
+                  type="button"
+                  data-opens={`model:${group.id}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setKind("model");
+                    chooseProvider(group.id);
+                    onOpenDetail?.({ key: `model:${group.id}`, title: group.name });
+                  }}
+                  className={rowClass(kind === "model" && group.id === provider)}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] text-foreground">{group.name}</span>
+                    {group.id !== "anthropic" ? (
+                      <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
+                        <Plural value={group.entries.length} one="# model" other="# models" />
                       </span>
-                      {connected ? (
-                        <span className="text-[12px] text-success">
-                          <Trans>Connected</Trans>
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })
-              ) : (
+                    ) : null}
+                  </span>
+                  {group.needsReconnect ? (
+                    <span className="text-meta text-destructive">
+                      <Trans>Reconnect</Trans>
+                    </span>
+                  ) : group.connected ? (
+                    <span className="text-meta text-success">
+                      <Trans>Connected</Trans>
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+              {!showClaude && !filteredGroups.length ? (
                 <p className="px-3.5 py-4 text-[13px] text-muted-foreground">
-                  <Trans>No providers found.</Trans>
+                  <Trans>No connections found.</Trans>
                 </p>
-              )}
+              ) : null}
             </div>
           </section>
           {filteredVoice.length ? (
@@ -161,12 +237,12 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
                 <Trans>Voice</Trans>
               </div>
               <div className="rounded-card bg-group shadow-group">
-                {filteredVoice.map((entry) => {
-                  const connected = voiceCredentials.some((cred) => cred.provider === entry.id);
+                {connectedFirst(filteredVoice, voiceCredentials).map((entry) => {
                   return (
                     <button
                       key={entry.id}
                       type="button"
+                      data-opens={`voice:${entry.id}`}
                       disabled={busy}
                       onClick={() => {
                         settings.cancelOAuthAttempt();
@@ -175,6 +251,7 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
                         setApiKey("");
                         setError(null);
                         setNotice(null);
+                        onOpenDetail?.({ key: `voice:${entry.id}`, title: entry.name });
                       }}
                       className={rowClass(kind === "voice" && entry.id === voiceProvider)}
                     >
@@ -190,7 +267,7 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
                           )}
                         </span>
                       </span>
-                      {connected ? (
+                      {entry.connected ? (
                         <span className="text-[12px] text-success">
                           <Trans>Connected</Trans>
                         </span>
@@ -204,10 +281,12 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
         </div>
       </div>
 
-      {kind === "model" ? (
+      {stacked && !detailOpen ? null : kind === "claude" ? (
+        <ClaudeSignIn auth={auth} />
+      ) : kind === "model" ? (
         <ModelDetail settings={settings} />
       ) : (
-        <div className="rk-scroll min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div className="rk-scroll min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto">
           {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
           {notice ? <p className="mb-4 text-sm text-success">{notice}</p> : null}
           {selectedVoice ? (
@@ -258,6 +337,64 @@ export function ProvidersSettings({ onBusyChange }: { onBusyChange?: (busy: bool
           ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+function ClaudeSignIn({ auth }: { auth: ReturnType<typeof useHarnessAuth> }) {
+  const { t } = useLingui();
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-row-name md:flex-1 md:self-start">
+      <span>Claude Code</span>
+      {auth.pending ? (
+        <>
+          <a
+            href={auth.pending.verificationUri}
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            claude.ai
+          </a>
+          <form
+            className="flex w-full items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void auth.submit();
+            }}
+          >
+            <Input
+              type="password"
+              autoComplete="off"
+              aria-label={t`Authorization code`}
+              placeholder={t`Authorization code`}
+              value={auth.code}
+              onChange={(event) => auth.setCode(event.target.value)}
+            />
+            <Button type="submit" size="sm" disabled={auth.busy || !auth.code.trim()}>
+              <Trans>Submit</Trans>
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={auth.cancel}>
+              <Trans>Cancel</Trans>
+            </Button>
+          </form>
+        </>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={auth.busy}
+          onClick={() => void auth.toggle()}
+        >
+          {auth.connected ? <Trans>Disconnect</Trans> : <Trans>Sign in</Trans>}
+        </Button>
+      )}
+      {auth.error ? (
+        <span role="alert" className="w-full text-destructive">
+          <Trans>Try again</Trans>
+        </span>
+      ) : null}
     </div>
   );
 }

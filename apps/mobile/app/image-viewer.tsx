@@ -3,7 +3,8 @@ import { threadTimeMarkerLabel } from "@tangow/core";
 import { motion, radii, sizes, space } from "@tangow/ui-tokens";
 import { Link, Redirect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
   Alert,
@@ -11,7 +12,6 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -26,28 +26,27 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { THREAD_GUTTER } from "../components/bot-bubble";
 import { useArtifactImage } from "../components/link-preview-card";
 import { NativeSymbol } from "../components/native-symbol";
+import { ViewerHeader, ViewerHeaderIcon } from "../components/viewer-header";
+import { ZoomablePicture } from "../components/zoomable-picture";
 import { openMobileArtifact } from "../lib/artifact-open";
 import { useChatReducedMotion } from "../lib/chat-motion";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
 import { stackFrame } from "../lib/image-stack";
+import type { ImageViewerPayload, Size } from "../lib/image-viewer";
 import {
   CLOSE_DISTANCE,
   CLOSE_VELOCITY,
   clearImageViewerPayload,
   containRect,
   holdThreadForViewer,
-  type ImageViewerPayload,
   imageKey,
   imageLabel,
   imageViewerPayload,
-  type Size,
 } from "../lib/image-viewer";
 import { useMobileTokens } from "../lib/native";
-import { nativeTextStyle } from "../lib/typography";
 
 const THUMB = sizes.viewerThumb;
 const THUMB_GAP = 8;
-const BUTTON = sizes.composerTarget;
 const BAND_GAP = 12;
 
 /**
@@ -55,24 +54,36 @@ const BAND_GAP = 12;
  * opened with: an image that arrives afterwards does not change what is paged through.
  */
 export default function ImageViewerScreen() {
-  const [opened] = useState(imageViewerPayload);
+  const [first] = useState(imageViewerPayload);
+  // A Library pile swaps in the version picked from its menu.
+  const [opened, setOpened] = useState(first);
   useEffect(() => {
-    const release = opened?.zoomed ? holdThreadForViewer() : undefined;
+    const release = first?.zoomed ? holdThreadForViewer() : undefined;
     return () => {
       release?.();
       clearImageViewerPayload();
     };
-  }, [opened]);
+  }, [first]);
   return (
     <>
       <StatusBar style="light" />
-      {opened ? <Viewer opened={opened} /> : <Redirect href="/" />}
+      {opened ? (
+        <Viewer key={imageKey(opened.images[0]!)} opened={opened} onPick={setOpened} />
+      ) : (
+        <Redirect href="/" />
+      )}
     </>
   );
 }
 
-function Viewer({ opened }: { opened: ImageViewerPayload }) {
-  const { images, author, target } = opened;
+function Viewer({
+  opened,
+  onPick,
+}: {
+  opened: ImageViewerPayload;
+  onPick: (next: ImageViewerPayload) => void;
+}) {
+  const { images, author, target, onShowInConversation, versions } = opened;
   const router = useRouter();
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -82,14 +93,15 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
   const [index, setIndex] = useState(0);
   const [natural, setNatural] = useState<Record<string, Size>>({});
   const [sharing, setSharing] = useState(false);
+  // A zoomed picture takes one-finger drags: the pager and the drag to close wait until it is back.
+  const [zoomed, setZoomed] = useState(false);
   const pager = useRef<FlatList<StackImage>>(null);
   const strip = useRef<FlatList<StackImage>>(null);
   const total = images.length;
   const current = images[index];
 
   const topBand = insets.top + space.header;
-  const bottomBand =
-    insets.bottom + BAND_GAP + BUTTON + (total > 1 ? THUMB + BAND_GAP : 0) + BAND_GAP;
+  const bottomBand = insets.bottom + BAND_GAP + (total > 1 ? THUMB + BAND_GAP : 0);
   const area = { width, height: Math.max(0, height - topBand - bottomBand) };
 
   useEffect(() => {
@@ -108,11 +120,15 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
 
   const goTo = (next: number) => {
     setIndex(next);
+    setZoomed(false);
     pager.current?.scrollToIndex({ index: next, animated: !reducedMotion });
   };
   const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(event.nativeEvent.contentOffset.x / width);
-    if (next >= 0 && next < total) setIndex(next);
+    if (next >= 0 && next < total && next !== index) {
+      setIndex(next);
+      setZoomed(false);
+    }
   };
   const share = () => {
     if (sharing) return;
@@ -139,7 +155,7 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
   return (
     <View style={[styles.screen, { backgroundColor: tokens.mediaBackdrop }]}>
       <DragToClose
-        enabled={!opened.zoomed}
+        enabled={!opened.zoomed && !zoomed}
         reducedMotion={reducedMotion}
         onClose={() => router.back()}
       >
@@ -153,13 +169,16 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
           data={images}
           horizontal
           pagingEnabled
+          scrollEnabled={!zoomed}
           showsHorizontalScrollIndicator={false}
           keyExtractor={imageKey}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onMomentumScrollEnd={settle}
           windowSize={3}
+          extraData={natural}
           renderItem={({ item, index: i }) => (
             <ViewerPage
+              natural={natural[item.artifactId]}
               image={item}
               target={target}
               label={label(i + 1)}
@@ -168,6 +187,9 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
               width={width}
               near={Math.abs(i - index) <= 1}
               current={i === index}
+              reducedMotion={reducedMotion}
+              zoomed={zoomed}
+              onZoomed={setZoomed}
               onNatural={(artifactId, next) =>
                 setNatural((all) => ({ ...all, [artifactId]: next }))
               }
@@ -175,28 +197,17 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
           )}
         />
         <View pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top }]}>
-          <View pointerEvents="none" style={styles.who}>
-            <Text
-              numberOfLines={1}
-              style={[{ color: tokens.mediaBackdropForeground }, nativeTextStyle("author")]}
-            >
-              {author}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[{ color: tokens.mediaBackdropMuted }, nativeTextStyle("time")]}
-            >
-              {when}
-            </Text>
-          </View>
-          <View style={[styles.close, { top: insets.top + (space.header - BUTTON) / 2 }]}>
-            <RoundButton
-              label={t("Close")}
-              ios="xmark"
-              android="close"
-              onPress={() => router.back()}
-            />
-          </View>
+          <ViewerHeader
+            dark
+            title={author}
+            subtitle={when}
+            closeLabel={t("Close")}
+            onClose={() => router.back()}
+            versions={versions?.menu(<ViewerHeaderIcon symbol="versions" dark />, onPick)}
+            onShowInConversation={onShowInConversation}
+            shareLabel={t("Share")}
+            onShare={share}
+          />
         </View>
         <View
           pointerEvents="box-none"
@@ -229,15 +240,6 @@ function Viewer({ opened }: { opened: ImageViewerPayload }) {
               )}
             />
           ) : null}
-          <View style={styles.actions}>
-            <RoundButton
-              label={t("Share")}
-              ios="square.and.arrow.up"
-              android="share-outline"
-              disabled={sharing}
-              onPress={share}
-            />
-          </View>
         </View>
       </DragToClose>
     </View>
@@ -296,6 +298,10 @@ function ViewerPage({
   width,
   near,
   current,
+  reducedMotion,
+  zoomed,
+  onZoomed,
+  natural,
   onNatural,
 }: {
   image: StackImage;
@@ -306,6 +312,10 @@ function ViewerPage({
   width: number;
   near: boolean;
   current: boolean;
+  reducedMotion: boolean;
+  zoomed: boolean;
+  onZoomed: (zoomed: boolean) => void;
+  natural: Size | undefined;
   onNatural: (artifactId: string, size: Size) => void;
 }) {
   // Only the current page and its neighbours load; one that moved on keeps what it loaded.
@@ -318,6 +328,7 @@ function ViewerPage({
   );
   const tokens = useMobileTokens();
   const failed = picture.failed;
+  const frame = { width, height: area.height };
   const placeholder = stackFrame(width - THREAD_GUTTER * 2);
   return (
     <Pressable
@@ -331,17 +342,26 @@ function ViewerPage({
       style={{ width, paddingTop: top, height: top + area.height, justifyContent: "center" }}
     >
       {picture.uri && !failed ? (
-        <Image
-          accessibilityIgnoresInvertColors
-          source={{ uri: picture.uri }}
-          resizeMode="contain"
-          onError={picture.fail}
-          onLoad={(event) => {
-            const { width: w, height: h } = event.nativeEvent.source;
-            onNatural(image.artifactId, { width: w, height: h });
-          }}
-          style={{ width, height: area.height }}
-        />
+        <ZoomablePicture
+          frame={frame}
+          fitted={natural ? containRect(frame, natural) : frame}
+          active={current}
+          reducedMotion={reducedMotion}
+          zoomed={current && zoomed}
+          onZoomed={onZoomed}
+        >
+          <Image
+            accessibilityIgnoresInvertColors
+            source={{ uri: picture.uri }}
+            resizeMode="contain"
+            onError={picture.fail}
+            onLoad={(event) => {
+              const { width: w, height: h } = event.nativeEvent.source;
+              onNatural(image.artifactId, { width: w, height: h });
+            }}
+            style={frame}
+          />
+        </ZoomablePicture>
       ) : (
         <View
           style={[
@@ -407,64 +427,13 @@ function Thumb({
   );
 }
 
-function RoundButton({
-  label,
-  ios,
-  android,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  ios: string;
-  android: Parameters<typeof NativeSymbol>[0]["android"];
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const tokens = useMobileTokens();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.round,
-        { backgroundColor: tokens.mediaBackdropControl, opacity: pressed ? 0.6 : 1 },
-      ]}
-    >
-      <NativeSymbol
-        ios={ios}
-        android={android}
-        size={17}
-        color={tokens.mediaBackdropForeground}
-        weight="semibold"
-      />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   drag: { flex: 1 },
   zoomTarget: { position: "absolute" },
   header: { position: "absolute", top: 0, left: 0, right: 0 },
-  who: {
-    height: space.header,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: BUTTON + THREAD_GUTTER * 2,
-  },
-  close: { position: "absolute", right: THREAD_GUTTER },
   bottom: { position: "absolute", left: 0, right: 0, bottom: 0, gap: BAND_GAP },
   strip: { flexGrow: 0 },
-  actions: { paddingHorizontal: THREAD_GUTTER, alignItems: "flex-start" },
-  round: {
-    width: BUTTON,
-    height: BUTTON,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   placeholder: {
     borderRadius: radii.bubble,
     alignItems: "center",

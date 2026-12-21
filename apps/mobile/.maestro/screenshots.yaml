@@ -10,7 +10,7 @@ tags:
 
 # A cold API 34 emulator can show a launcher ANR over the healthy app.
 - extendedWaitUntil:
-    visible: "Sign up for Tangow|Pixel Launcher isn't responding"
+    visible: "Mold a bot.*|Pixel Launcher isn't responding"
     timeout: 30000
 - runFlow:
     when:
@@ -18,15 +18,18 @@ tags:
     commands:
       - tapOn: "Close app"
 - extendedWaitUntil:
-    visible: "Sign up for Tangow"
+    visible: "Mold a bot.*"
     timeout: 30000
+- takeScreenshot: "00-welcome"
+- tapOn: "Sign up"
+- assertVisible: "Grab some clay."
 - takeScreenshot: "02-sign-up"
 - tapOn: "Sign in"
-- assertVisible: "Sign in to Tangow"
+- assertVisible: "Got the key\\?"
 - takeScreenshot: "01-sign-in"
 
-- tapOn: "Use a custom server"
-- assertVisible: "Server"
+- tapOn: "Server"
+- assertVisible: "Cloudflare Access protected"
 - takeScreenshot: "03-server"
 - tapOn: "Cancel"
 
@@ -39,91 +42,202 @@ tags:
 - tapOn:
     text: "Don’t allow"
     optional: true
-# iOS offers to save the password over the inbox.
-- tapOn:
-    text: "Not Now"
-    optional: true
-
+# iOS can drop that alert before the tap, which then opens an inbox row; start from the inbox.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - runFlow:
+          file: subflows/open-link.yaml
+          env:
+            LINK: "tangow:///"
 - extendedWaitUntil:
-    visible: "Researcher"
+    visible: "Researcher.*"
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
-- tapOn: "Activity"
+# The fixture leaves a channel proposal, a question and a mail draft waiting, so Your turn lists
+# them; the question is answered where it is listed.
+- tapOn: "Your turn.*"
 - extendedWaitUntil:
-    visible: "Recent"
+    visible: ".*Create channel.*"
     timeout: 10000
-- takeScreenshot: "05-activity"
+- assertVisible: ".*Which mood should the references follow.*"
+- takeScreenshot: "04b-your-turn"
+- tapOn: "Calm and airy.*"
+- extendedWaitUntil:
+    notVisible: "Bold and graphic.*"
+    timeout: 10000
+- tapOn: "Home"
+
+# The person's own uploads stay out of the Library; the widget the Writer bot built is shelved.
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "launch-checklist.html.*"
+    timeout: 10000
+- takeScreenshot: "04c-library"
+- tapOn: "Home"
 
 - tapOn: "Search"
 - inputText: "fixture"
-- hideKeyboard
+# iOS hides the keyboard with a tap that can land on a result; submitting closes it instead.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - extendedWaitUntil:
-    visible: "Weekly fixture review"
+    visible: "Weekly fixture review(, .*)?"
     timeout: 10000
 - takeScreenshot: "06-search-results"
 
-- openLink: "tangow:///new"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///new"
 - assertVisible: "Name this bot"
 - takeScreenshot: "07-new-bot"
 
-- openLink: "tangow:///new-group"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///new-group"
 - assertVisible: "Name this group"
 - takeScreenshot: "08-new-group"
 
-- openLink: "tangow:///new-space"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///new-space"
 - assertVisible: "Customer support"
 - takeScreenshot: "09-new-space"
 
-- openLink: "tangow:///account"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
 - extendedWaitUntil:
-    visible: "Integrations"
+    visible: "Integrations(, .*)?"
     timeout: 10000
 - takeScreenshot: "10-settings"
-- tapOn: "Usage"
+- tapOn: "Usage(, .*)?"
 - extendedWaitUntil:
     visible: "Model spend uses your provider keys."
     timeout: 10000
 - takeScreenshot: "10d-usage"
-- back
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
 
-- tapOn: "Computer"
+- tapOn: "Computer(, .*)?"
 - extendedWaitUntil:
-    visible: "Update all computers|No computers"
+    visible: "Update all computers|No computers|(Private|Team) Computer"
     timeout: 10000
 - takeScreenshot: "10c-computer-settings"
-- back
-
-- tapOn: ${TANGOW_SCREENSHOT_EMAIL}
+- tapOn: "Browser proxy(, .*)?"
 - extendedWaitUntil:
-    visible: "Change password"
+    visible: "Applies the next time the computer starts"
+    timeout: 10000
+- takeScreenshot: "10c2-computer-browser-proxy"
+- tapOn: "Cancel"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
+
+- tapOn: ".*${TANGOW_SCREENSHOT_EMAIL}.*"
+- extendedWaitUntil:
+    visible: "Change password(, .*)?"
     timeout: 10000
 - takeScreenshot: "10e-profile"
-- tapOn: "Change password"
+- tapOn: "Change password(, .*)?"
 - assertVisible: "Current password"
 - takeScreenshot: "10b-change-password"
-- back
+# A deep link over the iOS password sheet would leave the model picker without a Back button.
+- runFlow: subflows/restart-app.yaml
 
-- openLink: "tangow:///models"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///models"
 - extendedWaitUntil:
-    visible: "Active model"
+    visible: "Your default.*"
     timeout: 10000
-- tapOn: "Active model"
-- tapOn: "Auto"
-- assertVisible: "Fast"
+- assertNotVisible: ".*Sign in.*"
+- tapOn: "Your default.*"
+- extendedWaitUntil:
+    visible: "Scripted runtime.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible: "Sonnet.*"
+- takeScreenshot: "11-model-picker"
+- scrollUntilVisible:
+    element: "ChatGPT/Codex"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: "11-model-picker-codex"
+- scrollUntilVisible:
+    element: "Auto(, .*)?"
+    direction: UP
+- tapOn: "Auto(, .*)?"
+- tapOn: "How Auto chooses(, .*)?"
+- assertVisible: "Quick"
 - assertVisible: "Everyday"
 - assertVisible: "Complex"
+- waitForAnimationToEnd
 - takeScreenshot: "11-auto-models"
-- tapOn: "Active model"
-- tapOn: "Scripted.*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Back"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "Your default, Scripted runtime.*"
+    timeout: 10000
+- assertNotVisible: "How Auto chooses(, .*)?"
+- extendedWaitUntil:
+    visible: "Not set up"
+    timeout: 10000
+- assertVisible: "Space owner only\\s+Set up on the web"
 - takeScreenshot: "11-models"
+- runScript: subflows/configure-decision-model.js
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "typesafe/jev-1[.]13"
+    timeout: 10000
+- assertVisible: "Space owner only"
+- assertNotVisible: "(?s).*Set up on the web.*"
+- takeScreenshot: "11-models-configured"
 
-- openLink: "tangow:///account"
-- tapOn: "Providers"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
+- tapOn: "Connections(, .*)?"
 - extendedWaitUntil:
     visible: "Models"
     timeout: 10000
-- takeScreenshot: "11c-providers"
+- assertVisible: "Claude subscription.*"
+- assertVisible: "Anthropic API key.*Connected.*"
+- takeScreenshot: "11c-connections"
+- tapOn: "Claude subscription.*"
+- assertVisible: ".*Claude Code.*Sign in.*"
+- takeScreenshot: "11e-claude-subscription"
+- tapOn: "Claude subscription.*"
 - scrollUntilVisible:
     element: "Show more"
     direction: DOWN
@@ -131,58 +245,105 @@ tags:
 - scrollUntilVisible:
     element: "Show less"
     direction: DOWN
+    # Each swipe takes about four seconds; the full list needs more than the default 20.
+    timeout: 40000
 - takeScreenshot: "11b-all-providers"
+- tapOn: "Show less"
+- scrollUntilVisible:
+    element: "Replace API key"
+    direction: DOWN
+- takeScreenshot: "11d-provider-detail"
 
-- openLink: "tangow:///voice"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///voice"
 - extendedWaitUntil:
     visible: "Connect a voice provider"
     timeout: 10000
 - takeScreenshot: "12-voice"
 
-- openLink: "tangow:///integrations"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///integrations"
 - extendedWaitUntil:
     visible: "Search apps"
     timeout: 10000
 - takeScreenshot: "13-integrations"
-- tapOn:
-    id: "integrations-advanced"
-- assertVisible: "Add MCP server"
-- takeScreenshot: "14-integrations-advanced"
 
-- openLink: "tangow:///skills"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///custom-apps"
+- extendedWaitUntil:
+    visible: "App URL"
+    timeout: 10000
+- takeScreenshot: "14-custom-apps"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///skills"
 - extendedWaitUntil:
     visible: "New skill"
     timeout: 10000
 - takeScreenshot: "14b-skills"
-- tapOn: "team-review"
+# Bundled skills come first.
+- scrollUntilVisible:
+    element: "team-review(, .*)?"
+    direction: DOWN
+- tapOn: "team-review(, .*)?"
 - assertVisible: "Review shared work before publishing."
 - assertVisible: "Content lives on the shared volume."
 - takeScreenshot: "14c-shared-skill"
 
-- openLink: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
-- extendedWaitUntil:
-    visible: "The fixture workspace is ready."
-    timeout: 10000
-- assertNotVisible: "Reply"
-- assertNotVisible: "Select text"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+# The image stacks seeded after it push the exchange above the fold.
+- scrollUntilVisible:
+    element: "The fixture workspace is ready."
+    direction: UP
+    timeout: 20000
+    # Off center it can stop under the header, where a long press opens the bot's menu.
+    centerElement: true
+- assertNotVisible: "(.*, )?Reply"
+- assertNotVisible: "(.*, )?Select text"
 - takeScreenshot: "15-thread"
 - longPressOn: "The fixture workspace is ready."
-- assertVisible: "Reply"
-- assertVisible: "Speak message"
-- assertVisible: "Copy"
-- assertVisible: "Select text"
+- assertVisible: "(.*, )?Reply"
+- assertVisible: "(.*, )?Speak message"
+- assertVisible: "(.*, )?Copy"
+- assertVisible: "(.*, )?Select text"
 - takeScreenshot: "15b-message-actions"
-- tapOn: "Select text"
-- assertNotVisible: "Reply"
+- tapOn: "(.*, )?Select text"
+- assertNotVisible: "(.*, )?Reply"
 - takeScreenshot: "15d-message-select-text"
 - back
 # User messages have no Speak.
+- scrollUntilVisible:
+    element: "Summarize the fixture launch checklist."
+    direction: UP
 - longPressOn: "Summarize the fixture launch checklist."
-- assertVisible: "Reply"
-- assertVisible: "Copy"
-- assertNotVisible: "Speak message"
-- tapOn: "Reply"
+- assertVisible: "(.*, )?Reply"
+- assertVisible: "(.*, )?Copy"
+- assertNotVisible: "(.*, )?Speak message"
+- tapOn: "(.*, )?Reply"
 - assertVisible: "Replying to"
+- tapOn: "Cancel reply"
+# A routine's result acts as a bot message.
+- scrollUntilVisible:
+    element: "Two open questions remain on the fixture launch."
+    direction: DOWN
+- longPressOn: "Two open questions remain on the fixture launch."
+- assertVisible: "(.*, )?Reply"
+- assertVisible: "(.*, )?Copy"
+- takeScreenshot: "15e-routine-actions"
+- tapOn: "(.*, )?Reply"
+- assertVisible: "Replying to"
+- takeScreenshot: "15f-routine-reply"
 - tapOn: "Cancel reply"
 # Bot actions live on a long press of the header title (its accessible name
 # is the bot's name; a short press opens the bot's page).
@@ -202,31 +363,102 @@ tags:
     commands:
       - back
 
-- openLink: "tangow:///bot?botId=${TANGOW_SCREENSHOT_BOT_ID}&tab=settings"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///bot?botId=${TANGOW_SCREENSHOT_BOT_ID}&tab=settings"
 - extendedWaitUntil:
-    visible: "Instructions"
+    visible: "Instructions(, .*)?"
     timeout: 10000
-- assertVisible: "Voice and replies"
-- assertVisible: "Model"
-- assertVisible: "Space default.*"
+- assertVisible: "Voice and replies(, .*)?"
+- assertVisible: "Model(, .*)?"
+- assertVisible: "(.*, )?Default.*"
 - takeScreenshot: "17-bot-settings"
+- tapOn: "Model(, .*)?"
+- tapOn: "Model, Default.*"
+- extendedWaitUntil:
+    visible: "Scripted runtime.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-model-picker"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "Model, Scripted runtime.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-model"
+- tapOn: "Model, Scripted runtime.*"
+- tapOn: "Opus"
+- extendedWaitUntil:
+    visible: "Thinking, Default \\(Medium\\)"
+    timeout: 10000
+- tapOn: "Thinking, Default \\(Medium\\)"
+- extendedWaitUntil:
+    visible: "Extra high"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-thinking-claude-code"
+- tapOn: "Max"
+- extendedWaitUntil:
+    visible: "Thinking, Max"
+    timeout: 10000
+- tapOn: "Model, Opus.*"
+- tapOn: "Default.*"
+- assertVisible: "Model, Default.*"
+- waitForAnimationToEnd
+- back
+- tapOn: "Appearance"
+- extendedWaitUntil:
+    visible: "Floppy"
+    timeout: 10000
+- takeScreenshot: "17b-bot-appearance"
 
-- openLink: "tangow:///computer?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///computer?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
 - extendedWaitUntil:
     visible: "Take control"
     timeout: 10000
 - takeScreenshot: "18-computer"
 
-- openLink: "tangow:///group-thread?groupId=${TANGOW_SCREENSHOT_GROUP_ID}&name=Launch%20team"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FOCUS_BOT_ID}&name=Planner"
 - extendedWaitUntil:
-    visible: "The fixture launch plan is ready."
+    visible: "What do you want me on first?"
     timeout: 10000
-- assertNotVisible: "Reply"
+- takeScreenshot: "18b-focus-choice"
+- tapOn: "Day-to-day work"
+- extendedWaitUntil:
+    visible: "Hit those three.*"
+    timeout: 15000
+- assertVisible: "Slack"
+- takeScreenshot: "18c-focus-apps"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///group-thread?groupId=${TANGOW_SCREENSHOT_GROUP_ID}&name=Launch%20team"
+- extendedWaitUntil:
+    visible: "Launch checklist"
+    timeout: 10000
+- assertNotVisible: "(.*, )?Reply"
 - takeScreenshot: "19-group-thread"
-- longPressOn: "The fixture launch plan is ready."
-- assertVisible: "Reply"
-- assertVisible: "Select text"
-- back
+- longPressOn: "Here.s a tighter quote for the release."
+- assertVisible: "(.*, )?Reply"
+- assertVisible: "(.*, )?Select text"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "dismiss popup"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
 - tapOn: "Open in full screen"
 - takeScreenshot: "19b-widget-full-screen"
 - tapOn: "Close preview"
@@ -237,27 +469,119 @@ tags:
 - assertVisible: "Grace Hopper"
 - takeScreenshot: "19c-group-thread-people"
 
-- openLink: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_GROUP_ID}"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_GROUP_ID}"
 - extendedWaitUntil:
-    visible: "Delete group"
+    visible: "Lead bot"
     timeout: 10000
 - assertVisible: "Grace Hopper"
-- assertVisible: "Lead bot"
 - takeScreenshot: "20-group-settings"
+- scrollUntilVisible:
+    element: "Delete group"
+    direction: DOWN
+- assertVisible: "Archive group"
+- takeScreenshot: "20b-group-settings-actions"
 
-- openLink: "tangow:///bot-routine?botId=${TANGOW_SCREENSHOT_BOT_ID}&routineId=${TANGOW_SCREENSHOT_ROUTINE_ID}"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///bot-routine?botId=${TANGOW_SCREENSHOT_BOT_ID}&routineId=${TANGOW_SCREENSHOT_ROUTINE_ID}"
 - extendedWaitUntil:
     visible: "Weekly fixture review"
     timeout: 10000
 - takeScreenshot: "21-routine"
 
+# A finished run opens its result in a sheet; Open in chat closes it and opens the chat.
+- tapOn: ".*, Done"
+- extendedWaitUntil:
+    visible: "Open in chat"
+    timeout: 10000
+- takeScreenshot: "21c-run-result"
+- swipe:
+    start: "50%,46%"
+    end: "50%,10%"
+- takeScreenshot: "21d-run-result-full"
+- tapOn: "Open in chat"
+- extendedWaitUntil:
+    visible: "Researcher"
+    timeout: 20000
+- assertNotVisible: "Open in chat"
+- takeScreenshot: "21e-run-result-open-chat"
+
+# A failed run's error sits above the composer, out of the conversation, until dismissed.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FAILED_BOT_ID}&name=Support"
+- extendedWaitUntil:
+    visible: "Dismiss error"
+    timeout: 10000
+- assertVisible: "Draft the reply to the refund request."
+- takeScreenshot: "21b-thread-run-error"
+
+# A channel the bot proposes waits on a tap; a created one opens its channel, the brief first.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- assertVisible: "Create channel"
+- takeScreenshot: "36-channel-card"
+- scrollUntilVisible:
+    element: ".*Channel created · Lisbon trip.*"
+    direction: UP
+    centerElement: true
+- takeScreenshot: "36b-channel-created"
+- tapOn:
+    text: "Open channel"
+    below: ".*Channel created · Lisbon trip.*"
+- extendedWaitUntil:
+    visible: "Plan four days in Lisbon in May for two.*"
+    timeout: 10000
+- assertVisible: "Researcher"
+- takeScreenshot: "36c-channel-opened"
+
+# A channel created in another space opens there, its brief signed by the primary bot.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Channel created · Brand refresh.*"
+    direction: UP
+    centerElement: true
+- tapOn:
+    text: "Open channel"
+    below: ".*Channel created · Brand refresh.*"
+- extendedWaitUntil:
+    visible: "Refresh the studio.s brand for the spring launch.*"
+    timeout: 10000
+- assertVisible: "Researcher"
+- takeScreenshot: "36e-channel-other-space"
+# Back to the first space, where every later capture lives.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer&spaceId=${TANGOW_SCREENSHOT_SPACE_ID}"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+
+- runFlow: subflows/restart-app.yaml
+
 # A bot shared with this user: their own thread, the team save under the reply, the MCP card
 # pointing to web or desktop, and a title menu without the owner's screens.
-- openLink: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARED_BOT_ID}&name=Release%20notes"
-# iOS asks before opening its own link.
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARED_BOT_ID}&name=Release%20notes"
 - extendedWaitUntil:
     visible: "Saved for the team"
     timeout: 10000
@@ -282,11 +606,10 @@ tags:
 
 # The shared bot's computer as the member sees it: no mode picker, and no Take control until
 # their own run asks for them.
-- openLink: "tangow:///computer?botId=${TANGOW_SCREENSHOT_SHARED_BOT_ID}&name=Release%20notes&shared=1"
-# iOS asks before opening its own link.
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///computer?botId=${TANGOW_SCREENSHOT_SHARED_BOT_ID}&name=Release%20notes&shared=1"
 - extendedWaitUntil:
     visible: "Release notes’s computer"
     timeout: 10000
@@ -295,11 +618,10 @@ tags:
 - takeScreenshot: "32b-shared-bot-computer"
 
 # The owner's share sheet for Writer, shared with the teammate, then its team memory.
-- openLink: "tangow:///bot-share?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}"
-# iOS asks before opening its own link.
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///bot-share?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}"
 - extendedWaitUntil:
     visible: "Skills this bot can use"
     timeout: 10000
@@ -309,11 +631,10 @@ tags:
 - takeScreenshot: "33-share-sheet"
 - tapOn: "Done"
 
-- openLink: "tangow:///bot?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}"
-# iOS asks before opening its own link.
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///bot?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}"
 - extendedWaitUntil:
     visible: "Knowledge"
     timeout: 10000
@@ -324,11 +645,10 @@ tags:
 - takeScreenshot: "34-team-memory"
 
 # A group the teammate created with the user: who is in it, read-only, and Leave group.
-- openLink: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_MEMBER_GROUP_ID}"
-# iOS asks before opening its own link.
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_MEMBER_GROUP_ID}"
 - extendedWaitUntil:
     visible: "Leave group"
     timeout: 10000
@@ -336,46 +656,134 @@ tags:
 - assertNotVisible: "Delete group"
 - takeScreenshot: "35-group-settings-member"
 
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
+- extendedWaitUntil:
+    visible: "Integrations(, .*)?"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Archived groups"
+    direction: DOWN
+- assertVisible: "Spring offsite"
+- takeScreenshot: "10f-archived-groups"
+
+- runFlow: subflows/restart-app.yaml
+
 # Verify saved appearance changes on already-mounted screens and modal routes.
-- openLink: "tangow:///account"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///profile"
 - extendedWaitUntil:
     visible: "Dark"
     timeout: 10000
 - tapOn: "Dark"
 - takeScreenshot: "22-account-dark"
 
-- openLink: "tangow:///new"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///new"
 - assertVisible: "Name this bot"
 - takeScreenshot: "23-new-bot-dark"
 
-- openLink: "tangow:///new-group"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///new-group"
 - assertVisible: "Name this group"
 - takeScreenshot: "24-new-group-dark"
 
-- openLink: "tangow:///new-space"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///new-space"
 - assertVisible: "Customer support"
 - takeScreenshot: "25-new-space-dark"
 
-- openLink: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
-- extendedWaitUntil:
-    visible: "The fixture workspace is ready."
-    timeout: 10000
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- scrollUntilVisible:
+    element: "The fixture workspace is ready."
+    direction: UP
+    timeout: 20000
+    centerElement: true
 - takeScreenshot: "26-thread-dark"
 
-- openLink: "tangow:///group-thread?groupId=${TANGOW_SCREENSHOT_GROUP_ID}&name=Launch%20team"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_FAILED_BOT_ID}&name=Support"
 - extendedWaitUntil:
-    visible: "The fixture launch plan is ready."
+    visible: "Dismiss error"
+    timeout: 10000
+- takeScreenshot: "26b-thread-run-error-dark"
+- tapOn: "Dismiss error"
+- assertNotVisible: "Dismiss error"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///group-thread?groupId=${TANGOW_SCREENSHOT_GROUP_ID}&name=Launch%20team"
+- extendedWaitUntil:
+    visible: "Launch checklist"
     timeout: 10000
 - takeScreenshot: "27-group-thread-dark"
 
-- openLink: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_GROUP_ID}"
-- assertVisible: "Delete group"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- takeScreenshot: "36d-channel-card-dark"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_GROUP_ID}"
+- extendedWaitUntil:
+    visible: "Lead bot"
+    timeout: 10000
 - takeScreenshot: "28-group-settings-dark"
 
-- openLink: "tangow:///account"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///bot?botId=${TANGOW_SCREENSHOT_BOT_ID}"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 10000
+- takeScreenshot: "28b-bot-page-dark"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///"
+- extendedWaitUntil:
+    visible: "Researcher.*"
+    timeout: 10000
+- takeScreenshot: "28c-inbox-dark"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///profile"
 - tapOn: "Light"
-- openLink: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
-- assertVisible: "The fixture workspace is ready."
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- scrollUntilVisible:
+    element: "The fixture workspace is ready."
+    direction: UP
+    timeout: 20000
+    centerElement: true
 - takeScreenshot: "29-thread-light-restored"
 
 # Capture the reaction after theme comparisons. Reactions are append-only, so adding
@@ -385,11 +793,16 @@ tags:
 - extendedWaitUntil:
     visible: "👍"
     timeout: 10000
-- assertNotVisible: "Reply"
+- assertNotVisible: "(.*, )?Reply"
 - takeScreenshot: "15c-message-reaction"
 
-# The computer was booted above, so its update runs through the real fixture API.
-- openLink: "tangow:///computer-settings"
+# The update's progress shows over the app's root, under any open sheet; start from the root.
+- runFlow: subflows/restart-app.yaml
+# The fixture booted this computer, so its update runs through the real fixture API.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///computer-settings"
 - extendedWaitUntil:
     visible: "Update computer"
     timeout: 10000
@@ -401,3 +814,18 @@ tags:
 - takeScreenshot: "30-computer-updated"
 - tapOn: "Done"
 - assertNotVisible: "Computer updated"
+
+# A group silenced for this person: the long-press sheet's item, then its dimmer name.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///"
+- scrollUntilVisible:
+    element: "Launch team.*"
+    timeout: 20000
+- longPressOn: "Launch team.*"
+- assertVisible: "(.*, )?Silence notifications"
+- takeScreenshot: "04b-group-organize"
+- tapOn: "(.*, )?Silence notifications"
+- assertNotVisible: "(.*, )?Silence notifications"
+- takeScreenshot: "04c-group-silenced"

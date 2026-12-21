@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AttachmentValidationError,
+  attachmentExtensionForMimeType,
   attachmentsForBot,
   blocksToAgentHistoryText,
   decodeAttachmentBase64,
@@ -11,12 +12,19 @@ import {
 
 describe("attachment helpers", () => {
   it("rejects unsupported mime types and empty payloads", () => {
-    expect(() => validateAttachmentMimeType("application/zip")).toThrow(AttachmentValidationError);
+    expect(() => validateAttachmentMimeType("application/x-msdownload")).toThrow(
+      AttachmentValidationError,
+    );
     expect(() => decodeAttachmentBase64("")).toThrow(AttachmentValidationError);
     expect(() => decodeAttachmentBase64("aGVsbG8=trailing-junk")).toThrow(
       AttachmentValidationError,
     );
     expect(() => decodeAttachmentBase64("aGVsbG8")).toThrow(AttachmentValidationError);
+  });
+
+  it("decodes a multi-megabyte image payload", () => {
+    const bytes = Buffer.alloc(6 * 1024 * 1024, 7);
+    expect(decodeAttachmentBase64(bytes.toString("base64")).byteLength).toBe(bytes.byteLength);
   });
 
   it("builds prompt text and history summaries", () => {
@@ -51,7 +59,13 @@ describe("attachment helpers", () => {
     expect(inferAttachmentMimeType("notes.md", "")).toBe("text/markdown");
     expect(inferAttachmentMimeType("notes.markdown", "text/plain")).toBe("text/markdown");
     expect(inferAttachmentMimeType("notes.md", "application/pdf")).toBe("application/pdf");
-    expect(inferAttachmentMimeType("archive.zip", "")).toBeNull();
+    expect(inferAttachmentMimeType("archive.zip", "")).toBe("application/zip");
+    expect(attachmentExtensionForMimeType("application/zip")).toBe(".zip");
+    expect(inferAttachmentMimeType("ARCHIVE.ZIP", "")).toBe("application/zip");
+    expect(inferAttachmentMimeType("a.zip", "application/x-zip-compressed")).toBe(
+      "application/zip",
+    );
+    expect(inferAttachmentMimeType("a.zip", "application/octet-stream")).toBe("application/zip");
   });
 
   it("selects pending attachments only for their originating bot", () => {

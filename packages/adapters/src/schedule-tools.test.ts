@@ -9,6 +9,7 @@ import {
   listSchedulesFromTool,
   resolveScheduleTiming,
   SCHEDULE_TOOL_NAMES,
+  saveRoutineState,
   updateRoutine,
 } from "./schedule-tools.js";
 
@@ -465,6 +466,7 @@ describe("schedule tool persistence", () => {
           spaceId: "ws-1",
           botId: "bot-1",
           userId: "user-1",
+          internal: null,
           threadId: "group-thread-1",
         },
       }),
@@ -484,6 +486,7 @@ describe("schedule tool persistence", () => {
           spaceId: "ws-1",
           botId: "bot-1",
           userId: "user-1",
+          internal: null,
           threadId: "group-thread-1",
           id: "routine-1",
         },
@@ -494,7 +497,7 @@ describe("schedule tool persistence", () => {
     await listSchedulesFromTool(deps, { spaceId: "ws-1", botId: "bot-1", userId: "user-1" });
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { spaceId: "ws-1", botId: "bot-1", userId: "user-1" },
+        where: { spaceId: "ws-1", botId: "bot-1", userId: "user-1", internal: null },
       }),
     );
 
@@ -507,7 +510,13 @@ describe("schedule tool persistence", () => {
     });
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { spaceId: "ws-1", botId: "bot-1", userId: "user-1", id: "routine-1" },
+        where: {
+          spaceId: "ws-1",
+          botId: "bot-1",
+          userId: "user-1",
+          internal: null,
+          id: "routine-1",
+        },
       }),
     );
   });
@@ -846,5 +855,22 @@ describe("changing a routine", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("saveRoutineState", () => {
+  it("keeps a routine's notes within the cap and clears them on empty text", async () => {
+    const update = vi.fn().mockResolvedValue({});
+    const deps = { prisma: { routine: { update } } } as never;
+    expect(await saveRoutineState(deps, "r1", "x".repeat(2001))).toMatchObject({
+      error: expect.stringContaining("over 2000"),
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(await saveRoutineState(deps, "r1", " Reported: Léa, Marc ")).toEqual({ ok: true });
+    await saveRoutineState(deps, "r1", "  ");
+    expect(update.mock.calls.map(([call]) => call)).toEqual([
+      { where: { id: "r1" }, data: { state: "Reported: Léa, Marc" } },
+      { where: { id: "r1" }, data: { state: null } },
+    ]);
   });
 });

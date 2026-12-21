@@ -1,4 +1,5 @@
 import type { MessagingInboundMessage } from "@tangow/adapter-kit";
+import { PrimaryBotError } from "@tangow/db";
 
 /** Cap buffered TeamChat events while the bridge is still starting. */
 export const PENDING_TEAM_CHAT_LIMIT = 100;
@@ -25,6 +26,42 @@ export function prefersTeamChatSurface(
       event.provider === "teamchat-emulator" ||
       Boolean(event.workspaceId))
   );
+}
+
+/**
+ * Starts the team chat bridge, retrying a failed start with backoff until it starts or shutdown
+ * begins. A bridge aimed at a primary bot is refused by policy, not by a passing failure: it is
+ * logged once and stays off.
+ */
+export async function startTeamChatBridge(
+  bridge: { start(): Promise<void> },
+  options: {
+    stopped: () => boolean;
+    wait: (ms: number) => Promise<void>;
+    log: (message: string, error: unknown) => void;
+  },
+): Promise<"started" | "disabled" | "stopped"> {
+  let delayMs = 2_000;
+  for (let attempt = 0; ; attempt += 1) {
+    if (attempt > 0) {
+      await options.wait(delayMs);
+      delayMs = Math.min(delayMs * 5, 30_000);
+    }
+    if (options.stopped()) return "stopped";
+    try {
+      await bridge.start();
+      return "started";
+    } catch (error) {
+      if (error instanceof PrimaryBotError) {
+        options.log("team chat bridge disabled: its bot is a primary bot", error);
+        return "disabled";
+      }
+      if (error instanceof Error && error.message === "Team chat bridge start cancelled") {
+        return "stopped";
+      }
+      options.log("team chat bridge failed to start; retrying", error);
+    }
+  }
 }
 
 /** Queue TeamChat-shaped messages until TeamChatBridge.receive is available. */

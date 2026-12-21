@@ -1,5 +1,6 @@
 import { captureScreenshot, completeOnboarding, signup } from "./helpers";
-import { expect, type Locator, test } from "./test";
+import type { Locator } from "./test";
+import { expect, test } from "./test";
 
 // Edit and resend sits under your own bubble on hover. Incoming replies can
 // scroll the row away from the pointer, so hover again until the click lands.

@@ -1,8 +1,5 @@
-import {
-  ATTACHMENT_MAX_BYTES,
-  ATTACHMENT_MAX_COUNT,
-  type AttachmentMimeType,
-} from "@tangow/contracts";
+import type { AttachmentMimeType } from "@tangow/contracts";
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_COUNT } from "@tangow/contracts";
 
 export type PickedAttachment = {
   id: string;

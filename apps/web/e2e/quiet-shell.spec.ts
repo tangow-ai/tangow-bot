@@ -10,7 +10,7 @@ test("the shell is a sidebar and a centred thread", async ({ page }, testInfo) =
 
   const sidebar = page.getByTestId("bots-sidebar");
   await expect(sidebar).toBeVisible();
-  await expect(sidebar).toHaveCSS("width", "280px");
+  await expect(sidebar).toHaveCSS("width", "344px");
   await expect(sidebar).toHaveCSS("border-right-width", "0px");
 
   const header = page.getByTestId("bot-settings-trigger");
@@ -32,14 +32,14 @@ test("the shell is a sidebar and a centred thread", async ({ page }, testInfo) =
     (mainBox?.x ?? 0) + (mainBox?.width ?? 0) - ((columnBox?.x ?? 0) + (columnBox?.width ?? 0));
   expect(Math.abs(leading - trailing)).toBeLessThanOrEqual(2);
 
-  // The sidebar floats 8 from the window's top, bottom and start edges, 264 wide in its
-  // 280 column, and the composer floats 20 above the bottom edge.
+  // The sidebar floats 8 from the window's top, bottom and start edges: a 56 rail and a 272
+  // column in its 344 column. The composer floats 20 above the bottom edge.
   const viewport = page.viewportSize();
   expect(viewport).not.toBeNull();
   expect(await page.getByTestId("bots-sidebar-pane").boundingBox()).toEqual({
     x: 8,
     y: 8,
-    width: 264,
+    width: 328,
     height: (viewport?.height ?? 0) - 16,
   });
   const composerBox = await page.getByTestId("composer-bar").boundingBox();
@@ -202,10 +202,10 @@ test("header icons toggle the screen and the bot page; the page widens for long 
   await settings.click();
   await expect(panel).toHaveAttribute("data-panel", "closed");
 
-  // At phone width the page covers the thread and still closes from its own X.
+  // At phone width the page covers the thread and returns to it from its own back button.
   await page.setViewportSize({ width: 375, height: 720 });
   await settings.click();
   await expect(panel).toHaveAttribute("data-panel", "bot");
-  await expect(botPage.getByRole("button", { name: "Close panel" })).toBeInViewport();
+  await expect(botPage.getByRole("button", { name: "Chat", exact: true })).toBeInViewport();
   await captureScreenshot(page, testInfo, "bot-page-mobile");
 });

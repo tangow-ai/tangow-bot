@@ -2,13 +2,13 @@ import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
+import type { VoiceDeps } from "./voice.js";
 import {
   disconnectVoiceCredential,
   MAX_SPEAK_REQUEST_BYTES,
   MAX_TRANSCRIBE_REQUEST_BYTES,
   mountVoiceHttpRoutes,
   toVoiceStatus,
-  type VoiceDeps,
 } from "./voice.js";
 
 describe("toVoiceStatus", () => {

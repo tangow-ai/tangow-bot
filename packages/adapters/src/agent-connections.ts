@@ -10,7 +10,7 @@ import {
   sanitizeMessagingLabel,
 } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
-import { markThreadsUnread, threadEntryByNonce, threadEventSeq } from "@tangow/db";
+import { isPrimaryBot, markThreadsUnread, threadEntryByNonce, threadEventSeq } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { appendBotMessageInTransaction, resolveRunHop } from "./bot-messages.js";
 
@@ -31,6 +31,9 @@ type ConnectionRun = {
   trigger?: string;
 };
 
+/** The primary bot talks only to its owner and other Tangow bots, never through a connection. */
+const OWNER_ONLY = "a primary bot only talks to its owner, not through agent connections";
+
 type Result =
   | { ok: true; status?: string; botId?: string; name?: string; note?: string }
   | { ok: false; error: string };
@@ -49,6 +52,7 @@ export async function connectAgent(
 ): Promise<Result> {
   const address = input.address?.trim();
   if (!address) return { ok: false, error: "address is required" };
+  if (await isPrimaryBot(deps.prisma, sender.id)) return { ok: false, error: OWNER_ONLY };
   const requesterIdentity = await deps.prisma.messagingIdentity.findUnique({
     where: { botId: sender.id },
   });
@@ -74,7 +78,7 @@ export async function connectAgent(
     where: { id: targetIdentity.botId },
     select: { id: true, name: true, archivedAt: true },
   });
-  if (!target || target.archivedAt) {
+  if (!target || target.archivedAt || (await isPrimaryBot(deps.prisma, target.id))) {
     return { ok: false, error: "no agent can be reached at that address" };
   }
 
@@ -186,11 +190,17 @@ export async function respondAgentConnection(
   sender: { id: string; name: string },
   input: { accept: boolean },
 ): Promise<Result> {
+  if (input.accept && (await isPrimaryBot(deps.prisma, sender.id))) {
+    return { ok: false, error: OWNER_ONLY };
+  }
   const pending = await deps.prisma.agentConnection.findFirst({
     where: { targetBotId: sender.id, status: "pending" },
     orderBy: { updatedAt: "desc" },
   });
   if (!pending) return { ok: false, error: "no pending connection request" };
+  if (input.accept && (await isPrimaryBot(deps.prisma, pending.requesterBotId))) {
+    return { ok: false, error: OWNER_ONLY };
+  }
   const status = input.accept ? "approved" : "declined";
   const { count } = await deps.prisma.agentConnection.updateMany({
     where: { id: pending.id, status: "pending" },
@@ -215,6 +225,7 @@ export async function messageConnectedAgent(
   if (!message) return { ok: false, error: "message is required" };
   const address = input.address?.trim();
   if (!address) return { ok: false, error: "address is required" };
+  if (await isPrimaryBot(deps.prisma, sender.id)) return { ok: false, error: OWNER_ONLY };
 
   const senderIdentity = await deps.prisma.messagingIdentity.findUnique({
     where: { botId: sender.id },
@@ -236,7 +247,7 @@ export async function messageConnectedAgent(
   }
 
   const connection = await approvedConnectionBetween(deps.prisma, sender.id, targetIdentity.botId);
-  if (!connection) {
+  if (!connection || (await isPrimaryBot(deps.prisma, targetIdentity.botId))) {
     return { ok: false, error: "no agent can be reached at that address" };
   }
 

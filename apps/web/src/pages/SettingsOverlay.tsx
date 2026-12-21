@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { AvatarStyle, ComputerListItem, SpaceMemoryConfig } from "@tangow/contracts";
+import type { ComputerListItem, SpaceMemoryConfig } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -11,37 +12,32 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  SettingRow,
   UserAvatar,
 } from "@tangow/ui-web";
-import {
-  Brain,
-  ChevronsUpDown,
-  CloudDownload,
-  Cpu,
-  Gauge,
-  KeyRound,
-  Monitor,
-  Signpost,
-  SlidersHorizontal,
-  UserRound,
-  Volume2,
-  XIcon,
-} from "lucide-react";
-import { type ComponentType, useEffect, useId, useRef, useState } from "react";
+import { ChevronsUpDown, CloudDownload, XIcon } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
+import { useMediaQuery } from "../lib/use-media-query";
 import { ProfileSettingsPanels, UpdatesSettingsPanel } from "./AccountSettingsOverlay";
+import { BackCapsule } from "./BackCapsule";
+import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
-import { DecisionModelSettingsPanel } from "./DecisionModelSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
-import { ModelSettingsOverlay } from "./ModelSettingsOverlay";
-import { ProvidersSettings } from "./ProvidersSettings";
+import { ModelSettingsPanel } from "./ModelSettingsPanel";
+import type { ProviderDetail } from "./ProvidersSettings";
+import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
 import { SpaceGeneralSettings } from "./SpaceGeneralSettings";
+import type { SettingsSection } from "./settings-sections";
 import {
-  ACCOUNT_SETTINGS_SECTIONS,
-  type SettingsSection,
+  accountSettingsSections,
+  SETTINGS_NAV,
   SPACE_SETTINGS_SECTIONS,
 } from "./settings-sections";
+import { PHONE_MEDIA } from "./shell/layout";
 import { UsageSettingsPanel } from "./usage-settings";
+import { usePushedFocus } from "./use-pushed-focus";
 import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
 
 type NavItem = {
@@ -57,10 +53,10 @@ export function SettingsOverlay({
   name,
   initials,
   image,
-  initialSection = "profile",
-  avatarStyle,
-  onAvatarStyleChange,
+  initialSection = null,
+  initialAccount = null,
   isDeploymentOwner = false,
+  primaryBotName,
   messagingEnabled = false,
   onOpenMessaging,
   memoryConfig,
@@ -76,10 +72,11 @@ export function SettingsOverlay({
   name: string;
   initials: string;
   image: string | null;
-  initialSection?: SettingsSection;
-  avatarStyle: AvatarStyle;
-  onAvatarStyleChange: (style: AvatarStyle) => Promise<void>;
+  initialSection?: SettingsSection | null;
+  /** Opens Connections on the account a model needs. */
+  initialAccount?: MissingModelAccount | null;
   isDeploymentOwner?: boolean;
+  primaryBotName?: string;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
   memoryConfig: SpaceMemoryConfig | null | undefined;
@@ -94,7 +91,24 @@ export function SettingsOverlay({
   const { t } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
   const usageRef = useRef<HTMLDivElement>(null);
-  const [section, setSection] = useState<SettingsSection>(initialSection);
+  const phone = useMediaQuery(PHONE_MEDIA);
+  const [chosen, setChosen] = useState<SettingsSection | null>(
+    initialSection ?? (phone ? null : "profile"),
+  );
+  // A phone shows the list of sections until one is chosen; a window always shows one.
+  const section = phone ? chosen : (chosen ?? "profile");
+  // A phone also pushes a chosen provider over the Connections list. The choice is kept at
+  // any width, so a window narrowed to a phone keeps the provider it was showing.
+  const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(
+    initialAccount && initialSection === "providers"
+      ? providerDetailOf(initialAccount, t`Account`)
+      : null,
+  );
+  const providerDetail = phone && section === "providers" ? chosenProvider : null;
+  function setSection(next: SettingsSection | null) {
+    setProviderDetail(null);
+    setChosen(next);
+  }
   const [memoryBusy, setMemoryBusy] = useState(false);
   const [decisionModelBusy, setDecisionModelBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -115,29 +129,27 @@ export function SettingsOverlay({
   const panelBusy = memoryBusy || decisionModelBusy || voiceBusy || providersBusy;
 
   useEffect(() => {
-    setSection(initialSection);
-  }, [initialSection]);
-
-  useEffect(() => {
     if (section === "usage") {
       usageRef.current?.focus();
     }
   }, [section]);
 
-  const navItems: Record<SettingsSection, NavItem> = {
-    profile: { label: t`Profile`, icon: UserRound },
-    providers: { label: t`Providers`, icon: KeyRound },
-    updates: { label: t`Updates`, icon: CloudDownload },
-    space: { label: t`General`, icon: SlidersHorizontal },
-    models: { label: t`Models`, icon: Cpu },
-    voice: { label: t`Voice`, icon: Volume2 },
-    memory: { label: t`Memory`, icon: Brain },
-    "decision-model": { label: t`Decision Model`, icon: Signpost },
-    computer: { label: t`Computer`, icon: Monitor, updateAvailable: computerUpdateAvailable },
-    usage: { label: t`Usage`, icon: Gauge },
-  };
+  const back = usePushedFocus(section, panelRef);
+  const providerBack = usePushedFocus(providerDetail?.key ?? null, panelRef);
 
-  const sectionTitle = navItems[section].label;
+  const accountSections = accountSettingsSections();
+
+  const navItem = (id: SettingsSection): NavItem => ({
+    label: t(SETTINGS_NAV[id].label),
+    icon: SETTINGS_NAV[id].icon,
+    updateAvailable: id === "computer" && computerUpdateAvailable,
+  });
+
+  const sectionTitle = providerDetail
+    ? providerDetail.title
+    : section
+      ? navItem(section).label
+      : t`Settings`;
 
   const closeLabel =
     section === "models"
@@ -163,6 +175,28 @@ export function SettingsOverlay({
 
   const spaceLabelId = useId();
   const currentSpace = spaces.find((space) => space.id === currentSpaceId);
+  const isOwner = currentSpace?.canRename === true;
+  const spaceSwitcher = (
+    <SpaceSwitcher
+      labelId={spaceLabelId}
+      spaces={spaces}
+      currentSpaceId={currentSpaceId}
+      disabled={panelBusy}
+      onSwitch={(spaceId) => {
+        if (panelBusy) return;
+        onSwitchSpace(spaceId);
+      }}
+    />
+  );
+  const closeButton = (
+    <DialogClose
+      aria-label={closeLabel}
+      disabled={panelBusy}
+      render={<Button variant="ghost" size="icon-sm" className="ms-auto" />}
+    >
+      <XIcon />
+    </DialogClose>
+  );
 
   return (
     <Dialog
@@ -188,69 +222,73 @@ export function SettingsOverlay({
         className="h-[min(760px,calc(100%-2rem))] max-h-[calc(100%-2rem)] w-[min(1080px,calc(100%-2rem))] sm:max-h-[calc(100%-5rem)] sm:max-w-[1080px]"
       >
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          <nav
-            data-testid="settings-nav"
-            aria-label={t`Settings`}
-            // Beside the content, an inset panel like the app's sidebar; at phone width a row of tabs.
-            className="flex shrink-0 flex-row gap-1 overflow-x-auto px-3 py-3 md:m-2 md:w-[200px] md:flex-col md:gap-0.5 md:overflow-y-auto md:rounded-xl md:bg-group md:p-2 md:shadow-group"
-          >
-            <div className="flex items-center gap-2.5 px-2.5 pt-1.5 pb-2.5 max-md:hidden">
-              <UserAvatar initials={initials} image={image} className="size-6 text-label" />
-              <span className="truncate text-row-name font-semibold text-foreground">{name}</span>
-            </div>
-            {ACCOUNT_SETTINGS_SECTIONS.map((id) => (
-              <SettingsNavButton
-                key={id}
-                id={id}
-                item={navItems[id]}
-                active={id === section}
-                disabled={panelBusy}
-                onSelect={setSection}
-              />
-            ))}
-            <div
-              aria-hidden="true"
-              className="shrink-0 bg-border max-md:mx-1 max-md:w-px md:mx-1 md:my-2 md:h-px"
-            />
-            <SpaceSwitcher
-              labelId={spaceLabelId}
-              spaces={spaces}
-              currentSpaceId={currentSpaceId}
-              disabled={panelBusy}
-              onSwitch={(spaceId) => {
-                if (panelBusy) return;
-                onSwitchSpace(spaceId);
-              }}
-            />
-            <fieldset
-              aria-labelledby={currentSpace ? spaceLabelId : undefined}
-              className="contents"
+          {phone ? null : (
+            <nav
+              data-testid="settings-nav"
+              aria-label={t`Settings`}
+              // Beside the content, an inset panel like the app's sidebar.
+              className="m-2 flex w-[200px] shrink-0 flex-col gap-0.5 overflow-y-auto rounded-xl bg-group p-2 shadow-group"
             >
-              {SPACE_SETTINGS_SECTIONS.map((id) => (
+              <div className="flex items-center gap-2.5 px-2.5 pt-1.5 pb-2.5">
+                <UserAvatar initials={initials} image={image} className="size-6 text-label" />
+                <span className="truncate text-row-name font-semibold text-foreground">{name}</span>
+              </div>
+              {accountSections.map((id) => (
                 <SettingsNavButton
                   key={id}
                   id={id}
-                  item={navItems[id]}
+                  item={navItem(id)}
                   active={id === section}
                   disabled={panelBusy}
                   onSelect={setSection}
                 />
               ))}
-            </fieldset>
-          </nav>
+              <div aria-hidden="true" className="mx-1 my-2 h-px shrink-0 bg-border" />
+              {spaceSwitcher}
+              <fieldset
+                aria-labelledby={currentSpace ? spaceLabelId : undefined}
+                className="contents"
+              >
+                {SPACE_SETTINGS_SECTIONS.map((id) => (
+                  <SettingsNavButton
+                    key={id}
+                    id={id}
+                    item={navItem(id)}
+                    active={id === section}
+                    disabled={panelBusy}
+                    onSelect={setSection}
+                  />
+                ))}
+              </fieldset>
+            </nav>
+          )}
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {phone ? (
+              <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5">
+                {providerDetail ? (
+                  <BackCapsule
+                    ref={providerBack}
+                    label={navItem("providers").label}
+                    disabled={panelBusy}
+                    onClick={() => setProviderDetail(null)}
+                  />
+                ) : section ? (
+                  <BackCapsule
+                    ref={back}
+                    label={t`Settings`}
+                    disabled={panelBusy}
+                    onClick={() => setSection(null)}
+                  />
+                ) : null}
+                {closeButton}
+              </div>
+            ) : null}
             <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
               <DialogTitle className="text-2xl font-medium text-foreground">
                 {sectionTitle}
               </DialogTitle>
-              <DialogClose
-                aria-label={closeLabel}
-                disabled={panelBusy}
-                render={<Button variant="ghost" size="icon-sm" />}
-              >
-                <XIcon />
-              </DialogClose>
+              {phone ? null : closeButton}
             </div>
 
             <div
@@ -260,24 +298,38 @@ export function SettingsOverlay({
                 section === "providers" ||
                 section === "models" ||
                 section === "voice" ||
-                section === "memory" ||
-                section === "decision-model"
+                section === "memory"
                   ? "flex flex-col overflow-hidden"
                   : "rk-scroll overflow-y-auto overscroll-contain px-6 pb-6 pt-5 sm:px-8 sm:pb-8"
               }`}
             >
+              {section === null ? (
+                <SettingsList
+                  navItem={navItem}
+                  accountSections={accountSections}
+                  disabled={panelBusy}
+                  spaceSwitcher={spaceSwitcher}
+                  spaceLabelId={currentSpace ? spaceLabelId : undefined}
+                  onSelect={setSection}
+                />
+              ) : null}
               {section === "profile" ? (
                 <ProfileSettingsPanels
                   email={email}
                   name={name}
                   initials={initials}
-                  avatarStyle={avatarStyle}
-                  onAvatarStyleChange={onAvatarStyleChange}
                   isDeploymentOwner={isDeploymentOwner}
+                  primaryBotName={primaryBotName}
                 />
               ) : null}
               {section === "providers" ? (
-                <ProvidersSettings onBusyChange={setProvidersBusy} />
+                <ProvidersSettings
+                  initialProvider={initialAccount?.provider}
+                  onBusyChange={setProvidersBusy}
+                  stacked={phone}
+                  detailOpen={providerDetail !== null}
+                  onOpenDetail={setProviderDetail}
+                />
               ) : null}
               {section === "space" ? (
                 <SpaceGeneralSettings
@@ -287,6 +339,7 @@ export function SettingsOverlay({
                   onOpenMessaging={
                     onOpenMessaging ? () => leaveSettings(onOpenMessaging) : undefined
                   }
+                  onOpenDecisionModel={isOwner ? () => setSection("models") : undefined}
                 />
               ) : null}
               {section === "usage" ? <UsageSettingsPanel panelRef={usageRef} /> : null}
@@ -297,7 +350,7 @@ export function SettingsOverlay({
                 <UpdatesSettingsPanel isDeploymentOwner={isDeploymentOwner} />
               ) : null}
               {section === "models" ? (
-                <ModelSettingsOverlay embedded onClose={requestClose} />
+                <ModelSettingsPanel isOwner={isOwner} onBusyChange={setDecisionModelBusy} />
               ) : null}
               {section === "memory" ? (
                 <MemorySettingsOverlay
@@ -307,9 +360,6 @@ export function SettingsOverlay({
                   onConfigChange={onMemoryConfigChange}
                   onBusyChange={setMemoryBusy}
                 />
-              ) : null}
-              {section === "decision-model" ? (
-                <DecisionModelSettingsPanel onBusyChange={setDecisionModelBusy} />
               ) : null}
               {section === "voice" ? (
                 <VoiceSettingsOverlay
@@ -340,7 +390,6 @@ function SettingsNavButton({
   disabled: boolean;
   onSelect: (section: SettingsSection) => void;
 }) {
-  const { t } = useLingui();
   const Icon = item.icon;
   return (
     <button
@@ -351,18 +400,70 @@ function SettingsNavButton({
       onClick={() => onSelect(id)}
       className={`flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13.5px] transition-colors disabled:pointer-events-none disabled:opacity-50 ${
         active
-          ? "bg-sidebar-accent text-foreground max-md:bg-group max-md:shadow-group"
+          ? "bg-sidebar-accent text-foreground"
           : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
       }`}
     >
       <Icon className="size-4 shrink-0" strokeWidth={1.75} />
       <span className="whitespace-nowrap">{item.label}</span>
-      {item.updateAvailable ? (
-        <span role="img" aria-label={t`Update available`} title={t`Update available`}>
-          <CloudDownload className="size-4 shrink-0" aria-hidden />
-        </span>
-      ) : null}
+      {item.updateAvailable ? <UpdateAvailableIcon /> : null}
     </button>
+  );
+}
+
+function UpdateAvailableIcon() {
+  const { t } = useLingui();
+  return (
+    <span role="img" aria-label={t`Update available`} title={t`Update available`}>
+      <CloudDownload className="size-4 shrink-0" aria-hidden />
+    </span>
+  );
+}
+
+/** At phone width the sections are a list the person picks from, grouped as the window's nav. */
+function SettingsList({
+  navItem,
+  accountSections,
+  disabled,
+  spaceSwitcher,
+  spaceLabelId,
+  onSelect,
+}: {
+  navItem: (id: SettingsSection) => NavItem;
+  accountSections: readonly SettingsSection[];
+  disabled: boolean;
+  spaceSwitcher: ReactNode;
+  spaceLabelId: string | undefined;
+  onSelect: (section: SettingsSection) => void;
+}) {
+  const rows = (ids: readonly SettingsSection[]) =>
+    ids.map((id) => {
+      const { label, icon: Icon, updateAvailable } = navItem(id);
+      return (
+        <SettingRow
+          key={id}
+          data-testid={`settings-list-${id}`}
+          data-opens={id}
+          leading={<Icon className="size-4 text-muted-foreground" strokeWidth={1.75} />}
+          label={label}
+          value={updateAvailable ? <UpdateAvailableIcon /> : undefined}
+          chevron
+          disabled={disabled}
+          className="disabled:pointer-events-none disabled:opacity-50"
+          onClick={() => onSelect(id)}
+        />
+      );
+    });
+  return (
+    <div className="flex flex-col gap-6">
+      <SettingsGroup>{rows(accountSections)}</SettingsGroup>
+      <div className="flex flex-col gap-1.5">
+        {spaceSwitcher}
+        <fieldset aria-labelledby={spaceLabelId} className="contents">
+          <SettingsGroup>{rows(SPACE_SETTINGS_SECTIONS)}</SettingsGroup>
+        </fieldset>
+      </div>
+    </div>
   );
 }
 

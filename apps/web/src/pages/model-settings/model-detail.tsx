@@ -7,7 +7,6 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@tangow/ui-web";
-import { ModelPicker } from "./model-picker";
 import { SubscriptionSignIn } from "./subscription-sign-in";
 import type { ModelSettings } from "./use-model-settings";
 
@@ -20,10 +19,9 @@ export function ModelDetail({ settings }: { settings: ModelSettings }) {
     notice,
     setNotice,
     selected,
-    modelsForProvider,
     isOpenAiCompatible,
     credential,
-    isActive,
+    canSwitchModel,
     acceptsKey,
     subscriptionSignIn,
     busy,
@@ -65,199 +63,161 @@ export function ModelDetail({ settings }: { settings: ModelSettings }) {
   } = settings;
 
   return (
-    <div ref={detailScrollRef} className="rk-scroll min-h-0 min-w-0 flex-1 overflow-y-auto">
+    <div
+      ref={detailScrollRef}
+      className="rk-scroll min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto"
+    >
       {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
       {notice ? <p className="mb-4 text-sm text-success">{notice}</p> : null}
       {selected ? (
         <>
-          <div className="block text-[13.5px] text-muted-foreground">
-            {isOpenAiCompatible ? (
-              <>
-                <label className="block" htmlFor="model-base-url">
-                  <Trans>Server URL</Trans>
-                  <Input
-                    id="model-base-url"
-                    value={baseUrl}
-                    onChange={(event) => updateBaseUrl(event.target.value)}
-                    aria-label={t`OpenAI-compatible server URL`}
-                    placeholder="http://127.0.0.1:8000/v1"
-                    autoComplete="off"
-                    className="mt-2 h-10 text-foreground"
-                  />
-                </label>
-                <details className="mt-2 text-[13px] leading-[1.5] text-muted-foreground">
-                  <summary className="w-fit cursor-pointer select-none">
-                    <Trans>Setup help</Trans>
-                  </summary>
-                  <p className="mt-1">
-                    {t`Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed.`}
-                  </p>
-                </details>
-                <div className="mt-3 flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busy || probing || !effectiveBaseUrl}
-                    onClick={() => void probeServerModels()}
-                  >
-                    {probing ? <Trans>Finding…</Trans> : <Trans>Find models</Trans>}
-                  </Button>
-                </div>
-                <div className="mt-4 block">
-                  <span>
-                    <Trans>Model</Trans>
-                  </span>
-                  {probeModels.length && probeModels.includes(modelId) ? (
-                    <NativeSelect
-                      className="mt-2 w-full text-foreground"
-                      value={modelId}
-                      onChange={(event) => {
-                        cancelOAuthAttempt();
-                        selectionRevisionRef.current += 1;
-                        setModelId(event.target.value);
-                        setError(null);
-                        setNotice(null);
-                      }}
-                      aria-label={t`Models from server`}
-                    >
-                      {probeModels.map((id) => (
-                        <NativeSelectOption key={id} value={id}>
-                          {id}
-                        </NativeSelectOption>
-                      ))}
-                      <NativeSelectOption value="">
-                        <Trans>Other model…</Trans>
-                      </NativeSelectOption>
-                    </NativeSelect>
-                  ) : (
-                    <Input
-                      value={modelId}
-                      onChange={(event) => {
-                        cancelOAuthAttempt();
-                        selectionRevisionRef.current += 1;
-                        setModelId(event.target.value);
-                        setError(null);
-                        setNotice(null);
-                      }}
-                      aria-label={t`Model id`}
-                      placeholder="exact-model-id"
-                      className="mt-2 h-10 text-foreground"
-                    />
-                  )}
-                  {probeModels.length && !probeModels.includes(modelId) ? (
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="mt-2 h-auto px-0 text-[13px] text-muted-foreground underline"
-                      onClick={() => setModelId(probeModels[0] ?? "")}
-                    >
-                      <Trans>Use a found model</Trans>
-                    </Button>
-                  ) : null}
-                </div>
-                <ModelThinkingOptions
-                  reasoning={reasoning}
-                  onReasoningChange={(value) => {
-                    selectionRevisionRef.current += 1;
-                    setReasoning(value);
-                    if (!value) setThinkingLevel(null);
-                    setNotice(null);
-                  }}
-                  disabled={busy}
-                  advancedLabel={t`Advanced`}
-                  thinkingLabel={t`Supports thinking`}
-                  thinkingLevel={thinkingLevel}
-                  onThinkingLevelChange={(value) => {
-                    selectionRevisionRef.current += 1;
-                    setThinkingLevel(value as ThinkingLevel | null);
-                    setNotice(null);
-                  }}
-                  thinkingLevelOptions={[
-                    { value: "minimal", label: t`Minimal` },
-                    { value: "low", label: t`Low` },
-                    { value: "medium", label: t`Medium` },
-                    { value: "high", label: t`High` },
-                    { value: "xhigh", label: t`Extra high` },
-                    { value: "max", label: t`Max` },
-                  ]}
-                  thinkingLevelLabel={t`Reasoning effort`}
-                  thinkingLevelDefaultLabel={t`Default`}
-                  maxTokens={maxTokens}
-                  onMaxTokensChange={(value) => {
-                    selectionRevisionRef.current += 1;
-                    setMaxTokens(value);
-                    setNotice(null);
-                  }}
-                  maxTokensLabel={t`Maximum output tokens`}
-                  contextWindow={contextWindow}
-                  onContextWindowChange={(value) => {
-                    selectionRevisionRef.current += 1;
-                    setContextWindow(value);
-                    setNotice(null);
-                  }}
-                  contextWindowLabel={t`Context limit`}
-                  supportsImages={supportsImages}
-                  onSupportsImagesChange={(value) => {
-                    selectionRevisionRef.current += 1;
-                    setSupportsImages(value);
-                    setNotice(null);
-                  }}
-                  imagesLabel={t`Supports images`}
-                  maxImagesPerPrompt={maxImagesPerPrompt}
-                  onMaxImagesPerPromptChange={(value) => {
-                    selectionRevisionRef.current += 1;
-                    setMaxImagesPerPrompt(value);
-                    setNotice(null);
-                  }}
-                  maxImagesLabel={t`Maximum images per request`}
+          {isOpenAiCompatible ? (
+            <div className="block text-[13.5px] text-muted-foreground">
+              <label className="block" htmlFor="model-base-url">
+                <Trans>Server URL</Trans>
+                <Input
+                  id="model-base-url"
+                  value={baseUrl}
+                  onChange={(event) => updateBaseUrl(event.target.value)}
+                  aria-label={t`OpenAI-compatible server URL`}
+                  placeholder="http://127.0.0.1:8000/v1"
+                  autoComplete="off"
+                  className="mt-2 h-10 text-foreground"
                 />
-              </>
-            ) : (
-              <>
+              </label>
+              <details className="mt-2 text-[13px] leading-[1.5] text-muted-foreground">
+                <summary className="w-fit cursor-pointer select-none">
+                  <Trans>Setup help</Trans>
+                </summary>
+                <p className="mt-1">
+                  {t`Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed.`}
+                </p>
+              </details>
+              <div className="mt-3 flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || probing || !effectiveBaseUrl}
+                  onClick={() => void probeServerModels()}
+                >
+                  {probing ? <Trans>Finding…</Trans> : <Trans>Find models</Trans>}
+                </Button>
+              </div>
+              <div className="mt-4 block">
                 <span>
                   <Trans>Model</Trans>
                 </span>
-                <ModelPicker
-                  options={modelsForProvider}
-                  value={selected.id}
-                  onChange={(nextModelId) => {
-                    cancelOAuthAttempt();
-                    selectionRevisionRef.current += 1;
-                    setModelId(nextModelId);
-                    setError(null);
-                    setNotice(null);
-                  }}
-                />
-              </>
-            )}
-          </div>
+                {probeModels.length && probeModels.includes(modelId) ? (
+                  <NativeSelect
+                    className="mt-2 w-full text-foreground"
+                    value={modelId}
+                    onChange={(event) => {
+                      cancelOAuthAttempt();
+                      selectionRevisionRef.current += 1;
+                      setModelId(event.target.value);
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    aria-label={t`Models from server`}
+                  >
+                    {probeModels.map((id) => (
+                      <NativeSelectOption key={id} value={id}>
+                        {id}
+                      </NativeSelectOption>
+                    ))}
+                    <NativeSelectOption value="">
+                      <Trans>Other model…</Trans>
+                    </NativeSelectOption>
+                  </NativeSelect>
+                ) : (
+                  <Input
+                    value={modelId}
+                    onChange={(event) => {
+                      cancelOAuthAttempt();
+                      selectionRevisionRef.current += 1;
+                      setModelId(event.target.value);
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    aria-label={t`Model id`}
+                    placeholder="exact-model-id"
+                    className="mt-2 h-10 text-foreground"
+                  />
+                )}
+                {probeModels.length && !probeModels.includes(modelId) ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="mt-2 h-auto px-0 text-[13px] text-muted-foreground underline"
+                    onClick={() => setModelId(probeModels[0] ?? "")}
+                  >
+                    <Trans>Use a found model</Trans>
+                  </Button>
+                ) : null}
+              </div>
+              <ModelThinkingOptions
+                reasoning={reasoning}
+                onReasoningChange={(value) => {
+                  selectionRevisionRef.current += 1;
+                  setReasoning(value);
+                  if (!value) setThinkingLevel(null);
+                  setNotice(null);
+                }}
+                disabled={busy}
+                advancedLabel={t`Advanced`}
+                thinkingLabel={t`Supports thinking`}
+                thinkingLevel={thinkingLevel}
+                onThinkingLevelChange={(value) => {
+                  selectionRevisionRef.current += 1;
+                  setThinkingLevel(value as ThinkingLevel | null);
+                  setNotice(null);
+                }}
+                thinkingLevelOptions={[
+                  { value: "minimal", label: t`Minimal` },
+                  { value: "low", label: t`Low` },
+                  { value: "medium", label: t`Medium` },
+                  { value: "high", label: t`High` },
+                  { value: "xhigh", label: t`Extra high` },
+                  { value: "max", label: t`Max` },
+                ]}
+                thinkingLevelLabel={t`Reasoning effort`}
+                thinkingLevelDefaultLabel={t`Default`}
+                maxTokens={maxTokens}
+                onMaxTokensChange={(value) => {
+                  selectionRevisionRef.current += 1;
+                  setMaxTokens(value);
+                  setNotice(null);
+                }}
+                maxTokensLabel={t`Maximum output tokens`}
+                contextWindow={contextWindow}
+                onContextWindowChange={(value) => {
+                  selectionRevisionRef.current += 1;
+                  setContextWindow(value);
+                  setNotice(null);
+                }}
+                contextWindowLabel={t`Context limit`}
+                supportsImages={supportsImages}
+                onSupportsImagesChange={(value) => {
+                  selectionRevisionRef.current += 1;
+                  setSupportsImages(value);
+                  setNotice(null);
+                }}
+                imagesLabel={t`Supports images`}
+                maxImagesPerPrompt={maxImagesPerPrompt}
+                onMaxImagesPerPromptChange={(value) => {
+                  selectionRevisionRef.current += 1;
+                  setMaxImagesPerPrompt(value);
+                  setNotice(null);
+                }}
+                maxImagesLabel={t`Maximum images per request`}
+              />
+            </div>
+          ) : null}
           {!isOpenAiCompatible && selected.billing ? (
             <p className="mt-2 text-[13px] leading-[1.5] text-muted-foreground">
               {selected.billing}
             </p>
-          ) : null}
-
-          {!isOpenAiCompatible ? (
-            <div className="mt-5 rounded-card bg-group shadow-group px-4 py-3">
-              <div className="text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground/80">
-                <Trans>Personal credential</Trans>
-              </div>
-              <div className="mt-1 text-[15px] text-foreground">
-                {credential ? (
-                  <Trans>Connected · {credential.label}</Trans>
-                ) : (
-                  <Trans>Not connected</Trans>
-                )}
-              </div>
-              <div className="mt-1 text-[13px] text-muted-foreground">
-                {credential ? (
-                  <Trans>Stored securely. Never shown here.</Trans>
-                ) : (
-                  <Trans>Connect this provider to use it as your personal model.</Trans>
-                )}
-              </div>
-            </div>
           ) : null}
 
           {subscriptionSignIn ? (
@@ -345,15 +305,14 @@ export function ModelDetail({ settings }: { settings: ModelSettings }) {
             </p>
           ) : null}
 
-          {/* A compatible server's model lives only in the space preference, so it can be switched here. */}
-          {isOpenAiCompatible && credential && !isActive ? (
+          {canSwitchModel ? (
             <div className="mt-6">
               <Button
                 type="button"
                 variant="secondary"
                 className="rounded-full"
                 size="sm"
-                disabled={busy || !modelId.trim()}
+                disabled={busy}
                 onClick={() => void setModelDefault()}
               >
                 {pending === "default" ? <Trans>Switching…</Trans> : <Trans>Use this model</Trans>}

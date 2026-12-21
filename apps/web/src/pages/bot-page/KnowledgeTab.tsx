@@ -2,7 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { MemoryDocument } from "@tangow/contracts";
 import { showsTeamMemory } from "@tangow/core";
 import { NativeSelect, NativeSelectOption, SaveMeta, SettingRow } from "@tangow/ui-web";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { rpc } from "../../lib/rpc";
 import {
   AgentFiles,
@@ -12,7 +13,8 @@ import {
 } from "../KnowledgeSection";
 import { ScratchpadSection } from "../ScratchpadSection";
 import type { BotDetail } from "../shell/layout";
-import { type BotPageContext, SettingsGroup, useBotField, useSaveLabels } from "./page-kit";
+import type { BotPageContext } from "./page-kit";
+import { SettingsGroup, useBotField, useSaveLabels } from "./page-kit";
 
 type MemoryScopeChoice = "" | "isolated" | "shared";
 

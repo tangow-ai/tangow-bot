@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@tangow/contracts";
 import { draftFromRoutine, saveKey, triggerSave } from "@tangow/core";
+import type { FieldSave } from "@tangow/ui-web";
 import {
   Button,
-  type FieldSave,
   SaveMeta,
   SettingRow,
   Switch,
@@ -13,7 +13,8 @@ import {
 import { useState } from "react";
 import { DeleteItemDialog } from "../shell/dialogs";
 import { BotActivity } from "./BotActivity";
-import { type BotPageContext, type Confirm, SettingsGroup, useSaveLabels } from "./page-kit";
+import type { BotPageContext, Confirm } from "./page-kit";
+import { SettingsGroup, useSaveLabels } from "./page-kit";
 import { useRoutineActive } from "./RoutinesTab";
 import { WhenToRun } from "./RoutineTriggers";
 import { useRoutineCopy } from "./routine-copy";
@@ -154,6 +155,7 @@ export function RoutineDetail({
         existing={routine}
         timezone={routine.timezone}
         webhookKey={webhookKey}
+        inbound={!page.primary}
         messageProviders={messageProviders}
         confirm={confirm}
         onSave={saveTriggers}

@@ -202,3 +202,13 @@ function crashOnReply(matches: (body: ReplyBody, toolName: string | undefined) =
   });
   return { connector, crashed: () => crashed };
 }
+
+it("fails a run whose start frame exceeds the worker limit instead of crashing the guest", async () => {
+  const run = await startWorkerRun({ mode: "child", steps: [] });
+  cleanups.push(() => run.close());
+  const runId = await run.send("p".repeat(9 * 1024 * 1024));
+  await run.continueRun(runId).catch(() => undefined);
+  const finished = await run.prisma.run.findUniqueOrThrow({ where: { id: runId } });
+  expect(finished.status).toBe("failed");
+  expect(finished.error).toContain("exceed the worker transfer limit");
+});

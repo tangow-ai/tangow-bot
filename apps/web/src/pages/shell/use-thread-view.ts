@@ -21,7 +21,6 @@ import { activeThreadRuns } from "../../lib/thread-events";
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
 import type { CallThread } from "../CallView";
 import { memberName } from "../GroupPanel";
-import { FALLBACK_BOT_COLOR } from "./layout";
 import type { Roster } from "./use-roster";
 
 export function isWorking(
@@ -146,13 +145,17 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
     };
   }, [view, messageItems, activeSnapshot?.run, transcriptArtifactTarget]);
   const transcriptMembers = activeSnapshot?.members ?? activeGroup?.members;
+  const authorBots = activeSnapshot?.authorBots;
   const resolveTranscriptBot = useCallback(
     (botId: string) => {
       const bot = bots.find((candidate) => candidate.id === botId);
       if (bot) return bot;
-      return transcriptMembers?.find((member) => member.botId === botId);
+      return (
+        transcriptMembers?.find((member) => member.botId === botId) ??
+        authorBots?.find((author) => author.botId === botId)
+      );
     },
-    [bots, transcriptMembers],
+    [bots, transcriptMembers, authorBots],
   );
   // A send without a mention goes to the bot, or to a group's lead.
   const sendsTo = inGroup
@@ -169,8 +172,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
     const bot = resolveTranscriptBot(run.botId);
     return {
       botId: run.botId,
-      color: bot?.color ?? FALLBACK_BOT_COLOR,
-      shapeSeed: bot?.shapeSeed,
+      avatarCharacter: bot?.avatarCharacter,
       name: bot?.name,
       status: run.status,
     };

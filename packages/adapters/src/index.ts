@@ -12,6 +12,11 @@ export * from "./builtin-tools.js";
 export * from "./cartesia-voice.js";
 export * from "./chat-sdk-surface.js";
 export * from "./child-bots.js";
+export {
+  ClaudeCodeLogins,
+  claudeProfile,
+  SIGN_IN_REQUIRED,
+} from "./claude-code-auth.js";
 export * from "./composio-catalog-cache.js";
 export * from "./composio-connector.js";
 export * from "./composio-emulator.js";
@@ -50,11 +55,20 @@ export * from "./fake-worker-provider.js";
 export * from "./feedback.js";
 export * from "./fish-audio-voice.js";
 export * from "./github-webhook-emulator.js";
-export * from "./graphql-connectors.js";
 export * from "./group-handoff.js";
+export {
+  agentModelIssue,
+  agentModelSetup,
+  defaultHarness,
+  harnessCatalog,
+  harnessRegistry,
+  managedHarness,
+  managedModel,
+  modelConnections,
+  resolveRunModel,
+} from "./harness-registry.js";
 export * from "./home.js";
 export * from "./home-volume-migration.js";
-export * from "./installed-connectors.js";
 export * from "./integration-provider-settings.js";
 export * from "./job-reconciler.js";
 export * from "./keyless-http-web.js";
@@ -70,6 +84,7 @@ export * from "./messaging-context.js";
 export * from "./messaging-delivery.js";
 export * from "./messaging-platforms.js";
 export * from "./messaging-team-chat-emulator.js";
+export { resolveModelKey } from "./model-auth.js";
 export * from "./model-call-runtime.js";
 export * from "./model-connect.js";
 export { classifyModelRoute, MODEL_ROUTE_TIMEOUT_MS } from "./model-route-classification.js";
@@ -83,7 +98,7 @@ export * from "./pi-models.js";
 export * from "./pi-oauth.js";
 export * from "./pi-openai-compatible-provider.js";
 export * from "./pi-run-trace.js";
-export * from "./pipedream-connector.js";
+export * from "./primary-wakes.js";
 export * from "./realtime.js";
 export * from "./release-watch.js";
 export * from "./remote-mcp.js";
@@ -109,6 +124,7 @@ export { SupermemoryMemoryProvider } from "./supermemory-memory-provider.js";
 export * from "./teaching-session.js";
 export * from "./team-chat-messaging.js";
 export * from "./third-party-connector-emulator.js";
+export { isCaptureArtifact } from "./thread-artifacts.js";
 export * from "./tool-approval-classification.js";
 export * from "./trace-export.js";
 export * from "./voice-factory.js";
