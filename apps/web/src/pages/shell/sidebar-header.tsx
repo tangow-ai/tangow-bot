@@ -1,27 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, SpaceBot } from "@tangow/contracts";
-import {
-  Button,
-  Kbd,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@tangow/ui-web";
-import { Bell, PanelLeftClose, Plus, Search } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
-import { desktopBridge } from "../../lib/desktop";
-import { WindowChrome } from "../WindowChrome";
+import type { Bot } from "@tangow/contracts";
+import { Popover, PopoverContent, PopoverTrigger } from "@tangow/ui-web";
+import { Plus } from "lucide-react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { BotCreatePicker } from "./bot-picker";
-import { commandModifierKey } from "./command-palette-hotkey";
-import type { Panel, SidebarGroup } from "./layout";
+import type { Panel } from "./layout";
 
 export type SidebarHeaderProps = {
-  activityMode: boolean;
-  toggleActivityMode: () => void;
-  setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   createMenuOpen: boolean;
   setCreateMenuOpen: Dispatch<SetStateAction<boolean>>;
   bots: Bot[];
@@ -29,15 +14,14 @@ export type SidebarHeaderProps = {
   navigate: (path: string) => void;
   setNewSpaceOpen: Dispatch<SetStateAction<boolean>>;
   setPickerInfoTopic: Dispatch<SetStateAction<"group" | "space" | null>>;
-  sidebarGroups: SidebarGroup[];
-  primaryBot: SpaceBot | undefined;
-  openSearch: () => void;
 };
 
+/**
+ * The column's head: Create at its end, at phone width the account at its start, and with 2+
+ * spaces the space switcher in the middle.
+ */
 export function SidebarHeader({
-  activityMode,
-  toggleActivityMode,
-  setBotsSidebarCollapsedPref,
+  leading,
   createMenuOpen,
   setCreateMenuOpen,
   bots,
@@ -45,71 +29,14 @@ export function SidebarHeader({
   navigate,
   setNewSpaceOpen,
   setPickerInfoTopic,
-  sidebarGroups,
-  primaryBot,
-  openSearch,
-}: SidebarHeaderProps) {
+  center,
+}: SidebarHeaderProps & { leading: ReactNode; center?: ReactNode }) {
   const { t } = useLingui();
-  const modKey = commandModifierKey();
-  const hasUnread =
-    Boolean(primaryBot?.unread) ||
-    sidebarGroups.some((group) => group.bots.some((item) => item.chat.unread));
   return (
-    <div className="app-drag flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5">
-      <div className="flex min-w-0 items-center gap-1">
-        {desktopBridge() ? <WindowChrome /> : null}
-        <Button
-          variant="roundIcon"
-          size="roundIconSm"
-          className="app-no-drag hidden md:inline-flex"
-          aria-label={t`Minimize bots`}
-          title={t`Minimize bots`}
-          data-testid="minimize-bots-sidebar"
-          onClick={() => setBotsSidebarCollapsedPref(true)}
-        >
-          <PanelLeftClose size={15} strokeWidth={1.8} aria-hidden="true" />
-        </Button>
-      </div>
+    <div className="app-drag relative flex h-11.5 shrink-0 items-center justify-between gap-2 px-4 ps-4.5 max-md:ps-4">
+      <div className="flex min-w-0 items-center gap-2">{leading}</div>
+      {center}
       <div className="relative flex items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="roundIcon"
-                size="roundIconSm"
-                className="app-no-drag"
-                aria-label={t`Search`}
-                aria-keyshortcuts={modKey === "⌘" ? "Meta+K" : "Control+K"}
-                data-testid="sidebar-search"
-                onClick={openSearch}
-              />
-            }
-          >
-            <Search size={16} strokeWidth={1.8} aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {t`Search`}
-            <Kbd>{modKey}K</Kbd>
-          </TooltipContent>
-        </Tooltip>
-        <Button
-          variant="roundIcon"
-          size="roundIconSm"
-          className="app-no-drag relative"
-          aria-label={t`Activity`}
-          aria-pressed={activityMode}
-          title={t`Activity`}
-          data-activity-mode={activityMode ? "on" : "off"}
-          onClick={toggleActivityMode}
-        >
-          <Bell size={16} strokeWidth={1.8} aria-hidden="true" />
-          {hasUnread ? (
-            <span
-              aria-hidden="true"
-              className="absolute end-1 top-1 size-1.25 rounded-full bg-foreground ring-2 ring-sidebar"
-            />
-          ) : null}
-        </Button>
         <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
           <PopoverTrigger
             className="app-no-drag grid size-hover-icon place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"

@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import type { MessageBlock } from "@tangow/contracts";
+import { CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
 import { BOT_DELEGATION_GUIDANCE, BOT_OFFER_DEDICATED_BOT, ONCE_ROUTINE_CRON } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
@@ -171,6 +173,21 @@ describe("run workspace checkpoint", () => {
 });
 
 describe("run tool selection", () => {
+  it.each([false, true])(
+    "offers routine_state_save only to a recurring routine's run (%s)",
+    (on) => {
+      const names = selectBuiltinToolsForRun({
+        graphicalToolsAllowed: false,
+        groupId: null,
+        trigger: "routine",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        routineState: on,
+      }).map((tool) => tool.name);
+      expect(names.includes("routine_state_save")).toBe(on);
+    },
+  );
+
   it.each([false, true])("gates page browsers (%s)", (page) => {
     const names = selectBuiltinToolsForRun({
       graphicalToolsAllowed: false,
@@ -341,25 +358,32 @@ describe("steering attachment hydration", () => {
     ).rejects.toBe(cancellation);
   });
 
-  it("treats unreadable image bytes as missing instead of failing hydration", async () => {
-    const blocks: MessageBlock[] = [
-      { kind: "image", artifactId: "image-1", name: "one.png", mimeType: "image/png" },
-      { kind: "image", artifactId: "image-2", name: "two.png", mimeType: "image/png" },
-    ];
+  it("reads at most two images together and keeps readable images in attachment order", async () => {
+    const names = ["one.png", "two.png", "bad.png", "four.png"];
+    const blocks: MessageBlock[] = names.map((name) => ({
+      kind: "image",
+      artifactId: name,
+      name,
+      mimeType: "image/png",
+    }));
+    let activeReads = 0;
+    let peakReads = 0;
     const images = await loadCurrentTurnImages(
       {
         artifacts: {
-          get: vi.fn(async (storageKey: string) => {
+          async get(storageKey: string) {
+            activeReads++;
+            peakReads = Math.max(peakReads, activeReads);
+            await setImmediate();
+            if (storageKey === "one.png") await setImmediate();
+            activeReads--;
             if (storageKey === "bad.png") throw new Error("read failed");
             return new Uint8Array([1]);
-          }),
+          },
         },
         prisma: {
           artifact: {
-            findMany: vi.fn(async () => [
-              { id: "image-1", storageKey: "one.png" },
-              { id: "image-2", storageKey: "bad.png" },
-            ]),
+            findMany: async () => names.map((name) => ({ id: name, storageKey: name })),
           },
         },
       } as never,
@@ -374,7 +398,8 @@ describe("steering attachment hydration", () => {
         signal: new AbortController().signal,
       },
     );
-    expect(images).toHaveLength(1);
+    expect(peakReads).toBe(2);
+    expect(images?.map((image) => image.name)).toEqual(["one.png", "two.png", "four.png"]);
     expect(missingTurnImagesInstruction(blocks, images)).toContain("do not guess its contents");
     const settled = await settleSteeringAttachmentLoads(
       Promise.resolve(images),
@@ -462,9 +487,12 @@ function modelPreference({
 
 describe("run notification preference", () => {
   it("silences direct messages but leaves group notifications enabled", async () => {
-    let source: { bot: { notifyOnFinish: boolean }; thread: { groupId: string | null } } | null = {
+    let source: {
+      bot: { notifyOnFinish: boolean };
+      thread: { groupId: string | null; group: { people: { muted: boolean }[] } | null };
+    } | null = {
       bot: { notifyOnFinish: false },
-      thread: { groupId: null },
+      thread: { groupId: null, group: null },
     };
     const findFirst = vi.fn(async () => source);
     const prisma = { run: { findFirst } } as unknown as PrismaClient;
@@ -486,11 +514,19 @@ describe("run notification preference", () => {
       },
       select: {
         bot: { select: { notifyOnFinish: true } },
-        thread: { select: { groupId: true } },
+        thread: {
+          select: {
+            groupId: true,
+            group: { select: { people: { where: { userId: "user-1" }, select: { muted: true } } } },
+          },
+        },
       },
     });
 
-    source = { bot: { notifyOnFinish: false }, thread: { groupId: "group-1" } };
+    source = {
+      bot: { notifyOnFinish: false },
+      thread: { groupId: "group-1", group: { people: [{ muted: false }] } },
+    };
     await expect(
       runNotificationsEnabled(prisma, {
         botId: "bot-1",
@@ -506,7 +542,7 @@ describe("run notification preference", () => {
     // the bot's own notifyOnFinish setting (background-work-visibility CA13).
     const findFirst = vi.fn(async () => ({
       bot: { notifyOnFinish: false },
-      thread: { groupId: null },
+      thread: { groupId: null, group: null },
     }));
     const prisma = { run: { findFirst } } as unknown as PrismaClient;
 
@@ -517,8 +553,22 @@ describe("run notification preference", () => {
         { forceEnabled: true },
       ),
     ).resolves.toBe(true);
-    // forceEnabled short-circuits before any lookup.
-    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it("keeps a group its person silenced quiet, even for a routine they subscribed to", async () => {
+    const findFirst = vi.fn(async () => ({
+      bot: { notifyOnFinish: true },
+      thread: { groupId: "group-1", group: { people: [{ muted: true }] } },
+    }));
+    const prisma = { run: { findFirst } } as unknown as PrismaClient;
+
+    await expect(
+      runNotificationsEnabled(
+        prisma,
+        { botId: "bot-1", threadId: "thread-1", spaceId: "workspace-1", userId: "user-1" },
+        { forceEnabled: true },
+      ),
+    ).resolves.toBe(false);
   });
 
   it("sends the bot's character with the old shape for apps that predate characters", async () => {
@@ -1507,6 +1557,53 @@ description: Prepare standup notes
     expect(unknown.contextWindow).toBeUndefined();
   });
 
+  it("runs a Codex bot's direct calls on its ChatGPT connection and never falls back", async () => {
+    let chatgpt = true;
+    const findFirst = vi.fn(
+      async (args: { where: { credential?: { provider?: string }; isDefault?: boolean } }) => {
+        if (args.where.credential?.provider === "openai-codex" && chatgpt) {
+          const chatgpt = { secretId: "secret-chatgpt", modelId: "gpt-6-luna", isDefault: false };
+          return modelPreference({ provider: "openai-codex", ...chatgpt });
+        }
+        if (args.where.isDefault) {
+          const openrouter = {
+            secretId: "secret-or",
+            modelId: "openrouter/model",
+            isDefault: true,
+          };
+          return modelPreference({ provider: "openrouter", ...openrouter });
+        }
+        return null;
+      },
+    );
+    const prisma = {
+      bot: {
+        findFirst: vi.fn(async () => ({
+          modelProvider: "codex",
+          modelId: "gpt-6-sol",
+          thinkingLevel: null,
+        })),
+      },
+      spaceModelPreference: { findFirst },
+      userModelCredential: { findFirst: vi.fn(async () => null) },
+      deploymentSettings: { findUnique: vi.fn(async () => null) },
+      secret: { findFirst: vi.fn(async () => null), findUnique: vi.fn(async () => null) },
+    } as unknown as PrismaClient;
+    const executor = createRunExecutor({
+      prisma,
+      secretStore: { load: vi.fn(), put: vi.fn() },
+      deploymentModelKey: "deployment-openrouter-key",
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
+    const scope = { userId: "user-1", spaceId: "ws-1", botId: "bot-1" };
+
+    await expect(executor.resolveModel(scope)).resolves.toMatchObject({
+      provider: "openai-codex",
+      id: "gpt-6-sol",
+    });
+    chatgpt = false;
+    await expect(executor.resolveModel(scope)).rejects.toThrow(CODEX_SIGN_IN_REQUIRED);
+  });
+
   it("falls back to the Space default when the override provider has no credential", async () => {
     const findFirst = vi.fn(
       async (args: { where: { credential?: { provider?: string }; isDefault?: boolean } }) => {
@@ -1572,8 +1669,8 @@ description: Prepare standup notes
       userModelCredential: { findFirst: vi.fn(async () => null) },
       deploymentSettings: {
         findUnique: vi.fn(async () => ({
-          defaultModelProvider: "anthropic",
-          defaultModelId: "claude-sonnet-5",
+          defaultModelProvider: "google",
+          defaultModelId: "gemini-2.5-flash",
         })),
       },
       secret: { findFirst: vi.fn(async () => null), findUnique: vi.fn(async () => null) },
@@ -1587,7 +1684,7 @@ description: Prepare standup notes
 
     const model = await executor.resolveModel({ userId: "user-1", spaceId: "ws-1" });
 
-    expect(model.provider).toBe("anthropic");
+    expect(model.provider).toBe("google");
     expect(model.apiKey).toBeUndefined();
   });
 
@@ -1731,6 +1828,22 @@ describe("buildSystemInstructions", () => {
     expect(instructions).not.toContain("mcp__tangow__mcp__tangow__");
   });
 
+  it("asks a bot with a computer to attach a finished document once, and only what a channel asked for", () => {
+    const direct = { ...parts, groupContext: undefined, attachFileOffered: true };
+    for (const [build, prefix] of [
+      [buildSystemInstructions, ""],
+      [buildHarnessAddendum, "mcp__tangow__"],
+    ] as const) {
+      const channel = build({ ...parts, attachFileOffered: true });
+      expect(channel).toContain(`attach it with ${prefix}attach_file;`);
+      expect(channel).toContain("never other files from your computer");
+      expect(channel).toContain("attach it rather than pasting its content");
+      expect(build(direct)).toContain(`${prefix}attach_file`);
+      expect(build(direct)).not.toContain("never other files from your computer");
+      expect(build(parts)).not.toContain("attach_file");
+    }
+  });
+
   it("tells both harnesses to call the send tool for a message the user wants to approve first", () => {
     for (const instructions of [buildSystemInstructions(parts), buildHarnessAddendum(parts)]) {
       expect(instructions).toContain("call the app's send tool directly");
@@ -1749,6 +1862,16 @@ describe("buildSystemInstructions", () => {
     expect(addendum).not.toContain("subagent");
     expect(addendum).toContain("mcp__tangow__message_user");
     expect(addendum).not.toMatch(/(?<!mcp__tangow__)message_user/);
+  });
+
+  it("keeps the CLI prompt on Tangow tools and omits the host environment", () => {
+    const instructions = buildHarnessAddendum(parts, "claude-code");
+    expect(instructions).toContain(
+      "Run commands and access files only through the Tangow computer tools",
+    );
+    expect(instructions).toContain("mcp__tangow__run_subagent");
+    expect(instructions).not.toContain("Use native read, write, edit and bash");
+    expect(instructions).not.toContain(parts.agentEnvironmentInstruction);
   });
 
   it("is byte-identical across runs when the directory is unchanged", () => {

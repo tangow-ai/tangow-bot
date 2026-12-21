@@ -14,9 +14,9 @@ import { NativeSymbol } from "../components/native-symbol";
 import { ScreenLinkOverlay } from "../components/screen-link-overlay";
 import { currentAccessHeaders } from "../lib/access-store";
 import { currentApiBase, rpc } from "../lib/api";
+import type { ComputerStatus } from "../lib/computer";
 import {
   COMPUTER_HEARTBEAT_MS,
-  type ComputerStatus,
   computerLabel,
   controlLabel,
   embeddableScreenUrl,

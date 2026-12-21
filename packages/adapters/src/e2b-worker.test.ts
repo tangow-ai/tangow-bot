@@ -310,7 +310,10 @@ describe("E2BWorkerProvider", () => {
     expect(guest).toMatchObject({
       sandboxId: "sbx_1",
       command: "node /opt/tangow/agent-run-worker.mjs",
-      envs: { TANGOW_WORKER_CAPABILITY: "rkw1.claims.mac" },
+      envs: {
+        TANGOW_WORKER_CAPABILITY: "rkw1.claims.mac",
+        NODE_COMPILE_CACHE: "/opt/tangow/compile-cache",
+      },
     });
     expect(Buffer.from(hello.value!).toString()).toBe('{"kind":"worker.hello"}');
     expect(guest!.stdin.map((sent) => Buffer.from(sent, "base64").toString())).toEqual([
@@ -370,13 +373,32 @@ describe("E2BWorkerProvider", () => {
     expect(await settled(exited)).toBe("settled");
   });
 
+  it("delivers a burst in order with fewer stdin writes, keeping large frames separate", async () => {
+    const e2b = fakeE2B();
+    const worker = new E2BWorkerProvider(config, e2b.sdk);
+    const { channel, fake } = await connected(e2b, worker);
+    const frames = [
+      Buffer.from("one"),
+      Buffer.from("two"),
+      Buffer.alloc(64 * 1024),
+      Buffer.from("three"),
+    ];
+
+    await Promise.all(frames.map((frame) => channel.send(frame)));
+
+    expect(fake.stdin).toHaveLength(3);
+    expect(fake.stdin.join("")).toBe(frames.map(encodeFrameLine).join(""));
+  });
+
   it("sends nothing after a failed send, so the guest never reads past a gap", async () => {
     const e2b = fakeE2B();
     const worker = new E2BWorkerProvider(config, e2b.sdk);
     const { channel, fake } = await connected(e2b, worker);
     fake.failStdinAt(1);
 
-    await Promise.all(["one", "two", "three"].map((text) => channel.send(Buffer.from(text))));
+    await channel.send(Buffer.from("one"));
+    await Promise.all(["two", "three"].map((text) => channel.send(Buffer.from(text))));
+    await channel.send(Buffer.from("four"));
 
     expect(fake.stdin.map((sent) => Buffer.from(sent, "base64").toString())).toEqual(["one"]);
   });

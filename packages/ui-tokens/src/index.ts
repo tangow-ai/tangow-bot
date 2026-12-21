@@ -25,6 +25,8 @@ export type ColorTokens = {
   secondaryForeground: string;
   /** A bot's words: the paper every bot bubble, and what the bot produces, sits on. */
   chatBot: string;
+  /** A fill on the bot's paper: a widget's card, code block, chart track or picture placeholder. */
+  chatBotFill: string;
   chatUser: string;
   chatUserForeground: string;
   mentionChip: string;
@@ -56,8 +58,15 @@ export type ColorTokens = {
   sheet: string;
   /** A settings or activity group on a sheet, or on the page at phone width. */
   group: string;
+  /** A section's card of chats on the iPhone's Home: lighter than a settings group in the dark. */
+  inboxCard: string;
   /** Reading matter and fields inside a decision card; a file's or the computer's icon tile. */
   well: string;
+  /** A Library card's sheet of paper and the ink on it: white in both appearances, like paper. */
+  paper: string;
+  paperInk: string;
+  paperText: string;
+  paperRule: string;
   success: string;
   warning: string;
   overlay: string;
@@ -76,6 +85,8 @@ export type ColorTokens = {
   mediaBackdropMuted: string;
   /** A round control, or a picture's placeholder, on `mediaBackdrop`. */
   mediaBackdropControl: string;
+  /** The clay plate behind an onboarding scene, shown until its picture arrives: light in both themes. */
+  plate: string;
 };
 
 // Alpha overlays from the design are flattened so every slot stays opaque
@@ -94,6 +105,7 @@ export const darkTokens = {
   secondary: "#56565A",
   secondaryForeground: "#F5F5F7",
   chatBot: "#2C2C2F",
+  chatBotFill: "#363639",
   chatUser: "#636366",
   chatUserForeground: "#F5F5F7",
   mentionChip: "#3A3A3D",
@@ -118,7 +130,12 @@ export const darkTokens = {
   surface: "#3C3C3F",
   sheet: "#232326",
   group: "#333336",
+  inboxCard: "#262628",
   well: "#4E4E50",
+  paper: "#FFFFFF",
+  paperInk: "#1D1D1F",
+  paperText: "#3A3A3C",
+  paperRule: "#E3E3E6",
   success: "#4ECB71",
   warning: "#E9C46A",
   overlay: "rgba(4, 4, 5, 0.72)",
@@ -131,6 +148,7 @@ export const darkTokens = {
   mediaBackdropForeground: "#F5F5F7",
   mediaBackdropMuted: "#AEAEB2",
   mediaBackdropControl: "#2C2C2E",
+  plate: "#DCD8D9",
 } as const satisfies ColorTokens;
 
 export const lightTokens = {
@@ -146,6 +164,7 @@ export const lightTokens = {
   secondary: "#E8E8EA",
   secondaryForeground: "#1D1D1F",
   chatBot: "#FFFFFF",
+  chatBotFill: "#F5F5F7",
   chatUser: "#1D1D1F",
   chatUserForeground: "#FFFFFF",
   mentionChip: "#EDEDF0",
@@ -170,7 +189,12 @@ export const lightTokens = {
   surface: "#FFFFFF",
   sheet: "#F5F5F7",
   group: "#FFFFFF",
+  inboxCard: "#FFFFFF",
   well: "#EEEEF1",
+  paper: "#FFFFFF",
+  paperInk: "#1D1D1F",
+  paperText: "#3A3A3C",
+  paperRule: "#E3E3E6",
   success: "#228B3B",
   warning: "#B7791F",
   overlay: "rgba(20, 20, 22, 0.45)",
@@ -183,6 +207,7 @@ export const lightTokens = {
   mediaBackdropForeground: "#F5F5F7",
   mediaBackdropMuted: "#AEAEB2",
   mediaBackdropControl: "#2C2C2E",
+  plate: "#DCD8D9",
 } as const satisfies ColorTokens;
 
 /** Dark palette. Prefer `tokensForAppearance` when theme-aware. */
@@ -232,6 +257,18 @@ export const typography = {
   mono: { size: 13, leading: 18 / 13, tracking: "0", weight: 400 },
   /** The mobile composer field: the native iOS body, 17/22. */
   composer: { size: 17, leading: 22 / 17, tracking: "-0.01em", weight: 400 },
+  /** An onboarding step's title, and the same at phone width. */
+  largeTitle: { size: 34, leading: 37 / 34, tracking: "-0.025em", weight: 650 },
+  largeTitleCompact: { size: 30, leading: 33 / 30, tracking: "-0.025em", weight: 650 },
+  /** The welcome statement at phone width; wider screens scale it with the column. */
+  poster: { size: 60, leading: 0.94, tracking: "-0.045em", weight: 760 },
+  /** A Library shelf's section name. */
+  shelfTitle: { size: 22, leading: 28 / 22, tracking: "-0.01em", weight: 700 },
+  /** The title and the lines of a Library card's sheet of paper, drawn small. */
+  previewTitle: { size: 11, leading: 13 / 11, tracking: "0", weight: 700 },
+  previewText: { size: 8, leading: 11 / 8, tracking: "0", weight: 400 },
+  /** A link standing alone under an onboarding step's main button. */
+  link: { size: 15, leading: 20 / 15, tracking: "0", weight: 400 },
 } as const satisfies Record<string, TypographyToken>;
 
 export type TypographyKey = keyof typeof typography;
@@ -240,6 +277,11 @@ export type TypographyTokens = typeof typography;
 /** Space — layout dimensions from the Quiet grid, in px. */
 export const space = {
   sidebar: 280,
+  /** The sidebar's list column, 272 wide beside the 56 rail. */
+  sidebarPane: 272,
+  /** The sidebar's rail of tabs; wider in the desktop app while the column is hidden, to hold the window controls. */
+  rail: 56,
+  railChrome: 88,
   thread: 800,
   header: 56,
   panel: 384,
@@ -249,6 +291,10 @@ export const space = {
   block: 520,
   /** Web/desktop composer field: `max-h-composer-field` before it scrolls internally. */
   composerField: 220,
+  /** The macOS quick bar opened by the global shortcut: `w-quick-bar`. */
+  quickBar: 680,
+  /** The quick bar's messages before they scroll inside it: `max-h-quick-bar-thread`. */
+  quickBarThread: 404,
 } as const satisfies Record<string, number>;
 
 export type SpaceKey = keyof typeof space;
@@ -269,6 +315,8 @@ export const radii = {
   composer: 24,
   /** The floating sidebar and side panel: 26 − the 8 they float from the window's edge. */
   pane: 18,
+  /** The onboarding scene card beside the form; at phone width it takes `block`. */
+  scene: 28,
   /** A settings group on iPhone: the bot page's groups. */
   mobileGroup: 22,
   pill: 9999,
@@ -295,6 +343,10 @@ export const lightShadows = {
     "0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)",
   /** A group's hairline on its sheet. */
   group: "0 0 0 1px rgba(0, 0, 0, 0.05)",
+  /** The edge of a Library card's sheet of paper, and of the sheets piled behind it. */
+  paperEdge: "0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08)",
+  /** A Home card's edge on iPhone: a half-point hairline and a breath of lift. */
+  inboxCard: "0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)",
 } as const satisfies Record<string, string>;
 
 export type ShadowKey = keyof typeof lightShadows;
@@ -312,6 +364,8 @@ export const darkShadows = {
   sheet:
     "0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)",
   group: "0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
+  paperEdge: "0 0 0 1px rgba(255, 255, 255, 0.2)",
+  inboxCard: "0 0 0 0.5px rgba(255, 255, 255, 0.07)",
 } as const satisfies ShadowTokens;
 
 export function shadowsForAppearance(appearance: ResolvedAppearance): ShadowTokens {
@@ -344,6 +398,15 @@ export type MotionTokens = {
   /** A stack's answered question fading out, then the next one fading in while the card springs to its height. */
   stepOut: number;
   stepIn: number;
+  /** A floating label rising out of its field. */
+  label: number;
+  /** A bot's cut-out sliding across the onboarding plate, in six steps. */
+  slide: number;
+  /** One cycle of the three dots on the first bot's "is stretching" screen. */
+  dots: number;
+  /** Dan's eyes closed on the onboarding plate, and the wait between two blinks. */
+  blink: number;
+  blinkEvery: number;
 };
 
 export const motion: MotionTokens = {
@@ -360,6 +423,11 @@ export const motion: MotionTokens = {
   spring: { response: 320, bounce: 0.1 },
   stepOut: 100,
   stepIn: 160,
+  label: 150,
+  slide: 420,
+  dots: 1200,
+  blink: 130,
+  blinkEvery: 5200,
 };
 
 /** How far `motion.spring` has gone, from 0 to 1 with its small overshoot, `ms` after it starts. */
@@ -402,7 +470,24 @@ export const sizes = {
   /** Mobile: the send / stop disc inside a target. */
   composerAction: 36,
   capsule: 36,
+  /** The rail: the primary bot's avatar, a tab, and the account. */
+  railAvatar: 44,
+  railTab: 40,
+  railAccount: 32,
+  /** The phone tab bar, on iPhone and on the web at phone width: its height (the primary bot's
+   *  disc beside it too), the bot's face in that disc, the glass around the tabs, and the bar's
+   *  margin from the screen's sides. */
+  tabBar: 54,
+  tabBarAvatar: 42,
+  tabBarPadding: 4,
+  tabBarInset: 14,
+  /** A hairline between panes: the rail and the list column. */
+  hairline: 0.5,
+  /** How far a list fades out under a bar floating over its foot. */
+  fadeFoot: 48,
   mobileStack: 44,
+  /** Mobile: the primary bot's avatar, pinned above every space in the inbox. */
+  mobilePrimary: 56,
   /** Mobile: an action in a decision card's row, round or capsule (a mail draft's). */
   mobileAction: 48,
   callButton: 52,
@@ -432,9 +517,37 @@ export const sizes = {
   mentionGlyph: 16,
   /** Space between a mention's glyph and its name. */
   mentionGap: 4,
+  /** A section's clay object in the sidebar header, and in the grid where it is chosen. */
+  sectionIcon: 20,
+  sectionIconChoice: 56,
+  /** A Library card: its width, its preview's height, and the section object heading its shelf. */
+  libraryCard: 148,
+  libraryPreview: 184,
+  libraryShelfIcon: 26,
   /** Height of a share bar: the usage screen's split of spend. */
   shareBar: 8,
+  /** A field with a floating label, and the same on a short phone screen. */
+  field: 56,
+  fieldShort: 52,
+  /** The full-width main button of an onboarding step. */
+  primaryButton: 52,
+  /** The Tangow wordmark on an onboarding step, and its clear space above and below at phone width. */
+  logo: 30,
+  logoTop: 18,
+  logoBottom: 12,
+  /** The same on a short phone, where the scene needs the height. */
+  logoShort: 24,
+  logoTopShort: 12,
+  logoBottomShort: 10,
+  /** A bot's avatar in the first-bot picker's strip, and the gap between two of them. */
+  onboardingBot: 52,
+  onboardingBotGap: 8,
+  /** The chevron buttons at the strip's ends, on a pointer that hovers. */
+  onboardingBotStep: 32,
 } as const satisfies Record<string, number>;
+
+/** An onboarding scene dims a little in dark mode so its light plate does not glare. */
+export const sceneBrightness: Record<ResolvedAppearance, number> = { light: 1, dark: 0.9 };
 
 /** Width over height of a large link preview's picture: the one ratio, web and iOS. */
 export const linkLargeImageRatio = 1.91;

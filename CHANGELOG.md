@@ -4,13 +4,255 @@ Notable product changes in Tangow, newest first. See GitHub Releases for tagged 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+<!--
+How to write an entry:
+- Entries go under [Unreleased] in a `### YYYY-MM-DD` section for the day the work lands (for a feature branch, the day the feature PR merges), newest day first, split into `#### Added`, `#### Changed`, `#### Fixed` and `#### Reverted`, with only the headings that have content.
+- Write the outcome for the person using Tangow, not the mechanism: what they can now do, on which surfaces, and what it replaces. An Added entry opens with a bold sentence naming the capability, then one or two sentences of concrete detail. Changed and Fixed entries are one sentence.
+- One entry per user-visible outcome, not per commit: a feature built over many commits is a single entry on the day it becomes usable.
+- Leave out what a user cannot observe (docs, plans, tickets, refactors, build and CI work, formatting, dependency bumps), and drop the day heading when nothing user-visible shipped.
+- A feature that shipped and was pulled back goes under Reverted rather than being deleted. Link a relative doc path when the feature needs setup.
+-->
+
 ## [Unreleased]
 
-### 2026-12-02
+### 2026-12-21
+
+#### Added
+
+- **Route a computer's browser through your own proxy, on iPhone, web and desktop.** In Computer settings, each computer has a Browser proxy field (a socks5, http or https address with a host and port) that applies the next time the computer starts, for a self-hosted proxy or a provider that allows by IP. Addresses with a username or password are refused for now.
+- **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats and every row has a ≡ handle. Drag a heading by its handle and its chats fold into it, so the section lands only between sections, or drag a bot or channel under another heading, an empty section included; the row lifts as a card and the list opens a space where it will land.
+- **See every space at once on iPhone.** On Home, swipe past your last space, or pick All spaces in the space name's menu: each space is listed under its name, which stays at the top while you scroll its chats. Tap a name to fold that space, marked with a dot when something new waits in it.
+
+#### Changed
+
+- On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Organize screen, and hides or shows from a heading's menu or its switch on Organize.
 
 #### Fixed
 
-- Someone you invite to a space by link can now create their account on a server whose sign-up is limited to an allowlist, including a server with no email delivery set up, on web and desktop.
+- On iPhone, desktop and web, creating or deleting a space or a bot no longer fails now and then, or leaves the list empty or stale, when another change lands at the same moment.
+- After a computer's browser restarts, a bot can browse web pages again instead of failing while the browser's reopened background tabs are still unloaded.
+- On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
+- On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
+
+### 2026-12-20
+
+#### Added
+
+- **Widgets can compare two or three options side by side, on iPhone, web and desktop.** A bot can line up quotes from several agencies or hotels criterion by criterion, with the deciding values in bold and what they share set apart; on iPhone three options stack per criterion.
+- **Widgets can lay out a day hour by hour, on iPhone, web and desktop.** A bot can show a trip's programme as a timeline of times, places and details, with journeys between places marked, and one tab per day.
+- **Widgets can show progress toward a target, on iPhone, web and desktop.** A bot can show a budget, savings or a goal as an amount on a bar, with the percentage reached and an optional marker such as the spend planned to date.
+- **Widgets can show a checklist, on iPhone, web and desktop.** A bot can list what is done and what is left, such as a packing list or a routine, with a count and a progress bar; the ticks are read-only.
+
+#### Changed
+
+- On iPhone, web and desktop, a widget now sits in the thread like the bot's other messages, under a row with its title and an always-visible full-screen button; its tabs look like the app's segmented control, bars run along full-width tracks with their values at the end, line charts shade the area under the line, and a widget that could not load offers Retry on web and desktop.
+
+#### Fixed
+
+- ChatGPT, GitHub Copilot and SuperGrok sign-in keep token responses out of error messages, and a failed or incomplete refresh no longer overwrites a saved connection.
+
+### 2026-12-19
+
+#### Added
+
+- **Widgets can show places and products as rows and as a sideways rail of photo cards, on iPhone, web and desktop.** A row carries a thumbnail, a detail and a price or other value, and can open a link; status badges can carry a coloured dot.
+- **Widgets can draw a trend as a line chart, on iPhone, web and desktop.** It leads with the latest value and reads times like 25:40, so a bot can plot run times, prices or temperatures over time.
+
+#### Changed
+
+- On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
+- On iPhone, web and desktop, widgets have a quieter, denser design: figures sit side by side without boxes, bar charts and tables are compact, numbered lists read as steps, and cards, tabs and buttons match the app.
+- Bots build most widgets faster, about a quarter quicker in our tests, and a wide table in a widget now scrolls on its own instead of widening the page on iPhone.
+
+#### Fixed
+
+- On iPhone and on touch screens, a widget's full-screen button now sits under the widget instead of covering the content in its top corner.
+- A routine of a bot on the Claude Code engine that has nothing new to report stays quiet again, instead of posting a line such as "I'm ending this turn without a reply." and notifying you about it.
+- A bot that works for another bot no longer sends you a notification for an update meant for that bot, which then appeared in none of your conversations.
+
+### 2026-12-18
+
+#### Added
+
+- **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
+- **Sort your sections, Direct messages included, on web and desktop.** Drag a section's heading to a new place, or press Alt+↑ or Alt+↓ on a focused heading. Direct messages can be hidden from its heading's menu and shown again from any section's.
+
+#### Changed
+
+- In Your turn on iPhone, desktop and web, a mail or message draft now shows in full, so you can edit it, send it or discard it there instead of opening its conversation first.
+- In Your turn on iPhone, desktop and web, the line above each card now ends with a chevron after its time, so you can see it opens that card's conversation.
+- Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
+
+#### Fixed
+
+- On web, desktop and iPhone, a mail or chat message a bot running on Claude Code or Codex proposes to send now opens as an editable draft instead of the Allow once / Deny card, as do mail tools whose copy fields accept either one address or a list.
+- On iPhone, desktop and web, opening a space on an older server no longer crashes the app when the server omits the list of cards waiting for you.
+- After you approve or refuse an action, a bot on the Claude Code or Codex engine no longer offers to do it again or says it did not happen.
+- On iPhone, a file you share or save to Files from a conversation or the Library now keeps its own name and extension, such as "memo.docx", instead of an internal code.
+
+### 2026-12-17
+
+#### Added
+
+- **See every space at once on web and desktop.** Pick All spaces at the top of the space name's menu: the list shows each space under its name, which stays at the top while you scroll its chats. Click a name to fold that space, marked with a dot when something new waits in it.
+
+#### Changed
+
+- OpenRouter decisions now use Jev 1.16 by default, up from 1.13, unless you selected a specific model.
+- On web and desktop, switching spaces, or opening Tangow on a channel, shows the conversation about half a second sooner: it now arrives with the space's lists instead of after them.
+- On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top, the longer one for the space you are in: click a dot, or pick a space from the name's menu, to switch, and each space reopens the conversation you last had in it. Something new in another space shows as a dot beside its name in that menu.
+- On iPhone, each section's chats now sit in a card under its object, as in Settings, one line per chat with a # for a channel and a face for a bot, its name in bold when there is something new.
+- On web and desktop, each conversation in the list is now one line, with a bold name and time when it has something new and a # for a channel, and the list runs a little wider.
+- In a section of the list, on web, desktop and iPhone, channels now come before bots.
+- On iPhone, the dots under the space's name now only show which space you are in. Something new in another space shows as a small dot after its name in the space menu.
+
+#### Fixed
+
+- On iPhone, the top of Home, Your turn and a conversation no longer shows a darker band ending in a line above the first title, most visibly in dark mode: the list now fades out softly under the header.
+
+### 2026-12-16
+
+#### Added
+
+- **Drag a bot or a channel onto a section.** On web and desktop, drop a bot or a channel on another section to move it there, or a bot on Direct messages to bring it back.
+
+#### Changed
+
+- On iPhone, Home shows one space at a time, named at the top with a dot per space, and you swipe sideways, or tap the name, to switch spaces; channels sit in one column under their section's object, folded with a tap, with an unread dot in the margin, and your primary bot stays on its own tab instead of the list.
+- Your direct chats with bots now gather in a Direct messages section at the bottom of the list on web, desktop and iPhone; a bot you move to one of your sections leaves it, and Move to sends it back.
+
+### 2026-12-15
+
+#### Changed
+
+- In direct conversations on web, desktop and iPhone, you can start reading a bot’s reply while it writes when the model streams the message.
+
+### 2026-12-14
+
+#### Added
+
+- **Pinch to zoom into an image on iPhone.** In the full-screen viewer, pinch around any point, double-tap to zoom in and again to come back, and drag a zoomed image around; swiping to the next image and pulling down to close work again once it is back to size.
+- **Move around the rail from the keyboard on web and desktop.** ⌘J opens your primary bot, ⌘1 and ⌘2 choose Home and Your turn, and ⌃⌘S hides or shows the list (Ctrl, and Ctrl+Shift+S, on Windows and Linux); the rail's tooltips show them in the desktop app, and show ⌃⌘S on the web too. A browser may keep ⌘1, ⌘2 and ⌘J for itself.
+- **Write to your primary bot from anywhere on your Mac with ⌥Space.** In the macOS app, the shortcut opens a bar over the app you are in: type or dictate, and the reply unfolds below it, with **Open in Tangow** to carry on in the conversation. Esc, ⌥Space again or a click elsewhere hides it and keeps what you were typing. Drag it by its edges to move it: it opens there next time on that screen. Record another combination or turn it off in **Settings → Profile**; if another app already uses a combination, Tangow says so and keeps the one you had.
+
+#### Changed
+
+- Bots with a computer now attach a finished document to the conversation once, instead of leaving it on their computer or attaching every draft.
+- On iPhone, the + now sits inside the message field, which lines up with the tab bar below, and the mic and dictation’s cancel show a grey disc while pressed.
+- On iPhone, your primary bot's button in the tab bar is now a tab of its own: its conversation opens with the tab bar still under it, instead of over the tab you were on, and Home, Your turn and Search keep where you left them.
+- On iPhone, the Activity bell and its Now/Recent run list leave the Home header, as on web and desktop: each row shows its own unread dot and status, and a bot's runs stay on its page under Activity. The account disc beside it turns light grey, like the web rail's.
+
+#### Fixed
+
+- On the web at phone width, the bottom bar now spans the screen with the iPhone app's sizes, instead of a small bar with small icons in the middle.
+- On web and desktop, an empty **Your turn** now shows its tray and line in the middle of the page, as on iPhone, instead of a small line at the top of a large empty page.
+- The usage screen now counts the cached part of a Claude Code bot's prompts as input tokens, so its runs no longer show a few input tokens each.
+- A Claude Code bot no longer asks the same question again after you answer or skip its card.
+- On iPhone, a bot's question card now shows bold, italic and code in its question as on web, instead of the raw `**` and backtick markers.
+- A conversation no longer stays blank when it holds a card or block from a newer release: the card shows as a plain question and a block of an unknown kind is left out, on web, desktop and iPhone.
+- Bot runs on Claude Code and ChatGPT/Codex now appear in a deployment's optional trace export, with their tool calls, and Claude Code runs also show each model response with its model and token usage.
+- On web and desktop, a link to a conversation in another space, or Back after switching spaces, now opens that conversation in its space instead of the active space's first chat.
+
+### 2026-12-13
+
+#### Added
+
+- **A tab bar at the bottom of the iPhone app.** Home, Your turn and Search are one tap apart, with your primary bot's button beside them to open its conversation over the tabs. Your turn lists what waits for you across your spaces in one queue, longest wait first, with a dot on its tab; Search is now its own screen instead of a field on Home.
+- **Manage your sections on iPhone.** Edit sections, from a conversation's organize sheet, lists your sections with their clay objects: drag them into order, swipe one away to delete it (its conversations go back to Other), add an empty section, or tap one to rename it or pick another object. The organize sheet also shows each section's object, and Unassigned is now Other.
+- **Answer every bot that waits on you from one place on web, desktop and iPhone.** **Your turn**, on the sidebar's rail or its iPhone tab, lists the cards bots are holding for you, the longest-waiting first, and you answer each where it is listed; on a wide window a card's conversation opens beside the list.
+- **Move around Tangow from a rail on web and desktop.** Beside your conversations, a narrow rail holds your primary bot, Home and Your turn, Search, Customize and your account, like the iPhone's tab bar turned on its side; at phone width the same controls sit in a bar at the bottom of the list. Each place keeps its own spot, as on the iPhone: Home returns to the last conversation you opened, and clicked again it hides or shows the list while the rail stays, replacing the Minimize bots and Show bots buttons and the sidebar's edge drag.
+- **Your primary bot proposes a channel when you start a project that will last.** Planning a trip or looking for a freelancer in its chat now brings a Create channel? card with the channel's name, section, bots and the brief it will post there, on web, desktop and iPhone. A tap or a typed yes creates the channel with those bots in that section, the brief as its first message, and the first bot starts on it; the card then opens the channel.
+- **See when a model account needs reconnecting on web, desktop and iPhone.** When a Claude sign-in expires or a ChatGPT or other OAuth connection stops refreshing, a bot's Model setting says it can't reply until you reconnect that account and opens it in **Settings → Connections**, where its row shows Reconnect.
+- **Set how hard Claude Code and Codex bots think on web, desktop and iPhone.** A bot's Thinking setting now offers Low to Max on Claude Code and ChatGPT/Codex models, Claude Auto included, and the runs use it; Default keeps each model's own level.
+- **Run ChatGPT models on the Codex harness on web, desktop and iPhone.** With your ChatGPT connection, bots now run through OpenAI's Codex CLI with your Tangow tools, listed as ChatGPT/Codex in the model pickers. Codex becomes your default when you connect ChatGPT without a default, and bots or defaults already on a ChatGPT model move to it.
+- **Use Claude with an Anthropic API key on web, desktop and iPhone.** Add your key in **Settings → Connections** to choose Claude without a subscription. Keys saved before the Claude Code migration work again, and a signed-in subscription takes priority.
+- **Start with your Claude subscription on web, desktop and iPhone.** Sign in during setup to use Sonnet without an API key.
+
+#### Changed
+
+- On iPhone, the tab bar now stays under every conversation, so your primary bot, Home, Your turn and Search are one tap away from any chat. A conversation opens in the tab you came from and is still there when you come back; tapping the tab again returns to its list.
+- Space owners can set the Decision model in **Models** on web and desktop and see the chosen model or provider on iPhone, with web setup instructions only when it’s missing.
+- On web, desktop and iPhone, sign in to your Claude subscription in **Settings → Connections** (formerly **Providers**), where connected providers now appear first.
+- On web, desktop and iPhone, choose your space default from one list of connected models or select Auto and open “How Auto chooses” to adjust its categories.
+- On web, desktop and iPhone, pick a bot’s model directly from your connections or keep the space default without choosing a harness first.
+- On web, desktop and iPhone, a bot's Model setting now says when its model's account isn't connected and opens that connection in **Settings → Connections**, instead of always showing Add connection.
+- A provider's settings on web, desktop and iPhone no longer show a model list or a credential card that changed nothing; choose your default model in Models.
+- The sidebar on web and desktop no longer has the Activity bell and its list of recent runs; each conversation still shows its unread dot and run status, and a bot's runs stay under Activity on its page.
+
+#### Fixed
+
+- Adding a model connection no longer changes your default model in that space.
+
+### 2026-12-12
+
+#### Added
+
+- **Every section in the sidebar has its own clay object, and you can change it.** On web and desktop, each section shows one of eight clay objects before its name, and Change icon in the section's menu lets you pick another. New sections take the first object you are not using yet, existing ones get distinct objects, and the Move to menu shows them too.
+- **Silence a group's notifications for yourself.** On web and desktop, a group's menu in the sidebar now has Silence notifications next to Pin, and on iPhone the same item sits in the sheet a long press on the group opens. A silenced group sends you no push, live or browser notification, its routines included, and its name reads dimmer in the list while its unread mark still shows; the group's other people are not affected.
+- **Choose a [harness](docs/self-host.md#agent-harness) and model for each bot on web, desktop and mobile.** Set your own default per space and let your Decision Model choose between Sonnet, Opus and Haiku in Claude Code Auto. Direct Anthropic choices move to Claude Code and require its official sign-in, shown when you or one of your bots uses it. Claude through OpenRouter or another third party stays on Pi.
+- **Archive a group from its settings instead of only deleting it.** On web, desktop and iPhone, a group's settings now offer Archive group next to Delete group. Archived groups wait in the sidebar's Archived list on web and in a new Archived groups section of Settings on iPhone, where you can restore or delete them.
+- **New bots start with a random clay character and its name.** On web and desktop, the New bot form draws a character among the ones you use least and prefills the name; tap the avatar to pick another, and the name follows until you type your own. Bots created without a choice (by another bot, duplicated) get the same draw.
+
+#### Fixed
+
+- Routines of an archived group now pause instead of posting in the bot's own chat, and repeating ones pick up again when the group is restored, while a one-time routine whose time passes in the meantime is turned off; deleting a group deletes its routines.
+- A bot's computer no longer opens a second Chrome on top of the one already running, which used to leave a "Profile error occurred" window and two stacked browsers on its screen.
+- The New bot and New group panels show a single close button instead of two stacked ones.
+- Your primary bot can no longer be added to a group with other people, and a bot already in one can no longer become your primary bot, since it only answers you.
+
+### 2026-12-09
+
+#### Added
+
+- **Reply to your bot in one tap with iPhone's suggested replies.** On iPhones with Apple Intelligence and iOS 18.4 or later, the keyboard can now suggest short replies to your bot's last message above the keys, as it does in Messages, when iOS finds one that fits.
+
+### 2026-12-06
+
+#### Added
+
+- **Ten new clay characters for your bots.** Gelato, Smith, Lily, Grant, Doc, Pearl, Kenji, Stickie, Vinny and Joy join the appearance picker on a bot's page on web, desktop and iPhone, with their own face and resting expression; a new bot can be given one of them too.
+- **See in the conversation that your bot's background tasks are still running.** On web, desktop and iPhone, a small turning ring with the number of running tasks sits next to the bot's name in the chat header, and each task shows as "name · Running" under the message that started it until it ends. Tapping either opens the bot's Activity, where each task can be stopped.
+
+#### Changed
+
+- The first-bot picker and the bot's appearance picker on web, desktop and iPhone now use the clay characters' final names (Dan, Windsor, Helmut, Ragnarrot, Witchway, Toutânkit, Floppy, Frankenbot, Ufolito, Dunecan, Lucifair), so a new bot is suggested its character's real name; existing bots keep the names you gave them.
+- On web, desktop and iPhone, tapping a finished routine run in your bot's Activity now opens its full result in a dialog or sheet, with Open in chat inside, instead of expanding it in the list.
+
+### 2026-12-05
+
+#### Added
+
+- **See and stop your bot's background tasks from its Activity tab.** When your bot hands long work to a background task, it now shows under "In progress" in the bot's Activity on web, desktop and iPhone, named by the bot, with a stop button that ends that task only. Once a task finishes, tapping it opens its full report in a sheet on iPhone and a dialog on web and desktop.
+
+#### Changed
+
+- On web, desktop and iPhone, the Stop button in a conversation now stops only the reply in progress; your bot's background tasks keep running until they finish or you stop them from Activity.
+- On web, desktop and iPhone, your bot can reply sooner when you send several photos in one message.
+- Chat replies on web, desktop and iPhone arrive sooner when the server has a high-latency connection to its database.
+- Bots on Docker and E2B computers can start answering sooner when a fresh worker launches.
+- On iPhone, your primary bot now stands apart at the top of your chats, with a bigger avatar marked by a star and a larger name, as on web and desktop.
+- A recurring routine now remembers between runs what it already told you and last saw, so a watch stops re-sending the same alert every time it runs.
+
+#### Fixed
+
+- On iPhone, sheets, menus, alerts and the keyboard now follow the Light or Dark appearance chosen in the app, even when the phone uses the other one.
+- On iPhone in light mode, the badge on a bot whose notifications you silenced now shows its crossed-out bell instead of a plain black dot.
+
+### 2026-12-04
+
+#### Added
+
+- **Signing up now walks you through Tangow, from a welcome to your first bot.** On web, desktop and iPhone, the welcome, sign in, sign up, forgot password and the email check share one frame with a clay scene that changes at each step, and so does an invitation link on the web. After signing up you plug in a model if the server has none shared, then choose your primary bot among the clay characters, name it and land in its conversation.
+- **Attach zip files in a conversation.** On web, desktop and iPhone you can now attach a .zip like a PDF, up to 10 MB, and your bot unpacks it on its computer to read the files inside.
+
+#### Changed
+
+- A bot you create now asks what you want it on first as soon as its chat opens, on web, desktop and iPhone, instead of after 10 seconds.
+
+#### Fixed
+
+- On iPhone, a new bot's first question, what to start on, now shows in its chat; picking an answer brings up the apps to connect, as on web and desktop.
+- On web and desktop, a chat that is still loading no longer shows "Select a bot" for a moment, for instance right after you choose your first bot.
 
 ### 2026-12-01
 

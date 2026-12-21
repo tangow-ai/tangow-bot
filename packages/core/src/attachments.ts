@@ -1,11 +1,10 @@
+import type { AttachmentMimeType, MessageBlock } from "@tangow/contracts";
 import {
   ATTACHMENT_MAX_BASE64_LENGTH,
   ATTACHMENT_MAX_BYTES,
-  type AttachmentMimeType,
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
   LINK_BLOCK_KINDS,
-  type MessageBlock,
 } from "@tangow/contracts";
 import { humanizeToolName } from "./events.js";
 
@@ -158,6 +157,16 @@ export function blocksToAgentHistoryText(
       if (LINK_BLOCK_KINDS.has(block.kind)) return "";
       // Without this the next turn cannot tell which tools it already ran, and repeats them.
       if (block.kind === "steps") return toolStepsToHistoryText(block.steps);
+      // The card is the only record of the pause: without the marker the next turn reads its own
+      // question as plain text and posts the card again after the answer.
+      if (block.kind === "ask" && block.questions?.length) {
+        return block.questions
+          .map((q) => {
+            const options = q.options?.map((option) => option.label).join(" | ");
+            return `[ask_user card] ${q.question}${options ? ` (${options})` : ""}`;
+          })
+          .join("\n");
+      }
       if (block.kind === "widget") return `[widget: ${block.title}]`;
       if (block.kind === "image") return `[image: ${block.name}]`;
       if (block.kind === "file") {
@@ -187,6 +196,7 @@ const EXTENSION_MIME_TYPES: Record<string, AttachmentMimeType> = {
   ".markdown": "text/markdown",
   ".csv": "text/csv",
   ".json": "application/json",
+  ".zip": "application/zip",
 };
 
 const MIME_TYPE_EXTENSIONS: Record<AttachmentMimeType, string> = {
@@ -199,6 +209,7 @@ const MIME_TYPE_EXTENSIONS: Record<AttachmentMimeType, string> = {
   "text/markdown": ".md",
   "text/csv": ".csv",
   "application/json": ".json",
+  "application/zip": ".zip",
 };
 
 export function inferAttachmentMimeType(

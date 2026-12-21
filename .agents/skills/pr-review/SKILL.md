@@ -27,7 +27,7 @@ Run `TZ=Europe/Paris date '+%u %H'` (day-of-week 1=Mon..7=Sun, hour 00-23). Cont
 ## 1. Hard rules
 
 - NEVER run end-to-end tests: no `pnpm test:e2e`, no `pnpm --filter @tangow/desktop test:e2e`, no Playwright, nothing under `apps/web/e2e` or desktop e2e. This overrides AGENTS.md. Unit tests, typecheck and lint are fine.
-- Read `AGENTS.md` at the repo root and follow it for any code you write (public repo, no secrets, CHANGELOG rule, UI system, import rules, simplicity).
+- Read `AGENTS.md` at the repo root and follow it for any code you write (public repo, no secrets, CHANGELOG rule, UI system, simplicity).
 - People: Romain and Jeff share one GitHub account, `@romainjeff`. The UI/design decider is `@wooznext`. "Ping the maintainers" means mention `@romainjeff`.
 - All GitHub text you post is public. Write it in English, no local paths, no tool output dumps.
 - Never force-push. Never rewrite history on a PR branch. Never merge a PR whose local CI gate fails.

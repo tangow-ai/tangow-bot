@@ -14,6 +14,7 @@ export const BotAvatar = memo(function BotAvatar({
   status,
   character,
   muted = false,
+  primary = false,
   live = false,
   still = false,
 }: {
@@ -21,6 +22,8 @@ export const BotAvatar = memo(function BotAvatar({
   status?: string;
   character?: string | null;
   muted?: boolean;
+  /** The person's primary bot: a star on the avatar's corner, as on the web sidebar. */
+  primary?: boolean;
   /** Keeps the face alive at rest too; otherwise it only comes alive while the bot works. */
   live?: boolean;
   /** Never alive, as in a group's pile: the still image, still marked working. */
@@ -37,7 +40,30 @@ export const BotAvatar = memo(function BotAvatar({
         isWorking={isWorkingStatus(status)}
         face={still ? null : face}
       />
-      {muted ? (
+      {primary ? (
+        <View
+          style={{
+            position: "absolute",
+            right: -2,
+            bottom: -2,
+            width: Math.round(size * 0.4),
+            height: Math.round(size * 0.4),
+            borderRadius: size,
+            borderWidth: 2,
+            borderColor: tokens.background,
+            backgroundColor: tokens.foreground,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <NativeSymbol
+            ios="star.fill"
+            android="star"
+            size={Math.round(size * 0.21)}
+            color={tokens.background}
+          />
+        </View>
+      ) : muted ? (
         <View
           accessible
           accessibilityLabel={t("Notifications silenced")}
@@ -49,8 +75,8 @@ export const BotAvatar = memo(function BotAvatar({
             height: Math.max(14, Math.round(size * 0.34)),
             borderRadius: size,
             borderWidth: 2,
-            borderColor: "#000",
-            backgroundColor: "#242428",
+            borderColor: tokens.background,
+            backgroundColor: tokens.muted,
             alignItems: "center",
             justifyContent: "center",
           }}

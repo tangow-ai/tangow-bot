@@ -4,16 +4,15 @@ import type {
   ConnectorEvent,
   ConnectorTool,
 } from "@tangow/adapter-kit";
-import {
-  type ComposioCatalogItem,
-  type ComposioProvider,
-  type ConnectionScope,
-  composioEntityId,
-  filterCatalog,
+import type {
+  ComposioCatalogItem,
+  ComposioProvider,
+  ConnectionScope,
 } from "./composio-connector.js";
+import { composioEntityId, filterCatalog } from "./composio-connector.js";
+import type { EmulatedGithubRelease } from "./release-watch.js";
 import {
   DEFAULT_TANGOW_EMULATED_RELEASES,
-  type EmulatedGithubRelease,
   RELEASE_WATCH_GITHUB_TOOL_NAMES,
 } from "./release-watch.js";
 

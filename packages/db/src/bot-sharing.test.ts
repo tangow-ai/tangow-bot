@@ -2,7 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
 import { getBotSharing, setBotSharing, sharedBotThread } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
-import { openPgliteDatabase, type PgliteDatabase } from "./pglite.test-support.js";
+import type { PgliteDatabase } from "./pglite.test-support.js";
+import { openPgliteDatabase } from "./pglite.test-support.js";
 import { createRepos } from "./repos.js";
 import { IsolationError } from "./scope.js";
 import {

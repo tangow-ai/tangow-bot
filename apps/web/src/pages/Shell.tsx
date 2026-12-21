@@ -1,20 +1,33 @@
 import { useLingui } from "@lingui/react/macro";
+import { yourTurnItems } from "@tangow/core";
 import { preloadClayBodies } from "@tangow/ui-web";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
 import { authClient } from "../lib/auth";
+import { readRailHomeRoute, writeRailHomeRoute } from "../lib/bots-sidebar-pref";
 import { markAfterPaint, markOnce } from "../lib/performance";
 import { rpc } from "../lib/rpc";
 import { canTakeComputerControl } from "../lib/thread-events";
+import { useMediaQuery } from "../lib/use-media-query";
 import { userInitials } from "../lib/user-initials";
+import { forgetPlate } from "./onboarding-screen";
 import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
+import { commandModifierKey } from "./shell/command-palette-hotkey";
+import { PHONE_MEDIA } from "./shell/layout";
+import { LibraryPage, useLibraryView } from "./shell/library";
+import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
+import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
+import { railEffect, railThumb } from "./shell/rail-state";
 import { ShellMain } from "./shell/shell-main";
 import { ShellOverlays } from "./shell/shell-overlays";
 import { ComputerOverlay, SidePanel } from "./shell/side-panel";
 import { BotsSidebar } from "./shell/sidebar";
+import type { RailState } from "./shell/sidebar-rail";
+import { SidebarRail } from "./shell/sidebar-rail";
+import { resolveSpaceRoute, spaceChatPaths, spaceOfRoute } from "./shell/space-column";
 import { useBrowserNotifications } from "./shell/use-browser-notifications";
 import { useComposerDraft } from "./shell/use-composer-draft";
 import { useComposerMentions } from "./shell/use-composer-mentions";
@@ -32,11 +45,15 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
+import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
+import { usePrimaryShortcut } from "./use-primary-shortcut";
 
 export function ShellPage() {
   const { t } = useLingui();
   const { botId, groupId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const phone = useMediaQuery(PHONE_MEDIA);
   const [searchParams, setSearchParams] = useSearchParams();
   const session = authClient.useSession();
   const userId = session.data?.user.id;
@@ -48,14 +65,30 @@ export function ShellPage() {
     onBootstrapThread: store.primeFromBootstrap,
   });
   const { bots, archivedBots, active, activeGroup, inGroup, bootstrapMe, refreshBots } = roster;
+  // Every way into the app ends the steps before it, so a later /onboarding starts on a still.
+  useEffect(forgetPlate, []);
   useEffect(() => preloadClayBodies(bots.map((bot) => bot.avatarCharacter)), [bots]);
   const overlays = useShellOverlays(session.data?.user, bootstrapMe?.spaceId);
   const sidebar = useSidebarState({ userId, roster, navigate });
   const panels = usePanels(roster);
   const { panel, setPanel, pageBot, pickedBotId } = panels;
+  const yourTurn = useYourTurnView({ openSpaceChat: sidebar.openSpaceChat });
+  const yourTurnList = useMemo(() => yourTurnItems(roster.spaces), [roster.spaces]);
+  const library = useLibraryView();
+  usePrimaryShortcut({
+    primaryBot: sidebar.primaryBot,
+    activeBotId: active?.id,
+    openSpaceChat: sidebar.openSpaceChat,
+    closeSettings: () => overlays.setSettingsOpen(false),
+  });
+  // Your turn and the Library take the conversation's place: the bot page or screen beside it closes.
+  const pageOpen = yourTurn.open || library.open;
+  useEffect(() => {
+    if (pageOpen) setPanel(null);
+  }, [pageOpen, setPanel]);
   const mobileSidebarOpen = useMobileSidebar({
     listRoute: !botId && !groupId,
-    panelOpen: panels.panelOpen,
+    panelOpen: panels.panelOpen || pageOpen,
   });
   const thread = useThreadView(store.snapshot, roster);
   // The computer the window opens: the bot's own, or in a group the bot whose run waits for you,
@@ -120,7 +153,7 @@ export function ShellPage() {
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
 
   const draft = useComposerDraft({ roster, thread });
-  const { createBot, createGroup, cancelFocusPromptFor } = useCreateChat({
+  const { createBot, createGroup } = useCreateChat({
     roster,
     navigate,
     setPanel,
@@ -132,7 +165,6 @@ export function ShellPage() {
     thread,
     draft,
     flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
-    cancelFocusPromptFor,
   });
   const control = useComputerControl({
     panel,
@@ -150,6 +182,93 @@ export function ShellPage() {
     () => void openComputerRef.current({ takeControl: true }),
     [],
   );
+
+  // The rail marks the primary bot while its thread is open.
+  const { primaryBot } = sidebar;
+  const primaryOpen =
+    Boolean(primaryBot) && botId === primaryBot?.id && !(yourTurn.open && !yourTurn.peek);
+  // The chats Home can return to: the active space's, which never include the primary bot's.
+  const activeSpaceId = bootstrapMe?.spaceId;
+  const homeChats = spaceChatPaths(sidebar.sidebarGroups, activeSpaceId);
+  const railView: RailView = {
+    tab: yourTurn.open ? "your-turn" : library.open ? "library" : "home",
+    collapsed: sidebar.botsSidebarCollapsed,
+    primaryMarked: primaryOpen,
+    homeChat: homeChats.length > 0,
+  };
+  // Home keeps its own place: the last conversation opened from the list, saved like the column.
+  const homeRoute = groupId
+    ? `/app/g/${groupId}`
+    : botId && roster.initialBotsLoaded && botId !== primaryBot?.id
+      ? `/app/${botId}`
+      : null;
+  // Saved under the chat's own space: the active space changes a render before the route does.
+  const homeRouteSpaceId = homeRoute ? spaceOfRoute(sidebar.sidebarGroups, homeRoute) : undefined;
+  useEffect(() => {
+    if (homeRoute && homeRouteSpaceId && !pageOpen)
+      writeRailHomeRoute(userId, homeRouteSpaceId, homeRoute);
+  }, [homeRoute, homeRouteSpaceId, pageOpen, userId]);
+  /** A space opens on its last conversation while it still exists there, else its first. */
+  function spaceRoute(spaceId: string | undefined) {
+    return resolveSpaceRoute(
+      readRailHomeRoute(userId, spaceId),
+      spaceChatPaths(sidebar.sidebarGroups, spaceId),
+    );
+  }
+  function leavePage() {
+    if (yourTurn.open) yourTurn.hide();
+    else library.hide();
+  }
+  function runRail(command: RailCommand, via: RailVia = "click") {
+    if (command === "primary") {
+      if (primaryBot) sidebar.openSpaceChat(primaryBot.spaceId, `/app/${primaryBot.id}`);
+      return;
+    }
+    // The phone's rail only moves between its pages; the column's preference is the desktop's.
+    if (phone) {
+      if (command === "home" && pageOpen) leavePage();
+      if (command === "your-turn" && !yourTurn.open) yourTurn.show();
+      if (command === "library" && !library.open) library.show();
+      return;
+    }
+    const effect = railEffect(railView, command, via);
+    if (effect.yourTurn === "show") yourTurn.show();
+    if (effect.library === "show") library.show();
+    if (effect.home) {
+      const route = spaceRoute(activeSpaceId);
+      // Already under a page: leaving it is enough. With no other chat, only leave it.
+      if (!activeSpaceId || route === "/app" || (pageOpen && route === location.pathname)) {
+        if (pageOpen) leavePage();
+      } else sidebar.openSpaceChat(activeSpaceId, route);
+    }
+    if (effect.collapsed !== undefined) sidebar.setBotsSidebarCollapsedPref(effect.collapsed);
+  }
+  const rail: RailState = {
+    tab: railView.tab,
+    thumb: railThumb(railView),
+    primaryOpen,
+    homeDot: sidebar.sidebarGroups.some((group) => group.bots.some(({ chat }) => chat.unread)),
+    yourTurnCount: yourTurnList.length,
+    onCommand: (command) => runRail(command),
+  };
+  // The listener reads the latest render's state through a ref.
+  const railKeyRef = useRef<(event: KeyboardEvent) => void>(null);
+  railKeyRef.current = (event) => {
+    const command = railHotkey(event, commandModifierKey() === "⌘");
+    if (!command) return;
+    // The palette keeps its own ⌘1–9; a call, a dialog or a menu keeps the keyboard.
+    if (overlays.commandPaletteOpen || voice.callOpen || keyboardHeld(document.activeElement))
+      return;
+    if (phone && command === "toggle-column") return;
+    if (command === "primary" && !primaryBot) return;
+    event.preventDefault();
+    runRail(command, "key");
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => railKeyRef.current?.(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const userName = session.data?.user.name ?? t`You`;
   const initials = userInitials(userName);
@@ -206,7 +325,9 @@ export function ShellPage() {
     panelCoversThread: panels.panelCoversThread,
     closePanel: () => setPanel(null),
     viewRun: overlays.setRunView,
+    openProviders: (account) => overlays.openSettings("providers", account),
     activityEpoch: sync.activityEpoch,
+    settingsOpen: overlays.settingsOpen,
     refreshSkills: refreshAgentSkills,
   });
   botCommandsRef.current = botCommands;
@@ -228,24 +349,32 @@ export function ShellPage() {
         createMenuOpen={overlays.createMenuOpen}
         setCreateMenuOpen={overlays.setCreateMenuOpen}
         bots={bots}
+        rail={rail}
         setPanel={setPanel}
         navigate={navigate}
         setNewSpaceOpen={overlays.setNewSpaceOpen}
         setPickerInfoTopic={overlays.setPickerInfoTopic}
-        spaceMenuAnchor={overlays.spaceMenuAnchor}
-        setSpaceMenu={overlays.setSpaceMenu}
+        rosterLoaded={roster.initialBotsLoaded}
+        shownSpaceId={roster.switchingSpaceId ?? bootstrapMe?.spaceId ?? ""}
+        // At phone width the list is the page: switching spaces stays on it.
+        onSelectSpace={(spaceId) =>
+          sidebar.openSpaceChat(spaceId, phone ? "/app" : spaceRoute(spaceId))
+        }
+        setDeleteSpaceTarget={overlays.setDeleteSpaceTarget}
         sectionMenuAnchor={overlays.sectionMenuAnchor}
         setSectionMenu={overlays.setSectionMenu}
         botSections={roster.botSections}
         spaces={roster.spaces}
         reorderRosterBot={roster.reorderRosterBot}
+        moveChatToSection={roster.moveChatToSection}
+        reorderSections={roster.reorderSections}
         bootstrapMe={bootstrapMe}
         botMenuAnchor={overlays.botMenuAnchor}
         setBotMenu={overlays.setBotMenu}
         inGroup={inGroup}
-        active={active}
-        activeGroup={activeGroup}
-        activeSnapshot={activeSnapshot}
+        // Your turn on its own, or the Library, holds no conversation: no chat row reads as open.
+        active={(yourTurn.open && !yourTurn.peek) || library.open ? undefined : active}
+        activeGroup={(yourTurn.open && !yourTurn.peek) || library.open ? undefined : activeGroup}
         initials={initials}
         userImage={userImage}
         archivedBots={archivedBots}
@@ -264,6 +393,39 @@ export function ShellPage() {
         openSearch={() => overlays.setCommandPaletteOpen(true)}
       />
 
+      {yourTurn.open ? (
+        <YourTurnFeed
+          items={yourTurnList}
+          viewerUserId={userId}
+          showSpace={roster.spaces.length > 1}
+          onAnswered={() => void refreshBots()}
+          onReconnect={() => overlays.openCustomize("integrations")}
+          openEntryId={yourTurn.peek}
+          onOpen={yourTurn.openItem}
+          className={yourTurn.peek ? "max-lg:hidden" : ""}
+        />
+      ) : null}
+
+      {library.open ? (
+        <LibraryPage spaces={roster.spaces} userId={userId} openSpaceChat={sidebar.openSpaceChat} />
+      ) : null}
+
+      {phone && (mobileSidebarOpen || pageOpen) ? (
+        // At phone width the rail lies along the foot of the list and of its pages.
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex px-tab-bar-inset pb-safe">
+          <SidebarRail
+            {...rail}
+            orientation="horizontal"
+            primaryBot={primaryBot}
+            primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
+            openSearch={() => overlays.setCommandPaletteOpen(true)}
+            botMenuAnchor={overlays.botMenuAnchor}
+            setBotMenu={overlays.setBotMenu}
+            className="pointer-events-auto mb-4 flex-1"
+          />
+        </div>
+      ) : null}
+
       <ShellMain
         roster={roster}
         store={store}
@@ -278,17 +440,31 @@ export function ShellPage() {
         navigate={navigate}
         userId={userId}
         mobileSidebarOpen={mobileSidebarOpen}
-        botsSidebarCollapsed={sidebar.botsSidebarCollapsed}
-        setBotsSidebarCollapsedPref={sidebar.setBotsSidebarCollapsedPref}
         recording={Boolean(recordingSkill)}
         mentionTargets={mentionTargets}
         agentSkills={agentSkills}
         refreshAgentSkills={refreshAgentSkills}
         onOpenComputer={openComputerFromThread}
+        yourTurn={
+          yourTurn.open
+            ? yourTurn.peek
+              ? "beside"
+              : "hidden"
+            : library.open
+              ? "hidden"
+              : undefined
+        }
+        onCloseBeside={yourTurn.closePeek}
+        onOpenSpaceChat={sidebar.openSpaceChat}
       />
 
       <SidePanel
-        panel={panel}
+        // Reopen the picker with the latest connections when Settings closes.
+        panel={
+          panel === "bot" && panels.botPage.detail?.kind === "model" && overlays.settingsOpen
+            ? null
+            : panel
+        }
         setPanel={setPanel}
         size={panels.panelSize}
         botPage={panels.botPage}
@@ -333,6 +509,7 @@ export function ShellPage() {
         refreshAgentSkills={refreshAgentSkills}
         openSpaceChat={sidebar.openSpaceChat}
         sidebarGroups={sidebar.chatGroups}
+        primaryBotName={sidebar.primaryBot?.name}
         userName={userName}
         initials={initials}
         userImage={userImage}

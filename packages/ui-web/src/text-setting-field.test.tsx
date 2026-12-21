@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { createSaveStore, type SaveKey, type SaveStore, saveKey } from "@tangow/core";
+import type { SaveKey, SaveStore } from "@tangow/core";
+import { createSaveStore, saveKey } from "@tangow/core";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SaveStoreProvider, useFieldSave } from "./save-store.js";
-import { TextSettingField, type TextSettingFieldProps } from "./text-setting-field.js";
+import type { TextSettingFieldProps } from "./text-setting-field.js";
+import { TextSettingField } from "./text-setting-field.js";
 
 const labels = {
   saving: "Saving…",

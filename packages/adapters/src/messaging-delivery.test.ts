@@ -2,12 +2,12 @@ import type { AdapterContext, MessagingSurface } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { appendSessionEntryInTransaction } from "@tangow/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MessagingDeliveryDeps } from "./messaging-delivery.js";
 import {
   applyMessagingOutboundStatus,
   deliverMessagingOutbound,
   MESSAGING_DM_OUTBOUND_CAP,
   MESSAGING_OUTBOUND_MAX_ATTEMPTS,
-  type MessagingDeliveryDeps,
 } from "./messaging-delivery.js";
 
 vi.mock("../../db/src/sessions.js", async () =>

@@ -1,9 +1,5 @@
-import {
-  ISOLATED_JOB_NAMES,
-  type JobPublisher,
-  type JobWorkerHost,
-  LINK_PREVIEW_JOB_CONCURRENCY,
-} from "@tangow/adapter-kit";
+import type { JobPublisher, JobWorkerHost } from "@tangow/adapter-kit";
+import { ISOLATED_JOB_NAMES, LINK_PREVIEW_JOB_CONCURRENCY } from "@tangow/adapter-kit";
 import { ComposioConnector, IntegrationProviderSettings } from "@tangow/adapters";
 import { loadRootEnv } from "@tangow/core/node/load-root-env";
 
@@ -180,6 +176,7 @@ async function main() {
     skillLock,
     runtime,
     workers: workers.runWorkers,
+    trace,
     sandbox,
     memory,
     memoryProviders,

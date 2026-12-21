@@ -9,8 +9,7 @@ The thread's own elements: work cards, routine and skill lines, messages and the
 A delegated task's result on `Surface variant="outlined"`, full column width: a
 `doc.text` glyph in ink, the title (announced as a header), the brief in `meta`
 on two lines, a `border` hairline, then the result. The whole card is one
-target and opens the brief and result whole in a sheet; a long result fades
-out under the expand badge. A finished task shows no status word; running,
+target and opens the brief and result whole in a sheet. A finished task shows no status word; running,
 failed and cancelled show a status symbol (`circle.dotted`, `xmark.circle.fill`
 in `destructive`, `stop.circle`) and word under the title.
 
@@ -58,6 +57,31 @@ history is still, and reduced motion stills both. The `skill_source` block
 carries the skill; `skillSourcesOf` in `packages/core/src/skill-source.ts` reads
 it.
 
+## A background task in the conversation
+
+While a background task the bot started runs, the conversation header shows
+`BackgroundTaskRing` right of the bot's name, inside the same button: an ink arc
+turning on the avatar disc, the count in its centre (`9+` past nine). The button's
+name adds "{n} tasks running". The ring fades in (`animate-ring-in`) only when it
+arrives in an open conversation, never on load. Under the last shown message of
+the run that started it, each task draws a line through the same `meta` as a skill
+line: a spinning `Loader2` and "<name> · Running", where the name is the bot's,
+else the start of its brief. It opens the bot page's Activity, where the task can
+be stopped, and leaves no line once the task ends. Groups show neither. The list
+is the thread's `backgroundTasks`; `backgroundTasksByMessage` in
+`packages/core/src/background-tasks.ts` places the lines.
+
+On iPhone the ring (`apps/mobile/components/background-task-ring.tsx`) joins the
+title once the thread has loaded: tasks already running stand open from the first
+frame, a task that starts later widens the title with a spring (damping 0.5,
+response 0.5 s). The digit rolls up on a change with a small pulse, and the ring
+closes over `motion.morph` without a bounce. Its arc, and the line's spinner,
+turn on the native driver. The title's `accessibilityLabel` adds the count.
+Reduced motion: no spring, no roll, a still arc. The line goes through
+`BubbleMeta` with a `"spinner"` icon, rises in like a live proof line without the
+tap, and opens the bot page (Activity by default); on a shared bot it is plain
+text.
+
 ## A skill on iPhone
 
 On iPhone a skill line opens the skill's own screen: its SKILL.md, edited like a
@@ -65,20 +89,6 @@ memory document, and Delete under the header's `⋯`. The field holds a draft on
 while it is edited, so it never shows a text the server no longer has. A refusal
 reads as the server's sentence only for a conflict or a bad request, else as
 what failed ("Could not delete skill").
-
-## Clipped preview
-
-Content cut to a height (a routine report at eight lines, a task result at
-five) fades into its host over 56 pt, with a 28 pt round expand badge
-(`arrow.up.left.and.arrow.down.right`, `secondary` fill, `outline` ring) on the
-fade, bottom right. The badge only marks it: the whole preview is the target
-and opens the rest in a sheet. Content that fits is never cut.
-
-`packages/ui-web/src/clipped-preview.tsx` is the web primitive: `ClippedPreview`
-estimates from the raw text whether it is worth cutting, fades to a caller-given
-`fadeFrom` token and opens a `Dialog` on click. Its `onOpen` is optional — when
-an ancestor already opens the whole card (a `TaskCard`), it stays decoration
-only, since a native `<button>` cannot nest another one.
 
 ## MessageRow
 

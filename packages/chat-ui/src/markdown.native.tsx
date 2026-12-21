@@ -1,14 +1,17 @@
+import type {
+  ASTNode,
+  MarkdownStyleMap,
+  RenderRules,
+} from "@ronradtke/react-native-markdown-display";
 import Markdown, {
-  type ASTNode,
   createMarkdownIt,
   MarkdownStream,
-  type MarkdownStyleMap,
-  type RenderRules,
 } from "@ronradtke/react-native-markdown-display";
-import { type ColorTokens, darkTokens, type ResolvedAppearance } from "@tangow/ui-tokens";
+import type { ColorTokens, ResolvedAppearance } from "@tangow/ui-tokens";
+import { darkTokens } from "@tangow/ui-tokens";
 import { Fragment, memo, useMemo } from "react";
 import type { TextProps, TextStyle } from "react-native";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import type { NativeEntityMentions } from "./entity-mention.native";
 import {
   botEntityMentionTone,
@@ -409,10 +412,127 @@ export function LinkifiedText({
   });
 }
 
+/** A run of a short markdown text that shares one inline style; `href` is already sanitized. */
+type InlineRun = {
+  text: string;
+  strong: boolean;
+  em: boolean;
+  strike: boolean;
+  code: boolean;
+  href?: string;
+};
+
+/**
+ * A short markdown text as inline runs: emphasis, strikethrough, code and links. Block syntax
+ * such as a list or a heading stays as written, a line break stays one, and images drop.
+ */
+function inlineRuns(markdown: string): InlineRun[] {
+  const runs: InlineRun[] = [];
+  const depth = { strong: 0, em: 0, strike: 0 };
+  let href: string | undefined;
+  const push = (text: string, code = false) => {
+    const run: InlineRun = {
+      text,
+      strong: depth.strong > 0,
+      em: depth.em > 0,
+      strike: depth.strike > 0,
+      code,
+      ...(href ? { href } : {}),
+    };
+    const last = runs.at(-1);
+    const same =
+      last &&
+      last.strong === run.strong &&
+      last.em === run.em &&
+      last.strike === run.strike &&
+      last.code === run.code &&
+      last.href === run.href;
+    if (same) last.text += text;
+    else if (text) runs.push(run);
+  };
+  for (const token of markdownit.parseInline(markdown, {})[0]?.children ?? []) {
+    switch (token.type) {
+      case "strong_open":
+      case "strong_close":
+        depth.strong += token.nesting;
+        break;
+      case "em_open":
+      case "em_close":
+        depth.em += token.nesting;
+        break;
+      case "s_open":
+      case "s_close":
+        depth.strike += token.nesting;
+        break;
+      case "link_open":
+        href = linkHref(token.attrGet("href") ?? "");
+        break;
+      case "link_close":
+        href = undefined;
+        break;
+      case "softbreak":
+      case "hardbreak":
+        push("\n");
+        break;
+      case "code_inline":
+        push(token.content, true);
+        break;
+      case "image":
+        break;
+      default:
+        push(token.content);
+    }
+  }
+  return runs;
+}
+
+/**
+ * A short markdown text drawn inline (a question card's question): bold, italic, strikethrough,
+ * code and links, without the block layout of `ChatMarkdown`. Nest it in a `Text`, which gives
+ * it its type; pass that `Text`'s `onLongPress` so a link keeps its actions reachable.
+ */
+export function InlineMarkdown({
+  children,
+  palette,
+  onLongPress,
+}: {
+  children: string;
+  palette: ColorTokens;
+  onLongPress?: TextProps["onLongPress"];
+}) {
+  const runs = useMemo(() => inlineRuns(children), [children]);
+  return runs.map((run, i) => {
+    const style = [
+      run.strong && layout.strong,
+      run.em && layout.em,
+      run.strike && layout.strike,
+      run.code && [layout.code, { backgroundColor: palette.background }],
+      run.href ? [layout.link, { textDecorationColor: linkUnderline(palette.foreground) }] : null,
+    ];
+    if (!style.some(Boolean)) return run.text;
+    const href = run.href;
+    return (
+      <Text
+        key={i}
+        style={style}
+        accessibilityRole={href ? "link" : undefined}
+        onPress={href ? () => openSafeLink(href) : undefined}
+        onLongPress={href ? onLongPress : undefined}
+      >
+        {run.text}
+      </Text>
+    );
+  });
+}
+
 const layout = StyleSheet.create({
   link: {
     textDecorationLine: "underline",
   },
+  strong: { fontWeight: "700" },
+  em: { fontStyle: "italic" },
+  strike: { textDecorationLine: "line-through" },
+  code: { fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }) },
   wrap: {
     width: "100%",
     minWidth: 0,

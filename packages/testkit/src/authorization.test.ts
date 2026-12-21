@@ -1,9 +1,16 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ComposioEmulator, ScriptedVoiceProvider } from "@tangow/adapters";
+import {
+  agentModelIssue,
+  agentModelSetup,
+  ComposioEmulator,
+  EncryptedSecretStore,
+  PiOAuthLogins,
+  ScriptedVoiceProvider,
+} from "@tangow/adapters";
 import type { appContract, Space, SpaceNavigation } from "@tangow/contracts";
-import { resolveScreenProxySecret } from "@tangow/core";
+import { resolveEncryptionKey, resolveScreenProxySecret } from "@tangow/core";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
   claimEmptySpaceDeletionForMember,
@@ -26,7 +33,8 @@ type RpcPath<T, Prefix extends string = ""> = T extends { "~orpc": unknown }
         [Key in keyof T & string]: RpcPath<T[Key], Prefix extends "" ? Key : `${Prefix}/${Key}`>;
       }[keyof T & string]
     : never;
-type ProtectedRpcPath = Exclude<RpcPath<typeof appContract>, "health">;
+// The invite preview is read before any account: the link's token is the only key.
+type ProtectedRpcPath = Exclude<RpcPath<typeof appContract>, "health" | "spaces/invitation">;
 
 process.env.WAKEUP_DRIVER = "memory";
 process.env.SANDBOX_PROVIDER = "fake";
@@ -79,6 +87,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["models/finishOAuth", { loginId: "missing-login" }],
       ["models/cancelOAuth", { loginId: "missing-login" }],
       ["models/setDefault", { provider: "test", modelId: "test/model" }],
+      ["models/harnessAuth", { action: "status" }],
       ["spaces/list"],
       ["spaces/create", { name: "Nope" }],
       ["spaces/rename", { spaceId: "missing-space", name: "Nope" }],
@@ -87,7 +96,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["spaces/createInvite", { spaceId: "missing-space", emails: ["nobody@tangow.test"] }],
       ["spaces/revokeInvite", { spaceId: "missing-space", invitationId: "missing-invite" }],
       ["spaces/removeMember", { spaceId: "missing-space", userId: "missing-user" }],
-      ["spaces/invitation", { token: "missing-token" }],
       ["spaces/acceptInvite", { token: "missing-token" }],
       ["bots/list"],
       ["bots/listArchived"],
@@ -112,6 +120,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["botSections/list"],
       ["botSections/create", { botId: "missing-bot", name: "Planning" }],
       ["botSections/update", { sectionId: "missing-section", name: "Planning" }],
+      ["botSections/reorder", { sectionIds: ["missing-section"] }],
+      ["botSections/setDirectMessagesHidden", { hidden: true }],
+      ["botSections/remove", { sectionId: "missing-section" }],
       ["threads/get", { botId: "missing-bot" }],
       ["threads/get", { groupId: "missing-group" }],
       ["threads/messages", { botId: "missing-bot", before: 1 }],
@@ -120,6 +131,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["threads/send", { groupId: "missing-group", text: "Nope" }],
       ["threads/stop", { botId: "missing-bot" }],
       ["threads/clear", { botId: "missing-bot" }],
+      ["runs/stop", { runId: "missing-run" }],
       ["threads/followUp", { botId: "missing-bot", text: "Nope" }],
       [
         "threads/answer",
@@ -189,7 +201,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
         { effect: "require_approval", matchKind: "category", matchValue: "email" },
       ],
       ["approvalRules/remove", { id: "missing-rule" }],
-      ["artifacts/list", { botId: "missing-bot" }],
+      ["artifacts/list"],
       ["usage/breakdown", { period: "30d" }],
       ["export/bot", { botId: "missing-bot" }],
       ["notifications/registerPush", { token: "ExponentPushToken[not-real]" }],
@@ -359,7 +371,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["scratchpad/create", { botId: ownerBot.id, title: "Stolen item" }],
       ["skills/list", { botId: ownerBot.id }],
       ["skills/start", { botId: ownerBot.id, goal: "Intruder demo" }],
-      ["artifacts/list", { botId: ownerBot.id }],
       [
         "artifacts/create",
         {
@@ -791,11 +802,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const actor = await rpc<Actor>(app, cookie, "me");
     const support = await rpc<Space>(app, cookie, "spaces/create", { name: "Support models" });
     const expectSpaceModelDefault = async (spaceId: string, provider: string, modelId: string) => {
-      const preference = await handles.prisma.spaceModelPreference.findFirst({
-        where: { userId: actor.userId, spaceId, isDefault: true },
-        include: { credential: true },
+      await expect(rpc(app, cookie, "me", {}, spaceId)).resolves.toMatchObject({
+        defaultProvider: provider,
+        defaultModel: modelId,
       });
-      expect(preference).toMatchObject({ modelId, credential: { provider } });
     };
 
     const connectedA = await rpc<ModelCredential>(app, cookie, "models/connect", {
@@ -805,6 +815,17 @@ describeWithDatabase("API authorization and resource isolation", () => {
       modelId: "a/one",
     });
     expect(connectedA.isDefault).toBe(true);
+    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/one");
+
+    const connectedB = await rpc<ModelCredential>(app, cookie, "models/connect", {
+      provider: "provider-b",
+      apiKey: "fake-provider-b-key",
+      label: "Provider B",
+      modelId: "b/one",
+    });
+    expect(connectedB.isDefault).toBe(false);
+    await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/one");
+
     const providerABeforeRotation = await handles.prisma.userModelCredential.findUniqueOrThrow({
       where: { id: connectedA.id },
     });
@@ -818,7 +839,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const providerAAfterRotation = await handles.prisma.userModelCredential.findUniqueOrThrow({
       where: { id: connectedA.id },
     });
-    expect(rotatedA.id).toBe(connectedA.id);
+    expect(rotatedA).toMatchObject({ id: connectedA.id, isDefault: true, modelId: "a/rotated" });
     expect(providerAAfterRotation.secretId).not.toBe(providerABeforeRotation.secretId);
     expect(
       await handles.prisma.secret.findUnique({ where: { id: providerABeforeRotation.secretId } }),
@@ -854,15 +875,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expectSpaceModelDefault(support.id, "provider-a", "a/support");
     await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/rotated");
 
-    const connectedB = await rpc<ModelCredential>(app, cookie, "models/connect", {
-      provider: "provider-b",
-      apiKey: "fake-provider-b-key",
-      label: "Provider B",
-      modelId: "b/one",
-    });
-    expect(connectedB.isDefault).toBe(true);
-    await expectSpaceModelDefault(actor.spaceId, "provider-b", "b/one");
-
     await rpc(app, cookie, "models/setDefault", { provider: "provider-a", modelId: "a/two" });
     await expectSpaceModelDefault(actor.spaceId, "provider-a", "a/two");
 
@@ -882,6 +894,157 @@ describeWithDatabase("API authorization and resource isolation", () => {
     });
     expect(missing.status).toBeGreaterThanOrEqual(400);
     expect(await missing.text()).toMatch(/credential/i);
+  });
+
+  it("uses Sonnet for a first Anthropic key and preserves a later personal choice", async () => {
+    const cookie = await signup(app, `anthropic-${stamp}@tangow.test`, "Model Settings");
+    const key = { provider: "anthropic", apiKey: "sk-ant-test-first" };
+    await rpc(app, cookie, "models/connect", key);
+    await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+      defaultProvider: "claude-code",
+      defaultModel: "sonnet",
+    });
+    await expect(rpc(app, cookie, "models/credentials")).resolves.toMatchObject([
+      { provider: "anthropic", hasKey: true, isDefault: false },
+    ]);
+    const pi = { provider: "scripted", modelId: "scripted" };
+    await rpc(app, cookie, "models/connect", { ...pi, apiKey: "fake-scripted-key" });
+    await rpc(app, cookie, "models/setDefault", pi);
+    await rpc(app, cookie, "models/connect", { ...key, apiKey: "sk-ant-test-replacement" });
+    await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+  });
+
+  it("defaults a first ChatGPT sign-in to Codex and keeps its Pi default for direct models", async () => {
+    // Stands in for the device-code sign-in, then persists through the real completion path.
+    const signIn = async (cookie: string, modelId?: string) => {
+      const credential = {
+        access: "fake-chatgpt",
+        refresh: "fake-refresh",
+        expires: Date.now() + 3_600_000,
+      };
+      const finish = vi
+        .spyOn(PiOAuthLogins.prototype, "finish")
+        .mockImplementationOnce(async (_loginId, _actor, persist) => ({
+          status: "connected",
+          value: await persist({
+            status: "connected",
+            provider: "openai-codex",
+            modelId,
+            credential: { type: "oauth", ...credential } as never,
+            signal: new AbortController().signal,
+          }),
+        }));
+      await rpc(app, cookie, "models/finishOAuth", { loginId: "fake-login" });
+      finish.mockRestore();
+    };
+    const first = await signup(app, `codex-${stamp}@tangow.test`, "Model Settings");
+    await signIn(first);
+    const me = await rpc<Actor & { defaultProvider: string; defaultModel: string }>(
+      app,
+      first,
+      "me",
+    );
+    expect(me.defaultProvider).toBe("codex");
+    await expect(rpc(app, first, "models/credentials")).resolves.toMatchObject([
+      { provider: "openai-codex", isDefault: true, modelId: me.defaultModel },
+    ]);
+    const deps = {
+      prisma: handles.prisma,
+      secretStore: new EncryptedSecretStore(resolveEncryptionKey()),
+    };
+    const setup = await agentModelSetup(handles.prisma, me, { scripted: true });
+    expect(setup.choice).toMatchObject({ harness: "codex", model: { modelId: me.defaultModel } });
+    await expect(agentModelIssue(deps, me, [setup])).resolves.toBeNull();
+
+    const pasted = await raw(app, first, "models/connect", {
+      provider: "openai-codex",
+      apiKey: "fake-chatgpt-token",
+    });
+    expect(pasted.status).toBe(400);
+    expect(await pasted.text()).toContain("Connect ChatGPT in Connections.");
+
+    const retired = await signup(app, `codex-retired-${stamp}@tangow.test`, "Model Settings");
+    await signIn(retired, "gpt-retired");
+    await expect(rpc(app, retired, "me")).resolves.toMatchObject({
+      defaultProvider: "openai-codex",
+      defaultModel: "gpt-retired",
+    });
+
+    const chosen = await signup(app, `codex-chosen-${stamp}@tangow.test`, "Model Settings");
+    const pi = { provider: "scripted", modelId: "scripted" };
+    await rpc(app, chosen, "models/connect", { ...pi, apiKey: "fake-scripted-key" });
+    await signIn(chosen, "gpt-6-sol");
+    await expect(rpc(app, chosen, "me")).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+  });
+
+  it.each(["claude-code", "auto"])(
+    "connect keeps %s without creating a Pi default",
+    async (choice) => {
+      const cookie = await signup(app, `model-${choice}-${stamp}@tangow.test`, "Model Settings");
+      if (choice === "auto") await rpc(app, cookie, "models/setAuto", { enabled: true });
+      else await rpc(app, cookie, "models/setDefault", { provider: choice, modelId: "opus" });
+
+      await rpc(app, cookie, "models/connect", {
+        provider: "provider-b",
+        apiKey: "fake-provider-b-key",
+        modelId: "b/one",
+      });
+      await expect(rpc(app, cookie, "models/credentials")).resolves.toMatchObject([
+        { provider: "provider-b", modelId: "b/one", isDefault: false },
+      ]);
+      if (choice === "auto") {
+        await expect(rpc(app, cookie, "models/routing")).resolves.toMatchObject({ auto: true });
+      } else {
+        await expect(rpc(app, cookie, "me")).resolves.toMatchObject({
+          defaultProvider: choice,
+          defaultModel: "opus",
+        });
+      }
+    },
+  );
+
+  it("keeps where Direct messages sits and whether it hides to each person and space", async () => {
+    const ann = await signup(app, `dm-ann-${stamp}@tangow.test`, "Ann");
+    const ben = await signup(app, `dm-ben-${stamp}@tangow.test`, "Ben");
+    const home = (await rpc<Actor>(app, ann, "me")).spaceId;
+    const other = await rpc<Space>(app, ann, "spaces/create", { name: "Other" });
+    const work = await rpc<{ id: string }>(app, ann, "botSections/create", { name: "Work" }, home);
+    const later = await rpc<{ id: string }>(
+      app,
+      ann,
+      "botSections/create",
+      { name: "Later" },
+      home,
+    );
+    const sectionIds = [work.id, later.id];
+
+    await rpc(app, ann, "botSections/reorder", { sectionIds, directMessagesAt: 1 }, home);
+    await rpc(app, ann, "botSections/setDirectMessagesHidden", { hidden: true }, home);
+    expect(
+      (await raw(app, ann, "botSections/reorder", { sectionIds, directMessagesAt: 3 }, home))
+        .status,
+    ).toBe(400);
+    // Naming a space Ben is not in falls back to his own: Ann's stays as it was.
+    await rpc(app, ben, "botSections/setDirectMessagesHidden", { hidden: true }, other.id);
+
+    const placements = async (cookie: string) =>
+      Object.fromEntries(
+        (await rpc<SpaceNavigation>(app, cookie, "spaces/list")).spaces.map((space) => [
+          space.id,
+          space.directMessages,
+        ]),
+      );
+    expect(await placements(ann)).toEqual({
+      [home]: { position: 1, hidden: true },
+      [other.id]: { position: null, hidden: false },
+    });
+    expect(Object.values(await placements(ben))).toEqual([{ position: null, hidden: true }]);
   });
 
   it("deletes only empty, non-default spaces", async () => {
@@ -1035,6 +1198,12 @@ describeWithDatabase("API authorization and resource isolation", () => {
       email: guestEmail,
       forYou: true,
     });
+    await expect(rpc(app, "", "spaces/invitation", { token })).resolves.toEqual({
+      spaceName: "Family",
+      inviterName: "Ada",
+      forYou: false,
+    });
+    await expect(rpc(app, "", "spaces/invitation", { token: "missing-token" })).resolves.toBeNull();
     await expect(rpc(app, guest, "spaces/acceptInvite", { token })).resolves.toEqual({
       spaceId: shared.id,
     });
@@ -1116,6 +1285,176 @@ describeWithDatabase("API authorization and resource isolation", () => {
       );
     return { owner, space, dana, sam, bot, listed };
   }
+
+  it("keeps Claude Code personal to a member and space and respects only owned bot overrides", async () => {
+    const { owner, space, dana, bot } = await sharedBotSpace("model-routing");
+    const claude = { provider: "claude-code", modelId: "opus" };
+    const auto = { ...claude, modelId: "auto" };
+    const autoBot = { botId: bot.id, modelProvider: claude.provider, modelId: "auto" };
+    expect(await (await raw(app, owner, "bots/update", autoBot, space)).text()).toContain(
+      "Decision Model",
+    );
+    await rpc(
+      app,
+      owner,
+      "decision/connectProvider",
+      { provider: "openrouter", settings: {}, credentials: { apiKey: "fake-decision-key" } },
+      space,
+    );
+    await rpc(app, owner, "bots/update", autoBot, space);
+    await expect(rpc(app, owner, "models/routing", {}, space)).resolves.toMatchObject({
+      harness: "pi-native",
+      harnesses: expect.arrayContaining([
+        expect.objectContaining({ id: "claude-code", auto: "available", usedByBot: true }),
+      ]),
+    });
+    expect(await (await raw(app, dana.cookie, "models/setDefault", auto, space)).text()).toContain(
+      "Decision Model",
+    );
+    await expect(rpc(app, dana.cookie, "models/routing", {}, space)).resolves.toMatchObject({
+      claudeAutoAvailable: false,
+      harnesses: expect.arrayContaining([
+        expect.objectContaining({ id: "claude-code", auto: "requires-decision", usedByBot: false }),
+      ]),
+    });
+    await expect(
+      raw(
+        app,
+        dana.cookie,
+        "models/setDefault",
+        { provider: "anthropic", modelId: "claude-opus-4-6" },
+        space,
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+    const pi = { provider: "openrouter", modelId: "anthropic/claude-opus-4.6" };
+    await rpc(app, dana.cookie, "models/connect", { ...pi, apiKey: "fake-model-key" }, space);
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+      defaultModel: pi.modelId,
+    });
+    await rpc(app, dana.cookie, "models/setCategory", { ...pi, category: "complex" }, space);
+    await rpc(
+      app,
+      owner,
+      "bots/share",
+      { botId: bot.id, visibility: "people", userIds: [dana.userId] },
+      space,
+    );
+    const send = (cookie: string, botId: string) =>
+      raw(app, cookie, "threads/send", { botId, text: "Hello" }, space);
+    await expect(
+      raw(
+        app,
+        owner,
+        "bots/update",
+        { botId: bot.id, modelProvider: claude.provider, modelId: "other" },
+        space,
+      ),
+    ).resolves.toMatchObject({ status: 400 });
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: bot.id, modelProvider: claude.provider, modelId: claude.modelId },
+      space,
+    );
+    expect(await (await send(owner, bot.id)).text()).toContain("Connect Claude in Connections");
+    expect((await send(dana.cookie, bot.id)).ok).toBe(true);
+    await rpc(app, dana.cookie, "models/setAuto", { enabled: true }, space);
+    await rpc(app, dana.cookie, "models/setDefault", claude, space);
+    await expect(rpc(app, dana.cookie, "models/routing", {}, space)).resolves.toMatchObject({
+      auto: false,
+    });
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: claude.provider,
+      defaultModel: claude.modelId,
+    });
+    for (const [cookie, id] of [
+      [owner, space],
+      [dana.cookie, undefined],
+    ] as const) {
+      expect(
+        (await rpc<{ defaultProvider: string }>(app, cookie, "me", {}, id)).defaultProvider,
+      ).not.toBe(claude.provider);
+    }
+    const mine = await rpc<{ id: string }>(
+      app,
+      dana.cookie,
+      "bots/create",
+      botInput("Writer"),
+      space,
+    );
+    expect(await (await send(dana.cookie, mine.id)).text()).toContain(
+      "Connect Claude in Connections",
+    );
+    await rpc(
+      app,
+      dana.cookie,
+      "bots/update",
+      { botId: mine.id, modelProvider: pi.provider, modelId: pi.modelId },
+      space,
+    );
+    expect((await send(dana.cookie, mine.id)).ok).toBe(true);
+    await rpc(app, dana.cookie, "models/setAuto", { enabled: true }, space);
+    await expect(rpc(app, dana.cookie, "me", {}, space)).resolves.toMatchObject({
+      defaultProvider: pi.provider,
+    });
+  });
+
+  it("checks only the bots a group message wakes, before saving any part of the send", async () => {
+    const { owner, space, bot } = await sharedBotSpace("group-models");
+    const writer = await rpc<{ id: string }>(app, owner, "bots/create", botInput("Writer"), space);
+    await rpc(
+      app,
+      owner,
+      "models/connect",
+      { provider: "scripted", modelId: "scripted", apiKey: "fake-key" },
+      space,
+    );
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: bot.id, modelProvider: "scripted", modelId: "scripted" },
+      space,
+    );
+    await rpc(
+      app,
+      owner,
+      "models/setDefault",
+      { provider: "claude-code", modelId: "sonnet" },
+      space,
+    );
+    const group = await rpc<{ id: string }>(
+      app,
+      owner,
+      "groups/create",
+      { name: "Crew", botIds: [bot.id, writer.id] },
+      space,
+    );
+    const send = (text: string) =>
+      raw(app, owner, "threads/send", { groupId: group.id, text }, space);
+    const rejected = await send("@everyone check this");
+    expect(rejected.status).toBe(400);
+    expect(await rejected.text()).toContain("Connect Claude in Connections");
+    expect(
+      await handles.prisma.sessionEntry.count({
+        where: { session: { thread: { groupId: group.id } }, type: "user.message" },
+      }),
+    ).toBe(0);
+    expect((await send("@Notes check this")).ok).toBe(true);
+    await rpc(app, owner, "models/setAuto", { enabled: false }, space);
+    await rpc(
+      app,
+      owner,
+      "bots/update",
+      { botId: writer.id, modelProvider: "claude-code", modelId: "opus" },
+      space,
+    );
+    expect(await (await send("@Writer check this")).text()).toContain(
+      "Connect Claude in Connections",
+    );
+  });
 
   it("speaks a shared bot's messages in its own voice for a member, and for nobody else", async () => {
     const { owner, space, dana, sam, bot } = await sharedBotSpace("bot-voice");
@@ -2606,6 +2945,13 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(
       await rpc(app, cookie, "bots/update", { ...update, thinkingLevel: "off" }),
     ).toMatchObject({ thinkingLevel: "off" });
+    const claude = { botId: bot.id, modelProvider: "claude-code", modelId: "sonnet" };
+    expect(
+      await rpc(app, cookie, "bots/update", { ...claude, thinkingLevel: "max" }),
+    ).toMatchObject({ thinkingLevel: "max" });
+    expect(
+      (await raw(app, cookie, "bots/update", { ...claude, thinkingLevel: "minimal" })).status,
+    ).toBe(400);
   });
 
   it("validates per-bot model overrides against connected providers and catalog", async () => {
@@ -2652,8 +2998,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
     const disconnected = await raw(app, cookie, "bots/update", {
       botId: bot.id,
-      modelProvider: "anthropic",
-      modelId: "claude-opus-4-6",
+      modelProvider: "unconnected",
+      modelId: "unconnected-model",
     });
     expect(disconnected.status).toBeGreaterThanOrEqual(400);
     expect(await disconnected.text()).toMatch(/connect/i);
@@ -2787,7 +3133,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
         }),
       });
       expect(closedSignup.status).toBe(400);
-      expect(await closedSignup.text()).toContain("Registration is closed");
+      expect(await closedSignup.json()).toEqual({
+        code: "REGISTRATION_CLOSED",
+        message: "Registration is closed",
+      });
 
       const approvedEmail = `approved-${stamp}@example.test`;
       await rpc(app, owner, "deployment/update", {
@@ -2804,7 +3153,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
         }),
       });
       expect(disallowedSignup.status).toBe(400);
-      expect(await disallowedSignup.text()).toContain("Email is not allowed to register");
+      expect(await disallowedSignup.json()).toEqual({
+        code: "EMAIL_NOT_ALLOWED",
+        message: "Email is not allowed to register",
+      });
       const unverifiedSignup = await app.request("/api/auth/sign-up/email", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -2815,32 +3167,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
         }),
       });
       expect(unverifiedSignup.status).toBe(400);
-      expect(await unverifiedSignup.text()).toContain("Registration requires email delivery");
-
-      // Without email delivery, an invite link admits a new account, only for its own email.
-      const invitedEmail = `invited-${stamp}@tangow.test`;
-      const {
-        invitations: [invitation],
-      } = await rpc<{ invitations: Array<{ id: string }> }>(app, owner, "spaces/createInvite", {
-        spaceId: ownerActor.spaceId,
-        emails: [invitedEmail],
+      expect(await unverifiedSignup.json()).toEqual({
+        code: "EMAIL_DELIVERY_REQUIRED",
+        message: "Registration requires email delivery",
       });
-      const inviteSignup = (email: string, inviteToken?: string) =>
-        app.request("/api/auth/sign-up/email", {
-          method: "POST",
-          headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },
-          body: JSON.stringify({ email, password: "password123", name: "Invited", inviteToken }),
-        });
-      const otherEmail = await inviteSignup(`not-invited-${stamp}@tangow.test`, invitation!.id);
-      expect(otherEmail.status).toBe(400);
-      expect(await otherEmail.text()).toContain("Email is not allowed to register");
-
-      const invitedSignup = await inviteSignup(invitedEmail, invitation!.id);
-      expect(invitedSignup.status).toBe(200);
-      const invited = sessionCookieHeader(invitedSignup);
-      await expect(
-        rpc(app, invited, "spaces/acceptInvite", { token: invitation!.id }),
-      ).resolves.toEqual({ spaceId: ownerActor.spaceId });
     } finally {
       await rpc(app, owner, "deployment/update", {
         signupsEnabled: true,

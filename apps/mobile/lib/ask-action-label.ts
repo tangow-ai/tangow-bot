@@ -13,6 +13,7 @@ const KNOWN_OUTCOME_LABELS = new Set([
   "Create bot",
   "Cancel",
   "Create routine",
+  "Create channel",
   "Not now",
 ]);
 

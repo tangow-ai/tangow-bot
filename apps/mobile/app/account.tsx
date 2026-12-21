@@ -6,24 +6,15 @@ import type {
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusedRead } from "../components/bot-page/kit";
+import { NamePrompt } from "../components/name-prompt";
 import { NativeMenu } from "../components/native-menu";
 import { NativeSymbol } from "../components/native-symbol";
 import { SettingSwitch } from "../components/setting-switch";
 import { UserAvatar } from "../components/user-avatar";
-import type { MobileBot, MobileMe, MobileSpaceNavigation } from "../lib/api";
+import type { MobileBot, MobileGroup, MobileMe, MobileSpaceNavigation } from "../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../lib/api";
 import { formatUpdateLabel, getAppVersionInfo } from "../lib/app-version";
 import { mobileTokens } from "../lib/appearance";
@@ -66,6 +57,7 @@ export default function Account() {
   const [notificationPending, setNotificationPending] = useState(false);
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const [archivedBots, setArchivedBots] = useState<MobileBot[]>([]);
+  const [archivedGroups, setArchivedGroups] = useState<MobileGroup[]>([]);
   const [autoReview, setAutoReview] = useState<ActionAutoReviewSettings | null>(null);
   const [autoReviewPending, setAutoReviewPending] = useState(false);
   // undefined while loading or unreadable: the decision-model hint stays hidden.
@@ -101,6 +93,9 @@ export default function Account() {
         .catch(() => undefined),
       rpc<MobileBot[]>("bots/listArchived")
         .then(setArchivedBots)
+        .catch(() => undefined),
+      rpc<MobileGroup[]>("groups/listArchived")
+        .then(setArchivedGroups)
         .catch(() => undefined),
       rpc<ActionAutoReviewSettings>("autoReview/get")
         .then(setAutoReview)
@@ -178,6 +173,45 @@ export default function Account() {
         restoreError instanceof Error ? restoreError.message : t("Try again."),
       );
     }
+  }
+
+  async function restoreGroup(groupId: string) {
+    try {
+      await rpc("groups/restore", { groupId });
+      setArchivedGroups((groups) => groups.filter((group) => group.id !== groupId));
+    } catch (restoreError) {
+      Alert.alert(
+        t("Could not restore group"),
+        restoreError instanceof Error ? restoreError.message : t("Try again."),
+      );
+    }
+  }
+
+  /** Deletes an archived group its creator made, or leaves one someone else made. */
+  function confirmGroupExit(group: MobileGroup, action: "remove" | "leave") {
+    const remove = action === "remove";
+    Alert.alert(
+      group.name,
+      remove ? t("Delete this group? Bots and their solo threads are kept.") : undefined,
+      [
+        { text: t("Cancel"), style: "cancel" },
+        {
+          text: remove ? t("Delete") : t("Leave group"),
+          style: "destructive",
+          onPress: () =>
+            void rpc(`groups/${action}`, { groupId: group.id })
+              .then(() =>
+                setArchivedGroups((groups) => groups.filter((item) => item.id !== group.id)),
+              )
+              .catch((err) =>
+                Alert.alert(
+                  remove ? t("Could not delete group") : t("Could not leave group"),
+                  err instanceof Error ? err.message : t("Try again."),
+                ),
+              ),
+        },
+      ],
+    );
   }
 
   async function toggleAutoReview(enabled: boolean) {
@@ -274,7 +308,7 @@ export default function Account() {
             onPress={() => router.push("/providers")}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
-            <Text style={styles.rowLabel}>{t("Providers")}</Text>
+            <Text style={styles.rowLabel}>{t("Connections")}</Text>
             <Chevron />
           </Pressable>
         </View>
@@ -360,7 +394,10 @@ export default function Account() {
               disabled={autoReviewPending || switching}
               onChange={(enabled) => void toggleAutoReview(enabled)}
             />
-            {autoReview.enabled && autoReview.checkerAvailable && decision === null ? (
+            {space?.canRename &&
+            autoReview.enabled &&
+            autoReview.checkerAvailable &&
+            decision === null ? (
               <View style={styles.hint}>
                 <NativeSymbol
                   ios="exclamationmark.triangle.fill"
@@ -459,6 +496,48 @@ export default function Account() {
           </View>
         ) : null}
 
+        {archivedGroups.length > 0 ? (
+          <View style={styles.archivedSection}>
+            <Text style={styles.sectionTitle}>{t("Archived groups")}</Text>
+            {archivedGroups.map((group) => (
+              <View key={group.id} style={styles.archivedRow}>
+                <Text numberOfLines={2} style={styles.archivedName}>
+                  {group.name}
+                </Text>
+                {group.canManage ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("Restore {name}", { name: group.name })}
+                      onPress={() => void restoreGroup(group.id)}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.restoreLabel}>{t("Restore")}</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("Delete {name}", { name: group.name })}
+                      onPress={() => confirmGroupExit(group, "remove")}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.archivedDeleteLabel}>{t("Delete")}</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("Leave {name}", { name: group.name })}
+                    onPress={() => confirmGroupExit(group, "leave")}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.archivedDeleteLabel}>{t("Leave")}</Text>
+                  </Pressable>
+                )}
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {versionInfo.nativeLabel || updateLabel ? (
           <View
             accessibilityLabel={versionAccessibility}
@@ -475,61 +554,6 @@ export default function Account() {
     </SafeAreaView>
   );
 }
-
-/** Android has no text prompt: a small native dialog stands in for iOS's Alert.prompt. */
-function NamePrompt({
-  title,
-  initialValue,
-  onCancel,
-  onSave,
-}: {
-  title: string;
-  initialValue: string;
-  onCancel: () => void;
-  onSave: (value: string) => void;
-}) {
-  const { t } = useI18n();
-  const tokens = useMobileTokens();
-  const [value, setValue] = useState(initialValue);
-  return (
-    <Modal transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={[promptStyles.backdrop, { backgroundColor: tokens.overlay }]}>
-        <View style={[promptStyles.card, { backgroundColor: tokens.card }]}>
-          <Text style={[promptStyles.title, { color: tokens.foreground }]}>{title}</Text>
-          <TextInput
-            autoFocus
-            selectTextOnFocus
-            value={value}
-            maxLength={60}
-            onChangeText={setValue}
-            onSubmitEditing={() => onSave(value)}
-            returnKeyType="done"
-            style={[promptStyles.input, { color: tokens.foreground, borderColor: tokens.border }]}
-          />
-          <View style={promptStyles.actions}>
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={onCancel}>
-              <Text style={[promptStyles.action, { color: tokens.mutedForeground }]}>
-                {t("Cancel")}
-              </Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onSave(value)}>
-              <Text style={[promptStyles.action, { color: tokens.foreground }]}>{t("Save")}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-const promptStyles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "center", padding: 32 },
-  card: { borderRadius: 16, padding: 20, gap: 16 },
-  title: { fontSize: 18, fontWeight: "600" },
-  input: { borderBottomWidth: StyleSheet.hairlineWidth * 2, paddingVertical: 8, fontSize: 16 },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: 24 },
-  action: { fontSize: 15, fontWeight: "600" },
-});
 
 function Chevron() {
   return (
@@ -648,11 +672,12 @@ function createAccountStyles() {
     restoreLabel: {
       color: native.label,
       fontSize: 14,
-      fontWeight: "600",
+      fontWeight: "500",
     },
     archivedDeleteLabel: {
       color: tokens.destructive,
       fontSize: 14,
+      fontWeight: "500",
     },
     settingsTitle: {
       color: native.label,

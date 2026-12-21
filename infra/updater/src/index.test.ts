@@ -3,12 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import type { ServerUpdateRun } from "@tangow/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  commandEnvironment,
-  createUpdaterApp,
-  restoreCheckoutArgv,
-  type UpdaterCommandRunner,
-} from "./index.js";
+import type { UpdaterCommandRunner } from "./index.js";
+import { commandEnvironment, createUpdaterApp, restoreCheckoutArgv } from "./index.js";
 import { resolveUpdaterConfig } from "./updater-logic.js";
 
 const token = "fake-review-updater-token-000000000000";

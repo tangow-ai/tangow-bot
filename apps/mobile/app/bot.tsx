@@ -1,9 +1,9 @@
 import { routineFailing } from "@tangow/core";
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Keyboard, ScrollView, StyleSheet, View } from "react-native";
 import { AmbientBackground } from "../components/ambient-background";
-import { ActivityTab, useOpenRun } from "../components/bot-page/activity-tab";
+import { ActivityTab } from "../components/bot-page/activity-tab";
 import { BotHero, BotTabs } from "../components/bot-page/hero";
 import { LoadFailed } from "../components/bot-page/kit";
 import { KnowledgeTab } from "../components/bot-page/knowledge-tab";
@@ -23,6 +23,7 @@ import { readBotPage, readViewer, useBotPageContext } from "../lib/bot-page";
 import { botRunEpoch, subscribeBotRunEnds } from "../lib/bot-page-state";
 import type { BotTab } from "../lib/bot-tab";
 import { useI18n } from "../lib/i18n";
+import { backToTabList } from "../lib/tab-navigation";
 
 /**
  * The bot's page, pushed from its thread: who it is at the top, then Activity, Routines, Knowledge
@@ -32,7 +33,7 @@ export default function BotPageScreen() {
   const { botId = "", tab } = useLocalSearchParams<{ botId: string; tab?: string }>();
   const { t } = useI18n();
   const router = useRouter();
-  const openRun = useOpenRun();
+  const navigation = useNavigation();
   const page = useBotPageContext(botId);
   const [readFailed, setReadFailed] = useState(false);
   const [viewer, setViewer] = useState<{ primaryBotId: string | null; inPersonal: boolean }>({
@@ -98,10 +99,7 @@ export default function BotPageScreen() {
   const routineList = useRoutines(botId, epoch);
   const routineFailed = routineList.routines?.some(routineFailing) ?? false;
 
-  const leave = () => {
-    router.dismissAll();
-    router.replace("/");
-  };
+  const leave = () => backToTabList(router, navigation.getState());
   // The primary bot stays until another takes its place: a top-level bot of yours in your
   // personal space, the space it lives in.
   const primary = botId === viewer.primaryBotId;
@@ -180,7 +178,7 @@ export default function BotPageScreen() {
                   botId={page.bot.id}
                   epoch={epoch}
                   // An archived bot's chat cannot be opened, nor its routines or instructions.
-                  onOpenRun={page.readOnly ? undefined : openRun}
+                  canOpenChat={!page.readOnly}
                   onOpenRoutine={
                     page.readOnly
                       ? undefined

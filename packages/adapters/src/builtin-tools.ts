@@ -10,6 +10,7 @@ import {
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
+import { UNNAMED_HELPER } from "@tangow/db";
 import { z } from "zod";
 
 export const DELEGATION_TOOL_NAMES = new Set([
@@ -18,6 +19,7 @@ export const DELEGATION_TOOL_NAMES = new Set([
   "helper_message",
   "helper_stop",
   "spawn_bot",
+  "create_channel",
   "archive_bot",
   "delete_bot",
   "handoff_to_bot",
@@ -38,9 +40,9 @@ export function helperCallOf(args: Record<string, unknown>) {
     category: category.success ? category.data : ("everyday" as const),
     fallback: category.success ? undefined : ("legacy_call" as const),
     name:
-      String(args.name ?? "helper")
+      String(args.name ?? UNNAMED_HELPER)
         .trim()
-        .slice(0, 80) || "helper",
+        .slice(0, 80) || UNNAMED_HELPER,
     task: String(args.task ?? "").trim() || "Complete the delegated task.",
     instructions: args.instructions ? String(args.instructions).trim() : "",
     helper: String(args.helper ?? "").trim(),
@@ -462,11 +464,12 @@ that merely narrate internal operations.`,
   {
     name: "show_widget",
     description:
-      "Show a visual, interactive view in the thread. Read the widgets skill before building a view. Provide a title and exactly one of html (inline HTML) or path (one HTML file on your computer). The HTML is saved as an immutable artifact, up to 2 MiB in UTF-8 bytes. Local scripts and HTTPS media are allowed; other network access is blocked. Use fixed pixel heights, never vh, dvh, svh or lvh units.",
+      "Show a visual, interactive view in the thread. Read the widgets skill before building a view. Provide a title and exactly one of markdown (the widget format from the widgets skill), html (inline HTML) or path (one HTML file on your computer). The view is saved as an immutable artifact, up to 2 MiB in UTF-8 bytes. HTML may use local scripts and HTTPS media; other network access is blocked. In HTML, use fixed pixel heights, never vh, dvh, svh or lvh units.",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string", minLength: 1 },
+        markdown: { type: "string" },
         html: { type: "string" },
         path: { type: "string" },
       },
@@ -685,7 +688,7 @@ that merely narrate internal operations.`,
   {
     name: "schedule_create",
     description:
-      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute). One-shot: runAt, delayMinutes, or delaySeconds. Pass routineId to change one of your routines instead.',
+      'Create a reminder or recurring job for this bot. Use for "remind me in 10 minutes" or "every morning send a joke". Each run starts fresh: it sees only the saved prompt, not this conversation or earlier runs. Repeats: cron or every/unit (min 1 minute). One-shot: runAt, delayMinutes, or delaySeconds. Pass routineId to change one of your routines instead.',
     inputSchema: {
       type: "object",
       properties: {
@@ -758,6 +761,18 @@ that merely narrate internal operations.`,
         routineId: { type: "string" },
         name: { type: "string" },
       },
+    },
+  },
+  {
+    name: "routine_state_save",
+    description:
+      "Replace this routine's state: notes its next run reads, such as what you reported or last saw.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        state: { type: "string", description: "The whole new state, at most 2000 characters." },
+      },
+      required: ["state"],
     },
   },
   {
@@ -875,7 +890,8 @@ that merely narrate internal operations.`,
       properties: {
         name: {
           type: "string",
-          description: "Short label shown in the thread, e.g. scout or reviewer.",
+          description:
+            "A short name for the task, a few words in the user's language, shown to the user in the bot's Activity, e.g. \"Lisbon flights\".",
         },
         task: { type: "string", description: "The work the helper should complete." },
         instructions: {
@@ -1008,6 +1024,38 @@ that merely narrate internal operations.`,
         },
       },
       required: ["name"],
+    },
+  },
+  {
+    name: "create_channel",
+    description:
+      "Propose a channel for a lasting project: a group chat with the bots you name, filed in one of the user's sections. Shows the user a card with every field; nothing is created until they accept.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Short channel name in the user's language." },
+        bot_ids: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Bot ids from your teammate list, all of one space; the first answers by default.",
+        },
+        section: {
+          type: "string",
+          description: "Optional: the exact name of one of the user's sections in that space.",
+        },
+        brief: {
+          type: "string",
+          description:
+            "The project's goal, constraints and dates, posted as the channel's first message.",
+        },
+        confirmed: {
+          type: "boolean",
+          description:
+            "Only when the user agreed by typing to your card: true creates that card's channel.",
+        },
+      },
+      required: ["name", "bot_ids", "brief"],
     },
   },
   {

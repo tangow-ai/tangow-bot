@@ -1,6 +1,7 @@
 import type sharpModule from "sharp";
 import { LinkPreviewError } from "./errors.js";
-import { processEncodeSemaphore, type Semaphore } from "./limits.js";
+import type { Semaphore } from "./limits.js";
+import { processEncodeSemaphore } from "./limits.js";
 
 export const MAX_INPUT_PIXELS = 25_000_000;
 export const MAX_PREVIEW_IMAGE_WIDTH = 1200;

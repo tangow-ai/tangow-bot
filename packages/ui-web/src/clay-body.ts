@@ -1,10 +1,20 @@
+import agent from "@tangow/avatars/bodies/agent.webp";
 import atlas from "@tangow/avatars/bodies/atlas.webp";
 import docteurDisquette from "@tangow/avatars/bodies/docteur-disquette.webp";
+import genie from "@tangow/avatars/bodies/genie.webp";
 import ivy from "@tangow/avatars/bodies/ivy.webp";
+import lotus from "@tangow/avatars/bodies/lotus.webp";
+import mamie from "@tangow/avatars/bodies/mamie.webp";
 import mariachi from "@tangow/avatars/bodies/mariachi.webp";
+import moine from "@tangow/avatars/bodies/moine.webp";
 import monstre from "@tangow/avatars/bodies/monstre.webp";
+import parrain from "@tangow/avatars/bodies/parrain.webp";
+import princesse from "@tangow/avatars/bodies/princesse.webp";
+import punk from "@tangow/avatars/bodies/punk.webp";
 import roi from "@tangow/avatars/bodies/roi.webp";
 import saintDemon from "@tangow/avatars/bodies/saint-demon.webp";
+import samourai from "@tangow/avatars/bodies/samourai.webp";
+import savant from "@tangow/avatars/bodies/savant.webp";
 import scout from "@tangow/avatars/bodies/scout.webp";
 import sorciere from "@tangow/avatars/bodies/sorciere.webp";
 import toutankit from "@tangow/avatars/bodies/toutankit.webp";
@@ -26,6 +36,16 @@ export const BODIES: Record<AvatarCharacterId, string> = {
   monstre,
   toutankit,
   "docteur-disquette": docteurDisquette,
+  parrain,
+  agent,
+  lotus,
+  genie,
+  savant,
+  princesse,
+  samourai,
+  punk,
+  moine,
+  mamie,
 };
 
 const decoded = new Set<string>();

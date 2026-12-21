@@ -8,6 +8,9 @@ declare global {
   }
 }
 
+/** The macOS quick bar's page, which its own window loads. `index.html` reads it too. */
+export const QUICK_BAR_PATH = "/app/quick";
+
 export function desktopBridge(): TangowDesktop | undefined {
   return typeof window === "undefined" ? undefined : window.tangowDesktop;
 }

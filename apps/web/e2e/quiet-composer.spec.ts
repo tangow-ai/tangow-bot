@@ -6,7 +6,8 @@ import {
   openUserSettings,
   signup,
 } from "./helpers";
-import { expect, type Locator, type Page, test } from "./test";
+import type { Locator, Page } from "./test";
+import { expect, test } from "./test";
 
 async function setupGroupComposer(page: Page) {
   const stamp = Date.now();

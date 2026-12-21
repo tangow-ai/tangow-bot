@@ -1,6 +1,8 @@
 import { execFile, execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
+import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
@@ -10,17 +12,18 @@ import {
   ComposioEmulator,
   EmailEmulator,
   LocalArtifactStore,
+  PiOAuthLogins,
   ThirdPartyConnectorEmulator,
 } from "@tangow/adapters";
 import type { EntryId, MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
-import { messageBlockForArtifact } from "@tangow/core";
+import { channelCardBlock, messageBlockForArtifact, proposalKey } from "@tangow/core";
+import type { PrismaClient } from "@tangow/db";
 import {
   appendRunFinishedInTransaction,
   appendSessionEntryInTransaction,
   createBotMessageInTransaction,
   createThreadMessage,
   openRoutineSessionInTransaction,
-  type PrismaClient,
 } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import { runProcess } from "./process.js";
@@ -104,6 +107,8 @@ async function main() {
           "-e",
           `TANGOW_SCREENSHOT_FAILED_BOT_ID=${fixture.failedBotId}`,
           "-e",
+          `TANGOW_SCREENSHOT_FOCUS_BOT_ID=${fixture.focusBotId}`,
+          "-e",
           `TANGOW_SCREENSHOT_GROUP_ID=${fixture.groupId}`,
           "-e",
           `TANGOW_SCREENSHOT_MEMBER_GROUP_ID=${fixture.memberGroupId}`,
@@ -113,6 +118,8 @@ async function main() {
           `TANGOW_SCREENSHOT_SHARED_BOT_ID=${fixture.sharedBotId}`,
           "-e",
           `TANGOW_SCREENSHOT_SHARE_BOT_ID=${fixture.shareBotId}`,
+          "-e",
+          `TANGOW_SCREENSHOT_SPACE_ID=${fixture.spaceId}`,
           "-e",
           `TANGOW_NOTIFICATION_VIDEO=${path.join(REPORT_DIR, "notification-demo")}`,
           "-e",
@@ -200,6 +207,30 @@ function configureEnvironment() {
   });
 }
 
+/** Stands in for the ChatGPT device-code sign-in, then persists through the real completion path. */
+async function signInToChatGpt(app: App, cookie: string) {
+  const finish = PiOAuthLogins.prototype.finish;
+  PiOAuthLogins.prototype.finish = async (_loginId, _actor, persist) => ({
+    status: "connected",
+    value: await persist({
+      status: "connected",
+      provider: "openai-codex",
+      credential: {
+        type: "oauth",
+        access: "fake-chatgpt",
+        refresh: "fake-refresh",
+        expires: Date.now() + 3_600_000,
+      } as never,
+      signal: new AbortController().signal,
+    }),
+  });
+  try {
+    await rpc(app, cookie, "models/finishOAuth", { loginId: "fixture-login" });
+  } finally {
+    PiOAuthLogins.prototype.finish = finish;
+  }
+}
+
 async function seedFixture(app: App, prisma: PrismaClient) {
   const cookie = await signup(app);
   // A connected model, so the models screen can switch from Auto to a fixed model.
@@ -209,6 +240,11 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     modelId: "scripted",
     label: "Scripted",
   });
+  await rpc(app, cookie, "models/connect", {
+    provider: "anthropic",
+    apiKey: "sk-ant-test-screenshots",
+  });
+  await signInToChatGpt(app, cookie);
   const researcher = await rpc<{ id: string }>(app, cookie, "bots/create", {
     name: "Researcher",
     title: "Product research",
@@ -251,11 +287,27 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     notifyOnFinish: true,
   });
   await rpc(app, cookie, "bots/archive", { botId: archived.id });
+  // A bot just created: its thread opens on the focus question, as after New bot.
+  const planner = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    name: "Planner",
+    title: "Weekly planning",
+    description: "Keeps the week on track.",
+    instructions: "Plan the week from the connected apps.",
+    notifyOnFinish: true,
+  });
+  await rpc(app, cookie, "onboarding/promptFocus", { botId: planner.id });
 
   const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
     name: "Launch team",
-    botIds: [researcher.id, writer.id, support.id],
+    // Researcher is the primary bot: it stays out of a group the teammate joins.
+    botIds: [writer.id, support.id],
   });
+  // An archived group, so Settings shows its Archived groups section.
+  const archivedGroup = await rpc<{ id: string }>(app, cookie, "groups/create", {
+    name: "Spring offsite",
+    botIds: [researcher.id, support.id],
+  });
+  await rpc(app, cookie, "groups/archive", { groupId: archivedGroup.id });
   const routine = await rpc<{ id: string }>(app, cookie, "routines/create", {
     botId: researcher.id,
     name: "Weekly fixture review",
@@ -294,6 +346,11 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     widget: true,
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
+  const { scoutId } = await seedChannelCards(app, cookie, prisma, {
+    primary: researcher.id,
+    lead: writer.id,
+  });
+  await seedWaitingCards(prisma, scoutId);
   // A group the teammate created with the user: its settings are hers to change.
   const { userId } = await rpc<{ userId: string }>(app, cookie, "me");
   const memberGroup = await rpc<{ id: string }>(
@@ -307,11 +364,165 @@ async function seedFixture(app: App, prisma: PrismaClient) {
   return {
     botId: researcher.id,
     failedBotId: support.id,
+    focusBotId: planner.id,
     groupId: group.id,
     memberGroupId: memberGroup.id,
     routineId: routine.id,
     ...shared,
   };
+}
+
+/**
+ * A channel the primary bot proposed and the user created in a second space, then one created in
+ * the first space, each brief the primary's first message there, then a proposal still waiting.
+ * Shown in Writer's thread, which no other capture uses.
+ */
+async function seedChannelCards(
+  app: App,
+  cookie: string,
+  prisma: PrismaClient,
+  { primary, lead }: { primary: string; lead: string },
+) {
+  const bots = [
+    { id: lead, name: "Writer" },
+    { id: primary, name: "Researcher" },
+  ];
+  const card = (
+    name: string,
+    brief: string,
+    section: string | null,
+    space: { id: string; name: string | null } = { id: "personal", name: null },
+    cardBots = bots,
+  ) =>
+    channelCardBlock(randomUUID(), {
+      name,
+      brief,
+      space,
+      section: section ? { id: "section", name: section } : null,
+      bots: cardBots,
+      proposalKey: proposalKey(name),
+    });
+  const postBrief = async (groupId: string, text: string) => {
+    const channelThread = await prisma.thread.findUniqueOrThrow({ where: { groupId } });
+    await prisma.$transaction((tx) =>
+      createBotMessageInTransaction(tx, {
+        threadId: channelThread.id,
+        botId: primary,
+        blocks: [{ kind: "text", text }],
+      }),
+    );
+  };
+  const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: lead } });
+
+  // Scout lives in Studio; Researcher, the primary bot, is not a member there.
+  const studio = await rpc<{ id: string }>(app, cookie, "spaces/create", { name: "Studio" });
+  const scout = await rpc<{ id: string }>(
+    app,
+    cookie,
+    "bots/create",
+    {
+      name: "Scout",
+      title: "Brand research",
+      description: "Gathers references for the studio.",
+      instructions: "Gather references and summarize them.",
+      notifyOnFinish: true,
+    },
+    studio.id,
+  );
+  const studioBrief = "Refresh the studio's brand for the spring launch.\nCollect five references.";
+  const studioChannel = await rpc<{ id: string }>(
+    app,
+    cookie,
+    "groups/create",
+    { name: "Brand refresh", botIds: [scout.id] },
+    studio.id,
+  );
+  await postBrief(studioChannel.id, studioBrief);
+  await seedExchange(prisma, thread, {
+    botId: lead,
+    question: "The studio needs a brand refresh before the spring launch.",
+    reply: "Scout can collect references in Studio.",
+    proposal: {
+      card: card("Brand refresh", studioBrief, null, { id: studio.id, name: "Studio" }, [
+        { id: scout.id, name: "Scout" },
+        { id: primary, name: "Researcher" },
+      ]),
+      groupId: studioChannel.id,
+      spaceId: studio.id,
+    },
+  });
+
+  const brief = "Plan four days in Lisbon in May for two.\nBudget 1,200 euros, flights from Paris.";
+  const channel = await rpc<{ id: string }>(app, cookie, "groups/create", {
+    name: "Lisbon trip",
+    botIds: [lead],
+  });
+  await postBrief(channel.id, brief);
+  await seedExchange(prisma, thread, {
+    botId: lead,
+    question: "I want to plan four days in Lisbon in May.",
+    reply: "Lisbon in May is a good call: warm, before the summer crowds.",
+    proposal: { card: card("Lisbon trip", brief, null), groupId: channel.id },
+  });
+  await seedExchange(prisma, thread, {
+    botId: lead,
+    question: "We need a freelance designer for the new site, ideally by March.",
+    reply: "I'll start with portfolios that fit a small product site.",
+    proposal: {
+      card: card(
+        "Designer search",
+        "Find a freelance designer for the new site by March.\nShortlist three portfolios.",
+        "Work",
+      ),
+    },
+  });
+  return { scoutId: scout.id };
+}
+
+/** A question and a mail draft Scout still waits on, so Your turn lists more than a proposal. */
+async function seedWaitingCards(prisma: PrismaClient, scoutId: string) {
+  const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: scoutId } });
+  await seedExchange(prisma, thread, {
+    botId: scoutId,
+    question: "Find references for the spring launch.",
+    reply: "I found twelve references; before I narrow them down:",
+    waiting: {
+      kind: "ask",
+      text: "",
+      status: "pending",
+      questions: [
+        {
+          id: "mood",
+          question: "Which **mood** should the references follow?",
+          options: [
+            { id: "calm", label: "Calm and airy", description: "Soft light, open space" },
+            { id: "bold", label: "Bold and graphic", description: "Strong colour, big type" },
+          ],
+        },
+      ],
+    },
+  });
+  await seedExchange(prisma, thread, {
+    botId: scoutId,
+    question: "Ask the photographer about the shoot date.",
+    reply: "Here is the email, ready to send.",
+    waiting: {
+      kind: "ask",
+      approvalEffectId: randomUUID(),
+      text: "Send this email?",
+      status: "pending",
+      actions: [
+        { id: "allow", label: "Send" },
+        { id: "deny", label: "Discard" },
+      ],
+      draft: {
+        app: { name: "Mail", logo: null, account: "studio@example.com" },
+        recipients: [{ role: "to", address: "lena@example.com" }],
+        subject: "Spring shoot date",
+        body: "Hi Lena,\n\nCould we move the spring shoot to Thursday the 12th? The light is better in the morning.\n\nThanks!",
+      },
+    },
+  });
 }
 
 /** A message whose run failed with a long error, the newest outcome of the thread. */
@@ -536,6 +747,15 @@ async function seedExchange(
     cards?: MessageBlock[];
     /** Saved for the team after the reply, as a shared bot's `remember` does. */
     teamFacts?: string[];
+    /** A card the run still waits on after the reply: a question, or an approval such as a draft. */
+    waiting?: Extract<MessageBlock, { kind: "ask" }>;
+    /** A proposal card after the reply: created as `groupId` when given, else still waiting. */
+    proposal?: {
+      card: Extract<MessageBlock, { kind: "ask" }>;
+      groupId?: string;
+      /** The created channel's space, when it is not the thread's. */
+      spaceId?: string;
+    };
   },
 ) {
   const question = await createThreadMessage(prisma, {
@@ -611,7 +831,7 @@ async function seedExchange(
   }
   if (exchange.widget) {
     const bytes = new TextEncoder().encode(
-      `<div class="stack"><h1>Launch checklist</h1><div class="grid"><div class="card stat"><div class="value">3</div><div class="label">Ready to launch</div></div><div class="card"><span class="badge">On track</span><p>Research, writing and support are ready.</p></div></div><button class="button" onclick="this.textContent='Reviewed'">Review checklist</button></div>`,
+      `<div class="stack"><h1>Launch checklist</h1><div class="grid"><div class="card stat"><div class="value">3</div><div class="label">Ready to launch</div></div><div class="card"><span class="badge">On track</span><p>Research, writing and support are ready.</p></div></div><table data-kit="chart sort"><thead><tr><th>Track</th><th>Done</th></tr></thead><tbody><tr><th>Research</th><td>8</td></tr><tr><th>Writing</th><td>5</td></tr><tr><th>Support</th><td>3</td></tr></tbody></table><button class="button" onclick="this.textContent='Reviewed'">Review checklist</button></div>`,
     );
     const store = new LocalArtifactStore(DATA_DIR);
     const stored = await store.put(
@@ -646,6 +866,43 @@ async function seedExchange(
   await publish([{ kind: "text", text: exchange.reply }]);
   if (exchange.teamFacts) {
     await append({ type: "memory.revised", payload: { facts: exchange.teamFacts, team: true } });
+  }
+  if (exchange.waiting) {
+    const card = exchange.waiting;
+    if (card.approvalEffectId) {
+      await append({
+        type: "effect.requested",
+        payload: { effectId: card.approvalEffectId, effectKind: "draft", proposal: {}, card },
+      });
+    } else await publish([card]);
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { status: "waiting_input", completedAt: null },
+    });
+    return;
+  }
+  if (exchange.proposal) {
+    const { card, groupId, spaceId } = exchange.proposal;
+    const effectId = card.approvalEffectId!;
+    const requested = await append({
+      type: "effect.requested",
+      payload: { effectId, effectKind: "channel_proposal", proposal: {}, card },
+    });
+    if (!groupId) {
+      await prisma.run.update({
+        where: { id: run.id },
+        data: { status: "waiting_input", completedAt: null },
+      });
+      return;
+    }
+    await append({
+      type: "effect.resolved",
+      payload: { effectId, decision: "approved", answerId: "allow" },
+    });
+    await append({
+      type: "effect.applied",
+      payload: { target: requested.id, groupId, ...(spaceId ? { spaceId } : {}) },
+    });
   }
   await append({
     type: "run.finished",

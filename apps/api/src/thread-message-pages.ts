@@ -8,7 +8,8 @@ import type {
 } from "@tangow/contracts";
 import { SessionId, toThreadEntry } from "@tangow/contracts";
 import { appendedEntries, visibleEntries } from "@tangow/core";
-import { hiddenPeerRunIds, loadPeerMessagePage, type Prisma, type PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
+import { hiddenPeerRunIds, loadPeerMessagePage } from "@tangow/db";
 
 type ThreadDb = PrismaClient | Prisma.TransactionClient;
 type PageLog = Pick<SessionLog<Prisma.TransactionClient>, "readPage" | "readAround">;

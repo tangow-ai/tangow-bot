@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { CronPreset } from "./cron.js";
 import {
-  type CronPreset,
   cronFromPreset,
   cronSchedule,
   cronSchedulePreset,

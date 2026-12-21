@@ -1,4 +1,6 @@
-import { OPENAI_COMPATIBLE_BASE_URL_HINT, type ThinkingLevel } from "@tangow/contracts";
+import type { ThinkingLevel } from "@tangow/contracts";
+import { CLAUDE_CODE_PROVIDER, OPENAI_COMPATIBLE_BASE_URL_HINT } from "@tangow/contracts";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -34,7 +36,10 @@ const THINKING_LEVEL_OPTIONS: ThinkingLevel[] = [
 export default function Providers() {
   const styles = useThemedStyles(createProvidersStyles);
   const { t } = useI18n();
-  const [kind, setKind] = useState<"model" | "voice">("model");
+  // A bot whose model needs an account opens here on it, `claude-code` being the Claude sign-in.
+  const { provider: needed } = useLocalSearchParams<{ provider?: string }>();
+  const claudeFirst = needed === CLAUDE_CODE_PROVIDER;
+  const [kind, setKind] = useState<"model" | "voice" | "claude">(claudeFirst ? "claude" : "model");
   const {
     acceptsKey,
     apiKey,
@@ -46,18 +51,17 @@ export default function Providers() {
     connectKey,
     contextWindow,
     credential,
-    credentials,
+    me,
     effectiveBaseUrl,
     error,
     featuredProviders,
     groups,
-    isActive,
+    canSwitchModel,
     isOpenAiCompatible,
     loading,
     maxImagesPerPrompt,
     maxTokens,
     modelId,
-    modelsForProvider,
     notice,
     oauth,
     oauthPending,
@@ -71,12 +75,10 @@ export default function Providers() {
     reasoning,
     selected,
     setContextWindow,
-    setError,
     setMaxImagesPerPrompt,
     setMaxTokens,
     setModelDefault,
     setModelId,
-    setNotice,
     setPasteCode,
     setReasoning,
     setShowAdvanced,
@@ -97,7 +99,7 @@ export default function Providers() {
     updateApiKey,
     updateBaseUrl,
     visibleGroups,
-  } = useModelProviders();
+  } = useModelProviders(claudeFirst ? undefined : needed);
 
   if (loading && catalog.length === 0) {
     return (
@@ -115,7 +117,12 @@ export default function Providers() {
 
         <ModelProviderList
           groups={visibleGroups}
-          credentials={credentials}
+          userId={me?.userId}
+          claudeSelected={kind === "claude"}
+          onSelectClaude={() => {
+            cancelOAuth();
+            setKind(kind === "claude" ? "model" : "claude");
+          }}
           selected={kind === "model" ? provider : null}
           expandable={groups.length > featuredProviders.length}
           expanded={showAllProviders}
@@ -137,7 +144,9 @@ export default function Providers() {
 
         {kind === "model" && selected ? (
           <>
-            {!isOpenAiCompatible ? <Text style={styles.sectionTitle}>{t("Model")}</Text> : null}
+            {!isOpenAiCompatible ? (
+              <Text style={styles.sectionTitle}>{selected.providerName ?? selected.provider}</Text>
+            ) : null}
             {isOpenAiCompatible ? (
               <>
                 <Text style={styles.sectionTitle}>{t("Server URL")}</Text>
@@ -338,51 +347,9 @@ export default function Providers() {
                   </View>
                 ) : null}
               </>
-            ) : (
-              <View style={styles.card}>
-                {modelsForProvider.map((entry) => (
-                  <Pressable
-                    key={`${entry.provider}:${entry.id}`}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: entry.id === selected.id }}
-                    onPress={() => {
-                      cancelOAuth();
-                      setModelId(entry.id);
-                      setError(null);
-                      setNotice(null);
-                    }}
-                    style={({ pressed }) => [
-                      styles.modelRow,
-                      entry.id === selected.id && styles.selectedRow,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <View style={styles.radio}>
-                      {entry.id === selected.id ? <View style={styles.radioDot} /> : null}
-                    </View>
-                    <Text style={styles.modelLabel}>{entry.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
+            ) : null}
             {!isOpenAiCompatible && selected.billing ? (
               <Text style={styles.billing}>{selected.billing}</Text>
-            ) : null}
-
-            {!isOpenAiCompatible ? (
-              <View style={styles.credentialCard}>
-                <Text style={styles.eyebrow}>{t("Personal credential")}</Text>
-                <Text style={styles.credentialTitle}>
-                  {credential
-                    ? t("Connected · {label}", { label: credential.label })
-                    : t("Not connected")}
-                </Text>
-                <Text style={styles.secondary}>
-                  {credential
-                    ? t("Stored securely. Never shown here.")
-                    : t("Connect this provider to use it as your personal model.")}
-                </Text>
-              </View>
             ) : null}
 
             {subscriptionSignIn ? (
@@ -488,11 +455,10 @@ export default function Providers() {
               </Text>
             ) : null}
 
-            {/* A compatible server's model lives only in the space preference, so it can be switched here. */}
-            {isOpenAiCompatible && credential && !isActive ? (
+            {canSwitchModel ? (
               <Pressable
                 accessibilityRole="button"
-                disabled={busy || !modelId.trim()}
+                disabled={busy}
                 onPress={() => void setModelDefault()}
                 style={({ pressed }) => [
                   styles.primaryButton,

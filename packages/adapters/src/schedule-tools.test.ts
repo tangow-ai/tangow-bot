@@ -9,6 +9,7 @@ import {
   listSchedulesFromTool,
   resolveScheduleTiming,
   SCHEDULE_TOOL_NAMES,
+  saveRoutineState,
   updateRoutine,
 } from "./schedule-tools.js";
 
@@ -854,5 +855,22 @@ describe("changing a routine", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("saveRoutineState", () => {
+  it("keeps a routine's notes within the cap and clears them on empty text", async () => {
+    const update = vi.fn().mockResolvedValue({});
+    const deps = { prisma: { routine: { update } } } as never;
+    expect(await saveRoutineState(deps, "r1", "x".repeat(2001))).toMatchObject({
+      error: expect.stringContaining("over 2000"),
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(await saveRoutineState(deps, "r1", " Reported: Léa, Marc ")).toEqual({ ok: true });
+    await saveRoutineState(deps, "r1", "  ");
+    expect(update.mock.calls.map(([call]) => call)).toEqual([
+      { where: { id: "r1" }, data: { state: "Reported: Léa, Marc" } },
+      { where: { id: "r1" }, data: { state: null } },
+    ]);
   });
 });

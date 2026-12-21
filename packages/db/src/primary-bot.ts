@@ -1,9 +1,8 @@
-import type { PersonSpace } from "@tangow/core";
+import type { ChannelPlace, PersonSpace } from "@tangow/core";
 import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
 import type { Prisma, PrismaClient } from "./client.js";
 
-/** Chief's spawn key: the primary bot Tangow creates, and the one an earlier onboarding left. */
-export const PRIMARY_BOT_SPAWN_KEY = "onboarding:first";
+export { PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
 export const PRIMARY_BOT_NAME = "Chief";
 
 /** Refused because the bot is, or cannot become, the person's primary bot. */
@@ -45,9 +44,45 @@ export async function personSpaces(db: Db, userId: string): Promise<PersonSpace[
   }));
 }
 
-/** The bots that may be a person's primary: their own top-level, live bots in their personal space. */
+/** The person's live spaces with their own sections and live channels in each. */
+export async function channelPlaces(db: Db, userId: string): Promise<ChannelPlace[]> {
+  const spaces = await personSpaces(db, userId);
+  const spaceId = { in: spaces.map((space) => space.id) };
+  const [sections, channels] = await Promise.all([
+    db.botSection.findMany({
+      where: { userId, spaceId },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, spaceId: true },
+    }),
+    db.chatGroup.findMany({
+      where: { spaceId, archivedAt: null, people: { some: { userId } } },
+      orderBy: { updatedAt: "desc" },
+      // The latest ones, so a person with many channels cannot flood the prompt.
+      take: 40,
+      select: { name: true, spaceId: true },
+    }),
+  ]);
+  return spaces.map((space) => ({
+    space,
+    sections: sections
+      .filter((section) => section.spaceId === space.id)
+      .map(({ id, name }) => ({ id, name })),
+    channels: channels.filter((group) => group.spaceId === space.id).map((group) => group.name),
+  }));
+}
+
+/**
+ * The bots that may be a person's primary: their own top-level, live bots in their personal space,
+ * in no group (archived included) that has another person.
+ */
 export function eligiblePrimaryBots(userId: string, spaceId: string) {
-  return { userId, spaceId, parentBotId: null, archivedAt: null } satisfies Prisma.BotWhereInput;
+  return {
+    userId,
+    spaceId,
+    parentBotId: null,
+    archivedAt: null,
+    groupMembers: { none: { group: { people: { some: { userId: { not: userId } } } } } },
+  } satisfies Prisma.BotWhereInput;
 }
 
 /** Points the person at `botId` only while they have no primary bot yet. */
@@ -140,12 +175,29 @@ export async function assertNotPrimaryBot(db: Db, botId: string): Promise<void> 
 }
 
 /**
- * The primary bot talks only to its owner and other Tangow bots: no group chat, agent connection,
- * webhook or team chat reaches it. Refuses connecting one to it.
+ * The primary bot talks only to its owner and other Tangow bots: no agent connection, webhook or
+ * team chat reaches it, and a group chat holds it only with its owner as the one human. Refuses
+ * connecting one to it.
  */
 export async function assertReachableByOthers(db: Db, botId: string): Promise<void> {
   if (await isPrimaryBot(db, botId)) {
     throw new PrimaryBotError("Your primary bot only talks to you.");
+  }
+}
+
+/** Refuses a group that would hold anyone's primary bot with a human other than its owner. */
+export async function assertPrimaryBotsOnlyWithOwner(
+  db: Db,
+  botIds: readonly string[],
+  humanIds: readonly string[],
+): Promise<void> {
+  if (botIds.length === 0) return;
+  const owners = await db.user.findMany({
+    where: { primaryBotId: { in: [...botIds] } },
+    select: { id: true },
+  });
+  if (owners.some((owner) => humanIds.some((humanId) => humanId !== owner.id))) {
+    throw new PrimaryBotError("A primary bot only talks to its owner.");
   }
 }
 

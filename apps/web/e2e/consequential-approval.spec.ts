@@ -6,7 +6,8 @@ import {
   rpc,
   signup,
 } from "./helpers";
-import { expect, type Page, test } from "./test";
+import type { Page } from "./test";
+import { expect, test } from "./test";
 
 test("actions run by default while optional confirmations live in advanced user settings", async ({
   page,

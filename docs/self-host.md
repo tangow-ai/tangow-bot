@@ -226,7 +226,7 @@ Do not commit `.env`. Never put `COMPOSIO_API_KEY`, OpenRouter keys, or provider
 A Space owner can connect an optional decision provider from **Settings → Decision Model** on web and
 desktop. Today the only adapter is OpenRouter's Decisions API, which serves TypeSafe's Jev model: an
 OpenRouter API key, and under **Advanced** a base URL for a compatible proxy and a model id (default
-`typesafe/jev-1.13`, pinned rather than the `~typesafe/jev-latest` alias). The key is stored
+`typesafe/jev-1.16`, pinned rather than the `~typesafe/jev-latest` alias). The key is stored
 encrypted for the Space and is separate from `OPENROUTER_API_KEY` and model connections; no
 environment variable is read. With a connection, bots get `browser_run` and complete multi-step page
 tasks without reading the page at every step (see [computer runtime](computer-runtime.md)); page
@@ -235,6 +235,97 @@ provider. Without one nothing changes. Loopback, private-network, and plain-HTTP
 be saved by the deployment owner.
 
 Optional messaging platforms (iMessage, Slack, WhatsApp, Telegram, Feishu/Lark) mount when their env credentials are set — see `.env.example`. Point a Feishu/Lark bot event subscription at `/api/v1/messaging/webhook/lark` (webhook/HTTP inbound only; do not enable long connection). Groups stay iMessage-only.
+
+### Agent harness
+
+In **Settings → Models**, pick a connected model or **Auto** under **Your default**.
+The default is yours in this space. In a bot's **Settings → Model**, select
+a model for that bot or **Default** to follow your preference.
+When someone else uses a bot you shared, their own default applies.
+
+- **Pi** uses your connected providers, including Claude through OpenRouter
+  or another third party. These requests use that provider’s credentials and
+  billing. Its **Auto** setting uses your category assignments.
+- **Claude Code** starts with **Sonnet**. You can also pick **Opus**, **Haiku**
+  or **Auto**. Auto requires a **Decision Model** connected by you in this space.
+  Only the space owner can currently configure one. With either Claude connection,
+  Auto sends the request and recent conversation excerpts to the Decision Model
+  for classification. Fast tasks use Haiku, everyday tasks use Sonnet and
+  complex tasks use Opus. If classification fails, retry or pick a fixed model.
+- **Codex** (listed as **ChatGPT/Codex**) runs the ChatGPT models of your
+  ChatGPT connection through OpenAI's Codex CLI, pinned in the API image. It
+  uses that connection's subscription; Tangow refreshes the sign-in and passes
+  it to each run without writing it to disk. The CLI's shell, web, image,
+  plugin and sub-agent tools are turned off and its sandbox is read-only, so
+  commands and files still go through the bot's computer. Codex has no Auto
+  yet. Connecting ChatGPT makes Codex your default only when you have none.
+  On upgrade, bots and personal defaults using a ChatGPT model move to Codex;
+  unrecognized model IDs stay on Pi. Earlier versions cannot read the moved
+  choices, so rolling back past this upgrade needs the database backup taken
+  before it.
+
+On upgrade, only fixed bot overrides and personal defaults using Anthropic
+directly move to Claude Code. The model family is preserved, with Sonnet for
+unrecognized variants. Anthropic API keys saved before the migration work
+again. Old Pi OAuth credentials stay saved but cannot authorize Claude Code runs.
+
+If you already applied the earlier Claude choice migration, schedule downtime.
+The next migration renames the member model column and moves Auto to the
+shared mode flag. The previous API and workers cannot use the new schema.
+The source checkout command `./tangow update` runs migrations while the old
+services are still running. Before updating, drain active runs, stop the API
+and all workers, and back up the database. For the default source checkout,
+run this from the repository root to stop the services. Include your usual
+Compose overrides if applicable.
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.yml stop api worker
+```
+
+Apply only pending migrations and restart both services on the new version.
+Do not replay the earlier choice migration. To roll back, restore the matching
+backup and application version together.
+
+Older clients can still use the same provider and model fields.
+
+Pi Auto stays enabled. The upgrade removes direct Anthropic category assignments
+and fallbacks. Defaults, bot overrides and categories from other providers
+stay on Pi, including Claude models. Choose a new Pi fallback if needed.
+
+In group chats, Tangow checks the models of the bots the message will wake.
+If a bot needs Claude and you have no working connection, Tangow rejects the message before delivery.
+
+The selected model stays with the run, including helpers and resumes. Claude Code
+reconstructs the conversation from Tangow history after a pause.
+
+In **Settings → Connections → Claude subscription**, select **Sign in**.
+Open the link to Claude, authorize the official CLI
+and paste the authorization code if the browser cannot return directly to
+the server. **Disconnect** (**Sign out** on iPhone) signs you out of Claude Code across your spaces.
+Switching models keeps your sign-ins.
+
+You can also paste your own key in **Settings → Connections → Anthropic API key**.
+Anthropic bills those runs to your account. If this space has no saved model
+preference, connecting the key sets your default to Sonnet.
+
+Claude Code uses the official CLI. A subscription profile always takes priority.
+If its login expires, the run stops. Sign in again or explicitly sign out to use
+your saved key. The CLI receives the key only for the turn, with a temporary home.
+Pi routing and deployment keys do not apply.
+
+Tangow still handles tool approvals, with manual review
+for actions that would need a separate model. The CLI has no native shell or file tools.
+Commands and file operations use the bot's computer through Tangow.
+
+Apply the database migration and update the API and worker together. The API starts the
+official sign-in process. For subscriptions, the worker runs the pinned CLI with the member's private profile
+under `DATA_DIR/claude-code`. Both processes need the same protected, persistent data
+directory and access to the profile. Keep sign-in requests on one API instance until
+authorization completes. Protect the directory and its backups as credentials.
+
+Review [Anthropic's hosting and authentication requirements](https://code.claude.com/docs/en/legal-and-compliance)
+before deploying. Check the
+account's limits and extra usage settings before starting a run.
 
 ### Learned skills
 

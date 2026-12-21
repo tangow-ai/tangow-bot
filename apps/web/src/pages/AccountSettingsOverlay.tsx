@@ -1,32 +1,28 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Switch, Toggle } from "@tangow/ui-web";
 import { ChevronDown } from "lucide-react";
-import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { DesktopUpdateSection } from "../components/DesktopUpdates";
 import { SoftwareUpdateSection } from "../components/SoftwareUpdateSection";
 import { getDebugMode, setDebugMode } from "../lib/debug-mode";
 import { getActiveUiLocale, setUiLocale } from "../lib/i18n";
 import { rpc } from "../lib/rpc";
-import {
-  type AppearancePreference,
-  getUiAppearancePreference,
-  setUiAppearance,
-} from "../lib/ui-appearance";
-import { UI_LOCALE_LABELS, UI_LOCALES, type UiLocale } from "../lib/ui-locale";
+import type { AppearancePreference } from "../lib/ui-appearance";
+import { getUiAppearancePreference, setUiAppearance } from "../lib/ui-appearance";
+import type { UiLocale } from "../lib/ui-locale";
+import { UI_LOCALE_LABELS, UI_LOCALES } from "../lib/ui-locale";
 import { ChangePasswordSection, ProfilePhoto } from "./AccountProfileSettings";
+import { DesktopShortcutRow } from "./DesktopShortcutRow";
 
 export type ProfileSettingsProps = {
   email?: string | null;
   name: string;
   initials: string;
   isDeploymentOwner?: boolean;
+  /** Names the desktop shortcut that opens the primary bot. */
+  primaryBotName?: string;
 };
 
 export function ProfileSettingsPanels({
@@ -34,6 +30,7 @@ export function ProfileSettingsPanels({
   name,
   initials,
   isDeploymentOwner = false,
+  primaryBotName,
 }: ProfileSettingsProps) {
   const { t } = useLingui();
   const [locale, setLocale] = useState<UiLocale>(() => getActiveUiLocale());
@@ -79,6 +76,8 @@ export function ProfileSettingsPanels({
           }}
         />
       </section>
+
+      <DesktopShortcutRow primaryBotName={primaryBotName} />
 
       <section className="rounded-card bg-group shadow-group px-4 py-4">
         <div className="flex items-center justify-between gap-4">

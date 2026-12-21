@@ -14,16 +14,15 @@ const CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e";
 
 type ManualAnthropicOAuthOptions = {
   fetch?: typeof fetch;
-  createVerifier?: () => string;
 };
 
 export function createManualAnthropicOAuthLogin(options: ManualAnthropicOAuthOptions = {}) {
   const request = options.fetch ?? fetch;
-  const createVerifier = options.createVerifier ?? (() => randomBytes(32).toString("base64url"));
 
   return async (interaction: AuthInteraction): Promise<OAuthCredential> => {
     const signal = interaction.signal ?? new AbortController().signal;
-    const verifier = createVerifier();
+    const verifier = randomBytes(32).toString("base64url");
+    const state = randomBytes(32).toString("base64url");
     const challenge = createHash("sha256").update(verifier).digest("base64url");
     const authorizeUrl = new URL(AUTHORIZE_URL);
     authorizeUrl.search = new URLSearchParams({
@@ -34,7 +33,7 @@ export function createManualAnthropicOAuthLogin(options: ManualAnthropicOAuthOpt
       scope: SCOPES,
       code_challenge: challenge,
       code_challenge_method: "S256",
-      state: verifier,
+      state,
     }).toString();
 
     interaction.notify({
@@ -49,8 +48,8 @@ export function createManualAnthropicOAuthLogin(options: ManualAnthropicOAuthOpt
       signal,
     });
     const authorization = parseAuthorizationInput(input);
-    if (!authorization.code) throw new Error("Missing authorization code.");
-    if (authorization.state && authorization.state !== verifier) {
+    if (!authorization.code?.trim()) throw new Error("Missing authorization code.");
+    if (authorization.state !== undefined && authorization.state !== state) {
       throw new Error("OAuth state mismatch.");
     }
 
@@ -65,7 +64,7 @@ export function createManualAnthropicOAuthLogin(options: ManualAnthropicOAuthOpt
         grant_type: "authorization_code",
         client_id: CLIENT_ID,
         code: authorization.code,
-        state: authorization.state ?? verifier,
+        state,
         redirect_uri: REDIRECT_URI,
         code_verifier: verifier,
       }),
@@ -86,7 +85,9 @@ export function createManualAnthropicOAuthLogin(options: ManualAnthropicOAuthOpt
     };
     if (
       typeof credential.access_token !== "string" ||
+      !credential.access_token.trim() ||
       typeof credential.refresh_token !== "string" ||
+      !credential.refresh_token.trim() ||
       typeof credential.expires_in !== "number" ||
       !Number.isFinite(credential.expires_in) ||
       credential.expires_in <= 0
@@ -116,6 +117,8 @@ async function readTokenResponse(response: Response, signal: AbortSignal): Promi
     const bytes = await readBodyCapped(response, MAX_ANTHROPIC_TOKEN_RESPONSE_BYTES, signal);
     return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
   } catch (error) {
+    // JSON parser errors can quote part of the credential in the sign-in error.
+    if (error instanceof SyntaxError) return undefined;
     if (error instanceof Error && error.message === "Response is too large") {
       throw new Error("Anthropic token exchange response is too large.");
     }

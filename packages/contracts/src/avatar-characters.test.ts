@@ -4,14 +4,16 @@ import {
   botDisplayColor,
   characterById,
   cropForSize,
+  pickFreeCharacter,
 } from "./avatar-characters.js";
 import { UpdateBotInput } from "./domain.js";
+import { ONBOARDING_BOTS } from "./onboarding-bots.js";
 
 describe("avatar characters", () => {
   it("falls back to the neutral character for a missing or unknown id", () => {
     expect(characterById(null)).toBe(AVATAR_CHARACTERS[0]);
     expect(characterById("from-a-newer-server")).toBe(AVATAR_CHARACTERS[0]);
-    expect(characterById("ivy").name).toBe("Ivy");
+    expect(characterById("ivy").name).toBe("Windsor");
   });
 
   it("shows a bot in its character's clay colour, else in its own", () => {
@@ -29,6 +31,16 @@ describe("avatar characters", () => {
   });
 });
 
+describe("pickFreeCharacter", () => {
+  it("never picks a used character while free ones remain, then draws among the least used", () => {
+    const ids: string[] = AVATAR_CHARACTERS.map((character) => character.id);
+    expect(pickFreeCharacter(["scout", "atlas", null], () => 0)).toBe("ivy");
+    expect(pickFreeCharacter(["scout", "atlas", null], () => 0.999)).toBe(ids.at(-1));
+    expect(pickFreeCharacter([...ids, ...ids.filter((id) => id !== "ivy")])).toBe("ivy");
+    expect(pickFreeCharacter([...ids, ...ids], () => 0)).toBe("scout");
+  });
+});
+
 describe("cropForSize", () => {
   it.each([
     [96, "full"],
@@ -39,5 +51,11 @@ describe("cropForSize", () => {
     [16, "close"],
   ])("frames a %s px avatar on the %s crop", (size, crop) => {
     expect(cropForSize(size)).toBe(crop);
+  });
+
+  it("lists each character once in the first-bot picker, the neutral Atlas first", () => {
+    const ids = ONBOARDING_BOTS.map((bot) => bot.id);
+    expect(ids[0]).toBe("atlas");
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

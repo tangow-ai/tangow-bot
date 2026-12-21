@@ -19,8 +19,8 @@ import { entityTokens } from "./entity-mention";
 import { EntityMention, useEntityMentions } from "./entity-mention.web";
 import { resolvedLinkMention } from "./link-mention.web";
 import "./markdown.web.css";
+import type { ChatMarkdownProps } from "./markdown";
 import {
-  type ChatMarkdownProps,
   closeUnterminatedFence,
   linkHref,
   linkifyText,

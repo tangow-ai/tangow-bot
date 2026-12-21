@@ -1,13 +1,13 @@
+import type { AppearancePreference, ResolvedAppearance } from "@tangow/ui-tokens";
 import {
-  type AppearancePreference,
   normalizeAppearancePreference,
-  type ResolvedAppearance,
   resolveAppearance,
   tokensForAppearance,
   UI_APPEARANCE_STORAGE_KEY,
 } from "@tangow/ui-tokens";
 import * as SecureStore from "expo-secure-store";
-import { Appearance, type ColorSchemeName } from "react-native";
+import type { ColorSchemeName } from "react-native";
+import { Appearance } from "react-native";
 
 export type { AppearancePreference, ResolvedAppearance };
 
@@ -29,6 +29,7 @@ export async function loadAppearancePreference(): Promise<AppearancePreference> 
   } catch {
     memoryPreference = memoryPreference ?? "system";
   }
+  applyToNative(memoryPreference);
   notify();
   return memoryPreference;
 }
@@ -37,6 +38,7 @@ export async function setAppearancePreference(
   preference: AppearancePreference,
 ): Promise<AppearancePreference> {
   memoryPreference = preference;
+  applyToNative(preference);
   try {
     await SecureStore.setItemAsync(UI_APPEARANCE_STORAGE_KEY, preference);
   } catch {
@@ -65,6 +67,11 @@ export function subscribeAppearance(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+// Native sheets, menus, alerts and the keyboard follow the app's choice, not only the phone's.
+function applyToNative(preference: AppearancePreference) {
+  Appearance.setColorScheme(preference === "system" ? "unspecified" : preference);
 }
 
 function notify() {

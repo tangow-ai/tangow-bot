@@ -1,6 +1,6 @@
 import type { JobPublisher } from "@tangow/adapter-kit";
 import { routineJobKey, routineWakeupJob } from "@tangow/adapter-kit";
-import type { RoutinePreview } from "@tangow/core";
+import type { ProposalEffectKind, RoutinePreview } from "@tangow/core";
 import {
   botMessageHopExhausted,
   cronFromPreset,
@@ -13,9 +13,9 @@ import {
   nextCronDate,
   nextCronDateAcrossStrict,
   ONCE_ROUTINE_CRON,
-  PROPOSAL_EFFECT_KINDS,
   parseRunAt,
   proposalShown,
+  ROUTINE_STATE_MAX_LENGTH,
   routineCardSchedule,
   routineCardTextError,
   routineScheduleLabel,
@@ -350,6 +350,22 @@ export async function createScheduleFromTool(
   }
 
   return routineResult(row);
+}
+
+/** Replace a recurring routine's notes for its next run; an empty text clears them. */
+export async function saveRoutineState(
+  deps: Pick<ScheduleToolDeps, "prisma">,
+  routineId: string,
+  state: string,
+) {
+  const text = state.trim();
+  if (text.length > ROUTINE_STATE_MAX_LENGTH) {
+    return {
+      error: `The state is ${text.length} characters, over ${ROUTINE_STATE_MAX_LENGTH}: keep only what the next run needs.`,
+    };
+  }
+  await deps.prisma.routine.update({ where: { id: routineId }, data: { state: text || null } });
+  return { ok: true as const };
 }
 
 type StoredRoutine = {
@@ -706,7 +722,7 @@ async function listProposals(
 ) {
   const rows = await deps.prisma.externalEffect.findMany({
     where: {
-      kind: { in: PROPOSAL_EFFECT_KINDS },
+      kind: { in: ["routine_proposal" satisfies ProposalEffectKind] },
       spaceId: input.spaceId,
       run: { botId: input.botId, userId: input.userId },
       createdAt: { gte: new Date(Date.now() - PROPOSAL_HISTORY_DAYS * 24 * 60 * 60 * 1000) },

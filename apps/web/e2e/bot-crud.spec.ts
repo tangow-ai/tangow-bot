@@ -41,7 +41,7 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   await expect(page.getByTestId("create-bot-error")).toBeVisible();
   expect(createFailed).toBe(true);
   await page.unroute("**/rpc/bots/create");
-  await page.getByRole("button", { name: "Cancel new bot" }).click();
+  await page.getByRole("button", { name: "Close panel" }).click();
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
 
   let failedPostCreateRefresh = false;
@@ -103,9 +103,9 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   const characterSaved = page.waitForResponse(
     (response) => response.url().includes("/rpc/bots/update") && response.ok(),
   );
-  await picker.getByRole("button", { name: "Viking végan" }).click();
+  await picker.getByRole("button", { name: "Ragnarrot" }).click();
   await characterSaved;
-  await expect(picker.getByRole("button", { name: "Viking végan" })).toHaveAttribute(
+  await expect(picker.getByRole("button", { name: "Ragnarrot" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -150,7 +150,7 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   await captureScreenshot(page, testInfo, "27b-settings-tab");
   await settings.getByRole("button", { name: /^Model/ }).click();
   await expect(botPage.getByRole("combobox", { name: "Model", exact: true })).toContainText(
-    "Space default",
+    "Default",
   );
   await captureScreenshot(page, testInfo, "27c-bot-settings-model");
   // Escape outside a field goes back to the tab, and focus lands on the row that opened it.
@@ -190,7 +190,7 @@ test("bot creation, editing, and deletion persist", async ({ page }, testInfo) =
   await expect(nameInput).toHaveValue("Atlas");
   await expect(titleInput).toHaveValue("Research lead");
   await botPage.getByTestId("bot-appearance-trigger").click();
-  await expect(picker.getByRole("button", { name: "Viking végan" })).toHaveAttribute(
+  await expect(picker.getByRole("button", { name: "Ragnarrot" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );

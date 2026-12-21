@@ -1,6 +1,8 @@
 import { activeBotId, captureScreenshot, completeOnboarding, signup } from "./helpers";
-import { expect, type Page, test } from "./test";
-import { type EntryDraft, showThread } from "./thread-log";
+import type { Page } from "./test";
+import { expect, test } from "./test";
+import type { EntryDraft } from "./thread-log";
+import { showThread } from "./thread-log";
 
 /** One settled reply, stable enough for a hover capture. */
 function motionThread(botId: string): EntryDraft[] {

@@ -1,18 +1,22 @@
-import type { Actor, MessageBlock, SearchHit } from "@tangow/contracts";
+import { isCaptureArtifact } from "@tangow/adapters";
+import type { Actor, LibraryArtifact, MessageBlock, SearchHit } from "@tangow/contracts";
 import { LINK_BLOCK_KINDS, toThreadEntry } from "@tangow/contracts";
 import { extractLinksFromText, matchesSearchQuery, snippetAroundMatch } from "@tangow/core";
-import type { SessionEntryRow } from "@tangow/db";
+import type { PrismaClient, SessionEntryRow } from "@tangow/db";
 import {
   ENTRY_ON_CHAIN,
   groupMembershipFilter,
   groupPersonSql,
   Prisma,
-  type PrismaClient,
   sessionEntryFromRow,
   sharedWithFilter,
 } from "@tangow/db";
 import { withoutHiddenPeerRuns } from "./thread-message-pages.js";
 import { userFileArtifact } from "./user-file-artifact.js";
+
+const LIBRARY_PAGE_SIZE = 100;
+const LIBRARY_MAX_PAGES = 10;
+const LIBRARY_MAX_VISIBLE = 300;
 
 const SEARCH_LIMIT = 25;
 /** Cap name matches so content hits (messages/files/links/routines) keep most of the budget. */
@@ -115,6 +119,104 @@ async function findArtifactMessages(
     if (!newest.has(artifactId)) newest.set(artifactId, { id, seq });
   }
   return newest;
+}
+
+/**
+ * What the bots handed over to the actor in this space, newest first: files and widgets from a
+ * run, in the actor's own bot threads and in channels they belong to. Versions of one name from
+ * one bot in one place are one entry, carried by the newest the actor still sees.
+ */
+export async function listLibraryArtifacts(
+  prisma: PrismaClient,
+  actor: Actor,
+): Promise<LibraryArtifact[]> {
+  const sharedBotIds = (
+    await prisma.bot.findMany({
+      where: sharedWithFilter(actor.userId, actor.spaceId),
+      select: { id: true },
+    })
+  ).map((bot) => bot.id);
+  const where: Prisma.ArtifactWhereInput = {
+    spaceId: actor.spaceId,
+    runId: { not: null },
+    isLinkPreview: false,
+    OR: [
+      { userId: actor.userId, groupId: null, botId: { not: null }, bot: { archivedAt: null } },
+      {
+        group: {
+          ...groupMembershipFilter(actor.userId, actor.spaceId),
+          archivedAt: null,
+          // A channel with no active bot cannot be opened, so its files are not listed.
+          members: { some: { bot: { archivedAt: null } } },
+        },
+      },
+    ],
+  };
+  const entries = new Map<string, LibraryArtifact>();
+  const seen = new Set<string>();
+  let visible = 0;
+  for (let page = 0; page < LIBRARY_MAX_PAGES && visible < LIBRARY_MAX_VISIBLE; page++) {
+    const rows = await prisma.artifact.findMany({
+      where,
+      include: { bot: { select: { name: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      skip: page * LIBRARY_PAGE_SIZE,
+      take: LIBRARY_PAGE_SIZE,
+    });
+    const candidates = rows.filter((row) => !isCaptureArtifact(row));
+    const inBotThread = candidates.filter((row) => !row.groupId);
+    const inChannel = candidates.filter((row) => row.groupId);
+    const messages = new Map([
+      ...(await findArtifactMessages(
+        prisma,
+        actor,
+        inBotThread.map((row) => ({ id: row.id, targetId: row.botId! })),
+        "bot",
+        sharedBotIds,
+      )),
+      ...(await findArtifactMessages(
+        prisma,
+        actor,
+        inChannel.map((row) => ({ id: row.id, targetId: row.groupId! })),
+        "group",
+        sharedBotIds,
+      )),
+    ]);
+    for (const row of candidates) {
+      const message = messages.get(row.id);
+      // A file attached while pages are read shifts rows, so one can come up twice.
+      if (!message || visible === LIBRARY_MAX_VISIBLE || seen.has(row.id)) continue;
+      seen.add(row.id);
+      visible++;
+      const key = JSON.stringify([row.groupId, row.botId, row.name]);
+      const version = {
+        id: row.id,
+        messageId: message.id,
+        size: row.size,
+        createdAt: row.createdAt.toISOString(),
+      };
+      const entry = entries.get(key);
+      if (entry) {
+        entry.versions.push(version);
+        continue;
+      }
+      entries.set(key, {
+        id: row.id,
+        name: row.name,
+        mimeType: row.mimeType,
+        size: row.size,
+        createdAt: row.createdAt.toISOString(),
+        botId: row.botId,
+        botName: row.bot?.name ?? null,
+        groupId: row.groupId,
+        isWidget: row.isWidget,
+        messageId: message.id,
+        versions: [version],
+      });
+    }
+    if (rows.length < LIBRARY_PAGE_SIZE) break;
+  }
+  return [...entries.values()];
 }
 
 export async function querySpaceSearch(

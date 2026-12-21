@@ -1,8 +1,8 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
-import type { MessageReaction, ThreadItem } from "@tangow/contracts";
+import type { BackgroundTask, MessageReaction, ThreadItem } from "@tangow/contracts";
 import type { SkillSourceBlock, ThreadView } from "@tangow/core";
-import { isToolActivityBlock, routineResultMessage } from "@tangow/core";
+import { backgroundTasksByMessage, isToolActivityBlock, routineResultMessage } from "@tangow/core";
 import type { GroupAvatarMember } from "@tangow/ui-web";
 import { cn } from "@tangow/ui-web";
 import type { RefObject } from "react";
@@ -11,6 +11,7 @@ import type { CardEdits } from "../../components/AskCard";
 import { ActiveBotGlyph } from "../../components/ai/CollaborationMarker";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { useDebugMode } from "../../lib/debug-mode";
+import { hasRenderableBlock } from "../../lib/message-blocks";
 import { messageTimeLabel } from "../../lib/message-time";
 import type { CardAnswerTarget, MessageItem, SessionViewTarget } from "../../lib/thread-items";
 import { isLiveItem } from "../../lib/thread-items";
@@ -95,7 +96,10 @@ export const Transcript = memo(function Transcript({
   onBotChanged,
   onAddRoutine,
   onOpenSkill,
+  backgroundTasks,
+  onOpenBackgroundTask,
   onOpenIntegrations,
+  onOpenSpaceChat,
   voiceReady,
   speakingMessageId,
   onSpeak,
@@ -137,8 +141,13 @@ export const Transcript = memo(function Transcript({
   onBotChanged: () => Promise<void>;
   onAddRoutine: (name: string, prompt: string) => void;
   onOpenSkill?: (skill: SkillSourceBlock) => void;
+  /** The thread's running background tasks: a line each under the message that started it. */
+  backgroundTasks?: readonly BackgroundTask[];
+  onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
   voiceReady: boolean;
   speakingMessageId: string | null;
   onSpeak: (message: MessageItem) => void;
@@ -214,7 +223,15 @@ export const Transcript = memo(function Transcript({
       onBotChanged,
       onAddRoutine,
       onOpenSkill,
+      backgroundTasks:
+        backgroundTasks &&
+        backgroundTasksByMessage(
+          backgroundTasks,
+          messages.filter((message) => hasRenderableBlock(message.blocks, showSteps)),
+        ),
+      onOpenBackgroundTask,
       onOpenIntegrations,
+      onOpenSpaceChat,
       messageOfEntry: (entryId) => {
         const itemId = rowOf.get(entryId);
         return itemId ? messageById.get(itemId) : undefined;
@@ -239,7 +256,11 @@ export const Transcript = memo(function Transcript({
     onBotChanged,
     onAddRoutine,
     onOpenSkill,
+    backgroundTasks,
+    onOpenBackgroundTask,
     onOpenIntegrations,
+    onOpenSpaceChat,
+    showSteps,
     messages,
     rows,
     rowOf,

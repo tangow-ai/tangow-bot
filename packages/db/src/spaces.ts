@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import { cancelRunsInTransaction } from "./cancel-runs.js";
-import { Prisma, type PrismaClient } from "./client.js";
+import type { PrismaClient } from "./client.js";
+import { Prisma } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
 import { archiveGroupsLeftWithoutBots } from "./groups.js";
 import { personalSpaceId } from "./primary-bot.js";
@@ -590,29 +591,13 @@ export async function revokeSpaceInvitation(
 }
 
 /**
- * Whether a live invite names this email; with a token, only that link counts. Lets an invited
- * person register on a server whose sign-up is restricted to an allowlist.
+ * What the invite screen shows before the person commits; null once the link is spent.
+ * Without an account, only who invites and where: the screen shows nothing else.
  */
-export async function hasLiveSpaceInvitation(
-  prisma: Pick<PrismaClient, "spaceInvitation">,
-  input: { email: string; token?: string },
-): Promise<boolean> {
-  const invitation = await prisma.spaceInvitation.findFirst({
-    where: {
-      ...(input.token === undefined ? {} : { id: input.token }),
-      email: normalizeEmail(input.email),
-      expiresAt: { gt: new Date() },
-    },
-    select: { id: true },
-  });
-  return invitation !== null;
-}
-
-/** What the accept screen shows before the person commits; null once the link is spent. */
 export async function previewSpaceInvitation(
   prisma: PrismaClient,
-  input: { token: string; userId: string },
-): Promise<{ spaceName: string; inviterName: string; email: string; forYou: boolean } | null> {
+  input: { token: string; userId?: string },
+): Promise<{ spaceName: string; inviterName: string; email?: string; forYou: boolean } | null> {
   const invitation = await prisma.spaceInvitation.findUnique({
     where: { id: input.token },
     select: {
@@ -623,9 +608,10 @@ export async function previewSpaceInvitation(
     },
   });
   if (!invitation || invitation.expiresAt <= new Date()) return null;
+  const names = { spaceName: invitation.space.name, inviterName: invitation.createdByUser.name };
+  if (!input.userId) return { ...names, forYou: false };
   return {
-    spaceName: invitation.space.name,
-    inviterName: invitation.createdByUser.name,
+    ...names,
     email: invitation.email,
     forYou: (await userEmail(prisma, input.userId)) === invitation.email,
   };

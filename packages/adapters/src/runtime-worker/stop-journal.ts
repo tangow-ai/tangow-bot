@@ -1,4 +1,5 @@
-import { STOP_PHASES, type StopPhase } from "@tangow/core";
+import type { StopPhase } from "@tangow/core";
+import { STOP_PHASES } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 
 /** The only writer of `attempts.stopPhase`. A phase never moves back. */

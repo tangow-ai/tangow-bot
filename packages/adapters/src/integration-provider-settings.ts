@@ -1,10 +1,6 @@
 import type { AdapterContext, ConnectorCall, ManagedConnectorProvider } from "@tangow/adapter-kit";
-import {
-  type IntegrationProviderConfig,
-  IntegrationProviderConfigSchema,
-  type IntegrationProviderId,
-  IntegrationProviderIdSchema,
-} from "@tangow/contracts";
+import type { IntegrationProviderConfig, IntegrationProviderId } from "@tangow/contracts";
+import { IntegrationProviderConfigSchema, IntegrationProviderIdSchema } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { ComposioConnector } from "./composio-connector.js";
 import type { EncryptedSecretStore } from "./secrets.js";

@@ -17,12 +17,8 @@ import type {
   ScreenRequest,
   ScreenSession,
 } from "@tangow/adapter-kit";
-import {
-  boundedSandboxCommandTimeoutMs,
-  underVolumeMounts,
-  type VolumeHome,
-  WORKSPACE_ROOT,
-} from "@tangow/core";
+import type { VolumeHome } from "@tangow/core";
+import { boundedSandboxCommandTimeoutMs, underVolumeMounts, WORKSPACE_ROOT } from "@tangow/core";
 import { stopAllDesktopBrowsersCommand } from "@tangow/core/node/desktop-runtime";
 import type { CommandHandle, CommandResult, ConnectionOpts } from "e2b";
 import { CommandExitError, ConnectionConfig, Sandbox, Template, TimeoutError } from "e2b";

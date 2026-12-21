@@ -1,9 +1,11 @@
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@tangow/contracts";
 import { isWorkingStatus } from "@tangow/core";
-import { BotAvatar, Button, StackedAvatars } from "@tangow/ui-web";
-import { ChevronLeft, Monitor, PanelLeftOpen, Phone, Settings } from "lucide-react";
+import { BackgroundTaskRing, BotAvatar, Button, StackedAvatars } from "@tangow/ui-web";
+import { ChevronLeft, Monitor, Phone, Settings, X } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { desktopBridge } from "../../lib/desktop";
 import { WindowChrome } from "../WindowChrome";
@@ -13,9 +15,21 @@ import { botPageFor } from "./layout";
 // 32 px buttons in the 36 px glass capsule; chrome icons are full ink.
 const CAPSULE_BUTTON = "app-no-drag size-8 text-foreground aria-pressed:bg-accent";
 
+/**
+ * Whether the ring should fade in. A ring already there as a thread opens appears settled; one
+ * that arrives, or returns after the list emptied, enters. Seeing the list empty is what arms it.
+ */
+function useRingEntrance(threadId: string | undefined, count: number): boolean {
+  const seen = useRef<{ threadId: string | undefined; sawEmpty: boolean }>({
+    threadId,
+    sawEmpty: false,
+  });
+  if (seen.current.threadId !== threadId) seen.current = { threadId, sawEmpty: false };
+  if (count === 0 && threadId !== undefined) seen.current.sawEmpty = true;
+  return count > 0 && seen.current.sawEmpty;
+}
+
 export function ThreadHeader({
-  botsSidebarCollapsed,
-  setBotsSidebarCollapsedPref,
   inGroup,
   active,
   activeGroup,
@@ -27,13 +41,15 @@ export function ThreadHeader({
   onVoice,
   voiceButtonRef,
   disabled,
+  onClose,
 }: {
-  botsSidebarCollapsed: boolean;
-  setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
   inGroup: boolean;
   active: Bot | undefined;
   activeGroup: Group | undefined;
-  activeSnapshot: Pick<ThreadSnapshot, "groupId" | "groupName" | "members"> | null;
+  activeSnapshot: Pick<
+    ThreadSnapshot,
+    "threadId" | "groupId" | "groupName" | "members" | "backgroundTasks"
+  > | null;
   panel: Panel;
   setPanel: Dispatch<SetStateAction<Panel>>;
   onOpenBotPage: (view: BotPageView) => void;
@@ -43,6 +59,8 @@ export function ThreadHeader({
   voiceButtonRef?: RefObject<HTMLButtonElement | null>;
   /** Same readiness logic as the composer's own buttons (e.g. a skill is being taught). */
   disabled?: boolean;
+  /** Set when the conversation is open beside Your turn: closes it. */
+  onClose?: () => void;
 }) {
   const { t } = useLingui();
   const location = useLocation();
@@ -50,6 +68,9 @@ export function ThreadHeader({
   const members = activeSnapshot?.members ?? activeGroup?.members ?? [];
   // A bot shared with you: its page, screen, voice and settings stay its owner's.
   const shared = !inGroup && active?.isOwner === false;
+  // A group has no background tasks; an older server sends none.
+  const taskCount = inGroup ? 0 : (activeSnapshot?.backgroundTasks?.length ?? 0);
+  const ringEntering = useRingEntrance(activeSnapshot?.threadId, taskCount);
   return (
     // No band: it overlays the thread, which fades out under the scroll edge;
     // `-mb-header` pulls the thread up under it. `pt-1.5` centres it on the
@@ -60,8 +81,12 @@ export function ThreadHeader({
         className="rk-scroll-edge pointer-events-none absolute inset-x-0 top-0 -z-10 h-16"
       />
       <div className="flex min-w-0 items-center gap-2">
-        {/* Collapsed bots sidebar: this header is the leading edge for window chrome. */}
-        {botsSidebarCollapsed && desktopBridge() ? <WindowChrome /> : null}
+        {/* At phone width the desktop app's window controls come before Back. */}
+        {desktopBridge() ? (
+          <div className="md:hidden">
+            <WindowChrome />
+          </div>
+        ) : null}
         {/* At phone width the bot list is its own page: back to it, as in the iPhone app.
             A plain link: the `roundIcon` variant's `bg-transparent` would beat the glass. */}
         <Link
@@ -78,23 +103,15 @@ export function ThreadHeader({
         >
           <ChevronLeft size={20} strokeWidth={1.8} aria-hidden className="rtl:-scale-x-100" />
         </Link>
-        {botsSidebarCollapsed ? (
-          <Button
-            variant="roundIcon"
-            size="roundIconSm"
-            data-testid="restore-bots-sidebar"
-            aria-label={t`Show bots`}
-            title={t`Show bots`}
-            onClick={() => setBotsSidebarCollapsedPref(false)}
-            className="app-no-drag hidden shrink-0 text-foreground md:inline-flex"
-          >
-            <PanelLeftOpen size={16} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
-        ) : null}
         <button
           type="button"
           data-testid="bot-settings-trigger"
-          disabled={shared}
+          disabled={shared || (!inGroup && !active)}
+          aria-label={
+            taskCount > 0 && active
+              ? t`${active.name}, ${plural(taskCount, { one: "# task running", other: "# tasks running" })}`
+              : undefined
+          }
           onClick={() =>
             inGroup ? setPanel("group-settings") : onOpenBotPage(botPageFor("header"))
           }
@@ -108,8 +125,9 @@ export function ThreadHeader({
           <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
             {inGroup
               ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-              : (active?.name ?? t`Select a bot`)}
+              : (active?.name ?? null)}
           </span>
+          {taskCount > 0 ? <BackgroundTaskRing count={taskCount} entering={ringEntering} /> : null}
           {inGroup ? (
             <StackedAvatars
               size={20}
@@ -124,58 +142,75 @@ export function ThreadHeader({
           ) : null}
         </button>
       </div>
-      {!inGroup && active && !shared ? (
-        <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
-          {onVoice ? (
+      <div className="flex shrink-0 items-center gap-2">
+        {!inGroup && active && !shared && !onClose ? (
+          <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
+            {onVoice ? (
+              <Button
+                ref={voiceButtonRef}
+                variant="roundIcon"
+                size="roundIcon"
+                data-testid="open-voice-call"
+                aria-label={t`Voice`}
+                title={t`Voice`}
+                disabled={disabled}
+                onClick={onVoice}
+                className={CAPSULE_BUTTON}
+              >
+                <Phone size={16} strokeWidth={1.8} aria-hidden="true" />
+              </Button>
+            ) : null}
             <Button
-              ref={voiceButtonRef}
               variant="roundIcon"
               size="roundIcon"
-              data-testid="open-voice-call"
-              aria-label={t`Voice`}
-              title={t`Voice`}
-              disabled={disabled}
-              onClick={onVoice}
+              data-testid="open-computer-panel"
+              aria-label={t`Screen`}
+              title={t`Screen`}
+              onClick={() => {
+                const next = panel === "computer" ? null : "computer";
+                setPanel(next);
+                if (next === "computer") {
+                  // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
+                  void refreshThread(active.id).catch(() => undefined);
+                }
+              }}
+              aria-pressed={panel === "computer"}
               className={CAPSULE_BUTTON}
             >
-              <Phone size={16} strokeWidth={1.8} aria-hidden="true" />
+              <Monitor size={16} strokeWidth={1.8} aria-hidden="true" />
             </Button>
-          ) : null}
-          <Button
-            variant="roundIcon"
-            size="roundIcon"
-            data-testid="open-computer-panel"
-            aria-label={t`Screen`}
-            title={t`Screen`}
-            onClick={() => {
-              const next = panel === "computer" ? null : "computer";
-              setPanel(next);
-              if (next === "computer") {
-                // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
-                void refreshThread(active.id).catch(() => undefined);
+            <Button
+              variant="roundIcon"
+              size="roundIcon"
+              data-testid="open-settings-panel"
+              aria-label={t`Bot settings`}
+              title={t`Bot settings`}
+              onClick={() =>
+                panel === "bot" ? setPanel(null) : onOpenBotPage(botPageFor("gear", active))
               }
-            }}
-            aria-pressed={panel === "computer"}
-            className={CAPSULE_BUTTON}
-          >
-            <Monitor size={16} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
-          <Button
-            variant="roundIcon"
-            size="roundIcon"
-            data-testid="open-settings-panel"
-            aria-label={t`Bot settings`}
-            title={t`Bot settings`}
-            onClick={() =>
-              panel === "bot" ? setPanel(null) : onOpenBotPage(botPageFor("gear", active))
-            }
-            aria-pressed={panel === "bot"}
-            className={CAPSULE_BUTTON}
-          >
-            <Settings size={16} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
-        </div>
-      ) : null}
+              aria-pressed={panel === "bot"}
+              className={CAPSULE_BUTTON}
+            >
+              <Settings size={16} strokeWidth={1.8} aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+        {onClose ? (
+          <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
+            <Button
+              variant="roundIcon"
+              size="roundIcon"
+              data-testid="close-beside-thread"
+              aria-label={t`Close`}
+              title={t`Close`}
+              onClick={onClose}
+              className={CAPSULE_BUTTON}
+            >
+              <X size={16} strokeWidth={1.8} aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

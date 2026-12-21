@@ -90,8 +90,13 @@ Content passing under the header fades out instead of meeting a band.
 - iPhone: the bar is transparent. Its back and action buttons take Liquid
   Glass natively on iOS 26. The native scroll-edge effect does not reach
   the thread's inverted list, so `ThreadScrollEdge`
-  (`apps/mobile/components/ambient-background.tsx`) lays `background` at 0.96,
-  0.85 then 0 over the bar's height plus 24 pt, as on web at phone width.
+  (`apps/mobile/components/ambient-background.tsx`) lays the ambient itself
+  back over the bar's height plus a short fade (24 pt on Home and Your turn,
+  40 pt in a conversation): opaque down to 65%, so nothing reads behind the
+  status bar or the buttons, then an eased fade to 0 in 16 strips. Each strip
+  repeats the ambient where it sits, so the edge only shows over
+  content. Don't lay `background` there: the ambient's light corner is
+  brighter, so a flat page tone reads as a band ending in a line.
   The thread sits on the narrow ambient. Its fade into the composer row ends
   on `ambientFloor`, the ambient's last stop.
 
@@ -100,8 +105,9 @@ passing under it.
 
 ## Layout
 
-- Sidebar: floats 8 from the window's top, bottom and start edges, 264 wide in
-  the 280 `sidebar` column, radius 18, on `chrome`. Its rows are `rounded-row`.
+- Sidebar: floats 8 from the window's top, bottom and start edges, a 56 `rail`
+  and a 264 `sidebar-pane` column beside it, radius 18, on `chrome`. Its rows
+  are `rounded-row`.
 - Header: no band. The avatar and the name sit on the ambient light; the
   actions sit in a 36 px `control` capsule. Chrome icons are full ink.
 - Composer: `control`, at least 48 high, radius 24, the column's width,
@@ -135,5 +141,12 @@ passing under it.
   as in the iPhone app: the bare route (`/app`) shows it full screen on the page
   background, which Safari paints its bars in, with no row highlighted. A chat opens as a navigation and the thread header's back
   control returns to the list, so the browser's back gesture does too.
+- Quick bar (macOS, the global shortcut): a 680 `w-quick-bar` piece of the
+  thread floating over other apps, `rk-quick-bar` (the opaque `background` with
+  the `menu` edge and the `floating` lift) in `rounded-composer`. Its top row is
+  the composer's `bar` variant: the 28 avatar, the field and the composer's own
+  buttons, 11 from the edges. Below a hairline 14 in, the messages since it
+  opened pad 16 and 20 and scroll past `max-h-quick-bar-thread` under the scroll
+  edge; a `tertiary` **Open in Tangow** sits at the bottom end.
 - Desktop window: the system's opaque window; the glass blurs the app's own
   ambient light, never the desktop. A window the app draws takes radius 26.

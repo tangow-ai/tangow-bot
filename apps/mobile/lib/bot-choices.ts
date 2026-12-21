@@ -1,11 +1,7 @@
+import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
 import type { ComputerMode, ThinkingLevel } from "@tangow/contracts";
-import {
-  botModelKey,
-  connectedModelOptions,
-  defaultModelLabel,
-  parseModelOptionKey,
-  thinkingChoices,
-} from "@tangow/core";
+import { botModelKey, modelChoiceGroups, parseModelOptionKey, thinkingChoices } from "@tangow/core";
+import { harnessAuth } from "./api";
 import type { BotPageContext, BotPatch, FieldSave } from "./bot-page";
 import {
   setBotComputer,
@@ -24,7 +20,7 @@ import { thinkingLevelLabel } from "./thinking-level";
  */
 export type BotChoice = {
   title: string;
-  options: Array<{ id: string; label: string }>;
+  options: Array<{ id: string; label: string; group?: string }>;
   /** The option holding the value now, or the one being saved. */
   selected: { id: string; label: string } | undefined;
   save: Pick<FieldSave<unknown>, "state" | "retry">;
@@ -38,7 +34,7 @@ export type BotChoice = {
 };
 
 /**
- * A failed read with a `reason` still lists what it can (the Model list keeps Space default);
+ * A failed read with a `reason` still lists what it can (the Model list keeps Default);
  * without one, there is nothing to pick until Retry.
  */
 export type ChoiceLoad =
@@ -49,14 +45,18 @@ export type ChoiceLoad =
 function choiceOf<V>(
   title: string,
   field: FieldSave<V>,
-  options: Array<{ value: NoInfer<V>; label: string }>,
+  options: Array<{ value: NoInfer<V>; label: string; group?: string }>,
   {
     disabled,
     note = null,
     load = { kind: "ready" },
   }: { disabled: boolean; note?: string | null; load?: ChoiceLoad },
 ): BotChoice {
-  const listed = options.map((option, index) => ({ id: String(index), label: option.label }));
+  const listed = options.map((option, index) => ({
+    id: String(index),
+    label: option.label,
+    group: option.group,
+  }));
   return {
     title,
     options: listed,
@@ -115,10 +115,14 @@ export function modelPatch(key: string): BotPatch {
   };
 }
 
-/** The model and thinking level, read together: a new model has its own levels. */
-export function useModelFields(page: BotPageContext) {
+/**
+ * The model and thinking level, read together: a new model has its own levels.
+ * A change of `reload` asks the Claude sign-in again.
+ */
+export function useModelFields(page: BotPageContext, reload?: unknown) {
   const { bot } = page;
   const { state, retry } = useModelCatalog();
+  const signedIn = useHarnessSignedIn(page.userId, harnessAuth, reload);
   const catalog = state.kind === "ready" ? state.value : null;
   const model = useBotField(page, "model", botModelKey(bot), (key) =>
     updateBot(bot.id, modelPatch(key)),
@@ -131,38 +135,23 @@ export function useModelFields(page: BotPageContext) {
   );
   const load: ChoiceLoad =
     state.kind === "failed" ? { kind: "failed", reason: null, retry } : { kind: state.kind };
-  return { catalog, load, model, thinking };
+  return { catalog, load, model, thinking, signedIn };
 }
 
 type ModelFields = ReturnType<typeof useModelFields>;
 
-export function modelChoice(
-  page: BotPageContext,
-  { catalog, load, model }: ModelFields,
-): BotChoice {
-  const options = catalog ? connectedModelOptions(catalog.credentials, catalog.catalog) : [];
-  const spaceDefault = catalog
-    ? defaultModelLabel(catalog, {
-        default: t("Default"),
-        auto: t("Auto"),
-        fixed: t("Space default"),
-      })
-    : t("Space default");
-  return choiceOf(
-    t("Model"),
-    model,
-    [
-      { value: "", label: spaceDefault },
-      ...(model.value && !options.some((option) => option.key === model.value)
-        ? [{ value: model.value, label: parseModelOptionKey(model.value)?.modelId ?? model.value }]
-        : []),
-      ...options.map((option) => ({ value: option.key, label: option.label })),
-    ],
-    {
-      disabled: page.readOnly,
-      load: load.kind === "failed" ? { ...load, reason: t("Could not load model settings") } : load,
-    },
+export function modelChoice(page: BotPageContext, fields: ModelFields) {
+  const { catalog, load, model, signedIn } = fields;
+  const options = modelChoiceGroups(
+    catalog ?? { catalog: [], credentials: [], me: null },
+    signedIn,
+    model.value,
+    { default: t("Default"), auto: t("Auto"), unavailable: t("Unavailable") },
   );
+  return choiceOf(t("Model"), model, options, {
+    disabled: page.readOnly || !page.bot.isOwner,
+    load: load.kind === "failed" ? { ...load, reason: t("Could not load model settings") } : load,
+  });
 }
 
 /** `null` once the catalog is read and the model offers no thinking levels. */
@@ -179,11 +168,16 @@ export function thinkingChoice(
     thinking,
     catalog
       ? [
-          { value: "", label: t("Default ({level})", { level: thinkingLevelLabel(fallback) }) },
+          {
+            value: "",
+            label: fallback
+              ? t("Default ({level})", { level: thinkingLevelLabel(fallback) })
+              : t("Default"),
+          },
           ...levels.map((level) => ({ value: level, label: thinkingLevelLabel(level) })),
         ]
       : [],
-    { disabled: page.readOnly, load },
+    { disabled: page.readOnly || !page.bot.isOwner, load },
   );
 }
 

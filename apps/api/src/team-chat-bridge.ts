@@ -5,7 +5,8 @@ import type {
   TeamChatSendResult,
 } from "@tangow/adapter-kit";
 import { runContinueJob } from "@tangow/adapter-kit";
-import { AutomatedSenderPoliciesSchema, type MessageBlock } from "@tangow/contracts";
+import type { MessageBlock } from "@tangow/contracts";
+import { AutomatedSenderPoliciesSchema } from "@tangow/contracts";
 import { BOT_MESSAGE_MAX_HOPS } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import {

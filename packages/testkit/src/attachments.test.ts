@@ -94,11 +94,19 @@ describeAttachments("chat attachments", () => {
 
     const badMime = await raw(app, cookie, "artifacts/create", {
       botId: bot.id,
-      name: "evil.zip",
+      name: "evil.exe",
+      mimeType: "application/x-msdownload",
+      contentBase64: Buffer.from("exe").toString("base64"),
+    });
+    expect(badMime.status).toBeGreaterThanOrEqual(400);
+
+    const zip = await rpc<{ id: string }>(app, cookie, "artifacts/create", {
+      botId: bot.id,
+      name: "docs.zip",
       mimeType: "application/zip",
       contentBase64: Buffer.from("zip").toString("base64"),
     });
-    expect(badMime.status).toBeGreaterThanOrEqual(400);
+    expect(zip.id).toBeTruthy();
 
     const oversize = await raw(app, cookie, "artifacts/create", {
       botId: bot.id,

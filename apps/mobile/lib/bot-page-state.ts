@@ -1,9 +1,11 @@
 import type { Bot, Me, VoiceInfo } from "@tangow/contracts";
-import { createSaveStore, type ModelCatalog } from "@tangow/core";
+import type { ModelCatalog } from "@tangow/core";
+import { createSaveStore } from "@tangow/core";
 import { createBotRecords } from "./bot-records";
 import { createRoutineRecords } from "./routine-records";
 import { serverMessage } from "./server-error";
-import { createSharedRead, type SharedRead } from "./shared-read";
+import type { SharedRead } from "./shared-read";
+import { createSharedRead } from "./shared-read";
 
 /** One copy of the bot page's data and saves for the app session, outside React. */
 export const botRecords = createBotRecords();

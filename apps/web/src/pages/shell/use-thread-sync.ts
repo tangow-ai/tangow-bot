@@ -82,6 +82,9 @@ export function useThreadSync({
   // effect below, which should only restart when the active bot changes).
   const searchParamsRef = useRef(searchParams);
   searchParamsRef.current = searchParams;
+  // Read per event, so silencing the open group takes effect without resubscribing.
+  const activeGroupMuted = useRef(false);
+  activeGroupMuted.current = activeGroup?.muted ?? false;
   const threadRefreshEpoch = useRef(0);
   const groupRefreshEpoch = useRef(0);
   const readVisibleGroups = useRef(new Set<string>());
@@ -316,10 +319,15 @@ export function useThreadSync({
     const abort = new AbortController();
     void runThreadSubscription({
       signal: abort.signal,
-      loadInitial: () =>
-        pendingJump
-          ? rpc.threads.get({ groupId }, { signal: threadSnapshotSignal(abort.signal) })
-          : refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
+      loadInitial: async () => {
+        const primed = store.bootstrappedThread.current;
+        store.bootstrappedThread.current = null;
+        return primed?.groupId === groupId
+          ? primed
+          : pendingJump
+            ? rpc.threads.get({ groupId }, { signal: threadSnapshotSignal(abort.signal) })
+            : refreshGroupThread(groupId, threadSnapshotSignal(abort.signal));
+      },
       loadHead: () => rpc.threads.head({ groupId }, { signal: threadSnapshotSignal(abort.signal) }),
       refresh: () => refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
       currentSnapshot: () => snapshotRef.current,
@@ -334,7 +342,7 @@ export function useThreadSync({
           initial.cursor,
           true,
           eventBot?.name ?? activeGroup.name,
-          true,
+          !activeGroupMuted.current,
           true,
         );
         if (botWordsOf(event).length > 0) {

@@ -1,12 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Hono } from "hono";
 import { readBoundedBody } from "./http-body.js";
+import type { WebhookDeps } from "./webhook-inbound.js";
 import {
   deliverWebhookEvent,
   loadWebhookTarget,
   parseWebhookPayload,
   WEBHOOK_MAX_BODY_BYTES,
-  type WebhookDeps,
 } from "./webhook-inbound.js";
 
 export function hasValidGithubSignature(

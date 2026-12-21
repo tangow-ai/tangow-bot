@@ -55,6 +55,46 @@ const IMAGES: Record<AvatarCharacterId, { full: ImageSourcePropType; mini: Image
       full: require("@tangow/avatars/characters/docteur-disquette.webp"),
       mini: require("@tangow/avatars/characters/docteur-disquette-mini.webp"),
     },
+    parrain: {
+      full: require("@tangow/avatars/characters/parrain.webp"),
+      mini: require("@tangow/avatars/characters/parrain-mini.webp"),
+    },
+    agent: {
+      full: require("@tangow/avatars/characters/agent.webp"),
+      mini: require("@tangow/avatars/characters/agent-mini.webp"),
+    },
+    lotus: {
+      full: require("@tangow/avatars/characters/lotus.webp"),
+      mini: require("@tangow/avatars/characters/lotus-mini.webp"),
+    },
+    genie: {
+      full: require("@tangow/avatars/characters/genie.webp"),
+      mini: require("@tangow/avatars/characters/genie-mini.webp"),
+    },
+    savant: {
+      full: require("@tangow/avatars/characters/savant.webp"),
+      mini: require("@tangow/avatars/characters/savant-mini.webp"),
+    },
+    princesse: {
+      full: require("@tangow/avatars/characters/princesse.webp"),
+      mini: require("@tangow/avatars/characters/princesse-mini.webp"),
+    },
+    samourai: {
+      full: require("@tangow/avatars/characters/samourai.webp"),
+      mini: require("@tangow/avatars/characters/samourai-mini.webp"),
+    },
+    punk: {
+      full: require("@tangow/avatars/characters/punk.webp"),
+      mini: require("@tangow/avatars/characters/punk-mini.webp"),
+    },
+    moine: {
+      full: require("@tangow/avatars/characters/moine.webp"),
+      mini: require("@tangow/avatars/characters/moine-mini.webp"),
+    },
+    mamie: {
+      full: require("@tangow/avatars/characters/mamie.webp"),
+      mini: require("@tangow/avatars/characters/mamie-mini.webp"),
+    },
   };
 
 /** The characters without a face, for the live face to sit on. */
@@ -70,6 +110,16 @@ const BODIES: Record<AvatarCharacterId, ImageSourcePropType> = {
   monstre: require("@tangow/avatars/bodies/monstre.webp"),
   toutankit: require("@tangow/avatars/bodies/toutankit.webp"),
   "docteur-disquette": require("@tangow/avatars/bodies/docteur-disquette.webp"),
+  parrain: require("@tangow/avatars/bodies/parrain.webp"),
+  agent: require("@tangow/avatars/bodies/agent.webp"),
+  lotus: require("@tangow/avatars/bodies/lotus.webp"),
+  genie: require("@tangow/avatars/bodies/genie.webp"),
+  savant: require("@tangow/avatars/bodies/savant.webp"),
+  princesse: require("@tangow/avatars/bodies/princesse.webp"),
+  samourai: require("@tangow/avatars/bodies/samourai.webp"),
+  punk: require("@tangow/avatars/bodies/punk.webp"),
+  moine: require("@tangow/avatars/bodies/moine.webp"),
+  mamie: require("@tangow/avatars/bodies/mamie.webp"),
 };
 
 /** The exported images are cropped from a 1024 px square. */

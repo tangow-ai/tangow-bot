@@ -1,4 +1,5 @@
 import type { Bot, Group, SpaceBot, SpaceGroup } from "@tangow/contracts";
+import type { DropTarget } from "@tangow/core";
 
 export type Panel = "computer" | "bot" | "create" | "create-group" | "group-settings" | null;
 
@@ -138,11 +139,13 @@ export type SidebarGroup = {
   key: string;
   title: string | null;
   bots: SidebarChat[];
-  /** The bot section this group renders, when the group is a section rather than a space. */
+  /** The bot section this group renders, when the group is a section. */
   sectionId: string | null;
-  showLock: boolean;
-  emptySpaceId: string | undefined;
+  /** The fixed group of direct chats, which shows its own object. Optional for groups built outside a space. */
+  isBotsZone?: boolean;
+  /** What dropping a chat here means, for groups that can receive one. */
+  drop?: DropTarget;
   spaceId: string;
-  spaceName: string;
-  canDeleteSpace: boolean;
+  /** Direct messages hidden by the person: still searched and counted, never drawn. */
+  hidden?: boolean;
 };

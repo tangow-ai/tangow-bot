@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import { LinkPreviewError, type LinkPreviewFailureReason } from "./errors.js";
+import type { LinkPreviewFailureReason } from "./errors.js";
+import { LinkPreviewError } from "./errors.js";
 import {
   createThumbnailDataUrl,
   encodeModelImage,
@@ -10,7 +11,8 @@ import {
   MAX_PREVIEW_IMAGE_BYTES,
   MAX_THUMBNAIL_DATA_URL_LENGTH,
 } from "./image.js";
-import { createSemaphore, type Semaphore } from "./limits.js";
+import type { Semaphore } from "./limits.js";
+import { createSemaphore } from "./limits.js";
 
 const solid = (width: number, height: number, background = "#3366cc") =>
   sharp({ create: { width, height, channels: 3, background } });

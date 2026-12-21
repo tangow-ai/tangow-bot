@@ -17,12 +17,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { SandboxNotFoundError, TimeoutError } from "e2b";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  E2BVolumeFiles,
-  isSandboxGone,
-  VOLUME_FILES_MOUNT,
-  type VolumeSandbox,
-} from "./e2b-volume-files.js";
+import type { VolumeSandbox } from "./e2b-volume-files.js";
+import { E2BVolumeFiles, isSandboxGone, VOLUME_FILES_MOUNT } from "./e2b-volume-files.js";
 
 const run = promisify(execFile);
 const roots: string[] = [];

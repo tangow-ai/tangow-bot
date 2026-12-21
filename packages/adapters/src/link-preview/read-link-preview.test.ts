@@ -1,12 +1,10 @@
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { createReadLimiter } from "./limits.js";
+import type { IconReads, LinkPreviewReadDeps, LinkPreviewReadResult } from "./read-link-preview.js";
 import {
   cardOf,
   decideLinkPreviewFormat,
-  type IconReads,
-  type LinkPreviewReadDeps,
-  type LinkPreviewReadResult,
   mentionOf,
   readLinkPreview,
   readLinkPreviewFromHead,

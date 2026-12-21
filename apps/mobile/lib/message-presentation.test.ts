@@ -24,6 +24,18 @@ describe("mobile message presentation", () => {
     expect(visibleMessageBlocks([text, steps, activity], true)).toEqual([text, steps]);
   });
 
+  it("draws the focus choice until the person dismisses it", () => {
+    const choice: Extract<MessageBlock, { kind: "choice" }> = {
+      kind: "choice",
+      question: "What do you want me on first?",
+      options: [{ id: "day", letter: "A", label: "My day" }],
+    };
+
+    expect(hasVisibleMessagePresentation([choice])).toBe(true);
+    expect(hasVisibleMessagePresentation([{ ...choice, answerId: "day" }])).toBe(true);
+    expect(hasVisibleMessagePresentation([{ ...choice, answerId: "_dismissed" }])).toBe(false);
+  });
+
   it("hides completed tool activity", () => {
     const blocks = [
       {

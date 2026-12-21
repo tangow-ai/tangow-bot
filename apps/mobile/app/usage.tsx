@@ -1,15 +1,12 @@
 import type { UsageCell, UsagePeriod } from "@tangow/contracts";
-import {
-  formatTokenCount,
-  pivotUsage,
-  type UsageAverage,
-  type UsageCategoryKey,
-  type UsageDimension,
-  type UsageFocus,
-  type UsageRow,
-  usageAverage,
-  usageDimensions,
+import type {
+  UsageAverage,
+  UsageCategoryKey,
+  UsageDimension,
+  UsageFocus,
+  UsageRow,
 } from "@tangow/core";
+import { formatTokenCount, pivotUsage, usageAverage, usageDimensions } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -78,7 +75,7 @@ export default function Usage() {
         });
   const categoryLabel = (category: UsageCategoryKey) =>
     ({
-      fast: t("Fast"),
+      fast: t("Quick"),
       everyday: t("Everyday"),
       complex: t("Complex"),
       fixed: t("Fixed"),
