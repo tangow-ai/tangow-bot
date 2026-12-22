@@ -38,8 +38,8 @@ it("hands the conversation over once the keyboard is up, skips streamed tokens a
     blocks: [{ kind: "text", text: "Tea?" }],
   } satisfies MobileMessage;
   let blur: () => void;
-  type Props = { token?: string; dictating?: boolean; name?: string };
-  function Composer({ token, dictating = false, name = "Bot" }: Props) {
+  type Props = { token?: string; dictating?: boolean; name?: string; threadless?: boolean };
+  function Composer({ token, dictating = false, name = "Bot", threadless = false }: Props) {
     const reply: MobileMessage = {
       ...message,
       id: EntryId.parse("m2"),
@@ -48,7 +48,7 @@ it("hands the conversation over once the keyboard is up, skips streamed tokens a
     };
     blur = useSmartReply(input, {
       rows: [{ item: message }, { item: reply }],
-      snapshot: { threadId: "t1" },
+      snapshot: threadless ? null : { threadId: "t1" },
       botId: "b1",
       displayName: name,
       dictating,
@@ -106,6 +106,10 @@ it("hands the conversation over once the keyboard is up, skips streamed tokens a
       2,
       expect.objectContaining({ names: { "bot:b1": "Renamed" } }),
     );
+
+    // The thread changes under the open keyboard: its conversation leaves the field.
+    show({ name: "Renamed", threadless: true });
+    expect(setConversation).toHaveBeenLastCalledWith(2, null);
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

@@ -20,8 +20,8 @@ import { useComposerDictation } from "./use-composer-dictation";
 import { useComposerLinkPreview } from "./use-composer-link-preview";
 import { useSmartReply } from "./use-smart-reply";
 
-export /** What `send` takes from the composer at the tap, to send and to bring back if sending fails. */
-type ComposerContent = {
+/** What `send` takes from the composer at the tap, to send and to bring back if sending fails. */
+export type ComposerContent = {
   draft: string;
   selectedMentions: ComposerMention[];
   selectedSkill: AgentSkillCatalogEntry | null;
