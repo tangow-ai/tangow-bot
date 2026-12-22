@@ -22,12 +22,13 @@ public class TangowSmartReplyModule: Module {
   public func definition() -> ModuleDefinition {
     Name("TangowSmartReply")
 
-    AsyncFunction("setConversation") { (viewTag: Int, conversation: Conversation) in
+    // `nil` takes the conversation back from the field.
+    AsyncFunction("setConversation") { (viewTag: Int, conversation: Conversation?) in
       guard #available(iOS 18.4, *) else { return }
       guard let view = self.appContext?.findView(withTag: viewTag, ofType: UIView.self),
             let field = Self.textView(in: view)
       else { return }
-      let context = Self.context(conversation)
+      let context = conversation.map(Self.context)
       field.conversationContext = context
       field.inputDelegate?.conversationContext(context, didChange: field)
     }.runOnQueue(.main)

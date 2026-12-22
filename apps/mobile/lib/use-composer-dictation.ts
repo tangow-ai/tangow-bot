@@ -55,7 +55,7 @@ export interface ComposerDictationHook {
  * the running transcript, and every exit path (Insert, Cancel, and the
  * forced cancels — backgrounding, a thread switch, losing screen focus, or
  * unmount). The only thing it reaches into its caller for is the draft
- * itself, so `thread.tsx` stays the single owner of `draft`.
+ * itself, so the thread's composer stays the single owner of `draft`.
  */
 export function useComposerDictation({
   draft,
