@@ -525,7 +525,7 @@ describe("isUserOpenedTrigger", () => {
 
 describe("delegation prompt texts", () => {
   it("stay within their budgets", () => {
-    expect(BOT_DELEGATION_GUIDANCE.length).toBeLessThanOrEqual(1_500);
+    expect(BOT_DELEGATION_GUIDANCE.length).toBeLessThanOrEqual(1_600);
     expect(BOT_OFFER_DEDICATED_BOT.length).toBeLessThanOrEqual(450);
   });
 

@@ -24,6 +24,7 @@ How to write an entry:
 #### Fixed
 
 - On iPhone, the keyboard now opens without a pause the first time you tap the message field in a chat, and the chat keeps up while you type long messages.
+- A bot that hands a request to the teammate who owns it now leaves the work to that teammate, instead of also searching the web itself and sending you a second "checking" message.
 
 ### 2026-12-21
 
