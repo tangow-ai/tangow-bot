@@ -4062,7 +4062,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 baseUrl: judgeKey.baseUrl,
                 reasoning: judgeKey.reasoning,
                 oauth: judgeKey.oauth
-                  ? { credential: judgeKey.oauth, persist: judgeKey.persistOAuth }
+                  ? { credential: judgeKey.oauth, update: judgeKey.updateOAuth }
                   : undefined,
                 prompt: buildAutoReviewPrompt({
                   toolName: name,

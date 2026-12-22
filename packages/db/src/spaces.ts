@@ -591,6 +591,32 @@ export async function revokeSpaceInvitation(
 }
 
 /**
+ * Whether a live invite from the deployment owner names this email; with a token, only that link
+ * counts. Lets an invited person register on a server whose sign-up is restricted to an
+ * allowlist: the allowlist is the owner's, so only the owner's invites extend it.
+ */
+export async function hasLiveOwnerInvitation(
+  prisma: Pick<PrismaClient, "spaceInvitation" | "deploymentSettings">,
+  input: { email: string; token?: string },
+): Promise<boolean> {
+  const settings = await prisma.deploymentSettings.findUnique({
+    where: { id: "default" },
+    select: { ownerUserId: true },
+  });
+  if (!settings?.ownerUserId) return false;
+  const invitation = await prisma.spaceInvitation.findFirst({
+    where: {
+      ...(input.token === undefined ? {} : { id: input.token }),
+      createdByUserId: settings.ownerUserId,
+      email: normalizeEmail(input.email),
+      expiresAt: { gt: new Date() },
+    },
+    select: { id: true },
+  });
+  return invitation !== null;
+}
+
+/**
  * What the invite screen shows before the person commits; null once the link is spent.
  * Without an account, only who invites and where: the screen shows nothing else.
  */
