@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-22
+
+#### Fixed
+
+- The computer screen now opens in the desktop app when the connected server is protected by Cloudflare Access.
+
 ### 2026-12-21
 
 #### Added

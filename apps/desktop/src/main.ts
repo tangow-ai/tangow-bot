@@ -36,6 +36,7 @@ import {
 import { installSessionPermissions } from "./session-permissions.js";
 import {
   accessHeaders,
+  accessRequestUrlPatterns,
   isRedirectCancelled,
   isTangowHealth,
   normalizeServerUrl,
@@ -428,8 +429,8 @@ function accessHeadersFor(targetUrl: string): Record<string, string> | null {
 }
 
 /**
- * One session hook covers every request the app makes to the server: the
- * document, RPC calls, the SSE stream, WebSockets and embedded iframes.
+ * The session hook adds the token for HTTP requests and WebSocket upgrades
+ * to the configured server. Electron matches the two schemes separately.
  */
 function applyAccessHeaders(targetSession: Session, targetUrl: string) {
   const headers = accessHeadersFor(targetUrl);
@@ -440,9 +441,12 @@ function applyAccessHeaders(targetSession: Session, targetUrl: string) {
     return;
   }
   const origin = new URL(targetUrl).origin;
-  targetSession.webRequest.onBeforeSendHeaders({ urls: [`${origin}/*`] }, (details, callback) => {
-    callback({ requestHeaders: { ...details.requestHeaders, ...headers } });
-  });
+  targetSession.webRequest.onBeforeSendHeaders(
+    { urls: accessRequestUrlPatterns(origin) },
+    (details, callback) => {
+      callback({ requestHeaders: { ...details.requestHeaders, ...headers } });
+    },
+  );
 }
 
 async function probeDocument(

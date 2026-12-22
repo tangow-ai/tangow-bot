@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   accessHeaders,
+  accessRequestUrlPatterns,
   isTangowHealth,
   normalizeServerUrl,
   PROBE_RESPONSE_LIMIT_BYTES,
@@ -283,5 +284,12 @@ describe("cloudflare access credentials", () => {
       "CF-Access-Client-Secret": "s3cret",
     });
     expect(accessHeaders(null)).toBeNull();
+  });
+
+  it.each([
+    ["http://192.0.2.1:8080", "http://192.0.2.1:8080/*", "ws://192.0.2.1:8080/*"],
+    ["https://[2001:db8::1]", "https://[2001:db8::1]:443/*", "wss://[2001:db8::1]:443/*"],
+  ])("scopes HTTP and WebSocket requests to the host and port of %s", (origin, http, socket) => {
+    expect(accessRequestUrlPatterns(origin)).toEqual([http, socket]);
   });
 });
