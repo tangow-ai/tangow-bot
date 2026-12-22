@@ -35,6 +35,7 @@ How to write an entry:
 - On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
 - After Tangow is updated, bots can click, type and scroll on their computer again right away, where every click used to fail until someone opened the computer's screen.
 - A long task no longer stops midway with a Claude sign-in error when the Claude subscription token renews, even when a helper or another bot on the same sign-in renewed it first.
+- Someone the server's owner invites to a space by link can now create their account on the web when sign-up is limited to an allowlist, including on a server with no email delivery set up.
 
 ### 2026-12-20
 
