@@ -21,6 +21,10 @@ How to write an entry:
 
 - On iPhone, the keyboard now slides over the tab bar, which stays visible blurred beneath it, instead of the bar vanishing late when the keyboard opens and reappearing late when it closes.
 
+#### Fixed
+
+- On iPhone, the keyboard now opens without a pause the first time you tap the message field in a chat, and the chat keeps up while you type long messages.
+
 ### 2026-12-21
 
 #### Added
