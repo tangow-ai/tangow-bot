@@ -117,7 +117,16 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · manual, switch appearance — Bubbles, field and portraits follow light and dark.
 - S2 · testUnreadable and manual visual check — A session that stays unreadable offers Sign out, which removes it and returns to Sign in.
 - S2 · testUnreadable — If that removal fails too, the retry of the failed removal shows.
-- Slice 3 — Search conversations from a tab.
+- S3 · testSearch — Search tab, heading and focused Search field. Drag to dismiss the keyboard and tap a result even while typing.
+- S3 · manual, type lowercase text and press Search — No corrections or automatic capitals, magnifier, clear while editing and Search return key.
+- S3 · testQueries — Trim input, clear on blank without requesting, wait 200 ms after editing and query search/query.
+- S3 · testQueries — Keep loaded rows while searching and ignore superseded answers even if transport finishes late.
+- S3 · testSearch — Show a prompt, Searching… without previous rows, then No results for no usable hits. Offline or failed requests offer retry instead of Expo’s empty state.
+- S3 · testDestinations — Keep server order, title, kind, bot and snippet for conversation, message, file and link matches and shared bots’ routines. Like Expo these open a direct chat.
+- S3 · testSearch — Open the latest messages. Back and switching tabs retain the query and rows. Leaving dismisses the keyboard.
+- S3 · testExpiredSearch and testSearch — Expiry and sign-out discard search state.
+- S3 · manual, switch appearance, enlarge text, enable Reduce Motion and read with VoiceOver — Check field, status and row labels, long titles and snippets, contrast and system transitions. Scroll the last result above the tab bar.
+- Out · Direct chats only — Omit groups, owned routines and bots absent from the current space roster. No group, routine or space navigation in v1.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
 - Out · Single space — Switch, aggregate, reorder, rename, delete, invite and recover spaces.
