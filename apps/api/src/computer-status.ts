@@ -11,7 +11,7 @@ const releases = new WeakMap<
   { expiresAt: number; value: Promise<string | null> }
 >();
 
-/** A provider outage must not prevent opening a conversation or a computer. */
+/** A provider outage must not prevent opening a computer. Conversations never wait for this. */
 export function currentComputerRelease(
   sandbox: SandboxProvider | undefined,
   actor: Pick<AdapterContext, "spaceId" | "userId">,
@@ -168,7 +168,8 @@ export function toComputerStatus(
     releaseRef?: string | null;
   } | null,
   busyBotName: string | null = null,
-  currentRelease: string | null = null,
+  /** `null` when there is no release to offer this person, `undefined` when it was not looked up. */
+  currentRelease?: string | null,
 ): ComputerStatus {
   const state = computer?.maintenanceId
     ? "booting"
@@ -198,8 +199,11 @@ export function toComputerStatus(
     screenStamp: screenStamp(botScreenGeneration, computer),
     busyBotName,
     canUpdate: true,
-    updateAvailable: Boolean(
-      computer?.providerRef && currentRelease && computer.releaseRef !== currentRelease,
-    ),
+    updateAvailable:
+      computer?.providerRef && currentRelease === undefined
+        ? undefined
+        : Boolean(
+            computer?.providerRef && currentRelease && computer.releaseRef !== currentRelease,
+          ),
   };
 }

@@ -28,6 +28,7 @@ How to write an entry:
 - On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
 - On the web and desktop, leaving a conversation while a link to one of its messages is still loading no longer brings you back to it.
 - On the web and desktop, moving quickly between two chats no longer leaves out what arrived in the first one meanwhile.
+- Conversations now open without waiting for the check for computer updates, so a slow computer provider no longer delays your messages.
 
 ### 2026-12-22
 
