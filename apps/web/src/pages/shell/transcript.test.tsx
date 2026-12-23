@@ -305,6 +305,23 @@ describe("the transcript", () => {
     expect(arriving()).toEqual(["latest-3"]);
   });
 
+  it("keeps every row it shows when the topmost one moves down the thread", async () => {
+    const entry = (id: string) =>
+      SessionEntrySchema.parse({ ...helperSession[0], id, parentId: null });
+    const rest = Array.from({ length: 30 }, (_, index) => entry(`row-${index}`));
+    const shown = () => document.querySelectorAll("[data-message-id]").length;
+    vi.useFakeTimers();
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(1000);
+    const scrollRef = createRef<HTMLDivElement>();
+    await renderThread([entry("moved"), ...rest], { scrollRef });
+    for (let step = 0; step < 3; step++) await act(async () => vi.advanceTimersByTime(100));
+    expect(shown()).toBe(31);
+
+    await renderThread([...rest, entry("moved")], { scrollRef });
+    expect(shown()).toBe(31);
+  });
+
   describe("a jump whose rows take longer to mount than the hold on the end", () => {
     const messages = (count: number) =>
       Array.from({ length: count }, (_, seq) =>

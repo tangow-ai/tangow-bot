@@ -159,15 +159,19 @@ export function useTranscriptWindow({
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
     if (!messageId) linkJump.current = null;
+    // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
+    const stripJump = () => {
+      // The person may have left while the message loaded, a navigation React has not rendered
+      // yet: only the browser's own entry says where they are.
+      if (new URLSearchParams(window.location.search).get("m") !== messageId) return;
+      const next = new URLSearchParams(searchParams);
+      next.delete("m");
+      setSearchParams(next, { replace: true, state: window.history.state?.usr });
+    };
     if (inGroup && groupId && messageId) {
       if (linkJump.current === messageId) return;
       linkJump.current = messageId;
-      void jumpToMessage({ groupId, messageId }).finally(() => {
-        // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
-        const next = new URLSearchParams(searchParams);
-        next.delete("m");
-        setSearchParams(next, { replace: true, state: entryState.current });
-      });
+      void jumpToMessage({ groupId, messageId }).finally(stripJump);
       return;
     }
     if (!active) return;
@@ -189,11 +193,7 @@ export function useTranscriptWindow({
     }
     if (messageId && linkJump.current !== messageId) {
       linkJump.current = messageId;
-      void jumpToMessage({ botId: active.id, messageId }).finally(() => {
-        const next = new URLSearchParams(searchParams);
-        next.delete("m");
-        setSearchParams(next, { replace: true, state: entryState.current });
-      });
+      void jumpToMessage({ botId: active.id, messageId }).finally(stripJump);
     }
   }, [
     active?.id,

@@ -30,10 +30,6 @@ const ROW = ":scope > [data-message-id]";
 function topMounted(rows: Rows, mounted: Mounted | null): number {
   if (!mounted) return -1;
   if (mounted.rows === rows) return mounted.start;
-  const first = mounted.rows[mounted.start];
-  if (!first) return -1;
-  const index = rows.findIndex((row) => row.item.id === first.item.id);
-  if (index >= 0) return index;
   const held = new Set(mounted.rows.slice(mounted.start).map((row) => row.item.id));
   return rows.findIndex((row) => held.has(row.item.id));
 }

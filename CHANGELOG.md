@@ -25,6 +25,7 @@ How to write an entry:
 #### Fixed
 
 - On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
+- On the web and desktop, leaving a conversation while a link to one of its messages is still loading no longer brings you back to it.
 
 ### 2026-12-22
 
