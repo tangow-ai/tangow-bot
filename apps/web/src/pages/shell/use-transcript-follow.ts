@@ -49,13 +49,11 @@ export function useTranscriptFollow({
   const autoScrollTimer = useRef<number | undefined>(undefined);
 
   // A jump the person asked for leaves the end, so the next streamed row must not pull back.
-  const jumpToMessage = useCallback(
-    (messageId: string) => {
+  const prepareJump = useCallback(
+    (rowId: string) => {
       following.current = false;
       jumpedAt.current = performance.now();
-      const rowId = rowOf.get(messageId) ?? messageId;
       mount(rowId);
-      onJumpToMessage(messageId);
       window.clearTimeout(jumpSettleTimer.current);
       // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
       jumpSettleTimer.current = window.setTimeout(() => {
@@ -68,7 +66,15 @@ export function useTranscriptFollow({
         }
       }, JUMP_SETTLE_MS);
     },
-    [mount, onJumpToMessage, rowOf, scrollRef],
+    [mount, scrollRef, following],
+  );
+
+  const jumpToMessage = useCallback(
+    (messageId: string) => {
+      prepareJump(rowOf.get(messageId) ?? messageId);
+      onJumpToMessage(messageId);
+    },
+    [prepareJump, onJumpToMessage, rowOf],
   );
 
   const snapToEnd = useCallback(() => {
@@ -204,5 +210,5 @@ export function useTranscriptFollow({
     },
   };
 
-  return { atEnd, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers };
+  return { atEnd, prepareJump, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers };
 }

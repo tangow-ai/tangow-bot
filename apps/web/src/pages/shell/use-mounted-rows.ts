@@ -23,13 +23,6 @@ const GROW_ROWS = 8;
 const QUIET_MS = 1500;
 const ROW = ":scope > [data-message-id]";
 
-const mounters = new WeakMap<Element, (rowId: string) => void>();
-
-/** Mounts a loaded row, and those down to the end, so a jump can scroll to it. */
-export function mountRow(scroller: Element | null, rowId: string) {
-  if (scroller) mounters.get(scroller)?.(rowId);
-}
-
 /** Where the topmost row still shown stands in `rows`; -1 when none of the mounted rows is left. */
 function topMounted(rows: Rows, mounted: Mounted | null): number {
   if (!mounted) return -1;
@@ -112,7 +105,8 @@ export function useMountedRows({
   }, [rows, start, replaced, fillView]);
 
   const mount = useCallback((rowId: string) => {
-    jumpingUntil.current = quietAt.current = performance.now() + QUIET_MS;
+    quietAt.current = performance.now() + QUIET_MS;
+    jumpingUntil.current = quietAt.current;
     const shown = mounted.current;
     const index = shown?.rows.findIndex((row) => row.item.id === rowId) ?? -1;
     if (!shown?.start || index < 0 || index - FIRST_ROWS >= shown.start) return;
@@ -124,15 +118,6 @@ export function useMountedRows({
     const first = mounted.current?.rows[0];
     if (first) mount(first.item.id);
   }, [mount]);
-
-  useLayoutEffect(() => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    mounters.set(scroller, mount);
-    return () => {
-      mounters.delete(scroller);
-    };
-  }, [mount, scrollRef]);
 
   useEffect(() => {
     const scroller = scrollRef.current;

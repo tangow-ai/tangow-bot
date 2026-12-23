@@ -6,7 +6,7 @@ import { backgroundTasksByMessage, isToolActivityBlock, routineResultMessage } f
 import type { GroupAvatarMember } from "@tangow/ui-web";
 import { cn } from "@tangow/ui-web";
 import type { RefObject } from "react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { CardEdits } from "../../components/AskCard";
 import { ActiveBotGlyph } from "../../components/ai/CollaborationMarker";
 import type { ArtifactTarget } from "../../lib/artifact-open";
@@ -78,6 +78,7 @@ type TranscriptProps = {
   view: ThreadView;
   olderCursor: string | null;
   historyPage?: number;
+  prepareJumpRef?: RefObject<((rowId: string) => void) | null>;
   loadingOlder: boolean;
   viewerUserId?: string;
   personOf?: RowContext["personOf"];
@@ -279,6 +280,7 @@ export const Transcript = memo(function Transcript({
   view,
   olderCursor,
   historyPage = 0,
+  prepareJumpRef,
   loadingOlder,
   viewerUserId,
   personOf,
@@ -316,7 +318,7 @@ export const Transcript = memo(function Transcript({
   const [sessionTarget, setSessionTarget] = useState<SessionViewTarget | null>(null);
   const { rows, waiting, rowOf } = view;
   const { start, placedAt, mount, mountAll } = useMountedRows({ scrollRef, followingRef, rows });
-  const { atEnd, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers } =
+  const { atEnd, prepareJump, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers } =
     useTranscriptFollow({
       scrollRef,
       followingRef,
@@ -329,6 +331,7 @@ export const Transcript = memo(function Transcript({
       onLoadOlder,
       onJumpToMessage,
     });
+  useImperativeHandle(prepareJumpRef, () => prepareJump, [prepareJump]);
   const {
     pressingMessageId,
     sheetMessage,

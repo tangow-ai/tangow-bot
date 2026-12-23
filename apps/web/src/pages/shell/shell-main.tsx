@@ -231,6 +231,7 @@ export function ShellMain({
                 view={view}
                 olderCursor={activeSnapshot?.olderCursor ?? null}
                 historyPage={transcriptWindow.historyPage}
+                prepareJumpRef={transcriptWindow.prepareJump}
                 loadingOlder={transcriptWindow.loadingOlder}
                 viewerUserId={userId}
                 personOf={thread.personOf}

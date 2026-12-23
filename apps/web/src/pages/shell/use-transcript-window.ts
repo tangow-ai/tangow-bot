@@ -8,7 +8,6 @@ import { useLocation } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
 import { prependThreadMessagePage } from "../../lib/thread-events";
 import type { BotPageView } from "./layout";
-import { mountRow } from "./use-mounted-rows";
 import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 import type { ThreadViewState } from "./use-thread-view";
@@ -38,6 +37,7 @@ export function useTranscriptWindow({
   const { snapshot, routines, routinesBotId, commitSnapshot, commitComputer } = store;
   const { expandedHistoryThread, historyEpoch, jumpGeneration, initiallyScrolledThread } = store;
   const { messageScroll, pinnedAroundRef } = store;
+  const prepareJump = useRef<((rowId: string) => void) | null>(null);
   const [historyPage, setHistoryPage] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const routineRefetched = useRef(new Set<string>());
@@ -134,8 +134,7 @@ export function useTranscriptWindow({
         return;
       }
       const rowId = viewRef.current.rowOf.get(target.messageId) ?? target.messageId;
-      store.followingEnd.current = false;
-      mountRow(messageScroll.current, rowId);
+      prepareJump.current?.(rowId);
       document
         .querySelector(`[data-message-id="${CSS.escape(rowId)}"]`)
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -235,7 +234,7 @@ export function useTranscriptWindow({
     if (botId) void jumpToMessageRef.current({ botId, messageId });
   }, []);
 
-  return { historyPage, loadingOlder, loadOlder, jumpToReplyMessage };
+  return { prepareJump, historyPage, loadingOlder, loadOlder, jumpToReplyMessage };
 }
 
 export type TranscriptWindow = ReturnType<typeof useTranscriptWindow>;
