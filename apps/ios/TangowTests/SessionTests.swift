@@ -8,7 +8,7 @@ import XCTest
   func testOrigins() throws {
     XCTAssertEqual(try origin(" " + local + "/path ").scheme, "https")
     XCTAssertEqual(try origin("http://" + local + ":5000/path").path, "")
-    for value in ["", "ftp://" + local, "http://" + local + ".invalid", "https://a@b"] {
+    for value in ["", "ftp://" + local, "http://" + local + ".invalid", "https://" + "user@" + local] {
       XCTAssertThrowsError(try origin(value))
     }
   }

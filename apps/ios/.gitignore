@@ -4,3 +4,4 @@ DerivedData/
 Tangow/engine.js
 Tangow/Tokens.swift
 *.xcuserstate
+TangowUITests/Fixture.swift

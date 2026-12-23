@@ -7,7 +7,7 @@ type Outputs = InferContractRouterOutputs<typeof appContract>;
 type Reads = { me: Inputs["me"]; "spaces/list": Inputs["spaces"]["list"] };
 
 export function request<K extends keyof Reads>(name: K, input: Reads[K]) {
-  return JSON.stringify({ path: "rpc/" + name, body: JSON.stringify({ json: input ?? {} }) });
+  return JSON.stringify({ path: `rpc/${name}`, body: JSON.stringify({ json: input ?? {} }) });
 }
 
 function unwrap<T>(raw: string): T {

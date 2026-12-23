@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "bundle": "tsx engine/bundle.ts",
-    "verify": "tsc --noEmit && pnpm bundle && bash verify.sh"
+    "verify": "tsc --noEmit && pnpm bundle && tsx engine/fixtures.ts"
   },
   "dependencies": {
     "@orpc/contract": "1.15.0",
