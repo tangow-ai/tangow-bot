@@ -162,6 +162,11 @@ final class ThreadRows: XCTestCase {
     XCTAssertNil(more.order)
     let replay = try await engine.events("b", [Sample.delta(102, "lo **w")])
     XCTAssertTrue(replay.rows.isEmpty)
+    var foreign = Sample.event(103, "thread.progress", ["delta": "Not here"])
+    foreign["seq"] = 200
+    foreign["threadId"] = "other"
+    let elsewhere = try await engine.events("b", [Sample.frame(foreign)])
+    XCTAssertTrue(elsewhere.rows.isEmpty)
     let done = try await engine.events(
       "b", [Sample.appended(104, [Sample.bot(3, "Hello **w**", run: "r")])])
     XCTAssertEqual(done.order?.count, 3)
@@ -196,6 +201,8 @@ final class ThreadRows: XCTestCase {
     let end = try await engine.events("b", [Sample.frame(Sample.event(105, "run.completed"))])
     XCTAssertFalse(end.working || end.typing)
     XCTAssertEqual(end.status, "completed")
+    let replay = try await engine.events("b", [Sample.frame(Sample.event(101, "run.started"))])
+    XCTAssertFalse(replay.working)
     let takeover = try await engine.events(
       "b",
       [
@@ -219,6 +226,10 @@ final class ThreadRows: XCTestCase {
     let waiting = try await open(entries, run: Sample.run("waiting_input"))
     XCTAssertTrue(waiting.answering)
     XCTAssertFalse(waiting.working)
+    // The stream shows the question before the server reports that the run waits for it.
+    let asked = try await open(entries, run: Sample.run("running"))
+    XCTAssertTrue(asked.answering)
+    XCTAssertFalse(asked.working)
     let answered = try await open(
       entries + [Sample.entry(3, "card.answered", ["target": "e2"])], run: Sample.run("queued"))
     XCTAssertFalse(answered.answering)

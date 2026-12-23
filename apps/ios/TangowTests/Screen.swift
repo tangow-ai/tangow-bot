@@ -98,6 +98,8 @@ import XCTest
     XCTAssertEqual(screen.jump.accessibilityLabel, "Jump to latest")
     let before = tops
     await show(history, run: Sample.run("running"), writing: String(repeating: Self.long, count: 8))
+    await show(history + [Sample.bot(201, Self.long, run: "r"), Sample.user(202, "More")])
+    XCTAssertGreaterThan(Set(tops.keys).intersection(before.keys).count, 1)
     for (row, top) in tops where before[row] != nil {
       XCTAssertEqual(top, before[row]!, accuracy: 1, "Row \(row) moved while being read")
     }

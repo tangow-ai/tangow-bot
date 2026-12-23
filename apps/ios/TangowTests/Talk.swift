@@ -108,13 +108,16 @@ import XCTest
   func testReconnect() async {
     start()
     await connected()
+    server.feeds.last?.finish()
+    await connected(2)
+    XCTAssertEqual(waits, [.milliseconds(250)])
     server.say(Sample.delta(101, "Half a "))
     await until("text", { self.talk.rows?.last?.text == "Half a " })
     server.answers["threads/get"] = { throw URLError(.networkConnectionLost) }
     server.feeds.last?.finish(throwing: URLError(.networkConnectionLost))
-    await until("retries", { self.waits.count >= 7 })
+    await until("retries", { self.waits.count >= 8 })
     XCTAssertEqual(
-      Array(waits.prefix(7)),
+      Array(waits.dropFirst().prefix(7)),
       [250, 500, 1000, 2000, 4000, 5000, 5000].map { Duration.milliseconds($0) })
     XCTAssertEqual(talk.rows?.last?.text, "Half a ")
     XCTAssertFalse(talk.unreachable)
@@ -123,7 +126,7 @@ import XCTest
         history, cursor: 102, run: Sample.run("running"),
         progress: [Sample.event(102, "thread.progress", ["text": "Half a reply"])])
     }
-    await connected(2)
+    await connected(3)
     XCTAssertEqual(server.bodies["stream"]?.last?["cursor"] as? Int, 102)
     // The server replays an event the snapshot already held.
     server.say(Sample.delta(102, "reply"), Sample.delta(103, " done"))
@@ -203,6 +206,18 @@ import XCTest
     start()
     await until("retried", { self.server.asked.filter { $0 == "threads/markRead" }.count == 3 })
     await until("list", { self.server.asked.contains("spaces/list") })
+
+    // Nobody is there to read once the conversation left the screen.
+    failures = .max
+    server.say(Sample.appended(101, [Sample.bot(2, "Hi", run: "r")]))
+    let asked = { self.server.asked.filter { $0 == "threads/markRead" }.count }
+    await until("asked", { asked() > 3 })
+    life?.cancel()
+    await life?.value
+    try? await Task.sleep(for: .milliseconds(20))
+    let before = asked()
+    try? await Task.sleep(for: .milliseconds(50))
+    XCTAssertEqual(asked(), before)
   }
 
   func testSend() async throws {
@@ -212,6 +227,9 @@ import XCTest
     server.answers["threads/send"] = {
       XCTAssertEqual(self.talk.draft, "")
       XCTAssertTrue(self.talk.sending)
+      self.talk.draft = "Too soon"
+      XCTAssertFalse(self.talk.canSend)
+      self.talk.draft = ""
       gate.fulfill()
       return #"{"json":{"seq":101}}"#
     }

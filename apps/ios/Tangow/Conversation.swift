@@ -88,7 +88,7 @@ import SwiftUI
     watch = mine
     defer { if watch == mine { watch = nil } }
     var delay = Duration.milliseconds(250)
-    while !Task.isCancelled {
+    while true {
       if await load() {
         see(sleep)
         do {
