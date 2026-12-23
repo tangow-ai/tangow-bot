@@ -21,6 +21,8 @@ import {
   withRefreshedEntries,
 } from "@tangow/core";
 import {
+  linkHref,
+  linkifyText,
   repairMarkdownTables,
   truncateMarkdownForRender,
 } from "../../../packages/chat-ui/src/markdown.js";
@@ -76,6 +78,11 @@ export function open(botId: string, raw: string) {
   }
   return change(botId, false);
 }
+
+/** The address a link may open: web, mail and phone only. */
+export const address = (link: string) => JSON.stringify(linkHref(link) ?? null);
+/** Plain words cut around the web addresses in them. */
+export const segments = (text: string) => JSON.stringify(linkifyText(text));
 
 export function forget(botId: string) {
   held.delete(botId);

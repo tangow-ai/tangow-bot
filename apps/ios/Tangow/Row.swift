@@ -18,6 +18,12 @@ struct Row: Decodable, Equatable, Identifiable {
   let gap: CGFloat
   let marker, title, quote, count: String?
   let reactions: [Reaction]
+  /// `text`, laid out. The engine fills it in away from the main thread.
+  var blocks: [Block] = []
+
+  private enum CodingKeys: CodingKey {
+    case id, kind, text, gap, marker, title, quote, count, reactions
+  }
 }
 
 /// What a snapshot or streamed events changed.
@@ -25,7 +31,7 @@ struct Change: Decodable {
   /// Every row's id, oldest first, when rows came, left or moved.
   let order: [String]?
   /// The rows that are new or read differently.
-  let rows: [Row]
+  var rows: [Row]
   let working, typing, answering, words: Bool
   let activity, status: String?
   let failure: Failed?

@@ -6,7 +6,7 @@ struct ChatSection: Decodable, Identifiable {
   let rows: [Chat]
 }
 
-struct Chat: Decodable, Identifiable {
+struct Chat: Decodable, Hashable, Identifiable {
   let id, name, preview: String
   let unread, muted: Bool
   var fresh: Bool { unread && !muted }
@@ -17,6 +17,11 @@ struct Chat: Decodable, Identifiable {
 /// A request to send, as the engine words it.
 struct Read: Decodable {
   let path, body: String
+}
+
+private struct Segment: Decodable {
+  let text: String
+  let href: String?
 }
 
 actor Engine {
@@ -52,8 +57,47 @@ actor Engine {
   func send(_ bot: String, _ text: String, nonce: String) throws -> Read {
     try call("send", [bot, text, nonce])
   }
-  func open(_ bot: String, _ raw: String) throws -> Change { try call("open", [bot, raw]) }
+  func open(_ bot: String, _ raw: String) throws -> Change {
+    laidOut(try call("open", [bot, raw]))
+  }
   func events(_ bot: String, _ frames: [String]) throws -> Change {
-    try call("events", [bot, frames])
+    laidOut(try call("events", [bot, frames]))
+  }
+
+  private func laidOut(_ change: Change) -> Change {
+    var change = change
+    for index in change.rows.indices {
+      let row = change.rows[index]
+      switch row.kind {
+      case .bot:
+        change.rows[index].blocks = blocks(of: row.text, link: address)
+      case .user:
+        change.rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
+      default: break
+      }
+    }
+    return change
+  }
+
+  /// The address a link may open, or nil for one that stays text.
+  private func address(_ link: String) -> URL? {
+    let safe: String? = try? call("address", [link])
+    return safe.flatMap(URL.init(string:))
+  }
+
+  /// Turns the web addresses written in plain words into links.
+  private func linked(_ words: AttributedString) -> AttributedString {
+    let text = String(words.characters)
+    guard text.contains("://") || text.localizedCaseInsensitiveContains("www."),
+      let parts: [Segment] = try? call("segments", [text])
+    else { return words }
+    var words = words
+    var start = words.startIndex
+    for part in parts {
+      let end = words.index(start, offsetByCharacters: part.text.count)
+      if let href = part.href { words[start..<end].link = URL(string: href) }
+      start = end
+    }
+    return words
   }
 }
