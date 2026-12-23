@@ -9,6 +9,7 @@ struct ChatSection: Decodable, Identifiable {
 struct Chat: Decodable, Identifiable {
   let id, name, preview: String
   let unread, muted: Bool
+  let avatar: String
   let updatedAt: String?
 }
 
@@ -28,6 +29,7 @@ actor Engine {
       guard js.exception == nil else { throw CocoaError(.coderInvalidValue) }
       context = js
     }
+    context?.exception = nil
     guard let js = context,
       let value = js.objectForKeyedSubscript("engine")?.invokeMethod(
         name, withArguments: arguments),

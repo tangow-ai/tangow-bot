@@ -8,6 +8,7 @@ import SwiftUI
   private var engine: Engine?
   private var pending: Task<[ChatSection], Error>?
   private(set) var busy = false
+  private(set) var unreadable = false
   private(set) var needsRemoval = false
   private(set) var error: String?
   private(set) var sections: [ChatSection]?
@@ -20,10 +21,15 @@ import SwiftUI
     self.store = store
     self.clear = clear ?? store.clear
     self.transport = transport
+    restore()
+  }
+
+  func restore() {
     do {
       credential = try store.load()
+      unreadable = false
       if signedIn { engine = Engine() }
-    } catch { needsRemoval = true }
+    } catch { unreadable = true }
   }
 
   func login(server: String, email: String, password: String) async {
@@ -90,15 +96,20 @@ import SwiftUI
     engine = nil
     sections = nil
     error = nil
-    let previous = credential
-    credential = nil
-    if revoke, let previous {
-      _ = try? await transport(
-        post(previous.origin, "api/auth/sign-out", body: Data("{}".utf8), token: previous.token))
-    }
     do {
       try clear()
       needsRemoval = false
-    } catch { needsRemoval = true }
+    } catch {
+      needsRemoval = true
+      return
+    }
+    let previous = credential
+    credential = nil
+    if revoke, let previous {
+      Task { [transport] in
+        _ = try? await transport(
+          post(previous.origin, "api/auth/sign-out", body: Data("{}".utf8), token: previous.token))
+      }
+    }
   }
 }

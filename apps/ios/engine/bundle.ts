@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { cp, writeFile } from "node:fs/promises";
 import { darkTokens, lightTokens } from "@tangow/ui-tokens";
 import { build } from "esbuild";
 
@@ -44,3 +44,5 @@ enum Tokens {
 }
 `,
 );
+
+await cp("../../packages/avatars/notifications", "Tangow/Portraits", { recursive: true });

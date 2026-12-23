@@ -1,10 +1,18 @@
 import SwiftUI
 
 @main struct TangowApp: App {
+  @Environment(\.scenePhase) private var phase
   @State private var session = Session()
   var body: some Scene {
     WindowGroup {
-      if session.needsRemoval {
+      if session.unreadable {
+        ContentUnavailableView {
+          Text("Could not read the local session")
+        } actions: {
+          Button("Try again.") { session.restore() }
+        }
+        .onChange(of: phase) { _, next in if next == .active { session.restore() } }
+      } else if session.needsRemoval {
         ContentUnavailableView {
           Text("Could not clear the local session")
         } actions: {

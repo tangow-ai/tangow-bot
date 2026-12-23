@@ -93,7 +93,7 @@ oRPC's own generator (1.15.0) describes bare bodies, not the `{"json"}` envelope
 - **Keychain:** one item holds `{origin, token}` together, so a token can never go to another server. `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never synced.
 - **Transport:** `https`, and `http` for loopback only. Redirects are refused. Requests time out after 8 s, as in Expo.
 - **Changing server** requires signing out.
-- **Sign out** first cancels requests and streams and drops the engine, then tells the server (best effort), then always deletes the Keychain item. A failed deletion shows an error, and the person can sign out again. A 401 does the same without the server call.
+- **Sign out** first cancels requests and streams and drops the engine, then deletes the Keychain item. The sign-in form becomes available immediately while the app revokes the in-memory token in the background (best effort). A failed read keeps the item and retries on activation. A failed deletion shows an error, and the person can sign out again. A 401 does the same without the server call.
 - **Repository:** the URL field starts empty. No address, token, account, Team ID or local path is committed. Tokens, passwords and message text are never logged. Remote images are never loaded.
 
 ## 4. Build, tests and isolation

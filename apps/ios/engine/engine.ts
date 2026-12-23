@@ -18,9 +18,10 @@ function unwrap<T>(raw: string): T {
 
 export function inbox(raw: string, profile: string) {
   const me = unwrap<Outputs["me"]>(profile);
-  const space = unwrap<Outputs["spaces"]["list"]>(raw).spaces.find((s) => s.id === me.spaceId);
-  if (!space) throw Error("Missing space");
-  const bots = space.bots.filter((b) => b.id !== me.primaryBotId);
+  const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);
+  const space = spaces.find((s) => s.id === me.spaceId);
+  if (!space || current.id !== space.id) throw Error("Missing space");
+  const bots = current.bots.filter((b) => b.id !== me.primaryBotId);
   return JSON.stringify(
     groupBotsForSidebar(bots, space.botSections, () => true, {
       keepEmpty: true,
@@ -35,7 +36,8 @@ export function inbox(raw: string, profile: string) {
           name: bot.name,
           preview: snippet || bot.title || "No messages yet",
           unread: !!bot.unread,
-          muted: bot.notifyOnFinish === false,
+          muted: bot.isOwner === true && !bot.notifyOnFinish,
+          avatar: bot.avatarCharacter || "scout",
           updatedAt: snippet ? bot.updatedAt : null,
         };
       }),

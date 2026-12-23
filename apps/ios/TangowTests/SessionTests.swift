@@ -8,7 +8,9 @@ import XCTest
   func testOrigins() throws {
     XCTAssertEqual(try origin(" " + local + "/path ").scheme, "https")
     XCTAssertEqual(try origin("http://" + local + ":5000/path").path, "")
-    for value in ["", "ftp://" + local, "http://" + local + ".invalid", "https://" + "user@" + local] {
+    for value in [
+      "", "ftp://" + local, "http://" + local + ".invalid", "https://" + "user@" + local,
+    ] {
       XCTAssertThrowsError(try origin(value))
     }
   }
@@ -16,9 +18,35 @@ import XCTest
   func testStorage() throws {
     let session = Credential(origin: try origin(local), token: UUID().uuidString)
     try store.save(session)
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: store.service,
+      kSecReturnAttributes as String: true,
+    ]
+    var result: CFTypeRef?
+    XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, &result), errSecSuccess)
+    let attributes = try XCTUnwrap(result as? [String: Any])
+    XCTAssertEqual(
+      attributes[kSecAttrAccessible as String] as? String,
+      kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
     XCTAssertEqual(try Vault(service: store.service).load(), session)
     try store.clear()
     XCTAssertNil(try store.load())
+  }
+
+  func testReadFailure() throws {
+    let bad: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: store.service,
+      kSecAttrAccount as String: "session", kSecValueData as String: Data("bad".utf8),
+    ]
+    XCTAssertEqual(SecItemAdd(bad as CFDictionary, nil), errSecSuccess)
+    defer { try? store.clear() }
+    let model = Session(store: store)
+    XCTAssertFalse(model.needsRemoval)
+    XCTAssertThrowsError(try store.load())
+    try store.clear()
+    try store.save(Credential(origin: try origin(local), token: "restored"))
+    model.restore()
+    XCTAssertTrue(model.signedIn)
   }
 
   func testUnauthorized() async throws {
