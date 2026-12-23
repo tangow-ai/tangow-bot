@@ -350,21 +350,22 @@ export function withOlderEntries<S extends ThreadEntries>(
 
 /**
  * Shows the page around one entry in place of the held ones. Newer held entries stay when they carry
- * on from the page, or when they landed while it was read, past the entry numbered `seenSeq`.
+ * on from the page, or when they landed after `seen`, the last one held when its read began. Without
+ * `seen` among them, another page took their place meanwhile and none of them belongs here.
  */
 export function withEntriesAround<S extends ThreadEntries>(
   held: S,
   page: { entries: readonly ThreadEntry[]; olderCursor: EntryId | null },
-  seenSeq: number,
+  seen: ThreadEntry | undefined,
 ): S {
   const end = page.entries.at(-1)?.seq ?? -1;
   const newer = held.entries.filter((entry) => entry.seq > end);
-  const kept = joinsHeld(newer, page.entries)
-    ? newer
-    : newer.filter((entry) => entry.seq > seenSeq);
+  const landed = held.entries.some((entry) => entry.id === seen?.id)
+    ? newer.filter((entry) => entry.seq > seen!.seq)
+    : [];
   return {
     ...held,
-    entries: mergeEntries(page.entries, kept),
+    entries: mergeEntries(page.entries, joinsHeld(newer, page.entries) ? newer : landed),
     olderCursor: page.olderCursor,
   };
 }

@@ -14,6 +14,8 @@ import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 import type { ThreadViewState } from "./use-thread-view";
 
+type JumpTarget = { botId?: string; groupId?: string; messageId?: string };
+
 /** Animate when the two views share some context. Skip flying through screens of unrelated text. */
 function centerMessage(scroller: HTMLElement | null, rowId: string): boolean {
   const row = scroller?.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`);
@@ -38,7 +40,6 @@ export function useTranscriptWindow({
   searchParams,
   setSearchParams,
   refreshRoutines,
-  refreshActiveThread,
   showBotPage,
 }: {
   roster: Roster;
@@ -47,7 +48,6 @@ export function useTranscriptWindow({
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
   refreshRoutines: (botId: string) => Promise<void>;
-  refreshActiveThread: () => Promise<void>;
   showBotPage: (view: BotPageView) => void;
 }) {
   const { active, activeGroup, groupId, inGroup, activeBotId, activeGroupId } = roster;
@@ -89,7 +89,9 @@ export function useTranscriptWindow({
       if (
         epoch !== historyEpoch.current ||
         activeBotId.current !== targetBotId ||
-        activeGroupId.current !== targetGroupId
+        activeGroupId.current !== targetGroupId ||
+        // The rows it comes before are gone: a jump or a refresh took their place.
+        snapshotRef.current?.olderCursor !== before
       )
         return;
       expandedHistoryThread.current = page.threadId;
@@ -99,21 +101,12 @@ export function useTranscriptWindow({
     }
   }
 
-  /** Gives a jump's window back to the thread's end, which has to be read again. */
-  function leaveWindow() {
-    if (!pinnedAroundRef.current) return;
-    store.leaveJumpWindow({ snapToEnd: true });
-    // Until that read lands, the window's rows are not the thread's end: leaving must not keep them.
-    if (activeBotId.current) store.recentThread.current?.forget(activeBotId.current);
-    void refreshActiveThread().catch(() => undefined);
-  }
-
-  /** Returns the thread when it had to read it: one already shown follows its own events. */
-  async function jumpToMessage(target: {
-    botId?: string;
-    groupId?: string;
-    messageId: string;
-  }): Promise<ThreadSnapshot | null> {
+  /**
+   * Shows the page around a message, or the thread's end without one. Returns the thread when it had
+   * to read it: one already shown follows its own events.
+   */
+  async function jumpTo(target: JumpTarget): Promise<ThreadSnapshot | null> {
+    const { messageId } = target;
     const threadTarget = searchHitThreadTarget(target);
     const epoch = historyEpoch.current;
     const jumpId = ++jumpGeneration.current;
@@ -127,7 +120,7 @@ export function useTranscriptWindow({
       before ? null : rpc.threads.get(threadTarget),
       rpc.threads.messages({
         ...threadTarget,
-        around: { entryId: EntryId.parse(target.messageId) },
+        ...(messageId ? { around: { entryId: EntryId.parse(messageId) } } : {}),
       }),
     ]);
     // The epoch check drops a jump that raced a conversation clear (or a bot switch): applying
@@ -139,22 +132,31 @@ export function useTranscriptWindow({
     // Events have moved the shown thread on meanwhile: only the entries it shows change.
     const thread = shown() ?? (opened && threadEntriesOf(opened));
     if (!thread) return opened;
-    const seenSeq = (before ?? opened)?.entries.at(-1)?.seq ?? -1;
-    const targetInPage = page.entries.some((entry) => entry.id === target.messageId);
-    if (targetInPage) {
+    const found = page.entries.find((entry) => entry.id === messageId);
+    if (found) {
       expandedHistoryThread.current = page.threadId;
       pinnedAroundRef.current = threadTarget;
       initiallyScrolledThread.current = page.threadId;
+    } else if (!messageId) {
+      // Only now that the end is there: had its read failed, the window could still be left.
+      store.leaveJumpWindow({ snapToEnd: true });
+    } else if (pinnedAroundRef.current) {
+      // The message is gone: the end stands in for it.
+      void jumpTo(threadTarget).catch(() => undefined);
+      return opened;
     }
     // Rendered at once: the next frame looks for the target's row.
     flushSync(() => {
       setHistoryPage(jumpId);
-      commitSnapshot(targetInPage ? withEntriesAround(thread, page, seenSeq) : thread);
+      commitSnapshot(
+        found || !messageId
+          ? withEntriesAround(thread, page, (before ?? opened)?.entries.at(-1))
+          : thread,
+      );
     });
-    if (!targetInPage) leaveWindow();
     window.requestAnimationFrame(() => {
       if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
-      if (!targetInPage) {
+      if (!found) {
         const element = messageScroll.current;
         if (element) {
           element.scrollTop = element.scrollHeight;
@@ -162,7 +164,7 @@ export function useTranscriptWindow({
         }
         return;
       }
-      const rowId = viewRef.current.rowOf.get(target.messageId) ?? target.messageId;
+      const rowId = viewRef.current.rowOf.get(found.id) ?? found.id;
       prepareJump.current?.(rowId, () => {
         if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
         centerMessage(messageScroll.current, rowId);
@@ -172,9 +174,9 @@ export function useTranscriptWindow({
   }
 
   /** Starts a link's jump, which also opens its thread when that is not shown yet. */
-  function followLink(target: Parameters<typeof jumpToMessage>[0], done: () => void) {
+  function followLink(target: JumpTarget & { messageId: string }, done: () => void) {
     linkJump.current = target.messageId;
-    store.openingJump.current = jumpToMessage(target);
+    store.openingJump.current = jumpTo(target);
     void store.openingJump.current.finally(done);
   }
 
@@ -248,15 +250,14 @@ export function useTranscriptWindow({
 
   const loadOlderMessagesRef = useRef(loadOlderMessages);
   loadOlderMessagesRef.current = loadOlderMessages;
-  const jumpToMessageRef = useRef(jumpToMessage);
-  jumpToMessageRef.current = jumpToMessage;
+  const jumpToRef = useRef(jumpTo);
+  jumpToRef.current = jumpTo;
   const loadOlder = useCallback(() => loadOlderMessagesRef.current(), []);
-  const leaveWindowRef = useRef(leaveWindow);
-  leaveWindowRef.current = leaveWindow;
   const showLatest = useCallback(() => {
-    // A jump still loading gives way to it.
-    jumpGeneration.current += 1;
-    leaveWindowRef.current();
+    // Either way, a jump still loading gives way to it.
+    if (pinnedAroundRef.current)
+      void jumpToRef.current(pinnedAroundRef.current).catch(() => undefined);
+    else jumpGeneration.current += 1;
   }, []);
   const jumpToReplyMessage = useCallback((messageId: string, mount: PrepareJump) => {
     // Invalidate any earlier history read at click time, before yielding to mount the reply.
@@ -268,11 +269,11 @@ export function useTranscriptWindow({
       if (centerMessage(messageScroll.current, rowId)) return;
       const groupId = activeGroupId.current;
       if (groupId) {
-        void jumpToMessageRef.current({ groupId, messageId });
+        void jumpToRef.current({ groupId, messageId });
         return;
       }
       const botId = activeBotId.current;
-      if (botId) void jumpToMessageRef.current({ botId, messageId });
+      if (botId) void jumpToRef.current({ botId, messageId });
     });
   }, []);
 

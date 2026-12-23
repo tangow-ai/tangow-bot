@@ -31,6 +31,7 @@ How to write an entry:
 - On the web and desktop, a link or a search result to an old message in another chat now stays on that message, instead of falling back to the latest ones a moment later, including when the link opens a group directly.
 - On the web and desktop, a message that arrives while you jump to an older one no longer goes missing from the conversation.
 - On the web and desktop, Jump to latest now takes you from an old message to the real end of the conversation, and it or a message you send now wins over a jump still loading.
+- On the web and desktop, jumping to a message while earlier ones are still loading no longer shows distant parts of a conversation as if they followed each other.
 
 ### 2026-12-22
 

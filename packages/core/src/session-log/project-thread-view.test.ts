@@ -1449,7 +1449,7 @@ describe("the entries a client holds", () => {
 
   it("carries a jump's page on to the held end it reaches", () => {
     const page = { entries: [said[0]!, said[1]!], olderCursor: null };
-    const shown = withEntriesAround(held([said[1]!, said[2]!, said[3]!], "held-1"), page, 3);
+    const shown = withEntriesAround(held([said[1]!, said[2]!, said[3]!], "held-1"), page, said[3]);
     expect(ids(shown)).toEqual(["held-0", "held-1", "held-2", "held-3"]);
     expect(shown.olderCursor).toBeNull();
   });

@@ -417,6 +417,8 @@ export function useThreadSync({
       window.removeEventListener("focus", markVisibleGroupRead);
       document.removeEventListener("visibilitychange", markVisibleGroupRead);
       abort.abort();
+      // As for a bot's thread above.
+      if (snapshotRef.current?.groupId === groupId) commitSnapshot(null);
     };
   }, [activeGroup?.id, groupId, notifyBrowserForEvent]);
 

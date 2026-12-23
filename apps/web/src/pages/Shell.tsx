@@ -145,7 +145,6 @@ export function ShellPage() {
     searchParams,
     setSearchParams,
     refreshRoutines,
-    refreshActiveThread: sync.refreshActiveThread,
     showBotPage: panels.showBotPage,
   });
   const voice = useVoice({ roster, snapshot: store.snapshot, view: thread.view, setPanel });

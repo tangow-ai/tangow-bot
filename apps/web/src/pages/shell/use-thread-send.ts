@@ -246,14 +246,14 @@ export function useThreadSend({
         if (botTarget && activeBotId.current === botTarget) setAttachmentNotice(null);
         // The message is in the log and on the feed: the next one can go while the thread refreshes.
         setSending(false);
+        // A jump asked for after the send wins: a refresh would undo it, and the feed shows the message.
+        if (store.jumpGeneration.current !== jump) return;
         // A send leaves a search jump's window for the latest page, where the message and its reply land.
         // Until the refresh lands, its rows are not the thread's end: leaving now must not keep them.
-        // A jump still loading gives way too, unless it was asked for after the send.
-        if (store.jumpGeneration.current === jump) {
-          store.jumpGeneration.current += 1;
-          if (store.leaveJumpWindow({ snapToEnd: true }) && botTarget)
-            store.recentThread.current?.forget(botTarget);
-        }
+        // A jump still loading gives way too.
+        store.jumpGeneration.current += 1;
+        if (store.leaveJumpWindow({ snapToEnd: true }) && botTarget)
+          store.recentThread.current?.forget(botTarget);
         if (groupTarget) await refreshGroupThreadRef.current(groupTarget);
         else if (botTarget) await refreshThreadRef.current(botTarget);
       } catch (error) {

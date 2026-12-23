@@ -90,9 +90,16 @@ vi.mock("../../lib/rpc", () => {
           options?.signal?.addEventListener("abort", () => reject(options.signal?.reason)),
         ),
       ]),
-    // The page around a message stops short of the thread's end.
-    "threads.messages": ({ botId, groupId }: { botId?: string; groupId?: string }) =>
-      server.threads.get(`${botId ?? groupId}:around`)!(),
+    // By thread and part of it: around a message, before one, or the latest.
+    "threads.messages": (input: {
+      botId?: string;
+      groupId?: string;
+      around?: unknown;
+      before?: string;
+    }) =>
+      server.threads.get(
+        `${input.botId ?? input.groupId}:${input.around ? "around" : input.before ? "before" : "latest"}`,
+      )!(),
     "threads.head": (input) => server.head(input),
     "threads.subscribe": (input: { botId?: string; groupId?: string; cursor: number }) => {
       server.subscribed.push(input);
@@ -497,13 +504,14 @@ function part(id: string, from: number, to: number): ThreadMessagePage {
 function longThread(id: string) {
   answer(id, async () => thread(id, 60, part(id, 57, 59)));
   answer(`${id}:around`, async () => part(id, 9, 11));
+  answer(`${id}:latest`, async () => part(id, 57, 59));
 }
 const WINDOW = (id: string) => [`${id} 9`, `${id} 10`, `${id} 11`];
 const END = (id: string) => [`${id} 57`, `${id} 58`, `${id} 59`];
 const count = (path: string) => server.calls.filter((call) => call === path).length;
 
-/** The thread's next entry lands on the open feed. */
-async function arrives(id: string, seq: number) {
+/** An event lands on the thread's open feed. */
+async function emit(id: string, seq: number, type: string, more: Record<string, unknown> = {}) {
   await act(async () =>
     server.feeds.get(id)!({
       id: `event-${seq}`,
@@ -511,22 +519,35 @@ async function arrives(id: string, seq: number) {
       threadId: `thread-${id}`,
       botId: "A",
       seq,
-      type: "session.entry.appended",
-      payload: { entries: part(id, seq, seq).entries },
+      type,
+      payload: {},
       createdAt: "2026-09-01T10:00:00.000Z",
+      ...more,
     }),
   );
   await settle();
 }
+/** The thread's next entry lands. */
+const arrives = (id: string, seq: number) =>
+  emit(id, seq, "session.entry.appended", {
+    payload: { entries: part(id, seq, seq).entries },
+  });
+/** The same page, whose last message answers the one numbered `parent`. */
+function answering(id: string, page: ThreadMessagePage, parent: number): ThreadMessagePage {
+  const last = page.entries.at(-1)!;
+  const replyTo = { entryId: `${id}-${parent}` };
+  return {
+    ...page,
+    entries: [
+      ...page.entries.slice(0, -1),
+      ThreadEntrySchema.parse({ ...last, payload: { ...last.payload, replyTo } }),
+    ],
+  };
+}
 /** Opens a long thread whose last message answers one no loaded page holds. */
 async function openWithDistantReply(id: string, path: string) {
   longThread(id);
-  const end = part(id, 57, 59);
-  end.entries[2] = ThreadEntrySchema.parse({
-    ...end.entries[2],
-    payload: { ...end.entries[2]!.payload, replyTo: { entryId: `${id}-10` } },
-  });
-  answer(id, async () => thread(id, 60, end));
+  answer(id, async () => thread(id, 60, answering(id, part(id, 57, 59), 10)));
   await go(path);
   expect(texts(live())).toEqual(END(id));
   server.calls.length = 0;
@@ -534,6 +555,7 @@ async function openWithDistantReply(id: string, path: string) {
 const press = (selector: string) =>
   act(async () => container.querySelector<HTMLElement>(`main ${selector}`)!.click());
 const openReply = () => press("[data-testid=reply-parent-preview]");
+const loadEarlier = () => press("[data-testid=transcript] > button");
 const jumpToLatest = () => press("[aria-label='Jump to latest']");
 
 const chats = [
@@ -608,31 +630,68 @@ it("lets a jump asked for after a message was sent land", async () => {
   await openWithDistantReply("B", "/app/B");
   const accept = hold("send");
   await sendMessage();
-  const release = hold("B:around");
   await openReply();
-  await settle();
+  await settle(100);
   await accept(thread("B", 0));
-  await settle(100);
-  await release(part("B", 9, 11));
-  await settle(100);
-  expect(texts(live())).toEqual(WINDOW("B"));
+  await arrives("B", 60);
+  expect(texts(live())).toEqual([...WINDOW("B"), "B 60"]);
 });
 
 it("goes from a linked message, and what came before it, back to the thread's end", async () => {
   longThread("B");
   await go("/app/B?m=B-10");
   await settle(100);
-  answer("B:around", async () => part("B", 6, 8));
-  await act(async () =>
-    [...live()!.querySelectorAll("button")]
-      .find((button) => button.textContent === "Load earlier messages")!
-      .click(),
-  );
+  answer("B:before", async () => part("B", 6, 8));
+  await loadEarlier();
   expect(texts(live())).toEqual(["B 6", "B 7", "B 8", ...WINDOW("B")]);
+  // The bot is writing: its progress lands while the end is read.
+  const reads = [hold("B"), hold("B:latest")] as const;
   await jumpToLatest();
+  await emit("B", 60, "thread.progress");
+  await reads[0](thread("B", 60, part("B", 57, 59)));
+  await reads[1](part("B", 57, 59));
   await settle(100);
   expect(texts(live())).toEqual(END("B"));
+});
+
+it("shows a jump's page alone when a refresh replaced the one it started from", async () => {
+  longThread("B");
+  answer("B:around", async () => answering("B", part("B", 9, 11), 2));
+  await go("/app/B?m=B-10");
+  await settle(100);
+  const release = hold("B:around");
+  await openReply();
+  await settle();
+  answer("B", async () => thread("B", 60, { ...part("B", 57, 59), cursor: 60 }));
+  await emit("B", 60, "run.completed", { runId: "run" });
+  expect(texts(live())).toEqual(END("B"));
+  // Nobody has seen the end yet, but it did not just arrive.
   expect(live()!.querySelector(".animate-arrive")).toBeNull();
+  await release(part("B", 1, 3));
+  expect(texts(live())).toEqual(["B 1", "B 2", "B 3"]);
+});
+
+it("leaves out earlier messages asked for before a jump moved elsewhere", async () => {
+  await openWithDistantReply("B", "/app/B");
+  const release = hold("B:before");
+  await loadEarlier();
+  await openReply();
+  await settle(100);
+  await release(part("B", 54, 56));
+  expect(texts(live())).toEqual(WINDOW("B"));
+});
+
+it("opens a group afresh from a link when the bot opened in between was never read", async () => {
+  await withGroup();
+  longThread("G");
+  server.head.mockResolvedValue({ threadId: "thread-G", cursor: 60 });
+  await go("/app/g/G");
+  hold("B");
+  await go("/app/B");
+  answer("G", async () => thread("G", 61, part("G", 58, 60)));
+  await go("/app/g/G?m=G-10");
+  await settle(3_000);
+  expect(texts(live())).toEqual(WINDOW("G"));
 });
 
 it("shows the thread's end while a linked message is slow, then the message", async () => {
