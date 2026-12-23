@@ -17,7 +17,13 @@ import { faceReactionFor, faceStateFor } from "@tangow/core";
 import { FACES, faceFor, motionPlan, playCycle, poseOf } from "../../mobile/lib/clay-face.js";
 
 /** `[offset, color, opacity]` stops, from a point to a radius or down to a line. */
-type Gradient = { x: number; y: number; r?: number; to?: number; stops: [number, string, number][] };
+type Gradient = {
+  x: number;
+  y: number;
+  r?: number;
+  to?: number;
+  stops: [number, string, number][];
+};
 interface Stroke {
   /** An SVG path, or a circle's centre and radius. */
   path?: string;
@@ -79,7 +85,11 @@ export function face(character: string, status: string, before: string, reduced:
     const lid = lidOffset(r, at.o);
     const turn = { by: anchor.cote === "g" ? at.a : -at.a, x: cx, y: cy + lid };
     const line = Math.max(2, 0.045 * r);
-    const pupil: [number, number, number] = [cx + gaze.gx * reach, cy + gaze.gy * reach, pr * at.ps];
+    const pupil: [number, number, number] = [
+      cx + gaze.gx * reach,
+      cy + gaze.gy * reach,
+      pr * at.ps,
+    ];
     const round = FACES.constantes.debord_paupiere * r;
     const [x, y, p] = pupil;
     return {
@@ -117,7 +127,11 @@ export function face(character: string, status: string, before: string, reduced:
         },
       ] satisfies Stroke[],
       pupil: [
-        { circle: [x + 0.08 * p, y + 0.14 * p, 1.04 * p], color: colors.lisere, opacity: 0.16 * seen },
+        {
+          circle: [x + 0.08 * p, y + 0.14 * p, 1.04 * p],
+          color: colors.lisere,
+          opacity: 0.16 * seen,
+        },
         { circle: pupil, color: colors.pupille, opacity: seen },
         {
           ...shading(pupil, 0.36, 0.3, 0.8, [
@@ -129,9 +143,21 @@ export function face(character: string, status: string, before: string, reduced:
         },
       ] satisfies Stroke[],
       lower: [
-        { path: lower.edge, color: colors.lisere, line: 0.15 * r, opacity: 0.2 * seen, down: low - 0.05 * r },
+        {
+          path: lower.edge,
+          color: colors.lisere,
+          line: 0.15 * r,
+          opacity: 0.2 * seen,
+          down: low - 0.05 * r,
+        },
         { path: lower.plate, color: colors.joue, down: low },
-        { path: lower.edge, color: FACE_LIGHT, line: 0.12 * r, opacity: 0.16, down: low + 0.07 * r },
+        {
+          path: lower.edge,
+          color: FACE_LIGHT,
+          line: 0.12 * r,
+          opacity: 0.16,
+          down: low + 0.07 * r,
+        },
         { path: lower.edge, color: colors.lisere, line, opacity: 0.75, down: low },
       ] satisfies Stroke[],
       upper: [

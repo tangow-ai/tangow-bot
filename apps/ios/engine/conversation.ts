@@ -52,8 +52,7 @@ type Row = {
 const LOCALE = "en-US";
 const held = new Map<string, { state: State; order: string; rows: Map<string, string> }>();
 
-export const read = (botId: string) =>
-  wire("threads/get", { botId } satisfies Inputs["get"]);
+export const read = (botId: string) => wire("threads/get", { botId } satisfies Inputs["get"]);
 export const markRead = (botId: string) =>
   wire("threads/markRead", { botId } satisfies Inputs["markRead"]);
 export const send = (botId: string, text: string, clientNonce: string) =>
@@ -202,7 +201,9 @@ function partsOf(row: ThreadRow, view: ThreadView): Part[] {
         quote: index === 0 ? quote : undefined,
       }));
       if (row.imageStack || blocks.some((block) => !drawnWhole.has(block.kind))) parts.push(notice);
-      const skills = skillSourcesOf(blocks).map(({ name, change }) => line(skillText(name, change)));
+      const skills = skillSourcesOf(blocks).map(({ name, change }) =>
+        line(skillText(name, change)),
+      );
       return [...parts, ...skills];
     }
     case "effect":
@@ -258,8 +259,7 @@ const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(
 const skillText = (name: string, change: string) => `Skill ${change} · ${name}`;
 
 function asideText(block: MessageBlock | Extract<ThreadItem, { kind: "handoff" }>) {
-  if (block.kind === "handoff")
-    return ["bot messaged bot", block.text].filter(Boolean).join(" · ");
+  if (block.kind === "handoff") return ["bot messaged bot", block.text].filter(Boolean).join(" · ");
   if (block.kind === "channel_message") return `${block.fromLabel}: ${block.text}`;
   return "text" in block ? (block.text ?? "") : "";
 }
@@ -292,7 +292,9 @@ function rowsOf(view: ThreadView): Row[] {
         gap: first ? gap : 8,
         marker: first && row.marker ? markerText(row.marker) : undefined,
         reactions:
-          index === parts.length - 1 ? row.reactions.map(([emoji, count]) => ({ emoji, count })) : [],
+          index === parts.length - 1
+            ? row.reactions.map(([emoji, count]) => ({ emoji, count }))
+            : [],
       };
     });
   });

@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
-import { createServer, type ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 
@@ -21,7 +22,10 @@ function say(type: "user.message" | "assistant.text", text: string, runId?: stri
     parentId: seq === 1 ? null : `e${seq - 1}`,
     ts: new Date(start + seq * 60_000).toISOString(),
     type,
-    payload: { blocks: [{ kind: "text", text }], ...(type === "user.message" && { source: "app" }) },
+    payload: {
+      blocks: [{ kind: "text", text }],
+      ...(type === "user.message" && { source: "app" }),
+    },
     ...(runId && { runId, botId: "0" }),
   };
   entries.push(entry);
@@ -29,7 +33,8 @@ function say(type: "user.message" | "assistant.text", text: string, runId?: stri
 }
 for (let n = 1; n <= 200; n++) {
   if (n % 2) say("user.message", `Question ${n}`);
-  else say("assistant.text", `Answer ${n}\n\n${"The notes are ready to read. ".repeat(6)}`, `r${n}`);
+  else
+    say("assistant.text", `Answer ${n}\n\n${"The notes are ready to read. ".repeat(6)}`, `r${n}`);
 }
 let cursor = 1;
 let run: { id: string; botId: string; status: string; error: null } | null = null;
@@ -48,7 +53,8 @@ function emit(type: string, payload: object) {
     createdAt: new Date().toISOString(),
     payload,
   };
-  for (const stream of streams) stream.write(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`);
+  for (const stream of streams)
+    stream.write(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`);
 }
 /** Thinks, writes a word at a time, loses the connection halfway, and finishes. */
 async function answer() {
@@ -85,7 +91,8 @@ const server = createServer(async (req, res) => {
 
   if (req.url === "/redirect") return reply({ token: "fixture" });
   if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
-  if (req.url === "/rpc/me") return reply({ json: { spaceId: "home", primaryBotId: reads > 0 ? "main" : null } });
+  if (req.url === "/rpc/me")
+    return reply({ json: { spaceId: "home", primaryBotId: reads > 0 ? "main" : null } });
   if (req.url === "/rpc/spaces/list") {
     reads++;
     if (reads === 3) return res.writeHead(503).end();

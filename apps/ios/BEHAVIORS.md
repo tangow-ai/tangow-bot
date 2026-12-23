@@ -1,6 +1,6 @@
-# Native inbox parity
+# Native parity
 
-Each manual check names the action to try on a seeded simulator.
+Each manual check names the action to try on a seeded simulator. `testJourney` and `testTalking` drive the app by touch; the other tests call its parts.
 
 - S1 · testJourney — Fresh launch opens Sign in with an empty Server, Email and masked Password.
 - S1 · testJourney — Missing fields disable submission. Return submits once when complete.
@@ -35,80 +35,82 @@ Each manual check names the action to try on a seeded simulator.
 - S1 · testShared and manual visual check — Show the shared still portrait beside each name.
 - S1 · testLogoutOrder — Remove credentials before best-effort revocation and allow immediate sign-in.
 - S1 · testStale — Discard a late response after sign-out.
-- S2 · testOpen and manual, tap a row — Tap anywhere on a chat row to open its conversation.
-- S2 · testOpen and manual, swipe from the left edge and cancel halfway — Return with the back button or an edge swipe, to the same place in the list.
-- S2 · testOpen — The header shows the bot’s name on one line.
+- S2 · testTalking — Tap anywhere on a chat row to open its conversation.
+- S2 · testTalking and manual, cancel the swipe halfway — Return with the back button or an edge swipe, to the same place in the list.
+- S2 · testHeader and manual visual check — The header shows the bot’s name on one line, and follows a change of name or state.
 - S2 · manual visual check — The header shows the bot’s portrait beside its name, with the bell when silenced.
-- S2 · testRead — Opening a conversation marks it read and the list loses its unread state.
-- S2 · testRead — Words that arrive while the conversation is on screen are marked read; those that arrive in the background wait for the return.
+- S2 · testRead and testTalking — Opening a conversation marks it read and the list loses its unread state.
+- S2 · testRead and testReadAfterRestart — Words that arrive while the conversation is on screen are marked read; those that arrive in the background wait for the return.
 - S2 · testReadRetry — A failed mark as read is tried again.
 - S2 · testLoading and manual visual check — A conversation that is still loading shows progress, not an empty page.
-- S2 · testLoading — A conversation that cannot load says so and offers a retry that works.
-- S2 · testLatest — A 200-entry conversation opens on its newest message.
+- S2 · testLoading and testTalking — A conversation that cannot load says so and offers a retry that works.
+- S2 · testLatest and testTalking — A 200-entry conversation opens on its newest message.
 - S2 · manual, record the push on a 200-entry conversation — Nothing jumps while the conversation opens.
-- S2 · testEmpty — A conversation without messages opens on an empty page with the composer ready.
+- S2 · testTalking — A conversation without messages opens on an empty page with the composer ready.
 - S2 · testRows and manual visual check — The person’s messages sit right in the user color, the bot’s left in the bot color.
 - S2 · testGroups and manual visual check — Messages in a burst sit close; a new speaker or a pause opens a wider gap.
 - S2 · testMarkers — A centered day and time opens the page, each new day and each return after four hours.
-- S2 · testRows — A cleared, summarized or edited conversation shows its divider.
-- S2 · testRows — Skill, team memory, system and handoff notes show as quiet centered lines.
-- S2 · testRows — A routine’s report carries the routine’s name; its failures show as one line with their count.
+- S2 · testRows and manual visual check — A cleared, summarized or edited conversation shows its divider.
+- S2 · testRows and manual visual check — Skill, team memory, system and handoff notes show as quiet centered lines.
+- S2 · testRoutines and manual visual check — A routine’s report carries the routine’s name; its failures show as one line with their count.
 - S2 · testRows — Tool activity, agent steps and empty messages draw nothing.
-- S2 · testUnsupported — Content this version cannot draw shows one “Open Tangow to see this” row per message, under any text it came with.
-- S2 · testReactions — Reactions and the quoted message of a reply show with their message.
-- S2 · testStream — A reply grows in place as it is written, then becomes the final message without a second copy.
+- S2 · testUnsupported and manual visual check — Content this version cannot draw shows one “Open Tangow to see this” row per message, under any text it came with.
+- S2 · testReactions and manual visual check — Reactions and the quoted message of a reply show with their message.
+- S2 · testStream, testLive and testTyping — A reply grows in place as it is written, then becomes the final message without a second copy.
 - S2 · testStream — One streamed event changes only its own row.
 - S2 · testFollow — New text is followed while the newest message is in view.
-- S2 · testFollow — New text never moves the page while the person reads older messages.
-- S2 · testFollow — A round button returns to the newest message and shows only away from it; it says when something new arrived.
+- S2 · testFollow and testHold — New text never moves the page while the person reads older messages, and scrolling up meets no jump.
+- S2 · testFollow and testTalking — A round button returns to the newest message and shows only away from it; it says when something new arrived.
 - S2 · manual, turn on Reduce Motion — The return to the newest message does not scroll through the page.
-- S2 · testWorking and manual visual check — Three dots pulse while the bot works and has not written yet.
+- S2 · testWorking, testTyping and manual visual check — Three dots pulse while the bot works and has not written yet.
 - S2 · testWorking — The tool in use replaces the dots; both leave when words arrive or the run ends.
 - S2 · testWorking — A run waiting on the person is not shown as working.
 - S2 · testFace and manual visual check — A working bot’s portrait reads and blinks in the list and in the header; the header’s blinks at rest.
 - S2 · testFace and manual visual check — The header’s portrait looks pleased or let down for two seconds after a run it saw end.
 - S2 · testFace — Reduce Motion holds the portrait still.
-- S2 · testFace — VoiceOver reads a working chat as Working.
+- S2 · testSpoken — VoiceOver reads a working chat as Working.
 - S2 · testReconnect — A dropped stream reconnects by itself after 250 ms, doubling to 5 s, and starts over at 250 ms once words arrive.
-- S2 · testReconnect — Text is neither lost nor doubled across a drop.
-- S2 · testReconnect and manual, restart the server mid-reply — A reply finished during the drop appears whole.
-- S2 · testBackground and manual, leave and return mid-reply — Leaving the app closes the stream; returning catches up.
-- S2 · testFrames — Split, joined, keepalive and malformed frames never break a reply, accents and emoji included.
+- S2 · testReconnect, testRefresh and testTalking — Text is neither lost nor doubled across a drop.
+- S2 · testRefresh and manual, restart the server mid-reply — A reply finished during the drop appears whole.
+- S2 · testLeave and manual, leave and return mid-reply — Leaving the app closes the stream; returning catches up.
+- S2 · testFrames and testStream — Split, joined, keepalive and malformed frames never break a reply, accents and emoji included.
 - S2 · testExpired — An expired session in a conversation returns to Sign in.
 - S2 · testLeave — Leaving a conversation stops its stream, and a late answer changes nothing.
-- S2 · testRunError — A failed run shows its reason, which can be dismissed and does not come back for that run.
+- S2 · testLeave — Reopening a conversation shows what it held at once, then catches up.
+- S2 · testTransport — A silent connection is dropped after 20 seconds, and a quiet live one is kept.
+- S2 · testRunError and testRunErrorDismissal — A failed run shows its reason, which can be dismissed and does not come back for that run.
 - S2 · testMarkdown and manual visual check — Headings, bold, italic, strikethrough, inline code, quotes, rules and nested lists.
 - S2 · testMarkdown and manual visual check — Code blocks keep their spacing and scroll sideways on their own.
 - S2 · testTables and manual visual check — Tables keep their columns and scroll sideways, including those written without a separator row.
-- S2 · testMarkdown — A half-written table, list or code block never breaks the page.
+- S2 · testPartial — A half-written table, list or code block never breaks the page.
 - S2 · testLinks and manual, tap a link — Web, mail and phone links open; bare addresses are links; other schemes stay plain text.
-- S2 · testLinks — The person’s own messages show as typed, with web addresses as links.
+- S2 · testLinks and manual visual check — The person’s own messages show as typed, with web addresses as links.
 - S2 · testLinks — Images written in Markdown load nothing.
-- S2 · testCompose — The field is labeled “Message” with the bot’s name; Return adds a line.
-- S2 · testCompose — The field grows to five lines, then scrolls.
-- S2 · testCompose — Send appears only when there is something to send, and only once per tap.
+- S2 · testPrompt and testTalking — The field is labeled “Message” with the bot’s name; Return adds a line.
+- S2 · testTalking — The field grows to five lines, then scrolls.
+- S2 · testSend and testTalking — Send appears only when there is something to send, and only once per tap.
 - S2 · testSend — Sending trims the text, clears the field at once and shows the message once, from the server.
-- S2 · testSendFailure — A failed send puts the text back and shows the server’s reason, or “Failed to send message”.
+- S2 · testSendFailure and testTalking — A failed send puts the text back and shows the server’s reason, or “Failed to send message”.
 - S2 · testSendFailure — Text typed while a send fails is kept after the restored text.
-- S2 · testSendRetry — Sending the same text again after a failure cannot deliver it twice; different text is a new message.
-- S2 · testSendFailure — An error can be dismissed.
+- S2 · testSendRetry and testTalking — Sending the same text again after a failure cannot deliver it twice; different text is a new message.
+- S2 · testSendFailure and testTalking — An error can be dismissed.
 - S2 · testDelivered — A refresh that fails after delivery does not put the text back.
-- S2 · testAnswer — While the bot waits on an answer the field asks for it, and the text answers the question.
-- S2 · testSend — Sending returns to the newest message.
+- S2 · testAnswer and testPrompt — While the bot waits on an answer the field asks for it, and the text answers the question.
+- S2 · testSendReturns — Sending returns to the newest message.
 - S2 · manual, press Send on a device — A light tap confirms the send.
-- S2 · testKeyboard — Opening the keyboard moves the newest message and the field above it.
-- S2 · testKeyboard and manual, drag slowly and change direction — Dragging down takes the keyboard and the field away with the finger.
-- S2 · testKeyboard — The field and the newest message stay above the tab bar when the keyboard is closed.
+- S2 · testTalking — Opening the keyboard moves the newest message and the field above it.
+- S2 · testTalking and manual, drag slowly and change direction — Dragging down takes the keyboard and the field away with the finger.
+- S2 · testTalking — The field and the newest message stay above the tab bar when the keyboard is closed.
 - S2 · manual, open and dismiss the keyboard midway through the page — The message being read stays in view.
 - S2 · manual visual check — A new message slides in; Reduce Motion fades it instead.
 - S2 · manual, rotate and enlarge text — The newest message stays in view when the page changes size.
-- S2 · testPrimary — The primary bot has its own button first in the tab bar, with its name and portrait, and opens its conversation at the root.
+- S2 · testPrimary, testTalking and manual visual check — The primary bot has its own button first in the tab bar, with its name and portrait, and opens its conversation at the root.
 - S2 · testPrimary — Without a primary bot there is no button; a new one replaces the conversation.
-- S2 · testPrimary — Each tab keeps its own place and its unsent text.
-- S2 · testSpoken and manual VoiceOver listening — Each message reads who wrote it, then its text; Send, the field, the return button and errors have names.
+- S2 · testTalking — Each tab keeps its own place and its unsent text.
+- S2 · testTalking and manual VoiceOver listening — Each message reads who wrote it, then its text; Send, the field, the return button and errors have names.
 - S2 · manual, increase Dynamic Type — Messages, header and field grow without cutting text.
 - S2 · manual, switch appearance — Bubbles, field and portraits follow light and dark.
-- S2 · testUnreadable — A session that stays unreadable offers Sign out, which removes it and returns to Sign in.
+- S2 · testUnreadable and manual visual check — A session that stays unreadable offers Sign out, which removes it and returns to Sign in.
 - S2 · testUnreadable — If that removal fails too, the retry of the failed removal shows.
 - Slice 3 — Search conversations from a tab.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
@@ -129,6 +131,8 @@ Each manual check names the action to try on a seeded simulator.
 - Out · Read and send only — Answer approvals, choices, questions, secrets and app connections; those cards open in Tangow.
 - Out · Read and send only — Images, files, charts, widgets, link previews, computer views and helper bots; those open in Tangow.
 - Out · Read and send only — Open the bot’s page, its menu, its computer or its background tasks from the header.
+- Out · Read and send only — Background tasks listed under a message.
+- Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
 - Out · Latest page only — Load earlier messages or land on a message from search or a notification.
 - Out · Latest page only — Table and message previews on their own page.
 - Out · Direct chats — Author names and portraits beside messages, and other people’s reads.
