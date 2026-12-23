@@ -10,7 +10,9 @@ let reads = 0;
 /** Bots whose conversation was opened. */
 const seen = new Set<string>();
 const sends: { text: string; clientNonce: string }[] = [];
-let failures = 5;
+let refused = 0;
+let opened = false;
+let asked = 0;
 const start = Date.parse("2026-01-05T09:00:00.000Z");
 const entries: object[] = [];
 function say(type: "user.message" | "assistant.text", text: string, runId?: string) {
@@ -150,8 +152,14 @@ const server = createServer(async (req, res) => {
       return reply({ json: { threadId: "main", cursor: 0, ...empty } });
     }
     if (req.url.endsWith("/get")) {
-      // After the fifth failure the app waits 4 s by itself, so a quicker recovery is the button's.
-      if (failures-- > 0) return res.writeHead(503).end();
+      // After the fifth failure the app waits 4 s or more between its own tries. Only a request that
+      // comes sooner is answered, so nothing but the retry button can open the conversation.
+      opened ||= refused >= 5 && Date.now() - asked < 3500;
+      asked = Date.now();
+      if (!opened) {
+        refused++;
+        return res.writeHead(503).end();
+      }
       const progress = written
         ? [
             {
