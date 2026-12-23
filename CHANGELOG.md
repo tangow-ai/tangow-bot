@@ -17,8 +17,15 @@ How to write an entry:
 
 ### 2026-12-23
 
+#### Changed
+
+- On the web and desktop, a long conversation opens on its latest messages first and fills in the earlier ones above right after, without moving the line you are reading.
+- On the web and desktop, jumping to a distant reply or search result takes you straight to the message without scrolling through every screen in between.
+
 #### Fixed
 
+- On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
+- On the web and desktop, leaving a conversation while a link to one of its messages is still loading no longer brings you back to it.
 - Conversations now open without waiting for the check for computer updates, so a slow computer provider no longer delays your messages.
 
 ### 2026-12-22
