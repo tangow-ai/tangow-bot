@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// One piece of a message, laid out and compared on its own.
 enum Block: Equatable, Sendable {
@@ -49,6 +49,7 @@ func blocks(of markdown: String, link: (String) -> URL?) -> [Block] {
         // Foundation links a bare `www.` address over HTTP; as typed, it becomes HTTPS.
         let typed = String(words.characters)
         words.link = link(address == "http://" + typed ? typed : address)
+        if words.link != nil { words.swiftUI.underlineStyle = .single }
       }
       if run.inlinePresentationIntent?.contains(.softBreak) == true
         || run.inlinePresentationIntent?.contains(.lineBreak) == true

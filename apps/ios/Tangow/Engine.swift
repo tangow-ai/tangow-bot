@@ -114,7 +114,10 @@ actor Engine {
     var start = words.startIndex
     for part in parts {
       let end = words.index(start, offsetByCharacters: part.text.count)
-      if let href = part.href { words[start..<end].link = URL(string: href) }
+      if let href = part.href {
+        words[start..<end].link = URL(string: href)
+        words[start..<end].swiftUI.underlineStyle = .single
+      }
       start = end
     }
     return words

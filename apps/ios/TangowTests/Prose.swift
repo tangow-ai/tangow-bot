@@ -92,5 +92,8 @@ final class Prose: XCTestCase {
     guard case .text(let typed) = mine.blocks.first else { return XCTFail() }
     XCTAssertEqual(String(typed.text.characters), "**as is** https://a.test/x, ok")
     XCTAssertEqual(links(typed.text), ["https://a.test/x"])
+    for run in Array(line.text.runs) + Array(typed.text.runs) {
+      XCTAssertEqual(run.swiftUI.underlineStyle != nil, run.link != nil, "Links show as links")
+    }
   }
 }

@@ -83,7 +83,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · testMarkdown and manual visual check — Code blocks keep their spacing and scroll sideways on their own.
 - S2 · testTables and manual visual check — Tables keep their columns and scroll sideways, including those written without a separator row.
 - S2 · testPartial — A half-written table, list or code block never breaks the page.
-- S2 · testLinks and manual, tap a link — Web, mail and phone links open; bare addresses are links; other schemes stay plain text.
+- S2 · testLinks and manual, tap a link — Web, mail and phone links open; bare addresses are links, all underlined; other schemes stay plain text.
 - S2 · testLinks and manual visual check — The person’s own messages show as typed, with web addresses as links.
 - S2 · testLinks — Images written in Markdown load nothing.
 - S2 · testPrompt and testTalking — The field is labeled “Message” with the bot’s name; Return adds a line.
