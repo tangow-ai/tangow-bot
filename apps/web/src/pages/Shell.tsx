@@ -439,6 +439,9 @@ export function ShellPage() {
         sync={sync}
         navigate={navigate}
         userId={userId}
+        openedPlainly={
+          active !== undefined && botId === active.id && !groupId && !searchParams.has("m")
+        }
         mobileSidebarOpen={mobileSidebarOpen}
         recording={Boolean(recordingSkill)}
         mentionTargets={mentionTargets}
@@ -536,12 +539,16 @@ export function ShellPage() {
         composerRunning={thread.composerRunning}
         sending={send.sending}
         stopRun={send.stopRun}
-        canTakeControl={canTakeComputerControl({
-          shared: computerBot?.isOwner === false,
-          runStatus: computerRunStatus,
-          composerRunning: thread.composerRunning,
-          busyBotName: store.computer?.busyBotName,
-        })}
+        // Until the thread is read, nothing says whether a run holds the screen.
+        canTakeControl={
+          Boolean(activeSnapshot) &&
+          canTakeComputerControl({
+            shared: computerBot?.isOwner === false,
+            runStatus: computerRunStatus,
+            composerRunning: thread.composerRunning,
+            busyBotName: store.computer?.busyBotName,
+          })
+        }
         takeComputerControl={control.takeComputerControl}
         releaseComputer={control.releaseComputer}
         refreshThread={sync.refreshThread}

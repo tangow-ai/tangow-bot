@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import type { EntityMentions } from "@tangow/chat-ui/web";
 import { EntityMentionsProvider } from "@tangow/chat-ui/web";
-import type { AgentSkillCatalogEntry } from "@tangow/contracts";
+import type { AgentSkillCatalogEntry, Bot } from "@tangow/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
@@ -13,6 +13,7 @@ import { rpc } from "../../lib/rpc";
 import { Composer } from "./composer";
 import { useComposerFileDrop } from "./composer-attachments";
 import { botPageFor, threadJumpLocation } from "./layout";
+import { ownThread, RecentThread } from "./recent-thread";
 import { SessionView } from "./session-view";
 import { skillPageView } from "./skill-link";
 import { ThreadHeader } from "./thread-header";
@@ -46,6 +47,7 @@ export function ShellMain({
   sync,
   navigate,
   userId,
+  openedPlainly,
   mobileSidebarOpen,
   recording,
   mentionTargets,
@@ -68,6 +70,8 @@ export function ShellMain({
   sync: ThreadSync;
   navigate: NavigateFunction;
   userId: string | undefined;
+  /** The route names the open bot, and no message to jump to. */
+  openedPlainly: boolean;
   mobileSidebarOpen: boolean;
   recording: boolean;
   mentionTargets: ComposerMention[];
@@ -125,6 +129,10 @@ export function ShellMain({
     }),
     [mentionTargets, agentSkills],
   );
+
+  const ownThreadOf = (bot: Bot | undefined) => ownThread(bot, roster.bootstrapMe, userId);
+  const openThread =
+    activeSnapshot && activeSnapshot.threadId !== active?.threadId ? null : ownThreadOf(active);
 
   return (
     <EntityMentionsProvider value={entityMentions}>
@@ -222,52 +230,68 @@ export function ShellMain({
                 <Trans>Nobody works here. Yet.</Trans>
               </p>
             ) : (
-              <Transcript
-                key={activeSnapshot?.threadId}
-                scrollRef={store.messageScroll}
-                followingRef={store.followingEnd}
-                artifactTarget={thread.transcriptArtifactTarget}
-                inGroup={inGroup}
-                view={view}
-                olderCursor={activeSnapshot?.olderCursor ?? null}
-                historyPage={transcriptWindow.historyPage}
-                prepareJumpRef={transcriptWindow.prepareJump}
-                loadingOlder={transcriptWindow.loadingOlder}
-                viewerUserId={userId}
-                personOf={thread.personOf}
-                waitingOn={thread.waitingOn}
-                takeoverItemId={thread.takeoverItemId}
-                onOpenComputer={onOpenComputer}
-                running={thread.transcriptRunning}
-                workingBots={thread.workingBots}
-                workingStartedAt={thread.workingStartedAt}
-                onLoadOlder={transcriptWindow.loadOlder}
-                onOpenBot={openBot}
-                onAnswer={send.answerCard}
-                onReply={setReplyTarget}
-                onEdit={sharedHistory ? undefined : draft.startRewind}
-                rewindFromItemId={draft.activeRewindTarget?.id ?? null}
-                onReact={send.reactToMessage}
-                onJumpToMessage={transcriptWindow.jumpToReplyMessage}
-                onOpenPeerMessages={(peer) => {
-                  setPeerConversation(peer);
-                }}
-                memberName={thread.resolveTranscriptMemberName}
-                peerBot={thread.resolveTranscriptBot}
-                onRefresh={sync.refreshActiveThread}
-                onBotChanged={refreshBots}
-                onAddRoutine={addSkillRoutine}
-                onOpenSkill={inGroup ? undefined : openSkill}
-                backgroundTasks={inGroup ? undefined : activeSnapshot?.backgroundTasks}
-                onOpenBackgroundTask={
-                  inGroup || active?.isOwner === false ? undefined : openActivity
+              <RecentThread
+                ref={store.recentThread}
+                thread={openThread}
+                botId={active?.id}
+                confirmed={activeSnapshot !== null}
+                openedPlainly={openedPlainly}
+                stillOwn={(botId, thread) =>
+                  ownThreadOf(roster.bots.find((bot) => bot.id === botId)) === thread
                 }
-                onOpenIntegrations={() => overlays.openCustomize("integrations")}
-                onOpenSpaceChat={onOpenSpaceChat}
-                voiceReady={Boolean(voiceStatus?.ready)}
-                speakingMessageId={voice.speakingMessageId}
-                onSpeak={voice.speakMessage}
-              />
+                showsEnd={() =>
+                  store.expandedHistoryThread.current === null &&
+                  store.pinnedAroundRef.current === null
+                }
+                scrollRef={store.messageScroll}
+              >
+                <Transcript
+                  key={activeSnapshot?.threadId}
+                  scrollRef={store.messageScroll}
+                  followingRef={store.followingEnd}
+                  artifactTarget={thread.transcriptArtifactTarget}
+                  inGroup={inGroup}
+                  view={view}
+                  olderCursor={activeSnapshot?.olderCursor ?? null}
+                  historyPage={transcriptWindow.historyPage}
+                  prepareJumpRef={transcriptWindow.prepareJump}
+                  loadingOlder={transcriptWindow.loadingOlder}
+                  viewerUserId={userId}
+                  personOf={thread.personOf}
+                  waitingOn={thread.waitingOn}
+                  takeoverItemId={thread.takeoverItemId}
+                  onOpenComputer={onOpenComputer}
+                  running={thread.transcriptRunning}
+                  workingBots={thread.workingBots}
+                  workingStartedAt={thread.workingStartedAt}
+                  onLoadOlder={transcriptWindow.loadOlder}
+                  onOpenBot={openBot}
+                  onAnswer={send.answerCard}
+                  onReply={setReplyTarget}
+                  onEdit={sharedHistory ? undefined : draft.startRewind}
+                  rewindFromItemId={draft.activeRewindTarget?.id ?? null}
+                  onReact={send.reactToMessage}
+                  onJumpToMessage={transcriptWindow.jumpToReplyMessage}
+                  onOpenPeerMessages={(peer) => {
+                    setPeerConversation(peer);
+                  }}
+                  memberName={thread.resolveTranscriptMemberName}
+                  peerBot={thread.resolveTranscriptBot}
+                  onRefresh={sync.refreshActiveThread}
+                  onBotChanged={refreshBots}
+                  onAddRoutine={addSkillRoutine}
+                  onOpenSkill={inGroup ? undefined : openSkill}
+                  backgroundTasks={inGroup ? undefined : activeSnapshot?.backgroundTasks}
+                  onOpenBackgroundTask={
+                    inGroup || active?.isOwner === false ? undefined : openActivity
+                  }
+                  onOpenIntegrations={() => overlays.openCustomize("integrations")}
+                  onOpenSpaceChat={onOpenSpaceChat}
+                  voiceReady={Boolean(voiceStatus?.ready)}
+                  speakingMessageId={voice.speakingMessageId}
+                  onSpeak={voice.speakMessage}
+                />
+              </RecentThread>
             )}
             {runView ? (
               <SessionView
