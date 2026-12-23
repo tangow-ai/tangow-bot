@@ -10,6 +10,7 @@ import SwiftUI
           Text("Could not read the local session")
         } actions: {
           Button("Try again.") { session.restore() }
+          Button("Sign out", role: .destructive) { Task { await session.logout() } }
         }
         .onChange(of: phase) { _, next in if next == .active { session.restore() } }
       } else if session.needsRemoval {
@@ -19,13 +20,46 @@ import SwiftUI
           Button("Try again.") { Task { await session.logout() } }
         }
       } else if session.signedIn {
-        TabView {
-          Tab("Home", systemImage: "house") { Home(session: session) }
-        }
+        Tabs(session: session).environment(\.faces, session.engine)
       } else {
         SignIn(session: session)
       }
     }
+  }
+}
+
+struct Tabs: View {
+  let session: Session
+  @State private var tab = "home"
+
+  var body: some View {
+    TabView(selection: $tab) {
+      if let primary = session.primary {
+        Tab(value: "primary") {
+          // A new primary bot replaces the conversation and what was opened from it.
+          NavigationStack { ThreadView(conversation: session.conversation(with: primary)) }
+            .id(primary.id)
+        } label: {
+          Label {
+            Text(primary.name)
+          } icon: {
+            if let portrait = stamp(primary.avatar) { Image(uiImage: portrait) }
+          }
+        }
+      }
+      Tab("Home", systemImage: "house", value: "home") { Home(session: session) }
+    }
+    .onChange(of: session.primary?.id) { if session.primary == nil { tab = "home" } }
+  }
+
+  /// The tab bar draws images at their own size and in its own colour, unless told otherwise.
+  private func stamp(_ avatar: String) -> UIImage? {
+    guard let still = UIImage(named: avatar) ?? UIImage(named: "scout") else { return nil }
+    let frame = CGRect(x: 0, y: 0, width: 28, height: 28)
+    return UIGraphicsImageRenderer(bounds: frame).image { _ in
+      UIBezierPath(ovalIn: frame).addClip()
+      still.draw(in: frame)
+    }.withRenderingMode(.alwaysOriginal)
   }
 }
 
@@ -57,7 +91,7 @@ struct SignIn: View {
           SecureField("Password", text: $password).textContentType(.password)
             .focused($focus, equals: .password).submitLabel(.go).onSubmit(submit)
         } footer: {
-          if let error = session.error { Text(error).foregroundStyle(Tokens.error) }
+          if let error = session.error { Text(error).foregroundStyle(Tokens.destructive) }
         }
         Button(action: submit) {
           HStack {

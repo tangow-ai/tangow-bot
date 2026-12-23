@@ -4,7 +4,7 @@ import XCTest
 
 private let me = #"{"json":{"spaceId":"s","primaryBotId":"p"}}"#
 private let list =
-  #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Shared","avatarCharacter":"atlas","preview":"News","notifyOnFinish":false,"isOwner":false},{"id":"p"}]},"spaces":[{"id":"s","bots":[{"id":"a","name":"Shared","preview":"News","notifyOnFinish":false}],"botSections":[{"id":"empty","name":"Empty"}],"directMessages":{"position":0,"hidden":false}}]}}"#
+  #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Shared","avatarCharacter":"atlas","preview":"News","notifyOnFinish":false,"isOwner":false},{"id":"p","name":"Main","preview":""}]},"spaces":[{"id":"s","bots":[{"id":"a","name":"Shared","preview":"News","notifyOnFinish":false}],"botSections":[{"id":"empty","name":"Empty"}],"directMessages":{"position":0,"hidden":false}}]}}"#
 
 @MainActor final class Recovery: XCTestCase {
   func testPortal() async throws {
@@ -13,14 +13,15 @@ private let list =
       _ = try await engine.inbox("<html>", me: me)
       XCTFail()
     } catch {}
-    let rows = try await engine.inbox(list, me: me)
+    let rows = try await engine.inbox(list, me: me).sections
     XCTAssertEqual(rows.map(\.title), ["Direct messages", "Empty"])
     let hidden = try await engine.inbox(
-      list.replacingOccurrences(of: "hidden\":false", with: "hidden\":true"), me: me)
+      list.replacingOccurrences(of: "hidden\":false", with: "hidden\":true"), me: me
+    ).sections
     XCTAssertEqual(hidden.map(\.title), ["Empty"])
   }
   func testShared() async throws {
-    let groups = try await Engine().inbox(list, me: me)
+    let groups = try await Engine().inbox(list, me: me).sections
     let row = try XCTUnwrap(groups.first?.rows.first)
     XCTAssertFalse(row.muted)
     XCTAssertEqual(row.avatar, "atlas")

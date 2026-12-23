@@ -4,23 +4,28 @@ import SwiftUI
   private let store: Vault
   private let clear: () throws -> Void
   private let transport: (URLRequest) async throws -> Data
+  private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
   private var credential: Credential?
-  private var engine: Engine?
-  private var pending: Task<[ChatSection], Error>?
+  private(set) var engine: Engine?
+  private var pending: Task<Inbox, Error>?
+  private var conversations: [String: Conversation] = [:]
   private(set) var busy = false
   private(set) var unreadable = false
   private(set) var needsRemoval = false
   private(set) var error: String?
   private(set) var sections: [ChatSection]?
+  private(set) var primary: Chat?
   var signedIn: Bool { credential != nil }
 
   init(
     store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,
-    transport: @escaping (URLRequest) async throws -> Data = HTTP.send
+    transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
+    stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream
   ) {
     self.store = store
     self.clear = clear ?? store.clear
     self.transport = transport
+    self.stream = stream
     restore()
   }
 
@@ -67,10 +72,58 @@ import SwiftUI
     }
   }
 
-  func refresh() async {
+  /// The conversation with a bot, kept while signed in so coming back shows it at once.
+  func conversation(with chat: Chat) -> Conversation {
+    if let held = conversations[chat.id] { return held }
+    let made = Conversation(chat, session: self)
+    conversations[chat.id] = made
+    return made
+  }
+
+  /// Makes one call as the signed-in person, and drops an answer that lands after they left.
+  func ask<T>(
+    _ wording: (Engine) async throws -> Read, then use: (Engine, String) async throws -> T
+  ) async throws -> T {
+    guard let credential, let engine else { throw CancellationError() }
+    let request = try await wording(engine)
+    return try await expiring(engine) {
+      let data = try await transport(
+        post(credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
+      let answer = try await use(engine, String(decoding: data, as: UTF8.self))
+      guard self.engine === engine else { throw CancellationError() }
+      return answer
+    }
+  }
+
+  /// Hands over the live stream of a conversation until it ends.
+  func listen(
+    to bot: String, _ hear: (Engine, AsyncThrowingStream<Data, Error>) async throws -> Void
+  ) async throws {
+    guard let credential, let engine else { throw CancellationError() }
+    let request = try await engine.subscribe(bot)
+    try await expiring(engine) {
+      try await hear(
+        engine,
+        stream(
+          post(
+            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)))
+    }
+  }
+
+  /// Signs the person out once the server refuses them, unless someone else signed in since.
+  private func expiring<T>(_ engine: Engine, _ work: () async throws -> T) async throws -> T {
+    do { return try await work() } catch Failure.unauthorized {
+      if self.engine === engine { await logout(revoke: false) }
+      throw Failure.unauthorized
+    }
+  }
+
+  /// Reads the list; `again` reads it once more when an older read is already under way.
+  func refresh(again: Bool = false) async {
     guard let credential, let engine else { return }
     if let pending {
       _ = await pending.result
+      if again { await refresh() }
       return
     }
     let task = Task { [transport] in
@@ -91,8 +144,12 @@ import SwiftUI
     guard self.engine === engine else { return }
     pending = nil
     switch result {
-    case .success(let rows):
-      sections = rows
+    case .success(let inbox):
+      sections = inbox.sections
+      primary = inbox.primary
+      for chat in inbox.sections.flatMap(\.rows) + [inbox.primary].compactMap({ $0 }) {
+        conversations[chat.id]?.meet(chat)
+      }
       error = nil
     case .failure(Failure.unauthorized): await logout(revoke: false)
     case .failure: error = "Could not load bots"
@@ -106,7 +163,10 @@ import SwiftUI
     pending?.cancel()
     pending = nil
     engine = nil
+    conversations = [:]
     sections = nil
+    primary = nil
+    unreadable = false
     error = nil
     do {
       try clear()

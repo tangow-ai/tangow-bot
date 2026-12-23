@@ -9,7 +9,7 @@ struct Home: View {
       List {
         ForEach(session.sections ?? []) { group in
           Section {
-            ForEach(group.rows) { chat in ChatRow(chat: chat) }
+            ForEach(group.rows) { chat in NavigationLink(value: chat) { ChatRow(chat: chat) } }
           } header: {
             if let title = group.title { Text(title) }
           }
@@ -33,11 +33,14 @@ struct Home: View {
             Task { await session.refresh() }
           } label: {
             VStack {
-              Text(error).foregroundStyle(Tokens.error)
+              Text(error).foregroundStyle(Tokens.destructive)
               Text("Try again.")
             }
           }.buttonStyle(.glass).padding(.bottom)
         }
+      }
+      .navigationDestination(for: Chat.self) { chat in
+        ThreadView(conversation: session.conversation(with: chat))
       }
       .refreshable { await session.refresh() }
       .navigationTitle("Home")
@@ -83,10 +86,7 @@ struct ChatRow: View {
   var time: String? { chat.updatedAt.flatMap { threadTime($0, now: .now, calendar: .current) } }
   var body: some View {
     HStack(alignment: .top) {
-      if let portrait = UIImage(named: chat.avatar) ?? UIImage(named: "scout") {
-        Image(uiImage: portrait).resizable().frame(width: 40, height: 40).clipShape(Circle())
-          .accessibilityHidden(true)
-      }
+      Portrait(character: chat.avatar, status: chat.status, working: chat.working)
       VStack(alignment: .leading) {
         HStack {
           if chat.fresh { Image(systemName: "circle.fill").font(.caption2).foregroundStyle(.tint) }
@@ -104,10 +104,6 @@ struct ChatRow: View {
         Text(chat.preview).lineLimit(2).foregroundStyle(chat.fresh ? .primary : .secondary)
       }
     }.accessibilityElement(children: .combine)
-      .accessibilityLabel(
-        [
-          chat.name, chat.muted ? "notifications silenced" : nil, chat.unread ? "unread" : nil,
-          time, chat.preview,
-        ].compactMap { $0 }.joined(separator: ", "))
+      .accessibilityLabel(chat.spoken(at: time))
   }
 }

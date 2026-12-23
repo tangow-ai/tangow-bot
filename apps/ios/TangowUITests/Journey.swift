@@ -28,7 +28,7 @@ final class Journey: XCTestCase {
     XCTAssertTrue(app.staticTexts["Could not continue"].waitForExistence(timeout: 5))
     password.tap()
     password.typeText("again\n")
-    let first = app.staticTexts.matching(
+    let first = app.buttons.matching(
       NSPredicate(
         format: "label CONTAINS %@", "Researcher for product launches and customer interviews")
     ).firstMatch
@@ -37,11 +37,11 @@ final class Journey: XCTestCase {
     XCTAssertTrue(first.label.contains("unread"))
     XCTAssertTrue(first.label.contains("The interview notes are ready."))
     XCTAssertTrue(first.label.contains("2025"))
-    let writer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Writer"))
+    let writer = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Writer"))
       .firstMatch
     XCTAssertTrue(writer.label.contains("notifications silenced"))
     XCTAssertTrue(writer.label.contains("unread"))
-    XCTAssertTrue(app.staticTexts["Planner, Weekly planning"].exists)
+    XCTAssertTrue(app.buttons["Planner, Weekly planning"].exists)
     let attachment = XCTAttachment(screenshot: app.screenshot())
     attachment.lifetime = .keepAlways
     attachment.name = "Inbox"
@@ -55,7 +55,7 @@ final class Journey: XCTestCase {
     // Shorter than the poll interval, so only the tap can clear the error.
     retry.tap()
     XCTAssertTrue(retry.waitForNonExistence(timeout: 2))
-    let last = app.staticTexts["Release notes, notifications silenced, No messages yet"]
+    let last = app.buttons["Release notes, notifications silenced, No messages yet"]
     if !last.exists { app.swipeUp() }
     XCTAssertTrue(last.waitForExistence(timeout: 3))
     app.terminate()

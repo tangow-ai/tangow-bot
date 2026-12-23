@@ -27,22 +27,36 @@ await build({
   outfile: "Tangow/engine.js",
   target: "safari18",
 });
-function rgb(hex: string) {
-  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
-}
+const slots = [
+  "background",
+  "border",
+  "chatBot",
+  "chatUser",
+  "chatUserForeground",
+  "destructive",
+  "foreground",
+  "mutedForeground",
+  "primary",
+  "primaryForeground",
+] as const;
 function color(hex: string) {
-  const [r, g, b] = rgb(hex);
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
   return `UIColor(red: ${r}, green: ${g}, blue: ${b}, alpha: 1)`;
 }
 await writeFile(
   "Tangow/Tokens.swift",
   `import SwiftUI
 enum Tokens {
-    static let error = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? ${color(darkTokens.destructive)} : ${color(lightTokens.destructive)}
-    })
+${slots
+  .map(
+    (slot) => `    static let ${slot} = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? ${color(darkTokens[slot])} : ${color(lightTokens[slot])}
+    })`,
+  )
+  .join("\n")}
 }
 `,
 );
 
 await cp("../../packages/avatars/notifications", "Tangow/Portraits", { recursive: true });
+await cp("../../packages/avatars/bodies", "Tangow/Bodies", { recursive: true });

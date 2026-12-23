@@ -21,16 +21,18 @@ func origin(_ input: String) throws -> URL {
   return url
 }
 
-final class HTTP: NSObject, URLSessionTaskDelegate {
-  private static let client: URLSession = {
+class HTTP: NSObject, URLSessionTaskDelegate {
+  private static let client = client(resourceTimeout: 8)
+
+  static func client(resourceTimeout: TimeInterval?) -> URLSession {
     let config = URLSessionConfiguration.ephemeral
     config.httpCookieStorage = nil
     config.httpShouldSetCookies = false
     config.urlCache = nil
     config.urlCredentialStorage = nil
-    config.timeoutIntervalForResource = 8
+    if let resourceTimeout { config.timeoutIntervalForResource = resourceTimeout }
     return URLSession(configuration: config, delegate: HTTP(), delegateQueue: nil)
-  }()
+  }
 
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
@@ -50,8 +52,18 @@ final class HTTP: NSObject, URLSessionTaskDelegate {
       throw Failure.rejected(message)
     }
     if http.statusCode == 401 { throw Failure.unauthorized }
+    if (400..<500).contains(http.statusCode), let message = refusal(data) {
+      throw Failure.rejected(message)
+    }
     guard (200..<300).contains(http.statusCode) else { throw Failure.server }
     return data
+  }
+
+  /// What the server says when it refuses a call, in words meant for the person.
+  static func refusal(_ data: Data) -> String? {
+    let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    let message = (body?["json"] as? [String: Any])?["message"] as? String
+    return message?.isEmpty == false ? message : nil
   }
 }
 
