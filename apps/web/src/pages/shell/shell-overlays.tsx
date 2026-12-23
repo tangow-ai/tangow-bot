@@ -312,6 +312,7 @@ export function ShellOverlays({
             onCancel={() => setDeleteTarget(null)}
             onConfirm={async (deleteMemories) => {
               await rpc.bots.remove({ botId: deleteTarget.id, deleteMemories });
+              store.recentThread.current?.forget(deleteTarget.id);
               setDeleteTarget(null);
               setPanel(null);
               await refreshBots(true);
@@ -550,6 +551,9 @@ export function ShellOverlays({
                   ? { botId: clearTarget.chat.id }
                   : { groupId: clearTarget.chat.id },
               );
+              if (clearTarget.kind === "bot") {
+                store.recentThread.current?.forget(clearTarget.chat.id);
+              }
               if (
                 (clearTarget.kind === "bot" && active?.id === clearTarget.chat.id) ||
                 (clearTarget.kind === "group" && activeGroup?.id === clearTarget.chat.id)

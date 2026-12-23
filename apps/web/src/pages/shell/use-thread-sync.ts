@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type { ComputerStatus, ProductEvent } from "@tangow/contracts";
 import {
   appendedEntries,
@@ -29,6 +30,12 @@ import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 
 const THREAD_SNAPSHOT_TIMEOUT_MS = 2_000;
+
+/**
+ * Answers that take the thread away from this person, unlike a timeout or a server that is down. The
+ * API never forbids a read, but a proxy in front of it can: its 403 reads as `FORBIDDEN`.
+ */
+const REFUSALS: ReadonlySet<string> = new Set(["NOT_FOUND", "UNAUTHORIZED", "FORBIDDEN"]);
 
 function threadSnapshotSignal(parent: AbortSignal): AbortSignal {
   return AbortSignal.any([parent, AbortSignal.timeout(THREAD_SNAPSHOT_TIMEOUT_MS)]);
@@ -102,6 +109,18 @@ export function useThreadSync({
     });
   }
 
+  /** Reads a bot's thread; a refusal also takes down what was kept of it. */
+  async function readOrForget<T>(id: string, read: Promise<T>): Promise<T> {
+    try {
+      return await read;
+    } catch (error) {
+      if (error instanceof ORPCError && REFUSALS.has(error.code)) {
+        store.recentThread.current?.forget(id);
+      }
+      throw error;
+    }
+  }
+
   async function refreshGroupThread(id: string, signal?: AbortSignal) {
     const scrollElement = messageScroll.current;
     const stickToEnd = !scrollElement || transcriptIsNearEnd(scrollElement);
@@ -144,7 +163,10 @@ export function useThreadSync({
     const request = ++threadRefreshEpoch.current;
     // Apply threads.get as soon as it returns so stop/takeover status is not held behind
     // routines/skills/screen fetches (progress can advance the cursor meanwhile).
-    const snap = await rpc.threads.get({ botId: id }, signal ? { signal } : undefined);
+    const snap = await readOrForget(
+      id,
+      rpc.threads.get({ botId: id }, signal ? { signal } : undefined),
+    );
     markOnce("rk:renderer:thread-response");
     if (
       activeBotId.current !== id ||
@@ -214,7 +236,10 @@ export function useThreadSync({
             : refreshThread(active.id, threadSnapshotSignal(abort.signal));
       },
       loadHead: () =>
-        rpc.threads.head({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) }),
+        readOrForget(
+          active.id,
+          rpc.threads.head({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) }),
+        ),
       refresh: () => refreshThread(active.id, threadSnapshotSignal(abort.signal)),
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor) =>
@@ -280,6 +305,8 @@ export function useThreadSync({
     });
     return () => {
       abort.abort();
+      // Coming back before another thread is read must not find this state and take it for current.
+      if (snapshotRef.current?.botId === active.id) commitSnapshot(null);
     };
   }, [active?.id, markBotReadIfVisible, notifyBrowserForEvent]);
 
