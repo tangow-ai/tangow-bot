@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 
 import { ORPCError } from "@orpc/client";
-import type { ThreadSnapshot } from "@tangow/contracts";
+import type { Bot, ThreadSnapshot } from "@tangow/contracts";
 import { ThreadSnapshotSchema } from "@tangow/contracts";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { NavigateFunction } from "react-router-dom";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+type ShellOverlaysProps = ComponentProps<typeof import("./shell-overlays").ShellOverlays>;
 
 function identityTag(strings: TemplateStringsArray, ...values: unknown[]): string {
   return strings.reduce((acc, part, index) => `${acc}${part}${values[index] ?? ""}`, "");
@@ -26,7 +28,16 @@ vi.mock("@lingui/react/macro", () => ({
 // Only the conversation column is under test; its neighbours read nothing of the preview.
 vi.mock("./sidebar", () => ({ BotsSidebar: () => null }));
 vi.mock("./sidebar-rail", () => ({ SidebarRail: () => null }));
-vi.mock("./shell-overlays", () => ({ ShellOverlays: () => null }));
+const ui = vi.hoisted(() => ({ overlays: null as unknown as ShellOverlaysProps["overlays"] }));
+vi.mock("./shell-overlays", async (original) => {
+  const { ShellOverlays } = await original<typeof import("./shell-overlays")>();
+  return {
+    ShellOverlays: (props: ShellOverlaysProps) => {
+      ui.overlays = props.overlays;
+      return <ShellOverlays {...props} />;
+    },
+  };
+});
 vi.mock("./side-panel", () => ({ SidePanel: () => null, ComputerOverlay: () => null }));
 vi.mock("../../components/ComputerUpdateProgress", () => ({ ComputerUpdateProgress: () => null }));
 
@@ -182,8 +193,9 @@ const texts = (transcript: Element | null) =>
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", () => ({
-    matches: false,
+  // jsdom animates nothing.
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduced-motion"),
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
@@ -220,19 +232,20 @@ beforeEach(async () => {
   server.head.mockReset().mockRejectedValue(new Error("offline"));
   for (const id of ["A", "B", "C", "G"]) reads(id, 3);
   answer("A:around", async () => thread("A", 2));
+  window.history.replaceState(null, "", "/app/A");
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={["/app/A"]}>
+      <BrowserRouter>
         <Navigator />
         <Routes>
           <Route path="/app" element={<ShellPage />} />
           <Route path="/app/g/:groupId" element={<ShellPage />} />
           <Route path="/app/:botId" element={<ShellPage />} />
         </Routes>
-      </MemoryRouter>,
+      </BrowserRouter>,
     ),
   );
   await settle();
@@ -403,6 +416,44 @@ it("shows nothing of a thread left while one of its messages was being edited", 
   hold("A");
   await go("/app/A");
   expect(preview()).toBeNull();
+});
+
+/** Clears the open thread from its menu's confirmation. */
+async function clearOpenThread() {
+  await act(async () => ui.overlays.setClearTarget({ kind: "bot", chat: server.bots[0] as Bot }));
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>("[role=alertdialog] button")]
+      .find((button) => button.textContent === "Clear")!
+      .click(),
+  );
+  expect(server.calls).toContain("threads.clear");
+}
+/** Edits the open thread's last message and sends it again. */
+async function rewindOpenThread() {
+  await act(async () =>
+    [...container.querySelectorAll<HTMLElement>("[data-testid=message-edit]")].at(-1)!.click(),
+  );
+  await act(async () =>
+    container
+      .querySelector("main textarea")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  expect(server.calls).toContain("threads.send");
+  expect(container.querySelector("[data-rewound]")).toBeNull();
+}
+
+it.each([
+  ["cleared", clearOpenThread],
+  ["rewound", rewindOpenThread],
+])("shows nothing of a thread %s, then left before its rows went", async (_case, cut) => {
+  hold("A");
+  await cut();
+  // The feed has not said so yet: what was removed is still on screen.
+  expect(texts(live())).toEqual(["A 0", "A 1", "A 2"]);
+  await go("/app/B");
+  await go("/app/A");
+  expect(preview()).toBeNull();
+  expect(container.textContent).not.toContain("A 2.");
 });
 
 it("leaves groups out, and still returns to the private thread left before one", async () => {

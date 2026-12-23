@@ -31,7 +31,10 @@ import type { ThreadStore } from "./use-thread-store";
 
 const THREAD_SNAPSHOT_TIMEOUT_MS = 2_000;
 
-/** Answers that take the thread away from this person, unlike a timeout or a server that is down. */
+/**
+ * Answers that take the thread away from this person, unlike a timeout or a server that is down. The
+ * API never forbids a read, but a proxy in front of it can: its 403 reads as `FORBIDDEN`.
+ */
 const REFUSALS: ReadonlySet<string> = new Set(["NOT_FOUND", "UNAUTHORIZED", "FORBIDDEN"]);
 
 function threadSnapshotSignal(parent: AbortSignal): AbortSignal {

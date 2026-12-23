@@ -21,11 +21,13 @@ How to write an entry:
 
 - On the web and desktop, a long conversation opens on its latest messages first and fills in the earlier ones above right after, without moving the line you are reading.
 - On the web and desktop, jumping to a distant reply or search result takes you straight to the message without scrolling through every screen in between.
+- On the web and desktop, going back to the bot chat you just left shows its latest messages right away, instead of an empty page while it loads.
 
 #### Fixed
 
 - On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
 - On the web and desktop, leaving a conversation while a link to one of its messages is still loading no longer brings you back to it.
+- On the web and desktop, moving quickly between two chats no longer leaves out what arrived in the first one meanwhile.
 
 ### 2026-12-22
 
