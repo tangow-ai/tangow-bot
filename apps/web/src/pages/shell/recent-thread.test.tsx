@@ -407,6 +407,27 @@ it("shows nothing for a jump to a message, nor afterwards for the page it opened
   expect(preview()).toBeNull();
 });
 
+it("shows nothing of a page left right after sending from it, before the thread's end is back", async () => {
+  await go("/app/A?m=A-1");
+  expect(texts(live())).toEqual(["A 0", "A 1"]);
+  hold("A");
+  const composer = container.querySelector<HTMLTextAreaElement>("main textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      composer,
+      "Hello",
+    );
+    composer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () =>
+    composer.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  expect(server.calls).toContain("threads.send");
+  await go("/app/B");
+  await go("/app/A");
+  expect(preview()).toBeNull();
+});
+
 it("shows nothing of a thread left while one of its messages was being edited", async () => {
   await act(async () =>
     container.querySelector<HTMLElement>("[data-testid=message-edit]")?.click(),
