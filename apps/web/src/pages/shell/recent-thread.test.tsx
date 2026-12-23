@@ -637,7 +637,10 @@ it("lets a jump asked for after a message was sent land", async () => {
   expect(texts(live())).toEqual([...WINDOW("B"), "B 60"]);
 });
 
-it("goes from a linked message, and what came before it, back to the thread's end", async () => {
+it.each([
+  ["Jump to latest", jumpToLatest],
+  ["a sent message", sendMessage],
+])("goes from a linked message, and what came before it, to the end on %s", async (_case, act) => {
   longThread("B");
   await go("/app/B?m=B-10");
   await settle(100);
@@ -646,7 +649,7 @@ it("goes from a linked message, and what came before it, back to the thread's en
   expect(texts(live())).toEqual(["B 6", "B 7", "B 8", ...WINDOW("B")]);
   // The bot is writing: its progress lands while the end is read.
   const reads = [hold("B"), hold("B:latest")] as const;
-  await jumpToLatest();
+  await act();
   await emit("B", 60, "thread.progress");
   await reads[0](thread("B", 60, part("B", 57, 59)));
   await reads[1](part("B", 57, 59));

@@ -46,7 +46,6 @@ export function useThreadStore() {
   const openingJump = useRef<Promise<ThreadSnapshot | null> | null>(null);
   const recentThread = useRef<RecentThread>(null);
 
-  /** Returns whether the thread was showing a jump's window. */
   function leaveJumpWindow({ snapToEnd = false } = {}) {
     const inWindow = expandedHistoryThread.current !== null || pinnedAroundRef.current !== null;
     expandedHistoryThread.current = null;
@@ -56,7 +55,6 @@ export function useThreadStore() {
       followingEnd.current = true;
       element.scrollTop = element.scrollHeight;
     }
-    return inWindow;
   }
 
   function cacheComputerFor(
