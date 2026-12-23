@@ -172,6 +172,27 @@ import XCTest
     await until("words", { self.server.asked.filter { $0 == "threads/markRead" }.count == 2 })
   }
 
+  func testReadAfterRestart() async {
+    let gate = AsyncStream<Void>.makeStream()
+    server.answers["threads/get"] = { [history] in
+      for await _ in gate.stream { break }
+      return Sample.snapshot(history)
+    }
+    start()
+    await until("asked", { self.server.asked.contains("threads/get") })
+    let old = life
+    server.answers["threads/get"] = { [history] in Sample.snapshot(history) }
+    server.answers["threads/markRead"] = { throw URLError(.timedOut) }
+    start()
+    await connected()
+    old?.cancel()
+    gate.continuation.finish()
+    await old?.value
+    server.answers["threads/markRead"] = nil
+    let before = server.asked.filter { $0 == "threads/markRead" }.count
+    server.say(Sample.delta(101, "Hi"))
+    await until("read", { self.server.asked.filter { $0 == "threads/markRead" }.count > before })
+  }
   func testReadRetry() async {
     var failures = 2
     server.answers["threads/markRead"] = {

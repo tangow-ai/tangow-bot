@@ -74,6 +74,8 @@ struct RowView: View {
         .tint(mine ? Tokens.chatUserForeground : Tokens.foreground)
         .padding(.horizontal, 16).padding(.vertical, 11)
         .background(mine ? Tokens.chatUser : Tokens.chatBot, in: .rect(cornerRadius: 20))
+        // The bubble grows a moment after its words, which must not show below it.
+        .clipShape(.rect(cornerRadius: row.writing ? 20 : 0))
         if !row.reactions.isEmpty {
           HStack(spacing: 4) {
             ForEach(row.reactions, id: \.emoji) { reaction in

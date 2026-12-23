@@ -40,7 +40,8 @@ import SwiftUI
   private var dismissed: String?
   @ObservationIgnored private var unsent: (text: String, nonce: String)?
 
-  @ObservationIgnored private var following = false
+  /// The latest `follow` still running: one that was replaced ends after the next has begun.
+  @ObservationIgnored private var watch: UUID?
   @ObservationIgnored private var unseen = false
   @ObservationIgnored private var marking = false
 
@@ -81,8 +82,9 @@ import SwiftUI
   func follow(
     sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) async {
-    following = true
-    defer { following = false }
+    let mine = UUID()
+    watch = mine
+    defer { if watch == mine { watch = nil } }
     var delay = Duration.milliseconds(250)
     while !Task.isCancelled {
       if await load() {
@@ -148,7 +150,7 @@ import SwiftUI
     Task {
       defer { marking = false }
       var delay = Duration.milliseconds(250)
-      while unseen, following {
+      while unseen, watch != nil {
         unseen = false
         do {
           let id = id

@@ -139,7 +139,9 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   let layout = ThreadLayout()
   let jump = UIButton(configuration: .glass())
   private(set) lazy var list = UICollectionView(frame: .zero, collectionViewLayout: layout)
-  private lazy var composer = UIHostingController(rootView: Composer(conversation: conversation))
+  private lazy var composer: UIHostingController<Composer> = UIHostingController(
+    rootView: Composer(conversation: conversation) { [weak self] in self?.tall.constant = $0 })
+  private lazy var tall: NSLayoutConstraint = composer.view.heightAnchor.constraint(equalToConstant: 64)
   private var source: UICollectionViewDiffableDataSource<Int, String>!
   private var lines: [String: Line] = [:]
   /// Rows to slide in when they are first drawn.
@@ -200,7 +202,6 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     dot.frame = CGRect(x: 32, y: 2, width: 8, height: 8)
     jump.addSubview(dot)
 
-    composer.sizingOptions = .intrinsicContentSize
     composer.safeAreaRegions = []
     composer.view.backgroundColor = .clear
     composer.view.translatesAutoresizingMaskIntoConstraints = false
@@ -211,6 +212,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     NSLayoutConstraint.activate([
       composer.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       composer.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      tall,
       composer.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
       jump.widthAnchor.constraint(equalToConstant: 42),
       jump.heightAnchor.constraint(equalToConstant: 42),
@@ -272,12 +274,15 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     }
     guard !UIAccessibility.isReduceMotionEnabled else { return settle() }
     returning = true
-    UIView.animate(withDuration: 0.35, delay: 0, options: .curveEaseOut) {
-      self.list.contentOffset.y = self.layout.end
-    } completion: { _ in
-      self.returning = false
-      self.settle()
-    }
+    list.setContentOffset(CGPoint(x: 0, y: layout.end), animated: true)
+  }
+
+  func scrollViewDidEndScrollingAnimation(_ scroll: UIScrollView) { arrive() }
+  func scrollViewWillBeginDragging(_ scroll: UIScrollView) { returning = false }
+
+  private func arrive() {
+    returning = false
+    settle()
   }
 
   override func viewDidLayoutSubviews() {
@@ -412,6 +417,8 @@ final class ThreadLayout: UICollectionViewLayout {
 
 struct Composer: View {
   @Bindable var conversation: Conversation
+  /// Told how tall the field and the error above it are.
+  let resized: (CGFloat) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -448,5 +455,8 @@ struct Composer: View {
       .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
     .padding(.horizontal, 14).padding(.vertical, 10)
+    .fixedSize(horizontal: false, vertical: true)
+    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resized($0) }
+    .frame(maxHeight: .infinity, alignment: .bottom)
   }
 }

@@ -18,6 +18,8 @@ struct Row: Decodable, Equatable, Identifiable {
   let gap: CGFloat
   let marker, title, quote, count: String?
   let reactions: [Reaction]
+  /// Still being written.
+  var writing: Bool { id.hasPrefix("progress:") }
   /// `text`, laid out. The engine fills it in away from the main thread.
   var blocks: [Block] = []
 

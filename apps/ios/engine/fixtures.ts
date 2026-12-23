@@ -1,10 +1,72 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout } from "node:timers/promises";
 
 let reads = 0;
+/** Bots whose conversation was opened. */
+const seen = new Set<string>();
+const sends: { text: string; clientNonce: string }[] = [];
+let failures = 5;
+const start = Date.parse("2026-01-05T09:00:00.000Z");
+const entries: object[] = [];
+function say(type: "user.message" | "assistant.text", text: string, runId?: string) {
+  const seq = entries.length + 1;
+  const entry = {
+    id: `e${seq}`,
+    sessionId: "s",
+    seq,
+    parentId: seq === 1 ? null : `e${seq - 1}`,
+    ts: new Date(start + seq * 60_000).toISOString(),
+    type,
+    payload: { blocks: [{ kind: "text", text }], ...(type === "user.message" && { source: "app" }) },
+    ...(runId && { runId, botId: "0" }),
+  };
+  entries.push(entry);
+  return entry;
+}
+for (let n = 1; n <= 200; n++) {
+  if (n % 2) say("user.message", `Question ${n}`);
+  else say("assistant.text", `Answer ${n}\n\n${"The notes are ready to read. ".repeat(6)}`, `r${n}`);
+}
+let cursor = 1;
+let run: { id: string; botId: string; status: string; error: null } | null = null;
+let written = "";
+const streams = new Set<ServerResponse>();
+function emit(type: string, payload: object) {
+  cursor++;
+  const event = {
+    id: `v${cursor}`,
+    spaceId: "home",
+    threadId: "t",
+    botId: "0",
+    runId: "run",
+    seq: cursor,
+    type,
+    createdAt: new Date().toISOString(),
+    payload,
+  };
+  for (const stream of streams) stream.write(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`);
+}
+/** Thinks, writes a word at a time, loses the connection halfway, and finishes. */
+async function answer() {
+  run = { id: "run", botId: "0", status: "running", error: null };
+  emit("run.started", {});
+  await setTimeout(2500);
+  for (let word = 1; word <= 30; word++) {
+    written += `word${word} `;
+    emit("thread.progress", { delta: `word${word} ` });
+    if (word === 15) for (const stream of streams) stream.destroy();
+    await setTimeout(80);
+  }
+  const entry = say("assistant.text", written, "run");
+  written = "";
+  emit("session.entry.appended", { entries: [entry] });
+  run = null;
+  emit("run.completed", {});
+}
 const server = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -23,7 +85,7 @@ const server = createServer(async (req, res) => {
 
   if (req.url === "/redirect") return reply({ token: "fixture" });
   if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
-  if (req.url === "/rpc/me") return reply({ json: { spaceId: "home", primaryBotId: null } });
+  if (req.url === "/rpc/me") return reply({ json: { spaceId: "home", primaryBotId: reads > 0 ? "main" : null } });
   if (req.url === "/rpc/spaces/list") {
     reads++;
     if (reads === 3) return res.writeHead(503).end();
@@ -56,15 +118,79 @@ const server = createServer(async (req, res) => {
         notifyOnFinish: false,
       },
       { name: "Release notes", preview: "", avatarCharacter: "genie", notifyOnFinish: false },
+      { id: "main", name: "Main bot", preview: "", avatarCharacter: "punk", notifyOnFinish: true },
     ].map((bot, index) => ({
       id: String(index),
       isOwner: true,
       updatedAt: "2025-01-03T11:00:00.123Z",
       ...bot,
+      status: index === 0 && run ? run.status : "completed",
+      ...(seen.has(String(index)) && { unread: false }),
     }));
     return reply({
       json: { current: { id: "home", bots }, spaces: [{ id: "home", botSections: [] }] },
     });
+  }
+  if (req.url?.startsWith("/rpc/threads/")) {
+    const { json } = JSON.parse(body);
+    if (req.url.endsWith("/markRead")) {
+      seen.add(json.botId);
+      return reply({ json: { ok: true } });
+    }
+    if (json.botId !== "0") {
+      if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
+      const empty = { entries: [], olderCursor: null, progress: [], run: null, activeRuns: [] };
+      return reply({ json: { threadId: "main", cursor: 0, ...empty } });
+    }
+    if (req.url.endsWith("/get")) {
+      // After the fifth failure the app waits 4 s by itself, so a quicker recovery is the button's.
+      if (failures-- > 0) return res.writeHead(503).end();
+      const progress = written
+        ? [
+            {
+              id: "p",
+              spaceId: "home",
+              threadId: "t",
+              botId: "0",
+              runId: "run",
+              seq: cursor,
+              type: "thread.progress",
+              createdAt: new Date().toISOString(),
+              payload: { text: written },
+            },
+          ]
+        : [];
+      return reply({
+        json: {
+          threadId: "t",
+          cursor,
+          entries: entries.slice(-200),
+          olderCursor: null,
+          progress,
+          run,
+          activeRuns: run ? [run] : [],
+        },
+      });
+    }
+    if (req.url.endsWith("/subscribe")) {
+      res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
+      streams.add(res);
+      res.on("close", () => streams.delete(res));
+      return;
+    }
+    if (req.url.endsWith("/send")) {
+      sends.push(json);
+      // The first attempt fails; its retry is only taken with the same nonce.
+      if (sends.length === 1) return res.writeHead(503).end();
+      if (json.clientNonce !== sends[0]?.clientNonce) {
+        res.statusCode = 400;
+        return reply({ json: { message: "A retry must keep its nonce" } });
+      }
+      const entry = say("user.message", json.text);
+      emit("session.entry.appended", { entries: [entry] });
+      void answer();
+      return reply({ json: { ok: true } });
+    }
   }
   if (req.url === "/api/auth/sign-out") return reply({});
   res.writeHead(404).end();
@@ -73,7 +199,7 @@ server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const { port } = server.address() as AddressInfo;
 await writeFile("TangowUITests/Fixture.swift", `let port = ${port}\n`);
-const child = spawn("bash", ["verify.sh"], { stdio: "inherit" });
+const child = spawn("bash", ["verify.sh", ...process.argv.slice(2)], { stdio: "inherit" });
 const [code] = await once(child, "exit");
 server.close();
 process.exitCode = code ?? 1;
