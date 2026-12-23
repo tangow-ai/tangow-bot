@@ -1,13 +1,25 @@
 import SwiftUI
 
+/// A row that can change in place.
+@MainActor @Observable final class Line: Identifiable {
+  let id: String
+  fileprivate(set) var row: Row
+  init(_ row: Row) {
+    id = row.id
+    self.row = row
+  }
+}
+
 /// One conversation: what it shows, what is being typed, and the stream that keeps it live.
 @MainActor @Observable final class Conversation: Identifiable {
   let id: String
   let name, avatar: String
   @ObservationIgnored private unowned let session: Session
 
-  /// Nil until the first answer.
-  private(set) var rows: [Row]?
+  /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
+  /// draws its own line again and leaves the list alone.
+  private(set) var lines: [Line]?
+  var rows: [Row]? { lines?.map(\.row) }
   private(set) var unreachable = false
   private(set) var working = false
   /// The bot works and has not written yet.
@@ -50,7 +62,7 @@ import SwiftUI
       unreachable = false
       return true
     } catch {
-      if !Task.isCancelled { unreachable = rows == nil }
+      if !Task.isCancelled { unreachable = lines == nil }
       return false
     }
   }
@@ -138,15 +150,11 @@ import SwiftUI
   }
 
   private func apply(_ change: Change) {
-    if let order = change.order {
-      var held = Dictionary(uniqueKeysWithValues: (rows ?? []).map { ($0.id, $0) })
-      for row in change.rows { held[row.id] = row }
-      rows = order.compactMap { held[$0] }
-    } else {
-      for row in change.rows {
-        if let index = rows?.lastIndex(where: { $0.id == row.id }) { rows?[index] = row }
-      }
+    var held = Dictionary(uniqueKeysWithValues: (lines ?? []).map { ($0.id, $0) })
+    for row in change.rows {
+      if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
     }
+    if let order = change.order { lines = order.compactMap { held[$0] } }
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)

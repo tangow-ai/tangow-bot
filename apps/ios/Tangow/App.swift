@@ -57,7 +57,7 @@ struct SignIn: View {
           SecureField("Password", text: $password).textContentType(.password)
             .focused($focus, equals: .password).submitLabel(.go).onSubmit(submit)
         } footer: {
-          if let error = session.error { Text(error).foregroundStyle(Tokens.error) }
+          if let error = session.error { Text(error).foregroundStyle(Tokens.destructive) }
         }
         Button(action: submit) {
           HStack {

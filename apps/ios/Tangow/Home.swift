@@ -9,7 +9,7 @@ struct Home: View {
       List {
         ForEach(session.sections ?? []) { group in
           Section {
-            ForEach(group.rows) { chat in ChatRow(chat: chat) }
+            ForEach(group.rows) { chat in NavigationLink(value: chat) { ChatRow(chat: chat) } }
           } header: {
             if let title = group.title { Text(title) }
           }
@@ -33,11 +33,15 @@ struct Home: View {
             Task { await session.refresh() }
           } label: {
             VStack {
-              Text(error).foregroundStyle(Tokens.error)
+              Text(error).foregroundStyle(Tokens.destructive)
               Text("Try again.")
             }
           }.buttonStyle(.glass).padding(.bottom)
         }
+      }
+      .navigationDestination(for: Chat.self) { chat in
+        ThreadView(
+          conversation: session.conversation(chat.id, name: chat.name, avatar: chat.avatar))
       }
       .refreshable { await session.refresh() }
       .navigationTitle("Home")
