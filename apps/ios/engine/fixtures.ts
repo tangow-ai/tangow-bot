@@ -8,6 +8,7 @@ import { setTimeout } from "node:timers/promises";
 
 let reads = 0;
 let searches = 0;
+let created = false;
 /** Bots whose conversation was opened. */
 const seen = new Set<string>();
 const sends: { text: string; clientNonce: string }[] = [];
@@ -89,13 +90,16 @@ const server = createServer(async (req, res) => {
       return reply({ message: "Incorrect password." });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    created = false;
     return reply({ token: "fixture" });
   }
 
   if (req.url === "/redirect") return reply({ token: "fixture" });
   if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
   if (req.url === "/rpc/me")
-    return reply({ json: { spaceId: "home", primaryBotId: reads > 0 ? "main" : null } });
+    return reply({
+      json: { spaceId: "home", primaryBotId: created ? "archive" : reads > 0 ? "main" : null },
+    });
   if (req.url === "/rpc/spaces/list") {
     reads++;
     if (reads === 3) return res.writeHead(503).end();
@@ -129,6 +133,17 @@ const server = createServer(async (req, res) => {
       },
       { name: "Release notes", preview: "", avatarCharacter: "genie", notifyOnFinish: false },
       { id: "main", name: "Main bot", preview: "", avatarCharacter: "punk", notifyOnFinish: true },
+      ...(created
+        ? [
+            {
+              id: "archive",
+              name: "Archivist",
+              preview: "",
+              avatarCharacter: "ivy",
+              notifyOnFinish: true,
+            },
+          ]
+        : []),
     ].map((bot, index) => ({
       id: String(index),
       isOwner: true,
@@ -143,9 +158,13 @@ const server = createServer(async (req, res) => {
   }
   if (req.url === "/rpc/search/query") {
     const { q } = JSON.parse(body).json;
-    if (q === "x") await setTimeout(2000);
+    if (q === "x") {
+      created = true;
+      await setTimeout(2000);
+    }
     if (q === "notes" && !searches++) return res.writeHead(503).end();
     const hits = [
+      { kind: "conversation", botId: "archive", title: "Archive", snippet: "Saved notes" },
       {
         kind: "message",
         botId: "1",

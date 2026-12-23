@@ -48,9 +48,11 @@ import XCTest
     _ = try await engine.inbox(spaces, me: profile)
     let hits = [
       "conversation", "message", "file", "link", "routine", "routine", "message", "message",
+      "future",
     ].enumerated().map { i, kind in
       [
-        i == 7 ? "groupId" : "botId": ["b", "b", "b", "b", "b", "s", "other", "g"][i], "kind": kind,
+        i == 7 ? "groupId" : "botId": ["b", "b", "b", "b", "b", "s", "other", "g", "b"][i],
+        "kind": kind,
         "title": "Title \(i)", "snippet": "Excerpt",
       ]
     }
@@ -64,7 +66,7 @@ import XCTest
   func testQueries() async throws {
     defer { try? store.clear() }
     var sent = [String]()
-    var edited = ContinuousClock.now
+    let delay: (Duration) async throws -> Void = { XCTAssertEqual($0, .milliseconds(200)) }
     let started = expectation(description: "First request")
     var resume: CheckedContinuation<Void, Never>?
     let session = try signed { request in
@@ -72,7 +74,6 @@ import XCTest
       let body = try JSONDecoder().decode(
         [String: [String: String]].self, from: try XCTUnwrap(request.httpBody))
       let q = try XCTUnwrap(body["json"]?["q"])
-      XCTAssertGreaterThanOrEqual(edited.duration(to: .now), .milliseconds(200))
       sent.append(q)
       if q == "old" {
         await withCheckedContinuation {
@@ -87,13 +88,10 @@ import XCTest
     }
     let search = session.search
     search.edit("o", in: session)
-    try await Task.sleep(for: .milliseconds(150))
-    edited = .now
-    search.edit(" old ", in: session)
+    search.edit(" old ", in: session, sleep: delay)
     let old = search.task
     await fulfillment(of: [started], timeout: 3)
-    edited = .now
-    search.edit("new", in: session)
+    search.edit("new", in: session, sleep: delay)
     await search.task?.value
     resume?.resume()
     await old?.value
@@ -104,5 +102,107 @@ import XCTest
     await search.task?.value
     XCTAssertTrue(search.rows.isEmpty)
     XCTAssertEqual(sent, ["old", "new"])
+  }
+}
+
+extension SearchTests {
+  func testSharedRefresh() async throws {
+    defer { try? store.clear() }
+    try store.save(Credential(origin: try origin("127.0.0.1"), token: "fixture"))
+    var reads = 0
+    var release: CheckedContinuation<Void, Never>?
+    let started = expectation(description: "Loading inbox")
+    let session = Session(
+      store: store,
+      transport: { request in
+        switch request.url?.path {
+        case "/rpc/me":
+          reads += 1
+          if reads == 1 {
+            await withCheckedContinuation {
+              release = $0
+              started.fulfill()
+            }
+          }
+          return Data(self.profile.utf8)
+        case "/rpc/spaces/list": return Data(self.spaces.utf8)
+        default: return Data(#"{"json":{"hits":[]}}"#.utf8)
+        }
+      })
+    let first = Task { await session.refresh() }
+    await fulfillment(of: [started], timeout: 3)
+    let again = Task { await session.refresh(again: true) }
+    let entered = expectation(description: "Search started")
+    session.search.edit("early", in: session) { _ in entered.fulfill() }
+    await fulfillment(of: [entered], timeout: 3)
+    release?.resume()
+    await first.value
+    await again.value
+    await session.search.task?.value
+    XCTAssertFalse(session.search.failed)
+    XCTAssertEqual(reads, 2)
+  }
+
+  func testFailedInbox() async throws {
+    defer { try? store.clear() }
+    try store.save(Credential(origin: try origin("127.0.0.1"), token: "fixture"))
+    let session = Session(
+      store: store,
+      transport: { request in
+        XCTAssertEqual(request.url?.path, "/rpc/me")
+        throw Failure.server
+      })
+    session.search.edit("early", in: session)
+    await session.search.task?.value
+    XCTAssertTrue(session.search.failed)
+  }
+
+  func testIdentity() async throws {
+    let engine = Engine()
+    _ = try await engine.inbox(spaces, me: profile)
+    func results(_ ids: [String]) async throws -> [Match] {
+      let hits = ids.map {
+        ["kind": "message", "messageId": $0, "botId": "b", "title": "Match", "snippet": "same"]
+      }
+      return try await engine.results(Sample.json(["json": ["hits": hits]]))
+    }
+    let before = try await results(["a", "b"])
+    let after = try await results(["b"])
+    XCTAssertNotEqual(before.first?.id, before.last?.id)
+    XCTAssertEqual(before.last?.id, after.first?.id)
+  }
+}
+
+extension SearchTests {
+  func testFailureRecovery() async throws {
+    defer { try? store.clear() }
+    var offline = false
+    let session = try signed { _ in
+      if offline { throw Failure.server }
+      return Data(
+        #"{"json":{"hits":[{"kind":"conversation","botId":"b","title":"Writer","snippet":"Draft"}]}}"#
+          .utf8)
+    }
+    let search = session.search
+    func run(_ query: String) async {
+      search.edit(query, in: session) { _ in }
+      await search.task?.value
+    }
+    await run("w")
+    XCTAssertEqual(search.rows.count, 1)
+    offline = true
+    await run("wr")
+    XCTAssertTrue(search.failed)
+    XCTAssertTrue(search.rows.isEmpty)
+    offline = false
+    await run("wr")
+    XCTAssertFalse(search.failed)
+    XCTAssertEqual(search.rows.count, 1)
+    search.edit("cancel", in: session)
+    let cancelled = search.task
+    search.edit("", in: session)
+    await cancelled?.value
+    XCTAssertFalse(search.failed)
+    XCTAssertFalse(search.loading)
   }
 }

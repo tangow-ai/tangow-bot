@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct Match: Decodable, Identifiable {
-  let id: Int
+  let id: String
   let kind, title, snippet: String
   let chat: Chat
 }
@@ -13,7 +13,10 @@ struct Match: Decodable, Identifiable {
   private(set) var failed = false
   private(set) var task: Task<Void, Never>?
 
-  func edit(_ text: String, in session: Session) {
+  func edit(
+    _ text: String, in session: Session,
+    sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) {
     task?.cancel()
     query = text
     failed = false
@@ -26,7 +29,8 @@ struct Match: Decodable, Identifiable {
     }
     task = Task {
       do {
-        try await Task.sleep(for: .milliseconds(200))
+        try await sleep(.milliseconds(200))
+        try Task.checkCancellation()
         if session.sections == nil {
           await session.refresh()
           try Task.checkCancellation()
@@ -47,71 +51,95 @@ struct Match: Decodable, Identifiable {
 
 struct SearchTab: View {
   let session: Session
+  @State private var presented = false
+  @State private var visited = false
+  @State private var path: [Chat] = []
   @FocusState private var focused: Bool
+
+  var body: some View {
+    NavigationStack(
+      path: Binding(
+        get: { path },
+        set: {
+          focused = false
+          path = $0
+        })
+    ) {
+      SearchResults(session: session)
+        .navigationTitle("Search")
+        .navigationDestination(for: Chat.self) { chat in
+          ThreadView(conversation: session.conversation(with: chat))
+        }
+        .searchable(
+          text: Binding(
+            get: { session.search.query },
+            set: {
+              if $0 != session.search.query { session.search.edit($0, in: session) }
+            }), isPresented: $presented
+        )
+        .searchFocused($focused)
+        .autocorrectionDisabled().textInputAutocapitalization(.never)
+        .onAppear {
+          if visited {
+            focused = false
+          } else {
+            presented = true
+            visited = true
+          }
+        }
+        .onDisappear { focused = false }
+    }
+  }
+}
+
+private struct SearchResults: View {
+  let session: Session
   @Environment(\.dynamicTypeSize) private var size
   private var search: Search { session.search }
 
   var body: some View {
-    NavigationStack {
-      VStack {
-        HStack {
-          Image(systemName: "magnifyingglass").accessibilityHidden(true)
-          TextField(
-            "Search",
-            text: Binding(
-              get: { search.query }, set: { if $0 != search.query { search.edit($0, in: session) } }
+    List {
+      if search.rows.isEmpty {
+        VStack {
+          if search.failed {
+            Text("Could not search")
+            Button("Try again.") { search.edit(search.query, in: session) }
+              .buttonStyle(.glass).controlSize(.large)
+          } else if search.loading {
+            Text("Searching…")
+          } else {
+            Text(
+              search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "Search conversations and files" : "No results"
             )
-          )
-          .focused($focused)
-          .autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search)
-          if focused && !search.query.isEmpty {
-            Button("Clear", systemImage: "xmark.circle.fill") { search.edit("", in: session) }
-              .labelStyle(.iconOnly).tint(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
           }
-        }.padding().background(.thinMaterial, in: .capsule).padding(.horizontal)
-        List(search.rows) { hit in
-          NavigationLink(value: hit.chat) {
-            HStack(alignment: .top) {
-              Portrait(
-                character: hit.chat.avatar, status: hit.chat.status, working: hit.chat.working)
-              VStack(alignment: .leading) {
-                HStack {
-                  Text(hit.title).font(.headline).lineLimit(size.isAccessibilitySize ? nil : 1)
+        }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
+          .foregroundStyle(.secondary).listRowBackground(Color.clear)
+      }
+      ForEach(search.rows) { hit in
+        NavigationLink(value: hit.chat) {
+          HStack(alignment: .top) {
+            Portrait(
+              character: hit.chat.avatar, status: hit.chat.status, working: hit.chat.working)
+            VStack(alignment: .leading) {
+              let kind = Text(hit.kind).font(.caption).foregroundStyle(.secondary)
+              HStack {
+                Text(hit.title).font(.headline).lineLimit(size.isAccessibilitySize ? nil : 1)
+                if !size.isAccessibilitySize {
                   Spacer()
-                  Text(hit.kind).font(.caption).foregroundStyle(.secondary)
+                  kind
                 }
-                Text("\(hit.chat.name) · \(hit.snippet)").foregroundStyle(.secondary).lineLimit(
-                  size.isAccessibilitySize ? nil : 2)
               }
-            }.accessibilityElement(children: .ignore)
-              .accessibilityLabel(
-                [hit.title, hit.kind, hit.chat.name, hit.snippet].joined(separator: ", "))
-          }
-        }
-        .scrollDismissesKeyboard(.immediately)
-        .overlay(alignment: .top) {
-          if search.rows.isEmpty {
-            VStack {
-              if search.failed {
-                Text("Could not search")
-                Button("Try again.") { search.edit(search.query, in: session) }
-              } else if search.loading {
-                Text("Searching…")
-              } else {
-                Text(
-                  search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? "Search conversations, files, and routines" : "No results")
-              }
-            }.foregroundStyle(.secondary).padding()
-          }
+              if size.isAccessibilitySize { kind }
+              Text("\(hit.chat.name) · \(hit.snippet)").foregroundStyle(.secondary).lineLimit(
+                size.isAccessibilitySize ? nil : 2)
+            }
+          }.accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+              [hit.title, hit.kind, hit.chat.name, hit.snippet].joined(separator: ", "))
         }
       }
-      .navigationTitle("Search")
-      .navigationDestination(for: Chat.self) { chat in
-        ThreadView(conversation: session.conversation(with: chat))
-      }
-      .onAppear { focused = true }
-      .onDisappear { focused = false }
-    }
+    }.scrollDismissesKeyboard(.immediately)
   }
 }

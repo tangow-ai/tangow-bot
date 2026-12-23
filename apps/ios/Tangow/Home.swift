@@ -2,7 +2,6 @@ import SwiftUI
 
 struct Home: View {
   let session: Session
-  @Environment(\.scenePhase) private var phase
 
   var body: some View {
     NavigationStack {
@@ -50,9 +49,6 @@ struct Home: View {
         } label: {
           Label("Account", systemImage: "person.crop.circle")
         }
-      }
-      .task(id: phase) {
-        await session.poll(active: phase == .active)
       }
     }
   }

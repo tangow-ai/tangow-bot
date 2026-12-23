@@ -9,26 +9,33 @@ final class Searching: XCTestCase {
     XCTAssertTrue(app.buttons["Planner, Weekly planning"].waitForExistence(timeout: 12))
     let tabs = app.tabBars.buttons
     tabs["Search"].tap()
-    let field = app.textFields["Search"]
-    XCTAssertTrue(app.navigationBars["Search"].exists)
-    XCTAssertTrue(app.staticTexts["Search conversations, files, and routines"].exists)
+    let field = app.searchFields.firstMatch
+    func shot(_ name: String) {
+      let shot = XCTAttachment(screenshot: app.screenshot())
+      shot.name = name
+      shot.lifetime = .keepAlways
+      add(shot)
+    }
+    XCTAssertTrue(app.staticTexts["Search conversations and files"].exists)
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+    shot("Prompt")
     field.typeText("x")
     XCTAssertTrue(app.staticTexts["Searching…"].waitForExistence(timeout: 2))
     XCTAssertTrue(app.staticTexts["No results"].waitForExistence(timeout: 4))
-    app.buttons["Clear"].tap()
+    app.buttons["Clear text"].tap()
     field.typeText("notes")
     XCTAssertTrue(app.buttons["Try again."].waitForExistence(timeout: 4))
     XCTAssertTrue(app.staticTexts["Could not search"].exists)
+    shot("Failure")
+    XCTAssertGreaterThanOrEqual(app.buttons["Try again."].frame.height, 44)
+    XCTAssertTrue(tabs["Archivist"].waitForExistence(timeout: 12))
     app.buttons["Try again."].tap()
     let hit = app.buttons["Interview notes, message, Writer, Draft the reply."]
     XCTAssertTrue(hit.waitForExistence(timeout: 4))
+    XCTAssertTrue(app.buttons["Archive, conversation, Archivist, Saved notes"].exists)
     app.swipeUp()
     XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
-    let shot = XCTAttachment(screenshot: app.screenshot())
-    shot.name = "Search"
-    shot.lifetime = .keepAlways
-    add(shot)
+    shot("Results")
     field.tap()
     hit.tap()
     XCTAssertTrue(
@@ -36,14 +43,12 @@ final class Searching: XCTestCase {
         .firstMatch.waitForExistence(timeout: 5))
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertEqual(field.value as? String, "notes")
-    app.swipeUp()
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+    XCTAssertFalse(app.keyboards.firstMatch.exists)
     tabs["Home"].tap()
     tabs["Search"].tap()
     XCTAssertEqual(field.value as? String, "notes")
     XCTAssertTrue(hit.exists)
-    app.swipeUp()
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+    XCTAssertFalse(app.keyboards.firstMatch.exists)
     tabs["Home"].tap()
     signIn(app)
     tabs["Search"].tap()

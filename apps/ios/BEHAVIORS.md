@@ -117,15 +117,39 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · manual, switch appearance — Bubbles, field and portraits follow light and dark.
 - S2 · testUnreadable and manual visual check — A session that stays unreadable offers Sign out, which removes it and returns to Sign in.
 - S2 · testUnreadable — If that removal fails too, the retry of the failed removal shows.
-- S3 · testSearch — Search tab, heading and focused Search field. Drag to dismiss the keyboard and tap a result even while typing.
-- S3 · manual, type lowercase text and press Search — No corrections or automatic capitals, magnifier, clear while editing and Search return key.
-- S3 · testQueries — Trim input, clear on blank without requesting, wait 200 ms after editing and query search/query.
-- S3 · testQueries — Keep loaded rows while searching and ignore superseded answers even if transport finishes late.
-- S3 · testSearch — Show a prompt, Searching… without previous rows, then No results for no usable hits. Offline or failed requests offer retry instead of Expo’s empty state.
-- S3 · testDestinations — Keep server order, title, kind, bot and snippet for conversation, message, file and link matches and shared bots’ routines. Like Expo these open a direct chat.
-- S3 · testSearch — Open the latest messages. Back and switching tabs retain the query and rows. Leaving dismisses the keyboard.
-- S3 · testExpiredSearch and testSearch — Expiry and sign-out discard search state.
-- S3 · manual, switch appearance, enlarge text, enable Reduce Motion and read with VoiceOver — Check field, status and row labels, long titles and snippets, contrast and system transitions. Scroll the last result above the tab bar.
+- S3 · testSearch — The Search tab opens the system field and keyboard on the first visit.
+- S3 · testSearch — The empty prompt says “Search conversations and files” because owned routines are unavailable.
+- S3 · manual, type lowercase words — The system field has no autocorrection or automatic capitalization.
+- S3 · manual, press Search — The keyboard closes without changing the query.
+- S3 · testSearch — Clear text removes the previous query.
+- S3 · testQueries — Blank input clears results without a request.
+- S3 · testQueries — Wait 200 ms after editing before searching.
+- S3 · testQueries — Send trimmed text to search/query.
+- S3 · testQueries — Keep the last results while loading new ones.
+- S3 · testQueries — A late answer cannot replace newer results.
+- S3 · testFailureRecovery — Cancelling a search does not show an error.
+- S3 · testSharedRefresh — Searching while the inbox loads waits for the roster.
+- S3 · testFailedInbox — A failed roster read shows failure instead of an empty answer.
+- S3 · testSearch — Polling continues on Search so newly created bots can appear.
+- S3 · testSearch — Searching… shows while waiting without previous results.
+- S3 · testSearch — No results shows after a successful empty search.
+- S3 · testFailureRecovery — Failure removes stale results.
+- S3 · testSearch — A failed search offers a large retry button that repeats the query.
+- S3 · testFailureRecovery — A successful retry clears the error.
+- S3 · testDestinations — Keep server order for conversations, messages, files, links and shared bots’ routines.
+- S3 · testDestinations — Unknown kinds do not hide supported results.
+- S3 · testIdentity — A match keeps its identity when its position changes.
+- S3 · manual, compare rows with Home — Each row adds the bot portrait to Expo’s title, kind, bot name and snippet.
+- S3 · testSearch — Dragging results dismisses the keyboard.
+- S3 · testSearch — Tapping a match while typing opens its own conversation at the latest messages.
+- S3 · testSearch — Back retains the query with the keyboard closed.
+- S3 · testSearch — Switching tabs retains query and results with the keyboard closed.
+- S3 · testSearch — Signing out clears query and results before the next login.
+- S3 · testExpiredSearch — A 401 clears the query and returns to sign-in.
+- S3 · manual, switch appearance — The field and rows share Home’s light or dark surface.
+- S3 · manual, select the largest text size — Scroll the full prompt and read the kind below each title.
+- S3 · manual, enable Reduce Motion — Check the system navigation transition and reduced portrait motion.
+- S3 · manual, read with VoiceOver — Hear the field, status, retry action and full result labels.
 - Out · Direct chats only — Omit groups, owned routines and bots absent from the current space roster. No group, routine or space navigation in v1.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.

@@ -1,6 +1,6 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract } from "@tangow/contracts";
-import { characterById, SearchQueryOutputSchema } from "@tangow/contracts";
+import { characterById } from "@tangow/contracts";
 import { groupBotsForSidebar, isWorkingStatus } from "@tangow/core";
 import { unwrap, wire } from "./wire.js";
 
@@ -58,9 +58,11 @@ export function search(q: string) {
 }
 
 export function results(raw: string) {
-  const { hits } = SearchQueryOutputSchema.parse(unwrap(raw));
+  const { hits } = unwrap<Outputs["search"]["query"]>(raw);
   return JSON.stringify(
-    hits.flatMap(({ botId, kind, title, snippet }, id) => {
+    hits.flatMap(({ botId, kind, title, snippet, messageId, artifactId, routineId, url }) => {
+      if (!["conversation", "message", "file", "link", "routine"].includes(kind)) return [];
+      const id = JSON.stringify([kind, botId, messageId, artifactId, routineId, url]);
       const bot = botId && roster.get(botId);
       if (!bot || (kind === "routine" && bot.isOwner !== false)) return [];
       return [{ id, kind, title, snippet, chat: row(bot) }];
