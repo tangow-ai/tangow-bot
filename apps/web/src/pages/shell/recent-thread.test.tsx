@@ -430,7 +430,10 @@ it("shows nothing for a jump to a message, nor afterwards for the page it opened
 });
 
 it("shows nothing of a page left right after sending from it, before the thread's end is back", async () => {
+  await go("/app/B");
+  const release = hold("A");
   await go("/app/A?m=A-1");
+  await release(thread("A", 60, part("A", 57, 59)));
   expect(texts(live())).toEqual(["A 0", "A 1"]);
   hold("A");
   const composer = container.querySelector<HTMLTextAreaElement>("main textarea")!;
