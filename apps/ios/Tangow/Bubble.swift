@@ -55,6 +55,7 @@ struct RowView: View {
 
   private var message: some View {
     let mine = row.kind == .user
+    let who = mine ? "You" : author
     return HStack(spacing: 0) {
       if mine { Spacer(minLength: 72) }
       VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
@@ -82,6 +83,11 @@ struct RowView: View {
             }
           }
         }
+      }
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel { words in
+        Text(who)
+        words
       }
       if !mine { Spacer(minLength: 64) }
     }

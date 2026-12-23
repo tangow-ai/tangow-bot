@@ -59,3 +59,4 @@ ${slots
 );
 
 await cp("../../packages/avatars/notifications", "Tangow/Portraits", { recursive: true });
+await cp("../../packages/avatars/bodies", "Tangow/Bodies", { recursive: true });

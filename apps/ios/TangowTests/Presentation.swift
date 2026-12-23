@@ -22,7 +22,7 @@ import XCTest
     let chat = try JSONDecoder().decode(
       Chat.self,
       from: Data(
-        #"{"id":"a","avatar":"atlas","name":"A","preview":"News","unread":true,"muted":true}"#.utf8)
+        #"{"id":"a","avatar":"atlas","name":"A","preview":"News","unread":true,"muted":true,"status":"","working":false}"#.utf8)
     )
     XCTAssertFalse(chat.fresh)
     XCTAssertTrue(chat.unread)

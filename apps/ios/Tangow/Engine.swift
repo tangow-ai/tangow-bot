@@ -12,6 +12,13 @@ struct Chat: Decodable, Hashable, Identifiable {
   var fresh: Bool { unread && !muted }
   let avatar: String
   let updatedAt: String?
+  let status: String
+  let working: Bool
+}
+
+struct Inbox: Decodable {
+  let primary: Chat?
+  let sections: [ChatSection]
 }
 
 /// A request to send, as the engine words it.
@@ -47,7 +54,7 @@ actor Engine {
 
   func request(_ name: String) throws -> Read { try call("request", [name]) }
 
-  func inbox(_ raw: String, me: String) throws -> [ChatSection] {
+  func inbox(_ raw: String, me: String) throws -> Inbox {
     try call("inbox", [raw, me])
   }
 
@@ -62,6 +69,10 @@ actor Engine {
   }
   func events(_ bot: String, _ frames: [String]) throws -> Change {
     laidOut(try call("events", [bot, frames]))
+  }
+
+  func face(_ character: String, status: String, before: String, reduced: Bool) -> Face? {
+    try? call("face", [character, status, before, reduced])
   }
 
   private func laidOut(_ change: Change) -> Change {

@@ -5,7 +5,7 @@ import XCTest
 final class Boundary: XCTestCase {
   @MainActor func testInbox() async throws {
     let engine = Engine()
-    let sections = try await engine.inbox(
+    let inbox = try await engine.inbox(
       #"""
       {"json":{
         "current":{"id":"space","groups":[{"id":"channel"}],"bots":[
@@ -18,6 +18,7 @@ final class Boundary: XCTestCase {
       }}
       """#,
       me: #"{"json":{"spaceId":"space","primaryBotId":"primary"}}"#)
+    let sections = inbox.sections
     XCTAssertEqual(sections.map(\.title), ["Work", "Direct messages"])
     let rows = sections.flatMap(\.rows)
     XCTAssertEqual(rows.map(\.preview), ["one two", "Ideas"])

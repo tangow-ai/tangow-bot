@@ -12,8 +12,10 @@ import SwiftUI
 
 /// One conversation: what it shows, what is being typed, and the stream that keeps it live.
 @MainActor @Observable final class Conversation: Identifiable {
-  let id: String
-  let name, avatar: String
+  /// The bot as the list last described it.
+  private(set) var chat: Chat
+  nonisolated let id: String
+  var name: String { chat.name }
   @ObservationIgnored private unowned let session: Session
 
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
@@ -27,6 +29,9 @@ import SwiftUI
   private(set) var activity: String?
   private(set) var status: String?
   private(set) var answering = false
+  /// Counts the times words arrived, and the messages sent, for the list to react to.
+  private(set) var arrivals = 0
+  private(set) var sent = 0
 
   var draft = ""
   private(set) var sending = false
@@ -39,12 +44,13 @@ import SwiftUI
   @ObservationIgnored private var unseen = false
   @ObservationIgnored private var marking = false
 
-  init(id: String, name: String, avatar: String, session: Session) {
-    self.id = id
-    self.name = name
-    self.avatar = avatar
+  init(_ chat: Chat, session: Session) {
+    self.chat = chat
+    id = chat.id
     self.session = session
   }
+
+  func meet(_ chat: Chat) { set(\.chat, chat) }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
   var canSend: Bool { !sending && !words.isEmpty }
@@ -58,7 +64,11 @@ import SwiftUI
   @discardableResult func load() async -> Bool {
     do {
       let id = id
-      apply(try await session.ask({ try await $0.read(id) }, then: { try await $0.open(id, $1) }))
+      let change = try await session.ask(
+        { try await $0.read(id) }, then: { try await $0.open(id, $1) })
+      let again = lines != nil
+      apply(change)
+      if again, change.rows.contains(where: { $0.kind == .bot }) { arrivals += 1 }
       unreachable = false
       return true
     } catch {
@@ -86,7 +96,10 @@ import SwiftUI
             let change = try await engine.events(id, events)
             apply(change)
             delay = .milliseconds(250)
-            if change.words { see(sleep) }
+            if change.words {
+              arrivals += 1
+              see(sleep)
+            }
             // At most one update per frame, however fast the server writes.
             try await Task.sleep(for: .milliseconds(16))
           }
@@ -105,6 +118,7 @@ import SwiftUI
     if unsent?.text != message { unsent = (message, UUID().uuidString) }
     let nonce = unsent!.nonce
     sending = true
+    sent += 1
     draft = ""
     refusal = nil
     do {

@@ -6,14 +6,15 @@ import SwiftUI
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
   private var credential: Credential?
-  private var engine: Engine?
-  private var pending: Task<[ChatSection], Error>?
+  private(set) var engine: Engine?
+  private var pending: Task<Inbox, Error>?
   private var conversations: [String: Conversation] = [:]
   private(set) var busy = false
   private(set) var unreadable = false
   private(set) var needsRemoval = false
   private(set) var error: String?
   private(set) var sections: [ChatSection]?
+  private(set) var primary: Chat?
   var signedIn: Bool { credential != nil }
 
   init(
@@ -72,10 +73,10 @@ import SwiftUI
   }
 
   /// The conversation with a bot, kept while signed in so coming back shows it at once.
-  func conversation(_ bot: String, name: String, avatar: String) -> Conversation {
-    if let held = conversations[bot] { return held }
-    let made = Conversation(id: bot, name: name, avatar: avatar, session: self)
-    conversations[bot] = made
+  func conversation(with chat: Chat) -> Conversation {
+    if let held = conversations[chat.id] { return held }
+    let made = Conversation(chat, session: self)
+    conversations[chat.id] = made
     return made
   }
 
@@ -133,8 +134,12 @@ import SwiftUI
     guard self.engine === engine else { return }
     pending = nil
     switch result {
-    case .success(let rows):
-      sections = rows
+    case .success(let inbox):
+      sections = inbox.sections
+      primary = inbox.primary
+      for chat in inbox.sections.flatMap(\.rows) + [inbox.primary].compactMap({ $0 }) {
+        conversations[chat.id]?.meet(chat)
+      }
       error = nil
     case .failure(Failure.unauthorized): await logout(revoke: false)
     case .failure: error = "Could not load bots"
@@ -150,6 +155,8 @@ import SwiftUI
     engine = nil
     conversations = [:]
     sections = nil
+    primary = nil
+    unreadable = false
     error = nil
     do {
       try clear()

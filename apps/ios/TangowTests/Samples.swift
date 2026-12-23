@@ -1,11 +1,18 @@
 import Foundation
 
+@testable import Tangow
+
 /// Builds the server's answers for one synthetic conversation.
 struct Sample {
   static let start = Date(timeIntervalSince1970: 1_780_300_000)
   static func at(_ minutes: Double) -> String {
     start.addingTimeInterval(minutes * 60).formatted(
       Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+  }
+  @MainActor static func chat(_ id: String, _ name: String, status: String = "") -> Chat {
+    Chat(
+      id: id, name: name, preview: "", unread: false, muted: false, avatar: "scout",
+      updatedAt: nil, status: status, working: false)
   }
   static func json(_ value: Any) -> String {
     String(decoding: try! JSONSerialization.data(withJSONObject: value), as: UTF8.self)

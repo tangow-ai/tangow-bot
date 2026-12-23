@@ -49,7 +49,7 @@ import XCTest
       #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","botSections":[]}]}}"#
     }
     session = Session(store: store, transport: server.reply, stream: server.stream)
-    talk = session.conversation("b", name: "Scout", avatar: "scout")
+    talk = session.conversation(with: Sample.chat("b", "Scout"))
   }
   override func tearDown() async throws {
     life?.cancel()
@@ -145,7 +145,7 @@ import XCTest
     XCTAssertEqual(talk.rows?.map(\.text), ["Go"])
     XCTAssertTrue(waits.isEmpty)
     // Coming back shows what was held at once, then catches up.
-    XCTAssertTrue(session.conversation("b", name: "Scout", avatar: "scout") === talk)
+    XCTAssertTrue(session.conversation(with: Sample.chat("b", "Scout")) === talk)
     server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, "Go"), Sample.bot(2, "Done")]) }
     start()
     await connected(2)

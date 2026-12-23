@@ -4,14 +4,56 @@ import SwiftUI
 struct ThreadView: View {
   let conversation: Conversation
   @Environment(\.scenePhase) private var phase
+  @State private var attempt = 0
+
+  private struct Life: Equatable {
+    let active: Bool
+    let attempt: Int
+  }
 
   var body: some View {
+    let chat = conversation.chat
     ThreadList(conversation: conversation)
       .ignoresSafeArea()
       .background(Tokens.background)
-      .navigationTitle(conversation.name)
+      .overlay {
+        if conversation.unreachable {
+          ContentUnavailableView {
+            Text("Could not load this chat")
+          } actions: {
+            Button("Try again.") { attempt += 1 }
+          }
+        } else if conversation.lines == nil {
+          ProgressView("Loading…")
+        }
+      }
+      .navigationTitle(chat.name)
       .navigationBarTitleDisplayMode(.inline)
-      .task(id: phase) { if phase == .active { await conversation.follow() } }
+      .toolbar {
+        ToolbarItem(placement: .principal) {
+          HStack(spacing: 8) {
+            Portrait(
+              character: chat.avatar, status: conversation.status ?? chat.status,
+              working: conversation.working, size: 32, live: true)
+            Text(chat.name).font(.headline).lineLimit(1)
+            if chat.muted {
+              Image(systemName: "bell.slash").font(.footnote).foregroundStyle(.secondary)
+            }
+          }
+          .accessibilityElement()
+          .accessibilityLabel(
+            [
+              chat.name, conversation.working ? "Working" : nil,
+              chat.muted ? "notifications silenced" : nil,
+            ].compactMap { $0 }.joined(separator: ", ")
+          )
+          .accessibilityAddTraits(.isHeader)
+        }
+      }
+      .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
+      .task(id: Life(active: phase == .active, attempt: attempt)) {
+        if phase == .active { await conversation.follow() }
+      }
   }
 }
 
@@ -27,16 +69,89 @@ private struct ThreadList: UIViewControllerRepresentable {
 private struct LineView: View {
   let line: Line
   let author: String
-  var body: some View { RowView(row: line.row, author: author).padding(.horizontal, 14) }
+  /// It came while the person was watching.
+  let new: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @State private var settled = false
+
+  var body: some View {
+    let away = new && !settled
+    let mine = line.row.kind == .user
+    RowView(row: line.row, author: author).padding(.horizontal, 14)
+      .opacity(away ? 0 : 1)
+      .offset(y: away && !reduced ? (mine ? 38 : 8) : 0)
+      .scaleEffect(away && !reduced && mine ? 0.92 : 1, anchor: .bottomTrailing)
+      .onAppear {
+        let motion: Animation =
+          reduced
+          ? .easeOut(duration: 0.12)
+          : mine ? .interpolatingSpring(stiffness: 400, damping: 28) : .easeOut(duration: 0.22)
+        withAnimation(motion) { settled = true }
+      }
+  }
+}
+
+/// What the bot is doing before its first words: three dots, or the tool in use.
+private struct TypingView: View {
+  let conversation: Conversation
+  @Environment(\.accessibilityReduceMotion) private var reduced
+
+  var body: some View {
+    HStack {
+      Group {
+        if let activity = conversation.activity {
+          Text(activity).font(.subheadline).lineLimit(1)
+            .phaseAnimator([1, 0.45]) { text, dim in
+              text.opacity(reduced ? 1 : dim)
+            } animation: { _ in .easeInOut(duration: 0.7) }
+        } else {
+          HStack(spacing: 5) { ForEach(0..<3, id: \.self) { Dot(index: $0, still: reduced) } }
+        }
+      }
+      .foregroundStyle(Tokens.mutedForeground)
+      .padding(.horizontal, 16).frame(minHeight: 40)
+      .background(Tokens.chatBot, in: .rect(cornerRadius: 20))
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(conversation.activity ?? "Working")
+      Spacer(minLength: 64)
+    }
+    .padding(.horizontal, 14).padding(.top, 8)
+  }
+
+  private struct Dot: View {
+    let index: Int
+    let still: Bool
+    @State private var lit = false
+    var body: some View {
+      Circle().frame(width: 7, height: 7).opacity(still ? 0.6 : lit ? 1 : 0.25)
+        .onAppear {
+          guard !still else { return }
+          withAnimation(
+            .easeInOut(duration: 0.6).repeatForever().delay(0.16 * Double(index))
+          ) { lit = true }
+        }
+    }
+  }
 }
 
 final class ThreadController: UIViewController, UICollectionViewDelegate {
   private let conversation: Conversation
-  private let layout = ThreadLayout()
-  private lazy var list = UICollectionView(frame: .zero, collectionViewLayout: layout)
+  let layout = ThreadLayout()
+  let jump = UIButton(configuration: .glass())
+  private(set) lazy var list = UICollectionView(frame: .zero, collectionViewLayout: layout)
   private lazy var composer = UIHostingController(rootView: Composer(conversation: conversation))
   private var source: UICollectionViewDiffableDataSource<Int, String>!
   private var lines: [String: Line] = [:]
+  /// Rows to slide in when they are first drawn.
+  private var new: Set<String> = []
+  private var arrivals = 0
+  private var sent = 0
+  /// Travelling to the end after a tap or a send.
+  private var returning = false
+  private static let typing = "typing"
+
+  /// Something new waits below.
+  private let dot = UIView()
 
   init(_ conversation: Conversation) {
     self.conversation = conversation
@@ -57,9 +172,14 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     setContentScrollView(list)
 
     let cell = UICollectionView.CellRegistration<ThreadCell, String> { [unowned self] cell, _, id in
-      guard let line = lines[id] else { return }
+      let line = lines[id]
+      let arriving = new.remove(id) != nil
       cell.contentConfiguration = UIHostingConfiguration {
-        LineView(line: line, author: conversation.name)
+        if let line {
+          LineView(line: line, author: conversation.name, new: arriving).id(id)
+        } else {
+          TypingView(conversation: conversation)
+        }
       }.margins(.all, 0)
     }
     source = .init(collectionView: list) { list, index, id in
@@ -68,17 +188,34 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
 
     layout.rows = { [unowned self] in source.snapshot().itemIdentifiers }
 
+    jump.configuration?.image = UIImage(
+      systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(weight: .semibold))
+    jump.configuration?.cornerStyle = .capsule
+    jump.isHidden = true
+    jump.translatesAutoresizingMaskIntoConstraints = false
+    jump.addAction(UIAction { [unowned self] _ in toEnd() }, for: .primaryActionTriggered)
+    dot.backgroundColor = UIColor(Tokens.primary)
+    dot.layer.cornerRadius = 4
+    dot.isUserInteractionEnabled = false
+    dot.frame = CGRect(x: 32, y: 2, width: 8, height: 8)
+    jump.addSubview(dot)
+
     composer.sizingOptions = .intrinsicContentSize
     composer.safeAreaRegions = []
     composer.view.backgroundColor = .clear
     composer.view.translatesAutoresizingMaskIntoConstraints = false
     addChild(composer)
     view.addSubview(composer.view)
+    view.addSubview(jump)
     composer.didMove(toParent: self)
     NSLayoutConstraint.activate([
       composer.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       composer.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       composer.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+      jump.widthAnchor.constraint(equalToConstant: 42),
+      jump.heightAnchor.constraint(equalToConstant: 42),
+      jump.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+      jump.bottomAnchor.constraint(equalTo: composer.view.topAnchor),
     ])
     let edge = UIScrollEdgeElementContainerInteraction()
     edge.scrollView = list
@@ -89,15 +226,58 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   /// Runs again whenever the lines it read change; the text of a line is not read here.
   override func updateProperties() {
     super.updateProperties()
+    if conversation.sent != sent {
+      sent = conversation.sent
+      toEnd()
+    }
+    if conversation.arrivals != arrivals {
+      arrivals = conversation.arrivals
+      if !layout.pinned { mark(waiting: true) }
+    }
     guard let now = conversation.lines else { return }
-    let ids = now.map(\.id)
+    let before = source.snapshot().itemIdentifiers
+    let ids = now.map(\.id) + (conversation.typing ? [Self.typing] : [])
     lines = Dictionary(uniqueKeysWithValues: now.map { ($0.id, $0) })
-    guard ids != source.snapshot().itemIdentifiers else { return }
+    guard ids != before else { return }
+    // A finished reply takes the place of the one being written, which was already on screen.
+    let written = before.last { $0.hasPrefix("progress:") && lines[$0] == nil }
+    if !before.isEmpty {
+      new = Set(ids).subtracting(before).subtracting([Self.typing])
+      if let written, let final = ids.last(where: new.contains) {
+        new.remove(final)
+        layout.replace(written, with: final)
+      }
+    }
     var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
     snapshot.appendSections([0])
     snapshot.appendItems(ids)
     source.apply(snapshot, animatingDifferences: false)
     view.setNeedsLayout()
+  }
+
+  private func mark(waiting: Bool) {
+    dot.isHidden = !waiting
+    jump.accessibilityLabel = waiting ? "Jump to latest, new messages" : "Jump to latest"
+  }
+
+  private func toEnd() {
+    guard abs(layout.end - list.contentOffset.y) > 1 else { return }
+    layout.pinned = true
+    jump.isHidden = true
+    // Far away, only the last stretch is travelled.
+    let near = layout.end - list.bounds.height
+    if list.contentOffset.y < near {
+      list.contentOffset.y = near
+      list.layoutIfNeeded()
+    }
+    guard !UIAccessibility.isReduceMotionEnabled else { return settle() }
+    returning = true
+    UIView.animate(withDuration: 0.35, delay: 0, options: .curveEaseOut) {
+      self.list.contentOffset.y = self.layout.end
+    } completion: { _ in
+      self.returning = false
+      self.settle()
+    }
   }
 
   override func viewDidLayoutSubviews() {
@@ -119,7 +299,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
 
   /// Rows are measured as they appear, so reaching the end can take more than one pass.
   private func settle() {
-    guard layout.pinned, !list.isTracking, !list.isDecelerating else { return }
+    guard layout.pinned, !returning, !list.isTracking, !list.isDecelerating else { return }
     for _ in 0..<8 where abs(list.contentOffset.y - layout.end) > 0.5 {
       list.contentOffset.y = layout.end
       list.layoutIfNeeded()
@@ -127,8 +307,16 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   }
 
   func scrollViewDidScroll(_ scroll: UIScrollView) {
-    guard scroll.isTracking || scroll.isDecelerating else { return }
-    layout.pinned = layout.end - scroll.contentOffset.y <= 80
+    if scroll.isTracking || scroll.isDecelerating { judge() }
+  }
+
+  /// Within 80 points of the end the person reads the newest message, and new text is followed.
+  func judge() {
+    let pinned = layout.end - list.contentOffset.y <= 80
+    guard pinned != layout.pinned else { return }
+    layout.pinned = pinned
+    jump.isHidden = pinned
+    if !pinned { mark(waiting: false) }
   }
 }
 
@@ -155,6 +343,9 @@ final class ThreadLayout: UICollectionViewLayout {
   /// At the end of the conversation, following it.
   var pinned = true
   private var heights: [String: CGFloat] = [:]
+  /// Gives a row the height of the one it takes over from, until it is measured.
+  func replace(_ old: String, with id: String) { heights[id] = heights[old] }
+
   private var tops: [CGFloat] = [0]
   private var width: CGFloat = 0
 
@@ -204,15 +395,17 @@ final class ThreadLayout: UICollectionViewLayout {
       forPreferredLayoutAttributes: preferred, withOriginalAttributes: original)
     let index = original.indexPath.item
     guard index < ids.count, let list = collectionView else { return context }
-    heights[ids[index]] = preferred.size.height
+    let first = heights.updateValue(preferred.size.height, forKey: ids[index]) == nil
     let grown = preferred.size.height - original.size.height
     let top = list.contentOffset.y + list.adjustedContentInset.top
     let following = pinned && !list.isTracking && !list.isDecelerating
-    if following || original.frame.maxY <= top { context.contentOffsetAdjustment.y = grown }
-    // A row met on the way up is entered from its end, so that end is what holds still.
-    else if original.frame.minY < top, list.panGestureRecognizer.velocity(in: list).y > 0 {
-      context.contentOffsetAdjustment.y = grown
-    }
+    // Room left under the newest words closes with the next ones.
+    if following { list.superview?.setNeedsLayout() }
+    let bottom = list.contentOffset.y + list.bounds.height
+    // A row met on the way up pushes upward, so the rows already read below it hold still.
+    let met = first && ids.indices.dropFirst(index + 1).prefix { tops[$0] < bottom }
+      .contains { heights[ids[$0]] != nil }
+    if following || original.frame.maxY <= top || met { context.contentOffsetAdjustment.y = grown }
     return context
   }
 }
@@ -221,23 +414,39 @@ struct Composer: View {
   @Bindable var conversation: Conversation
 
   var body: some View {
-    HStack(alignment: .bottom, spacing: 0) {
-      TextField("Message \(conversation.name)", text: $conversation.draft, axis: .vertical)
-        .lineLimit(1...5).padding(.leading, 16).padding(.vertical, 11)
-      if !conversation.words.isEmpty {
-        Button {
-          Task { await conversation.send() }
-        } label: {
-          Image(systemName: "arrow.up").fontWeight(.semibold)
-            .foregroundStyle(Tokens.primaryForeground)
-            .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
-            .frame(width: 44, height: 44).contentShape(.rect)
+    VStack(alignment: .leading, spacing: 8) {
+      if let error = conversation.error {
+        HStack(spacing: 0) {
+          Text(error).font(.footnote).foregroundStyle(Tokens.destructive)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+          Button("Dismiss error", systemImage: "xmark") { conversation.dismiss() }
+            .labelStyle(.iconOnly).font(.footnote).foregroundStyle(Tokens.mutedForeground)
+            .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityLabel("Send").disabled(!conversation.canSend)
+        .padding(.leading, 16)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
       }
+      HStack(alignment: .bottom, spacing: 0) {
+        TextField(
+          conversation.answering ? "Answer \(conversation.name)…" : "Message \(conversation.name)",
+          text: $conversation.draft, axis: .vertical
+        )
+        .lineLimit(1...5).padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 11)
+        if !conversation.words.isEmpty {
+          Button {
+            Task { await conversation.send() }
+          } label: {
+            Image(systemName: "arrow.up").fontWeight(.semibold)
+              .foregroundStyle(Tokens.primaryForeground)
+              .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
+              .frame(width: 44, height: 44).contentShape(.rect)
+          }
+          .buttonStyle(.plain).accessibilityLabel("Send").disabled(!conversation.canSend)
+        }
+      }
+      .frame(minHeight: 44)
+      .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
-    .frame(minHeight: 44)
-    .glassEffect(.regular, in: .rect(cornerRadius: 24))
     .padding(.horizontal, 14).padding(.vertical, 10)
   }
 }

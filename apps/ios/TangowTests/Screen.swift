@@ -1,0 +1,245 @@
+import XCTest
+
+@testable import Tangow
+
+/// The conversation list in a real window, fed by a scripted server.
+@MainActor final class Screen: XCTestCase {
+  let server = Server()
+  let store = Vault(service: UUID().uuidString)
+  var session: Session!
+  var talk: Conversation!
+  var window: UIWindow!
+  var screen: ThreadController!
+  var cursor = 100
+  static let long = String(repeating: "A sentence that fills the line and wraps. ", count: 6)
+  let history = (1...200).map { seq in
+    seq % 2 == 1
+      ? Sample.user(seq, "Question \(seq)")
+      : Sample.bot(seq, String(repeating: long, count: 1 + seq % 4))
+  }
+
+  override func setUp() async throws {
+    try store.save(Credential(origin: try origin("localhost"), token: "session"))
+    server.answers["me"] = { #"{"json":{"spaceId":"s"}}"# }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","botSections":[]}]}}"#
+    }
+    session = Session(store: store, transport: server.reply, stream: server.stream)
+    talk = session.conversation(with: Sample.chat("b", "Scout"))
+    screen = ThreadController(talk)
+    let scene = UIApplication.shared.connectedScenes.first as! UIWindowScene
+    window = UIWindow(windowScene: scene)
+    window.rootViewController = screen
+    window.makeKeyAndVisible()
+  }
+  override func tearDown() async throws {
+    window.isHidden = true
+    window = nil
+    screen = nil
+    talk = nil
+    session = nil
+    try store.clear()
+  }
+
+  func show(_ entries: [[String: Any]], run: [String: Any]? = nil, writing: String? = nil) async {
+    cursor += 1
+    let progress =
+      writing.map { [Sample.event(cursor, "thread.progress", ["text": $0])] } ?? []
+    server.answers["threads/get"] = { [cursor] in
+      Sample.snapshot(entries, cursor: cursor, run: run, progress: progress)
+    }
+    let loaded = await talk.load()
+    XCTAssertTrue(loaded)
+    await rest()
+  }
+  func rest(_ milliseconds: Int = 60) async {
+    window.layoutIfNeeded()
+    try? await Task.sleep(for: .milliseconds(milliseconds))
+    window.layoutIfNeeded()
+  }
+  /// How far the page is from its end.
+  var left: CGFloat { screen.layout.end - screen.list.contentOffset.y }
+  /// The rows on screen and where their tops are.
+  var tops: [Int: CGFloat] {
+    let list = screen.list
+    return Dictionary(
+      uniqueKeysWithValues: list.visibleCells.map {
+        (list.indexPath(for: $0)!.item, $0.frame.minY - list.contentOffset.y)
+      })
+  }
+  func scroll(to y: CGFloat) async {
+    screen.list.contentOffset.y = y
+    screen.judge()
+    await rest()
+  }
+
+  func testLatest() async {
+    await show(history)
+    XCTAssertEqual(left, 0, accuracy: 1)
+    XCTAssertGreaterThan(screen.list.contentOffset.y, 5000)
+    XCTAssertTrue(tops.keys.contains(talk.rows!.count - 1))
+    let before = tops
+    await rest(300)
+    XCTAssertEqual(tops, before)
+  }
+
+  func testFollow() async {
+    await show(history, run: Sample.run("running"), writing: "Hello")
+    await show(history, run: Sample.run("running"), writing: "Hello " + Self.long + Self.long)
+    XCTAssertEqual(left, 0, accuracy: 1, "New text is followed at the end")
+    XCTAssertTrue(screen.jump.isHidden)
+
+    await scroll(to: screen.layout.end - 60)
+    await show(history, run: Sample.run("running"), writing: String(repeating: Self.long, count: 3))
+    XCTAssertEqual(left, 0, accuracy: 1, "Nearly at the end counts as the end")
+
+    await scroll(to: screen.layout.end - 700)
+    XCTAssertFalse(screen.jump.isHidden)
+    XCTAssertEqual(screen.jump.accessibilityLabel, "Jump to latest")
+    let before = tops
+    await show(history, run: Sample.run("running"), writing: String(repeating: Self.long, count: 8))
+    for (row, top) in tops where before[row] != nil {
+      XCTAssertEqual(top, before[row]!, accuracy: 1, "Row \(row) moved while being read")
+    }
+    XCTAssertEqual(screen.jump.accessibilityLabel, "Jump to latest, new messages")
+
+    screen.jump.sendActions(for: .primaryActionTriggered)
+    await rest(900)
+    XCTAssertEqual(left, 0, accuracy: 1, "The button returns to the newest message")
+    XCTAssertTrue(screen.jump.isHidden)
+  }
+
+  func testHold() async {
+    await show(history)
+    for _ in 0..<40 {
+      let before = tops
+      await scroll(to: screen.list.contentOffset.y - 400)
+      let shared = tops.filter { before[$0.key] != nil }
+      XCTAssertFalse(shared.isEmpty)
+      for (row, top) in shared {
+        XCTAssertEqual(top - before[row]!, 400, accuracy: 1.5, "Row \(row) jumped")
+      }
+    }
+  }
+
+  func testSendReturns() async {
+    await show(history)
+    await scroll(to: 3000)
+    XCTAssertGreaterThan(left, 1000)
+    talk.draft = "Hello"
+    server.answers["threads/get"] = { [history] in
+      Sample.snapshot(history + [Sample.user(201, "Hello")], cursor: 500)
+    }
+    await talk.send()
+    await rest(900)
+    XCTAssertEqual(left, 0, accuracy: 1)
+  }
+
+  func testTyping() async {
+    await show(history)
+    let rows = screen.list.numberOfItems(inSection: 0)
+    await show(history, run: Sample.run("running"))
+    XCTAssertEqual(screen.list.numberOfItems(inSection: 0), rows + 1)
+    XCTAssertEqual(left, 0, accuracy: 1)
+    XCTAssertTrue(talk.typing)
+    await show(history, run: Sample.run("running"), writing: "Hi")
+    XCTAssertEqual(screen.list.numberOfItems(inSection: 0), rows + 1)
+    XCTAssertEqual(talk.rows?.last?.text, "Hi")
+    await show(history)
+    XCTAssertEqual(screen.list.numberOfItems(inSection: 0), rows)
+  }
+
+  func testPrimary() async throws {
+    var first = "p"
+    server.answers["me"] = { #"{"json":{"spaceId":"s","primaryBotId":"\#(first)"}}"# }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[{"id":"p","name":"Atlas","preview":"","avatarCharacter":"atlas","status":"running"},{"id":"q","name":"Ivy","preview":""}]},"spaces":[{"id":"s","botSections":[]}]}}"#
+    }
+    await session.refresh()
+    XCTAssertEqual(session.primary?.name, "Atlas")
+    XCTAssertEqual(session.primary?.working, true)
+    XCTAssertEqual(session.sections?.flatMap(\.rows).map(\.id), ["q"])
+    first = "q"
+    await session.refresh()
+    XCTAssertEqual(session.primary?.name, "Ivy")
+    first = ""
+    await session.refresh()
+    XCTAssertNil(session.primary)
+    XCTAssertEqual(session.sections?.flatMap(\.rows).count, 2)
+    first = "p"
+    await session.refresh()
+    await session.logout(revoke: false)
+    XCTAssertNil(session.primary)
+  }
+
+  func testHeader() async {
+    var status = "running"
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[{"id":"b","name":"Renamed","preview":"","status":"\#(status)","isOwner":true,"notifyOnFinish":false}]},"spaces":[{"id":"s","botSections":[]}]}}"#
+    }
+    await session.refresh()
+    XCTAssertEqual(talk.name, "Renamed")
+    XCTAssertTrue(talk.chat.muted && talk.chat.working)
+    status = "completed"
+    await session.refresh()
+    XCTAssertFalse(talk.chat.working)
+  }
+
+  func testUnreadable() async throws {
+    struct Broken: Error {}
+    let service = UUID().uuidString
+    let item: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+      kSecAttrAccount as String: "session", kSecValueData as String: Data("not a session".utf8),
+    ]
+    XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+    let vault = Vault(service: service)
+    defer { try? vault.clear() }
+    var refuses = true
+    let stuck = Session(store: vault, clear: { if refuses { throw Broken() } else { try vault.clear() } })
+    XCTAssertTrue(stuck.unreadable)
+    await stuck.logout()
+    XCTAssertFalse(stuck.unreadable)
+    XCTAssertTrue(stuck.needsRemoval)
+    refuses = false
+    await stuck.logout()
+    XCTAssertFalse(stuck.unreadable || stuck.needsRemoval || stuck.signedIn)
+    XCTAssertNil(try vault.load())
+  }
+
+  func testFace() async throws {
+    let engine = Engine()
+    func face(_ status: String, before: String = "", reduced: Bool = false) async throws -> Face {
+      let face = await engine.face("atlas", status: status, before: before, reduced: reduced)
+      return try XCTUnwrap(face)
+    }
+    let working = try await face("running")
+    XCTAssertEqual(working.character, "atlas")
+    XCTAssertEqual(working.sweep?.period, 2600)
+    XCTAssertGreaterThan(working.sweep!.x.max()! - working.sweep!.x.min()!, 0.5)
+    XCTAssertNotNil(working.blink)
+    let rest = try await face("completed")
+    XCTAssertNil(rest.sweep)
+    XCTAssertNotNil(rest.blink)
+    XCTAssertFalse(rest.reaction)
+    let pleased = try await face("completed", before: "running")
+    let down = try await face("failed", before: "running")
+    XCTAssertTrue(pleased.reaction && down.reaction)
+    XCTAssertNotEqual(pleased.mouth.first?.path, down.mouth.first?.path)
+    let stopped = try await face("cancelled", before: "running")
+    XCTAssertFalse(stopped.reaction)
+    let still = try await face("running", reduced: true)
+    XCTAssertTrue(still.sweep == nil && still.blink == nil)
+
+    let view = FaceView()
+    view.show(Likeness(working, size: 40, scale: 3), key: "working")
+    XCTAssertEqual(moving(view.layer).sorted(), Array(repeating: "blink", count: 2)
+      + Array(repeating: "transform.translation.x", count: 2)
+      + Array(repeating: "transform.translation.y", count: 2))
+    view.show(Likeness(still, size: 40, scale: 3), key: "still")
+    XCTAssertEqual(moving(view.layer), [])
+  }
+  private func moving(_ layer: CALayer) -> [String] {
+    (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap(moving)
+  }
+}
