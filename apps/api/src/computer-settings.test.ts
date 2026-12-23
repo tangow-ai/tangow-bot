@@ -1,11 +1,17 @@
+import { createRouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { acquireComputerExecutionLease, releaseComputerExecutionLease } from "@tangow/adapters";
+import {
+  acquireComputerExecutionLease,
+  PostgresSessionLog,
+  releaseComputerExecutionLease,
+} from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
 import {
   ComputerListItemSchema,
   ComputerUpdateAllResultSchema,
   ComputerUpdateSchema,
 } from "@tangow/contracts";
+import { createThreadMessage, threadEventSeq } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -23,6 +29,125 @@ beforeAll(async () => {
   await fixture.seedOwner();
 });
 afterAll(() => database.close());
+
+/** A bot on `computer`, reached through the router by whoever `as` names. */
+async function openableBot(
+  computer: { providerRef: string | null; releaseRef?: string },
+  currentRelease?: () => Promise<string | null>,
+) {
+  const { prisma } = database;
+  const spaceId = await fixture.seedSpace();
+  await fixture.seedMembership(spaceId);
+  const { id: computerId } = await fixture.seedComputer(spaceId);
+  await prisma.computer.update({ where: { id: computerId }, data: computer });
+  const bot = await fixture.seedBot(spaceId, computerId);
+  const consulted = Promise.withResolvers<never>();
+  const sandbox = Object.assign(
+    new FakeSandboxProvider(),
+    currentRelease && {
+      currentRelease() {
+        consulted.reject(new Error("The release provider was consulted"));
+        return currentRelease();
+      },
+    },
+  );
+  const router = createRouter({
+    prisma,
+    sandbox,
+    sessionLog: new PostgresSessionLog(prisma),
+    env: {
+      agentRuntime: "worker",
+      sandboxProvider: "fake",
+      defaultProvider: "fake",
+      defaultModel: "fake-model",
+    },
+  } as RouterDeps);
+  return {
+    bot,
+    as: (userId: string) =>
+      createRouterClient(router, {
+        context: {
+          actor: { spaceId, userId, email: `${userId}@tangow.test`, isDeploymentOwner: false },
+        },
+      }),
+    /** The read's result, or a failure as soon as it reaches the release provider. */
+    withoutProvider: <T>(read: Promise<T>) => Promise.race([read, consulted.promise]),
+  };
+}
+
+const published = () => Promise.resolve("release-new");
+
+it.each([
+  { machine: "never started", providerRef: null, currentRelease: published, update: false },
+  { machine: "outdated", providerRef: "machine", currentRelease: published, update: true },
+  {
+    machine: "current",
+    providerRef: "machine",
+    releaseRef: "release-new",
+    currentRelease: published,
+    update: false,
+  },
+  {
+    machine: "unreachable",
+    providerRef: "machine",
+    currentRelease: () => Promise.reject(new Error("offline")),
+    update: false,
+  },
+  { machine: "unversioned", providerRef: "machine", update: false },
+])(
+  "opens a thread before its release provider answers and reports updates in status: $machine",
+  async ({ providerRef, releaseRef, currentRelease, update }) => {
+    const { prisma } = database;
+    const answered = Promise.withResolvers<void>();
+    const { bot, as, withoutProvider } = await openableBot(
+      { providerRef, releaseRef },
+      currentRelease && (() => answered.promise.then(currentRelease)),
+    );
+    const client = as(fixture.userId);
+    const input = { botId: bot.id };
+    const message = await createThreadMessage(prisma, {
+      threadId: bot.threadId,
+      role: "user",
+      blocks: [{ kind: "text", text: "Open this conversation" }],
+    });
+    const expected = {
+      threadId: bot.threadId,
+      cursor: await threadEventSeq(prisma, bot.threadId),
+      entries: [{ id: message.id }],
+    };
+
+    const thread = await withoutProvider(client.threads.get(input));
+    expect(thread).toMatchObject(expected);
+    // Unknown until the status is read, except for a machine that has nothing to update.
+    expect(thread.computer?.updateAvailable).toBe(providerRef ? undefined : false);
+    const opened = await withoutProvider(client.bootstrap(input));
+    expect(opened.thread).toMatchObject(expected);
+
+    answered.resolve();
+    await expect(client.computer.status(input)).resolves.toMatchObject({ updateAvailable: update });
+  },
+);
+
+it("keeps a shared bot's computer updates to its owner", async () => {
+  const { prisma } = database;
+  const { bot, as, withoutProvider } = await openableBot({ providerRef: "machine" }, published);
+  const member = workerFixture(prisma);
+  await member.seedOwner();
+  const input = { botId: bot.id };
+  await expect(as(member.userId).threads.get(input)).rejects.toThrow();
+
+  await prisma.botShare.create({ data: { botId: bot.id, userId: member.userId } });
+  await prisma.bot.update({ where: { id: bot.id }, data: { visibility: "people" } });
+  const thread = await withoutProvider(as(member.userId).threads.get(input));
+  expect(thread.threadId).not.toBe(bot.threadId);
+  expect(thread.computer?.updateAvailable).toBe(false);
+  await expect(withoutProvider(as(member.userId).computer.status(input))).resolves.toMatchObject({
+    updateAvailable: false,
+  });
+  await expect(as(fixture.userId).computer.status(input)).resolves.toMatchObject({
+    updateAvailable: true,
+  });
+});
 
 it("lists each owned active computer once and queues only idle computers in the current space", async () => {
   const prisma = database.prisma;

@@ -32,6 +32,7 @@ How to write an entry:
 - On the web and desktop, a message that arrives while you jump to an older one no longer goes missing from the conversation.
 - On the web and desktop, Jump to latest, or sending a message, now takes you from an old message to the real end of the conversation, even while the bot is writing, and wins over a jump still loading.
 - On the web and desktop, jumping to a message while earlier ones are still loading no longer shows distant parts of a conversation as if they followed each other.
+- Conversations now open without waiting for the check for computer updates, so a slow computer provider no longer delays your messages.
 
 ### 2026-12-22
 
