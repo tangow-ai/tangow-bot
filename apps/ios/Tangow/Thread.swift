@@ -210,13 +210,13 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     view.addSubview(jump)
     composer.didMove(toParent: self)
     NSLayoutConstraint.activate([
-      composer.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      composer.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      composer.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+      composer.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
       tall,
       composer.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
       jump.widthAnchor.constraint(equalToConstant: 42),
       jump.heightAnchor.constraint(equalToConstant: 42),
-      jump.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+      jump.trailingAnchor.constraint(equalTo: composer.view.trailingAnchor, constant: -14),
       jump.bottomAnchor.constraint(equalTo: composer.view.topAnchor),
     ])
     let edge = UIScrollEdgeElementContainerInteraction()
@@ -419,8 +419,8 @@ struct Composer: View {
   @Bindable var conversation: Conversation
   /// Told how tall the field and the error above it are.
   let resized: (CGFloat) -> Void
-  /// Messages scroll underneath: enough of the page's color keeps what is typed readable.
-  private static let glass = Glass.regular.tint(Tokens.chatBot.opacity(0.75))
+  /// Black and white bubbles pass underneath, and glass alone takes their color.
+  private static let fill = Tokens.chatBot.opacity(0.88)
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -433,7 +433,8 @@ struct Composer: View {
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }
         .padding(.leading, 16)
-        .glassEffect(Self.glass, in: .rect(cornerRadius: 20))
+        .background(Self.fill, in: .rect(cornerRadius: 20))
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
       }
       HStack(alignment: .bottom, spacing: 0) {
         TextField(conversation.prompt, text: $conversation.draft, axis: .vertical)
@@ -451,7 +452,8 @@ struct Composer: View {
         }
       }
       .frame(minHeight: 44)
-      .glassEffect(Self.glass, in: .rect(cornerRadius: 24))
+      .background(Self.fill, in: .rect(cornerRadius: 24))
+      .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
     .padding(.horizontal, 14).padding(.vertical, 10)
     .fixedSize(horizontal: false, vertical: true)
