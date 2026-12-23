@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Fixed
+
+- Conversations now open without waiting for the check for computer updates, so a slow computer provider no longer delays your messages.
+
 ### 2026-12-22
 
 #### Changed
