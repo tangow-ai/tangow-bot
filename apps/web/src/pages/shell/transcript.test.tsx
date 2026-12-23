@@ -294,6 +294,8 @@ describe("the transcript", () => {
         row.getAttribute("data-message-id"),
       );
     await renderThread(page("latest", 3));
+    await renderThread(page("latest", 4));
+    expect(arriving()).toEqual(["latest-3"]);
     await renderThread(page("older", 3), { historyPage: 1 });
     expect(arriving()).toEqual([]);
     await renderThread(page("older", 5).slice(1), { historyPage: 2 });
@@ -301,8 +303,8 @@ describe("the transcript", () => {
     await renderThread(page("older", 6).slice(1), { historyPage: 2 });
     expect(arriving()).toEqual(["older-5"]);
     // Sending leaves the jump: the end it left comes back, with only the new message arriving.
-    await renderThread(page("latest", 4), { historyPage: 2 });
-    expect(arriving()).toEqual(["latest-3"]);
+    await renderThread(page("latest", 5), { historyPage: 2 });
+    expect(arriving()).toEqual(["latest-4"]);
   });
 
   it("keeps every row it shows when the topmost one moves down the thread", async () => {
