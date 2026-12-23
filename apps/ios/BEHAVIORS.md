@@ -1,0 +1,54 @@
+# Native inbox parity
+
+Each manual check names the action to try on a seeded simulator.
+
+- S1 · testJourney — Fresh launch opens Sign in with an empty Server, Email and masked Password.
+- S1 · testJourney — Missing fields disable submission. Return submits once when complete.
+- S1 · testOrigins — Trim server input, infer HTTPS, discard paths and reject insecure non-loopback hosts.
+- S1 · testJourney — Invalid credentials keep fields editable and show an error.
+- S1 · testDoubleSubmit and testRecovery — Show progress, block repeat taps and recover after timeout.
+- S1 · testJourney — Successful sign-in opens Home in system tabs with navigation and no server editor.
+- S1 · testStorage — Restore the session with its server across launches.
+- S1 · testRecovery — Show loading until the inbox arrives.
+- S1 · testInbox — Show only default-space direct chats, excluding the primary bot and groups.
+- S1 · testInbox and testPortal — Respect section names, order, empty headings and Direct messages placement and visibility.
+- S1 · testInbox and manual visual check — Show names and normalized previews, falling back to title then No messages yet.
+- S1 · testInbox and manual visual check — Distinguish unread and silenced conversations.
+- S1 · testInbox and testDays — Show local time or date only with a preview.
+- S1 · testJourney — An empty inbox shows No conversations yet without a creation prompt.
+- S1 · testJourney and manual visual check — Truncate long names and previews visually while preserving spoken text.
+- S1 · testJourney and manual VoiceOver listening — Expose labeled controls and one readable non-button per chat with unread and mute state.
+- S1 · manual, increase Dynamic Type — Scale text without obscuring controls.
+- S1 · manual, switch appearance — Follow system light and dark colors.
+- S1 · testPoll and manual, background and return — Load immediately on resume and poll every five seconds only while active.
+- S1 · manual, pull list — Refresh on demand with system feedback.
+- S1 · testRecovery and testJourney — Show a retry after failure, retain loaded rows and recover automatically.
+- S1 · testUnauthorized — Expired credentials return to Sign in.
+- S1 · testJourney — Sign out from the Home menu, disable repeat taps and return directly to Sign in.
+- S1 · testOfflineLogout — Forget credentials even if the server is unreachable.
+- S1 · testDeletionFailure — Failed local removal shows a retry without exposing chats.
+- S1 · testShared — Shared bots never show the owner’s silenced state.
+- S1 · testQuiet and testJourney — Silenced unread chats remain visually quiet and announce both states.
+- S1 · testJourney — Show the server’s own sign-in rejection message.
+- S1 · testPortal and testRecovery — Recover after malformed success responses without relaunching.
+- S1 · testReadFailure — Preserve an unreadable Keychain item and retry on activation.
+- S1 · testShared and manual visual check — Show the shared still portrait beside each name.
+- S1 · testLogoutOrder — Remove credentials before best-effort revocation and allow immediate sign-in.
+- S1 · testStale — Discard a late response after sign-out.
+- Slice 2 — Add the primary bot button in the tab bar.
+- Slice 2 — Blink and animate working avatars.
+- Slice 2 — Tap a row to open the thread and mark read, navigate back by swipe.
+- Slice 2 — Show live working state alongside streaming replies.
+- Slice 3 — Search conversations from a tab.
+- Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
+- Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
+- Out · Single space — Switch, aggregate, reorder, rename, delete, invite and recover spaces.
+- Out · Read-only list — Create bots, groups, spaces and sections or start onboarding from empty.
+- Out · Read-only list — Long press, pin, move, mute, organize, collapse and edit section visibility.
+- Out · No groups — Channels, membership, group unread counts and pinned groups.
+- Out · No push — Device registration, badges and notification routing.
+- Out · System presentation — Profile photos and custom transitions.
+- Out · No account editing — Profile, deletion, preferences and provider settings.
+- Out · Other tabs outside v1 — Your turn, Library and Computer.
+- Out · No offline cache — Relaunch offline cannot show previous rows.
+- Out · English experiment — Translations and language picker.

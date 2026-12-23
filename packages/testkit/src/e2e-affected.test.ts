@@ -90,12 +90,22 @@ describe("selectSpecs", () => {
   });
 
   it("ignores files outside the e2e runtime", () => {
-    expect(select(["apps/mobile/app/index.tsx", "apps/web/src/app.test.tsx", "README.md"])).toEqual(
-      {
-        kind: "none",
-        ignored: ["README.md", "apps/mobile/app/index.tsx", "apps/web/src/app.test.tsx"],
-      },
-    );
+    expect(
+      select([
+        "apps/ios/Tangow/Home.swift",
+        "apps/mobile/app/index.tsx",
+        "apps/web/src/app.test.tsx",
+        "README.md",
+      ]),
+    ).toEqual({
+      kind: "none",
+      ignored: [
+        "README.md",
+        "apps/ios/Tangow/Home.swift",
+        "apps/mobile/app/index.tsx",
+        "apps/web/src/app.test.tsx",
+      ],
+    });
   });
 
   it("runs the full suite when a changed runtime file is reached by no spec", () => {

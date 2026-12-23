@@ -40,7 +40,7 @@ const RULES: ReadonlyArray<readonly [RegExp, Effect]> = [
   [/(\.test\.tsx?|\.test-d\.ts|\.md)$/, optional],
   [/^apps\/web\/e2e\/([^/]+\.spec\.ts|impact-map\.json)$/, optional],
   [
-    /^(apps\/(mobile|desktop|desktop-new|www)|infra\/(compose|systemd|updater)|docs|scripts|skills\/computer|\.github|\.agents|\.claude|\.scratch|\.ship)\//,
+    /^(apps\/(ios|mobile|desktop|desktop-new|www)|infra\/(compose|systemd|updater)|docs|scripts|skills\/computer|\.github|\.agents|\.claude|\.scratch|\.ship)\//,
     optional,
   ],
   [/^(LICENSE|biome\.json|vitest\.config\.ts|\.coderabbit\.yaml|\.gitignore)$/, optional],
