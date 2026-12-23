@@ -42,9 +42,10 @@ export function useThreadStore() {
   const messageScroll = useRef<HTMLDivElement>(null);
   const followingEnd = useRef(true);
   const pinnedAroundRef = useRef<{ botId?: string; groupId?: string } | null>(null);
+  // The jump of the message link that is opening a thread; resolves to the thread it read.
+  const openingJump = useRef<Promise<ThreadSnapshot | null> | null>(null);
   const recentThread = useRef<RecentThread>(null);
 
-  /** Returns whether the thread was showing a jump's window. */
   function leaveJumpWindow({ snapToEnd = false } = {}) {
     const inWindow = expandedHistoryThread.current !== null || pinnedAroundRef.current !== null;
     expandedHistoryThread.current = null;
@@ -54,7 +55,6 @@ export function useThreadStore() {
       followingEnd.current = true;
       element.scrollTop = element.scrollHeight;
     }
-    return inWindow;
   }
 
   function cacheComputerFor(
@@ -123,6 +123,7 @@ export function useThreadStore() {
     messageScroll,
     followingEnd,
     pinnedAroundRef,
+    openingJump,
     recentThread,
     leaveJumpWindow,
   };
