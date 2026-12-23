@@ -318,7 +318,11 @@ export const Transcript = memo(function Transcript({
   const showSteps = useDebugMode();
   const [sessionTarget, setSessionTarget] = useState<SessionViewTarget | null>(null);
   const { rows, waiting, rowOf } = view;
-  const { start, placedAt, mount, mountAll } = useMountedRows({ scrollRef, followingRef, rows });
+  const { start, placedAt, pendingJump, mount, mountAll } = useMountedRows({
+    scrollRef,
+    followingRef,
+    rows,
+  });
   const { atEnd, prepareJump, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers } =
     useTranscriptFollow({
       scrollRef,
@@ -327,6 +331,7 @@ export const Transcript = memo(function Transcript({
       running,
       start,
       placedAt,
+      pendingJump,
       mount,
       onLoadOlder,
       onJumpToMessage,
@@ -346,10 +351,12 @@ export const Transcript = memo(function Transcript({
     () => rows.flatMap((row) => (row.item.kind === "message" ? [row.item] : [])),
     [rows],
   );
-  // Every jump establishes a new baseline, even if the two pages overlap.
+  // The rows a jump puts in place are not arrivals, nor are the ones it left when they come back.
   const baseline = useRef<{ page: number; ids: Set<string> } | null>(null);
   if (baseline.current?.page !== historyPage) {
-    baseline.current = { page: historyPage, ids: new Set(rows.map((row) => row.item.id)) };
+    const ids = new Set(baseline.current?.ids);
+    for (const row of rows) ids.add(row.item.id);
+    baseline.current = { page: historyPage, ids };
   }
   const knownIds = baseline.current.ids;
   const arrived = useMemo(

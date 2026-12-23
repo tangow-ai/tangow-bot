@@ -18,6 +18,7 @@ export function useTranscriptFollow({
   running,
   start,
   placedAt,
+  pendingJump,
   mount,
   onLoadOlder,
   onJumpToMessage,
@@ -29,6 +30,7 @@ export function useTranscriptFollow({
   /** The topmost mounted row, the scroll last set to hold the view in place, and how to mount a row. */
   start: number;
   placedAt: RefObject<number | null>;
+  pendingJump: RefObject<object | null>;
   mount: PrepareJump;
   onLoadOlder: () => void | Promise<void>;
   onJumpToMessage: (messageId: string, mount: PrepareJump) => void;
@@ -54,6 +56,8 @@ export function useTranscriptFollow({
     window.clearTimeout(jumpSettleTimer.current);
     // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
     jumpSettleTimer.current = window.setTimeout(() => {
+      // Its rows are still mounting, so the view has not left the end yet: wait for it to land.
+      if (pendingJump.current) return holdJump();
       const element = scrollRef.current;
       if (!element) return;
       const nearEnd = transcriptIsNearEnd(element);
@@ -61,12 +65,15 @@ export function useTranscriptFollow({
       // A gesture can cancel a distant jump before its row is mounted.
       if (nearEnd) following.current = true;
     }, JUMP_SETTLE_MS);
-  }, [scrollRef, following]);
+  }, [scrollRef, following, pendingJump]);
 
   const prepareJump = useCallback<PrepareJump>(
     (rowId, scroll) => {
       holdJump();
-      mount(rowId, scroll);
+      mount(rowId, () => {
+        holdJump();
+        scroll();
+      });
     },
     [holdJump, mount],
   );
@@ -74,9 +81,9 @@ export function useTranscriptFollow({
   const jumpToMessage = useCallback(
     (messageId: string) => {
       holdJump();
-      onJumpToMessage(messageId, mount);
+      onJumpToMessage(messageId, prepareJump);
     },
-    [holdJump, onJumpToMessage, mount],
+    [holdJump, onJumpToMessage, prepareJump],
   );
 
   const snapToEnd = useCallback(() => {
@@ -92,6 +99,7 @@ export function useTranscriptFollow({
     const element = scrollRef.current;
     if (!element) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    pendingJump.current = null;
     following.current = true;
     autoScrolling.current = !reducedMotion;
     setAtEnd(true);
@@ -107,7 +115,7 @@ export function useTranscriptFollow({
       },
       reducedMotion ? 0 : 2_000,
     );
-  }, [scrollRef]);
+  }, [scrollRef, pendingJump]);
 
   useLayoutEffect(() => {
     if (following.current) snapToEnd();

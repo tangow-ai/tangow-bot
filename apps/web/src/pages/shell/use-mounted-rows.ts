@@ -74,9 +74,14 @@ export function useMountedRows({
 }) {
   const mounted = useRef<Mounted | null>(null);
   const [upTo, setUpTo] = useState<string | null>(null);
+  /** A jump waiting for its rows; its scroll runs once they are mounted. */
   const pendingJump = useRef<{ first: string; scroll: () => void } | null>(null);
   const quietAt = useRef(0);
   const jumpingUntil = useRef(0);
+  const holdJump = useCallback(() => {
+    quietAt.current = performance.now() + QUIET_MS;
+    jumpingUntil.current = quietAt.current;
+  }, []);
   // The scroll `KeepPlace` last set: its scroll event is nobody's gesture.
   const placedAt = useRef<number | null>(null);
   const top = topMounted(rows, mounted.current);
@@ -114,19 +119,17 @@ export function useMountedRows({
     const jump = pendingJump.current;
     if (!jump) return;
     const index = rows.findIndex((row) => row.item.id === jump.first);
-    if (index < start) {
-      if (index < 0) pendingJump.current = null;
-      return;
-    }
+    // Rows that left meanwhile are no reason to wait: the jump looks for its message itself.
+    if (index >= 0 && index < start) return;
     pendingJump.current = null;
+    holdJump();
     jump.scroll();
-  }, [rows, start]);
+  }, [rows, start, holdJump]);
 
   const mount = useCallback<PrepareJump>(
     (rowId, scroll) => {
       pendingJump.current = null;
-      quietAt.current = performance.now() + QUIET_MS;
-      jumpingUntil.current = quietAt.current;
+      holdJump();
       const shown = mounted.current;
       const index = shown?.rows.findIndex((row) => row.item.id === rowId) ?? -1;
       if (!shown?.start || index < 0 || index - FIRST_ROWS >= shown.start) return scroll();
@@ -136,12 +139,11 @@ export function useMountedRows({
       pendingJump.current = { first, scroll };
       startTransition(() => reveal(JUMP_ROWS));
     },
-    [reveal],
+    [holdJump, reveal],
   );
   const mountAll = useCallback(() => {
     const first = mounted.current?.rows[0];
     if (!first) return;
-    pendingJump.current = null;
     flushSync(() => setUpTo(first.item.id));
   }, []);
 
@@ -194,8 +196,10 @@ export function useMountedRows({
       if (scroller.scrollTop < rowsTop(scroller) + scroller.clientHeight) reveal(FIRST_ROWS);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (reachesWholeThread(event, scroller)) mountAll();
-      else if (event.target instanceof Node && scroller.contains(event.target)) hold();
+      if (reachesWholeThread(event, scroller)) {
+        pendingJump.current = null;
+        mountAll();
+      } else if (event.target instanceof Node && scroller.contains(event.target)) hold();
     };
     // A native menu or the browser’s Find bar can take focus without a key event.
     const exposeText = () => {
@@ -221,7 +225,7 @@ export function useMountedRows({
     };
   }, [partial, followingRef, mountAll, reveal, scrollRef]);
 
-  return { start, placedAt, mount, mountAll };
+  return { start, placedAt, pendingJump, mount, mountAll };
 }
 
 type KeepPlaceProps = {
