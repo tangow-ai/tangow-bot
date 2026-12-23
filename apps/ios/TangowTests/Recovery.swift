@@ -68,6 +68,7 @@ private let list =
     let vault = Vault(service: UUID().uuidString)
     try vault.save(Credential(origin: try origin("localhost"), token: "session"))
     var model: Session!
+    defer { model = nil }
     model = Session(
       store: vault,
       transport: { request in
@@ -81,16 +82,17 @@ private let list =
   }
   func testDoubleSubmit() async {
     var count = 0
-    let model = Session(
+    var model: Session!
+    defer { model = nil }
+    model = Session(
       store: Vault(service: UUID().uuidString),
       transport: { _ in
         count += 1
-        await Task.yield()
+        XCTAssertTrue(model.busy)
+        if count == 1 { await model.login(server: "localhost", email: "a", password: "b") }
         throw URLError(.timedOut)
       })
-    async let a: Void = model.login(server: "localhost", email: "a", password: "b")
-    async let b: Void = model.login(server: "localhost", email: "a", password: "b")
-    _ = await (a, b)
+    await model.login(server: "localhost", email: "a", password: "b")
     XCTAssertEqual(count, 1)
     XCTAssertNotNil(model.error)
     XCTAssertFalse(model.busy)

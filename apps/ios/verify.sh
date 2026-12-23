@@ -1,2 +1,7 @@
 set -eu
-xcodebuild test -scheme Tangow -destination "platform=iOS Simulator,name=${SIMULATOR:?Set SIMULATOR to your simulator name}" -parallel-testing-enabled NO -derivedDataPath build
+: "${SIMULATOR:?Set SIMULATOR to a simulator name or ID}"
+case "$SIMULATOR" in
+  ????????-????-????-????-????????????) target="id=$SIMULATOR" ;;
+  *) target="name=$SIMULATOR" ;;
+esac
+xcodebuild test -scheme Tangow -destination "platform=iOS Simulator,$target" -parallel-testing-enabled NO -derivedDataPath build

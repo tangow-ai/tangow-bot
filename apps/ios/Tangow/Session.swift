@@ -50,9 +50,21 @@ import SwiftUI
       try store.save(value)
       credential = value
       engine = Engine()
-    } catch Failure.invalid { self.error = "Invalid server URL" } catch Failure.unauthorized {
+    } catch Failure.rejected(let message) { self.error = message } catch Failure.invalid {
+      self.error = "Invalid server URL"
+    } catch Failure.unauthorized {
       self.error = "Invalid email or password"
     } catch { self.error = "Could not continue" }
+  }
+
+  func poll(
+    active: Bool, sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) async {
+    guard active else { return }
+    while !Task.isCancelled {
+      await refresh()
+      do { try await sleep(.seconds(5)) } catch { return }
+    }
   }
 
   func refresh() async {

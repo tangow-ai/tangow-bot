@@ -9,6 +9,7 @@ struct ChatSection: Decodable, Identifiable {
 struct Chat: Decodable, Identifiable {
   let id, name, preview: String
   let unread, muted: Bool
+  var fresh: Bool { unread && !muted }
   let avatar: String
   let updatedAt: String?
 }

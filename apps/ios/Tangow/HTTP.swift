@@ -1,6 +1,9 @@
 import Foundation
 
-enum Failure: Error { case unauthorized, storage, invalid, server }
+enum Failure: Error {
+  case unauthorized, storage, invalid, server
+  case rejected(String)
+}
 
 func origin(_ input: String) throws -> URL {
   let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -40,6 +43,12 @@ final class HTTP: NSObject, URLSessionTaskDelegate {
   static func send(_ request: URLRequest) async throws -> Data {
     let (data, response) = try await client.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
+    if request.url?.path == "/api/auth/sign-in/email", (400..<500).contains(http.statusCode),
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let message = json["message"] as? String, !message.isEmpty
+    {
+      throw Failure.rejected(message)
+    }
     if http.statusCode == 401 { throw Failure.unauthorized }
     guard (200..<300).contains(http.statusCode) else { throw Failure.server }
     return data
