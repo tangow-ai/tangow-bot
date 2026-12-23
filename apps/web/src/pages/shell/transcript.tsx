@@ -353,11 +353,13 @@ export const Transcript = memo(function Transcript({
   );
   // The rows a jump puts in place are not arrivals, nor are the ones it left when they come back.
   const baseline = useRef<{ page: number; ids: Set<string> } | null>(null);
+  const shownRows = useRef(rows);
   if (baseline.current?.page !== historyPage) {
     const ids = new Set(baseline.current?.ids);
-    for (const row of rows) ids.add(row.item.id);
+    for (const row of [...shownRows.current, ...rows]) ids.add(row.item.id);
     baseline.current = { page: historyPage, ids };
   }
+  shownRows.current = rows;
   const knownIds = baseline.current.ids;
   const arrived = useMemo(
     () =>
