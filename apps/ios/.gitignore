@@ -1,0 +1,6 @@
+xcuserdata/
+build/
+DerivedData/
+Tangow/engine.js
+Tangow/Tokens.swift
+*.xcuserstate

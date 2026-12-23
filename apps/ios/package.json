@@ -1,0 +1,18 @@
+{
+  "name": "@tangow/ios",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "tsx engine/bundle.ts",
+    "verify": "tsc --noEmit && pnpm bundle && bash verify.sh"
+  },
+  "dependencies": {
+    "@orpc/contract": "1.15.0",
+    "@tangow/contracts": "workspace:*",
+    "@tangow/core": "workspace:*",
+    "@tangow/ui-tokens": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
