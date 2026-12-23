@@ -46,6 +46,12 @@ actor Engine {
     try call("inbox", [raw, me])
   }
 
+  func read(_ bot: String) throws -> Read { try call("read", [bot]) }
+  func markRead(_ bot: String) throws -> Read { try call("markRead", [bot]) }
+  func subscribe(_ bot: String) throws -> Read { try call("subscribe", [bot]) }
+  func send(_ bot: String, _ text: String, nonce: String) throws -> Read {
+    try call("send", [bot, text, nonce])
+  }
   func open(_ bot: String, _ raw: String) throws -> Change { try call("open", [bot, raw]) }
   func events(_ bot: String, _ frames: [String]) throws -> Change {
     try call("events", [bot, frames])

@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// One conversation: what it shows, what is being typed, and the stream that keeps it live.
+@MainActor @Observable final class Conversation: Identifiable {
+  let id: String
+  let name, avatar: String
+  @ObservationIgnored private unowned let session: Session
+
+  /// Nil until the first answer.
+  private(set) var rows: [Row]?
+  private(set) var unreachable = false
+  private(set) var working = false
+  /// The bot works and has not written yet.
+  private(set) var typing = false
+  private(set) var activity: String?
+  private(set) var status: String?
+  private(set) var answering = false
+
+  var draft = ""
+  private(set) var sending = false
+  private var refusal: String?
+  private var failure: Failed?
+  private var dismissed: String?
+  @ObservationIgnored private var unsent: (text: String, nonce: String)?
+
+  @ObservationIgnored private var following = false
+  @ObservationIgnored private var unseen = false
+  @ObservationIgnored private var marking = false
+
+  init(id: String, name: String, avatar: String, session: Session) {
+    self.id = id
+    self.name = name
+    self.avatar = avatar
+    self.session = session
+  }
+
+  var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+  var canSend: Bool { !sending && !words.isEmpty }
+  var error: String? { refusal ?? (failure?.run == dismissed ? nil : failure?.text) }
+  func dismiss() {
+    if refusal == nil { dismissed = failure?.run }
+    refusal = nil
+  }
+
+  /// Reads the latest page; true once the conversation holds it.
+  @discardableResult func load() async -> Bool {
+    do {
+      let id = id
+      apply(try await session.ask({ try await $0.read(id) }, then: { try await $0.open(id, $1) }))
+      unreachable = false
+      return true
+    } catch {
+      if !Task.isCancelled { unreachable = rows == nil }
+      return false
+    }
+  }
+
+  /// Stays live while the conversation is on screen, reconnecting after each drop.
+  func follow(
+    sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) async {
+    following = true
+    defer { following = false }
+    var delay = Duration.milliseconds(250)
+    while !Task.isCancelled {
+      if await load() {
+        see(sleep)
+        do {
+          let (engine, chunks) = try await session.listen(to: id)
+          var frames = Frames()
+          for try await chunk in chunks {
+            let events = frames.take(chunk)
+            if events.isEmpty { continue }
+            let change = try await engine.events(id, events)
+            apply(change)
+            delay = .milliseconds(250)
+            if change.words { see(sleep) }
+            // At most one update per frame, however fast the server writes.
+            try await Task.sleep(for: .milliseconds(16))
+          }
+        } catch {}
+      }
+      guard session.signedIn, !Task.isCancelled else { return }
+      do { try await sleep(delay) } catch { return }
+      delay = min(delay * 2, .seconds(5))
+    }
+  }
+
+  func send() async {
+    guard canSend else { return }
+    let typed = draft
+    let message = words
+    if unsent?.text != message { unsent = (message, UUID().uuidString) }
+    let nonce = unsent!.nonce
+    sending = true
+    draft = ""
+    refusal = nil
+    do {
+      let id = id
+      try await session.ask(
+        { try await $0.send(id, message, nonce: nonce) }, then: { _, _ in })
+      unsent = nil
+    } catch {
+      draft = draft.isEmpty ? typed : typed + "\n" + draft
+      if case Failure.rejected(let reason) = error {
+        refusal = reason
+      } else {
+        refusal = "Failed to send message"
+      }
+      sending = false
+      return
+    }
+    sending = false
+    await load()
+  }
+
+  /// Marks what is on screen as read, trying again while the person is still here.
+  private func see(_ sleep: @escaping (Duration) async throws -> Void) {
+    unseen = true
+    guard !marking else { return }
+    marking = true
+    Task {
+      defer { marking = false }
+      var delay = Duration.milliseconds(250)
+      while unseen, following {
+        unseen = false
+        do {
+          let id = id
+          try await session.ask({ try await $0.markRead(id) }, then: { _, _ in })
+          await session.refresh(again: true)
+        } catch {
+          unseen = true
+          guard (try? await sleep(delay)) != nil else { return }
+          delay = min(delay * 2, .seconds(5))
+        }
+      }
+    }
+  }
+
+  private func apply(_ change: Change) {
+    if let order = change.order {
+      var held = Dictionary(uniqueKeysWithValues: (rows ?? []).map { ($0.id, $0) })
+      for row in change.rows { held[row.id] = row }
+      rows = order.compactMap { held[$0] }
+    } else {
+      for row in change.rows {
+        if let index = rows?.lastIndex(where: { $0.id == row.id }) { rows?[index] = row }
+      }
+    }
+    set(\.working, change.working)
+    set(\.typing, change.typing)
+    set(\.activity, change.activity)
+    set(\.status, change.status)
+    set(\.answering, change.answering)
+    set(\.failure, change.failure)
+  }
+
+  /// Leaves a value that did not change alone, so what reads it is not drawn again.
+  private func set<T: Equatable>(
+    _ path: ReferenceWritableKeyPath<Conversation, T>, _ value: T
+  ) {
+    if self[keyPath: path] != value { self[keyPath: path] = value }
+  }
+}

@@ -4,9 +4,11 @@ import SwiftUI
   private let store: Vault
   private let clear: () throws -> Void
   private let transport: (URLRequest) async throws -> Data
+  private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
   private var credential: Credential?
   private var engine: Engine?
   private var pending: Task<[ChatSection], Error>?
+  private var conversations: [String: Conversation] = [:]
   private(set) var busy = false
   private(set) var unreadable = false
   private(set) var needsRemoval = false
@@ -16,11 +18,13 @@ import SwiftUI
 
   init(
     store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,
-    transport: @escaping (URLRequest) async throws -> Data = HTTP.send
+    transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
+    stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream
   ) {
     self.store = store
     self.clear = clear ?? store.clear
     self.transport = transport
+    self.stream = stream
     restore()
   }
 
@@ -67,10 +71,48 @@ import SwiftUI
     }
   }
 
-  func refresh() async {
+  /// The conversation with a bot, kept while signed in so coming back shows it at once.
+  func conversation(_ bot: String, name: String, avatar: String) -> Conversation {
+    if let held = conversations[bot] { return held }
+    let made = Conversation(id: bot, name: name, avatar: avatar, session: self)
+    conversations[bot] = made
+    return made
+  }
+
+  /// Makes one call as the signed-in person, and drops an answer that lands after they left.
+  func ask<T>(
+    _ wording: (Engine) async throws -> Read, then use: (Engine, String) async throws -> T
+  ) async throws -> T {
+    guard let credential, let engine else { throw CancellationError() }
+    let request = try await wording(engine)
+    do {
+      let data = try await transport(
+        post(credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
+      let answer = try await use(engine, String(decoding: data, as: UTF8.self))
+      guard self.engine === engine else { throw CancellationError() }
+      return answer
+    } catch Failure.unauthorized {
+      if self.engine === engine { await logout(revoke: false) }
+      throw Failure.unauthorized
+    }
+  }
+
+  func listen(to bot: String) async throws -> (Engine, AsyncThrowingStream<Data, Error>) {
+    guard let credential, let engine else { throw CancellationError() }
+    let request = try await engine.subscribe(bot)
+    return (
+      engine,
+      stream(
+        post(credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
+    )
+  }
+
+  /// Reads the list; `again` reads it once more when an older read is already under way.
+  func refresh(again: Bool = false) async {
     guard let credential, let engine else { return }
     if let pending {
       _ = await pending.result
+      if again { await refresh() }
       return
     }
     let task = Task { [transport] in
@@ -106,6 +148,7 @@ import SwiftUI
     pending?.cancel()
     pending = nil
     engine = nil
+    conversations = [:]
     sections = nil
     error = nil
     do {
