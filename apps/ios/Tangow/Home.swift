@@ -36,7 +36,7 @@ struct Home: View {
               Text(error).foregroundStyle(Tokens.error)
               Text("Try again.")
             }
-          }.buttonStyle(.borderedProminent).tint(.primary).foregroundStyle(.background)
+          }.buttonStyle(.glass).padding(.bottom)
         }
       }
       .refreshable { await session.refresh() }

@@ -28,9 +28,6 @@ final class Journey: XCTestCase {
     XCTAssertTrue(app.staticTexts["Could not continue"].waitForExistence(timeout: 5))
     password.tap()
     password.typeText("again\n")
-    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    let dismiss = springboard.buttons["Not Now"]
-    if dismiss.waitForExistence(timeout: 2) { dismiss.tap() }
     let first = app.staticTexts.matching(
       NSPredicate(
         format: "label CONTAINS %@", "Researcher for product launches and customer interviews")
@@ -54,8 +51,10 @@ final class Journey: XCTestCase {
       .firstMatch
     XCTAssertTrue(retry.waitForExistence(timeout: 8))
     XCTAssertEqual(first.frame.minY, top, accuracy: 1)
+    XCTAssertTrue(retry.isHittable)
+    // Shorter than the poll interval, so only the tap can clear the error.
     retry.tap()
-    XCTAssertTrue(retry.waitForNonExistence(timeout: 4))
+    XCTAssertTrue(retry.waitForNonExistence(timeout: 2))
     let last = app.staticTexts["Release notes, notifications silenced, No messages yet"]
     if !last.exists { app.swipeUp() }
     XCTAssertTrue(last.waitForExistence(timeout: 3))

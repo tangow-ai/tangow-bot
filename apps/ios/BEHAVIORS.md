@@ -12,17 +12,17 @@ Each manual check names the action to try on a seeded simulator.
 - S1 · testRecovery — Show loading until the inbox arrives.
 - S1 · testInbox — Show only default-space direct chats, excluding the primary bot and groups.
 - S1 · testInbox and testPortal — Respect section names, order, empty headings and Direct messages placement and visibility.
-- S1 · testInbox — Show names and normalized previews, falling back to title then No messages yet.
-- S1 · testInbox — Distinguish unread and silenced conversations.
+- S1 · testInbox and manual visual check — Show names and normalized previews, falling back to title then No messages yet.
+- S1 · testInbox and manual visual check — Distinguish unread and silenced conversations.
 - S1 · testInbox and testDays — Show local time or date only with a preview.
 - S1 · testJourney — An empty inbox shows No conversations yet without a creation prompt.
 - S1 · testJourney and manual visual check — Truncate long names and previews visually while preserving spoken text.
 - S1 · testJourney and manual VoiceOver listening — Expose labeled controls and one readable non-button per chat with unread and mute state.
 - S1 · manual, increase Dynamic Type — Scale text without obscuring controls.
 - S1 · manual, switch appearance — Follow system light and dark colors.
-- S1 · testPoll — Load immediately on resume and poll every five seconds only while active.
+- S1 · testPoll and manual, background and return — Load immediately on resume and poll every five seconds only while active.
 - S1 · manual, pull list — Refresh on demand with system feedback.
-- S1 · testRecovery — Show a retry after failure, retain loaded rows and recover automatically.
+- S1 · testRecovery and testJourney — Show a retry after failure, retain loaded rows and recover automatically.
 - S1 · testUnauthorized — Expired credentials return to Sign in.
 - S1 · testJourney — Sign out from the Home menu, disable repeat taps and return directly to Sign in.
 - S1 · testOfflineLogout — Forget credentials even if the server is unreachable.
