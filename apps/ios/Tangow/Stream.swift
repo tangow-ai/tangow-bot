@@ -52,9 +52,11 @@ private final class Feed: HTTP, URLSessionDataDelegate {
     _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
   ) {
-    let accepted = (response as? HTTPURLResponse)?.statusCode == 200
-    if !accepted { bell.finish(throwing: Failure.server) }
-    completionHandler(accepted ? .allow : .cancel)
+    let status = (response as? HTTPURLResponse)?.statusCode
+    if status != 200 {
+      bell.finish(throwing: status == 401 ? Failure.unauthorized : Failure.server)
+    }
+    completionHandler(status == 200 ? .allow : .cancel)
   }
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
     held.withLock { $0.append(data) }
@@ -73,19 +75,15 @@ private final class Lease {
 }
 
 extension HTTP {
-  private static let streams = client(resourceTimeout: nil)
+  static let streams = client(resourceTimeout: nil)
 
-  static func streaming(_ request: URLRequest) -> URLRequest {
+  static func stream(_ request: URLRequest) -> AsyncThrowingStream<Data, Error> {
     var request = request
     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
     // The server writes a keepalive every five seconds: a longer silence is a dead connection.
     request.timeoutInterval = 20
-    return request
-  }
-
-  static func stream(_ request: URLRequest) -> AsyncThrowingStream<Data, Error> {
     let feed = Feed()
-    let lease = Lease(streams.dataTask(with: streaming(request)))
+    let lease = Lease(streams.dataTask(with: request))
     lease.task.delegate = feed
     lease.task.resume()
     return AsyncThrowingStream {

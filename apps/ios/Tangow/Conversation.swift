@@ -63,19 +63,24 @@ import SwiftUI
     refusal = nil
   }
 
-  /// Reads the latest page; true once the conversation holds it.
-  @discardableResult func load() async -> Bool {
+  /// Reads the latest page; true once the conversation holds it. An answer that is no longer
+  /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
+  @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
     do {
       let id = id
       let change = try await session.ask(
-        { try await $0.read(id) }, then: { try await $0.open(id, $1) })
+        { try await $0.read(id) },
+        then: { engine, page in
+          guard wanted() else { throw CancellationError() }
+          return try await engine.open(id, page)
+        })
       let again = lines != nil
       apply(change)
       if again, change.rows.contains(where: { $0.kind == .bot }) { arrivals += 1 }
       unreachable = false
       return true
     } catch {
-      if !Task.isCancelled { unreachable = lines == nil }
+      if wanted() { unreachable = lines == nil }
       return false
     }
   }
@@ -87,12 +92,12 @@ import SwiftUI
     let mine = UUID()
     watch = mine
     defer { if watch == mine { watch = nil } }
+    let here = { [unowned self] in watch == mine && !Task.isCancelled }
     var delay = Duration.milliseconds(250)
     while true {
-      if await load() {
+      if await load(while: here), here() {
         see(sleep)
-        do {
-          let (engine, chunks) = try await session.listen(to: id)
+        try? await session.listen(to: id) { engine, chunks in
           var frames = Frames()
           for try await chunk in chunks {
             let events = frames.take(chunk)
@@ -104,12 +109,14 @@ import SwiftUI
               arrivals += 1
               see(sleep)
             }
+            // The page holds the whole reply, even when an event that carried it was unreadable.
+            if change.ended { Task { if await load(while: here), here() { see(sleep) } } }
             // At most one update per frame, however fast the server writes.
             try await Task.sleep(for: .milliseconds(16))
           }
-        } catch {}
+        }
       }
-      guard session.signedIn, !Task.isCancelled else { return }
+      guard session.signedIn, here() else { return }
       do { try await sleep(delay) } catch { return }
       delay = min(delay * 2, .seconds(5))
     }

@@ -235,6 +235,47 @@ final class ThreadRows: XCTestCase {
     XCTAssertFalse(answered.answering)
   }
 
+  func testSecret() async throws {
+    let secret: [String: Any] = [
+      "kind": "ask", "text": "Password for the mailbox?", "input": "secret",
+    ]
+    let asked = try await open(
+      [
+        Sample.entry(1, "assistant.ask", ["block": secret], run: "r"),
+        Sample.user(2, "Why?", extra: ["replyTo": ["entryId": "e1"]]),
+        Sample.entry(
+          3, "effect.requested",
+          [
+            "effectId": "f", "effectKind": "login", "proposal": [String: Any](), "card": secret,
+          ], run: "w"),
+      ], run: Sample.run("waiting_input"))
+    let notice = "Open Tangow to see this"
+    XCTAssertEqual(asked.rows.map(\.text), [notice, "Why?", notice])
+    XCTAssertEqual(asked.rows.map(\.kind), [.unsupported, .user, .unsupported])
+    XCTAssertNil(asked.rows[1].quote)
+    let started = Sample.entry(
+      1, "run.started",
+      ["trigger": ["kind": "direct"], "model": ["provider": "p", "id": "m"], "effort": NSNull()],
+      run: "r")
+    for (block, answering) in [(secret, false), (["kind": "ask", "text": "Which city?"], true)] {
+      let waiting = try await open(
+        [started, Sample.entry(2, "assistant.ask", ["block": block], run: "r")],
+        run: Sample.run("waiting_input"))
+      XCTAssertEqual(waiting.answering, answering)
+      XCTAssertFalse(waiting.working)
+    }
+  }
+
+  func testLong() async throws {
+    let line = String(repeating: "x", count: 99) + "\n"
+    let rows = try await open([
+      Sample.bot(1, String(repeating: line, count: 600)),
+      Sample.bot(2, String(repeating: line, count: 600) + "The end"),
+    ]).rows
+    XCTAssertEqual(rows[0].text.count, 60_000)
+    XCTAssertEqual(rows[1].text, String(repeating: line, count: 600).dropLast() + "\n\n…")
+  }
+
   func testRunError() async throws {
     let old = try await open(
       [Sample.user(1, "Go")], run: Sample.run("failed", error: String(repeating: "x", count: 400)))

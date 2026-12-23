@@ -35,6 +35,8 @@ struct Change: Decodable {
   /// The rows that are new or read differently.
   var rows: [Row]
   let working, typing, answering, words: Bool
+  /// A run finished, failed or was stopped.
+  let ended: Bool
   let activity, status: String?
   let failure: Failed?
 }

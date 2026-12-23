@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 @testable import Tangow
@@ -161,6 +162,103 @@ import XCTest
     await life?.value
     XCTAssertFalse(session.signedIn)
     XCTAssertTrue(server.feeds.isEmpty)
+  }
+
+  func testLeaveWhileLoading() async {
+    let gate = AsyncStream<Void>.makeStream()
+    server.answers["threads/get"] = { [history] in
+      // Holds its answer whatever happens to the request, like one already on its way.
+      await Task { for await _ in gate.stream { break } }.value
+      return Sample.snapshot(history)
+    }
+    start()
+    await until("asked", { self.server.asked.contains("threads/get") })
+    life?.cancel()
+    gate.continuation.finish()
+    await life?.value
+    try? await Task.sleep(for: .milliseconds(20))
+    XCTAssertNil(talk.rows)
+    XCTAssertFalse(talk.unreachable)
+    XCTAssertTrue(server.feeds.isEmpty)
+    XCTAssertFalse(server.asked.contains("threads/markRead"))
+    // What came too late is not lost to the next visit.
+    start()
+    await connected()
+    XCTAssertEqual(talk.rows?.map(\.text), ["Go"])
+  }
+
+  func testStreamExpired() async {
+    start()
+    await connected()
+    server.feeds.last?.finish(throwing: Failure.unauthorized)
+    await until("signed out", { !self.session.signedIn })
+    XCTAssertEqual(server.feeds.count, 1)
+    XCTAssertNil(try store.load())
+  }
+
+  func testNextPerson() async throws {
+    await talk.load()
+    server.answers["auth/sign-in/email"] = { #"{"token":"next"}"# }
+    let swap = { [session = session!] in
+      await session.logout(revoke: false)
+      await session.login(server: "localhost", email: "a", password: "b")
+    }
+    await swap()
+    let next = session.conversation(with: Sample.chat("b", "Scout"))
+    XCTAssertFalse(next === talk)
+    XCTAssertNil(next.rows)
+
+    // An answer that lands after its person left shows nothing.
+    server.answers["threads/get"] = { [history] in
+      await swap()
+      return Sample.snapshot(history)
+    }
+    let loaded = await next.load()
+    XCTAssertFalse(loaded)
+    XCTAssertNil(next.rows)
+
+    // A refusal meant for them leaves the next person signed in.
+    server.answers["threads/get"] = {
+      await swap()
+      throw Failure.unauthorized
+    }
+    await session.conversation(with: Sample.chat("b", "Scout")).load()
+    XCTAssertTrue(session.signedIn)
+    XCTAssertEqual(try store.load()?.token, "next")
+  }
+
+  func testLostReply() async {
+    start()
+    await connected()
+    server.say(Sample.delta(101, "Half a rep"))
+    await until("text", { self.talk.rows?.last?.text == "Half a rep" })
+    server.answers["threads/get"] = { [history] in
+      Sample.snapshot(history + [Sample.bot(2, "Whole", run: "r")], cursor: 103)
+    }
+    let read = { self.server.asked.filter { $0 == "threads/markRead" }.count }
+    await until("opened", { read() == 1 })
+    server.say(
+      String(Sample.appended(102, [Sample.bot(2, "Whole", run: "r")]).dropLast(3)),
+      Sample.frame(Sample.event(103, "run.completed")))
+    await until("reply", { self.talk.rows?.map(\.text) == ["Go", "Whole"] })
+    await until("read", { read() == 2 })
+    XCTAssertEqual(server.feeds.count, 1)
+    XCTAssertTrue(waits.isEmpty)
+
+    // A page asked for as the person leaves changes nothing.
+    let gate = AsyncStream<Void>.makeStream()
+    let asked = server.asked.count
+    server.answers["threads/get"] = { [history] in
+      for await _ in gate.stream { break }
+      return Sample.snapshot(history + [Sample.bot(3, "Late")], cursor: 110)
+    }
+    server.say(Sample.frame(Sample.event(104, "run.started")), Sample.frame(Sample.event(105, "run.completed")))
+    await until("asked", { self.server.asked.dropFirst(asked).contains("threads/get") })
+    life?.cancel()
+    await life?.value
+    gate.continuation.finish()
+    try? await Task.sleep(for: .milliseconds(20))
+    XCTAssertEqual(talk.rows?.map(\.text), ["Go", "Whole"])
   }
 
   func testRead() async {
@@ -363,9 +461,73 @@ import XCTest
   }
 
   func testTransport() async throws {
-    let request = post(try origin("localhost"), "rpc/threads/subscribe", body: Data())
-    let streaming = HTTP.streaming(request)
-    XCTAssertEqual(streaming.value(forHTTPHeaderField: "Accept"), "text/event-stream")
-    XCTAssertGreaterThan(streaming.timeoutInterval, 8)
+    let site = try await Site()
+    defer { site.stop() }
+    func listen(_ path: String) throws -> AsyncThrowingStream<Data, Error> {
+      HTTP.stream(post(try origin(site.address), path, body: Data("{}".utf8), token: "session"))
+    }
+    func refusal(_ path: String) async throws -> Failure? {
+      do {
+        for try await _ in try listen(path) { XCTFail("\(path) was read as a stream") }
+        XCTFail("\(path) ended without an error")
+      } catch { return error as? Failure }
+      return nil
+    }
+    site.pages["/live"] = "200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: words\n\n"
+    var text = ""
+    for try await chunk in try listen("live") {
+      text += String(decoding: chunk, as: UTF8.self)
+      guard text.hasSuffix("\n\n") else { continue }
+      let tasks = await HTTP.streams.allTasks
+      XCTAssertEqual(tasks.last?.originalRequest?.timeoutInterval, 20)
+      break
+    }
+    XCTAssertEqual(text, "data: words\n\n")
+    let asked = try XCTUnwrap(site.asked.first?.lowercased())
+    XCTAssertTrue(asked.contains("\r\naccept: text/event-stream\r\n"), asked)
+    XCTAssertTrue(asked.contains("\r\nauthorization: bearer session\r\n"), asked)
+
+    let page = "Content-Length: 13\r\n\r\ndata: words\n\n"
+    site.pages["/expired"] = "401 Unauthorized\r\n" + page
+    guard case .unauthorized = try await refusal("expired") else { return XCTFail("Not a 401") }
+    site.pages["/broken"] = "503 Service Unavailable\r\n" + page
+    guard case .server = try await refusal("broken") else { return XCTFail("Not a failure") }
+    site.pages["/moved"] = "307 Temporary Redirect\r\nLocation: /live\r\n" + page
+    guard case .server = try await refusal("moved") else { return XCTFail("Not a failure") }
+    XCTAssertEqual(site.asked.count, 4, "A redirect was followed")
   }
+}
+
+/// A real server on this device: each path answers with raw HTTP.
+final class Site: @unchecked Sendable {
+  private let listener = try! NWListener(using: .tcp)
+  private let queue = DispatchQueue(label: "site")
+  var pages: [String: String] = [:]
+  private(set) var asked: [String] = []
+  var address: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
+
+  init() async throws {
+    listener.newConnectionHandler = { [unowned self] connection in
+      connection.start(queue: queue)
+      serve(connection)
+    }
+    await withCheckedContinuation { ready in
+      listener.stateUpdateHandler = { if case .ready = $0 { ready.resume() } }
+      listener.start(queue: queue)
+    }
+  }
+  private func serve(_ connection: NWConnection) {
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
+      guard let self, let data else { return }
+      let head = String(decoding: data, as: UTF8.self)
+      // The body may come on its own.
+      if head.hasPrefix("POST ") {
+        asked.append(head)
+        let page = pages[String(head.split(separator: " ")[1])] ?? "404 Not Found\r\n\r\n"
+        connection.send(content: Data(("HTTP/1.1 " + page).utf8), completion: .idempotent)
+      }
+      serve(connection)
+    }
+  }
+  func stop() { listener.cancel() }
 }

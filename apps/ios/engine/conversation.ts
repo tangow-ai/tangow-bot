@@ -10,6 +10,7 @@ import {
   failureSinceLabel,
   isAsideOnlyMessage,
   isRunTerminalEvent,
+  isSecretAskBlock,
   isToolActivityBlock,
   isWorkingStatus,
   narrationSegments,
@@ -75,7 +76,7 @@ export function open(botId: string, raw: string) {
     const { entries, olderCursor, cursor, layer, run, activeRuns } = before.state;
     before.state = { ...next, entries, olderCursor, cursor, layer, run, activeRuns };
   }
-  return change(botId, false);
+  return change(botId);
 }
 
 /** The address a link may open: web, mail and phone only. */
@@ -83,23 +84,20 @@ export const address = (link: string) => JSON.stringify(linkHref(link) ?? null);
 /** Plain words cut around the web addresses in them. */
 export const segments = (text: string) => JSON.stringify(linkifyText(text));
 
-export function forget(botId: string) {
-  held.delete(botId);
-  return "null";
-}
-
 /** Takes the stream's frames in; one that is not an event of this conversation is skipped. */
 export function events(botId: string, frames: string[]) {
   const thread = held.get(botId);
   if (!thread) throw Error("Unknown conversation");
   let words = false;
+  let ended = false;
   for (const frame of frames) {
     const event = eventOf(frame);
     if (event?.threadId !== thread.state.threadId || event.seq <= thread.state.cursor) continue;
     thread.state = applyEntryEvent({ ...thread.state, ...runsAfter(thread.state, event) }, event);
     words ||= botWordsOf(event).length > 0;
+    ended ||= isRunTerminalEvent(event);
   }
-  return change(botId, words);
+  return change(botId, words, ended);
 }
 
 function eventOf(frame: string): ProductEvent | undefined {
@@ -128,7 +126,7 @@ function runsAfter(state: State, event: ProductEvent): Pick<State, "run" | "acti
   return { run: { ...run!, status, error: runFailureError(event) }, activeRuns: [] };
 }
 
-function change(botId: string, words: boolean) {
+function change(botId: string, words = false, ended = false) {
   const thread = held.get(botId)!;
   const { run, activeRuns = run ? [run] : [], entries, layer } = thread.state;
   const view = projectThreadView(entries, {
@@ -155,6 +153,7 @@ function change(botId: string, words: boolean) {
       status: run?.status,
       failure: error ? { run: run?.id, text: error } : undefined,
       words,
+      ended,
     },
   ).slice(1)}`;
 }
@@ -175,8 +174,9 @@ function visible(blocks: readonly MessageBlock[]) {
   );
 }
 
-/** What a block says in words; the rest of it opens in Tangow. */
+/** What a block says in words; the rest of it opens in Tangow, and all of a request for a secret. */
 function wordsOf(block: MessageBlock): string {
+  if (isSecretAskBlock(block)) return "";
   if (block.kind === "text" || block.kind === "progress" || block.kind === "ask") return block.text;
   return block.kind === "choice" ? block.question : "";
 }
@@ -206,11 +206,10 @@ function partsOf(row: ThreadRow, view: ThreadView): Part[] {
       );
       return [...parts, ...skills];
     }
-    case "effect":
-      return [
-        ...(item.card?.text ? [{ kind: "bot" as const, text: markdown(item.card.text) }] : []),
-        notice,
-      ];
+    case "effect": {
+      const text = item.card && wordsOf(item.card);
+      return text ? [{ kind: "bot", text: markdown(text) }, notice] : [notice];
+    }
     case "routine": {
       if (routine?.kind === "message")
         return [{ kind: "bot", text: markdown(routine.text), title: item.name }];

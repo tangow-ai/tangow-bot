@@ -86,26 +86,36 @@ import SwiftUI
   ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
     let request = try await wording(engine)
-    do {
+    return try await expiring(engine) {
       let data = try await transport(
         post(credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
       let answer = try await use(engine, String(decoding: data, as: UTF8.self))
       guard self.engine === engine else { throw CancellationError() }
       return answer
-    } catch Failure.unauthorized {
-      if self.engine === engine { await logout(revoke: false) }
-      throw Failure.unauthorized
     }
   }
 
-  func listen(to bot: String) async throws -> (Engine, AsyncThrowingStream<Data, Error>) {
+  /// Hands over the live stream of a conversation until it ends.
+  func listen(
+    to bot: String, _ hear: (Engine, AsyncThrowingStream<Data, Error>) async throws -> Void
+  ) async throws {
     guard let credential, let engine else { throw CancellationError() }
     let request = try await engine.subscribe(bot)
-    return (
-      engine,
-      stream(
-        post(credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
-    )
+    try await expiring(engine) {
+      try await hear(
+        engine,
+        stream(
+          post(
+            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)))
+    }
+  }
+
+  /// Signs the person out once the server refuses them, unless someone else signed in since.
+  private func expiring<T>(_ engine: Engine, _ work: () async throws -> T) async throws -> T {
+    do { return try await work() } catch Failure.unauthorized {
+      if self.engine === engine { await logout(revoke: false) }
+      throw Failure.unauthorized
+    }
   }
 
   /// Reads the list; `again` reads it once more when an older read is already under way.

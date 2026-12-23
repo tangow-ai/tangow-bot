@@ -59,7 +59,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · testStream, testLive and testTyping — A reply grows in place as it is written, then becomes the final message without a second copy.
 - S2 · testStream — One streamed event changes only its own row.
 - S2 · testFollow — New text is followed while the newest message is in view.
-- S2 · testFollow and testHold — New text never moves the page while the person reads older messages, and scrolling up meets no jump.
+- S2 · testFollow, testHold and testAbove — New text never moves the page while the person reads older messages, and scrolling up meets no jump, even at a message that changed out of sight.
 - S2 · testFollow and testTalking — A round button returns to the newest message and shows only away from it; it says when something new arrived.
 - S2 · manual, turn on Reduce Motion — The return to the newest message does not scroll through the page.
 - S2 · testWorking, testTyping and manual visual check — Three dots pulse while the bot works and has not written yet.
@@ -74,8 +74,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · testRefresh and manual, restart the server mid-reply — A reply finished during the drop appears whole.
 - S2 · testLeave and manual, leave and return mid-reply — Leaving the app closes the stream; returning catches up.
 - S2 · testFrames and testStream — Split, joined, keepalive and malformed frames never break a reply, accents and emoji included.
-- S2 · testExpired — An expired session in a conversation returns to Sign in.
-- S2 · testLeave — Leaving a conversation stops its stream, and a late answer changes nothing.
+- S2 · testLostReply — The page is read again when a run ends, so a reply that came as a malformed event still appears.
+- S2 · testTransport — An error page or a redirect in place of the stream counts as a drop, never as text.
+- S2 · testExpired, testStreamExpired and testTransport — An expired session returns to Sign in, whether the page or the stream is refused.
+- S2 · testNextPerson — Signing out forgets every conversation, and an answer or refusal that lands late does not reach the next person.
+- S2 · testLeave and testLeaveWhileLoading — Leaving a conversation stops its stream, or never opens it while still loading, and a late answer changes nothing.
 - S2 · testLeave — Reopening a conversation shows what it held at once, then catches up.
 - S2 · testTransport — A silent connection is dropped after 20 seconds, and a quiet live one is kept.
 - S2 · testRunError and testRunErrorDismissal — A failed run shows its reason, which can be dismissed and does not come back for that run.
@@ -85,6 +88,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · testPartial — A half-written table, list or code block never breaks the page.
 - S2 · testLinks and manual, tap a link — Web, mail and phone links open; bare addresses are links, all underlined; other schemes stay plain text.
 - S2 · testLinks and manual visual check — The person’s own messages show as typed, with web addresses as links.
+- S2 · testLong — A bot message over 60,000 characters is cut at the last line that fits, with “…” under it. The rest is only in Tangow.
 - S2 · testLinks — Images written in Markdown load nothing.
 - S2 · testPrompt and testTalking — The field is labeled “Message” with the bot’s name; Return adds a line.
 - S2 · testTalking — The field grows to five lines, then scrolls.
@@ -96,6 +100,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · testSendFailure and testTalking — An error can be dismissed.
 - S2 · testDelivered — A refresh that fails after delivery does not put the text back.
 - S2 · testAnswer and testPrompt — While the bot waits on an answer the field asks for it, and the text answers the question.
+- S2 · testSecret — A request for a password or key shows only “Open Tangow to see this”, and the field does not ask for it.
 - S2 · testSendReturns — Sending returns to the newest message.
 - S2 · manual, press Send on a device — A light tap confirms the send.
 - S2 · testTalking — Opening the keyboard moves the newest message and the field above it.
@@ -133,6 +138,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - Out · Read and send only — Open the bot’s page, its menu, its computer or its background tasks from the header.
 - Out · Read and send only — Background tasks listed under a message.
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
+- Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
+- Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Load earlier messages or land on a message from search or a notification.
 - Out · Latest page only — Table and message previews on their own page.
 - Out · Direct chats — Author names and portraits beside messages, and other people’s reads.
