@@ -1,6 +1,13 @@
 import type { ThreadEntry } from "@tangow/contracts";
 import { ThreadEntrySchema } from "@tangow/contracts";
-import { activeBotId, captureScreenshot, completeOnboarding, rpc, signup } from "./helpers";
+import {
+  activeBotId,
+  captureScreenshot,
+  completeOnboarding,
+  createNamedBot,
+  rpc,
+  signup,
+} from "./helpers";
 import type { Page } from "./test";
 import { expect, test } from "./test";
 import { reshapeThreadPages } from "./thread-log";
@@ -180,6 +187,14 @@ for (const viewport of [
 
     expect(await page.evaluate(() => getSelection()?.toString())).toBe(selected);
 
+    // Sent live, the message carries its real, lower number and sorts above the added history until
+    // the thread is read again.
+    await expect(transcript.locator("[data-message-id]").first()).toHaveAttribute(
+      "data-message-id",
+      idOf(OLDER),
+    );
+    expect(await mounted(page)).toBe(PAGE);
+
     // The earlier page lands above the first line the same way.
     await transcript.evaluate((element) => element.scrollTo({ top: 0 }));
     const first = await top(page, OLDER);
@@ -251,6 +266,33 @@ test("the latest reply wins while an earlier page is on its way", async ({ page 
   await reply;
   await expect(row(page, PARENT)).toBeInViewport({ ratio: 1 });
   await expect(row(page, 5)).toHaveCount(0);
+});
+
+test("a link that opens late does not bring you back to it", async ({ page }) => {
+  const { botId } = await openLongThread(page);
+  const scoutId = await createNamedBot(page, "Scout");
+  let release = () => {};
+  const left = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/rpc/threads/messages", async (route) => {
+    await left;
+    await route.fallback();
+  });
+  const asked = page.waitForRequest("**/rpc/threads/messages");
+  await page.goto(`/app/${botId}?m=${idOf(5)}`);
+  await asked;
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /^Scout/ })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}$`));
+
+  const opened = page.waitForResponse("**/rpc/threads/messages");
+  release();
+  await opened;
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(new RegExp(`/app/${scoutId}$`));
 });
 
 test("the keyboard and the browser's find reach every loaded message at once", async ({ page }) => {

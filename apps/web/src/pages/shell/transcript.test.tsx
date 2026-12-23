@@ -300,6 +300,96 @@ describe("the transcript", () => {
     expect(arriving()).toEqual([]);
     await renderThread(page("older", 6).slice(1), { historyPage: 2 });
     expect(arriving()).toEqual(["older-5"]);
+    // Sending leaves the jump: the end it left comes back, with only the new message arriving.
+    await renderThread(page("latest", 4), { historyPage: 2 });
+    expect(arriving()).toEqual(["latest-3"]);
+  });
+
+  it("keeps every row it shows when the topmost one moves down the thread", async () => {
+    const entry = (id: string) =>
+      SessionEntrySchema.parse({ ...helperSession[0], id, parentId: null });
+    const rest = Array.from({ length: 30 }, (_, index) => entry(`row-${index}`));
+    const shown = () => document.querySelectorAll("[data-message-id]").length;
+    vi.useFakeTimers();
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(1000);
+    const scrollRef = createRef<HTMLDivElement>();
+    await renderThread([entry("moved"), ...rest], { scrollRef });
+    for (let step = 0; step < 3; step++) await act(async () => vi.advanceTimersByTime(100));
+    expect(shown()).toBe(31);
+
+    await renderThread([...rest, entry("moved")], { scrollRef });
+    expect(shown()).toBe(31);
+  });
+
+  describe("a jump whose rows take longer to mount than the hold on the end", () => {
+    const messages = (count: number) =>
+      Array.from({ length: count }, (_, seq) =>
+        SessionEntrySchema.parse({
+          ...helperSession[0],
+          id: `long-${seq}`,
+          seq,
+          parentId: seq ? `long-${seq - 1}` : null,
+          payload: {
+            blocks: [{ kind: "text", text: `Message ${seq}` }],
+            source: "app",
+            ...(seq === 99 ? { replyTo: { entryId: "long-10" } } : {}),
+          },
+        }),
+      );
+
+    /** Clicks the reply, then hides the thread so that its rows stop mounting past the hold. */
+    async function jumpThenHide() {
+      vi.useFakeTimers();
+      let shown = true;
+      const size = (value: number) => () => (shown ? value : 0);
+      vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(size(400));
+      vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(size(1000));
+      const landed = vi.fn();
+      const following = { current: true };
+      const scrollRef = createRef<HTMLDivElement>();
+      const props: Partial<ComponentProps<typeof Transcript>> = {
+        scrollRef,
+        followingRef: following,
+        onJumpToMessage: (messageId, mount) => mount(messageId, landed),
+      };
+      await renderThread(messages(100), props);
+      scrollRef.current!.scrollTop = 600;
+      const preview = document.querySelector<HTMLElement>('[data-testid="reply-parent-preview"]');
+      await act(async () => preview?.click());
+      shown = false;
+      await act(async () => vi.advanceTimersByTime(1600));
+      expect(landed).not.toHaveBeenCalled();
+      const show = async () => {
+        shown = true;
+        await renderThread(messages(101), props);
+      };
+      return { landed, following, scroller: scrollRef.current!, show };
+    }
+
+    it("still lands, and the end does not take the view back", async () => {
+      const { landed, following, show } = await jumpThenHide();
+      expect(following.current).toBe(false);
+      await show();
+      const snaps = vi.fn();
+      Element.prototype.scrollTo = snaps;
+      await act(async () => vi.advanceTimersByTime(100));
+
+      expect(landed).toHaveBeenCalledOnce();
+      expect(document.querySelector('[data-message-id="long-10"]')).not.toBeNull();
+      expect(following.current).toBe(false);
+      expect(snaps).not.toHaveBeenCalled();
+    });
+
+    it("gives way to a gesture, and the thread follows its end again", async () => {
+      const { landed, following, scroller, show } = await jumpThenHide();
+      scroller.dispatchEvent(new Event("wheel"));
+      await show();
+      await act(async () => vi.advanceTimersByTime(3000));
+
+      expect(landed).not.toHaveBeenCalled();
+      expect(following.current).toBe(true);
+    });
   });
 
   it("draws nothing for an effect that carries no card", async () => {
