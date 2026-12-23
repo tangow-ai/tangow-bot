@@ -65,12 +65,7 @@ import {
   resolveSendAttachments,
 } from "./artifacts.js";
 import { readCappedRun } from "./bot-activity.js";
-import {
-  computerSeenBy,
-  currentComputerRelease,
-  resolveBusyBotName,
-  toComputerStatus,
-} from "./computer-status.js";
+import { computerSeenBy, resolveBusyBotName, toComputerStatus } from "./computer-status.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import { loadEntryPage, threadSessionId, withoutHiddenPeerRuns } from "./thread-message-pages.js";
 
@@ -533,7 +528,6 @@ export async function threadSnapshot(
   deps: {
     prisma: PrismaClient;
     sessionLog: Pick<SessionLog<Prisma.TransactionClient>, "readPage" | "readAround">;
-    sandbox?: SandboxProvider;
   },
   target: ThreadTarget,
 ): Promise<ThreadSnapshot> {
@@ -640,10 +634,9 @@ export async function threadSnapshot(
         target.bot.screenGeneration,
         seen.computer,
         busyBotName ?? (seen.heldByOther ? target.bot.name : null),
+        // Messages never wait for the release provider: the owner's computer.status looks it up.
         // A computer's updates are its owner's to apply.
-        viewerId === target.bot.userId
-          ? await currentComputerRelease(deps.sandbox, target.bot)
-          : null,
+        viewerId === target.bot.userId ? undefined : null,
       ),
     };
   }
