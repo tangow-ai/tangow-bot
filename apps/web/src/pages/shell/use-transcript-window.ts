@@ -230,20 +230,22 @@ export function useTranscriptWindow({
   const jumpToMessageRef = useRef(jumpToMessage);
   jumpToMessageRef.current = jumpToMessage;
   const loadOlder = useCallback(() => loadOlderMessagesRef.current(), []);
-  const jumpToReplyMessage = useCallback((messageId: string) => {
+  const jumpToReplyMessage = useCallback((messageId: string, mount: PrepareJump) => {
+    // Invalidate any earlier history read at click time, before yielding to mount the reply.
+    const jumpId = ++jumpGeneration.current;
+    const epoch = historyEpoch.current;
     const rowId = viewRef.current.rowOf.get(messageId) ?? messageId;
-    if (centerMessage(messageScroll.current, rowId)) {
-      // Cancel any in-flight around-fetch so it cannot overwrite this scroll.
-      jumpGeneration.current += 1;
-      return;
-    }
-    const groupId = activeGroupId.current;
-    if (groupId) {
-      void jumpToMessageRef.current({ groupId, messageId });
-      return;
-    }
-    const botId = activeBotId.current;
-    if (botId) void jumpToMessageRef.current({ botId, messageId });
+    mount(rowId, () => {
+      if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
+      if (centerMessage(messageScroll.current, rowId)) return;
+      const groupId = activeGroupId.current;
+      if (groupId) {
+        void jumpToMessageRef.current({ groupId, messageId });
+        return;
+      }
+      const botId = activeBotId.current;
+      if (botId) void jumpToMessageRef.current({ botId, messageId });
+    });
   }, []);
 
   return { prepareJump, historyPage, loadingOlder, loadOlder, jumpToReplyMessage };

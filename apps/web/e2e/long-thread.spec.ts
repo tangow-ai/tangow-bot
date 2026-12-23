@@ -34,6 +34,7 @@ function history(botId: string): ThreadEntry[] {
       payload: {
         blocks: [{ kind: "text", text }],
         ...(mine ? { source: "app" } : {}),
+        ...(index === OLDER + PAGE - 4 ? { replyTo: { entryId: idOf(5) } } : {}),
         ...(index === OLDER + PAGE - 2 ? { replyTo: { entryId: idOf(NEAR_PARENT) } } : {}),
         ...(index === OLDER + PAGE - 1 ? { replyTo: { entryId: idOf(PARENT) } } : {}),
       },
@@ -88,7 +89,7 @@ const mounted = (page: Page) =>
 
 /** Rests a hand on every thread opened from now on, which holds off its earlier rows until released. */
 async function restHand(page: Page) {
-  await page.addInitScript(() => {
+  return page.addInitScript(() => {
     const step = () => {
       if ((window as unknown as { handLifted?: boolean }).handLifted) return;
       document
@@ -195,7 +196,7 @@ test("a jump reaches a message above the rows shown first, then the latest again
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await restHand(page);
+  const hand = await restHand(page);
   const { botId, pages } = await openLongThread(page);
   await expect(row(page, PARENT)).toHaveCount(0);
 
@@ -220,10 +221,36 @@ test("a jump reaches a message above the rows shown first, then the latest again
   await page.getByRole("button", { name: "Jump to latest" }).click();
   await expect(row(page, OLDER + PAGE - 1)).toBeInViewport({ ratio: 1 });
 
-  // A link to a message of an earlier page opens on it.
+  // The new document must not start a fresh wheel gesture while its link is opening.
+  await hand.dispose();
   await page.goto(`/app/${botId}?m=${idOf(5)}`);
   await expect(row(page, 5)).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId("transcript").locator(".animate-arrive")).toHaveCount(0);
+});
+
+test("the latest reply wins while an earlier page is on its way", async ({ page }) => {
+  await restHand(page);
+  await openLongThread(page);
+  const local = row(page, OLDER + PAGE - 1).getByTestId("reply-parent-preview");
+  const remote = row(page, OLDER + PAGE - 4).getByTestId("reply-parent-preview");
+  await expect(remote).toHaveText("Earlier message");
+  await expect(row(page, PARENT)).toHaveCount(0);
+
+  // Release the earlier response just as the second click starts revealing its parent.
+  await page.route(
+    "**/rpc/threads/messages",
+    async (route) => {
+      await liftHand(page);
+      await local.click();
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  const reply = page.waitForResponse("**/rpc/threads/messages");
+  await remote.press("Enter");
+  await reply;
+  await expect(row(page, PARENT)).toBeInViewport({ ratio: 1 });
+  await expect(row(page, 5)).toHaveCount(0);
 });
 
 test("the keyboard and the browser's find reach every loaded message at once", async ({ page }) => {

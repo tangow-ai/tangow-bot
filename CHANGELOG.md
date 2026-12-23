@@ -20,6 +20,7 @@ How to write an entry:
 #### Changed
 
 - On the web and desktop, a long conversation opens on its latest messages first and fills in the earlier ones above right after, without moving the line you are reading.
+- On the web and desktop, jumping to a distant reply or search result takes you straight to the message without scrolling through every screen in between.
 
 #### Fixed
 

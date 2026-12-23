@@ -99,7 +99,7 @@ type TranscriptProps = {
   onEdit?: (message: MessageItem) => void;
   rewindFromItemId: string | null;
   onReact: (message: MessageItem, reaction: MessageReaction) => Promise<void>;
-  onJumpToMessage: (messageId: string) => void;
+  onJumpToMessage: (messageId: string, mount: PrepareJump) => void;
   onOpenPeerMessages: (peer: { peerBotId: string; peerBotName: string }) => void;
   memberName?: (botId: string | undefined) => string | undefined;
   peerBot: RowContext["peerBot"];
@@ -325,7 +325,6 @@ export const Transcript = memo(function Transcript({
       followingRef,
       rows,
       running,
-      rowOf,
       start,
       placedAt,
       mount,

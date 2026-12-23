@@ -16,7 +16,6 @@ export function useTranscriptFollow({
   followingRef,
   rows,
   running,
-  rowOf,
   start,
   placedAt,
   mount,
@@ -27,13 +26,12 @@ export function useTranscriptFollow({
   followingRef: RefObject<boolean>;
   rows: ThreadView["rows"];
   running: boolean;
-  rowOf: ThreadView["rowOf"];
   /** The topmost mounted row, the scroll last set to hold the view in place, and how to mount a row. */
   start: number;
   placedAt: RefObject<number | null>;
   mount: PrepareJump;
   onLoadOlder: () => void | Promise<void>;
-  onJumpToMessage: (messageId: string) => void;
+  onJumpToMessage: (messageId: string, mount: PrepareJump) => void;
 }) {
   const [atEnd, setAtEnd] = useState(true);
   const following = followingRef;
@@ -50,31 +48,35 @@ export function useTranscriptFollow({
   const autoScrollTimer = useRef<number | undefined>(undefined);
 
   // A jump the person asked for leaves the end, so the next streamed row must not pull back.
+  const holdJump = useCallback(() => {
+    following.current = false;
+    jumpedAt.current = performance.now();
+    window.clearTimeout(jumpSettleTimer.current);
+    // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
+    jumpSettleTimer.current = window.setTimeout(() => {
+      const element = scrollRef.current;
+      if (!element) return;
+      const nearEnd = transcriptIsNearEnd(element);
+      setAtEnd(nearEnd);
+      // A gesture can cancel a distant jump before its row is mounted.
+      if (nearEnd) following.current = true;
+    }, JUMP_SETTLE_MS);
+  }, [scrollRef, following]);
+
   const prepareJump = useCallback<PrepareJump>(
     (rowId, scroll) => {
-      following.current = false;
-      jumpedAt.current = performance.now();
+      holdJump();
       mount(rowId, scroll);
-      window.clearTimeout(jumpSettleTimer.current);
-      // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
-      jumpSettleTimer.current = window.setTimeout(() => {
-        const element = scrollRef.current;
-        if (!element) return;
-        const nearEnd = transcriptIsNearEnd(element);
-        setAtEnd(nearEnd);
-        if (nearEnd && element.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`)) {
-          following.current = true;
-        }
-      }, JUMP_SETTLE_MS);
     },
-    [mount, scrollRef, following],
+    [holdJump, mount],
   );
 
   const jumpToMessage = useCallback(
     (messageId: string) => {
-      prepareJump(rowOf.get(messageId) ?? messageId, () => onJumpToMessage(messageId));
+      holdJump();
+      onJumpToMessage(messageId, mount);
     },
-    [prepareJump, onJumpToMessage, rowOf],
+    [holdJump, onJumpToMessage, mount],
   );
 
   const snapToEnd = useCallback(() => {
