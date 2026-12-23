@@ -1,19 +1,16 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract } from "@tangow/contracts";
 import { groupBotsForSidebar } from "@tangow/core";
+import { unwrap, wire } from "./wire.js";
+
+export * from "./conversation.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>;
 type Outputs = InferContractRouterOutputs<typeof appContract>;
 type Reads = { me: Inputs["me"]; "spaces/list": Inputs["spaces"]["list"] };
 
 export function request<K extends keyof Reads>(name: K, input: Reads[K]) {
-  return JSON.stringify({ path: `rpc/${name}`, body: JSON.stringify({ json: input ?? {} }) });
-}
-
-function unwrap<T>(raw: string): T {
-  const { json, meta } = JSON.parse(raw);
-  if (meta && Object.keys(meta).length) throw Error("Unsupported metadata");
-  return json;
+  return wire(name, input);
 }
 
 export function inbox(raw: string, profile: string) {

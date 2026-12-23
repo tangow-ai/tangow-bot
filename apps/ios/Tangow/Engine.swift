@@ -14,6 +14,7 @@ struct Chat: Decodable, Identifiable {
   let updatedAt: String?
 }
 
+/// A request to send, as the engine words it.
 struct Read: Decodable {
   let path, body: String
 }
@@ -21,7 +22,7 @@ struct Read: Decodable {
 actor Engine {
   private var context: JSContext?
 
-  private func call<T: Decodable>(_ name: String, _ arguments: [String]) throws -> T {
+  private func call<T: Decodable>(_ name: String, _ arguments: [Any]) throws -> T {
     if context == nil {
       guard let js = JSContext(),
         let url = Bundle.main.url(forResource: "engine", withExtension: "js")
@@ -43,5 +44,10 @@ actor Engine {
 
   func inbox(_ raw: String, me: String) throws -> [ChatSection] {
     try call("inbox", [raw, me])
+  }
+
+  func open(_ bot: String, _ raw: String) throws -> Change { try call("open", [bot, raw]) }
+  func events(_ bot: String, _ frames: [String]) throws -> Change {
+    try call("events", [bot, frames])
   }
 }
