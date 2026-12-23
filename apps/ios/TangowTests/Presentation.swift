@@ -27,6 +27,17 @@ import XCTest
     XCTAssertFalse(chat.fresh)
     XCTAssertTrue(chat.unread)
   }
+  func testSpoken() {
+    func chat(unread: Bool, muted: Bool, working: Bool) -> Chat {
+      Chat(
+        id: "a", name: "Ivy", preview: "News", unread: unread, muted: muted, avatar: "scout",
+        updatedAt: nil, status: "", working: working)
+    }
+    XCTAssertEqual(
+      chat(unread: true, muted: true, working: true).spoken(at: "9:05"),
+      "Ivy, Working, notifications silenced, unread, 9:05, News")
+    XCTAssertEqual(chat(unread: false, muted: false, working: false).spoken(at: nil), "Ivy, News")
+  }
   func testPoll() async throws {
     let store = Vault(service: UUID().uuidString)
     try store.save(Credential(origin: try origin("localhost"), token: "session"))

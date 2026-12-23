@@ -104,11 +104,6 @@ struct ChatRow: View {
         Text(chat.preview).lineLimit(2).foregroundStyle(chat.fresh ? .primary : .secondary)
       }
     }.accessibilityElement(children: .combine)
-      .accessibilityLabel(
-        [
-          chat.name, chat.working ? "Working" : nil, chat.muted ? "notifications silenced" : nil,
-          chat.unread ? "unread" : nil,
-          time, chat.preview,
-        ].compactMap { $0 }.joined(separator: ", "))
+      .accessibilityLabel(chat.spoken(at: time))
   }
 }

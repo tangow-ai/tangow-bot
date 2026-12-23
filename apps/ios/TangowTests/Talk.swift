@@ -278,6 +278,22 @@ import XCTest
     XCTAssertNotEqual(nonces[3], nonces[4])
   }
 
+  func testPrompt() async {
+    let question = Sample.entry(
+      2, "assistant.ask", ["block": ["kind": "ask", "text": "Which city?"]], run: "r")
+    server.answers["threads/get"] = { [history] in
+      Sample.snapshot(history + [question], run: Sample.run("waiting_input"))
+    }
+    await talk.load()
+    XCTAssertEqual(talk.prompt, "Answer Scout…")
+    server.answers["threads/get"] = { [history] in
+      Sample.snapshot(
+        history + [question, Sample.entry(3, "card.answered", ["target": "e2"])], cursor: 101)
+    }
+    await talk.load()
+    XCTAssertEqual(talk.prompt, "Message Scout")
+  }
+
   func testDelivered() async {
     await talk.load()
     server.answers["threads/get"] = { throw URLError(.timedOut) }

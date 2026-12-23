@@ -51,6 +51,8 @@ import SwiftUI
     self.session = session
   }
 
+  /// What the empty field asks for.
+  var prompt: String { answering ? "Answer \(name)…" : "Message \(name)" }
   func meet(_ chat: Chat) { set(\.chat, chat) }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }

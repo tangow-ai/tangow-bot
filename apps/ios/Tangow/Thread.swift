@@ -191,7 +191,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     layout.rows = { [unowned self] in source.snapshot().itemIdentifiers }
 
     jump.configuration?.image = UIImage(
-      systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(weight: .semibold))
+      systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
     jump.configuration?.cornerStyle = .capsule
     jump.isHidden = true
     jump.translatesAutoresizingMaskIntoConstraints = false
@@ -419,6 +419,8 @@ struct Composer: View {
   @Bindable var conversation: Conversation
   /// Told how tall the field and the error above it are.
   let resized: (CGFloat) -> Void
+  /// Messages scroll underneath: enough of the page's color keeps what is typed readable.
+  private static let glass = Glass.regular.tint(Tokens.chatBot.opacity(0.75))
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -431,19 +433,16 @@ struct Composer: View {
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }
         .padding(.leading, 16)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .glassEffect(Self.glass, in: .rect(cornerRadius: 20))
       }
       HStack(alignment: .bottom, spacing: 0) {
-        TextField(
-          conversation.answering ? "Answer \(conversation.name)…" : "Message \(conversation.name)",
-          text: $conversation.draft, axis: .vertical
-        )
+        TextField(conversation.prompt, text: $conversation.draft, axis: .vertical)
         .lineLimit(1...5).padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 11)
         if !conversation.words.isEmpty {
           Button {
             Task { await conversation.send() }
           } label: {
-            Image(systemName: "arrow.up").fontWeight(.semibold)
+            Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold))
               .foregroundStyle(Tokens.primaryForeground)
               .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
               .frame(width: 44, height: 44).contentShape(.rect)
@@ -452,7 +451,7 @@ struct Composer: View {
         }
       }
       .frame(minHeight: 44)
-      .glassEffect(.regular, in: .rect(cornerRadius: 24))
+      .glassEffect(Self.glass, in: .rect(cornerRadius: 24))
     }
     .padding(.horizontal, 14).padding(.vertical, 10)
     .fixedSize(horizontal: false, vertical: true)

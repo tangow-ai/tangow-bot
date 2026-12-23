@@ -14,6 +14,14 @@ struct Chat: Decodable, Hashable, Identifiable {
   let updatedAt: String?
   let status: String
   let working: Bool
+
+  /// What VoiceOver reads for its row in the list.
+  func spoken(at time: String?) -> String {
+    [
+      name, working ? "Working" : nil, muted ? "notifications silenced" : nil,
+      unread ? "unread" : nil, time, preview,
+    ].compactMap { $0 }.joined(separator: ", ")
+  }
 }
 
 struct Inbox: Decodable {
