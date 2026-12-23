@@ -1,6 +1,6 @@
 # Experimental native iOS client
 
-Status: approved. Step 0 (baseline) runs first; slice 1 starts only if its numbers leave native a chance.
+Status: approved. Step 0 (baseline) is done and the maintainer chose to build v1: see section 12, which replaces anything above it that disagrees.
 
 ## Goal
 
@@ -221,3 +221,41 @@ Two plans were written independently. Both chose the shared TypeScript in JavaSc
 | Drop response size limits and the Keychain deletion retry flow | Accepted |
 | Ignore Xcode user data, neutral bundle identifier, compare slices against the feature branch, reuse the mobile account setup, list all duplicated logic | Accepted |
 | Add the package manifest to the Dockerfile, or verify it is unnecessary | Verified unnecessary, no change |
+
+## 12. After step 0: build v1, test first
+
+### Baseline result
+
+Simulator medians, today's Expo app against a throwaway SwiftUI app that does almost no work:
+
+| Interaction | Expo | Best native floor | Needed for an advantage |
+| --- | --- | --- | --- |
+| Keyboard, first open, touch to `willShow` | 161 ms | 166 ms | 100 ms faster |
+| Keyboard, later open | 133 ms | 138 ms | 100 ms faster |
+| Search tab, ordinary tab | 178 ms | 168 ms | 100 ms faster |
+| Scroll, hitch time | 0.0 ms/s | 0.0 ms/s | 5 ms/s lower |
+
+No advantage threshold is reached. The system search tab is a regression: its keyboard finishes opening 186 ms later than Expo's, even with the keyboard loaded at launch. A second model recomputed every median from the raw logs and found no mismatch. The numbers cover light content, a fast desktop chip and the main thread only, so they say nothing about a phone, heavy conversations or how the app feels.
+
+### Decision
+
+The goal is wider than the keyboard: a client that is smoother and feels native throughout. That is judged in the hand, so v1 is built and tried on an iPhone beside the Expo app. A gain is not assumed, and "not worth it" stays a valid result.
+
+| Topic | Change |
+| --- | --- |
+| Devices | v1 also runs on the maintainer's iPhone, installed from Xcode's command line. Team and identity are passed at build time and never committed. The bundle identifier differs from the real app's |
+| Native feel | Part of v1: system tab bar, navigation stack, edge swipe back, standard menus, transitions, haptics, Dynamic Type, VoiceOver, light and dark. System components before custom ones |
+| Search tab | Slice 3 compares the system search tab with an ordinary tab and keeps the faster one that still feels right |
+| Step 4 | Adds the iPhone: a tour of launch, navigation, lists, conversation under load, keyboard and Search on both apps with the same data, then the maintainer's own trial |
+
+### Test first
+
+Every slice follows the same loop, so no existing behavior is forgotten by accident:
+
+1. **List.** Before any code, read the Expo screens the slice replaces, their helpers, tests and Maestro flows. Write each behavior a person can observe in `apps/ios/BEHAVIORS.md`: normal, empty, loading, error, offline, long text, accessibility, dark mode.
+2. **Decide.** Each line is either in this slice, in a named later slice, or left out with a reason. The reviewer checks the list against the Expo source before reading the code.
+3. **Red.** Write the test for a behavior and see it fail for the expected reason.
+4. **Green, then clean up.** Write the least code that passes, then simplify.
+5. **Trace.** Each line in the slice names its test. A behavior no automated test can prove, such as how a gesture feels, names its manual check instead.
+
+Tests check behavior through the public boundary, not internals, with the real bundled engine and a local fake server. Logic already tested in `packages/core` is not tested again. A few XCUITest journeys cover what unit tests cannot: sign in, open, send, search, sign out. `test-audit` runs on each slice.
