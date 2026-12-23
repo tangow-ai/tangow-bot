@@ -1,6 +1,7 @@
 import SwiftUI
 
 @MainActor @Observable final class Session {
+  let search = Search()
   private let store: Vault
   private let clear: () throws -> Void
   private let transport: (URLRequest) async throws -> Data
@@ -164,6 +165,7 @@ import SwiftUI
     pending = nil
     engine = nil
     conversations = [:]
+    search.edit("", in: self)
     sections = nil
     primary = nil
     unreadable = false

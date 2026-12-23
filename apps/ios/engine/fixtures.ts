@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 
 let reads = 0;
+let searches = 0;
 /** Bots whose conversation was opened. */
 const seen = new Set<string>();
 const sends: { text: string; clientNonce: string }[] = [];
@@ -140,6 +141,28 @@ const server = createServer(async (req, res) => {
       json: { current: { id: "home", bots }, spaces: [{ id: "home", botSections: [] }] },
     });
   }
+  if (req.url === "/rpc/search/query") {
+    const { q } = JSON.parse(body).json;
+    if (q === "x") await setTimeout(2000);
+    if (q === "notes" && !searches++) return res.writeHead(503).end();
+    const hits = [
+      {
+        kind: "message",
+        botId: "1",
+        title: "Interview notes",
+        snippet: "Draft the reply.",
+        messageId: "first",
+      },
+      { kind: "file", botId: "2", title: "Launch notes.pdf", snippet: "Schedule for next week" },
+      {
+        kind: "conversation",
+        botId: "3",
+        title: "Release notes",
+        snippet: "Changes in this release",
+      },
+    ];
+    return reply({ json: { hits: q === "notes" ? hits : [] } });
+  }
   if (req.url?.startsWith("/rpc/threads/")) {
     const { json } = JSON.parse(body);
     if (req.url.endsWith("/markRead")) {
@@ -148,8 +171,24 @@ const server = createServer(async (req, res) => {
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
-      const empty = { entries: [], olderCursor: null, progress: [], run: null, activeRuns: [] };
-      return reply({ json: { threadId: "main", cursor: 0, ...empty } });
+      const messages =
+        json.botId === "1"
+          ? [
+              {
+                ...(entries[1] as object),
+                botId: "1",
+                payload: { blocks: [{ kind: "text", text: "Latest reply" }] },
+              },
+            ]
+          : [];
+      const page = {
+        entries: messages,
+        olderCursor: null,
+        progress: [],
+        run: null,
+        activeRuns: [],
+      };
+      return reply({ json: { threadId: json.botId, cursor: messages.length, ...page } });
     }
     if (req.url.endsWith("/get")) {
       // After the fifth failure the app waits 4 s or more between its own tries. Only a request that

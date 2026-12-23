@@ -48,8 +48,11 @@ struct Tabs: View {
         }
       }
       Tab("Home", systemImage: "house", value: "home") { Home(session: session) }
+      Tab(value: "search", role: .search) { SearchTab(session: session) }
     }
-    .onChange(of: session.primary?.id) { if session.primary == nil { tab = "home" } }
+    .onChange(of: session.primary?.id) {
+      if tab == "primary" && session.primary == nil { tab = "home" }
+    }
   }
 
   /// The tab bar draws images at their own size and in its own colour, unless told otherwise.

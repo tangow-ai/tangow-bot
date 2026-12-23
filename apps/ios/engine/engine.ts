@@ -1,6 +1,6 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract } from "@tangow/contracts";
-import { characterById } from "@tangow/contracts";
+import { characterById, SearchQueryOutputSchema } from "@tangow/contracts";
 import { groupBotsForSidebar, isWorkingStatus } from "@tangow/core";
 import { unwrap, wire } from "./wire.js";
 
@@ -22,20 +22,7 @@ export function inbox(raw: string, profile: string) {
   if (!space || current.id !== space.id) throw Error("Missing space");
   const primary = current.bots.find((b) => b.id === me.primaryBotId);
   const bots = current.bots.filter((b) => b !== primary);
-  const row = (bot: (typeof bots)[number]) => {
-    const snippet = bot.preview.trim().split(/\s+/).slice(0, 40).join(" ");
-    return {
-      id: bot.id,
-      name: bot.name,
-      preview: snippet || bot.title || "No messages yet",
-      unread: !!bot.unread,
-      muted: bot.isOwner === true && !bot.notifyOnFinish,
-      avatar: characterById(bot.avatarCharacter).id,
-      updatedAt: snippet ? bot.updatedAt : null,
-      status: bot.status ?? "",
-      working: isWorkingStatus(bot.status),
-    };
-  };
+  roster = new Map(current.bots.map((bot) => [bot.id, bot]));
   return JSON.stringify({
     primary: primary ? row(primary) : null,
     sections: groupBotsForSidebar(bots, space.botSections, () => true, {
@@ -47,4 +34,36 @@ export function inbox(raw: string, profile: string) {
       rows: group.bots.map(row),
     })),
   });
+}
+
+type Bot = Outputs["spaces"]["list"]["current"]["bots"][number];
+let roster = new Map<string, Bot>();
+const row = (bot: Bot) => {
+  const snippet = bot.preview.trim().split(/\s+/).slice(0, 40).join(" ");
+  return {
+    id: bot.id,
+    name: bot.name,
+    preview: snippet || bot.title || "No messages yet",
+    unread: !!bot.unread,
+    muted: bot.isOwner === true && !bot.notifyOnFinish,
+    avatar: characterById(bot.avatarCharacter).id,
+    updatedAt: snippet ? bot.updatedAt : null,
+    status: bot.status ?? "",
+    working: isWorkingStatus(bot.status),
+  };
+};
+
+export function search(q: string) {
+  return wire("search/query", { q } satisfies Inputs["search"]["query"]);
+}
+
+export function results(raw: string) {
+  const { hits } = SearchQueryOutputSchema.parse(unwrap(raw));
+  return JSON.stringify(
+    hits.flatMap(({ botId, kind, title, snippet }, id) => {
+      const bot = botId && roster.get(botId);
+      if (!bot || (kind === "routine" && bot.isOwner !== false)) return [];
+      return [{ id, kind, title, snippet, chat: row(bot) }];
+    }),
+  );
 }
