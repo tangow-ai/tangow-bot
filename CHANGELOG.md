@@ -15,6 +15,16 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Changed
+
+- On the web and desktop, a long conversation opens on its latest messages first and fills in the earlier ones above right after, without moving the line you are reading.
+
+#### Fixed
+
+- On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
+
 ### 2026-12-22
 
 #### Changed

@@ -2,11 +2,13 @@ import { EntryId } from "@tangow/contracts";
 import { searchHitThreadTarget, threadEntriesOf } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { SetURLSearchParams } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
 import { prependThreadMessagePage } from "../../lib/thread-events";
 import type { BotPageView } from "./layout";
+import { mountRow } from "./use-mounted-rows";
 import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 import type { ThreadViewState } from "./use-thread-view";
@@ -36,6 +38,7 @@ export function useTranscriptWindow({
   const { snapshot, routines, routinesBotId, commitSnapshot, commitComputer } = store;
   const { expandedHistoryThread, historyEpoch, jumpGeneration, initiallyScrolledThread } = store;
   const { messageScroll, pinnedAroundRef } = store;
+  const [historyPage, setHistoryPage] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const routineRefetched = useRef(new Set<string>());
   // The `?m=` jump already started: a re-render before the link is stripped (new routines) must not repeat it.
@@ -59,8 +62,6 @@ export function useTranscriptWindow({
     )
       return;
     pinnedAroundRef.current = null;
-    const scrollElement = messageScroll.current;
-    const previousHeight = scrollElement?.scrollHeight ?? 0;
     const epoch = historyEpoch.current;
     const before = snapshot.olderCursor;
     setLoadingOlder(true);
@@ -77,10 +78,6 @@ export function useTranscriptWindow({
         return;
       expandedHistoryThread.current = page.threadId;
       store.updateSnapshot((prev) => prependThreadMessagePage(prev, page));
-      window.requestAnimationFrame(() => {
-        const element = messageScroll.current;
-        if (element) element.scrollTop += element.scrollHeight - previousHeight;
-      });
     } finally {
       setLoadingOlder(false);
     }
@@ -108,11 +105,15 @@ export function useTranscriptWindow({
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
     pinnedAroundRef.current = targetInPage ? threadTarget : null;
     if (targetInPage) initiallyScrolledThread.current = page.threadId;
-    commitSnapshot(
-      targetInPage
-        ? { ...threadEntriesOf(snap), entries: page.entries, olderCursor: page.olderCursor }
-        : threadEntriesOf(snap),
-    );
+    // Rendered at once: the next frame looks for the target's row.
+    flushSync(() => {
+      setHistoryPage(jumpId);
+      commitSnapshot(
+        targetInPage
+          ? { ...threadEntriesOf(snap), entries: page.entries, olderCursor: page.olderCursor }
+          : threadEntriesOf(snap),
+      );
+    });
     if (threadTarget.botId) {
       commitComputer(snap.computer ?? null);
       // Don't block parent-scroll on routines metadata; a list failure must not abort the jump.
@@ -133,6 +134,8 @@ export function useTranscriptWindow({
         return;
       }
       const rowId = viewRef.current.rowOf.get(target.messageId) ?? target.messageId;
+      store.followingEnd.current = false;
+      mountRow(messageScroll.current, rowId);
       document
         .querySelector(`[data-message-id="${CSS.escape(rowId)}"]`)
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -232,7 +235,7 @@ export function useTranscriptWindow({
     if (botId) void jumpToMessageRef.current({ botId, messageId });
   }, []);
 
-  return { loadingOlder, loadOlder, jumpToReplyMessage };
+  return { historyPage, loadingOlder, loadOlder, jumpToReplyMessage };
 }
 
 export type TranscriptWindow = ReturnType<typeof useTranscriptWindow>;

@@ -16,6 +16,9 @@ export function useTranscriptFollow({
   rows,
   running,
   rowOf,
+  start,
+  placedAt,
+  mount,
   onLoadOlder,
   onJumpToMessage,
 }: {
@@ -24,6 +27,10 @@ export function useTranscriptFollow({
   rows: ThreadView["rows"];
   running: boolean;
   rowOf: ThreadView["rowOf"];
+  /** The topmost mounted row, the scroll last set to hold the view in place, and how to mount a row. */
+  start: number;
+  placedAt: RefObject<number | null>;
+  mount: (rowId: string) => void;
   onLoadOlder: () => void | Promise<void>;
   onJumpToMessage: (messageId: string) => void;
 }) {
@@ -46,6 +53,8 @@ export function useTranscriptFollow({
     (messageId: string) => {
       following.current = false;
       jumpedAt.current = performance.now();
+      const rowId = rowOf.get(messageId) ?? messageId;
+      mount(rowId);
       onJumpToMessage(messageId);
       window.clearTimeout(jumpSettleTimer.current);
       // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
@@ -54,13 +63,12 @@ export function useTranscriptFollow({
         if (!element) return;
         const nearEnd = transcriptIsNearEnd(element);
         setAtEnd(nearEnd);
-        const rowId = rowOf.get(messageId) ?? messageId;
         if (nearEnd && element.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`)) {
           following.current = true;
         }
       }, JUMP_SETTLE_MS);
     },
-    [onJumpToMessage, rowOf, scrollRef],
+    [mount, onJumpToMessage, rowOf, scrollRef],
   );
 
   const snapToEnd = useCallback(() => {
@@ -95,7 +103,17 @@ export function useTranscriptFollow({
 
   useLayoutEffect(() => {
     if (following.current) snapToEnd();
-  }, [rows, running, snapToEnd]);
+  }, [rows, running, start, snapToEnd]);
+
+  /** Rows mounted above moved the scroll, not the person: their gesture carries on from there. */
+  const onMoved = useCallback(
+    (by: number) => {
+      placedAt.current = scrollRef.current?.scrollTop ?? null;
+      if (lastScrollTop.current !== null) lastScrollTop.current += by;
+      if (press.current) press.current.top += by;
+    },
+    [placedAt, scrollRef],
+  );
 
   // A taller draft, or a notice or reply chip that stops the thread above the
   // composer, shortens the thread without a new row: keep its end in view.
@@ -162,6 +180,8 @@ export function useTranscriptFollow({
       }
     },
     onScroll: (event) => {
+      if (event.currentTarget.scrollTop === placedAt.current) return;
+      placedAt.current = null;
       const scrolledDown = transcriptMovedDown(
         lastScrollTop.current,
         event.currentTarget.scrollTop,
@@ -184,5 +204,5 @@ export function useTranscriptFollow({
     },
   };
 
-  return { atEnd, jumpToMessage, jumpToLatest, loadOlder, scrollerHandlers };
+  return { atEnd, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers };
 }

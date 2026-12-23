@@ -279,6 +279,29 @@ describe("the transcript", () => {
     expect([await press(600, 600), await press(600, 540)]).toEqual([true, false]);
   });
 
+  it("animates a message that arrives, not the page of history a jump puts in its place", async () => {
+    const page = (name: string, count: number) =>
+      Array.from({ length: count }, (_, seq) =>
+        SessionEntrySchema.parse({
+          ...helperSession[0],
+          id: `${name}-${seq}`,
+          seq,
+          parentId: seq ? `${name}-${seq - 1}` : null,
+        }),
+      );
+    const arriving = () =>
+      [...document.querySelectorAll(".animate-arrive")].map((row) =>
+        row.getAttribute("data-message-id"),
+      );
+    await renderThread(page("latest", 3));
+    await renderThread(page("older", 3), { historyPage: 1 });
+    expect(arriving()).toEqual([]);
+    await renderThread(page("older", 5).slice(1), { historyPage: 2 });
+    expect(arriving()).toEqual([]);
+    await renderThread(page("older", 6).slice(1), { historyPage: 2 });
+    expect(arriving()).toEqual(["older-5"]);
+  });
+
   it("draws nothing for an effect that carries no card", async () => {
     await renderThread([
       ...fixture.slice(0, 1),

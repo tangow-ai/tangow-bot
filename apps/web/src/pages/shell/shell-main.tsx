@@ -230,6 +230,7 @@ export function ShellMain({
                 inGroup={inGroup}
                 view={view}
                 olderCursor={activeSnapshot?.olderCursor ?? null}
+                historyPage={transcriptWindow.historyPage}
                 loadingOlder={transcriptWindow.loadingOlder}
                 viewerUserId={userId}
                 personOf={thread.personOf}
