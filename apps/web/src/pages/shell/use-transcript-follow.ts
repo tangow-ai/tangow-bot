@@ -6,6 +6,7 @@ import {
   transcriptIsNearEnd,
   transcriptMovedDown,
 } from "../../lib/transcript-scroll";
+import type { PrepareJump } from "./use-mounted-rows";
 
 /** How long a jump to a message holds off following the end while its smooth scroll gets going. */
 const JUMP_SETTLE_MS = 1500;
@@ -30,7 +31,7 @@ export function useTranscriptFollow({
   /** The topmost mounted row, the scroll last set to hold the view in place, and how to mount a row. */
   start: number;
   placedAt: RefObject<number | null>;
-  mount: (rowId: string) => void;
+  mount: PrepareJump;
   onLoadOlder: () => void | Promise<void>;
   onJumpToMessage: (messageId: string) => void;
 }) {
@@ -49,11 +50,11 @@ export function useTranscriptFollow({
   const autoScrollTimer = useRef<number | undefined>(undefined);
 
   // A jump the person asked for leaves the end, so the next streamed row must not pull back.
-  const prepareJump = useCallback(
-    (rowId: string) => {
+  const prepareJump = useCallback<PrepareJump>(
+    (rowId, scroll) => {
       following.current = false;
       jumpedAt.current = performance.now();
-      mount(rowId);
+      mount(rowId, scroll);
       window.clearTimeout(jumpSettleTimer.current);
       // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
       jumpSettleTimer.current = window.setTimeout(() => {
@@ -71,8 +72,7 @@ export function useTranscriptFollow({
 
   const jumpToMessage = useCallback(
     (messageId: string) => {
-      prepareJump(rowOf.get(messageId) ?? messageId);
-      onJumpToMessage(messageId);
+      prepareJump(rowOf.get(messageId) ?? messageId, () => onJumpToMessage(messageId));
     },
     [prepareJump, onJumpToMessage, rowOf],
   );

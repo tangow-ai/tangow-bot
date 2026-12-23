@@ -24,6 +24,7 @@ import { SessionView } from "./session-view";
 import type { RowContext } from "./thread-row";
 import { isBubbleRow, RowMarker, rowChrome, ThreadRowBody } from "./thread-row";
 import { useBubbleLongPress } from "./use-bubble-long-press";
+import type { PrepareJump } from "./use-mounted-rows";
 import { KeepPlace, useMountedRows } from "./use-mounted-rows";
 import { useTranscriptFollow } from "./use-transcript-follow";
 
@@ -78,7 +79,7 @@ type TranscriptProps = {
   view: ThreadView;
   olderCursor: string | null;
   historyPage?: number;
-  prepareJumpRef?: RefObject<((rowId: string) => void) | null>;
+  prepareJumpRef?: RefObject<PrepareJump | null>;
   loadingOlder: boolean;
   viewerUserId?: string;
   personOf?: RowContext["personOf"];

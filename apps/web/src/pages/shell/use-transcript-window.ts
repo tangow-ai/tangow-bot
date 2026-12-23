@@ -8,9 +8,23 @@ import { useLocation } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
 import { prependThreadMessagePage } from "../../lib/thread-events";
 import type { BotPageView } from "./layout";
+import type { PrepareJump } from "./use-mounted-rows";
 import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 import type { ThreadViewState } from "./use-thread-view";
+
+/** Animate when the two views share some context. Skip flying through screens of unrelated text. */
+function centerMessage(scroller: HTMLElement | null, rowId: string): boolean {
+  const row = scroller?.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`);
+  if (!scroller || !row) return false;
+  const view = scroller.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  const distance = Math.abs((box.top + box.bottom - view.top - view.bottom) / 2);
+  const smooth =
+    distance < view.height && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  row.scrollIntoView({ behavior: smooth ? "smooth" : "instant", block: "center" });
+  return true;
+}
 
 /**
  * Which part of the thread's history the transcript shows: the first scroll to
@@ -37,7 +51,7 @@ export function useTranscriptWindow({
   const { snapshot, routines, routinesBotId, commitSnapshot, commitComputer } = store;
   const { expandedHistoryThread, historyEpoch, jumpGeneration, initiallyScrolledThread } = store;
   const { messageScroll, pinnedAroundRef } = store;
-  const prepareJump = useRef<((rowId: string) => void) | null>(null);
+  const prepareJump = useRef<PrepareJump | null>(null);
   const [historyPage, setHistoryPage] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const routineRefetched = useRef(new Set<string>());
@@ -134,10 +148,10 @@ export function useTranscriptWindow({
         return;
       }
       const rowId = viewRef.current.rowOf.get(target.messageId) ?? target.messageId;
-      prepareJump.current?.(rowId);
-      document
-        .querySelector(`[data-message-id="${CSS.escape(rowId)}"]`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      prepareJump.current?.(rowId, () => {
+        if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
+        centerMessage(messageScroll.current, rowId);
+      });
     });
   }
 
@@ -218,11 +232,9 @@ export function useTranscriptWindow({
   const loadOlder = useCallback(() => loadOlderMessagesRef.current(), []);
   const jumpToReplyMessage = useCallback((messageId: string) => {
     const rowId = viewRef.current.rowOf.get(messageId) ?? messageId;
-    const existing = document.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`);
-    if (existing) {
+    if (centerMessage(messageScroll.current, rowId)) {
       // Cancel any in-flight around-fetch so it cannot overwrite this scroll.
       jumpGeneration.current += 1;
-      existing.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     const groupId = activeGroupId.current;

@@ -203,6 +203,7 @@ test("a jump reaches a message above the rows shown first, then the latest again
   // during the smooth scroll must not stop it short of the answered message.
   await expect(row(page, NEAR_PARENT)).toBeAttached();
   await expect(row(page, NEAR_PARENT)).not.toBeInViewport();
+  await liftHand(page);
   await row(page, OLDER + PAGE - 2)
     .getByTestId("reply-parent-preview")
     .press("Enter");

@@ -14,11 +14,14 @@ import { transcriptEnd } from "../../lib/transcript-scroll";
 
 type Rows = ThreadView["rows"];
 type Mounted = { rows: Rows; start: number };
+export type PrepareJump = (rowId: string, scroll: () => void) => void;
 
 /** Rows mounted before the first paint, from the end; as many again while they leave the view short. */
 const FIRST_ROWS = 16;
 /** Rows mounted at a time once the thread shows: few, so no step holds up a tap or a key. */
 const GROW_ROWS = 8;
+/** A distant jump has to reach its target quickly. Mounting all 200 rows at once stalls input. */
+const JUMP_ROWS = 48;
 /** After a gesture, the wait before the thread grows again: past a card's flight and a smooth scroll's start. */
 const QUIET_MS = 1500;
 const ROW = ":scope > [data-message-id]";
@@ -71,6 +74,7 @@ export function useMountedRows({
 }) {
   const mounted = useRef<Mounted | null>(null);
   const [upTo, setUpTo] = useState<string | null>(null);
+  const pendingJump = useRef<{ first: string; scroll: () => void } | null>(null);
   const quietAt = useRef(0);
   const jumpingUntil = useRef(0);
   // The scroll `KeepPlace` last set: its scroll event is nobody's gesture.
@@ -104,20 +108,42 @@ export function useMountedRows({
     fillView();
   }, [rows, start, replaced, fillView]);
 
-  const mount = useCallback((rowId: string) => {
-    quietAt.current = performance.now() + QUIET_MS;
-    jumpingUntil.current = quietAt.current;
-    const shown = mounted.current;
-    const index = shown?.rows.findIndex((row) => row.item.id === rowId) ?? -1;
-    if (!shown?.start || index < 0 || index - FIRST_ROWS >= shown.start) return;
-    // With the rows above it, which let it reach the middle of the view.
-    const first = shown.rows[Math.max(0, index - FIRST_ROWS)];
-    flushSync(() => setUpTo(first?.item.id ?? null));
-  }, []);
+  // Let React yield to input while a distant reply brings a whole page into view. Scroll only
+  // once KeepPlace has anchored the newly mounted rows, or it would cancel the smooth scroll.
+  useLayoutEffect(() => {
+    const jump = pendingJump.current;
+    if (!jump) return;
+    const index = rows.findIndex((row) => row.item.id === jump.first);
+    if (index < start) {
+      if (index < 0) pendingJump.current = null;
+      return;
+    }
+    pendingJump.current = null;
+    jump.scroll();
+  }, [rows, start]);
+
+  const mount = useCallback<PrepareJump>(
+    (rowId, scroll) => {
+      pendingJump.current = null;
+      quietAt.current = performance.now() + QUIET_MS;
+      jumpingUntil.current = quietAt.current;
+      const shown = mounted.current;
+      const index = shown?.rows.findIndex((row) => row.item.id === rowId) ?? -1;
+      if (!shown?.start || index < 0 || index - FIRST_ROWS >= shown.start) return scroll();
+      // With the rows above it, which let it reach the middle of the view.
+      const first = shown.rows[Math.max(0, index - FIRST_ROWS)]?.item.id;
+      if (!first) return scroll();
+      pendingJump.current = { first, scroll };
+      startTransition(() => reveal(JUMP_ROWS));
+    },
+    [reveal],
+  );
   const mountAll = useCallback(() => {
     const first = mounted.current?.rows[0];
-    if (first) mount(first.item.id);
-  }, [mount]);
+    if (!first) return;
+    pendingJump.current = null;
+    flushSync(() => setUpTo(first.item.id));
+  }, []);
 
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -126,6 +152,10 @@ export function useMountedRows({
     const grow = () => {
       // Hidden behind the Library or Your turn: the observer below resumes when it shows again.
       if (!scroller.clientHeight) return;
+      if (pendingJump.current) {
+        startTransition(() => reveal(JUMP_ROWS));
+        return;
+      }
       const wait = quietAt.current - performance.now();
       if (wait > 0) timer = window.setTimeout(grow, wait);
       else startTransition(() => reveal(GROW_ROWS));
@@ -153,6 +183,7 @@ export function useMountedRows({
       quietAt.current = performance.now() + QUIET_MS;
     };
     const gesture = () => {
+      pendingJump.current = null;
       jumpingUntil.current = 0;
       hold();
     };
