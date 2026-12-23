@@ -1,5 +1,6 @@
+import type { ThreadSnapshot } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import { searchHitThreadTarget, threadEntriesOf } from "@tangow/core";
+import { searchHitThreadTarget, threadEntriesOf, withEntriesAround } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -37,6 +38,7 @@ export function useTranscriptWindow({
   searchParams,
   setSearchParams,
   refreshRoutines,
+  refreshActiveThread,
   showBotPage,
 }: {
   roster: Roster;
@@ -45,10 +47,11 @@ export function useTranscriptWindow({
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
   refreshRoutines: (botId: string) => Promise<void>;
+  refreshActiveThread: () => Promise<void>;
   showBotPage: (view: BotPageView) => void;
 }) {
-  const { active, groupId, inGroup, activeBotId, activeGroupId } = roster;
-  const { snapshot, routines, routinesBotId, commitSnapshot, commitComputer } = store;
+  const { active, activeGroup, groupId, inGroup, activeBotId, activeGroupId } = roster;
+  const { snapshot, snapshotRef, routines, routinesBotId, commitSnapshot } = store;
   const { expandedHistoryThread, historyEpoch, jumpGeneration, initiallyScrolledThread } = store;
   const { messageScroll, pinnedAroundRef } = store;
   const prepareJump = useRef<PrepareJump | null>(null);
@@ -75,7 +78,6 @@ export function useTranscriptWindow({
       loadingOlder
     )
       return;
-    pinnedAroundRef.current = null;
     const epoch = historyEpoch.current;
     const before = snapshot.olderCursor;
     setLoadingOlder(true);
@@ -97,13 +99,32 @@ export function useTranscriptWindow({
     }
   }
 
-  async function jumpToMessage(target: { botId?: string; groupId?: string; messageId: string }) {
+  /** Gives a jump's window back to the thread's end, which has to be read again. */
+  function leaveWindow() {
+    if (!pinnedAroundRef.current) return;
+    store.leaveJumpWindow({ snapToEnd: true });
+    // Until that read lands, the window's rows are not the thread's end: leaving must not keep them.
+    if (activeBotId.current) store.recentThread.current?.forget(activeBotId.current);
+    void refreshActiveThread().catch(() => undefined);
+  }
+
+  /** Returns the thread when it had to read it: one already shown follows its own events. */
+  async function jumpToMessage(target: {
+    botId?: string;
+    groupId?: string;
+    messageId: string;
+  }): Promise<ThreadSnapshot | null> {
     const threadTarget = searchHitThreadTarget(target);
     const epoch = historyEpoch.current;
-    jumpGeneration.current += 1;
-    const jumpId = jumpGeneration.current;
-    const [snap, page] = await Promise.all([
-      rpc.threads.get(threadTarget),
+    const jumpId = ++jumpGeneration.current;
+    const shown = () => {
+      const held = snapshotRef.current;
+      const same = target.groupId ? held?.groupId === target.groupId : held?.botId === target.botId;
+      return same ? held : null;
+    };
+    const before = shown();
+    const [opened, page] = await Promise.all([
+      before ? null : rpc.threads.get(threadTarget),
       rpc.threads.messages({
         ...threadTarget,
         around: { entryId: EntryId.parse(target.messageId) },
@@ -111,32 +132,26 @@ export function useTranscriptWindow({
     ]);
     // The epoch check drops a jump that raced a conversation clear (or a bot switch): applying
     // the fetched page would pin deleted messages that every later refresh keeps restoring.
-    // jumpId drops an older jump that finished after a newer click.
-    if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
-    if (target.groupId && activeGroupId.current !== target.groupId) return;
-    if (target.botId && activeBotId.current !== target.botId) return;
+    // jumpId drops an older jump that finished after a newer click, a return to the end or a send.
+    if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return opened;
+    if (target.groupId && activeGroupId.current !== target.groupId) return opened;
+    if (target.botId && activeBotId.current !== target.botId) return opened;
+    // Events have moved the shown thread on meanwhile: only the entries it shows change.
+    const thread = shown() ?? (opened && threadEntriesOf(opened));
+    if (!thread) return opened;
+    const seenSeq = (before ?? opened)?.entries.at(-1)?.seq ?? -1;
     const targetInPage = page.entries.some((entry) => entry.id === target.messageId);
-    expandedHistoryThread.current = targetInPage ? page.threadId : null;
-    pinnedAroundRef.current = targetInPage ? threadTarget : null;
-    if (targetInPage) initiallyScrolledThread.current = page.threadId;
+    if (targetInPage) {
+      expandedHistoryThread.current = page.threadId;
+      pinnedAroundRef.current = threadTarget;
+      initiallyScrolledThread.current = page.threadId;
+    }
     // Rendered at once: the next frame looks for the target's row.
     flushSync(() => {
       setHistoryPage(jumpId);
-      commitSnapshot(
-        targetInPage
-          ? { ...threadEntriesOf(snap), entries: page.entries, olderCursor: page.olderCursor }
-          : threadEntriesOf(snap),
-      );
+      commitSnapshot(targetInPage ? withEntriesAround(thread, page, seenSeq) : thread);
     });
-    if (threadTarget.botId) {
-      commitComputer(snap.computer ?? null);
-      // Don't block parent-scroll on routines metadata; a list failure must not abort the jump.
-      void refreshRoutines(threadTarget.botId).catch(() => undefined);
-    } else {
-      commitComputer(null);
-      store.setRoutines([]);
-      store.setRoutinesBotId(null);
-    }
+    if (!targetInPage) leaveWindow();
     window.requestAnimationFrame(() => {
       if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
       if (!targetInPage) {
@@ -153,6 +168,14 @@ export function useTranscriptWindow({
         centerMessage(messageScroll.current, rowId);
       });
     });
+    return opened;
+  }
+
+  /** Starts a link's jump, which also opens its thread when that is not shown yet. */
+  function followLink(target: Parameters<typeof jumpToMessage>[0], done: () => void) {
+    linkJump.current = target.messageId;
+    store.openingJump.current = jumpToMessage(target);
+    void store.openingJump.current.finally(done);
   }
 
   useEffect(() => {
@@ -168,10 +191,10 @@ export function useTranscriptWindow({
       next.delete("m");
       setSearchParams(next, { replace: true, state: window.history.state?.usr });
     };
-    if (inGroup && groupId && messageId) {
-      if (linkJump.current === messageId) return;
-      linkJump.current = messageId;
-      void jumpToMessage({ groupId, messageId }).finally(stripJump);
+    // Opening the group waits for the roster, and drops a jump begun before it.
+    if (inGroup && activeGroup && messageId) {
+      if (linkJump.current !== messageId)
+        followLink({ groupId: activeGroup.id, messageId }, stripJump);
       return;
     }
     if (!active) return;
@@ -191,13 +214,11 @@ export function useTranscriptWindow({
       next.delete("routine");
       setSearchParams(next, { replace: true, state: entryState.current });
     }
-    if (messageId && linkJump.current !== messageId) {
-      linkJump.current = messageId;
-      void jumpToMessage({ botId: active.id, messageId }).finally(stripJump);
-    }
+    if (messageId && linkJump.current !== messageId)
+      followLink({ botId: active.id, messageId }, stripJump);
   }, [
     active?.id,
-    groupId,
+    activeGroup?.id,
     inGroup,
     routines,
     routinesBotId,
@@ -230,6 +251,13 @@ export function useTranscriptWindow({
   const jumpToMessageRef = useRef(jumpToMessage);
   jumpToMessageRef.current = jumpToMessage;
   const loadOlder = useCallback(() => loadOlderMessagesRef.current(), []);
+  const leaveWindowRef = useRef(leaveWindow);
+  leaveWindowRef.current = leaveWindow;
+  const showLatest = useCallback(() => {
+    // A jump still loading gives way to it.
+    jumpGeneration.current += 1;
+    leaveWindowRef.current();
+  }, []);
   const jumpToReplyMessage = useCallback((messageId: string, mount: PrepareJump) => {
     // Invalidate any earlier history read at click time, before yielding to mount the reply.
     const jumpId = ++jumpGeneration.current;
@@ -248,7 +276,7 @@ export function useTranscriptWindow({
     });
   }, []);
 
-  return { prepareJump, historyPage, loadingOlder, loadOlder, jumpToReplyMessage };
+  return { prepareJump, historyPage, loadingOlder, loadOlder, showLatest, jumpToReplyMessage };
 }
 
 export type TranscriptWindow = ReturnType<typeof useTranscriptWindow>;

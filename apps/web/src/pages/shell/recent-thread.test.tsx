@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { ORPCError } from "@orpc/client";
-import type { Bot, ThreadSnapshot } from "@tangow/contracts";
-import { ThreadSnapshotSchema } from "@tangow/contracts";
+import type { Bot, ThreadEntry, ThreadMessagePage, ThreadSnapshot } from "@tangow/contracts";
+import { ThreadEntrySchema, ThreadSnapshotSchema } from "@tangow/contracts";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -51,6 +51,8 @@ const server = vi.hoisted(() => ({
   threads: new Map<string, () => Promise<unknown>>(),
   head: vi.fn(),
   subscribed: [] as { botId?: string; cursor: number }[],
+  /** Delivers an event to a thread's open subscription, by bot or group. */
+  feeds: new Map<string, (event: unknown) => void>(),
   calls: [] as string[],
 }));
 vi.mock("../../lib/auth", () => ({
@@ -89,14 +91,20 @@ vi.mock("../../lib/rpc", () => {
         ),
       ]),
     // The page around a message stops short of the thread's end.
-    "threads.messages": async ({ botId }: { botId: string }) => ({
-      ...((await server.threads.get(`${botId}:around`)!()) as object),
-    }),
+    "threads.messages": ({ botId, groupId }: { botId?: string; groupId?: string }) =>
+      server.threads.get(`${botId ?? groupId}:around`)!(),
     "threads.head": (input) => server.head(input),
-    "threads.subscribe": (input: { botId?: string; cursor: number }) => {
+    "threads.subscribe": (input: { botId?: string; groupId?: string; cursor: number }) => {
       server.subscribed.push(input);
-      return { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => undefined) }) };
+      const next = () =>
+        new Promise((resolve) =>
+          server.feeds.set(input.botId ?? input.groupId ?? "", (value) =>
+            resolve({ value, done: false }),
+          ),
+        );
+      return { [Symbol.asyncIterator]: () => ({ next }) };
     },
+    "threads.send": async () => (await server.threads.get("send")?.()) ?? {},
     "voice.status": () => ({ ready: false }),
     "messaging.status": () => ({ enabled: false, providers: [], identities: [] }),
   };
@@ -158,7 +166,7 @@ const reads = (id: string, count: number) => answer(id, async () => thread(id, c
 function hold(id: string) {
   const waiting: ((value: unknown) => void)[] = [];
   answer(id, () => new Promise((resolve) => waiting.push(resolve)));
-  return (value: ThreadSnapshot | Error) =>
+  return (value: ThreadSnapshot | ThreadMessagePage | Error) =>
     act(async () => {
       for (const resolve of waiting.splice(0))
         resolve(value instanceof Error ? Promise.reject(value) : value);
@@ -187,7 +195,7 @@ const preview = () => container.querySelector("main [inert] [data-testid=transcr
 const live = () => container.querySelector("main :not([inert]) > [data-testid=transcript]");
 const texts = (transcript: Element | null) =>
   [...(transcript?.querySelectorAll("[data-message-id]") ?? [])].map(
-    (row) => /\w+ \d+(?=\.)/.exec(row.textContent)?.[0],
+    (row) => /[A-Z] \d+(?=\.)/.exec(row.textContent)?.[0],
   );
 
 beforeEach(async () => {
@@ -213,6 +221,7 @@ beforeEach(async () => {
     return abort.signal;
   });
   Element.prototype.scrollTo = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
   // jsdom has no layout: a 500 px list of 100 px rows.
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -228,13 +237,20 @@ beforeEach(async () => {
   server.bots = [bot("A"), bot("B"), bot("C")];
   server.threads.clear();
   server.subscribed.length = 0;
+  server.feeds.clear();
   server.calls.length = 0;
   server.head.mockReset().mockRejectedValue(new Error("offline"));
   for (const id of ["A", "B", "C", "G"]) reads(id, 3);
   answer("A:around", async () => thread("A", 2));
-  window.history.replaceState(null, "", "/app/A");
   container = document.createElement("div");
   document.body.append(container);
+  await load("/app/A");
+  expect(texts(live())).toEqual(["A 0", "A 1", "A 2"]);
+});
+
+/** Loads the page afresh. */
+async function load(path: string) {
+  window.history.replaceState(null, "", path);
   root = createRoot(container);
   await act(async () =>
     root.render(
@@ -249,8 +265,7 @@ beforeEach(async () => {
     ),
   );
   await settle();
-  expect(texts(live())).toEqual(["A 0", "A 1", "A 2"]);
-});
+}
 
 afterEach(() => {
   act(() => root.unmount());
@@ -398,7 +413,7 @@ it("shows nothing for a jump to a message, nor afterwards for the page it opened
   const release = hold("A");
   await go("/app/A?m=A-1");
   expect(preview()).toBeNull();
-  await release(thread("A", 3));
+  await release(thread("A", 60, part("A", 57, 59)));
   expect(texts(live())).toEqual(["A 0", "A 1"]);
 
   await go("/app/B");
@@ -467,4 +482,179 @@ it("leaves groups out, and still returns to the private thread left before one",
   hold("G");
   await go("/app/g/G");
   expect(preview()).toBeNull();
+});
+
+/** Entries `from` to `to` of a longer thread. */
+function part(id: string, from: number, to: number): ThreadMessagePage {
+  const { threadId, entries } = thread(id, to + 1);
+  return {
+    threadId,
+    entries: entries.slice(from),
+    olderCursor: from ? (entries[from]!.id as ThreadEntry["id"]) : null,
+  };
+}
+/** A thread of 60 entries: a read returns the last three, the page around `10` stops far from them. */
+function longThread(id: string) {
+  answer(id, async () => thread(id, 60, part(id, 57, 59)));
+  answer(`${id}:around`, async () => part(id, 9, 11));
+}
+const WINDOW = (id: string) => [`${id} 9`, `${id} 10`, `${id} 11`];
+const END = (id: string) => [`${id} 57`, `${id} 58`, `${id} 59`];
+const count = (path: string) => server.calls.filter((call) => call === path).length;
+
+/** The thread's next entry lands on the open feed. */
+async function arrives(id: string, seq: number) {
+  await act(async () =>
+    server.feeds.get(id)!({
+      id: `event-${seq}`,
+      spaceId: "home",
+      threadId: `thread-${id}`,
+      botId: "A",
+      seq,
+      type: "session.entry.appended",
+      payload: { entries: part(id, seq, seq).entries },
+      createdAt: "2026-09-01T10:00:00.000Z",
+    }),
+  );
+  await settle();
+}
+/** Opens a long thread whose last message answers one no loaded page holds. */
+async function openWithDistantReply(id: string, path: string) {
+  longThread(id);
+  const end = part(id, 57, 59);
+  end.entries[2] = ThreadEntrySchema.parse({
+    ...end.entries[2],
+    payload: { ...end.entries[2]!.payload, replyTo: { entryId: `${id}-10` } },
+  });
+  answer(id, async () => thread(id, 60, end));
+  await go(path);
+  expect(texts(live())).toEqual(END(id));
+  server.calls.length = 0;
+}
+const press = (selector: string) =>
+  act(async () => container.querySelector<HTMLElement>(`main ${selector}`)!.click());
+const openReply = () => press("[data-testid=reply-parent-preview]");
+const jumpToLatest = () => press("[aria-label='Jump to latest']");
+
+const chats = [
+  ["a private chat", "B", "/app/B"],
+  ["a group", "G", "/app/g/G"],
+] as const;
+const withGroup = async () => {
+  server.groups = [{ id: "G", name: "G", members: [], people: [], threadId: "thread-G" }];
+  await rosterChanges();
+};
+
+it.each(chats)(
+  "opens %s on an older message with one read of it, and stays there",
+  async (_case, id, path) => {
+    await withGroup();
+    longThread(id);
+    // The page around the message answers after the thread does.
+    const release = hold(`${id}:around`);
+    server.calls.length = 0;
+    await go(`${path}?m=${id}-10`);
+    await settle(100);
+    expect(texts(live())).toEqual([]);
+    await release(part(id, 9, 11));
+    await settle(3_000);
+    expect(texts(live())).toEqual(WINDOW(id));
+    expect([count("threads.get"), count("threads.messages")]).toEqual([1, 1]);
+    await arrives(id, 60);
+    expect(texts(live())).toEqual([...WINDOW(id), `${id} 60`]);
+  },
+);
+
+it.each(chats)("keeps what lands in %s while a jump loads", async (_case, id, path) => {
+  await withGroup();
+  await openWithDistantReply(id, path);
+  const release = hold(`${id}:around`);
+  await openReply();
+  await settle();
+  await arrives(id, 60);
+  await release(part(id, 9, 11));
+  await arrives(id, 61);
+  expect(texts(live())).toEqual([...WINDOW(id), `${id} 60`, `${id} 61`]);
+  expect(count("threads.get")).toBe(0);
+});
+
+async function sendMessage() {
+  const box = container.querySelector<HTMLTextAreaElement>("main textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, "Hi");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () =>
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  expect(server.calls).toContain("threads.send");
+}
+
+it.each([
+  ["Jump to latest", jumpToLatest],
+  ["a sent message", sendMessage],
+])("leaves the end in view when %s follows a jump still loading", async (_case, act) => {
+  await openWithDistantReply("B", "/app/B");
+  const release = hold("B:around");
+  await openReply();
+  await settle();
+  await act();
+  await release(part("B", 9, 11));
+  await settle(100);
+  expect(texts(live())).toEqual(END("B"));
+});
+
+it("lets a jump asked for after a message was sent land", async () => {
+  await openWithDistantReply("B", "/app/B");
+  const accept = hold("send");
+  await sendMessage();
+  const release = hold("B:around");
+  await openReply();
+  await settle();
+  await accept(thread("B", 0));
+  await settle(100);
+  await release(part("B", 9, 11));
+  await settle(100);
+  expect(texts(live())).toEqual(WINDOW("B"));
+});
+
+it("goes from a linked message, and what came before it, back to the thread's end", async () => {
+  longThread("B");
+  await go("/app/B?m=B-10");
+  await settle(100);
+  answer("B:around", async () => part("B", 6, 8));
+  await act(async () =>
+    [...live()!.querySelectorAll("button")]
+      .find((button) => button.textContent === "Load earlier messages")!
+      .click(),
+  );
+  expect(texts(live())).toEqual(["B 6", "B 7", "B 8", ...WINDOW("B")]);
+  await jumpToLatest();
+  await settle(100);
+  expect(texts(live())).toEqual(END("B"));
+  expect(live()!.querySelector(".animate-arrive")).toBeNull();
+});
+
+it("shows the thread's end while a linked message is slow, then the message", async () => {
+  longThread("B");
+  server.head.mockResolvedValue({ threadId: "thread-B", cursor: 59 });
+  const release = hold("B:around");
+  await go("/app/B?m=B-10");
+  await settle(3_000);
+  expect(texts(live())).toEqual(END("B"));
+  await release(part("B", 9, 11));
+  await settle(3_000);
+  expect(texts(live())).toEqual(WINDOW("B"));
+});
+
+it("follows a link into a group on a fresh load", async () => {
+  await act(async () => root.unmount());
+  server.groups = [{ id: "G", name: "G", members: [], people: [], threadId: "thread-G" }];
+  longThread("G");
+  // The message's page answers after the roster has opened the group.
+  const release = hold("G:around");
+  await load("/app/g/G?m=G-10");
+  await release(part("G", 9, 11));
+  await settle(3_000);
+  expect(texts(live())).toEqual(WINDOW("G"));
 });

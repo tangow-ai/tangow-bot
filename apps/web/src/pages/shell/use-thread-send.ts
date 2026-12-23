@@ -142,6 +142,7 @@ export function useThreadSend({
         if (permissionRequest) void permissionRequest.then(flushPendingBrowserNotifications);
       }
       const trimmed = plan.trimmed;
+      const jump = store.jumpGeneration.current;
       setSending(true);
       setSendError(null);
       let replaced: ReturnType<typeof editedWaitingDraft>;
@@ -247,8 +248,12 @@ export function useThreadSend({
         setSending(false);
         // A send leaves a search jump's window for the latest page, where the message and its reply land.
         // Until the refresh lands, its rows are not the thread's end: leaving now must not keep them.
-        if (store.leaveJumpWindow({ snapToEnd: true }) && botTarget)
-          store.recentThread.current?.forget(botTarget);
+        // A jump still loading gives way too, unless it was asked for after the send.
+        if (store.jumpGeneration.current === jump) {
+          store.jumpGeneration.current += 1;
+          if (store.leaveJumpWindow({ snapToEnd: true }) && botTarget)
+            store.recentThread.current?.forget(botTarget);
+        }
         if (groupTarget) await refreshGroupThreadRef.current(groupTarget);
         else if (botTarget) await refreshThreadRef.current(botTarget);
       } catch (error) {

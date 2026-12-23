@@ -28,6 +28,9 @@ How to write an entry:
 - On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
 - On the web and desktop, leaving a conversation while a link to one of its messages is still loading no longer brings you back to it.
 - On the web and desktop, moving quickly between two chats no longer leaves out what arrived in the first one meanwhile.
+- On the web and desktop, a link or a search result to an old message in another chat now stays on that message, instead of falling back to the latest ones a moment later, including when the link opens a group directly.
+- On the web and desktop, a message that arrives while you jump to an older one no longer goes missing from the conversation.
+- On the web and desktop, Jump to latest now takes you from an old message to the real end of the conversation, and it or a message you send now wins over a jump still loading.
 
 ### 2026-12-22
 
