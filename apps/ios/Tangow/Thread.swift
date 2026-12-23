@@ -400,17 +400,19 @@ final class ThreadLayout: UICollectionViewLayout {
       forPreferredLayoutAttributes: preferred, withOriginalAttributes: original)
     let index = original.indexPath.item
     guard index < ids.count, let list = collectionView else { return context }
-    let first = heights.updateValue(preferred.size.height, forKey: ids[index]) == nil
+    heights[ids[index]] = preferred.size.height
     let grown = preferred.size.height - original.size.height
-    let top = list.contentOffset.y + list.adjustedContentInset.top
     let following = pinned && !list.isTracking && !list.isDecelerating
     // Room left under the newest words closes with the next ones.
     if following { list.superview?.setNeedsLayout() }
     let bottom = list.contentOffset.y + list.bounds.height
     // A row met on the way up pushes upward, so the rows already read below it hold still.
-    let met = first && ids.indices.dropFirst(index + 1).prefix { tops[$0] < bottom }
-      .contains { heights[ids[$0]] != nil }
-    if following || original.frame.maxY <= top || met { context.contentOffsetAdjustment.y = grown }
+    // One already on screen grows at its end, under the words being read.
+    let met =
+      !list.indexPathsForVisibleItems.contains(original.indexPath)
+      && ids.indices.dropFirst(index + 1).prefix { tops[$0] < bottom }
+        .contains { heights[ids[$0]] != nil }
+    if following || met { context.contentOffsetAdjustment.y = grown }
     return context
   }
 }

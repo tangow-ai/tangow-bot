@@ -124,6 +124,37 @@ import XCTest
     }
   }
 
+  func testAbove() async {
+    await show(history)
+    await scroll(to: 3000)
+    let first = tops.keys.min()!
+    let before = tops
+    // A reaction makes the row just above the page taller.
+    let seq = first % 2 == 1 ? first : first - 1
+    let reaction = Sample.user(201, "👍", extra: ["replyTo": ["entryId": "e\(seq)"]])
+    await show(history + [reaction])
+    for (row, top) in tops where before[row] != nil {
+      XCTAssertEqual(top, before[row]!, accuracy: 1, "Row \(row) moved while being read")
+    }
+    for _ in 0..<4 {
+      let before = tops
+      await scroll(to: screen.list.contentOffset.y - 200)
+      for (row, top) in tops where before[row] != nil {
+        XCTAssertEqual(top - before[row]!, 200, accuracy: 1.5, "Row \(row) jumped")
+      }
+    }
+    // One on screen grows downward.
+    let still = tops
+    let tall = still.keys.sorted()[1]
+    let another = Sample.user(202, "👍", extra: ["replyTo": ["entryId": "e\(tall + 1)"]])
+    await show(history + [reaction, another])
+    XCTAssertEqual(talk.rows![tall].reactions.count, 1)
+    for row in still.keys where row <= tall {
+      XCTAssertEqual(tops[row]!, still[row]!, accuracy: 1, "Row \(row) moved while being read")
+    }
+    XCTAssertGreaterThan(tops[tall + 1]!, still[tall + 1]! + 10)
+  }
+
   func testSendReturns() async {
     await show(history)
     await scroll(to: 3000)
