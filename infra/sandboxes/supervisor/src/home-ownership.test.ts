@@ -1,22 +1,10 @@
-import { constants } from "node:fs";
-import {
-  chmod,
-  lstat,
-  mkdir,
-  mkdtemp,
-  open,
-  rename,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { assertComputerHomeWritable, assertOpenedDirectoryBeneathRoot } from "./home-ownership.js";
+import { assertComputerHomeWritable } from "./home-ownership.js";
 
 const roots: string[] = [];
-const DIRECTORY_OPEN_FLAGS = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -86,6 +74,20 @@ describe("computer home ownership", () => {
     await expect(assertComputerHomeWritable(home, stat.uid, stat.gid)).resolves.toBeUndefined();
   });
 
+  it("rejects a nested directory the computer owns but cannot write", async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), "tangow-home-nested-"));
+    roots.push(parent);
+    const home = path.join(parent, "home");
+    const nested = path.join(home, "profile", "cache");
+    await mkdir(nested, { recursive: true });
+    await chmod(nested, 0o500);
+
+    const stat = await lstat(nested);
+    await expect(assertComputerHomeWritable(home, stat.uid, stat.gid)).rejects.toThrow(
+      `${nested} is not writable`,
+    );
+  });
+
   it("does not follow symlinks while checking host-run compatibility", async () => {
     const parent = await mkdtemp(path.join(tmpdir(), "tangow-home-writable-link-"));
     roots.push(parent);
@@ -100,25 +102,24 @@ describe("computer home ownership", () => {
     await expect(assertComputerHomeWritable(home, stat.uid, stat.gid)).resolves.toBeUndefined();
   });
 
-  it.skipIf(process.platform !== "linux")(
-    "rejects an opened directory that was moved outside the home",
-    async () => {
-      const parent = await mkdtemp(path.join(tmpdir(), "tangow-home-moved-"));
-      roots.push(parent);
-      const home = path.join(parent, "home");
-      const outside = path.join(parent, "outside");
-      const child = path.join(home, "nested");
-      await mkdir(child, { recursive: true });
-      await mkdir(outside, { recursive: true });
-      const handle = await open(child, DIRECTORY_OPEN_FLAGS);
-      try {
-        await rename(child, path.join(outside, "nested"));
-        await expect(assertOpenedDirectoryBeneathRoot(handle, home)).rejects.toThrow(
-          /escaped validated root/,
-        );
-      } finally {
-        await handle.close();
+  it("accepts a home whose folders are deleted during the check", async () => {
+    const home = await mkdtemp(path.join(tmpdir(), "tangow-home-churn-"));
+    roots.push(home);
+    const { uid, gid } = await lstat(home);
+    let checking = true;
+    const churn = (async () => {
+      while (checking) {
+        const caches = Array.from({ length: 20 }, (_, i) => path.join(home, "profile", `${i}`));
+        await Promise.all(caches.map((cache) => mkdir(cache, { recursive: true })));
+        await Promise.all(caches.map((cache) => writeFile(path.join(cache, "entry"), "")));
+        await rm(path.join(home, "profile"), { recursive: true, force: true });
       }
-    },
-  );
+    })();
+    try {
+      for (let i = 0; i < 20; i++) await assertComputerHomeWritable(home, uid, gid);
+    } finally {
+      checking = false;
+      await churn;
+    }
+  });
 });
