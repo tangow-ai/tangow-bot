@@ -309,6 +309,28 @@ final class GroupRows: XCTestCase {
     }
   }
 
+  @MainActor func testGroupCard() async throws {
+    var chat = Sample.chat("g", "Launch")
+    chat.members = []
+    let question = Sample.entry(
+      1, "assistant.ask", ["block": ["kind": "ask", "text": "Where?"]], run: "r")
+    let page = try await open([question], runs: [Sample.run("waiting_input", for: "me")])
+    let key = try XCTUnwrap(page.rows.first?.prompt?.key)
+    let input = #"{"action":"","fields":{},"answers":[{"ids":[],"text":"Paris"}]}"#
+    let request = try await engine.answer(chat, row: "e1", key: key, input: input, secret: "")
+    let body =
+      try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: [String: String]]
+    XCTAssertEqual(
+      body?["json"], ["groupId": "g", "messageId": "e1", "runId": "r", "answer": "Paris"])
+    _ = try await open(
+      [question, Sample.entry(2, "card.answered", ["target": "e1", "answer": "Rome"], run: "r")],
+      cursor: 101)
+    do {
+      _ = try await engine.answer(chat, row: "e1", key: key, input: input, secret: "")
+      XCTFail("Already answered elsewhere")
+    } catch {}
+  }
+
   func testStrangers() async throws {
     _ = try await open([by("me", 1, "Go")])
     let known = try await engine.events("g", [Sample.appended(101, [by("you", 2, "Hi")], run: nil)])

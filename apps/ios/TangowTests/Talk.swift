@@ -431,6 +431,42 @@ import XCTest
     XCTAssertEqual(talk.prompt, "Message Scout")
   }
 
+  func testApproval() async throws {
+    let block: [String: Any] = [
+      "kind": "ask", "text": "Publish?", "approvalEffectId": "post",
+      "actions": ["allow", "always", "deny"].map { ["id": $0, "label": $0] },
+    ]
+    let request = Sample.entry(
+      2, "effect.requested",
+      [
+        "effectId": "post", "effectKind": "publish", "proposal": ["channel": "Travel"],
+        "card": block,
+      ], run: "r")
+    let page = Sample.snapshot(history + [request], run: Sample.run("waiting_input"))
+    server.answers["threads/get"] = { page }
+    await talk.load()
+    let row = try XCTUnwrap(talk.live?.last?.row)
+    let key = try XCTUnwrap(row.prompt?.key)
+    func approve() async -> Bool {
+      await talk.answer(
+        row: row.id, key: key, input: #"{"action":"always","fields":{},"answers":[]}"#, secret: "")
+    }
+    server.answers["threads/answer"] = { throw URLError(.timedOut) }
+    let lost = await approve()
+    XCTAssertFalse(lost)
+    XCTAssertEqual(talk.live?.last?.row.prompt?.status, "")
+    server.answers["threads/answer"] = nil
+    let retry = await approve()
+    XCTAssertTrue(retry)
+    let duplicate = await approve()
+    XCTAssertFalse(duplicate)
+    let calls = try XCTUnwrap(server.bodies["threads/answer"])
+    XCTAssertEqual(calls.count, 2)
+    XCTAssertEqual(
+      calls.last as? [String: String],
+      ["botId": "b", "runId": "r", "messageId": "e2", "answer": "always"])
+  }
+
   func testDelivered() async {
     await talk.load()
     server.answers["threads/get"] = { throw URLError(.timedOut) }
