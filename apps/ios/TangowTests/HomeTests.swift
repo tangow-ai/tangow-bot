@@ -53,6 +53,10 @@ import XCTest
     await session.refresh()
     XCTAssertEqual(session.space, "Studio")
     XCTAssertEqual(session.initials, "SD")
+    server.answers["me"] = { #"{"json":{"name":" 🌊  sam lee","spaceId":"s"}}"# }
+    await session.refresh()
+    XCTAssertEqual(session.initials, "🌊S")
+    XCTAssertNil(session.error)
     await session.logout(revoke: false)
     XCTAssertNil(session.space)
     XCTAssertNil(session.initials)

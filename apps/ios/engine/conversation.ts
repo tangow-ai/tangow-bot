@@ -39,8 +39,7 @@ import {
   reconcileRefreshedThread,
   reduceThreadState,
 } from "../../web/src/lib/thread-events.js";
-import { userInitials } from "../../web/src/lib/user-initials.js";
-import { roster } from "./roster.js";
+import { initials, roster } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>["threads"];
@@ -179,10 +178,11 @@ function speakerOf(item: ThreadItem, state: ThreadState): Speaker | undefined {
   if (!state.groupId) return undefined;
   const group = roster.groups.get(state.groupId);
   if (item.kind === "message" && item.role === "user") {
-    const id = item.authorId ?? group?.creatorId;
+    // An older server does not say who made a group, but lists them first.
+    const id = item.authorId ?? group?.creatorId ?? group?.people?.[0]?.userId;
     if (!id || !roster.viewer || id === roster.viewer) return undefined;
     const name = state.people?.find(({ userId }) => userId === id)?.name ?? "";
-    return { id, name, initials: userInitials(name) };
+    return { id, name, initials: initials(name) };
   }
   if (item.kind !== "message" && item.kind !== "routine" && item.kind !== "effect")
     return undefined;

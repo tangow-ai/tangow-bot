@@ -11,3 +11,12 @@ export const roster = {
   bots: new Map<string, Bot>(),
   groups: new Map<string, Group>(),
 };
+
+/** At most two. Whole characters: Swift refuses half an emoji, and the inbox with it. */
+export const initials = (name?: string | null) =>
+  (name ?? "")
+    .split(/\s+/)
+    .flatMap((word) => [...word].slice(0, 1))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase() || "?";

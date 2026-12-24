@@ -8,10 +8,9 @@ import {
   isWorkingStatus,
   spaceInboxItems,
 } from "@tangow/core";
-import { userInitials } from "../../web/src/lib/user-initials.js";
 import { botSpeaker } from "./conversation.js";
 import type { Bot, Group } from "./roster.js";
-import { roster } from "./roster.js";
+import { initials, roster } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
 export * from "./conversation.js";
@@ -45,8 +44,6 @@ export function inbox(raw: string, profile: string, folded: string[]) {
     sections: arranged(folded),
   });
 }
-
-const initials = (name?: string | null) => userInitials(name ?? "") || "?";
 
 /** The inbox last read, folded anew. */
 export function sections(folded: string[]) {
@@ -92,7 +89,7 @@ const botRow = (bot: Bot) => ({
 
 const groupRow = (group: Group) => ({
   ...chatRow(group),
-  muted: group.muted,
+  muted: !!group.muted,
   avatar: "",
   status: "",
   working: false,

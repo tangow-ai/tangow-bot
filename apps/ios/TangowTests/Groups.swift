@@ -91,6 +91,19 @@ final class GroupRows: XCTestCase {
     XCTAssertEqual(split.map(\.faced), [false, false, true, false])
   }
 
+  func testOldServer() async throws {
+    let missing = ["muted", "creatorId", "leadBotId"]
+    let group = Sample.group(["people": [["userId": "you", "name": "🌊 Noor"]]])
+      .filter { !missing.contains($0.key) }
+    let inbox = try await engine.inbox(Sample.list(groups: [group]), me: Sample.me)
+    XCTAssertEqual(inbox.sections.flatMap(\.rows).first { $0.id == "g" }?.muted, false)
+    let rows = try await open(
+      [Sample.user(1, "Hi")], extra: ["people": [["userId": "you", "name": "🌊 Noor"]]]
+    ).rows
+    XCTAssertEqual(rows.first?.kind, .person)
+    XCTAssertEqual(rows.first?.speaker?.initials, "🌊N")
+  }
+
   func testTwoBots() async throws {
     _ = try await open([by("me", 1, "Go")])
     let both = try await engine.events(

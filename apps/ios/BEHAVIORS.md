@@ -220,7 +220,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 - S5 · testJourney — Open Settings from Home.
 - S5 · testJourney and manual, swipe back from the edge, first letting go early — Settings slides over Home and its tab bar, and back off them.
-- S5 · testPartial and testHome — Show the same initials, at most two, on Home and in Settings.
+- S5 · testPartial and testHome — Show the same initials, at most two, on Home and in Settings, also for a name that holds an emoji.
 - S5 · Manual light and dark check — Show the account name and email.
 - S5 · Manual largest text check — Wrap long account details at accessibility sizes.
 - S5 · Manual VoiceOver check — Read the complete middle-truncated email.
@@ -264,7 +264,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testGathering — VoiceOver reads the group’s name in the header, and Working while a bot works. Expo reads the name only.
 - S6 · testVoices and testSides — Only the signed-in person’s messages sit right, in the user color. Another person’s sit left, in the same color, as in Expo.
 - S6 · testVoices — A message naming no author is the group creator’s.
-- S6 · testVoices and manual visual check — In a burst the name shows once above the first message, the portrait once beside the last, and the others line up with them.
+- S6 · testOldServer — A server too old to say who made a group or silenced it still loads. Expo fills these in the same way.
+- S6 · testVoices and manual visual check — In a burst the name shows once above the first message, on one line, the portrait once beside the last, and the others line up with them.
 - S6 · testVoices and testSides — Another person’s portrait is their initials on the user color.
 - S6 · testVoices — A bot that wrote without being a member still has its name and portrait.
 - S6 · testVoices — A routine’s report names its bot, then the routine.
@@ -287,7 +288,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testGroupGone — One that comes back opens whole.
 - S6 · testCrowd — A 200-entry group opens on its newest message, and new words never move what is being read.
 - S6 · manual, count redraws while two bots write — One streamed word redraws only its row. No test counts redraws.
-- S6 · manual, select the largest text size — Names wrap no line, the working line and the header stay readable.
+- S6 · manual, select the largest text size — Names and the working line wrap instead of being cut, and the header stays readable.
 - S6 · manual, switch appearance — Marks, names, initials and pills follow light and dark.
 
 - Deferred · Version footer — The experimental target has no bundle version.
