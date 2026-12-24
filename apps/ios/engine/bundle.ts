@@ -74,6 +74,7 @@ const lengths = {
   cardRadius: radii.mobileGroup,
   bubble: radii.bubble,
   linkRadius: radii.card,
+  banner: radii.card,
   chip: radii.chip,
   thumbRadius: radii.row,
   linkCard: sizes.linkCard,

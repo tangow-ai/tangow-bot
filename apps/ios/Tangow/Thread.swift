@@ -573,8 +573,8 @@ struct Composer: View {
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }
         .padding(.leading, 12)
-        .background(Tokens.card, in: .rect(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Tokens.border) }
+        .background(Tokens.card, in: .rect(cornerRadius: Tokens.banner))
+        .overlay { RoundedRectangle(cornerRadius: Tokens.banner).strokeBorder(Tokens.border) }
         .transition(
           .asymmetric(
             insertion: reduced ? .opacity : .opacity.combined(with: .offset(y: 25)),
