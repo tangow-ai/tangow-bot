@@ -184,14 +184,16 @@ import SwiftUI
       primary = inbox.primary
       space = inbox.space
       initials = inbox.initials
-      let listed = Dictionary(uniqueKeysWithValues: inbox.roster.map { ($0.id, $0) })
+      let listed = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
       for (id, talk) in conversations {
         guard let chat = listed[id] else {
-          if talk.chat.isGroup { talk.leave() }
+          if talk.chat.isGroup { talk.check() }
           continue
         }
         // Back in a group, the person opens it anew.
         if talk.gone { conversations[id] = nil } else { talk.meet(chat) }
+        // Its lead and members decide whom the next message answers.
+        if chat.isGroup, let change = try? await engine.again(id) { talk.apply(change) }
       }
       error = nil
     } catch Failure.unauthorized {

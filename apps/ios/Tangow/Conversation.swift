@@ -49,6 +49,8 @@ import SwiftUI
   @ObservationIgnored private var watch: UUID?
   @ObservationIgnored private var unseen = false
   @ObservationIgnored private var marking = false
+  /// The latest list has no such group.
+  @ObservationIgnored private var unlisted = false
 
   init(_ chat: Chat, session: Session) {
     self.chat = chat
@@ -58,8 +60,16 @@ import SwiftUI
 
   /// What the empty field asks for.
   var prompt: String { answering ? "Answer \(asker ?? name)…" : "Message \(name)" }
-  func meet(_ chat: Chat) { set(\.chat, chat) }
-  func leave() { gone = true }
+  func meet(_ chat: Chat) {
+    set(\.chat, chat)
+    unlisted = false
+  }
+  /// The list left this group out, as it also does while too few of its bots are active. It is gone
+  /// once the server refuses its page too.
+  func check() {
+    unlisted = true
+    Task { await load() }
+  }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
   var canSend: Bool { !sending && !words.isEmpty }
@@ -86,6 +96,7 @@ import SwiftUI
       unreachable = false
       return true
     } catch {
+      if unlisted, case Failure.rejected = error { gone = true }
       if wanted() { unreachable = lines == nil }
       return false
     }
@@ -180,7 +191,7 @@ import SwiftUI
     }
   }
 
-  private func apply(_ change: Change) {
+  func apply(_ change: Change) {
     var held = Dictionary(uniqueKeysWithValues: (lines ?? []).map { ($0.id, $0) })
     for row in change.rows {
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }

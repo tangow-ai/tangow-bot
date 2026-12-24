@@ -101,6 +101,11 @@ actor Engine {
   func open(_ id: String, _ raw: String, whole: Bool = false) throws -> Change {
     laidOut(try call("open", [id, raw, whole]))
   }
+  /// What the latest list changes in a conversation, or nil when none of it was read.
+  func again(_ id: String) throws -> Change? {
+    let change: Change? = try call("again", [id])
+    return change.map(laidOut)
+  }
   func events(_ id: String, _ frames: [String]) throws -> Change {
     laidOut(try call("events", [id, frames]))
   }
