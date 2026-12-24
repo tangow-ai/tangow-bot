@@ -21,50 +21,75 @@ import SwiftUI
 
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.
-  private var live: [Line]?
+  private(set) var live: [Line]?
   private var found: [Line]?
   private(set) var focus: String?
-  private var older: String?
+  private var foundOlder: String?
+  private var request = UUID()
+  private(set) var older: String?
   private(set) var loadingEarlier = false
   private(set) var stoppable = false
-  var hasEarlier: Bool { older != nil && found == nil }
+  var hasEarlier: Bool { (found == nil ? older : foundOlder) != nil }
   var lines: [Line]? { found ?? live }
 
   func latest() {
+    request = UUID()
     found = nil
     focus = nil
   }
 
-  func earlier() async {
-    guard hasEarlier, !loadingEarlier, let older else { return }
+  var joinsLive: Bool {
+    guard let last = found?.last else { return false }
+    return live?.contains { $0.id == last.id } == true
+  }
+
+  func earlier(search: Bool = true) async {
+    let pinned = search && found != nil
+    guard !loadingEarlier, let cursor = pinned ? foundOlder : older else { return }
     loadingEarlier = true
     defer { loadingEarlier = false }
-    await history(before: older, around: "")
+    refusal = nil
+    await history(before: cursor, pinned: pinned)
   }
 
   func locate(_ entry: String) async {
-    if live == nil, !(await load()) { return }
-    await history(before: "", around: entry)
+    latest()
+    let mine = request
+    if live == nil, !(await load()) {
+      if request == mine && !Task.isCancelled { refusal = "Could not open message" }
+      return
+    }
+    guard request == mine else { return }
+    await history(around: entry, pinned: true)
   }
 
-  private func history(before: String, around: String) async {
+  private func history(before: String = "", around: String = "", pinned: Bool) async {
     let chat = chat
+    let mine = request
     do {
       let change = try await session.ask(
         for: chat, { try await $0.history(chat, before: before, around: around) },
         then: { engine, raw in
           try Task.checkCancellation()
-          return try await engine.page(id, raw, around: around)
+          guard !pinned || request == mine else { throw CancellationError() }
+          return try await engine.page(id, raw, around: around, before: before, pinned: pinned)
         })
-      if around.isEmpty {
+      if !pinned {
         apply(change)
-      } else if !Task.isCancelled, let target = change.focus,
+      } else if request == mine, !Task.isCancelled, let target = change.focus ?? focus,
         change.rows.contains(where: { $0.id == target }) {
-        found = change.rows.map(Line.init)
+        let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
+        found = change.rows.map { row in
+          let line = held[row.id] ?? Line(row)
+          line.row = row
+          return line
+        }
+        foundOlder = change.older
         focus = target
       }
     } catch {
-      if !Task.isCancelled && around.isEmpty { refusal = "Could not load earlier messages" }
+      guard !Task.isCancelled, !pinned || request == mine else { return }
+      refusal = around.isEmpty ? "Could not load earlier messages" : "Could not open message"
     }
   }
 

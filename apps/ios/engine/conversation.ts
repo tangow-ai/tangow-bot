@@ -71,7 +71,10 @@ type Row = {
 };
 
 const LOCALE = "en-US";
-const held = new Map<string, { state: ThreadState; order: string; rows: Map<string, string> }>();
+const held = new Map<
+  string,
+  { found?: ThreadState; state: ThreadState; order: string; rows: Map<string, string> }
+>();
 
 const target = (id: string, group: boolean) => (group ? { groupId: id } : { botId: id });
 
@@ -88,20 +91,25 @@ export function history(id: string, group: boolean, before: string, around: stri
 }
 
 // Keep the subscription's cursor and progress independent of a distant search result.
-export function pageOf(id: string, raw: string, around: string) {
+export function pageOf(id: string, raw: string, around: string, before: string, pinned: boolean) {
   const page = unwrap<InferContractRouterOutputs<typeof appContract>["threads"]["messages"]>(raw);
   const thread = held.get(id)!;
   if (thread.state.threadId !== page.threadId) throw Error();
-  if (!around) {
-    thread.state = withOlderEntries(thread.state, page);
+  if (!around && !pinned) {
+    if (thread.state.olderCursor === before) thread.state = withOlderEntries(thread.state, page);
     return change(id);
   }
-  const state = {
-    ...thread.state,
-    entries: page.entries,
-    olderCursor: page.olderCursor,
-    layer: new Map(),
-  };
+  if (around) {
+    thread.found = {
+      ...thread.state,
+      entries: page.entries,
+      olderCursor: page.olderCursor,
+      layer: new Map(),
+    };
+  } else if (thread.found?.olderCursor === before) {
+    thread.found = withOlderEntries(thread.found, page);
+  }
+  const state = thread.found!;
   return change(id, false, false, { state, rows: new Map(), order: "" }, around);
 }
 
@@ -451,7 +459,11 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
     const parts = partsOf(row, view, state);
     const speaker = speakerOf(row.item, state);
     const copyText =
-      row.item.kind === "message" ? copyableMessageText(row.item) || undefined : undefined;
+      row.item.kind === "message"
+        ? copyableMessageText(row.item) || undefined
+        : row.routine?.kind === "message"
+          ? row.routine.text
+          : undefined;
     const signed = (part?: Part) =>
       speaker && !!part && part.kind !== "line" && part.kind !== "failure";
     const last = parts.findLastIndex(signed);

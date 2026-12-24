@@ -6,6 +6,7 @@ struct ThreadView: View {
   var entry: String?
   @Environment(\.scenePhase) private var phase
   @Environment(\.dismiss) private var dismiss
+  @State private var opened = false
   @State private var attempt = 0
 
   private struct Life: Equatable {
@@ -15,7 +16,7 @@ struct ThreadView: View {
 
   var body: some View {
     let chat = conversation.chat
-    ThreadList(conversation: conversation)
+    ThreadList(conversation: conversation, search: entry != nil)
       .ignoresSafeArea()
       .aboveBar()
       .background(Tokens.background)
@@ -60,8 +61,11 @@ struct ThreadView: View {
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
       .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
-      .task(id: entry) { if let entry { await conversation.locate(entry) } }
-      .onDisappear { if entry != nil { conversation.latest() } }
+      .task(id: entry) {
+        guard let entry, !opened else { return }
+        await conversation.locate(entry)
+        opened = !Task.isCancelled
+      }
       .task(id: Life(active: phase == .active, attempt: attempt)) {
         if phase == .active { await conversation.follow() }
       }
@@ -70,8 +74,9 @@ struct ThreadView: View {
 
 private struct ThreadList: UIViewControllerRepresentable {
   let conversation: Conversation
+  let search: Bool
   func makeUIViewController(context: Context) -> ThreadController {
-    ThreadController(conversation)
+    ThreadController(conversation, search: search)
   }
   func updateUIViewController(_ controller: ThreadController, context: Context) {
     // SwiftUI's safe area stops at a controller's door.
@@ -190,7 +195,10 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   /// Something new waits below.
   private let dot = UIView()
 
-  init(_ conversation: Conversation) {
+  private let search: Bool
+
+  init(_ conversation: Conversation, search: Bool = true) {
+    self.search = search
     self.conversation = conversation
     super.init(nibName: nil, bundle: nil)
   }
@@ -213,10 +221,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       let arriving = new.remove(id) != nil
       cell.contentConfiguration = UIHostingConfiguration {
         if id == Self.earlier {
-          Button(conversation.loadingEarlier ? "Loading…" : "Load earlier messages") {
-            Task { await self.conversation.earlier() }
-          }
-          .disabled(conversation.loadingEarlier).padding()
+          EarlierButton(conversation: conversation, search: search)
         } else if let line {
           LineView(line: line, author: conversation.name, new: arriving).id(id)
         } else {
@@ -276,17 +281,19 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       arrivals = conversation.arrivals
       if !layout.pinned { mark(waiting: true) }
     }
-    guard let now = conversation.lines else { return }
+    guard let now = search ? conversation.lines : conversation.live else { return }
     let before = source.snapshot().itemIdentifiers
     let old = lines
-    let moving = focus != conversation.focus
-    focus = conversation.focus
-    let ids = (conversation.hasEarlier ? [Self.earlier] : []) + now.map(\.id)
+    let target = search ? conversation.focus : nil
+    let moving = focus != target
+    focus = target
+    let earlier = search ? conversation.hasEarlier : conversation.older != nil
+    let ids = (earlier ? [Self.earlier] : []) + now.map(\.id)
       + (conversation.typing && focus == nil ? [Self.typing] : [])
     let anchor = before.first(where: { $0 != Self.earlier })
     let prepend = !moving && anchor != nil && ids.first(where: { $0 != Self.earlier }) != anchor
     let offset = anchor.flatMap { source.indexPath(for: $0) }
-      .flatMap { list.layoutAttributesForItem(at: $0) }.map { $0.frame.minY - list.contentOffset.y }
+      .flatMap { list.layoutAttributesForItem(at: $0) }.map { $0.frame.maxY - list.contentOffset.y }
     lines = Dictionary(uniqueKeysWithValues: now.map { ($0.id, $0) })
     guard moving || ids != before else { return }
     if !before.isEmpty && !moving && !prepend {
@@ -307,26 +314,35 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     snapshot.appendItems(ids)
     if moving || prepend { new = [] }
     if moving {
+      mark(waiting: false)
       layout.pinned = focus == nil
       jump.isHidden = layout.pinned
       snapshot.reconfigureItems(ids.filter { old[$0] != nil })
     }
     source.apply(snapshot, animatingDifferences: false)
     if moving, let focus, let index = source.indexPath(for: focus) {
-      list.layoutIfNeeded()
-      list.scrollToItem(at: index, at: .top, animated: false)
-    } else if prepend, let anchor, let offset, let index = source.indexPath(for: anchor) {
-      list.layoutIfNeeded()
-      // Measuring the first newly visible cells can move the anchor again.
       for _ in 0..<8 {
-        guard let frame = list.layoutAttributesForItem(at: index)?.frame else { break }
-        let y = min(layout.end, frame.minY - offset)
-        if abs(list.contentOffset.y - y) < 0.5 { break }
-        list.contentOffset.y = y
+        let before = list.contentOffset.y
+        list.scrollToItem(at: index, at: .top, animated: false)
         list.layoutIfNeeded()
+        if abs(list.contentOffset.y - before) < 0.5 { break }
       }
+    } else if prepend, let anchor, let offset, let index = source.indexPath(for: anchor) {
+      // The first row can lose its date marker when the preceding page arrives.
+      holdBottom(index, at: offset)
     }
     view.setNeedsLayout()
+  }
+
+  // Each pass can replace estimated heights above the target with measured ones.
+  private func holdBottom(_ index: IndexPath, at offset: CGFloat) {
+    for _ in 0..<8 {
+      list.layoutIfNeeded()
+      guard let frame = list.layoutAttributesForItem(at: index)?.frame else { return }
+      let y = min(layout.end, max(-list.adjustedContentInset.top, frame.maxY - offset))
+      if abs(list.contentOffset.y - y) < 0.5 { return }
+      list.contentOffset.y = y
+    }
   }
 
   private func mark(waiting: Bool) {
@@ -353,7 +369,9 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   func scrollViewDidEndScrollingAnimation(_ scroll: UIScrollView) { arrive() }
   func scrollViewWillBeginDragging(_ scroll: UIScrollView) { returning = false }
   func scrollViewDidEndDecelerating(_ scroll: UIScrollView) {
-    if focus != nil && layout.end - list.contentOffset.y < 1 { conversation.latest() }
+    if focus != nil && layout.end - list.contentOffset.y < 1 && conversation.joinsLive {
+      conversation.latest()
+    }
   }
 
   private func arrive() {
@@ -394,7 +412,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   /// Within 80 points of the end the person reads the newest message, and new text is followed.
   func judge() {
     let pinned = layout.end - list.contentOffset.y <= 80
-    if pinned, focus != nil, list.panGestureRecognizer.velocity(in: list).y < 0 {
+    if pinned, focus != nil, list.panGestureRecognizer.velocity(in: list).y < 0, conversation.joinsLive {
       conversation.latest()
       return
     }
@@ -585,5 +603,17 @@ private struct StopButton: View {
     }
     .buttonStyle(.plain).accessibilityLabel("Stop").disabled(conversation.sending)
     .sensoryFeedback(.impact(weight: .light), trigger: taps)
+  }
+}
+
+private struct EarlierButton: View {
+  let conversation: Conversation
+  let search: Bool
+
+  var body: some View {
+    Button(conversation.loadingEarlier ? "Loading…" : "Load earlier messages") {
+      Task { await conversation.earlier(search: search) }
+    }
+    .disabled(conversation.loadingEarlier).padding()
   }
 }

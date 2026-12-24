@@ -103,8 +103,8 @@ actor Engine {
   func history(_ chat: Chat, before: String, around: String) throws -> Read {
     try call("history", [chat.id, chat.isGroup, before, around])
   }
-  func page(_ id: String, _ raw: String, around: String) throws -> Change {
-    laidOut(try call("pageOf", [id, raw, around]))
+  func page(_ id: String, _ raw: String, around: String, before: String, pinned: Bool) throws -> Change {
+    laidOut(try call("pageOf", [id, raw, around, before, pinned]))
   }
   func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
