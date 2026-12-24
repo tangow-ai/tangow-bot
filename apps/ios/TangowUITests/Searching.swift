@@ -59,6 +59,12 @@ final class Searching: XCTestCase {
     XCTAssertTrue(hit.waitForNonExistence(timeout: 3))
     tabs["Search"].tap()
     XCTAssertTrue(hit.waitForExistence(timeout: 3))
+    let group = app.buttons[
+      "Venue notes, message, Launch crew for the spring release and its partners, The venue is booked."]
+    group.tap()
+    XCTAssertTrue(app.staticTexts["You, Thank you both."].waitForExistence(timeout: 5))
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(hit.waitForExistence(timeout: 3))
     tabs["Home"].tap()
     tabs["Search"].tap()
     XCTAssertEqual(field.value as? String, "notes")
