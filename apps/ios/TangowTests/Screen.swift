@@ -356,15 +356,42 @@ extension Screen {
     await talk.load()
     await rest()
     await scroll(to: 0)
-    let top = try XCTUnwrap(tops[1])
+    let top = try XCTUnwrap(tops[2])
     server.answers["threads/messages"] = { Sample.snapshot(Array(entries.prefix(1000))) }
     await talk.earlier()
     await rest(300)
     XCTAssertEqual(talk.lines?.count, 1050)
-    XCTAssertEqual(try XCTUnwrap(tops[1000]), top, accuracy: 1.5)
+    XCTAssertEqual(try XCTUnwrap(tops[1001]), top, accuracy: 1.5)
     for _ in 0..<20 {
       await scroll(to: screen.list.contentOffset.y - 400)
       XCTAssertFalse(tops.isEmpty)
     }
+  }
+}
+
+extension Screen {
+  func testMatch() async throws {
+    screen.additionalSafeAreaInsets.top = 60
+    await show([Sample.user(201, "Live")])
+    for page in [(1...200).map { Sample.user($0, "Hi") }, history] {
+      server.answers["threads/messages"] = { Sample.snapshot(page) }
+      await talk.locate("e101")
+      await rest(300)
+      XCTAssertEqual(try XCTUnwrap(tops[100]), screen.list.adjustedContentInset.top, accuracy: 2)
+      XCTAssertEqual(screen.jump.accessibilityLabel, "Jump to latest")
+      await scroll(to: screen.layout.end)
+      screen.scrollViewDidEndDecelerating(screen.list)
+      XCTAssertEqual(talk.focus, "e101")
+      screen.jump.sendActions(for: .primaryActionTriggered)
+      await rest()
+      XCTAssertNil(talk.focus)
+      XCTAssertLessThanOrEqual(left, 1)
+    }
+    await show(history)
+    await talk.locate("e101")
+    await rest()
+    await scroll(to: screen.layout.end)
+    screen.scrollViewDidEndDecelerating(screen.list)
+    XCTAssertNil(talk.focus)
   }
 }

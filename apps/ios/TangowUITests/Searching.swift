@@ -54,6 +54,16 @@ final class Searching: XCTestCase {
     shot("Results")
     field.tap()
     hit.tap()
+    let match = app.staticTexts["You, Draft the reply."]
+    XCTAssertTrue(match.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Stop"].exists)
+    match.press(forDuration: 1)
+    let copy = app.buttons["Copy"]
+    XCTAssertTrue(copy.waitForExistence(timeout: 3))
+    copy.tap()
+    app.buttons["Jump to latest"].tap()
+    tabs["Home"].tap()
+    tabs["Search"].tap()
     XCTAssertTrue(
       app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Latest reply'"))
         .firstMatch.waitForExistence(timeout: 5))

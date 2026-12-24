@@ -401,6 +401,7 @@ import XCTest
       Sample.snapshot(history + [question], run: Sample.run("waiting_input"))
     }
     await talk.load()
+    XCTAssertTrue(talk.stoppable)
     XCTAssertEqual(talk.prompt, "Answer Scout…")
     server.answers["threads/get"] = { [history] in
       Sample.snapshot(
@@ -567,7 +568,56 @@ extension Talk {
     server.answers["threads/get"] = { Sample.snapshot([], run: Sample.run("running")) }
     await talk.load()
     XCTAssertTrue(talk.stoppable)
+    server.answers["threads/stop"] = {
+      try await Task.sleep(for: .milliseconds(50))
+      throw Failure.server
+    }
+    async let first: Void = talk.stop()
+    await until("stopping") { self.talk.sending }
     await talk.stop()
+    await first
+    XCTAssertEqual(server.bodies["threads/stop"]?.count, 1)
+    XCTAssertEqual(talk.error, "Failed to stop work")
     XCTAssertEqual(server.bodies["threads/stop"]?.last?["botId"] as? String, "b")
+  }
+}
+
+extension Talk {
+  func testDelayedPage() async {
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(2, "Two")], group: ["olderCursor": "e2"]) }
+    await talk.load()
+    server.answers["threads/messages"] = { throw Failure.server }
+    await talk.earlier()
+    XCTAssertEqual(talk.error, "Could not load earlier messages")
+    var resume: CheckedContinuation<String, Never>?
+    server.answers["threads/messages"] = { await withCheckedContinuation { resume = $0 } }
+    let pending = Task { await talk.earlier() }
+    await until("paging") { resume != nil }
+    XCTAssertTrue(talk.loadingEarlier)
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(9, "Nine")], group: ["olderCursor": "e9"]) }
+    await talk.load()
+    resume?.resume(returning: Sample.snapshot([Sample.user(1, "One")]))
+    await pending.value
+    XCTAssertEqual(talk.rows?.map(\.id), ["e9"])
+    XCTAssertNil(talk.error)
+    resume = nil
+    let jump = Task { await talk.locate("e2") }
+    await until("jumping") { resume != nil }
+    talk.draft = "New"
+    await talk.send()
+    resume?.resume(returning: Sample.snapshot([Sample.user(2, "Two")]))
+    await jump.value
+    XCTAssertNil(talk.focus)
+    server.answers["threads/messages"] = { throw Failure.server }
+    await talk.locate("e2")
+    XCTAssertEqual(talk.error, "Could not open message")
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.user(2, "Two")], group: ["olderCursor": "e2"]) }
+    await talk.locate("e2")
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.user(1, "One")]) }
+    await talk.earlier()
+    XCTAssertEqual(talk.rows?.map(\.id), ["e1", "e2"])
+    talk.draft = "Return"
+    await talk.send()
+    XCTAssertNil(talk.focus)
   }
 }

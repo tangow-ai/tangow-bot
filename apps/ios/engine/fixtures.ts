@@ -400,6 +400,21 @@ const server = createServer(async (req, res) => {
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
+      if (json.around?.entryId === "first") {
+        return reply({
+          json: {
+            threadId: json.botId,
+            olderCursor: null,
+            entries: [
+              {
+                ...(entries[0] as object),
+                id: "first",
+                payload: { blocks: [{ kind: "text", text: "Draft the reply." }] },
+              },
+            ],
+          },
+        });
+      }
       const messages =
         json.botId === "1"
           ? [
@@ -414,7 +429,7 @@ const server = createServer(async (req, res) => {
         entries: messages,
         olderCursor: null,
         progress: [],
-        run: null,
+        run: json.botId === "1" ? { id: "work", botId: "1", status: "running" } : null,
         activeRuns: [],
       };
       return reply({ json: { threadId: json.botId, cursor: messages.length, ...page } });
