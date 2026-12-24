@@ -137,7 +137,9 @@ import SwiftUI
   private var refusal: String?
   private var failure: Failed?
   private var dismissed: String?
-  @ObservationIgnored private var unsent: (text: String, target: String?, nonce: String)?
+  /// The messages tried since one last left. The server may hold any of them, its answer lost, so
+  /// each keeps its nonce however often the person goes from one to another.
+  @ObservationIgnored private var unsent: [(text: String, target: String?, nonce: String)] = []
 
   /// The latest `follow` still running: one that was replaced ends after the next has begun.
   @ObservationIgnored private var watch: UUID?
@@ -250,10 +252,9 @@ import SwiftUI
     let typed = draft
     let message = words
     let answered = reply
-    if unsent?.text != message || unsent?.target != answered?.id {
-      unsent = (message, answered?.id, UUID().uuidString)
-    }
-    let nonce = unsent!.nonce
+    let tried = unsent.first { $0.text == message && $0.target == answered?.id }
+    let nonce = tried?.nonce ?? UUID().uuidString
+    if tried == nil { unsent.append((message, answered?.id, nonce)) }
     sending = true
     sent += 1
     draft = ""
@@ -263,11 +264,18 @@ import SwiftUI
       let chat = chat
       try await session.ask(
         for: chat,
-        { try await $0.send(chat, message, nonce: nonce, to: answered?.id) }, then: { _, _ in })
-      unsent = nil
+        { try await $0.send(chat, message, nonce: nonce, to: answered) }, then: { _, _ in })
+      unsent = []
     } catch {
-      draft = draft.isEmpty ? typed : typed + "\n" + draft
-      reply = answered ?? reply
+      // Words written meanwhile go under the ones that come back, and what is in the field is what
+      // leaves next: a quote only one of the two was written for goes.
+      if words.isEmpty {
+        draft = typed
+        reply = answered
+      } else {
+        draft = typed + "\n" + draft
+        if reply?.id != answered?.id { reply = nil }
+      }
       if case Failure.rejected(let reason) = error {
         refusal = reason
       } else {
@@ -300,7 +308,7 @@ import SwiftUI
       try await session.ask(
         for: chat,
         { engine in
-          show(try await engine.react(id, emoji, to: entry, nonce: nonce))
+          apply(try await engine.react(id, emoji, to: entry, nonce: nonce))
           await before?.value
           return try await engine.reaction(chat, emoji, to: entry, nonce: nonce)
         },
@@ -309,7 +317,7 @@ import SwiftUI
     } catch {
       guard !gone else { return }
       if let undone = try? await session.engine?.react(id, nil, to: entry, nonce: nonce) {
-        show(undone)
+        apply(undone)
       }
       if case Failure.rejected(let reason) = error {
         refusal = reason
@@ -317,13 +325,6 @@ import SwiftUI
         refusal = "Could not update reaction"
       }
     }
-  }
-
-  private func show(_ change: Reacted) {
-    apply(change.live)
-    guard let found, let page = change.found else { return }
-    let rows = Dictionary(uniqueKeysWithValues: page.rows.map { ($0.id, $0) })
-    for line in found { if let row = rows[line.id], row != line.row { line.row = row } }
   }
 
   /// Marks what is on screen as read, trying again while the person is still here.
@@ -357,6 +358,10 @@ import SwiftUI
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
+    if let found, let rows = change.found {
+      let rows = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+      for line in found { if let row = rows[line.id], row != line.row { line.row = row } }
+    }
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)

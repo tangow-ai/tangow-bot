@@ -120,7 +120,7 @@ struct RowView: View {
     reacted {
       signed {
         if let share = row.share {
-          VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+          VStack(alignment: mine ? .trailing : .leading, spacing: 6) {
             quote
             if let images = row.images {
               Span(share: share, ratio: Tokens.stackRatio) {
@@ -156,7 +156,7 @@ struct RowView: View {
   private var bubble: some View {
     // A person's words, whoever they are, wear the user color.
     let person = row.kind != .bot
-    return VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+    return VStack(alignment: mine ? .trailing : .leading, spacing: row.quote == nil ? 4 : 6) {
       if let title = row.title, row.speaker == nil {
         Text(title).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
       }

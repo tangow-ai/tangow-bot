@@ -6,7 +6,6 @@ struct ThreadView: View {
   var entry: String?
   @Environment(\.scenePhase) private var phase
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var opened = false
   @State private var attempt = 0
 
@@ -61,7 +60,7 @@ struct ThreadView: View {
         }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
-      .sensoryFeedback(trigger: conversation.reacted) { _, _ in reduced ? nil : .success }
+      .sensoryFeedback(.success, trigger: conversation.reacted)
       .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
       .task(id: entry) {
         guard let entry, !opened else { return }
@@ -613,15 +612,18 @@ struct Composer: View {
 private struct MessageMenu: ViewModifier {
   let line: Line
   let conversation: Conversation
+  @Environment(\.dynamicTypeSize) private var size
 
   func body(content: Content) -> some View {
     let target = line.row.target
     let emoji = target?.reacts == true ? Tokens.reactions : []
     if target != nil || line.copyText != nil {
       content.contextMenu {
-        if !emoji.isEmpty {
+        // A palette shows only three at the accessibility sizes, and hides the others.
+        let row = size.isAccessibilitySize ? 3 : Tokens.reactions.count
+        ForEach(Array(stride(from: 0, to: emoji.count, by: row)), id: \.self) { start in
           ControlGroup {
-            ForEach(emoji, id: \.self) { emoji in
+            ForEach(emoji[start..<min(start + row, emoji.count)], id: \.self) { emoji in
               Button { react(emoji) } label: {
                 Label { Text(emoji) } icon: { Image(uiImage: Self.glyphs[emoji]!) }
               }

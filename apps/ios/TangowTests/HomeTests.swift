@@ -372,7 +372,8 @@ extension HomeTests {
     talk.draft = "@Ivy hello"
     await talk.send()
     let sent = try XCTUnwrap(server.bodies["threads/send"]?.last)
-    XCTAssertEqual(Set(sent.keys), ["groupId", "text", "clientNonce", "replyToMessageId"])
+    XCTAssertEqual(
+      Set(sent.keys), ["groupId", "text", "clientNonce", "replyToMessageId", "replyQuote"])
     XCTAssertEqual(sent["text"] as? String, "@Ivy hello", "The words say who answers")
     XCTAssertEqual(sent["replyToMessageId"] as? String, "e9")
     await talk.react("👍", to: goal)

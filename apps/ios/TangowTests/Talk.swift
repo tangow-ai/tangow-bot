@@ -726,25 +726,26 @@ extension Talk {
     let whole = String(repeating: "a", count: 2000)
     server.answers["threads/messages"] = {
       Sample.snapshot([
-        Sample.bot(6, " **Found**\nit "), Sample.bot(7, whole), Sample.bot(8, whole + "a"),
+        Sample.bot(6, [Sample.text(" **Found**\nit "), Sample.link("https://example.com", "compact")]), Sample.bot(7, whole), Sample.bot(8, whole + "a"),
         Sample.user(9, "", extra: ["blocks": [Sample.image("a")]]),
         Sample.user(10, "", extra: ["blocks": [Sample.text("Look"), Sample.image("b")]]),
         Sample.user(50, "New"),
       ])
     }
-    for row in 0..<7 {
+    for row in 0..<8 {
       await talk.locate("e6")
-      XCTAssertEqual(talk.rows?.count, 7)
+      XCTAssertEqual(talk.rows?.count, 8)
       talk.answer(try target(row))
       talk.draft = "Why?"
       await talk.send()
     }
     let sent = server.bodies["threads/send"]!
     XCTAssertEqual(
-      sent.map { $0["replyToMessageId"] as? String }, ["e6", "e7", "e8", "e9", "e10", "e10", "e50"])
+      sent.map { $0["replyToMessageId"] as? String }, ["e6", "e6", "e7", "e8", "e9", "e10", "e10", "e50"])
     // Only a whole message: the bot reads the quote alone, and would miss the rest or the image.
+    // It never reads a link's card.
     XCTAssertEqual(
-      sent.map { $0["replyQuote"] as? String }, ["**Found**\nit", whole, nil, nil, nil, nil, nil])
+      sent.map { $0["replyQuote"] as? String }, ["**Found**\nit", "**Found**\nit", whole, nil, nil, nil, nil, nil])
   }
 
   func testReplyFailure() async throws {
@@ -957,12 +958,14 @@ extension Talk {
     XCTAssertEqual(talk.rows?.map(\.reactions), [one])
     server.say(Sample.appended(101, [mine], run: nil))
     // Another person's shows on the found page as it arrives.
-    server.say(Sample.appended(102, [reaction(13, "🎉", to: "e1", nonce: "other")], run: nil))
+    let theirs = reaction(13, "🎉", to: "e1", nonce: "other")
+    server.say(Sample.appended(102, [theirs], run: nil))
     await until("another's") { self.talk.rows?[0].reactions.count == 2 }
     XCTAssertEqual(talk.rows?.map(\.reactions), [one + [Reaction(emoji: "🎉", count: 1)]])
 
     // So does one read again after a drop.
-    recent += [reaction(14, "❤️", to: "e1")]
+    recent += [mine, theirs, reaction(14, "❤️", to: "e1")]
+    server.answers["threads/get"] = { Sample.snapshot(recent, cursor: 103) }
     await talk.load()
     XCTAssertEqual(talk.rows?[0].reactions.map(\.emoji), ["👍", "🎉", "❤️"])
   }

@@ -38,6 +38,8 @@ struct Target: Decodable, Equatable {
   /// Its words, as the banner above the field shows them.
   let text: String
   let reacts: Bool
+  /// All of them, when the live page does not hold the message and could not quote it in a reply.
+  let quote: String?
 }
 
 /// One line of a conversation, ready to draw.
@@ -79,6 +81,8 @@ struct Change: Decodable {
   let order: [String]?
   /// The rows that are new or read differently.
   var rows: [Row]
+  /// All the rows of the page a search opened, when their reactions may have changed.
+  var found: [Row]?
   let working, typing, answering, words: Bool
   /// The page holds more than the events brought: a run ended, or they left someone unnamed.
   let stale: Bool
@@ -90,10 +94,4 @@ struct Change: Decodable {
   let asker: String?
   let activity, status: String?
   let failure: Failed?
-}
-
-/// What a reaction changed in the live page, and the page found by search, whole.
-struct Reacted: Decodable {
-  let live: Change
-  let found: Change?
 }
