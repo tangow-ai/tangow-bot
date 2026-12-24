@@ -33,13 +33,14 @@ async function findUnusableEntry(root: string, uid: number, gid: number): Promis
     ...[")", "-print", "-quit"],
   ];
   try {
-    return (await run("find", args, { env: { ...process.env, LC_ALL: "C" } })).stdout.trimEnd();
+    return (await run("find", args, { env: { ...process.env, LC_ALL: "C" } })).stdout;
   } catch (error) {
     // Browsers in a running computer delete folders during the walk. `find` reports each one and
     // checks the rest.
-    const { stdout, stderr } = error as { stdout?: string; stderr?: string };
-    if (stdout) return stdout.trimEnd();
-    if (stderr && /^(find: .*: No such file or directory\n)+$/.test(stderr)) return "";
+    const { code, stdout, stderr } = error as { code?: unknown; stdout?: string; stderr?: string };
+    if (stdout) return stdout;
+    if (code === 1 && stderr && /^(find: .*: No such file or directory\n)+$/.test(stderr))
+      return "";
     throw error;
   }
 }
@@ -62,7 +63,7 @@ export async function assertComputerHomeWritable(
   if (stat.isSymbolicLink()) throw new Error(`computer home ${root} must not be a symbolic link`);
   if (!stat.isDirectory()) throw new Error(`computer home ${root} must be a directory`);
 
-  const entry = await findUnusableEntry(root, uid, gid);
+  const entry = (await findUnusableEntry(root, uid, gid)).replace(/\n$/, "");
   if (entry) {
     throw new Error(
       `computer home entry ${entry} is not writable by uid ${uid}; run sudo chown -R ${uid}:${gid} ${JSON.stringify(root)} or use Compose data-init`,
