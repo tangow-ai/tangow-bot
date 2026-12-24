@@ -5,7 +5,7 @@ struct RowView: View {
   let row: Row
   /// The bot's name in a chat with one bot, for VoiceOver.
   let author: String
-  var answer: ((String, String, String, String) async -> Bool)?
+  var decision: Decision?
   private var mine: Bool { row.kind == .user }
   /// Whose words these are, and the routine they report on.
   private var who: String {
@@ -22,17 +22,16 @@ struct RowView: View {
       content.frame(maxWidth: .infinity)
     }
     .padding(.top, row.marker == nil ? row.gap : 0)
+    .sensoryFeedback(.success, trigger: row.prompt) { old, next in
+      old?.key.isEmpty == false && next?.key.isEmpty == true && old?.kind == next?.kind
+    }
   }
 
   @ViewBuilder private var content: some View {
     switch row.kind {
     case .user, .person, .bot:
-      if let prompt = row.prompt {
-        signed {
-          PromptView(prompt: prompt) { [row] input, secret in
-            await answer?(row.id, prompt.key, input, secret) ?? false
-          }.id(prompt)
-        }
+      if let decision {
+        signed { PromptView(card: decision).id(decision.prompt) }
       } else {
         message
       }
@@ -50,7 +49,13 @@ struct RowView: View {
         }
       }
     case .line:
-      Text(row.text).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
+      HStack(spacing: 8) {
+        if row.questionLine == true { Image(systemName: "checkmark").accessibilityHidden(true) }
+        Text(row.text)
+        if row.questionLine == true { Spacer() }
+      }.padding(.horizontal, row.questionLine == true ? 16 : 0).font(.footnote).foregroundStyle(
+        Tokens.mutedForeground
+      ).lineLimit(2)
         .multilineTextAlignment(.center).padding(.vertical, 8)
     case .divider:
       HStack(spacing: 10) {

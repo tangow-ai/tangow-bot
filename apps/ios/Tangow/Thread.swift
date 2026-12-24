@@ -60,6 +60,7 @@ struct ThreadView: View {
         }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
+      .onDisappear { Task { await conversation.closeCards() } }
       .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
       .task(id: entry) {
         guard let entry, !opened else { return }
@@ -96,7 +97,7 @@ private struct LineView: View {
   var body: some View {
     let away = new && !settled
     let mine = line.row.kind == .user
-    RowView(row: line.row, author: conversation.name, answer: conversation.answer)
+    RowView(row: line.row, author: conversation.name, decision: line.decision)
       .padding(.horizontal, 14)
       .modifier(MessageMenu(text: line.copyText))
       .opacity(away ? 0 : 1)
@@ -415,6 +416,17 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     for _ in 0..<8 where abs(list.contentOffset.y - layout.end) > 0.5 {
       list.contentOffset.y = layout.end
       list.layoutIfNeeded()
+    }
+    // A tall decision opens at its heading. Once anchored, let the person scroll
+    // through the proposal to its controls without chasing the end again.
+    guard let id = source.snapshot().itemIdentifiers.last, let card = lines[id]?.decision,
+      !card.prompt.key.isEmpty, let index = source.indexPath(for: id),
+      let frame = list.layoutAttributesForItem(at: index)?.frame
+    else { return }
+    let top = frame.minY - list.adjustedContentInset.top
+    if top < list.contentOffset.y - 1 && !list.isTracking {
+      layout.pinned = false
+      list.contentOffset.y = top
     }
   }
 

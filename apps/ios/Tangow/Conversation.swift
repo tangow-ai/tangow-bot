@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor @Observable final class Line: Identifiable {
   let id: String
   fileprivate(set) var row: Row
+  fileprivate(set) var decision: Decision?
   var copyText: String? { row.copyText }
   init(_ row: Row) {
     id = row.id
@@ -79,11 +80,18 @@ import SwiftUI
       if !pinned {
         apply(change)
       } else if request == mine, !Task.isCancelled, let target = change.focus ?? focus,
-        change.rows.contains(where: { $0.id == target }) {
+        change.rows.contains(where: { $0.id == target })
+      {
         let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
         found = change.rows.map { row in
+          if let current = live?.first(where: { $0.id == row.id }), row.prompt != nil,
+            current.row.prompt == row.prompt
+          {
+            return current
+          }
           let line = held[row.id] ?? Line(row)
           line.row = row
+          line.decision = row.prompt.map { Decision($0, row: row.id, in: self) }
           return line
         }
         foundOlder = change.older
@@ -101,6 +109,9 @@ import SwiftUI
   func answer(row: String, key: String, input: String, secret: String) async -> Bool {
     guard let session else { return false }
     let chat = chat
+    guard let decision = live?.first(where: { $0.id == row })?.decision,
+      decision.space == chat.spaceId
+    else { return false }
     func current() -> Bool {
       !gone && !key.isEmpty && self.chat.spaceId == chat.spaceId
         && live?.contains { $0.id == row && $0.row.prompt?.key == key } == true
@@ -125,6 +136,9 @@ import SwiftUI
       await load()
       return true
     } catch {
+      if case Failure.rejected(let reason) = error, decision.prompt.secret == nil {
+        decision.error = reason
+      }
       await load()
       responding.remove(key)
       return false
@@ -188,6 +202,15 @@ import SwiftUI
   func meet(_ chat: Chat) {
     set(\.chat, chat)
     unlisted = false
+  }
+  func closeCards() async {
+    for line in live ?? [] {
+      if let decision = line.decision, decision.prompt.kind == "question" {
+        await decision.disappear()
+        decision.question = nil
+      }
+    }
+    try? await session?.engine?.closeCards(id)
   }
   func leave() { gone = true }
 
@@ -335,7 +358,12 @@ import SwiftUI
     stoppable = change.stoppable == true
     var held = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
     for row in change.rows {
-      if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
+      let line = held[row.id] ?? Line(row)
+      line.row = row
+      if line.decision?.prompt != row.prompt {
+        line.decision = row.prompt.map { Decision($0, row: row.id, in: self) }
+      }
+      held[row.id] = line
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
     if !responding.isEmpty {
