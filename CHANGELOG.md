@@ -26,6 +26,7 @@ How to write an entry:
 
 - When DuckDuckGo blocks a search, bots on other models go straight to likely websites instead of asking you to solve a puzzle on their computer.
 - The first message or routine after an update no longer waits a minute or more when bots have many browser files on their computer.
+- On the iPhone and Android, the icon of a link in a bot's message no longer blinks just after you open the conversation.
 
 ### 2026-12-23
 
