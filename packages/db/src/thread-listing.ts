@@ -61,8 +61,11 @@ const PREVIEW_TYPES = [
   "skill.learnt",
   "system.note",
 ] as const satisfies readonly SessionEntryType[];
-/** How far back along a chain a preview is looked for, past a long run's tool calls. */
-const PREVIEW_CHAIN_DEPTH = 400;
+/**
+ * How far back along a chain a preview is looked for: the last entries nearly always hold it, and
+ * only a session where they do not is read again past a long run's tool calls.
+ */
+const PREVIEW_CHAIN_DEPTHS = [20, 400];
 
 /** What a thread list shows of one entry, empty when it says nothing. */
 export function entryPreview(entry: SessionEntry): string {
@@ -94,30 +97,33 @@ export async function sessionPreviews(
   prisma: PrismaClient | Prisma.TransactionClient,
   sessionIds: readonly string[],
 ): Promise<Map<string, string>> {
-  if (sessionIds.length === 0) return new Map();
-  const rows = await prisma.$queryRaw<SessionEntryRow[]>`
-    WITH RECURSIVE chain AS (
-      SELECT e.id, e."parentId", 1 AS depth
-      FROM sessions s JOIN session_entries e ON e.id = s."headEntryId"
-      WHERE s.id = ANY(${[...sessionIds]}::text[])
-      UNION ALL
-      SELECT e.id, e."parentId", chain.depth + 1
-      FROM chain JOIN session_entries e ON e.id = chain."parentId"
-      WHERE chain.depth < ${PREVIEW_CHAIN_DEPTH})
-    SELECT e.* FROM chain JOIN session_entries e ON e.id = chain.id
-    WHERE e.type = ANY(${[...PREVIEW_TYPES]}::text[])
-    ORDER BY e."sessionId", e.seq DESC`;
-  const entries = rows.map(sessionEntryFromRow);
-  const runIds = [...new Set(entries.flatMap((entry) => entry.runId ?? []))];
-  const hidden = await hiddenPeerRunIds(prisma, runIds);
-  const shown = new Set(
-    visibleEntries(entries, { hiddenPeerRunIds: hidden }).map((entry) => entry.id),
-  );
   const previews = new Map<string, string>();
-  for (const entry of entries) {
-    if (previews.has(entry.sessionId) || !shown.has(entry.id)) continue;
-    const preview = entryPreview(entry);
-    if (preview) previews.set(entry.sessionId, preview);
+  for (const depth of PREVIEW_CHAIN_DEPTHS) {
+    const missing = sessionIds.filter((id) => !previews.has(id));
+    if (missing.length === 0) break;
+    const rows = await prisma.$queryRaw<SessionEntryRow[]>`
+      WITH RECURSIVE chain AS (
+        SELECT e.id, e."parentId", 1 AS depth
+        FROM sessions s JOIN session_entries e ON e.id = s."headEntryId"
+        WHERE s.id = ANY(${missing}::text[])
+        UNION ALL
+        SELECT e.id, e."parentId", chain.depth + 1
+        FROM chain JOIN session_entries e ON e.id = chain."parentId"
+        WHERE chain.depth < ${depth})
+      SELECT e.* FROM chain JOIN session_entries e ON e.id = chain.id
+      WHERE e.type = ANY(${[...PREVIEW_TYPES]}::text[])
+      ORDER BY e."sessionId", e.seq DESC`;
+    const entries = rows.map(sessionEntryFromRow);
+    const runIds = [...new Set(entries.flatMap((entry) => entry.runId ?? []))];
+    const hidden = await hiddenPeerRunIds(prisma, runIds);
+    const shown = new Set(
+      visibleEntries(entries, { hiddenPeerRunIds: hidden }).map((entry) => entry.id),
+    );
+    for (const entry of entries) {
+      if (previews.has(entry.sessionId) || !shown.has(entry.id)) continue;
+      const preview = entryPreview(entry);
+      if (preview) previews.set(entry.sessionId, preview);
+    }
   }
   return previews;
 }
