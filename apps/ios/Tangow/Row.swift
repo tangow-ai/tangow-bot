@@ -48,6 +48,7 @@ struct Row: Decodable, Equatable, Identifiable {
   /// Oldest first: the newest is on top of the pile.
   var images: [Artifact]?
   var files: [Artifact]?
+  var prompt: Prompt?
   var card: LinkCard?
   /// How much of the column its images or its card may take.
   var share: CGFloat?
@@ -59,7 +60,7 @@ struct Row: Decodable, Equatable, Identifiable {
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case copyText, images, files, card, share
+    case copyText, images, files, card, share, prompt
   }
 }
 

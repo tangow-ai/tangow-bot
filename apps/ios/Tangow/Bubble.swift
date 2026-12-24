@@ -5,6 +5,7 @@ struct RowView: View {
   let row: Row
   /// The bot's name in a chat with one bot, for VoiceOver.
   let author: String
+  var answer: ((String, String, String, String) async -> Bool)?
   private var mine: Bool { row.kind == .user }
   /// Whose words these are, and the routine they report on.
   private var who: String {
@@ -25,7 +26,16 @@ struct RowView: View {
 
   @ViewBuilder private var content: some View {
     switch row.kind {
-    case .user, .person, .bot: message
+    case .user, .person, .bot:
+      if let prompt = row.prompt {
+        signed {
+          PromptView(prompt: prompt) { [row] input, secret in
+            await answer?(row.id, prompt.key, input, secret) ?? false
+          }.id(prompt)
+        }
+      } else {
+        message
+      }
     case .unsupported:
       signed {
         HStack {

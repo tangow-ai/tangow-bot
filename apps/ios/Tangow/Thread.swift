@@ -87,7 +87,7 @@ private struct ThreadList: UIViewControllerRepresentable {
 /// Reads its line itself, so a streamed word draws one row again and nothing else.
 private struct LineView: View {
   let line: Line
-  let author: String
+  let conversation: Conversation
   /// It came while the person was watching.
   let new: Bool
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -96,7 +96,8 @@ private struct LineView: View {
   var body: some View {
     let away = new && !settled
     let mine = line.row.kind == .user
-    RowView(row: line.row, author: author).padding(.horizontal, 14)
+    RowView(row: line.row, author: conversation.name, answer: conversation.answer)
+      .padding(.horizontal, 14)
       .modifier(MessageMenu(text: line.copyText))
       .opacity(away ? 0 : 1)
       .offset(y: away && !reduced ? (mine ? 38 : 8) : 0)
@@ -225,7 +226,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
         if id == Self.earlier {
           EarlierButton(conversation: conversation, search: search)
         } else if let line {
-          LineView(line: line, author: conversation.name, new: arriving).id(id)
+          LineView(line: line, conversation: conversation, new: arriving).id(id)
             .environment(\.shelf, shelf)
         } else {
           TypingView(conversation: conversation)

@@ -94,6 +94,41 @@ import SwiftUI
     }
   }
 
+  /// A receipt stops further taps even if the following snapshot is lost. Only the server's
+  /// updated card can show a decision or release that lock.
+  @ObservationIgnored private var responding = Set<String>()
+  func answer(row: String, key: String, input: String, secret: String) async -> Bool {
+    let chat = chat
+    func current() -> Bool {
+      !gone && !key.isEmpty && self.chat.spaceId == chat.spaceId
+        && live?.contains { $0.id == row && $0.row.prompt?.key == key } == true
+    }
+    guard current(), responding.insert(key).inserted else { return false }
+    struct Receipt: Decodable { let ok: Bool }
+    do {
+      try await session.ask(
+        for: chat,
+        { engine in
+          let request = try await engine.answer(
+            chat, row: row, key: key, input: input, secret: secret)
+          guard current(), !Task.isCancelled else { throw CancellationError() }
+          return request
+        },
+        then: { _, raw in
+          struct Envelope: Decodable { let json: Receipt }
+          guard try JSONDecoder().decode(Envelope.self, from: Data(raw.utf8)).json.ok else {
+            throw CancellationError()
+          }
+        })
+      await load()
+      return true
+    } catch {
+      await load()
+      responding.remove(key)
+      return false
+    }
+  }
+
   func stop() async {
     guard stoppable, !sending, !gone else { return }
     sending = true
@@ -299,6 +334,9 @@ import SwiftUI
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
+    if !responding.isEmpty {
+      responding.formIntersection((live ?? []).compactMap { $0.row.prompt?.key })
+    }
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)
