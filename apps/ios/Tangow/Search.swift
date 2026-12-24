@@ -149,9 +149,9 @@ private struct SearchResults: View {
       .scrollDismissesKeyboard(.immediately)
       .scrollContentBackground(.hidden).onAmbient(header: false).aboveBar()
       .onChange(of: top) {
-        withAnimation(reduced ? nil : .default) {
-          page.scrollTo(search.rows.first?.id, anchor: .top)
-        }
+        // Unwrapped: an optional id matches no row.
+        guard let first = search.rows.first else { return }
+        withAnimation(reduced ? nil : .default) { page.scrollTo(first.id, anchor: .top) }
       }
     }
   }

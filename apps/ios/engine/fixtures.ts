@@ -224,6 +224,14 @@ const server = createServer(async (req, res) => {
         title: "Release notes",
         snippet: "Changes in this release",
       },
+      // Enough results to scroll.
+      ...Array.from({ length: 12 }, (_, n) => ({
+        kind: "message",
+        botId: "1",
+        title: `Older notes ${n}`,
+        snippet: "Kept for later.",
+        messageId: `older${n}`,
+      })),
     ];
     return reply({ json: { hits: q === "notes" ? hits : [] } });
   }

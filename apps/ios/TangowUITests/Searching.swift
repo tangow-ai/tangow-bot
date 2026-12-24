@@ -32,9 +32,15 @@ final class Searching: XCTestCase {
     app.buttons["Try again."].tap()
     let hit = app.buttons["Interview notes, message, Writer, Draft the reply."]
     XCTAssertTrue(hit.waitForExistence(timeout: 4))
-    XCTAssertTrue(app.buttons["Archive, conversation, Archivist, Saved notes"].exists)
+    let first = app.buttons["Archive, conversation, Archivist, Saved notes"]
+    XCTAssertTrue(first.exists)
     app.swipeUp()
     XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+    // A second tap on the tab goes back to the first result.
+    XCTAssertTrue(first.waitForNonExistence(timeout: 3))
+    tabs["Search"].tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 3))
+    XCTAssertTrue(first.isHittable)
     shot("Results")
     field.tap()
     hit.tap()
