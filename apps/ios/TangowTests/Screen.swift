@@ -189,22 +189,24 @@ import XCTest
 
   func testHandover() async {
     await enter()
-    let tall = String(repeating: Self.long, count: 3)
+    let tall = String(repeating: Self.long, count: 4)
+    let longer = String(repeating: Self.long, count: 12)
     let ask = Sample.user(1, "Go", extra: ["authorId": "me"])
     server.answers["threads/get"] = { [page = page([ask], atlas: tall, ivy: "Hi")] in page }
     await talk.load()
     await rest()
-    let height = { [unowned self] in
-      screen.layout.prepare()
-      return screen.layout.collectionViewContentSize.height
-    }
-    let before = height()
-    let done = Sample.bot(2, tall, run: "x")
-    server.answers["threads/get"] = { [page = page([ask, done], atlas: nil, ivy: "Hi")] in page }
+    server.answers["threads/get"] = { [page = page([ask], atlas: tall, ivy: longer)] in page }
     await talk.load()
-    screen.updateProperties()
+    await rest()
+    await scroll(to: screen.layout.end - 400)
+    let before = tops
+    XCTAssertEqual(before.keys.min(), 2, "Only the second bot’s words are on screen")
+    let done = Sample.bot(2, tall, run: "x")
+    server.answers["threads/get"] = { [page = page([ask, done], atlas: nil, ivy: longer)] in page }
+    await talk.load()
+    await rest()
     XCTAssertEqual(talk.lines?.map(\.id), ["e1", "e2", "progress:y"])
-    XCTAssertEqual(height(), before, accuracy: 1, "Before the new row is measured")
+    XCTAssertEqual(tops[2]!, before[2]!, accuracy: 1, "What is being read moved")
   }
 
   func testCrowd() async {
