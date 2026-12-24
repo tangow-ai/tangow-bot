@@ -17,7 +17,7 @@ import SwiftUI
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }
-  @ObservationIgnored unowned let session: Session
+  @ObservationIgnored weak var session: Session?
 
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.
@@ -65,6 +65,7 @@ import SwiftUI
   }
 
   private func history(before: String = "", around: String = "", pinned: Bool) async {
+    guard let session else { return }
     let chat = chat
     let mine = request
     do {
@@ -98,6 +99,7 @@ import SwiftUI
   /// updated card can show a decision or release that lock.
   @ObservationIgnored private var responding = Set<String>()
   func answer(row: String, key: String, input: String, secret: String) async -> Bool {
+    guard let session else { return false }
     let chat = chat
     func current() -> Bool {
       !gone && !key.isEmpty && self.chat.spaceId == chat.spaceId
@@ -130,7 +132,7 @@ import SwiftUI
   }
 
   func stop() async {
-    guard stoppable, !sending, !gone else { return }
+    guard let session, stoppable, !sending, !gone else { return }
     sending = true
     defer { sending = false }
     refusal = nil
@@ -212,7 +214,7 @@ import SwiftUI
   /// Reads the latest page; true once the conversation holds it. An answer that is no longer
   /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
-    guard !gone else { return false }
+    guard let session, !gone else { return false }
     do {
       let chat = chat
       let change = try await session.ask(
@@ -238,10 +240,11 @@ import SwiftUI
   func follow(
     sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) async {
+    guard let session else { return }
     let mine = UUID()
     watch = mine
     defer { if watch == mine { watch = nil } }
-    let here = { [unowned self] in watch == mine && !gone && !Task.isCancelled }
+    let here = { self.watch == mine && !self.gone && !Task.isCancelled }
     var delay = Duration.milliseconds(250)
     while true {
       if await load(while: here), here() {
@@ -273,7 +276,7 @@ import SwiftUI
   }
 
   func send() async {
-    guard canSend else { return }
+    guard let session, canSend else { return }
     latest()
     let typed = draft
     let message = words
@@ -310,6 +313,7 @@ import SwiftUI
     marking = true
     Task {
       defer { marking = false }
+      guard let session else { return }
       var delay = Duration.milliseconds(250)
       while unseen, watch != nil, !gone {
         unseen = false
