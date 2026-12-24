@@ -970,6 +970,28 @@ extension Talk {
     XCTAssertEqual(talk.rows?[0].reactions.map(\.emoji), ["👍", "🎉", "❤️"])
   }
 
+  /// A reaction to the words of a pile parts it: every image stays on the found page.
+  func testReactPile() async throws {
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(10, "New")]) }
+    await talk.load()
+    let words = ["blocks": [Sample.text("Two of them"), Sample.image("a")]]
+    server.answers["threads/messages"] = {
+      Sample.snapshot([
+        Sample.user(1, "", extra: words), Sample.user(2, "", extra: ["blocks": [Sample.image("b")]]),
+      ])
+    }
+    await talk.locate("e1")
+    func piles() -> [[String]] { talk.rows?.compactMap { $0.images?.map(\.id) } ?? [] }
+    XCTAssertEqual(piles(), [["a", "b"]])
+    server.answers["threads/react"] = {
+      XCTAssertEqual(piles(), [["a"], ["b"]])
+      throw Failure.rejected("Resource not found")
+    }
+    await talk.react("👍", to: try target(0))
+    XCTAssertEqual(sentReactions.count, 1)
+    XCTAssertEqual(piles(), [["a", "b"]], "Taken back")
+  }
+
   /// A message on both pages counts a reaction once on each, whichever the server says it back to.
   func testReactShared() async throws {
     let both = [Sample.user(1, "Go")]
