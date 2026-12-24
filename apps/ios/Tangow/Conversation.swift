@@ -62,7 +62,7 @@ import SwiftUI
   func leave() { gone = true }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-  var canSend: Bool { !sending && !words.isEmpty }
+  var canSend: Bool { !gone && !sending && !words.isEmpty }
   var error: String? { refusal ?? (failure?.run == dismissed ? nil : failure?.text) }
   func dismiss() {
     if refusal == nil { dismissed = failure?.run }
@@ -72,9 +72,11 @@ import SwiftUI
   /// Reads the latest page; true once the conversation holds it. An answer that is no longer
   /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
+    guard !gone else { return false }
     do {
       let chat = chat
       let change = try await session.ask(
+        for: chat,
         { try await $0.read(chat) },
         then: { engine, page in
           guard wanted(), !gone else { throw CancellationError() }
@@ -106,6 +108,7 @@ import SwiftUI
         try? await session.listen(to: chat) { engine, chunks in
           var frames = Frames()
           for try await chunk in chunks {
+            guard here() else { return }
             let events = frames.take(chunk)
             if events.isEmpty { continue }
             let change = try await engine.events(id, events)
@@ -141,6 +144,7 @@ import SwiftUI
     do {
       let chat = chat
       try await session.ask(
+        for: chat,
         { try await $0.send(chat, message, nonce: nonce) }, then: { _, _ in })
       unsent = nil
     } catch {
@@ -165,11 +169,11 @@ import SwiftUI
     Task {
       defer { marking = false }
       var delay = Duration.milliseconds(250)
-      while unseen, watch != nil {
+      while unseen, watch != nil, !gone {
         unseen = false
         do {
           let chat = chat
-          try await session.ask({ try await $0.markRead(chat) }, then: { _, _ in })
+          try await session.ask(for: chat, { try await $0.markRead(chat) }, then: { _, _ in })
           await session.refresh(again: true)
         } catch {
           unseen = true

@@ -6,6 +6,7 @@ import {
   applyCollapsedSections,
   inboxBlocks,
   isWorkingStatus,
+  spaceHasUnread,
   spaceInboxItems,
 } from "@tangow/core";
 import { botSpeaker } from "./conversation.js";
@@ -30,28 +31,46 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);
   const space = spaces.find((s) => s.id === me.spaceId);
   if (!space || current.id !== space.id) throw Error("Missing space");
-  const { bots, groups } = current;
+  const all = spaces.map((space) => {
+    const source = space.id === current.id ? current : space;
+    return {
+      ...space,
+      bots: source.bots.map((bot) => ({ ...bot, spaceId: space.id })),
+      groups: source.groups.map((group) => ({ ...group, spaceId: space.id })),
+    };
+  });
+  const bots: Bot[] = all.flatMap((s) => s.bots);
+  const groups: Group[] = all.flatMap((s) => s.groups);
   const primary = bots.find((bot) => bot.id === me.primaryBotId);
   roster.viewer = me.userId;
   roster.bots = new Map(bots.map((bot) => [bot.id, bot]));
   roster.groups = new Map(groups.map((group) => [group.id, group]));
-  items = spaceInboxItems({ ...space, bots, groups }, me.primaryBotId);
+  pages = all.map((space) => ({
+    id: space.id,
+    name: space.name,
+    unread: spaceHasUnread(space, me.primaryBotId),
+    items: spaceInboxItems(space, me.primaryBotId),
+  }));
   return JSON.stringify({
+    viewer: me.userId,
+    current: current.id,
+    pages: arrangedPages(folded),
     roster: [...bots.map(botRow), ...groups.map(groupRow)],
     primary: primary ? botRow(primary) : null,
-    space: space.name,
     initials: initials(me.name),
-    sections: arranged(folded),
   });
 }
 
-/** The inbox last read, folded anew. */
-export function sections(folded: string[]) {
-  return JSON.stringify(arranged(folded));
+let pages: { id: string; name: string; unread: boolean; items: InboxSpaceItem<Bot, Group>[] }[] =
+  [];
+function arrangedPages(folded: string[]) {
+  return pages.map(({ items, ...page }) => ({ ...page, sections: arranged(folded, items) }));
 }
-
-function arranged(folded: string[]) {
-  return inboxBlocks(applyCollapsedSections(items, new Set(folded))).map(
+export function refold(folded: string[]) {
+  return JSON.stringify(arrangedPages(folded));
+}
+function arranged(folded: string[], rowsInSpace: InboxSpaceItem<Bot, Group>[]) {
+  return inboxBlocks(applyCollapsedSections(rowsInSpace, new Set(folded))).map(
     ({ key, heading, rows }) => ({
       id: key,
       title: heading?.section.zone === "unassigned" ? "Other" : heading?.title,
@@ -66,11 +85,10 @@ function arranged(folded: string[]) {
   );
 }
 
-let items: InboxSpaceItem<Bot, Group>[] = [];
-
-function chatRow({ id, name, preview, unread, updatedAt }: Bot | Group, fallback = "") {
+function chatRow({ spaceId, id, name, preview, unread, updatedAt }: Bot | Group, fallback = "") {
   const snippet = preview.trim().split(/\s+/).slice(0, 40).join(" ");
   return {
+    spaceId,
     id,
     name,
     preview: snippet || fallback || "No messages yet",

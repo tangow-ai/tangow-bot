@@ -67,12 +67,15 @@ class HTTP: NSObject, URLSessionTaskDelegate {
   }
 }
 
-func post(_ base: URL, _ path: String, body: Data, token: String? = nil) -> URLRequest {
+func post(_ base: URL, _ path: String, body: Data, token: String? = nil, space: String? = nil)
+  -> URLRequest
+{
   var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 8)
   request.httpMethod = "POST"
   request.httpBody = body
   request.setValue("application/json", forHTTPHeaderField: "Content-Type")
   request.setValue("tangow://", forHTTPHeaderField: "Origin")
+  request.setValue(space, forHTTPHeaderField: "x-tangow-space-id")
   if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
   return request
 }

@@ -146,7 +146,7 @@ extension XCUIApplication {
   var bar: XCUIElement { otherElements["tabs"].firstMatch }
 }
 
-@MainActor func signIn(_ app: XCUIApplication) {
+@MainActor func signIn(_ app: XCUIApplication, password value: String = "again") {
   if app.buttons["Settings"].waitForExistence(timeout: 1) {
     app.buttons["Settings"].tap()
     signOut(app)
@@ -160,5 +160,5 @@ extension XCUIApplication {
   email.typeText("test" + "@" + "example.invalid")
   let password = app.secureTextFields["Password"]
   password.tap()
-  password.typeText("again\n")
+  password.typeText(value + "\n")
 }

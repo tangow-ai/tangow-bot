@@ -140,3 +140,119 @@ import XCTest
     XCTAssertTrue(redrawn)
   }
 }
+
+extension HomeTests {
+  private func spaces(_ name: String = "Team", viewer: String = "viewer") {
+    server.answers["me"] = {
+      Sample.json(["json": ["userId": viewer, "spaceId": "s", "primaryBotId": "p"]])
+    }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[]},{"id":"t","name":"\#(name)","bots":[{"id":"p","name":"Main","preview":""},{"id":"a","name":"Notes","preview":"","unread":true,"sectionId":"w"}],"groups":[],"botSections":[{"id":"w","name":"Work"}]}]}}"#
+    }
+  }
+
+  func testSpaces() async throws {
+    spaces()
+    await session.refresh()
+    XCTAssertEqual(session.pages.map(\.unread), [false, true])
+    XCTAssertEqual(session.sections, [])
+    let talk = session.conversation(with: try XCTUnwrap(session.primary))
+    XCTAssertEqual(talk.chat.spaceId, "t")
+    session.select("t")
+    XCTAssertEqual(server.asked, ["me", "spaces/list"])
+    XCTAssertEqual(session.sections?.flatMap(\.rows).map(\.id), ["a"])
+    await session.fold("t:section:w")
+    session.select("s")
+    session.select("t")
+    XCTAssertTrue(try section("t:section:w").folded)
+    spaces("Renamed")
+    await session.refresh()
+    XCTAssertEqual(session.space, "Renamed")
+    let next = open()
+    await next.refresh()
+    XCTAssertEqual(next.selected, "t")
+    spaces(viewer: "other")
+    let other = open()
+    await other.refresh()
+    XCTAssertEqual(other.selected, "s")
+    other.select("t")
+    XCTAssertEqual(other.sections?.flatMap(\.rows).map(\.id), ["a"])
+    spaces()
+    list()
+    await session.refresh()
+    XCTAssertEqual(session.selected, "s")
+    XCTAssertTrue(talk.gone)
+    spaces()
+    await session.refresh()
+    XCTAssertEqual(session.selected, "s")
+  }
+
+  func testRouting() async throws {
+    spaces()
+    var expected: String?
+    var requests = 0
+    func record(_ request: URLRequest) {
+      requests += 1
+      XCTAssertEqual(
+        request.value(forHTTPHeaderField: "x-tangow-space-id"), expected, request.url!.path)
+    }
+    session = Session(
+      store: store, device: device,
+      transport: { [server] request in
+        record(request)
+        return try await server.reply(request)
+      },
+      stream: { [server] request in
+        record(request)
+        return server.stream(request)
+      })
+    await session.refresh()
+    let chat = try XCTUnwrap(session.primary)
+    let hits = try await session.engine?.results(
+      #"{"json":{"hits":[{"kind":"conversation","title":"Notes","snippet":"","botId":"a"}]}}"#)
+    let match = try XCTUnwrap(hits?.first?.chat)
+    XCTAssertEqual(match.spaceId, "t")
+    let talk = session.conversation(with: match)
+    server.answers["threads/get"] = { Sample.snapshot([]) }
+    expected = "t"
+    await talk.load()
+    talk.draft = "A note"
+    await talk.send()
+    let settings = SettingsModel(session)
+    try await session.listen(to: chat) { _, _ in }
+    expected = "s"
+    try await session.ask({ try await $0.setting("me", "", false) }, then: { _, _ in })
+    session.select("t")
+    expected = "t"
+    await session.refresh()
+    server.answers["search/query"] = { [unowned self] in
+      session.select("s")
+      return "{}"
+    }
+    do {
+      try await session.ask(
+        { try await $0.search("test") }, then: { _, _ in XCTFail("Stale result") })
+      XCTFail("Expected cancellation")
+    } catch is CancellationError {}
+    expected = "s"
+    server.answers["me"] = { [unowned self] in
+      await session.logout(revoke: false)
+      return "{}"
+    }
+    do {
+      try await session.ask(
+        { try await $0.setting("me", "", false) }, then: { _, _ in XCTFail("Stale profile") })
+      XCTFail("Expected cancellation")
+    } catch is CancellationError {}
+    XCTAssertTrue(session.pages.isEmpty)
+    try store.save(Credential(origin: try origin("localhost"), token: "next"))
+    session.restore()
+    expected = nil
+    spaces(viewer: "next")
+    await session.refresh()
+    let count = requests
+    await talk.load()
+    await settings.save(true)
+    XCTAssertEqual(requests, count)
+  }
+}

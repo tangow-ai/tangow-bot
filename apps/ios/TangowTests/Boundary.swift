@@ -14,11 +14,11 @@ final class Boundary: XCTestCase {
            "notifyOnFinish":false,"preview":"one   two","updatedAt":"2025-01-03T11:00:00.123Z"},
           {"id":"b","name":"Notes","preview":"","title":"Ideas"}
         ]},
-        "spaces":[{"id":"elsewhere"},{"id":"space","name":"Personal","botSections":[{"id":"s","name":"Work"}]}]
+        "spaces":[{"id":"elsewhere","name":"Other","bots":[],"groups":[],"botSections":[]},{"id":"space","name":"Personal","botSections":[{"id":"s","name":"Work"}]}]
       }}
       """#,
       me: #"{"json":{"name":"Sam Lee","spaceId":"space","primaryBotId":"primary"}}"#)
-    let sections = inbox.sections
+    let sections = try XCTUnwrap(inbox.pages.first { $0.id == "space" }).sections
     XCTAssertEqual(sections.map(\.title), ["Work", "Direct messages"])
     let rows = sections.flatMap(\.rows)
     XCTAssertEqual(rows.map(\.preview), ["one two", "Ideas"])

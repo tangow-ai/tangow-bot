@@ -96,7 +96,7 @@ final class GroupRows: XCTestCase {
     let group = Sample.group(["people": [["userId": "you", "name": "🌊 Noor"]]])
       .filter { !missing.contains($0.key) }
     let inbox = try await engine.inbox(Sample.list(groups: [group]), me: Sample.me)
-    XCTAssertEqual(inbox.sections.flatMap(\.rows).first { $0.id == "g" }?.muted, false)
+    XCTAssertEqual(inbox.pages.flatMap(\.sections).flatMap(\.rows).first { $0.id == "g" }?.muted, false)
     let rows = try await open(
       [Sample.user(1, "Hi")], extra: ["people": [["userId": "you", "name": "🌊 Noor"]]]
     ).rows
@@ -374,7 +374,8 @@ final class GroupRows: XCTestCase {
     let bot = session.conversation(with: Sample.chat("elsewhere", "Old bot"))
     list([])
     server.answers["threads/get"] = { throw Failure.rejected("Resource not found") }
-    await session.refresh()
+    // Marking the first page read can still be refreshing the previous roster.
+    await session.refresh(again: true)
     XCTAssertTrue(talk.gone)
     XCTAssertFalse(bot.gone, "A bot’s conversation stays, as before")
     server.feeds.last?.finish()

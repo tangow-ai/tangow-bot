@@ -1,9 +1,9 @@
 import type { InferContractRouterOutputs } from "@orpc/contract";
-import type { appContract } from "@tangow/contracts";
+import type { appContract, SpaceBot, SpaceGroup } from "@tangow/contracts";
 
 type Current = InferContractRouterOutputs<typeof appContract>["spaces"]["list"]["current"];
-export type Bot = Current["bots"][number];
-export type Group = Current["groups"][number];
+export type Bot = SpaceBot & Partial<Current["bots"][number]>;
+export type Group = SpaceGroup & Partial<Current["groups"][number]>;
 
 /** Who is signed in, and the bots and groups the inbox last listed for them. */
 export const roster = {

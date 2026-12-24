@@ -13,15 +13,15 @@ private let list =
       _ = try await engine.inbox("<html>", me: me)
       XCTFail()
     } catch {}
-    let rows = try await engine.inbox(list, me: me).sections
+    let rows = try await engine.inbox(list, me: me).pages.flatMap(\.sections)
     XCTAssertEqual(rows.map(\.title), ["Direct messages", "Empty"])
     let hidden = try await engine.inbox(
       list.replacingOccurrences(of: "hidden\":false", with: "hidden\":true"), me: me
-    ).sections
+    ).pages.flatMap(\.sections)
     XCTAssertEqual(hidden.map(\.title), ["Empty"])
   }
   func testShared() async throws {
-    let groups = try await Engine().inbox(list, me: me).sections
+    let groups = try await Engine().inbox(list, me: me).pages.flatMap(\.sections)
     let row = try XCTUnwrap(groups.first?.rows.first)
     XCTAssertFalse(row.muted)
     XCTAssertEqual(row.avatar, "atlas")

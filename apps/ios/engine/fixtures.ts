@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 
 let reads = 0;
+let multiple = false;
 let searches = 0;
 let created = false;
 /** Bots whose conversation was opened. */
@@ -233,6 +234,7 @@ const server = createServer(async (req, res) => {
       return reply({ message: "Incorrect password." });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    multiple = password === "spaces";
     created = false;
     return reply({ token: "fixture" });
   }
@@ -336,6 +338,7 @@ const server = createServer(async (req, res) => {
       json: {
         current: { id: "home", bots, groups: left ? [] : [crew] },
         spaces: [
+          ...(multiple ? [{ id: "lab", name: "Lab", bots: [], groups: [], botSections: [] }] : []),
           {
             id: "home",
             name: "Personal",
