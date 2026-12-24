@@ -535,7 +535,7 @@ function Thread() {
   const threadSettled = threadKey !== undefined && settledThread === threadKey;
   const activeThreadId = useRef<string | undefined>(undefined);
   const [agentSkills, setAgentSkills] = useState<AgentSkillCatalogEntry[]>([]);
-  // The inbox already names this chat's bot, people and lead: the header is right from the first frame.
+  // The inbox already knows this chat: its bot's picture and its group's people need not wait.
   const inboxNow = useInboxNow();
   const [opening] = useState(() => {
     const { bots, groups } = inboxNow();

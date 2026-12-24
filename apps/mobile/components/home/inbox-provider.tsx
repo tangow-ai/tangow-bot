@@ -19,7 +19,13 @@ import type {
   MobileSpace,
   MobileSpaceNavigation,
 } from "../../lib/api";
-import { fetchProfileImage, loadSessionToken, rpc, selectInitialSpace } from "../../lib/api";
+import {
+  fetchProfileImage,
+  groupFromServer,
+  loadSessionToken,
+  rpc,
+  selectInitialSpace,
+} from "../../lib/api";
 import { subscribeBotSaved, withSavedAvatar } from "../../lib/bot-page-state";
 import { syncDeviceContext } from "../../lib/device-context";
 import { useI18n } from "../../lib/i18n";
@@ -101,7 +107,7 @@ function useInboxState() {
       currentSpaceId.current = navigation.current.id;
       setBots(navigation.current.bots);
       setBotSections(navigation.current.botSections);
-      setGroups(navigation.current.groups);
+      setGroups(navigation.current.groups.map(groupFromServer));
       setSpaces(navigation.spaces);
       setMe(nextMe);
       syncDeviceContext(nextMe);
