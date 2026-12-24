@@ -23,7 +23,9 @@ final class Viewing: XCTestCase {
     // One that failed to load asks again on a tap, then opens.
     let failed = app.buttons["Image, from Helper 0"]
     XCTAssertTrue(failed.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.buttons["You, Tickets for the opening, tickets.example.org"].exists)
+    // iOS 26 lists a link among the buttons, iOS 27 among the links.
+    let card = "You, Tickets for the opening, tickets.example.org"
+    XCTAssertTrue(app.buttons[card].exists || app.links[card].exists)
     shot("Media")
     failed.tap()
     let close = app.buttons["Close"]
