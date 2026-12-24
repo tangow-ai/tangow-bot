@@ -79,12 +79,7 @@ import SwiftUI
         apply(change)
       } else if request == mine, !Task.isCancelled, let target = change.focus ?? focus,
         change.rows.contains(where: { $0.id == target }) {
-        let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
-        found = change.rows.map { row in
-          let line = held[row.id] ?? Line(row)
-          line.row = row
-          return line
-        }
+        find(change.rows)
         foundOlder = change.older
         focus = target
       }
@@ -358,10 +353,7 @@ import SwiftUI
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
-    if let found, let rows = change.found {
-      let rows = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
-      for line in found { if let row = rows[line.id], row != line.row { line.row = row } }
-    }
+    if found != nil, let rows = change.found { find(rows) }
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)
@@ -370,6 +362,14 @@ import SwiftUI
     set(\.asker, change.asker)
     set(\.workers, change.workers)
     set(\.failure, change.failure)
+  }
+
+  /// Shows these rows as the found page. A reaction can part a pile of images, and back.
+  private func find(_ rows: [Row]) {
+    let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
+    let lines = rows.map { held[$0.id] ?? Line($0) }
+    for (line, row) in zip(lines, rows) where line.row != row { line.row = row }
+    if lines.map(\.id) != found?.map(\.id) { found = lines }
   }
 
   /// Leaves a value that did not change alone, so what reads it is not drawn again.
