@@ -8,6 +8,7 @@ import { setTimeout } from "node:timers/promises";
 
 let reads = 0;
 let multiple = false;
+const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
 let searches = 0;
 let created = false;
 /** Bots whose conversation was opened. */
@@ -338,12 +339,13 @@ const server = createServer(async (req, res) => {
       json: {
         current: { id: "home", bots, groups: left ? [] : [crew] },
         spaces: [
-          ...(multiple ? [{ id: "lab", name: "Lab", bots: [], groups: [], botSections: [] }] : []),
+          ...(multiple ? [empty("Lab")] : []),
           {
             id: "home",
             name: "Personal",
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
+          ...(multiple ? ["Studio 1", "Studio 2", "Studio 3", "Studio 4"].map(empty) : []),
         ],
       },
     });

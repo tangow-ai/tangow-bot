@@ -33,7 +33,8 @@ struct Home: View {
           SpaceList(page: page, session: session, today: today, taps: taps, active: path.isEmpty)
         } else {
           ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
+            // Not lazy: iOS 27 sends a page that was let go back to its top.
+            HStack(spacing: 0) {
               ForEach(session.pages) { page in
                 SpaceList(
                   page: page, session: session, today: today,
@@ -55,6 +56,7 @@ struct Home: View {
             progress.value = value
           }
           .onScrollPhaseChange { _, phase, context in
+            if phase != .decelerating { progress.swiped = phase == .interacting }
             if phase == .idle, !settings, path.isEmpty, context.geometry.containerSize.width > 0 {
               let g = context.geometry
               let index = Int((g.contentOffset.x / max(1, g.containerSize.width)).rounded())
@@ -138,7 +140,11 @@ private struct StartingPage: ViewModifier {
   }
 }
 
-@Observable private final class PageProgress { var value: CGFloat = 0 }
+@Observable private final class PageProgress {
+  var value: CGFloat = 0
+  /// The pages move under the person's finger, or from its push.
+  @ObservationIgnored var swiped = false
+}
 
 private struct SpaceMenu: View {
   let session: Session
@@ -168,7 +174,7 @@ private struct SpaceMenu: View {
             }
           }.accessibilityHidden(true)
         }.frame(width: width).foregroundStyle(Tokens.foreground)
-      }.sensoryFeedback(.selection, trigger: index)
+      }.sensoryFeedback(trigger: index) { progress.swiped ? .selection : nil }
         .accessibilityValue("Space \(index+1) of \(pages.count)")
     }
   }

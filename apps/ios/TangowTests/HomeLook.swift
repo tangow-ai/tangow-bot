@@ -244,11 +244,11 @@ extension HomeLook {
     scroll.setContentOffset(CGPoint(x: width, y: 0), animated: true)
     await rest()
     XCTAssertEqual(session.selected, "1")
-    scroll.contentOffset.x = 7 * width
-    await rest()
-    scroll.contentOffset.x = 0
-    await rest()
-    XCTAssertEqual(try vertical().contentOffset.y, 500, accuracy: 2)
+    for page in Array(2...7) + (0...6).reversed() {
+      scroll.setContentOffset(CGPoint(x: CGFloat(page) * width, y: 0), animated: true)
+      await rest()
+    }
+    XCTAssertEqual(try vertical().contentOffset.y, 500, accuracy: 2, "However far the person went")
     scroll.setContentOffset(CGPoint(x: 2 * width, y: 0), animated: true)
     await rest()
     XCTAssertEqual(session.selected, "2")
@@ -258,6 +258,24 @@ extension HomeLook {
     await session.refresh()
     await rest()
     XCTAssertEqual(scroll.contentOffset.x, width, accuracy: 2)
+
+    // The one on screen goes too: the server's choice takes its place.
+    server.answers["me"] = { #"{"json":{"spaceId":"6"}}"# }
+    let fewer = Sample.json(["json": ["current": places[6], "spaces": [1, 3, 4, 5, 6].map { places[$0] }]])
+    server.answers["spaces/list"] = { fewer }
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(session.selected, "6")
+    XCTAssertEqual(scroll.contentOffset.x, 4 * width, accuracy: 2)
+
+    // Opened anew, Home starts on the space last chosen.
+    await show(
+      Home(session: session, taps: 0, settings: .constant(false)) {
+        Bar(primary: nil, place: .constant(.home)) {}
+      })
+    let reopened = try XCTUnwrap(
+      scrolls(window).first { $0.contentSize.width > $0.bounds.width * 1.5 })
+    XCTAssertEqual(reopened.contentOffset.x, 4 * width, accuracy: 2)
   }
 
   func testSettingsFallback() async throws {
