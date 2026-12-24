@@ -5,8 +5,8 @@ final class Journey: XCTestCase {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launch()
-    if app.buttons["Account"].exists {
-      app.buttons["Account"].tap()
+    if app.buttons["Settings"].exists {
+      app.buttons["Settings"].tap()
       app.buttons["Sign out"].tap()
     }
     let submit = app.buttons["Sign in"]
@@ -61,7 +61,20 @@ final class Journey: XCTestCase {
     app.terminate()
     app.launch()
     XCTAssertTrue(first.waitForExistence(timeout: 5))
-    app.buttons["Account"].tap()
+    app.buttons["Settings"].tap()
+    let delete = app.buttons["Delete Draft helper"]
+    XCTAssertTrue(delete.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Leave Notes"].exists)
+    XCTAssertFalse(app.buttons["Restore Notes"].exists)
+    let settings = XCTAttachment(screenshot: app.screenshot())
+    settings.lifetime = .keepAlways
+    settings.name = "Settings"
+    add(settings)
+    delete.tap()
+    app.buttons["Cancel"].tap()
+    delete.tap()
+    app.buttons["Keep memories"].tap()
+    XCTAssertTrue(delete.waitForNonExistence(timeout: 5))
     app.buttons["Sign out"].tap()
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
   }

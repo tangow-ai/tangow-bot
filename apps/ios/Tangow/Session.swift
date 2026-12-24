@@ -17,6 +17,7 @@ import SwiftUI
   private(set) var sections: [ChatSection]?
   private(set) var primary: Chat?
   var signedIn: Bool { credential != nil }
+  var server: String { credential?.origin.absoluteString ?? "" }
 
   init(
     store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,
