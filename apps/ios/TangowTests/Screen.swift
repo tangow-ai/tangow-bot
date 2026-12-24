@@ -709,4 +709,22 @@ extension Screen {
     await show(words + all.map { reaction(10 + $0.offset, $0.element, to: 1) })
     XCTAssertGreaterThan(heights()[0] - large[0], line * 1.6, "The rest goes to a second line")
   }
+
+  func testQuote() async throws {
+    func heights(_ extra: [String: Any]) async -> [CGFloat] {
+      let image: [String: Any] = ["blocks": [Sample.image("a")]]
+      await show([
+        Sample.bot(1, "One"), Sample.user(2, "Two", extra: extra), Sample.bot(3, "Three"),
+        Sample.user(4, "", extra: image.merging(extra) { $1 }),
+      ])
+      await rest(200)
+      return [1, 3].map { screen.list.layoutAttributesForItem(at: [0, $0])!.frame.height }
+    }
+    let bare = await heights([:])
+    let quoted = await heights(["replyTo": ["entryId": "e1"]])
+    let line = UIFont.preferredFont(forTextStyle: .footnote).lineHeight
+    for (tall, plain) in zip(quoted, bare) {
+      XCTAssertEqual(tall - plain, line + 6, accuracy: 0.8)
+    }
+  }
 }

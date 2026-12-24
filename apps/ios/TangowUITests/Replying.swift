@@ -15,7 +15,8 @@ final class Replying: XCTestCase {
       .firstMatch
   }
 
-  @MainActor func testReplying() {
+  /// Opens the conversation, and returns its last message.
+  @MainActor func open() -> XCUIElement {
     continueAfterFailure = false
     app.launch()
     signIn(app)
@@ -23,16 +24,27 @@ final class Replying: XCTestCase {
     XCTAssertTrue(row.waitForExistence(timeout: 12))
     while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
     row.tap()
-    let words = "Stop 12 is booked. The guide knows when you arrive."
     let last = text("Helper 1, " + words)
     XCTAssertTrue(last.waitForExistence(timeout: 5))
+    return last
+  }
+  @MainActor func close() {
+    app.navigationBars.buttons.firstMatch.tap()
+    app.buttons["Settings"].tap()
+    signOut(app)
+    XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
+  }
+  let words = "Stop 12 is booked. The guide knows when you arrive."
+  var emoji: [XCUIElement] { ["👍", "👎", "❤️", "😂", "🎉", "😮"].map { app.buttons[$0] } }
+
+  @MainActor func testReplying() {
+    let last = open()
     let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
 
     // The menu: six reactions on one line, then Reply, then Copy.
     let reply = app.buttons["Reply"]
     last.press(forDuration: 1)
     XCTAssertTrue(reply.waitForExistence(timeout: 3))
-    let emoji = ["👍", "👎", "❤️", "😂", "🎉", "😮"].map { app.buttons[$0] }
     for (one, next) in zip(emoji, emoji.dropFirst()) {
       XCTAssertLessThan(one.frame.midX, next.frame.midX)
       XCTAssertEqual(one.frame.midY, next.frame.midY, accuracy: 2)
@@ -85,9 +97,27 @@ final class Replying: XCTestCase {
     XCTAssertTrue(cancel.waitForNonExistence(timeout: 3))
     shot("Replied")
 
-    app.navigationBars.buttons.firstMatch.tap()
-    app.buttons["Settings"].tap()
-    signOut(app)
-    XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
+    close()
+  }
+
+  /// At the largest text all six reactions still show, on two lines.
+  @MainActor func testLargest() {
+    app.launchArguments += [
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+    ]
+    let last = open()
+    last.press(forDuration: 1)
+    XCTAssertTrue(emoji[0].waitForExistence(timeout: 3))
+    shot("Largest menu")
+    for one in emoji { XCTAssertTrue(one.isHittable, one.label) }
+    for (one, below) in zip(emoji, emoji[3...]) {
+      XCTAssertEqual(one.frame.midX, below.frame.midX, accuracy: 2)
+      XCTAssertLessThan(one.frame.maxY, below.frame.midY)
+    }
+    emoji[5].tap()
+    XCTAssertTrue(emoji[0].waitForNonExistence(timeout: 3), "One choice closes the menu")
+    XCTAssertTrue(app.staticTexts["Resource not found"].waitForExistence(timeout: 5))
+    app.buttons["Dismiss error"].tap()
+    close()
   }
 }
