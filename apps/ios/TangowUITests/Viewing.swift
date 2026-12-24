@@ -32,7 +32,7 @@ final class Viewing: XCTestCase {
     XCTAssertFalse(close.waitForExistence(timeout: 1.5))
     failed.tap()
     XCTAssertTrue(close.waitForExistence(timeout: 3))
-    XCTAssertFalse(app.buttons["Image 1 of 4, from You"].isHittable)
+    XCTAssertFalse(app.buttons["Image 1 of 5, from You"].isHittable)
     close.tap()
     XCTAssertTrue(close.waitForNonExistence(timeout: 3))
 
@@ -48,8 +48,8 @@ final class Viewing: XCTestCase {
     reader.buttons.matching(NSPredicate(format: "label ==[c] 'close' OR label ==[c] 'done'"))
       .firstMatch.tap()
 
-    // Four images: a swipe, a thumbnail, a double tap, and down to close.
-    let pile = app.buttons["Image 1 of 4, from You"]
+    // Five images: a swipe, a thumbnail, a double tap, and down to close.
+    let pile = app.buttons["Image 1 of 5, from You"]
     XCTAssertTrue(pile.waitForExistence(timeout: 5))
     // A long press offers the words sent with them, and opens nothing.
     pile.press(forDuration: 1)
@@ -63,18 +63,18 @@ final class Viewing: XCTestCase {
     // The first shares its name with the pile, still there behind.
     let picked = { (n: Int) in
       self.app.buttons.matching(
-        NSPredicate(format: "label == %@ AND selected == true", "Image \(n) of 4, from You")
+        NSPredicate(format: "label == %@ AND selected == true", "Image \(n) of 5, from You")
       ).count == 1
     }
     XCTAssertTrue(picked(1))
-    let page = app.images["Image 1 of 4, from You"]
+    let page = app.images["Image 1 of 5, from You"]
     XCTAssertTrue(page.waitForExistence(timeout: 3))
     shot("Viewer")
     app.swipeLeft()
-    XCTAssertTrue(app.images["Image 2 of 4, from You"].waitForExistence(timeout: 3))
+    XCTAssertTrue(app.images["Image 2 of 5, from You"].waitForExistence(timeout: 3))
     XCTAssertTrue(picked(2) && !picked(1))
-    app.buttons["Image 4 of 4, from You"].tap()
-    let last = app.images["Image 4 of 4, from You"]
+    app.buttons["Image 3 of 5, from You"].tap()
+    let last = app.images["Image 3 of 5, from You"]
     XCTAssertTrue(last.waitForExistence(timeout: 3))
     let share = app.buttons["Share"]
     XCTAssertTrue(share.isEnabled)
@@ -83,9 +83,10 @@ final class Viewing: XCTestCase {
     middle.doubleTap()
     Thread.sleep(forTimeInterval: 0.6)
     app.swipeRight(velocity: .slow)
-    XCTAssertTrue(picked(4))
-    middle.doubleTap()
-    Thread.sleep(forTimeInterval: 0.6)
+    XCTAssertTrue(picked(3))
+    // Pinched back, the picture shrinks to its place and the viewer stays.
+    app.pinch(withScale: 0.2, velocity: -1)
+    XCTAssertFalse(close.waitForNonExistence(timeout: 1.5))
     middle.press(
       forDuration: 0.05,
       thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
@@ -96,5 +97,45 @@ final class Viewing: XCTestCase {
     app.buttons["Settings"].tap()
     signOut(app)
     XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
+  }
+
+  /// What leaves the app is the picture on screen, and only once it is known to be one.
+  @MainActor func testSharing() {
+    continueAfterFailure = false
+    app.launch()
+    signIn(app)
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 0'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 12))
+    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
+    row.tap()
+    XCTAssertTrue(app.buttons["Image, from Helper 0"].waitForExistence(timeout: 5))
+    app.swipeDown()
+    app.buttons["Image 1 of 5, from You"].tap()
+    let share = app.buttons["Share"]
+    XCTAssertTrue(share.waitForExistence(timeout: 3))
+
+    // The fourth takes its time, and arrives when the third is on screen.
+    app.buttons["Image 4 of 5, from You"].tap()
+    XCTAssertFalse(share.isEnabled)
+    app.buttons["Image 3 of 5, from You"].tap()
+    XCTAssertTrue(app.images["Image 3 of 5, from You"].waitForExistence(timeout: 3))
+    XCTAssertTrue(share.isEnabled)
+    Thread.sleep(forTimeInterval: 8)
+    share.tap()
+    let name = app.descendants(matching: .any)["LP.CaptionBar.TopCaption"].firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 8))
+    XCTAssertEqual(name.label, "View 2")
+    app.otherElements["PopoverDismissRegion"].tap()
+    XCTAssertTrue(name.waitForNonExistence(timeout: 3))
+
+    // The fifth is no picture at first.
+    app.buttons["Image 5 of 5, from You"].tap()
+    let again = app.buttons.matching(
+      NSPredicate(format: "label == 'Image 5 of 5, from You' AND selected == false")).firstMatch
+    XCTAssertTrue(again.waitForExistence(timeout: 3))
+    XCTAssertFalse(share.isEnabled)
+    again.tap()
+    XCTAssertTrue(app.images["Image 5 of 5, from You"].waitForExistence(timeout: 3))
+    XCTAssertTrue(share.isEnabled)
   }
 }

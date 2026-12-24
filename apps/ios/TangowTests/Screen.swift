@@ -267,6 +267,82 @@ import XCTest
     XCTAssertEqual(tops, before)
   }
 
+  /// Images of rows left behind stop coming, and come after all to whoever scrolls back.
+  func testScrolledAway() async throws {
+    await session.refresh()
+    let (held, release) = AsyncStream.makeStream(of: Void.self)
+    server.gate = { for await _ in held {} }
+    server.artifacts["a"] = Pictures.striped(CGSize(width: 90, height: 160))
+    await show([Sample.bot(0, [Sample.image("a")])] + history)
+    await scroll(to: 0)
+    XCTAssertEqual(pictures.count, 1)
+    XCTAssertEqual(server.dropped, [])
+    await scroll(to: 3000)
+    await rest(100)
+    XCTAssertEqual(server.dropped, ["a"])
+    await scroll(to: 0)
+    server.gate = {}
+    release.finish()
+    for _ in 0..<100 where pictures.first?.view.image == nil { await rest(20) }
+    XCTAssertNotNil(pictures.first?.view.image)
+  }
+
+  func testCount() async throws {
+    await session.refresh()
+    // Light on its own, dark under the count.
+    let gray = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 30)).pngData {
+      UIColor(white: 0.6, alpha: 1).setFill()
+      $0.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+    }
+    for id in ["a", "b", "c", "d"] { server.artifacts[id] = gray }
+    /// Whether the corner of the pile is covered.
+    func marked(_ ids: [String]) async throws -> Bool {
+      await show([Sample.user(ids.count, "", extra: ["blocks": ids.map { Sample.image($0) }])])
+      for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
+      await rest(300)
+      let front = try XCTUnwrap(pictures.map(\.frame).max { $0.width < $1.width })
+      let corner = CGRect(x: front.maxX - 30, y: front.maxY - 14, width: 4, height: 2)
+      let drawn = UIGraphicsImageRenderer(bounds: corner).image { _ in
+        screen.view.drawHierarchy(in: screen.view.bounds, afterScreenUpdates: true)
+      }
+      return Pictures.color(drawn, 0.5, 0.5) != [1, 1, 1]
+    }
+    let three = try await marked(["a", "b", "c"])
+    XCTAssertFalse(three)
+    let four = try await marked(["a", "b", "c", "d"])
+    XCTAssertTrue(four)
+  }
+
+  func testNewest() async throws {
+    await session.refresh()
+    await show([Sample.user(1, "Hello")])
+    let size = CGSize(width: 90, height: 160)
+    server.artifacts = [
+      "old": Pictures.striped(size, top: 0), "new": Pictures.striped(size, top: 1),
+    ]
+    let images = ["old", "new"].map {
+      Artifact(id: $0, name: "", mimeType: "image/png", file: $0, size: nil, ts: nil)
+    }
+    screen.shelf.view(images, from: "Scout", out: nil)
+    let viewer = try await opened()
+    func shown(_ view: UIView) -> [PictureView] {
+      (view as? PictureView).map { [$0] } ?? view.subviews.flatMap(shown)
+    }
+    /// The large one in the middle of the screen.
+    func large() -> UIImage? {
+      shown(viewer.view).first {
+        let frame = $0.convert($0.bounds, to: nil)
+        return frame.height > 200 && frame.contains(CGPoint(x: frame.midX, y: 400))
+          && abs(frame.midX - viewer.view.bounds.midX) < 2
+      }?.image
+    }
+    for _ in 0..<100 where large() == nil { await rest(20) }
+    let image = try XCTUnwrap(large())
+    XCTAssertEqual(Pictures.color(image, 0.5, 0.5), [1, 0, 0], "It opened on the older one")
+    await withCheckedContinuation { done in viewer.dismiss(animated: false) { done.resume() } }
+    await rest(300)
+  }
+
   /// What opened over the page, once the system is done showing it.
   func opened<T: UIViewController>() async throws -> T {
     for _ in 0..<500 where screen.presentedViewController?.isBeingPresented != false {

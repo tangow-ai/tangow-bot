@@ -337,9 +337,9 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8b.1 A message shows its words, then its images, then its files, then its card. Images that follow each other join one pile (ThreadRows.testImages).
 - S8b.2 Images sit on the author's side at Expo's width, in a 4:3 frame, the one behind showing by 8 points (Screen.testPictures, ThreadRows.testImages).
 - S8b.3 Every size is known before a picture arrives, so nothing moves when it does (Screen.testPictures).
-- S8b.4 From four images on, the pile says how many (manual visual check).
+- S8b.4 From four images on, the pile says how many (Screen.testCount).
 - S8b.5 An image that fails to load asks again on a tap, then opens (Viewing.testViewing, Pictures.testUnreadableFiles).
-- S8b.6 The viewer swipes, follows its thumbnails, zooms and closes with a drag down (Viewing.testViewing). It opens on the newest image, and its share sheet saves one to the photo library (manual check).
+- S8b.6 The viewer opens on the newest image, swipes, follows its thumbnails, zooms in and back, and closes with a drag down (Viewing.testViewing, Screen.testNewest).
 - S8b.7 The viewer shows who sent the image and when, and stays dark (manual visual check).
 - S8b.8 Files share the bubble of the words, with name and size (ThreadRows.testFiles, Groups.testVoices).
 - S8b.9 A tap on a file opens the system's reader under a safe name, or says it could not (Screen.testOpening, Viewing.testViewing, ThreadRows.testFiles).
@@ -347,12 +347,12 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8b.11 A removed preview, or one that must not open, is never shown. The card names the real host (ThreadRows.testCards).
 - S8b.12 A quote of a message without words reads “Attachment” (ThreadRows.testImages).
 - S8b.13 Every byte comes from `artifacts/get` on the signed-in server, with the token and the conversation's own space. No redirect is followed (Pictures.testFetch, Pictures.testDownload).
-- S8b.14 One artifact asked for twice is downloaded once, and kept after a relaunch (Pictures.testFetch).
-- S8b.15 A large file has more time than other calls, which still end after 8 seconds, and stops past the size limit (Pictures.testDownload).
-- S8b.16 Kept files are separate per server and person, in the system's cache, out of backups and locked with the phone (Pictures.testAccounts, Pictures.testFetch; the lock on a device only).
-- S8b.17 Signing out erases them and closes what they were shown in. A download that ends afterwards leaves nothing (Pictures.testErased, Screen.testOpening).
+- S8b.14 One artifact asked for twice is downloaded once, and kept after a relaunch (Pictures.testFetch). The download stops when nobody waits for it any more, as when its row scrolls away, and starts again for whoever comes back (Pictures.testLeaving, Screen.testScrolledAway).
+- S8b.15 A large file has more time than other calls, which still end after 8 seconds even when words keep coming, and stops past the size limit (Pictures.testDownload).
+- S8b.16 Kept files are separate per server and person, in the system's cache, out of backups and locked with the phone. Another person signed in at launch erases the others' (Pictures.testAccounts, Pictures.testFetch; the lock on a device only).
+- S8b.17 Signing out erases them, stops the downloads with what they had received, and closes what they were shown in (Pictures.testErased, Pictures.testStalled, Screen.testOpening).
 - S8b.18 A refused session signs out (Pictures.testExpiredFile).
-- S8b.19 A file that is not the picture it claims, or too large to unpack, fails and is not kept (Pictures.testUnreadableFiles).
+- S8b.19 A file that is not the picture it claims, or too large to unpack, fails and is not kept (Pictures.testUnreadableFiles). A picture cut short shows what arrived of it.
 - S8b.20 A picture is unpacked at the size drawn, from its top in a message (Pictures.testDrawn).
 - S8b.21 Home's Pinned and Other headings show no object (Groups.testGroupList).
 - S8b.22 VoiceOver reads the place of an image and its author, a file's name and size, and a card's title and site as a link (Viewing.testViewing, manual VoiceOver check).
@@ -360,3 +360,4 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8b.24 Images scroll without costing frames (manual measure, in the pull request).
 - S8b.25 In a page opened at a match, or grown with earlier messages, pictures leave the line being read in place (Screen.testPicturesAbove).
 - S8b.26 A long press on an image or a file offers Copy for the words sent with it. A tap still opens it (Viewing.testViewing).
+- S8b.27 Share gives out the image on screen under its own name, and only once it is known to be one (Viewing.testSharing). It saves to the photo library (manual check).

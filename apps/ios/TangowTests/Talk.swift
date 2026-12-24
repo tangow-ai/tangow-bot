@@ -23,6 +23,8 @@ import XCTest
   var artifacts: [String: Data] = [:]
   var requests: [URLRequest] = []
   var refusal: Error?
+  /// The downloads nobody waited for.
+  var dropped: [String] = []
   /// Holds the answers back.
   var gate: () async -> Void = {}
   func download(_ request: URLRequest) async throws -> URL {
@@ -31,6 +33,7 @@ import XCTest
     let input = body["json"] as! [String: Any]
     bodies["artifacts/get", default: []].append(input)
     await gate()
+    if Task.isCancelled { dropped.append(input["artifactId"] as! String) }
     if let refusal { throw refusal }
     guard let bytes = artifacts[input["artifactId"] as! String] else { throw Failure.server }
     let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -524,8 +527,8 @@ final class Site: @unchecked Sendable {
   private let queue = DispatchQueue(label: "site")
   var pages: [String: String] = [:]
   private(set) var asked: [String] = []
-  /// How long each answer takes, in seconds.
-  var delay = 0.0
+  /// The pages whose words come one letter a second.
+  var slow: Set<String> = []
   var address: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
 
   init() async throws {
@@ -545,13 +548,18 @@ final class Site: @unchecked Sendable {
       // The body may come on its own.
       if head.hasPrefix("POST ") {
         asked.append(head)
-        let page = pages[String(head.split(separator: " ")[1])] ?? "404 Not Found\r\n\r\n"
-        queue.asyncAfter(deadline: .now() + delay) {
-          // Without a length, the end of the connection ends the answer.
-          connection.send(
-            content: Data(("HTTP/1.1 " + page).utf8),
-            contentContext: page.hasSuffix("xx") ? .finalMessage : .defaultMessage,
-            completion: .idempotent)
+        let path = String(head.split(separator: " ")[1])
+        let page = "HTTP/1.1 " + (pages[path] ?? "404 Not Found\r\n\r\n")
+        let words = slow.contains(path) ? page.components(separatedBy: "\r\n\r\n")[1] : ""
+        // Without a length, the end of the connection ends the answer.
+        connection.send(
+          content: Data(page.dropLast(words.count).utf8),
+          contentContext: page.hasSuffix("xx") ? .finalMessage : .defaultMessage,
+          completion: .idempotent)
+        for (second, letter) in words.enumerated() {
+          queue.asyncAfter(deadline: .now() + Double(second + 1)) {
+            connection.send(content: Data(String(letter).utf8), completion: .idempotent)
+          }
         }
       }
       serve(connection)

@@ -258,14 +258,14 @@ const artifacts: Record<string, Buffer> = {
   notes: Buffer.from("Venue, travel and printing.\n"),
   flaky: landscape(640, 480, 4),
   page: landscape(640, 335, 1),
-  ...Object.fromEntries([0, 1, 2, 3].map((n) => [`shot${n}`, landscape(800, 600, n * 1.5)])),
+  ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`shot${n}`, landscape(800, 600, n * 1.5)])),
 };
-let failed = false;
-const picture = (artifactId: string) => ({
+const tries = new Map<string, number>();
+const picture = (artifactId: string, name = "photo.png") => ({
   kind: "image",
   artifactId,
   mimeType: "image/png",
-  name: "photo.png",
+  name,
 });
 const preview = (host: string, more: object) => [
   { kind: "text", text: `https://${host}/plan` },
@@ -275,8 +275,8 @@ const preview = (host: string, more: object) => [
 const gallery = [
   [
     "user.message",
-    { kind: "text", text: "Four views of the venue" },
-    ...[0, 1, 2, 3].map((n) => picture(`shot${n}`)),
+    { kind: "text", text: "Five views of the venue" },
+    ...[0, 1, 2, 3, 4].map((n) => picture(`shot${n}`, `View ${n}.png`)),
   ],
   [
     "assistant.text",
@@ -326,6 +326,7 @@ const server = createServer(async (req, res) => {
       return reply({ message: "Incorrect password." });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    tries.clear();
     multiple = password === "spaces";
     created = false;
     return reply({ token: "fixture" });
@@ -486,11 +487,13 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/artifacts/get") {
     const { artifactId, botId } = JSON.parse(body).json;
     const bytes = botId === "extra0" && artifacts[artifactId];
-    // The first try of one of them fails.
-    const fails = artifactId === "flaky" && !failed;
-    failed ||= fails;
-    if (!bytes || fails) return res.writeHead(503).end();
-    return reply({ json: { id: artifactId, contentBase64: bytes.toString("base64") } });
+    const tried = tries.get(artifactId) ?? 0;
+    tries.set(artifactId, tried + 1);
+    // One fails at first. Another is no picture, for its thumbnail then for its page. A third is slow.
+    if (!bytes || (artifactId === "flaky" && tried < 1)) return res.writeHead(503).end();
+    const sent = artifactId === "shot0" && tried < 2 ? Buffer.from("not a picture") : bytes;
+    if (artifactId === "shot1") await setTimeout(8000);
+    return reply({ json: { id: artifactId, contentBase64: sent.toString("base64") } });
   }
   if (req.url?.startsWith("/rpc/threads/")) {
     const { json } = JSON.parse(body);
