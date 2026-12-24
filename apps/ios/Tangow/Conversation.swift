@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor @Observable final class Line: Identifiable {
   let id: String
   fileprivate(set) var row: Row
+  var copyText: String? { row.copyText }
   init(_ row: Row) {
     id = row.id
     self.row = row
@@ -20,7 +21,67 @@ import SwiftUI
 
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.
-  private(set) var lines: [Line]?
+  private var live: [Line]?
+  private var found: [Line]?
+  private(set) var focus: String?
+  private var older: String?
+  private(set) var loadingEarlier = false
+  private(set) var stoppable = false
+  var hasEarlier: Bool { older != nil && found == nil }
+  var lines: [Line]? { found ?? live }
+
+  func latest() {
+    found = nil
+    focus = nil
+  }
+
+  func earlier() async {
+    guard hasEarlier, !loadingEarlier, let older else { return }
+    loadingEarlier = true
+    defer { loadingEarlier = false }
+    await history(before: older, around: "")
+  }
+
+  func locate(_ entry: String) async {
+    if live == nil, !(await load()) { return }
+    await history(before: "", around: entry)
+  }
+
+  private func history(before: String, around: String) async {
+    let chat = chat
+    do {
+      let change = try await session.ask(
+        for: chat, { try await $0.history(chat, before: before, around: around) },
+        then: { engine, raw in
+          try Task.checkCancellation()
+          return try await engine.page(id, raw, around: around)
+        })
+      if around.isEmpty {
+        apply(change)
+      } else if !Task.isCancelled, let target = change.focus,
+        change.rows.contains(where: { $0.id == target }) {
+        found = change.rows.map(Line.init)
+        focus = target
+      }
+    } catch {
+      if !Task.isCancelled && around.isEmpty { refusal = "Could not load earlier messages" }
+    }
+  }
+
+  func stop() async {
+    guard stoppable, !sending, !gone else { return }
+    sending = true
+    defer { sending = false }
+    refusal = nil
+    let chat = chat
+    do {
+      try await session.ask(for: chat, { try await $0.stop(chat) }, then: { _, _ in })
+      await load()
+    } catch {
+      if case Failure.rejected(let reason) = error { refusal = reason }
+      else { refusal = "Failed to stop work" }
+    }
+  }
   var rows: [Row]? { lines?.map(\.row) }
   private(set) var unreachable = false
   private(set) var working = false
@@ -152,6 +213,7 @@ import SwiftUI
 
   func send() async {
     guard canSend else { return }
+    latest()
     let typed = draft
     let message = words
     if unsent?.text != message { unsent = (message, UUID().uuidString) }
@@ -204,11 +266,13 @@ import SwiftUI
   }
 
   func apply(_ change: Change) {
-    var held = Dictionary(uniqueKeysWithValues: (lines ?? []).map { ($0.id, $0) })
+    older = change.older
+    stoppable = change.stoppable == true
+    var held = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
     for row in change.rows {
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
     }
-    if let order = change.order { lines = order.compactMap { held[$0] } }
+    if let order = change.order { live = order.compactMap { held[$0] } }
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)

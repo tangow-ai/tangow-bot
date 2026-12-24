@@ -321,6 +321,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S7.17 VoiceOver skips offscreen pages and selection feedback follows the halfway crossing of a swipe, never a page the app moves itself (manual device check).
 
 - S8a.1 Earlier messages stay in order across refresh (Talk.testEarlier, Screen.testPrepend). Check loading, retry and exhausted history manually.
-- S8a.2 Search opens the matching message and returns to live replies (Talk.testAround). Check missing matches and scrolling manually.
-- S8a.3 Stop targets the conversation (Talk.testStop). Check the ring, Reduce Motion, haptic, disabled state and error manually.
+- S8a.2 Search opens the matching message and returns to live replies (Talk.testAround). A missing match stays live. Check scrolling manually.
+- S8a.3 Stop targets the conversation (Talk.testStop, HomeTests.testRemoteGroup). Check the ring, Reduce Motion, haptic, disabled state and error manually.
 - S8a.4 Copy includes the original words (Talk.testEarlier). Check the system menu and VoiceOver action manually.
