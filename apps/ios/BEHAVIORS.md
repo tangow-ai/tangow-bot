@@ -1,6 +1,6 @@
 # Native parity
 
-Each manual check names the action to try on a seeded simulator. `testJourney` and `testTalking` drive the app by touch; the other tests call its parts.
+Each manual check names the action to try on a seeded simulator. `testJourney`, `testSearch`, `testTalking` and `testGathering` drive the app by touch; the other tests call its parts.
 
 - S1 · testJourney — Fresh launch opens Sign in with an empty Server, Email and masked Password.
 - S1 · testJourney — Missing fields disable submission. Return submits once when complete.
@@ -10,7 +10,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S1 · testJourney — Successful sign-in opens Home with navigation and no server editor.
 - S1 · testStorage — Restore the session with its server across launches.
 - S1 · testRecovery — Show loading until the inbox arrives.
-- S1 · testInbox — Show only default-space direct chats, excluding the primary bot and groups.
+- S1 · testInbox — Show only the default space’s chats, without the primary bot. S6 added its groups.
 - S1 · testInbox and testPortal — Respect section names, order, empty headings and Direct messages placement and visibility.
 - S1 · testInbox — Read out normalized previews, falling back to title then No messages yet. S4 took them off the row.
 - S1 · testInbox and manual visual check — Distinguish unread and silenced conversations. S4 replaced the dot and the bell with weight and fading.
@@ -186,13 +186,13 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed. No test counts redraws.
 - S4 · manual, scroll 60 rows — Scrolling misses no frame.
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
-- Out · Direct chats only — Omit groups, owned routines and bots absent from the current space roster. No group, routine or space navigation in v1.
+- Out · Chats only — Omit owned routines, and bots and groups absent from the current space roster. No routine or space navigation in v1.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
 - Out · Single space — Switch, aggregate, reorder, rename, delete, invite and recover spaces.
 - Out · Read-only list — Create bots, groups, spaces and sections or start onboarding from empty.
 - Out · Read-only list — Long press, pin, move, mute, organize and edit section visibility.
-- Out · No groups — Channels, membership, group unread counts and pinned groups.
+- Out · Groups are read and answered only — Create, rename, silence, pin, leave or delete a group from its row or its page, and see or change its members.
 - Out · No push — Device registration, badges and notification routing.
 - Out · Initials only — The profile photo comes from a separate account call, which belongs with Settings.
 - Out · System presentation — Custom transitions.
@@ -212,7 +212,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Load earlier messages or land on a message from search or a notification.
 - Out · Latest page only — Table and message previews on their own page.
-- Out · Direct chats — Author names and portraits beside messages, and other people’s reads.
+- Out · Initials only — Other people’s photos: they are remote images, which this app never loads.
 - Out · No push — Clear a conversation’s notifications when it opens.
 - Out · No agent view — Steps, reasoning and debug details.
 
@@ -248,7 +248,47 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S5 · testJourney — Sign out from a separate section.
 - S5 · testOfflineLogout — Sign out offline.
 - S5 · testDeletionFailure — Retry failed credential removal.
-- S6 · Group rows on Home follow in the groups slice.
+## Groups
+
+- S6 · testGroupList — A group sits where Expo puts it: in the pinned zone when pinned, else in its section above the bots, else under Other.
+- S6 · testGroupList — Its row has the group’s name, and a time only with a message. It reads out the last message or No messages yet.
+- S6 · testGroupList — An unread group hidden in a folded section shows the section’s dot.
+- S6 · testGroupMark and manual visual check — A `#` stands in place of the portrait. It turns to ink with an unread group’s bold name and fades with a silenced one’s.
+- S6 · testGroupList — VoiceOver reads a group’s row like a bot’s, silenced and unread included. Expo leaves silenced out.
+- S6 · testGroupRestored — A group restored in Settings shows in the list at once.
+- S6 · testGathering — A tap on a group’s row opens its conversation.
+- S6 · testGroupCalls — Reading, following, marking as read and sending name the group, and a retry keeps its nonce.
+- S6 · testGroupCalls — A dropped stream reconnects, and an expired session returns to Sign in, as with a bot.
+- S6 · testGroupHeader and manual visual check — The header shows up to three members’ still portraits, then how many more, and the group’s name on one line, with the bell when silenced.
+- S6 · testGroupHeader — The header follows a new name, member or silence.
+- S6 · testGathering — VoiceOver reads the group’s name in the header, and Working while a bot works. Expo reads the name only.
+- S6 · testVoices and testSides — Only the signed-in person’s messages sit right, in the user color. Another person’s sit left, in the bot color.
+- S6 · testVoices — A message naming no author is the group creator’s.
+- S6 · testVoices and manual visual check — In a burst the name shows once above the first message, the portrait once beside the last, and the others line up with them.
+- S6 · testVoices and testSides — Another person’s portrait is their initials on the user color.
+- S6 · testVoices — A bot that wrote without being a member still has its name and portrait.
+- S6 · testVoices — A routine’s report names its bot, then the routine.
+- S6 · testVoices — A handoff names both bots.
+- S6 · testVoices — “Open Tangow to see this” stands under the name of who sent it.
+- S6 · testGathering — VoiceOver reads who wrote each message, then its text.
+- S6 · testStrangers — A bot or person the page does not name yet gets their name from the page read again at once.
+- S6 · testTwoBots — Two bots writing at once each have a row, and a word for one changes only that row.
+- S6 · testTwoBots and testHandover — When one finishes, its message takes the place of its own live row and the other’s stays.
+- S6 · testGroupWorking and manual visual check — The working line names the bot at work and shows its portrait and the tool in use. It stays while the bot writes, as in Expo.
+- S6 · testGroupWorking and manual visual check — Several at work show as “2 agents working” with their portraits together, and no tool.
+- S6 · testGroupWorking — A bot waiting on the person is not shown as working.
+- S6 · testGroupFailure — A bot’s failure stays on screen when another bot starts, until it is dismissed.
+- S6 · testGroupAnswer — The field reads “Answer” with the bot’s name when the bot that answers a message naming none is the one asking.
+- S6 · testGroupAnswer — It reads “Message” with the group’s name when another bot asks, when several wait, or when the question is for another person.
+- S6 · testOwners — A run seen only starting is read again to learn whose it is, so another person’s question never becomes this one’s.
+- S6 · testDestinations and testSearch — A match in a group shows the `#` and the group’s name, and opens that group.
+- S6 · testGroupGone and testGathering — A group deleted, or left on another device, closes its open conversation and returns to the list.
+- S6 · testGroupGone — One that comes back opens whole.
+- S6 · testCrowd — A 200-entry group opens on its newest message, and new words never move what is being read.
+- S6 · manual, count redraws while two bots write — One streamed word redraws only its row. No test counts redraws.
+- S6 · manual, select the largest text size — Names wrap no line, the working line and the header stay readable.
+- S6 · manual, switch appearance — Marks, names, initials and pills follow light and dark.
+
 - Deferred · Version footer — The experimental target has no bundle version.
 - Deferred · Linked settings pages and space changes follow section 13.
 - Out · Android notification settings do not apply.
