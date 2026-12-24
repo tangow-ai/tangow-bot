@@ -288,6 +288,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testOwners — A run seen starting, or a question of a run not seen starting, makes the app read the page again to learn whose it is. Until it answers, the question counts as this person’s.
 - S6 · testDestinations and testSearch — A match in a group shows the `#` and the group’s name, and opens that group.
 - S6 · testGroupGone and testGathering — A group deleted, or left on another device, closes its open conversation and returns to the list. One the list leaves out while its page still opens stays.
+- S6 · testUnlistedReads and testGroupGone — A group the list leaves out is asked for only while it is on screen, one request at a time, and no more once it is gone.
 - S6 · testGroupGone — One that comes back opens whole.
 - S6 · testTwins — A chat listed twice does not stop the app.
 - S6 · testCrowd — A 200-entry group opens on its newest message, and new words never move what is being read.

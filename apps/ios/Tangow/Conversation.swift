@@ -51,6 +51,7 @@ import SwiftUI
   @ObservationIgnored private var marking = false
   /// The latest list has no such group.
   @ObservationIgnored private var unlisted = false
+  @ObservationIgnored private var checking = false
 
   init(_ chat: Chat, session: Session) {
     self.chat = chat
@@ -68,7 +69,12 @@ import SwiftUI
   /// once the server refuses its page too.
   func check() {
     unlisted = true
-    Task { await load() }
+    guard watch != nil, !gone, !checking else { return }
+    checking = true
+    Task {
+      await load()
+      checking = false
+    }
   }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }

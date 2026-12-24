@@ -227,7 +227,8 @@ final class GroupRows: XCTestCase {
       "authorBots": [Sample.member("n", "Nova", "punk")],
     ]
     let before: [String: Any] = [
-      "people": [["userId": "you", "name": "Former Name"]], "authorBots": [],
+      "people": [["userId": "you", "name": "Former Name"]],
+      "authorBots": [Sample.member("n", "Old Nova", "atlas")],
     ]
     func names() async throws -> [String?] {
       try await engine.open("g", Sample.page(said, cursor: 120, extra: known), whole: true)
@@ -241,6 +242,7 @@ final class GroupRows: XCTestCase {
     ).rows
     XCTAssertEqual(late.map(\.speaker?.name), ["Ada", "Noor Haddad", "Nova"])
     XCTAssertEqual(late.map(\.speaker?.initials), ["A", "NH", nil])
+    XCTAssertEqual(late.map(\.speaker?.avatar), [nil, nil, "punk"])
   }
 
   func testGroupFailure() async throws {
@@ -524,6 +526,11 @@ final class GroupRows: XCTestCase {
     await until("It stops following") { !self.following }
     XCTAssertEqual(server.feeds.count, 1)
 
+    let last = reads()
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), last, "Nothing more to ask")
+
     // Back again, it opens whole.
     list([Sample.group()])
     server.answers["threads/get"] = { Sample.page([Sample.user(1, "Go", extra: ["authorId": "me"])]) }
@@ -531,5 +538,35 @@ final class GroupRows: XCTestCase {
     XCTAssertFalse(again === talk)
     await again.load()
     XCTAssertEqual(again.rows?.map(\.text), ["Go"])
+  }
+
+  func testUnlistedReads() async throws {
+    let talk = try await open()
+    follow(talk)
+    await until("open") { talk.rows?.count == 1 && !self.server.feeds.isEmpty }
+    list([])
+    let reads = { self.server.asked.filter { $0 == "threads/get" }.count }
+    let asked = reads()
+    var slow = true
+    server.answers["threads/get"] = {
+      while slow { try await Task.sleep(for: .milliseconds(5)) }
+      return Sample.page([Sample.user(1, "Go", extra: ["authorId": "me"])])
+    }
+    await session.refresh()
+    await until("asked") { reads() > asked }
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), asked + 1, "One at a time, however slow")
+    slow = false
+    await rest()
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), asked + 2, "The next list asks again")
+
+    life?.cancel()
+    await life?.value
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), asked + 2, "Nobody is there to send back to the list")
   }
 }
