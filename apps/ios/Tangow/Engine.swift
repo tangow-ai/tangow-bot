@@ -1,9 +1,15 @@
 import JavaScriptCore
 
-struct ChatSection: Decodable, Identifiable {
+struct ChatSection: Decodable, Equatable, Identifiable {
   let id: String
-  let title: String?
+  let title, icon: String?
+  let folded: Bool
+  /// Folded over an unread chat.
+  let news: Bool
   let rows: [Chat]
+
+  /// What VoiceOver reads after its name.
+  var state: String { folded ? news ? "Collapsed, unread" : "Collapsed" : "Expanded" }
 }
 
 struct Chat: Decodable, Hashable, Identifiable {
@@ -26,6 +32,7 @@ struct Chat: Decodable, Hashable, Identifiable {
 
 struct Inbox: Decodable {
   let primary: Chat?
+  let space, initials: String
   let sections: [ChatSection]
 }
 
@@ -65,8 +72,11 @@ actor Engine {
 
   func request(_ name: String) throws -> Read { try call("request", [name]) }
 
-  func inbox(_ raw: String, me: String) throws -> Inbox {
-    try call("inbox", [raw, me])
+  func inbox(_ raw: String, me: String, folded: Set<String> = []) throws -> Inbox {
+    try call("inbox", [raw, me, Array(folded)])
+  }
+  func sections(folded: Set<String>) throws -> [ChatSection] {
+    try call("sections", [Array(folded)])
   }
 
   func read(_ bot: String) throws -> Read { try call("read", [bot]) }

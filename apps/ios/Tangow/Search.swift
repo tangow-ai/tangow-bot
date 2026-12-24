@@ -51,9 +51,13 @@ struct Match: Decodable, Identifiable {
 
 struct SearchTab: View {
   let session: Session
+  /// Counts the taps on Search while it is open.
+  let taps: Int
   @State private var presented = false
   @State private var visited = false
   @State private var path: [Chat] = []
+  /// Counts the returns to the first result.
+  @State private var top = 0
 
   var body: some View {
     NavigationStack(
@@ -66,7 +70,7 @@ struct SearchTab: View {
           path = $0
         })
     ) {
-      SearchResults(session: session)
+      SearchResults(session: session, top: top)
         .navigationTitle("Search")
         .navigationDestination(for: Chat.self) { chat in
           ThreadView(conversation: session.conversation(with: chat))
@@ -85,57 +89,70 @@ struct SearchTab: View {
           visited = true
         }
     }
+    .onChange(of: taps) { if path.isEmpty { top += 1 } else { path = [] } }
   }
 }
 
 private struct SearchResults: View {
   let session: Session
+  let top: Int
   @Environment(\.dynamicTypeSize) private var size
+  @Environment(\.accessibilityReduceMotion) private var reduced
   private var search: Search { session.search }
 
   var body: some View {
-    List {
-      if search.rows.isEmpty {
-        VStack {
-          if search.failed {
-            Text("Could not search")
-            Button("Try again.") { search.edit(search.query, in: session) }
-              .buttonStyle(.glass).controlSize(.large)
-          } else if search.loading {
-            Text("Searching…")
-          } else {
-            Text(
-              search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? "Search conversations and files" : "No results"
-            )
-            .fixedSize(horizontal: false, vertical: true)
-          }
-        }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
-          .foregroundStyle(.secondary).listRowBackground(Color.clear)
-      }
-      ForEach(search.rows) { hit in
-        NavigationLink(value: hit.chat) {
-          HStack(alignment: .top) {
-            Portrait(
-              character: hit.chat.avatar, status: hit.chat.status, working: hit.chat.working)
-            VStack(alignment: .leading) {
-              let kind = Text(hit.kind).font(.caption).foregroundStyle(.secondary)
-              HStack {
-                Text(hit.title).font(.headline).lineLimit(size.isAccessibilitySize ? nil : 1)
-                if !size.isAccessibilitySize {
-                  Spacer()
-                  kind
-                }
-              }
-              if size.isAccessibilitySize { kind }
-              Text("\(hit.chat.name) · \(hit.snippet)").foregroundStyle(.secondary).lineLimit(
-                size.isAccessibilitySize ? nil : 2)
+    ScrollViewReader { page in
+      List {
+        if search.rows.isEmpty {
+          VStack {
+            if search.failed {
+              Text("Could not search")
+              Button("Try again.") { search.edit(search.query, in: session) }
+                .buttonStyle(.glass).controlSize(.large)
+            } else if search.loading {
+              Text("Searching…")
+            } else {
+              Text(
+                search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                  ? "Search conversations and files" : "No results"
+              )
+              .fixedSize(horizontal: false, vertical: true)
             }
-          }.accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-              [hit.title, hit.kind, hit.chat.name, hit.snippet].joined(separator: ", "))
+          }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
+            .foregroundStyle(.secondary).listRowBackground(Color.clear)
+        }
+        ForEach(search.rows) { hit in
+          NavigationLink(value: hit.chat) {
+            HStack(alignment: .top) {
+              Portrait(
+                character: hit.chat.avatar, status: hit.chat.status, working: hit.chat.working)
+              VStack(alignment: .leading) {
+                let kind = Text(hit.kind).font(.caption).foregroundStyle(.secondary)
+                HStack {
+                  Text(hit.title).font(.headline).lineLimit(size.isAccessibilitySize ? nil : 1)
+                  if !size.isAccessibilitySize {
+                    Spacer()
+                    kind
+                  }
+                }
+                if size.isAccessibilitySize { kind }
+                Text("\(hit.chat.name) · \(hit.snippet)").foregroundStyle(.secondary).lineLimit(
+                  size.isAccessibilitySize ? nil : 2)
+              }
+            }.accessibilityElement(children: .ignore)
+              .accessibilityLabel(
+                [hit.title, hit.kind, hit.chat.name, hit.snippet].joined(separator: ", "))
+          }
+          .listRowBackground(Tokens.inboxCard)
         }
       }
-    }.scrollDismissesKeyboard(.immediately)
+      .scrollDismissesKeyboard(.immediately)
+      .scrollContentBackground(.hidden).onAmbient(header: false).aboveBar()
+      .onChange(of: top) {
+        withAnimation(reduced ? nil : .default) {
+          page.scrollTo(search.rows.first?.id, anchor: .top)
+        }
+      }
+    }
   }
 }

@@ -157,9 +157,9 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S4 · manual visual check — A pill slides to the chosen icon, and a ring marks the primary bot. Coming back from it, the pill appears in place.
 - S4 · manual, turn on Reduce Motion — The pill moves without sliding.
 - S4 · testTalking and testSearch — A second tap on the open tab goes back to its list.
-- S4 · testJourney — A second tap on the list brings it back to its top.
+- S4 · testJourney and manual, scroll Search’s results — A second tap on the list brings it back to its top.
 - S4 · testTalking — The bar stays under an open conversation, as in Expo.
-- S4 · testTalking — The keyboard slides over the bar, which does not move and leaves VoiceOver until the keyboard closes.
+- S4 · testTalking and manual, swipe through the page with VoiceOver while typing — The keyboard slides over the bar, which does not move and leaves VoiceOver until the keyboard closes.
 - S4 · manual, change tab on a device — A tick confirms the change; a second tap gives none.
 - S4 · manual, start a run with the primary bot — The portrait in the bar comes alive while the bot works.
 - S4 · manual, turn on Reduce Transparency — The bar and the avatar turn opaque.
@@ -173,13 +173,13 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S4 · testSpoken and testJourney — VoiceOver still reads the preview and the silenced and unread states that left the row.
 - S4 · manual, select the largest text size — Names wrap and the time moves under them.
 - S4 · testSections and manual visual check — A section shows its object, its name and a chevron. An unknown object shows the briefcase and Direct messages the walkie-talkie.
-- S4 · testJourney — A tap on a section folds it and another opens it, and VoiceOver hears which it is.
+- S4 · testJourney and testFolds — A tap on a section folds it and another opens it, and VoiceOver hears which it is.
 - S4 · testFolds — A folded section that hides an unread chat shows a dot, also when the chat is silenced, as in Expo. VoiceOver hears unread.
-- S4 · testFolds — Refreshing keeps the folds, and a fold made while the list loads wins.
+- S4 · testFolds and testFoldWhileLoading — Refreshing keeps the folds, and a fold made while the list loads wins.
 - S4 · testFolds — Folds stay on the device across launches and sign-out, as in Expo, under its keys: the space, then the section.
 - S4 · testStill — A refresh that brings nothing new redraws nothing.
 - S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed.
-- S4 · manual, scroll 60 rows — Scrolling misses no more frames than a bare list.
+- S4 · manual, scroll 60 rows — Scrolling misses no frame.
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
 - Out · Direct chats only — Omit groups, owned routines and bots absent from the current space roster. No group, routine or space navigation in v1.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.

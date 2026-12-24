@@ -1,7 +1,14 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract } from "@tangow/contracts";
-import { characterById } from "@tangow/contracts";
-import { groupBotsForSidebar, isWorkingStatus } from "@tangow/core";
+import { BOTS_SECTION_ICON, characterById, sectionIconOrDefault } from "@tangow/contracts";
+import type { InboxSpaceItem } from "@tangow/core";
+import {
+  applyCollapsedSections,
+  inboxBlocks,
+  isWorkingStatus,
+  spaceInboxItems,
+} from "@tangow/core";
+import { userInitials } from "../../web/src/lib/user-initials.js";
 import { unwrap, wire } from "./wire.js";
 
 export * from "./conversation.js";
@@ -15,29 +22,48 @@ export function request<K extends keyof Reads>(name: K, input: Reads[K]) {
   return wire(name, input);
 }
 
-export function inbox(raw: string, profile: string) {
+/** Reads the inbox, with the sections this device `folded`. */
+export function inbox(raw: string, profile: string, folded: string[]) {
   const me = unwrap<Outputs["me"]>(profile);
   const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);
   const space = spaces.find((s) => s.id === me.spaceId);
   if (!space || current.id !== space.id) throw Error("Missing space");
-  const primary = current.bots.find((b) => b.id === me.primaryBotId);
-  const bots = current.bots.filter((b) => b !== primary);
-  roster = new Map(current.bots.map((bot) => [bot.id, bot]));
+  const { bots } = current;
+  const primary = bots.find((bot) => bot.id === me.primaryBotId);
+  roster = new Map(bots.map((bot) => [bot.id, bot]));
+  items = spaceInboxItems({ ...space, bots, groups: [] }, me.primaryBotId);
   return JSON.stringify({
     primary: primary ? row(primary) : null,
-    sections: groupBotsForSidebar(bots, space.botSections, () => true, {
-      keepEmpty: true,
-      directMessages: space.directMessages,
-    }).map((group) => ({
-      id: group.key,
-      title: group.title,
-      rows: group.bots.map(row),
-    })),
+    space: space.name,
+    initials: userInitials(me.name) || "?",
+    sections: arranged(folded),
   });
+}
+
+/** The inbox last read, folded anew. */
+export function sections(folded: string[]) {
+  return JSON.stringify(arranged(folded));
+}
+
+function arranged(folded: string[]) {
+  return inboxBlocks(applyCollapsedSections(items, new Set(folded))).map(
+    ({ key, heading, rows }) => ({
+      id: key,
+      title: heading?.title,
+      icon:
+        heading?.section.zone === "bots"
+          ? BOTS_SECTION_ICON
+          : heading && sectionIconOrDefault(heading.section.icon),
+      folded: !!heading?.section.collapsed,
+      news: !!heading?.section.hiddenUnread,
+      rows: rows.flatMap((item) => (item.type === "bot" ? [row(item.bot)] : [])),
+    }),
+  );
 }
 
 type Bot = Outputs["spaces"]["list"]["current"]["bots"][number];
 let roster = new Map<string, Bot>();
+let items: InboxSpaceItem<Bot, never>[] = [];
 const row = (bot: Bot) => {
   const snippet = bot.preview.trim().split(/\s+/).slice(0, 40).join(" ");
   return {

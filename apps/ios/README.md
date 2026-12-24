@@ -9,14 +9,16 @@ For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPho
 For a device compilation check without signing, run
 `xcodebuild build -scheme Tangow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.
 
-The app accepts HTTPS or loopback HTTP. Only the server origin and bearer token persist, together in Keychain. Sign out from the Home toolbar to change servers.
+The app accepts HTTPS or loopback HTTP. Only the server origin and bearer token persist, together in Keychain. Sign out from the button with your initials on Home to change servers. Folded sections are kept on the device, also after signing out, as in Expo.
 
 ## Who does what
 
-The engine is shared TypeScript running in JavaScriptCore, off the main thread. It holds each conversation, folds snapshots and events with `@tangow/core`, and returns only the rows that changed. It also takes link and table rules from `packages/chat-ui`, and the faces' proportions and poses from `apps/mobile/lib/clay-face.ts`, so changing those files changes this app.
+The engine is shared TypeScript running in JavaScriptCore, off the main thread. It holds each conversation, folds snapshots and events with `@tangow/core`, and returns only the rows that changed. It lays out Home's sections with `packages/core/src/inbox-spaces.ts`, as Expo does. It also takes link and table rules from `packages/chat-ui`, the faces' proportions and poses from `apps/mobile/lib/clay-face.ts`, and the initials from `apps/web/src/lib/user-initials.ts`, so changing those files changes this app.
 
 Swift owns HTTP, the cutting of the event stream, reconnection, Keychain and everything on screen. Its local equivalents of Expo behavior are origin validation, bearer transport and session cleanup, foreground polling, the reconnection delays, the state of the current run between two snapshots, Markdown layout, primary bot placement, preview fallback, mute state and calendar formatting.
 
 The conversation is a `UICollectionView` with SwiftUI rows. A `LazyVStack` was tried first: it went blank when the field grew by a line. `ThreadLayout` keeps what is being read in place, and follows new words only from the end of the page. Each row watches its own content, so a streamed word draws one row again.
 
-The bundle step takes still portraits and the bodies of live ones from `packages/avatars`, and colors from `@tangow/ui-tokens`. No remote avatars or message cache are loaded.
+`Bar` draws Expo's tab bar over a `TabView` whose own bar is hidden, so the system still keeps each tab's place. `Place.tabs` lists the capsule's tabs. Every screen that scrolls calls `aboveBar()`, inside its navigation stack, to stay clear of it. XCUITest finds the bar with `app.bar`, not `tabBars`.
+
+The bundle step takes section objects, still portraits and the bodies of live ones from `packages/avatars`, and colors from `@tangow/ui-tokens`. No remote avatars or message cache are loaded.

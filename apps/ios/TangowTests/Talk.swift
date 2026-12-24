@@ -45,9 +45,9 @@ import XCTest
   override func setUp() async throws {
     try store.save(Credential(origin: try origin("localhost"), token: "session"))
     server.answers["threads/get"] = { [history] in Sample.snapshot(history) }
-    server.answers["me"] = { #"{"json":{"spaceId":"s"}}"# }
+    server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s"}}"# }
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     session = Session(store: store, transport: server.reply, stream: server.stream)
     talk = session.conversation(with: Sample.chat("b", "Scout"))
