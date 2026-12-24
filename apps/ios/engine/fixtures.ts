@@ -10,10 +10,33 @@ import { crc32, deflateSync } from "node:zlib";
 const prompts: object[] = [];
 function promptEntry(type: string, payload: object) {
   const seq = prompts.length + 1;
-  prompts.push({ id: "p"+seq, sessionId: "cards", seq, parentId: seq === 1 ? null : "p"+(seq-1), ts: new Date().toISOString(), botId:"extra1", runId:"plan", type, payload });
+  prompts.push({
+    id: `p${seq}`,
+    sessionId: "cards",
+    seq,
+    parentId: seq === 1 ? null : `p${seq - 1}`,
+    ts: new Date().toISOString(),
+    botId: "extra1",
+    runId: "plan",
+    type,
+    payload,
+  });
 }
-promptEntry("run.started", { trigger:{kind:"direct"}, model:{provider:"p",id:"m"}, effort:null });
-promptEntry("assistant.ask", { block:{kind:"ask", text:"Which city?", actions:[{id:"paris",label:"Paris"},{id:"rome",label:"Rome"}]} });
+promptEntry("run.started", {
+  trigger: { kind: "direct" },
+  model: { provider: "p", id: "m" },
+  effort: null,
+});
+promptEntry("assistant.ask", {
+  block: {
+    kind: "ask",
+    text: "Which city?",
+    actions: [
+      { id: "paris", label: "Paris" },
+      { id: "rome", label: "Rome" },
+    ],
+  },
+});
 let reads = 0;
 let multiple = false;
 const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
@@ -511,14 +534,53 @@ const server = createServer(async (req, res) => {
     }
     if (json.botId === "extra1" && req.url.endsWith("/answer")) {
       const first = prompts.length === 2;
-      if (json.runId !== "plan" || json.messageId !== (first ? "p2":"p4") || json.answer !== (first ? "paris":"allow") || prompts.length > 4) return res.writeHead(409).end();
-      promptEntry("card.answered",{target:json.messageId,answer:json.answer});
-      if (first) promptEntry("assistant.ask",{block:{kind:"ask",text:"Publish the itinerary?",detail:"Post the Paris itinerary to the travel channel.",approvalEffectId:"publish",actions:["allow","always","deny"].map(id=>({id,label:id}))}});
-      return reply({json:{ok:true}});
+      if (
+        json.runId !== "plan" ||
+        json.messageId !== (first ? "p2" : "p4") ||
+        json.answer !== (first ? "paris" : "allow") ||
+        prompts.length > 4
+      )
+        return res.writeHead(409).end();
+      if (first) promptEntry("card.answered", { target: json.messageId, answer: json.answer });
+      else
+        promptEntry("effect.resolved", {
+          effectId: "publish",
+          decision: "approved",
+          answerId: json.answer,
+        });
+      if (first)
+        promptEntry("effect.requested", {
+          effectId: "publish",
+          effectKind: "chat_post",
+          proposal: { channel: "travel", text: "Paris itinerary" },
+          card: {
+            kind: "ask",
+            text: "Publish the itinerary?",
+            detail: "Post the Paris itinerary to the travel channel.",
+            approvalEffectId: "publish",
+            actions: ["allow", "always", "deny"].map((id) => ({ id, label: id })),
+          },
+        });
+      return reply({ json: { ok: true } });
     }
     if (json.botId === "extra1" && req.url.endsWith("/get")) {
-      const run = {id:"plan",botId:"extra1",status:prompts.length === 5 ? "queued":"waiting_input",error:null};
-      return reply({json:{threadId:"cards",entries:prompts,cursor:prompts.length,olderCursor:null,run,activeRuns:[run]}});
+      const run = {
+        id: "plan",
+        botId: "extra1",
+        status: prompts.length === 5 ? "queued" : "waiting_input",
+        error: null,
+      };
+      return reply({
+        json: {
+          threadId: "cards",
+          entries: prompts,
+          progress: [],
+          cursor: prompts.length,
+          olderCursor: null,
+          run,
+          activeRuns: [run],
+        },
+      });
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();

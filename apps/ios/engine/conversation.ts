@@ -54,6 +54,7 @@ import {
   reconcileRefreshedThread,
   reduceThreadState,
 } from "../../web/src/lib/thread-events.js";
+import { present, submit } from "./cards.js";
 import { initials, roster } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -97,6 +98,7 @@ type Row = {
   /** Oldest first: the newest is on top of the pile. */
   images?: Artifact[];
   files?: Artifact[];
+  prompt?: ReturnType<typeof present>;
   card?: Card;
   /** How much of the column its images or its card may take. */
   share?: number;
@@ -434,6 +436,25 @@ type Part = Pick<Row, "kind" | "text"> & Partial<Row>;
 
 function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
   const { item, routine } = row;
+  const block =
+    item.kind === "message" && item.role === "bot"
+      ? visible(item.blocks).find((b) => b.kind === "ask" || b.kind === "choice")
+      : item.kind === "effect"
+        ? item.card
+        : undefined;
+  if (block) {
+    const waiting = view.waiting;
+    const owned =
+      !state.groupId || (!!roster.viewer && owner(state, waiting?.runId) === roster.viewer);
+    const prompt = present(block, item.id, owned ? waiting : null, !!state.groupId);
+    if (!prompt) return [notice];
+    if ("line" in prompt)
+      return [
+        line(prompt.line),
+        ...(prompt.bubble ? [{ kind: "user" as const, text: prompt.bubble }] : []),
+      ];
+    return [{ kind: "bot", text: "", prompt }];
+  }
   switch (item.kind) {
     case "message": {
       const blocks = visible(item.blocks);
@@ -463,10 +484,8 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       );
       return [...parts, ...skills];
     }
-    case "effect": {
-      const text = item.card && wordsOf(item.card);
-      return text ? [{ kind: "bot", text: markdown(text) }, notice] : [notice];
-    }
+    case "effect":
+      return [notice];
     case "routine": {
       if (routine?.kind === "message")
         return [{ kind: "bot", text: markdown(routine.text), title: item.name }];
@@ -554,7 +573,11 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
           ? row.routine.text
           : undefined;
     const signed = (part?: Part) =>
-      speaker && !!part && part.kind !== "line" && part.kind !== "failure";
+      speaker &&
+      !!part &&
+      !(part.kind === "user" && parts[0]?.kind === "line") &&
+      part.kind !== "line" &&
+      part.kind !== "failure";
     const last = parts.findLastIndex(signed);
     const isAside = parts.length > 0 && parts.every((part) => part.kind === "line");
     const joined = (aside && isAside) || row.chained;
@@ -564,7 +587,7 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
       const gap = row.marker ? 14 : joined ? 0 : row.firstOfGroup ? 14 : 3;
       return {
         ...part,
-        copyText,
+        copyText: part.prompt ? undefined : copyText,
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
         named: row.firstOfGroup && first && !!signed(part),
         faced: row.lastOfGroup && index === last,
@@ -594,4 +617,24 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
 function markerText({ at, withTime }: NonNullable<ThreadRow["marker"]>) {
   const options = { locale: LOCALE, today: "Today", yesterday: "Yesterday", withTime };
   return threadTimeMarkerLabel(at, options);
+}
+
+export function answer(
+  id: string,
+  group: boolean,
+  row: string,
+  key: string,
+  input: string,
+  secret: string,
+) {
+  const thread = held.get(id);
+  const current = thread?.rows.get(row);
+  if (
+    !key ||
+    !current ||
+    JSON.parse(current).prompt?.key !== key ||
+    !!thread?.state.groupId !== group
+  )
+    throw Error();
+  return submit(id, group, key, input, secret);
 }
