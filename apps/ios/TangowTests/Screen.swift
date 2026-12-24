@@ -1,3 +1,4 @@
+import QuickLook
 import XCTest
 
 @testable import Tangow
@@ -24,7 +25,8 @@ import XCTest
     server.answers["spaces/list"] = {
       #"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
-    session = Session(store: store, transport: server.reply, stream: server.stream)
+    session = Session(
+      store: store, transport: server.reply, stream: server.stream, download: server.download)
     talk = session.conversation(with: Sample.chat("b", "Scout"))
     screen = ThreadController(talk)
     let scene = UIApplication.shared.connectedScenes.first as! UIWindowScene
@@ -33,6 +35,7 @@ import XCTest
     window.makeKeyAndVisible()
   }
   override func tearDown() async throws {
+    try? FileManager.default.removeItem(at: session.cabinet)
     window.isHidden = true
     window = nil
     screen = nil
@@ -185,6 +188,85 @@ import XCTest
       progress: live.map {
         Sample.event(cursor, "thread.progress", ["text": $0.2!], run: $0.0, from: $0.1)
       })
+  }
+
+  /// The pictures on screen, from the top, and where they are.
+  var pictures: [(view: PictureView, frame: CGRect)] {
+    func all(_ view: UIView) -> [PictureView] {
+      (view as? PictureView).map { [$0] } ?? view.subviews.flatMap(all)
+    }
+    return all(screen.list).map { ($0, $0.convert($0.bounds, to: screen.view)) }
+      .sorted { $0.1.maxY < $1.1.maxY }
+  }
+
+  func testPictures() async throws {
+    await session.refresh()
+    let (held, release) = AsyncStream.makeStream(of: Void.self)
+    server.gate = { for await _ in held {} }
+    for id in ["a", "b", "c", "d"] {
+      server.artifacts[id] = Pictures.striped(CGSize(width: 90, height: 160))
+    }
+    let photo = ["artifactId": "d", "width": 90, "height": 160] as [String: Any]
+    await show(
+      history + [
+        Sample.user(201, "", extra: ["blocks": [Sample.image("a")]]),
+        Sample.bot(202, [Sample.image("b"), Sample.image("c")]),
+        Sample.bot(
+          203, [Sample.text("https://a.example"), Sample.link("https://a.example", "photo", ["image": photo])],
+          minute: 260),
+      ])
+    let before = tops
+    let empty = pictures
+    XCTAssertEqual(empty.count, 4)
+    XCTAssertTrue(empty.allSatisfy { $0.view.image == nil })
+    let column = screen.view.bounds.width - 28
+    let (mine, theirs) = ((column * 0.78).rounded(.down), (column * 0.82).rounded(.down))
+    XCTAssertEqual(empty[0].frame.width, mine, accuracy: 0.5)
+    XCTAssertEqual(empty[0].frame.height, (mine * 0.75).rounded(), accuracy: 0.5)
+    XCTAssertEqual(empty[0].frame.maxX, column + 14, accuracy: 0.5, "The person’s sits right")
+    let pile = empty[1...2].sorted { $0.frame.width > $1.frame.width }.map(\.frame)
+    XCTAssertEqual(pile[0].minX, 14, accuracy: 0.5, "The bot’s sits left")
+    XCTAssertEqual(pile[0].width, theirs, accuracy: 0.5)
+    XCTAssertEqual(pile[1].maxX, pile[0].maxX + 8, accuracy: 0.5, "The one behind shows by 8 points")
+    XCTAssertEqual(empty[3].frame.height, 320, accuracy: 0.5, "A tall photo stops there")
+    release.finish()
+    for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
+    XCTAssertTrue(pictures.allSatisfy { $0.view.image != nil })
+    XCTAssertEqual(tops, before, "A picture moved the page as it came")
+  }
+
+  func testOpening() async throws {
+    await session.refresh()
+    await show([Sample.user(1, "Hello")])
+    server.artifacts = ["a": Data("words".utf8), "b": Pictures.striped(CGSize(width: 9, height: 9))]
+    let file = Artifact(
+      id: "a", name: "../plan", mimeType: "text/plain", file: "a.txt", size: 5, ts: nil)
+    await screen.shelf.open(file)
+    let reader = try XCTUnwrap(screen.presentedViewController as? QLPreviewController)
+    let item = try XCTUnwrap(reader.dataSource?.previewController(reader, previewItemAt: 0) as? URL)
+    XCTAssertEqual(item.lastPathComponent, "-plan.txt")
+    XCTAssertEqual(try String(contentsOf: item, encoding: .utf8), "words")
+    XCTAssertTrue(item.path.hasPrefix(session.cabinet.path))
+    reader.dismiss(animated: false)
+    await rest()
+
+    let missing = Artifact(
+      id: "no", name: "no.txt", mimeType: "text/plain", file: "no.txt", size: 5, ts: nil)
+    await screen.shelf.open(missing)
+    let alert = try XCTUnwrap(screen.presentedViewController as? UIAlertController)
+    XCTAssertEqual([alert.title, alert.message], ["Could not open file", "Try again."])
+    alert.dismiss(animated: false)
+    await rest()
+
+    // Signing out leaves nothing of the conversation on screen.
+    let image = Artifact(
+      id: "b", name: "b.png", mimeType: "image/png", file: "b.png", size: nil, ts: Sample.at(0))
+    screen.shelf.view([image], from: "Scout", out: nil)
+    XCTAssertNotNil(screen.presentedViewController)
+    await rest(600)
+    await session.logout(revoke: false)
+    for _ in 0..<50 where screen.presentedViewController != nil { await rest(20) }
+    XCTAssertNil(screen.presentedViewController)
   }
 
   func testHandover() async {

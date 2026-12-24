@@ -204,7 +204,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Read and send only — Attach, dictate, mention, use skills, commands and Smart Reply, and preview links in the field.
 - Out · Read and send only — Stop a run.
 - Out · Read and send only — Answer approvals, choices, questions, secrets and app connections; those cards open in Tangow.
-- Out · Read and send only — Images, files, charts, widgets, link previews, computer views and helper bots; those open in Tangow.
+- Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
+- Out · Read and send only — A viewer’s “Show in conversation” and versions, Markdown and CSV readers, and images written inside Markdown text.
 - Out · Read and send only — Open the bot’s page, its menu, its computer or its background tasks from the header.
 - Out · Read and send only — Background tasks listed under a message.
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
@@ -319,3 +320,30 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S7.15 A removed space cannot supply late chat data or start a stream (HomeTests.testLostSpace).
 - S7.16 Reading and sending to a group elsewhere use its own space (HomeTests.testRemoteGroup).
 - S7.17 VoiceOver skips offscreen pages and selection feedback follows the halfway crossing of a swipe, never a page the app moves itself (manual device check).
+
+## S8b Images, files and link previews
+
+- S8b.1 A message shows its words, then its images, then its files, then its card. Images that follow each other join one pile (ThreadRows.testImages).
+- S8b.2 Images sit on the author's side at Expo's width, in a 4:3 frame, the one behind showing by 8 points (Screen.testPictures, ThreadRows.testImages).
+- S8b.3 Every size is known before a picture arrives, so nothing moves when it does (Screen.testPictures).
+- S8b.4 From four images on, the pile says how many (Viewing.testViewing, manual visual check).
+- S8b.5 An image that fails to load asks again on a tap, then opens (Viewing.testViewing, Pictures.testUnreadableFiles).
+- S8b.6 The viewer opens on the newest image, swipes, follows its thumbnails, zooms, closes with a drag down and shares (Viewing.testViewing).
+- S8b.7 The viewer shows who sent the image and when, and stays dark (manual visual check).
+- S8b.8 Files share the bubble of the words, with name and size (ThreadRows.testFiles, Groups.testVoices).
+- S8b.9 A tap on a file opens the system's reader under a safe name, or says it could not (Screen.testOpening, Viewing.testViewing, ThreadRows.testFiles).
+- S8b.10 A link shows as a compact, large or photo card, which replaces a bubble holding only that link and hides the link's own line elsewhere (ThreadRows.testCards).
+- S8b.11 A removed preview, or one that must not open, is never shown. The card names the real host (ThreadRows.testCards).
+- S8b.12 A quote of a message without words reads “Attachment” (ThreadRows.testImages).
+- S8b.13 Every byte comes from `artifacts/get` on the signed-in server, with the token and the conversation's own space. No redirect is followed (Pictures.testFetch, Pictures.testDownload).
+- S8b.14 One artifact asked for twice is downloaded once, and kept after a relaunch (Pictures.testFetch).
+- S8b.15 A large file has more time than other calls, which still end after 8 seconds, and stops past the size limit (Pictures.testDownload).
+- S8b.16 Kept files are separate per server and person, in the system's cache, out of backups and locked with the phone (Pictures.testAccounts, Pictures.testFetch; the lock on a device only).
+- S8b.17 Signing out erases them and closes what they were shown in. A download that ends afterwards leaves nothing (Pictures.testErased, Screen.testOpening).
+- S8b.18 A refused session signs out (Pictures.testExpiredFile).
+- S8b.19 A file that is not the picture it claims, or too large to unpack, fails and is not kept (Pictures.testUnreadableFiles).
+- S8b.20 A picture is unpacked at the size drawn, from its top in a message (Pictures.testDrawn).
+- S8b.21 Home's Pinned and Other headings show no object (Groups.testGroupList).
+- S8b.22 VoiceOver reads the place of an image and its author, a file's name and size, and a card's title and site as a link (Viewing.testViewing, manual VoiceOver check).
+- S8b.23 The largest text, both appearances and Reduce Motion (manual visual check).
+- S8b.24 Images scroll without costing frames (manual measure, in the pull request).

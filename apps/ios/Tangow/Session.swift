@@ -7,6 +7,7 @@ import SwiftUI
   private let device: UserDefaults
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
+  private let download: (URLRequest) async throws -> URL
   private var credential: Credential?
   private(set) var engine: Engine?
   private var pending: Task<Void, Never>?
@@ -40,17 +41,23 @@ import SwiftUI
   var signedIn: Bool { credential != nil }
   var server: String { credential?.origin.absoluteString ?? "" }
 
+  /// The images and files this person has seen, and where every session keeps its own.
+  private(set) var media: Media?
+  var cabinet: URL { .cachesDirectory.appending(path: store.service + ".media") }
+
   init(
     store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,
     device: UserDefaults = .standard,
     transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
-    stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream
+    stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream,
+    download: @escaping (URLRequest) async throws -> URL = HTTP.download
   ) {
     self.store = store
     self.clear = clear ?? store.clear
     self.device = device
     self.transport = transport
     self.stream = stream
+    self.download = download
     restore()
   }
 

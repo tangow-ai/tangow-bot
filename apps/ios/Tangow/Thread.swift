@@ -167,6 +167,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   private let conversation: Conversation
   let layout = ThreadLayout()
   let jump = UIButton(configuration: .glass())
+  private(set) lazy var shelf = Shelf(conversation, on: self)
   private(set) lazy var list = UICollectionView(frame: .zero, collectionViewLayout: layout)
   private lazy var composer: UIHostingController<Composer> = UIHostingController(
     rootView: Composer(conversation: conversation) { [weak self] in self?.tall.constant = $0 })

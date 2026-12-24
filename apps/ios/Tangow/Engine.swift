@@ -62,6 +62,12 @@ struct Read: Decodable {
   let path, body: String
 }
 
+/// The name an artifact leaves the app with, and when it came.
+struct Caption: Decodable {
+  let name: String
+  let when: String?
+}
+
 private struct Segment: Decodable {
   let text: String
   let href: String?
@@ -117,6 +123,8 @@ actor Engine {
   func events(_ id: String, _ frames: [String]) throws -> Change {
     laidOut(try call("events", [id, frames]))
   }
+
+  func caption(_ artifact: Artifact) throws -> Caption { throw Failure.server }
 
   func face(_ character: String, status: String, before: String, reduced: Bool) -> Face? {
     try? call("face", [character, status, before, reduced])

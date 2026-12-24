@@ -19,6 +19,25 @@ import XCTest
     bodies[path, default: []].append(body?["json"] as? [String: Any] ?? [:])
     return Data(try await (answers[path]?() ?? #"{"json":{"ok":true}}"#).utf8)
   }
+  /// What each artifact holds. One left out is refused.
+  var artifacts: [String: Data] = [:]
+  var requests: [URLRequest] = []
+  var refusal: Error?
+  /// Holds the answers back.
+  var gate: () async -> Void = {}
+  func download(_ request: URLRequest) async throws -> URL {
+    requests.append(request)
+    let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+    let input = body["json"] as! [String: Any]
+    bodies["artifacts/get", default: []].append(input)
+    await gate()
+    if let refusal { throw refusal }
+    guard let bytes = artifacts[input["artifactId"] as! String] else { throw Failure.server }
+    let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    let answer = ["json": ["id": "a", "size": 1, "contentBase64": bytes.base64EncodedString()]]
+    try JSONSerialization.data(withJSONObject: answer).write(to: place)
+    return place
+  }
   func stream(_ request: URLRequest) -> AsyncThrowingStream<Data, Error> {
     let body = try! JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
     bodies["stream", default: []].append(body["json"] as! [String: Any])
@@ -504,6 +523,8 @@ final class Site: @unchecked Sendable {
   private let queue = DispatchQueue(label: "site")
   var pages: [String: String] = [:]
   private(set) var asked: [String] = []
+  /// How long each answer takes, in seconds.
+  var delay = 0.0
   var address: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
 
   init() async throws {
@@ -524,7 +545,13 @@ final class Site: @unchecked Sendable {
       if head.hasPrefix("POST ") {
         asked.append(head)
         let page = pages[String(head.split(separator: " ")[1])] ?? "404 Not Found\r\n\r\n"
-        connection.send(content: Data(("HTTP/1.1 " + page).utf8), completion: .idempotent)
+        queue.asyncAfter(deadline: .now() + delay) {
+          // Without a length, the end of the connection ends the answer.
+          connection.send(
+            content: Data(("HTTP/1.1 " + page).utf8),
+            contentContext: page.hasSuffix("xx") ? .finalMessage : .defaultMessage,
+            completion: .idempotent)
+        }
       }
       serve(connection)
     }

@@ -9,6 +9,28 @@ struct Failed: Decodable, Equatable {
   let run, text: String
 }
 
+/// An image or a file of a message, which the server keeps.
+struct Artifact: Decodable, Hashable, Identifiable {
+  let id, name, mimeType: String
+  /// Its name in the cache.
+  let file: String
+  let size: Int?
+  let ts: String?
+}
+
+/// The preview of a page a message links to.
+struct LinkCard: Decodable, Equatable {
+  enum Format: String, Decodable { case compact, large, photo }
+  let format: Format
+  let url, site, initial, label: String
+  let title: String?
+  let image: Artifact?
+  /// How tall the picture is for its width.
+  let ratio: CGFloat?
+  /// The picture is the site's icon, shown whole.
+  let icon: Bool
+}
+
 /// One line of a conversation, ready to draw.
 struct Row: Decodable, Equatable, Identifiable {
   /// `person` is another person of a group: only the signed-in one is `user`.
@@ -22,6 +44,12 @@ struct Row: Decodable, Equatable, Identifiable {
   /// In a group, who it is from: `named` above it and `faced` beside it once per burst.
   let speaker: Speaker?
   let named, faced: Bool
+  /// Oldest first: the newest is on top of the pile.
+  var images: [Artifact]?
+  var files: [Artifact]?
+  var card: LinkCard?
+  /// How much of the column its images or its card may take.
+  var share: CGFloat?
   /// Still being written.
   var writing: Bool { id.hasPrefix("progress:") }
   /// `text`, laid out. The engine fills it in away from the main thread.
@@ -29,6 +57,7 @@ struct Row: Decodable, Equatable, Identifiable {
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
+    case images, files, card, share
   }
 }
 
