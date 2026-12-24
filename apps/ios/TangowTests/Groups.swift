@@ -506,6 +506,9 @@ final class GroupRows: XCTestCase {
     let talk = try await open()
     follow(talk)
     await until("open") { talk.rows?.count == 1 && !self.server.feeds.isEmpty }
+    // Finish the inbox refresh triggered by marking the chat read before removing it.
+    await until("read refresh") { self.server.asked.filter { $0 == "spaces/list" }.count >= 2 }
+    await session.refresh()
     let bot = session.conversation(with: Sample.chat("elsewhere", "Old bot"))
     list([])
     let reads = { self.server.asked.filter { $0 == "threads/get" }.count }

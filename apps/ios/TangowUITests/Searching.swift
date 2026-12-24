@@ -74,7 +74,15 @@ final class Searching: XCTestCase {
     XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
     // The system gives focus back from the second push on, once the pop has ended.
     field.tap()
-    hit.tap()
+    app.buttons["Reading, message, Writer, Line 185"].tap()
+    let last = app.staticTexts["You, Line 190"]
+    XCTAssertTrue(last.waitForExistence(timeout: 5))
+    let start = last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)),
+                withVelocity: .slow, thenHoldForDuration: 0.5)
+    XCTAssertTrue(last.isHittable)
+    scroll(from: last, by: 120)
+    XCTAssertTrue(app.staticTexts["You, Line 191"].waitForExistence(timeout: 3))
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
     XCTAssertEqual(field.value as? String, "notes")

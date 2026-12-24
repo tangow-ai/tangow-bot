@@ -373,6 +373,7 @@ const server = createServer(async (req, res) => {
         snippet: "The venue is booked.",
         messageId: "c7",
       },
+      { kind: "message", botId: "1", title: "Reading", snippet: "Line 185", messageId: "e185" },
       { kind: "file", botId: "2", title: "Launch notes.pdf", snippet: "Schedule for next week" },
       {
         kind: "conversation",
@@ -423,14 +424,20 @@ const server = createServer(async (req, res) => {
       }
       const messages =
         json.botId === "1"
-          ? [
-              {
-                ...(entries[1] as object),
-                botId: "1",
-                payload: { blocks: [{ kind: "text", text: "Latest reply" }] },
+          ? entries.map((entry, i) => ({
+              ...entry,
+              type: "user.message",
+              payload: {
+                source: "app",
+                blocks: [{ kind: "text", text: i === 199 ? "Latest reply" : `Line ${i + 1}` }],
               },
-            ]
+            }))
           : [];
+      if (json.around?.entryId === "e185") {
+        return reply({
+          json: { threadId: json.botId, olderCursor: null, entries: messages.slice(84, 190) },
+        });
+      }
       const page = {
         entries: messages,
         olderCursor: null,

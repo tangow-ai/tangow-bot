@@ -617,6 +617,7 @@ extension Talk {
     XCTAssertEqual(talk.error, "Could not open message")
     server.answers["threads/messages"] = { Sample.snapshot([Sample.user(2, "Two")], group: ["olderCursor": "e2"]) }
     await talk.locate("e2")
+    XCTAssertNil(talk.error)
     server.answers["threads/messages"] = { Sample.snapshot([Sample.user(1, "One")]) }
     await talk.earlier()
     XCTAssertEqual(talk.rows?.map(\.id), ["e1", "e2"])

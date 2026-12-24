@@ -370,7 +370,26 @@ extension Screen {
 }
 
 extension Screen {
+  func testHomeWhileSearching() async {
+    screen = ThreadController(talk, search: false)
+    window.rootViewController = screen
+    await show(history)
+    await scroll(to: 3000)
+    let before = tops
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.user(301, "Found")]) }
+    await talk.locate("e301")
+    await rest()
+    XCTAssertEqual(tops, before)
+  }
+
   func testMatch() async throws {
+    func reachEnd() async {
+      for _ in 0..<12 {
+        await scroll(to: screen.layout.end)
+        if abs(left) < 1 { return }
+      }
+      XCTFail("Did not reach the last row")
+    }
     screen.additionalSafeAreaInsets.top = 60
     await show([Sample.user(201, "Live")])
     for page in [(1...200).map { Sample.user($0, "Hi") }, history] {
@@ -379,7 +398,7 @@ extension Screen {
       await rest(300)
       XCTAssertEqual(try XCTUnwrap(tops[100]), screen.list.adjustedContentInset.top, accuracy: 2)
       XCTAssertEqual(screen.jump.accessibilityLabel, "Jump to latest")
-      await scroll(to: screen.layout.end)
+      await reachEnd()
       screen.scrollViewDidEndDecelerating(screen.list)
       XCTAssertEqual(talk.focus, "e101")
       screen.jump.sendActions(for: .primaryActionTriggered)
@@ -387,10 +406,25 @@ extension Screen {
       XCTAssertNil(talk.focus)
       XCTAssertLessThanOrEqual(left, 1)
     }
-    await show(history)
-    await talk.locate("e101")
+    let live = (401...600).map { Sample.user($0, "Message \($0)") }
+    await show(live)
+    let page = (385...584).map { Sample.user($0, "Message \($0)") }
+    server.answers["threads/messages"] = { Sample.snapshot(page) }
+    await talk.locate("e485")
     await rest()
-    await scroll(to: screen.layout.end)
+    await reachEnd()
+    let last = try XCTUnwrap(tops[199])
+    screen.scrollViewDidEndDecelerating(screen.list)
+    await rest(300)
+    XCTAssertNil(talk.focus)
+    XCTAssertEqual(try XCTUnwrap(tops[183]), last, accuracy: 2)
+    XCTAssertFalse(screen.jump.isHidden)
+    await scroll(to: screen.list.contentOffset.y + 120)
+    XCTAssertNotNil(tops[184])
+    server.answers["threads/messages"] = { Sample.snapshot(live) }
+    await talk.locate("e585")
+    await rest()
+    await reachEnd()
     screen.scrollViewDidEndDecelerating(screen.list)
     XCTAssertNil(talk.focus)
   }

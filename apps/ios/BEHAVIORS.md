@@ -329,3 +329,5 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8a.7 A search page can load earlier messages. A send supersedes a pending search. Failed jumps explain what happened (Talk.testDelayedPage, Talk.testAround).
 - S8a.8 Search passes the match, offers Copy and Stop and remembers a jump across tabs (Searching.testSearch). Routine reports copy their text (ThreadRows.testRoutines).
 - S8a.9 Stop works while waiting, ignores repeated taps and reports errors (Talk.testStop, Talk.testPrompt).
+- S8a.10 Reading past a search page preserves the last message and exposes the next, including after a slow drag (Screen.testMatch, Searching.testSearch).
+- S8a.11 Home stays on its own rows during Search, and a successful retry clears the previous jump error (Screen.testHomeWhileSearching, Talk.testDelayedPage).
