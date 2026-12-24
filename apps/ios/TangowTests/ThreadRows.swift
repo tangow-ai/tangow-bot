@@ -392,9 +392,26 @@ final class ThreadRows: XCTestCase {
       [Sample.entry(1, "assistant.ask", ["block": ask], run: "r")],
       run: Sample.run("waiting_input"))
     let card = try XCTUnwrap(page.rows.first?.prompt)
-    XCTAssertEqual(card.questions.first?.options.first?.detail, "Recommended")
-    let input = #"{"answers":[{"ids":["a","b"],"text":" Lyon "},{"ids":[],"text":""}]}"#
-    let request = try await engine.answer(chat, row: "e1", key: card.key, input: input, secret: "")
+    func act(_ name: String, _ value: String = "") async throws -> QuestionView {
+      try await engine.question(chat, row: "e1", key: card.key, intent: name, value: value)
+    }
+    let initial = try await act("view")
+    XCTAssertEqual(initial.options.first?.detail, "Recommended")
+    XCTAssertEqual(initial.header, "1 more")
+    _ = try await act("tap","a")
+    _ = try await act("openOther")
+    _ = try await act("typeOther"," Lyon ")
+    let next = try await act("confirm")
+    XCTAssertEqual(next.header, "Last one")
+    _ = try await act("skip")
+    let again = try await act("reopen","route")
+    XCTAssertEqual(again.field?.text,"Lyon")
+    _ = try await act("tap","b")
+    let recap = try await act("confirm")
+    XCTAssertEqual(recap.primary,"Send")
+    let send = try await act("confirm")
+    XCTAssertTrue(send.busy)
+    let request = try await engine.answer(chat,row:"e1",key:card.key,input:"{}",secret:"")
     let body =
       try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: [String: String]]
     let answer = try XCTUnwrap(body?["json"]?["answer"])

@@ -316,7 +316,9 @@ final class GroupRows: XCTestCase {
       1, "assistant.ask", ["block": ["kind": "ask", "text": "Where?"]], run: "r")
     let page = try await open([question], runs: [Sample.run("waiting_input", for: "me")])
     let key = try XCTUnwrap(page.rows.first?.prompt?.key)
-    let input = #"{"action":"","fields":{},"answers":[{"ids":[],"text":"Paris"}]}"#
+    _ = try await engine.question(chat,row:"e1",key:key,intent:"typeOther",value:"Paris")
+    _ = try await engine.question(chat,row:"e1",key:key,intent:"confirm",value:"")
+    let input = "{}"
     let request = try await engine.answer(chat, row: "e1", key: key, input: input, secret: "")
     let body =
       try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: [String: String]]

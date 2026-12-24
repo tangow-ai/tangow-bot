@@ -364,9 +364,22 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 ## S9a Cards that wait for an answer
 
-- S9a.1 In direct chats and groups only the current person's waiting card accepts an answer. One tap submits once in its own space. Failure keeps input and offers retry. Only server settlement shows success.
-- S9a.2 Choose recommended or multiple options, type Other, skip optional questions, advance through a stack and send. Read the question line and answer bubble.
-- S9a.3 Choose or dismiss a new bot's focus.
-- S9a.4 Inspect a proposed action, routine or bot, edit the bot and allow once, always when offered, or deny. Read the result.
-- S9a.5 Enter a secret in a protected field. Leaving clears it. Neither the conversation nor copy reveals it.
-- S9a.6 Inspect and edit a draft, share, send, discard or undo. Read failure and retry or see sent state.
+- S9a.1 Submit one answer to the current run in its own space. A different space or a second tap cannot reuse it (Talk.testApproval).
+- S9a.2 Address a group's card by group and reject a late answer after someone else settled it (GroupRows.testGroupCard).
+- S9a.3 A refusal keeps typed text, displays the server's reason and allows retry (Talk.testQuestionRetry).
+- S9a.4 Keep the recommended label, multiple picks and Other while advancing, reopening and skipping (ThreadRows.testStack).
+- S9a.5 Collapse a question into a muted line and its own answer bubble only after settlement (ThreadRows.testAnswer, Viewing.testAnswers).
+- S9a.6 Pick or dismiss the new bot's focus through onboarding (ThreadRows.testFocusChoice).
+- S9a.7 Show the consequence and offer only the server's decisions, including the tool-wide permission when offered (Viewing.testAnswers, Talk.testApproval).
+- S9a.8 Preview a routine's schedule, instructions and notifications before reporting creation (ThreadRows.testRoutineApproval).
+- S9a.9 Send only the proposed bot fields the person edited (Talk.testCreateBot).
+- S9a.10 Preserve secret whitespace on the wire and expose no answer to the row or Copy (ThreadRows.testProtectedAnswer).
+- S9a.11 Clear a protected field on leaving and never restore it (manual check).
+- S9a.12 Reject incomplete recipients and send changed draft fields only (ThreadRows.testDraft).
+- S9a.13 Keep an answer and edited draft when their rows leave the screen (Viewing.testStackAndDraft).
+- S9a.14 Undo a discard before Send, then read the sent state (Viewing.testStackAndDraft).
+- S9a.15 Finish a pending discard on unmount, as Expo does (Talk.testDiscard).
+- S9a.16 Reject a stale editor on remote settlement (Talk.testQuestionRetry).
+- S9a.17 Tall decisions start at their heading and their actions are reached by scrolling (Screen.testTallDecision).
+- S9a.18 Share the edited text and show retry after a refused send (manual check).
+- S9a.19 Cancel pending work safely when its session ends (Talk.testLateRefreshAfterSessionEnds).

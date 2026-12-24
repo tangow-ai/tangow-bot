@@ -31,6 +31,52 @@ final class Viewing: XCTestCase {
     XCTAssertFalse(allow.exists)
   }
 
+  @MainActor func testStackAndDraft() {
+    continueAfterFailure = false
+    app.launch()
+    signIn(app)
+    let row = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Helper 2,'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout:12))
+    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity:.slow) }
+    row.tap()
+    func tap(_ name:String) {
+      let button=app.buttons[name]
+      XCTAssertTrue(button.waitForExistence(timeout:5),name)
+      button.tap()
+    }
+    func awayAndBack() {
+      app.swipeDown(velocity:.fast)
+      tap("Jump to latest")
+    }
+    tap("Rome")
+    shot("Stack")
+    tap("Other…")
+    let field=app.textFields["Other answer"]
+    XCTAssertTrue(field.waitForExistence(timeout:4))
+    field.tap()
+    field.typeText("Lyon")
+    awayAndBack()
+    XCTAssertTrue(field.waitForExistence(timeout:5))
+    XCTAssertEqual(field.value as? String,"Lyon")
+    tap("Next")
+    tap("Skip")
+    tap("Send")
+    tap("Edit")
+    let message=app.textFields["Message"]
+    XCTAssertTrue(message.waitForExistence(timeout:5))
+    message.tap()
+    message.typeText(" Enjoy!")
+    tap("Done")
+    awayAndBack()
+    XCTAssertTrue(app.staticTexts["Here is the route. Enjoy!"].waitForExistence(timeout:5))
+    shot("Edited draft")
+    tap("Discard")
+    tap("Undo")
+    tap("Send")
+    XCTAssertTrue(app.staticTexts["Sent"].waitForExistence(timeout:5))
+    shot("Sent")
+  }
+
   @MainActor func testViewing() {
     continueAfterFailure = false
     app.launch()
