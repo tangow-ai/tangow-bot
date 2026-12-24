@@ -5,9 +5,9 @@ final class Journey: XCTestCase {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launch()
-    if app.buttons["Account"].exists {
-      app.buttons["Account"].tap()
-      app.buttons["Sign out"].tap()
+    if app.buttons["Settings"].exists {
+      app.buttons["Settings"].tap()
+      signOut(app)
     }
     let submit = app.buttons["Sign in"]
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
@@ -77,8 +77,27 @@ final class Journey: XCTestCase {
     XCTAssertFalse(first.exists)
     projects.tap()
     XCTAssertTrue(first.waitForExistence(timeout: 2))
-    app.buttons["Account"].tap()
-    app.buttons["Sign out"].tap()
+    app.buttons["Settings"].tap()
+    let delete = app.buttons["Delete Draft helper"]
+    XCTAssertTrue(delete.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Leave Notes"].exists)
+    XCTAssertFalse(app.buttons["Restore Notes"].exists)
+    let settings = XCTAttachment(screenshot: app.screenshot())
+    settings.lifetime = .keepAlways
+    settings.name = "Settings"
+    add(settings)
+    delete.tap()
+    app.buttons["Cancel"].tap()
+    delete.tap()
+    app.buttons["Delete memories too"].tap()
+    XCTAssertTrue(delete.waitForNonExistence(timeout: 5))
+    signOut(app)
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
   }
+}
+
+@MainActor func signOut(_ app: XCUIApplication) {
+  let button = app.buttons["Sign out"]
+  if !button.isHittable { app.swipeUp() }
+  button.tap()
 }

@@ -14,6 +14,9 @@ struct Home: View {
   let session: Session
   /// Counts the taps on Home while it is open.
   let taps: Int
+  @Binding var settings: Bool
+  /// The tab bar, for Home's page to carry while Settings slides over it, as in Expo.
+  let bar: () -> Bar
   @State private var path: [Chat] = []
   @State private var position = ScrollPosition(edge: .top)
   @State private var today = Date.now
@@ -57,13 +60,17 @@ struct Home: View {
         }
       }
       .aboveBar()
+      .overlay { if settings { bar() } }
+      .navigationDestination(isPresented: $settings) { Settings(session: session) }
       .navigationDestination(for: Chat.self) { chat in
         ThreadView(conversation: session.conversation(with: chat))
       }
       .refreshable { await session.refresh() }
       .navigationTitle(session.space ?? "").navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .topBarLeading) { AccountMenu(session: session) }
+        ToolbarItem(placement: .topBarLeading) {
+          AccountButton(initials: session.initials, action: { settings = true })
+        }
       }
     }
     .onChange(of: taps) {

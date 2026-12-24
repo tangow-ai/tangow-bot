@@ -24,7 +24,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S1 · manual, pull list — Refresh on demand with system feedback.
 - S1 · testRecovery and testJourney — Show a retry after failure, retain loaded rows and recover automatically.
 - S1 · testUnauthorized — Expired credentials return to Sign in.
-- S1 · testJourney — Sign out from the Home menu, disable repeat taps and return directly to Sign in.
+- S1 · testJourney — Sign out from Settings, disable repeat taps and return directly to Sign in.
 - S1 · testOfflineLogout — Forget credentials even if the server is unreachable.
 - S1 · testDeletionFailure — Failed local removal shows a retry without exposing chats.
 - S1 · testShared — Shared bots never show the owner’s silenced state.
@@ -167,7 +167,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S4 · testJourney — The last row stops above the bar.
 - S4 · manual visual check — Home and Search sit on Expo’s ambient light, and rows fade out under the header and the bar.
 - S4 · testHome and testJourney — The current space’s name is the header, in place of the Home title.
-- S4 · testHome and manual visual check — A round button on the left shows the person’s initials and opens the menu that holds Sign out.
+- S4 · testHome and manual visual check — A round button on the left shows the person’s initials and opens Settings.
 - S4 · manual visual check — A chat is one line: portrait, name and time, on a rounded card with hairlines that start under the names.
 - S4 · manual visual check — An unread chat is bold with its time in ink; a silenced one is faded and never bold; a pressed one dims.
 - S4 · testSpoken and testJourney — VoiceOver still reads the preview and the silenced and unread states that left the row.
@@ -210,3 +210,40 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - Out · Direct chats — Author names and portraits beside messages, and other people’s reads.
 - Out · No push — Clear a conversation’s notifications when it opens.
 - Out · No agent view — Steps, reasoning and debug details.
+
+## Settings
+
+- S5 · testJourney — Open Settings from Home.
+- S5 · manual, swipe back from the edge, first letting go early — Settings slides over Home and its tab bar, and back off them.
+- S5 · testPartial and testHome — Show the same initials, at most two, on Home and in Settings.
+- S5 · Manual light and dark check — Show the account name and email.
+- S5 · Manual largest text check — Wrap long account details at accessibility sizes.
+- S5 · Manual VoiceOver check — Read the complete middle-truncated email.
+- S5 · Manual selection check — Copy the read-only server address.
+- S5 · testParallelReads — A slow profile does not block the archive lists.
+- S5 · testPartial — Report any failed read and still show the other sections.
+- S5 · testPartial — Trying again reads only what is missing, so a deleted bot or group does not come back.
+- S5 · testSettingsRecovery — Retry after an offline load.
+- S5 · testSettingsRecovery — Keep the previous switch value after a rejected save.
+- S5 · testSettingsRecovery — Expiry returns to Sign in.
+- S5 · testLate — One action at a time: the switch and the archive buttons wait while either saves, so no refusal goes unseen.
+- S5 · testLate — Ignore a reply after sign out.
+- S5 · testHint — Suggest a decision model only for eligible owners without one.
+- S5 · testSlowHint — Ignore obsolete advice after changing the switch.
+- S5 · Manual switch check — Explain missing models only when auto-review is enabled without a checker.
+- S5 · Manual empty check — Omit empty archive headings.
+- S5 · testArchiveConfirmation — Cancelling deletion sends nothing.
+- S5 · testArchiveConfirmation — Two taps on Keep memories send one request.
+- S5 · testMemoriesTrue and testJourney — Request memory removal when selected.
+- S5 · testMemoriesTrue — Keep the bot on an unsuccessful deletion.
+- S5 · testJourney — Members can leave but cannot restore a group.
+- S5 · testGroupExit — A rejected exit keeps the group visible.
+- S5 · testGroupExit — Managers delete groups while members leave them.
+- S5 · testRestoreDuringPoll — Refresh Home after an overlapping poll.
+- S5 · testJourney — Sign out from a separate section.
+- S5 · testOfflineLogout — Sign out offline.
+- S5 · testDeletionFailure — Retry failed credential removal.
+- S6 · Group rows on Home follow in the groups slice.
+- Deferred · Version footer — The experimental target has no bundle version.
+- Deferred · Linked settings pages and space changes follow section 13.
+- Out · Android notification settings do not apply.

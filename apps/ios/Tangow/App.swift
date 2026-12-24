@@ -34,6 +34,7 @@ struct Tabs: View {
   @State private var place = Place.home
   @State private var taps: [Place: Int] = [:]
   @State private var room: CGFloat = 0
+  @State private var settings = false
 
   var body: some View {
     TabView(selection: $place) {
@@ -45,7 +46,7 @@ struct Tabs: View {
         }
       }
       Tab(value: Place.home) {
-        Home(session: session, taps: taps[.home, default: 0])
+        Home(session: session, taps: taps[.home, default: 0], settings: $settings) { bar }
           .toolbarVisibility(.hidden, for: .tabBar)
       }
       Tab(value: Place.search) {
@@ -63,13 +64,15 @@ struct Tabs: View {
         room = $0
       }
     }
-    .overlay {
-      Bar(primary: session.primary, place: $place) { taps[place, default: 0] += 1 }
-    }
+    .overlay { if !settings { bar } }
     .task(id: phase) { await session.poll(active: phase == .active) }
     .onChange(of: session.primary?.id) {
       if place == .primary && session.primary == nil { place = .home }
     }
+  }
+
+  private var bar: Bar {
+    Bar(primary: session.primary, place: $place) { taps[place, default: 0] += 1 }
   }
 }
 

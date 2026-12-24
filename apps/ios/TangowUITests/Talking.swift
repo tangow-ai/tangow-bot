@@ -134,9 +134,9 @@ final class Talking: XCTestCase {
     XCTAssertTrue(reply.firstMatch.waitForExistence(timeout: 3))
     // A second tap goes back to the list.
     tabs["Home"].tap()
-    XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 5))
-    app.buttons["Account"].tap()
-    app.buttons["Sign out"].tap()
+    XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+    app.buttons["Settings"].tap()
+    signOut(app)
     XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
   }
 }
@@ -147,9 +147,9 @@ extension XCUIApplication {
 }
 
 @MainActor func signIn(_ app: XCUIApplication) {
-  if app.buttons["Account"].waitForExistence(timeout: 1) {
-    app.buttons["Account"].tap()
-    app.buttons["Sign out"].tap()
+  if app.buttons["Settings"].waitForExistence(timeout: 1) {
+    app.buttons["Settings"].tap()
+    signOut(app)
   }
   let server = app.textFields["Server"]
   _ = server.waitForExistence(timeout: 5)

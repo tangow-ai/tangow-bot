@@ -35,10 +35,12 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   return JSON.stringify({
     primary: primary ? row(primary) : null,
     space: space.name,
-    initials: userInitials(me.name) || "?",
+    initials: initials(me.name),
     sections: arranged(folded),
   });
 }
+
+const initials = (name?: string | null) => userInitials(name ?? "") || "?";
 
 /** The inbox last read, folded anew. */
 export function sections(folded: string[]) {
@@ -94,4 +96,46 @@ export function results(raw: string) {
       return [{ id, kind, title, snippet, chat: row(bot) }];
     }),
   );
+}
+
+export function settingsRequest(path: string, id: string, value: boolean) {
+  switch (path) {
+    case "bots/remove":
+      return wire(path, { botId: id, deleteMemories: value } satisfies Inputs["bots"]["remove"]);
+    case "bots/restore":
+      return wire(path, { botId: id } satisfies Inputs["bots"]["restore"]);
+    case "groups/remove":
+    case "groups/leave":
+    case "groups/restore":
+      return wire(path, { groupId: id } satisfies Inputs["groups"]["restore"]);
+    case "autoReview/set":
+      return wire(path, { enabled: value } satisfies Inputs["autoReview"]["set"]);
+    default:
+      return wire(path, {});
+  }
+}
+
+export function settingsReply(path: string, raw: string) {
+  if (path === "me") {
+    const { name, email } = unwrap<Outputs["me"]>(raw);
+    return JSON.stringify({ name, email, initials: initials(name) });
+  }
+  if (path === "spaces/list") {
+    const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);
+    return JSON.stringify(spaces.find((space) => space.id === current.id)?.canRename === true);
+  }
+  if (path === "decision/providerConfig") return JSON.stringify(unwrap(raw) === null);
+  if (path === "groups/listArchived")
+    return JSON.stringify(
+      unwrap<Outputs["groups"]["listArchived"]>(raw).map(({ id, name, canManage }) => ({
+        id,
+        name,
+        canManage: canManage === true,
+      })),
+    );
+  if (path === "bots/listArchived")
+    return JSON.stringify(
+      unwrap<Outputs["bots"]["listArchived"]>(raw).map(({ id, name }) => ({ id, name })),
+    );
+  return JSON.stringify(unwrap(raw));
 }

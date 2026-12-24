@@ -72,7 +72,7 @@ final class Searching: XCTestCase {
     app.swipeUp()
     XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
     tabs["Home"].tap()
-    app.buttons["Account"].tap()
-    app.buttons["Sign out"].tap()
+    app.buttons["Settings"].tap()
+    signOut(app)
   }
 }

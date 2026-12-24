@@ -27,6 +27,7 @@ import SwiftUI
   }
   private static let foldsKey = "tangow.collapsed_sections"
   var signedIn: Bool { credential != nil }
+  var server: String { credential?.origin.absoluteString ?? "" }
 
   init(
     store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,

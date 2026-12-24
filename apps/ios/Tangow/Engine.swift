@@ -136,3 +136,13 @@ actor Engine {
     return words
   }
 }
+
+extension Engine {
+  func setting(_ path: String, _ id: String, _ value: Bool) throws -> Read {
+    try call("settingsRequest", [path, id, value])
+  }
+
+  func reply<T: Decodable>(_ path: String, _ raw: String) throws -> T {
+    try call("settingsReply", [path, raw])
+  }
+}

@@ -9,7 +9,7 @@ For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPho
 For a device compilation check without signing, run
 `xcodebuild build -scheme Tangow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.
 
-The app accepts HTTPS or loopback HTTP. Only the server origin and bearer token persist, together in Keychain. Sign out from the button with your initials on Home to change servers. Folded sections are kept on the device, also after signing out, as in Expo.
+The app accepts HTTPS or loopback HTTP. Only the server origin and bearer token persist, together in Keychain. Sign out in Settings to change servers. Folded sections are kept on the device, also after signing out, as in Expo.
 
 ## Who does what
 
