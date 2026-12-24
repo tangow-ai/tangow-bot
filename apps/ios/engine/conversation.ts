@@ -55,6 +55,7 @@ import {
   reduceThreadState,
 } from "../../web/src/lib/thread-events.js";
 import { present, submit } from "./cards.js";
+import { closeQuestions, questions } from "./questions.js";
 import { initials, roster } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -99,6 +100,7 @@ type Row = {
   images?: Artifact[];
   files?: Artifact[];
   prompt?: ReturnType<typeof present>;
+  questionLine?: boolean;
   card?: Card;
   /** How much of the column its images or its card may take. */
   share?: number;
@@ -319,6 +321,11 @@ function change(id: string, words = false, stale = false, thread = held.get(id)!
     rendersNothing: (item) => drawsNothing(item, (blocks) => visible(blocks).length > 0),
   });
   const rows = rowsOf(view, state);
+  if (thread === held.get(id))
+    closeQuestions(
+      id,
+      new Set(rows.flatMap((r) => (r.prompt?.kind === "question" ? [r.prompt.key] : []))),
+    );
   const drawn = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
   const order = JSON.stringify([...drawn.keys()]);
   const changed = [...drawn].filter(([id, row]) => thread.rows.get(id) !== row);
@@ -450,7 +457,7 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
     if (!prompt) return [notice];
     if ("line" in prompt)
       return [
-        line(prompt.line),
+        { ...line(prompt.line), questionLine: true },
         ...(prompt.bubble ? [{ kind: "user" as const, text: prompt.bubble }] : []),
       ];
     return [{ kind: "bot", text: "", prompt }];
@@ -619,14 +626,7 @@ function markerText({ at, withTime }: NonNullable<ThreadRow["marker"]>) {
   return threadTimeMarkerLabel(at, options);
 }
 
-export function answer(
-  id: string,
-  group: boolean,
-  row: string,
-  key: string,
-  input: string,
-  secret: string,
-) {
+function current(id: string, group: boolean, row: string, key: string) {
   const thread = held.get(id);
   const current = thread?.rows.get(row);
   if (
@@ -636,5 +636,41 @@ export function answer(
     !!thread?.state.groupId !== group
   )
     throw Error();
+}
+export function question(
+  id: string,
+  group: boolean,
+  row: string,
+  key: string,
+  intent: string,
+  value: string,
+) {
+  current(id, group, row, key);
+  return questions(id, key).intent(intent, value);
+}
+export function finishQuestion(
+  id: string,
+  group: boolean,
+  row: string,
+  key: string,
+  error: string,
+) {
+  current(id, group, row, key);
+  questions(id, key).finish(error);
+  return "true";
+}
+export function closeCards(id: string) {
+  closeQuestions(id);
+  return "true";
+}
+export function answer(
+  id: string,
+  group: boolean,
+  row: string,
+  key: string,
+  input: string,
+  secret: string,
+) {
+  current(id, group, row, key);
   return submit(id, group, key, input, secret);
 }

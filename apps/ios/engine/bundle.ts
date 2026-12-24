@@ -62,8 +62,16 @@ const slots = [
   "secondary",
   "secondaryForeground",
   "surface",
+  "success",
+  "well",
+  "optionRing",
+  "optionRingHover",
 ] as const;
 const lengths = {
+  decisionRadius: radii.mobileBlock,
+  mobileStack: sizes.mobileStack,
+  mobileAction: sizes.mobileAction,
+  capsule: sizes.capsule,
   tabBar: sizes.tabBar,
   tabBarAvatar: sizes.tabBarAvatar,
   tabBarPadding: sizes.tabBarPadding,
@@ -108,13 +116,14 @@ function adaptive(name: string, light: string, dark: string) {
     })`;
 }
 /** A shadow's hairline ring and, in the light, its lift. */
-function edge(name: "composerRest" | "inboxCard") {
+function edge(name: "composerRest" | "inboxCard" | "card") {
   const shape = /^0 0 0 ([\d.]+)px (rgba\([^)]*\))(?:, 0 ([\d.]+)px ([\d.]+)px (rgba\([^)]*\)))?$/;
+  const surface = (css: string) => (name === "card" ? css.split(/, (?=inset|0 )/)[0]! : css);
   const [width, light, y = "0", blur = "0", lift = "rgba(0, 0, 0, 0)"] = parse(
-    lightShadows[name],
+    surface(lightShadows[name]),
     shape,
   );
-  const [, dark, , , darkLift = "rgba(0, 0, 0, 0)"] = parse(darkShadows[name], shape);
+  const [, dark, , , darkLift = "rgba(0, 0, 0, 0)"] = parse(surface(darkShadows[name]), shape);
   return `${adaptive(`${name}Ring`, light!, dark!)}
 ${adaptive(`${name}Lift`, lift, darkLift)}
     static let ${name}Edge = Edge(ring: ${name}Ring, width: ${width}, lift: ${name}Lift, y: ${y}, blur: ${blur})`;
@@ -144,6 +153,12 @@ ${[
   adaptive("ambientFloor", light[5]!, dark[5]!),
   edge("composerRest"),
   edge("inboxCard"),
+  edge("card"),
+  adaptive(
+    "decisionLift",
+    lightShadows.card.slice(lightShadows.card.lastIndexOf("rgba")),
+    darkShadows.card.slice(darkShadows.card.lastIndexOf("rgba")),
+  ),
   ...Object.entries(lengths).map(([name, value]) => `    static let ${name}: CGFloat = ${value}`),
 ].join("\n")}
     /// How far the glow reaches, in screens, and the slant of the light under it, in degrees.

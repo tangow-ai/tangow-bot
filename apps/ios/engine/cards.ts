@@ -1,13 +1,7 @@
 import type { MessageBlock } from "@tangow/contracts";
+import { ASK_DRAFT_TEXT_MAX_LENGTH, CHOICE_DISMISSED_ANSWER_ID } from "@tangow/contracts";
+import type { AskCardBlock, ThreadView } from "@tangow/core";
 import {
-  ASK_ANSWER_MAX_LENGTH,
-  ASK_DRAFT_TEXT_MAX_LENGTH,
-  CHOICE_DISMISSED_ANSWER_ID,
-} from "@tangow/contracts";
-import type { AskCardBlock, AskResponse, QuestionId, ThreadView } from "@tangow/core";
-import {
-  ASK_SEND_HOLD_MS,
-  ASK_STEP_HOLD_MS,
   askFormOf,
   askSettledOf,
   canEditSpawnBotCard,
@@ -16,8 +10,9 @@ import {
   draftCardView,
   draftChanges,
   draftFieldsError,
+  draftPrimaryAction,
+  draftSentLine,
   draftSentTo,
-  encodeAnswer,
   isApprovalAskBlock,
   isSecretAskBlock,
   RECIPIENT_ROLES,
@@ -31,15 +26,14 @@ import {
   withRole,
 } from "@tangow/core";
 import { askActionLabel } from "../../mobile/lib/ask-action-label.js";
-import { answerLines, optionDetail } from "../../mobile/lib/ask-card.js";
+import { answerLines } from "../../mobile/lib/ask-card.js";
+import { questions } from "./questions.js";
 import { roster } from "./roster.js";
 import { wire } from "./wire.js";
 
 type Choice = Extract<MessageBlock, { kind: "choice" }>;
 type Target = ReturnType<typeof waitingAnswerTarget>;
 type Field = { id: string; label: string; value: string; editable: boolean };
-const translate = (s: string, values?: Record<string, string | number>) =>
-  s.replace("{description}", String(values?.description));
 function result(b: AskCardBlock) {
   if (b.status !== "answered") return "No longer active";
   if (b.routine) {
@@ -82,7 +76,7 @@ export function present(
   const base = {
     fields,
     actions: [],
-    questions: [],
+    kind: "approval",
     title: "",
     detail: "",
     status: "",
@@ -96,20 +90,24 @@ export function present(
         : "";
     return {
       ...base,
+      kind: "choice",
       title: b.question,
       detail: b.subtitle ?? "",
       status,
+      checked: !!b.answerId,
       key: status ? "" : JSON.stringify({ id, b }),
       actions: [...b.options, { id: CHOICE_DISMISSED_ANSWER_ID, label: "Dismiss" }],
     };
   }
   const key = target && b.status !== "answered" ? JSON.stringify({ target, b }) : "";
-  const card = { ...base, key, title: b.text, detail: b.detail ?? "" };
+  const card = { ...base, key, readonly: "", title: b.text, detail: b.detail ?? "" };
   if (isSecretAskBlock(b))
     return {
       ...card,
       detail: b.credential?.origin ?? "",
+      kind: "secret",
       secret: b.purpose === "password" ? "Password" : b.purpose === "api_key" ? "API key" : "Code",
+      checked: b.status === "answered",
       status: key ? "" : b.status === "answered" ? "Saved" : "Waiting for this bot’s response.",
     };
   const form = askFormOf(b);
@@ -119,17 +117,10 @@ export function present(
       return {
         ...base,
         line: settled.kind === "inactive" ? `${settled.line} · No longer active` : settled.line,
-        bubble: answerLines(settled, translate).join("\n"),
+        bubble: answerLines(settled, (s) => s).join("\n"),
       };
     }
-    return {
-      ...card,
-      hold: form.questions.length > 1 ? ASK_STEP_HOLD_MS : ASK_SEND_HOLD_MS,
-      questions: form.questions.map((q) => ({
-        ...q,
-        options: q.options.map((o) => ({ ...o, detail: optionDetail(o, translate) })),
-      })),
-    };
+    return { ...card, kind: "question" };
   }
   if (!isApprovalAskBlock(b) || b.channel) return null;
   const d = b.draft;
@@ -152,6 +143,7 @@ export function present(
               : active
                 ? ""
                 : "No longer active";
+    const primary = draftPrimaryAction(d.failure, false);
     for (const role of RECIPIENT_ROLES) {
       const value = draftAddresses(d, role);
       if (value || d.fields?.[role] !== undefined)
@@ -171,10 +163,17 @@ export function present(
       title: [d.app.name, d.app.account].filter(Boolean).join(" · "),
       detail: d.failure?.reason ?? "",
       status,
+      kind: "draft",
       undo: DRAFT_UNDO_MS,
+      sentLine: draftSentLine(d),
+      sentTo: state.kind === "sent" ? draftSentTo(d) : undefined,
+      sentAt: state.kind === "sent" ? state.at : undefined,
+      chat: d.chat,
+      account: d.app.account,
+      app: d.app.name,
       actions: [
-        ...(!d.failure?.disconnected
-          ? [{ id: "allow", label: d.failure ? "Try again" : "Send" }]
+        ...(primary !== "reconnect"
+          ? [{ id: "allow", label: primary === "try_again" ? "Try again" : "Send" }]
           : []),
         { id: "deny", label: "Discard" },
       ],
@@ -188,26 +187,29 @@ export function present(
       .join("\n");
   const bot = b.spawnBot;
   if (key && bot && canEditSpawnBotCard(bot, roster.viewer)) {
-    card.title = "Create bot";
     field("name", "Name", bot.name, true);
     field("instructions", "Instructions", bot.instructions, true);
-    card.detail = spawnBotReadOnlyDetail(bot) ?? "";
+    card.readonly = spawnBotReadOnlyDetail(bot) ?? "";
   }
   return {
     ...card,
+    checked:
+      b.status === "answered" &&
+      (b.routine ? !!b.created : b.answer === "allow" || b.answer === "always"),
+    kind: bot ? "bot" : r ? "routine" : "approval",
+    routine: key ? r : undefined,
     status: key ? "" : result(b),
-    actions: (b.actions ?? []).map((a) => ({ id: a.id, label: askActionLabel(a, translate) })),
+    actions: (b.actions ?? []).map((a) => ({ id: a.id, label: askActionLabel(a, (s) => s) })),
   };
 }
 
 type Input = {
   action: string;
   fields: Record<string, string>;
-  answers: { ids: string[]; text: string }[];
 };
 export function submit(id: string, group: boolean, key: string, raw: string, secret: string) {
   const { target, b } = JSON.parse(key) as { target: Target; b: AskCardBlock | Choice };
-  const { action, fields, answers } = JSON.parse(raw) as Input;
+  const { action, fields } = JSON.parse(raw) as Input;
   if (b.kind === "choice" && !group) {
     if (action === CHOICE_DISMISSED_ANSWER_ID)
       return wire("onboarding/dismissFocus", { botId: id });
@@ -219,25 +221,8 @@ export function submit(id: string, group: boolean, key: string, raw: string, sec
   let edits: ReturnType<typeof spawnBotEdits> | ReturnType<typeof draftChanges>;
   const form = askFormOf(b);
   if (isSecretAskBlock(b)) answer = secret;
-  else if (form) {
-    const responses = new Map<QuestionId, AskResponse>();
-    form.questions.forEach((q, i) => {
-      const a = answers[i]!;
-      const ids = q.options.filter((o) => a.ids.includes(o.id)).map((o) => o.id);
-      if (a.text.length > ASK_ANSWER_MAX_LENGTH) throw Error();
-      const text = a.text.trim();
-      if (!q.multiSelect && ids.length + Number(!!text) > 1) throw Error();
-      if (ids[0])
-        responses.set(q.id, {
-          kind: "options",
-          ids: [ids[0], ...ids.slice(1)],
-          other: text || null,
-        });
-      else if (text) responses.set(q.id, { kind: "text", text });
-      else if (q.required) throw Error();
-    });
-    answer = encodeAnswer(form, responses).wire;
-  } else {
+  else if (form) answer = questions(id, key).wire();
+  else {
     if (!isApprovalAskBlock(b) || !b.actions?.some((a) => a.id === action)) throw Error();
     if (action === "allow" && b.spawnBot && fields.name !== undefined) {
       const next = { name: fields.name, instructions: fields.instructions! };
