@@ -181,3 +181,13 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - Out · No push — Clear a conversation’s notifications when it opens.
 - Out · No agent view — Steps, reasoning and debug details.
 - Out · System presentation — A live portrait inside the tab bar, which draws only still images.
+
+## Settings
+
+- S5 · testJourney and manual edge swipe — Open Settings from Home, go back, or sign out even offline (testOfflineLogout, testDeletionFailure).
+- S5 · Manual light, dark, largest text and VoiceOver — Initials, long name and email, selectable server, grouped controls and no empty archive headings.
+- S5 · testSettingsRecovery — Load, retry offline, keep the old switch on save failure and return to Sign in on expiry. Manual check for a delayed reply after sign out.
+- S5 · Manual switch check — Disable while saving, explain missing models and show the decision hint only to an eligible manager.
+- S5 · testArchiveConfirmation — Cancel sends nothing, confirming twice deletes once with the chosen memory option. Manual check both memory choices and failure alerts.
+- S5 · Manual archive check — Managers restore or delete groups, members confirm leaving, restored bots return to Home immediately. Groups appear on Home in S6.
+- S5 · Deferred per section 13 — Linked settings pages and space changes. Android notification settings do not apply.
