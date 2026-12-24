@@ -20,14 +20,9 @@ struct Home: View {
   @State private var path: [Chat] = []
   @State private var progress = PageProgress()
   @State private var width: CGFloat = 0
-  @State private var target: String?
+  @State private var target = ScrollPosition(idType: String.self)
   @State private var today = Date.now
   @Environment(\.accessibilityReduceMotion) private var reduced
-
-  private var initialAnchor: UnitPoint {
-    let index = session.pages.firstIndex { $0.id == session.selected } ?? 0
-    return UnitPoint(x: CGFloat(index) / CGFloat(max(1, session.pages.count - 1)), y: 0)
-  }
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -38,34 +33,37 @@ struct Home: View {
           SpaceList(page: page, session: session, today: today, taps: taps, active: path.isEmpty)
         } else {
           ScrollView(.horizontal) {
-            HStack(spacing: 0) {
+            LazyHStack(spacing: 0) {
               ForEach(session.pages) { page in
                 SpaceList(
                   page: page, session: session, today: today,
                   taps: taps, active: path.isEmpty
                 )
                 .containerRelativeFrame(.horizontal)
+                .accessibilityHidden(page.id != session.selected)
               }
             }.scrollTargetLayout()
           }
           .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
           .scrollIndicators(.hidden, axes: .horizontal)
           .scrollTargetBehavior(.paging)
-          .defaultScrollAnchor(initialAnchor, for: .initialOffset)
-          .scrollPosition(id: $target, anchor: .leading)
+          .modifier(StartingPage(session: session))
+          .scrollPosition($target, anchor: .leading)
           .onScrollGeometryChange(for: CGFloat.self) { g in
             g.contentOffset.x / max(1, g.containerSize.width)
           } action: { _, value in
             progress.value = value
           }
           .onScrollPhaseChange { _, phase, context in
-            if phase == .idle {
+            if phase == .idle, !settings, path.isEmpty, context.geometry.containerSize.width > 0 {
               let g = context.geometry
               let index = Int((g.contentOffset.x / max(1, g.containerSize.width)).rounded())
               if session.pages.indices.contains(index) { session.select(session.pages[index].id) }
             }
           }
-          .onChange(of: session.pages.map(\.id), initial: true) { target = session.selected }
+          .onChange(of: session.pages.map(\.id), initial: true) {
+            if let selected = session.selected { target.scrollTo(id: selected, anchor: .leading) }
+          }
         }
       }
       .onGeometryChange(for: CGFloat.self) {
@@ -108,7 +106,7 @@ struct Home: View {
               width: max(0, width - 2 * (Measure.margin + 44 + 8))
             ) { id in
               session.select(id)
-              withAnimation(reduced ? nil : .smooth) { target = id }
+              withAnimation(reduced ? nil : .smooth) { target.scrollTo(id: id, anchor: .leading) }
             }
           }
         }
@@ -118,11 +116,25 @@ struct Home: View {
       }
     }
     .onChange(of: taps) { path = [] }
-    .sensoryFeedback(.selection, trigger: session.selected) { old, new in old != nil && new != nil }
     // Midnight, or another time zone, changes what a time reads as.
     .onReceive(
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
     ) { _ in today = .now }
+  }
+}
+
+/// Keep the initial offset fixed while the person pages through the list.
+private struct StartingPage: ViewModifier {
+  @State private var anchor: UnitPoint
+
+  init(session: Session) {
+    let index = session.pages.firstIndex { $0.id == session.selected } ?? 0
+    _anchor = State(
+      initialValue: UnitPoint(x: CGFloat(index) / CGFloat(max(1, session.pages.count - 1)), y: 0))
+  }
+
+  func body(content: Content) -> some View {
+    content.defaultScrollAnchor(anchor, for: .initialOffset)
   }
 }
 
@@ -156,7 +168,8 @@ private struct SpaceMenu: View {
             }
           }.accessibilityHidden(true)
         }.frame(width: width).foregroundStyle(Tokens.foreground)
-      }.accessibilityValue("Space \(index+1) of \(pages.count)")
+      }.sensoryFeedback(.selection, trigger: index)
+        .accessibilityValue("Space \(index+1) of \(pages.count)")
     }
   }
 }

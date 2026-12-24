@@ -65,6 +65,8 @@ import SwiftUI
     set(\.chat, chat)
     unlisted = false
   }
+  func leave() { gone = true }
+
   /// The list left this group out, as it also does while too few of its bots are active. It is gone
   /// once the server refuses its page too.
   func check() {

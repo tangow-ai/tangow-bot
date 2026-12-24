@@ -304,9 +304,18 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 - S7.1 Every space is available from one list, including empty spaces and the primary bot elsewhere (HomeTests.testSpaces).
 - S7.2 Selection survives reopening for this server and person and falls back on removal (HomeTests.testSpaces).
-- S7.3 Each page keeps its folds and scroll position (HomeTests.testSpaces, manual scroll check).
+- S7.3 Each page keeps its folds and scroll position (HomeTests.testSpaces, HomeLook.testPager).
 - S7.4 Chat reads and streams stay in their own space when Home changes (HomeTests.testRouting).
 - S7.5 Search and Settings follow Home and discard late answers after switching or signing out (HomeTests.testRouting).
 - S7.6 A removed space closes its chats and a renamed one keeps its selection (HomeTests.testSpaces).
-- S7.7 The menu checks the current space and marks unread spaces, and disappears for one space (Spaces.testSwitch, manual VoiceOver check).
-- S7.8 Paging is bounded and the header follows the swipe through refresh (Spaces.testSwitch, manual mid-swipe, haptic and Reduce Motion check).
+- S7.7 The menu checks the current space and marks unread spaces, and disappears for one space (Spaces.testSwitch, Journey.testJourney, manual VoiceOver check).
+- S7.8 Paging is bounded and the header follows the swipe through refresh (Spaces.testSwitch, HomeLook.testPager, manual haptic and Reduce Motion check).
+- S7.9 Removing an earlier space keeps the displayed page aligned with the selected space (HomeLook.testPager).
+- S7.10 The phone stays in portrait (HomeTests.testPortrait).
+- S7.11 Snapshots show muted bots and exclude primary-only news (HomeTests.testSnapshots).
+- S7.12 The saved choice is isolated by server and falls back to the server default (HomeTests.testSnapshots).
+- S7.13 Switching restarts an interrupted poll and repeats the typed search in the new space (HomeTests.testSwitchWhilePolling).
+- S7.14 Old Settings actions cannot cross spaces and a fallback reloads the visible archives (HomeTests.testSwitchWhilePolling, HomeLook.testSettingsFallback).
+- S7.15 A removed space cannot supply late chat data or start a stream (HomeTests.testLostSpace).
+- S7.16 Reading and sending to a group elsewhere use its own space (HomeTests.testRemoteGroup).
+- S7.17 VoiceOver skips offscreen pages and selection feedback follows the halfway crossing (manual device check).

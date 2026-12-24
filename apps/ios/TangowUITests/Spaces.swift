@@ -14,11 +14,14 @@ final class Spaces: XCTestCase {
     XCTAssertTrue(empty.waitForExistence(timeout: 4))
     XCTAssertTrue(empty.isHittable)
     app.navigationBars.buttons["Lab"].tap()
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Lab'")).firstMatch.isSelected)
+    let personal = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Personal'")).firstMatch
+    XCTAssertTrue(personal.label.contains("●") || personal.label.contains("unread"))
     let menu = XCTAttachment(screenshot: app.screenshot())
     menu.name = "Spaces"
     menu.lifetime = .keepAlways
     add(menu)
-    app.buttons.matching(NSPredicate(format: "label CONTAINS 'Personal'")).firstMatch.tap()
+    personal.tap()
     XCTAssertTrue(planner.wait(for: \.isHittable, toEqual: true, timeout: 4))
   }
 }

@@ -35,6 +35,7 @@ final class Journey: XCTestCase {
     XCTAssertTrue(app.staticTexts["No conversations yet"].waitForExistence(timeout: 5))
     XCTAssertTrue(first.waitForExistence(timeout: 9))
     XCTAssertTrue(app.navigationBars["Personal"].exists)
+    XCTAssertFalse(app.navigationBars.buttons["Personal"].exists)
     XCTAssertTrue(first.label.contains("unread"))
     XCTAssertTrue(first.label.contains("The interview notes are ready."))
     XCTAssertTrue(first.label.contains("2025"))

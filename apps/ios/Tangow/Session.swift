@@ -24,7 +24,7 @@ import SwiftUI
 
   func select(_ id: String) {
     guard selected != id, pages.contains(where: { $0.id == id }) else { return }
-    if selected != nil { search.edit("", in: self) }
+    if selected != nil { search.switchSpace(in: self) }
     revision += 1
     selected = id
     if let choiceKey { device.set(id, forKey: choiceKey) }
@@ -239,7 +239,11 @@ import SwiftUI
       }
       error = nil
     } catch is CancellationError {
-      // A new selection superseded the first half of this poll.
+      if self.engine === engine, generation != revision, !Task.isCancelled {
+        pending = nil
+        await refresh()
+        return
+      }
     } catch Failure.unauthorized {
       if self.engine === engine { await logout(revoke: false) }
     } catch {

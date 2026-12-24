@@ -99,7 +99,7 @@ function chatRow({ spaceId, id, name, preview, unread, updatedAt }: Bot | Group,
 
 const botRow = (bot: Bot) => ({
   ...chatRow(bot, bot.title),
-  muted: bot.isOwner === true && !bot.notifyOnFinish,
+  muted: bot.isOwner !== false && bot.notifyOnFinish === false,
   avatar: characterById(bot.avatarCharacter).id,
   status: bot.status ?? "",
   working: isWorkingStatus(bot.status),
