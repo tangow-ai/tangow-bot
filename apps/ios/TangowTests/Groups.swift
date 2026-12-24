@@ -153,6 +153,98 @@ final class GroupRows: XCTestCase {
     XCTAssertTrue(end.workers.isEmpty)
   }
 
+  /// The tool one bot uses, as an event of its run.
+  func tool(_ seq: Int, _ words: String, run: String, from bot: String) -> String {
+    Sample.frame(
+      Sample.event(
+        seq, "thread.progress", ["text": words, "activity": true], run: run, from: bot))
+  }
+
+  func testToolOwner() async throws {
+    _ = try await open(
+      [by("me", 1, "Go")],
+      runs: [Sample.run("running", id: "x"), Sample.run("running", id: "y", from: "c")])
+    let left = try await engine.events(
+      "g",
+      [
+        tool(101, "Reading a file", run: "x", from: "b"),
+        Sample.frame(Sample.event(102, "computer.takeover.requested", run: "x")),
+      ])
+    XCTAssertEqual(left.workers.map(\.name), ["Ivy"])
+    XCTAssertNil(left.activity, "Atlas was reading, and waits now")
+    let own = try await engine.events("g", [tool(103, "Searching", run: "y", from: "c")])
+    XCTAssertEqual(own.activity, "Searching")
+    let guest = try await engine.events(
+      "g",
+      [
+        Sample.frame(Sample.event(104, "run.started", run: "u", from: "q")),
+        tool(105, "Writing a file", run: "u", from: "q"),
+      ])
+    XCTAssertEqual(guest.workers.map(\.name), ["Ivy"])
+    XCTAssertEqual(guest.activity, "Searching", "Not the tool of a bot without a name")
+  }
+
+  func testThreeBots() async throws {
+    let trio = ["members": Sample.members + [Sample.member("n", "Nova", "punk")]]
+    _ = try await open(
+      [by("me", 1, "Go")],
+      runs: [
+        Sample.run("running", id: "x"), Sample.run("running", id: "y", from: "c"),
+        Sample.run("running", id: "z", from: "n"),
+      ], extra: trio)
+    let two = try await engine.events(
+      "g", [Sample.delta(101, "One", run: "x"), Sample.delta(102, "Two", run: "y", from: "c")])
+    let busy = try await engine.events("g", [tool(103, "Reading a file", run: "z", from: "n")])
+    XCTAssertEqual(busy.workers.map(\.name), ["Atlas", "Ivy", "Nova"])
+    XCTAssertNil(busy.activity)
+    let words = Sample.event(104, "thread.progress", ["text": "Three"], run: "z", from: "n")
+    let third = try await engine.events("g", [Sample.frame(words)])
+    let live = two.rows + third.rows
+    XCTAssertEqual(live.map(\.text), ["One", "Two", "Three"])
+    XCTAssertEqual(live.map(\.speaker?.avatar), ["atlas", "ivy", "punk"])
+    XCTAssertTrue(live.allSatisfy { $0.named && $0.faced })
+    let stranger = try await engine.events("g", [Sample.delta(105, "Four", run: "u", from: "q")])
+    XCTAssertEqual(stranger.rows.map(\.speaker?.id), ["q"])
+    XCTAssertEqual(stranger.rows.map(\.speaker?.name), ["Launch"], "Until the page names it")
+
+    func fails(_ seq: Int, _ run: String, _ bot: String, _ why: String) async throws -> Change {
+      try await engine.events(
+        "g", [Sample.frame(Sample.event(seq, "run.failed", ["error": why], run: run, from: bot))])
+    }
+    let first = try await fails(106, "z", "n", "No model")
+    XCTAssertEqual(first.failure, Failed(run: "z", text: "No model"))
+    XCTAssertEqual(first.workers.map(\.name), ["Atlas", "Ivy"])
+    let second = try await fails(107, "y", "c", "No credit")
+    XCTAssertEqual(second.failure, Failed(run: "y", text: "No credit"))
+  }
+
+  func testLateNames() async throws {
+    let said = [
+      by("new", 1, "Hey"), by("you", 2, "Hi"), Sample.bot(3, "Hello", run: "n", from: "n"),
+    ]
+    let known: [String: Any] = [
+      "people": Sample.people + [["userId": "new", "name": "Ada"]],
+      "authorBots": [Sample.member("n", "Nova", "punk")],
+    ]
+    let before: [String: Any] = [
+      "people": [["userId": "you", "name": "Former Name"]],
+      "authorBots": [Sample.member("n", "Old Nova", "atlas")],
+    ]
+    func names() async throws -> [String?] {
+      try await engine.open("g", Sample.page(said, cursor: 120, extra: known), whole: true)
+        .rows.map(\.speaker?.name)
+    }
+    _ = try await open(said, cursor: 110, extra: before)
+    let caught = try await names()
+    XCTAssertEqual(caught, ["Ada", "Noor Haddad", "Nova"])
+    let late = try await engine.open(
+      "g", Sample.page([], cursor: 115, extra: before), whole: true
+    ).rows
+    XCTAssertEqual(late.map(\.speaker?.name), ["Ada", "Noor Haddad", "Nova"])
+    XCTAssertEqual(late.map(\.speaker?.initials), ["A", "NH", nil])
+    XCTAssertEqual(late.map(\.speaker?.avatar), [nil, nil, "punk"])
+  }
+
   func testGroupFailure() async throws {
     _ = try await open([by("me", 1, "Go")])
     let failed = try await engine.events(
@@ -204,8 +296,10 @@ final class GroupRows: XCTestCase {
     XCTAssertEqual(chosen, "Ivy")
     let several = try await answers([("c", "me"), ("b", "me")])
     XCTAssertNil(several)
-    let theirs = try await answers([("b", "you")])
-    XCTAssertNil(theirs)
+    for person in ["you", "new"] {
+      let theirs = try await answers([("b", person)])
+      XCTAssertNil(theirs)
+    }
   }
 
   func testStrangers() async throws {
@@ -215,6 +309,7 @@ final class GroupRows: XCTestCase {
     let person = try await engine.events("g", [Sample.appended(102, [by("new", 3, "Hey")], run: nil)])
     XCTAssertTrue(person.stale)
     XCTAssertEqual(person.rows.last?.speaker?.name, "")
+    XCTAssertEqual(person.rows.last?.kind, .person)
     let bot = try await engine.events(
       "g", [Sample.appended(103, [Sample.bot(4, "Hello", run: "n", from: "n")], run: "n")])
     XCTAssertTrue(bot.stale)
@@ -245,6 +340,11 @@ final class GroupRows: XCTestCase {
     let owned = try await open(
       [by("you", 1, "Go")], cursor: 101, runs: [Sample.run("running", for: "you")])
     XCTAssertFalse(owned.answering)
+
+    // The start of the run was missed: the question alone asks for the page.
+    _ = try await open([by("you", 1, "Go")], cursor: 102)
+    let missed = try await engine.events("g", [Sample.appended(103, entries)])
+    XCTAssertTrue(missed.stale)
   }
 }
 
@@ -279,6 +379,8 @@ final class GroupRows: XCTestCase {
     for _ in 0..<400 where !done() { try? await Task.sleep(for: .milliseconds(5)) }
     XCTAssertTrue(done(), what, line: line)
   }
+  /// Lets what was started end.
+  func rest() async { try? await Task.sleep(for: .milliseconds(80)) }
   func open() async throws -> Conversation {
     await session.refresh()
     let chat = try XCTUnwrap(session.sections?.flatMap(\.rows).first { $0.id == "g" })
@@ -313,6 +415,39 @@ final class GroupRows: XCTestCase {
     XCTAssertNil(ChatRow(chat: sections[2].rows[0], today: .now).time)
     await session.fold(sections[1].id)
     XCTAssertEqual(session.sections?[1].news, true)
+  }
+
+  func testLeadChanges() async throws {
+    let started: [String: Any] = [
+      "trigger": ["kind": "direct"], "model": ["provider": "p", "id": "m"], "effort": NSNull(),
+    ]
+    let asks = Sample.page(
+      [
+        Sample.entry(1, "run.started", started, run: "r"),
+        Sample.entry(2, "assistant.ask", ["block": ["kind": "ask", "text": "Where?"]], run: "r"),
+      ], runs: [Sample.run("waiting_input", for: "me")])
+    server.answers["threads/get"] = { asks }
+    let talk = try await open()
+    await talk.load()
+    XCTAssertEqual(talk.prompt, "Answer Atlas…")
+    list([Sample.group(["leadBotId": "c"])])
+    await session.refresh()
+    XCTAssertEqual(talk.prompt, "Message Launch")
+    list([Sample.group()])
+    await session.refresh()
+    XCTAssertEqual(talk.prompt, "Answer Atlas…")
+    // One the page has not listed yet.
+    let nova = Sample.member("n", "Nova", "punk")
+    list([Sample.group(["leadBotId": "n", "members": Sample.members + [nova]])])
+    await session.refresh()
+    XCTAssertEqual(talk.prompt, "Message Launch")
+  }
+
+  func testTwins() async throws {
+    list([Sample.group(), Sample.group(["name": "Twin"])])
+    let talk = try await open()
+    await session.refresh()
+    XCTAssertEqual(talk.name, "Launch")
   }
 
   func testGroupCalls() async throws {
@@ -373,14 +508,28 @@ final class GroupRows: XCTestCase {
     await until("open") { talk.rows?.count == 1 && !self.server.feeds.isEmpty }
     let bot = session.conversation(with: Sample.chat("elsewhere", "Old bot"))
     list([])
+    let reads = { self.server.asked.filter { $0 == "threads/get" }.count }
+    let asked = reads()
+    await session.refresh()
+    await until("asked again") { reads() > asked }
+    await rest()
+    XCTAssertFalse(talk.gone, "The server still shows it")
+    server.answers["threads/get"] = { throw URLError(.timedOut) }
+    await session.refresh()
+    await rest()
+    XCTAssertFalse(talk.gone, "No answer is not a refusal")
     server.answers["threads/get"] = { throw Failure.rejected("Resource not found") }
-    // Marking the first page read can still be refreshing the previous roster.
     await session.refresh(again: true)
-    XCTAssertTrue(talk.gone)
+    await until("gone") { talk.gone }
     XCTAssertFalse(bot.gone, "A bot’s conversation stays, as before")
     server.feeds.last?.finish()
     await until("It stops following") { !self.following }
     XCTAssertEqual(server.feeds.count, 1)
+
+    let last = reads()
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), last, "Nothing more to ask")
 
     // Back again, it opens whole.
     list([Sample.group()])
@@ -389,5 +538,35 @@ final class GroupRows: XCTestCase {
     XCTAssertFalse(again === talk)
     await again.load()
     XCTAssertEqual(again.rows?.map(\.text), ["Go"])
+  }
+
+  func testUnlistedReads() async throws {
+    let talk = try await open()
+    follow(talk)
+    await until("open") { talk.rows?.count == 1 && !self.server.feeds.isEmpty }
+    list([])
+    let reads = { self.server.asked.filter { $0 == "threads/get" }.count }
+    let asked = reads()
+    var slow = true
+    server.answers["threads/get"] = {
+      while slow { try await Task.sleep(for: .milliseconds(5)) }
+      return Sample.page([Sample.user(1, "Go", extra: ["authorId": "me"])])
+    }
+    await session.refresh()
+    await until("asked") { reads() > asked }
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), asked + 1, "One at a time, however slow")
+    slow = false
+    await rest()
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), asked + 2, "The next list asks again")
+
+    life?.cancel()
+    await life?.value
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(reads(), asked + 2, "Nobody is there to send back to the list")
   }
 }

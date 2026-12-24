@@ -49,7 +49,8 @@ struct ThreadView: View {
           .accessibilityElement()
           .accessibilityLabel(
             [
-              chat.name, conversation.working ? "Working" : nil,
+              chat.name, chat.members?.map(\.name).joined(separator: ", "),
+              conversation.working ? "Working" : nil,
               chat.muted ? "notifications silenced" : nil,
             ].compactMap { $0 }.joined(separator: ", ")
           )
@@ -106,6 +107,7 @@ private struct LineView: View {
 private struct TypingView: View {
   let conversation: Conversation
   @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.dynamicTypeSize) private var size
 
   var body: some View {
     let workers = conversation.workers
@@ -128,7 +130,8 @@ private struct TypingView: View {
     HStack {
       Group {
         if let activity = conversation.activity {
-          Text(activity).font(.subheadline).lineLimit(1)
+          Text(activity).font(.subheadline).lineLimit(size.isAccessibilitySize ? nil : 1)
+            .padding(.vertical, 8)
             .phaseAnimator([1, 0.45]) { text, dim in
               text.opacity(reduced ? 1 : dim)
             } animation: { _ in .easeInOut(duration: 0.7) }

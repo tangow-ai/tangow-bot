@@ -28,8 +28,12 @@ final class Together: XCTestCase {
     XCTAssertTrue(text("Noor Haddad, The venue is booked.").waitForExistence(timeout: 5))
     XCTAssertTrue(text("Writer, The announcement is ready to read.").exists)
     XCTAssertTrue(text("You, Thank you both.").exists)
-    let header = app.navigationBars.descendants(matching: .any)
-    XCTAssertTrue(header[name].exists)
+    let title = name + ", Researcher for product launches and interviews, Writer, Planner, Release notes"
+    func header(_ label: String) -> XCUIElement {
+      app.navigationBars.descendants(matching: .any)
+        .matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+    XCTAssertTrue(header(title).exists)
     shot("Group")
 
     let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
@@ -37,7 +41,7 @@ final class Together: XCTestCase {
     field.typeText("Go")
     app.buttons["Send"].tap()
     XCTAssertTrue(text("2 agents working").waitForExistence(timeout: 5))
-    XCTAssertTrue(header[name + ", Working"].exists)
+    XCTAssertTrue(header(title + ", Working").exists)
     XCTAssertTrue(text("Writer, draft1 draft2").waitForExistence(timeout: 8))
     XCTAssertTrue(text("Researcher for product launches and interviews, launch1").exists)
     shot("Two bots")
@@ -45,7 +49,7 @@ final class Together: XCTestCase {
     XCTAssertTrue(
       text("Researcher for product launches and interviews, Working").waitForExistence(timeout: 8))
     XCTAssertTrue(text("2 agents working").waitForNonExistence(timeout: 8))
-    XCTAssertTrue(header[name].waitForExistence(timeout: 8))
+    XCTAssertTrue(header(title).waitForExistence(timeout: 8))
 
     field.typeText("Goodbye")
     app.buttons["Send"].tap()

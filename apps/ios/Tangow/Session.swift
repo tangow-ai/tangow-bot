@@ -224,18 +224,18 @@ import SwiftUI
       select(pages.first { $0.id == preferred }?.id ?? inbox.current)
       primary = inbox.primary
       initials = inbox.initials
-      let listed = Dictionary(uniqueKeysWithValues: inbox.roster.map { ($0.id, $0) })
+      let listed = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
       for (id, talk) in conversations {
         guard let chat = listed[id] else {
-          if talk.chat.isGroup
-            || (talk.chat.spaceId != nil && !pages.contains { $0.id == talk.chat.spaceId })
-          {
+          if let space = talk.chat.spaceId, !pages.contains(where: { $0.id == space }) {
             talk.leave()
-          }
+          } else if talk.chat.isGroup { talk.check() }
           continue
         }
         // Back in a group, the person opens it anew.
         if talk.gone { conversations[id] = nil } else { talk.meet(chat) }
+        // Its lead and members decide whom the next message answers.
+        if chat.isGroup, let change = try? await engine.again(id) { talk.apply(change) }
       }
       error = nil
     } catch is CancellationError {

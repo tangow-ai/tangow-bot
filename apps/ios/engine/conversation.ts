@@ -21,6 +21,7 @@ import {
   isSecretAskBlock,
   isToolActivityBlock,
   isWorkingStatus,
+  latestActivityLabel,
   narrationSegments,
   projectThreadView,
   runFailureError,
@@ -87,12 +88,33 @@ export function open(id: string, raw: string, whole: boolean) {
   const page = unwrap<Snapshot>(raw);
   const before = held.get(id);
   const { snapshot } = reconcileRefreshedThread(before?.state ?? null, page, null);
-  // Even a page read before the last events knows people the events only number.
-  const state = { ...snapshot, people: page.people, authorBots: page.authorBots };
+  // Either page may know people and bots the other only numbers; the newer one words them.
+  const earlier = before?.state.threadId === page.threadId ? before.state : undefined;
+  const state = {
+    ...snapshot,
+    people: known(({ userId }) => userId, snapshot.people, page.people, earlier?.people),
+    authorBots: known(
+      ({ botId }) => botId,
+      snapshot.authorBots,
+      page.authorBots,
+      earlier?.authorBots,
+    ),
+  };
   const drawn = !whole && before?.state.threadId === page.threadId && before;
   held.set(id, { order: "", rows: new Map(), ...drawn, state });
   return change(id);
 }
+
+/** One of each, as the first list that has it says. */
+function known<T>(id: (one: T) => string, ...lists: (readonly T[] | undefined)[]): T[] {
+  const all = new Map<string, T>();
+  for (const one of lists.flatMap((list) => list ?? []))
+    if (!all.has(id(one))) all.set(id(one), one);
+  return [...all.values()];
+}
+
+/** What a new roster changes in a conversation already read. */
+export const again = (id: string) => (held.has(id) ? change(id) : "null");
 
 /** The address a link may open: web, mail and phone only. */
 export const address = (link: string) => JSON.stringify(linkHref(link) ?? null);
@@ -147,6 +169,9 @@ function leavesUnknown(state: ThreadState, event: ProductEvent) {
   if (!state.groupId) return false;
   return (
     (event.type === "run.started" && !owner(state, event.runId)) ||
+    appendedEntries(event).some(
+      (entry) => entry.type === "assistant.ask" && !owner(state, entry.runId),
+    ) ||
     othersIn(event).some((id) => !state.people?.some(({ userId }) => userId === id)) ||
     botWordsOf(event).some(({ botId }) => !botOf(botId, state))
   );
@@ -155,9 +180,13 @@ function leavesUnknown(state: ThreadState, event: ProductEvent) {
 const owner = (state: ThreadState, runId?: string) =>
   activeThreadRuns(state).find(({ id }) => id === runId)?.userId;
 
+/** A group's bots. The list hears of a change before the page does, except when it was read earlier. */
+const membersOf = ({ groupId, members }: ThreadState) =>
+  known(({ botId }) => botId, roster.groups.get(groupId ?? "")?.members, members);
+
 function botOf(id: string | undefined, state: ThreadState) {
   return (
-    state.members?.find((bot) => bot.botId === id) ??
+    membersOf(state).find((bot) => bot.botId === id) ??
     roster.bots.get(id ?? "") ??
     state.authorBots?.find((bot) => bot.botId === id)
   );
@@ -196,7 +225,8 @@ function speakerOf(item: ThreadItem, state: ThreadState): Speaker | undefined {
 function change(id: string, words = false, stale = false) {
   const thread = held.get(id)!;
   const { state } = thread;
-  const { run, entries, layer, members = [] } = state;
+  const { run, entries, layer } = state;
+  const members = membersOf(state);
   const runs = activeThreadRuns(state);
   const others = new Set(
     runs.flatMap(({ id, userId }) =>
@@ -218,10 +248,17 @@ function change(id: string, words = false, stale = false) {
   thread.order = order;
   const works = (run: (typeof runs)[number]) =>
     isWorkingStatus(run.status) && run.id !== view.waiting?.runId;
-  const workers = [...new Set(state.groupId ? runs.filter(works).map(({ botId }) => botId) : [])]
+  const atWork = state.groupId ? runs.filter(works) : [];
+  const workers = [...new Set(atWork.map(({ botId }) => botId))]
     .flatMap((id) => members.find(({ botId }) => botId === id) ?? [])
     .map(botSpeaker);
   const working = state.groupId ? workers.length > 0 : !!run && works(run);
+  // A group's line names one bot's tool or none: several would mislabel it, and so would the tool
+  // of a bot that waits or has no name yet.
+  const own = atWork.filter(({ botId }) => workers.length === 1 && botId === workers[0]?.id);
+  const activity = state.groupId
+    ? latestActivityLabel(new Map([...layer].filter(([id]) => own.some((run) => run.id === id))))
+    : view.activityLabel;
   const silent = !view.rows.some(({ item }) => item.kind === "message" && isLive(item));
   const lead = state.groupId
     ? groupLeadBotId(
@@ -236,8 +273,7 @@ function change(id: string, words = false, stale = false) {
       working,
       typing: working && (!!state.groupId || silent),
       workers,
-      // One bot only: the line names one bot's tool, so it would mislabel several.
-      activity: workers.length > 1 ? undefined : view.activityLabel,
+      activity,
       answering: !!lead && answersPendingQuestion(view, lead, runs),
       asker: state.groupId && botOf(lead, state)?.name,
       status: run?.status,
