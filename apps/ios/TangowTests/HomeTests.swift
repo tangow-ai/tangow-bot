@@ -340,7 +340,10 @@ extension HomeTests {
       ]
     ])
     server.answers["spaces/list"] = { raw }
-    server.answers["threads/get"] = { Sample.page([]) }
+    server.answers["threads/get"] = {
+      Sample.page([], runs: [Sample.run("running", from: "c")])
+    }
+    server.answers["threads/messages"] = { Sample.page([Sample.user(9, "Match")]) }
     session = Session(
       store: store, device: device,
       transport: { [server] request in
@@ -353,6 +356,13 @@ extension HomeTests {
     let group = try XCTUnwrap(session.pages.last?.sections.flatMap(\.rows).first)
     let talk = session.conversation(with: group)
     await talk.load()
+    await talk.locate("e9")
+    XCTAssertEqual(talk.rows?.first?.text, "Match")
+    XCTAssertEqual(server.bodies["threads/messages"]?.last?["groupId"] as? String, group.id)
+    await talk.stop()
+    let stop = try XCTUnwrap(server.bodies["threads/stop"]?.last)
+    XCTAssertEqual(stop["groupId"] as? String, group.id)
+    XCTAssertNil(stop["botId"])
     talk.draft = "Hello"
     await talk.send()
     XCTAssertTrue(server.asked.contains("threads/send"))

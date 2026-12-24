@@ -319,3 +319,15 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S7.15 A removed space cannot supply late chat data or start a stream (HomeTests.testLostSpace).
 - S7.16 Reading and sending to a group elsewhere use its own space (HomeTests.testRemoteGroup).
 - S7.17 VoiceOver skips offscreen pages and selection feedback follows the halfway crossing of a swipe, never a page the app moves itself (manual device check).
+
+- S8a.1 Earlier messages stay in order across refresh (Talk.testEarlier, Screen.testPrepend). Check loading, retry and exhausted history manually.
+- S8a.2 Search opens the matching message and returns to live replies (Talk.testAround). A missing match stays live. Check scrolling manually.
+- S8a.3 Stop targets the conversation (Talk.testStop, HomeTests.testRemoteGroup). Check the ring, Reduce Motion, haptic, disabled state and error manually.
+- S8a.4 Copy includes the original words (Talk.testEarlier). Check the system menu and VoiceOver action manually.
+- S8a.5 Short and tall search hits settle below the header. Scrolling returns only across a continuous page. Jump always returns (Screen.testMatch).
+- S8a.6 Older pages hold the next message in place, allow retry and reject stale cursors (Screen.testPrepend, Talk.testDelayedPage).
+- S8a.7 A search page can load earlier messages. A send supersedes a pending search. Failed jumps explain what happened (Talk.testDelayedPage, Talk.testAround).
+- S8a.8 Search passes the match, offers Copy and Stop and remembers a jump across tabs (Searching.testSearch). Routine reports copy their text (ThreadRows.testRoutines).
+- S8a.9 Stop works while waiting, ignores repeated taps and reports errors (Talk.testStop, Talk.testPrompt).
+- S8a.10 Reading past a search page preserves the last message and exposes the next, including after a slow drag (Screen.testMatch, Searching.testSearch).
+- S8a.11 Home stays on its own rows during Search, and a successful retry clears the previous jump error (Screen.testHomeWhileSearching, Talk.testDelayedPage).
