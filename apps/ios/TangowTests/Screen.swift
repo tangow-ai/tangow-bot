@@ -1,3 +1,4 @@
+import QuickLook
 import XCTest
 
 @testable import Tangow
@@ -24,7 +25,8 @@ import XCTest
     server.answers["spaces/list"] = {
       #"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
-    session = Session(store: store, transport: server.reply, stream: server.stream)
+    session = Session(
+      store: store, transport: server.reply, stream: server.stream, download: server.download)
     talk = session.conversation(with: Sample.chat("b", "Scout"))
     screen = ThreadController(talk)
     let scene = UIApplication.shared.connectedScenes.first as! UIWindowScene
@@ -33,10 +35,14 @@ import XCTest
     window.makeKeyAndVisible()
   }
   override func tearDown() async throws {
+    try? FileManager.default.removeItem(at: session.cabinet)
     window.isHidden = true
+    // The system keeps the window, and draws once more: the session goes last.
+    window.rootViewController = nil
     window = nil
     screen = nil
     talk = nil
+    try? await Task.sleep(for: .milliseconds(50))
     session = nil
     try store.clear()
   }
@@ -185,6 +191,193 @@ import XCTest
       progress: live.map {
         Sample.event(cursor, "thread.progress", ["text": $0.2!], run: $0.0, from: $0.1)
       })
+  }
+
+  /// The pictures on screen, from the top, and where they are.
+  var pictures: [(view: PictureView, frame: CGRect)] {
+    func all(_ view: UIView) -> [PictureView] {
+      (view as? PictureView).map { [$0] } ?? view.subviews.flatMap(all)
+    }
+    return screen.list.visibleCells.flatMap(all).map { ($0, $0.convert($0.bounds, to: screen.view)) }
+      .sorted { $0.1.maxY < $1.1.maxY }
+  }
+
+  func testPictures() async throws {
+    await session.refresh()
+    server.held = true
+    for id in ["a", "b", "c", "d"] {
+      server.artifacts[id] = Pictures.striped(CGSize(width: 90, height: 160))
+    }
+    let photo = ["artifactId": "d", "width": 90, "height": 160] as [String: Any]
+    await show(
+      history + [
+        Sample.user(201, "", extra: ["blocks": [Sample.image("a")]]),
+        Sample.bot(202, [Sample.image("b"), Sample.image("c")]),
+        Sample.bot(
+          203, [Sample.text("https://a.example"), Sample.link("https://a.example", "photo", ["image": photo])],
+          minute: 260),
+      ])
+    let before = tops
+    let empty = pictures
+    XCTAssertEqual(empty.count, 4)
+    XCTAssertTrue(empty.allSatisfy { $0.view.image == nil })
+    let column = screen.view.bounds.width - 28
+    let (mine, theirs) = ((column * 0.78).rounded(.down), (column * 0.82).rounded(.down))
+    XCTAssertEqual(empty[0].frame.width, mine, accuracy: 0.5)
+    XCTAssertEqual(empty[0].frame.height, (mine * 0.75).rounded(), accuracy: 0.5)
+    XCTAssertEqual(empty[0].frame.maxX, column + 14, accuracy: 0.5, "The person’s sits right")
+    let pile = empty[1...2].sorted { $0.frame.width > $1.frame.width }.map(\.frame)
+    XCTAssertEqual(pile[0].minX, 14, accuracy: 0.5, "The bot’s sits left")
+    XCTAssertEqual(pile[0].width, theirs, accuracy: 0.5)
+    XCTAssertEqual(pile[1].maxX, pile[0].maxX + 8, accuracy: 0.5, "The one behind shows by 8 points")
+    XCTAssertEqual(empty[3].frame.height, 320, accuracy: 0.5, "A tall photo stops there")
+    server.held = false
+    for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
+    XCTAssertTrue(pictures.allSatisfy { $0.view.image != nil })
+    XCTAssertEqual(tops, before, "A picture moved the page as it came")
+  }
+
+  /// The pictures above the line being read come after it is in place, and leave it there.
+  func testPicturesAbove() async throws {
+    await session.refresh()
+    server.held = true
+    let entries = (1...60).map { n in
+      n % 2 == 0 ? Sample.user(n, "Line \(n)") : Sample.bot(n, [Sample.image("p\(n)")])
+    }
+    for n in 1...60 { server.artifacts["p\(n)"] = Pictures.striped(CGSize(width: 90, height: 160)) }
+    await show([Sample.user(201, "Live")])
+    server.answers["threads/messages"] = {
+      Sample.snapshot(Array(entries[20...]), group: ["olderCursor": "e21"])
+    }
+    await talk.locate("e40")
+    await rest(300)
+    XCTAssertEqual(try XCTUnwrap(tops[20]), screen.list.adjustedContentInset.top, accuracy: 2)
+    server.answers["threads/messages"] = { Sample.snapshot(Array(entries[..<20])) }
+    await scroll(to: 0)
+    let first = try XCTUnwrap(tops[2])
+    await talk.earlier()
+    await rest(300)
+    XCTAssertEqual(try XCTUnwrap(tops[21]), first, accuracy: 1.5)
+    await scroll(to: screen.list.contentOffset.y - 200)
+    let before = tops
+    XCTAssertFalse(pictures.isEmpty)
+    XCTAssertTrue(pictures.allSatisfy { $0.view.image == nil })
+    server.held = false
+    for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
+    XCTAssertTrue(pictures.allSatisfy { $0.view.image != nil })
+    XCTAssertEqual(tops, before)
+  }
+
+  /// Images of rows left behind stop coming, and come after all to whoever scrolls back.
+  func testScrolledAway() async throws {
+    await session.refresh()
+    server.held = true
+    server.artifacts["a"] = Pictures.striped(CGSize(width: 90, height: 160))
+    await show([Sample.bot(0, [Sample.image("a")])] + history)
+    await scroll(to: 0)
+    XCTAssertEqual(pictures.count, 1)
+    server.dropped = []
+    await scroll(to: 3000)
+    await rest(100)
+    XCTAssertEqual(server.dropped, ["a"])
+    await scroll(to: 0)
+    // So do those covered for a while.
+    let cover = UIViewController()
+    cover.modalPresentationStyle = .fullScreen
+    screen.present(cover, animated: false)
+    await rest(300)
+    await withCheckedContinuation { done in cover.dismiss(animated: false) { done.resume() } }
+    XCTAssertNil(pictures.first?.view.image)
+    server.held = false
+    for _ in 0..<100 where pictures.first?.view.image == nil { await rest(20) }
+    XCTAssertNotNil(pictures.first?.view.image)
+  }
+
+  func testCount() async throws {
+    await session.refresh()
+    // Light on its own, dark under the count.
+    let gray = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 30)).pngData {
+      UIColor(white: 0.6, alpha: 1).setFill()
+      $0.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
+    }
+    for id in ["a", "b", "c", "d"] { server.artifacts[id] = gray }
+    func pile(_ n: Int, _ ids: [String]) -> [String: Any] {
+      Sample.user(n, "", extra: ["blocks": ids.map { Sample.image($0) }])
+    }
+    await show([pile(1, ["a", "b", "c"]), Sample.user(2, "Words"), pile(3, ["a", "b", "c", "d"])])
+    for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
+    await rest(300)
+    let drawn = UIGraphicsImageRenderer(bounds: screen.view.bounds).image { _ in
+      screen.view.drawHierarchy(in: screen.view.bounds, afterScreenUpdates: true)
+    }
+    // The one in front is the widest.
+    let wide = try XCTUnwrap(pictures.map(\.frame.width).max())
+    let corners = pictures.map(\.frame).filter { $0.width > wide - 1 }.map {
+      Pictures.color(
+        drawn, ($0.maxX - 28) / drawn.size.width, ($0.maxY - 13) / drawn.size.height)
+    }
+    XCTAssertEqual(corners, [[1, 1, 1], [0, 0, 0]], "Three go without a count, four do not")
+  }
+
+  func testNewest() async throws {
+    await session.refresh()
+    await show([Sample.user(1, "Hello")])
+    let size = CGSize(width: 90, height: 160)
+    server.artifacts = [
+      "old": Pictures.striped(size, top: 0), "new": Pictures.striped(size, top: 1),
+    ]
+    let images = ["old", "new"].map {
+      Artifact(id: $0, name: "", file: $0 + "/a.png", size: nil, when: nil)
+    }
+    screen.shelf.view(images, from: "Scout", out: nil)
+    let viewer = try await opened()
+    func shown(_ view: UIView) -> [PictureView] {
+      (view as? PictureView).map { [$0] } ?? view.subviews.flatMap(shown)
+    }
+    /// The large one in the middle of the screen.
+    func large() -> UIImage? {
+      shown(viewer.view).first {
+        let frame = $0.convert($0.bounds, to: nil)
+        return frame.height > 200 && frame.contains(CGPoint(x: frame.midX, y: 400))
+          && abs(frame.midX - viewer.view.bounds.midX) < 2
+      }?.image
+    }
+    for _ in 0..<100 where large() == nil { await rest(20) }
+    let image = try XCTUnwrap(large())
+    XCTAssertEqual(Pictures.color(image, 0.5, 0.5), [1, 0, 0], "It opened on the older one")
+    await withCheckedContinuation { done in viewer.dismiss(animated: false) { done.resume() } }
+  }
+
+  /// What opened over the page, once the system is done showing it.
+  func opened<T: UIViewController>() async throws -> T {
+    for _ in 0..<500 where screen.presentedViewController?.isBeingPresented != false {
+      await rest(20)
+    }
+    return try XCTUnwrap(screen.presentedViewController as? T)
+  }
+
+  func testOpening() async throws {
+    await session.refresh()
+    await show([Sample.user(1, "Hello")])
+    let missing = Artifact(id: "no", name: "no.txt", file: "no.txt/no.txt", size: 5, when: nil)
+    await screen.shelf.open(missing)
+    let alert: UIAlertController = try await opened()
+    XCTAssertEqual([alert.title, alert.message], ["Could not open file", "Try again."])
+    await withCheckedContinuation { done in alert.dismiss(animated: false) { done.resume() } }
+
+    server.artifacts = ["a": Data("words".utf8)]
+    let file = Artifact(id: "a", name: "../plan", file: "a.txt/-plan.txt", size: 5, when: nil)
+    await screen.shelf.open(file)
+    let reader: QLPreviewController = try await opened()
+    let item = try XCTUnwrap(reader.dataSource?.previewController(reader, previewItemAt: 0) as? URL)
+    XCTAssertEqual(item.lastPathComponent, "-plan.txt")
+    XCTAssertEqual(try String(contentsOf: item, encoding: .utf8), "words")
+    XCTAssertTrue(item.path.hasPrefix(session.cabinet.path))
+
+    // Signing out leaves nothing of the conversation on screen.
+    await session.logout(revoke: false)
+    for _ in 0..<50 where screen.presentedViewController != nil { await rest(20) }
+    XCTAssertNil(screen.presentedViewController)
   }
 
   func testHandover() async {

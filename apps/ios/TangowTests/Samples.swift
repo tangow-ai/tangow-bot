@@ -31,6 +31,15 @@ struct Sample {
     }
     return entry
   }
+  static func image(_ id: String, _ name: String = "photo.png") -> [String: Any] {
+    ["kind": "image", "artifactId": id, "mimeType": "image/png", "name": name]
+  }
+  static func file(_ id: String, _ name: String, _ type: String = "application/pdf", size: Int = 2048)
+    -> [String: Any]
+  { ["kind": "file", "artifactId": id, "mimeType": type, "name": name, "size": size] }
+  static func link(_ url: String, _ format: String, _ more: [String: Any] = ["title": "The plan"])
+    -> [String: Any]
+  { ["kind": "link_preview", "url": url, "format": format].merging(more) { $1 } }
   static func text(_ text: String) -> [String: Any] { ["kind": "text", "text": text] }
   static func user(_ seq: Int, _ words: String, minute: Double? = nil, extra: [String: Any] = [:])
     -> [String: Any]

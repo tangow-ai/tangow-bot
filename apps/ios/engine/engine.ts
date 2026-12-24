@@ -77,7 +77,9 @@ function arranged(folded: string[], rowsInSpace: InboxSpaceItem<Bot, Group>[]) {
       icon:
         heading?.section.zone === "bots"
           ? BOTS_SECTION_ICON
-          : heading && sectionIconOrDefault(heading.section.icon),
+          : heading?.section.zone === "named"
+            ? sectionIconOrDefault(heading.section.icon)
+            : undefined,
       folded: !!heading?.section.collapsed,
       news: !!heading?.section.hiddenUnread,
       rows: rows.map((item) => (item.type === "bot" ? botRow(item.bot) : groupRow(item.group))),

@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 @MainActor @Observable final class Session {
@@ -7,6 +8,7 @@ import SwiftUI
   private let device: UserDefaults
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
+  private let download: (URLRequest, URL) async throws -> Void
   private var credential: Credential?
   private(set) var engine: Engine?
   private var pending: Task<Void, Never>?
@@ -40,17 +42,23 @@ import SwiftUI
   var signedIn: Bool { credential != nil }
   var server: String { credential?.origin.absoluteString ?? "" }
 
+  /// The images and files this person has seen, and where every session keeps its own.
+  private(set) var media: Media?
+  var cabinet: URL { .cachesDirectory.appending(path: store.service + ".media") }
+
   init(
     store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,
     device: UserDefaults = .standard,
     transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
-    stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream
+    stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream,
+    download: @escaping (URLRequest, URL) async throws -> Void = HTTP.download
   ) {
     self.store = store
     self.clear = clear ?? store.clear
     self.device = device
     self.transport = transport
     self.stream = stream
+    self.download = download
     restore()
   }
 
@@ -58,7 +66,7 @@ import SwiftUI
     do {
       credential = try store.load()
       unreadable = false
-      if signedIn { engine = Engine() }
+      if signedIn { engine = Engine() } else { try? eraseMedia() }
     } catch { unreadable = true }
   }
 
@@ -136,21 +144,47 @@ import SwiftUI
   func listen(
     to chat: Chat, _ hear: (Engine, AsyncThrowingStream<Data, Error>) async throws -> Void
   ) async throws {
+    try await call(chat, { try await $0.subscribe(chat) }) { try await hear($0, stream($1)) }
+  }
+
+  /// Makes a call in a conversation's own space, whose answer does not come as one text.
+  private func call<T>(
+    _ chat: Chat, _ wording: (Engine) async throws -> Read,
+    _ use: (Engine, URLRequest) async throws -> T
+  ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
-    let request = try await engine.subscribe(chat)
+    let request = try await wording(engine)
     let space = chat.spaceId
     guard self.engine === engine, space == nil || pages.contains(where: { $0.id == space }) else {
       throw CancellationError()
     }
-    try await expiring(engine) {
-      try await hear(
+    return try await expiring(engine) {
+      try await use(
         engine,
-        stream(
-          post(
-            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
-            space: space)
-        ))
+        post(
+          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+          space: space))
     }
+  }
+
+  /// Opens what this person kept here, and erases any other's.
+  private func openMedia() {
+    let owner = SHA256.hash(data: Data((choiceKey ?? server).utf8))
+      .map { String(format: "%02x", $0) }.joined()
+    try? eraseMedia(but: owner)
+    media = Media(folder: cabinet.appending(path: owner)) { [weak self] artifact, chat, place in
+      guard let self else { throw CancellationError() }
+      return try await call(chat, { try await $0.artifact(chat, artifact.id) }) {
+        try await self.download($1, place)
+      }
+    }
+  }
+  /// Only ever removes what the cabinet lists.
+  private func eraseMedia(but owner: String? = nil) throws {
+    let files = FileManager.default
+    guard files.fileExists(atPath: cabinet.path) else { return }
+    for folder in try files.contentsOfDirectory(at: cabinet, includingPropertiesForKeys: nil)
+    where folder.lastPathComponent != owner { try files.removeItem(at: folder) }
   }
 
   /// Signs the person out once the server refuses them, unless someone else signed in since.
@@ -213,6 +247,7 @@ import SwiftUI
       guard self.engine === engine else { return }
       if pages.isEmpty {
         choiceKey = inbox.viewer.map { "tangow.space.\(server).\($0)" }
+        openMedia()
         folds = Set(device.stringArray(forKey: foldsKey) ?? [])
         if !folds.isEmpty {
           inbox.pages = try await engine.refold(folds)
@@ -270,7 +305,10 @@ import SwiftUI
     initials = nil
     unreadable = false
     error = nil
+    await media?.close()
+    media = nil
     do {
+      try eraseMedia()
       try clear()
       needsRemoval = false
     } catch {

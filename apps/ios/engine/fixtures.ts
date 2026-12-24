@@ -5,6 +5,7 @@ import type { ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
+import { crc32, deflateSync } from "node:zlib";
 
 let reads = 0;
 let multiple = false;
@@ -222,6 +223,96 @@ async function gather(call: string, text: string | undefined, res: ServerRespons
     activeRuns: runs,
   });
 }
+/** A made-up landscape: a sky, a sun and hills. */
+function landscape(width: number, height: number, hue: number) {
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const hill = height * (0.62 + 0.08 * Math.sin((x / width) * 6 + hue));
+      const sun = Math.hypot(x - width * 0.7, y - height * 0.32) < width * 0.08;
+      const shade = y > hill ? 0.35 + (0.3 * (y - hill)) / height : 0.6 + (0.4 * y) / height;
+      for (let c = 0; c < 3; c++)
+        rows[y * (width * 3 + 1) + 1 + x * 3 + c] = sun
+          ? 250
+          : 255 * shade * (0.7 + 0.3 * Math.sin(hue + c * 2.1));
+    }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2], 8);
+  return Buffer.concat([
+    Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+const artifacts: Record<string, Buffer> = {
+  notes: Buffer.from("Venue, travel and printing.\n"),
+  flaky: landscape(640, 480, 4),
+  page: landscape(640, 335, 1),
+  ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`shot${n}`, landscape(800, 600, n * 1.5)])),
+};
+const tries = new Map<string, number>();
+const picture = (artifactId: string, name = "photo.png") => ({
+  kind: "image",
+  artifactId,
+  mimeType: "image/png",
+  name,
+});
+const preview = (host: string, more: object) => [
+  { kind: "text", text: `https://${host}/plan` },
+  { kind: "link_preview", url: `https://${host}/plan`, ...more },
+];
+/** What the first helper and the person sent each other. */
+const gallery = [
+  [
+    "user.message",
+    { kind: "text", text: "Five views of the venue" },
+    ...[0, 1, 2, 3, 4].map((n) => picture(`shot${n}`, `View ${n}.png`)),
+  ],
+  [
+    "assistant.text",
+    { kind: "text", text: "Here are the budget notes." },
+    {
+      kind: "file",
+      artifactId: "notes",
+      mimeType: "text/plain",
+      name: "Budget notes.txt",
+      size: 28,
+    },
+  ],
+  [
+    "assistant.text",
+    ...preview("www.example.com", {
+      format: "large",
+      title: "The spring plan, week by week",
+      image: { artifactId: "page", width: 640, height: 335 },
+    }),
+  ],
+  [
+    "user.message",
+    ...preview("tickets.example.org", { format: "compact", title: "Tickets for the opening" }),
+  ],
+  ["assistant.text", picture("flaky")],
+].map(([type, ...blocks], n) => ({
+  id: `g${n}`,
+  sessionId: "g",
+  seq: n + 1,
+  parentId: n ? `g${n - 1}` : null,
+  ts: new Date(start + n * 60_000).toISOString(),
+  type,
+  payload: { blocks, ...(type === "user.message" && { source: "app" }) },
+  ...(type === "assistant.text" && { runId: `g${n}`, botId: "extra0" }),
+}));
+
 const server = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -235,6 +326,7 @@ const server = createServer(async (req, res) => {
       return reply({ message: "Incorrect password." });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    tries.clear();
     multiple = password === "spaces";
     created = false;
     return reply({ token: "fixture" });
@@ -392,6 +484,17 @@ const server = createServer(async (req, res) => {
     ];
     return reply({ json: { hits: q === "notes" ? hits : [] } });
   }
+  if (req.url === "/rpc/artifacts/get") {
+    const { artifactId, botId } = JSON.parse(body).json;
+    const bytes = botId === "extra0" && artifacts[artifactId];
+    const tried = tries.get(artifactId) ?? 0;
+    tries.set(artifactId, tried + 1);
+    // One fails at first. Another is no picture, for its thumbnail then for its page. A third is slow.
+    if (!bytes || (artifactId === "flaky" && tried < 1)) return res.writeHead(503).end();
+    const sent = artifactId === "shot0" && tried < 2 ? Buffer.from("not a picture") : bytes;
+    if (artifactId === "shot1") await setTimeout(8000);
+    return reply({ json: { id: artifactId, contentBase64: sent.toString("base64") } });
+  }
   if (req.url?.startsWith("/rpc/threads/")) {
     const { json } = JSON.parse(body);
     if (json.groupId === "crew") return gather(req.url.slice(13), json.text, res);
@@ -432,7 +535,9 @@ const server = createServer(async (req, res) => {
                 blocks: [{ kind: "text", text: i === 199 ? "Latest reply" : `Line ${i + 1}` }],
               },
             }))
-          : [];
+          : json.botId === "extra0"
+            ? gallery
+            : [];
       if (json.around?.entryId === "e185") {
         return reply({
           json: { threadId: json.botId, olderCursor: null, entries: messages.slice(84, 190) },

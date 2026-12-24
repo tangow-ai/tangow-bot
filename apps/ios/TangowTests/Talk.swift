@@ -19,6 +19,26 @@ import XCTest
     bodies[path, default: []].append(body?["json"] as? [String: Any] ?? [:])
     return Data(try await (answers[path]?() ?? #"{"json":{"ok":true}}"#).utf8)
   }
+  /// What each artifact holds. One left out is refused.
+  var artifacts: [String: Data] = [:]
+  var requests: [URLRequest] = []
+  var refusal: Error?
+  /// The downloads nobody waited for.
+  var dropped: [String] = []
+  /// Holds the answers back.
+  var held = false
+  func download(_ request: URLRequest, to place: URL) async throws {
+    requests.append(request)
+    let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+    let input = body["json"] as! [String: Any]
+    bodies["artifacts/get", default: []].append(input)
+    while held, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+    if Task.isCancelled { dropped.append(input["artifactId"] as! String) }
+    if let refusal { throw refusal }
+    guard let bytes = artifacts[input["artifactId"] as! String] else { throw Failure.server }
+    let answer = ["json": ["id": "a", "size": 1, "contentBase64": bytes.base64EncodedString()]]
+    try JSONSerialization.data(withJSONObject: answer).write(to: place)
+  }
   func stream(_ request: URLRequest) -> AsyncThrowingStream<Data, Error> {
     let body = try! JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
     bodies["stream", default: []].append(body["json"] as! [String: Any])
@@ -505,6 +525,8 @@ final class Site: @unchecked Sendable {
   private let queue = DispatchQueue(label: "site")
   var pages: [String: String] = [:]
   private(set) var asked: [String] = []
+  /// The pages whose words come one letter a second.
+  var slow: Set<String> = []
   var address: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
 
   init() async throws {
@@ -524,8 +546,19 @@ final class Site: @unchecked Sendable {
       // The body may come on its own.
       if head.hasPrefix("POST ") {
         asked.append(head)
-        let page = pages[String(head.split(separator: " ")[1])] ?? "404 Not Found\r\n\r\n"
-        connection.send(content: Data(("HTTP/1.1 " + page).utf8), completion: .idempotent)
+        let path = String(head.split(separator: " ")[1])
+        let page = "HTTP/1.1 " + (pages[path] ?? "404 Not Found\r\n\r\n")
+        let words = slow.contains(path) ? page.components(separatedBy: "\r\n\r\n")[1] : ""
+        // Without a length, the end of the connection ends the answer.
+        connection.send(
+          content: Data(page.dropLast(words.count).utf8),
+          contentContext: page.hasSuffix("xx") ? .finalMessage : .defaultMessage,
+          completion: .idempotent)
+        for (second, letter) in words.enumerated() {
+          queue.asyncAfter(deadline: .now() + Double(second + 1)) {
+            connection.send(content: Data(String(letter).utf8), completion: .idempotent)
+          }
+        }
       }
       serve(connection)
     }

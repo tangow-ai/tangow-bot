@@ -27,6 +27,7 @@ final class GroupRows: XCTestCase {
     let file: [String: Any] = [
       "kind": "file", "artifactId": "a", "mimeType": "text/plain", "name": "a.txt", "size": 3,
     ]
+    let widget: [String: Any] = ["kind": "widget", "artifactId": "a", "title": "Sales"]
     let rows = try await open(
       [
         by("me", 1, "Mine"), by("you", 2, "First"), by("you", 3, "Second"),
@@ -42,7 +43,11 @@ final class GroupRows: XCTestCase {
             "usage": ["inputTokens": 0, "outputTokens": 0], "status": "completed",
             "result": "All good",
           ], run: "q", from: "c"),
-        Sample.user(12, "", minute: 60, extra: ["authorId": "you", "blocks": [file]]),
+        Sample.user(12, "", minute: 60,
+          extra: [
+            "authorId": "you",
+            "blocks": [file, widget],
+          ]),
       ],
       extra: ["authorBots": [Sample.member("z", "Genie", "genie")]]
     ).rows
@@ -50,27 +55,29 @@ final class GroupRows: XCTestCase {
       rows.map(\.text),
       [
         "Mine", "First", "Second", "Unsigned", "One", "Two", "Three", "Guest",
-        "Atlas messaged Ivy · Go", "All good", "Open Tangow to see this",
+        "Atlas messaged Ivy · Go", "All good", "", "Open Tangow to see this",
       ])
     XCTAssertEqual(
       rows.map(\.kind),
-      [.user, .person, .person, .person, .bot, .bot, .bot, .bot, .line, .bot, .unsupported])
+      [.user, .person, .person, .person, .bot, .bot, .bot, .bot, .line, .bot, .person, .unsupported])
     let (noor, atlas, ivy) = ("Noor Haddad", "Atlas", "Ivy")
     XCTAssertEqual(
       rows.map(\.speaker?.name),
-      [nil, noor, noor, noor, atlas, atlas, ivy, "Genie", nil, ivy, noor])
+      [nil, noor, noor, noor, atlas, atlas, ivy, "Genie", nil, ivy, noor, noor])
     XCTAssertEqual(
       rows.map(\.speaker?.avatar),
-      [nil, nil, nil, nil, "atlas", "atlas", "ivy", "genie", nil, "ivy", nil])
+      [nil, nil, nil, nil, "atlas", "atlas", "ivy", "genie", nil, "ivy", nil, nil])
     XCTAssertEqual(rows[1].speaker?.initials, "NH")
     XCTAssertEqual(rows[9].title, "Morning brief")
     // Named above the first of a burst, with the portrait beside its last.
     XCTAssertEqual(
       rows.map(\.named),
-      [false, true, false, true, true, false, true, true, false, true, true])
+      [false, true, false, true, true, false, true, true, false, true, true, false])
     XCTAssertEqual(
       rows.map(\.faced),
-      [false, false, true, true, false, true, true, true, false, true, true])
+      [false, false, true, true, false, true, true, true, false, true, false, true])
+
+    XCTAssertEqual(rows[10].files?.map(\.name), ["a.txt"])
 
     // A message drawn as several bubbles is named once and faced once.
     let split = try await engine.open(
@@ -81,7 +88,7 @@ final class GroupRows: XCTestCase {
             1,
             [
               Sample.text("Before"), ["kind": "steps", "steps": [["label": "Read", "count": 1]]],
-              Sample.text("After"), file,
+              Sample.text("After"), widget,
               ["kind": "skill_source", "skillId": "k", "name": "Notes", "change": "updated"],
             ])
         ], cursor: 200)
@@ -410,6 +417,7 @@ final class GroupRows: XCTestCase {
     await session.refresh()
     let sections = try XCTUnwrap(session.sections)
     XCTAssertEqual(sections.map(\.title), ["Pinned", "Work", "Other", "Direct messages"])
+    XCTAssertEqual(sections.map { $0.icon != nil }, [false, true, false, true])
     XCTAssertEqual(sections.map { $0.rows.map(\.id) }, [["h"], ["g"], ["i"], ["b", "p"]])
     XCTAssertTrue(sections.dropLast().flatMap(\.rows).allSatisfy(\.isGroup))
     let group = sections[1].rows[0]

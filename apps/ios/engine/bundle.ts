@@ -1,4 +1,5 @@
 import { cp, writeFile } from "node:fs/promises";
+import { IMAGE_STACK } from "@tangow/core";
 import {
   ambient,
   darkShadows,
@@ -31,6 +32,7 @@ await build({
     },
   ],
   entryPoints: ["engine/engine.ts"],
+  inject: ["engine/platform.ts"],
   bundle: true,
   format: "iife",
   globalName: "engine",
@@ -48,11 +50,18 @@ const slots = [
   "foreground",
   "foregroundSubtle",
   "inboxCard",
+  "mediaBackdrop",
+  "mediaBackdropControl",
+  "mediaBackdropForeground",
+  "mediaBackdropMuted",
   "muted",
   "mutedForeground",
+  "overlay",
   "primary",
   "primaryForeground",
+  "secondary",
   "secondaryForeground",
+  "surface",
 ] as const;
 const lengths = {
   tabBar: sizes.tabBar,
@@ -62,6 +71,20 @@ const lengths = {
   hairline: sizes.hairline,
   message: sizes.message,
   cardRadius: radii.mobileGroup,
+  bubble: radii.bubble,
+  linkRadius: radii.card,
+  chip: radii.chip,
+  thumbRadius: radii.row,
+  linkCard: sizes.linkCard,
+  linkThumb: sizes.linkThumb,
+  linkIconInset: sizes.linkIconInset,
+  linkPhotoMax: sizes.linkPhotoMax,
+  viewerThumb: sizes.viewerThumb,
+  selectedRing: sizes.selectedRing,
+  stackPeek: IMAGE_STACK.peek,
+  stackShrink: IMAGE_STACK.shrink,
+  stackRatio: IMAGE_STACK.frameRatio,
+  stackCountFrom: IMAGE_STACK.countFrom,
 };
 
 /** Reads one CSS value the way its token writes it today; a new shape stops the bundle. */

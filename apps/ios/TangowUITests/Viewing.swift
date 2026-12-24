@@ -1,0 +1,145 @@
+import XCTest
+
+/// Opens the images, the file and the links of a conversation by touch.
+final class Viewing: XCTestCase {
+  let app = XCUIApplication()
+
+  func shot(_ name: String) {
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.lifetime = .keepAlways
+    attachment.name = name
+    add(attachment)
+  }
+
+  @MainActor func testViewing() {
+    continueAfterFailure = false
+    app.launch()
+    signIn(app)
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 0'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 12))
+    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
+    row.tap()
+
+    // One that failed to load asks again on a tap, then opens.
+    let failed = app.buttons["Image, from Helper 0"]
+    XCTAssertTrue(failed.waitForExistence(timeout: 5))
+    // iOS 26 lists a link among the buttons, iOS 27 among the links.
+    let card = "You, Tickets for the opening, tickets.example.org"
+    XCTAssertTrue(app.buttons[card].exists || app.links[card].exists)
+    shot("Media")
+    failed.tap()
+    let close = app.buttons["Close"]
+    XCTAssertFalse(close.waitForExistence(timeout: 1.5))
+    failed.tap()
+    XCTAssertTrue(close.waitForExistence(timeout: 3))
+    XCTAssertFalse(app.buttons["Image 1 of 5, from You"].isHittable)
+    close.tap()
+    XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+
+    // The system reads the file, under its own name.
+    app.swipeDown()
+    let file = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Budget notes.txt'"))
+      .firstMatch
+    XCTAssertTrue(file.waitForExistence(timeout: 3))
+    file.tap()
+    let reader = app.navigationBars["Budget notes"]
+    XCTAssertTrue(reader.waitForExistence(timeout: 8))
+    shot("File")
+    reader.buttons.matching(NSPredicate(format: "label ==[c] 'close' OR label ==[c] 'done'"))
+      .firstMatch.tap()
+
+    // Five images: a swipe, a thumbnail, a double tap, and down to close.
+    let pile = app.buttons["Image 1 of 5, from You"]
+    XCTAssertTrue(pile.waitForExistence(timeout: 5))
+    // A long press offers the words sent with them, and opens nothing.
+    pile.press(forDuration: 1)
+    let copy = app.buttons["Copy"]
+    XCTAssertTrue(copy.waitForExistence(timeout: 3))
+    copy.tap()
+    XCTAssertTrue(copy.waitForNonExistence(timeout: 3))
+    XCTAssertFalse(close.exists)
+    pile.tap()
+    XCTAssertTrue(close.waitForExistence(timeout: 3))
+    // The first shares its name with the pile, still there behind.
+    let picked = { (n: Int) in
+      self.app.buttons.matching(
+        NSPredicate(format: "label == %@ AND selected == true", "Image \(n) of 5, from You")
+      ).count == 1
+    }
+    XCTAssertTrue(picked(1))
+    let page = app.images["Image 1 of 5, from You"]
+    XCTAssertTrue(page.waitForExistence(timeout: 3))
+    shot("Viewer")
+    app.swipeLeft()
+    XCTAssertTrue(app.images["Image 2 of 5, from You"].waitForExistence(timeout: 3))
+    XCTAssertTrue(picked(2) && !picked(1))
+    app.buttons["Image 3 of 5, from You"].tap()
+    let last = app.images["Image 3 of 5, from You"]
+    XCTAssertTrue(last.waitForExistence(timeout: 3))
+    let share = app.buttons["Share"]
+    XCTAssertTrue(share.isEnabled)
+    // Zoomed in, a swipe moves the picture instead of the page.
+    let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    middle.doubleTap()
+    Thread.sleep(forTimeInterval: 0.6)
+    app.swipeRight(velocity: .slow)
+    XCTAssertTrue(picked(3))
+    // Fingers that start outside the picture, then on it: the viewer stays while it was zoomed in.
+    app.pinch(withScale: 0.2, velocity: -1)
+    XCTAssertFalse(close.waitForNonExistence(timeout: 1.5))
+    app.buttons["Image 3 of 5, from You"].tap()
+    last.pinch(withScale: 0.2, velocity: -1)
+    XCTAssertFalse(close.waitForNonExistence(timeout: 1.5))
+    XCTAssertTrue(picked(3))
+    middle.press(
+      forDuration: 0.05,
+      thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+    XCTAssertTrue(pile.isHittable)
+
+    app.navigationBars.buttons.firstMatch.tap()
+    app.buttons["Settings"].tap()
+    signOut(app)
+    XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
+  }
+
+  /// What leaves the app is the picture on screen, and only once it is known to be one.
+  @MainActor func testSharing() {
+    continueAfterFailure = false
+    app.launch()
+    signIn(app)
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 0'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 12))
+    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
+    row.tap()
+    XCTAssertTrue(app.buttons["Image, from Helper 0"].waitForExistence(timeout: 5))
+    app.swipeDown()
+    app.buttons["Image 1 of 5, from You"].tap()
+    let share = app.buttons["Share"]
+    XCTAssertTrue(share.waitForExistence(timeout: 3))
+
+    // The fourth takes its time, and arrives when the third is on screen.
+    app.buttons["Image 4 of 5, from You"].tap()
+    XCTAssertFalse(share.isEnabled)
+    app.buttons["Image 3 of 5, from You"].tap()
+    XCTAssertTrue(app.images["Image 3 of 5, from You"].waitForExistence(timeout: 3))
+    XCTAssertTrue(share.isEnabled)
+    Thread.sleep(forTimeInterval: 8)
+    share.tap()
+    let name = app.descendants(matching: .any)["LP.CaptionBar.TopCaption"].firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 8))
+    XCTAssertEqual(name.label, "View 2")
+    app.otherElements["PopoverDismissRegion"].tap()
+    XCTAssertTrue(name.waitForNonExistence(timeout: 3))
+
+    // The fifth is no picture at first.
+    app.buttons["Image 5 of 5, from You"].tap()
+    let again = app.buttons.matching(
+      NSPredicate(format: "label == 'Image 5 of 5, from You' AND selected == false")).firstMatch
+    XCTAssertTrue(again.waitForExistence(timeout: 3))
+    XCTAssertFalse(share.isEnabled)
+    again.tap()
+    XCTAssertTrue(app.images["Image 5 of 5, from You"].waitForExistence(timeout: 3))
+    XCTAssertTrue(share.isEnabled)
+  }
+}

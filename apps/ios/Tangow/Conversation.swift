@@ -17,7 +17,7 @@ import SwiftUI
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }
-  @ObservationIgnored private unowned let session: Session
+  @ObservationIgnored unowned let session: Session
 
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.

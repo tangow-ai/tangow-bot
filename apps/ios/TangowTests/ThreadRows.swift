@@ -83,17 +83,15 @@ final class ThreadRows: XCTestCase {
   }
 
   func testUnsupported() async throws {
-    let file: [String: Any] = [
-      "kind": "file", "artifactId": "a", "mimeType": "text/plain", "name": "a.txt", "size": 3,
-    ]
+    let widget: [String: Any] = ["kind": "widget", "artifactId": "a", "title": "Sales"]
     let question: [String: Any] = ["kind": "ask", "text": "Which city?"]
     let dismissed: [String: Any] = [
       "kind": "choice", "question": "Gone?", "options": [[String: Any]](),
       "answerId": "_dismissed",
     ]
     let rows = try await open([
-      Sample.bot(1, [Sample.text("Here it is"), file, file]),
-      Sample.user(2, "Mine", extra: ["blocks": [Sample.text("Mine"), file]]),
+      Sample.bot(1, [Sample.text("Here it is"), widget, widget]),
+      Sample.user(2, "Mine", extra: ["blocks": [Sample.text("Mine"), widget]]),
       Sample.bot(3, [["kind": "card", "lines": [[String: Any]]()]]),
       Sample.entry(4, "assistant.ask", ["block": question], run: "q"),
       Sample.entry(5, "assistant.choice", ["block": dismissed], run: "z"),
@@ -109,6 +107,111 @@ final class ThreadRows: XCTestCase {
       rows.map(\.text),
       ["Here it is", notice, "Mine", notice, notice, "Which city?", notice, "Send it?", notice])
     XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 5)
+  }
+
+  func testImages() async throws {
+    let rows = try await open([
+      Sample.user(
+        1, "Two of them", extra: ["blocks": [Sample.text("Two of them"), Sample.image("a")]]),
+      Sample.user(2, "", extra: ["blocks": [Sample.image("b"), Sample.image("c")]]),
+      Sample.bot(3, [Sample.image("d"), Sample.file("e", "plan.pdf"), Sample.text("Mine")]),
+      Sample.user(4, "Why?", extra: ["replyTo": ["entryId": "e2"]]),
+    ]).rows
+    // Words, then the pile, then the files. The images that follow join the pile.
+    XCTAssertEqual(rows.map(\.kind), [.user, .user, .bot, .bot, .bot, .user])
+    XCTAssertEqual(rows.map(\.text), ["Two of them", "", "Mine", "", "", "Why?"])
+    XCTAssertEqual(
+      rows.map { $0.images?.map(\.id) }, [nil, ["a", "b", "c"], nil, ["d"], nil, nil])
+    XCTAssertEqual(rows.map { $0.files?.map(\.name) }, [nil, nil, nil, nil, ["plan.pdf"], nil])
+    XCTAssertEqual(rows.map(\.share), [nil, 0.78, nil, 0.82, nil, nil], "Expo’s widths")
+    XCTAssertEqual(rows.last?.quote, "Two of them")
+    let bare = try await open([
+      Sample.bot(1, [Sample.image("a")]),
+      Sample.user(2, "Why?", extra: ["replyTo": ["entryId": "e1"]]),
+    ]).rows
+    XCTAssertEqual(bare.last?.quote, "Attachment")
+  }
+
+  func testFiles() async throws {
+    let rows = try await open([
+      Sample.bot(1, [Sample.text("Here"), Sample.file("a", "a.pdf"), Sample.file("b/c", "b.pdf")]),
+      Sample.user(2, "", extra: ["blocks": [Sample.file("d", "d.txt", "text/plain", size: 0)]]),
+    ]).rows
+    XCTAssertEqual(rows.map(\.text), ["Here", ""])
+    XCTAssertEqual(rows.map { $0.files?.count }, [2, 1])
+    XCTAssertEqual(rows[0].files?.map(\.size), [2048, 2048])
+    XCTAssertEqual(
+      rows[0].files?.map(\.file), ["a.pdf/a.pdf", "b_c.pdf/b.pdf"], "Safe as a path")
+
+    // The name it leaves the app with.
+    let names = [
+      ("memo.docx", "application/x"), ("../../etc/x", "text/plain"),
+      ("photo.pdf\u{202E}gnp.exe", "image/png"), (" . ", "image/png"),
+      (String(repeating: "é", count: 200), "application/pdf"),
+    ]
+    let named = try await open([Sample.bot(1, names.map { Sample.file("x", $0, $1) })]).rows
+    XCTAssertEqual(
+      named[0].files?.map { $0.file.split(separator: "/").dropFirst().joined(separator: "/") },
+      [
+        "memo.docx", "-..-etc-x.txt", "photo.pdf-gnp.exe.png", "x.png",
+        String(repeating: "é", count: 98) + ".pdf",
+      ])
+  }
+
+  func testCards() async throws {
+    let url = "https://www.example.com/plan"
+    let picture: [String: Any] = ["artifactId": "p", "width": 400, "height": 300]
+    func rows(_ words: String, _ blocks: [String: Any]...) async throws -> [Row] {
+      try await open([Sample.bot(1, [Sample.text(words)] + blocks)]).rows
+    }
+    // Alone, the card stands for the message; its line leaves the words around it.
+    let alone = try await rows(url, Sample.link(url, "compact"))
+    XCTAssertEqual(alone.map(\.text), [""])
+    let card = try XCTUnwrap(alone.first?.card)
+    XCTAssertEqual(card.format, .compact)
+    XCTAssertEqual([card.title, card.site, card.initial], ["The plan", "example.com", "E"])
+    XCTAssertEqual(card.label, "The plan, example.com")
+    XCTAssertNil(card.image)
+    let around = try await rows(
+      "Read this\n\n\(url)", Sample.link(url, "large", ["title": "The plan", "image": picture]))
+    XCTAssertEqual(around.map(\.text), ["Read this", ""])
+    XCTAssertEqual(around[1].card?.ratio ?? 0, 1 / 1.91, accuracy: 0.001)
+    XCTAssertEqual(around[1].card?.image?.file, "p.webp/p.webp")
+    XCTAssertEqual(around[1].gap, 4)
+    let within = try await rows(
+      "See \(url) today", Sample.link(url, "photo", ["image": picture]))
+    XCTAssertEqual(within.map(\.text), ["See \(url) today", ""])
+    XCTAssertEqual(within[1].card?.ratio, 0.75)
+    XCTAssertEqual(within[1].card?.label, "example.com")
+
+    // One the person removed, and one that must not open, are not drawn at all.
+    let gone: [String: Any] = ["kind": "link_preview", "url": url, "removed": true]
+    for (what, blocks) in [
+      ("removed", [Sample.link(url, "compact"), gone]),
+      ("script", [Sample.link("javascript:alert(1)", "compact")]),
+      ("credentials", [Sample.link("https://me:secret@example.com", "compact")]),
+      ("no title", [Sample.link(url, "compact", [:])]),
+      ("no picture", [Sample.link(url, "large")]),
+    ] {
+      let plain = try await engine.open(
+        "b", Sample.snapshot([Sample.bot(1, [Sample.text(url)] + blocks)]), whole: true
+      ).rows
+      XCTAssertEqual(plain.map(\.text), [url], what)
+      XCTAssertNil(plain.first?.card, what)
+    }
+    // A name written to look like another stays visible as one.
+    let lookalike = try await rows("Hi", Sample.link("https://ex\u{0430}mple.com", "compact"))
+    XCTAssertEqual(lookalike.last?.card?.site, "xn--exmple-4nf.com")
+    let quoted = try await open([
+      Sample.bot(1, "The plan"),
+      Sample.user(
+        2, url,
+        extra: [
+          "blocks": [Sample.text(url), Sample.link(url, "compact")], "replyTo": ["entryId": "e1"],
+        ]),
+    ]).rows
+    XCTAssertEqual(quoted.last?.quote, "The plan")
+    XCTAssertNotNil(quoted.last?.card)
   }
 
   func testGroups() async throws {

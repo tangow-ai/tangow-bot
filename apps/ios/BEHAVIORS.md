@@ -200,17 +200,17 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Other tabs outside v1 — Your turn, Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · English experiment — Translations and language picker.
-- Out · Read and send only — Reply, react, copy, select, edit and resend, speak and share from a message’s long press or swipe.
+- Out · Read and send only — Reply, react, select, edit and resend, speak and share from a message’s long press or swipe.
 - Out · Read and send only — Attach, dictate, mention, use skills, commands and Smart Reply, and preview links in the field.
-- Out · Read and send only — Stop a run.
 - Out · Read and send only — Answer approvals, choices, questions, secrets and app connections; those cards open in Tangow.
-- Out · Read and send only — Images, files, charts, widgets, link previews, computer views and helper bots; those open in Tangow.
+- Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
+- Out · Read and send only — A viewer’s “Show in conversation” and versions, Markdown and CSV readers, and images written inside Markdown text.
 - Out · Read and send only — Open the bot’s page, its menu, its computer or its background tasks from the header.
 - Out · Read and send only — Background tasks listed under a message.
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
 - Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
-- Out · Latest page only — Load earlier messages or land on a message from search or a notification.
+- Out · Latest page only — Land on a message from a notification.
 - Out · Latest page only — Table and message previews on their own page.
 - Out · Initials only — Other people’s photos: they are remote images, which this app never loads.
 - Out · No push — Clear a conversation’s notifications when it opens.
@@ -331,3 +331,33 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8a.9 Stop works while waiting, ignores repeated taps and reports errors (Talk.testStop, Talk.testPrompt).
 - S8a.10 Reading past a search page preserves the last message and exposes the next, including after a slow drag (Screen.testMatch, Searching.testSearch).
 - S8a.11 Home stays on its own rows during Search, and a successful retry clears the previous jump error (Screen.testHomeWhileSearching, Talk.testDelayedPage).
+
+## S8b Images, files and link previews
+
+- S8b.1 A message shows its words, then its images, then its files, then its card. Images that follow each other join one pile (ThreadRows.testImages).
+- S8b.2 Images sit on the author's side at Expo's width, in a 4:3 frame, the one behind showing by 8 points (Screen.testPictures, ThreadRows.testImages).
+- S8b.3 Every size is known before a picture arrives, so nothing moves when it does (Screen.testPictures).
+- S8b.4 From four images on, the pile says how many (Screen.testCount).
+- S8b.5 An image that fails to load asks again on a tap, then opens (Viewing.testViewing, Pictures.testUnreadableFiles).
+- S8b.6 The viewer opens on the newest image, swipes, follows its thumbnails, zooms in and back, and closes with a drag down (Viewing.testViewing, Screen.testNewest).
+- S8b.7 The viewer shows who sent the image and when, and stays dark (manual visual check).
+- S8b.8 Files share the bubble of the words, with name and size (ThreadRows.testFiles, Groups.testVoices).
+- S8b.9 A tap on a file opens the system's reader under a safe name, or says it could not (Screen.testOpening, Viewing.testViewing, ThreadRows.testFiles).
+- S8b.10 A link shows as a compact, large or photo card, which replaces a bubble holding only that link and hides the link's own line elsewhere (ThreadRows.testCards).
+- S8b.11 A removed preview, or one that must not open, is never shown. The card names the real host (ThreadRows.testCards).
+- S8b.12 A quote of a message without words reads “Attachment” (ThreadRows.testImages).
+- S8b.13 Every byte comes from `artifacts/get` on the signed-in server, with the token and the conversation's own space. No redirect is followed (Pictures.testFetch, Pictures.testDownload).
+- S8b.14 One artifact asked for twice is downloaded once, and kept after a relaunch (Pictures.testFetch). The download stops when nobody waits for it any more, as when its row scrolls away, and starts again for whoever comes back (Pictures.testLeaving, Screen.testScrolledAway).
+- S8b.15 A large file has more time than other calls, which still end after 8 seconds even when words keep coming, and stops past the size limit (Pictures.testDownload).
+- S8b.16 Kept files are separate per server and person, in the system's cache, out of backups and locked with the phone. Another person signed in at launch erases the others' (Pictures.testAccounts, Pictures.testFetch; the lock on a device only).
+- S8b.17 Signing out erases them, stops the downloads with what they had received, and closes what they were shown in (Pictures.testErased, Pictures.testStalled, Screen.testOpening).
+- S8b.18 A refused session signs out (Pictures.testExpiredFile).
+- S8b.19 A file that is not the picture it claims, or too large to unpack, fails and is not kept (Pictures.testUnreadableFiles). A picture cut short shows what arrived of it.
+- S8b.20 A picture is unpacked at the size drawn, from its top in a message (Pictures.testDrawn).
+- S8b.21 Home's Pinned and Other headings show no object (Groups.testGroupList).
+- S8b.22 VoiceOver reads the place of an image and its author, a file's name and size, and a card's title and site as a link (Viewing.testViewing, manual VoiceOver check).
+- S8b.23 The largest text, both appearances and Reduce Motion (manual visual check).
+- S8b.24 Images scroll without costing frames (manual measure, in the pull request).
+- S8b.25 In a page opened at a match, or grown with earlier messages, pictures leave the line being read in place (Screen.testPicturesAbove).
+- S8b.26 A long press on an image or a file offers Copy for the words sent with it. A tap still opens it (Viewing.testViewing).
+- S8b.27 Share gives out the image on screen under its own name, and only once it is known to be one (Viewing.testSharing). It saves to the photo library (manual check).
