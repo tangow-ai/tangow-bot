@@ -81,6 +81,8 @@ actor Engine {
       guard let js = JSContext(),
         let url = Bundle.main.url(forResource: "engine", withExtension: "js")
       else { throw CocoaError(.fileNoSuchFile) }
+      let parts: @convention(block) (String) -> [String: String]? = Self.parts
+      js.setObject(parts, forKeyedSubscript: "urlParts" as NSString)
       js.evaluateScript(try String(contentsOf: url, encoding: .utf8))
       guard js.exception == nil else { throw CocoaError(.coderInvalidValue) }
       context = js
@@ -92,6 +94,18 @@ actor Engine {
       js.exception == nil, value.isString, let string = value.toString()
     else { throw CocoaError(.coderInvalidValue) }
     return try JSONDecoder().decode(T.self, from: Data(string.utf8))
+  }
+
+  /// An address as the browser's `URL` words it.
+  private static func parts(_ text: String) -> [String: String]? {
+    guard let url = URL(string: text),
+      let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+      let scheme = parts.scheme, let host = parts.encodedHost, !host.isEmpty
+    else { return nil }
+    return [
+      "protocol": scheme.lowercased() + ":", "username": parts.user ?? "",
+      "password": parts.password ?? "", "hostname": host.lowercased(),
+    ]
   }
 
   func search(_ q: String) throws -> Read { try call("search", [q]) }
@@ -124,7 +138,12 @@ actor Engine {
     laidOut(try call("events", [id, frames]))
   }
 
-  func caption(_ artifact: Artifact) throws -> Caption { throw Failure.server }
+  func artifact(_ chat: Chat, _ id: String) throws -> Read {
+    try call("artifact", [chat.id, chat.isGroup, id])
+  }
+  func caption(_ artifact: Artifact) throws -> Caption {
+    try call("caption", [artifact.id, artifact.name, artifact.mimeType, artifact.ts as Any])
+  }
 
   func face(_ character: String, status: String, before: String, reduced: Bool) -> Face? {
     try? call("face", [character, status, before, reduced])
@@ -138,6 +157,7 @@ actor Engine {
       case .bot:
         change.rows[index].blocks = blocks(of: row.text, link: address)
       case .user, .person:
+        guard !row.text.isEmpty else { continue }
         change.rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
       default: break
       }

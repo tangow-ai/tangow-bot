@@ -192,7 +192,9 @@ final class ThreadRows: XCTestCase {
       ("no title", [Sample.link(url, "compact", [:])]),
       ("no picture", [Sample.link(url, "large")]),
     ] {
-      let plain = try await open([Sample.bot(1, [Sample.text(url)] + blocks)]).rows
+      let plain = try await engine.open(
+        "b", Sample.snapshot([Sample.bot(1, [Sample.text(url)] + blocks)]), whole: true
+      ).rows
       XCTAssertEqual(plain.map(\.text), [url], what)
       XCTAssertNil(plain.first?.card, what)
     }

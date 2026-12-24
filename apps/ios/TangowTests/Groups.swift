@@ -27,6 +27,7 @@ final class GroupRows: XCTestCase {
     let file: [String: Any] = [
       "kind": "file", "artifactId": "a", "mimeType": "text/plain", "name": "a.txt", "size": 3,
     ]
+    let widget: [String: Any] = ["kind": "widget", "artifactId": "a", "title": "Sales"]
     let rows = try await open(
       [
         by("me", 1, "Mine"), by("you", 2, "First"), by("you", 3, "Second"),
@@ -45,7 +46,7 @@ final class GroupRows: XCTestCase {
         Sample.user(12, "", minute: 60,
           extra: [
             "authorId": "you",
-            "blocks": [file, ["kind": "widget", "artifactId": "a", "title": "Sales"]],
+            "blocks": [file, widget],
           ]),
       ],
       extra: ["authorBots": [Sample.member("z", "Genie", "genie")]]
@@ -87,7 +88,7 @@ final class GroupRows: XCTestCase {
             1,
             [
               Sample.text("Before"), ["kind": "steps", "steps": [["label": "Read", "count": 1]]],
-              Sample.text("After"), file,
+              Sample.text("After"), widget,
               ["kind": "skill_source", "skillId": "k", "name": "Notes", "change": "updated"],
             ])
         ], cursor: 200)

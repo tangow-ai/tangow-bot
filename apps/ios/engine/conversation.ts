@@ -7,7 +7,7 @@ import type {
   ThreadItem,
 } from "@tangow/contracts";
 import { CHOICE_DISMISSED_ANSWER_ID, characterById, isLinkPreviewCard } from "@tangow/contracts";
-import type { ThreadRow, ThreadView } from "@tangow/core";
+import type { StackImage, ThreadRow, ThreadView } from "@tangow/core";
 import {
   answersPendingQuestion,
   appendedEntries,
@@ -23,17 +23,29 @@ import {
   isWorkingStatus,
   latestActivityLabel,
   narrationSegments,
+  previewSiteInitial,
+  previewSiteLabel,
   projectThreadView,
   runFailureError,
   skillSourcesOf,
   threadTimeMarkerLabel,
 } from "@tangow/core";
+import { linkLargeImageRatio } from "@tangow/ui-tokens";
 import {
   linkHref,
   linkifyText,
   repairMarkdownTables,
   truncateMarkdownForRender,
 } from "../../../packages/chat-ui/src/markdown.js";
+import { artifactCacheFileName, artifactShareFileName } from "../../mobile/lib/artifact-file.js";
+import {
+  blocksWithoutPreviewedLinkLine,
+  cardReplacesBubble,
+  linkCardWidth,
+  linkPreviewCardOf,
+  linkPreviewImageFit,
+  linkPreviewLabel,
+} from "../../mobile/lib/link-preview.js";
 import type { ThreadState } from "../../web/src/lib/thread-events.js";
 import {
   activeThreadRuns,
@@ -47,6 +59,28 @@ type Inputs = InferContractRouterInputs<typeof appContract>["threads"];
 type Snapshot = InferContractRouterOutputs<typeof appContract>["threads"]["get"];
 /** A bot, or another person of a group, as their messages are signed. */
 type Speaker = { id: string; name: string; avatar?: string; initials?: string };
+/** An image or a file, and its name in the cache. */
+type Artifact = {
+  id: string;
+  name: string;
+  mimeType: string;
+  file: string;
+  size?: number;
+  ts?: string;
+};
+type Card = {
+  format: "compact" | "large" | "photo";
+  url: string;
+  site: string;
+  initial: string;
+  label: string;
+  title?: string;
+  image?: Artifact;
+  /** How tall the picture is for its width. */
+  ratio?: number;
+  /** The picture is the site's icon, shown whole. */
+  icon: boolean;
+};
 type Row = {
   id: string;
   /** `person` is another person of a group: only the signed-in one is `user`. */
@@ -64,6 +98,12 @@ type Row = {
   speaker?: Speaker;
   named: boolean;
   faced: boolean;
+  /** Oldest first: the newest is on top of the pile. */
+  images?: Artifact[];
+  files?: Artifact[];
+  card?: Card;
+  /** How much of the column its images or its card may take. */
+  share?: number;
 };
 
 const LOCALE = "en-US";
@@ -82,6 +122,19 @@ export const subscribe = (id: string, group: boolean) =>
     ...target(id, group),
     cursor: held.get(id)?.state.cursor ?? -1,
   } satisfies Inputs["subscribe"]);
+
+export const artifact = (id: string, group: boolean, artifactId: string) =>
+  wire("artifacts/get", {
+    ...target(id, group),
+    artifactId,
+  } satisfies InferContractRouterInputs<typeof appContract>["artifacts"]["get"]);
+
+/** The name an artifact leaves the app with, and when it came. */
+export const caption = (id: string, name: string, mimeType: string, ts?: string) =>
+  JSON.stringify({
+    name: artifactShareFileName(name, id, mimeType),
+    when: ts && markerText({ at: ts, withTime: false }),
+  });
 
 /** Takes a snapshot in, and returns what it changes, or the `whole` page to who holds none of it. */
 export function open(id: string, raw: string, whole: boolean) {
@@ -307,7 +360,40 @@ function wordsOf(block: MessageBlock): string {
   return block.kind === "choice" ? block.question : "";
 }
 
-const drawnWhole = new Set<MessageBlock["kind"]>(["text", "progress", "skill_source"]);
+const drawnWhole = new Set<MessageBlock["kind"]>([
+  "text",
+  "progress",
+  "skill_source",
+  "image",
+  "file",
+  "link_preview",
+]);
+
+const kept = ({
+  artifactId: id,
+  name,
+  mimeType,
+  size,
+  ts,
+}: Pick<StackImage, "artifactId" | "name" | "mimeType"> & {
+  size?: number;
+  ts?: string;
+}): Artifact => ({ id, name, mimeType, file: artifactCacheFileName(id, mimeType), size, ts });
+
+function cardOf(preview: NonNullable<ReturnType<typeof linkPreviewCardOf>>): Card {
+  const { format, url, title, image } = preview;
+  return {
+    format,
+    url,
+    title,
+    site: previewSiteLabel(url),
+    initial: previewSiteInitial(url),
+    label: linkPreviewLabel(preview),
+    image: image && kept({ ...image, name: "", mimeType: "image/webp" }),
+    ratio: format === "large" ? 1 / linkLargeImageRatio : image && image.height / image.width,
+    icon: linkPreviewImageFit(preview).resizeMode === "contain",
+  };
+}
 
 type Part = Pick<Row, "kind" | "text"> & Partial<Row>;
 
@@ -318,15 +404,29 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       const blocks = visible(item.blocks);
       if (isAsideOnlyMessage(blocks)) return blocks.map((block) => line(asideText(block, state)));
       const quote = item.role === "user" ? quoteOf(item, view) : undefined;
-      const bubbles = narrationSegments(item.blocks, (block) =>
+      const preview = linkPreviewCardOf(item);
+      // The card shows the link: its own line goes, and the bubble with it when nothing else is said.
+      const said = !preview
+        ? item.blocks
+        : cardReplacesBubble(blocks, preview)
+          ? []
+          : blocksWithoutPreviewedLinkLine(item.blocks, preview.url);
+      const bubbles = narrationSegments(said, (block) =>
         visible([block]).length ? wordsOf(block) || undefined : undefined,
       ).flatMap((part) => (part.kind === "content" ? [part.blocks.join("\n")] : []));
-      const parts: Part[] = bubbles.map((text, index) => ({
+      const parts: Part[] = bubbles.map((text) => ({
         kind: item.role,
         text: item.role === "bot" ? markdown(text) : text,
-        quote: index === 0 ? quote : undefined,
       }));
-      if (row.imageStack || blocks.some((block) => !drawnWhole.has(block.kind))) parts.push(notice);
+      const add = (part: Partial<Part>) => parts.push({ kind: item.role, text: "", ...part });
+      const files = blocks.flatMap((block) => (block.kind === "file" ? [kept(block)] : []));
+      if (row.imageStack) add({ images: row.imageStack.images.map(kept) });
+      // Files share the bubble of the words, unless images come between them.
+      if (files.length > 0 && (row.imageStack || parts.length === 0)) add({ files });
+      else if (files.length > 0) parts[parts.length - 1]!.files = files;
+      if (blocks.some((block) => !drawnWhole.has(block.kind))) parts.push(notice);
+      if (preview) add({ card: cardOf(preview) });
+      if (parts[0] && parts[0] !== notice) parts[0].quote = quote;
       const skills = skillSourcesOf(blocks).map(({ name, change }) =>
         line(skillText(name, change)),
       );
@@ -406,7 +506,9 @@ function quoteOf(
   const target = view.rows.find((row) => row.item.id === view.rowOf.get(replyTo.entryId));
   if (target?.routine?.kind === "message") return target.routine.text;
   if (target?.item.kind !== "message") return undefined;
-  return visible(target.item.blocks).map(wordsOf).filter(Boolean).join("\n") || undefined;
+  const blocks = visible(target.item.blocks);
+  const attached = blocks.some(({ kind }) => kind === "image" || kind === "file");
+  return blocks.map(wordsOf).filter(Boolean).join("\n") || (attached ? "Attachment" : undefined);
 }
 
 function rowsOf(view: ThreadView, state: ThreadState): Row[] {
@@ -429,7 +531,18 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
         named: row.firstOfGroup && first && !!signed(part),
         faced: row.lastOfGroup && index === last,
         id: first ? row.item.id : `${row.item.id}:${index}`,
-        gap: first ? gap : 8,
+        gap: first ? gap : part.card ? 4 : 8,
+        // Asked for a column 100 wide, the shared rule answers its share.
+        share:
+          part.images || part.card
+            ? linkCardWidth({
+                windowWidth: 100,
+                gutter: 0,
+                avatarColumn: 0,
+                mono: !state.groupId,
+                byPerson: part.kind === "user" && !speaker,
+              }) / 100
+            : undefined,
         marker: first && row.marker ? markerText(row.marker) : undefined,
         reactions:
           index === parts.length - 1
