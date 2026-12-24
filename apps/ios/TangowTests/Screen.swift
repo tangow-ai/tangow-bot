@@ -235,6 +235,38 @@ import XCTest
     XCTAssertEqual(tops, before, "A picture moved the page as it came")
   }
 
+  /// The pictures above the line being read come after it is in place, and leave it there.
+  func testPicturesAbove() async throws {
+    await session.refresh()
+    let (held, release) = AsyncStream.makeStream(of: Void.self)
+    server.gate = { for await _ in held {} }
+    let entries = (1...60).map { n in
+      n % 2 == 0 ? Sample.user(n, "Line \(n)") : Sample.bot(n, [Sample.image("p\(n)")])
+    }
+    for n in 1...60 { server.artifacts["p\(n)"] = Pictures.striped(CGSize(width: 90, height: 160)) }
+    await show([Sample.user(201, "Live")])
+    server.answers["threads/messages"] = {
+      Sample.snapshot(Array(entries[20...]), group: ["olderCursor": "e21"])
+    }
+    await talk.locate("e40")
+    await rest(300)
+    XCTAssertEqual(try XCTUnwrap(tops[20]), screen.list.adjustedContentInset.top, accuracy: 2)
+    server.answers["threads/messages"] = { Sample.snapshot(Array(entries[..<20])) }
+    await scroll(to: 0)
+    let first = try XCTUnwrap(tops[2])
+    await talk.earlier()
+    await rest(300)
+    XCTAssertEqual(try XCTUnwrap(tops[21]), first, accuracy: 1.5)
+    await scroll(to: screen.list.contentOffset.y - 200)
+    let before = tops
+    XCTAssertFalse(pictures.isEmpty)
+    XCTAssertTrue(pictures.allSatisfy { $0.view.image == nil })
+    release.finish()
+    for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
+    XCTAssertTrue(pictures.allSatisfy { $0.view.image != nil })
+    XCTAssertEqual(tops, before)
+  }
+
   /// What opened over the page, once the system is done showing it.
   func opened<T: UIViewController>() async throws -> T {
     for _ in 0..<500 where screen.presentedViewController?.isBeingPresented != false {

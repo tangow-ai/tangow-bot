@@ -51,6 +51,13 @@ final class Viewing: XCTestCase {
     // Four images: a swipe, a thumbnail, a double tap, and down to close.
     let pile = app.buttons["Image 1 of 4, from You"]
     XCTAssertTrue(pile.waitForExistence(timeout: 5))
+    // A long press offers the words sent with them, and opens nothing.
+    pile.press(forDuration: 1)
+    let copy = app.buttons["Copy"]
+    XCTAssertTrue(copy.waitForExistence(timeout: 3))
+    copy.tap()
+    XCTAssertTrue(copy.waitForNonExistence(timeout: 3))
+    XCTAssertFalse(close.exists)
     pile.tap()
     XCTAssertTrue(close.waitForExistence(timeout: 3))
     // The first shares its name with the pile, still there behind.
