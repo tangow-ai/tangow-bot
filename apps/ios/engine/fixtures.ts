@@ -258,7 +258,6 @@ const artifacts: Record<string, Buffer> = {
   notes: Buffer.from("Venue, travel and printing.\n"),
   flaky: landscape(640, 480, 4),
   page: landscape(640, 335, 1),
-  poster: landscape(480, 640, 5),
   ...Object.fromEntries([0, 1, 2, 3].map((n) => [`shot${n}`, landscape(800, 600, n * 1.5)])),
 };
 let failed = false;
