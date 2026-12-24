@@ -773,20 +773,23 @@ extension Talk {
     // The stream can say it back before the call ends. It counts once, and another's adds up.
     server.say(Sample.appended(101, [reaction(2, "👍", to: "e1", nonce: nonce)], run: nil))
     server.say(Sample.appended(102, [reaction(3, "👍", to: "e1", nonce: "other")], run: nil))
-    await until("both") { self.talk.rows?[0].reactions.first?.count == 2 }
+    server.say(Sample.appended(103, [reaction(4, "🎉", to: "e1", nonce: "last")], run: nil))
+    let all = [Reaction(emoji: "👍", count: 2), Reaction(emoji: "🎉", count: 1)]
+    await until("all") { self.talk.rows?[0].reactions.last?.emoji == "🎉" }
+    XCTAssertEqual(talk.rows?[0].reactions, all)
     XCTAssertEqual(talk.rows?.count, 1)
     resume?.resume()
     try await tap.value
-    XCTAssertEqual(talk.rows?[0].reactions, [Reaction(emoji: "👍", count: 2)])
+    XCTAssertEqual(talk.rows?[0].reactions, all)
     XCTAssertEqual(talk.reacted, 1)
     XCTAssertNil(talk.error)
 
     // One on a conversation since cleared never shows as a message.
     server.answers["threads/react"] = nil
     let gone = try target(0)
-    var clear = Sample.entry(4, "clear", [:])
+    var clear = Sample.entry(5, "clear", [:])
     clear["parentId"] = NSNull()
-    server.say(Sample.appended(103, [clear], run: nil))
+    server.say(Sample.appended(104, [clear], run: nil))
     await until("cleared") { self.talk.rows?.map(\.text) == ["Conversation cleared"] }
     await talk.react("🎉", to: gone)
     XCTAssertEqual(talk.rows?.map(\.text), ["Conversation cleared"])
@@ -822,7 +825,7 @@ extension Talk {
     await talk.load()
     var waiting: [CheckedContinuation<Void, Never>] = []
     server.answers["threads/react"] = {
-      await withCheckedContinuation { waiting.append($0) }
+      if waiting.count < 3 { await withCheckedContinuation { waiting.append($0) } }
       return #"{"json":{"ok":true}}"#
     }
     let goal = try target(0)

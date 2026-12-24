@@ -383,7 +383,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.17 A reaction pops when it appears or its count rises, whoever sent it, never when a page opens or scrolls. Reduce Motion stops it (manual visual check).
 - S9b.18 A success haptic follows one's own reaction once the server has it, never a refused one, and none with Reduce Motion (Talk.testReact counts them, manual device check).
 - S9b.19 Holding an image or a file opens the menu and nothing else, also without words. A tap still opens it (Viewing.testViewing).
-- S9b.20 VoiceOver offers each reaction, Reply and Copy as actions of the message, whose reading includes its reactions and their counts (manual VoiceOver check).
+- S9b.20 VoiceOver offers Reply, each reaction and Copy as actions of the message, in that order, whose reading includes its reactions and their counts (manual VoiceOver check).
 - S9b.21 The largest text, dark mode and Reduce Motion (manual visual check).
 - Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
 - Out · Later or left aside: swipe to reply, editing a sent message, selecting its text, reading it aloud, removing its link preview.

@@ -4,7 +4,7 @@ This client lets existing accounts search, read and answer direct chats and grou
 
 Install the workspace with pnpm. From this directory run `pnpm bundle` before opening the shared Tangow scheme in Xcode. Rebundle after changing the engine or shared code. The app requires iOS 26 or newer. Leave the team and signing identity out of the project and pass them to xcodebuild at build time.
 
-For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPhone simulator and run `pnpm verify`. This type-checks and bundles the engine and starts a loopback fixture on an available port for the UI tests. The journeys cover signing in and out, relaunching, switching spaces, searching, retrying a failed search, answering a conversation that loses its connection, answering a group until the person leaves it, and opening its images and files. Arguments go to xcodebuild, as in `pnpm verify -only-testing:TangowUITests/Talking`. Use a disposable simulator because the app persists its session across launches.
+For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPhone simulator and run `pnpm verify`. This type-checks and bundles the engine and starts a loopback fixture on an available port for the UI tests. The journeys cover signing in and out, relaunching, switching spaces, searching, retrying a failed search, answering a conversation that loses its connection, answering a group until the person leaves it, replying and reacting to a message, and opening images and files. Arguments go to xcodebuild, as in `pnpm verify -only-testing:TangowUITests/Talking`. Use a disposable simulator because the app persists its session across launches.
 
 For a device compilation check without signing, run
 `xcodebuild build -scheme Tangow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.
@@ -15,7 +15,7 @@ The app accepts HTTPS or loopback HTTP. The server origin and bearer token persi
 
 The engine is shared TypeScript running in JavaScriptCore, off the main thread. It holds each conversation, folds snapshots and events with `@tangow/core`, and returns only the rows that changed. It lays out Home's sections with `packages/core/src/inbox-spaces.ts`, as Expo does. It also takes link and table rules from `packages/chat-ui`, link cards and file names from `apps/mobile/lib`, the faces' proportions and poses from `apps/mobile/lib/clay-face.ts`, and the state of runs between two snapshots from `apps/web/src/lib/thread-events.ts`, so changing those files changes this app.
 
-A bot's chat and a group's are one `Conversation`: its `Chat` says which, and the engine names the right target on the wire. In a group each row carries its speaker. A run or an author the events do not name makes the app read the page again.
+A bot's chat and a group's are one `Conversation`: its `Chat` says which, and the engine names the right target on the wire. In a group each row carries its speaker. A run or an author the events do not name makes the app read the page again. A reaction is a message that holds only an emoji. The engine draws the person’s own before the server has it, and lets go of it when an entry comes back with the same nonce.
 
 Swift owns HTTP, the cutting of the event stream, reconnection, Keychain and everything on screen. Its local equivalents of Expo behavior are origin validation, bearer transport and session cleanup, foreground polling, the reconnection delays, Markdown layout, primary bot placement, preview fallback, mute state and calendar formatting.
 

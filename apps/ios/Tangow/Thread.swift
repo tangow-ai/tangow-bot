@@ -630,21 +630,29 @@ private struct MessageMenu: ViewModifier {
           // A palette would stay open for another choice.
           .controlGroupStyle(.palette).menuActionDismissBehavior(.enabled)
         }
-        answers
+        reply
+        copy
       }
+      // The system offers the last one first. As in Expo that is Reply, and Copy ends the list.
       .accessibilityActions {
-        ForEach(emoji, id: \.self) { emoji in Button("React \(emoji)") { react(emoji) } }
-        answers
+        copy
+        ForEach(emoji.reversed(), id: \.self) { emoji in
+          Button("React \(emoji)") { react(emoji) }
+        }
+        reply
       }
     } else {
       content
     }
   }
 
-  @ViewBuilder private var answers: some View {
+  @ViewBuilder private var reply: some View {
     if let target = line.row.target {
       Button("Reply", systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
     }
+  }
+
+  @ViewBuilder private var copy: some View {
     if let text = line.copyText {
       Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
     }
