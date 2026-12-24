@@ -79,12 +79,7 @@ import SwiftUI
         apply(change)
       } else if request == mine, !Task.isCancelled, let target = change.focus ?? focus,
         change.rows.contains(where: { $0.id == target }) {
-        let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
-        found = change.rows.map { row in
-          let line = held[row.id] ?? Line(row)
-          line.row = row
-          return line
-        }
+        find(change.rows)
         foundOlder = change.older
         focus = target
       }
@@ -126,11 +121,20 @@ import SwiftUI
   private(set) var sent = 0
 
   var draft = ""
+  /// The message the next one answers.
+  private(set) var reply: Target?
+  func answer(_ target: Target?) { reply = target }
+  /// Counts the reactions the server took.
+  private(set) var reacted = 0
+  /// Reactions leave one after the other, in the order they were chosen.
+  @ObservationIgnored private var leaving: [(key: [String], task: Task<Void, Never>)] = []
   private(set) var sending = false
   private var refusal: String?
   private var failure: Failed?
   private var dismissed: String?
-  @ObservationIgnored private var unsent: (text: String, nonce: String)?
+  /// The messages tried since one last left. The server may hold any of them, its answer lost, so
+  /// each keeps its nonce however often the person goes from one to another.
+  @ObservationIgnored private var unsent: [(text: String, target: String?, nonce: String)] = []
 
   /// The latest `follow` still running: one that was replaced ends after the next has begun.
   @ObservationIgnored private var watch: UUID?
@@ -242,20 +246,31 @@ import SwiftUI
     latest()
     let typed = draft
     let message = words
-    if unsent?.text != message { unsent = (message, UUID().uuidString) }
-    let nonce = unsent!.nonce
+    let answered = reply
+    let tried = unsent.first { $0.text == message && $0.target == answered?.id }
+    let nonce = tried?.nonce ?? UUID().uuidString
+    if tried == nil { unsent.append((message, answered?.id, nonce)) }
     sending = true
     sent += 1
     draft = ""
+    reply = nil
     refusal = nil
     do {
       let chat = chat
       try await session.ask(
         for: chat,
-        { try await $0.send(chat, message, nonce: nonce) }, then: { _, _ in })
-      unsent = nil
+        { try await $0.send(chat, message, nonce: nonce, to: answered) }, then: { _, _ in })
+      unsent = []
     } catch {
-      draft = draft.isEmpty ? typed : typed + "\n" + draft
+      // Words written meanwhile go under the ones that come back, and what is in the field is what
+      // leaves next: a quote only one of the two was written for goes.
+      if words.isEmpty {
+        draft = typed
+        reply = answered
+      } else {
+        draft = typed + "\n" + draft
+        if reply?.id != answered?.id { reply = nil }
+      }
       if case Failure.rejected(let reason) = error {
         refusal = reason
       } else {
@@ -266,6 +281,45 @@ import SwiftUI
     }
     sending = false
     await load()
+  }
+
+  /// Shows a reaction at once, and takes it back if the server refuses it. The same one is sent
+  /// once however often it is tapped while it leaves.
+  func react(_ emoji: String, to target: Target) async {
+    let key = [target.id, emoji]
+    guard !gone, !leaving.contains(where: { $0.key == key }) else { return }
+    refusal = nil
+    let before = leaving.last?.task
+    let task = Task { await deliver(emoji, to: target.id, after: before) }
+    leaving.append((key, task))
+    await task.value
+    leaving.removeAll { $0.key == key }
+  }
+
+  private func deliver(_ emoji: String, to entry: String, after before: Task<Void, Never>?) async {
+    let chat = chat
+    let nonce = UUID().uuidString
+    do {
+      try await session.ask(
+        for: chat,
+        { engine in
+          apply(try await engine.react(id, emoji, to: entry, nonce: nonce))
+          await before?.value
+          return try await engine.reaction(chat, emoji, to: entry, nonce: nonce)
+        },
+        then: { _, _ in })
+      reacted += 1
+    } catch {
+      guard !gone else { return }
+      if let undone = try? await session.engine?.react(id, nil, to: entry, nonce: nonce) {
+        apply(undone)
+      }
+      if case Failure.rejected(let reason) = error {
+        refusal = reason
+      } else {
+        refusal = "Could not update reaction"
+      }
+    }
   }
 
   /// Marks what is on screen as read, trying again while the person is still here.
@@ -299,6 +353,7 @@ import SwiftUI
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
+    if found != nil, let rows = change.found { find(rows) }
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)
@@ -307,6 +362,14 @@ import SwiftUI
     set(\.asker, change.asker)
     set(\.workers, change.workers)
     set(\.failure, change.failure)
+  }
+
+  /// Shows these rows as the found page. A reaction can part a pile of images, and back.
+  private func find(_ rows: [Row]) {
+    let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
+    let lines = rows.map { held[$0.id] ?? Line($0) }
+    for (line, row) in zip(lines, rows) where line.row != row { line.row = row }
+    if lines.map(\.id) != found?.map(\.id) { found = lines }
   }
 
   /// Leaves a value that did not change alone, so what reads it is not drawn again.

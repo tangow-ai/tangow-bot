@@ -48,6 +48,28 @@ final class Viewing: XCTestCase {
     reader.buttons.matching(NSPredicate(format: "label ==[c] 'close' OR label ==[c] 'done'"))
       .firstMatch.tap()
 
+    // An image sent without words is held for its own menu, which opens nothing.
+    app.swipeUp()
+    XCTAssertTrue(failed.waitForExistence(timeout: 3))
+    XCTAssertLessThan(failed.frame.midY, app.bar.frame.minY - 80)
+    failed.press(forDuration: 1)
+    let reply = app.buttons["Reply"]
+    XCTAssertTrue(reply.waitForExistence(timeout: 3))
+    XCTAssertFalse(app.buttons["Copy"].exists)
+    reply.tap()
+    let cancel = app.buttons["Cancel reply"]
+    XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+    XCTAssertTrue(app.staticTexts["Replying to, Attachment"].exists)
+    XCTAssertFalse(close.exists)
+    cancel.tap()
+    XCTAssertTrue(cancel.waitForNonExistence(timeout: 3))
+    app.swipeDown()
+    file.press(forDuration: 1)
+    XCTAssertTrue(reply.waitForExistence(timeout: 3))
+    XCTAssertFalse(reader.exists)
+    app.buttons["Copy"].tap()
+    XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
+
     // Five images: a swipe, a thumbnail, a double tap, and down to close.
     let pile = app.buttons["Image 1 of 5, from You"]
     XCTAssertTrue(pile.waitForExistence(timeout: 5))

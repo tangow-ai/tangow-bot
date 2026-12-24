@@ -100,6 +100,6 @@ final class Journey: XCTestCase {
 
 @MainActor func signOut(_ app: XCUIApplication) {
   let button = app.buttons["Sign out"]
-  if !button.isHittable { app.swipeUp() }
+  for _ in 0..<4 where !button.isHittable { app.swipeUp() }
   button.tap()
 }
