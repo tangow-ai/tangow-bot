@@ -143,6 +143,51 @@ extension SearchTests {
     XCTAssertEqual(reads, 2)
   }
 
+  func testRefreshAcrossPeople() async throws {
+    defer { try? store.clear() }
+    try store.save(Credential(origin: try origin("127.0.0.1"), token: "first"))
+    var held: [CheckedContinuation<Void, Never>] = []
+    var reads = 0
+    let asked = [expectation(description: "First read"), expectation(description: "Second read")]
+    let session = Session(
+      store: store,
+      transport: { request in
+        switch request.url?.path {
+        case "/rpc/me":
+          reads += 1
+          let read = reads
+          if read <= 2 {
+            await withCheckedContinuation {
+              held.append($0)
+              asked[read - 1].fulfill()
+            }
+          }
+          if read == 1 { throw Failure.unauthorized }
+          return Data(self.profile.utf8)
+        case "/rpc/spaces/list": return Data(self.spaces.utf8)
+        default: return Data(#"{"token":"next"}"#.utf8)
+        }
+      })
+    let old = Task { await session.refresh() }
+    await fulfillment(of: [asked[0]], timeout: 3)
+    await session.logout(revoke: false)
+    await session.login(server: "127.0.0.1", email: "a", password: "b")
+    // The next person's read does not wait for the one left behind.
+    let next = Task { await session.refresh() }
+    await fulfillment(of: [asked[1]], timeout: 3)
+    // A late refusal neither signs them out nor frees the place of their read.
+    held.first?.resume()
+    await old.value
+    XCTAssertTrue(session.signedIn)
+    let joined = Task { await session.refresh() }
+    await Task.yield()
+    held.last?.resume()
+    await next.value
+    await joined.value
+    XCTAssertNotNil(session.sections)
+    XCTAssertEqual(reads, 2)
+  }
+
   func testFailedInbox() async throws {
     defer { try? store.clear() }
     try store.save(Credential(origin: try origin("127.0.0.1"), token: "fixture"))

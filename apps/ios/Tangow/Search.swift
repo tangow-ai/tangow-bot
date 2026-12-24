@@ -54,14 +54,15 @@ struct SearchTab: View {
   @State private var presented = false
   @State private var visited = false
   @State private var path: [Chat] = []
-  @FocusState private var focused: Bool
 
   var body: some View {
     NavigationStack(
       path: Binding(
         get: { path },
         set: {
-          focused = false
+          // A field still focused when the push begins is focused again by the system after Back.
+          UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
           path = $0
         })
     ) {
@@ -75,19 +76,14 @@ struct SearchTab: View {
             get: { session.search.query },
             set: {
               if $0 != session.search.query { session.search.edit($0, in: session) }
-            }), isPresented: $presented
+            }), isPresented: $presented,
+          placement: .navigationBarDrawer(displayMode: .always)
         )
-        .searchFocused($focused)
         .autocorrectionDisabled().textInputAutocapitalization(.never)
         .onAppear {
-          if visited {
-            focused = false
-          } else {
-            presented = true
-            visited = true
-          }
+          if !visited { presented = true }
+          visited = true
         }
-        .onDisappear { focused = false }
     }
   }
 }

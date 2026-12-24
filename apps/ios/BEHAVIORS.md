@@ -142,10 +142,12 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S3 · manual, compare rows with Home — Each row adds the bot portrait to Expo’s title, kind, bot name and snippet.
 - S3 · testSearch — Dragging results dismisses the keyboard.
 - S3 · testSearch — Tapping a match while typing opens its own conversation at the latest messages.
-- S3 · testSearch — Back retains the query with the keyboard closed.
+- S3 · testSearch — Back retains the query with the keyboard closed, even when a result was tapped while typing.
+- S3 · testSearch — Closing the search and changing tabs leaves the field on the page.
 - S3 · testSearch — Switching tabs retains query and results with the keyboard closed.
 - S3 · testSearch — Signing out clears query and results before the next login.
 - S3 · testExpiredSearch — A 401 clears the query and returns to sign-in.
+- S3 · testRefreshAcrossPeople — A list still loading at sign-out neither delays nor signs out the next person.
 - S3 · manual, switch appearance — The field and rows share Home’s light or dark surface.
 - S3 · manual, select the largest text size — Scroll the full prompt and read the kind below each title.
 - S3 · manual, enable Reduce Motion — Check the system navigation transition and reduced portrait motion.
