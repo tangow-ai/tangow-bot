@@ -261,7 +261,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testGroupCalls — A dropped stream reconnects, and an expired session returns to Sign in, as with a bot.
 - S6 · testGroupHeader and manual visual check — The header shows up to three members’ still portraits, then how many more, and the group’s name on one line, with the bell when silenced.
 - S6 · testGroupHeader — The header follows a new name, member or silence.
-- S6 · testGathering — VoiceOver reads the group’s name in the header, and Working while a bot works. Expo reads the name only.
+- S6 · testGathering — VoiceOver reads the group’s name in the header, its members’ names, and Working while a bot works. Expo leaves Working out.
 - S6 · testVoices and testSides — Only the signed-in person’s messages sit right, in the user color. Another person’s sit left, in the same color, as in Expo.
 - S6 · testVoices — A message naming no author is the group creator’s.
 - S6 · testOldServer — A server too old to say who made a group or silenced it still loads. Expo fills these in the same way.
@@ -274,21 +274,25 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testGathering — VoiceOver reads who wrote each message, then its text.
 - S6 · testNews — Another person’s message that arrives on screen is marked read, like a bot’s. Expo leaves the group unread.
 - S6 · testStrangers — A bot or person the page does not name yet gets their name from the page read again at once.
-- S6 · testTwoBots — Two bots writing at once each have a row, and a word for one changes only that row.
+- S6 · testLateNames — A page older than what is shown never takes a name away, and a newer one words it.
+- S6 · testTwoBots and testThreeBots — Bots writing at once each have a row under their own name, and a word for one changes only that row.
 - S6 · testTwoBots and testHandover — When one finishes, its message takes the place of its own live row and the other’s stays.
 - S6 · testGroupWorking and manual visual check — The working line names the bot at work and shows its portrait and the tool in use. It stays while the bot writes, as in Expo.
 - S6 · testGroupWorking and manual visual check — Several at work show as “2 agents working” with their portraits together, and no tool.
+- S6 · testToolOwner — The tool shown is always one the named bot uses. Expo can show the tool of a bot that stopped to wait.
 - S6 · testGroupWorking — A bot waiting on the person is not shown as working.
-- S6 · testGroupFailure — A bot’s failure stays on screen when another bot starts, until it is dismissed.
+- S6 · testGroupFailure and testThreeBots — A bot’s failure stays on screen when another bot starts, until it is dismissed or another bot fails.
 - S6 · testGroupAnswer — The field reads “Answer” with the bot’s name when the bot that answers a message naming none is the one asking.
 - S6 · testGroupAnswer — It reads “Message” with the group’s name when another bot asks, when several wait, or when the question is for another person.
-- S6 · testOwners — A run seen only starting is read again to learn whose it is, so another person’s question never becomes this one’s.
+- S6 · testLeadChanges — The field follows a new lead or member as soon as the list says so.
+- S6 · testOwners — A run seen starting, or a question of a run not seen starting, makes the app read the page again to learn whose it is. Until it answers, the question counts as this person’s.
 - S6 · testDestinations and testSearch — A match in a group shows the `#` and the group’s name, and opens that group.
-- S6 · testGroupGone and testGathering — A group deleted, or left on another device, closes its open conversation and returns to the list.
+- S6 · testGroupGone and testGathering — A group deleted, or left on another device, closes its open conversation and returns to the list. One the list leaves out while its page still opens stays.
 - S6 · testGroupGone — One that comes back opens whole.
+- S6 · testTwins — A chat listed twice does not stop the app.
 - S6 · testCrowd — A 200-entry group opens on its newest message, and new words never move what is being read.
 - S6 · manual, count redraws while two bots write — One streamed word redraws only its row. No test counts redraws.
-- S6 · manual, select the largest text size — Names and the working line wrap instead of being cut, and the header stays readable.
+- S6 · manual, select the largest text size — Names, the working line and the tool in use wrap instead of being cut, and the header stays readable.
 - S6 · manual, switch appearance — Marks, names, initials and pills follow light and dark.
 
 - Deferred · Version footer — The experimental target has no bundle version.
