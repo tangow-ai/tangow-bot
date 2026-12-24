@@ -270,7 +270,7 @@ v1 was installed on the maintainer's iPhone. The first reaction was not about fl
 | 5. Settings | The page behind the avatar: name, email, server, action confirmations, archived bots and groups, sign out | Astra, Opus |
 | 6. Groups | Groups in the list and in Search, and a group's conversation: each sender's name and portrait, reading, streaming, text and Send | Opus, Astra |
 | 7. Spaces | The current space's name in the header, a menu and a swipe between spaces with their dots, a chat opened in its own space | Astra, Opus |
-| 8. Verdict | Section 6's step 4, unchanged | Opus, Astra |
+| 8. Verdict | Section 6's step 4, now slice 12 of section 14 | Opus, Astra |
 
 Slices 4 and 5 start together: Settings opens from the current account menu until the avatar lands. The iPhone build is refreshed after each merge, and the maintainer can stop at any of them.
 
@@ -286,3 +286,28 @@ Slices 4 and 5 start together: Settings opens from the current account menu unti
 **Later, only if the trial says to go on:** Your turn and Library, creating and organizing chats, the pages behind Settings (models, connections, voice, computer, integrations, skills, usage, profile), and the rest of the conversation: older messages, photos and files, cards, reactions, replies, stopping a run.
 
 An independent `founding-engineer` review cut All spaces, the header menus and notifications, and split groups from Home's look. It also advised read-only Settings; confirmations and archived chats stay, because the feedback was that too much is missing.
+
+## 14. After the second trial on the iPhone: use a conversation for real
+
+With slices 1 to 7 installed, the feedback was again that many things are missing. A full comparison with `apps/mobile` found about 240 capabilities missing and 40 partial. Porting them all before a verdict would cost more than the question is worth, so these slices cover what a person does in a conversation every day: they are what fluidity depends on. This section replaces "Later" in section 13 and "Never hidden" in section 1 for the items below.
+
+| Slice | Content |
+| --- | --- |
+| 8a. Moving through a conversation | Earlier messages, opening a search result at its message, Stop, Copy |
+| 8b. Rich content | Images with a full-screen viewer, files, link preview cards, and no object on the Pinned and Other headings |
+| 9. Acting | Question, choice, approval, secret and draft cards, reply, reactions |
+| 10. Writing | Photo library, camera, files, dictation, the `@` picker |
+| 11. Your turn | The tab and its dot, reusing slice 9's cards. Pin and silence from a row of Home |
+| 12. Verdict | Section 6's step 4: a short tour on the iPhone, both apps on the same heavy conversations. Changelog entry |
+
+Slices 8a and 8b start together. The two models keep alternating code and review, and the iPhone build is refreshed after each slice.
+
+**Rules**
+
+- **Check after slice 8:** if images make scrolling worse than Expo's, stop and say so.
+- **Media:** images, files and preview pictures are artifacts read from the signed-in server with `artifacts/get`, in the conversation's space. Nothing is loaded from another host, so section 3's rule on remote images stands. Their bytes never pass through the JavaScript engine. They are cached per account and erased at sign-out.
+- **Still never hidden:** what stays undrawn (widgets, computer and app connection cards) keeps the row "Open Tangow to see this".
+
+**Agreed with the maintainer as missing at the verdict:** Library, the plus button and organizing, pages of a bot and of a group, pages behind Settings, notifications, live computer, widgets. They add screens, not evidence about fluidity.
+
+An independent `founding-engineer` review moved Library and Home's creation after the verdict, cut editing a sent message, text selection, swipe to reply and the `/` picker, and asked for the check after slice 8 and the media rule.
