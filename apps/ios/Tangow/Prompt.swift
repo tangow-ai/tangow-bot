@@ -1,13 +1,36 @@
 import SwiftUI
 
+private struct CardType: ViewModifier {
+  @ScaledMetric var size: CGFloat
+  let weight: Font.Weight
+  func body(content: Content) -> some View {
+    content.font(.system(size: size, weight: weight))
+  }
+}
+extension View {
+  fileprivate func cardType(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View {
+    modifier(CardType(size: size, weight: weight))
+  }
+  fileprivate func cardTitle(_ settled: Bool) -> some View {
+    cardType(settled ? 16 : 17, settled ? .medium : .semibold).tracking(-0.34)
+  }
+}
 struct PromptView: View {
   let card: Decision
   @State private var edit = false
   private var p: Prompt { card.prompt }
-  private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Tokens.decisionRadius) }
+  private var compact: Bool { card.discarding || (p.key.isEmpty && p.kind != "draft") }
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: compact ? 20 : Tokens.decisionRadius)
+  }
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if let to = p.sentTo {
+    VStack(alignment: .leading, spacing: compact ? 4 : p.kind == "draft" ? 12 : 8) {
+      if card.discarding {
+        HStack {
+          Text("Discarded")
+          Button("Undo") { card.undo() }.underline()
+        }.font(.subheadline)
+      } else if let to = p.sentTo {
         SentDraft(prompt: p, to: to)
       } else if p.kind == "question" {
         Questions(card: card)
@@ -23,21 +46,34 @@ struct PromptView: View {
       if !p.status.isEmpty && p.sentTo == nil {
         HStack(spacing: 6) {
           if p.checked == true { Image(systemName: "checkmark").accessibilityHidden(true) }
-          Text(p.status).foregroundStyle(Tokens.mutedForeground)
-        }.font(.subheadline)
+          if let name = p.created, p.status.hasSuffix(name) {
+            let prefix = Text(String(p.status.dropLast(name.count))).foregroundColor(
+              Tokens.mutedForeground)
+            Text("\(prefix)\(Text(name).fontWeight(.semibold))")
+          } else {
+            Text(p.status).foregroundStyle(Tokens.mutedForeground)
+          }
+        }.font(.footnote)
       }
-      if let reason = card.question?.error ?? card.error {
+      if !card.discarding,
+        let reason = card.question?.error ?? card.error ?? (edit ? nil : card.invalid)
+      {
         Text(reason).foregroundStyle(Tokens.destructive).font(.footnote)
           .onAppear { AccessibilityNotification.Announcement(reason).post() }
       }
-      if card.busy { ProgressView().frame(maxWidth: .infinity) }
+
     }
-    .frame(maxWidth: p.key.isEmpty && p.kind != "draft" ? nil : .infinity, alignment: .leading)
-    .padding(p.key.isEmpty ? 16 : 20)
+    .frame(maxWidth: compact ? nil : .infinity, alignment: .leading)
+    .foregroundStyle(Tokens.foreground)
+    .padding(.horizontal, compact ? 16 : 20).padding(.vertical, compact ? 12 : 20)
     .background(p.key.isEmpty ? Tokens.chatBot : Tokens.surface, in: shape)
-    .edge(Tokens.cardEdge, of: shape)
+    .edge(compact ? Tokens.settledEdge : Tokens.cardEdge, of: shape)
     .background {
-      if !p.key.isEmpty {
+      if compact {
+        shape.fill(Tokens.chatBot).shadow(
+          color: Tokens.settledEdge.lift, radius: Tokens.settledEdge.blur / 2,
+          y: Tokens.settledEdge.y)
+      } else if !p.key.isEmpty {
         shape.inset(by: 12).fill(Tokens.surface).shadow(
           color: Tokens.decisionLift, radius: 16, y: 14)
       }
@@ -48,6 +84,7 @@ struct PromptView: View {
     .sensoryFeedback(.selection, trigger: card.taps)
     .sensoryFeedback(.impact(weight: .light), trigger: card.commits)
     .onDisappear { Task { await card.disappear() } }
+    .task { if !p.key.isEmpty && !p.fields.isEmpty { _ = await card.validate() } }
     .sheet(isPresented: $edit) { EditDecision(card: card) }
   }
 }
@@ -57,22 +94,27 @@ private struct Tile: View {
   var detail: String?
   var picked = false
   var other = false
+  var filled = false
   let act: () -> Void
   var body: some View {
     Button(action: act) {
       HStack(spacing: 12) {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
           Text(label).font(.body.weight(.medium)).foregroundStyle(
-            other ? Tokens.mutedForeground : Tokens.foreground)
+            filled ? Tokens.primaryForeground : other ? Tokens.mutedForeground : Tokens.foreground)
           if let detail { Text(detail).font(.footnote).foregroundStyle(Tokens.mutedForeground) }
         }
         Spacer(minLength: 0)
-        if picked || other {
-          Image(systemName: other ? "pencil" : "checkmark").accessibilityHidden(true)
-        }
+        Image(systemName: other ? "pencil" : "checkmark").font(.subheadline).frame(width: 15)
+          .foregroundStyle(other ? Tokens.mutedForeground : Tokens.foreground).opacity(
+            other || picked ? 1 : 0
+          ).accessibilityHidden(true)
       }
       .padding(.horizontal, 16).padding(.vertical, 14).frame(minHeight: 52)
       .contentShape(Rectangle())
+      .background(
+        filled ? Tokens.primary : Color.clear, in: RoundedRectangle(cornerRadius: Tokens.linkRadius)
+      )
       .overlay(
         RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(
           picked ? Tokens.foreground : Tokens.optionRing,
@@ -92,10 +134,15 @@ private struct Action: View {
     Button(action: act) {
       HStack(spacing: 6) {
         if lock { Image(systemName: "lock.fill").font(.footnote).accessibilityHidden(true) }
-        Text(label).font(.body.weight(.medium)).multilineTextAlignment(.center)
+        Text(label).cardType(14, kind == "allow" ? .medium : .regular).multilineTextAlignment(
+          .center)
       }.padding(.horizontal, 16).padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: kind == "deny" ? 40 : height)
-        .foregroundStyle(kind == "allow" ? Tokens.primaryForeground : Tokens.foreground)
+        .foregroundStyle(
+          kind == "allow"
+            ? Tokens.primaryForeground
+            : kind == "always" ? Tokens.foreground : Tokens.mutedForeground
+        )
         .background(
           kind == "allow" ? Tokens.primary : kind == "always" ? Tokens.secondary : Color.clear,
           in: Capsule()
@@ -119,20 +166,32 @@ private struct Questions: View {
             act("reopen", line.id)
           } label: {
             HStack {
-              Text(line.label).foregroundStyle(Tokens.mutedForeground)
+              Text(line.label).foregroundStyle(Tokens.mutedForeground).containerRelativeFrame(
+                .horizontal
+              ) { width, _ in width * 0.36 }
               Text(line.value)
               Spacer()
-              Image(systemName: "pencil").accessibilityHidden(true)
-            }.font(.subheadline).padding(.vertical, 10)
+              Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+            }.font(.headline).frame(minHeight: 44)
           }
         }
         if !q.header.isEmpty {
-          Text(q.header).font(.footnote).foregroundStyle(Tokens.mutedForeground)
+          let heading = Text(q.heading ?? "").fontWeight(.medium)
+          let progress = Text(q.progress ?? "").fontWeight(.semibold).foregroundColor(
+            Tokens.mutedForeground)
+          Text("\(heading)\(progress)").font(.body)
         }
-        ForEach(q.markdown.indices, id: \.self) { i in BlockView(block: q.markdown[i]) }
-        if !card.prompt.detail.isEmpty { Text(card.prompt.detail).font(.footnote) }
+        ForEach(q.markdown.indices, id: \.self) { i in
+          BlockView(block: q.markdown[i]).fontWeight(.semibold).tracking(-0.34)
+        }
+        if !card.prompt.detail.isEmpty {
+          Text(card.prompt.detail).font(.footnote).foregroundStyle(Tokens.mutedForeground)
+        }
         ForEach(q.options) { option in
-          Tile(label: option.label, detail: option.detail, picked: q.selected.contains(option.id)) {
+          Tile(
+            label: option.label, detail: option.detail, picked: q.selected.contains(option.id),
+            filled: q.busy && q.selected.contains(option.id)
+          ) {
             card.taps += 1
             act("tap", option.id)
           }
@@ -143,8 +202,16 @@ private struct Questions: View {
         } else if q.id != nil {
           Tile(label: "Other…", other: true) { act("openOther") }
         }
-        if q.skip { Action(label: "Skip", kind: "deny") { act("skip") } }
-        if let primary = q.primary { Action(label: primary) { act("confirm") } }
+        if q.skip {
+          HStack {
+            Spacer()
+            Button("Skip") { act("skip") }.cardType(14).foregroundStyle(Tokens.mutedForeground)
+              .frame(minHeight: 44)
+          }
+        }
+        if let primary = q.primary {
+          Action(label: card.busy ? "Sending…" : primary) { act("confirm") }
+        }
       } else {
         ProgressView()
       }
@@ -189,7 +256,9 @@ private struct AnswerField: View {
       Button {
         Task { await card.intent("confirm") }
       } label: {
-        Image(systemName: "arrow.up").frame(width: 32, height: 32).foregroundStyle(
+        Image(systemName: label == "Next" ? "checkmark" : "arrow.up").cardType(14, .semibold).frame(
+          width: 32, height: 32
+        ).foregroundStyle(
           Tokens.primaryForeground
         ).background(Tokens.primary, in: Circle())
       }.accessibilityLabel(label).opacity(field.canSend ? 1 : 0.3).disabled(!field.canSend)
@@ -206,16 +275,16 @@ private struct AnswerField: View {
 private struct FocusChoice: View {
   let card: Decision
   var body: some View {
-    Text(card.prompt.title).font(.headline)
+    Text(card.prompt.title).cardTitle(card.prompt.key.isEmpty)
     if !card.prompt.detail.isEmpty {
-      Text(card.prompt.detail).foregroundStyle(Tokens.mutedForeground)
+      Text(card.prompt.detail).font(.footnote).foregroundStyle(Tokens.mutedForeground)
     }
     if !card.prompt.key.isEmpty {
       ForEach(card.prompt.actions) { option in
         if option.id == "_dismissed" {
           Action(label: option.label, kind: "deny") { Task { await card.send(option.id) } }
         } else {
-          Tile(label: option.label) {
+          Tile(label: option.label, filled: card.pending == option.id) {
             card.taps += 1
             Task { await card.send(option.id) }
           }
@@ -230,16 +299,19 @@ private struct ProtectedEntry: View {
   let label: String
   @State private var secret = ""
   var body: some View {
-    Text(card.prompt.title).font(.headline)
-    if !card.prompt.detail.isEmpty { Text(card.prompt.detail).font(.footnote) }
+    Text(card.prompt.title).cardTitle(card.prompt.key.isEmpty)
+    if !card.prompt.detail.isEmpty {
+      Text(card.prompt.detail).font(.footnote).foregroundStyle(Tokens.mutedForeground)
+    }
     if !card.prompt.key.isEmpty {
       SecureField(label, text: $secret).textContentType(.none).autocorrectionDisabled()
         .textInputAutocapitalization(.never)
-        .padding(14).overlay(
-          RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(Tokens.border)
+        .font(.callout).padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 44)
+        .overlay(
+          RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(Tokens.outline)
         )
         .onSubmit { save() }.onDisappear { secret = "" }
-      Action(label: "Save") { save() }.disabled(secret.isEmpty).opacity(secret.isEmpty ? 0.5 : 1)
+      Action(label: card.busy ? "Saving…" : "Save") { save() }.disabled(secret.isEmpty)
     }
   }
   private func save() {
@@ -254,22 +326,26 @@ private struct Approval: View {
   var body: some View {
     let p = card.prompt
     if p.kind != "routine" {
-      HStack {
-        if !p.key.isEmpty { Circle().frame(width: 6, height: 6) }
+      HStack(spacing: 8) {
+        if !p.key.isEmpty { Circle().fill(Tokens.foreground).frame(width: 6, height: 6) }
         Text("Needs your call")
-      }.font(.footnote).foregroundStyle(Tokens.mutedForeground)
+      }.font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
     }
     Text(
       p.kind == "bot" && card.edited ? "Create bot “" + (card.fields["name"] ?? "") + "”?" : p.title
-    ).font(.headline).accessibilityAddTraits(.isHeader)
+    ).cardTitle(p.key.isEmpty).accessibilityAddTraits(.isHeader)
     if let r = p.routine {
       VStack(alignment: .leading, spacing: 4) {
-        Label(r.name, systemImage: "repeat").font(.headline)
+        Label(r.name, systemImage: "repeat").font(.caption.weight(.semibold))
         Text(r.schedule).foregroundStyle(Tokens.mutedForeground)
         Text(r.prompt)
         if r.notify { Text("Notifies you each run").foregroundStyle(Tokens.mutedForeground) }
-      }.font(.footnote).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(Tokens.border))
+      }.font(.footnote).padding(.horizontal, 12).padding(.vertical, 10).frame(
+        maxWidth: .infinity, alignment: .leading
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(
+          Tokens.border, lineWidth: 0.5))
     } else if p.kind == "bot" && card.edited {
       VStack(alignment: .leading) {
         Text("Instructions").font(.caption).foregroundStyle(Tokens.mutedForeground)
@@ -277,13 +353,17 @@ private struct Approval: View {
       }
       if let detail = p.readonly, !detail.isEmpty { Text(detail).font(.subheadline) }
     } else if !p.detail.isEmpty {
-      Text(p.detail).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+      Text(p.detail).font(.footnote).foregroundStyle(Tokens.mutedForeground).fixedSize(
+        horizontal: false, vertical: true)
     }
     if !p.key.isEmpty {
       ForEach(p.actions) { option in
         Action(
-          label: option.label, kind: option.id, lock: option.id == "allow" && p.kind != "routine"
-        ) { Task { await card.send(option.id) } }.padding(.top, option.id == "allow" ? 8 : 0)
+          label: card.pending == option.id ? "Sending…" : option.label, kind: option.id,
+          lock: option.id == "allow" && p.kind != "routine"
+        ) { Task { await card.send(option.id) } }.disabled(
+          option.id == "allow" && card.invalid != nil
+        ).padding(.top, option.id == "allow" ? 8 : 0)
         if option.id == "allow" && !p.fields.isEmpty {
           Action(label: "Edit", kind: "deny") { edit = true }
         }
@@ -297,76 +377,97 @@ private struct Mail: View {
   @Binding var edit: Bool
   var body: some View {
     let p = card.prompt
-    HStack {
+    let message = card.fields["text"] ?? ""
+    HStack(spacing: 8) {
       Label(p.app ?? "", systemImage: p.chat == true ? "message" : "envelope")
       Spacer()
-      if !p.detail.isEmpty {
-        Text("Not sent").foregroundStyle(Tokens.destructive)
-      } else if card.edited {
-        Text("Edited")
+      if edit || card.edited || !p.detail.isEmpty {
+        Circle().frame(width: 6, height: 6)
+        Text(edit ? "Editing" : !p.detail.isEmpty ? "Not sent" : "Edited")
       }
-    }.font(.footnote).foregroundStyle(Tokens.mutedForeground)
-    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-      if let account = p.account {
-        GridRow {
-          Text("From").foregroundStyle(Tokens.mutedForeground)
-          Text(account)
-        }
-      }
+    }.font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
+    VStack(alignment: .leading, spacing: 8) {
+      MailLine(label: "From", value: p.account ?? "", owner: p.owner ?? "")
       ForEach(p.fields) { field in
         let value = card.fields[field.id] ?? field.value
-        if field.id != "text" && !value.isEmpty {
-          GridRow {
-            Text(field.label).foregroundStyle(Tokens.mutedForeground)
-            Text(value)
-          }
-        }
+        if field.id != "text" && !value.isEmpty { MailLine(label: field.label, value: value) }
       }
-    }.font(.subheadline).padding(.vertical, 4)
+    }
     Button {
       edit = true
     } label: {
-      HStack(alignment: .top) {
-        Text(card.fields["text"] ?? "").frame(maxWidth: .infinity, alignment: .leading)
+      ZStack(alignment: .topTrailing) {
+        Text(message).frame(maxWidth: .infinity, alignment: .leading).padding(
+          .trailing, 24)
         if !p.key.isEmpty {
-          Image(systemName: "pencil").font(.footnote).foregroundStyle(Tokens.mutedForeground)
+          Image(systemName: "pencil").cardType(14).foregroundStyle(Tokens.mutedForeground)
         }
       }.padding(.horizontal, 16).padding(.vertical, 12).background(
         Tokens.well, in: RoundedRectangle(cornerRadius: Tokens.linkRadius))
-    }.accessibilityLabel("Edit").accessibilityValue(card.fields["text"] ?? "")
-    if !p.detail.isEmpty { Text(p.detail).foregroundStyle(Tokens.destructive) }
-    if card.discarding {
-      HStack {
-        Text("Discarded")
-        Button("Undo") { card.undo() }.underline()
-      }
-    } else if !p.key.isEmpty {
+    }.accessibilityLabel("Edit").accessibilityValue(message)
+    if !p.detail.isEmpty { Text(p.detail).font(.footnote).foregroundStyle(Tokens.mutedForeground) }
+    if !p.key.isEmpty {
       HStack(spacing: 8) {
         Button {
           card.discard()
         } label: {
           disc("trash")
         }.accessibilityLabel("Discard")
-        ShareLink(item: card.fields["text"] ?? "") { disc("square.and.arrow.up") }
+        ShareLink(item: message) { disc("square.and.arrow.up") }
           .accessibilityLabel("Share")
         if let send = p.actions.first(where: { $0.id == "allow" }) {
-          Action(label: send.label, lock: true, height: Tokens.mobileAction) {
+          Action(
+            label: card.busy ? "Sending…" : send.label, lock: true, height: Tokens.mobileAction
+          ) {
             Task { await card.send("allow") }
-          }
+          }.disabled(card.invalid != nil)
         }
       }.padding(.top, 8)
     }
   }
   private func disc(_ icon: String) -> some View {
-    Image(systemName: icon).frame(width: Tokens.mobileAction, height: Tokens.mobileAction)
-      .background(Tokens.secondary, in: Circle())
+    Image(systemName: icon).font(.body).frame(
+      width: Tokens.mobileAction, height: Tokens.mobileAction
+    )
+    .background(Tokens.secondary, in: Circle())
+  }
+}
+private struct MailLine: View {
+  let label, value: String
+  var owner: String?
+  @Environment(\.dynamicTypeSize) private var size
+  var body: some View {
+    let layout =
+      size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 0))
+    layout {
+      Text(label).foregroundStyle(Tokens.mutedForeground).frame(
+        width: size.isAccessibilitySize ? nil : 72, alignment: .leading)
+      HStack(spacing: 6) {
+        if let owner {
+          Text(owner.isEmpty ? "?" : String(owner.prefix(1))).font(.caption).frame(
+            width: 24, height: 24
+          ).background(Tokens.secondary, in: Circle()).accessibilityHidden(true)
+          if !owner.isEmpty { Text(owner).fontWeight(.medium) }
+        }
+        if !value.isEmpty {
+          Text(
+            verbatim: value.contains("@")
+              ? value.map(String.init).joined(separator: "\u{200B}") : value
+          )
+          .foregroundStyle(label == "From" ? Tokens.mutedForeground : Tokens.foreground)
+          .accessibilityLabel(value)
+        }
+      }
+    }.font(.subheadline).frame(minHeight: 24).accessibilityElement(children: .combine)
   }
 }
 private struct SentDraft: View {
   let prompt: Prompt
   let to: String
   var body: some View {
-    HStack(spacing: 12) {
+    HStack(alignment: .top, spacing: 12) {
       Image(systemName: "checkmark").frame(width: 32, height: 32).foregroundStyle(.white)
         .background(Tokens.success, in: Circle())
       VStack(alignment: .leading) {
@@ -377,10 +478,10 @@ private struct SentDraft: View {
             let date = try? Date(
               at, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: at.contains(".")))
           {
-            Text(date, style: .time).font(.caption)
+            Text(date, style: .time).font(.caption).foregroundStyle(Tokens.mutedForeground)
           }
         }
-        Text("to " + to).font(.subheadline)
+        Text("to " + to).font(.subheadline).lineLimit(1)
         Label(prompt.sentLine ?? "", systemImage: prompt.chat == true ? "message" : "envelope")
           .font(.subheadline).padding(.top, 8)
       }
@@ -391,24 +492,62 @@ private struct SentDraft: View {
 private struct EditDecision: View {
   let card: Decision
   @Environment(\.dismiss) private var dismiss
+  @State private var opening: [String: String] = [:]
+  @State private var expanded = false
+  @State private var saving = false
   var body: some View {
+    let folded = card.prompt.fields.filter {
+      $0.editable && ["cc", "bcc"].contains($0.id) && $0.value.isEmpty
+        && (opening[$0.id] ?? "").isEmpty
+    }
     NavigationStack {
       Form {
+        if let reason = card.invalid { Text(reason).foregroundStyle(Tokens.destructive) }
         ForEach(card.prompt.fields.filter(\.editable)) { f in
-          Section(f.label) {
-            TextField(
-              f.label,
-              text: Binding(get: { card.fields[f.id] ?? f.value }, set: { card.fields[f.id] = $0 }),
-              axis: f.id == "text" || f.id == "instructions" ? .vertical : .horizontal
-            )
-            .accessibilityLabel(f.label)
-            .textInputAutocapitalization(.never).autocorrectionDisabled()
+          if expanded || !folded.contains(f) {
+            Section(f.label) {
+              TextField(
+                f.label,
+                text: Binding(
+                  get: { card.fields[f.id] ?? f.value },
+                  set: {
+                    card.fields[f.id] = $0
+                    card.invalid = nil
+                  }), axis: f.id == "text" || f.id == "instructions" ? .vertical : .horizontal
+              )
+              .accessibilityLabel(f.label).textInputAutocapitalization(
+                f.id == "text" ? .sentences : .never
+              ).autocorrectionDisabled(f.id != "text")
+            }
           }
+        }
+        if !expanded && !folded.isEmpty {
+          Button(folded.map(\.label).joined(separator: "/")) { expanded = true }
         }
         if let detail = card.prompt.readonly, !detail.isEmpty { Text(detail) }
       }.navigationTitle(card.prompt.kind == "bot" ? "Create bot" : "Edit message")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Done") { dismiss() } }
-    }
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") {
+              card.fields = opening
+              card.invalid = nil
+              dismiss()
+            }
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") {
+              saving = true
+              Task {
+                if await card.validate() {
+                  card.error = nil
+                  dismiss()
+                }
+                saving = false
+              }
+            }.disabled(saving)
+          }
+        }
+    }.onAppear { opening = card.fields }.interactiveDismissDisabled(card.fields != opening)
   }
 }
