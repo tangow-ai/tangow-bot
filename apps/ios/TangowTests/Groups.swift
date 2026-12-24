@@ -242,6 +242,7 @@ final class GroupRows: XCTestCase {
   let device = UserDefaults(suiteName: "GroupTests")!
   var session: Session!
   var life: Task<Void, Never>?
+  var following = true
 
   override func setUp() async throws {
     try store.save(Credential(origin: try origin("localhost"), token: "session"))
@@ -271,7 +272,10 @@ final class GroupRows: XCTestCase {
     return session.conversation(with: chat)
   }
   func follow(_ talk: Conversation) {
-    life = Task { await talk.follow { _ in await Task.yield() } }
+    life = Task {
+      await talk.follow { _ in await Task.yield() }
+      following = false
+    }
   }
 
   func testGroupList() async throws {
@@ -361,8 +365,8 @@ final class GroupRows: XCTestCase {
     XCTAssertTrue(talk.gone)
     XCTAssertFalse(bot.gone, "A bot’s conversation stays, as before")
     server.feeds.last?.finish()
-    await life?.value
-    XCTAssertEqual(server.feeds.count, 1, "It stops following")
+    await until("It stops following") { !self.following }
+    XCTAssertEqual(server.feeds.count, 1)
 
     // Back again, it opens whole.
     list([Sample.group()])
