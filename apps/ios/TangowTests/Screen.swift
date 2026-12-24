@@ -281,6 +281,13 @@ import XCTest
     await rest(100)
     XCTAssertEqual(server.dropped, ["a"])
     await scroll(to: 0)
+    // So do those covered for a while.
+    let cover = UIViewController()
+    cover.modalPresentationStyle = .fullScreen
+    screen.present(cover, animated: false)
+    await rest(300)
+    await withCheckedContinuation { done in cover.dismiss(animated: false) { done.resume() } }
+    XCTAssertNil(pictures.first?.view.image)
     server.held = false
     for _ in 0..<100 where pictures.first?.view.image == nil { await rest(20) }
     XCTAssertNotNil(pictures.first?.view.image)
@@ -294,22 +301,22 @@ import XCTest
       $0.fill(CGRect(x: 0, y: 0, width: 40, height: 30))
     }
     for id in ["a", "b", "c", "d"] { server.artifacts[id] = gray }
-    /// Whether the corner of the pile is covered.
-    func marked(_ ids: [String]) async throws -> Bool {
-      await show([Sample.user(ids.count, "", extra: ["blocks": ids.map { Sample.image($0) }])])
-      for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
-      await rest(300)
-      let front = try XCTUnwrap(pictures.map(\.frame).max { $0.width < $1.width })
-      let corner = CGRect(x: front.maxX - 30, y: front.maxY - 14, width: 4, height: 2)
-      let drawn = UIGraphicsImageRenderer(bounds: corner).image { _ in
-        screen.view.drawHierarchy(in: screen.view.bounds, afterScreenUpdates: true)
-      }
-      return Pictures.color(drawn, 0.5, 0.5) != [1, 1, 1]
+    func pile(_ n: Int, _ ids: [String]) -> [String: Any] {
+      Sample.user(n, "", extra: ["blocks": ids.map { Sample.image($0) }])
     }
-    let three = try await marked(["a", "b", "c"])
-    XCTAssertFalse(three)
-    let four = try await marked(["a", "b", "c", "d"])
-    XCTAssertTrue(four)
+    await show([pile(1, ["a", "b", "c"]), Sample.user(2, "Words"), pile(3, ["a", "b", "c", "d"])])
+    for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
+    await rest(300)
+    let drawn = UIGraphicsImageRenderer(bounds: screen.view.bounds).image { _ in
+      screen.view.drawHierarchy(in: screen.view.bounds, afterScreenUpdates: true)
+    }
+    // The one in front is the widest.
+    let wide = try XCTUnwrap(pictures.map(\.frame.width).max())
+    let corners = pictures.map(\.frame).filter { $0.width > wide - 1 }.map {
+      Pictures.color(
+        drawn, ($0.maxX - 28) / drawn.size.width, ($0.maxY - 13) / drawn.size.height)
+    }
+    XCTAssertEqual(corners, [[1, 1, 1], [0, 0, 0]], "Three go without a count, four do not")
   }
 
   func testNewest() async throws {

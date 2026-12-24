@@ -124,6 +124,8 @@ import XCTest
     await session.logout(revoke: false)
     XCTAssertEqual(kept(), [])
     XCTAssertNil(session.media)
+    for _ in 0..<50 where server.dropped.isEmpty { await rest() }
+    XCTAssertEqual(server.dropped, ["late"], "The download went on")
     server.held = false
     do {
       _ = try await late.value
