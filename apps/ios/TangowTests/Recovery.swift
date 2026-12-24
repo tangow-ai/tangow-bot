@@ -4,7 +4,7 @@ import XCTest
 
 private let me = #"{"json":{"name":"Sam Lee","spaceId":"s","primaryBotId":"p"}}"#
 private let list =
-  #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Shared","avatarCharacter":"atlas","preview":"News","notifyOnFinish":false,"isOwner":false},{"id":"p","name":"Main","preview":""}]},"spaces":[{"id":"s","name":"Personal","bots":[{"id":"a","name":"Shared","preview":"News","notifyOnFinish":false}],"botSections":[{"id":"empty","name":"Empty"}],"directMessages":{"position":0,"hidden":false}}]}}"#
+  #"{"json":{"current":{"id":"s","groups":[],"bots":[{"id":"a","name":"Shared","avatarCharacter":"atlas","preview":"News","notifyOnFinish":false,"isOwner":false},{"id":"p","name":"Main","preview":""}]},"spaces":[{"id":"s","name":"Personal","bots":[{"id":"a","name":"Shared","preview":"News","notifyOnFinish":false}],"botSections":[{"id":"empty","name":"Empty"}],"directMessages":{"position":0,"hidden":false}}]}}"#
 
 @MainActor final class Recovery: XCTestCase {
   func testPortal() async throws {

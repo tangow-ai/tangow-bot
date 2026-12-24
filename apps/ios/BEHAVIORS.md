@@ -262,7 +262,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testGroupHeader and manual visual check — The header shows up to three members’ still portraits, then how many more, and the group’s name on one line, with the bell when silenced.
 - S6 · testGroupHeader — The header follows a new name, member or silence.
 - S6 · testGathering — VoiceOver reads the group’s name in the header, and Working while a bot works. Expo reads the name only.
-- S6 · testVoices and testSides — Only the signed-in person’s messages sit right, in the user color. Another person’s sit left, in the bot color.
+- S6 · testVoices and testSides — Only the signed-in person’s messages sit right, in the user color. Another person’s sit left, in the same color, as in Expo.
 - S6 · testVoices — A message naming no author is the group creator’s.
 - S6 · testVoices and manual visual check — In a burst the name shows once above the first message, the portrait once beside the last, and the others line up with them.
 - S6 · testVoices and testSides — Another person’s portrait is their initials on the user color.
@@ -271,6 +271,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testVoices — A handoff names both bots.
 - S6 · testVoices — “Open Tangow to see this” stands under the name of who sent it.
 - S6 · testGathering — VoiceOver reads who wrote each message, then its text.
+- S6 · testNews — Another person’s message that arrives on screen is marked read, like a bot’s. Expo leaves the group unread.
 - S6 · testStrangers — A bot or person the page does not name yet gets their name from the page read again at once.
 - S6 · testTwoBots — Two bots writing at once each have a row, and a word for one changes only that row.
 - S6 · testTwoBots and testHandover — When one finishes, its message takes the place of its own live row and the other’s stays.

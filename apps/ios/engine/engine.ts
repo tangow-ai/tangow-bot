@@ -9,6 +9,9 @@ import {
   spaceInboxItems,
 } from "@tangow/core";
 import { userInitials } from "../../web/src/lib/user-initials.js";
+import { botSpeaker } from "./conversation.js";
+import type { Bot, Group } from "./roster.js";
+import { roster } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
 export * from "./conversation.js";
@@ -28,13 +31,15 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);
   const space = spaces.find((s) => s.id === me.spaceId);
   if (!space || current.id !== space.id) throw Error("Missing space");
-  const { bots } = current;
+  const { bots, groups } = current;
   const primary = bots.find((bot) => bot.id === me.primaryBotId);
-  roster = new Map(bots.map((bot) => [bot.id, bot]));
-  items = spaceInboxItems({ ...space, bots, groups: [] }, me.primaryBotId);
+  roster.viewer = me.userId;
+  roster.bots = new Map(bots.map((bot) => [bot.id, bot]));
+  roster.groups = new Map(groups.map((group) => [group.id, group]));
+  items = spaceInboxItems({ ...space, bots, groups }, me.primaryBotId);
   return JSON.stringify({
-    roster: bots.map(row),
-    primary: primary ? row(primary) : null,
+    roster: [...bots.map(botRow), ...groups.map(groupRow)],
+    primary: primary ? botRow(primary) : null,
     space: space.name,
     initials: initials(me.name),
     sections: arranged(folded),
@@ -52,35 +57,47 @@ function arranged(folded: string[]) {
   return inboxBlocks(applyCollapsedSections(items, new Set(folded))).map(
     ({ key, heading, rows }) => ({
       id: key,
-      title: heading?.title,
+      title: heading?.section.zone === "unassigned" ? "Other" : heading?.title,
       icon:
         heading?.section.zone === "bots"
           ? BOTS_SECTION_ICON
           : heading && sectionIconOrDefault(heading.section.icon),
       folded: !!heading?.section.collapsed,
       news: !!heading?.section.hiddenUnread,
-      rows: rows.flatMap((item) => (item.type === "bot" ? [row(item.bot)] : [])),
+      rows: rows.map((item) => (item.type === "bot" ? botRow(item.bot) : groupRow(item.group))),
     }),
   );
 }
 
-type Bot = Outputs["spaces"]["list"]["current"]["bots"][number];
-let roster = new Map<string, Bot>();
-let items: InboxSpaceItem<Bot, never>[] = [];
-const row = (bot: Bot) => {
-  const snippet = bot.preview.trim().split(/\s+/).slice(0, 40).join(" ");
+let items: InboxSpaceItem<Bot, Group>[] = [];
+
+function chatRow({ id, name, preview, unread, updatedAt }: Bot | Group, fallback = "") {
+  const snippet = preview.trim().split(/\s+/).slice(0, 40).join(" ");
   return {
-    id: bot.id,
-    name: bot.name,
-    preview: snippet || bot.title || "No messages yet",
-    unread: !!bot.unread,
-    muted: bot.isOwner === true && !bot.notifyOnFinish,
-    avatar: characterById(bot.avatarCharacter).id,
-    updatedAt: snippet ? bot.updatedAt : null,
-    status: bot.status ?? "",
-    working: isWorkingStatus(bot.status),
+    id,
+    name,
+    preview: snippet || fallback || "No messages yet",
+    unread: !!unread,
+    updatedAt: snippet ? updatedAt : null,
   };
-};
+}
+
+const botRow = (bot: Bot) => ({
+  ...chatRow(bot, bot.title),
+  muted: bot.isOwner === true && !bot.notifyOnFinish,
+  avatar: characterById(bot.avatarCharacter).id,
+  status: bot.status ?? "",
+  working: isWorkingStatus(bot.status),
+});
+
+const groupRow = (group: Group) => ({
+  ...chatRow(group),
+  muted: group.muted,
+  avatar: "",
+  status: "",
+  working: false,
+  members: group.members.map(botSpeaker),
+});
 
 export function search(q: string) {
   return wire("search/query", { q } satisfies Inputs["search"]["query"]);
@@ -89,12 +106,16 @@ export function search(q: string) {
 export function results(raw: string) {
   const { hits } = unwrap<Outputs["search"]["query"]>(raw);
   return JSON.stringify(
-    hits.flatMap(({ botId, kind, title, snippet, messageId, artifactId, routineId, url }) => {
+    hits.flatMap((hit) => {
+      const { kind, title, snippet, botId, groupId } = hit;
+      const { messageId, artifactId, routineId, url } = hit;
       if (!["conversation", "message", "file", "link", "routine"].includes(kind)) return [];
-      const id = JSON.stringify([kind, botId, messageId, artifactId, routineId, url]);
-      const bot = botId && roster.get(botId);
-      if (!bot || (kind === "routine" && bot.isOwner !== false)) return [];
-      return [{ id, kind, title, snippet, chat: row(bot) }];
+      const id = JSON.stringify([kind, botId ?? groupId, messageId, artifactId, routineId, url]);
+      const bot = roster.bots.get(botId ?? "");
+      const group = roster.groups.get(groupId ?? "");
+      if (kind === "routine" && bot?.isOwner !== false) return [];
+      const chat = group ? groupRow(group) : bot && botRow(bot);
+      return chat ? [{ id, kind, title, snippet, chat }] : [];
     }),
   );
 }

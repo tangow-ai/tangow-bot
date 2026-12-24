@@ -39,7 +39,7 @@ import XCTest
     ]
     let answer = Sample.json([
       "json": [
-        "current": ["id": "s", "bots": [work, loose]],
+        "current": ["id": "s", "bots": [work, loose], "groups": []],
         "spaces": [["id": "s", "name": "Studio", "botSections": sections]],
       ]
     ])

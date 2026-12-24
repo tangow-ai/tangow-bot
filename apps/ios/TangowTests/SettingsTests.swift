@@ -234,7 +234,7 @@ import XCTest
           restored ? #"{"id":"b","name":"Writer","preview":"","avatarCharacter":"ivy"}"# : ""
         if lists == 1 { await withCheckedContinuation { go = $0 } }
         return
-          #"{"json":{"current":{"id":"home","bots":[\#(bot)]},"spaces":[{"id":"home","name":"Personal","botSections":[]}]}}"#
+          #"{"json":{"current":{"id":"home","groups":[],"bots":[\#(bot)]},"spaces":[{"id":"home","name":"Personal","botSections":[]}]}}"#
       }
     }
     let poll = Task { await session.refresh() }
@@ -249,6 +249,27 @@ import XCTest
     await poll.value
     await c.value
     XCTAssertEqual(session.sections?.first?.rows.first?.name, "Writer")
+  }
+
+  func testGroupRestored() async throws {
+    defer { try? store.clear() }
+    var restored = false
+    let session = try make { path, _ in
+      switch path {
+      case "me": return Sample.me
+      case "groups/restore":
+        restored = true
+        return #"{"json":{"ok":true}}"#
+      default: return Sample.list(groups: restored ? [Sample.group()] : [])
+      }
+    }
+    await session.refresh()
+    XCTAssertEqual(session.sections?.flatMap(\.rows).map(\.id), ["b", "p"])
+    let settings = SettingsModel(session)
+    let group = Archived(id: "g", name: "Launch", canManage: true)
+    settings.groups = [group]
+    await settings.change(group, restore: true)
+    XCTAssertEqual(session.sections?.flatMap(\.rows).map(\.id), ["g", "b", "p"])
   }
 
   func testSlowHint() async throws {

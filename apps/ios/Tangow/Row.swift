@@ -11,20 +11,24 @@ struct Failed: Decodable, Equatable {
 
 /// One line of a conversation, ready to draw.
 struct Row: Decodable, Equatable, Identifiable {
-  enum Kind: String, Decodable { case user, bot, line, divider, failure, unsupported }
+  /// `person` is another person of a group: only the signed-in one is `user`.
+  enum Kind: String, Decodable { case user, person, bot, line, divider, failure, unsupported }
   let id: String
   let kind: Kind
   let text: String
   let gap: CGFloat
   let marker, title, quote, count: String?
   let reactions: [Reaction]
+  /// In a group, who it is from: `named` above it and `faced` beside it once per burst.
+  let speaker: Speaker?
+  let named, faced: Bool
   /// Still being written.
   var writing: Bool { id.hasPrefix("progress:") }
   /// `text`, laid out. The engine fills it in away from the main thread.
   var blocks: [Block] = []
 
   private enum CodingKeys: CodingKey {
-    case id, kind, text, gap, marker, title, quote, count, reactions
+    case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
   }
 }
 
@@ -35,8 +39,12 @@ struct Change: Decodable {
   /// The rows that are new or read differently.
   var rows: [Row]
   let working, typing, answering, words: Bool
-  /// A run finished, failed or was stopped.
-  let ended: Bool
+  /// The page holds more than the events brought: a run ended, or they left someone unnamed.
+  let stale: Bool
+  /// The bots at work in a group.
+  let workers: [Speaker]
+  /// The bot a group's next message goes to.
+  let asker: String?
   let activity, status: String?
   let failure: Failed?
 }

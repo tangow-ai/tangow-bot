@@ -38,7 +38,7 @@ import XCTest
       ] as [[String: Any]]
     return Sample.json([
       "json": [
-        "current": ["id": "home", "bots": bots], "spaces": [["id": "home", "name": "Personal", "botSections": []]],
+        "current": ["id": "home", "bots": bots, "groups": [Sample.group()]], "spaces": [["id": "home", "name": "Personal", "botSections": []]],
       ]
     ])
   }
@@ -57,9 +57,17 @@ import XCTest
       ]
     }
     let rows = try await engine.results(Sample.json(["json": ["hits": hits]]))
-    XCTAssertEqual(rows.map(\.title), ["Title 0", "Title 1", "Title 2", "Title 3", "Title 5"])
-    XCTAssertEqual(rows.map(\.kind), ["conversation", "message", "file", "link", "routine"])
-    XCTAssertEqual(rows.last?.chat.name, "Planner")
+    XCTAssertEqual(
+      rows.map(\.title), ["Title 0", "Title 1", "Title 2", "Title 3", "Title 5", "Title 7"])
+    XCTAssertEqual(
+      rows.map(\.kind), ["conversation", "message", "file", "link", "routine", "message"])
+    XCTAssertEqual(rows[4].chat.name, "Planner")
+    let group = try XCTUnwrap(rows.last).chat
+    XCTAssertEqual([group.id, group.name], ["g", "Launch"])
+    XCTAssertTrue(group.isGroup)
+    let gone = ["groupId": "left", "kind": "message", "title": "Left", "snippet": ""]
+    let left = try await engine.results(Sample.json(["json": ["hits": [gone]]]))
+    XCTAssertTrue(left.isEmpty)
     XCTAssertEqual(rows.first?.snippet, "Excerpt")
   }
 

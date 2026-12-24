@@ -4,6 +4,7 @@ import SwiftUI
 struct ThreadView: View {
   let conversation: Conversation
   @Environment(\.scenePhase) private var phase
+  @Environment(\.dismiss) private var dismiss
   @State private var attempt = 0
 
   private struct Life: Equatable {
@@ -33,9 +34,13 @@ struct ThreadView: View {
       .toolbar {
         ToolbarItem(placement: .principal) {
           HStack(spacing: 8) {
-            Portrait(
-              character: chat.avatar, status: conversation.status ?? chat.status,
-              working: conversation.working, size: 32, live: true)
+            if let members = chat.members {
+              Members(bots: members)
+            } else {
+              Portrait(
+                character: chat.avatar, status: conversation.status ?? chat.status,
+                working: conversation.working, size: 32, live: true)
+            }
             Text(chat.name).font(.headline).lineLimit(1)
             if chat.muted {
               Image(systemName: "bell.slash").font(.footnote).foregroundStyle(.secondary)
@@ -52,6 +57,7 @@ struct ThreadView: View {
         }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
+      .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
       .task(id: Life(active: phase == .active, attempt: attempt)) {
         if phase == .active { await conversation.follow() }
       }
@@ -95,12 +101,30 @@ private struct LineView: View {
   }
 }
 
-/// What the bot is doing before its first words: three dots, or the tool in use.
+/// What the bot is doing before its first words, or who is at work in a group: three dots, or the
+/// tool in use.
 private struct TypingView: View {
   let conversation: Conversation
   @Environment(\.accessibilityReduceMotion) private var reduced
 
   var body: some View {
+    let workers = conversation.workers
+    let crowd = workers.count > 1 ? "\(workers.count) agents working" : nil
+    if let worker = workers.first {
+      Signed(name: Text(crowd ?? worker.name)) {
+        if crowd == nil { SpeakerMark(speaker: worker, live: true) } else { Pile(bots: workers) }
+      } content: {
+        bubble.accessibilityLabel(
+          crowd ?? "\(worker.name), \(conversation.activity ?? "Working")")
+      }
+      .padding(.horizontal, 14).padding(.top, 14)
+    } else {
+      bubble.accessibilityLabel(conversation.activity ?? "Working")
+        .padding(.horizontal, 14).padding(.top, 8)
+    }
+  }
+
+  private var bubble: some View {
     HStack {
       Group {
         if let activity = conversation.activity {
@@ -115,11 +139,9 @@ private struct TypingView: View {
       .foregroundStyle(Tokens.mutedForeground)
       .padding(.horizontal, 16).frame(minHeight: 40)
       .background(Tokens.chatBot, in: .rect(cornerRadius: 20))
-      .accessibilityElement(children: .combine)
-      .accessibilityLabel(conversation.activity ?? "Working")
       Spacer(minLength: 64)
     }
-    .padding(.horizontal, 14).padding(.top, 8)
+    .accessibilityElement(children: .combine)
   }
 
   private struct Dot: View {
@@ -242,14 +264,19 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     }
     guard let now = conversation.lines else { return }
     let before = source.snapshot().itemIdentifiers
+    let old = lines
     let ids = now.map(\.id) + (conversation.typing ? [Self.typing] : [])
     lines = Dictionary(uniqueKeysWithValues: now.map { ($0.id, $0) })
     guard ids != before else { return }
-    // A finished reply takes the place of the one being written, which was already on screen.
-    let written = before.last { $0.hasPrefix("progress:") && lines[$0] == nil }
     if !before.isEmpty {
       new = Set(ids).subtracting(before).subtracting([Self.typing])
-      if let written, let final = ids.last(where: new.contains) {
+      // A finished reply takes the place of the one its bot was writing, already on screen.
+      for written in before.reversed() where lines[written] == nil {
+        guard let line = old[written], line.row.writing,
+          let final = ids.last(where: {
+            new.contains($0) && lines[$0]?.row.speaker?.id == line.row.speaker?.id
+          })
+        else { continue }
         new.remove(final)
         layout.replace(written, with: final)
       }

@@ -87,7 +87,7 @@ import SwiftUI
     }
   }
 
-  /// The conversation with a bot, kept while signed in so coming back shows it at once.
+  /// The conversation with a bot or a group, kept while signed in so coming back shows it at once.
   func conversation(with chat: Chat) -> Conversation {
     if let held = conversations[chat.id] { return held }
     let made = Conversation(chat, session: self)
@@ -113,10 +113,10 @@ import SwiftUI
 
   /// Hands over the live stream of a conversation until it ends.
   func listen(
-    to bot: String, _ hear: (Engine, AsyncThrowingStream<Data, Error>) async throws -> Void
+    to chat: Chat, _ hear: (Engine, AsyncThrowingStream<Data, Error>) async throws -> Void
   ) async throws {
     guard let credential, let engine else { throw CancellationError() }
-    let request = try await engine.subscribe(bot)
+    let request = try await engine.subscribe(chat)
     try await expiring(engine) {
       try await hear(
         engine,
@@ -184,7 +184,15 @@ import SwiftUI
       primary = inbox.primary
       space = inbox.space
       initials = inbox.initials
-      for chat in inbox.roster { conversations[chat.id]?.meet(chat) }
+      let listed = Dictionary(uniqueKeysWithValues: inbox.roster.map { ($0.id, $0) })
+      for (id, talk) in conversations {
+        if let chat = listed[id] {
+          talk.meet(chat)
+        } else if talk.chat.isGroup {
+          conversations[id] = nil
+          talk.leave()
+        }
+      }
       error = nil
     } catch Failure.unauthorized {
       if self.engine === engine { await logout(revoke: false) }
