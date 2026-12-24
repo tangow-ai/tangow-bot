@@ -464,6 +464,7 @@ const server = createServer(async (req, res) => {
         snippet: "The venue is booked.",
         messageId: "c7",
       },
+      { kind: "message", botId: "1", title: "Reading", snippet: "Line 185", messageId: "e185" },
       { kind: "file", botId: "2", title: "Launch notes.pdf", snippet: "Schedule for next week" },
       {
         kind: "conversation",
@@ -500,23 +501,50 @@ const server = createServer(async (req, res) => {
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
+      if (json.before === "first") {
+        await setTimeout(2000);
+        return reply({
+          json: { threadId: json.botId, olderCursor: null, entries: entries.slice(0, 2) },
+        });
+      }
+      if (json.around?.entryId === "first") {
+        return reply({
+          json: {
+            threadId: json.botId,
+            olderCursor: "first",
+            entries: [
+              {
+                ...(entries[2] as object),
+                id: "first",
+                payload: { blocks: [{ kind: "text", text: "Draft the reply." }] },
+              },
+            ],
+          },
+        });
+      }
       const messages =
         json.botId === "1"
-          ? [
-              {
-                ...(entries[1] as object),
-                botId: "1",
-                payload: { blocks: [{ kind: "text", text: "Latest reply" }] },
+          ? entries.map((entry, i) => ({
+              ...entry,
+              type: "user.message",
+              payload: {
+                source: "app",
+                blocks: [{ kind: "text", text: i === 199 ? "Latest reply" : `Line ${i + 1}` }],
               },
-            ]
+            }))
           : json.botId === "extra0"
             ? gallery
             : [];
+      if (json.around?.entryId === "e185") {
+        return reply({
+          json: { threadId: json.botId, olderCursor: null, entries: messages.slice(84, 190) },
+        });
+      }
       const page = {
         entries: messages,
         olderCursor: null,
         progress: [],
-        run: null,
+        run: json.botId === "1" ? { id: "work", botId: "1", status: "running" } : null,
         activeRuns: [],
       };
       return reply({ json: { threadId: json.botId, cursor: messages.length, ...page } });

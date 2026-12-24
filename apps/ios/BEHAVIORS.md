@@ -200,9 +200,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Other tabs outside v1 — Your turn, Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · English experiment — Translations and language picker.
-- Out · Read and send only — Reply, react, copy, select, edit and resend, speak and share from a message’s long press or swipe.
+- Out · Read and send only — Reply, react, select, edit and resend, speak and share from a message’s long press or swipe.
 - Out · Read and send only — Attach, dictate, mention, use skills, commands and Smart Reply, and preview links in the field.
-- Out · Read and send only — Stop a run.
 - Out · Read and send only — Answer approvals, choices, questions, secrets and app connections; those cards open in Tangow.
 - Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
 - Out · Read and send only — A viewer’s “Show in conversation” and versions, Markdown and CSV readers, and images written inside Markdown text.
@@ -211,7 +210,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
 - Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
-- Out · Latest page only — Load earlier messages or land on a message from search or a notification.
+- Out · Latest page only — Land on a message from a notification.
 - Out · Latest page only — Table and message previews on their own page.
 - Out · Initials only — Other people’s photos: they are remote images, which this app never loads.
 - Out · No push — Clear a conversation’s notifications when it opens.
@@ -320,6 +319,18 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S7.15 A removed space cannot supply late chat data or start a stream (HomeTests.testLostSpace).
 - S7.16 Reading and sending to a group elsewhere use its own space (HomeTests.testRemoteGroup).
 - S7.17 VoiceOver skips offscreen pages and selection feedback follows the halfway crossing of a swipe, never a page the app moves itself (manual device check).
+
+- S8a.1 Earlier messages stay in order across refresh (Talk.testEarlier, Screen.testPrepend). Check loading, retry and exhausted history manually.
+- S8a.2 Search opens the matching message and returns to live replies (Talk.testAround). A missing match stays live. Check scrolling manually.
+- S8a.3 Stop targets the conversation (Talk.testStop, HomeTests.testRemoteGroup). Check the ring, Reduce Motion, haptic, disabled state and error manually.
+- S8a.4 Copy includes the original words (Talk.testEarlier). Check the system menu and VoiceOver action manually.
+- S8a.5 Short and tall search hits settle below the header. Scrolling returns only across a continuous page. Jump always returns (Screen.testMatch).
+- S8a.6 Older pages hold the next message in place, allow retry and reject stale cursors (Screen.testPrepend, Talk.testDelayedPage).
+- S8a.7 A search page can load earlier messages. A send supersedes a pending search. Failed jumps explain what happened (Talk.testDelayedPage, Talk.testAround).
+- S8a.8 Search passes the match, offers Copy and Stop and remembers a jump across tabs (Searching.testSearch). Routine reports copy their text (ThreadRows.testRoutines).
+- S8a.9 Stop works while waiting, ignores repeated taps and reports errors (Talk.testStop, Talk.testPrompt).
+- S8a.10 Reading past a search page preserves the last message and exposes the next, including after a slow drag (Screen.testMatch, Searching.testSearch).
+- S8a.11 Home stays on its own rows during Search, and a successful retry clears the previous jump error (Screen.testHomeWhileSearching, Talk.testDelayedPage).
 
 ## S8b Images, files and link previews
 

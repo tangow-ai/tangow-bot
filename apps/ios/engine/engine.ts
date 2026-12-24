@@ -132,7 +132,7 @@ export function results(raw: string) {
       const group = roster.groups.get(groupId ?? "");
       if (kind === "routine" && bot?.isOwner !== false) return [];
       const chat = group ? groupRow(group) : bot && botRow(bot);
-      return chat ? [{ id, kind, title, snippet, chat }] : [];
+      return chat ? [{ id, kind, title, snippet, chat, messageId }] : [];
     }),
   );
 }

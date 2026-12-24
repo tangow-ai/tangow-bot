@@ -52,12 +52,13 @@ struct Row: Decodable, Equatable, Identifiable {
   var share: CGFloat?
   /// Still being written.
   var writing: Bool { id.hasPrefix("progress:") }
+  var copyText: String?
   /// `text`, laid out. The engine fills it in away from the main thread.
   var blocks: [Block] = []
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case images, files, card, share
+    case copyText, images, files, card, share
   }
 }
 
@@ -70,6 +71,8 @@ struct Change: Decodable {
   let working, typing, answering, words: Bool
   /// The page holds more than the events brought: a run ended, or they left someone unnamed.
   let stale: Bool
+  var older, focus: String?
+  var stoppable: Bool?
   /// The bots at work in a group.
   let workers: [Speaker]
   /// The bot a group's next message goes to.

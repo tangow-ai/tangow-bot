@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor @Observable final class Line: Identifiable {
   let id: String
   fileprivate(set) var row: Row
+  var copyText: String? { row.copyText }
   init(_ row: Row) {
     id = row.id
     self.row = row
@@ -20,7 +21,93 @@ import SwiftUI
 
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.
-  private(set) var lines: [Line]?
+  private(set) var live: [Line]?
+  private var found: [Line]?
+  private(set) var focus: String?
+  private var foundOlder: String?
+  private var request = UUID()
+  private(set) var older: String?
+  private(set) var loadingEarlier = false
+  private(set) var stoppable = false
+  var hasEarlier: Bool { (found == nil ? older : foundOlder) != nil }
+  var lines: [Line]? { found ?? live }
+
+  func latest() {
+    request = UUID()
+    found = nil
+    focus = nil
+  }
+
+  var joinsLive: Bool {
+    guard let last = found?.last else { return false }
+    return live?.contains { $0.id == last.id } == true
+  }
+
+  func earlier(search: Bool = true) async {
+    let pinned = search && found != nil
+    guard !loadingEarlier, let cursor = pinned ? foundOlder : older else { return }
+    loadingEarlier = true
+    defer { loadingEarlier = false }
+    refusal = nil
+    await history(before: cursor, pinned: pinned)
+  }
+
+  func locate(_ entry: String) async {
+    refusal = nil
+    latest()
+    let mine = request
+    if live == nil, !(await load()) {
+      if request == mine && !Task.isCancelled { refusal = "Could not open message" }
+      return
+    }
+    guard request == mine else { return }
+    await history(around: entry, pinned: true)
+  }
+
+  private func history(before: String = "", around: String = "", pinned: Bool) async {
+    let chat = chat
+    let mine = request
+    do {
+      let change = try await session.ask(
+        for: chat, { try await $0.history(chat, before: before, around: around) },
+        then: { engine, raw in
+          try Task.checkCancellation()
+          guard !pinned || request == mine else { throw CancellationError() }
+          return try await engine.page(id, raw, around: around, before: before, pinned: pinned)
+        })
+      if !pinned {
+        apply(change)
+      } else if request == mine, !Task.isCancelled, let target = change.focus ?? focus,
+        change.rows.contains(where: { $0.id == target }) {
+        let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
+        found = change.rows.map { row in
+          let line = held[row.id] ?? Line(row)
+          line.row = row
+          return line
+        }
+        foundOlder = change.older
+        focus = target
+      }
+    } catch {
+      guard !Task.isCancelled, !pinned || request == mine else { return }
+      refusal = around.isEmpty ? "Could not load earlier messages" : "Could not open message"
+    }
+  }
+
+  func stop() async {
+    guard stoppable, !sending, !gone else { return }
+    sending = true
+    defer { sending = false }
+    refusal = nil
+    let chat = chat
+    do {
+      try await session.ask(for: chat, { try await $0.stop(chat) }, then: { _, _ in })
+      await load()
+    } catch {
+      if case Failure.rejected(let reason) = error { refusal = reason }
+      else { refusal = "Failed to stop work" }
+    }
+  }
   var rows: [Row]? { lines?.map(\.row) }
   private(set) var unreachable = false
   private(set) var working = false
@@ -152,6 +239,7 @@ import SwiftUI
 
   func send() async {
     guard canSend else { return }
+    latest()
     let typed = draft
     let message = words
     if unsent?.text != message { unsent = (message, UUID().uuidString) }
@@ -204,11 +292,13 @@ import SwiftUI
   }
 
   func apply(_ change: Change) {
-    var held = Dictionary(uniqueKeysWithValues: (lines ?? []).map { ($0.id, $0) })
+    older = change.older
+    stoppable = change.stoppable == true
+    var held = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
     for row in change.rows {
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
     }
-    if let order = change.order { lines = order.compactMap { held[$0] } }
+    if let order = change.order { live = order.compactMap { held[$0] } }
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)

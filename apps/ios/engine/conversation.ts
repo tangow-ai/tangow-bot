@@ -16,6 +16,7 @@ import {
   drawsNothing,
   failureSinceLabel,
   groupLeadBotId,
+  isActive,
   isAsideOnlyMessage,
   isRunTerminalEvent,
   isSecretAskBlock,
@@ -29,6 +30,7 @@ import {
   runFailureError,
   skillSourcesOf,
   threadTimeMarkerLabel,
+  withOlderEntries,
 } from "@tangow/core";
 import { linkLargeImageRatio } from "@tangow/ui-tokens";
 import {
@@ -45,6 +47,7 @@ import {
   linkPreviewImageFit,
   linkPreviewLabel,
 } from "../../mobile/lib/link-preview.js";
+import { copyableMessageText } from "../../web/src/lib/message-text.js";
 import type { ThreadState } from "../../web/src/lib/thread-events.js";
 import {
   activeThreadRuns,
@@ -85,6 +88,7 @@ type Row = {
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
+  copyText?: string;
   gap: number;
   marker?: string;
   /** The routine a report comes from. */
@@ -106,12 +110,48 @@ type Row = {
 };
 
 const LOCALE = "en-US";
-const held = new Map<string, { state: ThreadState; order: string; rows: Map<string, string> }>();
+const held = new Map<
+  string,
+  { found?: ThreadState; state: ThreadState; order: string; rows: Map<string, string> }
+>();
 
 const target = (id: string, group: boolean) => (group ? { groupId: id } : { botId: id });
 
 export const read = (id: string, group: boolean) =>
   wire("threads/get", target(id, group) satisfies Inputs["get"]);
+export const stop = (id: string, group: boolean) =>
+  wire("threads/stop", target(id, group) satisfies Inputs["stop"]);
+
+export function history(id: string, group: boolean, before: string, around: string) {
+  return wire("threads/messages", {
+    ...target(id, group),
+    ...(around ? { around: { entryId: around } } : { before }),
+  } satisfies Inputs["messages"]);
+}
+
+// Keep the subscription's cursor and progress independent of a distant search result.
+export function pageOf(id: string, raw: string, around: string, before: string, pinned: boolean) {
+  const page = unwrap<InferContractRouterOutputs<typeof appContract>["threads"]["messages"]>(raw);
+  const thread = held.get(id)!;
+  if (thread.state.threadId !== page.threadId) throw Error();
+  if (!around && !pinned) {
+    if (thread.state.olderCursor === before) thread.state = withOlderEntries(thread.state, page);
+    return change(id);
+  }
+  if (around) {
+    thread.found = {
+      ...thread.state,
+      entries: page.entries,
+      olderCursor: page.olderCursor,
+      layer: new Map(),
+    };
+  } else if (thread.found?.olderCursor === before) {
+    thread.found = withOlderEntries(thread.found, page);
+  }
+  const state = thread.found!;
+  return change(id, false, false, { state, rows: new Map(), order: "" }, around);
+}
+
 export const markRead = (id: string, group: boolean) =>
   wire("threads/markRead", target(id, group) satisfies Inputs["markRead"]);
 export const send = (id: string, group: boolean, text: string, clientNonce: string) =>
@@ -139,7 +179,7 @@ export const caption = (id: string, name: string, mimeType: string, ts?: string)
 export function open(id: string, raw: string, whole: boolean) {
   const page = unwrap<Snapshot>(raw);
   const before = held.get(id);
-  const { snapshot } = reconcileRefreshedThread(before?.state ?? null, page, null);
+  const { snapshot } = reconcileRefreshedThread(before?.state ?? null, page, null, true);
   // Either page may know people and bots the other only numbers; the newer one words them.
   const earlier = before?.state.threadId === page.threadId ? before.state : undefined;
   const state = {
@@ -274,8 +314,7 @@ function speakerOf(item: ThreadItem, state: ThreadState): Speaker | undefined {
   return botSpeaker({ botId: item.botId ?? "", name, avatarCharacter });
 }
 
-function change(id: string, words = false, stale = false) {
-  const thread = held.get(id)!;
+function change(id: string, words = false, stale = false, thread = held.get(id)!, around = "") {
   const { state } = thread;
   const { run, entries, layer } = state;
   const members = membersOf(state);
@@ -322,6 +361,11 @@ function change(id: string, words = false, stale = false) {
     run?.status === "failed" && runFailureError({ type: "run.failed", payload: { ...run } });
   return `{"order":${sameOrder ? "null" : order},"rows":[${changed.map(([, row]) => row)}],${JSON.stringify(
     {
+      focus: view.rowOf.get(around),
+      older: state.olderCursor,
+      stoppable: state.groupId
+        ? runs.some((r) => isActive(r.status))
+        : !!run && isActive(run.status),
       working,
       typing: working && (!!state.groupId || silent),
       workers,
@@ -511,6 +555,12 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
   return view.rows.flatMap((row) => {
     const parts = partsOf(row, view, state);
     const speaker = speakerOf(row.item, state);
+    const copyText =
+      row.item.kind === "message"
+        ? copyableMessageText(row.item) || undefined
+        : row.routine?.kind === "message"
+          ? row.routine.text
+          : undefined;
     const signed = (part?: Part) =>
       speaker && !!part && part.kind !== "line" && part.kind !== "failure";
     const last = parts.findLastIndex(signed);
@@ -522,6 +572,7 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
       const gap = row.marker ? 14 : joined ? 0 : row.firstOfGroup ? 14 : 3;
       return {
         ...part,
+        copyText,
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
         named: row.firstOfGroup && first && !!signed(part),
         faced: row.lastOfGroup && index === last,

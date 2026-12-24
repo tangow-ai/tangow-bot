@@ -388,6 +388,12 @@ final class GroupRows: XCTestCase {
   }
   /// Lets what was started end.
   func rest() async { try? await Task.sleep(for: .milliseconds(80)) }
+  /// Marking the chat read refreshes the list. A refresh asked for meanwhile would join that one, and
+  /// miss what the test changes next.
+  func settle() async {
+    await until("read refresh") { self.server.asked.filter { $0 == "spaces/list" }.count >= 2 }
+    await session.refresh()
+  }
   func open() async throws -> Conversation {
     await session.refresh()
     let chat = try XCTUnwrap(session.sections?.flatMap(\.rows).first { $0.id == "g" })
@@ -514,6 +520,7 @@ final class GroupRows: XCTestCase {
     let talk = try await open()
     follow(talk)
     await until("open") { talk.rows?.count == 1 && !self.server.feeds.isEmpty }
+    await settle()
     let bot = session.conversation(with: Sample.chat("elsewhere", "Old bot"))
     list([])
     let reads = { self.server.asked.filter { $0 == "threads/get" }.count }
@@ -552,6 +559,7 @@ final class GroupRows: XCTestCase {
     let talk = try await open()
     follow(talk)
     await until("open") { talk.rows?.count == 1 && !self.server.feeds.isEmpty }
+    await settle()
     list([])
     let reads = { self.server.asked.filter { $0 == "threads/get" }.count }
     let asked = reads()

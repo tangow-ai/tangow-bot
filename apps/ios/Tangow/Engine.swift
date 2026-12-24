@@ -120,6 +120,13 @@ actor Engine {
     try call("refold", [Array(folded)])
   }
   func read(_ chat: Chat) throws -> Read { try call("read", [chat.id, chat.isGroup]) }
+  func history(_ chat: Chat, before: String, around: String) throws -> Read {
+    try call("history", [chat.id, chat.isGroup, before, around])
+  }
+  func page(_ id: String, _ raw: String, around: String, before: String, pinned: Bool) throws -> Change {
+    laidOut(try call("pageOf", [id, raw, around, before, pinned]))
+  }
+  func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
   func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }
   func send(_ chat: Chat, _ text: String, nonce: String) throws -> Read {

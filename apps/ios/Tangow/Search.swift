@@ -1,9 +1,10 @@
 import SwiftUI
 
-struct Match: Decodable, Identifiable {
+struct Match: Decodable, Identifiable, Hashable {
   let id: String
   let kind, title, snippet: String
   let chat: Chat
+  var messageId: String?
 }
 
 @MainActor @Observable final class Search {
@@ -60,7 +61,7 @@ struct SearchTab: View {
   let taps: Int
   @State private var presented = false
   @State private var visited = false
-  @State private var path: [Chat] = []
+  @State private var path: [Match] = []
   /// Counts the returns to the first result.
   @State private var top = 0
 
@@ -77,8 +78,8 @@ struct SearchTab: View {
     ) {
       SearchResults(session: session, top: top)
         .navigationTitle("Search")
-        .navigationDestination(for: Chat.self) { chat in
-          ThreadView(conversation: session.conversation(with: chat))
+        .navigationDestination(for: Match.self) { hit in
+          ThreadView(conversation: session.conversation(with: hit.chat), entry: hit.messageId)
         }
         .searchable(
           text: Binding(
@@ -127,7 +128,7 @@ private struct SearchResults: View {
             .foregroundStyle(.secondary).listRowBackground(Color.clear)
         }
         ForEach(search.rows) { hit in
-          NavigationLink(value: hit.chat) {
+          NavigationLink(value: hit) {
             HStack(alignment: .top) {
               Mark(chat: hit.chat)
               VStack(alignment: .leading) {
