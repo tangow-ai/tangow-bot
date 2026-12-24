@@ -326,9 +326,9 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8b.1 A message shows its words, then its images, then its files, then its card. Images that follow each other join one pile (ThreadRows.testImages).
 - S8b.2 Images sit on the author's side at Expo's width, in a 4:3 frame, the one behind showing by 8 points (Screen.testPictures, ThreadRows.testImages).
 - S8b.3 Every size is known before a picture arrives, so nothing moves when it does (Screen.testPictures).
-- S8b.4 From four images on, the pile says how many (Viewing.testViewing, manual visual check).
+- S8b.4 From four images on, the pile says how many (manual visual check).
 - S8b.5 An image that fails to load asks again on a tap, then opens (Viewing.testViewing, Pictures.testUnreadableFiles).
-- S8b.6 The viewer opens on the newest image, swipes, follows its thumbnails, zooms, closes with a drag down and shares (Viewing.testViewing).
+- S8b.6 The viewer swipes, follows its thumbnails, zooms and closes with a drag down (Viewing.testViewing). It opens on the newest image, and its share sheet saves one to the photo library (manual check).
 - S8b.7 The viewer shows who sent the image and when, and stays dark (manual visual check).
 - S8b.8 Files share the bubble of the words, with name and size (ThreadRows.testFiles, Groups.testVoices).
 - S8b.9 A tap on a file opens the system's reader under a safe name, or says it could not (Screen.testOpening, Viewing.testViewing, ThreadRows.testFiles).
