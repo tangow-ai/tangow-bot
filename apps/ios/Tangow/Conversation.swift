@@ -126,6 +126,12 @@ import SwiftUI
   private(set) var sent = 0
 
   var draft = ""
+  /// The message the next one answers.
+  private(set) var reply: Target?
+  func answer(_ target: Target?) {}
+  /// Counts the reactions the server took.
+  private(set) var reacted = 0
+  func react(_ emoji: String, to target: Target) async {}
   private(set) var sending = false
   private var refusal: String?
   private var failure: Failed?

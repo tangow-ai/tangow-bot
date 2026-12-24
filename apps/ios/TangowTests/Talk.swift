@@ -659,3 +659,209 @@ extension Talk {
     XCTAssertNil(talk.focus)
   }
 }
+
+/// Answering a message, and reacting to it.
+extension Talk {
+  func target(_ row: Int, line: UInt = #line) throws -> Target {
+    try XCTUnwrap(talk.rows?[row].target, line: line)
+  }
+  /// What a reaction becomes on the server: a reply that holds only the emoji.
+  func reaction(_ seq: Int, _ emoji: String, to entry: String, nonce: String? = nil) -> [String: Any]
+  {
+    var extra: [String: Any] = ["replyTo": ["entryId": entry]]
+    extra["clientNonce"] = nonce
+    return Sample.user(seq, emoji, extra: extra)
+  }
+  var sentReactions: [[String: Any]] { server.bodies["threads/react"] ?? [] }
+
+  func testReply() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.user(8, "Go"), Sample.bot(9, "Done")], group: ["olderCursor": "e8"])
+    }
+    await talk.load()
+    talk.draft = "Why?"
+    talk.answer(try target(0))
+    XCTAssertEqual(talk.reply?.text, "Go")
+    talk.answer(try target(1))
+    XCTAssertEqual(talk.reply?.text, "Done", "The last one chosen wins")
+    talk.answer(nil)
+    XCTAssertNil(talk.reply)
+    XCTAssertEqual(talk.draft, "Why?")
+
+    // It keeps naming its message whatever the page shows meanwhile.
+    talk.answer(try target(1))
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.user(1, "First")]) }
+    await talk.earlier()
+    await talk.locate("e1")
+    XCTAssertEqual(talk.rows?.map(\.text), ["First"])
+    XCTAssertTrue(session.conversation(with: Sample.chat("b", "Scout")).reply?.text == "Done")
+    server.answers["threads/send"] = {
+      XCTAssertNil(self.talk.reply, "The banner closes at once")
+      return #"{"json":{"seq":101}}"#
+    }
+    server.answers["threads/get"] = {
+      Sample.snapshot(
+        [
+          Sample.user(8, "Go"), Sample.bot(9, "Done"),
+          Sample.user(10, "Why?", extra: ["replyTo": ["entryId": "e9"]]),
+        ], cursor: 101)
+    }
+    await talk.send()
+    let sent = try XCTUnwrap(server.bodies["threads/send"]?.last)
+    XCTAssertEqual(sent["replyToMessageId"] as? String, "e9")
+    XCTAssertEqual(sent["text"] as? String, "Why?")
+    XCTAssertNil(talk.reply)
+    XCTAssertEqual(talk.rows?.last?.quote, "Done")
+
+    talk.draft = "And then?"
+    await talk.send()
+    XCTAssertNil(server.bodies["threads/send"]?.last?["replyToMessageId"], "It answers only once")
+  }
+
+  func testReplyFailure() async throws {
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, "Go"), Sample.bot(2, "Done")]) }
+    await talk.load()
+    server.answers["threads/send"] = { throw URLError(.timedOut) }
+    talk.draft = "Why?"
+    talk.answer(try target(1))
+    await talk.send()
+    XCTAssertEqual(talk.draft, "Why?")
+    XCTAssertEqual(talk.reply?.id, "e2")
+    XCTAssertEqual(talk.error, "Failed to send message")
+    await talk.send()
+    talk.answer(try target(0))
+    await talk.send()
+    talk.answer(nil)
+    // One chosen while a message without a quote fails is not lost.
+    server.answers["threads/send"] = {
+      self.talk.answer(try self.target(0))
+      throw URLError(.timedOut)
+    }
+    await talk.send()
+    XCTAssertEqual(talk.reply?.id, "e1")
+    let sent = server.bodies["threads/send"]!
+    XCTAssertEqual(sent.map { $0["replyToMessageId"] as? String }, ["e2", "e2", "e1", nil])
+    let nonces = sent.map { $0["clientNonce"] as! String }
+    XCTAssertEqual(nonces[0], nonces[1])
+    XCTAssertEqual(Set(nonces).count, 3, "The same words with another quote are another message")
+  }
+
+  func testReact() async throws {
+    start()
+    await connected()
+    await talk.load()
+    var resume: CheckedContinuation<Void, Never>?
+    server.answers["threads/react"] = {
+      await withCheckedContinuation { resume = $0 }
+      return #"{"json":{"ok":true}}"#
+    }
+    let tap = Task { await talk.react("👍", to: try target(0)) }
+    await until("sent") { resume != nil }
+    XCTAssertEqual(talk.rows?.map(\.text), ["Go"])
+    XCTAssertEqual(talk.rows?[0].reactions, [Reaction(emoji: "👍", count: 1)], "It shows at once")
+    XCTAssertEqual(talk.reacted, 0)
+    let body = try XCTUnwrap(sentReactions.first)
+    XCTAssertEqual(body["botId"] as? String, "b")
+    XCTAssertEqual(body["messageId"] as? String, "e1")
+    XCTAssertEqual(body["reaction"] as? String, "👍")
+    let nonce = try XCTUnwrap(body["clientNonce"] as? String)
+
+    // A page read before the server took it does not take it away.
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, "Go")], cursor: 100) }
+    await talk.load()
+    XCTAssertEqual(talk.rows?[0].reactions.first?.count, 1)
+    // The stream can say it back before the call ends. It counts once, and another's adds up.
+    server.say(Sample.appended(101, [reaction(2, "👍", to: "e1", nonce: nonce)], run: nil))
+    server.say(Sample.appended(102, [reaction(3, "👍", to: "e1", nonce: "other")], run: nil))
+    await until("both") { self.talk.rows?[0].reactions.first?.count == 2 }
+    XCTAssertEqual(talk.rows?.count, 1)
+    resume?.resume()
+    try await tap.value
+    XCTAssertEqual(talk.rows?[0].reactions, [Reaction(emoji: "👍", count: 2)])
+    XCTAssertEqual(talk.reacted, 1)
+    XCTAssertNil(talk.error)
+
+    // One on a conversation since cleared never shows as a message.
+    server.answers["threads/react"] = nil
+    let gone = try target(0)
+    server.say(Sample.appended(103, [Sample.entry(4, "clear", [:])], run: nil))
+    await until("cleared") { self.talk.rows?.map(\.text) == ["Conversation cleared"] }
+    await talk.react("🎉", to: gone)
+    XCTAssertEqual(talk.rows?.map(\.text), ["Conversation cleared"])
+  }
+
+  func testReactRefused() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.user(1, "Go"), self.reaction(2, "👍", to: "e1", nonce: "old")])
+    }
+    await talk.load()
+    server.answers["threads/react"] = {
+      XCTAssertEqual(
+        self.talk.rows?[0].reactions,
+        [Reaction(emoji: "👍", count: 1), Reaction(emoji: "❤️", count: 1)])
+      throw Failure.rejected("Resource not found")
+    }
+    await talk.react("❤️", to: try target(0))
+    XCTAssertEqual(talk.rows?[0].reactions, [Reaction(emoji: "👍", count: 1)])
+    XCTAssertEqual(talk.error, "Resource not found")
+    server.answers["threads/react"] = { throw URLError(.timedOut) }
+    await talk.react("👍", to: try target(0))
+    XCTAssertEqual(talk.rows?[0].reactions, [Reaction(emoji: "👍", count: 1)])
+    XCTAssertEqual(talk.error, "Could not update reaction")
+    XCTAssertEqual(talk.reacted, 0)
+    // The next one that works leaves no old error behind.
+    server.answers["threads/react"] = nil
+    await talk.react("👍", to: try target(0))
+    XCTAssertNil(talk.error)
+    XCTAssertEqual(talk.rows?[0].reactions, [Reaction(emoji: "👍", count: 2)])
+  }
+
+  func testReactOrder() async throws {
+    await talk.load()
+    var waiting: [CheckedContinuation<Void, Never>] = []
+    server.answers["threads/react"] = {
+      await withCheckedContinuation { waiting.append($0) }
+      return #"{"json":{"ok":true}}"#
+    }
+    let goal = try target(0)
+    let taps = ["👍", "👍", "❤️", "😂"].map { emoji in Task { await talk.react(emoji, to: goal) } }
+    await until("shown") { self.talk.rows?[0].reactions.map(\.emoji) == ["👍", "❤️", "😂"] }
+    XCTAssertEqual(sentReactions.count, 1, "One at a time")
+    for count in 1...3 {
+      await until("sent \(count)") { waiting.count == count }
+      waiting[count - 1].resume()
+    }
+    for tap in taps { await tap.value }
+    XCTAssertEqual(sentReactions.map { $0["reaction"] as? String }, ["👍", "❤️", "😂"])
+    XCTAssertEqual(Set(sentReactions.map { $0["clientNonce"] as! String }).count, 3)
+    XCTAssertEqual(talk.rows?[0].reactions.map(\.count), [1, 1, 1])
+  }
+
+  func testReactFound() async throws {
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(50, "New")]) }
+    start()
+    await connected()
+    server.answers["threads/messages"] = {
+      Sample.snapshot([Sample.user(7, "Found")], group: ["olderCursor": "e7"])
+    }
+    await talk.locate("e7")
+    let goal = try target(0)
+    await talk.react("🎉", to: goal)
+    XCTAssertEqual(talk.rows?.map(\.text), ["Found"])
+    XCTAssertEqual(talk.rows?[0].reactions, [Reaction(emoji: "🎉", count: 1)])
+    let nonce = try XCTUnwrap(sentReactions.first?["clientNonce"] as? String)
+    // Said back, it stays through what redraws the page: another reaction, then earlier messages.
+    server.say(Sample.appended(101, [reaction(51, "🎉", to: "e7", nonce: nonce)], run: nil))
+    await until("said back") { self.talk.live?.count == 2 }
+    await talk.react("👍", to: goal)
+    XCTAssertEqual(talk.rows?[0].reactions.map(\.count), [1, 1])
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.user(6, "Before")]) }
+    await talk.earlier()
+    XCTAssertEqual(talk.rows?.map(\.text), ["Before", "Found"])
+    XCTAssertEqual(talk.rows?[1].reactions.map(\.emoji), ["🎉", "👍"])
+    XCTAssertEqual(talk.focus, "e7")
+    server.answers["threads/react"] = { throw URLError(.timedOut) }
+    await talk.react("😮", to: goal)
+    XCTAssertEqual(talk.rows?[1].reactions.map(\.emoji), ["🎉", "👍"])
+  }
+}

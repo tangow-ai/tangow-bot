@@ -213,11 +213,15 @@ extension HomeTests {
     let match = try XCTUnwrap(hits?.first?.chat)
     XCTAssertEqual(match.spaceId, "t")
     let talk = session.conversation(with: match)
-    server.answers["threads/get"] = { Sample.snapshot([]) }
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, "Go")]) }
     expected = "t"
     await talk.load()
+    let goal = try XCTUnwrap(talk.rows?.first?.target)
+    talk.answer(goal)
     talk.draft = "A note"
     await talk.send()
+    await talk.react("👍", to: goal)
+    XCTAssertEqual(server.bodies["threads/react"]?.count, 1)
     let settings = SettingsModel(session)
     try await session.listen(to: chat) { _, _ in }
     expected = "s"
@@ -363,8 +367,16 @@ extension HomeTests {
     let stop = try XCTUnwrap(server.bodies["threads/stop"]?.last)
     XCTAssertEqual(stop["groupId"] as? String, group.id)
     XCTAssertNil(stop["botId"])
-    talk.draft = "Hello"
+    let goal = try XCTUnwrap(talk.rows?.first?.target)
+    talk.answer(goal)
+    talk.draft = "@Ivy hello"
     await talk.send()
-    XCTAssertTrue(server.asked.contains("threads/send"))
+    let sent = try XCTUnwrap(server.bodies["threads/send"]?.last)
+    XCTAssertEqual(Set(sent.keys), ["groupId", "text", "clientNonce", "replyToMessageId"])
+    XCTAssertEqual(sent["text"] as? String, "@Ivy hello", "The words say who answers")
+    XCTAssertEqual(sent["replyToMessageId"] as? String, "e9")
+    await talk.react("👍", to: goal)
+    let react = try XCTUnwrap(server.bodies["threads/react"]?.last)
+    XCTAssertEqual(Set(react.keys), ["groupId", "messageId", "reaction", "clientNonce"])
   }
 }

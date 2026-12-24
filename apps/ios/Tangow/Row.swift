@@ -32,6 +32,14 @@ struct LinkCard: Decodable, Equatable {
   let icon: Bool
 }
 
+/// The message a reply or a reaction goes to.
+struct Target: Decodable, Equatable {
+  let id: String
+  /// Its words, as the banner above the field shows them.
+  let text: String
+  let reacts: Bool
+}
+
 /// One line of a conversation, ready to draw.
 struct Row: Decodable, Equatable, Identifiable {
   /// `person` is another person of a group: only the signed-in one is `user`.
@@ -54,12 +62,14 @@ struct Row: Decodable, Equatable, Identifiable {
   /// Still being written.
   var writing: Bool { id.hasPrefix("progress:") }
   var copyText: String?
+  /// None for a line, and for a message still being written.
+  var target: Target?
   /// `text`, laid out. The engine fills it in away from the main thread.
   var blocks: [Block] = []
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case copyText, images, files, card, share
+    case copyText, target, images, files, card, share
   }
 }
 
