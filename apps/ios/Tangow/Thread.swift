@@ -189,6 +189,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   /// Travelling to the end after a tap or a send.
   private var returning = false
   private var focus: String?
+  private var readingOn = false
   private static let earlier = "earlier"
   private static let typing = "typing"
 
@@ -290,7 +291,10 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     let earlier = search ? conversation.hasEarlier : conversation.older != nil
     let ids = (earlier ? [Self.earlier] : []) + now.map(\.id)
       + (conversation.typing && focus == nil ? [Self.typing] : [])
-    let anchor = before.first(where: { $0 != Self.earlier })
+    // Only an explicit jump or a send skips the replies below the search page.
+    let continuing = readingOn && before.last != ids.last
+    readingOn = false
+    let anchor = continuing ? before.last : before.first(where: { $0 != Self.earlier })
     let prepend = !moving && anchor != nil && ids.first(where: { $0 != Self.earlier }) != anchor
     let offset = anchor.flatMap { source.indexPath(for: $0) }
       .flatMap { list.layoutAttributesForItem(at: $0) }.map { $0.frame.maxY - list.contentOffset.y }
@@ -315,7 +319,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     if moving || prepend { new = [] }
     if moving {
       mark(waiting: false)
-      layout.pinned = focus == nil
+      layout.pinned = focus == nil && !continuing
       jump.isHidden = layout.pinned
       snapshot.reconfigureItems(ids.filter { old[$0] != nil })
     }
@@ -327,7 +331,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
         list.layoutIfNeeded()
         if abs(list.contentOffset.y - before) < 0.5 { break }
       }
-    } else if prepend, let anchor, let offset, let index = source.indexPath(for: anchor) {
+    } else if prepend || continuing, let anchor, let offset, let index = source.indexPath(for: anchor) {
       // The first row can lose its date marker when the preceding page arrives.
       holdBottom(index, at: offset)
     }
@@ -368,10 +372,16 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
 
   func scrollViewDidEndScrollingAnimation(_ scroll: UIScrollView) { arrive() }
   func scrollViewWillBeginDragging(_ scroll: UIScrollView) { returning = false }
-  func scrollViewDidEndDecelerating(_ scroll: UIScrollView) {
-    if focus != nil && layout.end - list.contentOffset.y < 1 && conversation.joinsLive {
-      conversation.latest()
-    }
+  func scrollViewDidEndDragging(_ scroll: UIScrollView, willDecelerate decelerate: Bool) {
+    if !decelerate { continueReading() }
+  }
+  func scrollViewDidEndDecelerating(_ scroll: UIScrollView) { continueReading() }
+
+  // Never replace the rows under a finger. The same offset can mean a different message.
+  private func continueReading() {
+    guard focus != nil, layout.end - list.contentOffset.y < 1, conversation.joinsLive else { return }
+    readingOn = true
+    conversation.latest()
   }
 
   private func arrive() {
@@ -412,10 +422,6 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   /// Within 80 points of the end the person reads the newest message, and new text is followed.
   func judge() {
     let pinned = layout.end - list.contentOffset.y <= 80
-    if pinned, focus != nil, list.panGestureRecognizer.velocity(in: list).y < 0, conversation.joinsLive {
-      conversation.latest()
-      return
-    }
     if focus != nil { return }
     guard pinned != layout.pinned else { return }
     layout.pinned = pinned

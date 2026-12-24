@@ -53,6 +53,7 @@ import SwiftUI
   }
 
   func locate(_ entry: String) async {
+    refusal = nil
     latest()
     let mine = request
     if live == nil, !(await load()) {

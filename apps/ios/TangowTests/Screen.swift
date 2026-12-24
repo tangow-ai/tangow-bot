@@ -425,7 +425,7 @@ extension Screen {
     await talk.locate("e585")
     await rest()
     await reachEnd()
-    screen.scrollViewDidEndDecelerating(screen.list)
+    screen.scrollViewDidEndDragging(screen.list, willDecelerate: false)
     XCTAssertNil(talk.focus)
   }
 }
