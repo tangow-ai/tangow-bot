@@ -357,7 +357,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8b.21 Home's Pinned and Other headings show no object (Groups.testGroupList).
 - S8b.22 VoiceOver reads the place of an image and its author, a file's name and size, and a card's title and site as a link (Viewing.testViewing, manual VoiceOver check).
 - S8b.23 The largest text, both appearances and Reduce Motion (manual visual check).
-- S8b.24 Images scroll without costing frames (manual measure, in the pull request).
+- S8b.24 A conversation full of images scrolls no worse than Expo's on a simulator (manual measure, in the pull request).
 - S8b.25 In a page opened at a match, or grown with earlier messages, pictures leave the line being read in place (Screen.testPicturesAbove).
 - S8b.26 A long press on an image or a file offers Copy for the words sent with it. A tap still opens it (Viewing.testViewing).
 - S8b.27 Share gives out the image on screen under its own name, and only once it is known to be one (Viewing.testSharing). It saves to the photo library (manual check).
