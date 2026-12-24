@@ -7,16 +7,16 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S1 · testOrigins — Trim server input, infer HTTPS, discard paths and reject insecure non-loopback hosts.
 - S1 · testJourney — Invalid credentials keep fields editable and show an error.
 - S1 · testDoubleSubmit and testRecovery — Show progress, block repeat taps and recover after timeout.
-- S1 · testJourney — Successful sign-in opens Home in system tabs with navigation and no server editor.
+- S1 · testJourney — Successful sign-in opens Home with navigation and no server editor.
 - S1 · testStorage — Restore the session with its server across launches.
 - S1 · testRecovery — Show loading until the inbox arrives.
 - S1 · testInbox — Show only default-space direct chats, excluding the primary bot and groups.
 - S1 · testInbox and testPortal — Respect section names, order, empty headings and Direct messages placement and visibility.
-- S1 · testInbox and manual visual check — Show names and normalized previews, falling back to title then No messages yet.
-- S1 · testInbox and manual visual check — Distinguish unread and silenced conversations.
+- S1 · testInbox — Read out normalized previews, falling back to title then No messages yet. S4 took them off the row.
+- S1 · testInbox and manual visual check — Distinguish unread and silenced conversations. S4 replaced the dot and the bell with weight and fading.
 - S1 · testInbox and testDays — Show local time or date only with a preview.
 - S1 · testJourney — An empty inbox shows No conversations yet without a creation prompt.
-- S1 · testJourney and manual visual check — Truncate long names and previews visually while preserving spoken text.
+- S1 · testJourney and manual visual check — Truncate long names visually while preserving spoken text.
 - S1 · testJourney and manual VoiceOver listening — Expose labeled controls and one button per chat that reads its name, state, time and preview.
 - S1 · manual, increase Dynamic Type — Scale text without obscuring controls.
 - S1 · manual, switch appearance — Follow system light and dark colors.
@@ -109,7 +109,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S2 · manual, open and dismiss the keyboard midway through the page — The message being read stays in view.
 - S2 · manual visual check — A new message slides in; Reduce Motion fades it instead.
 - S2 · manual, rotate and enlarge text — The newest message stays in view when the page changes size.
-- S2 · testPrimary, testTalking and manual visual check — The primary bot has its own button first in the tab bar, with its name and portrait, and opens its conversation at the root.
+- S2 · testPrimary, testTalking and manual visual check — The primary bot has its own button first in the tab bar, with its portrait, and opens its conversation at the root. S4 leaves its name to VoiceOver.
 - S2 · testPrimary — Without a primary bot there is no button; a new one replaces the conversation.
 - S2 · testTalking — Each tab keeps its own place and its unsent text.
 - S2 · testTalking and manual VoiceOver listening — Each message reads who wrote it, then its text; Send, the field, the return button and errors have names.
@@ -152,15 +152,45 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S3 · manual, select the largest text size — Scroll the full prompt and read the kind below each title.
 - S3 · manual, enable Reduce Motion — Check the system navigation transition and reduced portrait motion.
 - S3 · manual, read with VoiceOver — Hear the field, status, retry action and full result labels.
+- S4 · testTalking and manual visual check — The bar is Expo’s: the primary bot’s round button beside a glass capsule with one icon per tab that exists, Home and Search.
+- S4 · testTalking and manual VoiceOver listening — The bar and its tabs keep their roles, their names and which one is selected.
+- S4 · manual visual check — A pill slides to the chosen icon, and a ring marks the primary bot. Coming back from it, the pill appears in place.
+- S4 · manual, turn on Reduce Motion — The pill moves without sliding.
+- S4 · testTalking and testSearch — A second tap on the open tab goes back to its list.
+- S4 · testJourney — A second tap on the list brings it back to its top.
+- S4 · testTalking — The bar stays under an open conversation, as in Expo.
+- S4 · testTalking — The keyboard slides over the bar, which does not move and leaves VoiceOver until the keyboard closes.
+- S4 · manual, change tab on a device — A tick confirms the change; a second tap gives none.
+- S4 · manual, start a run with the primary bot — The portrait in the bar comes alive while the bot works.
+- S4 · manual, turn on Reduce Transparency — The bar and the avatar turn opaque.
+- S4 · manual, hold a tab at the largest text size — Its icon and name show large, as in the system bar.
+- S4 · testJourney — The last row stops above the bar.
+- S4 · manual visual check — Home and Search sit on Expo’s ambient light, and rows fade out under the header and the bar.
+- S4 · testHome and testJourney — The current space’s name is the header, in place of the Home title.
+- S4 · testHome and manual visual check — A round button on the left shows the person’s initials and opens the menu that holds Sign out.
+- S4 · manual visual check — A chat is one line: portrait, name and time, on a rounded card with hairlines that start under the names.
+- S4 · manual visual check — An unread chat is bold with its time in ink; a silenced one is faded and never bold; a pressed one dims.
+- S4 · testSpoken and testJourney — VoiceOver still reads the preview and the silenced and unread states that left the row.
+- S4 · manual, select the largest text size — Names wrap and the time moves under them.
+- S4 · testSections and manual visual check — A section shows its object, its name and a chevron. An unknown object shows the briefcase and Direct messages the walkie-talkie.
+- S4 · testJourney — A tap on a section folds it and another opens it, and VoiceOver hears which it is.
+- S4 · testFolds — A folded section that hides an unread chat shows a dot, also when the chat is silenced, as in Expo. VoiceOver hears unread.
+- S4 · testFolds — Refreshing keeps the folds, and a fold made while the list loads wins.
+- S4 · testFolds — Folds stay on the device across launches and sign-out, as in Expo, under its keys: the space, then the section.
+- S4 · testStill — A refresh that brings nothing new redraws nothing.
+- S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed.
+- S4 · manual, scroll 60 rows — Scrolling misses no more frames than a bare list.
+- S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
 - Out · Direct chats only — Omit groups, owned routines and bots absent from the current space roster. No group, routine or space navigation in v1.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
 - Out · Single space — Switch, aggregate, reorder, rename, delete, invite and recover spaces.
 - Out · Read-only list — Create bots, groups, spaces and sections or start onboarding from empty.
-- Out · Read-only list — Long press, pin, move, mute, organize, collapse and edit section visibility.
+- Out · Read-only list — Long press, pin, move, mute, organize and edit section visibility.
 - Out · No groups — Channels, membership, group unread counts and pinned groups.
 - Out · No push — Device registration, badges and notification routing.
-- Out · System presentation — Profile photos and custom transitions.
+- Out · Initials only — The profile photo comes from a separate account call, which belongs with Settings.
+- Out · System presentation — Custom transitions.
 - Out · No account editing — Profile, deletion, preferences and provider settings.
 - Out · Other tabs outside v1 — Your turn, Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
@@ -180,4 +210,3 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - Out · Direct chats — Author names and portraits beside messages, and other people’s reads.
 - Out · No push — Clear a conversation’s notifications when it opens.
 - Out · No agent view — Steps, reasoning and debug details.
-- Out · System presentation — A live portrait inside the tab bar, which draws only still images.
