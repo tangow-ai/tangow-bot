@@ -259,3 +259,30 @@ Every slice follows the same loop, so no existing behavior is forgotten by accid
 5. **Trace.** Each line in the slice names its test. A behavior no automated test can prove, such as how a gesture feels, names its manual check instead.
 
 Tests check behavior through the public boundary, not internals, with the real bundled engine and a local fake server. Logic already tested in `packages/core` is not tested again. A few XCUITest journeys cover what unit tests cannot: sign in, open, send, search, sign out. `test-audit` runs on each slice.
+
+## 13. After the first trial on the iPhone: Home like Expo's
+
+v1 was installed on the maintainer's iPhone. The first reaction was not about fluidity: the tab bar and the bot list do not look like Tangow, and groups, settings and spaces are missing. Comparing by hand makes no sense while Home looks like another app, so these come before the measurement session. This section replaces "Out of v1" in section 1 for the items below.
+
+| Slice | Content | Codes, reviews |
+| --- | --- | --- |
+| 4. Home's look | Expo's tab bar (the primary bot's round button beside a glass capsule of icons), background, header with the avatar, one-line rows on cards, section headers with their object, sections folded and kept on the device | Opus, Astra |
+| 5. Settings | The page behind the avatar: name, email, server, action confirmations, archived bots and groups, sign out | Astra, Opus |
+| 6. Groups | Groups in the list and in Search, and a group's conversation: each sender's name and portrait, reading, streaming, text and Send | Opus, Astra |
+| 7. Spaces | The current space's name in the header, a menu and a swipe between spaces with their dots, a chat opened in its own space | Astra, Opus |
+| 8. Verdict | Section 6's step 4, unchanged | Opus, Astra |
+
+Slices 4 and 5 start together: Settings opens from the current account menu until the avatar lands. The iPhone build is refreshed after each merge, and the maintainer can stop at any of them.
+
+**Rules**
+
+- Looks follow Expo; behavior stays the system's: scrolling, back swipe, menus, sheets, haptics, Dynamic Type, VoiceOver. The custom bar has to rebuild what the system bar gave: selected state, tab roles for VoiceOver, a second tap that returns to the start, the keyboard sliding over it and the safe area.
+- The shared TypeScript decides order, zones, folds and unread state. The pure half of `apps/mobile/lib/inbox-spaces.ts` moves to `packages/core` with its tests, and Expo imports it from there. It is the one change to shared code, behaves the same for Expo and is worth keeping if the experiment is deleted, so it is an exception to section 2 and to "removed in one commit".
+- `spaces/list` already returns every space, so changing space needs no new read. Each request, the stream included, names its conversation's space.
+- No icon or row leads nowhere. The bar shows Home and Search until the other tabs exist.
+
+**Left out on purpose:** All spaces, the pager's endless loop, the menus on section headers, and notification settings, which Expo shows on Android only.
+
+**Later, only if the trial says to go on:** Your turn and Library, creating and organizing chats, the pages behind Settings (models, connections, voice, computer, integrations, skills, usage, profile), and the rest of the conversation: older messages, photos and files, cards, reactions, replies, stopping a run.
+
+An independent `founding-engineer` review cut All spaces, the header menus and notifications, and split groups from Home's look. It also advised read-only Settings; confirmations and archived chats stay, because the feedback was that too much is missing.
