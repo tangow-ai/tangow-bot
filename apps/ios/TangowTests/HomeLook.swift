@@ -137,7 +137,8 @@ import XCTest
     await stack(
       ForEach([false, true], id: \.self) { news in
         SectionHeader(
-          section: ChatSection(id: "s", title: "Work", icon: nil, folded: true, news: news, rows: []),
+          section: ChatSection(
+            id: "s", title: "Work", icon: nil, folded: true, news: news, rows: []),
           title: "Work")
       })
     XCTAssertEqual(ink(CGRect(x: 300, y: 0, width: 46, height: 56)), 0, accuracy: 1)
@@ -190,5 +191,126 @@ import XCTest
     let large = try await room(at: sizes[1]) - before[1]
     XCTAssertGreaterThan(normal, 44, "The last chat can be scrolled clear of the button")
     XCTAssertGreaterThan(large, normal * 1.5)
+  }
+}
+
+extension HomeLook {
+  func testPager() async throws {
+    let server = Server()
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("localhost"), token: "session"))
+    defer { try? store.clear() }
+    server.answers["me"] = { #"{"json":{"userId":"me","spaceId":"0"}}"# }
+    let places = (0..<8).map { i -> [String: Any] in
+      let bots = (0..<60).map { j in
+        ["id": "\(i)-\(j)", "name": "Note \(j)", "preview": ""]
+      }
+      return [
+        "id": String(i), "name": i == 0 ? "A" : "Long studio name \(i)", "botSections": [],
+        "bots": bots, "groups": [],
+      ]
+    }
+    server.answers["spaces/list"] = {
+      Sample.json(["json": ["current": places[0], "spaces": places]])
+    }
+    let device = UserDefaults(suiteName: "HomeLook")!
+    defer { device.removePersistentDomain(forName: "HomeLook") }
+    let session = Session(
+      store: store, device: device, transport: server.reply, stream: server.stream)
+    await session.refresh()
+    await show(
+      Home(session: session, taps: 0, settings: .constant(false)) {
+        Bar(primary: nil, place: .constant(.home)) {}
+      })
+    func scrolls(_ v: UIView) -> [UIScrollView] {
+      ([v as? UIScrollView].compactMap { $0 }) + v.subviews.flatMap(scrolls)
+    }
+    let scroll = try XCTUnwrap(
+      scrolls(window).first { $0.contentSize.width > $0.bounds.width * 1.5 })
+    let width = scroll.bounds.width
+    let title = CGRect(x: width / 2 - 100, y: window.safeAreaInsets.top + 4, width: 200, height: 24)
+    let before = lights(title).filter { $0 < 0.5 }.count
+    scroll.contentOffset.x = width * 0.65
+    await rest()
+    XCTAssertGreaterThan(lights(title).filter { $0 < 0.5 }.count, before + 50)
+    scroll.contentOffset.x = 0
+    await rest()
+    func vertical() throws -> UIScrollView {
+      try XCTUnwrap(
+        scrolls(window).first {
+          $0.contentSize.height > $0.bounds.height * 2
+            && abs($0.convert($0.bounds, to: window).minX) < 2
+        })
+    }
+    try vertical().contentOffset.y = 500
+    await rest()
+    scroll.setContentOffset(CGPoint(x: width, y: 0), animated: true)
+    await rest()
+    XCTAssertEqual(session.selected, "1")
+    for page in Array(2...7) + (0...6).reversed() {
+      scroll.setContentOffset(CGPoint(x: CGFloat(page) * width, y: 0), animated: true)
+      await rest()
+    }
+    XCTAssertEqual(try vertical().contentOffset.y, 500, accuracy: 2, "However far the person went")
+    scroll.setContentOffset(CGPoint(x: 2 * width, y: 0), animated: true)
+    await rest()
+    XCTAssertEqual(session.selected, "2")
+    server.answers["me"] = { #"{"json":{"userId":"me","spaceId":"2"}}"# }
+    let raw = Sample.json(["json": ["current": places[2], "spaces": Array(places.dropFirst())]])
+    server.answers["spaces/list"] = { raw }
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(scroll.contentOffset.x, width, accuracy: 2)
+
+    // The one on screen goes too: the server's choice takes its place.
+    server.answers["me"] = { #"{"json":{"userId":"me","spaceId":"6"}}"# }
+    let fewer = Sample.json(["json": ["current": places[6], "spaces": [1, 3, 4, 5, 6].map { places[$0] }]])
+    server.answers["spaces/list"] = { fewer }
+    await session.refresh()
+    await rest()
+    XCTAssertEqual(session.selected, "6")
+    XCTAssertEqual(scroll.contentOffset.x, 4 * width, accuracy: 2)
+
+    // Opened anew, the app starts on the space last chosen, once the list is there.
+    session.select("5")
+    let later = Session(
+      store: store, device: device, transport: server.reply, stream: server.stream)
+    await show(
+      Home(session: later, taps: 0, settings: .constant(false)) {
+        Bar(primary: nil, place: .constant(.home)) {}
+      })
+    await later.refresh()
+    await rest()
+    let reopened = try XCTUnwrap(
+      scrolls(window).first { $0.contentSize.width > $0.bounds.width * 1.5 })
+    XCTAssertEqual(later.selected, "5")
+    XCTAssertEqual(reopened.contentOffset.x, 3 * width, accuracy: 2)
+  }
+
+  func testSettingsFallback() async throws {
+    let server = Server()
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("localhost"), token: "fixture"))
+    defer { try? store.clear() }
+    server.answers["me"] = { #"{"json":{"spaceId":"s"}}"# }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[]},{"id":"t","name":"Team","bots":[],"groups":[],"botSections":[]}]}}"#
+    }
+    let session = Session(store: store, transport: server.reply)
+    await session.refresh()
+    session.select("t")
+    await show(
+      Home(session: session, taps: 0, settings: .constant(true)) {
+        Bar(primary: nil, place: .constant(.home)) {}
+      })
+    XCTAssertTrue(server.asked.contains("bots/listArchived"))
+    XCTAssertEqual(session.selected, "t")
+    await rest()
+    server.asked = []
+    server.answers["spaces/list"] = { Sample.list(groups: []) }
+    await session.refresh()
+    XCTAssertEqual(session.selected, "s")
+    await rest()
+    XCTAssertTrue(server.asked.contains("bots/listArchived"))
   }
 }

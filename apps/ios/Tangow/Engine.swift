@@ -27,6 +27,7 @@ struct Chat: Decodable, Hashable, Identifiable {
   let updatedAt: String?
   let status: String
   let working: Bool
+  var spaceId: String? = nil
   /// The bots of a group; none for a chat with one bot.
   var members: [Speaker]? = nil
   var isGroup: Bool { members != nil }
@@ -40,12 +41,20 @@ struct Chat: Decodable, Hashable, Identifiable {
   }
 }
 
+struct SpacePage: Decodable, Equatable, Identifiable {
+  let id, name: String
+  let unread: Bool
+  let sections: [ChatSection]
+}
+
 struct Inbox: Decodable {
-  /// Every bot and group of the space, folded away or not.
+  let viewer: String?
+  let current: String
+  var pages: [SpacePage]
+  /// Every bot and group across spaces, folded away or not.
   let roster: [Chat]
   let primary: Chat?
-  let space, initials: String
-  let sections: [ChatSection]
+  let initials: String
 }
 
 /// A request to send, as the engine words it.
@@ -87,10 +96,9 @@ actor Engine {
   func inbox(_ raw: String, me: String, folded: Set<String> = []) throws -> Inbox {
     try call("inbox", [raw, me, Array(folded)])
   }
-  func sections(folded: Set<String>) throws -> [ChatSection] {
-    try call("sections", [Array(folded)])
+  func refold(_ folded: Set<String>) throws -> [SpacePage] {
+    try call("refold", [Array(folded)])
   }
-
   func read(_ chat: Chat) throws -> Read { try call("read", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
   func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }

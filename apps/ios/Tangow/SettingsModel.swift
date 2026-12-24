@@ -36,12 +36,20 @@ struct Archived: Decodable, Identifiable {
   var confirmation: Archived?
   var issue: Issue?
 
-  init(_ session: Session) { self.session = session }
+  private let space: String?
+  private weak var engine: Engine?
+
+  init(_ session: Session) {
+    self.session = session
+    space = session.selected
+    engine = session.engine
+  }
 
   private func rpc<T: Decodable & Sendable>(_ path: String, id: String = "", value: Bool = false)
     async throws -> T
   {
-    try await session.ask(
+    guard engine === session.engine, space == session.selected else { throw CancellationError() }
+    return try await session.ask(
       { try await $0.setting(path, id, value) }, then: { try await $0.reply(path, $1) })
   }
 

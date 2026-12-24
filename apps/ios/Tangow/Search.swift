@@ -13,6 +13,11 @@ struct Match: Decodable, Identifiable {
   private(set) var failed = false
   private(set) var task: Task<Void, Never>?
 
+  func switchSpace(in session: Session) {
+    rows = []
+    edit(query, in: session)
+  }
+
   func edit(
     _ text: String, in session: Session,
     sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }

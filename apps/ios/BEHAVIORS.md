@@ -10,7 +10,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S1 · testJourney — Successful sign-in opens Home with navigation and no server editor.
 - S1 · testStorage — Restore the session with its server across launches.
 - S1 · testRecovery — Show loading until the inbox arrives.
-- S1 · testInbox — Show only the default space’s chats, without the primary bot. S6 added its groups.
+- S1 · testInbox — Show the selected space’s chats, without the primary bot. S6 added its groups.
 - S1 · testInbox and testPortal — Respect section names, order, empty headings and Direct messages placement and visibility.
 - S1 · testInbox — Read out normalized previews, falling back to title then No messages yet. S4 took them off the row.
 - S1 · testInbox and manual visual check — Distinguish unread and silenced conversations. S4 replaced the dot and the bell with weight and fading.
@@ -186,10 +186,10 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed. No test counts redraws.
 - S4 · manual, scroll 60 rows — Scrolling misses no frame.
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
-- Out · Chats only — Omit owned routines, and bots and groups absent from the current space roster. No routine or space navigation in v1.
+- Out · Chats only — Omit owned routines, and bots and groups absent from the roster. No routine navigation in v1.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
-- Out · Single space — Switch, aggregate, reorder, rename, delete, invite and recover spaces.
+- Out · Space management — Aggregate, reorder, rename, delete, invite and recover spaces.
 - Out · Read-only list — Create bots, groups, spaces and sections or start onboarding from empty.
 - Out · Read-only list — Long press, pin, move, mute, organize and edit section visibility.
 - Out · Groups are read and answered only — Create, rename, silence, pin, leave or delete a group from its row or its page, and see or change its members.
@@ -297,5 +297,25 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · manual, switch appearance — Marks, names, initials and pills follow light and dark.
 
 - Deferred · Version footer — The experimental target has no bundle version.
-- Deferred · Linked settings pages and space changes follow section 13.
+- Deferred · Linked settings pages follow section 13.
 - Out · Android notification settings do not apply.
+
+## S7 Spaces
+
+- S7.1 Every space is available from one list, including empty spaces and the primary bot elsewhere (HomeTests.testSpaces).
+- S7.2 Selection survives reopening for this server and person and falls back on removal (HomeTests.testSpaces).
+- S7.3 Each page keeps its folds and scroll position, even after a visit to a distant one (HomeTests.testSpaces, HomeLook.testPager, Spaces.testSwitch).
+- S7.4 Chat reads and streams stay in their own space when Home changes (HomeTests.testRouting).
+- S7.5 Search and Settings follow Home and discard late answers after switching or signing out (HomeTests.testRouting).
+- S7.6 A removed space closes its chats and a renamed one keeps its selection (HomeTests.testSpaces).
+- S7.7 The menu checks the current space and marks unread spaces, and disappears for one space (Spaces.testSwitch, Journey.testJourney, manual VoiceOver check).
+- S7.8 Paging is bounded and the header follows the swipe through refresh (Spaces.testSwitch, HomeLook.testPager, manual haptic and Reduce Motion check).
+- S7.9 Removing an earlier space, or the one on screen, keeps the displayed page aligned with the selected space, and Home opens on the space last chosen (HomeLook.testPager).
+- S7.10 The phone stays in portrait (HomeTests.testPortrait).
+- S7.11 Snapshots show muted bots and exclude primary-only news (HomeTests.testSnapshots).
+- S7.12 The saved choice is isolated by server and falls back to the server default (HomeTests.testSnapshots).
+- S7.13 Switching restarts an interrupted poll and repeats the typed search in the new space (HomeTests.testSwitchWhilePolling).
+- S7.14 Old Settings actions cannot cross spaces and a fallback reloads the visible archives (HomeTests.testSwitchWhilePolling, HomeLook.testSettingsFallback).
+- S7.15 A removed space cannot supply late chat data or start a stream (HomeTests.testLostSpace).
+- S7.16 Reading and sending to a group elsewhere use its own space (HomeTests.testRemoteGroup).
+- S7.17 VoiceOver skips offscreen pages and selection feedback follows the halfway crossing of a swipe, never a page the app moves itself (manual device check).

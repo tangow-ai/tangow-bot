@@ -15,17 +15,28 @@ import SwiftUI
   private(set) var unreadable = false
   private(set) var needsRemoval = false
   private(set) var error: String?
-  private(set) var sections: [ChatSection]?
+  private(set) var pages = [SpacePage]()
+  private(set) var selected: String?
+  private var choiceKey: String?
+  private var revision = 0
+  private var page: SpacePage? { pages.first { $0.id == selected } }
+  var sections: [ChatSection]? { page?.sections }
+
+  func select(_ id: String) {
+    guard selected != id, pages.contains(where: { $0.id == id }) else { return }
+    if selected != nil { search.switchSpace(in: self) }
+    revision += 1
+    selected = id
+    if let choiceKey { device.set(id, forKey: choiceKey) }
+  }
   private(set) var primary: Chat?
   /// The current space's name.
-  private(set) var space: String?
+  var space: String? { page?.name }
   /// The person's.
   private(set) var initials: String?
   /// The sections this device folded. They outlive the session, as in Expo.
-  @ObservationIgnored private var folds: Set<String> {
-    didSet { device.set(Array(folds), forKey: Self.foldsKey) }
-  }
-  private static let foldsKey = "tangow.collapsed_sections"
+  @ObservationIgnored private var folds = Set<String>()
+  private var foldsKey: String { choiceKey.map { $0 + ".folds" } ?? "tangow.collapsed_sections" }
   var signedIn: Bool { credential != nil }
   var server: String { credential?.origin.absoluteString ?? "" }
 
@@ -38,7 +49,6 @@ import SwiftUI
     self.store = store
     self.clear = clear ?? store.clear
     self.device = device
-    folds = Set(device.stringArray(forKey: Self.foldsKey) ?? [])
     self.transport = transport
     self.stream = stream
     restore()
@@ -97,16 +107,27 @@ import SwiftUI
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
   func ask<T>(
-    _ wording: (Engine) async throws -> Read, then use: (Engine, String) async throws -> T
+    for chat: Chat? = nil, _ wording: (Engine) async throws -> Read,
+    then use: (Engine, String) async throws -> T
   ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
+    let space = chat == nil ? selected : chat?.spaceId
+    let generation = revision
+    func valid() -> Bool {
+      self.engine === engine
+        && (chat == nil
+          ? generation == revision : space == nil || pages.contains { $0.id == space })
+    }
     let request = try await wording(engine)
+    guard valid() else { throw CancellationError() }
     return try await expiring(engine) {
       let data = try await transport(
         post(
-          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
+          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+          space: space))
+      guard valid() else { throw CancellationError() }
       let answer = try await use(engine, String(decoding: data, as: UTF8.self))
-      guard self.engine === engine else { throw CancellationError() }
+      guard valid() else { throw CancellationError() }
       return answer
     }
   }
@@ -117,12 +138,17 @@ import SwiftUI
   ) async throws {
     guard let credential, let engine else { throw CancellationError() }
     let request = try await engine.subscribe(chat)
+    let space = chat.spaceId
+    guard self.engine === engine, space == nil || pages.contains(where: { $0.id == space }) else {
+      throw CancellationError()
+    }
     try await expiring(engine) {
       try await hear(
         engine,
         stream(
           post(
-            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)
+            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+            space: space)
         ))
     }
   }
@@ -138,6 +164,7 @@ import SwiftUI
   /// Folds a section, or opens it again.
   func fold(_ section: String) async {
     if folds.remove(section) == nil { folds.insert(section) }
+    device.set(Array(folds), forKey: foldsKey)
     await arrange()
   }
 
@@ -145,10 +172,10 @@ import SwiftUI
   private func arrange() async {
     guard let engine else { return }
     let folded = folds
-    guard let arranged = try? await engine.sections(folded: folded),
+    guard let arranged = try? await engine.refold(folded),
       self.engine === engine, folds == folded
     else { return }
-    sections = arranged
+    if pages != arranged { pages = arranged }
   }
 
   /// Reads the list; `again` reads it once more when an older read is already under way.
@@ -165,11 +192,15 @@ import SwiftUI
   }
 
   private func loadInbox(_ credential: Credential, _ engine: Engine) async {
+    let space = selected
+    let generation = revision
     func read(_ name: String) async throws -> String {
       let request = try await engine.request(name)
+      guard self.engine === engine, generation == revision else { throw CancellationError() }
       let data = try await transport(
         post(
-          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)
+          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+          space: space)
       )
       return String(decoding: data, as: UTF8.self)
     }
@@ -178,16 +209,27 @@ import SwiftUI
       try Task.checkCancellation()
       let list = try await read("spaces/list")
       // Read only now: a fold made while the list was loading counts.
-      let inbox = try await engine.inbox(list, me: me, folded: folds)
+      var inbox = try await engine.inbox(list, me: me, folded: folds)
       guard self.engine === engine else { return }
-      sections = inbox.sections
+      if pages.isEmpty {
+        choiceKey = inbox.viewer.map { "tangow.space.\(server).\($0)" }
+        folds = Set(device.stringArray(forKey: foldsKey) ?? [])
+        if !folds.isEmpty {
+          inbox.pages = try await engine.refold(folds)
+          guard self.engine === engine else { return }
+        }
+      }
+      let preferred = selected ?? choiceKey.flatMap { device.string(forKey: $0) }
+      if pages != inbox.pages { pages = inbox.pages }
+      select(pages.first { $0.id == preferred }?.id ?? inbox.current)
       primary = inbox.primary
-      space = inbox.space
       initials = inbox.initials
       let listed = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
       for (id, talk) in conversations {
         guard let chat = listed[id] else {
-          if talk.chat.isGroup { talk.check() }
+          if let space = talk.chat.spaceId, !pages.contains(where: { $0.id == space }) {
+            talk.leave()
+          } else if talk.chat.isGroup { talk.check() }
           continue
         }
         // Back in a group, the person opens it anew.
@@ -196,6 +238,12 @@ import SwiftUI
         if chat.isGroup, let change = try? await engine.again(id) { talk.apply(change) }
       }
       error = nil
+    } catch is CancellationError {
+      if self.engine === engine, generation != revision, !Task.isCancelled {
+        pending = nil
+        await refresh()
+        return
+      }
     } catch Failure.unauthorized {
       if self.engine === engine { await logout(revoke: false) }
     } catch {
@@ -211,11 +259,14 @@ import SwiftUI
     pending?.cancel()
     pending = nil
     engine = nil
+    for talk in conversations.values { talk.leave() }
     conversations = [:]
     search.edit("", in: self)
-    sections = nil
+    pages = []
+    selected = nil
+    folds = []
+    choiceKey = nil
     primary = nil
-    space = nil
     initials = nil
     unreadable = false
     error = nil

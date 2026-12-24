@@ -140,3 +140,221 @@ import XCTest
     XCTAssertTrue(redrawn)
   }
 }
+
+extension HomeTests {
+  private func spaces(_ name: String = "Team", viewer: String = "viewer") {
+    server.answers["me"] = {
+      Sample.json(["json": ["userId": viewer, "spaceId": "s", "primaryBotId": "p"]])
+    }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[]},{"id":"t","name":"\#(name)","bots":[{"id":"p","name":"Main","preview":""},{"id":"a","name":"Notes","preview":"","unread":true,"sectionId":"w"}],"groups":[],"botSections":[{"id":"w","name":"Work"}]}]}}"#
+    }
+  }
+
+  func testSpaces() async throws {
+    spaces()
+    await session.refresh()
+    XCTAssertEqual(session.pages.map(\.unread), [false, true])
+    XCTAssertEqual(session.sections, [])
+    let talk = session.conversation(with: try XCTUnwrap(session.primary))
+    XCTAssertEqual(talk.chat.spaceId, "t")
+    session.select("t")
+    XCTAssertEqual(server.asked, ["me", "spaces/list"])
+    XCTAssertEqual(session.sections?.flatMap(\.rows).map(\.id), ["a"])
+    await session.fold("t:section:w")
+    session.select("s")
+    session.select("t")
+    XCTAssertTrue(try section("t:section:w").folded)
+    spaces("Renamed")
+    await session.refresh()
+    XCTAssertEqual(session.space, "Renamed")
+    let next = open()
+    await next.refresh()
+    XCTAssertEqual(next.selected, "t")
+    spaces(viewer: "other")
+    let other = open()
+    await other.refresh()
+    XCTAssertEqual(other.selected, "s")
+    other.select("t")
+    XCTAssertEqual(other.sections?.flatMap(\.rows).map(\.id), ["a"])
+    spaces()
+    list()
+    await session.refresh()
+    XCTAssertEqual(session.selected, "s")
+    XCTAssertTrue(talk.gone)
+    spaces()
+    await session.refresh()
+    XCTAssertEqual(session.selected, "s")
+  }
+
+  func testRouting() async throws {
+    spaces()
+    var expected: String?
+    var requests = 0
+    func record(_ request: URLRequest) {
+      requests += 1
+      XCTAssertEqual(
+        request.value(forHTTPHeaderField: "x-tangow-space-id"), expected, request.url!.path)
+    }
+    session = Session(
+      store: store, device: device,
+      transport: { [server] request in
+        record(request)
+        return try await server.reply(request)
+      },
+      stream: { [server] request in
+        record(request)
+        return server.stream(request)
+      })
+    await session.refresh()
+    let chat = try XCTUnwrap(session.primary)
+    let hits = try await session.engine?.results(
+      #"{"json":{"hits":[{"kind":"conversation","title":"Notes","snippet":"","botId":"a"}]}}"#)
+    let match = try XCTUnwrap(hits?.first?.chat)
+    XCTAssertEqual(match.spaceId, "t")
+    let talk = session.conversation(with: match)
+    server.answers["threads/get"] = { Sample.snapshot([]) }
+    expected = "t"
+    await talk.load()
+    talk.draft = "A note"
+    await talk.send()
+    let settings = SettingsModel(session)
+    try await session.listen(to: chat) { _, _ in }
+    expected = "s"
+    try await session.ask({ try await $0.setting("me", "", false) }, then: { _, _ in })
+    session.select("t")
+    expected = "t"
+    await session.refresh()
+    server.answers["search/query"] = { [unowned self] in
+      session.select("s")
+      return "{}"
+    }
+    do {
+      try await session.ask(
+        { try await $0.search("test") }, then: { _, _ in XCTFail("Stale result") })
+      XCTFail("Expected cancellation")
+    } catch is CancellationError {}
+    expected = "s"
+    server.answers["me"] = { [unowned self] in
+      await session.logout(revoke: false)
+      return "{}"
+    }
+    do {
+      try await session.ask(
+        { try await $0.setting("me", "", false) }, then: { _, _ in XCTFail("Stale profile") })
+      XCTFail("Expected cancellation")
+    } catch is CancellationError {}
+    XCTAssertTrue(session.pages.isEmpty)
+    try store.save(Credential(origin: try origin("localhost"), token: "next"))
+    session.restore()
+    expected = nil
+    spaces(viewer: "next")
+    await session.refresh()
+    let count = requests
+    await talk.load()
+    await settings.save(true)
+    XCTAssertEqual(requests, count)
+  }
+}
+
+extension HomeTests {
+  func testPortrait() {
+    XCTAssertEqual(
+      Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String],
+      ["UIInterfaceOrientationPortrait"])
+  }
+  func testSwitchWhilePolling() async throws {
+    spaces()
+    await session.refresh()
+    let old = SettingsModel(session)
+    server.answers["search/query"] = { #"{"json":{"hits":[]}}"# }
+    session.search.edit("Notes", in: session)
+    await session.search.task?.value
+    let me = server.answers["me"]!
+    server.asked = []
+    server.answers["me"] = { [unowned self] in
+      session.select("t")
+      return try await me()
+    }
+    await session.refresh()
+    XCTAssertEqual(server.asked.filter { $0 != "search/query" }, ["me", "me", "spaces/list"])
+    await session.search.task?.value
+    XCTAssertEqual(session.search.query, "Notes")
+    XCTAssertTrue(server.asked.contains("search/query"))
+    await old.save(true)
+    XCTAssertFalse(server.asked.contains("autoReview/set"))
+  }
+  func testSnapshots() async throws {
+    spaces()
+    let raw = try await server.answers["spaces/list"]!()
+    server.answers["spaces/list"] = {
+      raw.replacingOccurrences(of: #""name":"Main""#, with: #""name":"Main","unread":true"#)
+        .replacingOccurrences(
+          of: #""unread":true,"sectionId""#, with: #""notifyOnFinish":false,"sectionId""#)
+    }
+    await session.refresh()
+    XCTAssertEqual(session.pages.map(\.unread), [false, false])
+    session.select("t")
+    XCTAssertEqual(session.sections?.flatMap(\.rows).first?.muted, true)
+    try store.clear()
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fixture"))
+    let other = open()
+    await other.refresh()
+    XCTAssertEqual(other.selected, "s")
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"u","name":"Other","bots":[],"groups":[],"botSections":[]},{"id":"s","name":"Studio","botSections":[]}]}}"#
+    }
+    await session.refresh()
+    XCTAssertEqual(session.selected, "s")
+  }
+  func testLostSpace() async throws {
+    spaces()
+    await session.refresh()
+    let chat = try XCTUnwrap(session.primary)
+    server.answers["threads/get"] = { [unowned self] in
+      list()
+      await session.refresh()
+      return Sample.snapshot([Sample.user(1, "Late")])
+    }
+    do {
+      try await session.ask(
+        for: chat, { try await $0.read(chat) }, then: { _, _ in XCTFail("Accepted late chat") })
+      XCTFail("Expected cancellation")
+    } catch is CancellationError {}
+    do {
+      try await session.listen(to: chat) { _, _ in XCTFail("Opened a removed space") }
+    } catch is CancellationError {}
+    XCTAssertTrue(server.feeds.isEmpty)
+  }
+}
+extension HomeTests {
+  func testRemoteGroup() async throws {
+    spaces()
+    let raw = Sample.json([
+      "json": [
+        "current": ["id": "s", "bots": [], "groups": []],
+        "spaces": [
+          ["id": "s", "name": "Studio", "botSections": []],
+          ["id": "t", "name": "Team", "botSections": [], "bots": [], "groups": [Sample.group()]],
+        ],
+      ]
+    ])
+    server.answers["spaces/list"] = { raw }
+    server.answers["threads/get"] = { Sample.page([]) }
+    session = Session(
+      store: store, device: device,
+      transport: { [server] request in
+        if request.url?.path.hasPrefix("/rpc/threads/") == true {
+          XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "t")
+        }
+        return try await server.reply(request)
+      })
+    await session.refresh()
+    let group = try XCTUnwrap(session.pages.last?.sections.flatMap(\.rows).first)
+    let talk = session.conversation(with: group)
+    await talk.load()
+    talk.draft = "Hello"
+    await talk.send()
+    XCTAssertTrue(server.asked.contains("threads/send"))
+  }
+}

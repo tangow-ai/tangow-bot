@@ -18,34 +18,64 @@ struct Home: View {
   /// The tab bar, for Home's page to carry while Settings slides over it, as in Expo.
   let bar: () -> Bar
   @State private var path: [Chat] = []
-  @State private var position = ScrollPosition(edge: .top)
+  @State private var progress = PageProgress()
+  @State private var width: CGFloat = 0
+  @State private var target = ScrollPosition(idType: String.self)
   @State private var today = Date.now
   @Environment(\.accessibilityReduceMotion) private var reduced
 
   var body: some View {
     NavigationStack(path: $path) {
-      ScrollView {
-        LazyVStack(spacing: 0) {
-          ForEach(session.sections ?? []) {
-            SectionBlock(section: $0, today: today, session: session)
+      Group {
+        if session.pages.isEmpty {
+          Color.clear
+        } else if session.pages.count == 1, let page = session.pages.first {
+          SpaceList(page: page, session: session, today: today, taps: taps, active: path.isEmpty)
+        } else {
+          ScrollView(.horizontal) {
+            // Not lazy: iOS 27 sends a page that was let go back to its top.
+            HStack(spacing: 0) {
+              ForEach(session.pages) { page in
+                SpaceList(
+                  page: page, session: session, today: today,
+                  taps: taps, active: path.isEmpty
+                )
+                .containerRelativeFrame(.horizontal)
+                .accessibilityHidden(page.id != session.selected)
+              }
+            }.scrollTargetLayout()
+          }
+          .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+          .scrollIndicators(.hidden, axes: .horizontal)
+          .scrollTargetBehavior(.paging)
+          .modifier(StartingPage(session: session))
+          .scrollPosition($target, anchor: .leading)
+          .onScrollGeometryChange(for: CGFloat.self) { g in
+            g.contentOffset.x / max(1, g.containerSize.width)
+          } action: { _, value in
+            progress.value = value
+          }
+          .onScrollPhaseChange { _, phase, context in
+            if phase != .decelerating { progress.swiped = phase == .interacting }
+            if phase == .idle, !settings, path.isEmpty, context.geometry.containerSize.width > 0 {
+              let g = context.geometry
+              let index = Int((g.contentOffset.x / max(1, g.containerSize.width)).rounded())
+              if session.pages.indices.contains(index) { session.select(session.pages[index].id) }
+            }
+          }
+          .onChange(of: session.pages.map(\.id), initial: true) {
+            if let selected = session.selected { target.scrollTo(id: selected, anchor: .leading) }
           }
         }
-        .padding(.bottom, Measure.section + 12)
-        .animation(reduced ? nil : .smooth(duration: 0.25), value: session.sections?.map(\.folded))
       }
-      .scrollPosition($position)
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        width = $0
+      }
       .onAmbient(header: true)
       .overlay {
-        if session.error == nil {
-          if let sections = session.sections {
-            if sections.isEmpty {
-              ContentUnavailableView(
-                "No conversations yet", systemImage: "bubble.left.and.bubble.right")
-            }
-          } else {
-            ProgressView("Loading…")
-          }
-        }
+        if session.error == nil && session.pages.isEmpty { ProgressView("Loading…") }
       }
       // Room of its own, so the last chats can be scrolled clear of it.
       .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -62,31 +92,125 @@ struct Home: View {
       }
       .aboveBar()
       .overlay { if settings { bar() } }
-      .navigationDestination(isPresented: $settings) { Settings(session: session) }
+      .navigationDestination(isPresented: $settings) {
+        Settings(session: session).id(session.selected)
+      }
       .navigationDestination(for: Chat.self) { chat in
         ThreadView(conversation: session.conversation(with: chat))
       }
-      .refreshable { await session.refresh() }
+
       .navigationTitle(session.space ?? "").navigationBarTitleDisplayMode(.inline)
       .toolbar {
+        if session.pages.count > 1 {
+          ToolbarItem(placement: .principal) {
+            SpaceMenu(
+              session: session, progress: progress,
+              width: max(0, width - 2 * (Measure.margin + 44 + 8))
+            ) { id in
+              session.select(id)
+              withAnimation(reduced ? nil : .smooth) { target.scrollTo(id: id, anchor: .leading) }
+            }
+          }
+        }
         ToolbarItem(placement: .topBarLeading) {
           AccountButton(initials: session.initials, action: { settings = true })
         }
       }
     }
-    .onChange(of: taps) {
-      if !path.isEmpty {
-        path = []
-      } else if reduced {
-        position.scrollTo(edge: .top)
-      } else {
-        withAnimation { position.scrollTo(edge: .top) }
-      }
-    }
+    .onChange(of: taps) { path = [] }
     // Midnight, or another time zone, changes what a time reads as.
     .onReceive(
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
     ) { _ in today = .now }
+  }
+}
+
+/// Keep the initial offset fixed while the person pages through the list.
+private struct StartingPage: ViewModifier {
+  @State private var anchor: UnitPoint
+
+  init(session: Session) {
+    let index = session.pages.firstIndex { $0.id == session.selected } ?? 0
+    _anchor = State(
+      initialValue: UnitPoint(x: CGFloat(index) / CGFloat(max(1, session.pages.count - 1)), y: 0))
+  }
+
+  func body(content: Content) -> some View {
+    content.defaultScrollAnchor(anchor, for: .initialOffset)
+  }
+}
+
+@Observable private final class PageProgress {
+  var value: CGFloat = 0
+  /// The pages move under the person's finger, or from its push.
+  @ObservationIgnored var swiped = false
+}
+
+private struct SpaceMenu: View {
+  let session: Session
+  let progress: PageProgress
+  let width: CGFloat
+  let choose: (String) -> Void
+  var body: some View {
+    let pages = session.pages
+    let index = min(max(0, Int(progress.value.rounded())), pages.count - 1)
+    if pages.indices.contains(index) {
+      Menu {
+        Picker("Space", selection: Binding(get: { session.selected ?? "" }, set: choose)) {
+          ForEach(pages) { page in
+            let news = page.id != session.selected && page.unread
+            Text((news ? "● " : "") + page.name)
+              .accessibilityLabel(news ? page.name + ", unread" : page.name)
+              .tag(page.id)
+          }
+        }.pickerStyle(.inline)
+      } label: {
+        VStack(spacing: 3) {
+          Text(pages[index].name).font(.headline).lineLimit(1).frame(maxWidth: width)
+          HStack(spacing: 6) {
+            ForEach(pages.indices, id: \.self) { i in
+              let amount = max(0, 1 - abs(progress.value - CGFloat(i)))
+              Capsule().frame(width: 6 + 10 * amount, height: 6).opacity(0.22 + 0.78 * amount)
+            }
+          }.accessibilityHidden(true)
+        }.frame(width: width).foregroundStyle(Tokens.foreground)
+      }.sensoryFeedback(trigger: index) { progress.swiped ? .selection : nil }
+        .accessibilityValue("Space \(index+1) of \(pages.count)")
+    }
+  }
+}
+
+private struct SpaceList: View {
+  let page: SpacePage
+  let session: Session
+  let today: Date
+  let taps: Int
+  let active: Bool
+  @State private var position = ScrollPosition(edge: .top)
+  @Environment(\.accessibilityReduceMotion) private var reduced
+
+  var body: some View {
+    ScrollView {
+      LazyVStack(spacing: 0) {
+        ForEach(page.sections) {
+          SectionBlock(section: $0, today: today, session: session)
+        }
+      }
+      .padding(.bottom, Measure.section + 12)
+      .animation(reduced ? nil : .smooth(duration: 0.25), value: page.sections.map(\.folded))
+    }
+    .scrollPosition($position)
+    .refreshable { await session.refresh() }
+    .onChange(of: taps) { old, new in
+      if active && session.selected == page.id && new > old {
+        withAnimation(reduced ? nil : .default) { position.scrollTo(edge: .top) }
+      }
+    }
+    .overlay {
+      if page.sections.isEmpty && session.error == nil {
+        ContentUnavailableView("No conversations yet", systemImage: "bubble.left.and.bubble.right")
+      }
+    }
   }
 }
 
