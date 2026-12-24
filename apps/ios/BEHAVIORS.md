@@ -220,7 +220,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 
 - S5 · testJourney — Open Settings from Home.
 - S5 · testJourney and manual, swipe back from the edge, first letting go early — Settings slides over Home and its tab bar, and back off them.
-- S5 · testPartial and testHome — Show the same initials, at most two, on Home and in Settings.
+- S5 · testPartial and testHome — Show the same initials, at most two, on Home and in Settings, also for a name that holds an emoji.
 - S5 · Manual light and dark check — Show the account name and email.
 - S5 · Manual largest text check — Wrap long account details at accessibility sizes.
 - S5 · Manual VoiceOver check — Read the complete middle-truncated email.

@@ -8,7 +8,6 @@ import {
   isWorkingStatus,
   spaceInboxItems,
 } from "@tangow/core";
-import { userInitials } from "../../web/src/lib/user-initials.js";
 import { unwrap, wire } from "./wire.js";
 
 export * from "./conversation.js";
@@ -41,7 +40,14 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   });
 }
 
-const initials = (name?: string | null) => userInitials(name ?? "") || "?";
+/** At most two. Whole characters: Swift refuses half an emoji, and the inbox with it. */
+const initials = (name?: string | null) =>
+  (name ?? "")
+    .split(/\s+/)
+    .flatMap((word) => [...word].slice(0, 1))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase() || "?";
 
 /** The inbox last read, folded anew. */
 export function sections(folded: string[]) {
