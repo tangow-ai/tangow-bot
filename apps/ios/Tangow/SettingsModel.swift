@@ -31,7 +31,11 @@ struct Archived: Decodable, Identifiable {
   var groups = [Archived]()
   var hint = false
   var failed = false
-  var busy = false
+  var saving = false
+  var changing = false
+  private var loadedBots = false
+  private var loadedGroups = false
+  private var hintRevision = 0
   var loading = false
   var confirmation: Archived?
   var issue: Issue?
@@ -46,30 +50,57 @@ struct Archived: Decodable, Identifiable {
   }
 
   func load() async {
-    guard !busy else { return }
-    busy = true
+    guard !loading else { return }
     loading = true
-    defer {
-      busy = false
-      loading = false
-    }
     failed = false
-    do { profile = try await rpc("me") as Profile } catch { failed = true }
-    do { review = try await rpc("autoReview/get") as Review } catch { failed = true }
-    do { bots = try await rpc("bots/listArchived") } catch { failed = true }
-    do { groups = try await rpc("groups/listArchived") } catch { failed = true }
+    async let account: Void = loadProfile()
+    async let actions: Void = loadReview()
+    async let archivedBots: Void = loadBots()
+    async let archivedGroups: Void = loadGroups()
+    _ = await (account, actions, archivedBots, archivedGroups)
+    loading = false
     await updateHint()
   }
 
+  private func loadProfile() async {
+    guard profile == nil else { return }
+    do { profile = try await rpc("me") as Profile } catch { failed = true }
+  }
+
+  private func loadReview() async {
+    guard review == nil else { return }
+    do { review = try await rpc("autoReview/get") as Review } catch { failed = true }
+  }
+
+  private func loadBots() async {
+    guard !loadedBots else { return }
+    do {
+      bots = try await rpc("bots/listArchived")
+      loadedBots = true
+    } catch { failed = true }
+  }
+
+  private func loadGroups() async {
+    guard !loadedGroups else { return }
+    do {
+      groups = try await rpc("groups/listArchived")
+      loadedGroups = true
+    } catch { failed = true }
+  }
+
   private func updateHint() async {
+    hintRevision += 1
+    let revision = hintRevision
     hint = false
     guard let review, review.enabled, review.checkerAvailable,
       (try? await rpc("spaces/list") as Bool) == true
     else { return }
-    hint = (try? await rpc("decision/providerConfig") as Bool) == true
+    let missing = try? await rpc("decision/providerConfig") as Bool
+    if revision == hintRevision { hint = missing == true }
   }
 
   private func report(_ title: String, _ error: Error) {
+    guard session.signedIn, !(error is CancellationError) else { return }
     if case Failure.rejected(let message) = error {
       issue = Issue(id: title, message: message)
     } else {
@@ -78,13 +109,17 @@ struct Archived: Decodable, Identifiable {
   }
 
   func save(_ enabled: Bool) async {
-    guard !busy else { return }
-    busy = true
-    defer { busy = false }
+    guard !saving else { return }
+    saving = true
     do {
       review = try await rpc("autoReview/set", value: enabled) as Review
-      await updateHint()
-    } catch { report("Could not save Auto Review", error) }
+    } catch {
+      saving = false
+      report("Could not save Auto Review", error)
+      return
+    }
+    saving = false
+    await updateHint()
   }
 
   @discardableResult func submit(_ memories: Bool) -> Task<Void, Never>? {
@@ -94,9 +129,9 @@ struct Archived: Decodable, Identifiable {
   }
 
   func change(_ item: Archived, restore: Bool = true, memories: Bool = false) async {
-    guard !busy, !(restore && item.leave) else { return }
-    busy = true
-    defer { busy = false }
+    guard !changing, !(restore && item.leave) else { return }
+    changing = true
+
     let kind = item.bot ? "bot" : "group"
     let verb = restore ? "restore" : item.leave ? "leave" : "remove"
     do {
@@ -107,7 +142,12 @@ struct Archived: Decodable, Identifiable {
       } else {
         groups.removeAll { $0.id == item.id }
       }
-      if restore { await session.refresh(again: true) }
-    } catch { report("Could not \(verb == "remove" ? "delete" : verb) \(kind)", error) }
+    } catch {
+      changing = false
+      report("Could not \(verb == "remove" ? "delete" : verb) \(kind)", error)
+      return
+    }
+    changing = false
+    if restore { await session.refresh(again: true) }
   }
 }

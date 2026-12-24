@@ -7,7 +7,7 @@ final class Journey: XCTestCase {
     app.launch()
     if app.buttons["Settings"].exists {
       app.buttons["Settings"].tap()
-      app.buttons["Sign out"].tap()
+      signOut(app)
     }
     let submit = app.buttons["Sign in"]
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
@@ -73,9 +73,15 @@ final class Journey: XCTestCase {
     delete.tap()
     app.buttons["Cancel"].tap()
     delete.tap()
-    app.buttons["Keep memories"].tap()
+    app.buttons["Delete memories too"].tap()
     XCTAssertTrue(delete.waitForNonExistence(timeout: 5))
-    app.buttons["Sign out"].tap()
+    signOut(app)
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
   }
+}
+
+@MainActor func signOut(_ app: XCUIApplication) {
+  let button = app.buttons["Sign out"]
+  if !button.isHittable { app.swipeUp() }
+  button.tap()
 }

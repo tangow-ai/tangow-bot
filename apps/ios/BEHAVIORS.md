@@ -24,7 +24,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S1 · manual, pull list — Refresh on demand with system feedback.
 - S1 · testRecovery and testJourney — Show a retry after failure, retain loaded rows and recover automatically.
 - S1 · testUnauthorized — Expired credentials return to Sign in.
-- S1 · testJourney — Sign out from the Home menu, disable repeat taps and return directly to Sign in.
+- S1 · testJourney — Sign out from Settings, disable repeat taps and return directly to Sign in.
 - S1 · testOfflineLogout — Forget credentials even if the server is unreachable.
 - S1 · testDeletionFailure — Failed local removal shows a retry without exposing chats.
 - S1 · testShared — Shared bots never show the owner’s silenced state.
@@ -184,10 +184,36 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 
 ## Settings
 
-- S5 · testJourney and manual edge swipe — Open Settings from Home, go back, or sign out even offline (testOfflineLogout, testDeletionFailure).
-- S5 · Manual light, dark, largest text and VoiceOver — Initials, long name and email, selectable server, grouped controls and no empty archive headings.
-- S5 · testSettingsRecovery — Load, retry offline, keep the old switch on save failure and return to Sign in on expiry. Manual check for a delayed reply after sign out.
-- S5 · Manual switch check — Disable while saving, explain missing models and show the decision hint only to an eligible manager.
-- S5 · testArchiveConfirmation — Cancel sends nothing, confirming twice deletes once with the chosen memory option. Manual check both memory choices and failure alerts.
-- S5 · testRestoreRefreshesHome, testGroupExit and manual archive check — Managers restore or delete groups, members confirm leaving, restored bots return to Home immediately. Groups appear on Home in S6.
-- S5 · Deferred per section 13 — Linked settings pages and space changes. Android notification settings do not apply.
+- S5 · testJourney — Open Settings from Home.
+- S5 · Manual navigation check — Swipe from the edge to return.
+- S5 · testPartial — Show at most two initials.
+- S5 · Manual light and dark check — Show the account name and email.
+- S5 · Manual largest text check — Wrap long account details at accessibility sizes.
+- S5 · Manual VoiceOver check — Read the complete middle-truncated email.
+- S5 · Manual selection check — Copy the read-only server address.
+- S5 · testParallelReads — A slow profile does not block the archive lists.
+- S5 · testPartial — Report a failed archive read alongside successful sections.
+- S5 · testSettingsRecovery — Retry after an offline load.
+- S5 · testSettingsRecovery — Keep the previous switch value after a rejected save.
+- S5 · testSettingsRecovery — Expiry returns to Sign in.
+- S5 · testLate — Disable the switch while saving.
+- S5 · testLate — Ignore a reply after sign out.
+- S5 · testHint — Suggest a decision model only for eligible owners without one.
+- S5 · testSlowHint — Ignore obsolete advice after changing the switch.
+- S5 · Manual switch check — Explain missing models only when auto-review is enabled without a checker.
+- S5 · Manual empty check — Omit empty archive headings.
+- S5 · testArchiveConfirmation — Cancelling deletion sends nothing.
+- S5 · testArchiveConfirmation — Two taps on Keep memories send one request.
+- S5 · testMemoriesTrue and testJourney — Request memory removal when selected.
+- S5 · testMemoriesTrue — Keep the bot on an unsuccessful deletion.
+- S5 · testJourney — Members can leave but cannot restore a group.
+- S5 · testGroupExit — A rejected exit keeps the group visible.
+- S5 · testGroupExit — Managers delete groups while members leave them.
+- S5 · testRestoreDuringPoll — Refresh Home after an overlapping poll.
+- S5 · testJourney — Sign out from a separate section.
+- S5 · testOfflineLogout — Sign out offline.
+- S5 · testDeletionFailure — Retry failed credential removal.
+- S6 · Group rows on Home follow in the groups slice.
+- Deferred · Version footer — The experimental target has no bundle version.
+- Deferred · Linked settings pages and space changes follow section 13.
+- Out · Android notification settings do not apply.

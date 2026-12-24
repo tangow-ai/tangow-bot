@@ -19,17 +19,22 @@ struct Settings: View {
             ).accessibilityHidden(true)
             VStack(alignment: .leading) {
               Text(profile.displayName).font(.headline)
-              if let email = profile.email { Text(email).foregroundStyle(.secondary) }
+              if let email = profile.email {
+                Text(email).lineLimit(size.isAccessibilitySize ? nil : 1).truncationMode(.middle)
+                  .accessibilityLabel(email).foregroundStyle(.secondary)
+              }
             }
           }
         }
         LabeledContent("Server") { Text(model.session.server).textSelection(.enabled) }
       }
-      if model.loading { ProgressView("Loading…") }
-      if model.failed && !model.busy {
-        VStack(alignment: .leading) {
-          Text("Could not load settings").foregroundStyle(Tokens.destructive)
-          Button("Try again.") { Task { await model.load() } }
+      Section {
+        if model.loading { ProgressView("Loading…") }
+        if model.failed && !model.loading {
+          VStack(alignment: .leading) {
+            Text("Could not load settings").foregroundStyle(Tokens.destructive)
+            Button("Try again.") { Task { await model.load() } }
+          }
         }
       }
       if let review = model.review {
@@ -42,17 +47,20 @@ struct Settings: View {
               Text("Auto-review bot actions")
               Text(
                 review.enabled && !review.checkerAvailable
-                  ? "Add a model in Settings to use this."
+                  ? "Add a model in Tangow to use this."
                   : "You'll be asked to confirm actions flagged as dangerous."
               ).font(.footnote).foregroundStyle(.secondary)
             }
-          }.disabled(model.busy)
-          if model.hint { Text("Improve accuracy by setting up a decision model.") }
+          }.disabled(model.saving)
+          if model.hint {
+            Text("Improve accuracy by setting up a decision model.").font(.footnote)
+              .foregroundStyle(.secondary)
+          }
         }
       }
       archive("Archived bots", model.bots)
       archive("Archived groups", model.groups)
-      Button("Sign out", role: .destructive) { Task { await model.session.logout() } }
+      Section { Button("Sign out", role: .destructive) { Task { await model.session.logout() } } }
     }
     .navigationTitle("Settings")
     .navigationBarTitleDisplayMode(.inline)
@@ -100,7 +108,7 @@ struct Settings: View {
             }
           }
         }
-      }.buttonStyle(.borderless).disabled(model.busy)
+      }.buttonStyle(.borderless).disabled(model.changing)
     }
   }
 

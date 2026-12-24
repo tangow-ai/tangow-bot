@@ -67,33 +67,6 @@ import XCTest
     XCTAssertFalse(session.signedIn)
   }
 
-  func testRestoreRefreshesHome() async throws {
-    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
-    defer { try? store.clear() }
-    var restored = false
-    let session = Session(
-      store: store,
-      transport: { request in
-        switch request.url?.path {
-        case "/rpc/bots/restore":
-          restored = true
-          return Data(#"{"json":{"ok":true}}"#.utf8)
-        case "/rpc/me": return Data(#"{"json":{"spaceId":"home"}}"#.utf8)
-        case "/rpc/spaces/list" where restored:
-          return Data(
-            #"{"json":{"current":{"id":"home","bots":[{"id":"b","name":"Writer","preview":"","avatarCharacter":"ivy"}]},"spaces":[{"id":"home","botSections":[]}]}}"#
-              .utf8)
-        default: throw Failure.server
-        }
-      })
-    let settings = SettingsModel(session)
-    let bot = Archived(id: "b", name: "Writer", canManage: nil)
-    settings.bots = [bot]
-    await settings.change(bot)
-    XCTAssertTrue(settings.bots.isEmpty)
-    XCTAssertEqual(session.sections?.first?.rows.first?.name, "Writer")
-  }
-
   func testGroupExit() async throws {
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
     defer { try? store.clear() }
@@ -121,5 +94,181 @@ import XCTest
     }
     XCTAssertTrue(settings.groups.isEmpty)
     XCTAssertEqual(calls, ["/rpc/groups/leave/a", "/rpc/groups/leave/a", "/rpc/groups/remove/b"])
+  }
+  private func waitUntil(_ ready: () -> Bool, line: UInt = #line) async {
+    let deadline = ContinuousClock.now + .seconds(3)
+    while !ready() && ContinuousClock.now < deadline { await Task.yield() }
+    XCTAssertTrue(ready(), line: line)
+  }
+
+  private func make(_ t: @escaping (String, String) async throws -> String) throws -> Session {
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    return Session(
+      store: store,
+      transport: { r in
+        Data(
+          try await t(
+            r.url!.path.replacingOccurrences(of: "/rpc/", with: ""),
+            String(decoding: r.httpBody!, as: UTF8.self)
+          ).utf8)
+      })
+  }
+
+  func testHint() async throws {
+    defer { try? store.clear() }
+    for (rename, decision, expected) in [
+      (true, "null", true), (false, "null", false), (true, "{}", false),
+    ] {
+      let s = SettingsModel(
+        try make { p, _ in
+          switch p {
+          case "autoReview/get": return #"{"json":{"enabled":true,"checkerAvailable":true}}"#
+          case "spaces/list":
+            return #"{"json":{"current":{"id":"h"},"spaces":[{"id":"h","canRename":\#(rename)}]}}"#
+          case "decision/providerConfig": return #"{"json":\#(decision)}"#
+          case "me": return #"{"json":{}}"#
+          default: return #"{"json":[]}"#
+          }
+        })
+      await s.load()
+      XCTAssertEqual(s.hint, expected)
+      try store.clear()
+    }
+  }
+
+  func testMemoriesTrue() async throws {
+    defer { try? store.clear() }
+    var sent = ""
+    let s = SettingsModel(
+      try make { _, b in
+        sent = b
+        return #"{"json":{"ok":false}}"#
+      })
+    s.confirmation = Archived(id: "b", name: "W", canManage: nil)
+    s.bots = [s.confirmation!]
+    await s.submit(true)?.value
+    let body = try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: [String: Any]]
+    XCTAssertEqual(body?["json"]?["deleteMemories"] as? Bool, true)
+    XCTAssertEqual(s.bots.count, 1)
+    XCTAssertNotNil(s.issue)
+  }
+
+  func testPartial() async throws {
+    defer { try? store.clear() }
+    let s = SettingsModel(
+      try make { p, _ in
+        if p == "groups/listArchived" { throw Failure.server }
+        if p == "me" { return #"{"json":{"name":"One Two Three"}}"# }
+        if p == "autoReview/get" { return #"{"json":{"enabled":false,"checkerAvailable":true}}"# }
+        return p == "bots/listArchived" ? #"{"json":[{"id":"b","name":"W"}]}"# : #"{"json":[]}"#
+      })
+    await s.load()
+    XCTAssertEqual(s.profile?.initials, "OT")
+    XCTAssertTrue(s.failed)
+    XCTAssertEqual(s.bots.count, 1)
+    XCTAssertNotNil(s.review)
+  }
+
+  func testLate() async throws {
+    defer { try? store.clear() }
+    var go: CheckedContinuation<Void, Never>?
+    let session = try make { p, _ in
+      if p == "autoReview/set" { await withCheckedContinuation { go = $0 } }
+      return #"{"json":{"enabled":true,"checkerAvailable":true}}"#
+    }
+    let s = SettingsModel(session)
+    let t = Task { await s.save(true) }
+    await waitUntil { go != nil }
+    XCTAssertTrue(s.saving)
+    await session.logout(revoke: false)
+    go?.resume()
+    await t.value
+    XCTAssertNil(s.review)
+    XCTAssertNil(s.issue)
+  }
+
+  func testRestoreDuringPoll() async throws {
+    defer { try? store.clear() }
+    var go: CheckedContinuation<Void, Never>?
+    var restored = false
+    var lists = 0
+    let session = try make { p, _ in
+      switch p {
+      case "me": return #"{"json":{"spaceId":"home"}}"#
+      case "bots/restore":
+        restored = true
+        return #"{"json":{"ok":true}}"#
+      default:
+        lists += 1
+        let bot =
+          restored ? #"{"id":"b","name":"Writer","preview":"","avatarCharacter":"ivy"}"# : ""
+        if lists == 1 { await withCheckedContinuation { go = $0 } }
+        return
+          #"{"json":{"current":{"id":"home","bots":[\#(bot)]},"spaces":[{"id":"home","botSections":[]}]}}"#
+      }
+    }
+    let poll = Task { await session.refresh() }
+    await waitUntil { go != nil }
+    let s = SettingsModel(session)
+    let bot = Archived(id: "b", name: "Writer", canManage: nil)
+    s.bots = [bot]
+    let c = Task { await s.change(bot) }
+    await waitUntil { s.bots.isEmpty }
+    XCTAssertFalse(s.changing)
+    go?.resume()
+    await poll.value
+    await c.value
+    XCTAssertEqual(session.sections?.first?.rows.first?.name, "Writer")
+  }
+
+  func testSlowHint() async throws {
+    defer { try? store.clear() }
+    var resume: CheckedContinuation<Void, Never>?
+    let s = SettingsModel(
+      try make { path, _ in
+        switch path {
+        case "autoReview/get": return #"{"json":{"enabled":true,"checkerAvailable":true}}"#
+        case "autoReview/set": return #"{"json":{"enabled":false,"checkerAvailable":true}}"#
+        case "spaces/list":
+          return #"{"json":{"current":{"id":"h"},"spaces":[{"id":"h","canRename":true}]}}"#
+        case "decision/providerConfig":
+          await withCheckedContinuation { resume = $0 }
+          return #"{"json":null}"#
+        case "me": return #"{"json":{}}"#
+        default: return #"{"json":[]}"#
+        }
+      })
+    let load = Task { await s.load() }
+    await waitUntil { resume != nil }
+    XCTAssertFalse(s.loading)
+    await s.save(false)
+    resume?.resume()
+    await load.value
+    XCTAssertEqual(s.review?.enabled, false)
+    XCTAssertFalse(s.hint)
+  }
+
+  func testParallelReads() async throws {
+    defer { try? store.clear() }
+    let started = expectation(description: "Both archives requested before profile returns")
+    started.expectedFulfillmentCount = 2
+    var resume: CheckedContinuation<Void, Never>?
+    let settings = SettingsModel(
+      try make { path, _ in
+        switch path {
+        case "me":
+          await withCheckedContinuation { resume = $0 }
+          return #"{"json":{}}"#
+        case "autoReview/get": return #"{"json":{"enabled":false,"checkerAvailable":true}}"#
+        default:
+          started.fulfill()
+          return #"{"json":[]}"#
+        }
+      })
+    let task = Task { await settings.load() }
+    await fulfillment(of: [started], timeout: 3)
+    await waitUntil { resume != nil }
+    resume?.resume()
+    await task.value
   }
 }

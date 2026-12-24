@@ -128,7 +128,7 @@ final class Talking: XCTestCase {
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
     app.buttons["Settings"].tap()
-    app.buttons["Sign out"].tap()
+    signOut(app)
     XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
   }
 }
@@ -136,7 +136,7 @@ final class Talking: XCTestCase {
 @MainActor func signIn(_ app: XCUIApplication) {
   if app.buttons["Settings"].waitForExistence(timeout: 1) {
     app.buttons["Settings"].tap()
-    app.buttons["Sign out"].tap()
+    signOut(app)
   }
   let server = app.textFields["Server"]
   _ = server.waitForExistence(timeout: 5)

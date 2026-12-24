@@ -96,7 +96,7 @@ const server = createServer(async (req, res) => {
 
   if (req.url === "/redirect") return reply({ token: "fixture" });
   if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
-  if (req.url === "/rpc/bots/remove" && JSON.parse(body).json.deleteMemories === false)
+  if (req.url === "/rpc/bots/remove" && JSON.parse(body).json.deleteMemories === true)
     return reply({ json: { ok: true } });
   if (req.url === "/rpc/autoReview/get")
     return reply({ json: { enabled: false, checkerAvailable: true } });

@@ -69,6 +69,6 @@ final class Searching: XCTestCase {
     XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
     tabs["Home"].tap()
     app.buttons["Settings"].tap()
-    app.buttons["Sign out"].tap()
+    signOut(app)
   }
 }
