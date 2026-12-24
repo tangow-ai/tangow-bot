@@ -153,11 +153,12 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S3 · manual, enable Reduce Motion — Check the system navigation transition and reduced portrait motion.
 - S3 · manual, read with VoiceOver — Hear the field, status, retry action and full result labels.
 - S4 · testTalking and manual visual check — The bar is Expo’s: the primary bot’s round button beside a glass capsule with one icon per tab that exists, Home and Search.
-- S4 · testTalking and manual VoiceOver listening — The bar and its tabs keep their roles, their names and which one is selected.
-- S4 · manual visual check — A pill slides to the chosen icon, and a ring marks the primary bot. Coming back from it, the pill appears in place.
+- S4 · testTalking — The bar’s buttons keep their names and which one is selected.
+- S4 · manual, read the bar with VoiceOver — It is announced as a tab bar. No test sees that.
+- S4 · manual, go from Home to Search, to the primary bot and back — A pill slides to the chosen icon, and a ring marks the primary bot. Coming back from it, the pill appears in place.
 - S4 · manual, turn on Reduce Motion — The pill moves without sliding.
 - S4 · testTalking and testSearch — A second tap on the open tab goes back to its list.
-- S4 · testJourney and manual, scroll Search’s results — A second tap on the list brings it back to its top.
+- S4 · testJourney and testSearch — A second tap on Home’s list or on Search’s results goes back to the top.
 - S4 · testTalking — The bar stays under an open conversation, as in Expo.
 - S4 · testTalking and manual, swipe through the page with VoiceOver while typing — The keyboard slides over the bar, which does not move and leaves VoiceOver until the keyboard closes.
 - S4 · manual, change tab on a device — A tick confirms the change; a second tap gives none.
@@ -169,16 +170,20 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S4 · testHome and testJourney — The current space’s name is the header, in place of the Home title.
 - S4 · testHome and manual visual check — A round button on the left shows the person’s initials and opens Settings.
 - S4 · manual visual check — A chat is one line: portrait, name and time, on a rounded card with hairlines that start under the names.
-- S4 · manual visual check — An unread chat is bold with its time in ink; a silenced one is faded and never bold; a pressed one dims.
+- S4 · testRowStates — An unread chat is bold with its time in ink; a silenced one is faded, portrait included, and never bold.
+- S4 · manual, hold a chat — A pressed one dims.
+- S4 · testInitials and manual, switch appearance on Home — The initials and the portraits follow light and dark at once.
 - S4 · testSpoken and testJourney — VoiceOver still reads the preview and the silenced and unread states that left the row.
 - S4 · manual, select the largest text size — Names wrap and the time moves under them.
 - S4 · testSections and manual visual check — A section shows its object, its name and a chevron. An unknown object shows the briefcase and Direct messages the walkie-talkie.
 - S4 · testJourney and testFolds — A tap on a section folds it and another opens it, and VoiceOver hears which it is.
-- S4 · testFolds — A folded section that hides an unread chat shows a dot, also when the chat is silenced, as in Expo. VoiceOver hears unread.
+- S4 · testDot and testFolds — A folded section that hides an unread chat shows a dot, also when the chat is silenced, as in Expo. VoiceOver hears unread.
+- S4 · testFoldedConversation — A conversation whose section is folded still follows its name, its silence and its work.
+- S4 · testRetryLeavesRoom — The retry after a failed refresh has room of its own: the last chat scrolls clear of it, at the largest text size too.
 - S4 · testFolds and testFoldWhileLoading — Refreshing keeps the folds, and a fold made while the list loads wins.
 - S4 · testFolds — Folds stay on the device across launches and sign-out, as in Expo, under its keys: the space, then the section.
-- S4 · testStill — A refresh that brings nothing new redraws nothing.
-- S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed.
+- S4 · testStill — A refresh that brings nothing new changes no value Home observes.
+- S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed. No test counts redraws.
 - S4 · manual, scroll 60 rows — Scrolling misses no frame.
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
 - Out · Direct chats only — Omit groups, owned routines and bots absent from the current space roster. No group, routine or space navigation in v1.
@@ -214,7 +219,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 ## Settings
 
 - S5 · testJourney — Open Settings from Home.
-- S5 · manual, swipe back from the edge, first letting go early — Settings slides over Home and its tab bar, and back off them.
+- S5 · testJourney and manual, swipe back from the edge, first letting go early — Settings slides over Home and its tab bar, and back off them.
 - S5 · testPartial and testHome — Show the same initials, at most two, on Home and in Settings.
 - S5 · Manual light and dark check — Show the account name and email.
 - S5 · Manual largest text check — Wrap long account details at accessibility sizes.

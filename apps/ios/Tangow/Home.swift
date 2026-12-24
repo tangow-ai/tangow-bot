@@ -47,7 +47,8 @@ struct Home: View {
           }
         }
       }
-      .overlay(alignment: .bottom) {
+      // Room of its own, so the last chats can be scrolled clear of it.
+      .safeAreaInset(edge: .bottom, spacing: 0) {
         if let error = session.error {
           Button {
             Task { await session.refresh() }
@@ -136,7 +137,7 @@ private struct SectionBlock: View {
   }
 }
 
-private struct SectionHeader: View {
+struct SectionHeader: View {
   let section: ChatSection
   let title: String
   @Environment(\.dynamicTypeSize) private var size

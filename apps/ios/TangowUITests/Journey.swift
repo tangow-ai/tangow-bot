@@ -82,6 +82,7 @@ final class Journey: XCTestCase {
     XCTAssertTrue(delete.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Leave Notes"].exists)
     XCTAssertFalse(app.buttons["Restore Notes"].exists)
+    XCTAssertFalse(app.bar.buttons["Home"].isHittable, "Settings covers the bar")
     let settings = XCTAttachment(screenshot: app.screenshot())
     settings.lifetime = .keepAlways
     settings.name = "Settings"

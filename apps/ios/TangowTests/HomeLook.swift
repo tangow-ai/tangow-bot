@@ -1,0 +1,146 @@
+import SwiftUI
+import XCTest
+
+@testable import Tangow
+
+/// What Home draws, measured on its pixels.
+@MainActor final class HomeLook: XCTestCase {
+  private var window: UIWindow!
+
+  override func tearDown() async throws {
+    window?.isHidden = true
+    window = nil
+  }
+
+  private func show(_ view: some View) async {
+    let scene = UIApplication.shared.connectedScenes.first as! UIWindowScene
+    window = UIWindow(windowScene: scene)
+    window.overrideUserInterfaceStyle = .light
+    window.rootViewController = UIHostingController(rootView: view)
+    window.makeKeyAndVisible()
+    await rest()
+  }
+  private func rest() async {
+    window.layoutIfNeeded()
+    try? await Task.sleep(for: .milliseconds(400))
+  }
+
+  /// How light each pixel of `area` is, in points, at one pixel per point.
+  private func lights(_ area: CGRect) -> [Double] {
+    let (width, height) = (Int(area.width), Int(area.height))
+    var bytes = [UInt8](repeating: 0, count: width * height * 4)
+    let context = CGContext(
+      data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.translateBy(x: -area.minX, y: area.maxY)
+    context.scaleBy(x: 1, y: -1)
+    UIGraphicsPushContext(context)
+    UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+      window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }.draw(at: .zero)
+    UIGraphicsPopContext()
+    return stride(from: 0, to: bytes.count, by: 4).map { at in
+      zip([0.2126, 0.7152, 0.0722], bytes[at..<at + 3]).reduce(0) { $0 + $1.0 * Double($1.1) / 255 }
+    }
+  }
+  /// How much ink is in `area`: a square point of solid black counts for one.
+  private func ink(_ area: CGRect) -> Double { lights(area).reduce(0) { $0 + 1 - $1 } }
+
+  /// Stacks views from the top of the page, 56 points each, on white.
+  private func stack(_ views: some View) async {
+    await show(
+      VStack(spacing: 0) { views.frame(width: 390, height: 56) }
+        .dynamicTypeSize(.large)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.white).ignoresSafeArea())
+  }
+
+  func testRowStates() async {
+    let states = [(false, false), (true, false), (false, true), (true, true)]
+    await stack(
+      ForEach(states.indices, id: \.self) { index in
+        ChatRow(
+          chat: Chat(
+            id: "a", name: "Atlas the reader", preview: "", unread: states[index].0,
+            muted: states[index].1, avatar: "scout", updatedAt: Sample.at(0), status: "",
+            working: false), today: Sample.start)
+      })
+    // The portrait, the name and the time.
+    let inks = states.indices.map { row in
+      [(16, 40), (68, 200), (290, 84)].map { x, width in
+        ink(CGRect(x: x, y: row * 56, width: width, height: 56))
+      }
+    }
+    let (plain, unread, muted) = (inks[0], inks[1], inks[2])
+    XCTAssertGreaterThan(plain.min()!, 10, "Each part draws something")
+    XCTAssertEqual(unread[0], plain[0], accuracy: 1)
+    XCTAssertGreaterThan(unread[1], plain[1] * 1.1, "Bold")
+    XCTAssertGreaterThan(unread[2], plain[2] * 1.1, "In ink")
+    XCTAssertLessThan(muted[0], plain[0] * 0.7)
+    XCTAssertLessThan(muted[1], plain[1] * 0.7)
+    XCTAssertLessThan(muted[2], plain[2] * 0.9)
+    for (quiet, silenced) in zip(inks[3], muted) {
+      XCTAssertEqual(quiet, silenced, accuracy: 1, "Silenced, unread stays quiet")
+    }
+  }
+
+  func testDot() async {
+    await stack(
+      ForEach([false, true], id: \.self) { news in
+        SectionHeader(
+          section: ChatSection(id: "s", title: "Work", icon: nil, folded: true, news: news, rows: []),
+          title: "Work")
+      })
+    XCTAssertEqual(ink(CGRect(x: 300, y: 0, width: 46, height: 56)), 0, accuracy: 1)
+    XCTAssertGreaterThan(ink(CGRect(x: 300, y: 56, width: 46, height: 56)), 50)
+  }
+
+  func testInitials() async {
+    await show(
+      NavigationStack {
+        Color.clear.toolbar {
+          ToolbarItem(placement: .topBarLeading) { AccountButton(initials: "MM") {} }
+        }
+      })
+    let button = CGRect(x: 26, y: window.safeAreaInsets.top + 9, width: 24, height: 26)
+    XCTAssertLessThan(lights(button).min()!, 0.4, "Dark ink on light glass")
+    window.overrideUserInterfaceStyle = .dark
+    await rest()
+    XCTAssertGreaterThan(lights(button).max()!, 0.7, "Light ink on dark glass")
+  }
+
+  func testRetryLeavesRoom() async throws {
+    let server = Server()
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("localhost"), token: "session"))
+    defer { try? store.clear() }
+    server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s"}}"# }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Atlas","preview":""}]},"spaces":[{"id":"s","name":"Studio","botSections":[]}]}}"#
+    }
+    let session = Session(store: store, transport: server.reply, stream: server.stream)
+    func room(at size: DynamicTypeSize) async throws -> CGFloat {
+      await show(
+        Home(session: session, taps: 0, settings: .constant(false)) {
+          Bar(primary: nil, place: .constant(.home)) {}
+        }.dynamicTypeSize(size))
+      func list(in view: UIView) -> UIScrollView? {
+        view as? UIScrollView ?? view.subviews.lazy.compactMap(list).first
+      }
+      return try XCTUnwrap(list(in: window)).adjustedContentInset.bottom
+    }
+    await session.refresh()
+    let sizes = [DynamicTypeSize.large, .accessibility5]
+    var before = [CGFloat]()
+    for size in sizes { before.append(try await room(at: size)) }
+    server.answers["me"] = { throw Failure.server }
+    await session.refresh()
+    XCTAssertNotNil(session.error)
+    XCTAssertEqual(session.sections?.last?.rows.map(\.id), ["a"])
+    let normal = try await room(at: sizes[0]) - before[0]
+    let large = try await room(at: sizes[1]) - before[1]
+    XCTAssertGreaterThan(normal, 44, "The last chat can be scrolled clear of the button")
+    XCTAssertGreaterThan(large, normal * 1.5)
+  }
+}
