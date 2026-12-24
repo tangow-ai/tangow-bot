@@ -84,9 +84,13 @@ final class Viewing: XCTestCase {
     Thread.sleep(forTimeInterval: 0.6)
     app.swipeRight(velocity: .slow)
     XCTAssertTrue(picked(3))
-    // Pinched back, the picture shrinks to its place and the viewer stays.
+    // Fingers that start outside the picture, then on it: the viewer stays while it was zoomed in.
     app.pinch(withScale: 0.2, velocity: -1)
     XCTAssertFalse(close.waitForNonExistence(timeout: 1.5))
+    app.buttons["Image 3 of 5, from You"].tap()
+    last.pinch(withScale: 0.2, velocity: -1)
+    XCTAssertFalse(close.waitForNonExistence(timeout: 1.5))
+    XCTAssertTrue(picked(3))
     middle.press(
       forDuration: 0.05,
       thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))

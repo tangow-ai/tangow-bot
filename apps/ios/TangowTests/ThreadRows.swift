@@ -140,22 +140,22 @@ final class ThreadRows: XCTestCase {
     XCTAssertEqual(rows.map(\.text), ["Here", ""])
     XCTAssertEqual(rows.map { $0.files?.count }, [2, 1])
     XCTAssertEqual(rows[0].files?.map(\.size), [2048, 2048])
-    XCTAssertEqual(rows[0].files?.map(\.file), ["a.pdf", "b_c.pdf"], "Safe as a path")
+    XCTAssertEqual(
+      rows[0].files?.map(\.file), ["a.pdf/a.pdf", "b_c.pdf/b.pdf"], "Safe as a path")
 
     // The name it leaves the app with.
-    func shared(_ name: String, _ type: String) async throws -> String {
-      try await engine.caption(
-        Artifact(id: "x", name: name, mimeType: type, file: "", size: nil, ts: nil)
-      ).name
-    }
-    let named = [
-      try await shared("memo.docx", "application/x"), try await shared("../../etc/x", "text/plain"),
-      try await shared("photo.pdf\u{202E}gnp.exe", "image/png"), try await shared(" . ", "image/png"),
-      try await shared(String(repeating: "é", count: 200), "application/pdf"),
+    let names = [
+      ("memo.docx", "application/x"), ("../../etc/x", "text/plain"),
+      ("photo.pdf\u{202E}gnp.exe", "image/png"), (" . ", "image/png"),
+      (String(repeating: "é", count: 200), "application/pdf"),
     ]
+    let named = try await open([Sample.bot(1, names.map { Sample.file("x", $0, $1) })]).rows
     XCTAssertEqual(
-      Array(named.prefix(4)), ["memo.docx", "-..-etc-x.txt", "photo.pdf-gnp.exe.png", "x.png"])
-    XCTAssertEqual(named[4], String(repeating: "é", count: 98) + ".pdf")
+      named[0].files?.map { $0.file.split(separator: "/").dropFirst().joined(separator: "/") },
+      [
+        "memo.docx", "-..-etc-x.txt", "photo.pdf-gnp.exe.png", "x.png",
+        String(repeating: "é", count: 98) + ".pdf",
+      ])
   }
 
   func testCards() async throws {
@@ -176,7 +176,7 @@ final class ThreadRows: XCTestCase {
       "Read this\n\n\(url)", Sample.link(url, "large", ["title": "The plan", "image": picture]))
     XCTAssertEqual(around.map(\.text), ["Read this", ""])
     XCTAssertEqual(around[1].card?.ratio ?? 0, 1 / 1.91, accuracy: 0.001)
-    XCTAssertEqual(around[1].card?.image?.file, "p.webp")
+    XCTAssertEqual(around[1].card?.image?.file, "p.webp/p.webp")
     XCTAssertEqual(around[1].gap, 4)
     let within = try await rows(
       "See \(url) today", Sample.link(url, "photo", ["image": picture]))

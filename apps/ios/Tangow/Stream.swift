@@ -81,25 +81,18 @@ extension HTTP {
   /// Twice what the server takes in as an attachment, once written as text.
   private static let largest = 32_000_000
 
-  /// Writes an answer to a file of its own, which the caller removes.
-  static func download(_ request: URLRequest) async throws -> URL {
+  /// Writes an answer to a new file, which the caller removes, whole or not.
+  static func download(_ request: URLRequest, to place: URL) async throws {
     var request = request
     request.timeoutInterval = 30
-    let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
-    do {
-      try Data().write(to: place, options: .completeFileProtection)
-      let file = try FileHandle(forWritingTo: place)
-      defer { try? file.close() }
-      var size = 0
-      for try await chunk in chunks(request, on: media) {
-        size += chunk.count
-        guard size <= largest else { throw Failure.invalid }
-        try file.write(contentsOf: chunk)
-      }
-      return place
-    } catch {
-      try? FileManager.default.removeItem(at: place)
-      throw error
+    try Data().write(to: place, options: .completeFileProtection)
+    let file = try FileHandle(forWritingTo: place)
+    defer { try? file.close() }
+    var size = 0
+    for try await chunk in chunks(request, on: media) {
+      size += chunk.count
+      guard size <= largest else { throw Failure.invalid }
+      try file.write(contentsOf: chunk)
     }
   }
 

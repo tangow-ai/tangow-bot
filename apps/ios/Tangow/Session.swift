@@ -8,7 +8,7 @@ import SwiftUI
   private let device: UserDefaults
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
-  private let download: (URLRequest) async throws -> URL
+  private let download: (URLRequest, URL) async throws -> Void
   private var credential: Credential?
   private(set) var engine: Engine?
   private var pending: Task<Void, Never>?
@@ -51,7 +51,7 @@ import SwiftUI
     device: UserDefaults = .standard,
     transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
     stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream,
-    download: @escaping (URLRequest) async throws -> URL = HTTP.download
+    download: @escaping (URLRequest, URL) async throws -> Void = HTTP.download
   ) {
     self.store = store
     self.clear = clear ?? store.clear
@@ -66,7 +66,7 @@ import SwiftUI
     do {
       credential = try store.load()
       unreadable = false
-      if signedIn { engine = Engine() } else { try? FileManager.default.removeItem(at: cabinet) }
+      if signedIn { engine = Engine() } else { try? eraseMedia() }
     } catch { unreadable = true }
   }
 
@@ -167,16 +167,24 @@ import SwiftUI
     }
   }
 
-  /// Opens what this person kept here, apart from any other's on any other server.
+  /// Opens what this person kept here, and erases any other's.
   private func openMedia() {
     let owner = SHA256.hash(data: Data((choiceKey ?? server).utf8))
-    let folder = cabinet.appending(path: owner.map { String(format: "%02x", $0) }.joined())
-    media = Media(folder: folder) { [weak self] artifact, chat in
+      .map { String(format: "%02x", $0) }.joined()
+    try? eraseMedia(but: owner)
+    media = Media(folder: cabinet.appending(path: owner)) { [weak self] artifact, chat, place in
       guard let self else { throw CancellationError() }
       return try await call(chat, { try await $0.artifact(chat, artifact.id) }) {
-        try await self.download($1)
+        try await self.download($1, place)
       }
     }
+  }
+  /// Only ever removes what the cabinet lists.
+  private func eraseMedia(but owner: String? = nil) throws {
+    let files = FileManager.default
+    guard files.fileExists(atPath: cabinet.path) else { return }
+    for folder in try files.contentsOfDirectory(at: cabinet, includingPropertiesForKeys: nil)
+    where folder.lastPathComponent != owner { try files.removeItem(at: folder) }
   }
 
   /// Signs the person out once the server refuses them, unless someone else signed in since.
@@ -300,9 +308,7 @@ import SwiftUI
     await media?.close()
     media = nil
     do {
-      if FileManager.default.fileExists(atPath: cabinet.path) {
-        try FileManager.default.removeItem(at: cabinet)
-      }
+      try eraseMedia()
       try clear()
       needsRemoval = false
     } catch {

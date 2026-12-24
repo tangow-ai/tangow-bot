@@ -36,11 +36,15 @@ final class PictureView: UIImageView {
       settled(picture != nil)
     }
   }
-  func stop() { task?.cancel() }
+  /// Whoever comes back asks again.
+  func stop() {
+    task?.cancel()
+    order = nil
+  }
 }
 
-/// An artifact cropped to its frame.
-struct Picture: UIViewRepresentable {
+/// An artifact cropped to its frame. Out of sight it stops coming, and coming back asks again.
+struct Picture: View {
   let artifact: Artifact
   var fit = Media.Fit.top
   var radius: CGFloat = 0
@@ -48,10 +52,30 @@ struct Picture: UIViewRepresentable {
   @Binding var failed: Bool
   /// Where the viewer opens from.
   var outlet: Outlet?
-  @Environment(\.shelf) private var shelf
-  @Environment(\.displayScale) private var scale
+  @State private var canvas = Outlet()
 
   final class Outlet { weak var view: PictureView? }
+
+  var body: some View {
+    Canvas(
+      artifact: artifact, fit: fit, radius: radius, attempt: attempt, failed: $failed,
+      outlets: [canvas, outlet]
+    )
+    // A row scrolled away is kept as it is for the next one.
+    .onAppear { canvas.view?.superview?.setNeedsLayout() }
+    .onDisappear { canvas.view?.stop() }
+  }
+}
+
+private struct Canvas: UIViewRepresentable {
+  let artifact: Artifact
+  let fit: Media.Fit
+  let radius: CGFloat
+  let attempt: Int
+  @Binding var failed: Bool
+  let outlets: [Picture.Outlet?]
+  @Environment(\.shelf) private var shelf
+  @Environment(\.displayScale) private var scale
 
   /// Asks for the picture once its size is known.
   final class Frame: UIView {
@@ -75,19 +99,24 @@ struct Picture: UIViewRepresentable {
     return frame
   }
   func updateUIView(_ frame: Frame, context: Context) {
-    outlet?.view = frame.picture
+    for outlet in outlets { outlet?.view = frame.picture }
     guard let shelf else { return }
+    let media = shelf.media
     frame.ask = { [weak frame] size in
       let pixels = CGSize(
         width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
       frame?.picture.show(
         .init(artifact: artifact, chat: shelf.chat, fit: fit, attempt: attempt, pixels: pixels),
-        from: shelf.media
+        from: media
       ) { if failed == $0 { failed = !$0 } }
     }
     frame.setNeedsLayout()
   }
-  static func dismantleUIView(_ frame: Frame, coordinator: ()) { frame.picture.stop() }
+  static func dismantleUIView(_ frame: Frame, coordinator: ()) {
+    // It may be laid out once more.
+    frame.ask = { _ in }
+    frame.picture.stop()
+  }
 }
 
 /// As wide as its share of the column, and as tall as `ratio` says: known before any picture is.

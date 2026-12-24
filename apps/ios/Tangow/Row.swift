@@ -11,11 +11,12 @@ struct Failed: Decodable, Equatable {
 
 /// An image or a file of a message, which the server keeps.
 struct Artifact: Decodable, Hashable, Identifiable {
-  let id, name, mimeType: String
-  /// Its name in the cache.
+  let id, name: String
+  /// Its place in the cache: a folder of its own, then the name it leaves the app with.
   let file: String
   let size: Int?
-  let ts: String?
+  /// The day it came.
+  let when: String?
 }
 
 /// The preview of a page a message links to.

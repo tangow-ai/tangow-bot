@@ -26,20 +26,18 @@ import XCTest
   /// The downloads nobody waited for.
   var dropped: [String] = []
   /// Holds the answers back.
-  var gate: () async -> Void = {}
-  func download(_ request: URLRequest) async throws -> URL {
+  var held = false
+  func download(_ request: URLRequest, to place: URL) async throws {
     requests.append(request)
     let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
     let input = body["json"] as! [String: Any]
     bodies["artifacts/get", default: []].append(input)
-    await gate()
+    while held, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
     if Task.isCancelled { dropped.append(input["artifactId"] as! String) }
     if let refusal { throw refusal }
     guard let bytes = artifacts[input["artifactId"] as! String] else { throw Failure.server }
-    let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
     let answer = ["json": ["id": "a", "size": 1, "contentBase64": bytes.base64EncodedString()]]
     try JSONSerialization.data(withJSONObject: answer).write(to: place)
-    return place
   }
   func stream(_ request: URLRequest) -> AsyncThrowingStream<Data, Error> {
     let body = try! JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]

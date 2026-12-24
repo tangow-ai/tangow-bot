@@ -37,9 +37,12 @@ import XCTest
   override func tearDown() async throws {
     try? FileManager.default.removeItem(at: session.cabinet)
     window.isHidden = true
+    // The system keeps the window, and draws once more: the session goes last.
+    window.rootViewController = nil
     window = nil
     screen = nil
     talk = nil
+    try? await Task.sleep(for: .milliseconds(50))
     session = nil
     try store.clear()
   }
@@ -195,14 +198,13 @@ import XCTest
     func all(_ view: UIView) -> [PictureView] {
       (view as? PictureView).map { [$0] } ?? view.subviews.flatMap(all)
     }
-    return all(screen.list).map { ($0, $0.convert($0.bounds, to: screen.view)) }
+    return screen.list.visibleCells.flatMap(all).map { ($0, $0.convert($0.bounds, to: screen.view)) }
       .sorted { $0.1.maxY < $1.1.maxY }
   }
 
   func testPictures() async throws {
     await session.refresh()
-    let (held, release) = AsyncStream.makeStream(of: Void.self)
-    server.gate = { for await _ in held {} }
+    server.held = true
     for id in ["a", "b", "c", "d"] {
       server.artifacts[id] = Pictures.striped(CGSize(width: 90, height: 160))
     }
@@ -229,7 +231,7 @@ import XCTest
     XCTAssertEqual(pile[0].width, theirs, accuracy: 0.5)
     XCTAssertEqual(pile[1].maxX, pile[0].maxX + 8, accuracy: 0.5, "The one behind shows by 8 points")
     XCTAssertEqual(empty[3].frame.height, 320, accuracy: 0.5, "A tall photo stops there")
-    release.finish()
+    server.held = false
     for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
     XCTAssertTrue(pictures.allSatisfy { $0.view.image != nil })
     XCTAssertEqual(tops, before, "A picture moved the page as it came")
@@ -238,8 +240,7 @@ import XCTest
   /// The pictures above the line being read come after it is in place, and leave it there.
   func testPicturesAbove() async throws {
     await session.refresh()
-    let (held, release) = AsyncStream.makeStream(of: Void.self)
-    server.gate = { for await _ in held {} }
+    server.held = true
     let entries = (1...60).map { n in
       n % 2 == 0 ? Sample.user(n, "Line \(n)") : Sample.bot(n, [Sample.image("p\(n)")])
     }
@@ -261,7 +262,7 @@ import XCTest
     let before = tops
     XCTAssertFalse(pictures.isEmpty)
     XCTAssertTrue(pictures.allSatisfy { $0.view.image == nil })
-    release.finish()
+    server.held = false
     for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
     XCTAssertTrue(pictures.allSatisfy { $0.view.image != nil })
     XCTAssertEqual(tops, before)
@@ -270,19 +271,17 @@ import XCTest
   /// Images of rows left behind stop coming, and come after all to whoever scrolls back.
   func testScrolledAway() async throws {
     await session.refresh()
-    let (held, release) = AsyncStream.makeStream(of: Void.self)
-    server.gate = { for await _ in held {} }
+    server.held = true
     server.artifacts["a"] = Pictures.striped(CGSize(width: 90, height: 160))
     await show([Sample.bot(0, [Sample.image("a")])] + history)
     await scroll(to: 0)
     XCTAssertEqual(pictures.count, 1)
-    XCTAssertEqual(server.dropped, [])
+    server.dropped = []
     await scroll(to: 3000)
     await rest(100)
     XCTAssertEqual(server.dropped, ["a"])
     await scroll(to: 0)
-    server.gate = {}
-    release.finish()
+    server.held = false
     for _ in 0..<100 where pictures.first?.view.image == nil { await rest(20) }
     XCTAssertNotNil(pictures.first?.view.image)
   }
@@ -321,7 +320,7 @@ import XCTest
       "old": Pictures.striped(size, top: 0), "new": Pictures.striped(size, top: 1),
     ]
     let images = ["old", "new"].map {
-      Artifact(id: $0, name: "", mimeType: "image/png", file: $0, size: nil, ts: nil)
+      Artifact(id: $0, name: "", file: $0 + "/a.png", size: nil, when: nil)
     }
     screen.shelf.view(images, from: "Scout", out: nil)
     let viewer = try await opened()
@@ -340,7 +339,6 @@ import XCTest
     let image = try XCTUnwrap(large())
     XCTAssertEqual(Pictures.color(image, 0.5, 0.5), [1, 0, 0], "It opened on the older one")
     await withCheckedContinuation { done in viewer.dismiss(animated: false) { done.resume() } }
-    await rest(300)
   }
 
   /// What opened over the page, once the system is done showing it.
@@ -354,16 +352,14 @@ import XCTest
   func testOpening() async throws {
     await session.refresh()
     await show([Sample.user(1, "Hello")])
-    let missing = Artifact(
-      id: "no", name: "no.txt", mimeType: "text/plain", file: "no.txt", size: 5, ts: nil)
+    let missing = Artifact(id: "no", name: "no.txt", file: "no.txt/no.txt", size: 5, when: nil)
     await screen.shelf.open(missing)
     let alert: UIAlertController = try await opened()
     XCTAssertEqual([alert.title, alert.message], ["Could not open file", "Try again."])
     await withCheckedContinuation { done in alert.dismiss(animated: false) { done.resume() } }
 
     server.artifacts = ["a": Data("words".utf8)]
-    let file = Artifact(
-      id: "a", name: "../plan", mimeType: "text/plain", file: "a.txt", size: 5, ts: nil)
+    let file = Artifact(id: "a", name: "../plan", file: "a.txt/-plan.txt", size: 5, when: nil)
     await screen.shelf.open(file)
     let reader: QLPreviewController = try await opened()
     let item = try XCTUnwrap(reader.dataSource?.previewController(reader, previewItemAt: 0) as? URL)

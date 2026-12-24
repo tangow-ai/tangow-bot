@@ -61,15 +61,8 @@ type Inputs = InferContractRouterInputs<typeof appContract>["threads"];
 type Snapshot = InferContractRouterOutputs<typeof appContract>["threads"]["get"];
 /** A bot, or another person of a group, as their messages are signed. */
 type Speaker = { id: string; name: string; avatar?: string; initials?: string };
-/** An image or a file, and its name in the cache. */
-type Artifact = {
-  id: string;
-  name: string;
-  mimeType: string;
-  file: string;
-  size?: number;
-  ts?: string;
-};
+/** An image or a file, and its place in the cache: a folder of its own, then its shared name. */
+type Artifact = { id: string; name: string; file: string; size?: number; when?: string };
 type Card = {
   format: "compact" | "large" | "photo";
   url: string;
@@ -167,13 +160,6 @@ export const artifact = (id: string, group: boolean, artifactId: string) =>
     ...target(id, group),
     artifactId,
   } satisfies InferContractRouterInputs<typeof appContract>["artifacts"]["get"]);
-
-/** The name an artifact leaves the app with, and when it came. */
-export const caption = (id: string, name: string, mimeType: string, ts?: string) =>
-  JSON.stringify({
-    name: artifactShareFileName(name, id, mimeType),
-    when: ts && markerText({ at: ts, withTime: false }),
-  });
 
 /** Takes a snapshot in, and returns what it changes, or the `whole` page to who holds none of it. */
 export function open(id: string, raw: string, whole: boolean) {
@@ -421,7 +407,13 @@ const kept = ({
 }: Pick<StackImage, "artifactId" | "name" | "mimeType"> & {
   size?: number;
   ts?: string;
-}): Artifact => ({ id, name, mimeType, file: artifactCacheFileName(id, mimeType), size, ts });
+}): Artifact => ({
+  id,
+  name,
+  file: `${artifactCacheFileName(id, mimeType)}/${artifactShareFileName(name, id, mimeType)}`,
+  size,
+  when: ts && markerText({ at: ts, withTime: false }),
+});
 
 function cardOf(preview: NonNullable<ReturnType<typeof linkPreviewCardOf>>): Card {
   const { format, url, title, image } = preview;

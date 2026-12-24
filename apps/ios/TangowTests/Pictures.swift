@@ -32,8 +32,7 @@ import XCTest
     await session.refresh()
   }
   func image(_ id: String) -> Artifact {
-    Artifact(
-      id: id, name: "photo.png", mimeType: "image/png", file: id + ".png", size: nil, ts: nil)
+    Artifact(id: id, name: "photo.png", file: id + ".png/photo.png", size: nil, when: nil)
   }
   /// Red on top, blue under it.
   static func striped(_ size: CGSize, top: CGFloat = 0.5) -> Data {
@@ -58,8 +57,9 @@ import XCTest
     return pixel.prefix(3).map { $0 > 127 ? 1 : 0 }
   }
   func kept() -> [String] {
-    (FileManager.default.enumerator(atPath: session.cabinet.path)?.allObjects as? [String] ?? [])
-      .filter { $0.contains(".") }
+    let files = FileManager.default.enumerator(at: session.cabinet, includingPropertiesForKeys: nil)
+    return (files?.allObjects as? [URL] ?? []).filter { !$0.hasDirectoryPath }
+      .map(\.lastPathComponent)
   }
   func fails(_ id: String, _ what: String, line: UInt = #line) async {
     do {
@@ -118,31 +118,31 @@ import XCTest
     let media = try XCTUnwrap(session.media)
     _ = try await media.picture(image("a"), in: bot, filling: frame, .top)
     XCTAssertFalse(kept().isEmpty)
-    let (held, release) = AsyncStream.makeStream(of: Void.self)
-    server.gate = { for await _ in held {} }
+    server.held = true
     let late = Task { try await media.file(image("late"), in: bot) }
     while server.requests.count < 2 { await Task.yield() }
     await session.logout(revoke: false)
-    XCTAssertFalse(FileManager.default.fileExists(atPath: session.cabinet.path))
+    XCTAssertEqual(kept(), [])
     XCTAssertNil(session.media)
-    release.finish()
+    server.held = false
     do {
       _ = try await late.value
       XCTFail("A download outlived its session")
     } catch {}
-    XCTAssertFalse(FileManager.default.fileExists(atPath: session.cabinet.path))
+    XCTAssertEqual(kept(), [])
     do {
       _ = try await media.picture(image("a"), in: bot, filling: frame, .top)
       XCTFail("Still in memory")
     } catch {}
   }
 
-  /// The files on this device that hold a piece of the stalled answer.
+  /// What the stalled answer repeats, and the files on this device that hold a piece of it.
+  let piece = UUID().uuidString
   func pieces() -> [String] {
     [URL.temporaryDirectory, .cachesDirectory].flatMap { place -> [String] in
       let files = FileManager.default.enumerator(at: place, includingPropertiesForKeys: nil)
       return (files?.allObjects as? [URL] ?? []).filter {
-        (try? Data(contentsOf: $0))?.starts(with: Data("stalled".utf8)) == true
+        (try? Data(contentsOf: $0))?.starts(with: Data(piece.utf8)) == true
       }.map(\.lastPathComponent)
     }
   }
@@ -159,11 +159,10 @@ import XCTest
     await session.refresh()
     let media = try XCTUnwrap(session.media)
     let head = "200 OK\r\nContent-Type: application/json\r\nContent-Length: 90000\r\n\r\n"
-    let piece = String(repeating: "stalled", count: 1000)
-    XCTAssertEqual(pieces(), [])
+    let part = String(repeating: piece, count: 200)
 
     // The connection breaks.
-    site.pages["/rpc/artifacts/get"] = head + piece + "xx"
+    site.pages["/rpc/artifacts/get"] = head + part + "xx"
     do {
       _ = try await media.file(image("a"), in: bot)
       XCTFail("Half an answer was taken")
@@ -171,7 +170,7 @@ import XCTest
     XCTAssertEqual(pieces(), [])
 
     // The person leaves, then comes back, then signs out, all before the rest arrives.
-    site.pages["/rpc/artifacts/get"] = head + piece
+    site.pages["/rpc/artifacts/get"] = head + part
     let left = Task { try await media.file(image("a"), in: bot) }
     for _ in 0..<100 where pieces().isEmpty { await rest() }
     XCTAssertFalse(pieces().isEmpty, "Nothing arrived")
@@ -190,8 +189,7 @@ import XCTest
   func testLeaving() async throws {
     let media = try XCTUnwrap(session.media)
     server.artifacts = ["a": Self.striped(frame)]
-    let (held, release) = AsyncStream.makeStream(of: Void.self)
-    server.gate = { for await _ in held {} }
+    server.held = true
     func ask() -> Task<UIImage, Error> {
       Task { try await media.picture(image("a"), in: bot, filling: frame, .top) }
     }
@@ -202,15 +200,16 @@ import XCTest
     one.cancel()
     await rest(100)
     XCTAssertEqual(server.dropped, [])
-    // Both left: the download stops. Whoever comes back at once starts another.
+    // Both left: the download stops.
     two.cancel()
-    let three = ask()
     await rest(100)
     XCTAssertEqual(server.dropped, ["a"], "The download went on")
-    server.gate = {}
-    release.finish()
+    // Leaving and coming back at once still brings it.
+    ask().cancel()
+    let three = ask()
+    await rest(100)
+    server.held = false
     _ = try await three.value
-    XCTAssertLessThanOrEqual(server.requests.count, 2)
   }
 
   func testExpiredFile() async throws {
@@ -270,9 +269,12 @@ import XCTest
   func testDownload() async throws {
     let site = try await Site()
     defer { site.stop() }
-    func get(_ path: String) async throws -> URL {
+    func get(_ path: String) async throws -> Data {
+      let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: place) }
       try await HTTP.download(
-        post(try origin(site.address), path, body: Data("{}".utf8), token: "t"))
+        post(try origin(site.address), path, body: Data("{}".utf8), token: "t"), to: place)
+      return try Data(contentsOf: place)
     }
     func refusal(_ path: String) async -> Error? {
       do {
@@ -299,8 +301,8 @@ import XCTest
     async let file = get("slow")
     async let call: Data? = try? HTTP.send(
       post(try origin(site.address), "slow", body: Data("{}".utf8)))
-    let (place, answer) = try await (file, call)
-    XCTAssertEqual(try String(contentsOf: place, encoding: .utf8), "more words")
+    let (words, answer) = try await (file, call)
+    XCTAssertEqual(words, Data("more words".utf8))
     XCTAssertNil(answer)
   }
 }

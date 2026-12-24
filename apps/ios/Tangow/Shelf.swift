@@ -15,22 +15,12 @@ import SwiftUI
     self.stage = stage
   }
 
-  func caption(_ artifact: Artifact) async throws -> Caption {
-    guard let engine = conversation.session.engine else { throw CancellationError() }
-    return try await engine.caption(artifact)
-  }
-  /// A copy to hand to the system, under the name the person knows.
-  func copy(_ artifact: Artifact) async throws -> URL {
-    guard let media else { throw CancellationError() }
-    return try await media.named(caption(artifact).name, artifact, in: chat)
-  }
-
   func open(_ file: Artifact) async {
-    guard opening == nil else { return }
+    guard opening == nil, let media else { return }
     opening = file.id
     defer { opening = nil }
     do {
-      present(Reader(try await copy(file)))
+      present(Reader(try await media.file(file, in: chat)))
     } catch {
       let alert = UIAlertController(
         title: "Could not open file", message: "Try again.", preferredStyle: .alert)
@@ -48,7 +38,14 @@ import SwiftUI
     viewer.modalPresentationStyle = .fullScreen
     viewer.overrideUserInterfaceStyle = .dark
     viewer.view.backgroundColor = UIColor(Tokens.mediaBackdrop)
-    viewer.preferredTransition = .zoom { [weak picture] _ in picture }
+    let options = UIViewController.Transition.ZoomOptions()
+    // Pinching back a picture seen up close must not close the viewer as well.
+    options.interactiveDismissShouldBegin = { [weak viewer] in
+      var view = viewer?.view.hitTest($0.location, with: nil)
+      while view != nil, !(view is ZoomView) { view = view?.superview }
+      return $0.willBegin && (view as? ZoomView)?.zoomScale ?? 1 <= 1
+    }
+    viewer.preferredTransition = .zoom(options: options) { [weak picture] _ in picture }
     present(viewer)
   }
 
@@ -99,9 +96,8 @@ private struct Viewer: View {
   let author: String
   let close: () -> Void
   @State private var shown: Artifact?
-  @State private var when: String?
-  /// What the system shares, once it is here.
-  @State private var copy: URL?
+  /// Whether each image could be drawn, once known.
+  @State private var settled: [String: Bool] = [:]
   @Environment(\.shelf) private var shelf
   @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -116,8 +112,11 @@ private struct Viewer: View {
         ScrollView(.horizontal) {
           LazyHStack(spacing: 0) {
             ForEach(images, id: \.self) { image in
-              Page(image: image, label: label(image), current: image == current)
-                .frame(width: area.size.width, height: area.size.height)
+              Page(
+                image: image, label: label(image), current: image == current,
+                settled: $settled[image.id]
+              )
+              .frame(width: area.size.width, height: area.size.height)
             }
           }
           .scrollTargetLayout()
@@ -127,7 +126,7 @@ private struct Viewer: View {
       }
       .background(Tokens.mediaBackdrop, ignoresSafeAreaEdges: .all)
       .safeAreaInset(edge: .bottom, spacing: 12) { if images.count > 1 { strip(current) } }
-      .navigationTitle(author).navigationSubtitle(when ?? "")
+      .navigationTitle(author).navigationSubtitle(current.when ?? "")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
@@ -135,8 +134,8 @@ private struct Viewer: View {
         }
         ToolbarItem(placement: .primaryAction) {
           let label = Label("Share", systemImage: "square.and.arrow.up")
-          if let copy {
-            ShareLink(item: copy) { label }
+          if settled[current.id] == true, let media = shelf?.media {
+            ShareLink(item: media.place(current)) { label }
           } else {
             Button {
             } label: {
@@ -147,11 +146,6 @@ private struct Viewer: View {
       }
     }
     .tint(Tokens.mediaBackdropForeground)
-    .task(id: current) {
-      copy = nil
-      when = try? await shelf?.caption(current).when
-      copy = try? await shelf?.copy(current)
-    }
   }
 
   private func strip(_ current: Artifact) -> some View {
@@ -193,7 +187,7 @@ private struct Page: View {
   let image: Artifact
   let label: String
   let current: Bool
-  @State private var settled: Bool?
+  @Binding var settled: Bool?
   @State private var attempt = 0
 
   var body: some View {
@@ -231,10 +225,11 @@ private struct ZoomPicture: UIViewRepresentable {
   func makeUIView(context: Context) -> ZoomView { ZoomView() }
   func updateUIView(_ view: ZoomView, context: Context) {
     guard let shelf else { return }
+    let media = shelf.media
     view.ask = { [weak view] pixels in
       view?.picture.show(
         .init(artifact: artifact, chat: shelf.chat, fit: .whole, attempt: attempt, pixels: pixels),
-        from: shelf.media
+        from: media
       ) {
         settled = $0
         view?.fit()
@@ -242,7 +237,10 @@ private struct ZoomPicture: UIViewRepresentable {
     }
     view.setNeedsLayout()
   }
-  static func dismantleUIView(_ view: ZoomView, coordinator: ()) { view.picture.stop() }
+  static func dismantleUIView(_ view: ZoomView, coordinator: ()) {
+    view.ask = { _ in }
+    view.picture.stop()
+  }
 }
 
 private final class ZoomView: UIScrollView, UIScrollViewDelegate {

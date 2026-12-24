@@ -4,7 +4,7 @@ import UIKit
 /// The images and files one person has seen on one server.
 ///
 /// Its bytes go from the network to a file, and from there to a picture of the size drawn. It works
-/// on one at a time, away from the main thread, so a page full of images never fills the memory.
+/// on one at a time, away from the main thread, so a page full of images is never unpacked at once.
 actor Media {
   /// What is kept of a picture that has not the shape of its frame.
   enum Fit { case top, middle, whole }
@@ -14,8 +14,10 @@ actor Media {
   }
 
   private let folder: URL
-  private let fetch: (Artifact, Chat) async throws -> URL
-  private var downloads: [String: Task<URL, Error>] = [:]
+  /// Writes the server's answer to a file.
+  private let fetch: (Artifact, Chat, URL) async throws -> Void
+  /// Those under way, and who waits for each.
+  private var downloads: [String: (task: Task<Void, Error>, waiting: Set<UUID>)] = [:]
   private var closed = false
   /// The latest pictures drawn, so scrolling back shows them at once. Any thread may read it.
   private nonisolated(unsafe) let drawn = {
@@ -28,46 +30,54 @@ actor Media {
   private static let sharpest = 8e6
   private static let largest = 50e6
 
-  init(folder: URL, fetch: @escaping (Artifact, Chat) async throws -> URL) {
+  init(folder: URL, fetch: @escaping (Artifact, Chat, URL) async throws -> Void) {
     self.folder = folder
     self.fetch = fetch
   }
 
-  /// Where an artifact is kept, once it is there.
+  /// Where an artifact is kept once it is there, under the name it leaves the app with.
+  nonisolated func place(_ artifact: Artifact) -> URL { folder.appending(path: artifact.file) }
+
+  /// Downloads an artifact, unless it is there.
   func file(_ artifact: Artifact, in chat: Chat) async throws -> URL {
     guard !closed else { throw CancellationError() }
-    if let running = downloads[artifact.file] { return try await running.value }
-    let place = folder.appending(path: artifact.file)
-    if FileManager.default.fileExists(atPath: place.path) { return place }
-    let download = Task { try await keep(artifact, in: chat, at: place) }
-    downloads[artifact.file] = download
-    defer { downloads[artifact.file] = nil }
-    return try await download.value
-  }
-
-  private func keep(_ artifact: Artifact, in chat: Chat, at place: URL) async throws -> URL {
-    let answer = try await fetch(artifact, chat)
-    defer { try? FileManager.default.removeItem(at: answer) }
-    guard !closed else { throw CancellationError() }
-    let bytes = try JSONDecoder().decode(
-      Answer.self, from: Data(contentsOf: answer, options: .mappedIfSafe)
-    ).json.contentBase64
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try bytes.write(to: place, options: [.atomic, .completeFileProtection])
+    let (place, me) = (place(artifact), UUID())
+    if downloads[artifact.file] == nil {
+      if FileManager.default.fileExists(atPath: place.path) { return place }
+      downloads[artifact.file] = (Task { try await keep(artifact, in: chat, at: place) }, [])
+    }
+    downloads[artifact.file]?.waiting.insert(me)
+    defer { leave(artifact, me) }
+    let task = downloads[artifact.file]?.task
+    try await withTaskCancellationHandler {
+      try await task?.value
+    } onCancel: {
+      Task { await leave(artifact, me) }
+    }
     return place
   }
 
-  /// The same file under the name it leaves the app with.
-  func named(_ name: String, _ artifact: Artifact, in chat: Chat) async throws -> URL {
-    let place = try await file(artifact, in: chat)
-    guard !closed else { throw CancellationError() }
-    let shelf = folder.appending(path: "named/" + artifact.file)
-    let link = shelf.appending(path: name)
-    if !FileManager.default.fileExists(atPath: link.path) {
-      try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
-      try FileManager.default.linkItem(at: place, to: link)
-    }
-    return link
+  /// Ends a download nobody waits for any more.
+  private func leave(_ artifact: Artifact, _ one: UUID) {
+    downloads[artifact.file]?.waiting.remove(one)
+    guard downloads[artifact.file]?.waiting.isEmpty == true else { return }
+    downloads.removeValue(forKey: artifact.file)?.task.cancel()
+  }
+
+  private func keep(_ artifact: Artifact, in chat: Chat, at place: URL) async throws {
+    try Task.checkCancellation()
+    // In the same folder, so half an answer is erased with the rest.
+    let answer = folder.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: answer) }
+    try await fetch(artifact, chat, answer)
+    try Task.checkCancellation()
+    let bytes = try JSONDecoder().decode(
+      Answer.self, from: Data(contentsOf: answer, options: .mappedIfSafe)
+    ).json.contentBase64
+    try FileManager.default.createDirectory(
+      at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try bytes.write(to: place, options: [.atomic, .completeFileProtection])
   }
 
   private static func key(_ artifact: Artifact, _ size: CGSize, _ fit: Fit) -> NSString {
@@ -134,9 +144,10 @@ actor Media {
     }
   }
 
-  /// Forgets what is in memory and refuses the downloads still to come.
+  /// Forgets what is in memory and stops the downloads.
   func close() {
     closed = true
+    for download in downloads.values { download.task.cancel() }
     drawn.removeAllObjects()
   }
 }
