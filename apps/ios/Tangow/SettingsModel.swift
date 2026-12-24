@@ -31,8 +31,8 @@ struct Archived: Decodable, Identifiable {
   var groups = [Archived]()
   var hint = false
   var failed = false
-  var saving = false
-  var changing = false
+  /// The switch or an archive action waits for the server.
+  var busy = false
   private var loadedBots = false
   private var loadedGroups = false
   private var hintRevision = 0
@@ -109,16 +109,16 @@ struct Archived: Decodable, Identifiable {
   }
 
   func save(_ enabled: Bool) async {
-    guard !saving else { return }
-    saving = true
+    guard !busy else { return }
+    busy = true
     do {
       review = try await rpc("autoReview/set", value: enabled) as Review
     } catch {
-      saving = false
+      busy = false
       report("Could not save Auto Review", error)
       return
     }
-    saving = false
+    busy = false
     await updateHint()
   }
 
@@ -129,9 +129,8 @@ struct Archived: Decodable, Identifiable {
   }
 
   func change(_ item: Archived, restore: Bool = true, memories: Bool = false) async {
-    guard !changing, !(restore && item.leave) else { return }
-    changing = true
-
+    guard !busy, !(restore && item.leave) else { return }
+    busy = true
     let kind = item.bot ? "bot" : "group"
     let verb = restore ? "restore" : item.leave ? "leave" : "remove"
     do {
@@ -143,11 +142,11 @@ struct Archived: Decodable, Identifiable {
         groups.removeAll { $0.id == item.id }
       }
     } catch {
-      changing = false
+      busy = false
       report("Could not \(verb == "remove" ? "delete" : verb) \(kind)", error)
       return
     }
-    changing = false
+    busy = false
     if restore { await session.refresh(again: true) }
   }
 }

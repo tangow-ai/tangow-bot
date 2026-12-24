@@ -192,11 +192,12 @@ Each manual check names the action to try on a seeded simulator. `testJourney` a
 - S5 · Manual VoiceOver check — Read the complete middle-truncated email.
 - S5 · Manual selection check — Copy the read-only server address.
 - S5 · testParallelReads — A slow profile does not block the archive lists.
-- S5 · testPartial — Report a failed archive read alongside successful sections.
+- S5 · testPartial — Report any failed read and still show the other sections.
+- S5 · testPartial — Trying again reads only what is missing, so a deleted bot or group does not come back.
 - S5 · testSettingsRecovery — Retry after an offline load.
 - S5 · testSettingsRecovery — Keep the previous switch value after a rejected save.
 - S5 · testSettingsRecovery — Expiry returns to Sign in.
-- S5 · testLate — Disable the switch while saving.
+- S5 · testLate — One action at a time: the switch and the archive buttons wait while either saves, so no refusal goes unseen.
 - S5 · testLate — Ignore a reply after sign out.
 - S5 · testHint — Suggest a decision model only for eligible owners without one.
 - S5 · testSlowHint — Ignore obsolete advice after changing the switch.

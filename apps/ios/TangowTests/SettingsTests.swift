@@ -155,31 +155,61 @@ import XCTest
 
   func testPartial() async throws {
     defer { try? store.clear() }
-    let s = SettingsModel(
-      try make { p, _ in
-        if p == "groups/listArchived" { throw Failure.server }
-        if p == "me" { return #"{"json":{"name":"One Two Three"}}"# }
-        if p == "autoReview/get" { return #"{"json":{"enabled":false,"checkerAvailable":true}}"# }
-        return p == "bots/listArchived" ? #"{"json":[{"id":"b","name":"W"}]}"# : #"{"json":[]}"#
-      })
-    await s.load()
-    XCTAssertEqual(s.profile?.initials, "OT")
-    XCTAssertTrue(s.failed)
-    XCTAssertEqual(s.bots.count, 1)
-    XCTAssertNotNil(s.review)
+    var down = ""
+    let make = {
+      SettingsModel(
+        try self.make { p, _ in
+          if p == down { throw Failure.server }
+          switch p {
+          case "me": return #"{"json":{"name":"One Two Three"}}"#
+          case "autoReview/get": return #"{"json":{"enabled":false,"checkerAvailable":true}}"#
+          case "bots/remove", "groups/remove": return #"{"json":{"ok":true}}"#
+          case "groups/listArchived":
+            return #"{"json":[{"id":"g","name":"G","canManage":true}]}"#
+          default: return #"{"json":[{"id":"b","name":"W"}]}"#
+          }
+        })
+    }
+    for read in ["me", "autoReview/get", "bots/listArchived", "groups/listArchived"] {
+      down = read
+      let s = try make()
+      await s.load()
+      XCTAssertTrue(s.failed, read)
+      XCTAssertEqual(s.profile?.initials, read == "me" ? nil : "OT")
+      XCTAssertEqual(s.review == nil, read == "autoReview/get")
+      XCTAssertEqual(s.bots.isEmpty, read == "bots/listArchived")
+      XCTAssertEqual(s.groups.isEmpty, read == "groups/listArchived")
+      // Trying again reads only what is missing: what was deleted meanwhile stays gone.
+      for item in s.bots + s.groups {
+        s.confirmation = item
+        await s.submit(false)?.value
+      }
+      down = ""
+      await s.load()
+      XCTAssertFalse(s.failed, read)
+      XCTAssertEqual(s.bots.isEmpty, read != "bots/listArchived")
+      XCTAssertEqual(s.groups.isEmpty, read != "groups/listArchived")
+      try store.clear()
+    }
   }
 
   func testLate() async throws {
     defer { try? store.clear() }
     var go: CheckedContinuation<Void, Never>?
+    var sent: [String] = []
     let session = try make { p, _ in
-      if p == "autoReview/set" { await withCheckedContinuation { go = $0 } }
+      sent.append(p)
+      if sent.count == 1 { await withCheckedContinuation { go = $0 } }
       return #"{"json":{"enabled":true,"checkerAvailable":true}}"#
     }
     let s = SettingsModel(session)
     let t = Task { await s.save(true) }
     await waitUntil { go != nil }
-    XCTAssertTrue(s.saving)
+    // One action at a time: a refusal then never lands behind another alert.
+    XCTAssertTrue(s.busy)
+    await s.save(false)
+    await s.change(Archived(id: "b", name: "Writer", canManage: nil))
+    XCTAssertEqual(sent, ["autoReview/set"])
     await session.logout(revoke: false)
     go?.resume()
     await t.value
@@ -214,7 +244,7 @@ import XCTest
     s.bots = [bot]
     let c = Task { await s.change(bot) }
     await waitUntil { s.bots.isEmpty }
-    XCTAssertFalse(s.changing)
+    XCTAssertFalse(s.busy)
     go?.resume()
     await poll.value
     await c.value

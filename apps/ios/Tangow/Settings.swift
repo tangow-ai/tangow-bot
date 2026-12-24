@@ -51,7 +51,7 @@ struct Settings: View {
                   : "You'll be asked to confirm actions flagged as dangerous."
               ).font(.footnote).foregroundStyle(.secondary)
             }
-          }.disabled(model.saving)
+          }.disabled(model.busy)
           if model.hint {
             Text("Improve accuracy by setting up a decision model.").font(.footnote)
               .foregroundStyle(.secondary)
@@ -108,7 +108,7 @@ struct Settings: View {
             }
           }
         }
-      }.buttonStyle(.borderless).disabled(model.changing)
+      }.buttonStyle(.borderless).disabled(model.busy)
     }
   }
 
