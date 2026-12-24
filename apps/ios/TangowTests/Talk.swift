@@ -373,6 +373,15 @@ import XCTest
     XCTAssertEqual(Set(nonces).count, 2)
   }
 
+  func testLateRefreshAfterSessionEnds() async {
+    // A stream can queue a stale-page refresh just before its owner leaves.
+    let pending = Task { [talk] in await talk!.load() }
+    session = nil
+    let loaded = await pending.value
+    XCTAssertFalse(loaded)
+    XCTAssertFalse(server.asked.contains("threads/get"))
+  }
+
   func testSendFailure() async {
     await talk.load()
     server.answers["threads/send"] = {
