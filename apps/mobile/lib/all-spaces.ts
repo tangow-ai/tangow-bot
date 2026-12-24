@@ -1,5 +1,5 @@
+import { spaceHasUnread } from "@tangow/core";
 import type { InboxSpace } from "./inbox-spaces";
-import { spaceHasUnread } from "./inbox-spaces";
 
 /** Kept with the folds, so the view and each fold come back together on this device. */
 export const ALL_SPACES_VIEW_KEY = "view:all-spaces";

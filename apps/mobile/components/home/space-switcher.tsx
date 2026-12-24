@@ -1,9 +1,9 @@
+import { canDeleteInboxSpace } from "@tangow/core";
 import { Text, useWindowDimensions, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useI18n } from "../../lib/i18n";
 import type { InboxSpace } from "../../lib/inbox-spaces";
-import { canDeleteInboxSpace } from "../../lib/inbox-spaces";
 import { ALL_SPACES } from "../../lib/library";
 import { useThemedStyles } from "../../lib/native";
 import type { MenuAction } from "../../lib/native-menu";

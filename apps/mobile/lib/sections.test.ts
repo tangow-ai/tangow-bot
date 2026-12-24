@@ -1,7 +1,8 @@
+import type { InboxSection } from "@tangow/core";
+import { spaceInboxItems } from "@tangow/core";
 import { describe, expect, it, vi } from "vitest";
 import type { MobileBot, MobileGroup } from "./api";
-import type { InboxSection, InboxSpaceItem } from "./inbox-spaces";
-import { spaceInboxItems } from "./inbox-spaces";
+import type { InboxSpaceItem } from "./inbox-spaces";
 import { applyDrop, dropSlots, foldSection, moveItems, organizeDrop, rowId } from "./sections";
 
 vi.mock("./api", () => ({
@@ -177,7 +178,7 @@ describe("dropSlots", () => {
       { id: "news", name: "news", sectionId: null },
     ],
   };
-  const layout = (state: typeof space) =>
+  const layout = (state: typeof space): InboxSpaceItem[] =>
     spaceInboxItems({
       id: "s",
       bots: state.bots,
