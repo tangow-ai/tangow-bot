@@ -384,3 +384,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9a.18 Keep draft edits through refusal and retry (Talk.testRetryDraft).
 - S9a.19 Cancel pending work safely when its session ends (Talk.testLateRefreshAfterSessionEnds).
 - S9a.20 Share the edited text in the system sheet (manual check).
+- S9a.21 Scrolling away preserves Undo until timeout or conversation close (Talk.testDiscard, Viewing.testStackAndDraft).
+- S9a.22 Invalid edits explain why they cannot be sent (Talk.testRetryDraft, Viewing.testStackAndDraft).
+- S9a.23 Keep the unsupported row beside a question (ThreadRows.testUnsupported).
+- S9a.24 A discarded message is declined once when Undo expires (Talk.testDiscardDeadline).
+- S9a.25 Always sends the persistent decision, a secret refusal hides the value, and Not now declines a visible routine (Viewing.testAnswers).

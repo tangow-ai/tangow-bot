@@ -533,6 +533,10 @@ import XCTest
         "recipients": [["role": "to", "address": "team@example.invalid"]],
       ]
     ])
+    card.fields["text"] = " "
+    await card.send("allow")
+    XCTAssertNil(server.bodies["threads/answer"])
+    XCTAssertNotEqual(card.error,"Could not send answer")
     card.fields["text"] = "Meet at noon"
     server.answers["threads/answer"] = { throw Failure.rejected("Try later") }
     await card.send("allow")
@@ -592,6 +596,13 @@ import XCTest
     XCTAssertEqual(talk.live?.last?.row.prompt?.key, "")
   }
 
+  func testDiscardDeadline() async throws {
+    let card = try await proposal(["draft":["app":["name":"Mail","logo":NSNull()],"body":"Hi","recipients":[["role":"to","address":"team@example.invalid"]]]])
+    card.discard()
+    try await Task.sleep(for:.milliseconds(5300))
+    XCTAssertEqual(server.bodies["threads/answer"]?.count,1)
+  }
+
   func testDiscard() async throws {
     let card = try await proposal([
       "draft": [
@@ -600,11 +611,12 @@ import XCTest
       ]
     ])
     card.discard()
-    card.undo()
     await card.disappear()
+    XCTAssertTrue(card.discarding)
+    card.undo()
     XCTAssertNil(server.bodies["threads/answer"])
     card.discard()
-    await card.disappear()
+    await talk.closeCards()
     XCTAssertEqual(server.bodies["threads/answer"]?.first?["answer"] as? String, "deny")
   }
 

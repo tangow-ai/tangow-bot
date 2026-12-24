@@ -644,11 +644,53 @@ const server = createServer(async (req, res) => {
       return reply({ json: { ok: true } });
     }
     if (json.botId === "extra1" && req.url.endsWith("/answer")) {
+      if (prompts.length === 6 && json.messageId === "p6" && json.runId === "plan") {
+        if (json.answer !== "example") {
+          res.statusCode = 400;
+          return reply({ json: { message: "sample" } });
+        }
+        promptEntry("card.answered", { target: "p6" });
+        promptEntry("effect.requested", {
+          effectId: "digest",
+          effectKind: "create_routine",
+          proposal: { name: "Digest" },
+          card: {
+            kind: "ask",
+            text: "Create routine?",
+            approvalEffectId: "digest",
+            proposal: "routine",
+            routine: {
+              name: "Digest",
+              schedule: "Daily",
+              prompt: "Summarize upcoming trips.",
+              notify: true,
+            },
+            actions: [
+              { id: "allow", label: "Create routine" },
+              { id: "deny", label: "Not now" },
+            ],
+          },
+        });
+        return reply({ json: { ok: true } });
+      }
+      if (
+        prompts.length === 8 &&
+        json.messageId === "p8" &&
+        json.answer === "deny" &&
+        json.runId === "plan"
+      ) {
+        promptEntry("effect.resolved", {
+          effectId: "digest",
+          decision: "denied",
+          answerId: "deny",
+        });
+        return reply({ json: { ok: true } });
+      }
       const first = prompts.length === 2;
       if (
         json.runId !== "plan" ||
         json.messageId !== (first ? "p2" : "p4") ||
-        json.answer !== (first ? "paris" : "allow") ||
+        json.answer !== (first ? "paris" : "always") ||
         prompts.length > 4
       )
         return res.writeHead(409).end();
@@ -658,6 +700,10 @@ const server = createServer(async (req, res) => {
           effectId: "publish",
           decision: "approved",
           answerId: json.answer,
+        });
+      if (!first)
+        promptEntry("assistant.ask", {
+          block: { kind: "ask", text: "Save the key?", input: "secret", purpose: "api_key" },
         });
       if (first)
         promptEntry("effect.requested", {
@@ -678,7 +724,7 @@ const server = createServer(async (req, res) => {
       const run = {
         id: "plan",
         botId: "extra1",
-        status: prompts.length === 5 ? "queued" : "waiting_input",
+        status: prompts.length === 9 ? "queued" : "waiting_input",
         error: null,
       };
       return reply({

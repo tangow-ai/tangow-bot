@@ -92,6 +92,10 @@ import XCTest
     await rest(200)
     XCTAssertEqual(try XCTUnwrap(tops[200]), screen.list.adjustedContentInset.top, accuracy: 2)
     XCTAssertGreaterThan(left, 100)
+    await scroll(to:screen.layout.end)
+    screen.view.setNeedsLayout()
+    await rest()
+    XCTAssertEqual(left,0,accuracy:2)
   }
 
   func testLatest() async {

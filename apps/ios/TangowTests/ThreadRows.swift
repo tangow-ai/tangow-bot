@@ -107,6 +107,8 @@ final class ThreadRows: XCTestCase {
       rows.map(\.text),
       ["Here it is", notice, "Mine", notice, notice, "Which city? · No longer active", ""])
     XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 3)
+    let mixed = try await open([Sample.bot(1,[question,widget])])
+    XCTAssertEqual(mixed.rows.last?.kind,.unsupported)
   }
 
   func testImages() async throws {
@@ -465,7 +467,7 @@ final class ThreadRows: XCTestCase {
   @MainActor func testFocusChoice() async throws {
     let choice: [String: Any] = [
       "kind": "choice", "question": "What first?",
-      "options": [["id": "week", "letter": "A", "label": "Plan my week"]],
+      "options": [["id":"mail","letter":"A","label":"Emails"],["id": "week", "letter": "B", "label": "Plan my week"]],
     ]
     let page = try await open([Sample.entry(1, "bot.text", ["blocks": [choice]])])
     let key = try XCTUnwrap(page.rows.first?.prompt?.key)
