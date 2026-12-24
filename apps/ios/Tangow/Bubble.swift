@@ -83,13 +83,31 @@ struct RowView: View {
     return Text("\(speaker.name)\(Text(" · \(title)").foregroundStyle(Tokens.mutedForeground))")
   }
 
-  private var message: some View {
+  @ViewBuilder private var message: some View {
+    // VoiceOver finds each thing that opens on its own.
+    if row.share == nil, row.files == nil { drawn.spoken(by: who) } else { drawn }
+  }
+
+  private var drawn: some View {
     VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
       signed {
-        HStack(spacing: 0) {
-          if mine { Spacer(minLength: 72) }
-          bubble
-          if !mine { Spacer(minLength: row.speaker == nil ? 64 : 40) }
+        if let share = row.share {
+          VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+            quote
+            if let images = row.images {
+              Span(share: share, ratio: Tokens.stackRatio) {
+                ImagePile(images: images, author: who, mine: mine)
+              }
+            }
+            if let card = row.card { CardView(card: card, author: who, share: share) }
+          }
+          .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+        } else {
+          HStack(spacing: 0) {
+            if mine { Spacer(minLength: 72) }
+            bubble
+            if !mine { Spacer(minLength: row.speaker == nil ? 64 : 40) }
+          }
         }
       }
       if !row.reactions.isEmpty {
@@ -104,10 +122,17 @@ struct RowView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel { words in
-      Text(who)
-      words
+  }
+
+  @ViewBuilder private var quote: some View {
+    if let quote = row.quote {
+      Text(quote).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
+    }
+  }
+
+  private var words: some View {
+    ForEach(row.blocks.indices, id: \.self) { index in
+      BlockView(block: row.blocks[index]).equatable()
     }
   }
 
@@ -118,12 +143,15 @@ struct RowView: View {
       if let title = row.title, row.speaker == nil {
         Text(title).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
       }
-      if let quote = row.quote {
-        Text(quote).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
-      }
+      quote
       VStack(alignment: .leading, spacing: 9) {
-        ForEach(row.blocks.indices, id: \.self) { index in
-          BlockView(block: row.blocks[index]).equatable()
+        if let files = row.files {
+          if !row.blocks.isEmpty {
+            VStack(alignment: .leading, spacing: 9) { words }.spoken(by: who)
+          }
+          ForEach(files.indices, id: \.self) { FileRow(file: files[$0], author: who) }
+        } else {
+          words
         }
       }
       .foregroundStyle(person ? Tokens.chatUserForeground : Tokens.foreground)
@@ -132,6 +160,16 @@ struct RowView: View {
       .background(person ? Tokens.chatUser : Tokens.chatBot, in: .rect(cornerRadius: 20))
       // The bubble grows a moment after its words, which must not show below it.
       .clipShape(.rect(cornerRadius: row.writing ? 20 : 0))
+    }
+  }
+}
+
+extension View {
+  /// Reads as one, after the name of its author.
+  fileprivate func spoken(by who: String) -> some View {
+    accessibilityElement(children: .combine).accessibilityLabel { words in
+      Text(who)
+      words
     }
   }
 }

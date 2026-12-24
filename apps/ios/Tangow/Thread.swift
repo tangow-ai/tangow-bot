@@ -209,6 +209,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       cell.contentConfiguration = UIHostingConfiguration {
         if let line {
           LineView(line: line, author: conversation.name, new: arriving).id(id)
+            .environment(\.shelf, shelf)
         } else {
           TypingView(conversation: conversation)
         }

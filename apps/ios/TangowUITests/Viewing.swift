@@ -23,8 +23,7 @@ final class Viewing: XCTestCase {
     // One that failed to load asks again on a tap, then opens.
     let failed = app.buttons["Image, from Helper 0"]
     XCTAssertTrue(failed.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.descendants(matching: .any)["Tickets for the opening, tickets.example.org"].exists
-      || app.links.matching(NSPredicate(format: "label CONTAINS 'Tickets for the opening'")).count > 0)
+    XCTAssertTrue(app.buttons["You, Tickets for the opening, tickets.example.org"].exists)
     shot("Media")
     failed.tap()
     let close = app.buttons["Close"]
@@ -37,29 +36,35 @@ final class Viewing: XCTestCase {
 
     // The system reads the file, under its own name.
     app.swipeDown()
-    let file = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Budget notes.txt'")).firstMatch
+    let file = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Budget notes.txt'"))
+      .firstMatch
     XCTAssertTrue(file.waitForExistence(timeout: 3))
     file.tap()
-    let title = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Budget notes'"))
-    XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 8) || app.buttons["Close"].exists)
-    XCTAssertTrue(title.firstMatch.exists)
+    let reader = app.navigationBars["Budget notes"]
+    XCTAssertTrue(reader.waitForExistence(timeout: 8))
     shot("File")
-    (app.buttons["Done"].exists ? app.buttons["Done"] : app.buttons["Close"]).tap()
+    reader.buttons.matching(NSPredicate(format: "label ==[c] 'close' OR label ==[c] 'done'"))
+      .firstMatch.tap()
 
     // Four images: a swipe, a thumbnail, a double tap, and down to close.
     let pile = app.buttons["Image 1 of 4, from You"]
     XCTAssertTrue(pile.waitForExistence(timeout: 5))
     pile.tap()
     XCTAssertTrue(close.waitForExistence(timeout: 3))
-    let thumb = { (n: Int) in self.app.buttons["Image \(n) of 4, from You"] }
-    XCTAssertTrue(thumb(1).isSelected)
+    // The first shares its name with the pile, still there behind.
+    let picked = { (n: Int) in
+      self.app.buttons.matching(
+        NSPredicate(format: "label == %@ AND selected == true", "Image \(n) of 4, from You")
+      ).count == 1
+    }
+    XCTAssertTrue(picked(1))
     let page = app.images["Image 1 of 4, from You"]
     XCTAssertTrue(page.waitForExistence(timeout: 3))
     shot("Viewer")
     app.swipeLeft()
     XCTAssertTrue(app.images["Image 2 of 4, from You"].waitForExistence(timeout: 3))
-    XCTAssertTrue(thumb(2).isSelected && !thumb(1).isSelected)
-    thumb(4).tap()
+    XCTAssertTrue(picked(2) && !picked(1))
+    app.buttons["Image 4 of 4, from You"].tap()
     let last = app.images["Image 4 of 4, from You"]
     XCTAssertTrue(last.waitForExistence(timeout: 3))
     let share = app.buttons["Share"]
@@ -69,11 +74,12 @@ final class Viewing: XCTestCase {
     middle.doubleTap()
     Thread.sleep(forTimeInterval: 0.6)
     app.swipeRight(velocity: .slow)
-    XCTAssertTrue(thumb(4).isSelected)
+    XCTAssertTrue(picked(4))
     middle.doubleTap()
     Thread.sleep(forTimeInterval: 0.6)
     middle.press(
-      forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+      forDuration: 0.05,
+      thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
     XCTAssertTrue(close.waitForNonExistence(timeout: 3))
     XCTAssertTrue(pile.isHittable)
 

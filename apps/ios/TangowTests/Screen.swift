@@ -242,6 +242,8 @@ import XCTest
     let file = Artifact(
       id: "a", name: "../plan", mimeType: "text/plain", file: "a.txt", size: 5, ts: nil)
     await screen.shelf.open(file)
+    // The system takes a moment to show its reader.
+    for _ in 0..<50 where screen.presentedViewController == nil { await rest(20) }
     let reader = try XCTUnwrap(screen.presentedViewController as? QLPreviewController)
     let item = try XCTUnwrap(reader.dataSource?.previewController(reader, previewItemAt: 0) as? URL)
     XCTAssertEqual(item.lastPathComponent, "-plan.txt")
