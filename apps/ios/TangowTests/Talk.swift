@@ -531,3 +531,37 @@ final class Site: @unchecked Sendable {
   }
   func stop() { listener.cancel() }
 }
+
+extension Talk {
+  func testEarlier() async {
+    let latest = Sample.snapshot([Sample.user(2, "Two")], group: ["olderCursor": "e2"])
+    server.answers["threads/get"] = { latest }
+    await talk.load()
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, " One ")]) }
+    await talk.earlier()
+    XCTAssertEqual(server.bodies["threads/get"]?.last?["before"] as? String, "e2")
+    server.answers["threads/get"] = { latest }
+    await talk.load()
+    XCTAssertEqual(talk.rows?.map(\.id), ["e1", "e2"])
+    XCTAssertEqual(talk.lines?.first?.copyText, "One")
+    XCTAssertFalse(talk.hasEarlier)
+  }
+
+  func testAround() async {
+    await talk.load()
+    let latest = talk.rows?.map(\.id)
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(42, "Found")]) }
+    await talk.locate("e42")
+    XCTAssertEqual(talk.rows?.first?.text, "Found")
+    talk.latest()
+    XCTAssertEqual(talk.rows?.map(\.id), latest)
+  }
+
+  func testStop() async {
+    server.answers["threads/get"] = { Sample.snapshot([], run: Sample.run("running")) }
+    await talk.load()
+    XCTAssertTrue(talk.stoppable)
+    await talk.stop()
+    XCTAssertEqual(server.bodies["threads/stop"]?.last?["botId"] as? String, "b")
+  }
+}
