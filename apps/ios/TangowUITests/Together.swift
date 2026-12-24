@@ -41,6 +41,7 @@ final class Together: XCTestCase {
     let party = app.buttons["🎉"]
     XCTAssertTrue(party.waitForExistence(timeout: 3))
     party.tap()
+    XCTAssertTrue(party.waitForNonExistence(timeout: 3))
     XCTAssertTrue(
       text("Writer, The announcement is ready to read., 🎉").waitForExistence(timeout: 3))
     text("Noor Haddad, The venue is booked.").press(forDuration: 1)

@@ -49,7 +49,9 @@ final class Viewing: XCTestCase {
       .firstMatch.tap()
 
     // An image sent without words is held for its own menu, which opens nothing.
+    app.swipeUp()
     XCTAssertTrue(failed.waitForExistence(timeout: 3))
+    XCTAssertLessThan(failed.frame.midY, app.bar.frame.minY - 80)
     failed.press(forDuration: 1)
     let reply = app.buttons["Reply"]
     XCTAssertTrue(reply.waitForExistence(timeout: 3))
@@ -61,6 +63,7 @@ final class Viewing: XCTestCase {
     XCTAssertFalse(close.exists)
     cancel.tap()
     XCTAssertTrue(cancel.waitForNonExistence(timeout: 3))
+    app.swipeDown()
     file.press(forDuration: 1)
     XCTAssertTrue(reply.waitForExistence(timeout: 3))
     XCTAssertFalse(reader.exists)

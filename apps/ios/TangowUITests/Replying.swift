@@ -41,6 +41,7 @@ final class Replying: XCTestCase {
     XCTAssertLessThan(reply.frame.midY, app.buttons["Copy"].frame.midY)
     shot("Message menu")
     emoji[2].tap()
+    XCTAssertTrue(reply.waitForNonExistence(timeout: 3), "One choice closes the menu")
     XCTAssertTrue(text("Helper 1, \(words), ❤️").waitForExistence(timeout: 3))
     XCTAssertLessThanOrEqual(last.frame.maxY, field.frame.minY, "Still whole above the field")
     shot("Reaction")
@@ -49,6 +50,7 @@ final class Replying: XCTestCase {
     last.press(forDuration: 1)
     XCTAssertTrue(emoji[5].waitForExistence(timeout: 3))
     emoji[5].tap()
+    XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
     let refused = app.staticTexts["Resource not found"]
     XCTAssertTrue(refused.waitForExistence(timeout: 5))
     XCTAssertFalse(text("Helper 1, \(words), ❤️, 😮").exists)

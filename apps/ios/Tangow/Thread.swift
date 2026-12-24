@@ -627,7 +627,8 @@ private struct MessageMenu: ViewModifier {
               }
             }
           }
-          .controlGroupStyle(.palette)
+          // A palette would stay open for another choice.
+          .controlGroupStyle(.palette).menuActionDismissBehavior(.enabled)
         }
         answers
       }
