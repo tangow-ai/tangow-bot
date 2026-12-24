@@ -100,7 +100,7 @@ type Row = {
   images?: Artifact[];
   files?: Artifact[];
   prompt?: ReturnType<typeof present>;
-  questionLine?: boolean;
+  questionLine?: string;
   card?: Card;
   /** How much of the column its images or its card may take. */
   share?: number;
@@ -450,6 +450,11 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
         ? item.card
         : undefined;
   if (block) {
+    const extra =
+      item.kind === "message" &&
+      visible(item.blocks).some((other) => other !== block && !drawnWhole.has(other.kind))
+        ? [notice]
+        : [];
     const waiting = view.waiting;
     const owned =
       !state.groupId || (!!roster.viewer && owner(state, waiting?.runId) === roster.viewer);
@@ -457,10 +462,11 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
     if (!prompt) return [notice];
     if ("line" in prompt)
       return [
-        { ...line(prompt.line), questionLine: true },
+        { ...line(prompt.line), questionLine: prompt.inactive ? "stop.circle" : "checkmark" },
+        ...extra,
         ...(prompt.bubble ? [{ kind: "user" as const, text: prompt.bubble }] : []),
       ];
-    return [{ kind: "bot", text: "", prompt }];
+    return [{ kind: "bot", text: "", prompt }, ...extra];
   }
   switch (item.kind) {
     case "message": {

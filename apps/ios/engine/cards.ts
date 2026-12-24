@@ -94,13 +94,21 @@ export function present(
       title: b.question,
       detail: b.subtitle ?? "",
       status,
+      settled: !!b.answerId,
       checked: !!b.answerId,
       key: status ? "" : JSON.stringify({ id, b }),
-      actions: [...b.options, { id: CHOICE_DISMISSED_ANSWER_ID, label: "Dismiss" }],
+      actions: status ? [] : [...b.options, { id: CHOICE_DISMISSED_ANSWER_ID, label: "Dismiss" }],
     };
   }
   const key = target && b.status !== "answered" ? JSON.stringify({ target, b }) : "";
-  const card = { ...base, key, readonly: "", title: b.text, detail: b.detail ?? "" };
+  const card = {
+    ...base,
+    settled: b.status === "answered",
+    key,
+    readonly: "",
+    title: b.text,
+    detail: b.detail ?? "",
+  };
   if (isSecretAskBlock(b))
     return {
       ...card,
@@ -116,6 +124,7 @@ export function present(
       const settled = askSettledOf(form, b.status === "answered" ? storedAnswerOf(form, b) : null);
       return {
         ...base,
+        inactive: settled.kind === "inactive",
         line: settled.kind === "inactive" ? `${settled.line} · No longer active` : settled.line,
         bubble: answerLines(settled, (s) => s).join("\n"),
       };
@@ -143,7 +152,7 @@ export function present(
               : active
                 ? ""
                 : "No longer active";
-    const primary = draftPrimaryAction(d.failure, false);
+    const primary = draftPrimaryAction(d.failure, true);
     for (const role of RECIPIENT_ROLES) {
       const value = draftAddresses(d, role);
       if (value || d.fields?.[role] !== undefined)
@@ -161,7 +170,10 @@ export function present(
       ...card,
       key: active || "",
       title: [d.app.name, d.app.account].filter(Boolean).join(" · "),
-      detail: d.failure?.reason ?? "",
+      owner: d.owner?.name,
+      detail: d.failure?.disconnected
+        ? `${d.app.name} is disconnected.`
+        : (d.failure?.reason ?? ""),
       status,
       kind: "draft",
       undo: DRAFT_UNDO_MS,
@@ -197,6 +209,7 @@ export function present(
       b.status === "answered" &&
       (b.routine ? !!b.created : b.answer === "allow" || b.answer === "always"),
     kind: bot ? "bot" : r ? "routine" : "approval",
+    created: b.created?.label,
     routine: key ? r : undefined,
     status: key ? "" : result(b),
     actions: (b.actions ?? []).map((a) => ({ id: a.id, label: askActionLabel(a, (s) => s) })),
@@ -224,35 +237,10 @@ export function submit(id: string, group: boolean, key: string, raw: string, sec
   else if (form) answer = questions(id, key).wire();
   else {
     if (!isApprovalAskBlock(b) || !b.actions?.some((a) => a.id === action)) throw Error();
-    if (action === "allow" && b.spawnBot && fields.name !== undefined) {
-      const next = { name: fields.name, instructions: fields.instructions! };
-      if (!canEditSpawnBotCard(b.spawnBot, roster.viewer) || validateSpawnBotArgs({ ...next }, []))
-        throw Error();
-      edits = spawnBotEdits(b.spawnBot, next);
-    }
-    const d = b.draft;
-    if (action === "allow" && d) {
-      let recipients = d.recipients;
-      for (const role of RECIPIENT_ROLES) {
-        const room = d.fields?.[role];
-        if (room === undefined || fields[role] === draftAddresses(d, role)) continue;
-        const line = takeAddresses([], fields[role]!, room, true);
-        if (line.typed.trim()) throw Error();
-        recipients = withRole(recipients, role, line.addresses);
-      }
-      const changes = draftChanges(d, {
-        text: fields.text,
-        subject: d.fields?.subject ? fields.subject : undefined,
-        recipients,
-      });
-      if (
-        !fields.text?.trim() ||
-        fields.text.length > ASK_DRAFT_TEXT_MAX_LENGTH ||
-        !recipients.some((r) => r.role === "to") ||
-        draftFieldsError(d.fields, changes)
-      )
-        throw Error();
-      if (Object.keys(changes).length) edits = changes;
+    if (action === "allow") {
+      const result = edited(b, fields);
+      if (result.reason) throw Error();
+      edits = result.edits;
     }
   }
   if (!answer) throw Error();
@@ -263,4 +251,43 @@ export function submit(id: string, group: boolean, key: string, raw: string, sec
     answer,
     edits,
   });
+}
+
+function edited(b: AskCardBlock, fields: Input["fields"]) {
+  let edits: ReturnType<typeof spawnBotEdits> | ReturnType<typeof draftChanges>;
+  if (b.spawnBot && fields.name !== undefined) {
+    const next = { name: fields.name, instructions: fields.instructions! };
+    if (!canEditSpawnBotCard(b.spawnBot, roster.viewer)) throw Error();
+    const reason = validateSpawnBotArgs({ ...next }, []);
+    if (reason) return { reason };
+    edits = spawnBotEdits(b.spawnBot, next);
+  }
+  const d = b.draft;
+  if (d) {
+    let recipients = d.recipients;
+    for (const role of RECIPIENT_ROLES) {
+      const room = d.fields?.[role];
+      if (room === undefined || fields[role] === draftAddresses(d, role)) continue;
+      const line = takeAddresses([], fields[role]!, room, true);
+      if (line.typed.trim()) return { reason: "Not an email address" };
+      recipients = withRole(recipients, role, line.addresses);
+    }
+    const changes = draftChanges(d, {
+      text: fields.text,
+      subject: d.fields?.subject ? fields.subject : undefined,
+      recipients,
+    });
+    if (!fields.text?.trim()) return { reason: "Enter a message." };
+    if (fields.text.length > ASK_DRAFT_TEXT_MAX_LENGTH)
+      return { reason: `This message is longer than ${ASK_DRAFT_TEXT_MAX_LENGTH} characters.` };
+    if (!recipients.some((r) => r.role === "to")) return { reason: "Add a To address." };
+    const reason = draftFieldsError(d.fields, changes);
+    if (reason) return { reason };
+    if (Object.keys(changes).length) edits = changes;
+  }
+  return { edits };
+}
+
+export function editError(key: string, fields: Input["fields"]) {
+  return JSON.stringify(edited(JSON.parse(key).b, fields).reason ?? "");
 }

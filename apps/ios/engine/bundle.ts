@@ -62,6 +62,7 @@ const slots = [
   "secondary",
   "secondaryForeground",
   "surface",
+  "outline",
   "success",
   "well",
   "optionRing",
@@ -116,9 +117,14 @@ function adaptive(name: string, light: string, dark: string) {
     })`;
 }
 /** A shadow's hairline ring and, in the light, its lift. */
-function edge(name: "composerRest" | "inboxCard" | "card") {
+function edge(name: "composerRest" | "inboxCard" | "card" | "settled") {
   const shape = /^0 0 0 ([\d.]+)px (rgba\([^)]*\))(?:, 0 ([\d.]+)px ([\d.]+)px (rgba\([^)]*\)))?$/;
-  const surface = (css: string) => (name === "card" ? css.split(/, (?=inset|0 )/)[0]! : css);
+  const surface = (css: string) =>
+    name === "settled"
+      ? css.slice(css.indexOf("0 0 0 1px"))
+      : name === "card"
+        ? css.split(/, (?=inset|0 )/)[0]!
+        : css;
   const [width, light, y = "0", blur = "0", lift = "rgba(0, 0, 0, 0)"] = parse(
     surface(lightShadows[name]),
     shape,
@@ -154,6 +160,7 @@ ${[
   edge("composerRest"),
   edge("inboxCard"),
   edge("card"),
+  edge("settled"),
   adaptive(
     "decisionLift",
     lightShadows.card.slice(lightShadows.card.lastIndexOf("rgba")),

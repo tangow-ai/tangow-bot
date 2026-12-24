@@ -24,6 +24,7 @@ struct RowView: View {
     .padding(.top, row.marker == nil ? row.gap : 0)
     .sensoryFeedback(.success, trigger: row.prompt) { old, next in
       old?.key.isEmpty == false && next?.key.isEmpty == true && old?.kind == next?.kind
+        && next?.settled == true
     }
   }
 
@@ -50,12 +51,16 @@ struct RowView: View {
       }
     case .line:
       HStack(spacing: 8) {
-        if row.questionLine == true { Image(systemName: "checkmark").accessibilityHidden(true) }
+        if let symbol = row.questionLine {
+          Image(systemName: symbol).font(.footnote).accessibilityHidden(true)
+        }
         Text(row.text)
-        if row.questionLine == true { Spacer() }
-      }.padding(.horizontal, row.questionLine == true ? 16 : 0).font(.footnote).foregroundStyle(
+        if row.questionLine != nil { Spacer() }
+      }.padding(.horizontal, row.questionLine != nil ? 16 : 0).font(
+        row.questionLine != nil ? .subheadline : .footnote
+      ).foregroundStyle(
         Tokens.mutedForeground
-      ).lineLimit(2)
+      ).lineLimit(row.questionLine != nil ? 1 : 2)
         .multilineTextAlignment(.center).padding(.vertical, 8)
     case .divider:
       HStack(spacing: 10) {

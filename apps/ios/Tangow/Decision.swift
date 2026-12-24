@@ -15,7 +15,8 @@ struct Prompt: Decodable, Hashable {
   }
   let kind, key, title, detail, status: String
   let secret, sentTo, sentAt, account, app, sentLine, readonly: String?
-  let chat, checked: Bool?
+  let owner, created: String?
+  let chat, checked, settled: Bool?
   let undo: Int?
   let routine: Routine?
   let actions: [Option]
@@ -30,6 +31,7 @@ struct QuestionView: Decodable {
   }
   struct Timer: Decodable { let id, delay: Int }
   let lines: [Line]
+  let heading, progress: String?
   let header, fieldAction: String
   let id, text, primary, error: String?
   let options: [Prompt.Option]
@@ -39,7 +41,8 @@ struct QuestionView: Decodable {
   let timer: Timer?
   var markdown: [Block] = []
   enum CodingKeys: String, CodingKey {
-    case lines, header, fieldAction, id, text, primary, error, options, selected, skip, busy,
+    case lines, heading, progress, header, fieldAction, id, text, primary, error, options, selected,
+      skip, busy,
       submit, field, timer
   }
 }
@@ -54,7 +57,31 @@ struct QuestionView: Decodable {
   var fields: [String: String]
   var question: QuestionView?
   var error: String?
+  var pending: String?
   var busy = false
+  var invalid: String?
+  func validate() async -> Bool {
+    guard !prompt.fields.isEmpty else { return true }
+    let snapshot = fields
+    guard
+      let reason = try? await conversation?.session?.engine?.editError(
+        prompt.key, fields: snapshot), snapshot == fields
+    else { return false }
+    invalid = reason.isEmpty ? nil : reason
+    return invalid == nil
+  }
+  func inherit(_ prior: Decision) {
+    guard prompt.kind == "draft", prior.prompt.kind == "draft", !prompt.key.isEmpty,
+      !prior.prompt.key.isEmpty, space == prior.space
+    else { return }
+    for field in prompt.fields where field.editable {
+      if let old = prior.prompt.fields.first(where: { $0.id == field.id && $0.editable }),
+        let value = prior.fields[field.id], value != old.value
+      {
+        fields[field.id] = value
+      }
+    }
+  }
   var discarding = false
   var taps = 0
   var commits = 0
@@ -96,14 +123,21 @@ struct QuestionView: Decodable {
   }
 
   @discardableResult func send(_ action: String, secret: String = "") async -> Bool {
-    guard !busy, let conversation, space == conversation.chat.spaceId,
+    guard !busy, !discarding else { return false }
+    if action == "allow", !(await validate()) {
+      error = invalid
+      return false
+    }
+    guard !busy, !discarding, let conversation, space == conversation.chat.spaceId,
       let data = try? JSONSerialization.data(withJSONObject: ["action": action, "fields": fields])
     else { return false }
+    pending = action
     busy = true
     error = nil
     let ok = await conversation.answer(
       row: row, key: prompt.key, input: String(decoding: data, as: UTF8.self), secret: secret)
     if !ok {
+      pending = nil
       busy = false
       error = error ?? "Could not send answer"
     }
@@ -128,9 +162,12 @@ struct QuestionView: Decodable {
     discardTask = nil
     await send("deny")
   }
-  func disappear() async {
+  func close() async {
     discardTask?.cancel()
     await commitDiscard()
+    await disappear()
+  }
+  func disappear() async {
     if question?.timer != nil { await intent("interrupt") }
   }
 }

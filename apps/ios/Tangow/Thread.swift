@@ -60,7 +60,6 @@ struct ThreadView: View {
         }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
-      .onDisappear { Task { await conversation.closeCards() } }
       .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
       .task(id: entry) {
         guard let entry, !opened else { return }
@@ -79,7 +78,11 @@ private struct ThreadList: UIViewControllerRepresentable {
   func makeUIViewController(context: Context) -> ThreadController {
     ThreadController(conversation, search: search)
   }
+  static func dismantleUIViewController(_ controller: ThreadController, coordinator: Void) {
+    controller.close()
+  }
   func updateUIViewController(_ controller: ThreadController, context: Context) {
+    if context.environment.scenePhase == .background { controller.view.endEditing(true) }
     // SwiftUI's safe area stops at a controller's door.
     controller.additionalSafeAreaInsets.bottom = context.environment.bar
   }
@@ -189,6 +192,11 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   private var new: Set<String> = []
   private var arrivals = 0
   private var sent = 0
+  private var openedDecision: String?
+  private var refusal: String?
+  func close() {
+    Task { [conversation] in await conversation.closeCards() }
+  }
   /// Travelling to the end after a tap or a send.
   private var returning = false
   private var focus: String?
@@ -287,6 +295,13 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       if !layout.pinned { mark(waiting: true) }
     }
     guard let now = search ? conversation.lines : conversation.live else { return }
+    let last = now.last?.decision
+    let reason = last?.question?.error ?? last?.error
+    if reason != nil && refusal != reason {
+      layout.pinned = true
+      view.setNeedsLayout()
+    }
+    refusal = reason
     let before = source.snapshot().itemIdentifiers
     let old = lines
     let target = search ? conversation.focus : nil
@@ -420,11 +435,13 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     // A tall decision opens at its heading. Once anchored, let the person scroll
     // through the proposal to its controls without chasing the end again.
     guard let id = source.snapshot().itemIdentifiers.last, let card = lines[id]?.decision,
-      !card.prompt.key.isEmpty, let index = source.indexPath(for: id),
+      !card.prompt.key.isEmpty, openedDecision != card.prompt.key,
+      let index = source.indexPath(for: id),
       let frame = list.layoutAttributesForItem(at: index)?.frame
     else { return }
     let top = frame.minY - list.adjustedContentInset.top
     if top < list.contentOffset.y - 1 && !list.isTracking {
+      openedDecision = card.prompt.key
       layout.pinned = false
       list.contentOffset.y = top
     }

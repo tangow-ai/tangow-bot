@@ -122,6 +122,9 @@ actor Engine {
   {
     laidOut(try call("pageOf", [id, raw, around, before, pinned]))
   }
+  func editError(_ key: String, fields: [String: String]) throws -> String {
+    try call("editError", [key, fields])
+  }
   func question(_ chat: Chat, row: String, key: String, intent: String, value: String) throws
     -> QuestionView
   {

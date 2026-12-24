@@ -49,7 +49,7 @@ struct Row: Decodable, Equatable, Identifiable {
   var images: [Artifact]?
   var files: [Artifact]?
   var prompt: Prompt?
-  var questionLine: Bool?
+  var questionLine: String?
   var card: LinkCard?
   /// How much of the column its images or its card may take.
   var share: CGFloat?

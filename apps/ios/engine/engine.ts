@@ -178,3 +178,5 @@ export function settingsReply(path: string, raw: string) {
     );
   return JSON.stringify(unwrap(raw));
 }
+
+export { editError } from "./cards.js";

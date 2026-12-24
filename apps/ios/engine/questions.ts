@@ -99,6 +99,8 @@ function open(key: string, block: AskCardBlock) {
           label: l.label,
           value: l.value.kind === "skipped" ? "Skipped" : l.value.text,
         })),
+        heading: step?.left == null ? "" : (q?.header ?? ""),
+        progress: mark && q?.header ? ` · ${mark}` : mark,
         header: step?.left == null ? "" : [q?.header, mark].filter(Boolean).join(" · "),
         id: q?.id,
         text: q?.text,

@@ -205,8 +205,8 @@ import SwiftUI
   }
   func closeCards() async {
     for line in live ?? [] {
-      if let decision = line.decision, decision.prompt.kind == "question" {
-        await decision.disappear()
+      if let decision = line.decision {
+        await decision.close()
         decision.question = nil
       }
     }
@@ -361,7 +361,9 @@ import SwiftUI
       let line = held[row.id] ?? Line(row)
       line.row = row
       if line.decision?.prompt != row.prompt {
-        line.decision = row.prompt.map { Decision($0, row: row.id, in: self) }
+        let next = row.prompt.map { Decision($0, row: row.id, in: self) }
+        if let prior = line.decision { next?.inherit(prior) }
+        line.decision = next
       }
       held[row.id] = line
     }
