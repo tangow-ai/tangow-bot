@@ -7,7 +7,7 @@ final class Searching: XCTestCase {
     app.launch()
     signIn(app)
     XCTAssertTrue(app.buttons["Planner, Weekly planning"].waitForExistence(timeout: 12))
-    let tabs = app.tabBars.buttons
+    let tabs = app.bar.buttons
     tabs["Search"].tap()
     let field = app.searchFields.firstMatch
     func shot(_ name: String) {
@@ -32,9 +32,15 @@ final class Searching: XCTestCase {
     app.buttons["Try again."].tap()
     let hit = app.buttons["Interview notes, message, Writer, Draft the reply."]
     XCTAssertTrue(hit.waitForExistence(timeout: 4))
-    XCTAssertTrue(app.buttons["Archive, conversation, Archivist, Saved notes"].exists)
+    let first = app.buttons["Archive, conversation, Archivist, Saved notes"]
+    XCTAssertTrue(first.exists)
     app.swipeUp()
     XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+    // A second tap on the tab goes back to the first result.
+    XCTAssertTrue(first.waitForNonExistence(timeout: 3))
+    tabs["Search"].tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 3))
+    XCTAssertTrue(first.isHittable)
     shot("Results")
     field.tap()
     hit.tap()
@@ -49,6 +55,10 @@ final class Searching: XCTestCase {
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2))
     XCTAssertEqual(field.value as? String, "notes")
+    hit.tap()
+    XCTAssertTrue(hit.waitForNonExistence(timeout: 3))
+    tabs["Search"].tap()
+    XCTAssertTrue(hit.waitForExistence(timeout: 3))
     tabs["Home"].tap()
     tabs["Search"].tap()
     XCTAssertEqual(field.value as? String, "notes")

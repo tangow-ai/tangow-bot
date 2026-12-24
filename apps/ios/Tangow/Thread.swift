@@ -15,6 +15,7 @@ struct ThreadView: View {
     let chat = conversation.chat
     ThreadList(conversation: conversation)
       .ignoresSafeArea()
+      .aboveBar()
       .background(Tokens.background)
       .overlay {
         if conversation.unreachable {
@@ -62,7 +63,10 @@ private struct ThreadList: UIViewControllerRepresentable {
   func makeUIViewController(context: Context) -> ThreadController {
     ThreadController(conversation)
   }
-  func updateUIViewController(_ controller: ThreadController, context: Context) {}
+  func updateUIViewController(_ controller: ThreadController, context: Context) {
+    // SwiftUI's safe area stops at a controller's door.
+    controller.additionalSafeAreaInsets.bottom = context.environment.bar
+  }
 }
 
 /// Reads its line itself, so a streamed word draws one row again and nothing else.

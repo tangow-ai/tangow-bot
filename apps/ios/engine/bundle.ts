@@ -1,5 +1,15 @@
 import { cp, writeFile } from "node:fs/promises";
-import { darkTokens, lightTokens } from "@tangow/ui-tokens";
+import {
+  ambient,
+  darkShadows,
+  darkTokens,
+  lightShadows,
+  lightTokens,
+  materials,
+  motion,
+  radii,
+  sizes,
+} from "@tangow/ui-tokens";
 import { build } from "esbuild";
 
 // Keep unused barrel exports (including browser stream adapters) out of JavaScriptCore.
@@ -30,33 +40,95 @@ await build({
 const slots = [
   "background",
   "border",
+  "card",
   "chatBot",
   "chatUser",
   "chatUserForeground",
   "destructive",
   "foreground",
+  "foregroundSubtle",
+  "inboxCard",
   "mutedForeground",
   "primary",
   "primaryForeground",
+  "secondaryForeground",
 ] as const;
-function color(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
-  return `UIColor(red: ${r}, green: ${g}, blue: ${b}, alpha: 1)`;
+const lengths = {
+  tabBar: sizes.tabBar,
+  tabBarAvatar: sizes.tabBarAvatar,
+  tabBarPadding: sizes.tabBarPadding,
+  tabBarInset: sizes.tabBarInset,
+  hairline: sizes.hairline,
+  cardRadius: radii.mobileGroup,
+};
+
+/** Reads one CSS value the way its token writes it today; a new shape stops the bundle. */
+function parse(css: string, shape: RegExp) {
+  const parts = css.match(shape);
+  if (!parts) throw Error(`Unexpected token: ${css}`);
+  return parts.slice(1);
 }
+function color(css: string) {
+  const rgba = css.startsWith("#")
+    ? [1, 3, 5].map((i) => Number.parseInt(css.slice(i, i + 2), 16) / 255)
+    : parse(css, /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/).map((v, i) =>
+        i < 3 ? Number(v) / 255 : Number(v),
+      );
+  const [r, g, b, a = 1] = rgba;
+  return `UIColor(red: ${r}, green: ${g}, blue: ${b}, alpha: ${a})`;
+}
+function adaptive(name: string, light: string, dark: string) {
+  return `    static let ${name} = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? ${color(dark)} : ${color(light)}
+    })`;
+}
+/** A shadow's hairline ring and, in the light, its lift. */
+function edge(name: "composerRest" | "inboxCard") {
+  const shape = /^0 0 0 ([\d.]+)px (rgba\([^)]*\))(?:, 0 ([\d.]+)px ([\d.]+)px (rgba\([^)]*\)))?$/;
+  const [width, light, y = "0", blur = "0", lift = "rgba(0, 0, 0, 0)"] = parse(
+    lightShadows[name],
+    shape,
+  );
+  const [, dark, , , darkLift = "rgba(0, 0, 0, 0)"] = parse(darkShadows[name], shape);
+  return `${adaptive(`${name}Ring`, light!, dark!)}
+${adaptive(`${name}Lift`, lift, darkLift)}
+    static let ${name}Edge = Edge(ring: ${name}Ring, width: ${width}, lift: ${name}Lift, y: ${y}, blur: ${blur})`;
+}
+const [light, dark] = [ambient.narrow.light, ambient.narrow.dark].map((css) =>
+  parse(
+    css,
+    /^radial-gradient\((\d+)% (\d+)% at 0% 0%, (#\w{6}) 0%, rgba\([^)]*, 0\) 100%\), linear-gradient\((\d+)deg, (#\w{6}) 0%, (#\w{6}) 100%\)$/,
+  ),
+) as [string[], string[]];
+const [glowWidth, glowHeight, , angle] = light;
 await writeFile(
   "Tangow/Tokens.swift",
   `import SwiftUI
 enum Tokens {
-${slots
-  .map(
-    (slot) => `    static let ${slot} = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? ${color(darkTokens[slot])} : ${color(lightTokens[slot])}
-    })`,
-  )
-  .join("\n")}
+    struct Edge {
+        let ring: Color
+        let width: CGFloat
+        let lift: Color
+        let y, blur: CGFloat
+    }
+${[
+  ...slots.map((slot) => adaptive(slot, lightTokens[slot], darkTokens[slot])),
+  adaptive("control", materials.control.fill.light, materials.control.fill.dark),
+  adaptive("ambientGlow", light[2]!, dark[2]!),
+  adaptive("ambientTop", light[4]!, dark[4]!),
+  adaptive("ambientFloor", light[5]!, dark[5]!),
+  edge("composerRest"),
+  edge("inboxCard"),
+  ...Object.entries(lengths).map(([name, value]) => `    static let ${name}: CGFloat = ${value}`),
+].join("\n")}
+    /// How far the glow reaches, in screens, and the slant of the light under it, in degrees.
+    static let ambientReach = CGSize(width: ${Number(glowWidth) / 100}, height: ${Number(glowHeight) / 100})
+    static let ambientAngle = ${angle}.0
+    static let slide = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.arrive / 1000})
 }
 `,
 );
 
 await cp("../../packages/avatars/notifications", "Tangow/Portraits", { recursive: true });
 await cp("../../packages/avatars/bodies", "Tangow/Bodies", { recursive: true });
+await cp("../../packages/avatars/sections", "Tangow/Sections", { recursive: true });

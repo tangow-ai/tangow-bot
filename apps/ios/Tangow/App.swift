@@ -31,40 +31,48 @@ import SwiftUI
 struct Tabs: View {
   @Environment(\.scenePhase) private var phase
   let session: Session
-  @State private var tab = "home"
+  @State private var place = Place.home
+  @State private var taps: [Place: Int] = [:]
+  @State private var room: CGFloat = 0
+  @State private var settings = false
 
   var body: some View {
-    TabView(selection: $tab) {
+    TabView(selection: $place) {
       if let primary = session.primary {
-        Tab(value: "primary") {
+        Tab(value: Place.primary) {
           // A new primary bot replaces the conversation and what was opened from it.
           NavigationStack { ThreadView(conversation: session.conversation(with: primary)) }
-            .id(primary.id)
-        } label: {
-          Label {
-            Text(primary.name)
-          } icon: {
-            if let portrait = stamp(primary.avatar) { Image(uiImage: portrait) }
-          }
+            .id(primary.id).toolbarVisibility(.hidden, for: .tabBar)
         }
       }
-      Tab("Home", systemImage: "house", value: "home") { Home(session: session) }
-      Tab(value: "search", role: .search) { SearchTab(session: session) }
+      Tab(value: Place.home) {
+        Home(session: session, taps: taps[.home, default: 0], settings: $settings) { bar }
+          .toolbarVisibility(.hidden, for: .tabBar)
+      }
+      Tab(value: Place.search) {
+        SearchTab(session: session, taps: taps[.search, default: 0])
+          .toolbarVisibility(.hidden, for: .tabBar)
+      }
     }
+    .environment(\.bar, room)
+    // Measured from behind: around the tabs, a reader keeps the composer from rising with the
+    // keyboard on iOS 27.
+    .background {
+      Color.clear.ignoresSafeArea(.keyboard).onGeometryChange(for: CGFloat.self) {
+        Bar.height(over: $0.safeAreaInsets.bottom)
+      } action: {
+        room = $0
+      }
+    }
+    .overlay { if !settings { bar } }
     .task(id: phase) { await session.poll(active: phase == .active) }
     .onChange(of: session.primary?.id) {
-      if tab == "primary" && session.primary == nil { tab = "home" }
+      if place == .primary && session.primary == nil { place = .home }
     }
   }
 
-  /// The tab bar draws images at their own size and in its own colour, unless told otherwise.
-  private func stamp(_ avatar: String) -> UIImage? {
-    guard let still = UIImage(named: avatar) ?? UIImage(named: "scout") else { return nil }
-    let frame = CGRect(x: 0, y: 0, width: 28, height: 28)
-    return UIGraphicsImageRenderer(bounds: frame).image { _ in
-      UIBezierPath(ovalIn: frame).addClip()
-      still.draw(in: frame)
-    }.withRenderingMode(.alwaysOriginal)
+  private var bar: Bar {
+    Bar(primary: session.primary, place: $place) { taps[place, default: 0] += 1 }
   }
 }
 

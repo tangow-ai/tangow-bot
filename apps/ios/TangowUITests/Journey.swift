@@ -34,6 +34,7 @@ final class Journey: XCTestCase {
     ).firstMatch
     XCTAssertTrue(app.staticTexts["No conversations yet"].waitForExistence(timeout: 5))
     XCTAssertTrue(first.waitForExistence(timeout: 9))
+    XCTAssertTrue(app.navigationBars["Personal"].exists)
     XCTAssertTrue(first.label.contains("unread"))
     XCTAssertTrue(first.label.contains("The interview notes are ready."))
     XCTAssertTrue(first.label.contains("2025"))
@@ -56,16 +57,32 @@ final class Journey: XCTestCase {
     retry.tap()
     XCTAssertTrue(retry.waitForNonExistence(timeout: 2))
     let last = app.buttons["Release notes, notifications silenced, No messages yet"]
-    if !last.exists { app.swipeUp() }
+    app.swipeUp(velocity: .fast)
     XCTAssertTrue(last.waitForExistence(timeout: 3))
+    XCTAssertLessThan(last.frame.maxY, app.bar.frame.minY)
+    app.bar.buttons["Home"].tap()
+    let back = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in abs(first.frame.minY - top) < 1 }, object: nil)
+    wait(for: [back], timeout: 3)
+
+    // A fold outlives the app.
+    let projects = app.buttons["Projects"]
+    XCTAssertEqual(projects.value as? String, "Expanded")
+    projects.tap()
+    XCTAssertTrue(first.waitForNonExistence(timeout: 2))
     app.terminate()
     app.launch()
-    XCTAssertTrue(first.waitForExistence(timeout: 5))
+    XCTAssertTrue(projects.waitForExistence(timeout: 5))
+    XCTAssertEqual(projects.value as? String, "Collapsed, unread")
+    XCTAssertFalse(first.exists)
+    projects.tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 2))
     app.buttons["Settings"].tap()
     let delete = app.buttons["Delete Draft helper"]
     XCTAssertTrue(delete.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Leave Notes"].exists)
     XCTAssertFalse(app.buttons["Restore Notes"].exists)
+    XCTAssertFalse(app.bar.buttons["Home"].isHittable, "Settings covers the bar")
     let settings = XCTAttachment(screenshot: app.screenshot())
     settings.lifetime = .keepAlways
     settings.name = "Settings"

@@ -4,6 +4,7 @@ import SwiftUI
   let search = Search()
   private let store: Vault
   private let clear: () throws -> Void
+  private let device: UserDefaults
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
   private var credential: Credential?
@@ -16,16 +17,28 @@ import SwiftUI
   private(set) var error: String?
   private(set) var sections: [ChatSection]?
   private(set) var primary: Chat?
+  /// The current space's name.
+  private(set) var space: String?
+  /// The person's.
+  private(set) var initials: String?
+  /// The sections this device folded. They outlive the session, as in Expo.
+  @ObservationIgnored private var folds: Set<String> {
+    didSet { device.set(Array(folds), forKey: Self.foldsKey) }
+  }
+  private static let foldsKey = "tangow.collapsed_sections"
   var signedIn: Bool { credential != nil }
   var server: String { credential?.origin.absoluteString ?? "" }
 
   init(
     store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,
+    device: UserDefaults = .standard,
     transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
     stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream
   ) {
     self.store = store
     self.clear = clear ?? store.clear
+    self.device = device
+    folds = Set(device.stringArray(forKey: Self.foldsKey) ?? [])
     self.transport = transport
     self.stream = stream
     restore()
@@ -122,6 +135,22 @@ import SwiftUI
     }
   }
 
+  /// Folds a section, or opens it again.
+  func fold(_ section: String) async {
+    if folds.remove(section) == nil { folds.insert(section) }
+    await arrange()
+  }
+
+  /// Shows the inbox already read under the latest folds.
+  private func arrange() async {
+    guard let engine else { return }
+    let folded = folds
+    guard let arranged = try? await engine.sections(folded: folded),
+      self.engine === engine, folds == folded
+    else { return }
+    sections = arranged
+  }
+
   /// Reads the list; `again` reads it once more when an older read is already under way.
   func refresh(again: Bool = false) async {
     guard let credential, let engine else { return }
@@ -147,13 +176,15 @@ import SwiftUI
     do {
       let me = try await read("me")
       try Task.checkCancellation()
-      let inbox = try await engine.inbox(read("spaces/list"), me: me)
+      let list = try await read("spaces/list")
+      // Read only now: a fold made while the list was loading counts.
+      let inbox = try await engine.inbox(list, me: me, folded: folds)
       guard self.engine === engine else { return }
       sections = inbox.sections
       primary = inbox.primary
-      for chat in inbox.sections.flatMap(\.rows) + [inbox.primary].compactMap({ $0 }) {
-        conversations[chat.id]?.meet(chat)
-      }
+      space = inbox.space
+      initials = inbox.initials
+      for chat in inbox.roster { conversations[chat.id]?.meet(chat) }
       error = nil
     } catch Failure.unauthorized {
       if self.engine === engine { await logout(revoke: false) }
@@ -174,6 +205,8 @@ import SwiftUI
     search.edit("", in: self)
     sections = nil
     primary = nil
+    space = nil
+    initials = nil
     unreadable = false
     error = nil
     do {

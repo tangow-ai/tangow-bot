@@ -20,9 +20,9 @@ import XCTest
 
   override func setUp() async throws {
     try store.save(Credential(origin: try origin("localhost"), token: "session"))
-    server.answers["me"] = { #"{"json":{"spaceId":"s"}}"# }
+    server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s"}}"# }
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     session = Session(store: store, transport: server.reply, stream: server.stream)
     talk = session.conversation(with: Sample.chat("b", "Scout"))
@@ -184,9 +184,9 @@ import XCTest
 
   func testPrimary() async throws {
     var first = "p"
-    server.answers["me"] = { #"{"json":{"spaceId":"s","primaryBotId":"\#(first)"}}"# }
+    server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s","primaryBotId":"\#(first)"}}"# }
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[{"id":"p","name":"Atlas","preview":"","avatarCharacter":"atlas","status":"running"},{"id":"q","name":"Ivy","preview":""}]},"spaces":[{"id":"s","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","bots":[{"id":"p","name":"Atlas","preview":"","avatarCharacter":"atlas","status":"running"},{"id":"q","name":"Ivy","preview":""}]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     await session.refresh()
     XCTAssertEqual(session.primary?.name, "Atlas")
@@ -208,7 +208,7 @@ import XCTest
   func testHeader() async {
     var status = "running"
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[{"id":"b","name":"Renamed","preview":"","status":"\#(status)","isOwner":true,"notifyOnFinish":false}]},"spaces":[{"id":"s","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","bots":[{"id":"b","name":"Renamed","preview":"","status":"\#(status)","isOwner":true,"notifyOnFinish":false}]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     await session.refresh()
     XCTAssertEqual(talk.name, "Renamed")

@@ -1,12 +1,12 @@
 import type { SearchHit, SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { BOTS_SECTION_ICON } from "@tangow/contracts";
+import type { InboxSection } from "@tangow/core";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import type { MobileBot, MobileGroup } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { formatThreadTime } from "../../lib/inbox";
-import type { InboxSection } from "../../lib/inbox-spaces";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
 import type { MenuAction } from "../../lib/native-menu";
 import { previewSnippet } from "../../lib/preview";

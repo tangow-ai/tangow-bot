@@ -234,7 +234,7 @@ import XCTest
           restored ? #"{"id":"b","name":"Writer","preview":"","avatarCharacter":"ivy"}"# : ""
         if lists == 1 { await withCheckedContinuation { go = $0 } }
         return
-          #"{"json":{"current":{"id":"home","bots":[\#(bot)]},"spaces":[{"id":"home","botSections":[]}]}}"#
+          #"{"json":{"current":{"id":"home","bots":[\#(bot)]},"spaces":[{"id":"home","name":"Personal","botSections":[]}]}}"#
       }
     }
     let poll = Task { await session.refresh() }

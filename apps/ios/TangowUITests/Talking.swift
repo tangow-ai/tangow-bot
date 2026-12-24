@@ -34,7 +34,8 @@ final class Talking: XCTestCase {
     let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
     XCTAssertTrue(field.isHittable)
     XCTAssertLessThanOrEqual(last.frame.maxY, field.frame.minY)
-    XCTAssertLessThan(field.frame.maxY, app.tabBars.firstMatch.frame.minY)
+    let bar = app.bar.frame
+    XCTAssertLessThan(field.frame.maxY, bar.minY)
     XCTAssertTrue(last.label.hasPrefix("Researcher"), "Each message says who wrote it")
     XCTAssertTrue(text("You").exists)
     XCTAssertFalse(app.buttons["Send"].exists)
@@ -57,12 +58,15 @@ final class Talking: XCTestCase {
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
     XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY)
+    XCTAssertLessThan(keyboard.frame.minY, bar.minY)
+    XCTAssertEqual(app.bar.frame, bar, "The keyboard slides over the bar")
     XCTAssertLessThanOrEqual(last.frame.maxY, field.frame.minY)
     XCTAssertEqual(bottom - last.frame.maxY, rest.minY - field.frame.minY, accuracy: 2)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
       .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
     XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3))
     XCTAssertEqual(field.frame.minY, rest.minY, accuracy: 2)
+    XCTAssertEqual(app.bar.frame, bar)
 
     // Lines grow the field up to five.
     field.tap()
@@ -115,22 +119,31 @@ final class Talking: XCTestCase {
     row.tap()
     XCTAssertTrue(reply.firstMatch.waitForExistence(timeout: 5))
     XCTAssertEqual(field.value as? String, "later")
-    let tabs = app.tabBars.buttons
-    XCTAssertEqual(tabs.element(boundBy: 0).label, "Main bot")
+    let tabs = app.bar.buttons
     if keyboard.exists { app.swipeDown() }
+    XCTAssertEqual(tabs.element(boundBy: 0).label, "Main bot")
+    XCTAssertTrue(tabs["Home"].isSelected)
     tabs["Main bot"].tap()
     XCTAssertTrue(app.staticTexts["Message Main bot"].waitForExistence(timeout: 5)
       || app.textViews["Message Main bot"].exists || app.textFields["Message Main bot"].exists)
     XCTAssertFalse(app.buttons["BackButton"].exists)
+    XCTAssertTrue(tabs["Main bot"].isSelected)
+    XCTAssertFalse(tabs["Home"].isSelected)
     shot("Primary")
     tabs["Home"].tap()
     XCTAssertTrue(reply.firstMatch.waitForExistence(timeout: 3))
-    app.navigationBars.buttons.firstMatch.tap()
+    // A second tap goes back to the list.
+    tabs["Home"].tap()
     XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
     app.buttons["Settings"].tap()
     signOut(app)
     XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
   }
+}
+
+extension XCUIApplication {
+  /// The app draws its own tab bar, and `tabBars` only finds the system's.
+  var bar: XCUIElement { otherElements["tabs"].firstMatch }
 }
 
 @MainActor func signIn(_ app: XCUIApplication) {

@@ -10,14 +10,10 @@ struct Archived: Decodable, Identifiable {
 @MainActor @Observable final class SettingsModel {
   struct Profile: Decodable {
     let name, email: String?
+    let initials: String
     var displayName: String {
       guard let name, !name.isEmpty else { return "Your account" }
       return name
-    }
-    var initials: String {
-      let letters = (name ?? "").split(whereSeparator: { $0.isWhitespace }).prefix(2).compactMap(
-        \.first)
-      return letters.isEmpty ? "?" : String(letters).uppercased()
     }
   }
   struct Review: Decodable { let enabled, checkerAvailable: Bool }

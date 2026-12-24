@@ -29,7 +29,7 @@ import XCTest
     XCTAssertEqual(session.search.query, "")
     XCTAssertNil(try store.load())
   }
-  var profile: String { Sample.json(["json": ["spaceId": "home", "primaryBotId": "s"]]) }
+  var profile: String { Sample.json(["json": ["name": "Sam Lee", "spaceId": "home", "primaryBotId": "s"]]) }
   var spaces: String {
     let bots =
       [
@@ -38,7 +38,7 @@ import XCTest
       ] as [[String: Any]]
     return Sample.json([
       "json": [
-        "current": ["id": "home", "bots": bots], "spaces": [["id": "home", "botSections": []]],
+        "current": ["id": "home", "bots": bots], "spaces": [["id": "home", "name": "Personal", "botSections": []]],
       ]
     ])
   }

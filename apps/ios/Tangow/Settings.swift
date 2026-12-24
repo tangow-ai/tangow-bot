@@ -62,9 +62,9 @@ struct Settings: View {
       archive("Archived groups", model.groups)
       Section { Button("Sign out", role: .destructive) { Task { await model.session.logout() } } }
     }
+    .scrollContentBackground(.hidden).background { Ambient() }
     .navigationTitle("Settings")
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar(.hidden, for: .tabBar)
     .task { await model.load() }
     .alert(item: $model.issue) { issue in Alert(title: Text(issue.id), message: Text(issue.message))
     }

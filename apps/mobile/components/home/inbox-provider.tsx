@@ -1,4 +1,4 @@
-import { yourTurnItems } from "@tangow/core";
+import { canDeleteInboxSpace, unreadConversationCount, yourTurnItems } from "@tangow/core";
 import { useFocusEffect, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import {
@@ -26,11 +26,9 @@ import { useI18n } from "../../lib/i18n";
 import { startInboxPoll } from "../../lib/inbox-poll";
 import type { InboxSpace } from "../../lib/inbox-spaces";
 import {
-  canDeleteInboxSpace,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
-  unreadConversationCount,
 } from "../../lib/inbox-spaces";
 import { syncAppBadge } from "../../lib/live-notifications";
 import { followOnboarding } from "../../lib/primary-onboarding";

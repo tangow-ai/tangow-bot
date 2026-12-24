@@ -1,0 +1,142 @@
+import XCTest
+
+@testable import Tangow
+
+/// Home as the engine describes it and this device folds it.
+@MainActor final class HomeTests: XCTestCase {
+  let server = Server()
+  let store = Vault(service: UUID().uuidString)
+  let device = UserDefaults(suiteName: "HomeTests")!
+  var session: Session!
+  let work = "s:section:w"
+
+  override func setUp() async throws {
+    try store.save(Credential(origin: try origin("localhost"), token: "session"))
+    server.answers["me"] = { #"{"json":{"name":"Sam de Lee","spaceId":"s"}}"# }
+    list()
+    session = open()
+  }
+  override func tearDown() async throws {
+    try store.clear()
+    device.removePersistentDomain(forName: "HomeTests")
+    session = nil
+  }
+  func open() -> Session {
+    Session(store: store, device: device, transport: server.reply, stream: server.stream)
+  }
+  func list(
+    unread: Bool = true, muted: Bool = false, name: String = "Atlas", status: String = "completed"
+  ) {
+    let work =
+      [
+        "id": "a", "name": name, "preview": "", "sectionId": "w", "unread": unread,
+        "isOwner": true, "notifyOnFinish": !muted, "status": status,
+      ] as [String: Any]
+    let loose = ["id": "b", "name": "Ivy", "preview": ""]
+    let sections = [
+      ["id": "w", "name": "Work", "icon": "bulb"],
+      ["id": "n", "name": "Newer", "icon": "from-a-newer-server"],
+    ]
+    let answer = Sample.json([
+      "json": [
+        "current": ["id": "s", "bots": [work, loose]],
+        "spaces": [["id": "s", "name": "Studio", "botSections": sections]],
+      ]
+    ])
+    server.answers["spaces/list"] = { answer }
+  }
+  func section(_ id: String) throws -> ChatSection {
+    try XCTUnwrap(session.sections?.first { $0.id == id })
+  }
+
+  func testHome() async {
+    await session.refresh()
+    XCTAssertEqual(session.space, "Studio")
+    XCTAssertEqual(session.initials, "SD")
+    server.answers["me"] = { #"{"json":{"name":" 🌊  sam lee","spaceId":"s"}}"# }
+    await session.refresh()
+    XCTAssertEqual(session.initials, "🌊S")
+    XCTAssertNil(session.error)
+    await session.logout(revoke: false)
+    XCTAssertNil(session.space)
+    XCTAssertNil(session.initials)
+  }
+
+  func testSections() async {
+    await session.refresh()
+    XCTAssertEqual(session.sections?.map(\.title), ["Work", "Newer", "Direct messages"])
+    XCTAssertEqual(session.sections?.map(\.icon), ["bulb", "briefcase", "talkie"])
+    for section in session.sections ?? [] {
+      XCTAssertNotNil(section.object, section.icon ?? "none")
+    }
+  }
+
+  func testFolds() async throws {
+    await session.refresh()
+    XCTAssertEqual(try section(work).state, "Expanded")
+    XCTAssertFalse(try section(work).news)
+
+    await session.fold(work)
+    XCTAssertTrue(try section(work).folded)
+    XCTAssertEqual(try section(work).rows, [])
+    XCTAssertEqual(session.sections?.last?.rows.map(\.id), ["b"], "The others stay open")
+    XCTAssertEqual(try section(work).state, "Collapsed, unread")
+
+    // Silenced it still counts; read it no longer does.
+    list(muted: true)
+    await session.refresh()
+    XCTAssertTrue(try section(work).news)
+    list(unread: false)
+    await session.refresh()
+    XCTAssertFalse(try section(work).news)
+    XCTAssertEqual(try section(work).state, "Collapsed")
+
+    await session.logout(revoke: false)
+    try store.save(Credential(origin: try origin("localhost"), token: "again"))
+    session = open()
+    await session.refresh()
+    XCTAssertTrue(try section(work).folded, "Kept on the device")
+
+    await session.fold(work)
+    XCTAssertEqual(try section(work).rows.map(\.id), ["a"])
+  }
+
+  func testFoldedConversation() async throws {
+    await session.refresh()
+    let held = session.conversation(with: try XCTUnwrap(section(work).rows.first))
+    await session.fold(work)
+    list(muted: true, name: "Atlas the second", status: "running")
+    await session.refresh()
+    XCTAssertEqual(try section(work).rows, [])
+    XCTAssertEqual(held.name, "Atlas the second")
+    XCTAssertTrue(held.chat.muted)
+    XCTAssertTrue(held.chat.working)
+  }
+
+  func testFoldWhileLoading() async throws {
+    await session.refresh()
+    let answer = server.answers["spaces/list"]!
+    server.answers["spaces/list"] = { [unowned self] in
+      await session.fold(work)
+      return try await answer()
+    }
+    await session.refresh()
+    XCTAssertTrue(try section(work).folded)
+    XCTAssertEqual(try section(work).rows, [])
+  }
+
+  func testStill() async throws {
+    await session.refresh()
+    var redrawn = false
+    withObservationTracking {
+      _ = (session.sections, session.primary, session.space, session.initials, session.error)
+    } onChange: {
+      redrawn = true
+    }
+    await session.refresh()
+    XCTAssertFalse(redrawn)
+    list(unread: false)
+    await session.refresh()
+    XCTAssertTrue(redrawn)
+  }
+}

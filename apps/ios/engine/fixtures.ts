@@ -123,7 +123,10 @@ const server = createServer(async (req, res) => {
     if (reads === 3) return res.writeHead(503).end();
     if (reads === 1) {
       return reply({
-        json: { current: { id: "home", bots: [] }, spaces: [{ id: "home", botSections: [] }] },
+        json: {
+          current: { id: "home", bots: [] },
+          spaces: [{ id: "home", name: "Personal", botSections: [] }],
+        },
       });
     }
     const bots = [
@@ -149,7 +152,21 @@ const server = createServer(async (req, res) => {
         isOwner: false,
         notifyOnFinish: false,
       },
-      { name: "Release notes", preview: "", avatarCharacter: "genie", notifyOnFinish: false },
+      // Enough chats for Home to scroll.
+      ...Array.from({ length: 12 }, (_, n) => ({
+        id: `extra${n}`,
+        name: `Helper ${n}`,
+        preview: "",
+        avatarCharacter: "punk",
+        notifyOnFinish: true,
+      })),
+      {
+        id: "3",
+        name: "Release notes",
+        preview: "",
+        avatarCharacter: "genie",
+        notifyOnFinish: false,
+      },
       { id: "main", name: "Main bot", preview: "", avatarCharacter: "punk", notifyOnFinish: true },
       ...(created
         ? [
@@ -165,13 +182,23 @@ const server = createServer(async (req, res) => {
     ].map((bot, index) => ({
       id: String(index),
       isOwner: true,
+      ...(index < 2 && { sectionId: "work" }),
       updatedAt: "2025-01-03T11:00:00.123Z",
       ...bot,
       status: index === 0 && run ? run.status : "completed",
       ...(seen.has(String(index)) && { unread: false }),
     }));
     return reply({
-      json: { current: { id: "home", bots }, spaces: [{ id: "home", botSections: [] }] },
+      json: {
+        current: { id: "home", bots },
+        spaces: [
+          {
+            id: "home",
+            name: "Personal",
+            botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
+          },
+        ],
+      },
     });
   }
   if (req.url === "/rpc/search/query") {
@@ -197,6 +224,14 @@ const server = createServer(async (req, res) => {
         title: "Release notes",
         snippet: "Changes in this release",
       },
+      // Enough results to scroll.
+      ...Array.from({ length: 12 }, (_, n) => ({
+        kind: "message",
+        botId: "1",
+        title: `Older notes ${n}`,
+        snippet: "Kept for later.",
+        messageId: `older${n}`,
+      })),
     ];
     return reply({ json: { hits: q === "notes" ? hits : [] } });
   }
