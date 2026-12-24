@@ -29,6 +29,7 @@ import SwiftUI
 }
 
 struct Tabs: View {
+  @Environment(\.scenePhase) private var phase
   let session: Session
   @State private var tab = "home"
 
@@ -48,8 +49,12 @@ struct Tabs: View {
         }
       }
       Tab("Home", systemImage: "house", value: "home") { Home(session: session) }
+      Tab(value: "search", role: .search) { SearchTab(session: session) }
     }
-    .onChange(of: session.primary?.id) { if session.primary == nil { tab = "home" } }
+    .task(id: phase) { await session.poll(active: phase == .active) }
+    .onChange(of: session.primary?.id) {
+      if tab == "primary" && session.primary == nil { tab = "home" }
+    }
   }
 
   /// The tab bar draws images at their own size and in its own colour, unless told otherwise.

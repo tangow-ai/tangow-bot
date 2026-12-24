@@ -1,10 +1,10 @@
 # Native iPhone experiment
 
-This client lets existing accounts read and answer direct chats in the default space, with replies streamed as they are written. Expo remains the shipping client. See [the behavior inventory](BEHAVIORS.md) for the scope.
+This client lets existing accounts search, read and answer direct chats in the default space, with replies streamed as they are written. Expo remains the shipping client. See [the behavior inventory](BEHAVIORS.md) for the scope.
 
 Install the workspace with pnpm. From this directory run `pnpm bundle` before opening the shared Tangow scheme in Xcode. Rebundle after changing the engine or shared code. The app requires iOS 26 or newer. Leave the team and signing identity out of the project and pass them to xcodebuild at build time.
 
-For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPhone simulator and run `pnpm verify`. This type-checks and bundles the engine and starts a loopback fixture on an available port for the UI tests. One journey signs in, relaunches and signs out; the other reads and answers a conversation that loses its connection. Arguments go to xcodebuild, as in `pnpm verify -only-testing:TangowUITests/Talking`. Use a disposable simulator because the app persists its session across launches.
+For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPhone simulator and run `pnpm verify`. This type-checks and bundles the engine and starts a loopback fixture on an available port for the UI tests. The journeys cover signing in and out, relaunching, searching, retrying a failed search and answering a conversation that loses its connection. Arguments go to xcodebuild, as in `pnpm verify -only-testing:TangowUITests/Talking`. Use a disposable simulator because the app persists its session across launches.
 
 For a device compilation check without signing, run
 `xcodebuild build -scheme Tangow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.

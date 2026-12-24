@@ -1,13 +1,14 @@
 import SwiftUI
 
 @MainActor @Observable final class Session {
+  let search = Search()
   private let store: Vault
   private let clear: () throws -> Void
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
   private var credential: Credential?
   private(set) var engine: Engine?
-  private var pending: Task<Inbox, Error>?
+  private var pending: Task<Void, Never>?
   private var conversations: [String: Conversation] = [:]
   private(set) var busy = false
   private(set) var unreadable = false
@@ -88,7 +89,8 @@ import SwiftUI
     let request = try await wording(engine)
     return try await expiring(engine) {
       let data = try await transport(
-        post(credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
+        post(
+          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token))
       let answer = try await use(engine, String(decoding: data, as: UTF8.self))
       guard self.engine === engine else { throw CancellationError() }
       return answer
@@ -106,7 +108,8 @@ import SwiftUI
         engine,
         stream(
           post(
-            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)))
+            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)
+        ))
     }
   }
 
@@ -122,38 +125,41 @@ import SwiftUI
   func refresh(again: Bool = false) async {
     guard let credential, let engine else { return }
     if let pending {
-      _ = await pending.result
-      if again { await refresh() }
+      await pending.value
+      if again, self.engine === engine { await refresh() }
       return
     }
-    let task = Task { [transport] in
-      func read(_ name: String) async throws -> String {
-        let request = try await engine.request(name)
-        let data = try await transport(
-          post(
-            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)
-        )
-        return String(decoding: data, as: UTF8.self)
-      }
+    let task = Task { await loadInbox(credential, engine) }
+    pending = task
+    await task.value
+  }
+
+  private func loadInbox(_ credential: Credential, _ engine: Engine) async {
+    func read(_ name: String) async throws -> String {
+      let request = try await engine.request(name)
+      let data = try await transport(
+        post(
+          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token)
+      )
+      return String(decoding: data, as: UTF8.self)
+    }
+    do {
       let me = try await read("me")
       try Task.checkCancellation()
-      return try await engine.inbox(read("spaces/list"), me: me)
-    }
-    pending = task
-    let result = await task.result
-    guard self.engine === engine else { return }
-    pending = nil
-    switch result {
-    case .success(let inbox):
+      let inbox = try await engine.inbox(read("spaces/list"), me: me)
+      guard self.engine === engine else { return }
       sections = inbox.sections
       primary = inbox.primary
       for chat in inbox.sections.flatMap(\.rows) + [inbox.primary].compactMap({ $0 }) {
         conversations[chat.id]?.meet(chat)
       }
       error = nil
-    case .failure(Failure.unauthorized): await logout(revoke: false)
-    case .failure: error = "Could not load bots"
+    } catch Failure.unauthorized {
+      if self.engine === engine { await logout(revoke: false) }
+    } catch {
+      if self.engine === engine { self.error = "Could not load bots" }
     }
+    if self.engine === engine { pending = nil }
   }
 
   func logout(revoke: Bool = true) async {
@@ -164,6 +170,7 @@ import SwiftUI
     pending = nil
     engine = nil
     conversations = [:]
+    search.edit("", in: self)
     sections = nil
     primary = nil
     unreadable = false

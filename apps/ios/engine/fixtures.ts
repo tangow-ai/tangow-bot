@@ -7,6 +7,8 @@ import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 
 let reads = 0;
+let searches = 0;
+let created = false;
 /** Bots whose conversation was opened. */
 const seen = new Set<string>();
 const sends: { text: string; clientNonce: string }[] = [];
@@ -88,13 +90,16 @@ const server = createServer(async (req, res) => {
       return reply({ message: "Incorrect password." });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    created = false;
     return reply({ token: "fixture" });
   }
 
   if (req.url === "/redirect") return reply({ token: "fixture" });
   if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
   if (req.url === "/rpc/me")
-    return reply({ json: { spaceId: "home", primaryBotId: reads > 0 ? "main" : null } });
+    return reply({
+      json: { spaceId: "home", primaryBotId: created ? "archive" : reads > 0 ? "main" : null },
+    });
   if (req.url === "/rpc/spaces/list") {
     reads++;
     if (reads === 3) return res.writeHead(503).end();
@@ -128,6 +133,17 @@ const server = createServer(async (req, res) => {
       },
       { name: "Release notes", preview: "", avatarCharacter: "genie", notifyOnFinish: false },
       { id: "main", name: "Main bot", preview: "", avatarCharacter: "punk", notifyOnFinish: true },
+      ...(created
+        ? [
+            {
+              id: "archive",
+              name: "Archivist",
+              preview: "",
+              avatarCharacter: "ivy",
+              notifyOnFinish: true,
+            },
+          ]
+        : []),
     ].map((bot, index) => ({
       id: String(index),
       isOwner: true,
@@ -140,6 +156,32 @@ const server = createServer(async (req, res) => {
       json: { current: { id: "home", bots }, spaces: [{ id: "home", botSections: [] }] },
     });
   }
+  if (req.url === "/rpc/search/query") {
+    const { q } = JSON.parse(body).json;
+    if (q === "x") {
+      created = true;
+      await setTimeout(2000);
+    }
+    if (q === "notes" && !searches++) return res.writeHead(503).end();
+    const hits = [
+      { kind: "conversation", botId: "archive", title: "Archive", snippet: "Saved notes" },
+      {
+        kind: "message",
+        botId: "1",
+        title: "Interview notes",
+        snippet: "Draft the reply.",
+        messageId: "first",
+      },
+      { kind: "file", botId: "2", title: "Launch notes.pdf", snippet: "Schedule for next week" },
+      {
+        kind: "conversation",
+        botId: "3",
+        title: "Release notes",
+        snippet: "Changes in this release",
+      },
+    ];
+    return reply({ json: { hits: q === "notes" ? hits : [] } });
+  }
   if (req.url?.startsWith("/rpc/threads/")) {
     const { json } = JSON.parse(body);
     if (req.url.endsWith("/markRead")) {
@@ -148,8 +190,24 @@ const server = createServer(async (req, res) => {
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
-      const empty = { entries: [], olderCursor: null, progress: [], run: null, activeRuns: [] };
-      return reply({ json: { threadId: "main", cursor: 0, ...empty } });
+      const messages =
+        json.botId === "1"
+          ? [
+              {
+                ...(entries[1] as object),
+                botId: "1",
+                payload: { blocks: [{ kind: "text", text: "Latest reply" }] },
+              },
+            ]
+          : [];
+      const page = {
+        entries: messages,
+        olderCursor: null,
+        progress: [],
+        run: null,
+        activeRuns: [],
+      };
+      return reply({ json: { threadId: json.botId, cursor: messages.length, ...page } });
     }
     if (req.url.endsWith("/get")) {
       // After the fifth failure the app waits 4 s or more between its own tries. Only a request that

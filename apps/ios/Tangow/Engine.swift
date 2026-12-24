@@ -60,6 +60,9 @@ actor Engine {
     return try JSONDecoder().decode(T.self, from: Data(string.utf8))
   }
 
+  func search(_ q: String) throws -> Read { try call("search", [q]) }
+  func results(_ raw: String) throws -> [Match] { try call("results", [raw]) }
+
   func request(_ name: String) throws -> Read { try call("request", [name]) }
 
   func inbox(_ raw: String, me: String) throws -> Inbox {
