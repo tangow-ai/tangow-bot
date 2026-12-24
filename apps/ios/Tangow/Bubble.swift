@@ -30,14 +30,14 @@ struct RowView: View {
       signed {
         HStack {
           Text(row.text).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
-          .padding(.horizontal, 16).padding(.vertical, 11)
-          .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Tokens.border))
-          .accessibilityLabel { words in
-            if row.speaker != nil { Text(who) }
-            words
-          }
-        Spacer(minLength: 0)
-      }
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Tokens.border))
+            .accessibilityLabel { words in
+              if row.speaker != nil { Text(who) }
+              words
+            }
+          Spacer(minLength: 0)
+        }
       }
     case .line:
       Text(row.text).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
@@ -141,14 +141,15 @@ struct Signed<Mark: View, Content: View>: View {
   let name: Text?
   @ViewBuilder let mark: Mark
   @ViewBuilder let content: Content
+  @Environment(\.dynamicTypeSize) private var size
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 8) {
       ZStack { mark }.frame(width: Tokens.message)
       VStack(alignment: .leading, spacing: 1) {
         if let name {
-          name.font(.footnote.weight(.medium)).foregroundStyle(Tokens.foreground).lineLimit(1)
-            .padding(.leading, 12).accessibilityHidden(true)
+          name.font(.footnote.weight(.medium)).foregroundStyle(Tokens.foreground)
+            .lineLimit(size.isAccessibilitySize ? nil : 1).padding(.leading, 12).accessibilityHidden(true)
         }
         content
       }
