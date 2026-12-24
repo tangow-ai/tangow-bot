@@ -1,4 +1,5 @@
 import { cp, writeFile } from "node:fs/promises";
+import { MESSAGE_REACTIONS } from "@tangow/contracts";
 import { IMAGE_STACK } from "@tangow/core";
 import {
   ambient,
@@ -149,6 +150,8 @@ ${[
     /// How far the glow reaches, in screens, and the slant of the light under it, in degrees.
     static let ambientReach = CGSize(width: ${Number(glowWidth) / 100}, height: ${Number(glowHeight) / 100})
     static let ambientAngle = ${angle}.0
+    /// What a message can be answered with in one tap, in order.
+    static let reactions = ${JSON.stringify(MESSAGE_REACTIONS)}
     static let slide = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.arrive / 1000})
 }
 `,

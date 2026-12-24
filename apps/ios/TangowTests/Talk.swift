@@ -784,7 +784,9 @@ extension Talk {
     // One on a conversation since cleared never shows as a message.
     server.answers["threads/react"] = nil
     let gone = try target(0)
-    server.say(Sample.appended(103, [Sample.entry(4, "clear", [:])], run: nil))
+    var clear = Sample.entry(4, "clear", [:])
+    clear["parentId"] = NSNull()
+    server.say(Sample.appended(103, [clear], run: nil))
     await until("cleared") { self.talk.rows?.map(\.text) == ["Conversation cleared"] }
     await talk.react("🎉", to: gone)
     XCTAssertEqual(talk.rows?.map(\.text), ["Conversation cleared"])

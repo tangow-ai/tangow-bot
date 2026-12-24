@@ -381,7 +381,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.15 Neither the banner nor a reaction moves the line being read. At the end of the page the last message stays visible above them (Screen.testBanner, Screen.testAbove).
 - S9b.16 Reactions have Expo's fill, hairline, height and gaps, wrap when they do not fit, and also show under a message this version cannot draw (Screen.testPills, manual visual check). They are not buttons, as in Expo.
 - S9b.17 A reaction pops when it appears or its count rises, whoever sent it, never when a page opens or scrolls. Reduce Motion stops it (manual visual check).
-- S9b.18 A success haptic follows one's own reaction once the server has it, never a refused one (Talk.testReact counts them, manual device check).
+- S9b.18 A success haptic follows one's own reaction once the server has it, never a refused one, and none with Reduce Motion (Talk.testReact counts them, manual device check).
 - S9b.19 Holding an image or a file opens the menu and nothing else, also without words. A tap still opens it (Viewing.testViewing).
 - S9b.20 VoiceOver offers each reaction, Reply and Copy as actions of the message, whose reading includes its reactions and their counts (manual VoiceOver check).
 - S9b.21 The largest text, dark mode and Reduce Motion (manual visual check).

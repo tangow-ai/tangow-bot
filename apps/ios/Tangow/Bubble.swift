@@ -5,6 +5,9 @@ struct RowView: View {
   let row: Row
   /// The bot's name in a chat with one bot, for VoiceOver.
   let author: String
+  /// How many times each reaction appeared or grew while on screen, whoever sent it.
+  @State private var pops: [String: Int] = [:]
+  @Environment(\.accessibilityReduceMotion) private var reduced
   private var mine: Bool { row.kind == .user }
   /// Whose words these are, and the routine they report on.
   private var who: String {
@@ -21,22 +24,31 @@ struct RowView: View {
       content.frame(maxWidth: .infinity)
     }
     .padding(.top, row.marker == nil ? row.gap : 0)
+    .onChange(of: row.reactions) { old, new in
+      guard !reduced else { return }
+      for reaction in new
+      where reaction.count > old.first(where: { $0.emoji == reaction.emoji })?.count ?? 0 {
+        pops[reaction.emoji, default: 0] += 1
+      }
+    }
   }
 
   @ViewBuilder private var content: some View {
     switch row.kind {
     case .user, .person, .bot: message
     case .unsupported:
-      signed {
-        HStack {
-          Text(row.text).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
-            .padding(.horizontal, 16).padding(.vertical, 11)
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Tokens.border))
-            .accessibilityLabel { words in
-              if row.speaker != nil { Text(who) }
-              words
-            }
-          Spacer(minLength: 0)
+      reacted {
+        signed {
+          HStack {
+            Text(row.text).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+              .padding(.horizontal, 16).padding(.vertical, 11)
+              .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Tokens.border))
+              .accessibilityLabel { words in
+                if row.speaker != nil { Text(who) }
+                words
+              }
+            Spacer(minLength: 0)
+          }
         }
       }
     case .line:
@@ -78,6 +90,22 @@ struct RowView: View {
     }
   }
 
+  /// Puts a message's reactions under it, clear of its author's portrait.
+  private func reacted(@ViewBuilder _ content: () -> some View) -> some View {
+    VStack(alignment: mine ? .trailing : .leading, spacing: 6) {
+      content()
+      if !row.reactions.isEmpty {
+        Wrap(trailing: mine) {
+          ForEach(row.reactions, id: \.emoji) {
+            ReactionPill(reaction: $0, pops: pops[$0.emoji] ?? 0)
+          }
+        }
+        .padding(.leading, row.speaker == nil ? 0 : Tokens.message + 8)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+  }
+
   private func name(of speaker: Speaker) -> Text {
     guard let title = row.title else { return Text(speaker.name) }
     return Text("\(speaker.name)\(Text(" · \(title)").foregroundStyle(Tokens.mutedForeground))")
@@ -89,7 +117,7 @@ struct RowView: View {
   }
 
   private var drawn: some View {
-    VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+    reacted {
       signed {
         if let share = row.share {
           VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
@@ -110,18 +138,7 @@ struct RowView: View {
           }
         }
       }
-      if !row.reactions.isEmpty {
-        HStack(spacing: 4) {
-          ForEach(row.reactions, id: \.emoji) { reaction in
-            Text(reaction.count > 1 ? "\(reaction.emoji) \(reaction.count)" : reaction.emoji)
-              .font(.footnote).padding(.horizontal, 8).padding(.vertical, 4)
-              .background(Tokens.chatBot, in: .capsule)
-          }
-        }
-        .padding(.leading, row.speaker == nil ? 0 : Tokens.message + 8)
-      }
     }
-    .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
   }
 
   @ViewBuilder private var quote: some View {
@@ -160,6 +177,77 @@ struct RowView: View {
       .background(person ? Tokens.chatUser : Tokens.chatBot, in: .rect(cornerRadius: 20))
       // The bubble grows a moment after its words, which must not show below it.
       .clipShape(.rect(cornerRadius: row.writing ? 20 : 0))
+    }
+  }
+}
+
+/// Expo's `ReactionPill`: it pops each time `pops` counts one more.
+private struct ReactionPill: View {
+  let reaction: Reaction
+  let pops: Int
+  /// Expo's line of the same type, a little taller than the system's.
+  @ScaledMetric(relativeTo: .footnote) private var line = 18
+
+  var body: some View {
+    Text(reaction.count > 1 ? "\(reaction.emoji) \(reaction.count)" : reaction.emoji)
+      .font(.footnote).foregroundStyle(Tokens.foreground).lineLimit(1)
+      .frame(minHeight: line).padding(.horizontal, 8).padding(.vertical, 2)
+      .background(Tokens.muted, in: .capsule)
+      .overlay { Capsule().strokeBorder(Tokens.border, lineWidth: Tokens.hairline) }
+      .keyframeAnimator(initialValue: 1.0, trigger: pops) { pill, scale in
+        pill.scaleEffect(scale)
+      } keyframes: { _ in
+        MoveKeyframe(0)
+        CubicKeyframe(1.25, duration: 0.12)
+        CubicKeyframe(1, duration: 0.12)
+      }
+  }
+}
+
+/// Side by side, then on further lines.
+private struct Wrap: Layout {
+  let trailing: Bool
+  private let gap: CGFloat = 4
+
+  private func lines(_ sizes: [CGSize], in width: CGFloat) -> [Range<Int>] {
+    var lines: [Range<Int>] = []
+    var filled: CGFloat = 0
+    for (index, size) in sizes.enumerated() {
+      filled += gap + size.width
+      if let line = lines.last, filled <= width {
+        lines[lines.count - 1] = line.lowerBound..<index + 1
+      } else {
+        lines.append(index..<index + 1)
+        filled = size.width
+      }
+    }
+    return lines
+  }
+  private func size(of line: ArraySlice<CGSize>) -> CGSize {
+    CGSize(
+      width: line.map(\.width).reduce(-gap) { $0 + $1 + gap }, height: line.map(\.height).max() ?? 0)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    let lines = lines(sizes, in: proposal.width ?? .infinity).map { size(of: sizes[$0]) }
+    return CGSize(
+      width: lines.map(\.width).max() ?? 0,
+      height: lines.map(\.height).reduce(-gap) { $0 + $1 + gap })
+  }
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    var y = bounds.minY
+    for line in lines(sizes, in: bounds.width) {
+      let whole = size(of: sizes[line])
+      var x = trailing ? bounds.maxX - whole.width : bounds.minX
+      for index in line {
+        subviews[index].place(at: CGPoint(x: x, y: y), proposal: .unspecified)
+        x += sizes[index].width + gap
+      }
+      y += whole.height + gap
     }
   }
 }

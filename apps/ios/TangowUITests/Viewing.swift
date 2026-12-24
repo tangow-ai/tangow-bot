@@ -57,7 +57,7 @@ final class Viewing: XCTestCase {
     reply.tap()
     let cancel = app.buttons["Cancel reply"]
     XCTAssertTrue(cancel.waitForExistence(timeout: 3))
-    XCTAssertTrue(app.staticTexts["Attachment"].exists)
+    XCTAssertTrue(app.staticTexts["Replying to, Attachment"].exists)
     XCTAssertFalse(close.exists)
     cancel.tap()
     XCTAssertTrue(cancel.waitForNonExistence(timeout: 3))

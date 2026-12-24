@@ -91,3 +91,9 @@ struct Change: Decodable {
   let activity, status: String?
   let failure: Failed?
 }
+
+/// What a reaction changed in the live page, and the page found by search, whole.
+struct Reacted: Decodable {
+  let live: Change
+  let found: Change?
+}

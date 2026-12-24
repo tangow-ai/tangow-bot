@@ -123,8 +123,16 @@ actor Engine {
   func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
   func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }
-  func send(_ chat: Chat, _ text: String, nonce: String) throws -> Read {
-    try call("send", [chat.id, chat.isGroup, text, nonce])
+  func send(_ chat: Chat, _ text: String, nonce: String, to entry: String?) throws -> Read {
+    try call("send", [chat.id, chat.isGroup, text, nonce, entry ?? ""])
+  }
+  func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {
+    try call("reaction", [chat.id, chat.isGroup, entry, emoji, nonce])
+  }
+  /// Shows a reaction before the server takes it; without an `emoji` it takes back a refused one.
+  func react(_ id: String, _ emoji: String?, to entry: String, nonce: String) throws -> Reacted {
+    let changed: Reacted = try call("react", [id, nonce, entry, emoji ?? ""])
+    return Reacted(live: laidOut(changed.live), found: changed.found.map(laidOut))
   }
   /// Takes a page in; `whole` returns all of it, for a conversation that holds no row yet.
   func open(_ id: String, _ raw: String, whole: Bool = false) throws -> Change {

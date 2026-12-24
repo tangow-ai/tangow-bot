@@ -128,15 +128,16 @@ import SwiftUI
   var draft = ""
   /// The message the next one answers.
   private(set) var reply: Target?
-  func answer(_ target: Target?) {}
+  func answer(_ target: Target?) { reply = target }
   /// Counts the reactions the server took.
   private(set) var reacted = 0
-  func react(_ emoji: String, to target: Target) async {}
+  /// Reactions leave one after the other, in the order they were chosen.
+  @ObservationIgnored private var leaving: [(key: [String], task: Task<Void, Never>)] = []
   private(set) var sending = false
   private var refusal: String?
   private var failure: Failed?
   private var dismissed: String?
-  @ObservationIgnored private var unsent: (text: String, nonce: String)?
+  @ObservationIgnored private var unsent: (text: String, target: String?, nonce: String)?
 
   /// The latest `follow` still running: one that was replaced ends after the next has begun.
   @ObservationIgnored private var watch: UUID?
@@ -248,20 +249,25 @@ import SwiftUI
     latest()
     let typed = draft
     let message = words
-    if unsent?.text != message { unsent = (message, UUID().uuidString) }
+    let answered = reply
+    if unsent?.text != message || unsent?.target != answered?.id {
+      unsent = (message, answered?.id, UUID().uuidString)
+    }
     let nonce = unsent!.nonce
     sending = true
     sent += 1
     draft = ""
+    reply = nil
     refusal = nil
     do {
       let chat = chat
       try await session.ask(
         for: chat,
-        { try await $0.send(chat, message, nonce: nonce) }, then: { _, _ in })
+        { try await $0.send(chat, message, nonce: nonce, to: answered?.id) }, then: { _, _ in })
       unsent = nil
     } catch {
       draft = draft.isEmpty ? typed : typed + "\n" + draft
+      reply = answered ?? reply
       if case Failure.rejected(let reason) = error {
         refusal = reason
       } else {
@@ -272,6 +278,52 @@ import SwiftUI
     }
     sending = false
     await load()
+  }
+
+  /// Shows a reaction at once, and takes it back if the server refuses it. The same one is sent
+  /// once however often it is tapped while it leaves.
+  func react(_ emoji: String, to target: Target) async {
+    let key = [target.id, emoji]
+    guard !gone, !leaving.contains(where: { $0.key == key }) else { return }
+    refusal = nil
+    let before = leaving.last?.task
+    let task = Task { await deliver(emoji, to: target.id, after: before) }
+    leaving.append((key, task))
+    await task.value
+    leaving.removeAll { $0.key == key }
+  }
+
+  private func deliver(_ emoji: String, to entry: String, after before: Task<Void, Never>?) async {
+    let chat = chat
+    let nonce = UUID().uuidString
+    do {
+      try await session.ask(
+        for: chat,
+        { engine in
+          show(try await engine.react(id, emoji, to: entry, nonce: nonce))
+          await before?.value
+          return try await engine.reaction(chat, emoji, to: entry, nonce: nonce)
+        },
+        then: { _, _ in })
+      reacted += 1
+    } catch {
+      guard !gone else { return }
+      if let undone = try? await session.engine?.react(id, nil, to: entry, nonce: nonce) {
+        show(undone)
+      }
+      if case Failure.rejected(let reason) = error {
+        refusal = reason
+      } else {
+        refusal = "Could not update reaction"
+      }
+    }
+  }
+
+  private func show(_ change: Reacted) {
+    apply(change.live)
+    guard let found, let page = change.found else { return }
+    let rows = Dictionary(uniqueKeysWithValues: page.rows.map { ($0.id, $0) })
+    for line in found { if let row = rows[line.id], row != line.row { line.row = row } }
   }
 
   /// Marks what is on screen as read, trying again while the person is still here.

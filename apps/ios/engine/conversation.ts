@@ -2,11 +2,18 @@ import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orp
 import type {
   appContract,
   MessageBlock,
+  MessageReaction,
   ProductEvent,
   RunStatus,
+  ThreadEntry,
   ThreadItem,
 } from "@tangow/contracts";
-import { CHOICE_DISMISSED_ANSWER_ID, characterById, isLinkPreviewCard } from "@tangow/contracts";
+import {
+  CHOICE_DISMISSED_ANSWER_ID,
+  canReactToThreadMessage,
+  characterById,
+  isLinkPreviewCard,
+} from "@tangow/contracts";
 import type { StackImage, ThreadRow, ThreadView } from "@tangow/core";
 import {
   answersPendingQuestion,
@@ -23,6 +30,8 @@ import {
   isToolActivityBlock,
   isWorkingStatus,
   latestActivityLabel,
+  mergeEntries,
+  messageReaction,
   narrationSegments,
   previewSiteInitial,
   previewSiteLabel,
@@ -76,12 +85,15 @@ type Card = {
   /** The picture is the site's icon, shown whole. */
   icon: boolean;
 };
+/** The message a reply or a reaction to a row goes to, and its words above the field. */
+type Target = { id: string; text: string; reacts: boolean };
 type Row = {
   id: string;
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
   copyText?: string;
+  target?: Target;
   gap: number;
   marker?: string;
   /** The routine a report comes from. */
@@ -103,10 +115,16 @@ type Row = {
 };
 
 const LOCALE = "en-US";
-const held = new Map<
-  string,
-  { found?: ThreadState; state: ThreadState; order: string; rows: Map<string, string> }
->();
+/** What the app holds of a page, for the next change to say only what differs. */
+type Drawn = { order: string; rows: Map<string, string> };
+const blank = (): Drawn => ({ order: "", rows: new Map() });
+type Held = Drawn & {
+  found?: ThreadState;
+  state: ThreadState;
+  /** Reactions shown before the server says them back, by the nonce they left with. */
+  mine: Map<string, { messageId: string; emoji: string }>;
+};
+const held = new Map<string, Held>();
 
 const target = (id: string, group: boolean) => (group ? { groupId: id } : { botId: id });
 
@@ -141,14 +159,49 @@ export function pageOf(id: string, raw: string, around: string, before: string, 
   } else if (thread.found?.olderCursor === before) {
     thread.found = withOlderEntries(thread.found, page);
   }
-  const state = thread.found!;
-  return change(id, false, false, { state, rows: new Map(), order: "" }, around);
+  return changeFound(id, around);
 }
+
+/** The whole page a search result opened. */
+const changeFound = (id: string, around = "") =>
+  change(id, false, false, held.get(id)!.found, blank(), around);
 
 export const markRead = (id: string, group: boolean) =>
   wire("threads/markRead", target(id, group) satisfies Inputs["markRead"]);
-export const send = (id: string, group: boolean, text: string, clientNonce: string) =>
-  wire("threads/send", { ...target(id, group), text, clientNonce } satisfies Inputs["send"]);
+export const send = (
+  id: string,
+  group: boolean,
+  text: string,
+  clientNonce: string,
+  replyToMessageId: string,
+) =>
+  wire("threads/send", {
+    ...target(id, group),
+    text,
+    clientNonce,
+    ...(replyToMessageId && { replyToMessageId }),
+  } satisfies Inputs["send"]);
+
+export const reaction = (
+  id: string,
+  group: boolean,
+  messageId: string,
+  emoji: MessageReaction,
+  clientNonce: string,
+) =>
+  wire("threads/react", {
+    ...target(id, group),
+    messageId,
+    reaction: emoji,
+    clientNonce,
+  } satisfies Inputs["react"]);
+/** Shows a reaction before the server takes it, or without an `emoji` takes back a refused one. */
+export function react(id: string, clientNonce: string, messageId: string, emoji: string) {
+  const thread = held.get(id)!;
+  if (emoji) thread.mine.set(clientNonce, { messageId, emoji });
+  else thread.mine.delete(clientNonce);
+  return `{"live":${change(id)},"found":${thread.found ? changeFound(id) : "null"}}`;
+}
 export const subscribe = (id: string, group: boolean) =>
   wire("threads/subscribe", {
     ...target(id, group),
@@ -179,7 +232,7 @@ export function open(id: string, raw: string, whole: boolean) {
     ),
   };
   const drawn = !whole && before?.state.threadId === page.threadId && before;
-  held.set(id, { order: "", rows: new Map(), ...drawn, state });
+  held.set(id, { ...blank(), mine: before?.mine ?? new Map(), ...drawn, state });
   return change(id);
 }
 
@@ -300,9 +353,53 @@ function speakerOf(item: ThreadItem, state: ThreadState): Speaker | undefined {
   return botSpeaker({ botId: item.botId ?? "", name, avatarCharacter });
 }
 
-function change(id: string, words = false, stale = false, thread = held.get(id)!, around = "") {
-  const { state } = thread;
-  const { run, entries, layer } = state;
+const nonceOf = (entry: ThreadEntry) =>
+  entry.type === "user.message" ? entry.payload.clientNonce : undefined;
+
+/** A page's entries with the reactions it does not hold: the person's own, not yet said back, and
+ * on a page found by search the ones the live page heard of. */
+function reacted({ mine, state: live }: Held, page: ThreadState): ThreadEntry[] {
+  for (const nonce of live.entries.map(nonceOf)) if (nonce) mine.delete(nonce);
+  const heard =
+    page === live
+      ? []
+      : live.entries.filter(
+          ({ type, payload }) =>
+            type === "user.message" &&
+            messageReaction({
+              role: "user",
+              blocks: payload.blocks,
+              replyToMessageId: payload.replyTo?.entryId,
+            }),
+        );
+  const entries = mergeEntries(page.entries, heard);
+  const last = entries.at(-1);
+  const added = [...mine].map(([clientNonce, { messageId, emoji }], index) => ({
+    id: clientNonce,
+    seq: (last?.seq ?? 0) + index + 1,
+    parentId: null,
+    ts: last?.ts ?? "",
+    type: "user.message",
+    payload: {
+      blocks: [{ kind: "text", text: emoji }],
+      replyTo: { entryId: messageId },
+      clientNonce,
+      source: "app",
+    },
+  }));
+  return [...entries, ...(added as ThreadEntry[])];
+}
+
+function change(
+  id: string,
+  words = false,
+  stale = false,
+  state = held.get(id)!.state,
+  drawn: Drawn = held.get(id)!,
+  around = "",
+) {
+  const thread = held.get(id)!;
+  const { run, layer } = state;
   const members = membersOf(state);
   const runs = activeThreadRuns(state);
   const others = new Set(
@@ -310,19 +407,26 @@ function change(id: string, words = false, stale = false, thread = held.get(id)!
       userId && roster.viewer && userId !== roster.viewer ? [id] : [],
     ),
   );
-  const view = projectThreadView(entries, {
-    progress: layer,
-    imageStacks: true,
-    othersRun: (id) => others.has(id),
-    rendersNothing: (item) => drawsNothing(item, (blocks) => visible(blocks).length > 0),
-  });
-  const rows = rowsOf(view, state);
-  const drawn = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
-  const order = JSON.stringify([...drawn.keys()]);
-  const changed = [...drawn].filter(([id, row]) => thread.rows.get(id) !== row);
-  const sameOrder = order === thread.order;
-  thread.rows = drawn;
-  thread.order = order;
+  const project = (entries: ThreadEntry[]) =>
+    projectThreadView(entries, {
+      progress: layer,
+      imageStacks: true,
+      othersRun: (id) => others.has(id),
+      rendersNothing: (item) => drawsNothing(item, (blocks) => visible(blocks).length > 0),
+    });
+  const entries = reacted(thread, state);
+  let view = project(entries);
+  // A reaction to a message this page does not show would read as a message of its own.
+  const lost = new Set(
+    view.rows.flatMap(({ item }) => (thread.mine.has(item.id) ? [item.id as string] : [])),
+  );
+  if (lost.size > 0) view = project(entries.filter((entry) => !lost.has(entry.id)));
+  const rows = new Map(rowsOf(view, state).map((row) => [row.id, JSON.stringify(row)]));
+  const order = JSON.stringify([...rows.keys()]);
+  const changed = [...rows].filter(([id, row]) => drawn.rows.get(id) !== row);
+  const sameOrder = order === drawn.order;
+  drawn.rows = rows;
+  drawn.order = order;
   const works = (run: (typeof runs)[number]) =>
     isWorkingStatus(run.status) && run.id !== view.waiting?.runId;
   const atWork = state.groupId ? runs.filter(works) : [];
@@ -534,12 +638,35 @@ function quoteOf(
 ) {
   if (!replyTo) return undefined;
   if (replyTo.quote) return `“${replyTo.quote}”`;
-  const target = view.rows.find((row) => row.item.id === view.rowOf.get(replyTo.entryId));
-  if (target?.routine?.kind === "message") return target.routine.text;
-  if (target?.item.kind !== "message") return undefined;
-  const blocks = visible(target.item.blocks);
+  const row = view.rows.find(({ item }) => item.id === view.rowOf.get(replyTo.entryId));
+  // The messages that join another's pile hold only images.
+  const { front, messageIds } = row?.imageStack ?? {};
+  const joined = [...(messageIds?.values() ?? [])].indexOf(replyTo.entryId) > 0;
+  return row && previewOf(joined && front ? { item: front.item } : row);
+}
+
+/** A message in a few words: quoted by its replies, and above the field while one is written. */
+function previewOf({ item, routine }: Pick<ThreadRow, "item" | "routine">) {
+  if (routine?.kind === "message") return routine.text;
+  if (item.kind !== "message") return undefined;
+  const blocks = visible(item.blocks);
   const attached = blocks.some(({ kind }) => kind === "image" || kind === "file");
-  return blocks.map(wordsOf).filter(Boolean).join("\n") || (attached ? "Attachment" : undefined);
+  return blocks.map(wordsOf).filter(Boolean).join("\n") || (attached ? "Attachment" : "Message");
+}
+
+/** Images act on the newest of their pile, as in Expo; the rest of a row on its own message. */
+function targetOf(row: ThreadRow, part: Part): Target | undefined {
+  const front = part.images && row.imageStack?.front;
+  const { item, messageId, routine } = front ? { ...front, routine: undefined } : row;
+  const text = previewOf({ item, routine });
+  if (part.kind === "line" || text === undefined || (item.kind === "message" && isLive(item)))
+    return undefined;
+  return {
+    id: messageId ?? item.id,
+    // Whole characters: Swift refuses half an emoji, and the page with it.
+    text: [...text.slice(0, 1000)].slice(0, 400).join(""),
+    reacts: item.kind !== "message" || canReactToThreadMessage(item),
+  };
 }
 
 function rowsOf(view: ThreadView, state: ThreadState): Row[] {
@@ -565,6 +692,7 @@ function rowsOf(view: ThreadView, state: ThreadState): Row[] {
       return {
         ...part,
         copyText,
+        target: targetOf(row, part),
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
         named: row.firstOfGroup && first && !!signed(part),
         faced: row.lastOfGroup && index === last,
