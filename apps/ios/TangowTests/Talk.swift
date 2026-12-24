@@ -537,9 +537,9 @@ extension Talk {
     let latest = Sample.snapshot([Sample.user(2, "Two")], group: ["olderCursor": "e2"])
     server.answers["threads/get"] = { latest }
     await talk.load()
-    server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, " One ")]) }
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.user(1, " One ")]) }
     await talk.earlier()
-    XCTAssertEqual(server.bodies["threads/get"]?.last?["before"] as? String, "e2")
+    XCTAssertEqual(server.bodies["threads/messages"]?.last?["before"] as? String, "e2")
     server.answers["threads/get"] = { latest }
     await talk.load()
     XCTAssertEqual(talk.rows?.map(\.id), ["e1", "e2"])
@@ -549,12 +549,18 @@ extension Talk {
 
   func testAround() async {
     await talk.load()
-    let latest = talk.rows?.map(\.id)
-    server.answers["threads/get"] = { Sample.snapshot([Sample.user(42, "Found")]) }
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.user(42, "Found")]) }
     await talk.locate("e42")
+    let body = server.bodies["threads/messages"]?.last
+    XCTAssertEqual((body?["around"] as? [String: String])?["entryId"], "e42")
+    XCTAssertEqual(talk.rows?.first?.text, "Found")
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(43, "New reply")]) }
+    await talk.load()
     XCTAssertEqual(talk.rows?.first?.text, "Found")
     talk.latest()
-    XCTAssertEqual(talk.rows?.map(\.id), latest)
+    XCTAssertEqual(talk.rows?.map(\.id), ["e43"])
+    await talk.locate("missing")
+    XCTAssertEqual(talk.rows?.map(\.id), ["e43"])
   }
 
   func testStop() async {

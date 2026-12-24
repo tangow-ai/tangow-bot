@@ -346,3 +346,25 @@ import XCTest
     (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap(moving)
   }
 }
+
+extension Screen {
+  func testPrepend() async throws {
+    let entries = (1...1050).map { Sample.user($0, "Question \($0)") }
+    server.answers["threads/get"] = {
+      Sample.snapshot(Array(entries.suffix(50)), group: ["olderCursor": "e1001"])
+    }
+    await talk.load()
+    await rest()
+    await scroll(to: 0)
+    let top = try XCTUnwrap(tops[1])
+    server.answers["threads/messages"] = { Sample.snapshot(Array(entries.prefix(1000))) }
+    await talk.earlier()
+    await rest(300)
+    XCTAssertEqual(talk.lines?.count, 1050)
+    XCTAssertEqual(try XCTUnwrap(tops[1000]), top, accuracy: 1.5)
+    for _ in 0..<20 {
+      await scroll(to: screen.list.contentOffset.y - 400)
+      XCTAssertFalse(tops.isEmpty)
+    }
+  }
+}
