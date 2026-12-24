@@ -44,10 +44,8 @@ struct Home: View {
       .refreshable { await session.refresh() }
       .navigationTitle("Home")
       .toolbar {
-        Menu {
-          Button("Sign out", role: .destructive) { Task { await session.logout() } }
-        } label: {
-          Label("Account", systemImage: "person.crop.circle")
+        NavigationLink { Settings(session: session) } label: {
+          Label("Settings", systemImage: "person.crop.circle")
         }
       }
     }

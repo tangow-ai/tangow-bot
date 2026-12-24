@@ -96,9 +96,27 @@ const server = createServer(async (req, res) => {
 
   if (req.url === "/redirect") return reply({ token: "fixture" });
   if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
+  if (req.url === "/rpc/bots/remove" && JSON.parse(body).json.deleteMemories === true)
+    return reply({ json: { ok: true } });
+  if (req.url === "/rpc/autoReview/get")
+    return reply({ json: { enabled: false, checkerAvailable: true } });
+  if (req.url === "/rpc/bots/listArchived")
+    return reply({ json: [{ id: "draft", name: "Draft helper" }] });
+  if (req.url === "/rpc/groups/listArchived")
+    return reply({
+      json: [
+        { id: "team", name: "Planning", canManage: true },
+        { id: "notes", name: "Notes", canManage: false },
+      ],
+    });
   if (req.url === "/rpc/me")
     return reply({
-      json: { spaceId: "home", primaryBotId: created ? "archive" : reads > 0 ? "main" : null },
+      json: {
+        name: "Example Workspace Account",
+        email: "workspace-account@example.invalid",
+        spaceId: "home",
+        primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
+      },
     });
   if (req.url === "/rpc/spaces/list") {
     reads++;

@@ -126,17 +126,17 @@ final class Talking: XCTestCase {
     tabs["Home"].tap()
     XCTAssertTrue(reply.firstMatch.waitForExistence(timeout: 3))
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 5))
-    app.buttons["Account"].tap()
-    app.buttons["Sign out"].tap()
+    XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+    app.buttons["Settings"].tap()
+    signOut(app)
     XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 5))
   }
 }
 
 @MainActor func signIn(_ app: XCUIApplication) {
-  if app.buttons["Account"].waitForExistence(timeout: 1) {
-    app.buttons["Account"].tap()
-    app.buttons["Sign out"].tap()
+  if app.buttons["Settings"].waitForExistence(timeout: 1) {
+    app.buttons["Settings"].tap()
+    signOut(app)
   }
   let server = app.textFields["Server"]
   _ = server.waitForExistence(timeout: 5)
