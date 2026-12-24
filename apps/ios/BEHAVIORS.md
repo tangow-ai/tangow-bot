@@ -361,3 +361,12 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8b.25 In a page opened at a match, or grown with earlier messages, pictures leave the line being read in place (Screen.testPicturesAbove).
 - S8b.26 A long press on an image or a file offers Copy for the words sent with it. A tap still opens it (Viewing.testViewing).
 - S8b.27 Share gives out the image on screen under its own name, and only once it is known to be one (Viewing.testSharing). It saves to the photo library (manual check).
+
+## S9a Cards that wait for an answer
+
+- S9a.1 In direct chats and groups only the current person's waiting card accepts an answer. One tap submits once in its own space. Failure keeps input and offers retry. Only server settlement shows success.
+- S9a.2 Choose recommended or multiple options, type Other, skip optional questions, advance through a stack and send. Read the question line and answer bubble.
+- S9a.3 Choose or dismiss a new bot's focus.
+- S9a.4 Inspect a proposed action, routine or bot, edit the bot and allow once, always when offered, or deny. Read the result.
+- S9a.5 Enter a secret in a protected field. Leaving clears it. Neither the conversation nor copy reveals it.
+- S9a.6 Inspect and edit a draft, share, send, discard or undo. Read failure and retry or see sent state.

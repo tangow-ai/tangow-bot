@@ -105,8 +105,8 @@ final class ThreadRows: XCTestCase {
     let notice = "Open Tangow to see this"
     XCTAssertEqual(
       rows.map(\.text),
-      ["Here it is", notice, "Mine", notice, notice, "Which city?", notice, "Send it?", notice])
-    XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 5)
+      ["Here it is", notice, "Mine", notice, notice, "Which city?", "Send it?"])
+    XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 3)
   }
 
   func testImages() async throws {
@@ -337,6 +337,11 @@ final class ThreadRows: XCTestCase {
     let answered = try await open(
       entries + [Sample.entry(3, "card.answered", ["target": "e2"])], run: Sample.run("queued"))
     XCTAssertFalse(answered.answering)
+    let settled = try await open(
+      entries + [Sample.entry(3, "card.answered", ["target": "e2", "answer": "Paris"])],
+      run: Sample.run("queued"), cursor: 101)
+    XCTAssertEqual(settled.rows.last?.kind, .user)
+    XCTAssertEqual(settled.rows.last?.text, "Paris")
   }
 
   func testSecret() async throws {
@@ -353,9 +358,8 @@ final class ThreadRows: XCTestCase {
             "effectId": "f", "effectKind": "login", "proposal": [String: Any](), "card": secret,
           ], run: "w"),
       ], run: Sample.run("waiting_input"))
-    let notice = "Open Tangow to see this"
-    XCTAssertEqual(asked.rows.map(\.text), [notice, "Why?", notice])
-    XCTAssertEqual(asked.rows.map(\.kind), [.unsupported, .user, .unsupported])
+    XCTAssertEqual(asked.rows.map(\.text), ["", "Why?", ""])
+    XCTAssertEqual(asked.rows.map(\.kind), [.bot, .user, .bot])
     XCTAssertNil(asked.rows[1].quote)
     let started = Sample.entry(
       1, "run.started",

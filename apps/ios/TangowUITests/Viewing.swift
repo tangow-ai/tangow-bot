@@ -11,6 +11,26 @@ final class Viewing: XCTestCase {
     add(attachment)
   }
 
+  @MainActor func testAnswers() {
+    continueAfterFailure = false
+    app.launch()
+    signIn(app)
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 1,'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 12))
+    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
+    row.tap()
+    XCTAssertTrue(app.buttons["Paris"].waitForExistence(timeout: 5))
+    shot("Question")
+    app.buttons["Paris"].tap()
+    let allow = app.buttons["Allow once"]
+    XCTAssertTrue(allow.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Always allow this tool"].exists)
+    shot("Approval")
+    allow.tap()
+    XCTAssertTrue(app.staticTexts["Allowed once"].waitForExistence(timeout: 5))
+    XCTAssertFalse(allow.exists)
+  }
+
   @MainActor func testViewing() {
     continueAfterFailure = false
     app.launch()

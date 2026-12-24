@@ -7,6 +7,13 @@ import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
 
+const prompts: object[] = [];
+function promptEntry(type: string, payload: object) {
+  const seq = prompts.length + 1;
+  prompts.push({ id: "p"+seq, sessionId: "cards", seq, parentId: seq === 1 ? null : "p"+(seq-1), ts: new Date().toISOString(), botId:"extra1", runId:"plan", type, payload });
+}
+promptEntry("run.started", { trigger:{kind:"direct"}, model:{provider:"p",id:"m"}, effort:null });
+promptEntry("assistant.ask", { block:{kind:"ask", text:"Which city?", actions:[{id:"paris",label:"Paris"},{id:"rome",label:"Rome"}]} });
 let reads = 0;
 let multiple = false;
 const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
@@ -501,6 +508,17 @@ const server = createServer(async (req, res) => {
     if (req.url.endsWith("/markRead")) {
       seen.add(json.botId);
       return reply({ json: { ok: true } });
+    }
+    if (json.botId === "extra1" && req.url.endsWith("/answer")) {
+      const first = prompts.length === 2;
+      if (json.runId !== "plan" || json.messageId !== (first ? "p2":"p4") || json.answer !== (first ? "paris":"allow") || prompts.length > 4) return res.writeHead(409).end();
+      promptEntry("card.answered",{target:json.messageId,answer:json.answer});
+      if (first) promptEntry("assistant.ask",{block:{kind:"ask",text:"Publish the itinerary?",detail:"Post the Paris itinerary to the travel channel.",approvalEffectId:"publish",actions:["allow","always","deny"].map(id=>({id,label:id}))}});
+      return reply({json:{ok:true}});
+    }
+    if (json.botId === "extra1" && req.url.endsWith("/get")) {
+      const run = {id:"plan",botId:"extra1",status:prompts.length === 5 ? "queued":"waiting_input",error:null};
+      return reply({json:{threadId:"cards",entries:prompts,cursor:prompts.length,olderCursor:null,run,activeRuns:[run]}});
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
