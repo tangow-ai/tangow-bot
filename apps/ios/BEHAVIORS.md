@@ -294,3 +294,14 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Deferred · Version footer — The experimental target has no bundle version.
 - Deferred · Linked settings pages and space changes follow section 13.
 - Out · Android notification settings do not apply.
+
+## S7 Spaces
+
+- S7.1 Every space is available from one list, including empty spaces and the primary bot elsewhere (HomeTests.testSpaces).
+- S7.2 Selection survives reopening for this server and person and falls back on removal (HomeTests.testSpaces).
+- S7.3 Each page keeps its folds and scroll position (HomeTests.testSpaces, manual scroll check).
+- S7.4 Chat reads and streams stay in their own space when Home changes (HomeTests.testRouting).
+- S7.5 Search and Settings follow Home and discard late answers after switching or signing out (HomeTests.testRouting).
+- S7.6 A removed space closes its chats and a renamed one keeps its selection (HomeTests.testSpaces).
+- S7.7 The menu checks the current space and marks unread spaces, and disappears for one space (manual VoiceOver check).
+- S7.8 Paging is bounded and the header follows the swipe through refresh (manual gesture, haptic and Reduce Motion check).
