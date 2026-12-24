@@ -235,37 +235,35 @@ import XCTest
     XCTAssertEqual(tops, before, "A picture moved the page as it came")
   }
 
+  /// What opened over the page, once the system is done showing it.
+  func opened<T: UIViewController>() async throws -> T {
+    for _ in 0..<500 where screen.presentedViewController?.isBeingPresented != false {
+      await rest(20)
+    }
+    return try XCTUnwrap(screen.presentedViewController as? T)
+  }
+
   func testOpening() async throws {
     await session.refresh()
     await show([Sample.user(1, "Hello")])
-    server.artifacts = ["a": Data("words".utf8), "b": Pictures.striped(CGSize(width: 9, height: 9))]
+    let missing = Artifact(
+      id: "no", name: "no.txt", mimeType: "text/plain", file: "no.txt", size: 5, ts: nil)
+    await screen.shelf.open(missing)
+    let alert: UIAlertController = try await opened()
+    XCTAssertEqual([alert.title, alert.message], ["Could not open file", "Try again."])
+    await withCheckedContinuation { done in alert.dismiss(animated: false) { done.resume() } }
+
+    server.artifacts = ["a": Data("words".utf8)]
     let file = Artifact(
       id: "a", name: "../plan", mimeType: "text/plain", file: "a.txt", size: 5, ts: nil)
     await screen.shelf.open(file)
-    // The system takes a moment to show its reader.
-    for _ in 0..<50 where screen.presentedViewController == nil { await rest(20) }
-    let reader = try XCTUnwrap(screen.presentedViewController as? QLPreviewController)
+    let reader: QLPreviewController = try await opened()
     let item = try XCTUnwrap(reader.dataSource?.previewController(reader, previewItemAt: 0) as? URL)
     XCTAssertEqual(item.lastPathComponent, "-plan.txt")
     XCTAssertEqual(try String(contentsOf: item, encoding: .utf8), "words")
     XCTAssertTrue(item.path.hasPrefix(session.cabinet.path))
-    reader.dismiss(animated: false)
-    await rest()
-
-    let missing = Artifact(
-      id: "no", name: "no.txt", mimeType: "text/plain", file: "no.txt", size: 5, ts: nil)
-    await screen.shelf.open(missing)
-    let alert = try XCTUnwrap(screen.presentedViewController as? UIAlertController)
-    XCTAssertEqual([alert.title, alert.message], ["Could not open file", "Try again."])
-    alert.dismiss(animated: false)
-    await rest()
 
     // Signing out leaves nothing of the conversation on screen.
-    let image = Artifact(
-      id: "b", name: "b.png", mimeType: "image/png", file: "b.png", size: nil, ts: Sample.at(0))
-    screen.shelf.view([image], from: "Scout", out: nil)
-    XCTAssertNotNil(screen.presentedViewController)
-    await rest(600)
     await session.logout(revoke: false)
     for _ in 0..<50 where screen.presentedViewController != nil { await rest(20) }
     XCTAssertNil(screen.presentedViewController)

@@ -160,16 +160,11 @@ import XCTest
     let drawn = try await session.media?.picture(image("page"), in: bot, filling: frame, .top)
     XCTAssertNotNil(drawn)
     // A huge picture is refused before it is unpacked.
-    server.artifacts["huge"] = Self.blank(20_000, 20_000)
-    await fails("huge", "400 million points were unpacked")
-  }
-  /// The header of a picture this large, and nothing behind it.
-  static func blank(_ width: UInt32, _ height: UInt32) -> Data {
-    var data = striped(CGSize(width: 1, height: 1))
-    for (offset, value) in [(16, width), (20, height)] {
-      withUnsafeBytes(of: value.bigEndian) { data.replaceSubrange(offset..<offset + 4, with: $0) }
-    }
-    return data
+    let huge = CGContext(
+      data: nil, width: 8000, height: 6300, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+    server.artifacts["huge"] = UIImage(cgImage: huge!.makeImage()!).pngData()
+    await fails("huge", "50.4 million points were unpacked")
   }
 
   func testDrawn() async throws {

@@ -1,6 +1,5 @@
 import ImageIO
 import UIKit
-import UniformTypeIdentifiers
 
 /// The images and files one person has seen on one server.
 ///
@@ -97,8 +96,6 @@ actor Media {
 
   private static func draw(_ place: URL, _ size: CGSize, _ fit: Fit) -> UIImage? {
     guard let source = CGImageSourceCreateWithURL(place as CFURL, nil),
-      let type = CGImageSourceGetType(source) as String?,
-      UTType(type)?.conforms(to: .image) == true,
       let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       var width = facts[kCGImagePropertyPixelWidth] as? Double,
       var height = facts[kCGImagePropertyPixelHeight] as? Double,

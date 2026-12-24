@@ -40,7 +40,6 @@ import {
 import { artifactCacheFileName, artifactShareFileName } from "../../mobile/lib/artifact-file.js";
 import {
   blocksWithoutPreviewedLinkLine,
-  cardReplacesBubble,
   linkCardWidth,
   linkPreviewCardOf,
   linkPreviewImageFit,
@@ -406,11 +405,9 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       const quote = item.role === "user" ? quoteOf(item, view) : undefined;
       const preview = linkPreviewCardOf(item);
       // The card shows the link: its own line goes, and the bubble with it when nothing else is said.
-      const said = !preview
-        ? item.blocks
-        : cardReplacesBubble(blocks, preview)
-          ? []
-          : blocksWithoutPreviewedLinkLine(item.blocks, preview.url);
+      const said = preview
+        ? blocksWithoutPreviewedLinkLine(item.blocks, preview.url)
+        : item.blocks;
       const bubbles = narrationSegments(said, (block) =>
         visible([block]).length ? wordsOf(block) || undefined : undefined,
       ).flatMap((part) => (part.kind === "content" ? [part.blocks.join("\n")] : []));
