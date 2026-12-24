@@ -201,8 +201,6 @@ function modelSpans(
   report: (entry: HarnessTranscriptEntry) => void,
 ) {
   const searches = new Set<string>();
-  let responseId: string | undefined;
-  let turn = 0;
   const now = () => recorder?.trace.now() ?? 0;
   let requestAt = now();
   let tools = 0;
@@ -227,8 +225,6 @@ function modelSpans(
       requestAt = now();
     },
     output(id, model, content, usage) {
-      if (responseId && responseId !== id) turn++;
-      responseId = id;
       if (!recorder) return;
       if (open?.id !== id) {
         close();
@@ -243,7 +239,7 @@ function modelSpans(
       searches.add(id);
       recorder?.toolStart(id, WEB_SEARCH, args);
       tools++;
-      report({ kind: "call", turn, callId: id, name: WEB_SEARCH, args });
+      report({ kind: "call", turn: 0, callId: id, name: WEB_SEARCH, args });
     },
     resultRead(id, output, isError) {
       if (!searches.delete(id)) return;

@@ -44,7 +44,8 @@ const eventSchema = z.discriminatedUnion("type", [
         call_id: z.string(),
         /** A search, or a page it opened: `type` and what it asked for. */
         action: z.record(z.string(), z.unknown()),
-        results: z.unknown(),
+        /** Absent when the search failed or the provider answered with text only. */
+        results: z.unknown().optional(),
       }),
     ]),
   }),
@@ -238,7 +239,10 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
             // Codex names what it searched for only once it is done.
             const { type: _, ...args } = item.action;
             trace.searchStarted(item.call_id, args);
-            trace.resultRead(item.call_id, JSON.stringify(item.results ?? []), false);
+            const output = item.results
+              ? JSON.stringify(item.results)
+              : "Codex reported no results for this search.";
+            trace.resultRead(item.call_id, output, false);
           }
         }
         if (data?.type !== "turn.completed") return null;

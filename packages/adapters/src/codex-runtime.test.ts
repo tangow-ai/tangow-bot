@@ -157,9 +157,20 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
   },
 );
 
-it.skipIf(!existsSync(codexBinary() ?? ""))(
-  "searches the web through the pinned Codex and reports what it searched for",
-  async () => {
+it.skipIf(!existsSync(codexBinary() ?? "")).each([
+  [
+    "answered",
+    200,
+    {
+      output: "Trains leave hourly.",
+      results: [{ type: "text_result", title: "Trains", url: "https://example.test/" }],
+    },
+    "https://example.test/",
+  ],
+  ["failed", 400, { error: { message: "Search unavailable." } }, "no results"],
+])(
+  "searches the web through the pinned Codex and reports a search that %s",
+  async (_outcome, status, answer, logged) => {
     const searches: unknown[] = [];
     const { url, requests, auth } = await startProvider(
       [
@@ -174,9 +185,8 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
       async (req, res) => {
         if (req.url !== "/alpha/search") return false;
         searches.push(((await json(req)) as { commands: unknown }).commands);
-        const results = [{ type: "text_result", title: "Trains", url: "https://example.test/" }];
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ output: "Trains leave hourly.", results }));
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(answer));
         return true;
       },
     );
@@ -194,12 +204,12 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
     expect(auth.ok).toBe(true);
     expect(searches).toEqual([expect.objectContaining({ search_query: [{ q: "trains" }] })]);
     expect(JSON.stringify(requests[0])).toContain("Search with web__run.");
-    expect(JSON.stringify(requests[1])).toContain("Trains leave hourly.");
+    if (status === 200) expect(JSON.stringify(requests[1])).toContain("Trains leave hourly.");
     expect(reported).toEqual([
       expect.objectContaining({ kind: "call", name: "web_search", args: { query: "trains" } }),
       expect.objectContaining({
         kind: "result",
-        output: expect.stringContaining("https://example.test/"),
+        output: expect.stringContaining(logged),
       }),
     ]);
   },
