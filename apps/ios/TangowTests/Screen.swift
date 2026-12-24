@@ -81,7 +81,7 @@ import XCTest
 
   func testTallDecision() async throws {
     let block: [String: Any] = [
-      "kind": "ask", "text": "Publish?", "detail": String(repeating: Self.long, count: 6),
+      "kind": "ask", "text": "Publish?", "detail": String(repeating: Self.long, count: 12),
       "approvalEffectId": "f", "actions": ["allow", "deny"].map { ["id": $0, "label": $0] },
     ]
     let approval = Sample.entry(
@@ -96,6 +96,22 @@ import XCTest
     screen.view.setNeedsLayout()
     await rest()
     XCTAssertEqual(left,0,accuracy:2)
+  }
+
+  func testTallQuestionRefusal() async throws {
+    let block: [String: Any] = ["kind": "ask", "text": String(repeating: Self.long, count: 12)]
+    let ask = Sample.entry(201, "assistant.ask", ["block": block], run: "r")
+    await show(history + [ask], run: Sample.run("waiting_input"))
+    let card = try XCTUnwrap(talk.live?.last?.decision)
+    await card.intent("view")
+    await rest(200)
+    XCTAssertGreaterThan(left, 100)
+    await card.intent("typeOther", "Paris")
+    server.answers["threads/answer"] = { throw Failure.rejected("Try another city") }
+    await card.intent("confirm")
+    await rest(300)
+    XCTAssertEqual(card.question?.error, "Try another city")
+    XCTAssertEqual(left, 0, accuracy: 2)
   }
 
   func testLatest() async {
@@ -285,6 +301,39 @@ import XCTest
     for _ in 0..<100 where pictures.contains(where: { $0.view.image == nil }) { await rest(20) }
     XCTAssertTrue(pictures.allSatisfy { $0.view.image != nil })
     XCTAssertEqual(tops, before)
+  }
+
+  func testUndoWhileCovered() async throws {
+    let draft: [String: Any] = [
+      "app": ["name": "Mail", "logo": NSNull()], "body": "Meet at noon",
+      "recipients": [["role": "to", "address": "team@example.invalid"]],
+    ]
+    let card: [String: Any] = [
+      "kind": "ask", "text": "Send?", "draft": draft, "approvalEffectId": "f",
+      "actions": [["id": "allow", "label": "Send"], ["id": "deny", "label": "Discard"]],
+    ]
+    let entry = Sample.entry(
+      201, "effect.requested",
+      [
+        "effectId": "f", "effectKind": "send_mail", "proposal": ["body": "Meet at noon"],
+        "card": card,
+      ], run: "r")
+    await show(history + [entry], run: Sample.run("waiting_input"))
+    let decision = try XCTUnwrap(talk.live?.last?.decision)
+    XCTAssertNotNil(tops[200])
+    decision.discard()
+    await rest()
+    let cover = UIViewController()
+    cover.modalPresentationStyle = .fullScreen
+    screen.present(cover, animated: false)
+    await rest(300)
+    await withCheckedContinuation { done in cover.dismiss(animated: false) { done.resume() } }
+    await scroll(to: 0)
+    await rest(300)
+    XCTAssertNil(tops[200])
+    XCTAssertTrue(decision.discarding)
+    decision.undo()
+    XCTAssertNil(server.bodies["threads/answer"])
   }
 
   /// Images of rows left behind stop coming, and come after all to whoever scrolls back.

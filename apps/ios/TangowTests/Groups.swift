@@ -309,6 +309,17 @@ final class GroupRows: XCTestCase {
     }
   }
 
+  func testGroupChoice() async throws {
+    let choice: [String: Any] = [
+      "kind": "choice", "question": "What first?",
+      "options": [["id": "mail", "letter": "A", "label": "Mail"]],
+    ]
+    let page = try await open([Sample.bot(1, [choice])])
+    let prompt = try XCTUnwrap(page.rows.first?.prompt)
+    XCTAssertTrue(prompt.key.isEmpty)
+    XCTAssertTrue(prompt.actions.isEmpty)
+  }
+
   @MainActor func testGroupCard() async throws {
     var chat = Sample.chat("g", "Launch")
     chat.members = []

@@ -536,7 +536,7 @@ import XCTest
     card.fields["text"] = " "
     await card.send("allow")
     XCTAssertNil(server.bodies["threads/answer"])
-    XCTAssertNotEqual(card.error,"Could not send answer")
+    XCTAssertEqual(card.error, "Enter a message.")
     card.fields["text"] = "Meet at noon"
     server.answers["threads/answer"] = { throw Failure.rejected("Try later") }
     await card.send("allow")
@@ -585,6 +585,12 @@ import XCTest
         "computerMode": "",
       ]
     ])
+    for invalid in ["", String(repeating: "A", count: 512)] {
+      card.fields["name"] = invalid
+      await card.send("allow")
+      XCTAssertNotNil(card.invalid)
+      XCTAssertNil(server.bodies["threads/answer"])
+    }
     card.fields["name"] = "Guide"
     card.fields["instructions"] = "Plan a route"
     await card.send("allow")
@@ -594,6 +600,61 @@ import XCTest
       body["edits"] as? [String: String], ["name": "Guide", "instructions": "Plan a route"])
     XCTAssertEqual(talk.live?.last?.row.prompt?.status, "Created")
     XCTAssertEqual(talk.live?.last?.row.prompt?.key, "")
+  }
+
+  func testRevisedDraft() async throws {
+    func page(_ body: String, _ subject: String, _ cursor: Int) -> String {
+      let draft: [String: Any] = [
+        "app": ["name": "Mail", "logo": NSNull()], "body": body, "subject": subject,
+        "recipients": [["role": "to", "address": "team@example.invalid"]],
+      ]
+      let card: [String: Any] = [
+        "kind": "ask", "text": "Send?", "draft": draft, "approvalEffectId": "f",
+        "actions": [["id": "allow", "label": "Send"], ["id": "deny", "label": "Discard"]],
+      ]
+      let entry = Sample.entry(
+        2, "effect.requested",
+        ["effectId": "f", "effectKind": "send_mail", "proposal": ["body": body], "card": card],
+        run: "r")
+      return Sample.snapshot(history + [entry], cursor: cursor, run: Sample.run("waiting_input"))
+    }
+    let first = page("Original", "Monday", 100)
+    server.answers["threads/get"] = { first }
+    await talk.load()
+    let old = try XCTUnwrap(talk.live?.last?.decision)
+    old.fields["text"] = "Meet at noon"
+    let revised = page("Revised", "Tuesday", 101)
+    server.answers["threads/get"] = { revised }
+    await talk.load()
+    await old.send("allow")
+    XCTAssertNil(server.bodies["threads/answer"])
+    let current = try XCTUnwrap(talk.live?.last?.decision)
+    XCTAssertEqual(current.fields["subject"], "Tuesday")
+    XCTAssertEqual(current.fields["text"], "Meet at noon")
+    await current.send("allow")
+    XCTAssertEqual(
+      server.bodies["threads/answer"]?.first?["edits"] as? [String: String],
+      ["text": "Meet at noon"])
+  }
+
+  func testLeaveDuringHold() async throws {
+    let ask = Sample.entry(
+      2, "assistant.ask",
+      [
+        "block": [
+          "kind": "ask", "text": "Where?",
+          "actions": [["id": "a", "label": "Paris"], ["id": "b", "label": "Rome"]],
+        ]
+      ], run: "r")
+    let page = Sample.snapshot(history + [ask], run: Sample.run("waiting_input"))
+    server.answers["threads/get"] = { page }
+    await talk.load()
+    let card = try XCTUnwrap(talk.live?.last?.decision)
+    await card.intent("tap", "b")
+    let hold = try XCTUnwrap(card.question?.timer)
+    await talk.closeCards()
+    await card.intent("fire", String(hold.id))
+    XCTAssertNil(server.bodies["threads/answer"])
   }
 
   func testDiscardDeadline() async throws {

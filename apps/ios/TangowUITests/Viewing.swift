@@ -29,26 +29,44 @@ final class Viewing: XCTestCase {
     app.buttons["Always allow this tool"].tap()
     XCTAssertTrue(app.staticTexts["Always allowed"].waitForExistence(timeout: 5))
     XCTAssertFalse(allow.exists)
-    let key=app.secureTextFields["API key"]
-    XCTAssertTrue(key.waitForExistence(timeout:6))
+    let key = app.secureTextFields["API key"]
+    XCTAssertTrue(key.waitForExistence(timeout: 6))
     key.tap()
     key.typeText("sample")
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertTrue(key.waitForExistence(timeout: 6))
+    key.tap()
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
+    XCTAssertLessThanOrEqual(key.frame.maxY, keyboard.frame.minY)
+    let composer = app.textFields.firstMatch
+    if composer.exists { XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY) }
     app.buttons["Save"].tap()
-    XCTAssertTrue(app.staticTexts["Could not send answer"].waitForExistence(timeout:6))
+    XCTAssertTrue(app.staticTexts["Could not send answer"].waitForExistence(timeout: 6))
     XCTAssertFalse(app.staticTexts["sample"].exists)
     XCTAssertFalse((key.value as? String ?? "").isEmpty)
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(row.waitForExistence(timeout:6))
+    XCTAssertTrue(row.waitForExistence(timeout: 6))
     row.tap()
-    XCTAssertTrue(key.waitForExistence(timeout:6))
+    XCTAssertTrue(key.waitForExistence(timeout: 6))
     XCTAssertFalse(app.buttons["Save"].isEnabled)
     key.tap()
     key.typeText("example")
     app.buttons["Save"].tap()
-    XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout:6))
+    XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.staticTexts["Summarize upcoming trips."].exists)
     app.buttons["Not now"].tap()
-    XCTAssertTrue(app.staticTexts["Not now"].waitForExistence(timeout:6))
+    XCTAssertTrue(app.staticTexts["Not now"].waitForExistence(timeout: 6))
+    app.buttons["Edit"].tap()
+    let name = app.textFields["Name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+    name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+    name.typeText(" Pro")
+    app.buttons["Done"].tap()
+    XCTAssertTrue(app.staticTexts["Create bot “Scout Pro”?"].waitForExistence(timeout: 5))
+    app.buttons["Create bot"].tap()
+    XCTAssertTrue(app.staticTexts["Created"].waitForExistence(timeout: 6))
   }
 
   @MainActor func testStackAndDraft() {
@@ -82,11 +100,11 @@ final class Viewing: XCTestCase {
     tap("Skip")
     tap("Send")
     tap("Edit")
-    let to=app.textFields["To"]
+    let to = app.textFields["To"]
     to.tap()
     to.typeText(" broken")
     tap("Done")
-    XCTAssertTrue(app.staticTexts["Not an email address"].waitForExistence(timeout:5))
+    XCTAssertTrue(app.staticTexts["Not an email address"].waitForExistence(timeout: 5))
     tap("Cancel")
     tap("Edit")
     let message = app.descendants(matching: .any).matching(
@@ -95,7 +113,7 @@ final class Viewing: XCTestCase {
         XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)
     ).firstMatch
     XCTAssertTrue(message.waitForExistence(timeout: 5))
-    message.coordinate(withNormalizedOffset:CGVector(dx:0.97,dy:0.5)).tap()
+    message.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
     message.typeText(" Enjoy!")
     tap("Done")
     awayAndBack()
@@ -104,8 +122,7 @@ final class Viewing: XCTestCase {
     shot("Edited draft")
     tap("Discard")
     XCTAssertFalse(app.buttons["Edit"].exists)
-    awayAndBack()
-    tap("Undo")
+    app.buttons["Undo"].tap()
     tap("Send")
     XCTAssertTrue(app.staticTexts["Sent"].waitForExistence(timeout: 5))
     shot("Sent")

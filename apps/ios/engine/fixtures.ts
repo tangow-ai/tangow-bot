@@ -644,6 +644,7 @@ const server = createServer(async (req, res) => {
       return reply({ json: { ok: true } });
     }
     if (json.botId === "extra1" && req.url.endsWith("/answer")) {
+      if (req.headers["x-tangow-space-id"] !== "home") return res.writeHead(400).end();
       if (prompts.length === 6 && json.messageId === "p6" && json.runId === "plan") {
         if (json.answer !== "example") {
           res.statusCode = 400;
@@ -667,7 +668,7 @@ const server = createServer(async (req, res) => {
             },
             actions: [
               { id: "allow", label: "Create routine" },
-              { id: "deny", label: "Not now" },
+              { id: "deny", label: "Not now", outcome: "cancelled" },
             ],
           },
         });
@@ -683,6 +684,42 @@ const server = createServer(async (req, res) => {
           effectId: "digest",
           decision: "denied",
           answerId: "deny",
+        });
+        promptEntry("effect.requested", {
+          effectId: "bot",
+          effectKind: "spawn_bot",
+          proposal: { name: "Scout" },
+          card: {
+            kind: "ask",
+            text: "Create bot “Scout”?",
+            detail: "Instructions: Research trips",
+            approvalEffectId: "bot",
+            spawnBot: {
+              name: "Scout",
+              title: "Research",
+              instructions: "Research trips",
+              prompt: "Find routes",
+              computerMode: "",
+            },
+            actions: [
+              { id: "allow", label: "Create bot", outcome: "created" },
+              { id: "deny", label: "Cancel", outcome: "cancelled" },
+            ],
+          },
+        });
+        return reply({ json: { ok: true } });
+      }
+      if (
+        prompts.length === 10 &&
+        json.messageId === "p10" &&
+        json.runId === "plan" &&
+        json.answer === "allow" &&
+        json.edits?.name === "Scout Pro"
+      ) {
+        promptEntry("effect.resolved", {
+          effectId: "bot",
+          decision: "approved",
+          answerId: "allow",
         });
         return reply({ json: { ok: true } });
       }
@@ -724,7 +761,7 @@ const server = createServer(async (req, res) => {
       const run = {
         id: "plan",
         botId: "extra1",
-        status: prompts.length === 9 ? "queued" : "waiting_input",
+        status: prompts.length === 11 ? "queued" : "waiting_input",
         error: null,
       };
       return reply({

@@ -464,6 +464,48 @@ final class ThreadRows: XCTestCase {
         as NSDictionary)
   }
 
+  func testDisconnectedDraft() async throws {
+    let draft: [String: Any] = [
+      "app": ["name": "Mail", "logo": NSNull()], "body": "Meet at noon",
+      "recipients": [["role": "to", "address": "team@example.invalid"]],
+      "failure": ["reason": "No session", "disconnected": true],
+    ]
+    let block: [String: Any] = [
+      "kind": "ask", "text": "Send?", "draft": draft, "approvalEffectId": "f",
+      "actions": [["id": "allow", "label": "Send"], ["id": "deny", "label": "Discard"]],
+    ]
+    let entry = Sample.entry(
+      1, "effect.requested",
+      [
+        "effectId": "f", "effectKind": "send_mail", "proposal": ["body": "Meet at noon"],
+        "card": block,
+      ], run: "r")
+    let page = try await open([entry], run: Sample.run("waiting_input"))
+    let prompt = try XCTUnwrap(page.rows.first?.prompt)
+    XCTAssertEqual(prompt.detail, "Mail is disconnected.")
+    XCTAssertEqual(prompt.actions.first?.label, "Try again")
+    XCTAssertFalse(prompt.key.isEmpty)
+  }
+
+  func testRestrictedEdit() async throws {
+    let bot: [String: Any] = [
+      "ownerUserId": "other", "name": "Scout", "title": "Research", "instructions": "Read",
+      "prompt": "Start", "computerMode": "",
+    ]
+    let block: [String: Any] = [
+      "kind": "ask", "text": "Create bot?", "approvalEffectId": "f", "spawnBot": bot,
+      "actions": [["id": "allow", "label": "Create bot"], ["id": "deny", "label": "Cancel"]],
+    ]
+    let entry = Sample.entry(
+      1, "effect.requested",
+      ["effectId": "f", "effectKind": "spawn_bot", "proposal": ["name": "Scout"], "card": block],
+      run: "r")
+    let page = try await open([entry], run: Sample.run("waiting_input"))
+    let prompt = try XCTUnwrap(page.rows.first?.prompt)
+    XCTAssertFalse(prompt.key.isEmpty)
+    XCTAssertTrue(prompt.fields.isEmpty)
+  }
+
   @MainActor func testFocusChoice() async throws {
     let choice: [String: Any] = [
       "kind": "choice", "question": "What first?",

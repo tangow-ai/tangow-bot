@@ -374,18 +374,26 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9a.8 Preview a routine's schedule, instructions and notifications before reporting creation (ThreadRows.testRoutineApproval).
 - S9a.9 Send only the proposed bot fields the person edited (Talk.testCreateBot).
 - S9a.10 Preserve secret whitespace on the wire and expose no answer to the row or Copy (ThreadRows.testProtectedAnswer).
-- S9a.11 Clear a protected field on leaving and never restore it (manual check).
+- S9a.11 Clear a protected field on leaving and never restore it (Viewing.testAnswers).
 - S9a.12 Reject incomplete recipients and send changed draft fields only (ThreadRows.testDraft).
 - S9a.13 Keep an answer and edited draft when their rows leave the screen (Viewing.testStackAndDraft).
 - S9a.14 Undo a discard before Send, then read the sent state (Viewing.testStackAndDraft).
-- S9a.15 Finish a pending discard on unmount, as Expo does (Talk.testDiscard).
+- S9a.15 Finish a pending discard when the conversation closes (Talk.testDiscard).
 - S9a.16 Restore typed input on reopening and reject a stale editor on remote settlement (Talk.testRemoteAnswerWhileEditing).
 - S9a.17 Tall decisions start at their heading and their actions are reached by scrolling (Screen.testTallDecision).
 - S9a.18 Keep draft edits through refusal and retry (Talk.testRetryDraft).
 - S9a.19 Cancel pending work safely when its session ends (Talk.testLateRefreshAfterSessionEnds).
 - S9a.20 Share the edited text in the system sheet (manual check).
-- S9a.21 Scrolling away preserves Undo until timeout or conversation close (Talk.testDiscard, Viewing.testStackAndDraft).
+- S9a.21 Scrolling away preserves Undo until timeout or conversation close (Screen.testUndoWhileCovered, Talk.testDiscard, Talk.testDiscardDeadline).
 - S9a.22 Invalid edits explain why they cannot be sent (Talk.testRetryDraft, Viewing.testStackAndDraft).
 - S9a.23 Keep the unsupported row beside a question (ThreadRows.testUnsupported).
 - S9a.24 A discarded message is declined once when Undo expires (Talk.testDiscardDeadline).
 - S9a.25 Always sends the persistent decision, a secret refusal hides the value, and Not now declines a visible routine (Viewing.testAnswers).
+- S9a.26 A refreshed draft keeps only changed values and rejects the stale editor (Talk.testRevisedDraft).
+- S9a.27 Leaving cancels a held option even if its timer fires late (Talk.testLeaveDuringHold).
+- S9a.28 A group cannot choose a new bot's focus (GroupRows.testGroupChoice).
+- S9a.29 A bot proposal names the editor allowed to change it (ThreadRows.testRestrictedEdit).
+- S9a.30 A long question scrolls to the reason for a refusal (Screen.testTallQuestionRefusal).
+- S9a.31 Covering and recycling a draft leave Undo intact (Screen.testUndoWhileCovered).
+- S9a.32 Returning from Home keeps a focused field above the keyboard (Viewing.testAnswers).
+- S9a.33 A disconnected draft identifies its app and offers retry after reconnection elsewhere (ThreadRows.testDisconnectedDraft).
