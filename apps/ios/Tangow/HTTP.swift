@@ -59,8 +59,6 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     return data
   }
 
-  static func download(_ request: URLRequest) async throws -> URL { throw Failure.server }
-
   /// What the server says when it refuses a call, in words meant for the person.
   static func refusal(_ data: Data) -> String? {
     let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]

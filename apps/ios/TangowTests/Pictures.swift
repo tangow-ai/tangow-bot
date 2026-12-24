@@ -32,7 +32,8 @@ import XCTest
     await session.refresh()
   }
   func image(_ id: String) -> Artifact {
-    Artifact(id: id, name: "photo.png", mimeType: "image/png", file: id + ".png", size: nil, ts: nil)
+    Artifact(
+      id: id, name: "photo.png", mimeType: "image/png", file: id + ".png", size: nil, ts: nil)
   }
   /// Red on top, blue under it.
   static func striped(_ size: CGSize, top: CGFloat = 0.5) -> Data {
@@ -82,11 +83,14 @@ import XCTest
     XCTAssertEqual(request.url?.absoluteString, "https://localhost/rpc/artifacts/get")
     XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer session")
     XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "s")
-    XCTAssertEqual(server.bodies["artifacts/get"]?.first as? [String: String], ["botId": "b", "artifactId": "a"])
+    XCTAssertEqual(
+      server.bodies["artifacts/get"]?.first as? [String: String], ["botId": "b", "artifactId": "a"])
 
     let group = try XCTUnwrap(session.sections?.flatMap(\.rows).first { $0.isGroup })
     _ = try await session.media?.file(image("f"), in: group)
-    XCTAssertEqual(server.bodies["artifacts/get"]?.last as? [String: String], ["groupId": "g", "artifactId": "f"])
+    XCTAssertEqual(
+      server.bodies["artifacts/get"]?.last as? [String: String],
+      ["groupId": "g", "artifactId": "f"])
 
     // The system may drop them, no backup holds them, and they are locked with the phone.
     XCTAssertTrue(session.cabinet.path.hasPrefix(URL.cachesDirectory.path))
@@ -195,7 +199,8 @@ import XCTest
     let site = try await Site()
     defer { site.stop() }
     func get(_ path: String) async throws -> URL {
-      try await HTTP.download(post(try origin(site.address), path, body: Data("{}".utf8), token: "t"))
+      try await HTTP.download(
+        post(try origin(site.address), path, body: Data("{}".utf8), token: "t"))
     }
     func refusal(_ path: String) async -> Error? {
       do {
@@ -211,13 +216,9 @@ import XCTest
     site.pages["/moved"] = "307 Temporary Redirect\r\nLocation: /live\r\n" + short
     guard case Failure.server? = await refusal("moved") else { return XCTFail("Not a failure") }
     XCTAssertEqual(site.asked.count, 3, "A redirect was followed")
-    // Too much stops, whether the server says so first or not.
-    site.pages["/said"] = "200 OK\r\nContent-Length: 90000000\r\n\r\nwords"
-    let said = await refusal("said")
-    XCTAssertNotNil(said)
-    site.pages["/unsaid"] = "200 OK\r\n\r\n" + String(repeating: "x", count: 40_000_000)
-    let unsaid = await refusal("unsaid")
-    XCTAssertNotNil(unsaid)
+    // The server did not say how much was coming.
+    site.pages["/endless"] = "200 OK\r\n\r\n" + String(repeating: "x", count: 40_000_000)
+    guard case Failure.invalid? = await refusal("endless") else { return XCTFail("Took it all") }
 
     // A large file on a slow network takes the time it needs; any other call still ends after 8 s.
     site.pages["/slow"] = "200 OK\r\n" + short

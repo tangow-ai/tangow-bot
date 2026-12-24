@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 @MainActor @Observable final class Session {
@@ -65,7 +66,7 @@ import SwiftUI
     do {
       credential = try store.load()
       unreadable = false
-      if signedIn { engine = Engine() }
+      if signedIn { engine = Engine() } else { try? FileManager.default.removeItem(at: cabinet) }
     } catch { unreadable = true }
   }
 
@@ -143,20 +144,38 @@ import SwiftUI
   func listen(
     to chat: Chat, _ hear: (Engine, AsyncThrowingStream<Data, Error>) async throws -> Void
   ) async throws {
+    try await call(chat, { try await $0.subscribe(chat) }) { try await hear($0, stream($1)) }
+  }
+
+  /// Makes a call in a conversation's own space, whose answer does not come as one text.
+  private func call<T>(
+    _ chat: Chat, _ wording: (Engine) async throws -> Read,
+    _ use: (Engine, URLRequest) async throws -> T
+  ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
-    let request = try await engine.subscribe(chat)
+    let request = try await wording(engine)
     let space = chat.spaceId
     guard self.engine === engine, space == nil || pages.contains(where: { $0.id == space }) else {
       throw CancellationError()
     }
-    try await expiring(engine) {
-      try await hear(
+    return try await expiring(engine) {
+      try await use(
         engine,
-        stream(
-          post(
-            credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
-            space: space)
-        ))
+        post(
+          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+          space: space))
+    }
+  }
+
+  /// Opens what this person kept here, apart from any other's on any other server.
+  private func openMedia() {
+    let owner = SHA256.hash(data: Data((choiceKey ?? server).utf8))
+    let folder = cabinet.appending(path: owner.map { String(format: "%02x", $0) }.joined())
+    media = Media(folder: folder) { [weak self] artifact, chat in
+      guard let self else { throw CancellationError() }
+      return try await call(chat, { try await $0.artifact(chat, artifact.id) }) {
+        try await self.download($1)
+      }
     }
   }
 
@@ -220,6 +239,7 @@ import SwiftUI
       guard self.engine === engine else { return }
       if pages.isEmpty {
         choiceKey = inbox.viewer.map { "tangow.space.\(server).\($0)" }
+        openMedia()
         folds = Set(device.stringArray(forKey: foldsKey) ?? [])
         if !folds.isEmpty {
           inbox.pages = try await engine.refold(folds)
@@ -277,7 +297,12 @@ import SwiftUI
     initials = nil
     unreadable = false
     error = nil
+    await media?.close()
+    media = nil
     do {
+      if FileManager.default.fileExists(atPath: cabinet.path) {
+        try FileManager.default.removeItem(at: cabinet)
+      }
       try clear()
       needsRemoval = false
     } catch {

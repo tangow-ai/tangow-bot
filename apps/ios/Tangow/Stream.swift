@@ -76,14 +76,46 @@ private final class Lease {
 
 extension HTTP {
   static let streams = client(resourceTimeout: nil)
+  /// A large file takes as long as a phone network needs, within reason.
+  private static let media = client(resourceTimeout: 300)
+  /// Twice what the server takes in as an attachment, once written as text.
+  private static let largest = 32_000_000
+
+  /// Writes an answer to a file of its own, which the caller removes.
+  static func download(_ request: URLRequest) async throws -> URL {
+    var request = request
+    request.timeoutInterval = 30
+    let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    do {
+      try Data().write(to: place, options: .completeFileProtection)
+      let file = try FileHandle(forWritingTo: place)
+      defer { try? file.close() }
+      var size = 0
+      for try await chunk in chunks(request, on: media) {
+        size += chunk.count
+        guard size <= largest else { throw Failure.invalid }
+        try file.write(contentsOf: chunk)
+      }
+      return place
+    } catch {
+      try? FileManager.default.removeItem(at: place)
+      throw error
+    }
+  }
 
   static func stream(_ request: URLRequest) -> AsyncThrowingStream<Data, Error> {
     var request = request
     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
     // The server writes a keepalive every five seconds: a longer silence is a dead connection.
     request.timeoutInterval = 20
+    return chunks(request, on: streams)
+  }
+
+  private static func chunks(_ request: URLRequest, on client: URLSession)
+    -> AsyncThrowingStream<Data, Error>
+  {
     let feed = Feed()
-    let lease = Lease(streams.dataTask(with: request))
+    let lease = Lease(client.dataTask(with: request))
     lease.task.delegate = feed
     lease.task.resume()
     return AsyncThrowingStream {
