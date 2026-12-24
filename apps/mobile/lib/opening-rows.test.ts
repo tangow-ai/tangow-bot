@@ -15,6 +15,11 @@ describe("openingRowCount", () => {
     expect(openingRowCount(rows, 850)).toBe(2);
   });
 
+  it("does not count what a link hides", () => {
+    const source = `- [Source](https://example.test/${"path/".repeat(40)})\n`;
+    expect(openingRowCount([row(source.repeat(8)), row("Hi"), row("Hello")], 850)).toBe(3);
+  });
+
   it("draws every row of a thread too short to fill the screen", () => {
     expect(openingRowCount([row("Hi"), row("Hello")], 850)).toBe(2);
   });

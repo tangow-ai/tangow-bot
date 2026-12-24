@@ -24,7 +24,7 @@ How to write an entry:
 
 #### Fixed
 
-- On the iPhone and Android, a conversation now slides in without a hitch when its messages arrive, and a group's pictures are in the header from the start.
+- On the iPhone and Android, a conversation no longer freezes partway through its slide when its messages arrive, and a group you open from the inbox shows its pictures in the header from the start.
 - When DuckDuckGo blocks a search, bots on other models go straight to likely websites instead of asking you to solve a puzzle on their computer.
 
 ### 2026-12-23
