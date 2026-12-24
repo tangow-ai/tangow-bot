@@ -31,6 +31,8 @@ struct Chat: Decodable, Hashable, Identifiable {
 }
 
 struct Inbox: Decodable {
+  /// Every bot of the space, folded away or not.
+  let roster: [Chat]
   let primary: Chat?
   let space, initials: String
   let sections: [ChatSection]

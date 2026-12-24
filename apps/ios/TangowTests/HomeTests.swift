@@ -24,11 +24,13 @@ import XCTest
   func open() -> Session {
     Session(store: store, device: device, transport: server.reply, stream: server.stream)
   }
-  func list(unread: Bool = true, muted: Bool = false) {
+  func list(
+    unread: Bool = true, muted: Bool = false, name: String = "Atlas", status: String = "completed"
+  ) {
     let work =
       [
-        "id": "a", "name": "Atlas", "preview": "", "sectionId": "w", "unread": unread,
-        "isOwner": true, "notifyOnFinish": !muted,
+        "id": "a", "name": name, "preview": "", "sectionId": "w", "unread": unread,
+        "isOwner": true, "notifyOnFinish": !muted, "status": status,
       ] as [String: Any]
     let loose = ["id": "b", "name": "Ivy", "preview": ""]
     let sections = [
@@ -93,6 +95,18 @@ import XCTest
 
     await session.fold(work)
     XCTAssertEqual(try section(work).rows.map(\.id), ["a"])
+  }
+
+  func testFoldedConversation() async throws {
+    await session.refresh()
+    let held = session.conversation(with: try XCTUnwrap(section(work).rows.first))
+    await session.fold(work)
+    list(muted: true, name: "Atlas the second", status: "running")
+    await session.refresh()
+    XCTAssertEqual(try section(work).rows, [])
+    XCTAssertEqual(held.name, "Atlas the second")
+    XCTAssertTrue(held.chat.muted)
+    XCTAssertTrue(held.chat.working)
   }
 
   func testFoldWhileLoading() async throws {

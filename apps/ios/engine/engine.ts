@@ -33,6 +33,7 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   roster = new Map(bots.map((bot) => [bot.id, bot]));
   items = spaceInboxItems({ ...space, bots, groups: [] }, me.primaryBotId);
   return JSON.stringify({
+    roster: bots.map(row),
     primary: primary ? row(primary) : null,
     space: space.name,
     initials: initials(me.name),

@@ -184,9 +184,7 @@ import SwiftUI
       primary = inbox.primary
       space = inbox.space
       initials = inbox.initials
-      for chat in inbox.sections.flatMap(\.rows) + [inbox.primary].compactMap({ $0 }) {
-        conversations[chat.id]?.meet(chat)
-      }
+      for chat in inbox.roster { conversations[chat.id]?.meet(chat) }
       error = nil
     } catch Failure.unauthorized {
       if self.engine === engine { await logout(revoke: false) }
