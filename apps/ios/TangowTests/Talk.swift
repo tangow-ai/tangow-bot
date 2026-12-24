@@ -484,57 +484,128 @@ import XCTest
       ["botId": "b", "runId": "r", "messageId": "e2", "answer": "always"])
   }
 
-  func testQuestionRetry() async throws {
-    let ask = Sample.entry(2,"assistant.ask",["block":["kind":"ask","text":"Which city?"]],run:"r")
-    let page = Sample.snapshot(history+[ask],run:Sample.run("waiting_input"))
-    server.answers["threads/get"] = { page }
-    await talk.load()
-    let card = try XCTUnwrap(talk.live?.last?.decision)
-    await card.intent("typeOther","Paris")
-    server.answers["threads/answer"] = { throw Failure.rejected("Choose another city") }
-    await card.intent("confirm")
-    XCTAssertEqual(card.question?.error,"Choose another city")
-    XCTAssertEqual(card.question?.field?.text,"Paris")
-    await card.intent("typeOther","Rome")
-    server.answers["threads/answer"] = nil
-    await card.intent("confirm")
-    XCTAssertEqual(server.bodies["threads/answer"]?.last?["answer"] as? String,"Rome")
-    let settled = Sample.snapshot(history+[ask,Sample.entry(3,"card.answered",["target":"e2","answer":"Milan"])],cursor:101)
-    server.answers["threads/get"] = { settled }
-    await talk.load()
-    await card.intent("confirm")
-    XCTAssertEqual(server.bodies["threads/answer"]?.count,2)
-    XCTAssertEqual(talk.live?.last?.row.text,"Milan")
-  }
-
-  private func proposal(_ content: [String:Any]) async throws -> Decision {
-    var block: [String:Any] = ["kind":"ask","text":"Review","approvalEffectId":"f","actions":["allow","deny"].map { ["id":$0,"label":$0] }]
-    block.merge(content) { _, value in value }
-    let entry = Sample.entry(2,"effect.requested",["effectId":"f","effectKind":"send","proposal":content,"card":block],run:"r")
-    let page = Sample.snapshot(history+[entry],run:Sample.run("waiting_input"))
+  private func cityQuestion() async throws -> Decision {
+    let ask = Sample.entry(
+      2, "assistant.ask", ["block": ["kind": "ask", "text": "Which city?"]], run: "r")
+    let page = Sample.snapshot(history + [ask], run: Sample.run("waiting_input"))
     server.answers["threads/get"] = { page }
     await talk.load()
     return try XCTUnwrap(talk.live?.last?.decision)
   }
 
+  func testQuestionRetry() async throws {
+    let card = try await cityQuestion()
+    await card.intent("typeOther", "Paris")
+    server.answers["threads/answer"] = { throw Failure.rejected("Choose another city") }
+    await card.intent("confirm")
+    XCTAssertEqual(card.question?.error, "Choose another city")
+    XCTAssertEqual(card.question?.field?.text, "Paris")
+    await card.intent("typeOther", "Rome")
+    server.answers["threads/answer"] = nil
+    await card.intent("confirm")
+    XCTAssertEqual(server.bodies["threads/answer"]?.last?["answer"] as? String, "Rome")
+    XCTAssertEqual(server.bodies["threads/answer"]?.count, 2)
+  }
+
+  func testRemoteAnswerWhileEditing() async throws {
+    let card = try await cityQuestion()
+    await card.intent("typeOther", "Paris")
+    await talk.closeCards()
+    await talk.load()
+    await card.intent("view")
+    XCTAssertEqual(card.question?.field?.text, "Paris")
+    let ask = Sample.entry(
+      2, "assistant.ask", ["block": ["kind": "ask", "text": "Which city?"]], run: "r")
+    let settled = Sample.snapshot(
+      history + [ask, Sample.entry(3, "card.answered", ["target": "e2", "answer": "Milan"])],
+      cursor: 101)
+    server.answers["threads/get"] = { settled }
+    await talk.load()
+    await card.intent("confirm")
+    XCTAssertNil(server.bodies["threads/answer"])
+    XCTAssertEqual(talk.live?.last?.row.text, "Milan")
+  }
+
+  func testRetryDraft() async throws {
+    let card = try await proposal([
+      "draft": [
+        "app": ["name": "Mail", "logo": NSNull()], "body": "Hi",
+        "recipients": [["role": "to", "address": "team@example.invalid"]],
+      ]
+    ])
+    card.fields["text"] = "Meet at noon"
+    server.answers["threads/answer"] = { throw Failure.rejected("Try later") }
+    await card.send("allow")
+    XCTAssertEqual(card.error, "Try later")
+    await talk.load()
+    let reopened = try XCTUnwrap(talk.live?.last?.decision)
+    XCTAssertEqual(reopened.fields["text"], "Meet at noon")
+    server.answers["threads/answer"] = nil
+    await reopened.send("allow")
+    XCTAssertEqual(server.bodies["threads/answer"]?.count, 2)
+    XCTAssertEqual(
+      server.bodies["threads/answer"]?.last?["edits"] as? [String: String], ["text": "Meet at noon"]
+    )
+  }
+
+  private func proposal(_ content: [String: Any]) async throws -> Decision {
+    var block: [String: Any] = [
+      "kind": "ask", "text": "Review", "approvalEffectId": "f",
+      "actions": ["allow", "deny"].map { ["id": $0, "label": $0] },
+    ]
+    block.merge(content) { _, value in value }
+    let entry = Sample.entry(
+      2, "effect.requested",
+      ["effectId": "f", "effectKind": "send", "proposal": content, "card": block], run: "r")
+    let page = Sample.snapshot(history + [entry], run: Sample.run("waiting_input"))
+    server.answers["threads/get"] = { page }
+    await talk.load()
+    if content["spawnBot"] != nil {
+      let resolved = Sample.entry(
+        3, "effect.resolved",
+        ["effectId": "f", "decision": "approved", "answerId": "allow"], run: "r")
+      let settled = Sample.snapshot(history + [entry, resolved], cursor: 101)
+      server.answers["threads/get"] = { settled }
+    }
+    return try XCTUnwrap(talk.live?.last?.decision)
+  }
+
   func testCreateBot() async throws {
-    let card = try await proposal(["spawnBot":["name":"Scout","title":"Research","instructions":"Read","prompt":"Start","computerMode":""]])
-    card.fields["name"]="Guide"
+    let card = try await proposal([
+      "actions": [
+        ["id": "allow", "label": "Create bot", "outcome": "created"],
+        ["id": "deny", "label": "Cancel", "outcome": "cancelled"],
+      ],
+      "spawnBot": [
+        "name": "Scout", "title": "Research", "instructions": "Read", "prompt": "Start",
+        "computerMode": "",
+      ]
+    ])
+    card.fields["name"] = "Guide"
+    card.fields["instructions"] = "Plan a route"
     await card.send("allow")
     let body = try XCTUnwrap(server.bodies["threads/answer"]?.first)
-    XCTAssertEqual(body["answer"] as? String,"allow")
-    XCTAssertEqual(body["edits"] as? [String:String],["name":"Guide"])
+    XCTAssertEqual(body["answer"] as? String, "allow")
+    XCTAssertEqual(
+      body["edits"] as? [String: String], ["name": "Guide", "instructions": "Plan a route"])
+    XCTAssertEqual(talk.live?.last?.row.prompt?.status, "Created")
+    XCTAssertEqual(talk.live?.last?.row.prompt?.key, "")
   }
 
   func testDiscard() async throws {
-    let card = try await proposal(["draft":["app":["name":"Mail","logo":NSNull()],"body":"Hi","recipients":[["role":"to","address":"team@example.invalid"]]]])
+    let card = try await proposal([
+      "draft": [
+        "app": ["name": "Mail", "logo": NSNull()], "body": "Hi",
+        "recipients": [["role": "to", "address": "team@example.invalid"]],
+      ]
+    ])
     card.discard()
     card.undo()
     await card.disappear()
     XCTAssertNil(server.bodies["threads/answer"])
     card.discard()
     await card.disappear()
-    XCTAssertEqual(server.bodies["threads/answer"]?.first?["answer"] as? String,"deny")
+    XCTAssertEqual(server.bodies["threads/answer"]?.first?["answer"] as? String, "deny")
   }
 
   func testDelivered() async {

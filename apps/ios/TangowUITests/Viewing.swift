@@ -35,45 +35,51 @@ final class Viewing: XCTestCase {
     continueAfterFailure = false
     app.launch()
     signIn(app)
-    let row = app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Helper 2,'")).firstMatch
-    XCTAssertTrue(row.waitForExistence(timeout:12))
-    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity:.slow) }
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 2,'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 12))
+    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
     row.tap()
-    func tap(_ name:String) {
-      let button=app.buttons[name]
-      XCTAssertTrue(button.waitForExistence(timeout:5),name)
+    func tap(_ name: String) {
+      let button = app.buttons[name].firstMatch
+      XCTAssertTrue(button.waitForExistence(timeout: 5), name)
       button.tap()
     }
     func awayAndBack() {
-      app.swipeDown(velocity:.fast)
+      app.swipeDown(velocity: .fast)
       tap("Jump to latest")
     }
     tap("Rome")
     shot("Stack")
     tap("Other…")
-    let field=app.textFields["Other answer"]
-    XCTAssertTrue(field.waitForExistence(timeout:4))
+    let field = app.textFields["Other answer"]
+    XCTAssertTrue(field.waitForExistence(timeout: 4))
     field.tap()
     field.typeText("Lyon")
     awayAndBack()
-    XCTAssertTrue(field.waitForExistence(timeout:5))
-    XCTAssertEqual(field.value as? String,"Lyon")
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    XCTAssertEqual(field.value as? String, "Lyon")
     tap("Next")
     tap("Skip")
     tap("Send")
     tap("Edit")
-    let message=app.textFields["Message"]
-    XCTAssertTrue(message.waitForExistence(timeout:5))
+    let message = app.descendants(matching: .any).matching(
+      NSPredicate(
+        format: "label == 'Message' AND (elementType == %d OR elementType == %d)",
+        XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)
+    ).firstMatch
+    XCTAssertTrue(message.waitForExistence(timeout: 5))
     message.tap()
-    message.typeText(" Enjoy!")
+    message.typeKey("a", modifierFlags: .command)
+    message.typeText("Here is the route. Enjoy!")
     tap("Done")
     awayAndBack()
-    XCTAssertTrue(app.staticTexts["Here is the route. Enjoy!"].waitForExistence(timeout:5))
+    XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5))
+    XCTAssertEqual(app.buttons["Edit"].value as? String, "Here is the route. Enjoy!")
     shot("Edited draft")
     tap("Discard")
     tap("Undo")
     tap("Send")
-    XCTAssertTrue(app.staticTexts["Sent"].waitForExistence(timeout:5))
+    XCTAssertTrue(app.staticTexts["Sent"].waitForExistence(timeout: 5))
     shot("Sent")
   }
 
@@ -201,7 +207,8 @@ final class Viewing: XCTestCase {
     // The fifth is no picture at first.
     app.buttons["Image 5 of 5, from You"].tap()
     let again = app.buttons.matching(
-      NSPredicate(format: "label == 'Image 5 of 5, from You' AND selected == false")).firstMatch
+      NSPredicate(format: "label == 'Image 5 of 5, from You' AND selected == false")
+    ).firstMatch
     XCTAssertTrue(again.waitForExistence(timeout: 3))
     XCTAssertFalse(share.isEnabled)
     again.tap()

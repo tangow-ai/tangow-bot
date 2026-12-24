@@ -80,13 +80,18 @@ import XCTest
   }
 
   func testTallDecision() async throws {
-    let block: [String:Any] = ["kind":"ask","text":"Publish?","detail":String(repeating:Self.long,count:6),
-      "approvalEffectId":"f","actions":["allow","deny"].map { ["id":$0,"label":$0] }]
-    let approval = Sample.entry(201,"effect.requested",["effectId":"f","effectKind":"post","proposal":["channel":"Travel"],"card":block],run:"r")
-    await show(history+[approval],run:Sample.run("waiting_input"))
+    let block: [String: Any] = [
+      "kind": "ask", "text": "Publish?", "detail": String(repeating: Self.long, count: 6),
+      "approvalEffectId": "f", "actions": ["allow", "deny"].map { ["id": $0, "label": $0] },
+    ]
+    let approval = Sample.entry(
+      201, "effect.requested",
+      ["effectId": "f", "effectKind": "post", "proposal": ["channel": "Travel"], "card": block],
+      run: "r")
+    await show(history + [approval], run: Sample.run("waiting_input"))
     await rest(200)
-    XCTAssertEqual(try XCTUnwrap(tops[200]),screen.list.adjustedContentInset.top,accuracy:2)
-    XCTAssertGreaterThan(left,100)
+    XCTAssertEqual(try XCTUnwrap(tops[200]), screen.list.adjustedContentInset.top, accuracy: 2)
+    XCTAssertGreaterThan(left, 100)
   }
 
   func testLatest() async {

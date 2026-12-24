@@ -379,7 +379,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9a.13 Keep an answer and edited draft when their rows leave the screen (Viewing.testStackAndDraft).
 - S9a.14 Undo a discard before Send, then read the sent state (Viewing.testStackAndDraft).
 - S9a.15 Finish a pending discard on unmount, as Expo does (Talk.testDiscard).
-- S9a.16 Reject a stale editor on remote settlement (Talk.testQuestionRetry).
+- S9a.16 Restore typed input on reopening and reject a stale editor on remote settlement (Talk.testRemoteAnswerWhileEditing).
 - S9a.17 Tall decisions start at their heading and their actions are reached by scrolling (Screen.testTallDecision).
-- S9a.18 Share the edited text and show retry after a refused send (manual check).
+- S9a.18 Keep draft edits through refusal and retry (Talk.testRetryDraft).
 - S9a.19 Cancel pending work safely when its session ends (Talk.testLateRefreshAfterSessionEnds).
+- S9a.20 Share the edited text in the system sheet (manual check).

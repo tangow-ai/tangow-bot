@@ -38,9 +38,19 @@ promptEntry("assistant.ask", {
   },
 });
 const travel: object[] = [];
-function travelEntry(type:string,payload:object){
- const seq=travel.length+1;
- travel.push({id:`s${seq}`,sessionId:"travel",seq,parentId:seq===1?null:`s${seq-1}`,ts:new Date(start+seq*1000).toISOString(),botId:"extra2",runId:"travel",type,payload});
+function travelEntry(type: string, payload: object) {
+  const seq = travel.length + 1;
+  travel.push({
+    id: `s${seq}`,
+    sessionId: "travel",
+    seq,
+    parentId: seq === 1 ? null : `s${seq - 1}`,
+    ts: new Date(start + seq * 1000).toISOString(),
+    botId: "extra2",
+    runId: "travel",
+    type,
+    payload,
+  });
 }
 let reads = 0;
 let multiple = false;
@@ -54,12 +64,34 @@ let refused = 0;
 let opened = false;
 let asked = 0;
 const start = Date.parse("2026-01-05T09:00:00.000Z");
-for(let i=0;i<32;i++)travelEntry("assistant.text",{blocks:[{kind:"text",text:`Stop ${i+1} on the route.`}]});
-travelEntry("run.started",{trigger:{kind:"direct"},model:{provider:"p",id:"m"},effort:null});
-travelEntry("assistant.ask",{block:{kind:"ask",text:"Plan the trip",questions:[
-{id:"route",header:"Route",question:"Which **cities**?",multiSelect:true,options:[{id:"paris",label:"Paris",recommended:true,description:"Two nights"},{id:"rome",label:"Rome"}]},
-{id:"date",header:"Dates",question:"When?",required:false}
-]}});
+for (let i = 0; i < 32; i++)
+  travelEntry("assistant.text", {
+    blocks: [{ kind: "text", text: `Stop ${i + 1} on the route.` }],
+  });
+travelEntry("run.started", {
+  trigger: { kind: "direct" },
+  model: { provider: "p", id: "m" },
+  effort: null,
+});
+travelEntry("assistant.ask", {
+  block: {
+    kind: "ask",
+    text: "Plan the trip",
+    questions: [
+      {
+        id: "route",
+        header: "Route",
+        question: "Which **cities**?",
+        multiSelect: true,
+        options: [
+          { id: "paris", label: "Paris", recommended: true, description: "Two nights" },
+          { id: "rome", label: "Rome" },
+        ],
+      },
+      { id: "date", header: "Dates", question: "When?", required: false },
+    ],
+  },
+});
 const entries: object[] = [];
 function say(type: "user.message" | "assistant.text", text: string, runId?: string) {
   const seq = entries.length + 1;
@@ -543,24 +575,73 @@ const server = createServer(async (req, res) => {
       seen.add(json.botId);
       return reply({ json: { ok: true } });
     }
-    if(json.botId==="extra2"&&req.url.endsWith("/get")){
-      const run={id:"travel",botId:"extra2",status:travel.length>36?"queued":"waiting_input",error:null};
-      return reply({json:{threadId:"travel",entries:travel,cursor:travel.length,progress:[],olderCursor:null,run,activeRuns:[run]}});
+    if (json.botId === "extra2" && req.url.endsWith("/get")) {
+      const run = {
+        id: "travel",
+        botId: "extra2",
+        status: travel.length > 36 ? "queued" : "waiting_input",
+        error: null,
+      };
+      return reply({
+        json: {
+          threadId: "travel",
+          entries: travel,
+          cursor: travel.length,
+          progress: [],
+          olderCursor: null,
+          run,
+          activeRuns: [run],
+        },
+      });
     }
-    if(json.botId==="extra2"&&req.url.endsWith("/answer")){
-      if(json.runId!=="travel"||json.messageId!==`s${travel.length}`)return res.writeHead(409).end();
-      if(travel.length===34){
-        const {answers}=JSON.parse(json.answer);
-        if(answers.route.selected?.join()!=="rome"||answers.route.other!=="Lyon"||!answers.date.skipped)return res.writeHead(400).end();
-        travelEntry("card.answered",{target:"s34",answers});
-        const draft={app:{name:"Mail",logo:null,account:"travel@example.invalid"},recipients:[{role:"to",address:"team@example.invalid"}],subject:"Trip",fields:{to:null,subject:true},body:"Here is the route."};
-        travelEntry("effect.requested",{effectId:"send",effectKind:"send_mail",proposal:{body:draft.body},card:{kind:"ask",approvalEffectId:"send",text:"Send?",draft,actions:[{id:"allow",label:"Send"},{id:"deny",label:"Discard"}]}});
-      }else{
-        if(json.answer!=="allow"||json.edits?.text!=="Here is the route. Enjoy!")return res.writeHead(400).end();
-        travelEntry("effect.resolved",{effectId:"send",decision:"approved",answerId:"allow"});
-        travelEntry("effect.applied",{target:"s36",sent:{at:new Date().toISOString(),edited:true}});
+    if (json.botId === "extra2" && req.url.endsWith("/answer")) {
+      if (json.runId !== "travel" || json.messageId !== `s${travel.length}`)
+        return res.writeHead(409).end();
+      if (travel.length === 34) {
+        const { answers } = JSON.parse(json.answer);
+        if (
+          answers.route.selected?.join() !== "rome" ||
+          answers.route.other !== "Lyon" ||
+          !answers.date.skipped
+        )
+          return res.writeHead(400).end();
+        travelEntry("card.answered", { target: "s34", answers });
+        const draft = {
+          app: { name: "Mail", logo: null, account: "travel@example.invalid" },
+          recipients: [{ role: "to", address: "team@example.invalid" }],
+          subject: "Trip",
+          fields: { to: null, subject: true },
+          body: "Here is the route.",
+        };
+        travelEntry("effect.requested", {
+          effectId: "send",
+          effectKind: "send_mail",
+          proposal: { body: draft.body },
+          card: {
+            kind: "ask",
+            approvalEffectId: "send",
+            text: "Send?",
+            draft,
+            actions: [
+              { id: "allow", label: "Send" },
+              { id: "deny", label: "Discard" },
+            ],
+          },
+        });
+      } else {
+        if (json.answer !== "allow" || json.edits?.text !== "Here is the route. Enjoy!")
+          return res.writeHead(400).end();
+        travelEntry("effect.resolved", {
+          effectId: "send",
+          decision: "approved",
+          answerId: "allow",
+        });
+        travelEntry("effect.applied", {
+          target: "s36",
+          sent: { at: new Date().toISOString(), edited: true },
+        });
       }
-      return reply({json:{ok:true}});
+      return reply({ json: { ok: true } });
     }
     if (json.botId === "extra1" && req.url.endsWith("/answer")) {
       const first = prompts.length === 2;
