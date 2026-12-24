@@ -306,6 +306,36 @@ it.each([
   },
 );
 
+it.each(["Find trains.", "Ask a helper for trains."])(
+  "logs what Claude's own web search did as the run's work (%s)",
+  async (prompt) => {
+    const run = await startClaudeRun(true, true);
+    const runId = await run.send(prompt);
+    await run.continueRun(runId);
+    expect(await run.prisma.run.findUnique({ where: { id: runId } })).toMatchObject({
+      status: "completed",
+      error: null,
+    });
+    const helper = await run.prisma.run.findFirst({ where: { parentRunId: runId } });
+    const entries = await run.runEntries(helper?.id ?? runId);
+    const call = entries.find((e) => e.type === "tool.call" && e.payload.name === "web_search");
+    expect(call?.payload).toMatchObject({ native: true, input: expect.stringContaining("trains") });
+    expect(
+      entries.find(
+        (e) =>
+          e.type === "tool.result" &&
+          call?.type === "tool.call" &&
+          e.payload.callId === call.payload.callId,
+      )?.payload,
+    ).toMatchObject({ output: expect.stringContaining("https://example.test/"), isError: false });
+    expect(
+      (await run.runEntries(runId)).flatMap((e) =>
+        e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
+      ),
+    ).toEqual([expect.objectContaining({ kind: "text", text: "Hourly." })]);
+  },
+);
+
 type ExportedSpan = {
   name: string;
   parentSpanId?: string;

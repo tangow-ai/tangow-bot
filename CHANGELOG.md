@@ -20,6 +20,11 @@ How to write an entry:
 #### Changed
 
 - On the iPhone and Android, opening a conversation now loads its messages before anything else, and the bot's picture is in the header from the start.
+- Bots running on Claude Code or Codex now search the web with Claude's or ChatGPT's own search instead of DuckDuckGo, which had stopped answering many servers.
+
+#### Fixed
+
+- When DuckDuckGo blocks a search, bots on other models go straight to likely websites instead of asking you to solve a puzzle on their computer.
 
 ### 2026-12-23
 
