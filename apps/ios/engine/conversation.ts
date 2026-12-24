@@ -130,7 +130,7 @@ const blank = (): Drawn => ({ order: "", rows: new Map() });
 type Held = Drawn & {
   found?: ThreadState;
   state: ThreadState;
-  /** Reactions shown before the server says them back, by the nonce they left with. */
+  /** The person's own reactions, by the nonce they left with: a page may not hold them yet. */
   mine: Map<string, { messageId: string; emoji: string }>;
 };
 const held = new Map<string, Held>();
@@ -386,15 +386,14 @@ const reactedTo = ({ type, payload }: ThreadEntry) =>
     ? payload.replyTo?.entryId
     : undefined;
 
-/** A page's entries with the reactions to its messages it does not hold: those the other page heard
- * of, then the person's own, not yet said back. One to a message elsewhere would read as a message. */
-function reacted({ mine, found, state: live }: Held, page: ThreadState): ThreadEntry[] {
-  for (const nonce of live.entries.map(nonceOf)) if (nonce) mine.delete(nonce);
+/** A page's entries with the reactions to its messages it does not hold: those the live page heard
+ * of, then the person's own. One to a message elsewhere would read as a message. */
+function reacted({ mine, state: live }: Held, page: ThreadState): ThreadEntry[] {
   const shown = new Set<string | undefined>(onChain(page.entries).map(({ id }) => id));
-  const other = (page === live ? found : live)?.entries ?? [];
+  const heard = page === live ? [] : live.entries;
   const entries = mergeEntries(
     page.entries,
-    other.filter((entry) => shown.has(reactedTo(entry))),
+    heard.filter((entry) => shown.has(reactedTo(entry))),
   );
   const said = new Set(entries.map(nonceOf));
   const last = entries.at(-1);
