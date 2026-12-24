@@ -124,8 +124,7 @@ private struct SearchResults: View {
         ForEach(search.rows) { hit in
           NavigationLink(value: hit.chat) {
             HStack(alignment: .top) {
-              Portrait(
-                character: hit.chat.avatar, status: hit.chat.status, working: hit.chat.working)
+              Mark(chat: hit.chat)
               VStack(alignment: .leading) {
                 let kind = Text(hit.kind).font(.caption).foregroundStyle(.secondary)
                 HStack {

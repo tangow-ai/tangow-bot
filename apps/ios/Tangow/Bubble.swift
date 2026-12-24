@@ -3,8 +3,14 @@ import SwiftUI
 /// One row of a conversation.
 struct RowView: View {
   let row: Row
-  /// The bot's name, for VoiceOver.
+  /// The bot's name in a chat with one bot, for VoiceOver.
   let author: String
+  private var mine: Bool { row.kind == .user }
+  /// Whose words these are, and the routine they report on.
+  private var who: String {
+    guard let speaker = row.speaker else { return mine ? "You" : author }
+    return [speaker.name, row.title].compactMap { $0 }.joined(separator: " · ")
+  }
 
   var body: some View {
     VStack(spacing: 14) {
@@ -19,13 +25,19 @@ struct RowView: View {
 
   @ViewBuilder private var content: some View {
     switch row.kind {
-    case .user, .bot: message
+    case .user, .person, .bot: message
     case .unsupported:
-      HStack {
-        Text(row.text).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
-          .padding(.horizontal, 16).padding(.vertical, 11)
-          .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Tokens.border))
-        Spacer(minLength: 0)
+      signed {
+        HStack {
+          Text(row.text).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+            .padding(.horizontal, 16).padding(.vertical, 11)
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Tokens.border))
+            .accessibilityLabel { words in
+              if row.speaker != nil { Text(who) }
+              words
+            }
+          Spacer(minLength: 0)
+        }
       }
     case .line:
       Text(row.text).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
@@ -53,46 +65,157 @@ struct RowView: View {
 
   private var rule: some View { Tokens.border.frame(height: 1) }
 
-  private var message: some View {
-    let mine = row.kind == .user
-    let who = mine ? "You" : author
-    return HStack(spacing: 0) {
-      if mine { Spacer(minLength: 72) }
-      VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
-        if let title = row.title {
-          Text(title).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
-        }
-        if let quote = row.quote {
-          Text(quote).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
-        }
-        VStack(alignment: .leading, spacing: 9) {
-          ForEach(row.blocks.indices, id: \.self) { index in
-            BlockView(block: row.blocks[index]).equatable()
-          }
-        }
-        .foregroundStyle(mine ? Tokens.chatUserForeground : Tokens.foreground)
-        .tint(mine ? Tokens.chatUserForeground : Tokens.foreground)
-        .padding(.horizontal, 16).padding(.vertical, 11)
-        .background(mine ? Tokens.chatUser : Tokens.chatBot, in: .rect(cornerRadius: 20))
-        // The bubble grows a moment after its words, which must not show below it.
-        .clipShape(.rect(cornerRadius: row.writing ? 20 : 0))
-        if !row.reactions.isEmpty {
-          HStack(spacing: 4) {
-            ForEach(row.reactions, id: \.emoji) { reaction in
-              Text(reaction.count > 1 ? "\(reaction.emoji) \(reaction.count)" : reaction.emoji)
-                .font(.footnote).padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Tokens.chatBot, in: .capsule)
-            }
-          }
-        }
+  /// Puts a group's message under its author's name and beside their portrait.
+  @ViewBuilder private func signed(@ViewBuilder _ content: () -> some View) -> some View {
+    if let speaker = row.speaker {
+      Signed(name: row.named ? name(of: speaker) : nil) {
+        if row.faced { SpeakerMark(speaker: speaker, live: row.writing) }
+      } content: {
+        content()
       }
-      .accessibilityElement(children: .combine)
-      .accessibilityLabel { words in
-        Text(who)
-        words
-      }
-      if !mine { Spacer(minLength: 64) }
+    } else {
+      content()
     }
+  }
+
+  private func name(of speaker: Speaker) -> Text {
+    guard let title = row.title else { return Text(speaker.name) }
+    return Text("\(speaker.name)\(Text(" · \(title)").foregroundStyle(Tokens.mutedForeground))")
+  }
+
+  private var message: some View {
+    VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+      signed {
+        HStack(spacing: 0) {
+          if mine { Spacer(minLength: 72) }
+          bubble
+          if !mine { Spacer(minLength: row.speaker == nil ? 64 : 40) }
+        }
+      }
+      if !row.reactions.isEmpty {
+        HStack(spacing: 4) {
+          ForEach(row.reactions, id: \.emoji) { reaction in
+            Text(reaction.count > 1 ? "\(reaction.emoji) \(reaction.count)" : reaction.emoji)
+              .font(.footnote).padding(.horizontal, 8).padding(.vertical, 4)
+              .background(Tokens.chatBot, in: .capsule)
+          }
+        }
+        .padding(.leading, row.speaker == nil ? 0 : Tokens.message + 8)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel { words in
+      Text(who)
+      words
+    }
+  }
+
+  private var bubble: some View {
+    // A person's words, whoever they are, wear the user color.
+    let person = row.kind != .bot
+    return VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+      if let title = row.title, row.speaker == nil {
+        Text(title).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
+      }
+      if let quote = row.quote {
+        Text(quote).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
+      }
+      VStack(alignment: .leading, spacing: 9) {
+        ForEach(row.blocks.indices, id: \.self) { index in
+          BlockView(block: row.blocks[index]).equatable()
+        }
+      }
+      .foregroundStyle(person ? Tokens.chatUserForeground : Tokens.foreground)
+      .tint(person ? Tokens.chatUserForeground : Tokens.foreground)
+      .padding(.horizontal, 16).padding(.vertical, 11)
+      .background(person ? Tokens.chatUser : Tokens.chatBot, in: .rect(cornerRadius: 20))
+      // The bubble grows a moment after its words, which must not show below it.
+      .clipShape(.rect(cornerRadius: row.writing ? 20 : 0))
+    }
+  }
+}
+
+/// Expo's `MessageRow`: a column for the portrait, kept when there is none, and the name above.
+struct Signed<Mark: View, Content: View>: View {
+  let name: Text?
+  @ViewBuilder let mark: Mark
+  @ViewBuilder let content: Content
+  @Environment(\.dynamicTypeSize) private var size
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: 8) {
+      ZStack { mark }.frame(width: Tokens.message)
+      VStack(alignment: .leading, spacing: 1) {
+        if let name {
+          name.font(.footnote.weight(.medium)).foregroundStyle(Tokens.foreground)
+            .lineLimit(size.isAccessibilitySize ? nil : 1).padding(.leading, 12).accessibilityHidden(true)
+        }
+        content
+      }
+    }
+  }
+}
+
+/// A bot's portrait, alive while it writes, or a person's initials.
+struct SpeakerMark: View {
+  let speaker: Speaker
+  let live: Bool
+  var size = Tokens.message
+
+  var body: some View {
+    if let avatar = speaker.avatar {
+      Portrait(character: avatar, status: live ? "running" : "", working: live, size: size)
+    } else {
+      Text(speaker.initials ?? "").font(.system(size: (size * 0.4).rounded(), weight: .semibold))
+        .foregroundStyle(Tokens.chatUserForeground)
+        .frame(width: size, height: size).background(Tokens.chatUser, in: .circle)
+        .accessibilityHidden(true)
+    }
+  }
+}
+
+/// Up to three bots side by side, then how many more.
+struct Members: View {
+  let bots: [Speaker]
+  private let size: CGFloat = 28
+
+  var body: some View {
+    HStack(spacing: -7) {
+      ForEach(bots.prefix(3)) { SpeakerMark(speaker: $0, live: false, size: size) }
+      if bots.count > 3 {
+        Text("+\(bots.count - 3)").font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(Tokens.foreground).frame(width: size, height: size)
+          .background(Tokens.muted, in: .circle)
+          .overlay { Circle().strokeBorder(Tokens.background, lineWidth: 2) }
+      }
+    }
+  }
+}
+
+/// Several bots in the place of one portrait, as in Expo's `GroupAvatar`.
+struct Pile: View {
+  let bots: [Speaker]
+
+  var body: some View {
+    let pair = bots.count == 2
+    let size = (Tokens.message * (pair ? 0.65 : 0.54)).rounded()
+    let places: [Alignment] =
+      pair ? [.topLeading, .bottomTrailing] : [.top, .bottomLeading, .bottomTrailing]
+    let shown = bots.count > 3 ? 2 : bots.count
+    ZStack {
+      ForEach(0..<shown, id: \.self) { index in
+        SpeakerMark(speaker: bots[index], live: false, size: size)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: places[index])
+      }
+      if bots.count > 3 {
+        Text("+\(bots.count - 2)").font(.system(size: 10, weight: .semibold))
+          .foregroundStyle(Tokens.foreground).frame(width: size, height: size)
+          .background(Tokens.muted, in: .circle)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+      }
+    }
+    .frame(width: Tokens.message, height: Tokens.message)
   }
 }
 

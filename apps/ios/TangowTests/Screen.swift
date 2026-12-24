@@ -22,7 +22,7 @@ import XCTest
     try store.save(Credential(origin: try origin("localhost"), token: "session"))
     server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s"}}"# }
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     session = Session(store: store, transport: server.reply, stream: server.stream)
     talk = session.conversation(with: Sample.chat("b", "Scout"))
@@ -168,6 +168,76 @@ import XCTest
     XCTAssertEqual(left, 0, accuracy: 1)
   }
 
+  /// Shows the group in place of the bot's conversation.
+  func enter() async {
+    server.answers["me"] = { Sample.me }
+    server.answers["spaces/list"] = { Sample.list(groups: [Sample.group()]) }
+    await session.refresh()
+    talk = session.conversation(with: session.sections!.flatMap(\.rows).first { $0.isGroup }!)
+    screen = ThreadController(talk)
+    window.rootViewController = screen
+  }
+  func page(_ entries: [[String: Any]], atlas: String?, ivy: String?) -> String {
+    cursor += 1
+    let live = [("x", "b", atlas), ("y", "c", ivy)].filter { $0.2 != nil }
+    return Sample.page(
+      entries, cursor: cursor, runs: live.map { Sample.run("running", id: $0.0, from: $0.1) },
+      progress: live.map {
+        Sample.event(cursor, "thread.progress", ["text": $0.2!], run: $0.0, from: $0.1)
+      })
+  }
+
+  func testHandover() async {
+    await enter()
+    let tall = String(repeating: Self.long, count: 4)
+    let longer = String(repeating: Self.long, count: 12)
+    let ask = Sample.user(1, "Go", extra: ["authorId": "me"])
+    server.answers["threads/get"] = { [page = page([ask], atlas: tall, ivy: "Hi")] in page }
+    await talk.load()
+    await rest()
+    server.answers["threads/get"] = { [page = page([ask], atlas: tall, ivy: longer)] in page }
+    await talk.load()
+    await rest()
+    await scroll(to: screen.layout.end - 400)
+    let before = tops
+    XCTAssertEqual(before.keys.min(), 2, "Only the second bot’s words are on screen")
+    let done = Sample.bot(2, tall, run: "x")
+    server.answers["threads/get"] = { [page = page([ask, done], atlas: nil, ivy: longer)] in page }
+    await talk.load()
+    await rest()
+    XCTAssertEqual(talk.lines?.map(\.id), ["e1", "e2", "progress:y"])
+    XCTAssertEqual(tops[2]!, before[2]!, accuracy: 1, "What is being read moved")
+  }
+
+  func testCrowd() async {
+    await enter()
+    let crowd = (1...200).map { seq in
+      switch seq % 4 {
+      case 0: Sample.user(seq, "Mine \(seq)", extra: ["authorId": "me"])
+      case 1: Sample.user(seq, "Theirs \(seq)", extra: ["authorId": "you"])
+      default: Sample.bot(seq, Self.long, from: seq % 4 == 2 ? "b" : "c")
+      }
+    }
+    func show(_ atlas: String?, _ ivy: String?) async {
+      server.answers["threads/get"] = { [page = page(crowd, atlas: atlas, ivy: ivy)] in page }
+      await talk.load()
+      await rest()
+    }
+    await show(nil, nil)
+    XCTAssertEqual(left, 0, accuracy: 1)
+    XCTAssertTrue(tops.keys.contains(199))
+    await show("Hello", "Hi")
+    XCTAssertEqual(screen.list.numberOfItems(inSection: 0), 203)
+    XCTAssertEqual(left, 0, accuracy: 1)
+    await scroll(to: screen.layout.end - 900)
+    let before = tops
+    await show(Self.long + Self.long, Self.long)
+    XCTAssertGreaterThan(Set(tops.keys).intersection(before.keys).count, 1)
+    for (row, top) in tops where before[row] != nil {
+      XCTAssertEqual(top, before[row]!, accuracy: 1, "Row \(row) moved while being read")
+    }
+  }
+
   func testTyping() async {
     await show(history)
     let rows = screen.list.numberOfItems(inSection: 0)
@@ -186,7 +256,7 @@ import XCTest
     var first = "p"
     server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s","primaryBotId":"\#(first)"}}"# }
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[{"id":"p","name":"Atlas","preview":"","avatarCharacter":"atlas","status":"running"},{"id":"q","name":"Ivy","preview":""}]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","groups":[],"bots":[{"id":"p","name":"Atlas","preview":"","avatarCharacter":"atlas","status":"running"},{"id":"q","name":"Ivy","preview":""}]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     await session.refresh()
     XCTAssertEqual(session.primary?.name, "Atlas")
@@ -208,7 +278,7 @@ import XCTest
   func testHeader() async {
     var status = "running"
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[{"id":"b","name":"Renamed","preview":"","status":"\#(status)","isOwner":true,"notifyOnFinish":false}]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","groups":[],"bots":[{"id":"b","name":"Renamed","preview":"","status":"\#(status)","isOwner":true,"notifyOnFinish":false}]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     await session.refresh()
     XCTAssertEqual(talk.name, "Renamed")

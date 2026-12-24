@@ -48,6 +48,7 @@ const slots = [
   "foreground",
   "foregroundSubtle",
   "inboxCard",
+  "muted",
   "mutedForeground",
   "primary",
   "primaryForeground",
@@ -59,6 +60,7 @@ const lengths = {
   tabBarPadding: sizes.tabBarPadding,
   tabBarInset: sizes.tabBarInset,
   hairline: sizes.hairline,
+  message: sizes.message,
   cardRadius: radii.mobileGroup,
 };
 

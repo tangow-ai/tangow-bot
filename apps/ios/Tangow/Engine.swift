@@ -12,6 +12,13 @@ struct ChatSection: Decodable, Equatable, Identifiable {
   var state: String { folded ? news ? "Collapsed, unread" : "Collapsed" : "Expanded" }
 }
 
+/// A bot, or another person of a group, as their messages are signed.
+struct Speaker: Decodable, Hashable, Identifiable {
+  let id, name: String
+  /// A bot's character; a person has initials instead.
+  let avatar, initials: String?
+}
+
 struct Chat: Decodable, Hashable, Identifiable {
   let id, name, preview: String
   let unread, muted: Bool
@@ -20,6 +27,9 @@ struct Chat: Decodable, Hashable, Identifiable {
   let updatedAt: String?
   let status: String
   let working: Bool
+  /// The bots of a group; none for a chat with one bot.
+  var members: [Speaker]? = nil
+  var isGroup: Bool { members != nil }
 
   /// What VoiceOver reads for its row in the list.
   func spoken(at time: String?) -> String {
@@ -31,7 +41,7 @@ struct Chat: Decodable, Hashable, Identifiable {
 }
 
 struct Inbox: Decodable {
-  /// Every bot of the space, folded away or not.
+  /// Every bot and group of the space, folded away or not.
   let roster: [Chat]
   let primary: Chat?
   let space, initials: String
@@ -81,17 +91,23 @@ actor Engine {
     try call("sections", [Array(folded)])
   }
 
-  func read(_ bot: String) throws -> Read { try call("read", [bot]) }
-  func markRead(_ bot: String) throws -> Read { try call("markRead", [bot]) }
-  func subscribe(_ bot: String) throws -> Read { try call("subscribe", [bot]) }
-  func send(_ bot: String, _ text: String, nonce: String) throws -> Read {
-    try call("send", [bot, text, nonce])
+  func read(_ chat: Chat) throws -> Read { try call("read", [chat.id, chat.isGroup]) }
+  func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
+  func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }
+  func send(_ chat: Chat, _ text: String, nonce: String) throws -> Read {
+    try call("send", [chat.id, chat.isGroup, text, nonce])
   }
-  func open(_ bot: String, _ raw: String) throws -> Change {
-    laidOut(try call("open", [bot, raw]))
+  /// Takes a page in; `whole` returns all of it, for a conversation that holds no row yet.
+  func open(_ id: String, _ raw: String, whole: Bool = false) throws -> Change {
+    laidOut(try call("open", [id, raw, whole]))
   }
-  func events(_ bot: String, _ frames: [String]) throws -> Change {
-    laidOut(try call("events", [bot, frames]))
+  /// What the latest list changes in a conversation, or nil when none of it was read.
+  func again(_ id: String) throws -> Change? {
+    let change: Change? = try call("again", [id])
+    return change.map(laidOut)
+  }
+  func events(_ id: String, _ frames: [String]) throws -> Change {
+    laidOut(try call("events", [id, frames]))
   }
 
   func face(_ character: String, status: String, before: String, reduced: Bool) -> Face? {
@@ -105,7 +121,7 @@ actor Engine {
       switch row.kind {
       case .bot:
         change.rows[index].blocks = blocks(of: row.text, link: address)
-      case .user:
+      case .user, .person:
         change.rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
       default: break
       }

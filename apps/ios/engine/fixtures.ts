@@ -77,6 +77,149 @@ async function answer() {
   run = null;
   emit("run.completed", {});
 }
+
+/** A group of four bots and two people. Its creator is not the one signed in. */
+const crew = {
+  id: "crew",
+  name: "Launch crew for the spring release and its partners",
+  unread: true,
+  muted: false,
+  pinned: false,
+  sectionId: "work",
+  creatorId: "noor",
+  leadBotId: null,
+  preview: "The venue is booked.",
+  updatedAt: "2025-01-03T11:00:00.123Z",
+  members: [
+    {
+      botId: "0",
+      name: "Researcher for product launches and interviews",
+      avatarCharacter: "atlas",
+    },
+    { botId: "1", name: "Writer", avatarCharacter: "ivy" },
+    { botId: "2", name: "Planner", avatarCharacter: "scout" },
+    { botId: "3", name: "Release notes", avatarCharacter: "genie" },
+  ],
+  people: [
+    { userId: "me", name: "Example Workspace Account", image: null },
+    { userId: "noor", name: "Noor Haddad", image: null },
+  ],
+};
+let left = false;
+const talk: object[] = [];
+const speaking = new Map<string, { botId: string; text: string }>();
+const listeners = new Set<ServerResponse>();
+let count = 1;
+function post(from: { authorId: string } | { botId: string; runId: string }, text: string) {
+  const seq = talk.length + 1;
+  const entry = {
+    id: `c${seq}`,
+    sessionId: "c",
+    seq,
+    parentId: seq === 1 ? null : `c${seq - 1}`,
+    ts: new Date(start + seq * 60_000).toISOString(),
+    type: "runId" in from ? "assistant.text" : "user.message",
+    payload: {
+      blocks: [{ kind: "text", text }],
+      ...("authorId" in from && { source: "app", authorId: from.authorId }),
+    },
+    ...("runId" in from && from),
+  };
+  talk.push(entry);
+  return entry;
+}
+post({ authorId: "noor" }, "Where are we on the launch?");
+post({ authorId: "noor" }, "I can book the venue today.");
+post({ botId: "0", runId: "c0" }, "**Three** interviews are left.");
+post({ botId: "0", runId: "c1" }, "The last one is on Friday.");
+post({ botId: "1", runId: "c2" }, "The announcement is ready to read.");
+post({ authorId: "me" }, "Thank you both.");
+post({ authorId: "noor" }, "The venue is booked.");
+function tell(type: string, payload: object, botId = "0", runId?: string) {
+  count++;
+  const event = { id: `w${count}`, spaceId: "home", threadId: "crew", botId, runId, seq: count };
+  const frame = { json: { ...event, type, createdAt: new Date().toISOString(), payload } };
+  for (const listener of listeners)
+    listener.write(`event: message\ndata: ${JSON.stringify(frame)}\n\n`);
+}
+/** Works for a while, then writes `length` words. */
+async function speak(botId: string, length: number) {
+  const runId = `crew${botId}`;
+  speaking.set(runId, { botId, text: "" });
+  tell("run.started", {}, botId, runId);
+  await setTimeout(3000);
+  for (let word = 1; word <= length; word++) {
+    const delta = `${botId === "0" ? "launch" : "draft"}${word} `;
+    speaking.get(runId)!.text += delta;
+    tell("thread.progress", { delta }, botId, runId);
+    await setTimeout(150);
+  }
+  const entry = post({ botId, runId }, speaking.get(runId)!.text);
+  speaking.delete(runId);
+  tell("session.entry.appended", { entries: [entry] }, botId, runId);
+  tell("run.completed", {}, botId, runId);
+}
+/** Answers a call about the group. */
+async function gather(call: string, text: string | undefined, res: ServerResponse) {
+  const reply = (json: unknown) => res.end(JSON.stringify({ json }));
+  if (left) {
+    res.statusCode = 404;
+    return reply({ message: "Resource not found" });
+  }
+  if (call === "markRead") crew.unread = false;
+  if (call === "subscribe") {
+    res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
+    listeners.add(res);
+    res.on("close", () => listeners.delete(res));
+    return;
+  }
+  if (call === "send") {
+    left = text === "Goodbye";
+    tell("session.entry.appended", { entries: [post({ authorId: "me" }, text ?? "")] });
+    if (!left)
+      for (const [bot, words] of [
+        ["0", 40],
+        ["1", 20],
+      ] as const)
+        void speak(bot, words);
+  }
+  if (call !== "get") return reply({ ok: true });
+  const runs = [...speaking].map(([id, { botId }]) => ({
+    id,
+    botId,
+    userId: "me",
+    status: "running",
+  }));
+  return reply({
+    threadId: "crew",
+    groupId: "crew",
+    groupName: crew.name,
+    members: crew.members,
+    people: crew.people,
+    cursor: count,
+    entries: talk,
+    olderCursor: null,
+    progress: [...speaking].flatMap(([runId, { botId, text }]) =>
+      text
+        ? [
+            {
+              id: runId,
+              spaceId: "home",
+              threadId: "crew",
+              botId,
+              runId,
+              seq: count,
+              type: "thread.progress",
+              createdAt: new Date().toISOString(),
+              payload: { text },
+            },
+          ]
+        : [],
+    ),
+    run: runs[0] ?? null,
+    activeRuns: runs,
+  });
+}
 const server = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -112,6 +255,7 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/me")
     return reply({
       json: {
+        userId: "me",
         name: "Example Workspace Account",
         email: "workspace-account@example.invalid",
         spaceId: "home",
@@ -124,7 +268,7 @@ const server = createServer(async (req, res) => {
     if (reads === 1) {
       return reply({
         json: {
-          current: { id: "home", bots: [] },
+          current: { id: "home", bots: [], groups: [] },
           spaces: [{ id: "home", name: "Personal", botSections: [] }],
         },
       });
@@ -190,7 +334,7 @@ const server = createServer(async (req, res) => {
     }));
     return reply({
       json: {
-        current: { id: "home", bots },
+        current: { id: "home", bots, groups: left ? [] : [crew] },
         spaces: [
           {
             id: "home",
@@ -217,6 +361,13 @@ const server = createServer(async (req, res) => {
         snippet: "Draft the reply.",
         messageId: "first",
       },
+      {
+        kind: "message",
+        groupId: "crew",
+        title: "Venue notes",
+        snippet: "The venue is booked.",
+        messageId: "c7",
+      },
       { kind: "file", botId: "2", title: "Launch notes.pdf", snippet: "Schedule for next week" },
       {
         kind: "conversation",
@@ -237,6 +388,7 @@ const server = createServer(async (req, res) => {
   }
   if (req.url?.startsWith("/rpc/threads/")) {
     const { json } = JSON.parse(body);
+    if (json.groupId === "crew") return gather(req.url.slice(13), json.text, res);
     if (req.url.endsWith("/markRead")) {
       seen.add(json.botId);
       return reply({ json: { ok: true } });

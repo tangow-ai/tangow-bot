@@ -85,6 +85,54 @@ import XCTest
     }
   }
 
+  func testGroupMark() async {
+    let states = [(false, false), (true, false), (true, true)]
+    await stack(
+      ForEach(states.indices, id: \.self) { index in
+        ChatRow(
+          chat: Chat(
+            id: "g", name: "Launch crew", preview: "", unread: states[index].0,
+            muted: states[index].1, avatar: "", updatedAt: nil, status: "", working: false,
+            members: []), today: Sample.start)
+      })
+    let marks = states.indices.map { ink(CGRect(x: 16, y: $0 * 56, width: 40, height: 56)) }
+    XCTAssertGreaterThan(marks[0], 10)
+    XCTAssertLessThan(marks[0], 200, "A sign, not a portrait")
+    XCTAssertGreaterThan(marks[1], marks[0] * 1.1, "In ink")
+    XCTAssertLessThan(marks[2], marks[0] * 0.7, "Faded")
+  }
+
+  func testSides() async {
+    func row(_ kind: Row.Kind, _ speaker: Speaker?) -> some View {
+      RowView(
+        row: Row(
+          id: "a", kind: kind, text: "", gap: 0, marker: nil, title: nil, quote: nil, count: nil,
+          reactions: [], speaker: speaker, named: false, faced: speaker != nil,
+          blocks: [.text(.init(text: "Hi"))]), author: "Atlas")
+    }
+    let person = Speaker(id: "you", name: "Noor Haddad", avatar: nil, initials: "NH")
+    let bot = Speaker(id: "b", name: "Atlas", avatar: "atlas", initials: nil)
+    await stack(
+      Group {
+        row(.user, nil)
+        row(.person, person)
+        row(.bot, bot)
+      })
+    let inks = (0..<3).map { row in
+      [(0, 32), (40, 100), (290, 100)].map { x, width in
+        ink(CGRect(x: x, y: row * 56, width: width, height: 56))
+      }
+    }
+    let (mine, theirs, bots) = (inks[0], inks[1], inks[2])
+    XCTAssertEqual(mine[0] + mine[1], 0, accuracy: 1)
+    XCTAssertGreaterThan(mine[2], 1000)
+    XCTAssertGreaterThan(theirs[0], 500, "Initials on the user color")
+    XCTAssertGreaterThan(theirs[1], 1000, "Their words wear it too")
+    XCTAssertGreaterThan(bots[0], 100)
+    XCTAssertLessThan(bots[1], theirs[1] / 2, "A bot’s words stay on paper")
+    XCTAssertEqual(theirs[2] + bots[2], 0, accuracy: 1)
+  }
+
   func testDot() async {
     await stack(
       ForEach([false, true], id: \.self) { news in
@@ -117,7 +165,7 @@ import XCTest
     defer { try? store.clear() }
     server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s"}}"# }
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Atlas","preview":""}]},"spaces":[{"id":"s","name":"Studio","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","groups":[],"bots":[{"id":"a","name":"Atlas","preview":""}]},"spaces":[{"id":"s","name":"Studio","botSections":[]}]}}"#
     }
     let session = Session(store: store, transport: server.reply, stream: server.stream)
     func room(at size: DynamicTypeSize) async throws -> CGFloat {

@@ -47,7 +47,7 @@ import XCTest
     server.answers["threads/get"] = { [history] in Sample.snapshot(history) }
     server.answers["me"] = { #"{"json":{"name":"Sam Lee","spaceId":"s"}}"# }
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
     }
     session = Session(store: store, transport: server.reply, stream: server.stream)
     talk = session.conversation(with: Sample.chat("b", "Scout"))

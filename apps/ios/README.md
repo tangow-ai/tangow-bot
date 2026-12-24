@@ -1,10 +1,10 @@
 # Native iPhone experiment
 
-This client lets existing accounts search, read and answer direct chats in the default space, with replies streamed as they are written. Expo remains the shipping client. See [the behavior inventory](BEHAVIORS.md) for the scope.
+This client lets existing accounts search, read and answer direct chats and groups in the default space, with replies streamed as they are written. Expo remains the shipping client. See [the behavior inventory](BEHAVIORS.md) for the scope.
 
 Install the workspace with pnpm. From this directory run `pnpm bundle` before opening the shared Tangow scheme in Xcode. Rebundle after changing the engine or shared code. The app requires iOS 26 or newer. Leave the team and signing identity out of the project and pass them to xcodebuild at build time.
 
-For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPhone simulator and run `pnpm verify`. This type-checks and bundles the engine and starts a loopback fixture on an available port for the UI tests. The journeys cover signing in and out, relaunching, searching, retrying a failed search and answering a conversation that loses its connection. Arguments go to xcodebuild, as in `pnpm verify -only-testing:TangowUITests/Talking`. Use a disposable simulator because the app persists its session across launches.
+For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPhone simulator and run `pnpm verify`. This type-checks and bundles the engine and starts a loopback fixture on an available port for the UI tests. The journeys cover signing in and out, relaunching, searching, retrying a failed search, answering a conversation that loses its connection, and answering a group until the person leaves it. Arguments go to xcodebuild, as in `pnpm verify -only-testing:TangowUITests/Talking`. Use a disposable simulator because the app persists its session across launches.
 
 For a device compilation check without signing, run
 `xcodebuild build -scheme Tangow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.
@@ -13,9 +13,11 @@ The app accepts HTTPS or loopback HTTP. Only the server origin and bearer token 
 
 ## Who does what
 
-The engine is shared TypeScript running in JavaScriptCore, off the main thread. It holds each conversation, folds snapshots and events with `@tangow/core`, and returns only the rows that changed. It lays out Home's sections with `packages/core/src/inbox-spaces.ts`, as Expo does. It also takes link and table rules from `packages/chat-ui`, the faces' proportions and poses from `apps/mobile/lib/clay-face.ts`, and the initials from `apps/web/src/lib/user-initials.ts`, so changing those files changes this app.
+The engine is shared TypeScript running in JavaScriptCore, off the main thread. It holds each conversation, folds snapshots and events with `@tangow/core`, and returns only the rows that changed. It lays out Home's sections with `packages/core/src/inbox-spaces.ts`, as Expo does. It also takes link and table rules from `packages/chat-ui`, the faces' proportions and poses from `apps/mobile/lib/clay-face.ts`, and the state of runs between two snapshots from `apps/web/src/lib/thread-events.ts`, so changing those files changes this app.
 
-Swift owns HTTP, the cutting of the event stream, reconnection, Keychain and everything on screen. Its local equivalents of Expo behavior are origin validation, bearer transport and session cleanup, foreground polling, the reconnection delays, the state of the current run between two snapshots, Markdown layout, primary bot placement, preview fallback, mute state and calendar formatting.
+A bot's chat and a group's are one `Conversation`: its `Chat` says which, and the engine names the right target on the wire. In a group each row carries its speaker. A run or an author the events do not name makes the app read the page again.
+
+Swift owns HTTP, the cutting of the event stream, reconnection, Keychain and everything on screen. Its local equivalents of Expo behavior are origin validation, bearer transport and session cleanup, foreground polling, the reconnection delays, Markdown layout, primary bot placement, preview fallback, mute state and calendar formatting.
 
 The conversation is a `UICollectionView` with SwiftUI rows. A `LazyVStack` was tried first: it went blank when the field grew by a line. `ThreadLayout` keeps what is being read in place, and follows new words only from the end of the page. Each row watches its own content, so a streamed word draws one row again.
 

@@ -12,7 +12,7 @@ import SwiftUI
 
 /// One conversation: what it shows, what is being typed, and the stream that keeps it live.
 @MainActor @Observable final class Conversation: Identifiable {
-  /// The bot as the list last described it.
+  /// The bot or group as the list last described it.
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }
@@ -29,6 +29,11 @@ import SwiftUI
   private(set) var activity: String?
   private(set) var status: String?
   private(set) var answering = false
+  private(set) var asker: String?
+  /// The bots at work in a group.
+  private(set) var workers: [Speaker] = []
+  /// The person is no longer in this group, or it was deleted.
+  private(set) var gone = false
   /// Counts the times words arrived, and the messages sent, for the list to react to.
   private(set) var arrivals = 0
   private(set) var sent = 0
@@ -44,6 +49,9 @@ import SwiftUI
   @ObservationIgnored private var watch: UUID?
   @ObservationIgnored private var unseen = false
   @ObservationIgnored private var marking = false
+  /// The latest list has no such group.
+  @ObservationIgnored private var unlisted = false
+  @ObservationIgnored private var checking = false
 
   init(_ chat: Chat, session: Session) {
     self.chat = chat
@@ -52,8 +60,22 @@ import SwiftUI
   }
 
   /// What the empty field asks for.
-  var prompt: String { answering ? "Answer \(name)…" : "Message \(name)" }
-  func meet(_ chat: Chat) { set(\.chat, chat) }
+  var prompt: String { answering ? "Answer \(asker ?? name)…" : "Message \(name)" }
+  func meet(_ chat: Chat) {
+    set(\.chat, chat)
+    unlisted = false
+  }
+  /// The list left this group out, as it also does while too few of its bots are active. It is gone
+  /// once the server refuses its page too.
+  func check() {
+    unlisted = true
+    guard watch != nil, !gone, !checking else { return }
+    checking = true
+    Task {
+      await load()
+      checking = false
+    }
+  }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
   var canSend: Bool { !sending && !words.isEmpty }
@@ -67,12 +89,12 @@ import SwiftUI
   /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
     do {
-      let id = id
+      let chat = chat
       let change = try await session.ask(
-        { try await $0.read(id) },
+        { try await $0.read(chat) },
         then: { engine, page in
-          guard wanted() else { throw CancellationError() }
-          return try await engine.open(id, page)
+          guard wanted(), !gone else { throw CancellationError() }
+          return try await engine.open(id, page, whole: lines == nil)
         })
       let again = lines != nil
       apply(change)
@@ -80,6 +102,7 @@ import SwiftUI
       unreachable = false
       return true
     } catch {
+      if unlisted, case Failure.rejected = error { gone = true }
       if wanted() { unreachable = lines == nil }
       return false
     }
@@ -92,12 +115,12 @@ import SwiftUI
     let mine = UUID()
     watch = mine
     defer { if watch == mine { watch = nil } }
-    let here = { [unowned self] in watch == mine && !Task.isCancelled }
+    let here = { [unowned self] in watch == mine && !gone && !Task.isCancelled }
     var delay = Duration.milliseconds(250)
     while true {
       if await load(while: here), here() {
         see(sleep)
-        try? await session.listen(to: id) { engine, chunks in
+        try? await session.listen(to: chat) { engine, chunks in
           var frames = Frames()
           for try await chunk in chunks {
             let events = frames.take(chunk)
@@ -110,7 +133,7 @@ import SwiftUI
               see(sleep)
             }
             // The page holds the whole reply, even when an event that carried it was unreadable.
-            if change.ended { Task { if await load(while: here), here() { see(sleep) } } }
+            if change.stale { Task { if await load(while: here), here() { see(sleep) } } }
             // At most one update per frame, however fast the server writes.
             try await Task.sleep(for: .milliseconds(16))
           }
@@ -133,9 +156,9 @@ import SwiftUI
     draft = ""
     refusal = nil
     do {
-      let id = id
+      let chat = chat
       try await session.ask(
-        { try await $0.send(id, message, nonce: nonce) }, then: { _, _ in })
+        { try await $0.send(chat, message, nonce: nonce) }, then: { _, _ in })
       unsent = nil
     } catch {
       draft = draft.isEmpty ? typed : typed + "\n" + draft
@@ -162,8 +185,8 @@ import SwiftUI
       while unseen, watch != nil {
         unseen = false
         do {
-          let id = id
-          try await session.ask({ try await $0.markRead(id) }, then: { _, _ in })
+          let chat = chat
+          try await session.ask({ try await $0.markRead(chat) }, then: { _, _ in })
           await session.refresh(again: true)
         } catch {
           unseen = true
@@ -174,7 +197,7 @@ import SwiftUI
     }
   }
 
-  private func apply(_ change: Change) {
+  func apply(_ change: Change) {
     var held = Dictionary(uniqueKeysWithValues: (lines ?? []).map { ($0.id, $0) })
     for row in change.rows {
       if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
@@ -185,6 +208,8 @@ import SwiftUI
     set(\.activity, change.activity)
     set(\.status, change.status)
     set(\.answering, change.answering)
+    set(\.asker, change.asker)
+    set(\.workers, change.workers)
     set(\.failure, change.failure)
   }
 

@@ -188,6 +188,21 @@ func threadTime(_ raw: String, now: Date, calendar: Calendar) -> String? {
   return formatter.string(from: date)
 }
 
+/// What stands for a chat in a list: a bot's portrait, or a group's `#`.
+struct Mark: View {
+  let chat: Chat
+
+  var body: some View {
+    if chat.isGroup {
+      Text("#").font(.system(size: 26, weight: .semibold))
+        .foregroundStyle(chat.fresh ? Tokens.foreground : Tokens.foregroundSubtle)
+        .frame(width: Measure.mark, height: Measure.mark)
+    } else {
+      Portrait(character: chat.avatar, status: chat.status, working: chat.working)
+    }
+  }
+}
+
 /// One line per chat. What the row no longer shows, VoiceOver still reads.
 struct ChatRow: View {
   let chat: Chat
@@ -202,7 +217,7 @@ struct ChatRow: View {
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
       : AnyLayout(HStackLayout(spacing: 8))
     HStack(spacing: Measure.gap) {
-      Portrait(character: chat.avatar, status: chat.status, working: chat.working)
+      Mark(chat: chat)
         .opacity(chat.muted ? 0.55 : 1)
       line {
         Text(chat.name).font(.body).fontWeight(chat.fresh ? .bold : .regular)

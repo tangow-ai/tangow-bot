@@ -1,25 +1,32 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
-import type { appContract, MessageBlock, ProductEvent, ThreadItem } from "@tangow/contracts";
-import { CHOICE_DISMISSED_ANSWER_ID, isLinkPreviewCard } from "@tangow/contracts";
+import type {
+  appContract,
+  MessageBlock,
+  ProductEvent,
+  RunStatus,
+  ThreadItem,
+} from "@tangow/contracts";
+import { CHOICE_DISMISSED_ANSWER_ID, characterById, isLinkPreviewCard } from "@tangow/contracts";
 import type { ThreadRow, ThreadView } from "@tangow/core";
 import {
   answersPendingQuestion,
+  appendedEntries,
   applyEntryEvent,
   botWordsOf,
   drawsNothing,
   failureSinceLabel,
+  groupLeadBotId,
   isAsideOnlyMessage,
   isRunTerminalEvent,
   isSecretAskBlock,
   isToolActivityBlock,
   isWorkingStatus,
+  latestActivityLabel,
   narrationSegments,
   projectThreadView,
   runFailureError,
   skillSourcesOf,
-  threadEntriesOf,
   threadTimeMarkerLabel,
-  withRefreshedEntries,
 } from "@tangow/core";
 import {
   linkHref,
@@ -27,18 +34,23 @@ import {
   repairMarkdownTables,
   truncateMarkdownForRender,
 } from "../../../packages/chat-ui/src/markdown.js";
+import type { ThreadState } from "../../web/src/lib/thread-events.js";
+import {
+  activeThreadRuns,
+  reconcileRefreshedThread,
+  reduceThreadState,
+} from "../../web/src/lib/thread-events.js";
+import { initials, roster } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>["threads"];
 type Snapshot = InferContractRouterOutputs<typeof appContract>["threads"]["get"];
-type Run = { id: string; botId?: string; status: string; error?: string | null };
-type State = Omit<ReturnType<typeof threadEntriesOf<Snapshot>>, "run" | "activeRuns"> & {
-  run: Run | null;
-  activeRuns?: Run[];
-};
+/** A bot, or another person of a group, as their messages are signed. */
+type Speaker = { id: string; name: string; avatar?: string; initials?: string };
 type Row = {
   id: string;
-  kind: "user" | "bot" | "line" | "divider" | "failure" | "unsupported";
+  /** `person` is another person of a group: only the signed-in one is `user`. */
+  kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
   gap: number;
   marker?: string;
@@ -48,36 +60,61 @@ type Row = {
   /** How many times a routine failed in a row, and since when. */
   count?: string;
   reactions: { emoji: string; count: number }[];
+  /** In a group, who a message is from; `named` above it and `faced` beside it, once per burst. */
+  speaker?: Speaker;
+  named: boolean;
+  faced: boolean;
 };
 
 const LOCALE = "en-US";
-const held = new Map<string, { state: State; order: string; rows: Map<string, string> }>();
+const held = new Map<string, { state: ThreadState; order: string; rows: Map<string, string> }>();
 
-export const read = (botId: string) => wire("threads/get", { botId } satisfies Inputs["get"]);
-export const markRead = (botId: string) =>
-  wire("threads/markRead", { botId } satisfies Inputs["markRead"]);
-export const send = (botId: string, text: string, clientNonce: string) =>
-  wire("threads/send", { botId, text, clientNonce } satisfies Inputs["send"]);
-export const subscribe = (botId: string) =>
+const target = (id: string, group: boolean) => (group ? { groupId: id } : { botId: id });
+
+export const read = (id: string, group: boolean) =>
+  wire("threads/get", target(id, group) satisfies Inputs["get"]);
+export const markRead = (id: string, group: boolean) =>
+  wire("threads/markRead", target(id, group) satisfies Inputs["markRead"]);
+export const send = (id: string, group: boolean, text: string, clientNonce: string) =>
+  wire("threads/send", { ...target(id, group), text, clientNonce } satisfies Inputs["send"]);
+export const subscribe = (id: string, group: boolean) =>
   wire("threads/subscribe", {
-    botId,
-    cursor: held.get(botId)?.state.cursor ?? -1,
+    ...target(id, group),
+    cursor: held.get(id)?.state.cursor ?? -1,
   } satisfies Inputs["subscribe"]);
 
-/** Takes a snapshot in: the first shows whole, a later one only what it changes. */
-export function open(botId: string, raw: string) {
-  const next: State = threadEntriesOf(unwrap<Snapshot>(raw));
-  const before = held.get(botId);
-  if (!before || before.state.threadId !== next.threadId) {
-    held.set(botId, { state: next, order: "", rows: new Map() });
-  } else if (next.cursor >= before.state.cursor) {
-    before.state = withRefreshedEntries(before.state, next, false);
-  } else {
-    const { entries, olderCursor, cursor, layer, run, activeRuns } = before.state;
-    before.state = { ...next, entries, olderCursor, cursor, layer, run, activeRuns };
-  }
-  return change(botId);
+/** Takes a snapshot in, and returns what it changes, or the `whole` page to who holds none of it. */
+export function open(id: string, raw: string, whole: boolean) {
+  const page = unwrap<Snapshot>(raw);
+  const before = held.get(id);
+  const { snapshot } = reconcileRefreshedThread(before?.state ?? null, page, null);
+  // Either page may know people and bots the other only numbers; the newer one words them.
+  const earlier = before?.state.threadId === page.threadId ? before.state : undefined;
+  const state = {
+    ...snapshot,
+    people: known(({ userId }) => userId, snapshot.people, page.people, earlier?.people),
+    authorBots: known(
+      ({ botId }) => botId,
+      snapshot.authorBots,
+      page.authorBots,
+      earlier?.authorBots,
+    ),
+  };
+  const drawn = !whole && before?.state.threadId === page.threadId && before;
+  held.set(id, { order: "", rows: new Map(), ...drawn, state });
+  return change(id);
 }
+
+/** One of each, as the first list that has it says. */
+function known<T>(id: (one: T) => string, ...lists: (readonly T[] | undefined)[]): T[] {
+  const all = new Map<string, T>();
+  for (const one of lists.flatMap((list) => list ?? []))
+    if (!all.has(id(one))) all.set(id(one), one);
+  return [...all.values()];
+}
+
+/** What a new roster changes in a conversation already read. */
+export const again = (id: string) => (held.has(id) ? change(id) : "null");
 
 /** The address a link may open: web, mail and phone only. */
 export const address = (link: string) => JSON.stringify(linkHref(link) ?? null);
@@ -85,19 +122,19 @@ export const address = (link: string) => JSON.stringify(linkHref(link) ?? null);
 export const segments = (text: string) => JSON.stringify(linkifyText(text));
 
 /** Takes the stream's frames in; one that is not an event of this conversation is skipped. */
-export function events(botId: string, frames: string[]) {
-  const thread = held.get(botId);
+export function events(id: string, frames: string[]) {
+  const thread = held.get(id);
   if (!thread) throw Error("Unknown conversation");
   let words = false;
-  let ended = false;
+  let stale = false;
   for (const frame of frames) {
     const event = eventOf(frame);
     if (event?.threadId !== thread.state.threadId || event.seq <= thread.state.cursor) continue;
-    thread.state = applyEntryEvent({ ...thread.state, ...runsAfter(thread.state, event) }, event);
-    words ||= botWordsOf(event).length > 0;
-    ended ||= isRunTerminalEvent(event);
+    thread.state = after(thread.state, event);
+    words ||= botWordsOf(event).length > 0 || othersIn(event).length > 0;
+    stale ||= isRunTerminalEvent(event) || leavesUnknown(thread.state, event);
   }
-  return change(botId, words, ended);
+  return change(id, words, stale);
 }
 
 function eventOf(frame: string): ProductEvent | undefined {
@@ -109,51 +146,140 @@ function eventOf(frame: string): ProductEvent | undefined {
   }
 }
 
-/** The runs after an event, as the other clients follow them between two snapshots. */
-function runsAfter(state: State, event: ProductEvent): Pick<State, "run" | "activeRuns"> {
-  const { run } = state;
-  const id = event.runId;
-  if (id && event.type === "run.started") {
-    const started = { id, botId: event.botId, status: "running" };
-    return { run: started, activeRuns: [started] };
-  }
-  if (id && event.type === "computer.takeover.requested") {
-    const waiting = { id, botId: event.botId, status: "waiting_takeover" };
-    return { run: waiting, activeRuns: [waiting] };
-  }
-  if (run?.id !== id || !isRunTerminalEvent(event)) return state;
-  const status = event.type.slice("run.".length);
-  return { run: { ...run!, status, error: runFailureError(event) }, activeRuns: [] };
+function after(state: ThreadState, event: ProductEvent): ThreadState {
+  const next = applyEntryEvent(state, event);
+  if (event.type === "thread.progress" || appendedEntries(event).length > 0) return next;
+  const { run, activeRuns } = reduceThreadState(state, event) ?? state;
+  // A run that ended stays until the next one, for the header to react to.
+  const ended = isRunTerminalEvent(event) && state.run?.id === event.runId ? state.run : null;
+  const status = event.type.slice("run.".length) as RunStatus;
+  return { ...next, run: run ?? (ended && { ...ended, status }), activeRuns };
 }
 
-function change(botId: string, words = false, ended = false) {
-  const thread = held.get(botId)!;
-  const { run, activeRuns = run ? [run] : [], entries, layer } = thread.state;
+/** The other people who wrote. */
+function othersIn(event: ProductEvent) {
+  return appendedEntries(event).flatMap((entry) => {
+    const id = entry.type === "user.message" && entry.payload.authorId;
+    return id && id !== roster.viewer ? [id] : [];
+  });
+}
+
+/** Whether an event of a group left out what its page says: whose run it is, or who wrote. */
+function leavesUnknown(state: ThreadState, event: ProductEvent) {
+  if (!state.groupId) return false;
+  return (
+    (event.type === "run.started" && !owner(state, event.runId)) ||
+    appendedEntries(event).some(
+      (entry) => entry.type === "assistant.ask" && !owner(state, entry.runId),
+    ) ||
+    othersIn(event).some((id) => !state.people?.some(({ userId }) => userId === id)) ||
+    botWordsOf(event).some(({ botId }) => !botOf(botId, state))
+  );
+}
+
+const owner = (state: ThreadState, runId?: string) =>
+  activeThreadRuns(state).find(({ id }) => id === runId)?.userId;
+
+/** A group's bots. The list hears of a change before the page does, except when it was read earlier. */
+const membersOf = ({ groupId, members }: ThreadState) =>
+  known(({ botId }) => botId, roster.groups.get(groupId ?? "")?.members, members);
+
+function botOf(id: string | undefined, state: ThreadState) {
+  return (
+    membersOf(state).find((bot) => bot.botId === id) ??
+    roster.bots.get(id ?? "") ??
+    state.authorBots?.find((bot) => bot.botId === id)
+  );
+}
+
+export const botSpeaker = (bot: {
+  botId: string;
+  name: string;
+  avatarCharacter: string | null;
+}): Speaker => ({
+  id: bot.botId,
+  name: bot.name,
+  avatar: characterById(bot.avatarCharacter).id,
+});
+
+/** Who a group's message is from; none for the signed-in person's, or in a direct chat. */
+function speakerOf(item: ThreadItem, state: ThreadState): Speaker | undefined {
+  if (!state.groupId) return undefined;
+  const group = roster.groups.get(state.groupId);
+  if (item.kind === "message" && item.role === "user") {
+    // An older server does not say who made a group, but lists them first.
+    const id = item.authorId ?? group?.creatorId ?? group?.people?.[0]?.userId;
+    if (!id || !roster.viewer || id === roster.viewer) return undefined;
+    const name = state.people?.find(({ userId }) => userId === id)?.name ?? "";
+    return { id, name, initials: initials(name) };
+  }
+  if (item.kind !== "message" && item.kind !== "routine" && item.kind !== "effect")
+    return undefined;
+  const { name, avatarCharacter } = botOf(item.botId, state) ?? {
+    name: group?.name ?? "Bot",
+    avatarCharacter: null,
+  };
+  return botSpeaker({ botId: item.botId ?? "", name, avatarCharacter });
+}
+
+function change(id: string, words = false, stale = false) {
+  const thread = held.get(id)!;
+  const { state } = thread;
+  const { run, entries, layer } = state;
+  const members = membersOf(state);
+  const runs = activeThreadRuns(state);
+  const others = new Set(
+    runs.flatMap(({ id, userId }) =>
+      userId && roster.viewer && userId !== roster.viewer ? [id] : [],
+    ),
+  );
   const view = projectThreadView(entries, {
     progress: layer,
     imageStacks: true,
+    othersRun: (id) => others.has(id),
     rendersNothing: (item) => drawsNothing(item, (blocks) => visible(blocks).length > 0),
   });
-  const rows = rowsOf(view);
+  const rows = rowsOf(view, state);
   const drawn = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
   const order = JSON.stringify([...drawn.keys()]);
   const changed = [...drawn].filter(([id, row]) => thread.rows.get(id) !== row);
   const sameOrder = order === thread.order;
   thread.rows = drawn;
   thread.order = order;
-  const working = isWorkingStatus(run?.status) && run?.id !== view.waiting?.runId;
+  const works = (run: (typeof runs)[number]) =>
+    isWorkingStatus(run.status) && run.id !== view.waiting?.runId;
+  const atWork = state.groupId ? runs.filter(works) : [];
+  const workers = [...new Set(atWork.map(({ botId }) => botId))]
+    .flatMap((id) => members.find(({ botId }) => botId === id) ?? [])
+    .map(botSpeaker);
+  const working = state.groupId ? workers.length > 0 : !!run && works(run);
+  // A group's line names one bot's tool or none: several would mislabel it, and so would the tool
+  // of a bot that waits or has no name yet.
+  const own = atWork.filter(({ botId }) => workers.length === 1 && botId === workers[0]?.id);
+  const activity = state.groupId
+    ? latestActivityLabel(new Map([...layer].filter(([id]) => own.some((run) => run.id === id))))
+    : view.activityLabel;
+  const silent = !view.rows.some(({ item }) => item.kind === "message" && isLive(item));
+  const lead = state.groupId
+    ? groupLeadBotId(
+        members.map(({ botId }) => ({ id: botId })),
+        roster.groups.get(state.groupId)?.leadBotId,
+      )
+    : id;
   const error =
     run?.status === "failed" && runFailureError({ type: "run.failed", payload: { ...run } });
   return `{"order":${sameOrder ? "null" : order},"rows":[${changed.map(([, row]) => row)}],${JSON.stringify(
     {
       working,
-      typing: working && !view.rows.some(({ item }) => item.kind === "message" && isLive(item)),
-      activity: view.activityLabel,
-      answering: answersPendingQuestion(view, botId, activeRuns),
+      typing: working && (!!state.groupId || silent),
+      workers,
+      activity,
+      answering: !!lead && answersPendingQuestion(view, lead, runs),
+      asker: state.groupId && botOf(lead, state)?.name,
       status: run?.status,
       failure: error ? { run: run?.id, text: error } : undefined,
       words,
-      ended,
+      stale,
     },
   ).slice(1)}`;
 }
@@ -185,12 +311,12 @@ const drawnWhole = new Set<MessageBlock["kind"]>(["text", "progress", "skill_sou
 
 type Part = Pick<Row, "kind" | "text"> & Partial<Row>;
 
-function partsOf(row: ThreadRow, view: ThreadView): Part[] {
+function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
   const { item, routine } = row;
   switch (item.kind) {
     case "message": {
       const blocks = visible(item.blocks);
-      if (isAsideOnlyMessage(blocks)) return blocks.map((block) => line(asideText(block)));
+      if (isAsideOnlyMessage(blocks)) return blocks.map((block) => line(asideText(block, state)));
       const quote = item.role === "user" ? quoteOf(item, view) : undefined;
       const bubbles = narrationSegments(item.blocks, (block) =>
         visible([block]).length ? wordsOf(block) || undefined : undefined,
@@ -229,7 +355,7 @@ function partsOf(row: ThreadRow, view: ThreadView): Part[] {
     case "divider":
       return [{ kind: "divider", text: DIVIDERS[item.reason] }];
     case "handoff":
-      return [line(asideText(item))];
+      return [line(asideText(item, state))];
     case "botMessage": {
       const intent = item.intent === "fyi" ? "FYI" : capitalized(item.intent);
       const verb = item.direction === "sent" ? "Messaged" : "Message from";
@@ -257,8 +383,16 @@ const markdown = (text: string) => repairMarkdownTables(truncateMarkdownForRende
 const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const skillText = (name: string, change: string) => `Skill ${change} · ${name}`;
 
-function asideText(block: MessageBlock | Extract<ThreadItem, { kind: "handoff" }>) {
-  if (block.kind === "handoff") return ["bot messaged bot", block.text].filter(Boolean).join(" · ");
+function asideText(
+  block: MessageBlock | Extract<ThreadItem, { kind: "handoff" }>,
+  { members }: ThreadState,
+) {
+  if (block.kind === "handoff") {
+    const [from, to] = [block.fromBotId, block.toBotId].map(
+      (id) => members?.find(({ botId }) => botId === id)?.name ?? "bot",
+    );
+    return [`${from} messaged ${to}`, block.text].filter(Boolean).join(" · ");
+  }
   if (block.kind === "channel_message") return `${block.fromLabel}: ${block.text}`;
   return "text" in block ? (block.text ?? "") : "";
 }
@@ -275,10 +409,14 @@ function quoteOf(
   return visible(target.item.blocks).map(wordsOf).filter(Boolean).join("\n") || undefined;
 }
 
-function rowsOf(view: ThreadView): Row[] {
+function rowsOf(view: ThreadView, state: ThreadState): Row[] {
   let aside = false;
   return view.rows.flatMap((row) => {
-    const parts = partsOf(row, view);
+    const parts = partsOf(row, view, state);
+    const speaker = speakerOf(row.item, state);
+    const signed = (part?: Part) =>
+      speaker && !!part && part.kind !== "line" && part.kind !== "failure";
+    const last = parts.findLastIndex(signed);
     const isAside = parts.length > 0 && parts.every((part) => part.kind === "line");
     const joined = (aside && isAside) || row.chained;
     aside = isAside;
@@ -287,6 +425,9 @@ function rowsOf(view: ThreadView): Row[] {
       const gap = row.marker ? 14 : joined ? 0 : row.firstOfGroup ? 14 : 3;
       return {
         ...part,
+        ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
+        named: row.firstOfGroup && first && !!signed(part),
+        faced: row.lastOfGroup && index === last,
         id: first ? row.item.id : `${row.item.id}:${index}`,
         gap: first ? gap : 8,
         marker: first && row.marker ? markerText(row.marker) : undefined,
