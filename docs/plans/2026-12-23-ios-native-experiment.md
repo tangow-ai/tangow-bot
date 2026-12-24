@@ -307,6 +307,7 @@ Slices 8a and 8b start together. The two models keep alternating code and review
 - **Check after slice 8:** if images make scrolling worse than Expo's, stop and say so.
 - **Media:** images, files and preview pictures are artifacts read from the signed-in server with `artifacts/get`, in the conversation's space. Nothing is loaded from another host, so section 3's rule on remote images stands. Their bytes never pass through the JavaScript engine. They are cached per account and erased at sign-out.
 - **Still never hidden:** what stays undrawn (widgets, computer and app connection cards) keeps the row "Open Tangow to see this".
+- **Deleting files:** no script deletes anything outside a folder it created itself, and it checks that path first: not empty, and inside the expected folder.
 
 **Agreed with the maintainer as missing at the verdict:** Library, the plus button and organizing, pages of a bot and of a group, pages behind Settings, notifications, live computer, widgets. They add screens, not evidence about fluidity.
 
