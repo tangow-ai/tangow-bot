@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-24
+
+#### Changed
+
+- On the iPhone and Android, opening a conversation now loads its messages before anything else, and the bot's picture is in the header from the start.
+
 ### 2026-12-23
 
 #### Changed
