@@ -594,6 +594,9 @@ extension Talk {
     let pending = Task { await talk.earlier() }
     await until("paging") { resume != nil }
     XCTAssertTrue(talk.loadingEarlier)
+    server.answers["threads/messages"] = { throw Failure.server }
+    await talk.earlier()
+    XCTAssertEqual(server.asked.filter { $0 == "threads/messages" }.count, 2)
     server.answers["threads/get"] = { Sample.snapshot([Sample.user(9, "Nine")], group: ["olderCursor": "e9"]) }
     await talk.load()
     resume?.resume(returning: Sample.snapshot([Sample.user(1, "One")]))
@@ -601,6 +604,7 @@ extension Talk {
     XCTAssertEqual(talk.rows?.map(\.id), ["e9"])
     XCTAssertNil(talk.error)
     resume = nil
+    server.answers["threads/messages"] = { await withCheckedContinuation { resume = $0 } }
     let jump = Task { await talk.locate("e2") }
     await until("jumping") { resume != nil }
     talk.draft = "New"

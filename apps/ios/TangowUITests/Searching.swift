@@ -57,6 +57,9 @@ final class Searching: XCTestCase {
     let match = app.staticTexts["You, Draft the reply."]
     XCTAssertTrue(match.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Stop"].exists)
+    app.buttons["Load earlier messages"].tap()
+    XCTAssertTrue(app.buttons["Loading…"].waitForExistence(timeout: 2))
+    XCTAssertTrue(app.staticTexts["You, Question 1"].waitForExistence(timeout: 5))
     match.press(forDuration: 1)
     let copy = app.buttons["Copy"]
     XCTAssertTrue(copy.waitForExistence(timeout: 3))

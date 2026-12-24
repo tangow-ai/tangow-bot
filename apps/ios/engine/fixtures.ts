@@ -400,14 +400,20 @@ const server = createServer(async (req, res) => {
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
+      if (json.before === "first") {
+        await setTimeout(2000);
+        return reply({
+          json: { threadId: json.botId, olderCursor: null, entries: entries.slice(0, 2) },
+        });
+      }
       if (json.around?.entryId === "first") {
         return reply({
           json: {
             threadId: json.botId,
-            olderCursor: null,
+            olderCursor: "first",
             entries: [
               {
-                ...(entries[0] as object),
+                ...(entries[2] as object),
                 id: "first",
                 payload: { blocks: [{ kind: "text", text: "Draft the reply." }] },
               },
