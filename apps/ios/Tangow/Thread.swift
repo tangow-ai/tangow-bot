@@ -17,7 +17,7 @@ struct ThreadView: View {
   var body: some View {
     let chat = conversation.chat
     ThreadList(conversation: conversation, search: entry != nil)
-      .ignoresSafeArea()
+      .ignoresSafeArea(.container)
       .aboveBar()
       .background(Tokens.background)
       .overlay {
