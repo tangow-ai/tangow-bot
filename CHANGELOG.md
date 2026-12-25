@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-25
 
+#### Changed
+
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+
 #### Fixed
 
 - On the iPhone and Android, an open conversation now catches up in one go when the connection comes back, instead of loading everything again for each reply it missed.
