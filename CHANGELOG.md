@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
 
 ### 2026-12-24
