@@ -114,6 +114,7 @@ export function SettingsOverlay({
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [providersBusy, setProvidersBusy] = useState(false);
   const [computerUpdateAvailable, setComputerUpdateAvailable] = useState(false);
+  const computerOpen = section === "computer";
   useEffect(() => {
     let active = true;
     void rpc.computer
@@ -125,7 +126,7 @@ export function SettingsOverlay({
     return () => {
       active = false;
     };
-  }, [section, currentSpaceId]);
+  }, [computerOpen, currentSpaceId]);
   const panelBusy = memoryBusy || decisionModelBusy || voiceBusy || providersBusy;
 
   useEffect(() => {
