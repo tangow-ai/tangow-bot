@@ -1,15 +1,34 @@
 # Native iPhone experiment
 
-This client lets existing accounts search, read and answer direct chats and groups in every space, with replies streamed as they are written. Expo remains the shipping client. See [the behavior inventory](BEHAVIORS.md) for the scope.
+An experiment, built from source and not released: Expo remains the shipping client. With an existing account it searches, reads and answers direct chats and groups in every space, with replies streamed as they are written, files, dictation, mentions and Your turn. See [the behavior inventory](BEHAVIORS.md) for the scope and [the comparison with Expo](../../docs/performance.md#compare-the-native-and-expo-iphone-apps) for what it is worth.
 
-Install the workspace with pnpm. From this directory run `pnpm bundle` before opening the shared Tangow scheme in Xcode. Rebundle after changing the engine or shared code. The app requires iOS 26 or newer. Leave the team and signing identity out of the project and pass them to xcodebuild at build time.
+## Try it
+
+It needs Xcode with an iOS 26 simulator or later, and a Tangow server you already have an account on. From the repository root:
+
+```sh
+pnpm install
+cd apps/ios
+pnpm bundle
+xcodebuild build -scheme Tangow -configuration Release -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGN_IDENTITY=- -derivedDataPath build
+xcrun simctl install booted build/Build/Products/Release-iphonesimulator/Tangow.app
+xcrun simctl launch booted org.example.native.Tangow
+```
+
+Or open `Tangow.xcodeproj` after `pnpm bundle` and run the shared Tangow scheme. Sign in with the server's HTTPS address, or `http://127.0.0.1` and its port for a server on this Mac.
+
+On an iPhone, choose your team and a bundle identifier of your own when you build, without committing them. The server must then have an HTTPS address. Signing out in Settings is the only way to change servers.
+
+Bundle again after changing the engine or shared code.
+
+## Checks
 
 For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPhone simulator and run `pnpm verify`. This type-checks and bundles the engine and starts a loopback fixture on an available port for the UI tests. The journeys cover signing in and out, relaunching, switching spaces, searching, retrying a failed search, answering a conversation that loses its connection, answering a group until the person leaves it, replying and reacting to a message, and opening images and files. Arguments go to xcodebuild, as in `pnpm verify -only-testing:TangowUITests/Talking`. Use a disposable simulator because the app persists its session across launches.
 
 For a device compilation check without signing, run
 `xcodebuild build -scheme Tangow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.
 
-The app accepts HTTPS or loopback HTTP. The server origin and bearer token persist together in Keychain. Sign out in Settings to change servers. The device remembers the selected space and folded sections per server and account. Home uses one spaces snapshot. Search and Settings follow Home, while each chat and its stream use the space from its own roster entry.
+The app accepts HTTPS or loopback HTTP. The server origin and bearer token persist together in Keychain. The device remembers the selected space and folded sections per server and account. Home uses one spaces snapshot. Search and Settings follow Home, while each chat and its stream use the space from its own roster entry.
 
 ## Who does what
 
