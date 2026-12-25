@@ -89,9 +89,6 @@ export function resolveRuntimeModel(modelConfig: AgentRunRequest["model"]): {
       : modelConfig.id.trim();
   const models = modelsForRequest({ model: modelConfig }, provider);
   let model = models.getModel(provider, modelId);
-  if (!model && provider !== "openrouter" && provider !== OPENAI_COMPATIBLE_PROVIDER_ID) {
-    model = models.getModel("openrouter", modelId);
-  }
   if (
     !model &&
     provider === "openrouter" &&
