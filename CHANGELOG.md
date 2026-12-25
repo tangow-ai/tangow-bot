@@ -37,6 +37,7 @@ How to write an entry:
 - On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.
 - A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
+- On the web and desktop, renaming a custom app no longer erases its saved credentials when you leave the access token blank.
 - Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
 - The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
 - Making a shared bot private while it is finishing a reply to someone no longer fails with an error.
