@@ -96,6 +96,7 @@ How to write an entry:
 
 #### Changed
 
+- Bots in a channel now follow its description as guidance for how the team works, on every surface, instead of reading it only as background.
 - On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Organize screen, and hides or shows from a heading's menu or its switch on Organize.
 
 #### Fixed
