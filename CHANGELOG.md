@@ -27,6 +27,7 @@ How to write an entry:
 - Bots with many connector tools find and run one faster, because they no longer ask every connected MCP server for its tools again at each step.
 - With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
 - On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
+- On the web and desktop, typing and scrolling stay smooth while a bot writes its reply, even in a long conversation or with hundreds of bots.
 
 #### Fixed
 
