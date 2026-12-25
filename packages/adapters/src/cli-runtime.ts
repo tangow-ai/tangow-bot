@@ -13,6 +13,7 @@ import type {
   AgentRuntime,
   AgentRuntimeEvent,
   HarnessDeclaration,
+  HarnessTranscriptEntry,
   SubagentLog,
 } from "@tangow/adapter-kit";
 import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
@@ -46,6 +47,9 @@ import { WORKER_LIMITS } from "./runtime-worker/limits.js";
 import type { WorkerTrace } from "./runtime-worker/runtime.js";
 import { tangowMcpHandler } from "./tangow-mcp.js";
 
+/** Tangow's name for a web search, which its log and steps use whoever ran it. */
+const WEB_SEARCH = "web_search";
+
 type CliUsage = Omit<Extract<AgentRuntimeEvent, { type: "usage" }>, "type" | "provider" | "model">;
 
 type CliResult = { text: string; usage?: CliUsage };
@@ -66,6 +70,10 @@ export type CliTrace = {
    * the latest `usage` reported for it wins; it counts cached prompt tokens as input.
    */
   output(id: string, model: string | undefined, content: unknown[], usage?: CliUsage): void;
+  /** The CLI's own web search went out. */
+  searchStarted(id: string, args: Record<string, unknown>): void;
+  /** A tool result the CLI read; one that answers no search of its own is ignored. */
+  resultRead(id: string, output: string, isError: boolean): void;
 };
 
 type CliTurn = {
@@ -76,11 +84,15 @@ type CliTurn = {
   images: AgentInputImage[];
   model: AgentRunModel;
   maxTurns: number;
+  /** Offer the CLI's own web search. */
+  webSearch: boolean;
   signal: AbortSignal;
 };
 
 type Cli<Auth> = {
   declaration: HarnessDeclaration;
+  /** What the CLI calls its own web search, which stands in for Tangow's `web_search`. */
+  webSearch: string;
   failed: string;
   helperStopped: string;
   authorize(request: AgentRunRequest, userId?: string): Promise<Auth>;
@@ -186,7 +198,9 @@ function modelSpans(
   agent: string,
   provider: string,
   fallbackModel: string,
+  report: (entry: HarnessTranscriptEntry) => void,
 ) {
+  const searches = new Set<string>();
   const now = () => recorder?.trace.now() ?? 0;
   let requestAt = now();
   let tools = 0;
@@ -220,6 +234,18 @@ function modelSpans(
       if (usage) open.usage = { type: "usage", provider, model: model ?? fallbackModel, ...usage };
       open.at = now();
       open.span.output({ role: "assistant", content: open.content });
+    },
+    searchStarted(id, args) {
+      searches.add(id);
+      recorder?.toolStart(id, WEB_SEARCH, args);
+      tools++;
+      report({ kind: "call", turn: 0, callId: id, name: WEB_SEARCH, args });
+    },
+    resultRead(id, output, isError) {
+      if (!searches.delete(id)) return;
+      recorder?.toolEnd(id, output, isError);
+      if (--tools === 0) requestAt = now();
+      report({ kind: "result", callId: id, output, isError });
     },
   };
   return {
@@ -347,17 +373,31 @@ async function execute<Auth>(
   async function turn(agent: Agent) {
     signal.throwIfAborted();
     const helper = Boolean(agent.log || request.helper);
+    const reports: Promise<void>[] = [];
     const spans = modelSpans(
       recorder,
       agent.name ?? "root",
       request.model.provider,
       request.model.id,
+      (entry) => {
+        // Nothing takes a report once the run stops.
+        if (signal.aborted) return;
+        const event = { type: "transcript" as const, entries: [entry], unverifiedCalls: 0 };
+        const report = agent.log ? agent.log.transcript?.(event) : events.push(event);
+        if (!report) return;
+        // Awaited once the CLI ends: until then a failure must not count as unhandled.
+        report.catch(() => {});
+        reports.push(report);
+      },
     );
     const rule = agent.profile ?? rootRule;
-    const tools = agentTools(request.tools, cli.declaration, rule)
-      .filter(
-        (tool) => !helper || (request.helper ? isBackgroundHelperTool : isHelperTool)(tool.name),
-      )
+    const offered = agentTools(request.tools, cli.declaration, rule).filter(
+      (tool) => !helper || (request.helper ? isBackgroundHelperTool : isHelperTool)(tool.name),
+    );
+    // Whoever may search Tangow's way searches the CLI's way instead.
+    const webSearch = offered.some((tool) => tool.name === WEB_SEARCH);
+    const tools = offered
+      .filter((tool) => tool.name !== WEB_SEARCH)
       .map((tool) => ({
         ...tool,
         catalog: undefined,
@@ -446,9 +486,9 @@ async function execute<Auth>(
         instructions,
         clean(
           [
-            agent.instructions,
+            agent.instructions.replaceAll(`${TANGOW_TOOL_PREFIX}${WEB_SEARCH}`, cli.webSearch),
             !helper && profiles.length ? availableHelpers(profiles) : "",
-            `Use only ${TANGOW_TOOL_PREFIX}<name> tools. Commands and files belong to the Tangow computer.`,
+            `Use only ${TANGOW_TOOL_PREFIX}<name> tools${webSearch ? ` and ${cli.webSearch}` : ""}. Commands and files belong to the Tangow computer.`,
           ]
             .filter(Boolean)
             .join("\n\n"),
@@ -479,12 +519,14 @@ async function execute<Auth>(
           maxTurns: helper
             ? WORKER_LIMITS.modelRequestsPerHelper
             : WORKER_LIMITS.modelRequestsPerAttempt,
+          webSearch,
           signal,
         },
         spans.trace,
       )
         .catch(() => null)
         .finally(spans.close);
+      await Promise.all(reports);
       if (paused) return { text: "", usage: { inputTokens: 0, outputTokens: 0 } };
       signal.throwIfAborted();
       if (!result) throw new Error(cli.failed);

@@ -1,10 +1,15 @@
-import { readdir, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import type { PrismaClient } from "./client.js";
 import { createDb } from "./client.js";
 
 const MIGRATIONS = new URL("../prisma/migrations/", import.meta.url);
+const SNAPSHOTS = new URL("../node_modules/.cache/pglite/", import.meta.url);
 const CONNECTIONS = 4;
 
 /**
@@ -59,13 +64,39 @@ function wholeQueries(pglite: PGlite): PGlite {
   });
 }
 
-export async function openPgliteDatabase(
-  migrate: (pglite: PGlite) => Promise<void> = async (pglite) => {
-    for (const name of await migrationNames()) await applyMigration(pglite, name);
-  },
-): Promise<PgliteDatabase> {
+/**
+ * The data directory of a migrated database. Creating one and running every migration takes far
+ * longer than loading this, so it is kept on disk under a hash of what it was made from.
+ */
+async function readSnapshot(): Promise<Blob> {
+  const hash = createHash("sha256");
+  // pnpm puts the package's version in this path.
+  hash.update(createRequire(import.meta.url).resolve("@electric-sql/pglite"));
+  for (const name of await migrationNames()) hash.update(`\0${name}\0${await migrationSql(name)}`);
+  const file = fileURLToPath(new URL(`${hash.digest("hex")}.tar.gz`, SNAPSHOTS));
+  const saved = await readFile(file).catch(() => undefined);
+  if (saved) return new Blob([gunzipSync(saved)]);
   const pglite = await PGlite.create();
-  await migrate(pglite);
+  for (const name of await migrationNames()) await applyMigration(pglite, name);
+  const dump = await pglite.dumpDataDir("none");
+  await pglite.close();
+  // Test files run in parallel processes: a rename never shows another one half a file.
+  const draft = `${file}.${process.pid}`;
+  await mkdir(SNAPSHOTS, { recursive: true });
+  await writeFile(draft, gzipSync(new Uint8Array(await dump.arrayBuffer()), { level: 1 }));
+  await rename(draft, file);
+  return dump;
+}
+
+let snapshot: Promise<Blob> | undefined;
+
+/** Migrated to the latest schema, unless `migrate` stops it somewhere else. */
+export async function openPgliteDatabase(
+  migrate?: (pglite: PGlite) => Promise<void>,
+): Promise<PgliteDatabase> {
+  snapshot ??= migrate ? undefined : readSnapshot();
+  const pglite = await PGlite.create(migrate ? {} : { loadDataDir: await snapshot });
+  await migrate?.(pglite);
   const server = new PGLiteSocketServer({
     db: wholeQueries(pglite),
     port: 0,

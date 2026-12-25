@@ -145,11 +145,45 @@ describe("selectSpecs", () => {
     });
   });
 
-  it("escalates to the full suite without a map", () => {
-    expect(selectSpecs({ changed: [], map: undefined, specsOnDisk, importers })).toEqual({
-      kind: "full",
-      reason: "no readable impact map; run pnpm test:e2e:impact-map to record one",
-      uncovered: [],
+  describe("without a map", () => {
+    const disk = [...specsOnDisk, "browser-auth.spec.ts"];
+    const selectUnmapped = (changed: string[]) =>
+      selectSpecs({
+        changed,
+        map: undefined,
+        specsOnDisk: disk,
+        importers: new Map([
+          ...importers,
+          ["apps/mobile/lib/shared.ts", ["apps/mobile/lib/shared.test.ts", "apps/web/src/app.tsx"]],
+        ]),
+      });
+
+    it("runs nothing when the change cannot reach the web app", () => {
+      const changed = [
+        "apps/mobile/app/index.tsx",
+        "docs/self-host.md",
+        "packages/chat-ui/src/markdown.native.tsx",
+      ];
+      expect(selectUnmapped(changed)).toEqual({ kind: "none", ignored: changed });
+    });
+
+    it("runs only the specs that changed or import the change", () => {
+      expect(
+        selectUnmapped(["apps/desktop/src/browser-auth.ts", "apps/web/e2e/spaces.spec.ts"]),
+      ).toMatchObject({ kind: "specs", specs: ["browser-auth.spec.ts", "spaces.spec.ts"] });
+    });
+
+    it.each([
+      "apps/web/src/orphan.ts",
+      "skills/agent/notes/SKILL.md",
+      "apps/web/e2e/helpers.ts",
+      "apps/mobile/lib/shared.ts",
+    ])("runs the full suite when %s changes", (file) => {
+      expect(selectUnmapped(["README.md", file])).toEqual({
+        kind: "full",
+        reason: `no readable impact map, and ${file} reaches the web app`,
+        uncovered: [],
+      });
     });
   });
 });
