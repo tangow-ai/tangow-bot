@@ -1,17 +1,19 @@
 import SwiftUI
 
 enum Place: Hashable {
-  case primary, home, search
+  case primary, home, turns, search
 
   /// The capsule's tabs, in order. The primary bot has a button of its own beside them.
   static let tabs: [(place: Place, name: String, icon: String, chosen: String)] = [
     (.home, "Home", "house", "house.fill"),
+    (.turns, "Your turn", "tray", "tray.fill"),
     (.search, "Search", "magnifyingglass", "magnifyingglass"),
   ]
 }
 
 /// Expo's tab bar. It floats over every screen, conversations included.
 struct Bar: View {
+  var waiting = false
   let primary: Chat?
   @Binding var place: Place
   /// Called when the open tab is tapped again.
@@ -95,10 +97,17 @@ struct Bar: View {
           Image(systemName: selected ? tab.chosen : tab.icon).resizable().scaledToFit()
             .fontWeight(.medium).frame(width: 22, height: 22)
             .foregroundStyle(selected ? Tokens.foreground : Tokens.mutedForeground)
+            .overlay(alignment: .topTrailing) {
+              if waiting && tab.place == .turns {
+                Circle().fill(Tokens.foreground).frame(width: 8, height: 8).offset(x: 4, y: -3)
+              }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.capsule)
         }
         .buttonStyle(Dimming(opacity: 0.7))
-        .accessibilityLabel(tab.name)
+        .accessibilityLabel(
+          waiting && tab.place == .turns ? "Your turn, things are waiting" : tab.name
+        )
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(tab.name, systemImage: tab.icon) }
       }

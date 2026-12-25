@@ -14,6 +14,11 @@ struct Prompt: Decodable, Hashable {
     let notify: Bool
   }
   let kind, key, title, detail, status: String
+  let line, bubble, reference: String?
+  var requestID: String { reference ?? key }
+  func receiptBody(_ request: Read) -> String {
+    secret == nil ? request.body : #"{"json":{}}"#
+  }
   let secret, sentTo, sentAt, account, app, sentLine, readonly: String?
   let owner, created: String?
   let chat, checked, settled: Bool?
@@ -54,7 +59,22 @@ struct QuestionView: Decodable {
   let row: String
   let space: String?
   var edited: Bool { prompt.fields.contains { fields[$0.id] != $0.value } }
-  var fields: [String: String]
+  @Observable final class Edits {
+    var values: [String: String] = [:]
+  }
+  private let edits: Edits
+  var fields: [String: String] {
+    get {
+      Dictionary(
+        uniqueKeysWithValues: prompt.fields.map { ($0.id, edits.values[$0.id] ?? $0.value) })
+    }
+    set {
+      for field in prompt.fields {
+        let value = newValue[field.id]
+        edits.values[field.id] = value == field.value ? nil : value
+      }
+    }
+  }
   var question: QuestionView?
   var error: String?
   var pending: String?
@@ -93,7 +113,7 @@ struct QuestionView: Decodable {
     self.row = row
     self.conversation = conversation
     space = conversation.chat.spaceId
-    fields = Dictionary(uniqueKeysWithValues: prompt.fields.map { ($0.id, $0.value) })
+    edits = conversation.edits(for: prompt)
   }
 
   func intent(_ name: String, _ value: String = "") async {

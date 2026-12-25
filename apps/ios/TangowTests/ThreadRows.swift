@@ -590,6 +590,7 @@ final class ThreadRows: XCTestCase {
     let body =
       try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: [String: String]]
     XCTAssertEqual(body?["json"]?["answer"], " demo ")
+    XCTAssertFalse(prompt.receiptBody(request).contains("demo"))
     let saved = try await open(
       [secret, Sample.entry(2, "card.answered", ["target": "e1"])], cursor: 101)
     let row = try XCTUnwrap(saved.rows.first)

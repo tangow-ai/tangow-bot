@@ -33,7 +33,20 @@ final class Viewing: XCTestCase {
   @MainActor func testAnswers() {
     continueAfterFailure = false
     app.launch()
-    signIn(app)
+    signIn(app, password: "turns")
+    let tabs = app.bar.buttons
+    let waiting = tabs["Your turn, things are waiting"]
+    XCTAssertTrue(waiting.waitForExistence(timeout: 12))
+    waiting.tap()
+    let context = app.buttons["Open the conversation with Helper 1"]
+    XCTAssertTrue(context.waitForExistence(timeout: 4))
+    context.tap()
+    XCTAssertTrue(app.buttons["Paris"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["Could not open message"].exists)
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(context.waitForExistence(timeout: 4))
+    tabs["Home"].tap()
+    XCTAssertTrue(app.navigationBars.buttons["Lab"].waitForExistence(timeout: 5))
     let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 1,'")).firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 12))
     while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
@@ -51,6 +64,7 @@ final class Viewing: XCTestCase {
     app.buttons["Paris"].tap()
     let allow = app.buttons["Allow once"]
     XCTAssertTrue(allow.waitForExistence(timeout: 5))
+    XCTAssertTrue(tabs["Your turn"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.buttons["Always allow this tool"].exists)
     shot("Approval")
     question.press(forDuration: 1)

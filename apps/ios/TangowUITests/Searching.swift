@@ -8,6 +8,12 @@ final class Searching: XCTestCase {
     signIn(app)
     XCTAssertTrue(app.buttons["Planner, Weekly planning"].waitForExistence(timeout: 12))
     let tabs = app.bar.buttons
+    let turns = tabs["Your turn"]
+    XCTAssertLessThan(tabs["Home"].frame.midX, turns.frame.midX)
+    XCTAssertLessThan(turns.frame.midX, tabs["Search"].frame.midX)
+    turns.tap()
+    XCTAssertTrue(app.staticTexts["Nothing on your plate."].waitForExistence(timeout: 4))
+    XCTAssertTrue(turns.isSelected)
     tabs["Search"].tap()
     let field = app.searchFields.firstMatch
     func shot(_ name: String) {

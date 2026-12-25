@@ -23,6 +23,7 @@ import {
   takeAddresses,
   validateSpawnBotArgs,
   waitingAnswerTarget,
+  withDraftEdits,
   withRole,
 } from "@tangow/core";
 import { askActionLabel } from "../../mobile/lib/ask-action-label.js";
@@ -104,6 +105,7 @@ export function present(
   const card = {
     ...base,
     settled: b.status === "answered",
+    reference: target ? JSON.stringify(target) : undefined,
     key,
     readonly: "",
     title: b.text,
@@ -288,4 +290,17 @@ function edited(b: AskCardBlock, fields: Input["fields"]) {
 
 export function editError(key: string, fields: Input["fields"]) {
   return JSON.stringify(edited(JSON.parse(key).b, fields).reason ?? "");
+}
+
+export function receipt(key: string, body: string) {
+  const { b, target } = JSON.parse(key);
+  const { answer, edits } = JSON.parse(body).json;
+  const card = withDraftEdits(b, edits);
+  const result = present(
+    { ...card, status: "answered", answer: isSecretAskBlock(card) ? "" : answer },
+    target.entryId,
+    null,
+    false,
+  );
+  return JSON.stringify(result);
 }

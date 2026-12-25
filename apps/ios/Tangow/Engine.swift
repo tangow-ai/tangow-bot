@@ -27,6 +27,8 @@ struct Chat: Decodable, Hashable, Identifiable {
   let updatedAt: String?
   let status: String
   let working: Bool
+  var pinned: Bool? = nil
+  var canMute: Bool? = nil
   var spaceId: String? = nil
   /// The bots of a group; none for a chat with one bot.
   var members: [Speaker]? = nil
@@ -47,7 +49,16 @@ struct SpacePage: Decodable, Equatable, Identifiable {
   let sections: [ChatSection]
 }
 
+struct WaitingItem: Decodable, Identifiable, Hashable {
+  let id, entryId, name, avatar, space, time: String
+  let group: String?
+  var sender: String { group.map { name + " · #" + $0 } ?? name }
+  let chat: Chat
+  let prompt: Prompt?
+}
+
 struct Inbox: Decodable {
+  let turns: [WaitingItem]
   let viewer: String?
   let current: String
   var pages: [SpacePage]
@@ -121,6 +132,15 @@ actor Engine {
 
   func inbox(_ raw: String, me: String, folded: Set<String> = []) throws -> Inbox {
     try call("inbox", [raw, me, Array(folded)])
+  }
+  func organize(_ chat: Chat, action: String, value: Bool) throws -> Read {
+    try call("organize", [chat.id, chat.isGroup, action, value])
+  }
+  func restore(_ chat: Chat) throws {
+    let _: [String: String] = try call("organize", [chat.id, chat.isGroup, "", false])
+  }
+  func receipt(_ key: String, _ body: String) throws -> Prompt {
+    try call("receipt", [key, body])
   }
   func refold(_ folded: Set<String>) throws -> [SpacePage] {
     try call("refold", [Array(folded)])

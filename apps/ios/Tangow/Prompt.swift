@@ -17,6 +17,8 @@ extension View {
 }
 struct PromptView: View {
   let card: Decision
+  var protectedValue: Binding<String>? = nil
+  @State private var localSecret = ""
   @State private var edit = false
   private var p: Prompt { card.prompt }
   private var pill: Bool {
@@ -44,7 +46,8 @@ struct PromptView: View {
       } else if p.kind == "draft" {
         Mail(card: card, edit: $edit)
       } else if let label = p.secret {
-        ProtectedEntry(card: card, label: label)
+        ProtectedEntry(card: card, label: label, secret: protectedValue ?? $localSecret)
+          .onDisappear { localSecret = "" }
       } else if p.kind == "choice" {
         FocusChoice(card: card)
       } else {
@@ -312,7 +315,7 @@ private struct FocusChoice: View {
 private struct ProtectedEntry: View {
   let card: Decision
   let label: String
-  @State private var secret = ""
+  @Binding var secret: String
   var body: some View {
     Text(card.prompt.title).cardTitle(card.prompt.key.isEmpty)
     if !card.prompt.detail.isEmpty {
@@ -325,7 +328,7 @@ private struct ProtectedEntry: View {
         .overlay(
           RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(Tokens.outline)
         )
-        .onSubmit { save() }.onDisappear { secret = "" }
+        .onSubmit { save() }
       Action(label: card.busy ? "Saving…" : "Save") { save() }.disabled(secret.isEmpty).padding(.top, 8)
     }
   }

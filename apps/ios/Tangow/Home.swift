@@ -63,6 +63,11 @@ struct Home: View {
               if session.pages.indices.contains(index) { session.select(session.pages[index].id) }
             }
           }
+          .onChange(of: session.selected) { _, selected in
+            if let selected, target.viewID(type: String.self) != selected {
+              target.scrollTo(id: selected, anchor: .leading)
+            }
+          }
           .onChange(of: session.pages.map(\.id), initial: true) {
             if let selected = session.selected { target.scrollTo(id: selected, anchor: .leading) }
           }
@@ -117,6 +122,12 @@ struct Home: View {
         }
       }
     }
+    .alert(
+      session.updateError ?? "",
+      isPresented: Binding(
+        get: { session.updateError != nil }, set: { if !$0 { session.updateError = nil } }
+      )
+    ) {}
     .onChange(of: taps) { path = [] }
     // Midnight, or another time zone, changes what a time reads as.
     .onReceive(
@@ -244,6 +255,21 @@ private struct SectionBlock: View {
       ForEach(section.rows) { chat in
         NavigationLink(value: chat) { ChatRow(chat: chat, today: today) }
           .buttonStyle(Dimming(opacity: 0.55))
+          .contextMenu {
+            if chat.isGroup, let pinned = chat.pinned {
+              Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
+                Task { await session.organize(chat, pin: true) }
+              }
+            }
+            if chat.canMute == true {
+              Button(
+                chat.muted ? "Resume notifications" : "Silence notifications",
+                systemImage: chat.muted ? "bell" : "bell.slash"
+              ) {
+                Task { await session.organize(chat, pin: false) }
+              }
+            }
+          }
           .overlay(alignment: .top) {
             if chat.id != section.rows.first?.id {
               Tokens.border.frame(height: Tokens.hairline)

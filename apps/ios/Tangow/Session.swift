@@ -18,6 +18,27 @@ import SwiftUI
   private(set) var unreadable = false
   private(set) var needsRemoval = false
   private(set) var error: String?
+  private(set) var turns: [WaitingItem] = []
+  private(set) var receipts: [String: Prompt] = [:]
+  private var answered = Set<String>()
+  var hasTurns: Bool { turns.contains { receipts[$0.id] == nil } }
+
+  func acknowledge(_ requestID: String, body: String) async {
+    answered.insert(requestID)
+    guard let item = turns.first(where: { $0.prompt?.requestID == requestID }),
+      let key = item.prompt?.key, let engine
+    else { return }
+    if let receipt = try? await engine.receipt(key, body), self.engine === engine {
+      receipts[item.id] = receipt
+      try? await Task.sleep(for: .milliseconds(Tokens.arrivalMilliseconds + 400))
+    }
+    guard self.engine === engine else { return }
+    conversations[item.chat.id]?.forgetTurn(item)
+    turns.removeAll { $0.id == item.id && $0.prompt?.key == key }
+    receipts[item.id] = nil
+    await refresh(again: true)
+  }
+
   private(set) var pages = [SpacePage]()
   private(set) var selected: String?
   private var choiceKey: String?
@@ -202,6 +223,46 @@ import SwiftUI
     }
   }
 
+  var updateError: String?
+  private var updates: [String: Task<Void, Never>] = [:]
+  func organize(_ chat: Chat, pin: Bool) async {
+    guard let engine, pin ? chat.isGroup && chat.pinned != nil : chat.canMute == true else {
+      return
+    }
+    let previous = updates[chat.id]
+    let task = Task {
+      await previous?.value
+      guard self.engine === engine else { return }
+      await save(chat, pin: pin, engine: engine)
+    }
+    updates[chat.id] = task
+    await task.value
+    if updates[chat.id] == task { updates[chat.id] = nil }
+  }
+
+  private func save(_ chat: Chat, pin: Bool, engine: Engine) async {
+    do {
+      let request = try await engine.organize(
+        chat, action: pin ? "pin" : "mute",
+        value: pin ? chat.pinned != true : !chat.muted)
+      guard self.engine === engine else { return }
+      await arrange()
+      try await ask(for: chat, { _ in request }, then: { _, _ in () })
+      await refresh(again: true)
+      try await engine.restore(chat)
+    } catch {
+      guard self.engine === engine else { return }
+      try? await engine.restore(chat)
+      await arrange()
+      guard self.engine === engine else { return }
+      if case Failure.rejected(let reason) = error {
+        updateError = reason
+      } else {
+        updateError = "Could not update chat"
+      }
+    }
+  }
+
   /// Folds a section, or opens it again.
   func fold(_ section: String) async {
     if folds.remove(section) == nil { folds.insert(section) }
@@ -264,6 +325,19 @@ import SwiftUI
       let preferred = selected ?? choiceKey.flatMap { device.string(forKey: $0) }
       if pages != inbox.pages { pages = inbox.pages }
       select(pages.first { $0.id == preferred }?.id ?? inbox.current)
+      var next = inbox.turns.filter { !answered.contains($0.prompt?.requestID ?? "") }
+      for (index, item) in turns.enumerated() where receipts[item.id] != nil {
+        if !next.contains(where: { $0.id == item.id }) {
+          next.insert(item, at: min(index, next.count))
+        }
+      }
+      if turns != next {
+        let ids = Set(next.map(\.id))
+        for item in turns where !ids.contains(item.id) {
+          conversations[item.chat.id]?.forgetTurn(item)
+        }
+        turns = next
+      }
       primary = inbox.primary
       initials = inbox.initials
       let listed = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
@@ -307,6 +381,11 @@ import SwiftUI
     engine = nil
     for talk in conversations.values { talk.leave() }
     conversations = [:]
+    turns = []
+    answered = []
+    updates = [:]
+    updateError = nil
+    receipts = [:]
     search.edit("", in: self)
     pages = []
     selected = nil
