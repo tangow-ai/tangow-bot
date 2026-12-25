@@ -387,3 +387,88 @@ it("uses the compacted active native branch, fresh instructions and current nati
   expect(request).not.toContain("Reply briefly.");
   expect(request).not.toContain('"name":"bash"');
 });
+
+it("keeps a long run inside a small context window without summarizing before every step", async () => {
+  const contextWindow = 32_768;
+  const calls = 60;
+  const { host } = recordingHost(new AbortController().signal);
+  host.decide = (async (_body, expected) =>
+    expected === "steering"
+      ? { type: "steering", messages: [] }
+      : { type: "recorded" }) as HarnessHost["decide"];
+  host.callTool = async (_agent, _name, args) =>
+    `result ${(args as { step: number }).step}: ${"row ".repeat(800)}`;
+  const steps: { tokens: number; hasLatestResult: boolean }[] = [];
+  let summaries = 0;
+  host.model = async (body, onPart) => {
+    const { messages } = body.call.context as { messages: { role: string; content: unknown }[] };
+    const tokens = Math.ceil(JSON.stringify(messages).length / 4);
+    // Only a step carries the run's instructions; a summary request has Pi's own.
+    const step = JSON.stringify(messages).includes("Follow the rules.");
+    const next = steps.length;
+    if (step) {
+      steps.push({
+        tokens,
+        hasLatestResult: next === 0 || JSON.stringify(messages.at(-1)).includes(`result ${next}:`),
+      });
+    } else summaries += 1;
+    const call = step && next < calls;
+    onPart({
+      type: "model.event",
+      event: {
+        type: "done",
+        reason: call ? "toolUse" : "stop",
+        message: {
+          role: "assistant",
+          content: call
+            ? [
+                {
+                  type: "toolCall",
+                  id: `call-${next + 1}`,
+                  name: "mcp__tangow__read_rows",
+                  arguments: { step: next + 1 },
+                },
+              ]
+            : [{ type: "text", text: "Progress so far." }],
+          api: "openai-completions",
+          provider: "openai-compatible",
+          model: "offline-fixture",
+          usage: {
+            input: tokens,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: tokens,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+          },
+          stopReason: call ? "toolUse" : "stop",
+          timestamp: Date.now(),
+        },
+      },
+    });
+    return { type: "model.end" };
+  };
+
+  await runPi(host, {
+    run: {
+      ...run,
+      // With the tool schemas, a bot's fixed prompt takes about half of this window.
+      instructions: "Follow the rules. ".repeat(3_500),
+      model: { ...run.model, contextWindow },
+      tools: [
+        {
+          name: "read_rows",
+          description: "Read rows.",
+          inputSchema: { type: "object", properties: { step: { type: "number" } } },
+          where: "controller",
+        },
+      ],
+    },
+  });
+
+  expect(steps).toHaveLength(calls + 1);
+  expect(steps.filter((step) => step.tokens > contextWindow)).toEqual([]);
+  expect(steps.filter((step) => !step.hasLatestResult)).toEqual([]);
+  expect(summaries).toBeGreaterThan(0);
+  expect(summaries).toBeLessThan(calls / 2);
+});

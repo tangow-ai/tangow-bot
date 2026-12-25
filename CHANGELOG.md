@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- Long tasks on a self-hosted model with a small context window, such as the default 32,768 tokens, now fit inside it and stop to summarize the conversation far less often.
+
 ### 2026-12-24
 
 #### Changed

@@ -58,6 +58,17 @@ const PI_SETTINGS = {
   steeringMode: "all" as const,
 };
 
+/**
+ * Pi's own compaction numbers, scaled down for a window they were not made for: at 32k they
+ * summarize before almost every step and still overflow. From 160k up they are Pi's defaults.
+ */
+function compactionFor(contextWindow: number) {
+  return {
+    reserveTokens: Math.min(16_384, Math.floor(contextWindow / 4)),
+    keepRecentTokens: Math.min(20_000, Math.floor(contextWindow / 8)),
+  };
+}
+
 /** Tangow's hooks into Pi's own loop. Pi awaits each one, so the channel paces the loop. */
 function tangowExtension(
   host: HarnessHost,
@@ -152,9 +163,10 @@ export const piNativeHarness: GuestHarness = {
     // Pi's config home for this attempt only: nothing from the image or an earlier run loads.
     const agentDir = await mkdtemp(path.join(tmpdir(), "tangow-pi-"));
     // One untrusted, in-memory settings store: no settings file is read, the volume's least of all.
-    const settingsManager = SettingsManager.inMemory(PI_SETTINGS, {
-      projectTrusted: false,
-    });
+    const settingsManager = SettingsManager.inMemory(
+      { ...PI_SETTINGS, compaction: compactionFor(model.contextWindow) },
+      { projectTrusted: false },
+    );
     let revision = start?.mode === "resume" ? start.snapshot.revision : 0;
     let session: AgentSession | undefined;
     let checkpoint:
