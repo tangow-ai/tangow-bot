@@ -13,7 +13,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 type ShellOverlaysProps = ComponentProps<typeof import("./shell-overlays").ShellOverlays>;
 
-function identityTag(strings: TemplateStringsArray, ...values: unknown[]): string {
+function identityTag(strings: TemplateStringsArray | string, ...values: unknown[]): string {
+  if (typeof strings === "string") return strings;
   return strings.reduce((acc, part, index) => `${acc}${part}${values[index] ?? ""}`, "");
 }
 vi.mock("@lingui/core/macro", () => ({
@@ -54,6 +55,7 @@ const server = vi.hoisted(() => ({
   /** Delivers an event to a thread's open subscription, by bot or group. */
   feeds: new Map<string, (event: unknown) => void>(),
   calls: [] as string[],
+  voiceStatus: vi.fn(),
 }));
 vi.mock("../../lib/auth", () => ({
   authClient: { useSession: () => server.session },
@@ -112,7 +114,7 @@ vi.mock("../../lib/rpc", () => {
       return { [Symbol.asyncIterator]: () => ({ next }) };
     },
     "threads.send": async () => (await server.threads.get("send")?.()) ?? {},
-    "voice.status": () => ({ ready: false }),
+    "voice.status": () => server.voiceStatus(),
     "messaging.status": () => ({ enabled: false, providers: [], identities: [] }),
   };
   const node = (path: string): unknown =>
@@ -131,6 +133,8 @@ vi.mock("../../lib/rpc", () => {
   };
 });
 
+// Loaded up front: the shell imports it only when Settings first opens.
+import "../SettingsOverlay";
 import { ShellPage } from "../Shell";
 
 const signedIn = (id: string) => ({ data: { user: { id, name: "Me", image: null } } });
@@ -247,6 +251,7 @@ beforeEach(async () => {
   server.feeds.clear();
   server.calls.length = 0;
   server.head.mockReset().mockRejectedValue(new Error("offline"));
+  server.voiceStatus.mockReset().mockResolvedValue({ ready: false });
   for (const id of ["A", "B", "C", "G"]) reads(id, 3);
   answer("A:around", async () => thread("A", 2));
   container = document.createElement("div");
@@ -743,4 +748,33 @@ it("follows a link into a group on a fresh load", async () => {
   await release(part("G", 9, 11));
   await settle(3_000);
   expect(texts(live())).toEqual(WINDOW("G"));
+});
+
+it("closes Settings before voice readiness is back, and sends a call to Settings until it is", async () => {
+  act(() => root.unmount());
+  server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
+  await load("/app/A");
+  const settings = () => document.querySelector("[data-testid=user-settings]");
+  const press = async (selector: string) => {
+    await act(async () => document.querySelector<HTMLButtonElement>(selector)?.click());
+    await settle();
+  };
+  const refreshes: ((status: unknown) => void)[] = [];
+  server.voiceStatus.mockImplementation(() => new Promise((resolve) => refreshes.push(resolve)));
+
+  await act(async () => ui.overlays.openSettings("usage"));
+  await settle();
+  expect(settings()).not.toBeNull();
+  await press('[aria-label="Close user settings"]');
+  expect(settings()).toBeNull();
+
+  await press("[data-testid=open-voice-call]");
+  expect(settings()).not.toBeNull();
+  await press('[aria-label="Close voice settings"]');
+
+  // The first answer predates whatever the second visit changed.
+  await act(async () => refreshes[0]?.({ ready: true, configured: true }));
+  await press("[data-testid=open-voice-call]");
+  expect(settings()).not.toBeNull();
+  expect(document.querySelector("[data-testid=call-view]")).toBeNull();
 });
