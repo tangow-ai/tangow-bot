@@ -312,3 +312,7 @@ Slices 8a and 8b start together. The two models keep alternating code and review
 **Agreed with the maintainer as missing at the verdict:** Library, the plus button and organizing, pages of a bot and of a group, pages behind Settings, notifications, live computer, widgets. They add screens, not evidence about fluidity.
 
 An independent `founding-engineer` review moved Library and Home's creation after the verdict, cut editing a sent message, text selection, swipe to reply and the `/` picker, and asked for the check after slice 8 and the media rule.
+
+## 15. Heavy conversation verdict
+
+[Simulator results and method](../performance.md#compare-the-native-and-expo-iphone-apps) favor keeping Expo. Native launches faster and uses less memory, but opening a heavy chat loses more refreshes, Search stalls longer and scrolling during a reply is close. Keep the report and try the image sizing and row update ideas in isolation. Decide whether to stop the port after the same gestures on a phone.

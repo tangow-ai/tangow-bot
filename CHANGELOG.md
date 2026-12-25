@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Added
+
+- **You can [build an experimental native iPhone app from source](apps/ios/README.md).** It opens chats, searches and answers cards. It has not been released and Expo remains the shipping app.
+
 ### 2026-12-24
 
 #### Changed
