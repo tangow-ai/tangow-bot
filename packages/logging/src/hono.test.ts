@@ -43,7 +43,7 @@ describe("hono request logging", () => {
     const app = appWith(logger);
     const traceId = "a".repeat(32);
     const parent = "b".repeat(16);
-    const response = await app.request("/health", {
+    const response = await app.request("/items/1", {
       headers: { traceparent: `00-${traceId}-${parent}-01` },
     });
     const outgoing = parseTraceparent(response.headers.get("traceparent") ?? undefined);
@@ -74,10 +74,20 @@ describe("hono request logging", () => {
     const sink = createTestSink();
     const logger = createLogger({ service: "tangow-api", sinks: [sink] });
     const app = appWith(logger);
-    await app.request("/health");
+    await app.request("/items/1");
     await app.request("/bad");
     await app.request("/crash");
     expect(sink.events.map((event) => event.level)).toEqual(["info", "warn", "error"]);
+  });
+
+  it("logs a healthy check at debug and keeps a failing one loud", async () => {
+    const sink = createTestSink();
+    const logger = createLogger({ service: "tangow-api", level: "debug", sinks: [sink] });
+    const app = new Hono();
+    app.use("*", requestLogging(logger));
+    app.get("/health", (c) => c.body(null, Number(c.req.query("status")) as 200 | 429 | 503));
+    for (const status of [200, 429, 503]) await app.request(`/health?status=${status}`);
+    expect(sink.events.map((event) => event.level)).toEqual(["debug", "warn", "error"]);
   });
 
   it("isolates concurrent requests", async () => {
