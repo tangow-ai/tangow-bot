@@ -65,14 +65,16 @@ export function createExternalConversationRepos(prisma: PrismaClient) {
         },
         orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       });
-      const senders = await automatedSenders(
-        prisma,
-        conversations.map((conversation) => conversation.id),
-      );
-      const previews = await sessionPreviews(
-        prisma,
-        conversations.flatMap((conversation) => conversation.thread?.sessionId ?? []),
-      );
+      const [senders, previews] = await Promise.all([
+        automatedSenders(
+          prisma,
+          conversations.map((conversation) => conversation.id),
+        ),
+        sessionPreviews(
+          prisma,
+          conversations.flatMap((conversation) => conversation.thread?.sessionId ?? []),
+        ),
+      ]);
       // A conversation deleted between the read of the conversations and of their threads is gone.
       return conversations.flatMap((conversation) => {
         if (!conversation.thread) return [];
