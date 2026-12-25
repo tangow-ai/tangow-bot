@@ -95,7 +95,7 @@ export function ShellMain({
   const { panelCoversColumn } = panels;
   const { callOpen, setCallOpen, voiceStatus } = voice;
   const { activeSnapshot, view } = thread;
-  const { openSettings, setPeerConversation, runView, setRunView } = overlays;
+  const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
   const [composerDictating, setComposerDictating] = useState(false);
   const { draggingFiles, dropHandlers } = useComposerFileDrop({
@@ -113,6 +113,7 @@ export function ShellMain({
     [showBotPage],
   );
   const openActivity = useCallback(() => showBotPage(botPageFor("header")), [showBotPage]);
+  const openIntegrations = useCallback(() => openCustomize("integrations"), [openCustomize]);
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {
       showBotPage(await skillPageView(skill, () => rpc.agentSkills.list().catch(() => [])));
@@ -273,9 +274,7 @@ export function ShellMain({
                   onReact={send.reactToMessage}
                   onJumpToMessage={transcriptWindow.jumpToReplyMessage}
                   onJumpToLatest={transcriptWindow.showLatest}
-                  onOpenPeerMessages={(peer) => {
-                    setPeerConversation(peer);
-                  }}
+                  onOpenPeerMessages={setPeerConversation}
                   memberName={thread.resolveTranscriptMemberName}
                   peerBot={thread.resolveTranscriptBot}
                   onRefresh={sync.refreshActiveThread}
@@ -286,7 +285,7 @@ export function ShellMain({
                   onOpenBackgroundTask={
                     inGroup || active?.isOwner === false ? undefined : openActivity
                   }
-                  onOpenIntegrations={() => overlays.openCustomize("integrations")}
+                  onOpenIntegrations={openIntegrations}
                   onOpenSpaceChat={onOpenSpaceChat}
                   voiceReady={Boolean(voiceStatus?.ready)}
                   speakingMessageId={voice.speakingMessageId}

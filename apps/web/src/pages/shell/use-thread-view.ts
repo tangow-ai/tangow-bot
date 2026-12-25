@@ -1,10 +1,11 @@
 import type { GroupPerson, Run } from "@tangow/contracts";
-import type { ThreadView } from "@tangow/core";
+import type { ThreadRow, ThreadView } from "@tangow/core";
 import {
   answersPendingQuestion,
   drawsNothing,
   groupLeadBotId,
   isActive,
+  keepUnchangedRows,
   latestTakeoverItemId,
   projectThreadView,
   waitingAskBlock,
@@ -19,6 +20,7 @@ import { copyableMessageText } from "../../lib/message-text";
 import type { ThreadState } from "../../lib/thread-events";
 import { activeThreadRuns } from "../../lib/thread-events";
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
+import { useUnchanged } from "../../lib/use-unchanged";
 import type { CallThread } from "../CallView";
 import { memberName } from "../GroupPanel";
 import type { Roster } from "./use-roster";
@@ -75,17 +77,19 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       ),
     [currentRuns, viewerId],
   );
-  const view = useMemo(
-    () =>
-      projectThreadView(activeEntries ?? [], {
-        rendersNothing: (item) =>
-          drawsNothing(item, (blocks) => hasRenderableBlock(blocks, showSteps)),
-        progress: activeLayer,
-        imageStacks: true,
-        othersRun: (runId) => othersRuns.has(runId),
-      }),
-    [activeEntries, activeLayer, showSteps, othersRuns],
-  );
+  const drawnRows = useRef<ReadonlyMap<string, ThreadRow>>(new Map());
+  const view = useMemo((): ThreadView => {
+    const projected = projectThreadView(activeEntries ?? [], {
+      rendersNothing: (item) =>
+        drawsNothing(item, (blocks) => hasRenderableBlock(blocks, showSteps)),
+      progress: activeLayer,
+      imageStacks: true,
+      othersRun: (runId) => othersRuns.has(runId),
+    });
+    const rows = keepUnchangedRows(drawnRows.current, projected.rows);
+    drawnRows.current = new Map(rows.map((row) => [row.item.id, row]));
+    return { ...projected, rows };
+  }, [activeEntries, activeLayer, showSteps, othersRuns]);
   const viewRef = useRef(view);
   viewRef.current = view;
   // A message that joins a stack of images draws no row: it stands at its host's.
@@ -205,7 +209,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
     [inGroup, creatorId, viewerId, snapshotPeople, groupPeople],
   );
   // The cards other people's runs wait on, each with the name of who answers it.
-  const waitingOn = useMemo(() => {
+  const currentWaitingOn = useMemo(() => {
     const nameOf = (userId: string) =>
       snapshotPeople?.find((person) => person.userId === userId)?.name ??
       groupPeople?.find((person) => person.userId === userId)?.name ??
@@ -224,6 +228,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       }),
     ]);
   }, [view.open, view.rows, currentRuns, othersRuns, snapshotPeople, groupPeople]);
+  const waitingOn = useUnchanged(currentWaitingOn);
   const resolveTranscriptMemberName = useCallback(
     (botId: string | undefined) => memberName(transcriptMembers, botId),
     [transcriptMembers],

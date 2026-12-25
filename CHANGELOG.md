@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Changed
+
+- On the web and desktop, typing and scrolling stay smooth while a bot writes its reply, even in a long conversation or with hundreds of bots.
+
 ### 2026-12-24
 
 #### Changed

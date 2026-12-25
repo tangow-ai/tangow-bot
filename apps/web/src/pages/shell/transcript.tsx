@@ -16,6 +16,7 @@ import { messageTimeLabel } from "../../lib/message-time";
 import type { CardAnswerTarget, MessageItem, SessionViewTarget } from "../../lib/thread-items";
 import { isLiveItem } from "../../lib/thread-items";
 import { arrivedAfterMount } from "../../lib/transcript-scroll";
+import { useUnchanged } from "../../lib/use-unchanged";
 import { placeHoverPill } from "./hover-pill-placement";
 import { JumpToLatest } from "./jump-to-latest";
 import { MessageActionsSheet } from "./message-actions-sheet";
@@ -319,7 +320,7 @@ export const Transcript = memo(function Transcript({
   const { t } = useLingui();
   const showSteps = useDebugMode();
   const [sessionTarget, setSessionTarget] = useState<SessionViewTarget | null>(null);
-  const { rows, waiting, rowOf } = view;
+  const { rows, rowOf } = view;
   const { start, placedAt, pendingJump, mount, mountAll } = useMountedRows({
     scrollRef,
     followingRef,
@@ -380,13 +381,32 @@ export const Transcript = memo(function Transcript({
     rewindFromItemId === null
       ? -1
       : rows.findIndex((row) => rowTarget(row)?.id === rewindFromItemId);
-  const context = useMemo<RowContext>(() => {
-    const messageById = new Map(messages.map((message) => [message.id as string, message]));
-    for (const row of rows) {
-      const routine = routineTarget(row);
-      if (routine) messageById.set(routine.id as string, routine);
-    }
-    return {
+  // What a row reads of the others. Every row draws again when one of these changes, so a reply being
+  // written, which has no entry yet, must leave them the objects they were.
+  const waiting = useUnchanged(view.waiting);
+  const tasksByMessage = useUnchanged(
+    useMemo(
+      () =>
+        backgroundTasks &&
+        backgroundTasksByMessage(
+          backgroundTasks,
+          messages.filter((message) => hasRenderableBlock(message.blocks, showSteps)),
+        ),
+      [backgroundTasks, messages, showSteps],
+    ),
+  );
+  const messageByEntry = useUnchanged(
+    useMemo(() => {
+      const messageById = new Map(messages.map((message) => [message.id as string, message]));
+      for (const row of rows) {
+        const routine = routineTarget(row);
+        if (routine) messageById.set(routine.id as string, routine);
+      }
+      return new Map([...rowOf].map(([entryId, itemId]) => [entryId, messageById.get(itemId)]));
+    }, [messages, rows, rowOf]),
+  );
+  const context = useMemo<RowContext>(
+    () => ({
       artifactTarget,
       inGroup,
       takeoverItemId,
@@ -406,48 +426,38 @@ export const Transcript = memo(function Transcript({
       onBotChanged,
       onAddRoutine,
       onOpenSkill,
-      backgroundTasks:
-        backgroundTasks &&
-        backgroundTasksByMessage(
-          backgroundTasks,
-          messages.filter((message) => hasRenderableBlock(message.blocks, showSteps)),
-        ),
+      backgroundTasks: tasksByMessage,
       onOpenBackgroundTask,
       onOpenIntegrations,
       onOpenSpaceChat,
-      messageOfEntry: (entryId) => {
-        const itemId = rowOf.get(entryId);
-        return itemId ? messageById.get(itemId) : undefined;
-      },
-    };
-  }, [
-    artifactTarget,
-    inGroup,
-    viewerUserId,
-    personOf,
-    waitingOn,
-    waiting,
-    takeoverItemId,
-    onOpenComputer,
-    onAnswer,
-    memberName,
-    peerBot,
-    onOpenBot,
-    onOpenPeerMessages,
-    jumpToMessage,
-    onRefresh,
-    onBotChanged,
-    onAddRoutine,
-    onOpenSkill,
-    backgroundTasks,
-    onOpenBackgroundTask,
-    onOpenIntegrations,
-    onOpenSpaceChat,
-    showSteps,
-    messages,
-    rows,
-    rowOf,
-  ]);
+      messageOfEntry: (entryId) => messageByEntry.get(entryId),
+    }),
+    [
+      artifactTarget,
+      inGroup,
+      viewerUserId,
+      personOf,
+      waitingOn,
+      waiting,
+      takeoverItemId,
+      onOpenComputer,
+      onAnswer,
+      memberName,
+      peerBot,
+      onOpenBot,
+      onOpenPeerMessages,
+      jumpToMessage,
+      onRefresh,
+      onBotChanged,
+      onAddRoutine,
+      onOpenSkill,
+      tasksByMessage,
+      onOpenBackgroundTask,
+      onOpenIntegrations,
+      onOpenSpaceChat,
+      messageByEntry,
+    ],
+  );
   const workingBotName = workingBots.length === 1 ? workingBots[0]?.name : undefined;
   const workingFallback = `${
     workingBotName != null && workingBotName !== ""
