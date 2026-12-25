@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Changed
+
+- With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
+
 ### 2026-12-24
 
 #### Changed

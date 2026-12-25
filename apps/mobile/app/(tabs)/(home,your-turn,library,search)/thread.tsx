@@ -51,6 +51,7 @@ import {
   latestTakeoverItemId,
   linkMentionsKey,
   linkMentionsOf,
+  loadMentionRoutines,
   mentionChipKey,
   mentionsInDraft,
   opensInReader,
@@ -843,30 +844,27 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     mentionGroups.flatMap((group) => group.people.map((person) => person.userId)),
   );
 
-  useEffect(() => {
-    // The opening roster is only what the inbox held: the one loaded after the messages follows.
-    if (mentionBots === opening.bots) return;
-    if (mentionBots.length === 0) {
+  // The opening roster is only what the inbox held: the one loaded after the messages follows.
+  const mentionBotsKey =
+    mentionBots === opening.bots
+      ? null
+      : mentionBots.map((bot) => `${bot.id}:${bot.name}`).join(",");
+  const botsForMentions = useRef(mentionBots);
+  botsForMentions.current = mentionBots;
+  const loadMentions = useCallback(() => {
+    if (mentionBotsKey === null) return;
+    const bots = botsForMentions.current;
+    if (bots.length === 0) {
       setMentionRoutines([]);
       setMentionConnectors([]);
       return;
     }
     let cancelled = false;
-    const botNameById = new Map(mentionBots.map((bot) => [bot.id, bot.name]));
-    void Promise.all(
-      mentionBots.map((bot) =>
-        rpc<Routine[]>("routines/list", { botId: bot.id })
-          .then((rows) =>
-            rows.map((routine) => ({
-              ...routine,
-              botName: botNameById.get(bot.id) ?? bot.name,
-            })),
-          )
-          .catch(() => [] as Array<Routine & { botName?: string }>),
-      ),
-    ).then((lists) => {
-      if (!cancelled) setMentionRoutines(lists.flat());
-    });
+    void loadMentionRoutines(bots, (input) => rpc<Routine[]>("routines/list", input)).then(
+      (routines) => {
+        if (!cancelled) setMentionRoutines(routines);
+      },
+    );
     void Promise.all([
       rpc<Connection[]>("connections/list").catch(() => [] as Connection[]),
       rpc<ConnectionCatalogItem[]>("connections/catalog", {}).catch(
@@ -908,7 +906,9 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [mentionBots, opening]);
+  }, [mentionBotsKey]);
+  // A routine or connection added on another screen is offered on the way back.
+  useFocusEffect(loadMentions);
 
   function isCurrentTarget(targetBotId: string | undefined, targetGroupId: string | undefined) {
     return activeBotId.current === targetBotId && activeGroupId.current === targetGroupId;
