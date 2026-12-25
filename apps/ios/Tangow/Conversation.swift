@@ -165,6 +165,24 @@ import SwiftUI
   private(set) var sent = 0
 
   var draft = ""
+  @ObservationIgnored private(set) lazy var mentions = Mentions(self)
+  @ObservationIgnored private(set) lazy var dictation = Dictation(self)
+  /// Where the caret goes after a change made for the person. It opens the keyboard, and Undo takes
+  /// the change back.
+  struct Landing: Equatable {
+    let id = UUID()
+    let caret: Int
+  }
+  private(set) var landing: Landing?
+  func place(_ text: String, caret: Int) {
+    write(text, caret: caret)
+    landing = Landing(caret: caret)
+  }
+  /// Takes in what the field holds. The caret is nil while text is selected.
+  func write(_ text: String, caret: Int?) {
+    if draft != text { draft = text }
+    mentions.read(at: caret)
+  }
   /// The message the next one answers.
   private(set) var reply: Target?
   func answer(_ target: Target?) { reply = target }
@@ -178,7 +196,8 @@ import SwiftUI
   private var dismissed: String?
   /// The messages tried since one last left. The server may hold any of them, its answer lost, so
   /// each keeps its nonce however often the person goes from one to another.
-  @ObservationIgnored private var unsent: [(text: String, target: String?, nonce: String)] = []
+  @ObservationIgnored private var unsent:
+    [(text: String, target: String?, names: [String], nonce: String)] = []
 
   /// The latest `follow` still running: one that was replaced ends after the next has begun.
   @ObservationIgnored private var watch: UUID?
@@ -209,7 +228,10 @@ import SwiftUI
     }
     try? await session?.engine?.closeCards(id)
   }
-  func leave() { gone = true }
+  func leave() {
+    dictation.cancel()
+    gone = true
+  }
 
   /// The list left this group out, as it also does while too few of its bots are active. It is gone
   /// once the server refuses its page too.
@@ -301,19 +323,26 @@ import SwiftUI
     let typed = draft
     let message = words
     let answered = reply
-    let tried = unsent.first { $0.text == message && $0.target == answered?.id }
+    let named = mentions.picked
+    let keys = named.map(\.key)
+    let tried = unsent.first {
+      $0.text == message && $0.target == answered?.id && $0.names == keys
+    }
     let nonce = tried?.nonce ?? UUID().uuidString
-    if tried == nil { unsent.append((message, answered?.id, nonce)) }
+    if tried == nil { unsent.append((message, answered?.id, keys, nonce)) }
     sending = true
     sent += 1
     draft = ""
+    mentions.clear()
     reply = nil
     refusal = nil
     do {
       let chat = chat
-      try await session.ask(
-        for: chat,
-        { try await $0.send(chat, message, nonce: nonce, to: answered) }, then: { _, _ in })
+      guard
+        let calls = try await session.engine?.send(
+          chat, message, nonce: nonce, to: answered, naming: named)
+      else { throw CancellationError() }
+      for call in calls { try await session.ask(for: chat, { _ in call }, then: { _, _ in }) }
       unsent = []
     } catch {
       // Words written meanwhile go under the ones that come back, and what is in the field is what
@@ -325,6 +354,7 @@ import SwiftUI
         draft = typed + "\n" + draft
         if reply?.id != answered?.id { reply = nil }
       }
+      mentions.restore(named)
       if case Failure.rejected(let reason) = error {
         refusal = reason
       } else {

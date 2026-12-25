@@ -432,3 +432,30 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.24 A reaction the stream or a refresh brings shows on the page opened from Search too (Talk.testReactAcross).
 - Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
 - Out · Later or left aside: swipe to reply, editing a sent message, selecting its text, reading it aloud, removing its link preview.
+
+## S10b Dictate and mention
+
+- S10b.1 The microphone shows beside Send or Stop only when the phone can turn speech into text by itself (Dictating.testUnavailable).
+- S10b.2 Words show as they are said, over the draft and one space, the ones that may still change muted. The four bars follow the level of the voice (Dictating.testInsert, manual visual check).
+- S10b.3 “Insert dictation” puts the words in the field and the caret after them, and sends nothing. Undo takes them back. What is heard later is dropped (Dictating.testInsert, Composing.testDictation).
+- S10b.4 “Cancel dictation” gives the exact draft back, spaces included (Dictating.testCancel, Composing.testDictation).
+- S10b.5 Leaving the app, the conversation or the account cancels, and so does a sheet or a viewer over it. The permission prompt does not (Dictating.testLeavingTheApp, Dictating.testSignOut, Composing.testCovered).
+- S10b.6 Refusing the prompt only closes dictation. Once refused, a tap says “Microphone access is off” and offers “Open Settings” (Dictating.testRefusal, manual check).
+- S10b.7 A call, another app that takes the sound, or a lost recognizer ends dictation and keeps the words said, as in Expo (Dictating.testInterrupted).
+- S10b.8 A minute without a word, or five minutes in all, ends it the same way (Dictating.testLimits).
+- S10b.9 The language is the one the person writes in here, else the phone's, by Expo's rule. The recognizer is held to the phone in both (Dictating.testLanguage).
+- S10b.10 The keyboard, the page and the reply banner stay where they are when dictation opens and closes. Its controls take one line under the words (Composing.testDictation).
+- S10b.11 `@` offers Expo's names in Expo's order, ten at most: everyone, bots, groups, routines, connected then other connectors, filtered by what is typed up to the caret. An address and a selection offer nothing (Mentioning.testOptions).
+- S10b.12 With one bot there is no “everyone”, and only the groups it is in (Mentioning.testOwnOptions).
+- S10b.13 Names come from the conversation's own space, also when Home shows another. A part that cannot be read is left out (Mentioning.testSpace, Mentioning.testUnavailableSources).
+- S10b.14 A chosen name replaces what was typed, with a space, and is bold. The message names its bot (Mentioning.testChoose, Composing.testPick, Together.testGathering).
+- S10b.15 Changing a letter of a chosen name makes it words again, and typing it back does not pick it (Mentioning.testUnpick, Composing.testPick).
+- S10b.16 A failed send gives the names back with the words and the quote, joined with those written meanwhile. The same words naming someone else are another message (Mentioning.testRetry, Mentioning.testRetryAnotherName).
+- S10b.17 A routine that is named runs, once however often its send is retried, and the other words are sent without its name (Mentioning.testRoutine).
+- S10b.18 A connected connector leaves as a mention and any other as a sentence, as in Expo (Mentioning.testConnector).
+- S10b.19 Each key shows at once, before the engine answers. A word being composed, the selection, the caret and Undo are left alone (Composing.testPick, Composing.testMarkedText, Composing.testSelection, Composing.testUndo).
+- S10b.20 The field grows to five lines, then scrolls (Composing.testHeight).
+- S10b.21 The list covers the page above the field and the banner, moves neither, and scrolls under the header when there is no more room (Composing.testPicker, Together.testGathering).
+- S10b.22 Dark mode, the largest text and Reduce Motion (manual visual check).
+- Out · The `/` list, editing a sent message, and link previews while typing.
+- Out · Names drawn apart in the bubbles already sent, as Expo does.

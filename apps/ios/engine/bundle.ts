@@ -27,7 +27,7 @@ await build({
             kind: args.kind,
             pluginData: true,
           });
-          return { path: result.path, errors: result.errors, sideEffects: false };
+          return { ...result, sideEffects: false };
         });
       },
     },
@@ -39,6 +39,9 @@ await build({
   globalName: "engine",
   outfile: "Tangow/engine.js",
   target: "safari18",
+  // Expo's locale rules share a file with its recognizer, which stays out.
+  alias: { "expo-dictation": "../mobile/lib/dictation.ts" },
+  external: ["react-native", "expo-speech-recognition"],
 });
 const slots = [
   "background",
@@ -58,6 +61,7 @@ const slots = [
   "muted",
   "mutedForeground",
   "overlay",
+  "pressed",
   "primary",
   "primaryForeground",
   "secondary",
@@ -82,6 +86,9 @@ const lengths = {
   message: sizes.message,
   cardRadius: radii.mobileGroup,
   bubble: radii.bubble,
+  composer: radii.composer,
+  composerAction: sizes.composerAction,
+  composerTarget: sizes.composerTarget,
   linkRadius: radii.card,
   banner: radii.card,
   chip: radii.chip,
@@ -175,6 +182,9 @@ ${[
     static let ambientAngle = ${angle}.0
     /// What a message can be answered with in one tap, in order.
     static let reactions = ${JSON.stringify(MESSAGE_REACTIONS)}
+    static let press = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.press / 1000})
+    static let fill = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.fill / 1000})
+    static let morph = Animation.easeInOut(duration: ${motion.morph / 1000})
     static let slide = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.arrive / 1000})
 }
 `,

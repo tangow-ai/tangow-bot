@@ -60,6 +60,7 @@ struct ThreadView: View {
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
       .sensoryFeedback(.success, trigger: conversation.reacted)
+      .onChange(of: phase) { conversation.dictation.away(phase) }
       .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
       .task(id: entry) {
         guard let entry, !opened else { return }
@@ -185,6 +186,8 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   private(set) lazy var list = UICollectionView(frame: .zero, collectionViewLayout: layout)
   private lazy var composer: UIHostingController<Composer> = UIHostingController(
     rootView: Composer(conversation: conversation) { [weak self] in self?.tall.constant = $0 })
+  private(set) lazy var picker = UIHostingController(
+    rootView: MentionPicker(mentions: conversation.mentions))
   private lazy var tall: NSLayoutConstraint = composer.view.heightAnchor.constraint(equalToConstant: 64)
   private var source: UICollectionViewDiffableDataSource<Int, String>!
   private var lines: [String: Line] = [:]
@@ -283,6 +286,15 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     view.addSubview(composer.view)
     view.addSubview(jump)
     composer.didMove(toParent: self)
+    // Over the rows and not above the field, so what the person reads stays where it is.
+    picker.safeAreaRegions = []
+    picker.sizingOptions = .intrinsicContentSize
+    picker.view.backgroundColor = .clear
+    picker.view.translatesAutoresizingMaskIntoConstraints = false
+    picker.view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+    addChild(picker)
+    view.addSubview(picker.view)
+    picker.didMove(toParent: self)
     NSLayoutConstraint.activate([
       composer.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
       composer.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
@@ -292,11 +304,28 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       jump.heightAnchor.constraint(equalToConstant: 42),
       jump.trailingAnchor.constraint(equalTo: composer.view.trailingAnchor, constant: -14),
       jump.bottomAnchor.constraint(equalTo: composer.view.topAnchor),
+      picker.view.leadingAnchor.constraint(equalTo: composer.view.leadingAnchor, constant: 14),
+      picker.view.trailingAnchor.constraint(equalTo: composer.view.trailingAnchor, constant: -14),
+      picker.view.bottomAnchor.constraint(equalTo: composer.view.topAnchor),
+      picker.view.topAnchor.constraint(
+        greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
     ])
     let edge = UIScrollEdgeElementContainerInteraction()
     edge.scrollView = list
     edge.edge = .bottom
     composer.view.addInteraction(edge)
+  }
+
+  // Something else takes the screen: nobody sees that the microphone is on.
+  override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    conversation.dictation.cancel()
+  }
+  override func present(
+    _ screen: UIViewController, animated: Bool, completion: (() -> Void)? = nil
+  ) {
+    conversation.dictation.cancel()
+    super.present(screen, animated: animated, completion: completion)
   }
 
   /// Runs again whenever the lines it read change; the text of a line is not read here.
@@ -582,12 +611,33 @@ final class ThreadLayout: UICollectionViewLayout {
 }
 
 struct Composer: View {
-  @Bindable var conversation: Conversation
+  let conversation: Conversation
   /// Told how tall the field and what is above it are.
   let resized: (CGFloat) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduced
   /// Black and white bubbles pass underneath, and glass alone takes their color.
   private static let fill = Tokens.chatBot.opacity(0.88)
+  private var dictation: Dictation { conversation.dictation }
+
+  /// The field stays under the words being dictated, and keeps the keyboard where it was.
+  private var field: some View {
+    ZStack(alignment: .topLeading) {
+      Field(
+        conversation: conversation, draft: conversation.draft, names: conversation.mentions.names,
+        landing: conversation.landing, covered: dictation.on
+      )
+      .frame(maxHeight: dictation.on ? 0 : nil, alignment: .top)
+      .opacity(dictation.on ? 0 : 1).allowsHitTesting(!dictation.on)
+      .accessibilityHidden(dictation.on)
+      if dictation.on {
+        DictationPreview(dictation: dictation).padding(.horizontal, 16).padding(.vertical, 11)
+      } else if conversation.draft.isEmpty {
+        Text(conversation.prompt).foregroundStyle(Tokens.mutedForeground).lineLimit(1)
+          .padding(.leading, 16).padding(.vertical, 11)
+          .allowsHitTesting(false).accessibilityHidden(true)
+      }
+    }
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -624,27 +674,39 @@ struct Composer: View {
             insertion: reduced ? .opacity : .opacity.combined(with: .offset(y: 25)),
             removal: .identity))
       }
-      HStack(alignment: .bottom, spacing: 0) {
-        TextField(conversation.prompt, text: $conversation.draft, axis: .vertical)
-        .lineLimit(1...5).padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 11)
-        if !conversation.words.isEmpty {
-          Button {
-            Task { await conversation.send() }
-          } label: {
-            Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold))
-              .foregroundStyle(Tokens.primaryForeground)
-              .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
-              .frame(width: 44, height: 44).contentShape(.rect)
+      VStack(spacing: 0) {
+        HStack(alignment: .bottom, spacing: 0) {
+          field
+          if !dictation.on {
+            MicrophoneButton(conversation: conversation)
+            if !conversation.words.isEmpty {
+              Button {
+                Task { await conversation.send() }
+              } label: {
+                Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold))
+                  .foregroundStyle(Tokens.primaryForeground)
+                  .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
+                  .frame(width: 44, height: 44).contentShape(.rect)
+              }
+              .buttonStyle(.plain).accessibilityLabel("Send").disabled(!conversation.canSend)
+            } else if conversation.stoppable {
+              StopButton(conversation: conversation)
+            }
           }
-          .buttonStyle(.plain).accessibilityLabel("Send").disabled(!conversation.canSend)
-        } else if conversation.stoppable {
-          StopButton(conversation: conversation)
+        }
+        .frame(minHeight: Tokens.composerTarget)
+        if dictation.on { DictationBar(conversation: conversation) }
+      }
+      .background(Self.fill, in: .rect(cornerRadius: Tokens.composer))
+      .glassEffect(.regular, in: .rect(cornerRadius: Tokens.composer))
+      .overlay {
+        if dictation.on {
+          RoundedRectangle(cornerRadius: Tokens.composer)
+            .strokeBorder(Tokens.foreground, lineWidth: 1.5).allowsHitTesting(false)
         }
       }
-      .frame(minHeight: 44)
-      .background(Self.fill, in: .rect(cornerRadius: 24))
-      .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
+    .modifier(Dictates(dictation: dictation))
     .animation(.easeOut(duration: reduced ? 0.12 : 0.2), value: conversation.reply == nil)
     .padding(.horizontal, 14).padding(.vertical, 10)
     .fixedSize(horizontal: false, vertical: true)
@@ -719,7 +781,7 @@ private struct MessageMenu: ViewModifier {
     })
 }
 
-private struct StopButton: View {
+struct StopButton: View {
   let conversation: Conversation
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var taps = 0

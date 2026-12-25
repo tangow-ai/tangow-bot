@@ -9,6 +9,7 @@ import SwiftUI
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
   private let download: (URLRequest, URL) async throws -> Void
+  let speech: Speech
   private var credential: Credential?
   private(set) var engine: Engine?
   private var pending: Task<Void, Never>?
@@ -51,7 +52,8 @@ import SwiftUI
     device: UserDefaults = .standard,
     transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
     stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream,
-    download: @escaping (URLRequest, URL) async throws -> Void = HTTP.download
+    download: @escaping (URLRequest, URL) async throws -> Void = HTTP.download,
+    speech: Speech = .phone
   ) {
     self.store = store
     self.clear = clear ?? store.clear
@@ -59,6 +61,7 @@ import SwiftUI
     self.transport = transport
     self.stream = stream
     self.download = download
+    self.speech = speech
     restore()
   }
 

@@ -15,7 +15,7 @@ import {
   isLinkPreviewCard,
   REPLY_QUOTE_MAX_LENGTH,
 } from "@tangow/contracts";
-import type { StackImage, ThreadRow, ThreadView } from "@tangow/core";
+import type { ComposerMention, StackImage, ThreadRow, ThreadView } from "@tangow/core";
 import {
   answersPendingQuestion,
   appendedEntries,
@@ -32,6 +32,7 @@ import {
   isToolActivityBlock,
   isWorkingStatus,
   latestActivityLabel,
+  mentionsInDraft,
   mergeEntries,
   messageReaction,
   narrationSegments,
@@ -39,6 +40,7 @@ import {
   previewSiteInitial,
   previewSiteLabel,
   projectThreadView,
+  resolveComposerSendPlan,
   runFailureError,
   skillSourcesOf,
   threadTimeMarkerLabel,
@@ -187,21 +189,37 @@ function changeBoth(id: string, words = false, stale = false) {
 
 export const markRead = (id: string, group: boolean) =>
   wire("threads/markRead", target(id, group) satisfies Inputs["markRead"]);
-export const send = (
+/** The calls a message leaves with: a run of each routine it names, then the message itself. */
+export function send(
   id: string,
   group: boolean,
-  text: string,
+  draft: string,
   clientNonce: string,
   replyToMessageId: string,
   replyQuote: string,
-) =>
-  wire("threads/send", {
+  picked: string,
+) {
+  const { trimmed, routineIds, mentionPayload, shouldSend } = resolveComposerSendPlan({
+    text: draft,
+    mentions: mentionsInDraft(draft, JSON.parse(picked) as ComposerMention[]),
+    hasAttachments: false,
+  });
+  const runs = routineIds.map((routineId) =>
+    wire("routines/testRun", {
+      routineId,
+      clientNonce: `routine-mention:${clientNonce}:${routineId}`,
+    } satisfies InferContractRouterInputs<typeof appContract>["routines"]["testRun"]),
+  );
+  const message = wire("threads/send", {
     ...target(id, group),
-    text,
+    text: trimmed,
     clientNonce,
+    ...(mentionPayload.length > 0 && { mentions: mentionPayload }),
     ...(replyToMessageId && { replyToMessageId }),
     ...(replyQuote && { replyQuote }),
   } satisfies Inputs["send"]);
+  return `[${shouldSend ? [...runs, message] : runs}]`;
+}
 
 export const reaction = (
   id: string,
@@ -417,6 +435,19 @@ function reacted({ mine, state: live }: Held, page: ThreadState): ThreadEntry[] 
       },
     }));
   return [...entries, ...(added as ThreadEntry[])];
+}
+
+/** What was last written to the bot or the group, in words. */
+export function recentWriting(id: string) {
+  const thread = held.get(id);
+  if (!thread) return [];
+  return viewOf(thread, thread.state)
+    .rows.flatMap(({ item }) =>
+      item.kind === "message" && item.role === "user"
+        ? [item.blocks.map(wordsOf).filter(Boolean).join("\n")]
+        : [],
+    )
+    .slice(-8);
 }
 
 function viewOf(thread: Held, state: ThreadState) {
