@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-25
 
+#### Changed
+
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+
 #### Fixed
 
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
