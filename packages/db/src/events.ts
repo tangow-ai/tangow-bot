@@ -2512,7 +2512,10 @@ export async function eventsAfter(
 /**
  * A run's progress since the newest of its entries that replaced its live line, as the client's
  * `reduceProgressLayer` does: the tool calls and results it logs as it works keep the line on.
- * A feed event's `runId` is only its first entry's, so each entry is matched.
+ * A feed event's `runId` is only its first entry's, so each entry is matched. An entry older than
+ * the run's first progress cuts nothing: without that bound, a run yet to speak reads every entry
+ * event of the thread. Left inline, the cutoff can be searched again for every progress row, which
+ * Postgres picks when it has no statistics on the table, as after a restore.
  */
 export async function progressSinceLastEntry(
   prisma: PrismaClient | Prisma.TransactionClient,
@@ -2521,10 +2524,12 @@ export async function progressSinceLastEntry(
 ): Promise<ProductEvent[]> {
   if (runIds.length === 0) return [];
   const rows = await prisma.$queryRaw<Parameters<typeof mapProductEvent>[0][]>`
-    WITH cutoff AS (
+    WITH cutoff AS MATERIALIZED (
       SELECT r.id AS "runId", COALESCE((
         SELECT max(a.seq) FROM events a
         WHERE a."threadId" = ${threadId} AND a.type = 'session.entry.appended'
+          AND a.seq > (
+            SELECT min(p.seq) FROM events p WHERE p."runId" = r.id AND p.type = 'thread.progress')
           AND EXISTS (
             SELECT 1 FROM jsonb_array_elements(a.payload -> 'entries') x
             WHERE x ->> 'runId' = r.id AND x ->> 'type' <> ALL(${[...RUN_WORK_TYPES]}::text[]))
