@@ -186,7 +186,11 @@ const talk: object[] = [];
 const speaking = new Map<string, { botId: string; text: string }>();
 const listeners = new Set<ServerResponse>();
 let count = 1;
-function post(from: { authorId: string } | { botId: string; runId: string }, text: string) {
+function post(
+  from: { authorId: string } | { botId: string; runId: string },
+  text: string,
+  answer?: object,
+) {
   const seq = talk.length + 1;
   const entry = {
     id: `c${seq}`,
@@ -197,7 +201,7 @@ function post(from: { authorId: string } | { botId: string; runId: string }, tex
     type: "runId" in from ? "assistant.text" : "user.message",
     payload: {
       blocks: [{ kind: "text", text }],
-      ...("authorId" in from && { source: "app", authorId: from.authorId }),
+      ...("authorId" in from && { source: "app", authorId: from.authorId, ...answer }),
     },
     ...("runId" in from && from),
   };
@@ -235,8 +239,85 @@ async function speak(botId: string, length: number) {
   tell("session.entry.appended", { entries: [entry] }, botId, runId);
   tell("run.completed", {}, botId, runId);
 }
+type Sent = {
+  text?: string;
+  reaction?: string;
+  messageId?: string;
+  replyToMessageId?: string;
+  clientNonce?: string;
+};
+/** What a message says besides its words. A reaction is a reply that holds only an emoji. */
+const answering = ({ messageId, replyToMessageId, clientNonce }: Sent) => ({
+  clientNonce,
+  ...((messageId ?? replyToMessageId) && { replyTo: { entryId: messageId ?? replyToMessageId } }),
+});
+/** What the second helper and the person said. It takes replies and reactions, and never answers. */
+const notes: object[] = [];
+const readers = new Set<ServerResponse>();
+function note(text: string, runId?: string, answer?: object) {
+  const seq = notes.length + 1;
+  const entry = {
+    id: `n${seq}`,
+    sessionId: "n",
+    seq,
+    parentId: seq === 1 ? null : `n${seq - 1}`,
+    ts: new Date(start + seq * 60_000).toISOString(),
+    type: runId ? "assistant.text" : "user.message",
+    payload: { blocks: [{ kind: "text", text }], ...(!runId && { source: "app", ...answer }) },
+    ...(runId && { runId, botId: "extra1" }),
+  };
+  notes.push(entry);
+  return entry;
+}
+for (let n = 1; n <= 12; n++) {
+  note(`Is stop ${n} booked?`);
+  note(`Stop ${n} is booked. The guide knows when you arrive.`, `n${n}`);
+}
+let replies = 0;
+function noted(call: string, sent: Sent, res: ServerResponse) {
+  const reply = (json: unknown) => res.end(JSON.stringify({ json }));
+  if (call === "subscribe") {
+    res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
+    readers.add(res);
+    res.on("close", () => readers.delete(res));
+    return;
+  }
+  if (call === "get")
+    return reply({
+      threadId: "extra1",
+      cursor: notes.length,
+      entries: notes,
+      olderCursor: null,
+      progress: [],
+      run: null,
+      activeRuns: [],
+    });
+  // One reaction is refused, and the first message sent is lost.
+  if (sent.reaction === "😮") {
+    res.statusCode = 404;
+    return reply({ message: "Resource not found" });
+  }
+  if (call === "send" && !replies++) return res.writeHead(503).end();
+  if (call === "send" || call === "react") {
+    const entry = note(sent.reaction ?? sent.text ?? "", undefined, answering(sent));
+    const event = {
+      id: `n${notes.length}`,
+      spaceId: "home",
+      threadId: "extra1",
+      botId: "extra1",
+      seq: notes.length,
+      type: "session.entry.appended",
+      createdAt: new Date().toISOString(),
+      payload: { entries: [entry] },
+    };
+    for (const reader of readers)
+      reader.write(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`);
+  }
+  return reply({ ok: true });
+}
 /** Answers a call about the group. */
-async function gather(call: string, text: string | undefined, res: ServerResponse) {
+async function gather(call: string, sent: Sent, res: ServerResponse) {
+  const { text } = sent;
   const reply = (json: unknown) => res.end(JSON.stringify({ json }));
   if (left) {
     res.statusCode = 404;
@@ -249,9 +330,15 @@ async function gather(call: string, text: string | undefined, res: ServerRespons
     res.on("close", () => listeners.delete(res));
     return;
   }
+  if (call === "react")
+    tell("session.entry.appended", {
+      entries: [post({ authorId: "me" }, sent.reaction ?? "", answering(sent))],
+    });
   if (call === "send") {
     left = text === "Goodbye";
-    tell("session.entry.appended", { entries: [post({ authorId: "me" }, text ?? "")] });
+    tell("session.entry.appended", {
+      entries: [post({ authorId: "me" }, text ?? "", answering(sent))],
+    });
     if (!left)
       for (const [bot, words] of [
         ["0", 40],
@@ -570,7 +657,8 @@ const server = createServer(async (req, res) => {
   }
   if (req.url?.startsWith("/rpc/threads/")) {
     const { json } = JSON.parse(body);
-    if (json.groupId === "crew") return gather(req.url.slice(13), json.text, res);
+    if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
+    if (json.botId === "extra1") return noted(req.url.slice(13), json, res);
     if (req.url.endsWith("/markRead")) {
       seen.add(json.botId);
       return reply({ json: { ok: true } });

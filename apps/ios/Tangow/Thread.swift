@@ -60,6 +60,7 @@ struct ThreadView: View {
         }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
+      .sensoryFeedback(.success, trigger: conversation.reacted)
       .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
       .task(id: entry) {
         guard let entry, !opened else { return }
@@ -92,6 +93,7 @@ private struct ThreadList: UIViewControllerRepresentable {
 private struct LineView: View {
   let line: Line
   let conversation: Conversation
+  let author: String
   /// It came while the person was watching.
   let new: Bool
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -100,9 +102,8 @@ private struct LineView: View {
   var body: some View {
     let away = new && !settled
     let mine = line.row.kind == .user
-    RowView(row: line.row, author: conversation.name, decision: line.decision)
-      .padding(.horizontal, 14)
-      .modifier(MessageMenu(text: line.copyText))
+    RowView(row: line.row, author: author, decision: line.decision).padding(.horizontal, 14)
+      .modifier(MessageMenu(line: line, conversation: conversation))
       .opacity(away ? 0 : 1)
       .offset(y: away && !reduced ? (mine ? 38 : 8) : 0)
       .scaleEffect(away && !reduced && mine ? 0.92 : 1, anchor: .bottomTrailing)
@@ -201,6 +202,8 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   private var returning = false
   private var focus: String?
   private var readingOn = false
+  /// How far the keyboard holds the composer above the bottom.
+  private var raised: CGFloat = 0
   private static let earlier = "earlier"
   private static let typing = "typing"
 
@@ -235,7 +238,9 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
         if id == Self.earlier {
           EarlierButton(conversation: conversation, search: search)
         } else if let line {
-          LineView(line: line, conversation: conversation, new: arriving).id(id)
+          LineView(
+            line: line, conversation: conversation, author: conversation.name, new: arriving
+          ).id(id)
             .environment(\.shelf, shelf)
         } else {
           TypingView(conversation: conversation)
@@ -412,15 +417,21 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     super.viewDidLayoutSubviews()
     let covered = view.bounds.maxY - composer.view.frame.minY - view.safeAreaInsets.bottom
     view.keyboardLayoutGuide.keyboardDismissPadding = composer.view.bounds.height
-    let grown = covered - list.contentInset.bottom
-    if abs(grown) > 0.5 {
+    if abs(covered - list.contentInset.bottom) > 0.5 {
       let offset = list.contentOffset.y
+      let ended = layout.end - offset < 1
+      let lift = view.bounds.maxY - composer.view.frame.maxY
       list.contentInset.bottom = covered
       list.verticalScrollIndicatorInsets.bottom = covered
-      // The words stay above the keyboard, except under a finger that is pulling it down.
+      // The words ride on the keyboard, except under a finger that is pulling it down. A composer
+      // that grows covers them instead, but for the last ones.
       if !layout.pinned, !list.isTracking {
-        list.contentOffset.y = min(max(offset + grown, -list.adjustedContentInset.top), layout.end)
+        list.contentOffset.y =
+          ended
+          ? layout.end
+          : min(max(offset + lift - raised, -list.adjustedContentInset.top), layout.end)
       }
+      raised = lift
     }
     settle()
   }
@@ -556,8 +567,9 @@ final class ThreadLayout: UICollectionViewLayout {
 
 struct Composer: View {
   @Bindable var conversation: Conversation
-  /// Told how tall the field and the error above it are.
+  /// Told how tall the field and what is above it are.
   let resized: (CGFloat) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduced
   /// Black and white bubbles pass underneath, and glass alone takes their color.
   private static let fill = Tokens.chatBot.opacity(0.88)
 
@@ -574,6 +586,27 @@ struct Composer: View {
         .padding(.leading, 16)
         .background(Self.fill, in: .rect(cornerRadius: 20))
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
+      }
+      if let reply = conversation.reply {
+        HStack(spacing: 8) {
+          VStack(alignment: .leading, spacing: 0) {
+            Text("Replying to").font(.caption).foregroundStyle(Tokens.mutedForeground)
+            Text(reply.text).font(.footnote).foregroundStyle(Tokens.foreground)
+          }
+          .lineLimit(1).padding(.vertical, 10)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityElement(children: .combine)
+          Button("Cancel reply", systemImage: "xmark") { conversation.answer(nil) }
+            .labelStyle(.iconOnly).font(.footnote).foregroundStyle(Tokens.mutedForeground)
+            .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+        }
+        .padding(.leading, 12)
+        .background(Tokens.card, in: .rect(cornerRadius: Tokens.banner))
+        .overlay { RoundedRectangle(cornerRadius: Tokens.banner).strokeBorder(Tokens.border) }
+        .transition(
+          .asymmetric(
+            insertion: reduced ? .opacity : .opacity.combined(with: .offset(y: 25)),
+            removal: .identity))
       }
       HStack(alignment: .bottom, spacing: 0) {
         TextField(conversation.prompt, text: $conversation.draft, axis: .vertical)
@@ -596,6 +629,7 @@ struct Composer: View {
       .background(Self.fill, in: .rect(cornerRadius: 24))
       .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
+    .animation(.easeOut(duration: reduced ? 0.12 : 0.2), value: conversation.reply == nil)
     .padding(.horizontal, 14).padding(.vertical, 10)
     .fixedSize(horizontal: false, vertical: true)
     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resized($0) }
@@ -603,19 +637,70 @@ struct Composer: View {
   }
 }
 
+/// What holding a message offers, and VoiceOver's actions on it.
 private struct MessageMenu: ViewModifier {
-  let text: String?
+  let line: Line
+  let conversation: Conversation
+  @Environment(\.dynamicTypeSize) private var size
 
   func body(content: Content) -> some View {
-    if let text {
+    let target = line.row.target
+    let emoji = target?.reacts == true ? Tokens.reactions : []
+    if target != nil || line.copyText != nil {
       content.contextMenu {
-        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+        // A palette shows only three at the accessibility sizes, and hides the others.
+        let row = size.isAccessibilitySize ? 3 : Tokens.reactions.count
+        ForEach(Array(stride(from: 0, to: emoji.count, by: row)), id: \.self) { start in
+          ControlGroup {
+            ForEach(emoji[start..<min(start + row, emoji.count)], id: \.self) { emoji in
+              Button { react(emoji) } label: {
+                Label { Text(emoji) } icon: { Image(uiImage: Self.glyphs[emoji]!) }
+              }
+            }
+          }
+          // A palette would stay open for another choice.
+          .controlGroupStyle(.palette).menuActionDismissBehavior(.enabled)
+        }
+        reply
+        copy
       }
-      .accessibilityAction(named: "Copy") { UIPasteboard.general.string = text }
+      // The system offers the last one first. As in Expo that is Reply, and Copy ends the list.
+      .accessibilityActions {
+        copy
+        ForEach(emoji.reversed(), id: \.self) { emoji in
+          Button("React \(emoji)") { react(emoji) }
+        }
+        reply
+      }
     } else {
       content
     }
   }
+
+  @ViewBuilder private var reply: some View {
+    if let target = line.row.target {
+      Button("Reply", systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
+    }
+  }
+
+  @ViewBuilder private var copy: some View {
+    if let text = line.copyText {
+      Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+    }
+  }
+
+  private func react(_ emoji: String) {
+    guard let target = line.row.target else { return }
+    Task { await conversation.react(emoji, to: target) }
+  }
+
+  /// The palette draws only images, and would tint them.
+  private static let glyphs = Dictionary(
+    uniqueKeysWithValues: Tokens.reactions.map { emoji in
+      let text = NSAttributedString(string: emoji, attributes: [.font: UIFont.systemFont(ofSize: 26)])
+      let image = UIGraphicsImageRenderer(size: text.size()).image { _ in text.draw(at: .zero) }
+      return (emoji, image.withRenderingMode(.alwaysOriginal))
+    })
 }
 
 private struct StopButton: View {

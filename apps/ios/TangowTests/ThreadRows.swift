@@ -126,7 +126,7 @@ final class ThreadRows: XCTestCase {
       rows.map { $0.images?.map(\.id) }, [nil, ["a", "b", "c"], nil, ["d"], nil, nil])
     XCTAssertEqual(rows.map { $0.files?.map(\.name) }, [nil, nil, nil, nil, ["plan.pdf"], nil])
     XCTAssertEqual(rows.map(\.share), [nil, 0.78, nil, 0.82, nil, nil], "Expo’s widths")
-    XCTAssertEqual(rows.last?.quote, "Two of them")
+    XCTAssertEqual(rows.last?.quote, "Attachment", "The newest of the pile, not its words")
     let bare = try await open([
       Sample.bot(1, [Sample.image("a")]),
       Sample.user(2, "Why?", extra: ["replyTo": ["entryId": "e1"]]),
@@ -258,6 +258,54 @@ final class ThreadRows: XCTestCase {
     XCTAssertEqual(rows.map(\.quote), [nil, "The plan", "“plan”"])
   }
 
+  /// Which rows can be answered or reacted to, as which message, and in what words.
+  func testTargets() async throws {
+    let usage = ["inputTokens": 0, "outputTokens": 0]
+    let phone: [String: Any] = [
+      "kind": "channel_message", "provider": "sendblue", "channelId": "c",
+      "fromAddress": "+15555550100", "fromLabel": "Pat", "text": "Hi",
+    ]
+    let rows = try await open(
+      [
+        Sample.user(1, "Mine"),
+        // A run's message goes by its first words, after the run's own start.
+        Sample.entry(
+          2, "run.started",
+          ["trigger": ["kind": "direct"], "model": ["provider": "p", "id": "m"], "effort": NSNull()],
+          run: "r2"),
+        Sample.bot(3, "**Hi**\nthere", run: "r2"),
+        Sample.user(
+          4, "", extra: ["blocks": [Sample.text("Look"), Sample.image("a")]]),
+        Sample.user(5, "", extra: ["blocks": [Sample.image("b")]]),
+        Sample.bot(6, [["kind": "widget", "artifactId": "w", "title": "Sales"]]),
+        Sample.user(7, "", extra: ["blocks": [phone], "source": "channel"]),
+        Sample.entry(8, "system.note", ["text": "Moved"]),
+        Sample.entry(
+          9, "routine.started",
+          [
+            "sessionId": "x", "routineId": "q", "name": "Brief", "trigger": "routine",
+            "scheduledAt": Sample.at(9), "model": ["provider": "p", "id": "m"],
+          ], run: "q"),
+        Sample.entry(
+          10, "routine.finished", ["usage": usage, "status": "completed", "result": "All good"],
+          run: "q"),
+      ], run: Sample.run("running"),
+      progress: [Sample.event(100, "thread.progress", ["text": "Half a rep"])]
+    ).rows
+    XCTAssertEqual(
+      rows.map(\.kind), [.user, .bot, .user, .user, .unsupported, .line, .line, .bot, .bot])
+    XCTAssertEqual(
+      rows.map(\.target?.id), ["e1", "e3", "e4", "e5", "e6", nil, nil, "e9", nil])
+    XCTAssertEqual(
+      rows.map(\.target?.text),
+      ["Mine", "**Hi**\nthere", "Look", "Attachment", "Message", nil, nil, "All good", nil])
+    XCTAssertTrue(rows.compactMap(\.target).allSatisfy(\.reacts))
+    // Cut between characters: half an emoji would refuse the whole page.
+    let long = try await open([Sample.bot(1, "a" + String(repeating: "🎉", count: 5000))]).rows
+    XCTAssertLessThan(try XCTUnwrap(long.first?.target).text.count, 1000)
+    XCTAssertTrue(try XCTUnwrap(long.first?.target).text.hasPrefix("a🎉🎉"))
+  }
+
   func testStream() async throws {
     _ = try await open([Sample.user(1, "Go"), Sample.bot(2, "Old")], run: Sample.run("running"))
     let first = try await engine.events("b", [Sample.delta(101, "Hel")])
@@ -362,7 +410,7 @@ final class ThreadRows: XCTestCase {
       ], run: Sample.run("waiting_input"))
     XCTAssertEqual(asked.rows.map(\.text), ["", "Why?", ""])
     XCTAssertEqual(asked.rows.map(\.kind), [.bot, .user, .bot])
-    XCTAssertNil(asked.rows[1].quote)
+    XCTAssertEqual(asked.rows[1].quote, "Message")
     let started = Sample.entry(
       1, "run.started",
       ["trigger": ["kind": "direct"], "model": ["provider": "p", "id": "m"], "effort": NSNull()],

@@ -200,7 +200,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Other tabs outside v1 — Your turn, Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · English experiment — Translations and language picker.
-- Out · Read and send only — Reply, react, select, edit and resend, speak and share from a message’s long press or swipe.
+- Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
 - Out · Read and send only — Attach, dictate, mention, use skills, commands and Smart Reply, and preview links in the field.
 - Out · Read and send only — Answer approvals, choices, questions, secrets and app connections; those cards open in Tangow.
 - Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
@@ -397,3 +397,31 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9a.31 Covering and recycling a draft leave Undo intact (Screen.testUndoWhileCovered).
 - S9a.32 Returning from Home keeps a focused field above the keyboard (Viewing.testAnswers).
 - S9a.33 A disconnected draft identifies its app and offers retry after reconnection elsewhere (ThreadRows.testDisconnectedDraft).
+## S9b Reply and react
+
+- S9b.1 Holding a message offers Expo's six reactions, then Reply, then Copy, in the system's menu (Replying.testReplying, manual visual check).
+- S9b.2 A message being written, a quiet line and a card that is no message offer neither. A message from a messaging app can be neither reacted to nor, drawn as a line, answered (ThreadRows.testTargets).
+- S9b.3 In a pile of images, holding the words targets their message and holding the pile targets the newest image's, as in Expo (ThreadRows.testTargets).
+- S9b.4 Reply opens a banner above the field: “Replying to”, then the message on one line, “Attachment” without words, or “Message” (Talk.testReply, ThreadRows.testTargets, Replying.testReplying).
+- S9b.5 “Cancel reply” closes the banner and keeps the draft. Choosing another message replaces it (Talk.testReply, Replying.testReplying).
+- S9b.6 The message leaves with its target and shows its quote, 6 points above the bubble or the image as in Expo. The banner closes at once (Talk.testReply, Screen.testQuote, Replying.testReplying).
+- S9b.7 A failed send brings the words and the quote back, as in Expo. Words written meanwhile stay, on the line below. The quote stays only when both were written for it, so nothing is sent under another message’s quote (Talk.testReplyFailure, Talk.testReplyFailureMeanwhile).
+- S9b.8 The quote stays with the draft when the person leaves and comes back, looks at a search result or loads earlier messages, and still names the same message (Talk.testReply).
+- S9b.9 In a group a reply names the group, and who answers follows Expo's rule: the bots named in the words, else the lead. The quote does not choose (HomeTests.testRemoteGroup, Together.testGathering).
+- S9b.10 A reaction shows at once and is counted once when the server says it back, by the stream or by the page (Talk.testReact).
+- S9b.11 A refused reaction goes away, with the server's reason or “Could not update reaction” (Talk.testReactRefused, Replying.testReplying).
+- S9b.12 Reactions chosen quickly all count and reach the server in that order. The same one tapped again while it leaves is sent once (Talk.testReactOrder).
+- S9b.13 A reaction on a message opened from Search, or among earlier ones, shows there and in the live page. The two pages share the reactions to their own messages only: each counts once, whichever hears of it first, and one to a message elsewhere never shows as a message in the found page (Talk.testReactFound, Talk.testReactAcross, Talk.testReactShared). In the live page it does until its message is loaded, by the shared rule. A reaction to the words of a pile of images parts it and keeps them all (Talk.testReactPile).
+- S9b.14 Replies and reactions go to the space of their conversation, also when Home shows another (HomeTests.testRouting, HomeTests.testRemoteGroup).
+- S9b.15 Neither the banner nor a reaction moves the line being read. At the end of the page the last message stays visible above them (Screen.testBanner, Screen.testAbove).
+- S9b.16 Reactions have Expo's fill, hairline, height and gaps, wrap when they do not fit, and also show under a message this version cannot draw (Screen.testPills, manual visual check). They are not buttons, as in Expo.
+- S9b.17 A reaction pops when it appears or its count rises, whoever sent it, never when a page opens or scrolls. Reduce Motion stops it (manual visual check).
+- S9b.18 A success haptic follows one’s own reaction once the server has it, never a refused one. Reduce Motion keeps it, as in Expo (Talk.testReact counts them, manual device check).
+- S9b.19 Holding an image or a file opens the menu and nothing else, also without words. A tap still opens it (Viewing.testViewing).
+- S9b.20 VoiceOver offers Reply, each reaction and Copy as actions of the message, in that order, whose reading includes its reactions and their counts (manual VoiceOver check).
+- S9b.21 The largest text, dark mode and Reduce Motion. At the accessibility sizes the menu shows the reactions on two lines of three (Replying.testLargest, manual visual check).
+- S9b.22 The same words for the same message keep their nonce until a message leaves, also when another target was tried in between: the server may hold the first try (Talk.testReplyFailure).
+- S9b.23 A reply to a message the live page does not hold leaves with its words, so its quote shows there too. Only for a whole message of words, up to the 2,000 characters of the contract: the bot then reads the quote alone (Talk.testReplyFound).
+- S9b.24 A reaction the stream or a refresh brings shows on the page opened from Search too (Talk.testReactAcross).
+- Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
+- Out · Later or left aside: swipe to reply, editing a sent message, selecting its text, reading it aloud, removing its link preview.

@@ -32,6 +32,16 @@ struct LinkCard: Decodable, Equatable {
   let icon: Bool
 }
 
+/// The message a reply or a reaction goes to.
+struct Target: Decodable, Equatable {
+  let id: String
+  /// Its words, as the banner above the field shows them.
+  let text: String
+  let reacts: Bool
+  /// All of them, when the live page does not hold the message and could not quote it in a reply.
+  let quote: String?
+}
+
 /// One line of a conversation, ready to draw.
 struct Row: Decodable, Equatable, Identifiable {
   /// `person` is another person of a group: only the signed-in one is `user`.
@@ -56,12 +66,14 @@ struct Row: Decodable, Equatable, Identifiable {
   /// Still being written.
   var writing: Bool { id.hasPrefix("progress:") }
   var copyText: String?
+  /// None for a line, and for a message still being written.
+  var target: Target?
   /// `text`, laid out. The engine fills it in away from the main thread.
   var blocks: [Block] = []
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case copyText, images, files, card, share, prompt, questionLine
+    case copyText, target, images, files, card, share, prompt, questionLine
   }
 }
 
@@ -71,6 +83,8 @@ struct Change: Decodable {
   let order: [String]?
   /// The rows that are new or read differently.
   var rows: [Row]
+  /// All the rows of the page a search opened, when their reactions may have changed.
+  var found: [Row]?
   let working, typing, answering, words: Bool
   /// The page holds more than the events brought: a run ended, or they left someone unnamed.
   let stale: Bool

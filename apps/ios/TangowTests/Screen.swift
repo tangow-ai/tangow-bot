@@ -690,3 +690,109 @@ extension Screen {
     XCTAssertNil(talk.focus)
   }
 }
+
+extension Screen {
+  func testBanner() async throws {
+    await show(history)
+    XCTAssertEqual(left, 0, accuracy: 1)
+    let goal = try XCTUnwrap(talk.rows?.last?.target)
+    // At the end the last message stays above the banner, and above a reaction.
+    let last = { self.tops.keys.max()! }
+    let gap = {
+      self.screen.jump.frame.maxY - self.tops[last()]!
+        - self.screen.list.cellForItem(at: [0, last()])!.frame.height
+    }
+    let rest = gap()
+    let field = screen.jump.frame.maxY
+    talk.answer(goal)
+    await self.rest(200)
+    XCTAssertLessThan(screen.jump.frame.maxY, field - 40, "The banner takes room above the field")
+    XCTAssertEqual(left, 0, accuracy: 1)
+    XCTAssertEqual(gap(), rest, accuracy: 1)
+    await talk.react("👍", to: goal)
+    await self.rest(200)
+    XCTAssertEqual(talk.rows?.last?.reactions.count, 1)
+    XCTAssertEqual(left, 0, accuracy: 1)
+    XCTAssertEqual(gap(), rest, accuracy: 1)
+    talk.answer(nil)
+    await self.rest(200)
+    XCTAssertEqual(screen.jump.frame.maxY, field, accuracy: 1)
+    XCTAssertEqual(left, 0, accuracy: 1)
+
+    // Elsewhere nothing moves.
+    await scroll(to: 3000)
+    for target in [goal, nil] {
+      let before = tops
+      talk.answer(target)
+      await self.rest(200)
+      XCTAssertGreaterThan(before.count, 1)
+      for (row, top) in tops where before[row] != nil {
+        XCTAssertEqual(top, before[row]!, accuracy: 1, "Row \(row) moved while being read")
+      }
+    }
+
+    // On a page opened at a match, its last message is not covered either.
+    server.answers["threads/messages"] = { [history] in Sample.snapshot(Array(history[..<60])) }
+    await talk.locate("e30")
+    await self.rest(300)
+    let before = tops
+    talk.answer(goal)
+    await self.rest(200)
+    XCTAssertEqual(try XCTUnwrap(tops[29]), try XCTUnwrap(before[29]), accuracy: 1)
+    talk.answer(nil)
+    await self.rest(200)
+    for _ in 0..<12 where abs(left) > 1 || tops[59] == nil { await scroll(to: screen.layout.end) }
+    talk.answer(goal)
+    await self.rest(200)
+    XCTAssertEqual(left, 0, accuracy: 1)
+  }
+
+  /// Reactions take Expo's room under a message, on one line until they no longer fit.
+  func testPills() async throws {
+    func reaction(_ seq: Int, _ emoji: String, to entry: Int) -> [String: Any] {
+      Sample.user(seq, emoji, extra: ["replyTo": ["entryId": "e\(entry)"]])
+    }
+    let widget: [String: Any] = ["kind": "widget", "artifactId": "w", "title": "Sales"]
+    let words = [
+      Sample.user(1, "One"), Sample.bot(2, "Two"), Sample.bot(3, [widget]),
+    ]
+    func heights() -> [CGFloat] {
+      (0..<3).map { screen.list.layoutAttributesForItem(at: [0, $0])!.frame.height }
+    }
+    await show(words)
+    let bare = heights()
+    await show(words + (1...3).map { reaction(3 + $0, "👍", to: $0) })
+    // 18 of text, 2 above and below it, 6 from the bubble.
+    for (tall, plain) in zip(heights(), bare) { XCTAssertEqual(tall - plain, 28, accuracy: 1.5) }
+    let all = ["👍", "👎", "❤️", "😂", "🎉", "😮"].enumerated()
+    await show(words + all.map { reaction(10 + $0.offset, $0.element, to: 1) })
+    XCTAssertEqual(heights()[0] - bare[0], 28, accuracy: 1.5, "Six fit on one line")
+    window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+    await show(words)
+    await rest(200)
+    let large = heights()
+    await show(words + [reaction(4, "👍", to: 1)])
+    let line = heights()[0] - large[0]
+    XCTAssertGreaterThan(line, 40)
+    await show(words + all.map { reaction(10 + $0.offset, $0.element, to: 1) })
+    XCTAssertGreaterThan(heights()[0] - large[0], line * 1.6, "The rest goes to a second line")
+  }
+
+  func testQuote() async throws {
+    func heights(_ extra: [String: Any]) async -> [CGFloat] {
+      let image: [String: Any] = ["blocks": [Sample.image("a")]]
+      await show([
+        Sample.bot(1, "One"), Sample.user(2, "Two", extra: extra), Sample.bot(3, "Three"),
+        Sample.user(4, "", extra: image.merging(extra) { $1 }),
+      ])
+      await rest(200)
+      return [1, 3].map { screen.list.layoutAttributesForItem(at: [0, $0])!.frame.height }
+    }
+    let bare = await heights([:])
+    let quoted = await heights(["replyTo": ["entryId": "e1"]])
+    let line = UIFont.preferredFont(forTextStyle: .footnote).lineHeight
+    for (tall, plain) in zip(quoted, bare) {
+      XCTAssertEqual(tall - plain, line + 6, accuracy: 0.8)
+    }
+  }
+}

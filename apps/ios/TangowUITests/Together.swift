@@ -36,10 +36,26 @@ final class Together: XCTestCase {
     XCTAssertTrue(header(title).exists)
     shot("Group")
 
+    // A reaction to one bot, then a reply to the other person.
+    text("Writer, The announcement is ready to read.").press(forDuration: 1)
+    let party = app.buttons["🎉"]
+    XCTAssertTrue(party.waitForExistence(timeout: 3))
+    party.tap()
+    XCTAssertTrue(party.waitForNonExistence(timeout: 3))
+    XCTAssertTrue(
+      text("Writer, The announcement is ready to read., 🎉").waitForExistence(timeout: 3))
+    text("Noor Haddad, The venue is booked.").press(forDuration: 1)
+    let reply = app.buttons["Reply"]
+    XCTAssertTrue(reply.waitForExistence(timeout: 3))
+    reply.tap()
+    let cancel = app.buttons["Cancel reply"]
+    XCTAssertTrue(cancel.waitForExistence(timeout: 3))
     let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
     field.tap()
     field.typeText("Go")
     app.buttons["Send"].tap()
+    XCTAssertTrue(text("You, The venue is booked., Go").waitForExistence(timeout: 5))
+    XCTAssertFalse(cancel.exists)
     XCTAssertTrue(text("2 agents working").waitForExistence(timeout: 5))
     XCTAssertTrue(header(title + ", Working").exists)
     XCTAssertTrue(text("Writer, draft1 draft2").waitForExistence(timeout: 8))

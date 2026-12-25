@@ -145,8 +145,16 @@ actor Engine {
   func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
   func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }
-  func send(_ chat: Chat, _ text: String, nonce: String) throws -> Read {
-    try call("send", [chat.id, chat.isGroup, text, nonce])
+  func send(_ chat: Chat, _ text: String, nonce: String, to target: Target?) throws -> Read {
+    try call(
+      "send", [chat.id, chat.isGroup, text, nonce, target?.id ?? "", target?.quote ?? ""])
+  }
+  func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {
+    try call("reaction", [chat.id, chat.isGroup, entry, emoji, nonce])
+  }
+  /// Shows a reaction before the server takes it; without an `emoji` it takes back a refused one.
+  func react(_ id: String, _ emoji: String?, to entry: String, nonce: String) throws -> Change {
+    laidOut(try call("react", [id, nonce, entry, emoji ?? ""]))
   }
   /// Takes a page in; `whole` returns all of it, for a conversation that holds no row yet.
   func open(_ id: String, _ raw: String, whole: Bool = false) throws -> Change {
@@ -171,18 +179,22 @@ actor Engine {
 
   private func laidOut(_ change: Change) -> Change {
     var change = change
-    for index in change.rows.indices {
-      let row = change.rows[index]
+    layOut(&change.rows)
+    if change.found != nil { layOut(&change.found!) }
+    return change
+  }
+  private func layOut(_ rows: inout [Row]) {
+    for index in rows.indices {
+      let row = rows[index]
       switch row.kind {
       case .bot:
-        change.rows[index].blocks = blocks(of: row.text, link: address)
+        rows[index].blocks = blocks(of: row.text, link: address)
       case .user, .person:
         guard !row.text.isEmpty else { continue }
-        change.rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
+        rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
       default: break
       }
     }
-    return change
   }
 
   /// The address a link may open, or nil for one that stays text.
