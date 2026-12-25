@@ -23,6 +23,7 @@ How to write an entry:
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - On the web and desktop, a bot's computer you left open in a hidden tab or window now goes to sleep when idle, once any control you took has ended; open it again to wake it.
 - On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
+- With your own Anthropic API key, continuing a long conversation within a few minutes costs less, because Anthropic charges the earlier messages at its lower cached price instead of as new text.
 - Bots with many connector tools find and run one faster, because they no longer ask every connected MCP server for its tools again at each step.
 - With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
 - On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
