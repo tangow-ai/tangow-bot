@@ -98,6 +98,7 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("excludes archived bots from recent before applying the limit", async () => {
     const cookie = await signup(app, `runs-archived-${stamp}@tangow.test`, "Archive User");
+    await createBot(app, cookie, "Primary");
     const archivedBot = await rpc<{ id: string }>(app, cookie, "bots/create", {
       name: "Archived",
       title: "Archived",
@@ -256,6 +257,7 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("reads an archived bot's activity for its owner only, and refuses its edits until restored", async () => {
     const ownerCookie = await signup(app, `archived-page-owner-${stamp}@tangow.test`, "Owner");
+    await createBot(app, ownerCookie, "Primary");
     const bot = await createBot(app, ownerCookie, "Shelved");
     const routine = await prisma.routine.create({
       data: await routineData(prisma, bot.id, "Inbox sweep"),
@@ -425,6 +427,7 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("leaves a plain webhook message out of a bot's activity", async () => {
     const cookie = await signup(app, `activity-hook-${stamp}@tangow.test`, "Hook User");
+    await createBot(app, cookie, "Primary");
     const bot = await createBot(app, cookie, "Hooked");
     const { secret, path: hookPath } = await rpc<{ secret: string; path: string }>(
       app,
@@ -558,6 +561,7 @@ async function seedBotMessage(
   );
 }
 
+/** A person's first bot becomes their primary one, which refuses webhooks and archiving. */
 async function createBot(app: App, cookie: string, name: string) {
   return rpc<{ id: string }>(app, cookie, "bots/create", {
     name,
