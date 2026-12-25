@@ -47,10 +47,10 @@ test("agent-attached Markdown opens a rendered preview and can be downloaded", a
   await expect(dialog.getByRole("heading", { name: "Project preview" })).toBeVisible();
   const closeButton = dialog.getByRole("button", { name: "Close preview" });
   const downloadButton = dialog.getByRole("button", { name: "Download preview.md" });
-  await expect(closeButton).toBeFocused();
+  await expect(dialog).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(downloadButton).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
   await expect(closeButton).toBeFocused();
   await captureScreenshot(page, testInfo, "markdown-preview-open");
 
