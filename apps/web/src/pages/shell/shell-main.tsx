@@ -250,6 +250,7 @@ export function ShellMain({
               >
                 <Transcript
                   key={activeSnapshot?.threadId}
+                  today={new Date().toDateString()}
                   scrollRef={store.messageScroll}
                   followingRef={store.followingEnd}
                   artifactTarget={thread.transcriptArtifactTarget}

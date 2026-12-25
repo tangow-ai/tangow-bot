@@ -103,6 +103,7 @@ async function renderThread(
   await act(async () => {
     root.render(
       <Transcript
+        today={new Date().toDateString()}
         scrollRef={createRef<HTMLDivElement>()}
         followingRef={{ current: true }}
         artifactTarget={{ botId: "bot_ada" }}
@@ -464,13 +465,22 @@ describe("the transcript", () => {
         act: async () => undefined,
         none: () => undefined,
       };
-      function Thread({ snapshot, bots }: { snapshot: ThreadState; bots: object[] }) {
+      function Thread({
+        snapshot,
+        bots,
+        today,
+      }: {
+        snapshot: ThreadState;
+        bots: object[];
+        today: string;
+      }) {
         const { view, waitingOn, transcriptArtifactTarget, resolveTranscriptBot } = useThreadView(
           snapshot,
           { ...roster, bots } as unknown as Roster,
         );
         return (
           <Transcript
+            today={today}
             scrollRef={stable.scrollRef}
             followingRef={stable.followingRef}
             artifactTarget={transcriptArtifactTarget}
@@ -502,9 +512,15 @@ describe("the transcript", () => {
         );
       }
       const noBots: object[] = [];
-      return async (snapshot: ThreadState, bots = noBots) => {
+      return async (
+        snapshot: ThreadState,
+        bots = noBots,
+        today = new Date(fixture[0]!.ts).toDateString(),
+      ) => {
         drawn.clear();
-        await act(async () => root.render(<Thread snapshot={snapshot} bots={bots} />));
+        await act(async () =>
+          root.render(<Thread snapshot={snapshot} bots={bots} today={today} />),
+        );
         return [...drawn];
       };
     }
@@ -519,6 +535,18 @@ describe("the transcript", () => {
 
       expect(await show(writes(writing, " makes hammocks"))).toEqual(["progress:run_live"]);
       expect(document.body.textContent).toContain("Globex makes hammocks");
+    });
+
+    it("says Yesterday once the day has turned, with nothing new in the thread", async () => {
+      const show = thread(false);
+      const quiet = opened(fixture.slice(0, 8), false);
+      await show(quiet);
+      expect(text("time.self-center")[0]).toMatch(/^Today /);
+
+      const next = new Date(fixture[0]!.ts);
+      next.setDate(next.getDate() + 1);
+      await show(quiet, undefined, next.toDateString());
+      expect(text("time.self-center")[0]).toMatch(/^Yesterday /);
     });
 
     it("draws the rows again for a bot's new name, not for its new status", async () => {

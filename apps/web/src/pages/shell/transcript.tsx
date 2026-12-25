@@ -69,6 +69,8 @@ function rowTarget(row: ThreadView["rows"][number]): MessageItem | null {
 }
 
 type TranscriptProps = {
+  /** The local day, as `Date.toDateString()`: rows skip every other redraw, and say "Today". */
+  today: string;
   scrollRef: RefObject<HTMLDivElement | null>;
   /** Whether the view follows the end; Shell reads it before snapping after a refresh. */
   followingRef: RefObject<boolean>;
@@ -135,6 +137,7 @@ const TranscriptRow = memo(function TranscriptRow({
   showSteps,
   rewound,
   arrives,
+  today,
   pressingMessageId,
   onBubblePointerDown,
   onBubblePointerMove,
@@ -154,6 +157,7 @@ const TranscriptRow = memo(function TranscriptRow({
   showSteps: boolean;
   rewound: boolean;
   arrives: boolean;
+  today: string;
 } & Pick<
   BubbleLongPress,
   | "pressingMessageId"
@@ -187,7 +191,7 @@ const TranscriptRow = memo(function TranscriptRow({
         : "";
   return (
     <>
-      {row.marker ? <RowMarker marker={row.marker} /> : null}
+      {row.marker ? <RowMarker marker={row.marker} now={new Date(today)} /> : null}
       <div
         data-message-id={item.id}
         data-rewound={rewound ? "true" : undefined}
@@ -276,6 +280,7 @@ const TranscriptRow = memo(function TranscriptRow({
 });
 
 export const Transcript = memo(function Transcript({
+  today,
   scrollRef,
   followingRef,
   artifactTarget,
@@ -521,6 +526,7 @@ export const Transcript = memo(function Transcript({
                 showSteps={showSteps}
                 rewound={rewindFromIndex >= 0 && index >= rewindFromIndex}
                 arrives={arrived.has(row.item.id)}
+                today={today}
                 pressingMessageId={pressingMessageId}
                 onBubblePointerDown={onBubblePointerDown}
                 onBubblePointerMove={onBubblePointerMove}
