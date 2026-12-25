@@ -145,9 +145,27 @@ actor Engine {
   func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
   func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }
-  func send(_ chat: Chat, _ text: String, nonce: String, to target: Target?) throws -> Read {
+  func filterFile(_ count: Int, _ name: String, _ type: String, _ size: Int) throws -> FileRule {
+    try call("filterFile", [count, name, type, size, Int(Date.now.timeIntervalSince1970 * 1000)])
+  }
+  func upload(_ chat: Chat, _ name: String, _ type: String) throws -> Read {
+    try call("upload", [chat.id, chat.isGroup, name, type])
+  }
+  func uploaded(_ raw: String, _ name: String, _ type: String) throws -> Artifact {
+    try call("uploaded", [raw, name, type])
+  }
+  func outgoing(
+    _ nonce: String, _ group: Bool, _ text: String, _ quote: String, _ files: [[String: Any]]
+  ) throws -> [Row] {
+    var rows: [Row] = try call("outgoing", [nonce, group, text, quote, files])
+    layOut(&rows)
+    return rows
+  }
+  func send(_ chat: Chat, _ text: String, nonce: String, to target: Target?, files: [String] = [])
+    throws -> Read
+  {
     try call(
-      "send", [chat.id, chat.isGroup, text, nonce, target?.id ?? "", target?.quote ?? ""])
+      "send", [chat.id, chat.isGroup, text, nonce, target?.id ?? "", target?.quote ?? "", files])
   }
   func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {
     try call("reaction", [chat.id, chat.isGroup, entry, emoji, nonce])

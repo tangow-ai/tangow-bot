@@ -60,6 +60,7 @@ const slots = [
   "overlay",
   "primary",
   "primaryForeground",
+  "warning",
   "secondary",
   "secondaryForeground",
   "surface",
@@ -71,6 +72,10 @@ const slots = [
 ] as const;
 const lengths = {
   decisionRadius: radii.mobileBlock,
+  attachmentButton: sizes.composerAttach,
+  attachmentThumb: sizes.composerAttachmentThumb,
+  attachmentTile: sizes.composerAttachmentTile,
+  attachmentRemove: sizes.composerRemove,
   mobileStack: sizes.mobileStack,
   mobileAction: sizes.mobileAction,
   capsule: sizes.capsule,

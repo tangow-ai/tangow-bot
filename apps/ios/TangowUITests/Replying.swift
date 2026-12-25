@@ -4,6 +4,15 @@ import XCTest
 final class Replying: XCTestCase {
   let app = XCUIApplication()
 
+  @MainActor func testAttach() {
+    _ = open()
+    app.buttons["Attach file"].tap()
+    XCTAssertTrue(text("Photo library").waitForExistence(timeout: 3))
+    XCTAssertTrue(text("Camera").exists)
+    XCTAssertTrue(text("File").exists)
+    shot("Attach")
+  }
+
   func shot(_ name: String) {
     let attachment = XCTAttachment(screenshot: app.screenshot())
     attachment.lifetime = .keepAlways

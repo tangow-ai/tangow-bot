@@ -31,7 +31,10 @@ import SwiftUI
   private(set) var loadingEarlier = false
   private(set) var stoppable = false
   var hasEarlier: Bool { (found == nil ? older : foundOlder) != nil }
-  var lines: [Line]? { found ?? live }
+  private var outgoing = [Line]()
+  @ObservationIgnored private var awaitingEcho = Set<String>()
+  var timeline: [Line]? { outgoing.isEmpty ? live : (live ?? []) + outgoing }
+  var lines: [Line]? { found ?? timeline }
 
   func latest() {
     request = UUID()
@@ -164,6 +167,9 @@ import SwiftUI
   private(set) var arrivals = 0
   private(set) var sent = 0
 
+  var picking = false
+  var pending = [PendingFile]()
+  var skips = [String]()
   var draft = ""
   /// The message the next one answers.
   private(set) var reply: Target?
@@ -178,7 +184,8 @@ import SwiftUI
   private var dismissed: String?
   /// The messages tried since one last left. The server may hold any of them, its answer lost, so
   /// each keeps its nonce however often the person goes from one to another.
-  @ObservationIgnored private var unsent: [(text: String, target: String?, nonce: String)] = []
+  @ObservationIgnored private var unsent:
+    [(text: String, target: String?, files: [UUID], nonce: String)] = []
 
   /// The latest `follow` still running: one that was replaced ends after the next has begun.
   @ObservationIgnored private var watch: UUID?
@@ -197,6 +204,7 @@ import SwiftUI
   /// What the empty field asks for.
   var prompt: String { answering ? "Answer \(asker ?? name)…" : "Message \(name)" }
   func meet(_ chat: Chat) {
+    if self.chat.spaceId != chat.spaceId { pending = []; skips = [] }
     set(\.chat, chat)
     unlisted = false
   }
@@ -209,7 +217,12 @@ import SwiftUI
     }
     try? await session?.engine?.closeCards(id)
   }
-  func leave() { gone = true }
+  func leave() {
+    gone = true
+    outgoing = []
+    pending = []
+    skips = []
+  }
 
   /// The list left this group out, as it also does while too few of its bots are active. It is gone
   /// once the server refuses its page too.
@@ -224,7 +237,7 @@ import SwiftUI
   }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-  var canSend: Bool { !gone && !sending && !words.isEmpty }
+  var canSend: Bool { !gone && !sending && !picking && (!words.isEmpty || !pending.isEmpty) }
   var error: String? { refusal ?? (failure?.run == dismissed ? nil : failure?.text) }
   func dismiss() {
     if refusal == nil { dismissed = failure?.run }
@@ -235,6 +248,7 @@ import SwiftUI
   /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
     guard let session, !gone else { return false }
+    let settled = !sending
     do {
       let chat = chat
       let change = try await session.ask(
@@ -246,6 +260,7 @@ import SwiftUI
         })
       let again = lines != nil
       apply(change)
+      if settled, !sending { outgoing = [] }
       if again, change.rows.contains(where: { $0.kind == .bot }) { arrivals += 1 }
       unreachable = false
       return true
@@ -301,21 +316,59 @@ import SwiftUI
     let typed = draft
     let message = words
     let answered = reply
-    let tried = unsent.first { $0.text == message && $0.target == answered?.id }
+    var files = pending
+    let ids = files.map(\.id)
+    let tried = unsent.first { $0.text == message && $0.target == answered?.id && $0.files == ids }
     let nonce = tried?.nonce ?? UUID().uuidString
-    if tried == nil { unsent.append((message, answered?.id, nonce)) }
+    if tried == nil { unsent.append((message, answered?.id, ids, nonce)) }
     sending = true
+    pending = []
+    skips = []
     sent += 1
     draft = ""
     reply = nil
     refusal = nil
     do {
       let chat = chat
+      if !files.isEmpty, let engine = session.engine {
+        let metadata: [[String: Any]] = files.map { file in
+          ["artifactId": file.artifact?.id ?? file.id.uuidString, "name": file.name, "mimeType": file.type, "size": file.bytes.count]
+        }
+        let rows = try await engine.outgoing(
+          nonce, chat.isGroup, message, answered?.quote.map { "“\($0)”" } ?? answered?.text ?? "", metadata)
+        for row in rows {
+          for artifact in (row.images ?? []) + (row.files ?? []) {
+            if let file = files.first(where: { $0.id.uuidString == artifact.id }) {
+              try await session.media?.store(file.bytes, as: artifact)
+            }
+          }
+        }
+        guard !gone else { throw CancellationError() }
+        outgoing = rows.map(Line.init)
+      }
+      for i in files.indices where files[i].artifact == nil {
+        let file = files[i]
+        let artifact = try await session.ask(
+          for: chat, bytes: file.bytes,
+          {
+            try await $0.upload(chat, file.name, file.type)
+          }, then: { try await $0.uploaded($1, file.name, file.type) })
+        files[i].artifact = artifact
+        let shown = outgoing.flatMap { $0.row.images ?? [] }.first { $0.id == file.id.uuidString }
+        try? await session.media?.store(file.bytes, as: artifact, shown: shown)
+      }
+      guard !gone else { throw CancellationError() }
+      let uploaded = files.compactMap { $0.artifact?.id }
+      awaitingEcho = Set(uploaded)
       try await session.ask(
         for: chat,
-        { try await $0.send(chat, message, nonce: nonce, to: answered) }, then: { _, _ in })
+        { try await $0.send(chat, message, nonce: nonce, to: answered, files: uploaded) },
+        then: { _, _ in })
       unsent = []
     } catch {
+      outgoing = []
+      awaitingEcho = []
+      if !gone { pending = files }
       // Words written meanwhile go under the ones that come back, and what is in the field is what
       // leaves next: a quote only one of the two was written for goes.
       if words.isEmpty {
@@ -416,6 +469,14 @@ import SwiftUI
       held[row.id] = line
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
+    if !outgoing.isEmpty {
+      if change.rows.contains(where: { row in
+        row.kind == .user
+          && ((row.images ?? []) + (row.files ?? [])).contains { awaitingEcho.contains($0.id) }
+      }) {
+        outgoing = []
+      }
+    }
     if !responding.isEmpty {
       responding.formIntersection((live ?? []).compactMap { $0.row.prompt?.key })
     }

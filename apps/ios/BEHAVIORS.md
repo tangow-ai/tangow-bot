@@ -432,3 +432,18 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.24 A reaction the stream or a refresh brings shows on the page opened from Search too (Talk.testReactAcross).
 - Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
 - Out · Later or left aside: swipe to reply, editing a sent message, selecting its text, reading it aloud, removing its link preview.
+
+## S10a Attach photos and files
+
+- S10a.1 Attach offers Photo library, Camera and File (Replying.testAttach).
+- S10a.2 A selection skips unsupported and oversized files and stops at four. Removing a tile frees a place (Talk.testAttachments).
+- S10a.3 A file alone can reply. A failed send restores the selection and reply and retry reuses the upload and nonce (Talk.testAttachments).
+- S10a.4 The file appears before upload and stays while the message is leaving (Talk.testAttachments).
+- S10a.5 Photos have a small preview and leave with the conversation (Talk.testPhotoLeaves).
+- S10a.6 A group upload and its quoted message use the same group and space (HomeTests.testRemoteGroup).
+- S10a.7 A retry after the echo was already read leaves one message. A failed send removes its temporary row (Talk.testAttachments).
+- S10a.8 The outgoing photo keeps its drawn pixels when the server names it. A quoted excerpt already has its quotation marks and files show their sizes (Talk.testPhotoEcho, Talk.testAttachments).
+- S10a.9 Uploads have a minute. A file larger than one base64 chunk arrives intact (Talk.testAttachments).
+- S10a.10 Send waits for selection. Stop keeps the file being read. An empty file is skipped (Talk.testAttachments, Talk.testPickingDuringStop, Talk.testEmptyFile).
+- S10a.11 The library requests compatible representations for HEIC. Check orientation with a rotated photo in the system picker (manual simulator check).
+- S10a.12 Attach occupies the leading slot inside the field. Warnings sit above it and file tiles use the secondary fill (Replying.testAttach, visual comparison).
