@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Changed
+
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+
 ### 2026-12-24
 
 #### Changed
