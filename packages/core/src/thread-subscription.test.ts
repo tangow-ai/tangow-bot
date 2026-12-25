@@ -157,6 +157,34 @@ describe("thread subscription recovery", () => {
     await running;
   });
 
+  it("still settles what it missed when the stream drops again before the read lands", async () => {
+    vi.useFakeTimers();
+    const { abort, channel, state, callbacks } = setup();
+    const again = stream();
+    const onReplay = vi.fn();
+    const running = runThreadSubscription({ ...callbacks, onReplay });
+    await vi.advanceTimersByTimeAsync(0);
+    callbacks.subscribe.mockResolvedValue(again.events);
+    callbacks.refresh.mockRejectedValue(new Error("unavailable"));
+    channel.end();
+    await vi.advanceTimersByTimeAsync(250);
+    again.send(event(11));
+    await vi.advanceTimersByTimeAsync(0);
+    const last = stream();
+    callbacks.subscribe.mockResolvedValue(last.events);
+    again.end();
+    await vi.advanceTimersByTimeAsync(0);
+    onReplay.mockClear();
+    callbacks.refresh.mockImplementation(async () => {
+      state.committed = { ...head, cursor: 11 };
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onReplay).toHaveBeenCalledTimes(1);
+    abort.abort();
+    last.end();
+    await running;
+  });
+
   it("shows what a reconnect missed while its read keeps failing, and owes one read for all of it", async () => {
     vi.useFakeTimers();
     const { abort, channel, state, callbacks } = setup();

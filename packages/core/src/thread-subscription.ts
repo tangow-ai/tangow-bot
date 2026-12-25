@@ -82,6 +82,13 @@ export async function runThreadSubscription(options: {
     return landed;
   };
   let landed = true;
+  // Events went by as replayed while the read was missing: `onReplay` has yet to follow it.
+  let owed = false;
+  const settle = () => {
+    if (!landed || !owed) return;
+    owed = false;
+    options.onReplay?.();
+  };
   while (!signal.aborted) {
     let replaying = false;
     const dropped = new AbortController();
@@ -97,7 +104,7 @@ export async function runThreadSubscription(options: {
             if (over.aborted) return;
             landed = again;
           }
-          if (replaying) options.onReplay?.();
+          settle();
         })();
       }
       for await (const event of events) {
@@ -107,6 +114,7 @@ export async function runThreadSubscription(options: {
         options.beforeEvent?.(event);
         const held = event.seq <= refreshedThrough;
         const replayed = held || !landed;
+        if (!landed) owed = true;
         if (replayed && !replaying) {
           replaying = true;
           options.onReplay?.();
@@ -127,5 +135,6 @@ export async function runThreadSubscription(options: {
     if (!(await wait(retryMs))) return;
     retryMs = Math.min(retryMs * 2, 5_000);
     landed = await reread();
+    settle();
   }
 }
