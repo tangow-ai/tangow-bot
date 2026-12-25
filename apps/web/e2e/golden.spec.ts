@@ -306,6 +306,8 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   // The Send icon only appears once there is a draft to send.
   await expect(page.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
   await composer.fill("Use the newer report and keep the answer short.");
+  // Tab skips Send while the first message is still being sent.
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
   await page.keyboard.press("Shift+Tab");
   await expect(
     page.getByTestId("composer-bar").getByRole("button", { name: "Attach file", exact: true }),
