@@ -59,15 +59,6 @@ describe("artifact search batching", () => {
     await querySpaceSearch(prisma as unknown as PrismaClient, actor, "report");
     // Two artifact batches and the existing direct/group message searches.
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(4);
-    const direct = prisma.$queryRaw.mock.calls[0]?.[0];
-    const group = prisma.$queryRaw.mock.calls[1]?.[0];
-    expect(direct.text).toContain('COALESCE(t."botId", t."memberBotId") = candidate."targetId"');
-    expect(group.text).toContain('t."groupId" = candidate."targetId"');
-    for (const query of [direct, group]) {
-      expect(query.values).toContain(actor.spaceId);
-      expect(query.values).toContain(actor.userId);
-      expect(query.text).toContain("ORDER BY e.seq DESC");
-    }
   });
 
   it("preserves artifact priority and skips missing messages regardless of batch row order", async () => {

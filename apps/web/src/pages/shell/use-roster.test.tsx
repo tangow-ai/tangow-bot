@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -34,11 +34,15 @@ import { useRoster } from "./use-roster";
 
 let phone = true;
 let latest: ReturnType<typeof useRoster>;
+let redraws = 0;
 let root: Root;
 const navigate = vi.fn();
 
 function Roster({ botId }: { botId?: string }) {
   latest = useRoster({ botId, groupId: undefined, navigate, onBootstrapThread: () => undefined });
+  useEffect(() => {
+    redraws += 1;
+  });
   return null;
 }
 
@@ -69,6 +73,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -183,4 +188,61 @@ it("saves quick section moves one after another, and a refresh meanwhile keeps t
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(order()).toEqual(["b", "c", "a"]);
+});
+
+/** The server's lists, parsed into new objects on every read as a response is. */
+function serve() {
+  const server = {
+    bots: BOTS,
+    botSections: [{ id: "s", name: "Work", icon: null }],
+    groups: [{ id: "g", name: "Team", members: [{ botId: "A" }, { botId: "B" }] }],
+  };
+  rpc.spaces.list.mockImplementation(async () =>
+    structuredClone({ current: server, spaces: [{ id: "home", hasContent: true, ...server }] }),
+  );
+  return server;
+}
+const poll = () => act(async () => latest.refreshBots());
+
+it("redraws only what a poll changed", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const server = serve();
+  await show("A");
+  await poll();
+
+  const before = latest;
+  const drawn = redraws;
+  await poll();
+  expect(redraws).toBe(drawn);
+
+  const [a, b] = BOTS as [(typeof BOTS)[0], (typeof BOTS)[0]];
+  const renamed = { ...b, name: "Renamed" };
+  server.bots = [a, renamed];
+  await poll();
+  expect(latest.bots).toEqual(server.bots);
+  expect(latest.spaces[0]?.bots).toEqual(server.bots);
+  expect(latest.bots[0]).toBe(before.bots[0]);
+  expect(latest.groups).toBe(before.groups);
+  expect(latest.botSections).toBe(before.botSections);
+
+  server.bots = [renamed, a];
+  await poll();
+  expect(latest.bots.map((item) => item.id)).toEqual(["B", "A"]);
+
+  server.bots = [renamed];
+  server.groups = server.groups.map((group) => ({ ...group, members: [{ botId: "B" }] }));
+  await poll();
+  expect(latest.bots.map((item) => item.id)).toEqual(["B"]);
+  expect(latest.groups).toEqual(server.groups);
+});
+
+it("redraws the times on screen each minute when no list changed", async () => {
+  vi.useFakeTimers({ now: new Date("2026-01-01T10:00:05Z"), toFake: ["Date"] });
+  serve();
+  await show("A");
+  await poll();
+  const drawn = redraws;
+  vi.setSystemTime(new Date("2026-01-01T10:01:05Z"));
+  await poll();
+  expect(redraws).toBe(drawn + 1);
 });

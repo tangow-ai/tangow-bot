@@ -521,6 +521,49 @@ describe("new run model routing", () => {
       }
     },
   );
+  it.each([
+    { name: "no category", assigned: [], calls: 0 },
+    { name: "one category", assigned: [categories[2]!], calls: 1 },
+  ])(
+    "calls the classifier only if a category could apply: $name assigned",
+    async ({ assigned, calls }) => {
+      const decision = new FakeDecisionProvider({
+        script: [
+          {
+            answers: {
+              category: {
+                type: "choice",
+                choice: "fast",
+                confidence: 1,
+                probabilities: { fast: 1 },
+              },
+            },
+          },
+        ],
+      });
+      const result = await fixture({
+        auto: true,
+        decision,
+        categories: assigned,
+        model: { provider: "local", id: "default-model" },
+      }).execute();
+      expect(decision.calls).toHaveLength(calls);
+      expect(result.runtimeRun.mock.calls[0]![0].model).toMatchObject({
+        provider: "local",
+        id: "default-model",
+      });
+      expect(
+        result.log.drafts.find((entry) => entry.type === "run.started")?.payload,
+      ).toMatchObject({
+        routing: {
+          mode: "auto",
+          provider: "local",
+          modelId: "default-model",
+          fallback: "category_unassigned",
+        },
+      });
+    },
+  );
   it("keeps a bot override fixed with zero classification calls", async () => {
     const decision = new FakeDecisionProvider();
     const result = await fixture({

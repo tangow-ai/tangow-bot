@@ -86,6 +86,51 @@ describe("PostgresSessionLog", () => {
   });
   afterAll(() => database.close());
 
+  it("searches a long run without reading its log again for every tool result", async () => {
+    const { prisma } = database;
+    const { botId, sessionId, run } = await seedThread(prisma);
+    const entries = 240;
+    await prisma.sessionEntry.createMany({
+      data: Array.from({ length: entries }, (_, seq) => {
+        const callId = `call-${Math.floor(seq / 2)}`;
+        return {
+          id: `${run.id}-${seq}`,
+          sessionId,
+          seq,
+          parentId: seq > 0 ? `${run.id}-${seq - 1}` : null,
+          botId,
+          runId: run.id,
+          ...(seq % 2 === 0
+            ? { type: "tool.call", payload: { callId, name: "shell", input: "{}" } }
+            : {
+                type: "tool.result",
+                payload: { callId, output: `done ${callId}`, isError: false, artifactIds: [] },
+              }),
+        };
+      }),
+    });
+    const { page, lookups } = await prisma.$transaction(async (tx) => {
+      const lookupsSoFar = async () => {
+        const [table] = await tx.$queryRaw<Array<{ lookups: number }>>`
+          SELECT idx_tup_fetch::int AS lookups
+          FROM pg_stat_xact_user_tables WHERE relname = 'session_entries'`;
+        return table!.lookups;
+      };
+      const before = await lookupsSoFar();
+      const page = await log.searchRun(
+        {
+          scope: { sessionId, botId, runId: run.id, authorizationKey: "long-run" },
+          query: "call-119",
+          redaction: { redact: (text) => text },
+        },
+        tx,
+      );
+      return { page, lookups: (await lookupsSoFar()) - before };
+    });
+    expect(page).toMatchObject({ hits: [{ entryId: `${run.id}-239` }], nextCursor: null });
+    expect(lookups).toBeLessThan(entries * 10);
+  });
+
   it("puts a thread session's entries on its thread's feed and a subagent's steps nowhere", async () => {
     const { prisma } = database;
     const { botId, threadId, sessionId, run } = await seedThread(prisma);
