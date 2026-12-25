@@ -52,6 +52,7 @@ import {
   latestTakeoverItemId,
   linkMentionsKey,
   linkMentionsOf,
+  loadMentionRoutines,
   mentionChipKey,
   mentionsInDraft,
   opensInReader,
@@ -852,21 +853,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       return;
     }
     let cancelled = false;
-    const botNameById = new Map(mentionBots.map((bot) => [bot.id, bot.name]));
-    void Promise.all(
-      mentionBots.map((bot) =>
-        rpc<Routine[]>("routines/list", { botId: bot.id })
-          .then((rows) =>
-            rows.map((routine) => ({
-              ...routine,
-              botName: botNameById.get(bot.id) ?? bot.name,
-            })),
-          )
-          .catch(() => [] as Array<Routine & { botName?: string }>),
-      ),
-    ).then((lists) => {
-      if (!cancelled) setMentionRoutines(lists.flat());
-    });
+    void loadMentionRoutines(mentionBots, (input) => rpc<Routine[]>("routines/list", input)).then(
+      (routines) => {
+        if (!cancelled) setMentionRoutines(routines);
+      },
+    );
     void Promise.all([
       rpc<Connection[]>("connections/list").catch(() => [] as Connection[]),
       rpc<ConnectionCatalogItem[]>("connections/catalog", {}).catch(

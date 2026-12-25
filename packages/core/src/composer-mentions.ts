@@ -41,6 +41,30 @@ export type MentionPickerConnector = {
   connectionId?: string;
 };
 
+/**
+ * Every routine of the person's bots, in the order of `bots`, read in one call. A server from
+ * before that call refuses it for naming no bot, and is asked bot by bot. Any other failure,
+ * such as a lost connection, gives none rather than a call per bot.
+ */
+export async function loadMentionRoutines<R extends { botId: string }>(
+  bots: readonly { id: string; name: string }[],
+  list: (input: { botId?: string }) => Promise<R[]>,
+): Promise<Array<R & { botName: string }>> {
+  const routines = await list({}).catch(async (error: unknown) => {
+    // oRPC's own words for an input the contract refuses, on every client.
+    if (!(error instanceof Error) || error.message !== "Input validation failed") return [];
+    const lists = await Promise.all(
+      bots.map((bot) => list({ botId: bot.id }).catch(() => [] as R[])),
+    );
+    return lists.flat();
+  });
+  return bots.flatMap((bot) =>
+    routines
+      .filter((routine) => routine.botId === bot.id)
+      .map((routine) => ({ ...routine, botName: bot.name })),
+  );
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

@@ -26,6 +26,10 @@ import { reopened, rowsSinceOpened } from "./exchange";
 
 const SNAPSHOT_TIMEOUT_MS = 2_000;
 
+function snapshotSignal(parent: AbortSignal): AbortSignal {
+  return AbortSignal.any([parent, AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS)]);
+}
+
 /** Hides the bar and opens the primary bot in the app's own window. */
 export function openInApp() {
   void desktopBridge()?.quickBar?.openInApp();
@@ -55,17 +59,9 @@ export function useQuickBarThread() {
   const botId = bot?.id;
 
   const refresh = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal = AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS)) => {
       if (!botId) return null;
-      const snap = await rpc.threads.get(
-        { botId },
-        {
-          signal: AbortSignal.any([
-            ...(signal ? [signal] : []),
-            AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
-          ]),
-        },
-      );
+      const snap = await rpc.threads.get({ botId }, { signal });
       commit(reconcileRefreshedThread(snapshotRef.current, snap, null).snapshot);
       return snap;
     },
@@ -77,20 +73,18 @@ export function useQuickBarThread() {
     const abort = new AbortController();
     void runThreadSubscription({
       signal: abort.signal,
-      loadInitial: () => refresh(abort.signal),
-      loadHead: () =>
-        rpc.threads.head(
-          { botId },
-          { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS)]) },
-        ),
-      refresh: () => refresh(abort.signal),
+      loadInitial: () => refresh(snapshotSignal(abort.signal)),
+      loadHead: () => rpc.threads.head({ botId }, { signal: snapshotSignal(abort.signal) }),
+      refresh,
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor) => rpc.threads.subscribe({ botId, cursor }, { signal: abort.signal }),
       applyEvent: (event) => {
         if (isThreadStateEvent(event)) commit(reduceThreadState(snapshotRef.current, event));
       },
-      onEvent: (event) => {
-        if (isRunTerminalEvent(event)) void refresh(abort.signal).catch(() => undefined);
+      onEvent: (event, _initial, replayed) => {
+        if (!replayed && isRunTerminalEvent(event)) {
+          void refresh(snapshotSignal(abort.signal)).catch(() => undefined);
+        }
       },
     });
     return () => abort.abort();
