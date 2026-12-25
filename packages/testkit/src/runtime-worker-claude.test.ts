@@ -243,6 +243,39 @@ it("runs a Claude bot and its helper on Claude even with a Pi default", async ()
 });
 
 it.each([
+  ["a chosen model", true, "opus"],
+  ["Auto", false, "haiku"],
+])(
+  "gives only the computer helper of a Claude bot on %s the screen tools",
+  async (_mode, override, modelId) => {
+    const run = await startClaudeRun(override);
+    const runId = await run.send("Fill in the form.");
+    await run.continueRun(runId);
+    const helper = await run.prisma.run.findFirstOrThrow({ where: { parentRunId: runId } });
+    await run.continueRun(helper.id);
+    expect(await run.prisma.run.findUnique({ where: { id: helper.id } })).toMatchObject({
+      status: "completed",
+      agentHarness: "claude-code",
+      modelId,
+    });
+    const [told] = (await run.runEntries(runId)).flatMap((e) =>
+      e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
+    );
+    const botTools: string[] = JSON.parse(told?.kind === "text" ? told.text : "");
+    expect(botTools).toContain("run_subagent");
+    expect(botTools.filter((name) => /^(computer_|browser_|open_path$)/.test(name))).toEqual([]);
+
+    const report = await run.prisma.sessionEntry.findFirstOrThrow({
+      where: { type: "helper.report" },
+    });
+    const { listed, saw } = JSON.parse((report.payload as { report: string }).report);
+    expect(listed).toEqual(expect.arrayContaining(["computer_observe", "computer_act"]));
+    expect(listed).not.toContain("message_user");
+    expect(saw).toContain("image");
+  },
+);
+
+it.each([
   ["approved", "user", "allow", "published"],
   ["denied", "user", "deny", "User denied this action."],
   ["approved", "follow_up", "allow", "published"],

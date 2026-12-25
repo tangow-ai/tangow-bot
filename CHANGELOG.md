@@ -25,6 +25,7 @@ How to write an entry:
 #### Fixed
 
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
+- Bots running on Claude Code can now see and click their computer's screen, so a form field the page tools cannot fill no longer stops them.
 
 ### 2026-12-24
 
