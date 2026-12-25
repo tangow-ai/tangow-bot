@@ -54,6 +54,7 @@ export interface LinuxDesktopHost {
     command: string,
     context: AdapterContext,
     options?: DesktopExecutionOptions,
+    extraTimeoutMs?: number,
   ): Promise<{ code: number; stdout: string; stderr?: string; inputDispatched?: boolean }>;
   screenUrl(
     computer: ComputerRef,
@@ -92,9 +93,14 @@ const pageBrowserResultSchema = z.object({
 export class LinuxDesktop {
   constructor(private readonly host: LinuxDesktopHost) {}
 
-  private async run(computer: ComputerRef, command: string, context: AdapterContext) {
+  private async run(
+    computer: ComputerRef,
+    command: string,
+    context: AdapterContext,
+    extraTimeoutMs = 0,
+  ) {
     context.signal.throwIfAborted();
-    const result = await this.host.run(computer, command, context);
+    const result = await this.host.run(computer, command, context, undefined, extraTimeoutMs);
     if (result.code === 75) throw new ComputerScreenUnavailableError();
     if (result.code !== 0) throw new Error(result.stderr || "computer desktop operation failed");
     return result.stdout;
@@ -269,8 +275,14 @@ export class LinuxDesktop {
     computer: ComputerRef,
     layout: { display: string; displayNumber: number },
     context: AdapterContext,
+    settleMs = 0,
   ) {
-    const output = await this.run(computer, observeExtraDisplayCommand(layout), context);
+    const output = await this.run(
+      computer,
+      `${settleMs ? `sleep ${settleMs / 1000}; ` : ""}${observeExtraDisplayCommand(layout)}`,
+      context,
+      settleMs,
+    );
     const observed = parseExtraDisplayObservation(output);
     return computerObservation(observed.image, {
       mimeType: "image/png",
@@ -296,13 +308,14 @@ export class LinuxDesktop {
       );
       completed += 1;
     }
-    if (request.settleMs)
-      await this.run(computer, `sleep ${clampRounded(request.settleMs, 0, 5000) / 1000}`, context);
+    const settleMs = clampRounded(request.settleMs || 0, 0, 5000);
+    if (request.observe === false) {
+      if (settleMs) await this.run(computer, `sleep ${settleMs / 1000}`, context);
+      return { completed };
+    }
     return {
       completed,
-      ...(request.observe === false
-        ? {}
-        : { observation: await this.observeLayout(computer, layout, context) }),
+      observation: await this.observeLayout(computer, layout, context, settleMs),
     };
   }
 
