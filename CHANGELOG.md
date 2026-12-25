@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
+
 ### 2026-12-24
 
 #### Changed
