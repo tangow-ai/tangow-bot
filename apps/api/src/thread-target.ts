@@ -67,7 +67,12 @@ import {
 import { readCappedRun } from "./bot-activity.js";
 import { computerSeenBy, resolveBusyBotName, toComputerStatus } from "./computer-status.js";
 import { withSerializableRetry } from "./serializable-retry.js";
-import { loadEntryPage, threadSessionId, withoutHiddenPeerRuns } from "./thread-message-pages.js";
+import {
+  loadEntryPage,
+  threadEntriesForViewer,
+  threadSessionId,
+  withoutHiddenPeerRuns,
+} from "./thread-message-pages.js";
 
 export type ThreadTarget =
   | {
@@ -78,6 +83,7 @@ export type ThreadTarget =
     }
   | {
       kind: "group";
+      viewerId: string;
       groupId: string;
       threadId: string;
       groupName: string;
@@ -465,6 +471,7 @@ export async function resolveThreadTarget(
     }));
     return {
       kind: "group",
+      viewerId: actor.userId,
       groupId: group.id,
       threadId: group.thread.id,
       groupName: group.name,
@@ -706,7 +713,7 @@ export async function threadSnapshot(
     }),
     threadId: target.threadId,
     cursor: core.last?.seq ?? -1,
-    entries: await withoutHiddenPeerRuns(deps.prisma, page.entries),
+    entries: await threadEntriesForViewer(deps.prisma, page.entries, target.viewerId),
     olderCursor: page.olderCursor,
     progress: core.progress,
     // Match the live reducer: a failed latest terminal stays in run even while siblings are

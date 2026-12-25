@@ -11,7 +11,7 @@ import {
   sessionEntryFromRow,
   sharedWithFilter,
 } from "@tangow/db";
-import { withoutHiddenPeerRuns } from "./thread-message-pages.js";
+import { threadEntriesForViewer } from "./thread-message-pages.js";
 import { userFileArtifact } from "./user-file-artifact.js";
 
 const LIBRARY_PAGE_SIZE = 100;
@@ -43,14 +43,24 @@ function ownBotThread(sharedBotIds: string[]) {
 }
 
 /** The rows the thread shows, by the rule its own view follows: a hidden peer run stays out. */
-async function shownRows<R extends EntryColumns>(prisma: PrismaClient, rows: R[]): Promise<R[]> {
+async function shownRows<R extends EntryColumns>(
+  prisma: PrismaClient,
+  rows: R[],
+  viewerId?: string,
+): Promise<R[]> {
   const entries = rows.map(({ entryBotId, ...row }) =>
     toThreadEntry(sessionEntryFromRow({ ...row, botId: entryBotId })),
   );
-  const shown = new Set<string>(
-    (await withoutHiddenPeerRuns(prisma, entries)).map((entry) => entry.id),
+  const shown = new Map<string, unknown>(
+    (await threadEntriesForViewer(prisma, entries, viewerId)).map((entry) => [
+      entry.id,
+      entry.payload,
+    ]),
   );
-  return rows.filter((row) => shown.has(row.id));
+  return rows.flatMap((row) => {
+    if (!shown.has(row.id)) return [];
+    return viewerId === undefined ? [row] : [{ ...row, payload: shown.get(row.id) }];
+  });
 }
 
 /**
@@ -60,11 +70,16 @@ async function shownRows<R extends EntryColumns>(prisma: PrismaClient, rows: R[]
 async function shownMatches<R extends EntryColumns>(
   prisma: PrismaClient,
   page: (offset: number) => Promise<R[]>,
+  group?: { viewerId: string; query: string },
 ): Promise<R[]> {
   const shown: R[] = [];
   for (let offset = 0; shown.length < SEARCH_LIMIT; offset += SEARCH_LIMIT) {
     const rows = await page(offset);
-    shown.push(...(await shownRows(prisma, rows)));
+    for (const row of await shownRows(prisma, rows, group?.viewerId)) {
+      // Only a match in the viewer's blocks counts towards the page limit.
+      if (!group || matchesSearchQuery(group.query, JSON.stringify(blocksOfRow(row))))
+        shown.push(row);
+    }
     if (rows.length < SEARCH_LIMIT) break;
   }
   return shown.slice(0, SEARCH_LIMIT);
@@ -481,6 +496,7 @@ export async function querySpaceSearch(
     ORDER BY e."createdAt" DESC, e.id
     LIMIT ${SEARCH_LIMIT} OFFSET ${offset}
   `,
+    { viewerId: actor.userId, query },
   );
 
   for (const row of groupMessageRows) {
