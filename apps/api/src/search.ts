@@ -81,8 +81,9 @@ function newestMatches<Place>(
 ): Promise<Array<EntryColumns & Place>> {
   const pattern = `%${query}%`;
   // Preview cards are cut out of the JSON before the match: a page title must not take a result
-  // slot. OFFSET 0 sorts every match first, by id alone, so the chain check, the costly part, stops
-  // at the page's last row instead of running on every match.
+  // slot. The inner OFFSET 0 reads place by place, never the messages of every account. The outer
+  // one sorts every match first, by id alone, so the chain check, the costly part, stops at the
+  // page's last row instead of running on every match.
   return shownMatches(
     prisma,
     (offset) => prisma.$queryRaw<Array<EntryColumns & Place>>`
@@ -91,12 +92,17 @@ function newestMatches<Place>(
     FROM (
       SELECT e.id
       FROM (
-        SELECT e.id, e."sessionId", e.seq, e."createdAt"
+        SELECT match.*
         FROM place
-        INNER JOIN session_entries e ON e."sessionId" = place."placeId"
-        WHERE e.type IN ${MESSAGE_ENTRY_TYPES}
-          AND jsonb_path_query_array(e.payload -> 'blocks', ${SEARCHABLE_BLOCKS}::jsonpath)::text ILIKE ${pattern}
-        ORDER BY e."createdAt" DESC, e.id
+        CROSS JOIN LATERAL (
+          SELECT e.id, e."sessionId", e.seq, e."createdAt"
+          FROM session_entries e
+          WHERE e."sessionId" = place."placeId"
+            AND e.type IN ${MESSAGE_ENTRY_TYPES}
+            AND jsonb_path_query_array(e.payload -> 'blocks', ${SEARCHABLE_BLOCKS}::jsonpath)::text ILIKE ${pattern}
+          OFFSET 0
+        ) match
+        ORDER BY match."createdAt" DESC, match.id
         OFFSET 0
       ) e
       WHERE ${ENTRY_ON_CHAIN}
