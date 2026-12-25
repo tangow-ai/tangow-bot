@@ -86,7 +86,7 @@ export function SettingsOverlay({
   onSwitchSpace: (spaceId: string) => void;
   onSpaceRenamed?: () => void | Promise<void>;
   onClose: () => void;
-  onVoiceStatusMaybeChanged?: () => void | Promise<void>;
+  onVoiceStatusMaybeChanged?: () => void;
 }) {
   const { t } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -160,13 +160,10 @@ export function SettingsOverlay({
           ? t`Close voice settings`
           : t`Close user settings`;
 
-  async function refreshVoiceStatus() {
-    await onVoiceStatusMaybeChanged?.();
-  }
-
   function leaveSettings(next: () => void) {
     if (panelBusy) return;
-    void refreshVoiceStatus().finally(next);
+    onVoiceStatusMaybeChanged?.();
+    next();
   }
 
   function requestClose() {
