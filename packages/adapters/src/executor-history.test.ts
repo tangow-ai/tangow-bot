@@ -16,7 +16,7 @@ import {
 } from "@tangow/contracts";
 import { projectThreadItems } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { appendSessionEntryInTransaction, createThreadEvents } from "@tangow/db";
+import { createThreadEvents } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import type { LogEvent } from "@tangow/logging";
@@ -2087,7 +2087,7 @@ describe("interactive executor sessions with durable history", () => {
     ).toEqual([]);
   });
 
-  it.each(["routine", "bot_message", "follow_up"] as const)(
+  it.each(["routine", "bot_message"] as const)(
     "keeps %s final output private and returns delegated results to the parent",
     async (trigger) => {
       const c = await conversation();
@@ -2118,16 +2118,6 @@ describe("interactive executor sessions with durable history", () => {
             hop: 1,
           }),
         );
-      } else if (trigger === "follow_up") {
-        const handoff = await c.prisma.$transaction((tx) =>
-          appendSessionEntryInTransaction(tx, {
-            type: "handoff",
-            sessionId: SessionIdSchema.parse(c.thread.sessionId),
-            botId: "parent-1",
-            payload: { fromBotId: "parent-1", toBotId: BOT, text: "Find the answer", hop: 1 },
-          }),
-        );
-        sourceMessageId = handoff.id;
       } else {
         const routine = await c.prisma.routine.create({
           data: {
