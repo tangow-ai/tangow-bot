@@ -92,6 +92,16 @@ describe("following a thread", () => {
     expect(calls.onCaughtUp).not.toHaveBeenCalled();
   });
 
+  it("catches up once on what the stream never brings, however often it drops", async () => {
+    const { calls, follow, restore } = thread(10);
+    calls.subscribe.mockRejectedValue(new Error("Couldn't reach the server."));
+    void follow({ cursor: 10 });
+    restore(2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls.readAgain.mock.calls.length).toBeGreaterThan(2);
+    expect(calls.onCaughtUp).toHaveBeenCalledTimes(1);
+  });
+
   it("does not replay the whole thread when its first load failed", async () => {
     const { calls, follow, cut, restore, seen } = thread(8_000);
     cut();
@@ -103,5 +113,7 @@ describe("following a thread", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     expect(calls.subscribe.mock.calls.map(([cursor]) => cursor)).toEqual([8_000]);
     expect(seen()).toEqual([]);
+    // What the caller loads around the thread failed with it.
+    expect(calls.onCaughtUp).toHaveBeenCalledTimes(1);
   });
 });

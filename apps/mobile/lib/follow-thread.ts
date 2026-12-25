@@ -21,6 +21,8 @@ export async function followThread(options: {
   const { signal } = options;
   let cursor = options.loaded?.cursor;
   let caughtUpTo = cursor;
+  // What the caller's state around the thread already reflects.
+  let known = cursor;
   let retryMs = 250;
   while (!signal.aborted) {
     if (cursor !== undefined && caughtUpTo !== undefined) {
@@ -30,6 +32,7 @@ export async function followThread(options: {
           retryMs = 250;
           options.onEvent(event, event.seq <= seen);
           cursor = Math.max(cursor ?? -1, event.seq);
+          known = Math.max(known ?? -1, event.seq);
         })
         .catch(() => undefined);
     }
@@ -42,7 +45,10 @@ export async function followThread(options: {
       caughtUpTo = (await options.readAgain().catch(() => null))?.cursor;
       if (signal.aborted) return;
     }
-    if (cursor === undefined) cursor = caughtUpTo;
-    else if (caughtUpTo > cursor) options.onCaughtUp();
+    cursor ??= caughtUpTo;
+    if (known === undefined || caughtUpTo > known) {
+      known = caughtUpTo;
+      options.onCaughtUp();
+    }
   }
 }
