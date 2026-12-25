@@ -34,6 +34,7 @@ How to write an entry:
 - If a saved model is no longer listed by its provider, the run now stops instead of sending that provider’s API key to OpenRouter.
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
+- On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.
 - A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 - Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
