@@ -471,7 +471,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S10b.19 Each key shows at once, before the engine answers. A word being composed, the selection, the caret and Undo are left alone (Composing.testPick, Composing.testMarkedText, Composing.testSelection, Composing.testUndo).
 - S10b.20 The field grows to five lines of any script, then scrolls (Composing.testHeight).
 - S10b.21 The list covers the page above the field and the banner, moves neither, and scrolls under the header when there is no more room (Composing.testPicker, Together.testGathering).
-- S10b.22 Dark mode, the largest text and Reduce Motion (manual visual check).
+- S10b.22 At the accessibility sizes the words take what five lines take at the standard one, as in Expo, so a file, a quote and the controls of dictation stay over the keyboard and under the header (Composing.testLargest). Dark mode and Reduce Motion (manual visual check).
 - S10b.23 Words, names, a routine, photos, files and a quote leave as one message: the routine runs, the files go up, then the words leave. After a failure at any of these, everything comes back and the next try repeats nothing that was done (Mentioning.testTogether).
 - S10b.24 With only a routine named, it runs and a photo leaves without words, as in Expo (Mentioning.testPhotoForARoutine).
 - S10b.25 Files stand over the words when the list or dictation opens, and the list stands over them. Dictating hides “Attach file” and holds the files as they are, as in Expo (Composing.testAttached).

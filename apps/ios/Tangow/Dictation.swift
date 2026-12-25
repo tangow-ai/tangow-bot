@@ -157,8 +157,9 @@ struct Speech {
 struct DictationPreview: View {
   let dictation: Dictation
   @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.dynamicTypeSize) private var size
   @State private var height: CGFloat = 0
-  private static var line: CGFloat { UIFont.preferredFont(forTextStyle: .body).lineHeight }
+  private var line: CGFloat { Field.font(size).lineHeight }
 
   var body: some View {
     var text = AttributedString(dictation.prefix + dictation.settled)
@@ -174,7 +175,7 @@ struct DictationPreview: View {
         .animation(reduced ? nil : Tokens.morph, value: text)
     }
     .defaultScrollAnchor(.bottom).scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
-    .frame(height: min(max(height, Self.line), 5 * Self.line))
+    .frame(height: min(max(height, line), 5 * line, Field.room(size)))
   }
 }
 

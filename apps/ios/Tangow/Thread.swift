@@ -184,7 +184,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   let jump = UIButton(configuration: .glass())
   private(set) lazy var shelf = Shelf(conversation, on: self)
   private(set) lazy var list = UICollectionView(frame: .zero, collectionViewLayout: layout)
-  private lazy var composer: UIHostingController<Composer> = UIHostingController(
+  private(set) lazy var composer: UIHostingController<Composer> = UIHostingController(
     rootView: Composer(conversation: conversation) { [weak self] in self?.tall.constant = $0 })
   private(set) lazy var picker = UIHostingController(
     rootView: MentionPicker(mentions: conversation.mentions))
@@ -295,6 +295,10 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     addChild(picker)
     view.addSubview(picker.view)
     picker.didMove(toParent: self)
+    // With no room left it gives way: the guide would, and let the keyboard cover the composer.
+    let header = picker.view.topAnchor.constraint(
+      greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 8)
+    header.priority = .defaultHigh
     NSLayoutConstraint.activate([
       composer.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
       composer.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
@@ -307,8 +311,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       picker.view.leadingAnchor.constraint(equalTo: composer.view.leadingAnchor, constant: 14),
       picker.view.trailingAnchor.constraint(equalTo: composer.view.trailingAnchor, constant: -14),
       picker.view.bottomAnchor.constraint(equalTo: composer.view.topAnchor),
-      picker.view.topAnchor.constraint(
-        greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+      header,
     ])
     let edge = UIScrollEdgeElementContainerInteraction()
     edge.scrollView = list
@@ -687,7 +690,7 @@ struct Composer: View {
           .font(.footnote).foregroundStyle(Tokens.warning)
       }
       VStack(spacing: 0) {
-        FilesRow(conversation: conversation).disabled(dictation.on)
+        FilesRow(conversation: conversation)
         HStack(alignment: .bottom, spacing: 0) {
           if !dictation.on { AttachButton(conversation: conversation) }
           field

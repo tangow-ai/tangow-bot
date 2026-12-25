@@ -36,10 +36,23 @@ struct Field: UIViewRepresentable {
   {
     guard let width = proposal.width, width.isFinite else { return nil }
     var height = view.sizeThatFits(CGSize(width: width, height: .infinity)).height
-    if height > 5 * UIFont.preferredFont(forTextStyle: .body).lineHeight {
-      height = min(height, Self.cap(view, width))
-    }
+    let size = context.environment.dynamicTypeSize
+    if height > 5 * Self.font(size).lineHeight { height = min(height, Self.cap(view, width)) }
+    let insets = view.textContainerInset
+    height = min(height, Self.room(size) + insets.top + insets.bottom)
     return CGSize(width: width, height: height.rounded(.up))
+  }
+
+  static func font(_ size: DynamicTypeSize) -> UIFont {
+    .preferredFont(
+      forTextStyle: .body,
+      compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size)))
+  }
+
+  /// The most the words may take. The accessibility sizes keep what five lines take at the standard
+  /// one, as in Expo: the files, the quote and the controls need the rest.
+  static func room(_ size: DynamicTypeSize) -> CGFloat {
+    size.isAccessibilitySize ? 5 * font(.large).lineHeight : .infinity
   }
 
   /// How tall the first five lines are, whatever is written there: each script has its own height.
@@ -63,7 +76,7 @@ struct Field: UIViewRepresentable {
     var covered = false
     private var showing = false
     private var landed: UUID?
-    private var size: DynamicTypeSize?
+    private var size = DynamicTypeSize.large
 
     init(_ conversation: Conversation) {
       self.conversation = conversation
@@ -96,10 +109,10 @@ struct Field: UIViewRepresentable {
           view.inputDelegate?.textDidChange(view)
         }
       }
-      let resized = self.size != size
+      let resized = view.font == nil || self.size != size
       self.size = size
       // An empty field measures itself with this one.
-      if resized { view.font = Self.plain()[.font] as? UIFont }
+      if resized { view.font = Field.font(size) }
       dress(view, again: resized)
     }
 
@@ -114,8 +127,8 @@ struct Field: UIViewRepresentable {
       view.replace(range, withText: change.words)
     }
 
-    private static func plain() -> [NSAttributedString.Key: Any] {
-      [.font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor(Tokens.foreground)]
+    private var plain: [NSAttributedString.Key: Any] {
+      [.font: Field.font(size), .foregroundColor: UIColor(Tokens.foreground)]
     }
 
     /// Leaves the text alone while its names stand where they were dressed.
@@ -128,8 +141,8 @@ struct Field: UIViewRepresentable {
         if name != nil { dressed.append(range) }
       }
       guard view.markedTextRange == nil, again || dressed != ranges else { return }
-      let plain = Self.plain()
-      let point = UIFont.preferredFont(forTextStyle: .body).pointSize
+      let plain = plain
+      let point = Field.font(size).pointSize
       text.beginEditing()
       text.setAttributes(plain, range: whole)
       for range in ranges {
@@ -175,7 +188,7 @@ struct Field: UIViewRepresentable {
     }
     func textViewDidChangeSelection(_ view: UITextView) {
       // What follows a name is not part of it.
-      if view.markedTextRange == nil { view.typingAttributes = Self.plain() }
+      if view.markedTextRange == nil { view.typingAttributes = plain }
       hand(view)
     }
     func textView(

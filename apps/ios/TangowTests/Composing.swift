@@ -343,6 +343,31 @@ import XCTest
     XCTAssertEqual(talk.pending.count, 1)
   }
 
+  /// At the largest text, a file, a quote and many words leave the controls over the keyboard and
+  /// all of it under the header.
+  func testLargest() async throws {
+    window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+    screen.additionalSafeAreaInsets.top = 54  // The bar.
+    talk.answer(try XCTUnwrap(talk.rows?.last?.target))
+    await talk.attach(Selection(name: "b.txt", type: "text/plain", bytes: Data([2])))
+    await openKeyboard()
+    let keyboard = screen.view.keyboardLayoutGuide.layoutFrame.minY
+    field.insertText("Book the venue for Friday and tell everyone in the crew about it")
+    await rest(200)
+    func fits(_ line: UInt = #line) {
+      let frame = screen.composer.view.frame
+      XCTAssertGreaterThanOrEqual(frame.minY, screen.view.safeAreaInsets.top, line: line)
+      XCTAssertEqual(frame.maxY, keyboard, accuracy: 1, line: line)
+    }
+    XCTAssertGreaterThan(field.contentSize.height, 300, "The words are large")
+    fits()
+    talk.dictation.start()
+    await voice.listened(1)
+    await voice.say("and book the venue for the week after that one too", final: true)
+    await rest(200)
+    fits()
+  }
+
   func testDictation() async throws {
     screen.list.contentOffset.y = 1000
     screen.judge()
