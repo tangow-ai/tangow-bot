@@ -11,6 +11,21 @@ final class Viewing: XCTestCase {
     add(attachment)
   }
 
+  @MainActor func testSecondChoice() {
+    continueAfterFailure = false
+    app.launch()
+    signIn(app)
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 4,'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 12))
+    while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
+    row.tap()
+    let second = app.buttons["Plan my week"]
+    XCTAssertTrue(second.waitForExistence(timeout: 5))
+    second.tap()
+    XCTAssertTrue(app.descendants(matching: .any).matching(
+      NSPredicate(format: "label CONTAINS 'Week selected'")).firstMatch.waitForExistence(timeout: 6))
+  }
+
   @MainActor func testAnswers() {
     continueAfterFailure = false
     app.launch()
@@ -41,7 +56,10 @@ final class Viewing: XCTestCase {
     XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
     XCTAssertLessThanOrEqual(key.frame.maxY, keyboard.frame.minY)
     let composer = app.textFields.firstMatch
-    if composer.exists { XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY) }
+    XCTAssertTrue(composer.exists)
+    XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY)
+    XCTAssertLessThan(keyboard.frame.minY - composer.frame.maxY, 20)
+    XCTAssertLessThanOrEqual(key.frame.maxY, composer.frame.minY)
     app.buttons["Save"].tap()
     XCTAssertTrue(app.staticTexts["Could not send answer"].waitForExistence(timeout: 6))
     XCTAssertFalse(app.staticTexts["sample"].exists)
@@ -93,6 +111,7 @@ final class Viewing: XCTestCase {
     XCTAssertTrue(field.waitForExistence(timeout: 4))
     field.tap()
     field.typeText("Lyon")
+    XCTAssertLessThanOrEqual(field.frame.maxY, app.textFields.matching(NSPredicate(format: "label != 'Other answer'")).firstMatch.frame.minY)
     awayAndBack()
     XCTAssertTrue(field.waitForExistence(timeout: 5))
     XCTAssertEqual(field.value as? String, "Lyon")

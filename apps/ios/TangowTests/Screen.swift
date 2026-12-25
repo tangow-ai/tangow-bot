@@ -334,6 +334,10 @@ import XCTest
     XCTAssertTrue(decision.discarding)
     decision.undo()
     XCTAssertNil(server.bodies["threads/answer"])
+    server.answers["threads/answer"] = { throw Failure.rejected("Already changed") }
+    await decision.send("deny")
+    await rest(300)
+    XCTAssertNil(tops[200], "A late discard refusal must not pull the reader to the end")
   }
 
   /// Images of rows left behind stop coming, and come after all to whoever scrolls back.

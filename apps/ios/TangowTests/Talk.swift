@@ -441,6 +441,11 @@ import XCTest
   }
 
   func testApproval() async throws {
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"Personal","botSections":[]},{"id":"elsewhere","name":"Studio","groups":[],"bots":[],"botSections":[]}]}}"#
+    }
+    await session.refresh()
+    XCTAssertTrue(session.pages.contains { $0.id == "elsewhere" })
     let block: [String: Any] = [
       "kind": "ask", "text": "Publish?", "approvalEffectId": "post",
       "actions": ["allow", "always", "deny"].map { ["id": $0, "label": $0] },
@@ -501,6 +506,8 @@ import XCTest
     XCTAssertEqual(card.question?.error, "Choose another city")
     XCTAssertEqual(card.question?.field?.text, "Paris")
     await card.intent("typeOther", "Rome")
+    XCTAssertNil(card.error)
+    XCTAssertNil(card.question?.error)
     server.answers["threads/answer"] = nil
     await card.intent("confirm")
     XCTAssertEqual(server.bodies["threads/answer"]?.last?["answer"] as? String, "Rome")
@@ -631,7 +638,11 @@ import XCTest
     let current = try XCTUnwrap(talk.live?.last?.decision)
     XCTAssertEqual(current.fields["subject"], "Tuesday")
     XCTAssertEqual(current.fields["text"], "Meet at noon")
+    let after = page("Revised", "Wednesday", 102)
+    server.answers["threads/get"] = { after }
+    server.answers["threads/answer"] = { throw Failure.rejected("Mailbox full") }
     await current.send("allow")
+    XCTAssertEqual(talk.live?.last?.decision?.error, "Mailbox full")
     XCTAssertEqual(
       server.bodies["threads/answer"]?.first?["edits"] as? [String: String],
       ["text": "Meet at noon"])

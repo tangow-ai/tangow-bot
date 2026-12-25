@@ -351,6 +351,7 @@ import SwiftUI
   }
 
   private func deliver(_ emoji: String, to entry: String, after before: Task<Void, Never>?) async {
+    guard let session else { return }
     let chat = chat
     let nonce = UUID().uuidString
     do {

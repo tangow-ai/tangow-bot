@@ -425,3 +425,5 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.24 A reaction the stream or a refresh brings shows on the page opened from Search too (Talk.testReactAcross).
 - Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
 - Out · Later or left aside: swipe to reply, editing a sent message, selecting its text, reading it aloud, removing its link preview.
+
+S9a keyboard and discard | The composer follows the keyboard without a gap after Home or a reply. Reading follows keyboard movement alone. A pending discard stays compact through acknowledgement. A new answer clears a refusal.

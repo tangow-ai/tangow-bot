@@ -20,11 +20,11 @@ final class Replying: XCTestCase {
     continueAfterFailure = false
     app.launch()
     signIn(app)
-    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 1'")).firstMatch
+    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 3'")).firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 12))
     while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
     row.tap()
-    let last = text("Helper 1, " + words)
+    let last = text("Helper 3, " + words)
     XCTAssertTrue(last.waitForExistence(timeout: 5))
     return last
   }
@@ -36,6 +36,33 @@ final class Replying: XCTestCase {
   }
   let words = "Stop 12 is booked. The guide knows when you arrive."
   var emoji: [XCUIElement] { ["👍", "👎", "❤️", "😂", "🎉", "😮"].map { app.buttons[$0] } }
+
+  @MainActor func testKeyboardReading() {
+    _ = open()
+    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+    let keyboard = app.keyboards.firstMatch
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+    start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)), withVelocity: .slow, thenHoldForDuration: 0.4)
+    XCTAssertTrue(app.buttons["Jump to latest"].waitForExistence(timeout: 3))
+    let label = (1...12).map { "Helper 3, Stop \($0) is booked." }.first {
+      let line = text($0)
+      return line.exists && line.frame.midY > 475 && line.frame.midY < 720
+    }
+    guard let label else { return XCTFail("No message in the reading area") }
+    let line = text(label)
+    let gap = field.frame.minY - line.frame.midY
+    for _ in 0..<2 {
+      field.tap()
+      XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
+      XCTAssertEqual(field.frame.maxY, keyboard.frame.minY, accuracy: 18)
+      XCTAssertEqual(field.frame.minY - line.frame.midY, gap, accuracy: 3)
+      XCUIDevice.shared.press(.home)
+      app.activate()
+      XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+      XCTAssertEqual(field.frame.minY - line.frame.midY, gap, accuracy: 3)
+    }
+    close()
+  }
 
   @MainActor func testReplying() {
     let last = open()
@@ -54,7 +81,7 @@ final class Replying: XCTestCase {
     shot("Message menu")
     emoji[2].tap()
     XCTAssertTrue(reply.waitForNonExistence(timeout: 3), "One choice closes the menu")
-    XCTAssertTrue(text("Helper 1, \(words), ❤️").waitForExistence(timeout: 3))
+    XCTAssertTrue(text("Helper 3, \(words), ❤️").waitForExistence(timeout: 3))
     XCTAssertLessThanOrEqual(last.frame.maxY, field.frame.minY, "Still whole above the field")
     shot("Reaction")
 
@@ -65,7 +92,7 @@ final class Replying: XCTestCase {
     XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
     let refused = app.staticTexts["Resource not found"]
     XCTAssertTrue(refused.waitForExistence(timeout: 5))
-    XCTAssertFalse(text("Helper 1, \(words), ❤️, 😮").exists)
+    XCTAssertFalse(text("Helper 3, \(words), ❤️, 😮").exists)
     app.buttons["Dismiss error"].tap()
 
     // The banner opens above the field, closes, and changes its message.
@@ -84,6 +111,10 @@ final class Replying: XCTestCase {
     reply.tap()
     XCTAssertTrue(cancel.waitForExistence(timeout: 3))
     field.tap()
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
+    XCTAssertEqual(field.frame.maxY, keyboard.frame.minY, accuracy: 18)
+    XCTAssertLessThan(cancel.frame.midY, field.frame.minY)
     field.typeText("For two people")
     shot("Replying")
 

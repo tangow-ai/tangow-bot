@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
 
+let chosen = false;
 const prompts: object[] = [];
 function promptEntry(type: string, payload: object) {
   const seq = prompts.length + 1;
@@ -264,7 +265,7 @@ function note(text: string, runId?: string, answer?: object) {
     ts: new Date(start + seq * 60_000).toISOString(),
     type: runId ? "assistant.text" : "user.message",
     payload: { blocks: [{ kind: "text", text }], ...(!runId && { source: "app", ...answer }) },
-    ...(runId && { runId, botId: "extra1" }),
+    ...(runId && { runId, botId: "extra3" }),
   };
   notes.push(entry);
   return entry;
@@ -284,7 +285,7 @@ function noted(call: string, sent: Sent, res: ServerResponse) {
   }
   if (call === "get")
     return reply({
-      threadId: "extra1",
+      threadId: "extra3",
       cursor: notes.length,
       entries: notes,
       olderCursor: null,
@@ -303,8 +304,8 @@ function noted(call: string, sent: Sent, res: ServerResponse) {
     const event = {
       id: `n${notes.length}`,
       spaceId: "home",
-      threadId: "extra1",
-      botId: "extra1",
+      threadId: "extra3",
+      botId: "extra3",
       seq: notes.length,
       type: "session.entry.appended",
       createdAt: new Date().toISOString(),
@@ -655,10 +656,29 @@ const server = createServer(async (req, res) => {
     if (artifactId === "shot1") await setTimeout(8000);
     return reply({ json: { id: artifactId, contentBase64: sent.toString("base64") } });
   }
+  if (req.url === "/rpc/onboarding/choose") {
+    const { json } = JSON.parse(body);
+    if (json.botId !== "extra4" || json.optionId !== "week") return res.writeHead(400).end();
+    chosen = true;
+    return reply({ json: { ok: true } });
+  }
   if (req.url?.startsWith("/rpc/threads/")) {
+    if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/get")) {
+      const entry = {
+        id: "focus", sessionId: "focus", seq: 1, parentId: null, ts: new Date().toISOString(),
+        type: "bot.text", payload: { blocks: [chosen ? { kind: "text", text: "Week selected" } : {
+          kind: "choice", question: "What first?", options: [
+            { id: "mail", letter: "A", label: "Emails" },
+            { id: "week", letter: "B", label: "Plan my week" },
+          ],
+        }] },
+      };
+      return reply({ json: { threadId: "extra4", entries: [entry], cursor: chosen ? 2 : 1,
+        olderCursor: null, run: null, activeRuns: [], progress: [] } });
+    }
     const { json } = JSON.parse(body);
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
-    if (json.botId === "extra1") return noted(req.url.slice(13), json, res);
+    if (json.botId === "extra3") return noted(req.url.slice(13), json, res);
     if (req.url.endsWith("/markRead")) {
       seen.add(json.botId);
       return reply({ json: { ok: true } });
