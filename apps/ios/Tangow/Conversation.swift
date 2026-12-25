@@ -433,17 +433,17 @@ import SwiftUI
   /// Shows these rows as the found page. A reaction can part a pile of images, and back.
   private func find(_ rows: [Row]) {
     let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
-    let lines = rows.map { row -> Line in
-      if row.prompt != nil, let current = live?.first(where: { $0.id == row.id }),
-        current.row.prompt == row.prompt { return current }
-      let line = held[row.id].flatMap { item in live?.contains { $0 === item } == true ? nil : item } ?? Line(row)
-      if line.decision?.prompt != row.prompt {
+    let lines = rows.map { held[$0.id] ?? Line($0) }
+    for (line, row) in zip(lines, rows) {
+      if line.row != row { line.row = row }
+      if let prompt = row.prompt, let current = live?.first(where: { $0.id == row.id }),
+        current.row.prompt == prompt {
+        line.decision = current.decision
+      } else if line.decision?.prompt != row.prompt {
         line.decision = row.prompt.map { Decision($0, row: row.id, in: self) }
       }
-      return line
     }
-    for (line, row) in zip(lines, rows) where line.row != row { line.row = row }
-    if !lines.elementsEqual(found ?? [], by: { $0 === $1 }) || found == nil { found = lines }
+    if lines.map(\.id) != found?.map(\.id) { found = lines }
   }
 
   /// Leaves a value that did not change alone, so what reads it is not drawn again.

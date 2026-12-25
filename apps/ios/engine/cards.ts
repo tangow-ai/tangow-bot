@@ -184,9 +184,7 @@ export function present(
       account: d.app.account,
       app: d.app.name,
       actions: [
-        ...(primary !== "reconnect"
-          ? [{ id: "allow", label: primary === "try_again" ? "Try again" : "Send" }]
-          : []),
+        { id: "allow", label: primary === "try_again" ? "Try again" : "Send" },
         { id: "deny", label: "Discard" },
       ],
     };

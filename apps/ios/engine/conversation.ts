@@ -448,7 +448,10 @@ function change(
   const view = viewOf(thread, state);
   const projected = rowsOf(view, state, thread);
   if (!around)
-    closeQuestions(id, new Set(projected.flatMap((r) => (r.prompt?.kind === "question" ? [r.prompt.key] : []))));
+    closeQuestions(
+      id,
+      new Set(projected.flatMap((r) => (r.prompt?.kind === "question" ? [r.prompt.key] : []))),
+    );
   const rows = new Map(projected.map((row) => [row.id, JSON.stringify(row)]));
   const order = JSON.stringify([...rows.keys()]);
   const changed = [...rows].filter(([id, row]) => drawn.rows.get(id) !== row);
@@ -710,7 +713,11 @@ function targetOf(row: ThreadRow, part: Part, live: ReadonlySet<string>): Target
   const front = part.images && row.imageStack?.front;
   const { item, messageId, routine } = front ? { ...front, routine: undefined } : row;
   const text = previewOf({ item, routine });
-  if (part.kind === "line" || text === undefined || (item.kind === "message" && isLive(item)))
+  if (
+    (part.kind === "line" && !part.questionLine) ||
+    text === undefined ||
+    (item.kind === "message" && isLive(item))
+  )
     return undefined;
   const id = messageId ?? item.id;
   // The bot reads a quote instead of the message, so it must be all the bot would have read.
@@ -735,7 +742,9 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
     const speaker = speakerOf(row.item, state);
     const copyText =
       row.item.kind === "message"
-        ? copyableMessageText(row.item) || undefined
+        ? copyableMessageText({
+            blocks: row.item.blocks.filter((block) => !isSecretAskBlock(block)),
+          }) || undefined
         : row.routine?.kind === "message"
           ? row.routine.text
           : undefined;
@@ -754,7 +763,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
       const gap = row.marker ? 14 : joined ? 0 : row.firstOfGroup ? 14 : 3;
       return {
         ...part,
-        copyText: part.prompt ? undefined : copyText,
+        copyText,
         target: targetOf(row, part, live),
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
         named: row.firstOfGroup && first && !!signed(part),

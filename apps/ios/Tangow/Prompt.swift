@@ -19,17 +19,24 @@ struct PromptView: View {
   let card: Decision
   @State private var edit = false
   private var p: Prompt { card.prompt }
-  private var compact: Bool { card.discarding || (p.key.isEmpty && p.kind != "draft") }
+  private var pill: Bool {
+    p.kind == "draft" && (card.discarding || card.pending == "deny" || (p.key.isEmpty && p.sentTo == nil))
+  }
+  private var compact: Bool { pill || p.key.isEmpty }
   private var shape: RoundedRectangle {
     RoundedRectangle(cornerRadius: compact ? 20 : Tokens.decisionRadius)
   }
   var body: some View {
     VStack(alignment: .leading, spacing: compact ? 4 : p.kind == "draft" ? 12 : 8) {
-      if card.discarding {
-        HStack {
-          Text("Discarded")
-          Button("Undo") { card.undo() }.underline()
-        }.font(.subheadline)
+      if pill {
+        HStack(spacing: 6) {
+          Image(systemName: p.chat == true ? "message" : "envelope").accessibilityHidden(true)
+          Text(p.status.isEmpty ? "Discarded" : p.status)
+          if card.discarding {
+            Text("·")
+            Button("Undo") { card.undo() }.underline().foregroundStyle(Tokens.foreground)
+          }
+        }.cardType(13).foregroundStyle(Tokens.mutedForeground)
       } else if let to = p.sentTo {
         SentDraft(prompt: p, to: to)
       } else if p.kind == "question" {
@@ -43,7 +50,7 @@ struct PromptView: View {
       } else {
         Approval(card: card, edit: $edit)
       }
-      if !p.status.isEmpty && p.sentTo == nil {
+      if !pill && !p.status.isEmpty && p.sentTo == nil {
         HStack(spacing: 6) {
           if p.checked == true { Image(systemName: "checkmark").accessibilityHidden(true) }
           if let name = p.created, p.status.hasSuffix(name) {
@@ -55,7 +62,7 @@ struct PromptView: View {
           }
         }.font(.footnote)
       }
-      if !card.discarding,
+      if !pill,
         let reason = card.question?.error ?? card.error ?? (edit ? nil : card.invalid)
       {
         Text(reason).foregroundStyle(Tokens.destructive).font(.footnote)
@@ -63,7 +70,7 @@ struct PromptView: View {
       }
 
     }
-    .frame(maxWidth: compact ? nil : .infinity, alignment: .leading)
+    .frame(maxWidth: compact && p.sentTo == nil ? nil : .infinity, alignment: .leading)
     .foregroundStyle(Tokens.foreground)
     .padding(.horizontal, compact ? 16 : 20).padding(.vertical, compact ? 12 : 20)
     .background(p.key.isEmpty ? Tokens.chatBot : Tokens.surface, in: shape)
@@ -84,7 +91,8 @@ struct PromptView: View {
     .sensoryFeedback(.selection, trigger: card.taps)
     .sensoryFeedback(.impact(weight: .light), trigger: card.commits)
     .onDisappear { Task { await card.disappear() } }
-    .task { if !p.key.isEmpty && !p.fields.isEmpty { _ = await card.validate() } }
+    .task(id: p.key) { if !p.key.isEmpty && !p.fields.isEmpty { _ = await card.validate() } }
+    .onChange(of: p.key) { if p.key.isEmpty { edit = false } }
     .sheet(isPresented: $edit) { EditDecision(card: card) }
   }
 }
@@ -155,6 +163,13 @@ private struct Action: View {
 private struct Questions: View {
   let card: Decision
   @Environment(\.scenePhase) private var phase
+  private func emphasized(_ block: Block) -> Block {
+    guard case .text(var line) = block else { return block }
+    for run in line.text.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
+      line.text[run.range].font = Font.body.weight(.heavy)
+    }
+    return .text(line)
+  }
   private func act(_ name: String, _ value: String = "") {
     Task { await card.intent(name, value) }
   }
@@ -182,7 +197,7 @@ private struct Questions: View {
           Text("\(heading)\(progress)").font(.body)
         }
         ForEach(q.markdown.indices, id: \.self) { i in
-          BlockView(block: q.markdown[i]).fontWeight(.semibold).tracking(-0.34)
+          BlockView(block: emphasized(q.markdown[i])).fontWeight(.semibold).tracking(-0.34)
         }
         if !card.prompt.detail.isEmpty {
           Text(card.prompt.detail).font(.footnote).foregroundStyle(Tokens.mutedForeground)
@@ -311,7 +326,7 @@ private struct ProtectedEntry: View {
           RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(Tokens.outline)
         )
         .onSubmit { save() }.onDisappear { secret = "" }
-      Action(label: card.busy ? "Saving…" : "Save") { save() }.disabled(secret.isEmpty)
+      Action(label: card.busy ? "Saving…" : "Save") { save() }.disabled(secret.isEmpty).padding(.top, 8)
     }
   }
   private func save() {
@@ -417,16 +432,16 @@ private struct Mail: View {
           .accessibilityLabel("Share")
         if let send = p.actions.first(where: { $0.id == "allow" }) {
           Action(
-            label: card.busy ? "Sending…" : send.label, lock: true, height: Tokens.mobileAction
+            label: card.pending == "allow" ? "Sending…" : send.label, lock: true, height: Tokens.mobileAction
           ) {
             Task { await card.send("allow") }
           }.disabled(card.invalid != nil)
         }
-      }.padding(.top, 8)
+      }.padding(.top, 4)
     }
   }
   private func disc(_ icon: String) -> some View {
-    Image(systemName: icon).font(.body).frame(
+    Image(systemName: icon).cardType(icon == "trash" ? 15 : 17).frame(
       width: Tokens.mobileAction, height: Tokens.mobileAction
     )
     .background(Tokens.secondary, in: Circle())
@@ -448,7 +463,7 @@ private struct MailLine: View {
         if let owner {
           Text(owner.isEmpty ? "?" : String(owner.prefix(1))).font(.caption).frame(
             width: 24, height: 24
-          ).background(Tokens.secondary, in: Circle()).accessibilityHidden(true)
+          ).foregroundStyle(Tokens.primaryForeground).background(Tokens.primary, in: Circle()).accessibilityHidden(true)
           if !owner.isEmpty { Text(owner).fontWeight(.medium) }
         }
         if !value.isEmpty {
@@ -456,6 +471,7 @@ private struct MailLine: View {
             verbatim: value.contains("@")
               ? value.map(String.init).joined(separator: "\u{200B}") : value
           )
+          .fontWeight(label == "To" ? .medium : nil)
           .foregroundStyle(label == "From" ? Tokens.mutedForeground : Tokens.foreground)
           .accessibilityLabel(value)
         }
@@ -468,7 +484,7 @@ private struct SentDraft: View {
   let to: String
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
-      Image(systemName: "checkmark").frame(width: 32, height: 32).foregroundStyle(.white)
+      Image(systemName: "checkmark").frame(width: 32, height: 32).foregroundStyle(Tokens.primaryForeground)
         .background(Tokens.success, in: Circle())
       VStack(alignment: .leading) {
         HStack {
@@ -481,9 +497,12 @@ private struct SentDraft: View {
             Text(date, style: .time).font(.caption).foregroundStyle(Tokens.mutedForeground)
           }
         }
-        Text("to " + to).font(.subheadline).lineLimit(1)
-        Label(prompt.sentLine ?? "", systemImage: prompt.chat == true ? "message" : "envelope")
-          .font(.subheadline).padding(.top, 8)
+        Text("to " + to).cardType(13).foregroundStyle(Tokens.mutedForeground).lineLimit(1)
+        HStack {
+          Image(systemName: prompt.chat == true ? "message" : "envelope")
+            .cardType(16).foregroundStyle(Tokens.mutedForeground)
+          Text(prompt.sentLine ?? "").font(.subheadline)
+        }.padding(.top, 8)
       }
     }
   }
@@ -548,6 +567,15 @@ private struct EditDecision: View {
             }.disabled(saving)
           }
         }
-    }.onAppear { opening = card.fields }.interactiveDismissDisabled(card.fields != opening)
+    }.onAppear { opening = card.fields }
+      .onChange(of: card.prompt) { old, next in
+        // Cancel restores local edits made before opening, plus any fresh server fields.
+        opening = Dictionary(uniqueKeysWithValues: next.fields.map { field in
+          let previous = old.fields.first { $0.id == field.id }
+          if field.editable, previous?.editable == true, let value = opening[field.id],
+            value != previous?.value { return (field.id, value) }
+          return (field.id, field.value)
+        })
+      }.interactiveDismissDisabled(card.fields != opening)
   }
 }

@@ -42,7 +42,7 @@ struct RowView: View {
     switch row.kind {
     case .user, .person, .bot:
       if let decision {
-        signed { PromptView(card: decision).id(decision.prompt) }
+        reacted { signed { PromptView(card: decision).id(decision.prompt.kind == "draft" ? decision.row : decision.prompt.key) } }
       } else {
         message
       }

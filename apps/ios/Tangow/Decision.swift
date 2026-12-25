@@ -74,6 +74,7 @@ struct QuestionView: Decodable {
     guard prompt.kind == "draft", prior.prompt.kind == "draft", !prompt.key.isEmpty,
       !prior.prompt.key.isEmpty, space == prior.space
     else { return }
+    error = prior.error
     for field in prompt.fields where field.editable {
       if let old = prior.prompt.fields.first(where: { $0.id == field.id && $0.editable }),
         let value = prior.fields[field.id], value != old.value
@@ -103,6 +104,7 @@ struct QuestionView: Decodable {
     do {
       let next = try await engine.question(
         chat, row: row, key: prompt.key, intent: name, value: value)
+      if name == "typeOther" || name == "tap" { error = nil }
       question = next
       guard next.submit, !busy else { return }
       busy = true

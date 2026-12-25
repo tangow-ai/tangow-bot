@@ -18,7 +18,6 @@ struct ThreadView: View {
     let chat = conversation.chat
     ThreadList(conversation: conversation, search: entry != nil)
       .ignoresSafeArea(.container)
-      .aboveBar()
       .background(Tokens.background)
       .overlay {
         if conversation.unreachable {
@@ -85,7 +84,7 @@ private struct ThreadList: UIViewControllerRepresentable {
   func updateUIViewController(_ controller: ThreadController, context: Context) {
     if context.environment.scenePhase == .background { controller.view.endEditing(true) }
     // SwiftUI's safe area stops at a controller's door.
-    controller.additionalSafeAreaInsets.bottom = context.environment.bar
+    controller.bar = context.environment.bar
   }
 }
 
@@ -204,6 +203,17 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
   private var readingOn = false
   /// How far the keyboard holds the composer above the bottom.
   private var raised: CGFloat = 0
+  var bar: CGFloat = 0 {
+    didSet { if oldValue != bar { view.setNeedsLayout() } }
+  }
+
+  override func viewWillLayoutSubviews() {
+    super.viewWillLayoutSubviews()
+    guard let window = view.window else { return }
+    let bottom = view.convert(view.bounds, to: window).maxY
+    let inset = bottom < window.bounds.maxY - window.safeAreaInsets.bottom ? 0 : bar
+    if additionalSafeAreaInsets.bottom != inset { additionalSafeAreaInsets.bottom = inset }
+  }
   private static let earlier = "earlier"
   private static let typing = "typing"
 
@@ -302,7 +312,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     guard let now = search ? conversation.lines : conversation.live else { return }
     let last = now.last?.decision
     let reason = last?.question?.error ?? last?.error
-    if reason != nil && refusal != reason {
+    if reason != nil && refusal != reason && last?.prompt.kind == "question" {
       layout.pinned = true
       view.setNeedsLayout()
     }
@@ -417,10 +427,11 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     super.viewDidLayoutSubviews()
     let covered = view.bounds.maxY - composer.view.frame.minY - view.safeAreaInsets.bottom
     view.keyboardLayoutGuide.keyboardDismissPadding = composer.view.bounds.height
-    if abs(covered - list.contentInset.bottom) > 0.5 {
+    let lift = (view.window?.bounds.maxY ?? view.bounds.maxY)
+      - composer.view.convert(composer.view.bounds, to: view.window).maxY
+    if abs(covered - list.contentInset.bottom) > 0.5 || abs(lift - raised) > 0.5 {
       let offset = list.contentOffset.y
       let ended = layout.end - offset < 1
-      let lift = view.bounds.maxY - composer.view.frame.maxY
       list.contentInset.bottom = covered
       list.verticalScrollIndicatorInsets.bottom = covered
       // The words ride on the keyboard, except under a finger that is pulling it down. A composer
@@ -445,6 +456,10 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     }
     // A tall decision opens at its heading. Once anchored, let the person scroll
     // through the proposal to its controls without chasing the end again.
+    // A sheet keyboard temporarily shortens the page. It must not turn a card that
+    // fits the conversation into a tall one and release the end anchor.
+    if let window = view.window,
+      view.convert(view.bounds, to: window).maxY < window.bounds.maxY - window.safeAreaInsets.bottom { return }
     guard let id = source.snapshot().itemIdentifiers.last, let card = lines[id]?.decision,
       !card.prompt.key.isEmpty, openedDecision != card.prompt.key,
       let index = source.indexPath(for: id),
