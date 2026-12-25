@@ -7,6 +7,7 @@ import { createExternalConversationRepos } from "./external-conversations.js";
 import type { PgliteDatabase } from "./pglite.test-support.js";
 import { openPgliteDatabase } from "./pglite.test-support.js";
 import { IsolationError } from "./scope.js";
+import { createSpaceForMember } from "./spaces.js";
 
 const actor: Actor = {
   userId: "user-1",
@@ -82,6 +83,7 @@ describe("listForSpaces", () => {
     id: string,
     userId: string,
     senders: { id: string; name: string; human?: boolean }[],
+    inSpace = spaceId,
   ) {
     await prisma.externalConversation.create({
       data: {
@@ -90,7 +92,7 @@ describe("listForSpaces", () => {
         workspaceId: "W1",
         externalKey: id,
         conversationId: id,
-        spaceId,
+        spaceId: inSpace,
         botId,
         userId,
       },
@@ -107,11 +109,11 @@ describe("listForSpaces", () => {
       })),
     });
     return prisma.thread.create({
-      data: { spaceId, userId, externalConversationId: id, unread: true },
+      data: { spaceId: inSpace, userId, externalConversationId: id, unread: true },
     });
   }
 
-  it("reads the last 100 bot messages of each of the actor's conversations", async () => {
+  it("reads the last 100 bot messages of each of the actor's conversations in the requested spaces", async () => {
     const sent = [
       ...Array(50).fill({ id: "sender-old", name: "Old" }),
       { id: "sender-pager", name: "Pager" },
@@ -122,6 +124,12 @@ describe("listForSpaces", () => {
     const first = await conversation("first", "ada", sent);
     const second = await conversation("second", "ada", sent);
     await conversation("private", "bea", [{ id: "sender-private", name: "Private" }]);
+    const other = await createSpaceForMember(prisma, {
+      currentSpaceId: spaceId,
+      userId: "ada",
+      name: "Other",
+    });
+    await conversation("elsewhere", "ada", [{ id: "sender-elsewhere", name: "Else" }], other.id);
     await prisma.sessionEntry.create({
       data: {
         id: "entry-1",
@@ -154,7 +162,7 @@ describe("listForSpaces", () => {
       { id: "sender-pager", name: "Pager" },
       { id: "sender-ci", name: "CI" },
     ];
-    expect(listed).toHaveLength(2);
+    expect(listed.map(({ id }) => id).sort()).toEqual(["first", "second"]);
     expect(listed).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -174,5 +182,6 @@ describe("listForSpaces", () => {
     );
     expect(senderRows).toHaveLength(200);
     expect(senderRows).not.toContain("sender-private");
+    expect(senderRows).not.toContain("sender-elsewhere");
   });
 });
