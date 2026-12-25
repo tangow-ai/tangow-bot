@@ -4,7 +4,7 @@ import type { AgentRunRequest } from "@tangow/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { streamRunModel } from "./pi-run-model.js";
 
-const MODEL_ID = "claude-sonnet-4-5";
+const MODEL_ID = "claude-sonnet-5-6";
 const API_KEY = { provider: "anthropic", id: MODEL_ID, apiKey: "sk-ant-api-fixture" };
 const SHORT = { type: "ephemeral" };
 const tools = [{ name: "lookup", description: "Look up.", parameters: { type: "object" } }];
