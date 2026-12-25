@@ -57,12 +57,19 @@ const LONGEST_SUITES = [
   "packages/testkit/src/worker-skills.test.ts",
 ];
 
-/** Every test file that skips tests without VERIFY_DATABASE: a hand-kept list left some never run. */
+/**
+ * Every test file that skips tests without VERIFY_DATABASE, and every one the unit shards leave out
+ * by its name: a hand-kept list left some never run.
+ */
 function databaseSuites(): string[] {
-  const gated = "VERIFY_DATABASE (===|!==|&&)";
-  const found = execSync(`git grep --untracked -lE "${gated}" -- "*.test.ts"`, { encoding: "utf8" })
-    .split("\n")
-    .filter(Boolean);
+  const list = (command: string) =>
+    execSync(command, { encoding: "utf8" }).split("\n").filter(Boolean);
+  const found = [
+    ...new Set([
+      ...list('git grep --untracked -lE "VERIFY_DATABASE (===|!==|&&)" -- "*.test.ts"'),
+      ...list('git ls-files -co --exclude-standard -- "*.postgres.test.ts"'),
+    ]),
+  ];
   const longest = LONGEST_SUITES.filter((suite) => found.includes(suite));
   return [...longest, ...found.filter((suite) => !longest.includes(suite))];
 }
