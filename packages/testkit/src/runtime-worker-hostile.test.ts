@@ -1305,8 +1305,8 @@ it.each(["completed", "cancelled", "paused"] as const)(
   async (outcome) => {
     await closeResourceRun(outcome);
 
-    // Settled promises may hold the run for a few more turns; a leak lasts until its deadlines.
-    await vi.waitFor(() => expect(queryObjects(RunResources)).toBe(0), { timeout: 5_000 });
+    // Settled promises may hold the run for a few more turns; the first deadline is two seconds away.
+    await vi.waitFor(() => expect(queryObjects(RunResources)).toBe(0), { timeout: 1_000 });
   },
 );
 

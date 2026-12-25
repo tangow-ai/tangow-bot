@@ -173,6 +173,8 @@ describePostgres("thread lock order (PostgreSQL)", () => {
       release = resolve;
     });
     const finishing = prisma.$transaction(async (tx) => {
+      // The first side to look for a deadlock is the one Postgres ends: leave that to the unshare.
+      await tx.$executeRaw`SET LOCAL deadlock_timeout = '10s'`;
       await tx.$queryRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
       locked();
       await released;
