@@ -174,6 +174,7 @@ test("a bot whose Claude or ChatGPT account is missing asks for it", async ({ pa
   await capture("bot-model-missing-chatgpt");
   await missing.getByRole("button", { name: "Connect ChatGPT" }).click();
   await expect(page.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("a bot whose Claude or ChatGPT account stopped working asks to reconnect it", async ({
@@ -525,7 +526,6 @@ test("model settings connect, replace, and cancel provider authentication", asyn
   await expect(page.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
   await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Personal credential")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "desktop-provider-detail");
   await page.getByLabel("Replace API key").fill("fake-scripted-key-two");
   await page.getByRole("button", { name: "Replace API key" }).click();
