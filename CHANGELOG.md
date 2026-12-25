@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- A bot you hand a task to in a channel, or one that finishes work it started in the background for you, now posts its answer in the conversation instead of staying silent.
+
 ### 2026-12-24
 
 #### Changed
