@@ -248,6 +248,7 @@ import SwiftUI
   /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
     guard let session, !gone else { return false }
+    let settled = !sending
     do {
       let chat = chat
       let change = try await session.ask(
@@ -259,6 +260,7 @@ import SwiftUI
         })
       let again = lines != nil
       apply(change)
+      if settled, !sending { outgoing = [] }
       if again, change.rows.contains(where: { $0.kind == .bot }) { arrivals += 1 }
       unreachable = false
       return true
@@ -329,11 +331,11 @@ import SwiftUI
     do {
       let chat = chat
       if !files.isEmpty, let engine = session.engine {
-        let metadata = files.map { file in
-          ["artifactId": file.artifact?.id ?? file.id.uuidString, "name": file.name, "mimeType": file.type]
+        let metadata: [[String: Any]] = files.map { file in
+          ["artifactId": file.artifact?.id ?? file.id.uuidString, "name": file.name, "mimeType": file.type, "size": file.bytes.count]
         }
         let rows = try await engine.outgoing(
-          nonce, chat.isGroup, message, answered?.text ?? "", metadata)
+          nonce, chat.isGroup, message, answered?.quote.map { "“\($0)”" } ?? answered?.text ?? "", metadata)
         for row in rows {
           for artifact in (row.images ?? []) + (row.files ?? []) {
             if let file = files.first(where: { $0.id.uuidString == artifact.id }) {
@@ -352,7 +354,8 @@ import SwiftUI
             try await $0.upload(chat, file.name, file.type)
           }, then: { try await $0.uploaded($1, file.name, file.type) })
         files[i].artifact = artifact
-        try? await session.media?.store(file.bytes, as: artifact)
+        let shown = outgoing.flatMap { $0.row.images ?? [] }.first { $0.id == file.id.uuidString }
+        try? await session.media?.store(file.bytes, as: artifact, shown: shown)
       }
       guard !gone else { throw CancellationError() }
       let uploaded = files.compactMap { $0.artifact?.id }

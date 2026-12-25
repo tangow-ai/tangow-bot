@@ -66,17 +66,17 @@ extension Read {
 extension Conversation {
   func attach(_ item: Selection) async {
     let space = chat.spaceId
-    guard let engine = session?.engine, !gone, !sending else { return }
+    guard let engine = session?.engine, !gone else { return }
     do {
       let rule = try await engine.filterFile(pending.count, item.name, item.type, item.bytes.count)
-      guard !gone, !sending, space == chat.spaceId else { return }
+      guard !gone, space == chat.spaceId else { return }
       if let reason = rule.reason {
         skips.append("\(rule.name) (\(reason))")
         return
       }
       guard let type = rule.type else { return }
       let preview = await item.preview()
-      guard !gone, !sending, space == chat.spaceId else { return }
+      guard !gone, space == chat.spaceId else { return }
       pending.append(PendingFile(name: rule.name, type: type, bytes: item.bytes, preview: preview))
     } catch { skips.append(item.name) }
   }
@@ -85,10 +85,6 @@ extension Conversation {
 struct FilesRow: View {
   let conversation: Conversation
   var body: some View {
-    if !conversation.skips.isEmpty {
-      Text("Skipped " + conversation.skips.joined(separator: ", ")).font(.footnote).foregroundStyle(
-        Tokens.mutedForeground).padding(.horizontal, 12).padding(.top, 10).lineLimit(3)
-    }
     if !conversation.pending.isEmpty {
       ScrollView(.horizontal) {
         HStack(spacing: 12) {
@@ -101,7 +97,7 @@ struct FilesRow: View {
                 Label(file.name, systemImage: "paperclip").lineLimit(1).font(.subheadline).frame(
                   maxWidth: Tokens.attachmentTile
                 ).padding(.horizontal, 10).frame(height: Tokens.attachmentThumb).background(
-                  Tokens.card)
+                  Tokens.secondary)
               }
             }.clipShape(.rect(cornerRadius: Tokens.banner)).overlay(alignment: .topTrailing) {
               Button {
@@ -234,7 +230,7 @@ private struct Library: UIViewControllerRepresentable {
     var config = PHPickerConfiguration()
     config.filter = .images
     config.selectionLimit = 0
-    config.preferredAssetRepresentationMode = .current
+    config.preferredAssetRepresentationMode = .compatible
     let picker = PHPickerViewController(configuration: config)
     picker.delegate = context.coordinator
     return picker

@@ -204,7 +204,7 @@ export function filterFile(
   return JSON.stringify({
     name,
     type: result.attachments[0]?.mimeType,
-    reason: result.skipped[0]?.reason,
+    reason: result.skipped[0]?.reason ?? (size === 0 ? "empty file" : undefined),
   });
 }
 export const upload = (id: string, group: boolean, name: string, mimeType: string) =>
@@ -217,7 +217,7 @@ export function outgoing(
   group: boolean,
   text: string,
   quote: string,
-  attachments: { artifactId: string; name: string; mimeType: string }[],
+  attachments: { artifactId: string; name: string; mimeType: string; size: number }[],
 ) {
   const images = attachments.filter((a) => a.mimeType.startsWith("image/")).map(kept);
   const files = attachments.filter((a) => !a.mimeType.startsWith("image/")).map(kept);

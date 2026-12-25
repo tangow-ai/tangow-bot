@@ -14,6 +14,7 @@ import XCTest
 
   func reply(_ request: URLRequest) async throws -> Data {
     let path = String(request.url!.path.dropFirst("/rpc/".count))
+    if path == "artifacts/create" { XCTAssertEqual(request.timeoutInterval, 60) }
     asked.append(path)
     let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
     bodies[path, default: []].append(body?["json"] as? [String: Any] ?? [:])
@@ -1054,6 +1055,54 @@ extension Talk {
       sent.map { $0["replyQuote"] as? String }, ["**Found**\nit", "**Found**\nit", whole, nil, nil, nil, nil, nil])
   }
 
+  func testPhotoEcho() async throws {
+    await session.refresh()
+    let media = try XCTUnwrap(session.media)
+    let size = CGSize(width: 80, height: 40)
+    let image = UIGraphicsImageRenderer(size: size).pngData { context in
+      UIColor.blue.setFill()
+      context.fill(CGRect(origin: .zero, size: size))
+    }
+    await talk.load()
+    await talk.attach(Selection(name: "sea.png", type: "image/png", bytes: image, photo: true))
+    talk.answer(Target(id: "past", text: "Earlier", reacts: false, quote: "Earlier"))
+    var shown: UIImage?
+    server.answers["artifacts/create"] = { [unowned self] in
+      let row = try XCTUnwrap(self.talk.lines?.last?.row)
+      XCTAssertEqual(row.quote, "“Earlier”")
+      let photo = try XCTUnwrap(row.images?.first)
+      shown = try await media.picture(photo, in: self.talk.chat, filling: size, .middle)
+      return #"{"json":{"id":"sea"}}"#
+    }
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.user(1, "", extra: ["blocks": [Sample.image("sea", "sea.png")]])])
+    }
+    await talk.send()
+    let echoed = try XCTUnwrap(talk.lines?.last?.row.images?.first)
+    XCTAssertEqual(echoed.id, "sea")
+    XCTAssertNotNil(shown)
+    XCTAssertTrue(media.held(echoed, filling: size, .middle) === shown)
+    await session.logout(revoke: false)
+  }
+
+  func testPickingDuringStop() async {
+    server.answers["threads/get"] = { Sample.snapshot([], run: Sample.run("running")) }
+    await talk.load()
+    talk.picking = true
+    server.answers["threads/stop"] = { [unowned self] in
+      await self.talk.attach(Selection(name: "a.txt", type: "text/plain", bytes: Data([1])))
+      return #"{"json":{}}"#
+    }
+    await talk.stop()
+    XCTAssertEqual(talk.pending.map(\.name), ["a.txt"])
+  }
+
+  func testEmptyFile() async {
+    await talk.attach(Selection(name: "empty.txt", type: "text/plain", bytes: Data()))
+    XCTAssertEqual(talk.skips, ["empty.txt (empty file)"])
+    XCTAssertFalse(talk.canSend)
+  }
+
   func testPhotoLeaves() async throws {
     let image = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 300)).pngData { context in
       UIColor.blue.setFill()
@@ -1061,7 +1110,9 @@ extension Talk {
     }
     await talk.attach(Selection(name: "sea.png", type: "image/png", bytes: image, photo: true))
     XCTAssertEqual(talk.pending.first?.preview?.size.width, 192)
-    talk.leave()
+    var other = talk.chat
+    other.spaceId = "other"
+    XCTAssertTrue(session.conversation(with: other).pending.isEmpty)
     XCTAssertTrue(talk.pending.isEmpty)
   }
 
@@ -1069,7 +1120,8 @@ extension Talk {
     server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, "Go")]) }
     await talk.load()
     talk.answer(try target(0))
-    let file = Selection(name: "note.txt", type: "text/plain", bytes: Data("hello".utf8))
+    let bytes = Data((0...50_000).map { UInt8(truncatingIfNeeded: $0) })
+    let file = Selection(name: "note.txt", type: "text/plain", bytes: bytes)
     await talk.attach(Selection(name: "unknown.exe", type: "", bytes: Data()))
     await talk.attach(Selection(name: "big.txt", type: "", bytes: Data(count: 10_485_761)))
     for _ in 0..<10 { await talk.attach(file) }
@@ -1078,9 +1130,13 @@ extension Talk {
       talk.skips.prefix(2), ["unknown.exe (unsupported type)", "big.txt (over 10 MiB)"])
     XCTAssertEqual(talk.skips.filter { $0 == "note.txt (max 4 attachments)" }.count, 6)
     talk.pending.removeFirst(3)
+    talk.picking = true
+    XCTAssertFalse(talk.canSend)
+    talk.picking = false
     XCTAssertTrue(talk.canSend)
     server.answers["artifacts/create"] = { [unowned self] in
       XCTAssertEqual(self.talk.lines?.last?.row.files?.first?.name, "note.txt")
+      XCTAssertEqual(self.talk.lines?.last?.row.files?.first?.size, bytes.count)
       return #"{"json":{"id":"a"}}"#
     }
     server.answers["threads/send"] = { [unowned self] in
@@ -1088,6 +1144,7 @@ extension Talk {
       throw URLError(.timedOut)
     }
     await talk.send()
+    XCTAssertTrue(talk.lines?.flatMap { $0.row.files ?? [] }.isEmpty == true)
     XCTAssertEqual(talk.pending.count, 1)
     XCTAssertEqual(talk.reply?.id, "e1")
     server.answers["threads/get"] = {
@@ -1096,13 +1153,15 @@ extension Talk {
         Sample.user(2, "", extra: ["blocks": [Sample.file("a", "note.txt", "text/plain")]])
       ])
     }
+    await talk.load()
     server.answers["threads/send"] = nil
     await talk.send()
     XCTAssertTrue(talk.pending.isEmpty)
     XCTAssertEqual(talk.lines?.flatMap { $0.row.files ?? [] }.map(\.id), ["a"])
     let uploads = try XCTUnwrap(server.bodies["artifacts/create"])
     XCTAssertEqual(uploads.count, 1)
-    XCTAssertEqual(uploads.first?["contentBase64"] as? String, "aGVsbG8=")
+    let encoded = try XCTUnwrap(uploads.first?["contentBase64"] as? String)
+    XCTAssertEqual(Data(base64Encoded: encoded), bytes)
     let sent = try XCTUnwrap(server.bodies["threads/send"])
     XCTAssertEqual(sent.count, 2)
     XCTAssertEqual(sent.last?["artifactIds"] as? [String], ["a"])

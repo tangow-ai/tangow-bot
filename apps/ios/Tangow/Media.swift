@@ -25,6 +25,8 @@ actor Media {
     cache.totalCostLimit = 64 << 20
     return cache
   }()
+  /// The name a picture left with, by the one the server gave it: what is drawn of it serves both.
+  private nonisolated(unsafe) let names = NSCache<NSString, NSString>()
   /// The most points a picture is drawn with, and the most it may hold: a phone's own camera
   /// makes 48 million.
   private static let sharpest = 8e6
@@ -78,19 +80,21 @@ actor Media {
     try store(bytes, as: artifact)
   }
 
-  func store(_ bytes: Data, as artifact: Artifact) throws {
+  func store(_ bytes: Data, as artifact: Artifact, shown: Artifact? = nil) throws {
     guard !closed else { throw CancellationError() }
     let place = place(artifact)
     try FileManager.default.createDirectory(
       at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
     try bytes.write(to: place, options: [.atomic, .completeFileProtection])
+    if let shown { names.setObject(shown.file as NSString, forKey: artifact.file as NSString) }
   }
 
-  private static func key(_ artifact: Artifact, _ size: CGSize, _ fit: Fit) -> NSString {
-    "\(artifact.file) \(Int(size.width))x\(Int(size.height)) \(fit)" as NSString
+  private nonisolated func key(_ artifact: Artifact, _ size: CGSize, _ fit: Fit) -> NSString {
+    let name = names.object(forKey: artifact.file as NSString) ?? artifact.file as NSString
+    return "\(name) \(Int(size.width))x\(Int(size.height)) \(fit)" as NSString
   }
   nonisolated func held(_ artifact: Artifact, filling size: CGSize, _ fit: Fit) -> UIImage? {
-    drawn.object(forKey: Self.key(artifact, size, fit))
+    drawn.object(forKey: key(artifact, size, fit))
   }
 
   /// The picture in an image file, for a frame of `size` pixels.
@@ -106,7 +110,7 @@ actor Media {
       throw Failure.invalid
     }
     let cost = picture.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
-    drawn.setObject(picture, forKey: Self.key(artifact, size, fit), cost: cost)
+    drawn.setObject(picture, forKey: key(artifact, size, fit), cost: cost)
     return picture
   }
 

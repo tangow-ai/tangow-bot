@@ -155,7 +155,7 @@ actor Engine {
     try call("uploaded", [raw, name, type])
   }
   func outgoing(
-    _ nonce: String, _ group: Bool, _ text: String, _ quote: String, _ files: [[String: String]]
+    _ nonce: String, _ group: Bool, _ text: String, _ quote: String, _ files: [[String: Any]]
   ) throws -> [Row] {
     var rows: [Row] = try call("outgoing", [nonce, group, text, quote, files])
     layOut(&rows)

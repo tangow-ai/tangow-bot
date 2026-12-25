@@ -632,34 +632,34 @@ struct Composer: View {
             insertion: reduced ? .opacity : .opacity.combined(with: .offset(y: 25)),
             removal: .identity))
       }
-      HStack(alignment: .bottom, spacing: 8) {
-        AttachButton(conversation: conversation)
-          .background(Self.fill, in: .circle)
-          .glassEffect(.regular, in: .circle)
-        VStack(spacing: 0) {
-          FilesRow(conversation: conversation)
-          HStack(alignment: .bottom, spacing: 0) {
-            TextField(conversation.prompt, text: $conversation.draft, axis: .vertical)
-              .lineLimit(1...5).padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 11)
-            if !conversation.words.isEmpty || !conversation.pending.isEmpty {
-              Button {
-                Task { await conversation.send() }
-              } label: {
-                Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold))
-                  .foregroundStyle(Tokens.primaryForeground)
-                  .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
-                  .frame(width: 44, height: 44).contentShape(.rect)
-              }
-              .buttonStyle(.plain).accessibilityLabel("Send").disabled(!conversation.canSend)
-            } else if conversation.stoppable {
-              StopButton(conversation: conversation)
-            }
-          }
-          .frame(minHeight: 44)
-        }
-        .background(Self.fill, in: .rect(cornerRadius: 24))
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+      if !conversation.skips.isEmpty {
+        Text("Skipped " + conversation.skips.joined(separator: ", "))
+          .font(.footnote).foregroundStyle(Tokens.warning)
       }
+      VStack(spacing: 0) {
+        FilesRow(conversation: conversation)
+        HStack(alignment: .bottom, spacing: 0) {
+          AttachButton(conversation: conversation)
+          TextField(conversation.prompt, text: $conversation.draft, axis: .vertical)
+            .lineLimit(1...5).padding(.trailing, 8).padding(.vertical, 11)
+          if !conversation.words.isEmpty || !conversation.pending.isEmpty {
+            Button {
+              Task { await conversation.send() }
+            } label: {
+              Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Tokens.primaryForeground)
+                .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
+                .frame(width: 44, height: 44).contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!conversation.canSend)
+          } else if conversation.stoppable {
+            StopButton(conversation: conversation)
+          }
+        }
+        .frame(minHeight: 44)
+      }
+      .background(Self.fill, in: .rect(cornerRadius: 24))
+      .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
     .animation(.easeOut(duration: reduced ? 0.12 : 0.2), value: conversation.reply == nil)
     .padding(.horizontal, 14).padding(.vertical, 10)

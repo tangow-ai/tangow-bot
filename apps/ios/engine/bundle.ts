@@ -60,6 +60,7 @@ const slots = [
   "overlay",
   "primary",
   "primaryForeground",
+  "warning",
   "secondary",
   "secondaryForeground",
   "surface",
