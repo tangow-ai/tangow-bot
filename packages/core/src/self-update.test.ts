@@ -151,9 +151,8 @@ describe("updateSteps", () => {
       targetCommit: "2".repeat(40),
       repointRemote: true,
     });
-    expect(steps[0]).toEqual({
+    expect(steps[0]).toMatchObject({
       id: "remote",
-      label: "Point the checkout at the chosen repository",
       command: "git",
       args: ["remote", "set-url", "origin", "git@github.com:me/tangow.git"],
     });

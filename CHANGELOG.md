@@ -21,6 +21,7 @@ How to write an entry:
 
 - Model pickers now offer the newest models from each provider and no longer list retired ones such as OpenAI o3, GPT-5 and Claude Sonnet 4.5, so a bot set to a retired model needs a new one.
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+- On the web and desktop, a bot's computer you left open in a hidden tab or window now goes to sleep when idle, once any control you took has ended; open it again to wake it.
 - On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
 - With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
 - On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
@@ -34,6 +35,7 @@ How to write an entry:
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 - Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
 - The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
+- Making a shared bot private while it is finishing a reply to someone no longer fails with an error.
 
 ### 2026-12-24
 

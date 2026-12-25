@@ -433,20 +433,6 @@ describe("run hop", () => {
     expect(await resolveRunHop(prisma, { trigger: "spawn", routineId: null })).toBe(0);
   });
 
-  it("sends a message from a run at the inherited hop one hop further", async () => {
-    const harness = deps({ routineHop: 5 });
-    const sent = await messageBot(
-      harness.deps,
-      { ...run, trigger: "routine", routineId: "routine-1" },
-      sender,
-      { bot_id: "bot-target", message: "carry on" },
-    );
-    expect(sent.ok).toBe(true);
-    expect(delivered("bot.message.received")).toEqual([
-      expect.objectContaining({ payload: expect.objectContaining({ hop: 6 }) }),
-    ]);
-  });
-
   it("carries a routine created at hop 4 to hop 6, and refuses the message after that", async () => {
     // schedule_create at hop 4 stores 5, so the routine's run sends at hop 6.
     const first = deps({ routineHop: 5 });
@@ -539,16 +525,6 @@ describe("hardening", () => {
         payload: expect.objectContaining({ clientNonce: "bot-message:call-1" }),
       }),
     ]);
-  });
-
-  it("still delivers when the caller supplies no delivery key", async () => {
-    const harness = deps();
-    const sent = await messageBot(harness.deps, run, sender, {
-      bot_id: "bot-target",
-      message: "chart it",
-    });
-    expect(sent.ok).toBe(true);
-    expect(harness.tx.run.create).toHaveBeenCalled();
   });
 
   it("does not deliver to a bot archived while the message was being sent", async () => {

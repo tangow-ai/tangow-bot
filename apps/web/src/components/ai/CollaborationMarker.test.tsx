@@ -16,13 +16,9 @@ describe("collaboration transcript markers", () => {
     expect(html).toContain('data-testid="peer-receipt-chip"');
     expect(html).toContain('aria-label="Message from Research"');
     expect(html).toContain('data-slot="interstitial"');
-    expect(html).toContain("self-center");
-    expect(html).toContain('data-slot="stacked-avatars"');
-    expect(html).toContain('data-size="17"');
     // The button already carries the name; the stack stays decoration.
     expect(html).toContain('data-slot="stacked-avatars" data-size="17" aria-hidden="true"');
     expect(html.match(/tangow-clay-avatar/g)?.length).toBeGreaterThan(1);
-    expect(html).toContain("Message from Research");
     expect(html).not.toContain("{peer}");
   });
 
@@ -37,7 +33,6 @@ describe("collaboration transcript markers", () => {
     expect(html).toContain('role="status"');
     expect(html).toContain("Research is working");
     expect(html).not.toContain("sr-only");
-    expect(html).toContain('data-working="true"');
     expect(html).toContain('data-working="true"');
   });
 });

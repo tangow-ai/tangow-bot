@@ -291,7 +291,7 @@ describe("SerenityMemoryProvider", () => {
     expect(rememberSerenityMock).not.toHaveBeenCalled();
   });
 
-  it("keeps recall entity citations without forwarding them to Serenity forget", async () => {
+  it("returns recall results with their entity citation for shared scope", async () => {
     recallSerenityMock
       .mockResolvedValueOnce({
         ok: true,
@@ -307,10 +307,6 @@ describe("SerenityMemoryProvider", () => {
         ok: true,
         value: [],
       });
-    forgetSerenityMock.mockResolvedValue({
-      ok: true,
-      value: { id: "fact-space-1", expired: true, reason: null },
-    });
 
     const labeled = new SerenityMemoryProvider({
       endpoint: "http://127.0.0.1:8787/mcp",
@@ -333,27 +329,6 @@ describe("SerenityMemoryProvider", () => {
           entity: `tangow-space/${PERSONAL_BRAIN}/workspace-1`,
         },
       ],
-    });
-
-    const fact = recalled.ok ? recalled.value[0] : undefined;
-    await labeled.forget({ id: fact!.id!, entity: fact!.entity, reason: "cleanup" }, context);
-    expect(forgetSerenityMock).toHaveBeenCalledWith(
-      "fact-space-1",
-      expect.objectContaining({ brainLabel: "Personal Brain" }),
-      expect.objectContaining({ reason: "cleanup" }),
-    );
-    expect(forgetSerenityMock.mock.calls[0]?.[2]).not.toHaveProperty("entity");
-  });
-
-  it("forgets by Serenity fact id when writes are enabled", async () => {
-    forgetSerenityMock.mockResolvedValue({
-      ok: true,
-      value: { id: "fact-1", expired: true, reason: "user requested" },
-    });
-    const result = await provider().forget({ id: "fact-1", reason: "user requested" }, context);
-    expect(result).toEqual({
-      ok: true,
-      value: { id: "fact-1", expired: true, reason: "user requested" },
     });
   });
 

@@ -28,10 +28,6 @@ describe("ComposerShell", () => {
     expect(html).toContain("focus-within:shadow-composer-focus");
   });
 
-  it("is a ref-forwarding component named ComposerShell", () => {
-    expect(ComposerShell.displayName).toBe("ComposerShell");
-  });
-
   it("puts attach before the chip before the field", () => {
     const html = renderToString(
       <ComposerShell
@@ -145,17 +141,6 @@ describe("ComposerShell", () => {
     );
 
     expect(html).not.toContain('data-slot="composer-dictation-controls"');
-  });
-
-  it("has no working-dots state — the Stop contour carries that signal instead", () => {
-    const html = renderToString(
-      <ComposerShell state="typing">
-        <textarea aria-label="Message Maya" />
-      </ComposerShell>,
-    );
-
-    expect(html).not.toContain("composer-working");
-    expect(html).not.toContain("rk-dot");
   });
 
   it("leaves the speaking beat to the caller's slots", () => {

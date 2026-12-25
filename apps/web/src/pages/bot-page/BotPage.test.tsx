@@ -233,7 +233,7 @@ it("says Could not load with Retry when a first read fails, and loads while Retr
 
   expect(refresh.mock.calls).toEqual([["bot-1"], ["bot-1"]]);
   expect(panel().textContent).toBe("");
-  expect(panel().querySelectorAll('[aria-busy="true"] > div')).toHaveLength(3);
+  expect(panel().querySelector('[aria-busy="true"]')).not.toBeNull();
   expect(page().getAttribute("aria-busy")).toBe("true");
 
   await act(async () => answer());

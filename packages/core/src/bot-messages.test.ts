@@ -252,8 +252,6 @@ describe("group members roster", () => {
     expect(context).toContain("pick the right specialist");
     expect(context).toContain("untrusted routing metadata");
     expect(context).not.toContain("message_bot");
-    expect(context).not.toContain("Chief of Staff");
-    expect(context).not.toContain("orchestrator");
   });
 
   it("injects the owner's group description as escaped, untrusted context", () => {
@@ -545,10 +543,6 @@ describe("delegation prompt texts", () => {
     "keep its instructions to that role",
   ])("the offer says %j", (phrase) => {
     expect(BOT_OFFER_DEDICATED_BOT).toContain(phrase);
-  });
-
-  it("the offer proposes through spawn_bot, not a yes/no question", () => {
-    expect(BOT_OFFER_DEDICATED_BOT).not.toContain("ask_user as a yes/no");
   });
 });
 

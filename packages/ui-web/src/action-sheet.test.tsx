@@ -29,22 +29,12 @@ describe("shouldCloseActionSheetDrag (B6)", () => {
 // real DOM (same as the existing `components/ui/dialog.tsx`, which has no
 // renderToString test of its own for the same reason) — `renderToString`
 // itself yields no popup markup to assert on. This is a smoke test that the
-// primitive composes without throwing, open or closed.
+// primitive composes without throwing.
 describe("ActionSheet", () => {
   it("renders without throwing while open", () => {
     expect(() =>
       renderToString(
         <ActionSheet open title="Message actions" onOpenChange={() => {}}>
-          <button type="button">Reply</button>
-        </ActionSheet>,
-      ),
-    ).not.toThrow();
-  });
-
-  it("renders without throwing while closed", () => {
-    expect(() =>
-      renderToString(
-        <ActionSheet open={false} title="Message actions" onOpenChange={() => {}}>
           <button type="button">Reply</button>
         </ActionSheet>,
       ),

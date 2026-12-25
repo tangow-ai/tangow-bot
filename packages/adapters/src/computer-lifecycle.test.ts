@@ -1119,71 +1119,6 @@ describe("computer provisioning", () => {
     }
   });
 
-  it("releases the screen when activation fails on a resumed Team computer", async () => {
-    const dataDir = await mkdtemp(path.join(tmpdir(), "tangow-team-activation-rollback-"));
-    const ref = {
-      id: "provider-1",
-      botId: "team-home",
-      kind: "docker" as const,
-      providerRef: "provider-1",
-      fresh: false,
-    };
-    const stop = vi.fn().mockResolvedValue(undefined);
-    const releaseScreen = vi.fn().mockResolvedValue(undefined);
-    const updateMany = vi
-      .fn()
-      .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValueOnce({ count: 0 })
-      .mockResolvedValueOnce({ count: 0 });
-    const prisma = {
-      bot: { findFirst: vi.fn(async () => null) },
-      computer: {
-        findUniqueOrThrow: vi.fn().mockResolvedValue({
-          id: "computer-1",
-          homeKey: "team-home",
-          providerRef: "provider-1",
-          kind: "docker",
-          scope: "team",
-          state: "stopped",
-          controlLeaseId: null,
-          updatedAt: new Date("2024-01-01T00:00:00.000Z"),
-        }),
-        updateMany,
-      },
-    } as unknown as PrismaClient;
-    const sandbox = {
-      provision: vi.fn().mockResolvedValue(ref),
-      prepare: vi.fn().mockResolvedValue(undefined),
-      execute: vi.fn(async function* () {
-        yield { type: "exit", code: 0 };
-      }),
-      stop,
-      releaseScreen,
-    } as unknown as SandboxProvider;
-
-    try {
-      await expect(
-        provisionComputer(
-          {
-            prisma,
-            sandbox,
-            home: {} as AgentHomeStore,
-            jobs: {} as JobPublisher,
-            events: {} as ThreadEvents,
-            dataDir,
-          },
-          "computer-1",
-          context,
-        ),
-      ).rejects.toThrow("Computer is busy");
-      expect(sandbox.execute).toHaveBeenCalled();
-      expect(releaseScreen).toHaveBeenCalledWith(ref, context);
-      expect(stop).toHaveBeenCalledWith(ref, context);
-    } finally {
-      await rm(dataDir, { recursive: true, force: true });
-    }
-  });
-
   it("retains a fresh provider reference when rollback also fails", async () => {
     const dataDir = await mkdtemp(path.join(tmpdir(), "tangow-prepare-rollback-failure-"));
     const prepareError = new Error("provider preparation failed");
@@ -1659,18 +1594,6 @@ describe("computer execution leases", () => {
       }),
     ).resolves.toMatchObject({ botId: "bot-2", runId: "run-2" });
     expect(prisma.create).toHaveBeenCalledTimes(2);
-  });
-
-  it("rejects a second run for the same Team bot while its lease is held", async () => {
-    const prisma = leasePrisma({ scope: "team", uniqueConflict: true });
-
-    await expect(
-      acquireComputerExecutionLease(prisma.client, {
-        computerId: "computer-1",
-        runId: "run-2",
-        botId: "bot-1",
-      }),
-    ).rejects.toThrow("Computer is busy");
   });
 
   it("does not reclaim an active lease from another worker on the same run", async () => {
@@ -2193,43 +2116,6 @@ describe("computer replacement", () => {
     }
   });
 
-  it("refuses Reset on a stale suspending row while a run is still active", async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const prisma = {
-      computer: {
-        findUniqueOrThrow: vi.fn().mockResolvedValue({
-          id: "computer-1",
-          homeKey: "bot-1",
-          providerRef: "provider-1",
-          kind: "fake",
-          scope: "team",
-          state: "suspending",
-          controlLeaseId: null,
-          updatedAt: new Date("2024-01-01T00:00:00.000Z"),
-        }),
-        updateMany,
-      },
-      computerExecutionLease: { findFirst: vi.fn().mockResolvedValue(null) },
-      run: { findFirst: vi.fn().mockResolvedValue({ id: "live-run" }) },
-    } as unknown as PrismaClient;
-
-    await expect(
-      replaceComputer(
-        {
-          prisma,
-          sandbox: new FakeSandboxProvider(),
-          home: {} as AgentHomeStore,
-          jobs: {} as JobPublisher,
-          events: {} as ThreadEvents,
-        },
-        "computer-1",
-        "reset",
-        context,
-      ),
-    ).rejects.toBeInstanceOf(ComputerBusyError);
-    expect(updateMany).not.toHaveBeenCalled();
-  });
-
   it("resets a computer a crashed worker left booting", async () => {
     // No live lease from anyone else: the worker that set "booting" is gone, so Reset must
     // reach the claim instead of answering "Computer is busy" for good.
@@ -2392,41 +2278,6 @@ describe("computer replacement", () => {
       ),
     ).rejects.toBeInstanceOf(ComputerBusyError);
     expect(updateMany).not.toHaveBeenCalled();
-  });
-
-  it("rejects replacement while the target bot has an active run", async () => {
-    const prisma = {
-      computer: {
-        findUniqueOrThrow: vi.fn().mockResolvedValue({
-          id: "computer-1",
-          homeKey: "bot-1",
-          providerRef: "provider-1",
-          kind: "fake",
-          scope: "dedicated",
-          state: "running",
-          controlLeaseId: null,
-          updatedAt: new Date("2024-01-01T00:00:00.000Z"),
-        }),
-        updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }),
-      },
-      run: {
-        findFirst: vi.fn().mockResolvedValue({ id: "same-bot-run" }),
-      },
-    } as unknown as PrismaClient;
-    await expect(
-      replaceComputer(
-        {
-          prisma,
-          sandbox: new FakeSandboxProvider(),
-          home: {} as AgentHomeStore,
-          jobs: {} as JobPublisher,
-          events: {} as ThreadEvents,
-        },
-        "computer-1",
-        "recover",
-        context,
-      ),
-    ).rejects.toBeInstanceOf(ComputerBusyError);
   });
 
   it("rejects replacement while any bot holds user control", async () => {

@@ -19,31 +19,37 @@ export class BotSectionNameConflictError extends Error {
   }
 }
 
+/** `email` is the one on the user row the caller's session was just verified against. */
 export async function requireMembership(
   prisma: PrismaClient,
   userId: string,
+  email: string,
   requestedSpaceId?: string | null,
 ): Promise<Actor> {
   const findMembership = (spaceId?: string | null) =>
     prisma.spaceMember.findFirst({
       where: { userId, ...(spaceId ? { spaceId } : {}) },
       orderBy: [{ space: { isDefault: "desc" } }, { createdAt: "asc" }, { id: "asc" }],
-      include: { member: { include: { user: true } } },
+      select: { userId: true, spaceId: true },
     });
   // A selection gone stale (removed, or the Space or its owner deleted) lands in the user's own
   // Space instead of locking out every request; the client follows the Space bootstrap returns.
-  const membership =
+  const findMembershipOrOwn = async () =>
     (requestedSpaceId ? await findMembership(requestedSpaceId) : null) ?? (await findMembership());
+  const [membership, settings] = await Promise.all([
+    findMembershipOrOwn(),
+    prisma.deploymentSettings.findUnique({
+      where: { id: "default" },
+      select: { ownerUserId: true },
+    }),
+  ]);
   if (!membership) {
     throw new IsolationError("No personal space");
   }
-  const settings = await prisma.deploymentSettings.findUnique({
-    where: { id: "default" },
-  });
   return {
     userId: membership.userId,
     spaceId: membership.spaceId,
-    email: membership.member.user.email,
+    email,
     isDeploymentOwner: settings?.ownerUserId === membership.userId,
   };
 }

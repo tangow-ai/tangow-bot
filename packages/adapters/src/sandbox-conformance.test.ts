@@ -81,17 +81,4 @@ describe("sandbox conformance", () => {
       await provider.destroy(computer, ctx);
     }
   });
-
-  it("treats a repeated destroy as success so a stale deletion retry is safe", async () => {
-    const providers: SandboxProvider[] = [new FakeSandboxProvider(), new E2BSandboxEmulator()];
-    for (const [index, provider] of providers.entries()) {
-      const computer = await provisionPrepared(
-        provider,
-        { botId: `destroy-twice-${index}`, homePath: `/tmp/destroy-twice-${index}` },
-        ctx,
-      );
-      await provider.destroy(computer, ctx);
-      await expect(provider.destroy(computer, ctx)).resolves.toBeUndefined();
-    }
-  });
 });

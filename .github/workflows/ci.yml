@@ -86,7 +86,7 @@ jobs:
 
   test-integration:
     name: Postgres journeys
-    runs-on: boat-small
+    runs-on: boat
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
