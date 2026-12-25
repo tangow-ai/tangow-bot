@@ -1,14 +1,18 @@
 import { execSync } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { Session } from "node:inspector/promises";
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { loadRootEnv } from "@tangow/core/node/load-root-env";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import type { createApp } from "../../../../apps/api/src/app.ts";
 import { fileUrlToRepoFile, touchedFiles, writeImpactMap } from "../e2e-impact.js";
-import { runProcess } from "./process.js";
+import { captureProcess, runProcess } from "./process.js";
 
 loadRootEnv();
+
+/** Each suite opens its own pools, and one Postgres serves them all. */
+const MAX_PARALLEL_SUITES = 6;
 
 const integration = process.argv.includes("--integration");
 const e2e = process.argv.includes("--e2e");
@@ -83,16 +87,17 @@ async function main() {
     });
 
     if (integration) {
+      // The longest suites start first so none of them runs alone at the end.
       const suites = [
+        "packages/testkit/src/authorization.test.ts",
+        "packages/testkit/src/journeys.test.ts",
+        "packages/testkit/src/executor-lifecycle.test.ts",
         "packages/testkit/src/executor-worker-helper.test.ts",
         "packages/testkit/src/worker-skills.test.ts",
         "packages/testkit/src/eval-history.postgres.test.ts",
-        "packages/testkit/src/journeys.test.ts",
-        "packages/testkit/src/authorization.test.ts",
         "packages/testkit/src/attachments.test.ts",
         "packages/testkit/src/voice.test.ts",
         "packages/testkit/src/search.test.ts",
-        "packages/testkit/src/executor-lifecycle.test.ts",
         "packages/testkit/src/connections.test.ts",
         "packages/testkit/src/tangow-setup.postgres.test.ts",
         "packages/testkit/src/bot-secrets.test.ts",
@@ -130,23 +135,37 @@ async function main() {
         if (result.exitCode !== 0)
           throw new Error("Isolated integration database operation failed");
       };
-      for (const [index, suite] of suites.entries()) {
+      const runSuite = async (suite: string, index: number) => {
         const database = `integration_${index}`;
         await databaseCommand(`CREATE DATABASE "${database}" TEMPLATE "${template}"`);
         const suiteUrl = new URL(databaseUrl);
         suiteUrl.pathname = `/${database}`;
         try {
-          await runProcess("pnpm", ["exec", "vitest", "run", suite], {
+          return await captureProcess("pnpm", ["exec", "vitest", "run", suite], {
             ...process.env,
             DATABASE_URL: suiteUrl.toString(),
             REALTIME_DATABASE_URL: suiteUrl.toString(),
+            DATA_DIR: path.join(reportDir, "data", database),
             OPENROUTER_API_KEY: "",
             MODEL_API_KEY: "",
           });
         } finally {
           await databaseCommand(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
         }
-      }
+      };
+      const failed: string[] = [];
+      const queue = [...suites.entries()];
+      const worker = async () => {
+        for (let next = queue.shift(); next; next = queue.shift()) {
+          const [index, suite] = next;
+          const { ok, output } = await runSuite(suite, index);
+          process.stdout.write(output);
+          if (!ok) failed.push(suite);
+        }
+      };
+      const workers = Math.min(MAX_PARALLEL_SUITES, availableParallelism());
+      await Promise.all(Array.from({ length: workers }, worker));
+      if (failed.length) throw new Error(`Integration suites failed: ${failed.join(", ")}`);
       await writeSummary(reportDir, {
         ok: true,
         mode,
