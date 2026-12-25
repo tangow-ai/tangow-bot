@@ -42,6 +42,11 @@ const EMPTY_SCHEMA: Record<WireProtocol, unknown> = {
   "anthropic-messages": { type: "object", properties: {}, required: [] },
 };
 
+/** The system message Pi sends: the injected prompt, then the model it names and the cwd. */
+function systemLine(protocol: WireProtocol, prompt: string) {
+  return `system: ${prompt}\n\n<model>\nYou are powered by the model proof-model (provider: tangow-proof-${protocol}).\n</model>\n\n<cwd>\n${workspace.cwd}\n</cwd>`;
+}
+
 async function snapshot(dir: string): Promise<Record<string, string>> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   const files: Record<string, string> = {};
@@ -109,7 +114,7 @@ describe.each(PROTOCOLS)("Pi SDK session over %s", (protocol) => {
         tools: ["lookup"],
         schemas: { lookup: EMPTY_SCHEMA[protocol] },
         transcript: [
-          `system: ${systemPrompt}\n\n<cwd>\n${workspace.cwd}\n</cwd>`,
+          systemLine(protocol, systemPrompt),
           "user: <assistant_turn>\nSummary of earlier work.\n</assistant_turn>",
           `user: ${HISTORY_PAST_KEPT_RECENT_TOKENS}`,
           "user: /skill:poison earlier question",
@@ -192,7 +197,7 @@ describe.each(PROTOCOLS)("Pi SDK session over %s", (protocol) => {
     wire.assertComplete();
     expect(effects).toEqual([]);
     expect(wire.requests[0]?.transcript).toEqual([
-      `system: Fixture system.\n\n<cwd>\n${workspace.cwd}\n</cwd>`,
+      systemLine(protocol, "Fixture system."),
       "user: The conversation history before this point was compacted into the following summary:\n\n<summary>\nEarlier: looked up old.\n</summary>",
       "user: kept question",
       "assistant: kept answer",
@@ -230,7 +235,7 @@ describe.each(PROTOCOLS)("Pi SDK session over %s", (protocol) => {
       (request) => {
         helperAsked.resolve();
         expect(request.transcript).toEqual([
-          `system: Helper system.\n\n<cwd>\n${workspace.cwd}\n</cwd>`,
+          systemLine(protocol, "Helper system."),
           "user: helper task",
         ]);
         return text("helper result")(request);
@@ -294,7 +299,7 @@ describe.each(PROTOCOLS)("Pi SDK session over %s", (protocol) => {
       "user: native",
     ];
     expect(wire.requests[2]?.transcript).toEqual([
-      `system: Fixture system.\n\n<cwd>\n${workspace.cwd}\n</cwd>`,
+      systemLine(protocol, "Fixture system."),
       ...turn,
     ]);
     expect(wire.requests.map((request) => request.tools)).toEqual([
@@ -317,7 +322,7 @@ describe.each(PROTOCOLS)("Pi SDK session over %s", (protocol) => {
     });
     await restored.prompt("follow up", { expandPromptTemplates: false });
     expect(next.requests[0]?.transcript).toEqual([
-      `system: Fixture system.\n\n<cwd>\n${workspace.cwd}\n</cwd>`,
+      systemLine(protocol, "Fixture system."),
       ...turn,
       "assistant: final",
       "user: follow up",
