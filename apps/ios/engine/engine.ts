@@ -16,6 +16,7 @@ import { unwrap, wire } from "./wire.js";
 
 export * from "./conversation.js";
 export * from "./face.js";
+export * from "./mentions.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>;
 type Outputs = InferContractRouterOutputs<typeof appContract>;

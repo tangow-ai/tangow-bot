@@ -31,7 +31,7 @@ final class Talking: XCTestCase {
     XCTAssertFalse(last.exists)
     app.buttons["Try again."].tap()
     XCTAssertTrue(last.waitForExistence(timeout: 2.5))
-    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+    let field = app.composer
     XCTAssertTrue(field.isHittable)
     XCTAssertLessThanOrEqual(last.frame.maxY, field.frame.minY)
     let bar = app.bar.frame
@@ -58,8 +58,8 @@ final class Talking: XCTestCase {
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
     XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY)
-    // XCTest excludes the suggestion strip and reports the text inside its padded field.
-    XCTAssertEqual(keyboard.frame.minY - field.frame.maxY, 65, accuracy: 4)
+    // XCTest excludes the suggestion strip.
+    XCTAssertEqual(keyboard.frame.minY - field.frame.maxY, 54, accuracy: 4)
     XCTAssertLessThan(keyboard.frame.minY, bar.minY)
     XCTAssertEqual(app.bar.frame, bar, "The keyboard slides over the bar")
     XCTAssertLessThanOrEqual(last.frame.maxY, field.frame.minY)
@@ -76,7 +76,7 @@ final class Talking: XCTestCase {
     let single = field.frame.height
     field.typeText("\ntwo\nthree\nfour\nfive")
     let five = field.frame.height
-    XCTAssertGreaterThan(five, single * 3)
+    XCTAssertGreaterThan(five, single + 70, "Four more lines")
     field.typeText("\nsix\nseven")
     XCTAssertEqual(field.frame.height, five, accuracy: 4)
     let typed = field.value as? String
@@ -126,8 +126,7 @@ final class Talking: XCTestCase {
     XCTAssertEqual(tabs.element(boundBy: 0).label, "Main bot")
     XCTAssertTrue(tabs["Home"].isSelected)
     tabs["Main bot"].tap()
-    XCTAssertTrue(app.staticTexts["Message Main bot"].waitForExistence(timeout: 5)
-      || app.textViews["Message Main bot"].exists || app.textFields["Message Main bot"].exists)
+    XCTAssertTrue(app.textViews["Message Main bot"].waitForExistence(timeout: 5))
     XCTAssertFalse(app.buttons["BackButton"].exists)
     XCTAssertTrue(tabs["Main bot"].isSelected)
     XCTAssertFalse(tabs["Home"].isSelected)
@@ -146,6 +145,11 @@ final class Talking: XCTestCase {
 extension XCUIApplication {
   /// The app draws its own tab bar, and `tabBars` only finds the system's.
   var bar: XCUIElement { otherElements["tabs"].firstMatch }
+  /// The message field, told from those of a card by what it asks for.
+  var composer: XCUIElement {
+    textViews.matching(NSPredicate(format: "label BEGINSWITH 'Message ' OR label BEGINSWITH 'Answer '"))
+      .firstMatch
+  }
 }
 
 @MainActor func signIn(_ app: XCUIApplication, password value: String = "again") {

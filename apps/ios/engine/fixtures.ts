@@ -247,6 +247,7 @@ type Sent = {
   messageId?: string;
   replyToMessageId?: string;
   clientNonce?: string;
+  mentions?: { kind: string; id: string }[];
 };
 /** What a message says besides its words. A reaction is a reply that holds only an emoji. */
 const answering = ({ messageId, replyToMessageId, clientNonce }: Sent) => ({
@@ -337,6 +338,9 @@ async function gather(call: string, sent: Sent, res: ServerResponse) {
       entries: [post({ authorId: "me" }, sent.reaction ?? "", answering(sent))],
     });
   if (call === "send") {
+    // A name picked from the list comes with its bot.
+    if (text?.includes("@Writer") && sent.mentions?.[0]?.id !== "1")
+      return res.writeHead(400).end();
     left = text === "Goodbye";
     tell("session.entry.appended", {
       entries: [post({ authorId: "me" }, text ?? "", answering(sent))],

@@ -171,6 +171,34 @@ import SwiftUI
   var pending = [PendingFile]()
   var skips = [String]()
   var draft = ""
+  @ObservationIgnored private(set) lazy var mentions = Mentions(self)
+  @ObservationIgnored private(set) lazy var dictation = Dictation(self)
+  /// Where the caret goes after a change made for the person. It opens the keyboard, and Undo takes
+  /// the change back.
+  struct Landing: Equatable {
+    let id = UUID()
+    let caret: Int
+  }
+  private(set) var landing: Landing?
+  func place(_ words: String, over range: NSRange) {
+    edit(range, words)
+    let caret = range.location + words.utf16.count
+    mentions.read(at: caret)
+    landing = Landing(caret: caret)
+  }
+  /// Every change of the draft, in place: the names picked in it follow.
+  func edit(_ range: NSRange, _ words: String) {
+    draft = (draft as NSString).replacingCharacters(in: range, with: words)
+    mentions.follow(range, by: words.utf16.count, in: draft)
+  }
+  /// Takes in what the field holds. The caret is nil while text is selected.
+  func write(_ text: String, caret: Int?) {
+    if draft != text {
+      let change = (draft as NSString).change(to: text as NSString)
+      edit(change.range, change.words)
+    }
+    mentions.read(at: caret)
+  }
   /// The message the next one answers.
   private(set) var reply: Target?
   func answer(_ target: Target?) { reply = target }
@@ -185,7 +213,7 @@ import SwiftUI
   /// The messages tried since one last left. The server may hold any of them, its answer lost, so
   /// each keeps its nonce however often the person goes from one to another.
   @ObservationIgnored private var unsent:
-    [(text: String, target: String?, files: [UUID], nonce: String)] = []
+    [(text: String, target: String?, names: [String], files: [UUID], nonce: String)] = []
 
   /// The latest `follow` still running: one that was replaced ends after the next has begun.
   @ObservationIgnored private var watch: UUID?
@@ -218,6 +246,7 @@ import SwiftUI
     try? await session?.engine?.closeCards(id)
   }
   func leave() {
+    dictation.cancel()
     gone = true
     outgoing = []
     pending = []
@@ -316,26 +345,33 @@ import SwiftUI
     let typed = draft
     let message = words
     let answered = reply
+    let named = mentions.picks
+    let keys = named.map(\.mention.key)
     var files = pending
     let ids = files.map(\.id)
-    let tried = unsent.first { $0.text == message && $0.target == answered?.id && $0.files == ids }
+    let tried = unsent.first {
+      $0.text == message && $0.target == answered?.id && $0.names == keys && $0.files == ids
+    }
     let nonce = tried?.nonce ?? UUID().uuidString
-    if tried == nil { unsent.append((message, answered?.id, ids, nonce)) }
+    if tried == nil { unsent.append((message, answered?.id, keys, ids, nonce)) }
     sending = true
     pending = []
     skips = []
     sent += 1
     draft = ""
+    mentions.clear()
     reply = nil
     refusal = nil
     do {
       let chat = chat
-      if !files.isEmpty, let engine = session.engine {
+      guard let engine = session.engine else { throw CancellationError() }
+      let plan = try await engine.plan(message, naming: named, attached: !files.isEmpty)
+      if !files.isEmpty {
         let metadata: [[String: Any]] = files.map { file in
           ["artifactId": file.artifact?.id ?? file.id.uuidString, "name": file.name, "mimeType": file.type, "size": file.bytes.count]
         }
         let rows = try await engine.outgoing(
-          nonce, chat.isGroup, message, answered?.quote.map { "“\($0)”" } ?? answered?.text ?? "", metadata)
+          nonce, chat.isGroup, plan.text, answered?.quote.map { "“\($0)”" } ?? answered?.text ?? "", metadata)
         for row in rows {
           for artifact in (row.images ?? []) + (row.files ?? []) {
             if let file = files.first(where: { $0.id.uuidString == artifact.id }) {
@@ -346,6 +382,7 @@ import SwiftUI
         guard !gone else { throw CancellationError() }
         outgoing = rows.map(Line.init)
       }
+      for run in plan.runs { try await session.ask(for: chat, { _ in run }, then: { _, _ in }) }
       for i in files.indices where files[i].artifact == nil {
         let file = files[i]
         let artifact = try await session.ask(
@@ -360,10 +397,12 @@ import SwiftUI
       guard !gone else { throw CancellationError() }
       let uploaded = files.compactMap { $0.artifact?.id }
       awaitingEcho = Set(uploaded)
-      try await session.ask(
-        for: chat,
-        { try await $0.send(chat, message, nonce: nonce, to: answered, files: uploaded) },
-        then: { _, _ in })
+      if plan.sends {
+        try await session.ask(
+          for: chat,
+          { try await $0.send(chat, plan, nonce: nonce, to: answered, files: uploaded) },
+          then: { _, _ in })
+      }
       unsent = []
     } catch {
       outgoing = []
@@ -373,11 +412,13 @@ import SwiftUI
       // leaves next: a quote only one of the two was written for goes.
       if words.isEmpty {
         draft = typed
+        mentions.clear()
         reply = answered
       } else {
-        draft = typed + "\n" + draft
+        edit(NSRange(location: 0, length: 0), typed + "\n")
         if reply?.id != answered?.id { reply = nil }
       }
+      mentions.restore(named)
       if case Failure.rejected(let reason) = error {
         refusal = reason
       } else {

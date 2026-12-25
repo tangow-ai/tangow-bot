@@ -48,7 +48,7 @@ final class Replying: XCTestCase {
 
   @MainActor func testKeyboardReading() {
     _ = open()
-    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+    let field = app.composer
     let keyboard = app.keyboards.firstMatch
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
     start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)), withVelocity: .slow, thenHoldForDuration: 0.4)
@@ -63,7 +63,7 @@ final class Replying: XCTestCase {
     for _ in 0..<2 {
       field.tap()
       XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
-      XCTAssertEqual(field.frame.maxY, keyboard.frame.minY - 65, accuracy: 4)
+      XCTAssertEqual(field.frame.maxY, keyboard.frame.minY - 54, accuracy: 4)
       XCTAssertEqual(field.frame.minY - line.frame.midY, gap, accuracy: 3)
       XCUIDevice.shared.press(.home)
       app.activate()
@@ -75,7 +75,7 @@ final class Replying: XCTestCase {
 
   @MainActor func testReplying() {
     let last = open()
-    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+    let field = app.composer
 
     // The menu: six reactions on one line, then Reply, then Copy.
     let reply = app.buttons["Reply"]
@@ -122,7 +122,7 @@ final class Replying: XCTestCase {
     field.tap()
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
-    XCTAssertEqual(field.frame.maxY, keyboard.frame.minY - 65, accuracy: 4)
+    XCTAssertEqual(field.frame.maxY, keyboard.frame.minY - 54, accuracy: 4)
     XCTAssertLessThan(cancel.frame.midY, field.frame.minY)
     field.typeText("For two people")
     shot("Replying")

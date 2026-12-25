@@ -50,11 +50,23 @@ final class Together: XCTestCase {
     reply.tap()
     let cancel = app.buttons["Cancel reply"]
     XCTAssertTrue(cancel.waitForExistence(timeout: 3))
-    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+    let field = app.composer
     field.tap()
-    field.typeText("Go")
+    field.typeText("Go @wri")
+    let writer = app.buttons["@Writer"]
+    XCTAssertTrue(writer.waitForExistence(timeout: 3))
+    let banner = cancel.frame
+    shot("Mentions")
+    XCTAssertTrue(writer.isHittable)
+    XCTAssertLessThanOrEqual(writer.frame.maxY, banner.minY)
+    writer.tap()
+    XCTAssertTrue(writer.waitForNonExistence(timeout: 3))
+    XCTAssertEqual(field.value as? String, "Go @Writer ")
+    XCTAssertEqual(cancel.frame, banner, "The list covers the page and moves nothing")
+    XCTAssertTrue(app.keyboards.firstMatch.exists)
+    // The server refuses the name without its bot.
     app.buttons["Send"].tap()
-    XCTAssertTrue(text("You, The venue is booked., Go").waitForExistence(timeout: 5))
+    XCTAssertTrue(text("You, The venue is booked., Go @Writer").waitForExistence(timeout: 5))
     XCTAssertFalse(cancel.exists)
     XCTAssertTrue(text("2 agents working").waitForExistence(timeout: 5))
     XCTAssertTrue(header(title + ", Working").exists)

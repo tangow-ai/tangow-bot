@@ -15,7 +15,7 @@ import {
   isLinkPreviewCard,
   REPLY_QUOTE_MAX_LENGTH,
 } from "@tangow/contracts";
-import type { StackImage, ThreadRow, ThreadView } from "@tangow/core";
+import type { ComposerMention, StackImage, ThreadRow, ThreadView } from "@tangow/core";
 import {
   answersPendingQuestion,
   appendedEntries,
@@ -33,6 +33,7 @@ import {
   isToolActivityBlock,
   isWorkingStatus,
   latestActivityLabel,
+  mentionChipKey,
   mergeEntries,
   messageReaction,
   narrationSegments,
@@ -40,6 +41,7 @@ import {
   previewSiteInitial,
   previewSiteLabel,
   projectThreadView,
+  resolveComposerSendPlan,
   runFailureError,
   skillSourcesOf,
   threadTimeMarkerLabel,
@@ -252,6 +254,25 @@ export function outgoing(
   );
 }
 
+/** What a draft becomes when it leaves: a run of each routine it names, then its words without them.
+ * Each of the `picked` names has its run at the same place in `runIds`. */
+export function plan(draft: string, picked: string, runIds: string[], hasAttachments: boolean) {
+  const all = JSON.parse(picked) as ComposerMention[];
+  const keys = all.map(mentionChipKey);
+  const { trimmed, routineIds, mentionPayload, shouldSend } = resolveComposerSendPlan({
+    text: draft,
+    mentions: all.filter((_, index) => keys.indexOf(keys[index]!) === index),
+    hasAttachments,
+  });
+  const runs = routineIds.map((routineId) =>
+    wire("routines/testRun", {
+      routineId,
+      clientNonce: `routine-mention:${runIds[keys.indexOf(`routine:${routineId}`)]}:${routineId}`,
+    } satisfies InferContractRouterInputs<typeof appContract>["routines"]["testRun"]),
+  );
+  return `{"text":${JSON.stringify(trimmed)},"mentions":${JSON.stringify(JSON.stringify(mentionPayload))},"sends":${shouldSend},"runs":[${runs}]}`;
+}
+
 export const send = (
   id: string,
   group: boolean,
@@ -259,16 +280,20 @@ export const send = (
   clientNonce: string,
   replyToMessageId: string,
   replyQuote: string,
-  artifactIds: string[] = [],
-) =>
-  wire("threads/send", {
+  picked: string,
+  artifactIds: string[],
+) => {
+  const mentions = JSON.parse(picked) as NonNullable<Inputs["send"]["mentions"]>;
+  return wire("threads/send", {
     ...target(id, group),
     text,
     clientNonce,
-    ...(artifactIds.length && { artifactIds }),
+    ...(mentions.length > 0 && { mentions }),
+    ...(artifactIds.length > 0 && { artifactIds }),
     ...(replyToMessageId && { replyToMessageId }),
     ...(replyQuote && { replyQuote }),
   } satisfies Inputs["send"]);
+};
 
 export const reaction = (
   id: string,
@@ -484,6 +509,19 @@ function reacted({ mine, state: live }: Held, page: ThreadState): ThreadEntry[] 
       },
     }));
   return [...entries, ...(added as ThreadEntry[])];
+}
+
+/** What was last written to the bot or the group, in words. */
+export function recentWriting(id: string) {
+  const thread = held.get(id);
+  if (!thread) return [];
+  return viewOf(thread, thread.state)
+    .rows.flatMap(({ item }) =>
+      item.kind === "message" && item.role === "user"
+        ? [item.blocks.map(wordsOf).filter(Boolean).join("\n")]
+        : [],
+    )
+    .slice(-8);
 }
 
 function viewOf(thread: Held, state: ThreadState) {

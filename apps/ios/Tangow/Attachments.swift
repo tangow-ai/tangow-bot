@@ -111,6 +111,7 @@ struct FilesRow: View {
                   width: 44, height: 44
                 ).contentShape(.rect)
               }.buttonStyle(.plain).accessibilityLabel("Remove " + file.name).offset(x: 17, y: -17)
+                .disabled(conversation.dictation.on)
             }
           }
         }.padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 6)
@@ -140,7 +141,8 @@ struct AttachButton: View {
       }.disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
       Button("File", systemImage: "doc") { documents = true }
     } label: {
-      Image(systemName: "plus").frame(width: Tokens.attachmentButton, height: Tokens.attachmentButton).contentShape(.rect)
+      Image(systemName: "plus").font(.system(size: 21)).frame(width: Tokens.composerTarget, height: Tokens.composerTarget)
+        .contentShape(.rect)
     }
     .foregroundStyle(Tokens.foreground).accessibilityLabel("Attach file").disabled(
       conversation.picking || conversation.sending

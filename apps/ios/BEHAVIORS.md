@@ -447,3 +447,33 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S10a.10 Send waits for selection. Stop keeps the file being read. An empty file is skipped (Talk.testAttachments, Talk.testPickingDuringStop, Talk.testEmptyFile).
 - S10a.11 The library requests compatible representations for HEIC. Check orientation with a rotated photo in the system picker (manual simulator check).
 - S10a.12 Attach occupies the leading slot inside the field. Warnings sit above it and file tiles use the secondary fill (Replying.testAttach, visual comparison).
+
+## S10b Dictate and mention
+
+- S10b.1 The microphone shows beside Send or Stop only when the phone can turn speech into text by itself (Dictating.testUnavailable).
+- S10b.2 Words show as they are said, over the draft and one space, the ones that may still change muted. The four bars follow the level of the voice (Dictating.testInsert, manual visual check).
+- S10b.3 “Insert dictation” puts the words in the field and the caret after them, and sends nothing. Undo takes them back. What is heard later is dropped, and an end told twice counts once (Dictating.testInsert, Dictating.testSaidTwice, Composing.testDictation).
+- S10b.4 “Cancel dictation” gives the exact draft back, spaces included (Dictating.testCancel, Composing.testDictation).
+- S10b.5 Leaving the app, the conversation or the account cancels, and so does a sheet or a viewer over it. The permission prompt does not (Dictating.testLeavingTheApp, Dictating.testSignOut, Composing.testCovered).
+- S10b.6 Refusing the prompt only closes dictation. Once refused, a tap says “Microphone access is off” and offers “Open Settings” (Dictating.testRefusal, manual check).
+- S10b.7 A call, another app that takes the sound, or a lost recognizer ends dictation and keeps the words said, as in Expo (Dictating.testInterrupted).
+- S10b.8 A minute without a word, or five minutes in all, ends it the same way. A recognizer that gives up at once starts again once a second at most (Dictating.testLimits, by reading).
+- S10b.9 The language is the one the person writes in here, else the phone's, by Expo's rule. The recognizer is held to the phone in both (Dictating.testLanguage).
+- S10b.10 The keyboard, the page and the reply banner stay where they are when dictation opens and closes. Its controls take one line under the words (Composing.testDictation).
+- S10b.11 `@` offers Expo's names in Expo's order, ten at most: everyone, bots, groups, routines, connected then other connectors, filtered by what is typed up to the caret. An address and a selection offer nothing (Mentioning.testOptions).
+- S10b.12 With one bot there is no “everyone”, and only the groups it is in (Mentioning.testOwnOptions).
+- S10b.13 Names come from the conversation's own space, also when Home shows another. A part that cannot be read is left out, and a list already open takes in what comes later (Mentioning.testSpace, Mentioning.testUnavailableSources, Mentioning.testLateSources).
+- S10b.14 A chosen name replaces what was typed, with a space, and is bold. The message names its bot, and each of two that are called the same (Mentioning.testChoose, Mentioning.testNamesakes, Composing.testPick, Together.testGathering).
+- S10b.15 A chosen name keeps its place through every change around it: typing, correction, composition, paste, dictation, Undo. Changing a letter of it, or joining one of any script to it, makes it words again, and typing it back does not pick it, however fast. Of two written the same, the one that stays is the one that counts (Mentioning.testUnpick, Composing.testPick, Composing.testFollow, Composing.testJoined, Composing.testRetyped, Composing.testNamesakes).
+- S10b.16 A failed send gives the names back with the words and the quote, joined with those written meanwhile. The same words naming someone else are another message (Mentioning.testRetry, Mentioning.testRetryAnotherName).
+- S10b.17 A routine that is named runs, and the other words are sent without its name. While its name stays it runs once, however often the send is retried and whatever changes around it. Picked again, it runs again (Mentioning.testRoutine, Mentioning.testRunOnce).
+- S10b.18 A connected connector leaves as a mention and any other as a sentence, as in Expo (Mentioning.testConnector).
+- S10b.19 Each key shows at once, before the engine answers. A word being composed, the selection, the caret and Undo are left alone (Composing.testPick, Composing.testMarkedText, Composing.testSelection, Composing.testUndo).
+- S10b.20 The field grows to five lines of any script, then scrolls (Composing.testHeight).
+- S10b.21 The list covers the page above the field and the banner, moves neither, and scrolls under the header when there is no more room (Composing.testPicker, Together.testGathering).
+- S10b.22 At the accessibility sizes the words take what five lines take at the standard one, as in Expo, so a file, a quote and the controls of dictation stay over the keyboard and under the header (Composing.testLargest). Dark mode and Reduce Motion (manual visual check).
+- S10b.23 Words, names, a routine, photos, files and a quote leave as one message: the routine runs, the files go up, then the words leave. After a failure at any of these, everything comes back and the next try repeats nothing that was done (Mentioning.testTogether).
+- S10b.24 With only a routine named, it runs and a photo leaves without words, as in Expo (Mentioning.testPhotoForARoutine).
+- S10b.25 Files stand over the words when the list or dictation opens, and the list stands over them. Dictating hides “Attach file” and holds the files as they are, as in Expo (Composing.testAttached).
+- Out · The `/` list, editing a sent message, and link previews while typing.
+- Out · Names drawn apart in the bubbles already sent, as Expo does.

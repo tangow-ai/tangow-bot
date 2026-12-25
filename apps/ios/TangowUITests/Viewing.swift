@@ -71,11 +71,11 @@ final class Viewing: XCTestCase {
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
     XCTAssertLessThanOrEqual(key.frame.maxY, keyboard.frame.minY)
-    let composer = app.textFields.firstMatch
+    let composer = app.composer
     XCTAssertTrue(composer.exists)
     XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY)
     // The protected keyboard has a shorter accessory strip.
-    XCTAssertEqual(keyboard.frame.minY - composer.frame.maxY, 38, accuracy: 4)
+    XCTAssertEqual(keyboard.frame.minY - composer.frame.maxY, 27, accuracy: 4)
     XCTAssertLessThanOrEqual(key.frame.maxY, composer.frame.minY)
     app.buttons["Save"].tap()
     XCTAssertTrue(app.staticTexts["Could not send answer"].waitForExistence(timeout: 6))
@@ -139,7 +139,7 @@ final class Viewing: XCTestCase {
     XCTAssertTrue(field.waitForExistence(timeout: 4))
     field.tap()
     field.typeText("Lyon")
-    XCTAssertLessThanOrEqual(field.frame.maxY, app.textFields.matching(NSPredicate(format: "label != 'Other answer'")).firstMatch.frame.minY)
+    XCTAssertLessThanOrEqual(field.frame.maxY, app.composer.frame.minY)
     awayAndBack()
     XCTAssertTrue(field.waitForExistence(timeout: 5))
     XCTAssertEqual(field.value as? String, "Lyon")

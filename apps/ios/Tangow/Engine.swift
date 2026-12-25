@@ -57,6 +57,18 @@ struct Inbox: Decodable {
   let initials: String
 }
 
+/// Where a chosen name goes, and how it is written there.
+struct Spot: Decodable {
+  let start, end: Int
+  let words: String
+}
+/// What a draft becomes when it leaves: the routines it runs, then its words, if any are left.
+struct Plan: Decodable {
+  let text, mentions: String
+  let sends: Bool
+  let runs: [Read]
+}
+
 /// A request to send, as the engine words it.
 struct Read: Decodable {
   let path, body: String
@@ -161,11 +173,20 @@ actor Engine {
     layOut(&rows)
     return rows
   }
-  func send(_ chat: Chat, _ text: String, nonce: String, to target: Target?, files: [String] = [])
+  /// What a draft that names these becomes when it leaves.
+  func plan(_ text: String, naming picks: [Pick], attached: Bool) throws -> Plan {
+    let runs = picks.map(\.run.uuidString)
+    return try call("plan", [text, try worded(picks.map(\.mention)), runs, attached])
+  }
+  func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String])
     throws -> Read
   {
     try call(
-      "send", [chat.id, chat.isGroup, text, nonce, target?.id ?? "", target?.quote ?? "", files])
+      "send",
+      [
+        chat.id, chat.isGroup, plan.text, nonce, target?.id ?? "", target?.quote ?? "",
+        plan.mentions, files,
+      ])
   }
   func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {
     try call("reaction", [chat.id, chat.isGroup, entry, emoji, nonce])
@@ -248,5 +269,26 @@ extension Engine {
 
   func reply<T: Decodable>(_ path: String, _ raw: String) throws -> T {
     try call("settingsReply", [path, raw])
+  }
+}
+
+extension Engine {
+  private func worded(_ value: some Encodable) throws -> String {
+    String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+  }
+  /// The names to offer for the one typed at the caret, unless it is one of those picked, which
+  /// start at `past`.
+  func mentions(_ chat: Chat, _ draft: String, caret: Int, past: [Int]) throws -> [Mention] {
+    try call("mentions", [chat.id, chat.isGroup, draft, caret, past])
+  }
+  func mention(_ draft: String, caret: Int, _ chosen: Mention) throws -> Spot? {
+    try call("mention", [draft, caret, try worded(chosen)])
+  }
+  func sources(_ chat: Chat) throws -> [Read] { try call("sources", [chat.id, chat.isGroup]) }
+  func stock(_ chat: Chat, _ answers: [String]) throws {
+    let _: Bool = try call("stock", [chat.id, answers])
+  }
+  func spokenIn(_ id: String, draft: String, supported: [String]) throws -> [String] {
+    try call("spokenIn", [id, draft, supported])
   }
 }
