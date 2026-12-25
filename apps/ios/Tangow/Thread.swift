@@ -211,7 +211,8 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     super.viewWillLayoutSubviews()
     guard let window = view.window else { return }
     let bottom = view.convert(view.bounds, to: window).maxY
-    let inset = bottom < window.bounds.maxY - window.safeAreaInsets.bottom ? 0 : bar
+    let covered = window.bounds.maxY - window.safeAreaInsets.bottom - bottom
+    let inset = max(0, bar - max(0, covered))
     if additionalSafeAreaInsets.bottom != inset { additionalSafeAreaInsets.bottom = inset }
   }
   private static let earlier = "earlier"

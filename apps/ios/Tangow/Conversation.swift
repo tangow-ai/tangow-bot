@@ -433,17 +433,18 @@ import SwiftUI
   /// Shows these rows as the found page. A reaction can part a pile of images, and back.
   private func find(_ rows: [Row]) {
     let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
-    let lines = rows.map { held[$0.id] ?? Line($0) }
-    for (line, row) in zip(lines, rows) {
+    // A card that waits is the live page's own line, the only one its answer settles.
+    let shared = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
+    let lines = rows.map { row in
+      (row.prompt == nil ? nil : shared[row.id]) ?? held[row.id] ?? Line(row)
+    }
+    for (line, row) in zip(lines, rows) where shared[row.id] !== line {
       if line.row != row { line.row = row }
-      if let prompt = row.prompt, let current = live?.first(where: { $0.id == row.id }),
-        current.row.prompt == prompt {
-        line.decision = current.decision
-      } else if line.decision?.prompt != row.prompt {
+      if line.decision?.prompt != row.prompt {
         line.decision = row.prompt.map { Decision($0, row: row.id, in: self) }
       }
     }
-    if lines.map(\.id) != found?.map(\.id) { found = lines }
+    if found?.elementsEqual(lines, by: ===) != true { found = lines }
   }
 
   /// Leaves a value that did not change alone, so what reads it is not drawn again.

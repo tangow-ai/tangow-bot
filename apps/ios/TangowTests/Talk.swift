@@ -514,6 +514,51 @@ import XCTest
     XCTAssertEqual(server.bodies["threads/answer"]?.count, 2)
   }
 
+  /// A question opened from Search is the live one: it settles there, whoever answers it.
+  func testAnswerFound() async throws {
+    let live = try await cityQuestion()
+    let ask = Sample.entry(
+      2, "assistant.ask", ["block": ["kind": "ask", "text": "Which city?"]], run: "r")
+    let waiting = history + [ask]
+    server.answers["threads/messages"] = { Sample.snapshot(waiting) }
+    await talk.locate("e1")
+    let card = try XCTUnwrap(talk.lines?.last?.decision)
+    XCTAssertTrue(card === live)
+    let settled = Sample.snapshot(
+      waiting + [Sample.entry(3, "card.answered", ["target": "e2", "answer": "Rome"])], cursor: 101)
+    server.answers["threads/answer"] = { [server] in
+      server.answers["threads/get"] = { settled }
+      return #"{"json":{"ok":true}}"#
+    }
+    await card.intent("typeOther", "Rome")
+    await card.intent("confirm")
+    XCTAssertEqual(server.bodies["threads/answer"]?.count, 1)
+    let line = try XCTUnwrap(talk.lines?.first { $0.id == "e2" })
+    XCTAssertNil(line.row.prompt, "The found page shows it settled")
+    XCTAssertNil(line.decision, "Nor does it keep a card, or an error")
+  }
+
+  /// Reading another page meanwhile leaves the question ready for its refusal.
+  func testRefusedWhileReading() async throws {
+    let card = try await cityQuestion()
+    await card.intent("typeOther", "Paris")
+    server.answers["threads/messages"] = {
+      Sample.snapshot([Sample.user(0, "Found")], group: ["olderCursor": "e0"])
+    }
+    server.answers["threads/answer"] = { [talk] in
+      await talk!.locate("e0")
+      await talk!.earlier()
+      throw Failure.rejected("Choose another city")
+    }
+    await card.intent("confirm")
+    XCTAssertEqual(server.bodies["threads/messages"]?.count, 2)
+    XCTAssertEqual(card.question?.error, "Choose another city")
+    XCTAssertEqual(card.question?.field?.text, "Paris")
+    server.answers["threads/answer"] = nil
+    await card.intent("confirm")
+    XCTAssertEqual(server.bodies["threads/answer"]?.count, 2)
+  }
+
   func testRemoteAnswerWhileEditing() async throws {
     let card = try await cityQuestion()
     await card.intent("typeOther", "Paris")

@@ -114,6 +114,18 @@ import XCTest
     XCTAssertEqual(left, 0, accuracy: 2)
   }
 
+  /// Dragging the keyboard down hands its room over to the tab bar's, with no jump between.
+  func testKeyboardHandsOver() async {
+    let safe = window.bounds.maxY - window.safeAreaInsets.bottom
+    screen.bar = 50
+    for (above, inset) in [(300, 0), (50, 0), (20, 30), (0, 50)] as [(CGFloat, CGFloat)] {
+      screen.view.frame.size.height = safe - above
+      screen.view.setNeedsLayout()
+      screen.view.layoutIfNeeded()
+      XCTAssertEqual(screen.additionalSafeAreaInsets.bottom, inset, accuracy: 0.5)
+    }
+  }
+
   func testLatest() async {
     await show(history)
     XCTAssertEqual(left, 0, accuracy: 1)

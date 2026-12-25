@@ -447,7 +447,8 @@ function change(
   const runs = activeThreadRuns(state);
   const view = viewOf(thread, state);
   const projected = rowsOf(view, state, thread);
-  if (!around)
+  // Another page says nothing of the questions waiting on the live one.
+  if (state === thread.state)
     closeQuestions(
       id,
       new Set(projected.flatMap((r) => (r.prompt?.kind === "question" ? [r.prompt.key] : []))),
