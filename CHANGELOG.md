@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
+
 ### 2026-12-24
 
 #### Changed
