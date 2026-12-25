@@ -1627,12 +1627,24 @@ describeJourneys("required product journeys", () => {
     const forgetMemory = await prisma.memoryDocument.findFirstOrThrow({
       where: { botId: forget.id },
     });
-    await prisma.memoryDocument.update({
+    const retained = await prisma.memoryDocument.update({
       where: { id: goneMemory.id },
       data: { content: "important retained context" },
     });
+    // A shared bot's team memory is written by every member but stored under its owner, and
+    // each member keeps their own memory of the bot under their own user.
     const goneTeamMemory = await prisma.memoryDocument.create({
-      data: { ...goneMemory, id: undefined, scope: "team", content: "team context" },
+      data: {
+        ...goneMemory,
+        id: undefined,
+        scope: "team",
+        content: "team context",
+        revisions: { create: { revision: 1, content: "team context" } },
+      },
+    });
+    const bobId = (await rpc<Me>(app, bob, "me")).userId;
+    const memberMemory = await prisma.memoryDocument.create({
+      data: { ...goneMemory, id: undefined, userId: bobId, content: "member context" },
     });
     await sendAndWait(
       app,
@@ -1737,20 +1749,29 @@ describeJourneys("required product journeys", () => {
     expect((await raw(app, ada, "bots/get", { botId: gone.id })).status).toBeGreaterThanOrEqual(
       400,
     );
+    const archivedPath = `Archived bots/Gone (${gone.id})/${goneMemory.path}`;
     expect(
       await prisma.memoryDocument.findUniqueOrThrow({ where: { id: goneMemory.id } }),
     ).toMatchObject({
       botId: null,
       scope: "user",
+      path: archivedPath,
       content: "important retained context",
+      // Archiving is not an edit: the file keeps its place in the newest-first memory prompt.
+      updatedAt: retained.updatedAt,
     });
-    const [kept, keptTeam] = await Promise.all(
-      [goneMemory.id, goneTeamMemory.id].map((id) =>
-        prisma.memoryDocument.findUniqueOrThrow({ where: { id } }),
-      ),
-    );
-    expect(keptTeam).toMatchObject({ botId: null, scope: "user", content: "team context" });
-    expect(keptTeam!.path).toBe(kept!.path.replace(/\/MEMORY\.md$/, "/team/MEMORY.md"));
+    expect(
+      await prisma.memoryDocument.findUniqueOrThrow({ where: { id: memberMemory.id } }),
+    ).toMatchObject({
+      userId: bobId,
+      botId: null,
+      scope: "user",
+      path: archivedPath,
+      content: "member context",
+    });
+    // Team memory holds other members' words: archived as the owner's personal memory, it
+    // would reach every one of the owner's bots, so it goes with the bot.
+    expect(await prisma.memoryDocument.findUnique({ where: { id: goneTeamMemory.id } })).toBeNull();
     // The name is the half that makes a detached usage row readable: bot_deletions is keyed by
     // the bot id, so a per-bot spend report can still label spend that belongs to a bot that
     // no longer exists.

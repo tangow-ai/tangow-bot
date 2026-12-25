@@ -1333,7 +1333,7 @@ describe("compactHistory", () => {
     expect(bullets[9]).toBe("- Fact 8");
   });
 
-  it("learns nothing from a chunk that carries a messaging channel post", async () => {
+  it("keeps channel posts out of durable memory even when later summaries add only direct messages", async () => {
     const seeded = await seedThread();
     await append(seeded, [
       said("message 0"),
@@ -1362,6 +1362,12 @@ describe("compactHistory", () => {
     expect(h.calls("learn")).toEqual([]);
     expect(h.memoryCommit).not.toHaveBeenCalled();
     expect((await compactionOf(seeded))?.entry.payload.coveredUpToSeq).toBe(1);
+
+    await append(seeded, [said("message 3")]);
+    await h.compact();
+
+    expect((await compactionOf(seeded))?.entry.payload.coveredUpToSeq).toBe(2);
+    expect(h.saveMemory).not.toHaveBeenCalled();
   });
 
   it("keeps the compaction when the extraction run fails", async () => {
