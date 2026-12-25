@@ -30,6 +30,7 @@ How to write an entry:
 - A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 - Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
+- The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
 
 ### 2026-12-24
 
