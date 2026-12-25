@@ -33,6 +33,7 @@ How to write an entry:
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 - Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
 - The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
+- Making a shared bot private while it is finishing a reply to someone no longer fails with an error.
 
 ### 2026-12-24
 

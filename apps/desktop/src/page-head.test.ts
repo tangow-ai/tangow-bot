@@ -309,8 +309,9 @@ describe("every hop is resolved and must be public (M1)", () => {
 
     const first = read("https://rebind.example.com/story");
     await vi.waitFor(() => expect(requests).toHaveLength(1));
-    requests[0]?.emit("response", new FakeResponse(200, { "content-type": "text/html" }));
-    (requests[0] as unknown as FakeRequest).emit("error", new Error("unused"));
+    const page = new FakeResponse(200, { "content-type": "text/html" });
+    requests[0]?.emit("response", page);
+    page.emit("end");
     await first;
 
     await expect(read("https://rebind.example.com/story")).resolves.toBeNull();

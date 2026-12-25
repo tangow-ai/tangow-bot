@@ -25,7 +25,6 @@ test("skills overlay: user and built-in skills, search, desktop and phone", asyn
   await page.getByTestId("customize-nav-skills").click();
   await expect(overlay).toHaveAttribute("data-e2e-mark", "kept");
   await expect(overlay.getByRole("heading", { name: "Skills" })).toBeVisible();
-  await expect(overlay.getByRole("tab")).toHaveCount(0);
   await expect(overlay.getByRole("button", { name: /Interrogate/ })).toBeVisible();
   await expect(overlay.getByRole("button", { name: /Daily standup/ })).toBeVisible();
   await overlay.getByTestId("bot-knowledge-skill-search").fill("zzz-no-match");

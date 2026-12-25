@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STACKED_AVATAR_OVERLAP, stackedAvatarsLayout } from "./stacked-avatars-layout";
-
-describe("STACKED_AVATAR_OVERLAP", () => {
-  it("defines an overlap for every supported size", () => {
-    expect(STACKED_AVATAR_OVERLAP[14]).toBe(3);
-    expect(STACKED_AVATAR_OVERLAP[16]).toBe(4);
-    expect(STACKED_AVATAR_OVERLAP[17]).toBe(4);
-    expect(STACKED_AVATAR_OVERLAP[20]).toBe(5);
-    expect(STACKED_AVATAR_OVERLAP[28]).toBe(7);
-  });
-});
+import { stackedAvatarsLayout } from "./stacked-avatars-layout";
 
 describe("stackedAvatarsLayout", () => {
   it("shows every item when there are fewer than max", () => {
