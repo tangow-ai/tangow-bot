@@ -163,7 +163,7 @@ async function main() {
           if (!ok) failed.push(suite);
         }
       };
-      const workers = Math.max(1, Math.min(MAX_PARALLEL_SUITES, availableParallelism() - 1));
+      const workers = Math.min(MAX_PARALLEL_SUITES, availableParallelism());
       await Promise.all(Array.from({ length: workers }, worker));
       if (failed.length) throw new Error(`Integration suites failed: ${failed.join(", ")}`);
       await writeSummary(reportDir, {
