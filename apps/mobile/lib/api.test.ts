@@ -1,10 +1,8 @@
 import type {
-  EntryId,
   ProductEvent,
   SessionEntry,
   SessionEntryOf,
   SessionEntryType,
-  ThreadItem,
 } from "@tangow/contracts";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
