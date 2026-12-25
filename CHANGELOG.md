@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-25
 
+#### Changed
+
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+
 #### Fixed
 
 - A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
