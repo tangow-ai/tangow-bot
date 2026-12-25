@@ -16,7 +16,7 @@ const reporters = [
 export default defineConfig({
   testDir: "./e2e",
   forbidOnly: Boolean(process.env.CI),
-  fullyParallel: false,
+  fullyParallel: !realSandbox,
   workers: realSandbox ? 1 : undefined,
   timeout: realSandbox ? 300_000 : 120_000,
   expect: { timeout: realSandbox ? 90_000 : 20_000 },
