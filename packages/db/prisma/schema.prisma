@@ -804,7 +804,6 @@ model Attempt {
   stopPhaseAt        DateTime?
 
   @@unique([runId, fence])
-  @@index([runId])
   @@map("attempts")
 }
 
