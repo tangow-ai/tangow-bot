@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Changed
+
+- On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
+
 ### 2026-12-24
 
 #### Changed

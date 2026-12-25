@@ -116,7 +116,72 @@ describe("thread subscription recovery", () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(callbacks.subscribe.mock.calls.map(([cursor]) => cursor)).toEqual([10, 10, 12]);
     expect(callbacks.refresh).toHaveBeenCalledTimes(2);
-    expect(callbacks.onEvent).toHaveBeenLastCalledWith(event(11), head);
+    expect(callbacks.onEvent).toHaveBeenLastCalledWith(event(11), head, false);
+    abort.abort();
+    channel.end();
+    await running;
+  });
+
+  const effects = (callbacks: ReturnType<typeof setup>["callbacks"]) =>
+    callbacks.onEvent.mock.calls.map(([item, , replayed]) => [item.seq, replayed]);
+
+  it("replays what the reconnect's read already holds without applying it, then goes live", async () => {
+    vi.useFakeTimers();
+    const { abort, channel, state, callbacks } = setup();
+    const onReplay = vi.fn();
+    const running = runThreadSubscription({ ...callbacks, onReplay });
+    await vi.advanceTimersByTimeAsync(0);
+    channel.end();
+    await vi.advanceTimersByTimeAsync(0);
+    // The network is still down: the read waits for the retry.
+    expect(callbacks.refresh).not.toHaveBeenCalled();
+    callbacks.refresh.mockImplementation(async () => {
+      state.committed = { ...head, cursor: 12 };
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(callbacks.subscribe).toHaveBeenLastCalledWith(10);
+    for (const seq of [11, 12, 13]) {
+      channel.send(event(seq));
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(effects(callbacks)).toEqual([
+      [11, true],
+      [12, true],
+      [13, false],
+    ]);
+    expect(callbacks.applyEvent.mock.calls.map(([item]) => item.seq)).toEqual([13]);
+    expect(callbacks.refresh).toHaveBeenCalledTimes(1);
+    expect(onReplay).toHaveBeenCalledTimes(1);
+    abort.abort();
+    channel.end();
+    await running;
+  });
+
+  it("shows what a reconnect missed while its read keeps failing, and owes one read for all of it", async () => {
+    vi.useFakeTimers();
+    const { abort, channel, state, callbacks } = setup();
+    const running = runThreadSubscription(callbacks);
+    await vi.advanceTimersByTimeAsync(0);
+    channel.end();
+    callbacks.refresh.mockRejectedValue(new Error("unavailable"));
+    await vi.advanceTimersByTimeAsync(250);
+    for (const seq of [11, 12]) {
+      channel.send(event(seq));
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(callbacks.applyEvent.mock.calls.map(([item]) => item.seq)).toEqual([11, 12]);
+    callbacks.refresh.mockImplementation(async () => {
+      state.committed = { ...head, cursor: 12 };
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    channel.send(event(13));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(effects(callbacks)).toEqual([
+      [11, true],
+      [12, true],
+      [13, false],
+    ]);
+    expect(callbacks.refresh).toHaveBeenCalledTimes(2);
     abort.abort();
     channel.end();
     await running;
@@ -200,7 +265,7 @@ describe("thread subscription recovery", () => {
     channel.send(event(11));
     await vi.advanceTimersByTimeAsync(0);
     expect(callbacks.applyEvent).not.toHaveBeenCalled();
-    expect(callbacks.onEvent).toHaveBeenCalledWith(event(11), head);
+    expect(callbacks.onEvent).toHaveBeenCalledWith(event(11), head, false);
     state.committed = head;
     channel.send(event(12));
     await vi.advanceTimersByTimeAsync(0);
