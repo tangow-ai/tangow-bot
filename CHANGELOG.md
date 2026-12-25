@@ -20,7 +20,12 @@ How to write an entry:
 #### Changed
 
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+- On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
 - On the web and desktop, typing and scrolling stay smooth while a bot writes its reply, even in a long conversation or with hundreds of bots.
+
+#### Fixed
+
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 
 ### 2026-12-24
 
