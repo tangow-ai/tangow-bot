@@ -87,6 +87,19 @@ describe("refreshProfilePhoto", () => {
     expect(photos.getProfilePhoto()).toBe("grace");
   });
 
+  it.each([
+    ["a profile read that found no session", () => photos.loadProfilePhoto(async () => null)],
+    ["the previous person's late save", async () => photos.setProfilePhoto("ada")],
+  ])("recovers at the next poll from %s", async (_, write) => {
+    const read = async () => "grace";
+    await photos.refreshProfilePhoto("grace", read);
+    await write();
+    expect(photos.getProfilePhoto()).not.toBe("grace");
+
+    await photos.refreshProfilePhoto("grace", read);
+    expect(photos.getProfilePhoto()).toBe("grace");
+  });
+
   it("keeps a photo saved while an older read was on its way", async () => {
     const old = slowRead();
     const reading = photos.refreshProfilePhoto("ada", old.read);

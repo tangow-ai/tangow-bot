@@ -32,6 +32,8 @@ export function getProfilePhoto(): string | null {
 /** Shared so a save on the account screen shows up on the inbox without a reload. */
 export function setProfilePhoto(next: string | null): void {
   writes += 1;
+  // Whatever wrote it, the next poll checks it against the server.
+  lastReadAt = null;
   if (next === photo) return;
   photo = next;
   for (const listener of listeners) listener();
@@ -53,7 +55,6 @@ export async function refreshProfilePhoto(
 ): Promise<void> {
   if (userId !== polledUserId) {
     polledUserId = userId;
-    lastReadAt = null;
     setProfilePhoto(null);
   }
   if (lastReadAt !== null && Date.now() - lastReadAt < PROFILE_PHOTO_REFRESH_MS) return;
