@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - On the web and desktop, typing and scrolling stay smooth while a bot writes its reply, even in a long conversation or with hundreds of bots.
 
 ### 2026-12-24
