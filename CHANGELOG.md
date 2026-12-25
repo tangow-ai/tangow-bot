@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- Making a shared bot private while it is finishing a reply to someone no longer fails with an error.
+
 ### 2026-12-24
 
 #### Changed
