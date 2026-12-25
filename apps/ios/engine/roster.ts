@@ -20,3 +20,5 @@ export const initials = (name?: string | null) =>
     .slice(0, 2)
     .join("")
     .toUpperCase() || "?";
+
+export const waitingRows = new Map<string, { id: string; group: boolean; key: string }>();

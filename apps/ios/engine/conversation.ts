@@ -72,7 +72,7 @@ import {
 } from "../../web/src/lib/thread-events.js";
 import { present, submit } from "./cards.js";
 import { closeQuestions, questions } from "./questions.js";
-import { initials, roster } from "./roster.js";
+import { initials, roster, waitingRows } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>["threads"];
@@ -903,6 +903,8 @@ function markerText({ at, withTime }: NonNullable<ThreadRow["marker"]>) {
 }
 
 function current(id: string, group: boolean, row: string, key: string) {
+  const turn = waitingRows.get(row);
+  if (key && turn?.id === id && turn.group === group && turn.key === key) return;
   const thread = held.get(id);
   const current = thread?.rows.get(row);
   if (

@@ -29,16 +29,15 @@ promptEntry("run.started", {
   model: { provider: "p", id: "m" },
   effort: null,
 });
-promptEntry("assistant.ask", {
-  block: {
-    kind: "ask",
-    text: "Which city?",
-    actions: [
-      { id: "paris", label: "Paris" },
-      { id: "rome", label: "Rome" },
-    ],
-  },
-});
+const city = {
+  kind: "ask",
+  text: "Which city?",
+  actions: [
+    { id: "paris", label: "Paris" },
+    { id: "rome", label: "Rome" },
+  ],
+};
+promptEntry("assistant.ask", { block: city });
 const travel: object[] = [];
 function travelEntry(type: string, payload: object) {
   const seq = travel.length + 1;
@@ -56,6 +55,7 @@ function travelEntry(type: string, payload: object) {
 }
 let reads = 0;
 let multiple = false;
+let showCity = false;
 const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
 let searches = 0;
 let created = false;
@@ -494,6 +494,7 @@ const server = createServer(async (req, res) => {
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     tries.clear();
     multiple = password === "spaces";
+    showCity = password === "turns";
     created = false;
     return reply({ token: "fixture" });
   }
@@ -601,6 +602,22 @@ const server = createServer(async (req, res) => {
           {
             id: "home",
             name: "Personal",
+            pending:
+              showCity && prompts.length === 2
+                ? [
+                    {
+                      entryId: "p2",
+                      runId: "plan",
+                      botId: "extra1",
+                      botName: "Helper 1",
+                      groupId: null,
+                      groupName: null,
+                      avatarCharacter: "punk",
+                      card: city,
+                      createdAt: new Date(start).toISOString(),
+                    },
+                  ]
+                : [],
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
           ...(multiple ? ["Studio 1", "Studio 2", "Studio 3", "Studio 4"].map(empty) : []),
@@ -900,7 +917,7 @@ const server = createServer(async (req, res) => {
         });
       return reply({ json: { ok: true } });
     }
-    if (json.botId === "extra1" && req.url.endsWith("/get")) {
+    if (json.botId === "extra1" && (req.url.endsWith("/get") || json.around?.entryId === "p2")) {
       const stale = staleKey;
       staleKey = false;
       const run = {

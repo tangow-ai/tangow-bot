@@ -387,3 +387,125 @@ extension HomeTests {
     XCTAssertEqual(Set(react.keys), ["groupId", "messageId", "reaction", "clientNonce"])
   }
 }
+
+extension HomeTests {
+  func testWaitingAcrossSpacesAndRetry() async throws {
+    func pending(_ id: String, _ minute: Double) -> [String: Any] {
+      [
+        "entryId": id, "runId": "run-" + id, "botId": "a", "botName": "Atlas",
+        "createdAt": Sample.at(minute),
+        "card": [
+          "kind": "ask", "text": "Publish?",
+          "approvalEffectId": id,
+          "actions": ["allow", "always", "deny"].map { ["id": $0, "label": $0] },
+        ] as [String: Any],
+      ]
+    }
+    let bot = ["id": "a", "name": "Atlas", "preview": ""]
+    let spaces: [[String: Any]] = [
+      ["id": "s", "name": "Studio", "botSections": []],
+      [
+        "id": "other", "name": "Away", "bots": [bot], "groups": [], "botSections": [],
+        "pending": [pending("later", 3), pending("first", 1)],
+      ],
+    ]
+    let list = Sample.json([
+      "json": [
+        "current": ["id": "s", "bots": [], "groups": []] as [String: Any], "spaces": spaces,
+      ]
+    ])
+    server.answers["spaces/list"] = { list }
+    await session.refresh()
+    XCTAssertEqual(session.turns.map(\.entryId), ["first", "later"])
+    let item = try XCTUnwrap(session.turns.first)
+    XCTAssertEqual(item.chat.spaceId, "other")
+    let card = try XCTUnwrap(session.conversation(with: item.chat).card(item))
+    XCTAssertEqual(card.prompt.kind, "approval")
+    server.answers["threads/answer"] = { throw Failure.rejected("Try later") }
+    let failed = await card.send("allow")
+    XCTAssertFalse(failed)
+    XCTAssertEqual(card.error, "Try later")
+    server.answers["threads/answer"] = nil
+    let ok = await card.send("allow")
+    XCTAssertTrue(ok)
+    let twice = await card.send("allow")
+    XCTAssertFalse(twice)
+    let calls = try XCTUnwrap(server.bodies["threads/answer"])
+    XCTAssertEqual(calls.count, 2)
+    XCTAssertEqual(calls.last?["messageId"] as? String, "first")
+    XCTAssertEqual(calls.last?["runId"] as? String, "run-first")
+    XCTAssertEqual(session.selected, "s")
+  }
+
+  func testRefusedSilence() async throws {
+    await session.refresh()
+    let chat = try XCTUnwrap(try section(work).rows.first)
+    server.answers["bots/update"] = { [unowned self] in
+      XCTAssertTrue(try self.section(self.work).rows.first?.muted == true)
+      throw Failure.rejected("No")
+    }
+    await session.organize(chat, pin: true)
+    XCTAssertNil(server.bodies["bots/update"])
+    await session.organize(chat, pin: false)
+    XCTAssertEqual(server.bodies["bots/update"]?.first?["notifyOnFinish"] as? Bool, false)
+    XCTAssertEqual(try section(work).rows.first?.muted, false)
+    XCTAssertEqual(session.error, "Could not update chat")
+  }
+}
+
+extension HomeTests {
+  func testGroupMenuMovesOnlyThatGroup() async throws {
+    let second = Sample.group(["id": "second"])
+    server.answers["spaces/list"] = { Sample.list(groups: [Sample.group(), second]) }
+    await session.refresh()
+    let chat = try XCTUnwrap(session.sections?.flatMap(\.rows).first { $0.id == "second" })
+    server.answers["groups/update"] = { [unowned self] in
+      XCTAssertEqual(
+        self.session.sections?.first { $0.title == "Pinned" }?.rows.map(\.id), ["second"])
+      throw Failure.rejected("No")
+    }
+    await session.organize(chat, pin: true)
+    XCTAssertNil(session.sections?.first { $0.title == "Pinned" })
+    let request = try XCTUnwrap(server.bodies["groups/update"]?.first)
+    XCTAssertEqual(request["groupId"] as? String, "second")
+    XCTAssertEqual(request["pinned"] as? Bool, true)
+  }
+}
+
+extension HomeTests {
+  func testAnswerHereSettlesAnOpenQuestion() async throws {
+    let question = ["kind": "ask", "text": "Which city?"]
+    let item: [String: Any] = [
+      "entryId": "e2", "runId": "r", "botId": "b", "botName": "Ivy",
+      "createdAt": Sample.at(2), "card": question,
+    ]
+    let space: [String: Any] = [
+      "id": "s", "name": "Personal", "botSections": [], "pending": [item],
+      "bots": [["id": "b", "name": "Ivy", "preview": ""]], "groups": [],
+    ]
+    let list = Sample.json(["json": ["current": space, "spaces": [space]]])
+    server.answers["spaces/list"] = { list }
+    await session.refresh()
+    let turn = try XCTUnwrap(session.turns.first)
+    let talk = session.conversation(with: turn.chat)
+    let history = [
+      Sample.user(1, "Go"), Sample.entry(2, "assistant.ask", ["block": question], run: "r"),
+    ]
+    server.answers["threads/get"] = { Sample.snapshot(history, run: Sample.run("waiting_input")) }
+    await talk.load()
+    let live = try XCTUnwrap(talk.live?.last?.decision)
+    let card = try XCTUnwrap(talk.card(turn))
+    let settled = Sample.snapshot(
+      history + [Sample.entry(3, "card.answered", ["target": "e2", "answer": "Rome"])], cursor: 101)
+    server.answers["threads/answer"] = { [server] in
+      server.answers["threads/get"] = { settled }
+      return #"{"json":{"ok":true}}"#
+    }
+    await card.intent("typeOther", "Rome")
+    await card.intent("confirm")
+    XCTAssertEqual(server.bodies["threads/answer"]?.first?["answer"] as? String, "Rome")
+    XCTAssertNil(talk.live?.first { $0.id == "e2" }?.decision)
+    await live.intent("confirm")
+    XCTAssertEqual(server.bodies["threads/answer"]?.count, 1)
+  }
+}

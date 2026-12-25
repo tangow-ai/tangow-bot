@@ -1,5 +1,5 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
-import type { appContract } from "@tangow/contracts";
+import type { appContract, EntryId } from "@tangow/contracts";
 import { BOTS_SECTION_ICON, characterById, sectionIconOrDefault } from "@tangow/contracts";
 import type { InboxSpaceItem } from "@tangow/core";
 import {
@@ -8,10 +8,12 @@ import {
   isWorkingStatus,
   spaceHasUnread,
   spaceInboxItems,
+  yourTurnItems,
 } from "@tangow/core";
+import { present } from "./cards.js";
 import { botSpeaker } from "./conversation.js";
 import type { Bot, Group } from "./roster.js";
-import { initials, roster } from "./roster.js";
+import { initials, roster, waitingRows } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
 export * from "./conversation.js";
@@ -46,13 +48,60 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   roster.viewer = me.userId;
   roster.bots = new Map(bots.map((bot) => [bot.id, bot]));
   roster.groups = new Map(groups.map((group) => [group.id, group]));
-  pages = all.map((space) => ({
-    id: space.id,
-    name: space.name,
-    unread: spaceHasUnread(space, me.primaryBotId),
-    items: spaceInboxItems(space, me.primaryBotId),
-  }));
+  waitingRows.clear();
+  const turns = yourTurnItems(spaces).map((item) => {
+    const { entryId, runId, groupId, botId, card } = item;
+    const id = groupId ?? botId;
+    const row = JSON.stringify(["turn", item.spaceId, id, runId, entryId]);
+    const entry = entryId as EntryId;
+    const prompt = present(card, entry, { itemId: entry, entryId: entry, runId }, !!groupId);
+    waitingRows.set(row, { id, group: !!groupId, key: prompt?.key ?? "" });
+    const bot = roster.bots.get(botId);
+    const group = groupId && roster.groups.get(groupId);
+    const chat = group
+      ? groupRow(group)
+      : !groupId && bot
+        ? botRow(bot)
+        : {
+            id,
+            spaceId: item.spaceId,
+            name: item.groupName ?? item.botName,
+            members: groupId ? [] : undefined,
+            preview: "",
+            unread: false,
+            muted: false,
+            avatar: characterById(item.avatarCharacter).id,
+            status: "",
+            working: false,
+          };
+    return {
+      id: row,
+      entryId,
+      chat,
+      prompt,
+      name: item.botName,
+      group: item.groupName,
+      avatar: characterById(item.avatarCharacter).id,
+      space: item.spaceName,
+      time: item.createdAt,
+    };
+  });
+  arrange = () =>
+    all.map((source) => {
+      const space = {
+        ...source,
+        groups: source.groups.map((g) => ({ ...g, ...changes.get(g.id) })),
+        bots: source.bots.map((b) => ({ ...b, ...changes.get(b.id) })),
+      };
+      return {
+        id: space.id,
+        name: space.name,
+        unread: spaceHasUnread(space, me.primaryBotId),
+        items: spaceInboxItems(space, me.primaryBotId),
+      };
+    });
   return JSON.stringify({
+    turns,
     viewer: me.userId,
     current: current.id,
     pages: arrangedPages(folded),
@@ -62,10 +111,30 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   });
 }
 
-let pages: { id: string; name: string; unread: boolean; items: InboxSpaceItem<Bot, Group>[] }[] =
-  [];
+const changes = new Map<string, { pinned?: boolean; muted?: boolean; notifyOnFinish?: boolean }>();
+let arrange: () => {
+  id: string;
+  name: string;
+  unread: boolean;
+  items: InboxSpaceItem<Bot, Group>[];
+}[] = () => [];
+
+export function organize(id: string, group: boolean, action: string, value: boolean) {
+  if (!action) {
+    changes.delete(id);
+    return JSON.stringify({});
+  }
+  if (group) {
+    const change = action === "pin" ? { pinned: value } : { muted: value };
+    changes.set(id, change);
+    return wire("groups/update", { groupId: id, ...change });
+  }
+  if (action !== "mute") throw Error();
+  changes.set(id, { notifyOnFinish: !value });
+  return wire("bots/update", { botId: id, notifyOnFinish: !value });
+}
 function arrangedPages(folded: string[]) {
-  return pages.map(({ items, ...page }) => ({ ...page, sections: arranged(folded, items) }));
+  return arrange().map(({ items, ...page }) => ({ ...page, sections: arranged(folded, items) }));
 }
 export function refold(folded: string[]) {
   return JSON.stringify(arrangedPages(folded));
@@ -102,6 +171,7 @@ function chatRow({ spaceId, id, name, preview, unread, updatedAt }: Bot | Group,
 
 const botRow = (bot: Bot) => ({
   ...chatRow(bot, bot.title),
+  canMute: typeof bot.notifyOnFinish === "boolean" && bot.isOwner !== false,
   muted: bot.isOwner !== false && bot.notifyOnFinish === false,
   avatar: characterById(bot.avatarCharacter).id,
   status: bot.status ?? "",
@@ -110,6 +180,8 @@ const botRow = (bot: Bot) => ({
 
 const groupRow = (group: Group) => ({
   ...chatRow(group),
+  canMute: true,
+  pinned: group.pinned,
   muted: !!group.muted,
   avatar: "",
   status: "",
@@ -180,4 +252,4 @@ export function settingsReply(path: string, raw: string) {
   return JSON.stringify(unwrap(raw));
 }
 
-export { editError } from "./cards.js";
+export { editError, receipt } from "./cards.js";

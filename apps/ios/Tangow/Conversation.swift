@@ -94,20 +94,36 @@ import SwiftUI
     }
   }
 
+  @ObservationIgnored private var feedCards: [String: Decision] = [:]
+  func card(_ item: WaitingItem) -> Decision? {
+    guard let prompt = item.prompt else { return nil }
+    if let prior = feedCards[item.id], prior.prompt == prompt { return prior }
+    let next = Decision(prompt, row: item.id, in: self)
+    feedCards[item.id] = next
+    return next
+  }
+
+  func forgetTurn(_ item: WaitingItem) {
+    feedCards[item.id] = nil
+  }
+
   /// A receipt stops further taps even if the following snapshot is lost. Only the server's
   /// updated card can show a decision or release that lock.
   @ObservationIgnored private var responding = Set<String>()
   func answer(row: String, key: String, input: String, secret: String) async -> Bool {
     guard let session else { return false }
     let chat = chat
-    guard let decision = live?.first(where: { $0.id == row })?.decision,
+    guard let decision = feedCards[row] ?? live?.first(where: { $0.id == row })?.decision,
       decision.space == chat.spaceId
     else { return false }
     func current() -> Bool {
       !gone && !key.isEmpty && self.chat.spaceId == chat.spaceId
-        && live?.contains { $0.id == row && $0.row.prompt?.key == key } == true
+        && (session.turns.contains { $0.id == row && $0.prompt?.key == key }
+          || live?.contains { $0.id == row && $0.row.prompt?.key == key } == true)
     }
-    guard current(), responding.insert(key).inserted else { return false }
+    let requestID = decision.prompt.requestID
+    guard current(), responding.insert(requestID).inserted else { return false }
+    var body = ""
     struct Receipt: Decodable { let ok: Bool }
     do {
       try await session.ask(
@@ -116,6 +132,7 @@ import SwiftUI
           let request = try await engine.answer(
             chat, row: row, key: key, input: input, secret: secret)
           guard current(), !Task.isCancelled else { throw CancellationError() }
+          body = secret.isEmpty ? request.body : #"{"json":{}}"#
           return request
         },
         then: { _, raw in
@@ -124,14 +141,16 @@ import SwiftUI
             throw CancellationError()
           }
         })
-      await load()
+      Task { await session.acknowledge(requestID, body: body) }
+      if live != nil { await load() }
       return true
     } catch {
       if case Failure.rejected(let reason) = error, decision.prompt.secret == nil {
         decision.error = reason
       }
-      await load()
-      responding.remove(key)
+      if feedCards[row] != nil { await session.refresh(again: true) }
+      if live != nil { await load() }
+      responding.remove(requestID)
       return false
     }
   }
@@ -519,7 +538,9 @@ import SwiftUI
       }
     }
     if !responding.isEmpty {
-      responding.formIntersection((live ?? []).compactMap { $0.row.prompt?.key })
+      responding.formIntersection(
+        (live ?? []).compactMap { $0.row.prompt?.requestID }
+          + feedCards.values.map { $0.prompt.requestID })
     }
     if found != nil, let rows = change.found { find(rows) }
     set(\.working, change.working)

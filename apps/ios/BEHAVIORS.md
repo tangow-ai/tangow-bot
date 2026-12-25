@@ -152,7 +152,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S3 · manual, select the largest text size — Scroll the full prompt and read the kind below each title.
 - S3 · manual, enable Reduce Motion — Check the system navigation transition and reduced portrait motion.
 - S3 · manual, read with VoiceOver — Hear the field, status, retry action and full result labels.
-- S4 · testTalking and manual visual check — The bar is Expo’s: the primary bot’s round button beside a glass capsule with one icon per tab that exists, Home and Search.
+- S4 · testTalking and manual visual check — The bar is Expo’s: the primary bot’s round button beside a glass capsule with one icon per tab that exists, Home, Your turn and Search.
 - S4 · testTalking — The bar’s buttons keep their names and which one is selected.
 - S4 · manual, read the bar with VoiceOver — It is announced as a tab bar. No test sees that.
 - S4 · manual, go from Home to Search, to the primary bot and back — A pill slides to the chosen icon, and a ring marks the primary bot. Coming back from it, the pill appears in place.
@@ -477,3 +477,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S10b.25 Files stand over the words when the list or dictation opens, and the list stands over them. Dictating hides “Attach file” and holds the files as they are, as in Expo (Composing.testAttached).
 - Out · The `/` list, editing a sent message, and link previews while typing.
 - Out · Names drawn apart in the bubbles already sent, as Expo does.
+
+## S11 Your turn and Home actions
+
+- S11.1 · Searching.testSearch, Viewing.testAnswers — Home, Your turn and Search appear in that order. The tray announces waiting work and shows a dot across spaces. Tap again to return to the start.
+- S11.2 · HomeTests.testWaitingAcrossSpacesAndRetry, Viewing.testAnswers — Show the oldest request first, including its sender, group, space and time. Open the exact entry in its space and return with Back.
+- S11.3 · HomeTests.testAnswerHereSettlesAnOpenQuestion, HomeTests.testWaitingAcrossSpacesAndRetry, manual receipt check — Answer in place with the conversation controls. Both surfaces share a submission lock. A refusal permits retry. A receipt shows the submitted edits before folding away.
+- S11.4 · Searching.testSearch, manual pull and failure checks — Refresh on pull and as Home changes. Only a successful empty read shows “Nothing on your plate.” Unsupported cards remain visible.
+- S11.5 · HomeTests.testGroupMenuMovesOnlyThatGroup, HomeTests.testRefusedSilence, manual long press — A Home context menu pins groups only and toggles available notification settings. A refusal restores the row and reports the failure.

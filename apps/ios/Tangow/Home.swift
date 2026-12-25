@@ -244,6 +244,21 @@ private struct SectionBlock: View {
       ForEach(section.rows) { chat in
         NavigationLink(value: chat) { ChatRow(chat: chat, today: today) }
           .buttonStyle(Dimming(opacity: 0.55))
+          .contextMenu {
+            if chat.isGroup, let pinned = chat.pinned {
+              Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
+                Task { await session.organize(chat, pin: true) }
+              }
+            }
+            if chat.canMute == true {
+              Button(
+                chat.muted ? "Resume notifications" : "Silence notifications",
+                systemImage: chat.muted ? "bell" : "bell.slash"
+              ) {
+                Task { await session.organize(chat, pin: false) }
+              }
+            }
+          }
           .overlay(alignment: .top) {
             if chat.id != section.rows.first?.id {
               Tokens.border.frame(height: Tokens.hairline)

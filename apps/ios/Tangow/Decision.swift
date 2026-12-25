@@ -14,6 +14,8 @@ struct Prompt: Decodable, Hashable {
     let notify: Bool
   }
   let kind, key, title, detail, status: String
+  let line, bubble, reference: String?
+  var requestID: String { reference ?? key }
   let secret, sentTo, sentAt, account, app, sentLine, readonly: String?
   let owner, created: String?
   let chat, checked, settled: Bool?
