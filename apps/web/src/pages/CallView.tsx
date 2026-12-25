@@ -5,6 +5,7 @@ import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { approvalActionLabel } from "../lib/approval-labels";
 import { desktopBridge } from "../lib/desktop";
+import type { DictationSnapshot } from "../lib/dictation";
 import { dictation } from "../lib/dictation";
 import type { CardAnswerTarget, MessageItem } from "../lib/thread-items";
 import { speaker } from "../lib/tts";
@@ -59,7 +60,9 @@ export function CallView({
   const [muted, setMuted] = useState(false);
   const phaseRef = useRef<Phase>("listening");
   const mutedRef = useRef(false);
-  const spokenMessage = useRef<string | null>(null);
+  /** Replies the call is done with. Null until the thread is known: what came before is not read. */
+  const heardReplies = useRef<Set<string> | null>(null);
+  const wasRunning = useRef(false);
   const narrated = useRef(new Set<string>());
   const closing = useRef(false);
   const threadRef = useRef(thread);
@@ -91,17 +94,64 @@ export function CallView({
       mutedRef.current = next;
       if (next) {
         dictation.stop("cancel");
-      } else {
-        void listen();
+        speakNextReply();
+      } else if (speaker.state.status === "idle") {
+        resume();
       }
       return next;
     });
   }
 
   function interrupt() {
-    if (phaseRef.current === "speaking") speaker.stop();
-    else dictation.stop("cancel");
-    void listen();
+    // A waiting question is still asked, or what they say next would answer it unheard.
+    for (const message of newReplies()) {
+      if (openQuestion(message)) break;
+      heardReplies.current?.add(message.id);
+    }
+    dictation.stop("cancel");
+    if (speaker.state.status === "idle") resume();
+    else speaker.stop();
+  }
+
+  function newReplies(): MessageItem[] {
+    const heard = heardReplies.current;
+    if (!heard) return [];
+    const replies = threadRef.current?.messages.filter(isReply) ?? [];
+    // Earlier pages can load above what was heard, so only what follows it is new.
+    return replies.slice(replies.findLastIndex((message) => heard.has(message.id)) + 1);
+  }
+
+  /** Speaks the oldest new reply, unless the bot or the person is already talking. */
+  function speakNextReply(): boolean {
+    if (closing.current || speaker.state.status !== "idle" || isTalking(dictation.state))
+      return false;
+    for (const message of newReplies()) {
+      const text = speechFromBlocks(
+        message.blocks.filter((block) => block.kind !== "ask" || block.status !== "answered"),
+      );
+      // A reply can still gain words until its run ends.
+      if (!text && threadRef.current?.running) continue;
+      heardReplies.current?.add(message.id);
+      if (!text) continue;
+      const ask = openQuestion(message);
+      const prompt = !ask
+        ? null
+        : isSecretAskBlock(ask)
+          ? secretPromptRef.current
+          : isScreenOnlyApproval(ask)
+            ? screenApprovalPromptRef.current
+            : askPromptRef.current;
+      dictation.stop("cancel");
+      setCallPhase("thinking");
+      void speaker.speak(prompt ? `${text}. ${prompt}` : text, { botId, messageId: message.id });
+      return true;
+    }
+    return false;
+  }
+
+  /** The turn is over: read what is waiting, or open the mic. */
+  function resume() {
+    if (!speakNextReply()) void listen();
   }
 
   async function listen() {
@@ -143,11 +193,17 @@ export function CallView({
   async function handleTranscript(text: string) {
     if (closing.current) return;
     if (!text.trim()) {
-      if (phaseRef.current === "listening" && !mutedRef.current) void listen();
+      if (phaseRef.current === "listening" && !mutedRef.current) resume();
       return;
     }
     dictation.stop("submit");
     const current = threadRef.current;
+    if (current?.ask && newReplies().some(openQuestion)) {
+      // They have not heard the question yet, so this is not their answer.
+      setHeard("");
+      resume();
+      return;
+    }
     if (pendingSecretAsk(current)) {
       setHeard("");
       setCaption("");
@@ -160,7 +216,7 @@ export function CallView({
       // routing a spoken sentence into it always fails, so it is left for
       // the "Answer in text" quick reply instead.
       setHeard("");
-      void listen();
+      resume();
       return;
     }
     setHeard(text);
@@ -202,15 +258,19 @@ export function CallView({
 
   useEffect(() => {
     closing.current = false;
-    spokenMessage.current = null;
+    heardReplies.current = null;
     narrated.current.clear();
+    let wasSpeaking = false;
     const unsubSpeech = speaker.subscribe((state) => {
+      // Clearing an old error reports idle again: only the end of speech passes the turn.
+      const finished = wasSpeaking && state.status === "idle";
+      wasSpeaking = state.status !== "idle";
       if (state.status === "speaking") {
         setCallPhase("speaking");
         setCaption(state.caption ?? "");
-      } else if (state.status === "idle" && phaseRef.current !== "listening") {
+      } else if (finished && phaseRef.current !== "listening") {
         setCaption("");
-        void listen();
+        resume();
       }
       if (state.error) setError(state.error);
     });
@@ -218,7 +278,10 @@ export function CallView({
       if (state.status === "listening") {
         setHeard(pendingSecretAsk(threadRef.current) ? "" : state.transcript);
       }
-      if (state.error) setError(state.error);
+      if (state.error) {
+        setError(state.error);
+        speakNextReply();
+      }
     });
     void listen();
     return () => {
@@ -252,43 +315,21 @@ export function CallView({
   }, []);
 
   useEffect(() => {
-    if (closing.current || phaseRef.current === "listening") return;
-    const messages = thread?.messages ?? [];
-    const lastBot = [...messages].reverse().find((message) => message.role === "bot");
-    if (lastBot && !lastBot.live && lastBot.id !== spokenMessage.current) {
-      const text = speechFromBlocks(lastBot.blocks);
-      const ask = lastBot.blocks.find(
-        (block): block is AskBlock => block.kind === "ask" && block.status !== "answered",
-      );
-      const secretAsk = ask && isSecretAskBlock(ask);
-      if (text) {
-        spokenMessage.current = lastBot.id;
-        dictation.stop("cancel");
-        void speaker.speak(
-          secretAsk
-            ? `${text}. ${secretPromptRef.current}`
-            : ask && isScreenOnlyApproval(ask)
-              ? `${text}. ${screenApprovalPromptRef.current}`
-              : ask
-                ? `${text}. ${askPromptRef.current}`
-                : text,
-          {
-            botId,
-            messageId: lastBot.id,
-          },
-        );
-        return;
-      }
-      if (!thread?.running) {
-        spokenMessage.current = lastBot.id;
-        void listen();
-        return;
-      }
+    if (closing.current || !thread) return;
+    heardReplies.current ??= new Set(thread.messages.filter(isReply).map((message) => message.id));
+    // A run can end without a word, on a reaction or a failure.
+    const turnOver = !thread.running && (wasRunning.current || newReplies().length > 0);
+    wasRunning.current = thread.running;
+    if (speakNextReply() || phaseRef.current === "listening") return;
+    if (speaker.state.status !== "idle") return;
+    if (turnOver) {
+      void listen();
+      return;
     }
-    if (thread?.running) {
+    if (thread.running) {
       const phrases: string[] = [];
       let lastKey = "";
-      for (const message of messages) {
+      for (const message of thread.messages) {
         for (const block of message.blocks) {
           if (block.kind !== "progress" || !block.activity) continue;
           const key = `${message.id}:${block.kind}:${block.text}`;
@@ -309,7 +350,7 @@ export function CallView({
 
   useEffect(() => {
     const pendingAsk = thread?.ask;
-    if (!pendingAsk) return;
+    if (!pendingAsk || isTalking(dictation.state)) return;
     if (isSecretAskBlock(pendingAsk.block) || !canAnswerAskByVoice(pendingAsk.block)) {
       dictation.stop("cancel");
       setHeard("");
@@ -425,6 +466,20 @@ export function CallView({
       </div>
     </div>
   );
+}
+
+function isReply(message: MessageItem): boolean {
+  return message.role === "bot" && !message.live;
+}
+
+function openQuestion(message: MessageItem): AskBlock | undefined {
+  return message.blocks.find(
+    (block): block is AskBlock => block.kind === "ask" && block.status !== "answered",
+  );
+}
+
+function isTalking(state: DictationSnapshot): boolean {
+  return state.status === "transcribing" || Boolean(state.hearing || state.transcript);
 }
 
 function pendingSecretAsk(thread: CallThread | null): boolean {

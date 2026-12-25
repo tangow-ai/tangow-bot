@@ -12,6 +12,8 @@ export type DictationSnapshot = {
   transcript: string;
   /** "dictate" mode only: the tail Web Speech hasn't finalized yet. */
   interim?: string;
+  /** "endpoint" recorder only: the person has started talking, before any words are known. */
+  hearing?: boolean;
   error?: string;
 };
 
@@ -627,6 +629,7 @@ export class Dictation {
         }
         const rms = Math.sqrt(sum / data.length);
         if (rms > SILENCE_RMS) {
+          if (!heardSpeech) this.set({ ...this.snapshot, hearing: true });
           heardSpeech = true;
           silentFor = 0;
           return;

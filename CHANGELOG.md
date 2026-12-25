@@ -37,6 +37,7 @@ How to write an entry:
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
 - On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.
+- On web and desktop calls, every reply is now read aloud in turn, including one that arrives after your microphone has reopened, and waits if you are talking.
 - A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 - On the web and desktop, renaming a custom app no longer erases its saved credentials when you leave the access token blank.

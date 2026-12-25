@@ -471,7 +471,9 @@ describe("Dictation recorder fallback", () => {
     await listen();
     for (const expected of ["", "hello"]) {
       level.current = 0.6;
+      expect(dictation.state.hearing).toBeFalsy();
       await vi.advanceTimersByTimeAsync(80);
+      expect(dictation.state.hearing).toBe(true);
       level.current = 0;
       await vi.advanceTimersByTimeAsync(240);
       if (emptyAudio) expect(onFinal).not.toHaveBeenCalled();
