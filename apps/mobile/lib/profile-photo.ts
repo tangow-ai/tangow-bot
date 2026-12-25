@@ -19,8 +19,9 @@ export function profilePhotoDataUrl(base64: string | null | undefined): ProfileP
 const PROFILE_PHOTO_REFRESH_MS = 5 * 60_000;
 
 let photo: string | null = null;
-let lastRead: { userId: string; at: number } | null = null;
-// Every write counts, so a read that started before a save or a sign-out is dropped.
+let polledUserId: string | null = null;
+let lastReadAt: number | null = null;
+// Every write counts, so a read that started before a save or a change of person is dropped.
 let writes = 0;
 const listeners = new Set<() => void>();
 
@@ -34,11 +35,6 @@ export function setProfilePhoto(next: string | null): void {
   if (next === photo) return;
   photo = next;
   for (const listener of listeners) listener();
-}
-
-export function clearProfilePhoto(): void {
-  lastRead = null;
-  setProfilePhoto(null);
 }
 
 /** Resolves to whether the photo it read is the one now shown. */
@@ -55,9 +51,13 @@ export async function refreshProfilePhoto(
   userId: string,
   read: () => Promise<string | null>,
 ): Promise<void> {
-  if (lastRead && lastRead.userId !== userId) clearProfilePhoto();
-  if (lastRead && Date.now() - lastRead.at < PROFILE_PHOTO_REFRESH_MS) return;
-  if (await loadProfilePhoto(read)) lastRead = { userId, at: Date.now() };
+  if (userId !== polledUserId) {
+    polledUserId = userId;
+    lastReadAt = null;
+    setProfilePhoto(null);
+  }
+  if (lastReadAt !== null && Date.now() - lastReadAt < PROFILE_PHOTO_REFRESH_MS) return;
+  if (await loadProfilePhoto(read)) lastReadAt = Date.now();
 }
 
 function subscribe(listener: () => void): () => void {
