@@ -1,8 +1,43 @@
-import type { Actor, ExternalConversation, ExternalConversationPolicy } from "@tangow/contracts";
+import type {
+  Actor,
+  AutomatedSender,
+  ExternalConversation,
+  ExternalConversationPolicy,
+} from "@tangow/contracts";
 import { AutomatedSenderPoliciesSchema } from "@tangow/contracts";
 import type { PrismaClient } from "./client.js";
 import { IsolationError } from "./scope.js";
 import { sessionPreviews } from "./thread-listing.js";
+
+/**
+ * The bots among each conversation's last 100 bot messages, latest first. Raw SQL, because Prisma
+ * applies a nested `take` in memory after it has loaded every message. The ids are not checked
+ * here: pass only conversations the actor may read.
+ */
+async function automatedSenders(
+  prisma: PrismaClient,
+  conversationIds: string[],
+): Promise<Map<string, AutomatedSender[]>> {
+  if (conversationIds.length === 0) return new Map();
+  const messages = await prisma.$queryRaw<
+    { conversationId: string; senderId: string; senderName: string }[]
+  >`
+    SELECT c.id AS "conversationId", m."senderId", m."senderName"
+    FROM unnest(${conversationIds}::text[]) AS c(id)
+    CROSS JOIN LATERAL (
+      SELECT "senderId", "senderName", "createdAt"
+      FROM external_messages
+      WHERE "externalConversationId" = c.id AND "senderIsBot"
+      ORDER BY "createdAt" DESC
+      LIMIT 100) m
+    ORDER BY m."createdAt" DESC`;
+  const senders = new Map<string, Map<string, AutomatedSender>>();
+  for (const { conversationId, senderId, senderName } of messages) {
+    const known = senders.get(conversationId) ?? new Map<string, AutomatedSender>();
+    senders.set(conversationId, known.set(senderId, { id: senderId, name: senderName }));
+  }
+  return new Map([...senders].map(([id, known]) => [id, [...known.values()]]));
+}
 
 export function createExternalConversationRepos(prisma: PrismaClient) {
   return {
@@ -26,16 +61,14 @@ export function createExternalConversationRepos(prisma: PrismaClient) {
           teamChatRules: true,
           automatedSenderPolicies: true,
           updatedAt: true,
-          messages: {
-            where: { senderIsBot: true },
-            orderBy: { createdAt: "desc" },
-            take: 100,
-            select: { senderId: true, senderName: true },
-          },
           thread: { select: { id: true, unread: true, sessionId: true } },
         },
         orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       });
+      const senders = await automatedSenders(
+        prisma,
+        conversations.map((conversation) => conversation.id),
+      );
       const previews = await sessionPreviews(
         prisma,
         conversations.flatMap((conversation) => conversation.thread?.sessionId ?? []),
@@ -55,14 +88,7 @@ export function createExternalConversationRepos(prisma: PrismaClient) {
           automatedSenderPolicies: AutomatedSenderPoliciesSchema.parse(
             conversation.automatedSenderPolicies,
           ),
-          automatedSenders: [
-            ...new Map(
-              conversation.messages.map(({ senderId, senderName }) => [
-                senderId,
-                { id: senderId, name: senderName },
-              ]),
-            ).values(),
-          ],
+          automatedSenders: senders.get(conversation.id) ?? [],
           threadId: conversation.thread.id,
           preview: previews.get(conversation.thread.sessionId) ?? "",
           unread: conversation.thread.unread,
