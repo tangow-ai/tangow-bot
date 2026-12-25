@@ -62,6 +62,7 @@ export function CallView({
   const mutedRef = useRef(false);
   /** Replies the call is done with. Null until the thread is known: what came before is not read. */
   const heardReplies = useRef<Set<string> | null>(null);
+  const wasRunning = useRef(false);
   const narrated = useRef(new Set<string>());
   const closing = useRef(false);
   const threadRef = useRef(thread);
@@ -104,7 +105,8 @@ export function CallView({
   function interrupt() {
     // A waiting question is still asked, or what they say next would answer it unheard.
     for (const message of newReplies()) {
-      if (!openQuestion(message)) heardReplies.current?.add(message.id);
+      if (openQuestion(message)) break;
+      heardReplies.current?.add(message.id);
     }
     dictation.stop("cancel");
     if (speaker.state.status === "idle") resume();
@@ -124,7 +126,9 @@ export function CallView({
     if (closing.current || speaker.state.status !== "idle" || isTalking(dictation.state))
       return false;
     for (const message of newReplies()) {
-      const text = speechFromBlocks(message.blocks);
+      const text = speechFromBlocks(
+        message.blocks.filter((block) => block.kind !== "ask" || block.status !== "answered"),
+      );
       // A reply can still gain words until its run ends.
       if (!text && threadRef.current?.running) continue;
       heardReplies.current?.add(message.id);
@@ -313,10 +317,12 @@ export function CallView({
   useEffect(() => {
     if (closing.current || !thread) return;
     heardReplies.current ??= new Set(thread.messages.filter(isReply).map((message) => message.id));
-    const arrived = newReplies().length > 0;
+    // A run can end without a word, on a reaction or a failure.
+    const turnOver = !thread.running && (wasRunning.current || newReplies().length > 0);
+    wasRunning.current = thread.running;
     if (speakNextReply() || phaseRef.current === "listening") return;
     if (speaker.state.status !== "idle") return;
-    if (arrived && !thread.running) {
+    if (turnOver) {
       void listen();
       return;
     }

@@ -218,14 +218,28 @@ describe("replies that arrive during a call", () => {
       expect(dictation.state.status).toBe("idle");
     }));
 
-  it("opens the mic once a run ends on a reply with nothing to read", () =>
+  it.each([
+    ["on a reply with nothing to read", [reply("image", [])]],
+    ["without a reply", []],
+  ])("opens the mic once a run ends %s", (_, messages) =>
     inCall(async (show) => {
       await show([]);
-      await act(() => say("draw a cat"));
-      const image = reply("image", []);
-      await show([image]);
+      await act(() => say("thanks"));
+      await show(messages);
       expect(dictation.state.status).toBe("idle");
-      await show([image], { running: false });
+      await show(messages, { running: false });
+      expect(dictation.state.status).toBe("listening");
+    }),
+  );
+
+  it("does not read a waiting question once it was answered on screen", () =>
+    inCall(async (show) => {
+      await show([]);
+      await show([reply("long")]);
+      await show([reply("long"), question().message]);
+      await show([reply("long"), question({ status: "answered" }).message]);
+      await finishSpeaking();
+      expect(spoken()).toEqual(["long"]);
       expect(dictation.state.status).toBe("listening");
     }));
 
@@ -284,7 +298,7 @@ describe("replies that arrive during a call", () => {
       const { message, ask } = question();
       await show([]);
       await show([reply("long")]);
-      await show([reply("long"), reply("more"), message], { ask });
+      await show([reply("long"), reply("more"), message, reply("reminder")], { ask });
       await press(" ");
       expect(spoken()).toEqual(["long", expect.stringContaining("when?")]);
       expect(speaker.state.status).toBe("speaking");
