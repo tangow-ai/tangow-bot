@@ -844,23 +844,16 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     mentionGroups.flatMap((group) => group.people.map((person) => person.userId)),
   );
 
-  // The opening roster is only what the inbox held: the one loaded after the messages follows.
-  const mentionBotsKey =
-    mentionBots === opening.bots
-      ? null
-      : mentionBots.map((bot) => `${bot.id}:${bot.name}`).join(",");
-  const botsForMentions = useRef(mentionBots);
-  botsForMentions.current = mentionBots;
-  const loadMentions = useCallback(() => {
-    if (mentionBotsKey === null) return;
-    const bots = botsForMentions.current;
-    if (bots.length === 0) {
+  useEffect(() => {
+    // The opening roster is only what the inbox held: the one loaded after the messages follows.
+    if (mentionBots === opening.bots) return;
+    if (mentionBots.length === 0) {
       setMentionRoutines([]);
       setMentionConnectors([]);
       return;
     }
     let cancelled = false;
-    void loadMentionRoutines(bots, (input) => rpc<Routine[]>("routines/list", input)).then(
+    void loadMentionRoutines(mentionBots, (input) => rpc<Routine[]>("routines/list", input)).then(
       (routines) => {
         if (!cancelled) setMentionRoutines(routines);
       },
@@ -906,9 +899,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [mentionBotsKey]);
-  // A routine or connection added on another screen is offered on the way back.
-  useFocusEffect(loadMentions);
+  }, [mentionBots, opening]);
 
   function isCurrentTarget(targetBotId: string | undefined, targetGroupId: string | undefined) {
     return activeBotId.current === targetBotId && activeGroupId.current === targetGroupId;
