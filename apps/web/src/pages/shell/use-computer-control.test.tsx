@@ -64,13 +64,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// `control` as the computer opens, then as the person leaves the page, then once they are away.
 it.each([
-  { page: "a visible page", seen: "visible", control: {}, expected: 60 },
-  { page: "a hidden page", seen: "hidden", control: {}, expected: 0 },
-  { page: "a hidden page in control", seen: "hidden", control: inControl, expected: 60 },
+  { page: "a visible page", seen: "visible", control: [{}, {}, {}], expected: 60 },
+  { page: "a hidden page", seen: "hidden", control: [{}, {}, {}], expected: 0 },
+  {
+    page: "a hidden page after taking control",
+    seen: "hidden",
+    control: [{}, inControl, inControl],
+    expected: 60,
+  },
+  {
+    page: "a hidden page once control ended",
+    seen: "hidden",
+    control: [inControl, inControl, {}],
+    expected: 0,
+  },
 ] as const)("sends $expected heartbeats an hour from $page", ({ seen, control, expected }) => {
-  show(control);
+  const [opened, leaving, away] = control;
+  show(opened);
+  show(leaving);
   turn(seen);
+  show(away);
   rpc.computer.heartbeat.mockClear();
   vi.advanceTimersByTime(HOUR_MS);
   expect(heartbeats()).toBe(expected);
