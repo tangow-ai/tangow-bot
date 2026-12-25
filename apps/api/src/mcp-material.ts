@@ -20,44 +20,29 @@ export type McpMaterialUpdate =
  *   cleared entirely — the caller should delete the secret row and null the
  *   server's secretId instead of storing an empty object.
  *
- * env/headers use full-replace semantics (the update payload is the complete
- * set), matching the create handler. OAuth state is preserved unless the
- * endpoint changed, since tokens issued for one endpoint must never be sent to
- * another server. */
+ * Supplied maps replace the complete set. Never carry omitted maps to a
+ * different server or process. OAuth state is bound to the endpoint. */
 export function buildMcpUpdateMaterial(
   existing: McpSecretMaterial,
   config: McpServerConfigInput,
-  options: { clearOAuth?: boolean } = {},
+  options: { clearOAuth?: boolean; resetMaps?: boolean } = {},
 ): McpMaterialUpdate {
-  const material = options.clearOAuth ? { ...existing } : existing;
-  const clearedOAuth = options.clearOAuth === true && material.oauth !== undefined;
+  const material = { ...existing };
   if (options.clearOAuth) delete material.oauth;
+  if (options.clearOAuth || options.resetMaps) {
+    delete material.headers;
+    delete material.env;
+  }
   const clearing = config.clearCredential === true;
   if (clearing) {
     return { action: "store", material: material.oauth ? { oauth: material.oauth } : {} };
   }
-  const secret = "secret" in config && config.secret ? config.secret : undefined;
-  const env = "env" in config ? config.env : undefined;
-  const headers = "headers" in config ? config.headers : undefined;
-  const existingHasMaterial = Boolean(
-    material.secret ||
-      (material.env && Object.keys(material.env).length > 0) ||
-      (material.headers && Object.keys(material.headers).length > 0) ||
-      material.oauth,
-  );
-  const suppliesMaterial = Boolean(
-    secret || (env && Object.keys(env).length > 0) || (headers && Object.keys(headers).length > 0),
-  );
-  if (!existingHasMaterial && !suppliesMaterial) {
-    return clearedOAuth ? { action: "store", material } : { action: "keep" };
+  const map = config.transport === "stdio" ? config.env : config.headers;
+  const removed = Object.keys(existing).length !== Object.keys(material).length;
+  if (config.secret) material.secret = config.secret;
+  if (map && (Object.keys(map).length || Object.keys(material).length)) {
+    material[config.transport === "stdio" ? "env" : "headers"] = map;
+    return { action: "store", material };
   }
-  return {
-    action: "store",
-    material: {
-      ...material,
-      ...(secret ? { secret } : {}),
-      ...(env !== undefined ? { env } : {}),
-      ...(headers !== undefined ? { headers } : {}),
-    },
-  };
+  return removed || config.secret ? { action: "store", material } : { action: "keep" };
 }

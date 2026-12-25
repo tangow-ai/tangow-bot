@@ -25,7 +25,8 @@ export function AppEditor({
   const [endpoint, setEndpoint] = useState(server?.endpoint ?? "");
   const [command, setCommand] = useState(server?.command ?? "");
   const [args, setArgs] = useState(server?.args.join(" ") ?? "");
-  const [header, setHeader] = useState(server?.headerKeys[0] ?? "Authorization");
+  const initialHeader = server?.headerKeys[0] ?? "Authorization";
+  const [header, setHeader] = useState(initialHeader);
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,15 +46,20 @@ export function AppEditor({
               ...base,
               transport,
               command,
-              args: args.split(/\s+/).filter(Boolean),
-              env: {},
+              args:
+                server && args === server.args.join(" ")
+                  ? server.args
+                  : args.split(/\s+/).filter(Boolean),
+              ...(!server ? { env: {} } : {}),
               ...(secret ? { secret } : {}),
             }
           : {
               ...base,
               transport,
               endpoint,
-              headers: secret && header !== "Authorization" ? { [header]: secret } : {},
+              ...(!server || secret || header !== initialHeader
+                ? { headers: secret && header !== "Authorization" ? { [header]: secret } : {} }
+                : {}),
               ...(secret && header === "Authorization" ? { secret } : {}),
             };
       if (server) await rpc.mcp.servers.update({ id: server.id, config });
