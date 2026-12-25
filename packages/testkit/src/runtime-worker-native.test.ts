@@ -355,9 +355,9 @@ describe("the pi-native harness through the controller", () => {
       {
         expect(request) {
           const system = systemOf(request);
-          expect(system.indexOf("operating inside pi")).toBeGreaterThanOrEqual(0);
+          expect(system.indexOf("running inside pi")).toBeGreaterThanOrEqual(0);
           expect(system.indexOf("<addendum>\nYou are Ada, the user's bot.")).toBeGreaterThan(
-            system.indexOf("operating inside pi"),
+            system.indexOf("running inside pi"),
           );
           expect(system).not.toContain("never sent to a native harness");
           expect((request.tools ?? []).map((tool) => tool.function.name).sort()).toEqual([

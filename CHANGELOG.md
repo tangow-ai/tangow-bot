@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- Model pickers now offer the newest models from each provider and no longer list retired ones such as OpenAI o3, GPT-5 and Claude Sonnet 4.5, so a bot set to a retired model needs a new one.
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
 
