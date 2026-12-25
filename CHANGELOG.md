@@ -20,6 +20,7 @@ How to write an entry:
 #### Changed
 
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+- On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
 - On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
 
 #### Fixed

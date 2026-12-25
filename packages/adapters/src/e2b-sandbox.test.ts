@@ -3,8 +3,10 @@ import { mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from "node
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { CommandStartOpts } from "@e2b/desktop";
 import { Sandbox, SandboxNotFoundError, TimeoutError } from "@e2b/desktop";
 import { CommandExitError, Sandbox as RawSandbox, Template } from "e2b";
+import { parse } from "shell-quote";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { linkWorkspaceCommand } from "./computer-support.js";
 import { fakeE2BMachine } from "./e2b-machine.test-support.js";
@@ -915,6 +917,82 @@ describe("E2B computer backend", () => {
     expect(streamStop).not.toHaveBeenCalled();
     await provider.stop(computer, context);
     expect(desktop.pause).toHaveBeenCalled();
+  });
+
+  describe("remote commands per desktop action", () => {
+    const computer = { id: "box", providerRef: "box", kind: "e2b" as const, botId: "bot" };
+    const click = { kind: "pointer" as const, type: "click" as const, x: 1, y: 2 };
+
+    function recordedDesktop(onCommand: (step: string) => void = () => undefined) {
+      const machine = fakeE2BMachine("box");
+      const respond = desktopCommandResponder();
+      const steps: string[] = [];
+      const timeouts: number[] = [];
+      machine.sandbox.commands.run = vi.fn(async (command: string, opts?: CommandStartOpts) => {
+        const script = String(parse(command)[2]);
+        const settle = script.match(/^sleep ([\d.]+)/)?.[1];
+        const step = script.includes("TANGOW_DESKTOP=")
+          ? "screen"
+          : [
+              ...(settle ? [`settle ${settle}`] : []),
+              ...(script.includes("xdotool mousemove") ? ["click"] : []),
+              ...(script.includes("CURSOR") ? ["observe"] : []),
+            ].join("+");
+        steps.push(step);
+        timeouts.push(opts!.timeoutMs!);
+        onCommand(step);
+        return respond(command) ?? { stdout: "", stderr: "", exitCode: 0 };
+      }) as unknown as typeof machine.sandbox.commands.run;
+      const provider = new E2BSandboxProvider("test-key", {
+        create: async () => machine.sandbox,
+        connect: async () => machine.sandbox,
+        pause: async () => undefined,
+      });
+      return { provider, steps, timeouts };
+    }
+
+    it.each([
+      { observe: true, settleMs: 350, expected: ["screen", "click", "settle 0.35+observe"] },
+      { observe: true, settleMs: 9000, expected: ["screen", "click", "settle 5+observe"] },
+      { observe: true, settleMs: 0, expected: ["screen", "click", "observe"] },
+      { observe: false, settleMs: 350, expected: ["screen", "click", "settle 0.35"] },
+      { observe: false, settleMs: 0, expected: ["screen", "click"] },
+    ])(
+      "sends $expected for observe $observe and settle $settleMs",
+      async ({ observe, settleMs, expected }) => {
+        const { provider, steps } = recordedDesktop();
+        const result = await provider.act(
+          computer,
+          { actions: [click], observe, settleMs },
+          context,
+        );
+        expect(steps).toEqual(expected);
+        expect(result.completed).toBe(1);
+        expect(result.observation?.cursor).toEqual(observe ? { x: 10, y: 20 } : undefined);
+      },
+    );
+
+    it("gives the observation its full timeout on top of the settle delay", async () => {
+      const { provider, timeouts } = recordedDesktop();
+      await provider.act(computer, { actions: [click], settleMs: 600 }, context);
+      const [, action, observation] = timeouts;
+      expect(observation).toBe(action! + 600);
+    });
+
+    it("sends nothing more once the run is aborted between two actions", async () => {
+      const controller = new AbortController();
+      const { provider, steps } = recordedDesktop((step) => {
+        if (step === "click") controller.abort();
+      });
+      await expect(
+        provider.act(
+          computer,
+          { actions: [click, click], settleMs: 350 },
+          { ...context, signal: controller.signal },
+        ),
+      ).rejects.toThrow();
+      expect(steps).toEqual(["screen", "click"]);
+    });
   });
 
   it("gives Team bots distinct E2B screens and shared files", async () => {
