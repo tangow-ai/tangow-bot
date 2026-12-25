@@ -1795,6 +1795,17 @@ describe("mobile thread event reduction", () => {
     expect(ended?.backgroundTasks).toEqual([]);
   });
 
+  it("does not bring back a finished run when its events are replayed over a newer page", () => {
+    const caughtUp = { ...snapshot(), cursor: 12 };
+    for (const replayed of [
+      event("run.started", { runId: "run-1", seq: 10 }),
+      event("thread.progress", { runId: "run-1", seq: 11, payload: { delta: "A" } }),
+      event("run.failed", { runId: "run-1", seq: 12, payload: { error: "retried since" } }),
+    ]) {
+      expect(applyMobileThreadEvent(caughtUp, replayed)).toBe(caughtUp);
+    }
+  });
+
   it("leaves the snapshot unchanged for unrelated events", () => {
     const initial = snapshot();
     expect(applyMobileThreadEvent(initial, event("bot.updated"))).toBe(initial);

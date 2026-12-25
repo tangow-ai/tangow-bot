@@ -31,7 +31,6 @@ import type {
 } from "@tangow/core";
 import {
   ACTIVE_RUN_STATUSES,
-  abortableDelay,
   answersPendingQuestion,
   appendedEntries,
   attachmentsForThread,
@@ -211,6 +210,7 @@ import { CHAT_MOTION } from "../../../lib/chat-motion";
 import { useDebugMode } from "../../../lib/debug-mode";
 import type { CardEdits } from "../../../lib/draft-edit";
 import { draftEdit, dropDraftEdit, syncDraftEdit } from "../../../lib/draft-edit";
+import { followThread } from "../../../lib/follow-thread";
 import { commitHaptic, selectionHaptic, sendHaptic, successHaptic } from "../../../lib/haptics";
 import { dateLocaleForUi, t, useI18n } from "../../../lib/i18n";
 import type { ImageViewerPayload } from "../../../lib/image-viewer";
@@ -1318,64 +1318,67 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       if (abort.signal.aborted) return;
       // A jump settles with its own page, below.
       if (!messageId) setSettledThread(groupId ?? botId ?? null);
-      let cursor = next?.cursor ?? -1;
-      let retryMs = 250;
-      while (!abort.signal.aborted) {
-        try {
-          await subscribeThread(
-            groupId ? { groupId } : { botId: botId! },
-            cursor,
-            (event) => {
-              cursor = Math.max(cursor, event.seq);
-              retryMs = 250;
-              const appended = appendedEntries(event);
-              if (appended.some((entry) => entry.type === "clear")) {
-                expandedHistoryThread.current = null;
-                pinnedAroundRef.current = null;
-                historyEpoch.current += 1;
-              }
-              setSnap((prev) => applyMobileThreadEvent(prev, event));
-              if (event.type === "bot.updated") {
-                void refreshMentionBots();
-                void refreshGroups();
-              }
-              // Someone writing who was not in the group when it loaded has joined it since.
-              if (
-                groupId &&
-                appended.some(
-                  (entry) =>
-                    entry.type === "user.message" &&
-                    entry.payload.authorId !== undefined &&
-                    !knownPeople.current.has(entry.payload.authorId),
-                )
-              ) {
-                void refreshGroups();
-              }
-              if (botWordsOf(event).length > 0) {
-                readVisibleTarget.current = null;
-                markReadIfVisible();
-              }
-              if (isRunTerminalEvent(event)) {
-                if (botId) noteBotRunEnded(botId);
-                void refreshMentionBots();
-                if (groupId) void refreshGroups();
-                if (!jumpScrollTarget.current && !expandedHistoryThread.current) {
-                  void refresh().catch(() => undefined);
-                }
-              }
-            },
-            abort.signal,
-          );
-        } catch {
-          // A full refresh reconciles visible state; the event cursor still resumes without gaps.
-        }
-        if (abort.signal.aborted) break;
-        if (!jumpScrollTarget.current && !expandedHistoryThread.current) {
-          await refresh().catch(() => undefined);
-        }
-        await abortableDelay(retryMs, abort.signal);
-        retryMs = Math.min(retryMs * 2, 5_000);
-      }
+      const target = groupId ? { groupId } : { botId: botId! };
+      const readHead = () => rpc<{ cursor: number }>("threads/head", target);
+      let loaded = Boolean(next);
+      await followThread({
+        signal: abort.signal,
+        loaded: next ?? null,
+        readAgain: async () => {
+          // An older page someone is reading stays: the missed events then join it one by one.
+          if (jumpScrollTarget.current || expandedHistoryThread.current) return readHead();
+          const page = await refresh().catch(() => null);
+          loaded ||= Boolean(page);
+          // Events alone cannot fill a chat that has nothing to add them to: only its page can.
+          return page ?? (loaded ? readHead() : null);
+        },
+        subscribe: (cursor, onEvent) => subscribeThread(target, cursor, onEvent, abort.signal),
+        onEvent: (event, missed) => {
+          const appended = appendedEntries(event);
+          if (appended.some((entry) => entry.type === "clear")) {
+            expandedHistoryThread.current = null;
+            pinnedAroundRef.current = null;
+            historyEpoch.current += 1;
+          }
+          setSnap((prev) => applyMobileThreadEvent(prev, event));
+          if (missed) return;
+          if (event.type === "bot.updated") {
+            void refreshMentionBots();
+            void refreshGroups();
+          }
+          // Someone writing who was not in the group when it loaded has joined it since.
+          if (
+            groupId &&
+            appended.some(
+              (entry) =>
+                entry.type === "user.message" &&
+                entry.payload.authorId !== undefined &&
+                !knownPeople.current.has(entry.payload.authorId),
+            )
+          ) {
+            void refreshGroups();
+          }
+          if (botWordsOf(event).length > 0) {
+            readVisibleTarget.current = null;
+            markReadIfVisible();
+          }
+          if (isRunTerminalEvent(event)) {
+            if (botId) noteBotRunEnded(botId);
+            void refreshMentionBots();
+            if (groupId) void refreshGroups();
+            if (!jumpScrollTarget.current && !expandedHistoryThread.current) {
+              void refresh().catch(() => undefined);
+            }
+          }
+        },
+        onCaughtUp: () => {
+          if (botId) noteBotRunEnded(botId);
+          void refreshMentionBots();
+          if (groupId) void refreshGroups();
+          readVisibleTarget.current = null;
+          markReadIfVisible();
+        },
+      });
     })();
     return () => {
       abort.abort();

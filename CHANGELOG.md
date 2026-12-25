@@ -15,6 +15,13 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- On the iPhone and Android, an open conversation now catches up in one go when the connection comes back, instead of loading everything again for each reply it missed.
+- On the iPhone and Android, a conversation that could not load at first no longer downloads its whole history before it shows.
+
 ### 2026-12-24
 
 #### Changed

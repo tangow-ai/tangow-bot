@@ -1107,15 +1107,14 @@ export function applyMobileThreadEvent(
   prev: MobileSnapshot | null,
   event: ProductEvent,
 ): MobileSnapshot | null {
-  if (!prev) return prev;
+  // Replayed after a drop: the page read since already holds it.
+  if (!prev || (prev.cursor !== undefined && event.seq <= prev.cursor)) return prev;
   if (event.type === "session.entry.appended" || event.type === "thread.progress") {
     return applyEntryEvent(prev, event);
   }
   if (event.type === "thread.background_tasks") {
     const tasks = event.payload.backgroundTasks;
-    if (!isBackgroundTaskList(tasks) || (prev.cursor !== undefined && event.seq <= prev.cursor)) {
-      return prev;
-    }
+    if (!isBackgroundTaskList(tasks)) return prev;
     return { ...prev, cursor: event.seq, backgroundTasks: tasks };
   }
   const layer = reduceProgressLayer(prev.layer, event);
