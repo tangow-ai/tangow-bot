@@ -1,5 +1,5 @@
 import type { Bot, BotMcpServer, IntegrationSetupState, McpServer } from "@tangow/contracts";
-import { deriveMcpApp } from "@tangow/core";
+import { deriveMcpApp } from "@tangow/core/mcp-app";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
