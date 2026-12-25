@@ -76,7 +76,7 @@ final class Talking: XCTestCase {
     let single = field.frame.height
     field.typeText("\ntwo\nthree\nfour\nfive")
     let five = field.frame.height
-    XCTAssertGreaterThan(five, single * 3)
+    XCTAssertGreaterThan(five, single + 70, "Four more lines")
     field.typeText("\nsix\nseven")
     XCTAssertEqual(field.frame.height, five, accuracy: 4)
     let typed = field.value as? String
