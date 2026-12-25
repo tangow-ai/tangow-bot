@@ -18,6 +18,31 @@ export async function hiddenPeerRunIds(prisma: RunDb, runIds: string[]): Promise
     where: { id: { in: runIds }, trigger: "bot_message" },
     select: { id: true, sourceMessageId: true, bot: { select: { parentBotId: true } } },
   });
+  return hiddenPeers(
+    prisma,
+    runs.map((run) => ({ ...run, parentBotId: run.bot.parentBotId })),
+  );
+}
+
+type PeerRun = { id: string; sourceMessageId: string | null; parentBotId: string | null };
+
+/** Read the person and peer classification together, including on the first event of a run. */
+export async function groupRunVisibility(prisma: RunDb, runIds: string[], viewerId: string) {
+  const runs = await prisma.$queryRaw<Array<PeerRun & { own: boolean; trigger: string }>>`
+    SELECT r.id, r."userId" = ${viewerId} AS own, r.trigger, r."sourceMessageId", b."parentBotId"
+    FROM runs r JOIN bots b ON b.id = r."botId"
+    WHERE r.id = ANY(${runIds}::text[])`;
+  const hidden = await hiddenPeers(
+    prisma,
+    runs.filter((run) => run.trigger === "bot_message"),
+  );
+  return {
+    hidden,
+    own: new Set(runs.filter((run) => run.own).map((run) => run.id)),
+  };
+}
+
+async function hiddenPeers(prisma: RunDb, runs: PeerRun[]) {
   const contexts = await loadBotMessageContexts(
     prisma,
     runs.flatMap((run) => run.sourceMessageId ?? []),
@@ -26,7 +51,7 @@ export async function hiddenPeerRunIds(prisma: RunDb, runIds: string[]): Promise
     runs
       .filter(
         (run) =>
-          run.bot.parentBotId != null ||
+          run.parentBotId != null ||
           !botMessageRelaysToUser(
             run.sourceMessageId ? contexts.get(run.sourceMessageId) : undefined,
           ),

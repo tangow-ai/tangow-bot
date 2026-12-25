@@ -32,6 +32,8 @@ How to write an entry:
 #### Fixed
 
 - If a saved model is no longer listed by its provider, the run now stops instead of sending that provider’s API key to OpenRouter.
+- When you ask a bot a follow-up in a group chat, it uses the shared conversation and the details of its earlier work for you.
+- In a group chat, everyone can follow the conversation and see approval cards, while detailed steps and approval arguments stay with the person who asked the bot.
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
 - On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.

@@ -751,11 +751,16 @@ describe("threadSnapshot", () => {
     ];
     const prisma = {
       ...groupPrisma(groupRunFindMany({})),
-      run: {
-        findMany: vi.fn(async () => [
-          { id: "run-peer", bot: { parentBotId: "bot-chief" }, sourceMessage: null },
-        ]),
-      },
+      user: { findMany: vi.fn(async () => []) },
+      $queryRaw: vi.fn().mockResolvedValue([
+        {
+          id: "run-peer",
+          trigger: "bot_message",
+          own: true,
+          parentBotId: "bot-chief",
+          sourceMessageId: null,
+        },
+      ]),
     } as unknown as PrismaClient;
 
     const snapshot = await threadSnapshot({ sessionLog: tailOf(page), prisma }, groupTarget());
@@ -1178,6 +1183,7 @@ function tailOf(entries: SessionEntry[]) {
 function groupTarget() {
   return {
     kind: "group",
+    viewerId: "user-1",
     groupId: "group-1",
     groupName: "Group",
     members: [],
@@ -1766,6 +1772,7 @@ describe("sendThreadMessage", () => {
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Group",
       threadId: "thread-1",
@@ -1854,6 +1861,7 @@ describe("sendThreadMessage", () => {
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Group",
       threadId: "thread-1",
@@ -2343,6 +2351,7 @@ describe("sendThreadMessage", () => {
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Group",
       threadId: "thread-1",
@@ -2378,6 +2387,7 @@ describe("a group send runs as its sender", () => {
   const actor = { spaceId: "workspace-1", userId: "ana" } as Actor;
   const target = {
     kind: "group",
+    viewerId: actor.userId,
     groupId: "group-1",
     groupName: "Group",
     threadId: "thread-1",
@@ -2586,6 +2596,7 @@ describe("stopThreadRuns", () => {
     } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Test group",
       threadId: "thread-1",
@@ -2739,6 +2750,7 @@ describe("stopThreadRuns", () => {
     } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Test group",
       threadId: "thread-1",
@@ -2991,6 +3003,7 @@ describe("sendThreadMessage while a proposal card waits", () => {
       { spaceId: "workspace-1", userId: "user-1" } as Actor,
       {
         kind: "group",
+        viewerId: "user-1",
         groupId: "group-1",
         groupName: "Group",
         threadId: "thread-1",
@@ -3065,6 +3078,7 @@ describe("sendThreadMessage while a proposal card waits", () => {
         { spaceId: "workspace-1", userId: "user-1" } as Actor,
         {
           kind: "group",
+          viewerId: "user-1",
           groupId: "group-1",
           groupName: "Group",
           threadId: "thread-1",

@@ -16,7 +16,11 @@ import {
 } from "@tangow/contracts";
 import { projectThreadItems } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { appendSessionEntryInTransaction, createThreadEvents } from "@tangow/db";
+import {
+  appendSessionEntryInTransaction,
+  createThreadEvents,
+  createThreadMessage,
+} from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import type { LogEvent } from "@tangow/logging";
@@ -2503,6 +2507,119 @@ describe("interactive executor sessions with durable history", () => {
     expect(
       await prisma.run.findUnique({ where: { id: run.id }, select: { status: true, error: true } }),
     ).toEqual({ status: "completed", error: null });
+  });
+
+  it("builds the same bot's group history for the person who woke it", async () => {
+    const { prisma } = database;
+    const spaceId = "space-1";
+    const userId = "user-1";
+    await prisma.user.create({ data: { id: "other", name: "Other", email: "other@tangow.test" } });
+    const group = await prisma.chatGroup.create({
+      data: {
+        spaceId,
+        userId,
+        name: "Team",
+        people: { create: [{ userId }, { userId: "other" }] },
+        members: { create: { botId: BOT } },
+      },
+    });
+    const thread = await prisma.thread.create({ data: { spaceId, userId, groupId: group.id } });
+    const wake = async (person: string, replyToMessageId?: string) => {
+      const scope = { spaceId, threadId: thread.id, botId: BOT, userId: person };
+      const prompt = "Look it up";
+      const message = await createThreadMessage(prisma, {
+        threadId: thread.id,
+        feedBotId: BOT,
+        role: "user",
+        authorId: person,
+        blocks: [{ kind: "text", text: prompt }],
+        replyToMessageId,
+      });
+      const task = await prisma.task.create({ data: { ...scope, prompt, status: "queued" } });
+      return prisma.run.create({
+        data: {
+          ...scope,
+          taskId: task.id,
+          status: "queued",
+          trigger: "user",
+          sourceMessageId: message.id,
+        },
+      });
+    };
+    const first = await wake(userId);
+    await fixture({
+      database: prisma,
+      run: first,
+      runtime: async function* (request) {
+        await request.executeTool!("message_user", { message: "Shared answer" }, "say");
+        yield {
+          type: "done",
+          text: "Done",
+          privateFinalText: JSON.stringify({ version: 1, results: ["First fact"], references: [] }),
+        };
+      },
+    }).request();
+    const sessionId = SessionIdSchema.parse(thread.sessionId);
+    const legacy = await prisma.$transaction(async (tx) => {
+      const prior = { sessionId, botId: BOT, runId: first.id };
+      await appendSessionEntryInTransaction(tx, {
+        ...prior,
+        type: "tool.call",
+        payload: { callId: "old", name: "lookup", input: "{}" },
+      });
+      await appendSessionEntryInTransaction(tx, {
+        ...prior,
+        type: "tool.result",
+        payload: { callId: "old", output: "Earlier output", isError: false, artifactIds: [] },
+      });
+      await appendSessionEntryInTransaction(tx, {
+        sessionId,
+        botId: BOT,
+        type: "helper.report",
+        payload: { helperId: first.id, status: "completed", profile: null, report: "First report" },
+      });
+      await appendSessionEntryInTransaction(tx, {
+        sessionId,
+        botId: BOT,
+        type: "helper.question",
+        payload: { helperId: first.id, question: "First question" },
+      });
+      return appendSessionEntryInTransaction(tx, {
+        ...prior,
+        type: "assistant.text",
+        payload: {
+          blocks: [
+            { kind: "text", text: "Earlier answer" },
+            {
+              kind: "steps",
+              steps: [
+                {
+                  label: "Lookup",
+                  count: 1,
+                  calls: [{ name: "lookup", input: "{}", output: "Earlier output" }],
+                },
+              ],
+            },
+          ],
+        },
+      });
+    });
+    const read = async (person: string, replyTo?: string) => {
+      const request = await fixture({
+        database: prisma,
+        run: await wake(person, replyTo),
+      }).request();
+      return JSON.stringify([request.history, request.prompt]);
+    };
+    const other = await read("other", legacy.id);
+    const own = await read(userId);
+    for (const history of [own, other]) expect(history).toContain("Shared answer");
+    expect(other).toContain("Earlier answer");
+    expect(other).not.toContain("Earlier output");
+    for (const detail of ["First fact", "First report", "First question"]) {
+      expect(own).toContain(detail);
+      expect(other).not.toContain(detail);
+    }
   });
 
   it("runs twice with isolated traces, one published answer and a factual recap without replaying finished tools", async () => {
