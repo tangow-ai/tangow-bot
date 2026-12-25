@@ -418,6 +418,14 @@ describe("provisioning network rollback", () => {
     expect(mocks.docker.createContainer).not.toHaveBeenCalled();
   });
 
+  it("does not remove an existing network after failed creation", async () => {
+    const { network } = fixture();
+    mocks.docker.createNetwork.mockRejectedValue(new Error("network already exists"));
+    mocks.docker.createContainer.mockRejectedValue(new Error("container creation failed"));
+    expect((await provision()).status).toBe(500);
+    expect(network.remove).not.toHaveBeenCalled();
+  });
+
   it("preserves the provision error if Docker refuses cleanup of active resources", async () => {
     const { network, container } = fixture();
     container.start.mockRejectedValue(new Error("start response lost"));
