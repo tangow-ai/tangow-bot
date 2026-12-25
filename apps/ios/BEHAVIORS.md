@@ -485,3 +485,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S11.3 · HomeTests.testAnswerHereSettlesAnOpenQuestion, HomeTests.testWaitingAcrossSpacesAndRetry, manual receipt check — Answer in place with the conversation controls. Both surfaces share a submission lock. A refusal permits retry. A receipt shows the submitted edits before folding away.
 - S11.4 · Searching.testSearch, manual pull and failure checks — Refresh on pull and as Home changes. Only a successful empty read shows “Nothing on your plate.” Unsupported cards remain visible.
 - S11.5 · HomeTests.testGroupMenuMovesOnlyThatGroup, HomeTests.testRefusedSilence, manual long press — A Home context menu pins groups only and toggles available notification settings. A refusal restores the row and reports the failure.
+- S11.6 Returning from another space’s card shows that space on Home. Editing a mail in either place changes what Send submits in both.
+- S11.7 Answers arriving ahead of a stale inbox stay closed. A receipt settles for 400 ms after its animation, then folds without covering the next card.
+- S11.8 Consecutive menu actions save in order. A refusal stays on Home until dismissed, independently of load errors.
+- S11.9 Only Your turn keeps an unsent protected field through scrolling. Leaving the page, removing the card or signing out clears it.

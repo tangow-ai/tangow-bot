@@ -131,83 +131,114 @@ struct TurnFeed: View {
   let session: Session
   let taps: Int
   @State private var path: [WaitingItem] = []
+  @State private var position = ScrollPosition(edge: .top)
+  @Environment(\.dynamicTypeSize) private var size
+  @State private var secrets: [String: String] = [:]
   @Environment(\.bar) private var bar
   @Environment(\.accessibilityReduceMotion) private var reduced
 
   var body: some View {
     NavigationStack(path: $path) {
-      ScrollViewReader { reader in
-        ScrollView {
-          LazyVStack(alignment: .leading, spacing: 20) {
-            Text("Your turn").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-              .padding(.top, 12).id("top")
-            ForEach(session.turns) { item in
-              VStack(alignment: .leading, spacing: 8) {
-                Button {
-                  if let space = item.chat.spaceId { session.select(space) }
-                  path.append(item)
-                } label: {
-                  HStack(spacing: 8) {
-                    Portrait(character: item.avatar, status: "", working: false, size: 20)
-                    Text(item.sender)
-                    if session.pages.count > 1 {
-                      Text("· " + item.space).foregroundStyle(Tokens.mutedForeground)
-                    }
-                    Spacer(minLength: 0)
-                    if let time = threadTime(item.time, now: .now, calendar: .current) {
-                      Text(time).foregroundStyle(Tokens.mutedForeground)
-                    }
-                    Image(systemName: "chevron.right").foregroundStyle(Tokens.mutedForeground)
-                  }.font(.caption).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                  .accessibilityLabel("Open the conversation with " + item.sender)
-                  .accessibilityValue(item.space)
-                let talk = session.conversation(with: item.chat)
-                if let receipt = session.receipts[item.id] {
-                  if let line = receipt.line {
-                    Label(line, systemImage: "checkmark")
-                    if let bubble = receipt.bubble, !bubble.isEmpty {
-                      Text(bubble).frame(maxWidth: .infinity, alignment: .trailing)
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 20) {
+          Text("Your turn").font(.largeTitle).accessibilityAddTraits(.isHeader)
+            .padding(.top, 12)
+          ForEach(session.turns) { item in
+            VStack(alignment: .leading, spacing: 8) {
+              Button {
+                if let space = item.chat.spaceId { session.select(space) }
+                path.append(item)
+              } label: {
+                HStack(spacing: 8) {
+                  Portrait(character: item.avatar, status: "", working: false, size: 20)
+                  let time = threadTime(item.time, now: .now, calendar: .current)
+                  if size.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                      Text(item.sender)
+                      HStack {
+                        if session.pages.count > 1 { Text(item.space).lineLimit(1) }
+                        Spacer(minLength: 0)
+                        if let time { Text(time).fixedSize() }
+                      }.foregroundStyle(Tokens.mutedForeground)
                     }
                   } else {
-                    PromptView(card: Decision(receipt, row: item.id, in: talk))
+                    Text(item.sender).lineLimit(1)
+                    if session.pages.count > 1 {
+                      Text("· " + item.space).lineLimit(1).layoutPriority(1)
+                        .foregroundStyle(Tokens.mutedForeground)
+                    }
+                    Spacer(minLength: 0)
+                    if let time { Text(time).fixedSize().foregroundStyle(Tokens.mutedForeground) }
                   }
-                } else if let card = talk.card(item) {
-                  PromptView(card: card)
-                } else {
-                  Text("Open Tangow to see this")
-                }
-              }
-              .transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
-              .animation(reduced ? nil : Tokens.slide, value: session.receipts[item.id] != nil)
+                  Image(systemName: "chevron.right").foregroundStyle(Tokens.mutedForeground)
+                }.font(.caption).contentShape(Rectangle())
+              }.buttonStyle(.plain)
+                .accessibilityLabel("Open the conversation with " + item.sender)
+                .accessibilityValue(item.space)
+              content(item)
             }
-          }.padding(.horizontal).padding(.bottom, bar)
-            .animation(reduced ? nil : Tokens.slide, value: session.turns.map(\.id))
-        }
-        .overlay {
-          if session.turns.isEmpty {
-            if let error = session.error {
-              Text(error)
-            } else if !session.pages.isEmpty {
-              VStack {
-                Image(systemName: "tray").font(.largeTitle)
-                Text("Nothing on your plate.")
-              }
-              .foregroundStyle(Tokens.mutedForeground)
+            .transition(
+              reduced ? .identity : .opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+          }
+        }.padding(.horizontal).padding(.bottom, bar)
+          .animation(reduced ? nil : Tokens.slide, value: session.receipts.keys.sorted())
+          .animation(reduced ? nil : Tokens.slide, value: session.turns.map(\.id))
+      }
+      .overlay {
+        if session.turns.isEmpty {
+          if let error = session.error {
+            Text(error)
+          } else if !session.pages.isEmpty {
+            VStack(spacing: 12) {
+              Image(systemName: "tray").font(.system(size: 32))
+              Text("Nothing on your plate.")
             }
+            .foregroundStyle(Tokens.mutedForeground).padding(.bottom, 104)
           }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .refreshable { await session.refresh(again: true) }
-        .onChange(of: taps) {
-          if path.isEmpty { reader.scrollTo("top", anchor: .top) } else { path = [] }
-        }
+      }
+      .scrollPosition($position)
+      .onDisappear { secrets = [:] }
+      .onChange(of: session.turns.map(\.id)) { _, ids in
+        secrets = secrets.filter { ids.contains($0.key) }
+      }
+      .onChange(of: session.receipts.keys.sorted()) { _, ids in
+        for id in ids { secrets[id] = nil }
+      }
+      .scrollDismissesKeyboard(.interactively)
+      .refreshable { await session.refresh(again: true) }
+      .onChange(of: taps) {
+        if path.isEmpty { position.scrollTo(edge: .top) } else { path = [] }
       }
       .toolbar(.hidden, for: .navigationBar)
       .onAmbient(header: true)
       .navigationDestination(for: WaitingItem.self) { item in
         ThreadView(conversation: session.conversation(with: item.chat), entry: item.entryId)
       }
+    }
+  }
+
+  @ViewBuilder private func content(_ item: WaitingItem) -> some View {
+    let talk = session.conversation(with: item.chat)
+    if let receipt = session.receipts[item.id] {
+      if let line = receipt.line {
+        Label(line, systemImage: "checkmark").font(.footnote).foregroundStyle(
+          Tokens.mutedForeground)
+        if let bubble = receipt.bubble, !bubble.isEmpty {
+          Text(bubble).foregroundStyle(Tokens.chatUserForeground)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(Tokens.chatUser, in: .rect(cornerRadius: 20))
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      } else {
+        PromptView(card: Decision(receipt, row: item.id, in: talk))
+      }
+    } else if let card = talk.card(item) {
+      PromptView(
+        card: card,
+        protectedValue: Binding(get: { secrets[item.id] ?? "" }, set: { secrets[item.id] = $0 }))
+    } else {
+      Text("Open Tangow to see this")
     }
   }
 }

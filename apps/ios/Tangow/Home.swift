@@ -63,6 +63,11 @@ struct Home: View {
               if session.pages.indices.contains(index) { session.select(session.pages[index].id) }
             }
           }
+          .onChange(of: session.selected) { _, selected in
+            if let selected, target.viewID(type: String.self) != selected {
+              target.scrollTo(id: selected, anchor: .leading)
+            }
+          }
           .onChange(of: session.pages.map(\.id), initial: true) {
             if let selected = session.selected { target.scrollTo(id: selected, anchor: .leading) }
           }
@@ -117,6 +122,12 @@ struct Home: View {
         }
       }
     }
+    .alert(
+      session.updateError ?? "",
+      isPresented: Binding(
+        get: { session.updateError != nil }, set: { if !$0 { session.updateError = nil } }
+      )
+    ) {}
     .onChange(of: taps) { path = [] }
     // Midnight, or another time zone, changes what a time reads as.
     .onReceive(

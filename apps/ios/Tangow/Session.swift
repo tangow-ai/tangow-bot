@@ -24,13 +24,13 @@ import SwiftUI
   var hasTurns: Bool { turns.contains { receipts[$0.id] == nil } }
 
   func acknowledge(_ requestID: String, body: String) async {
+    answered.insert(requestID)
     guard let item = turns.first(where: { $0.prompt?.requestID == requestID }),
       let key = item.prompt?.key, let engine
     else { return }
-    answered.insert(requestID)
     if let receipt = try? await engine.receipt(key, body), self.engine === engine {
       receipts[item.id] = receipt
-      try? await Task.sleep(for: .milliseconds(400))
+      try? await Task.sleep(for: .milliseconds(Tokens.arrivalMilliseconds + 400))
     }
     guard self.engine === engine else { return }
     conversations[item.chat.id]?.forgetTurn(item)
@@ -223,12 +223,24 @@ import SwiftUI
     }
   }
 
-  private var updating = Set<String>()
+  var updateError: String?
+  private var updates: [String: Task<Void, Never>] = [:]
   func organize(_ chat: Chat, pin: Bool) async {
-    guard let engine, pin ? chat.isGroup && chat.pinned != nil : chat.canMute == true,
-      updating.insert(chat.id).inserted
-    else { return }
-    defer { updating.remove(chat.id) }
+    guard let engine, pin ? chat.isGroup && chat.pinned != nil : chat.canMute == true else {
+      return
+    }
+    let previous = updates[chat.id]
+    let task = Task {
+      await previous?.value
+      guard self.engine === engine else { return }
+      await save(chat, pin: pin, engine: engine)
+    }
+    updates[chat.id] = task
+    await task.value
+    if updates[chat.id] == task { updates[chat.id] = nil }
+  }
+
+  private func save(_ chat: Chat, pin: Bool, engine: Engine) async {
     do {
       let request = try await engine.organize(
         chat, action: pin ? "pin" : "mute",
@@ -242,7 +254,12 @@ import SwiftUI
       guard self.engine === engine else { return }
       try? await engine.restore(chat)
       await arrange()
-      self.error = "Could not update chat"
+      guard self.engine === engine else { return }
+      if case Failure.rejected(let reason) = error {
+        updateError = reason
+      } else {
+        updateError = "Could not update chat"
+      }
     }
   }
 
@@ -366,6 +383,8 @@ import SwiftUI
     conversations = [:]
     turns = []
     answered = []
+    updates = [:]
+    updateError = nil
     receipts = [:]
     search.edit("", in: self)
     pages = []

@@ -56,6 +56,7 @@ function travelEntry(type: string, payload: object) {
 let reads = 0;
 let multiple = false;
 let showCity = false;
+let locatedCity = false;
 const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
 let searches = 0;
 let created = false;
@@ -495,6 +496,7 @@ const server = createServer(async (req, res) => {
     tries.clear();
     multiple = password === "spaces";
     showCity = password === "turns";
+    locatedCity = false;
     created = false;
     return reply({ token: "fixture" });
   }
@@ -596,30 +598,42 @@ const server = createServer(async (req, res) => {
     }));
     return reply({
       json: {
-        current: { id: "home", bots, groups: left ? [] : [crew] },
+        current: {
+          id: "home",
+          bots: bots.filter((b) => !showCity || b.id !== "extra1"),
+          groups: left ? [] : [crew],
+        },
         spaces: [
           ...(multiple ? [empty("Lab")] : []),
           {
             id: "home",
             name: "Personal",
-            pending:
-              showCity && prompts.length === 2
-                ? [
-                    {
-                      entryId: "p2",
-                      runId: "plan",
-                      botId: "extra1",
-                      botName: "Helper 1",
-                      groupId: null,
-                      groupName: null,
-                      avatarCharacter: "punk",
-                      card: city,
-                      createdAt: new Date(start).toISOString(),
-                    },
-                  ]
-                : [],
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
+          ...(showCity
+            ? [
+                {
+                  ...empty("Lab"),
+                  bots: bots.filter((b) => b.id === "extra1"),
+                  pending:
+                    prompts.length === 2
+                      ? [
+                          {
+                            entryId: "p2",
+                            runId: "plan",
+                            botId: "extra1",
+                            botName: "Helper 1",
+                            groupId: null,
+                            groupName: null,
+                            avatarCharacter: "punk",
+                            card: city,
+                            createdAt: new Date(start).toISOString(),
+                          },
+                        ]
+                      : [],
+                },
+              ]
+            : []),
           ...(multiple ? ["Studio 1", "Studio 2", "Studio 3", "Studio 4"].map(empty) : []),
         ],
       },
@@ -803,7 +817,8 @@ const server = createServer(async (req, res) => {
       return reply({ json: { ok: true } });
     }
     if (json.botId === "extra1" && req.url.endsWith("/answer")) {
-      if (req.headers["x-tangow-space-id"] !== "home") return res.writeHead(400).end();
+      if (!locatedCity || req.headers["x-tangow-space-id"] !== "Lab")
+        return res.writeHead(400).end();
       if (prompts.length === 6 && json.messageId === "p6" && json.runId === "plan") {
         if (json.answer !== "example") {
           res.statusCode = 400;
@@ -918,6 +933,7 @@ const server = createServer(async (req, res) => {
       return reply({ json: { ok: true } });
     }
     if (json.botId === "extra1" && (req.url.endsWith("/get") || json.around?.entryId === "p2")) {
+      if (json.around?.entryId === "p2") locatedCity = true;
       const stale = staleKey;
       staleKey = false;
       const run = {

@@ -590,7 +590,11 @@ import XCTest
     await card.send("allow")
     XCTAssertNil(server.bodies["threads/answer"])
     XCTAssertEqual(card.error, "Enter a message.")
+    let other = Decision(card.prompt, row: "feed", in: talk)
+    other.fields["text"] = "Edited here"
+    XCTAssertEqual(card.fields["text"], "Edited here")
     card.fields["text"] = "Meet at noon"
+    XCTAssertEqual(other.fields["text"], "Meet at noon")
     server.answers["threads/answer"] = { throw Failure.rejected("Try later") }
     await card.send("allow")
     XCTAssertEqual(card.error, "Try later")

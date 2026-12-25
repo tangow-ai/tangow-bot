@@ -94,6 +94,17 @@ import SwiftUI
     }
   }
 
+  // The two views own their edits. When both release a draft, its changes go with it.
+  @ObservationIgnored private let drafts = NSMapTable<NSString, Decision.Edits>.strongToWeakObjects()
+  func edits(for prompt: Prompt) -> Decision.Edits {
+    guard prompt.kind == "draft", !prompt.key.isEmpty else { return Decision.Edits() }
+    let id = prompt.requestID as NSString
+    if let edits = drafts.object(forKey: id) { return edits }
+    let edits = Decision.Edits()
+    drafts.setObject(edits, forKey: id)
+    return edits
+  }
+
   @ObservationIgnored private var feedCards: [String: Decision] = [:]
   func card(_ item: WaitingItem) -> Decision? {
     guard let prompt = item.prompt else { return nil }
@@ -132,7 +143,7 @@ import SwiftUI
           let request = try await engine.answer(
             chat, row: row, key: key, input: input, secret: secret)
           guard current(), !Task.isCancelled else { throw CancellationError() }
-          body = secret.isEmpty ? request.body : #"{"json":{}}"#
+          body = decision.prompt.receiptBody(request)
           return request
         },
         then: { _, raw in
@@ -267,6 +278,8 @@ import SwiftUI
   func leave() {
     dictation.cancel()
     gone = true
+    drafts.removeAllObjects()
+    feedCards = [:]
     outgoing = []
     pending = []
     skips = []

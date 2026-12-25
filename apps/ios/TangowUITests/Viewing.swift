@@ -46,6 +46,7 @@ final class Viewing: XCTestCase {
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(context.waitForExistence(timeout: 4))
     tabs["Home"].tap()
+    XCTAssertTrue(app.navigationBars.buttons["Lab"].waitForExistence(timeout: 5))
     let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 1,'")).firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: 12))
     while row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }

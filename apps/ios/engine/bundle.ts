@@ -189,6 +189,7 @@ ${[
     static let press = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.press / 1000})
     static let fill = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.fill / 1000})
     static let morph = Animation.easeInOut(duration: ${motion.morph / 1000})
+    static let arrivalMilliseconds = ${motion.arrive}
     static let slide = Animation.timingCurve(${parse(motion.ease, /^cubic-bezier\((.*)\)$/)[0]}, duration: ${motion.arrive / 1000})
 }
 `,

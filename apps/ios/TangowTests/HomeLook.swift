@@ -195,6 +195,23 @@ import XCTest
 }
 
 extension HomeLook {
+  func testTrayOnlyAfterLoading() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("localhost"), token: "session"))
+    defer { try? store.clear() }
+    let server = Server()
+    server.answers["me"] = { Sample.me }
+    server.answers["spaces/list"] = { Sample.list(groups: []) }
+    let session = Session(store: store, transport: server.reply, stream: server.stream)
+    await show(TurnFeed(session: session, taps: 0))
+    let center = window.bounds.insetBy(dx: 30, dy: window.bounds.height / 3)
+    func marks() -> Int { lights(center).filter { $0 < 0.75 }.count }
+    XCTAssertEqual(marks(), 0)
+    await session.refresh()
+    await rest()
+    XCTAssertGreaterThan(marks(), 100)
+  }
+
   func testPager() async throws {
     let server = Server()
     let store = Vault(service: UUID().uuidString)
@@ -228,6 +245,11 @@ extension HomeLook {
     let scroll = try XCTUnwrap(
       scrolls(window).first { $0.contentSize.width > $0.bounds.width * 1.5 })
     let width = scroll.bounds.width
+    session.select("2")
+    await rest()
+    XCTAssertEqual(scroll.contentOffset.x, 2 * width, accuracy: 1)
+    session.select("0")
+    await rest()
     let title = CGRect(x: width / 2 - 100, y: window.safeAreaInsets.top + 4, width: 200, height: 24)
     let before = lights(title).filter { $0 < 0.5 }.count
     scroll.contentOffset.x = width * 0.65
