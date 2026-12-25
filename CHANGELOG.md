@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-25
 
+#### Changed
+
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+
 #### Fixed
 
 - Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
