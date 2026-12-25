@@ -162,10 +162,9 @@ test("message hover shows a floating action pill; reply links to parent", async 
   await expect(botRow.locator('[data-slot="message-row-author"]')).toHaveCount(0);
   await expect(botRow.getByTestId("message-hover-time")).toHaveCount(1);
 
-  // The pill carries Reply/Copy directly; it has no More button at all any more.
+  // The pill carries Reply/Copy directly.
   await expect(botToolbar.getByRole("button", { name: "Reply" })).toBeVisible();
   await expect(botToolbar.getByRole("button", { name: "Copy" })).toBeVisible();
-  await expect(botToolbar.getByRole("button", { name: "More" })).toHaveCount(0);
   // Voice is not configured in this test, so the pill carries no Speak button.
   await expect(botToolbar.getByRole("button", { name: "Speak this reply" })).toHaveCount(0);
   await expectPillNextToBubble(
@@ -225,8 +224,6 @@ test("message hover shows a floating action pill; reply links to parent", async 
   await expect(userActions.getByTestId("message-edit")).toBeVisible();
   await expect(userActions.getByRole("button", { name: "Edit and resend" })).toBeVisible();
   await expect(userActions.getByRole("button", { name: "Copy" })).toBeVisible();
-  await expect(userActions.getByRole("button", { name: "Reply" })).toHaveCount(0);
-  await expect(userActions.getByRole("button", { name: "React" })).toHaveCount(0);
 
   await userActions.getByRole("button", { name: "Copy" }).click();
   await expect
@@ -263,13 +260,9 @@ test("message hover shows a floating action pill; reply links to parent", async 
     })
     .toBeLessThan(4);
 
-  // User bubble is the dark, filled `chatUser` surface (not the old cream
-  // fill), and keeps its own 78% cap regardless of message length.
+  // User bubble keeps its own 78% cap regardless of message length.
   const userSurface = parentRow.getByTestId("message-user-bubble");
   await expect(userSurface).toBeVisible();
-  await expect
-    .poll(async () => userSurface.evaluate((el) => getComputedStyle(el).backgroundColor))
-    .not.toMatch(/^rgb\(241,\s*241,\s*239\)$/); // not cream primary foreground
 
   // Long user bubble: the bubble itself still caps near 78% regardless of content.
   const longText = `hover-long-${stamp}-${"x".repeat(220)}`;

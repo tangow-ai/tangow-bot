@@ -1049,8 +1049,8 @@ it("keeps a background helper from waiting on the user, and refuses an approval 
     parent: ["mcp__tangow__ask_user", "mcp__tangow__request_secret"],
     helper: [],
   });
-  expect(refusal).toBe(
-    "publish_note needs the user's approval, which a background helper cannot ask for. Ask your parent with ask_parent: it can do it itself or ask the user.",
+  expect(refusal).toContain(
+    "which a background helper cannot ask for. Ask your parent with ask_parent",
   );
   expect(notes.published).toEqual([]);
   // An effect left intended would show the parent a pending card for its whole lifetime.

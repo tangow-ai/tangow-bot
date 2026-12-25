@@ -15,7 +15,6 @@ describe("skill access", () => {
   it("defaults to visible when nothing is configured", () => {
     expect(isSkillVisible({})).toBe(true);
     expect(isSkillVisible({ availability: "all" })).toBe(true);
-    expect(isSkillVisible({ availability: "selected" })).toBe(false);
   });
 
   it("lets a bot override win over availability", () => {

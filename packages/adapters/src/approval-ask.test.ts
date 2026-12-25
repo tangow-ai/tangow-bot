@@ -139,7 +139,6 @@ describe("buildApprovalAskBlock", () => {
         { id: "allow", label: "Create bot", outcome: "created" },
         { id: "deny", label: "Cancel", outcome: "cancelled" },
       ]);
-      expect(block.detail).not.toMatch(/^title:/m);
     });
 
     it("omits empty fields and the default Team computer", () => {

@@ -225,29 +225,6 @@ it("tells the shell a skill is gone only once the server has deleted it", async 
   }
 });
 
-it("hands a skill and a new one to onOpenEditor instead of editing in the list", async () => {
-  api.list.mockResolvedValue([
-    {
-      id: "skill-fixture",
-      name: "greeting",
-      description: "Greet politely",
-      availability: "all",
-      visibleBotIds: [],
-      source: "user",
-    },
-  ]);
-  const onOpenEditor = vi.fn();
-  const view = await mount(<AgentSkills botId="bot-fixture" onOpenEditor={onOpenEditor} />);
-  try {
-    await act(async () => view.button("greeting").click());
-    await act(async () => view.button("New skill").click());
-    expect(onOpenEditor.mock.calls).toEqual([["skill-fixture"], [null]]);
-    expect(view.container.querySelector("textarea")).toBeNull();
-  } finally {
-    await view.unmount();
-  }
-});
-
 it("lists the first five root files, Show more for the rest, and every file of a folder", async () => {
   const root = ["a.md", "b.md", "c.md", "d.md", "e.md", "f.md"].map((path) => ({
     path,

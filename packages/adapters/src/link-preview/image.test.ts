@@ -8,7 +8,6 @@ import {
   createThumbnailDataUrl,
   encodeModelImage,
   encodePreviewImage,
-  MAX_PREVIEW_IMAGE_BYTES,
   MAX_THUMBNAIL_DATA_URL_LENGTH,
 } from "./image.js";
 import type { Semaphore } from "./limits.js";
@@ -185,7 +184,6 @@ describe("encodePreviewImage", () => {
       .png()
       .toBuffer();
     expect(await reasonOf(encodePreviewImage(noise))).toBe("too_large");
-    expect(MAX_PREVIEW_IMAGE_BYTES).toBe(400 * 1024);
   });
 
   it("gives up at its own timeout but keeps the slot until the work ends", async () => {

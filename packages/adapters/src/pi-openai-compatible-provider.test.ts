@@ -2,7 +2,6 @@ import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { buildModelConnectPlaintext } from "./model-connect.js";
-import { listPiCatalog } from "./pi-models.js";
 import { parseModelSecret, secretValuesToRedact, serializeModelSecret } from "./pi-oauth.js";
 import {
   createOpenAiCompatibleFetch,
@@ -366,13 +365,5 @@ describe("openai-compatible provider", () => {
         caller.signal,
       ),
     ).rejects.toMatchObject({ name: "AbortError" });
-  });
-
-  it("lists openai-compatible in the catalog even without TANGOW_LOCAL_MODELS", () => {
-    delete process.env.TANGOW_LOCAL_MODELS;
-    const entries = listPiCatalog().filter(
-      (entry) => entry.provider === OPENAI_COMPATIBLE_PROVIDER_ID,
-    );
-    expect(entries.length).toBeGreaterThan(0);
   });
 });

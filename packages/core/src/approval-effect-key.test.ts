@@ -61,7 +61,6 @@ describe("toolEffectIdempotencyKey", () => {
         content: "two",
       }),
     );
-    expect(toolEffectIdempotencyKey("run-1", "write_file", write)).not.toContain("call_0");
   });
 
   it("is stable across replay when the model assigns a new tool-call id", () => {

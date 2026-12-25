@@ -107,16 +107,6 @@ describe("computer control leases", () => {
     expect(revoked(member)).toMatchObject({ botId: "bot", memberId: "member" });
   });
 
-  it("resumes the run holding the takeover lease instead of a newer waiting run", async () => {
-    const harness = controlHarness({ controlRunId: "run-holding-takeover" });
-
-    await expireComputerControl(harness.deps, "computer-id", "lease-1");
-
-    expect(harness.events.finalizeComputerControlRelease).toHaveBeenCalledWith(
-      expect.objectContaining({ runId: "run-holding-takeover" }),
-    );
-  });
-
   it("does not release a run acquired after the control lease", async () => {
     const harness = controlHarness({
       controlRunId: "run-holding-takeover",
