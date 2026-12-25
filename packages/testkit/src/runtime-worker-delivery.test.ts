@@ -3,6 +3,7 @@ import { parseControllerMessage, parseGuestMessage } from "@tangow/adapter-kit";
 import type { GuestConnector } from "@tangow/adapters/runtime-worker";
 import { messageHelper } from "@tangow/db";
 import { afterEach, expect, it } from "vitest";
+import { bundledGuest } from "./guest-bundle.test-support.js";
 import type { LocalWorkerProvider } from "./local-worker-provider.js";
 import type { ModelEmulatorRequest } from "./model-emulator.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
@@ -18,7 +19,7 @@ it("does not reconstruct a child that crashed while working before any saved pau
     (body, toolName) => body.type === "tool.result" && toolName === "read_long",
   );
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     connector: crash.connector,
     tools: {
       describe: () => ({
@@ -66,7 +67,7 @@ it("resumes a background helper in its own native session with its parent's full
   const answer = `Paris ${"p".repeat(6000)}`;
   let resumed: ModelEmulatorRequest | undefined;
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     steps: [
       {
         expect() {},
@@ -204,7 +205,7 @@ function crashOnReply(matches: (body: ReplyBody, toolName: string | undefined) =
 }
 
 it("fails a run whose start frame exceeds the worker limit instead of crashing the guest", async () => {
-  const run = await startWorkerRun({ mode: "child", steps: [] });
+  const run = await startWorkerRun({ ...(await bundledGuest()), steps: [] });
   cleanups.push(() => run.close());
   const runId = await run.send("p".repeat(9 * 1024 * 1024));
   await run.continueRun(runId).catch(() => undefined);

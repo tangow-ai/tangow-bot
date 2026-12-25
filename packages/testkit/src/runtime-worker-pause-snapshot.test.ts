@@ -1,5 +1,6 @@
 import { isToolPauseResult, readControllerFrame } from "@tangow/adapters/runtime-worker/wire";
 import { afterEach, expect, it } from "vitest";
+import { bundledGuest } from "./guest-bundle.test-support.js";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
@@ -22,7 +23,7 @@ it("checkpoints each settled tool batch at a pause without another model request
     arguments: { message: "Which city?", options: ["Paris", "Lyon"] },
   });
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     steps: [
       {
         expect: checkWrites,
@@ -123,7 +124,7 @@ it("checkpoints each settled tool batch at a pause without another model request
 
 it("fails explicitly on a checkpoint write error without compacting the paused session", async () => {
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     steps: [
       {
         expect() {},
@@ -156,7 +157,7 @@ it("fails explicitly on a checkpoint write error without compacting the paused s
 it("waits for the pause checkpoint when an answer arrives before the worker closes", async () => {
   let runId = "";
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     connector(provider) {
       return {
         connect(target, capability) {
