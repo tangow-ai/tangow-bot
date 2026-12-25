@@ -34,6 +34,8 @@ export default defineConfig({
       ? configDefaults.exclude
       : [...configDefaults.exclude, "**/*.postgres.test.ts"],
     sequence: { sequencer: AlternatingSequencer },
+    // Vitest leaves a core free for whoever sits at the machine; on a runner it only idles.
+    maxWorkers: process.env.CI ? "100%" : undefined,
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },
