@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- Searching for a common word answers faster in long conversations, most of all in ones you have often rewound.
+
 ### 2026-12-24
 
 #### Changed

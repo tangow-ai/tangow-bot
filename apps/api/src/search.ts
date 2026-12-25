@@ -70,6 +70,46 @@ async function shownMatches<R extends EntryColumns>(
   return shown.slice(0, SEARCH_LIMIT);
 }
 
+/**
+ * The newest shown messages of `places` that match, each with the columns of its place. `places`
+ * selects the sessions to search as `"placeId"`, with what to return beside each of their messages.
+ */
+function newestMatches<Place>(
+  prisma: PrismaClient,
+  places: Prisma.Sql,
+  query: string,
+): Promise<Array<EntryColumns & Place>> {
+  const pattern = `%${query}%`;
+  // Preview cards are cut out of the JSON before the match: a page title must not take a result
+  // slot. OFFSET 0 sorts every match first, by id alone, so the chain check, the costly part, stops
+  // at the page's last row instead of running on every match.
+  return shownMatches(
+    prisma,
+    (offset) => prisma.$queryRaw<Array<EntryColumns & Place>>`
+    WITH place AS MATERIALIZED (${places})
+    SELECT ${ENTRY_COLUMNS}, place.*
+    FROM (
+      SELECT e.id
+      FROM (
+        SELECT e.id, e."sessionId", e.seq, e."createdAt"
+        FROM place
+        INNER JOIN session_entries e ON e."sessionId" = place."placeId"
+        WHERE e.type IN ${MESSAGE_ENTRY_TYPES}
+          AND jsonb_path_query_array(e.payload -> 'blocks', ${SEARCHABLE_BLOCKS}::jsonpath)::text ILIKE ${pattern}
+        ORDER BY e."createdAt" DESC, e.id
+        OFFSET 0
+      ) e
+      WHERE ${ENTRY_ON_CHAIN}
+      ORDER BY e."createdAt" DESC, e.id
+      LIMIT ${SEARCH_LIMIT} OFFSET ${offset}
+    ) found
+    INNER JOIN session_entries e ON e.id = found.id
+    INNER JOIN place ON place."placeId" = e."sessionId"
+    ORDER BY e."createdAt" DESC, e.id
+  `,
+  );
+}
+
 function blocksOfRow(row: EntryColumns): MessageBlock[] {
   return (row.payload as { blocks: MessageBlock[] }).blocks;
 }
@@ -419,28 +459,19 @@ export async function querySpaceSearch(
     );
   }
 
-  // Preview cards are cut out of the JSON before the match: a page title must not take a result slot.
-  const pattern = `%${query}%`;
-  const messageRows = await shownMatches(
+  const messageRows = await newestMatches<{ botId: string; botName: string }>(
     prisma,
-    (offset) => prisma.$queryRaw<
-      Array<EntryColumns & { threadId: string; botId: string; botName: string }>
-    >`
-    SELECT ${ENTRY_COLUMNS}, t.id AS "threadId", b.id AS "botId", b.name AS "botName"
-    FROM session_entries e
-    INNER JOIN sessions s ON s.id = e."sessionId" AND s.kind = 'thread'
-    INNER JOIN threads t ON t.id = s."threadId"
-    INNER JOIN bots b ON b.id = COALESCE(t."botId", t."memberBotId")
-    WHERE t."spaceId" = ${actor.spaceId}
-      AND t."userId" = ${actor.userId}
-      AND ${ownBotThread(sharedBotIds)}
-      AND b."archivedAt" IS NULL
-      AND e.type IN ${MESSAGE_ENTRY_TYPES}
-      AND jsonb_path_query_array(e.payload -> 'blocks', ${SEARCHABLE_BLOCKS}::jsonpath)::text ILIKE ${pattern}
-      AND ${ENTRY_ON_CHAIN}
-    ORDER BY e."createdAt" DESC, e.id
-    LIMIT ${SEARCH_LIMIT} OFFSET ${offset}
-  `,
+    Prisma.sql`
+      SELECT s.id AS "placeId", b.id AS "botId", b.name AS "botName"
+      FROM threads t
+      INNER JOIN sessions s ON s."threadId" = t.id AND s.kind = 'thread'
+      INNER JOIN bots b ON b.id = COALESCE(t."botId", t."memberBotId")
+      WHERE t."spaceId" = ${actor.spaceId}
+        AND t."userId" = ${actor.userId}
+        AND ${ownBotThread(sharedBotIds)}
+        AND b."archivedAt" IS NULL
+    `,
+    query,
   );
 
   for (const row of messageRows) {
@@ -454,24 +485,17 @@ export async function querySpaceSearch(
     });
   }
 
-  const groupMessageRows = await shownMatches(
+  const groupMessageRows = await newestMatches<{ groupId: string; groupName: string }>(
     prisma,
-    (offset) => prisma.$queryRaw<
-      Array<EntryColumns & { threadId: string; groupId: string; groupName: string }>
-    >`
-    SELECT ${ENTRY_COLUMNS}, t.id AS "threadId", g.id AS "groupId", g.name AS "groupName"
-    FROM session_entries e
-    INNER JOIN sessions s ON s.id = e."sessionId" AND s.kind = 'thread'
-    INNER JOIN threads t ON t.id = s."threadId"
-    INNER JOIN chat_groups g ON g.id = t."groupId"
-    WHERE t."spaceId" = ${actor.spaceId}
-      AND ${groupPersonSql(actor.userId, Prisma.sql`g.id`)}
-      AND e.type IN ${MESSAGE_ENTRY_TYPES}
-      AND jsonb_path_query_array(e.payload -> 'blocks', ${SEARCHABLE_BLOCKS}::jsonpath)::text ILIKE ${pattern}
-      AND ${ENTRY_ON_CHAIN}
-    ORDER BY e."createdAt" DESC, e.id
-    LIMIT ${SEARCH_LIMIT} OFFSET ${offset}
-  `,
+    Prisma.sql`
+      SELECT s.id AS "placeId", g.id AS "groupId", g.name AS "groupName"
+      FROM threads t
+      INNER JOIN sessions s ON s."threadId" = t.id AND s.kind = 'thread'
+      INNER JOIN chat_groups g ON g.id = t."groupId"
+      WHERE t."spaceId" = ${actor.spaceId}
+        AND ${groupPersonSql(actor.userId, Prisma.sql`g.id`)}
+    `,
+    query,
   );
 
   for (const row of groupMessageRows) {

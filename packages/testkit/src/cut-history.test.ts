@@ -2,6 +2,7 @@ import { PostgresSessionLog } from "@tangow/adapters";
 import type { MessageBlock } from "@tangow/contracts";
 import { SessionId, toThreadEntry } from "@tangow/contracts";
 import { projectThreadView } from "@tangow/core";
+import type { PrismaClient } from "@tangow/db";
 import { clearThread, rewindThread, sessionEntryFromRow } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { querySpaceSearch } from "../../../apps/api/src/search.ts";
@@ -177,6 +178,33 @@ describe("what a rewind or a clear cut, and what a hidden peer run said", () => 
     });
 
     expect(await found("Quarry note")).toEqual(["quarry-own"]);
+  });
+
+  it("checks what was cut only until a page of results is full, newest first", async () => {
+    await db.seedThread({ id: "ledger", botId: "bot-10" });
+    const messages = 150;
+    const kept: string[] = [];
+    for (let index = 0; index < messages; index++) {
+      const id = `ledger-${index}`;
+      await db.seedMessage({ id, threadId: "ledger", blocks: said(`Ledger line ${index}.`) });
+      if (index % 15 === 14) await rewind("ledger", "bot-10", id);
+      else kept.unshift(id);
+    }
+
+    const rowsRead = await db.prisma.$transaction(async (tx) => {
+      const read = async () => {
+        const [stats] = await tx.$queryRaw<[{ rows: number }]>`
+          SELECT (seq_tup_read + coalesce(idx_tup_fetch, 0))::int AS rows
+          FROM pg_stat_xact_user_tables WHERE relname = 'session_entries'`;
+        return stats.rows;
+      };
+      const before = await read();
+      const hits = await querySpaceSearch(tx as PrismaClient, actor, "Ledger line");
+      expect(hits.map((hit) => hit.messageId)).toEqual(kept.slice(0, 25));
+      return (await read()) - before;
+    });
+    // Checking every match against each rewind reads many times the thread.
+    expect(rowsRead).toBeLessThan(messages * 10);
   });
 
   it("points a file at the newest message the thread shows, past a hidden peer run's", async () => {
