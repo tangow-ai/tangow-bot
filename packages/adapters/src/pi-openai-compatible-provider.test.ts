@@ -1,6 +1,6 @@
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildModelConnectPlaintext } from "./model-connect.js";
 import { listPiCatalog } from "./pi-models.js";
 import { parseModelSecret, secretValuesToRedact, serializeModelSecret } from "./pi-oauth.js";
@@ -341,9 +341,16 @@ describe("openai-compatible provider", () => {
           reject(new DOMException("The operation was aborted.", "AbortError"));
         });
       });
-    await expect(
-      probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
-    ).rejects.toThrow(/timed out.*explicit model id/is);
+    vi.useFakeTimers();
+    try {
+      const probe = expect(
+        probeOpenAiCompatibleModels({ baseUrl: "http://127.0.0.1:8000/v1" }, fetchImpl),
+      ).rejects.toThrow(/timed out.*explicit model id/is);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await probe;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("preserves caller AbortError without rewriting as timeout", async () => {

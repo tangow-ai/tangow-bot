@@ -498,7 +498,10 @@ describe("new run model routing", () => {
       if (failure === "timeout") vi.useFakeTimers();
       try {
         const pending = fixture({ auto: true, decision, categories }).execute();
-        if (failure === "timeout") await vi.runAllTimersAsync();
+        if (failure === "timeout") {
+          await vi.waitFor(() => expect(decision!.calls).toHaveLength(1), { timeout: 5_000 });
+          await vi.advanceTimersByTimeAsync(MODEL_ROUTE_TIMEOUT_MS);
+        }
         const result = await pending;
         expect(result.runtimeRun.mock.calls[0]![0].model).toMatchObject({
           provider: "local",
