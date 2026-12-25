@@ -75,6 +75,12 @@ actor Media {
     let bytes = try JSONDecoder().decode(
       Answer.self, from: Data(contentsOf: answer, options: .mappedIfSafe)
     ).json.contentBase64
+    try store(bytes, as: artifact)
+  }
+
+  func store(_ bytes: Data, as artifact: Artifact) throws {
+    guard !closed else { throw CancellationError() }
+    let place = place(artifact)
     try FileManager.default.createDirectory(
       at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
     try bytes.write(to: place, options: [.atomic, .completeFileProtection])

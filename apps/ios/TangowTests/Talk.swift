@@ -1054,6 +1054,61 @@ extension Talk {
       sent.map { $0["replyQuote"] as? String }, ["**Found**\nit", "**Found**\nit", whole, nil, nil, nil, nil, nil])
   }
 
+  func testPhotoLeaves() async throws {
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 300)).pngData { context in
+      UIColor.blue.setFill()
+      context.fill(CGRect(x: 0, y: 0, width: 600, height: 300))
+    }
+    await talk.attach(Selection(name: "sea.png", type: "image/png", bytes: image, photo: true))
+    XCTAssertEqual(talk.pending.first?.preview?.size.width, 192)
+    talk.leave()
+    XCTAssertTrue(talk.pending.isEmpty)
+  }
+
+  func testAttachments() async throws {
+    server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, "Go")]) }
+    await talk.load()
+    talk.answer(try target(0))
+    let file = Selection(name: "note.txt", type: "text/plain", bytes: Data("hello".utf8))
+    await talk.attach(Selection(name: "unknown.exe", type: "", bytes: Data()))
+    await talk.attach(Selection(name: "big.txt", type: "", bytes: Data(count: 10_485_761)))
+    for _ in 0..<10 { await talk.attach(file) }
+    XCTAssertEqual(talk.pending.count, 4)
+    XCTAssertEqual(
+      talk.skips.prefix(2), ["unknown.exe (unsupported type)", "big.txt (over 10 MiB)"])
+    XCTAssertEqual(talk.skips.filter { $0 == "note.txt (max 4 attachments)" }.count, 6)
+    talk.pending.removeFirst(3)
+    XCTAssertTrue(talk.canSend)
+    server.answers["artifacts/create"] = { [unowned self] in
+      XCTAssertEqual(self.talk.lines?.last?.row.files?.first?.name, "note.txt")
+      return #"{"json":{"id":"a"}}"#
+    }
+    server.answers["threads/send"] = { [unowned self] in
+      XCTAssertEqual(self.talk.lines?.last?.row.files?.first?.name, "note.txt")
+      throw URLError(.timedOut)
+    }
+    await talk.send()
+    XCTAssertEqual(talk.pending.count, 1)
+    XCTAssertEqual(talk.reply?.id, "e1")
+    server.answers["threads/get"] = {
+      Sample.snapshot([
+        Sample.user(1, "Go"),
+        Sample.user(2, "", extra: ["blocks": [Sample.file("a", "note.txt", "text/plain")]])
+      ])
+    }
+    server.answers["threads/send"] = nil
+    await talk.send()
+    XCTAssertTrue(talk.pending.isEmpty)
+    XCTAssertEqual(talk.lines?.flatMap { $0.row.files ?? [] }.map(\.id), ["a"])
+    let uploads = try XCTUnwrap(server.bodies["artifacts/create"])
+    XCTAssertEqual(uploads.count, 1)
+    XCTAssertEqual(uploads.first?["contentBase64"] as? String, "aGVsbG8=")
+    let sent = try XCTUnwrap(server.bodies["threads/send"])
+    XCTAssertEqual(sent.count, 2)
+    XCTAssertEqual(sent.last?["artifactIds"] as? [String], ["a"])
+    XCTAssertEqual(sent.first?["clientNonce"] as? String, sent.last?["clientNonce"] as? String)
+  }
+
   func testReplyFailure() async throws {
     server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, "Go"), Sample.bot(2, "Done")]) }
     await talk.load()

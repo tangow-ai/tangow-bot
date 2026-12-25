@@ -107,7 +107,10 @@ import SwiftUI
 
   /// The conversation with a bot or a group, kept while signed in so coming back shows it at once.
   func conversation(with chat: Chat) -> Conversation {
-    if let held = conversations[chat.id] { return held }
+    if let held = conversations[chat.id] {
+      if held.chat.spaceId == chat.spaceId && held.chat.isGroup == chat.isGroup { return held }
+      held.leave()
+    }
     let made = Conversation(chat, session: self)
     conversations[chat.id] = made
     return made
@@ -115,7 +118,7 @@ import SwiftUI
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
   func ask<T>(
-    for chat: Chat? = nil, _ wording: (Engine) async throws -> Read,
+    for chat: Chat? = nil, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,
     then use: (Engine, String) async throws -> T
   ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
@@ -127,11 +130,12 @@ import SwiftUI
           ? generation == revision : space == nil || pages.contains { $0.id == space })
     }
     let request = try await wording(engine)
+    let body = try await request.bodyData(bytes)
     guard valid() else { throw CancellationError() }
     return try await expiring(engine) {
       let data = try await transport(
         post(
-          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+          credential.origin, request.path, body: body, token: credential.token,
           space: space))
       guard valid() else { throw CancellationError() }
       let answer = try await use(engine, String(decoding: data, as: UTF8.self))
@@ -261,10 +265,14 @@ import SwiftUI
       initials = inbox.initials
       let listed = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
       for (id, talk) in conversations {
-        guard let chat = listed[id] else {
+        guard let chat = listed[id], talk.chat.spaceId == nil || chat.spaceId == talk.chat.spaceId,
+          chat.isGroup == talk.chat.isGroup
+        else {
           if let space = talk.chat.spaceId, !pages.contains(where: { $0.id == space }) {
             talk.leave()
-          } else if talk.chat.isGroup { talk.check() }
+          } else if talk.chat.isGroup {
+            talk.check()
+          }
           continue
         }
         // Back in a group, the person opens it anew.
