@@ -1,5 +1,5 @@
 import type { Connection, ConnectionCatalogItem, Routine } from "@tangow/contracts";
-import { buildComposerMentionOptions } from "@tangow/core";
+import { buildComposerMentionOptions, loadMentionRoutines } from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rpc } from "../../lib/rpc";
 import type { Roster } from "./use-roster";
@@ -38,21 +38,8 @@ export function useComposerMentions({
       return;
     }
     let cancelled = false;
-    const botNameById = new Map(bots.map((bot) => [bot.id, bot.name]));
-    void Promise.all(
-      bots.map((bot) =>
-        rpc.routines
-          .list({ botId: bot.id })
-          .then((rows) =>
-            rows.map((routine) => ({
-              ...routine,
-              botName: botNameById.get(bot.id) ?? bot.name,
-            })),
-          )
-          .catch(() => [] as Array<Routine & { botName?: string }>),
-      ),
-    ).then((lists) => {
-      if (!cancelled) setMentionRoutines(lists.flat());
+    void loadMentionRoutines(bots, (input) => rpc.routines.list(input)).then((routines) => {
+      if (!cancelled) setMentionRoutines(routines);
     });
     void Promise.all([
       rpc.connections.list().catch(() => [] as Connection[]),
