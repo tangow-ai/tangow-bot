@@ -392,6 +392,7 @@ final class ThreadRows: XCTestCase {
       run: Sample.run("queued"), cursor: 101)
     XCTAssertEqual(settled.rows.last?.kind, .user)
     XCTAssertEqual(settled.rows.last?.text, "Paris")
+    XCTAssertEqual((settled.rows + answered.rows).first(where: { $0.questionLine != nil })?.target?.text, "Which city?")
   }
 
   func testSecret() async throws {
@@ -420,6 +421,8 @@ final class ThreadRows: XCTestCase {
         [started, Sample.entry(2, "assistant.ask", ["block": block], run: "r")],
         run: Sample.run("waiting_input"))
       XCTAssertEqual(waiting.answering, answering)
+      XCTAssertEqual(waiting.rows.last?.copyText, answering ? "Which city?" : nil)
+      XCTAssertEqual(waiting.rows.last?.target?.text, answering ? "Which city?" : "Message")
       XCTAssertFalse(waiting.working)
     }
   }

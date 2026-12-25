@@ -54,7 +54,7 @@ final class Replying: XCTestCase {
     for _ in 0..<2 {
       field.tap()
       XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
-      XCTAssertEqual(field.frame.maxY, keyboard.frame.minY, accuracy: 18)
+      XCTAssertEqual(field.frame.maxY, keyboard.frame.minY - 65, accuracy: 4)
       XCTAssertEqual(field.frame.minY - line.frame.midY, gap, accuracy: 3)
       XCUIDevice.shared.press(.home)
       app.activate()
@@ -113,7 +113,7 @@ final class Replying: XCTestCase {
     field.tap()
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
-    XCTAssertEqual(field.frame.maxY, keyboard.frame.minY, accuracy: 18)
+    XCTAssertEqual(field.frame.maxY, keyboard.frame.minY - 65, accuracy: 4)
     XCTAssertLessThan(cancel.frame.midY, field.frame.minY)
     field.typeText("For two people")
     shot("Replying")

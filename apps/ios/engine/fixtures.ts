@@ -8,6 +8,7 @@ import { setTimeout } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
 
 let chosen = false;
+let staleKey = false;
 const prompts: object[] = [];
 function promptEntry(type: string, payload: object) {
   const seq = prompts.length + 1;
@@ -663,18 +664,42 @@ const server = createServer(async (req, res) => {
     return reply({ json: { ok: true } });
   }
   if (req.url?.startsWith("/rpc/threads/")) {
+    if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/react"))
+      return reply({ json: { ok: true } });
     if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/get")) {
       const entry = {
-        id: "focus", sessionId: "focus", seq: 1, parentId: null, ts: new Date().toISOString(),
-        type: "bot.text", payload: { blocks: [chosen ? { kind: "text", text: "Week selected" } : {
-          kind: "choice", question: "What first?", options: [
-            { id: "mail", letter: "A", label: "Emails" },
-            { id: "week", letter: "B", label: "Plan my week" },
+        id: "focus",
+        sessionId: "focus",
+        seq: 1,
+        parentId: null,
+        ts: new Date().toISOString(),
+        type: "bot.text",
+        payload: {
+          blocks: [
+            chosen
+              ? { kind: "text", text: "Week selected" }
+              : {
+                  kind: "choice",
+                  question: "What first?",
+                  options: [
+                    { id: "mail", letter: "A", label: "Emails" },
+                    { id: "week", letter: "B", label: "Plan my week" },
+                  ],
+                },
           ],
-        }] },
+        },
       };
-      return reply({ json: { threadId: "extra4", entries: [entry], cursor: chosen ? 2 : 1,
-        olderCursor: null, run: null, activeRuns: [], progress: [] } });
+      return reply({
+        json: {
+          threadId: "extra4",
+          entries: [entry],
+          cursor: chosen ? 2 : 1,
+          olderCursor: null,
+          run: null,
+          activeRuns: [],
+          progress: [],
+        },
+      });
     }
     const { json } = JSON.parse(body);
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
@@ -705,6 +730,11 @@ const server = createServer(async (req, res) => {
     if (json.botId === "extra2" && req.url.endsWith("/answer")) {
       if (json.runId !== "travel" || json.messageId !== `s${travel.length}`)
         return res.writeHead(409).end();
+      if (json.answer === "deny") {
+        await setTimeout(4000);
+        res.statusCode = 400;
+        return reply({ json: { message: "Discard refused" } });
+      }
       if (travel.length === 34) {
         const { answers } = JSON.parse(json.answer);
         if (
@@ -758,6 +788,7 @@ const server = createServer(async (req, res) => {
           res.statusCode = 400;
           return reply({ json: { message: "sample" } });
         }
+        staleKey = true;
         promptEntry("card.answered", { target: "p6" });
         promptEntry("effect.requested", {
           effectId: "digest",
@@ -866,6 +897,8 @@ const server = createServer(async (req, res) => {
       return reply({ json: { ok: true } });
     }
     if (json.botId === "extra1" && req.url.endsWith("/get")) {
+      const stale = staleKey;
+      staleKey = false;
       const run = {
         id: "plan",
         botId: "extra1",
@@ -875,9 +908,9 @@ const server = createServer(async (req, res) => {
       return reply({
         json: {
           threadId: "cards",
-          entries: prompts,
+          entries: stale ? prompts.slice(0, 6) : prompts,
           progress: [],
-          cursor: prompts.length,
+          cursor: stale ? 6 : prompts.length,
           olderCursor: null,
           run,
           activeRuns: [run],

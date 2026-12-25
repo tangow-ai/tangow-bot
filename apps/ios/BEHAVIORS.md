@@ -397,6 +397,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9a.31 Covering and recycling a draft leave Undo intact (Screen.testUndoWhileCovered).
 - S9a.32 Returning from Home keeps a focused field above the keyboard (Viewing.testAnswers).
 - S9a.33 A disconnected draft identifies its app and offers retry after reconnection elsewhere (ThreadRows.testDisconnectedDraft).
+- S9a.34 Away from the end, the line being read follows the keyboard on opening and after Home. A reply banner alone leaves it still (Replying.testKeyboardReading, Screen.testBanner).
+- S9a.35 After Undo ends, a pending discard stays collapsed through the server response (Viewing.testStackAndDraft).
+- S9a.36 Choosing the second focus and reacting to its card use the displayed option and message (Viewing.testSecondChoice).
+- S9a.37 A protected field clears on acceptance even if the snapshot lags. Waiting and settled question menus offer Reply and Copy (Viewing.testAnswers).
+
 ## S9b Reply and react
 
 - S9b.1 Holding a message offers Expo's six reactions, then Reply, then Copy, in the system's menu (Replying.testReplying, manual visual check).
@@ -425,5 +430,3 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.24 A reaction the stream or a refresh brings shows on the page opened from Search too (Talk.testReactAcross).
 - Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
 - Out · Later or left aside: swipe to reply, editing a sent message, selecting its text, reading it aloud, removing its link preview.
-
-S9a keyboard and discard | The composer follows the keyboard without a gap after Home or a reply. Reading follows keyboard movement alone. A pending discard stays compact through acknowledgement. A new answer clears a refusal.

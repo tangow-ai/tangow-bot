@@ -21,6 +21,10 @@ final class Viewing: XCTestCase {
     row.tap()
     let second = app.buttons["Plan my week"]
     XCTAssertTrue(second.waitForExistence(timeout: 5))
+    app.staticTexts["What first?"].press(forDuration: 1)
+    XCTAssertTrue(app.buttons["👍"].waitForExistence(timeout: 4))
+    app.buttons["👍"].tap()
+    XCTAssertTrue(app.staticTexts["👍"].waitForExistence(timeout: 4))
     second.tap()
     XCTAssertTrue(app.descendants(matching: .any).matching(
       NSPredicate(format: "label CONTAINS 'Week selected'")).firstMatch.waitForExistence(timeout: 6))
@@ -36,16 +40,28 @@ final class Viewing: XCTestCase {
     row.tap()
     XCTAssertTrue(app.buttons["Paris"].waitForExistence(timeout: 5))
     shot("Question")
+    let question = app.staticTexts["Which city?"].firstMatch
+    question.press(forDuration: 1)
+    XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 4))
+    app.buttons["Reply"].tap()
+    let cancel = app.buttons["Cancel reply"]
+    XCTAssertTrue(cancel.waitForExistence(timeout: 4))
+    XCTAssertTrue(app.buttons["Paris"].exists)
+    cancel.tap()
     app.buttons["Paris"].tap()
     let allow = app.buttons["Allow once"]
     XCTAssertTrue(allow.waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["Always allow this tool"].exists)
     shot("Approval")
+    question.press(forDuration: 1)
+    XCTAssertTrue(app.buttons["Reply"].waitForExistence(timeout: 4))
+    app.buttons["Copy"].tap()
     app.buttons["Always allow this tool"].tap()
     XCTAssertTrue(app.staticTexts["Always allowed"].waitForExistence(timeout: 5))
     XCTAssertFalse(allow.exists)
     let key = app.secureTextFields["API key"]
     XCTAssertTrue(key.waitForExistence(timeout: 6))
+    let empty = key.value as? String
     key.tap()
     key.typeText("sample")
     XCUIDevice.shared.press(.home)
@@ -58,7 +74,8 @@ final class Viewing: XCTestCase {
     let composer = app.textFields.firstMatch
     XCTAssertTrue(composer.exists)
     XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY)
-    XCTAssertLessThan(keyboard.frame.minY - composer.frame.maxY, 20)
+    // The protected keyboard has a shorter accessory strip.
+    XCTAssertEqual(keyboard.frame.minY - composer.frame.maxY, 38, accuracy: 4)
     XCTAssertLessThanOrEqual(key.frame.maxY, composer.frame.minY)
     app.buttons["Save"].tap()
     XCTAssertTrue(app.staticTexts["Could not send answer"].waitForExistence(timeout: 6))
@@ -69,9 +86,17 @@ final class Viewing: XCTestCase {
     row.tap()
     XCTAssertTrue(key.waitForExistence(timeout: 6))
     XCTAssertFalse(app.buttons["Save"].isEnabled)
+    XCTAssertEqual(key.value as? String, empty)
     key.tap()
     key.typeText("example")
     app.buttons["Save"].tap()
+    // The first refresh still shows the waiting card. The receipt alone clears the field.
+    let cleared = NSPredicate { _, _ in (key.value as? String) == empty }
+    expectation(for: cleared, evaluatedWith: key)
+    waitForExpectations(timeout: 5)
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(row.waitForExistence(timeout: 6))
+    row.tap()
     XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.staticTexts["Summarize upcoming trips."].exists)
     app.buttons["Not now"].tap()
@@ -83,8 +108,11 @@ final class Viewing: XCTestCase {
     name.typeText(" Pro")
     app.buttons["Done"].tap()
     XCTAssertTrue(app.staticTexts["Create bot “Scout Pro”?"].waitForExistence(timeout: 5))
+    XCTAssertLessThanOrEqual(app.buttons["Create bot"].frame.maxY, composer.frame.minY)
     app.buttons["Create bot"].tap()
-    XCTAssertTrue(app.staticTexts["Created"].waitForExistence(timeout: 6))
+    let created = app.staticTexts["Created"].waitForExistence(timeout: 6)
+    if !created { shot("After creation") }
+    XCTAssertTrue(created)
   }
 
   @MainActor func testStackAndDraft() {
@@ -142,6 +170,12 @@ final class Viewing: XCTestCase {
     tap("Discard")
     XCTAssertFalse(app.buttons["Edit"].exists)
     app.buttons["Undo"].tap()
+    tap("Discard")
+    XCTAssertTrue(app.buttons["Undo"].waitForNonExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["Discarded"].exists)
+    XCTAssertFalse(app.buttons["Sending…"].exists)
+    XCTAssertFalse(app.buttons["Edit"].exists)
+    XCTAssertTrue(app.staticTexts["Discard refused"].waitForExistence(timeout: 8))
     tap("Send")
     XCTAssertTrue(app.staticTexts["Sent"].waitForExistence(timeout: 5))
     shot("Sent")
