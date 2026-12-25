@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   appendConnectorIntent,
   buildComposerMentionOptions,
   connectorIntentLine,
+  loadMentionRoutines,
   mentionChipKey,
   partitionComposerMentions,
   resolveComposerSendPlan,
@@ -232,5 +233,44 @@ describe("strip and connector intent", () => {
   it("formats routine subtitles", () => {
     expect(routineScheduleSubtitle(["0 9 * * 1-5"])).toMatch(/Weekdays/i);
     expect(routineScheduleSubtitle(["0 9 * * 1-5"], "Chief")).toContain("Chief");
+  });
+});
+
+describe("loadMentionRoutines", () => {
+  const bots = [
+    { id: "b2", name: "Researcher" },
+    { id: "b1", name: "Chief" },
+    { id: "shared", name: "Shared" },
+  ];
+  const stored = [
+    { id: "r1", botId: "b1" },
+    { id: "r2", botId: "b2" },
+    { id: "r3", botId: "b1" },
+  ];
+  const named = [
+    { id: "r2", botId: "b2", botName: "Researcher" },
+    { id: "r1", botId: "b1", botName: "Chief" },
+    { id: "r3", botId: "b1", botName: "Chief" },
+  ];
+
+  it("reads every bot's routines in one call, in the order of the bots", async () => {
+    const list = vi.fn(async () => stored);
+    expect(await loadMentionRoutines(bots, list)).toEqual(named);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks a server that needs a bot for each one, without those it refuses", async () => {
+    const list = async ({ botId }: { botId?: string }) => {
+      if (botId === undefined) throw new Error("Input validation failed");
+      if (botId === "shared") throw new Error("Not found");
+      return stored.filter((routine) => routine.botId === botId);
+    };
+    expect(await loadMentionRoutines(bots, list)).toEqual(named);
+  });
+
+  it("does not turn a lost connection into a call per bot", async () => {
+    const list = vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")));
+    expect(await loadMentionRoutines(bots, list)).toEqual([]);
+    expect(list).toHaveBeenCalledTimes(1);
   });
 });
