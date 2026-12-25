@@ -17,8 +17,13 @@ How to write an entry:
 
 ### 2026-12-25
 
+#### Changed
+
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+
 #### Fixed
 
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
 
 ### 2026-12-24
