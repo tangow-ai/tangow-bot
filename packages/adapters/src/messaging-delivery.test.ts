@@ -1,7 +1,9 @@
-import type { AdapterContext, MessagingSurface } from "@tangow/adapter-kit";
+import type { AdapterContext, JobPublisher, MessagingSurface } from "@tangow/adapter-kit";
+import { RunTrigger } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { appendSessionEntryInTransaction } from "@tangow/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createBackgroundJobHandlers } from "./background-job-handlers.js";
 import type { MessagingDeliveryDeps } from "./messaging-delivery.js";
 import {
   applyMessagingOutboundStatus,
@@ -9,6 +11,7 @@ import {
   MESSAGING_DM_OUTBOUND_CAP,
   MESSAGING_OUTBOUND_MAX_ATTEMPTS,
 } from "./messaging-delivery.js";
+import { InMemoryJobQueue } from "./wakeup.js";
 
 vi.mock("../../db/src/sessions.js", async () =>
   (await import("@tangow/db/sessions.test-support")).stubbedDbSessions(),
@@ -992,5 +995,81 @@ describe("deliverMessagingOutbound retry enqueue failure", () => {
     expect(deps.rows).toEqual([
       expect.objectContaining({ kind: "dm", status: "sent", providerHandle: "handle-out-1" }),
     ]);
+  });
+});
+
+describe("messaging drain after a finished run", () => {
+  function handlersFor(deps: ReturnType<typeof createDeps>, jobs: Pick<JobPublisher, "enqueue">) {
+    return createBackgroundJobHandlers({
+      executor: { continueRun: async () => undefined },
+      prisma: deps.prisma,
+      messaging: deps.messaging,
+      events: deps.events,
+      jobs,
+      workerId: "worker-1",
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+  }
+  const drainJob = expect.objectContaining({ name: "messaging.deliver" });
+
+  it.each(RunTrigger.options)("drains after a %s run only if it is mirrored", async (trigger) => {
+    const deps = createDeps({ run: { ...messagingRun, trigger } });
+    await handlersFor(deps, deps.jobs)["run.continue"]({ runId: "run-1" });
+
+    const mirrored = ["messaging", "bot_message"].includes(trigger);
+    expect(deps.jobs.enqueue.mock.calls).toEqual(mirrored ? [[drainJob]] : []);
+  });
+
+  it("drains again when a retried run finds its rows already created", async () => {
+    const deps = createDeps({});
+    const handlers = handlersFor(deps, deps.jobs);
+    await handlers["run.continue"]({ runId: "run-1" });
+    deps.jobs.enqueue.mockClear();
+    await handlers["run.continue"]({ runId: "run-1" });
+
+    expect(deps.rows).toHaveLength(1);
+    expect(deps.jobs.enqueue.mock.calls).toEqual([[drainJob]]);
+  });
+
+  it("marks a member thread's messaging run as mirrored without draining", async () => {
+    const deps = createDeps({ run: { ...messagingRun, thread: { memberBotId: "bot-1" } } });
+    await handlersFor(deps, deps.jobs)["run.continue"]({ runId: "run-1" });
+
+    expect(deps.prisma.run.updateMany).toHaveBeenCalledWith({
+      where: { id: "run-1", trigger: "messaging" },
+      data: { messagingMirroredAt: expect.any(Date) },
+    });
+    expect(deps.jobs.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed send's delayed retry when an ordinary run finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      const deps = createDeps({
+        run: { ...messagingRun, trigger: "user" },
+        outboundRows: [
+          {
+            id: "out-1",
+            idempotencyKey: "msg:m-9",
+            kind: "dm",
+            identityId: "mi-1",
+            body: "sent on the second try",
+            status: "pending",
+          },
+        ],
+      });
+      deps.sendToThread.mockRejectedValueOnce(new Error("messaging provider 500"));
+      const queue = new InMemoryJobQueue();
+      const handlers = handlersFor(deps, queue);
+      await queue.start(handlers);
+
+      await handlers["messaging.deliver"]({});
+      expect(deps.rows[0]).toMatchObject({ status: "pending", attempts: 1 });
+      await handlers["run.continue"]({ runId: "run-1" });
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(deps.rows[0]).toMatchObject({ status: "sent" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
