@@ -21,6 +21,7 @@ How to write an entry:
 
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
+- With your own Anthropic API key, continuing a long conversation within a few minutes costs less, because Anthropic charges the earlier messages at its lower cached price instead of as new text.
 
 #### Fixed
 
