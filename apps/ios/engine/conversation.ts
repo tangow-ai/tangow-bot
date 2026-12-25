@@ -33,7 +33,7 @@ import {
   isToolActivityBlock,
   isWorkingStatus,
   latestActivityLabel,
-  mentionsInDraft,
+  mentionChipKey,
   mergeEntries,
   messageReaction,
   narrationSegments,
@@ -254,17 +254,20 @@ export function outgoing(
   );
 }
 
-/** What a draft becomes when it leaves: a run of each routine it names, then its words without them. */
-export function plan(draft: string, picked: string, clientNonce: string, hasAttachments: boolean) {
+/** What a draft becomes when it leaves: a run of each routine it names, then its words without them.
+ * Each of the `picked` names has its run at the same place in `runIds`. */
+export function plan(draft: string, picked: string, runIds: string[], hasAttachments: boolean) {
+  const all = JSON.parse(picked) as ComposerMention[];
+  const keys = all.map(mentionChipKey);
   const { trimmed, routineIds, mentionPayload, shouldSend } = resolveComposerSendPlan({
     text: draft,
-    mentions: mentionsInDraft(draft, JSON.parse(picked) as ComposerMention[]),
+    mentions: all.filter((_, index) => keys.indexOf(keys[index]!) === index),
     hasAttachments,
   });
   const runs = routineIds.map((routineId) =>
     wire("routines/testRun", {
       routineId,
-      clientNonce: `routine-mention:${clientNonce}:${routineId}`,
+      clientNonce: `routine-mention:${runIds[keys.indexOf(`routine:${routineId}`)]}:${routineId}`,
     } satisfies InferContractRouterInputs<typeof appContract>["routines"]["testRun"]),
   );
   return `{"text":${JSON.stringify(trimmed)},"mentions":${JSON.stringify(JSON.stringify(mentionPayload))},"sends":${shouldSend},"runs":[${runs}]}`;

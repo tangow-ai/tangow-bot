@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// The message field: the system's text view, whose picked names are bold. What is typed is handed
-/// over at once. The names are dressed when the engine has found them, over the same text, so
+/// over at once, change by change, so that the names follow. They are dressed over the same text, so
 /// autocorrection, Undo, the selection and a word being composed are left alone.
 struct Field: UIViewRepresentable {
   let conversation: Conversation
   let draft: String
-  let names: Names
+  let picks: [Pick]
   let landing: Conversation.Landing?
   /// Dictation covers the field: it keeps its keyboard and takes no key.
   let covered: Bool
@@ -16,6 +16,7 @@ struct Field: UIViewRepresentable {
   func makeUIView(context: Context) -> FieldView {
     let view = FieldView()
     view.delegate = context.coordinator
+    view.textStorage.delegate = context.coordinator
     view.backgroundColor = .clear
     view.tintColor = UIColor(Tokens.foreground)
     view.textContainer.lineFragmentPadding = 0
@@ -27,26 +28,42 @@ struct Field: UIViewRepresentable {
   func updateUIView(_ view: FieldView, context: Context) {
     view.accessibilityLabel = conversation.prompt
     context.coordinator.covered = covered
-    context.coordinator.show(
-      draft, names, landing, size: context.environment.dynamicTypeSize, in: view)
+    context.coordinator.show(draft, landing, size: context.environment.dynamicTypeSize, in: view)
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, uiView view: FieldView, context: Context)
     -> CGSize?
   {
     guard let width = proposal.width, width.isFinite else { return nil }
-    let insets = view.textContainerInset.top + view.textContainerInset.bottom
-    let five = 5 * UIFont.preferredFont(forTextStyle: .body).lineHeight + insets
-    let height = view.sizeThatFits(CGSize(width: width, height: .infinity)).height
-    return CGSize(width: width, height: min(height, five).rounded(.up))
+    var height = view.sizeThatFits(CGSize(width: width, height: .infinity)).height
+    if height > 5 * UIFont.preferredFont(forTextStyle: .body).lineHeight {
+      height = min(height, Self.cap(view, width))
+    }
+    return CGSize(width: width, height: height.rounded(.up))
   }
 
-  @MainActor final class Keeper: NSObject, UITextViewDelegate {
+  /// How tall the first five lines are, whatever is written there: each script has its own height.
+  private static func cap(_ view: FieldView, _ width: CGFloat) -> CGFloat {
+    let insets = view.textContainerInset
+    let content = NSTextContentStorage()
+    content.attributedString = view.attributedText
+    let layout = NSTextLayoutManager()
+    let five = NSTextContainer(
+      size: CGSize(width: width - insets.left - insets.right, height: 0))
+    five.lineFragmentPadding = 0
+    five.maximumNumberOfLines = 5
+    layout.textContainer = five
+    content.addTextLayoutManager(layout)
+    layout.ensureLayout(for: layout.documentRange)
+    return layout.usageBoundsForTextContainer.maxY + insets.top + insets.bottom
+  }
+
+  @MainActor final class Keeper: NSObject, UITextViewDelegate, @MainActor NSTextStorageDelegate {
     private let conversation: Conversation
     var covered = false
     private var showing = false
     private var landed: UUID?
-    private var dressed: (names: Names, size: DynamicTypeSize)?
+    private var size: DynamicTypeSize?
 
     init(_ conversation: Conversation) {
       self.conversation = conversation
@@ -54,8 +71,7 @@ struct Field: UIViewRepresentable {
     }
 
     func show(
-      _ draft: String, _ names: Names, _ landing: Conversation.Landing?, size: DynamicTypeSize,
-      in view: UITextView
+      _ draft: String, _ landing: Conversation.Landing?, size: DynamicTypeSize, in view: UITextView
     ) {
       showing = true
       defer { showing = false }
@@ -67,7 +83,6 @@ struct Field: UIViewRepresentable {
         } else {
           view.text = draft
           view.undoManager?.removeAllActions()
-          dressed = nil
         }
         view.invalidateIntrinsicContentSize()
       }
@@ -81,50 +96,45 @@ struct Field: UIViewRepresentable {
           view.inputDelegate?.textDidChange(view)
         }
       }
-      dress(view, names, size)
+      let resized = self.size != size
+      self.size = size
+      // An empty field measures itself with this one.
+      if resized { view.font = Self.plain()[.font] as? UIFont }
+      dress(view, again: resized)
     }
 
     /// Replaces only what differs, as if it were typed.
     private static func change(_ view: UITextView, to draft: String) {
-      let old = view.text as NSString
-      let new = draft as NSString
-      var start = 0
-      while start < min(old.length, new.length),
-        old.character(at: start) == new.character(at: start)
-      { start += 1 }
-      var end = 0
-      while end < min(old.length, new.length) - start,
-        old.character(at: old.length - 1 - end) == new.character(at: new.length - 1 - end)
-      { end += 1 }
-      guard let from = view.position(from: view.beginningOfDocument, offset: start),
-        let to = view.position(from: view.beginningOfDocument, offset: old.length - end),
+      let change = (view.text as NSString).change(to: draft as NSString)
+      let start = view.beginningOfDocument
+      guard let from = view.position(from: start, offset: change.range.location),
+        let to = view.position(from: start, offset: change.range.upperBound),
         let range = view.textRange(from: from, to: to)
       else { return view.text = draft }
-      view.replace(
-        range, withText: new.substring(with: NSRange(start..<(new.length - end))))
+      view.replace(range, withText: change.words)
     }
 
     private static func plain() -> [NSAttributedString.Key: Any] {
       [.font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor(Tokens.foreground)]
     }
 
-    private func dress(_ view: UITextView, _ names: Names, _ size: DynamicTypeSize) {
-      // Names found for other words wait for the next answer.
-      guard view.markedTextRange == nil, names.draft == view.text || names.ranges.isEmpty,
-        dressed?.size != size || dressed?.names.ranges != names.ranges
-          || (dressed?.names.draft != names.draft && !names.ranges.isEmpty)
-      else { return }
-      let plain = Self.plain()
-      // An empty field measures itself with this one.
-      if dressed?.size != size { view.font = plain[.font] as? UIFont }
-      dressed = (names, size)
-      let point = UIFont.preferredFont(forTextStyle: .body).pointSize
+    /// Leaves the text alone while its names stand where they were dressed.
+    private func dress(_ view: UITextView, again: Bool = false) {
       let text = view.textStorage
+      let whole = NSRange(location: 0, length: text.length)
+      let ranges = conversation.mentions.picks.map(\.range)
+      var dressed: [NSRange] = []
+      text.enumerateAttribute(.name, in: whole) { name, range, _ in
+        if name != nil { dressed.append(range) }
+      }
+      guard view.markedTextRange == nil, again || dressed != ranges else { return }
+      let plain = Self.plain()
+      let point = UIFont.preferredFont(forTextStyle: .body).pointSize
       text.beginEditing()
-      text.setAttributes(plain, range: NSRange(location: 0, length: text.length))
-      for range in names.ranges {
+      text.setAttributes(plain, range: whole)
+      for range in ranges {
         text.addAttributes(
-          [.font: UIFont.systemFont(ofSize: point, weight: .semibold)], range: range)
+          [.font: UIFont.systemFont(ofSize: point, weight: .semibold), .name: true], range: range)
         text.addAttributes(
           [
             .font: UIFont.systemFont(ofSize: point, weight: .medium),
@@ -133,6 +143,23 @@ struct Field: UIViewRepresentable {
       }
       text.endEditing()
       view.typingAttributes = plain
+    }
+
+    /// Each change as it is made: typed, corrected, composed, pasted, dictated or undone. Two names
+    /// may be written the same, and only this tells which one it was.
+    func textStorage(
+      _ text: NSTextStorage, willProcessEditing actions: NSTextStorage.EditActions,
+      range: NSRange, changeInLength more: Int
+    ) {
+      guard !showing, actions.contains(.editedCharacters) else { return }
+      let old = NSRange(location: range.location, length: range.length - more)
+      let words = text.mutableString.substring(with: range)
+      let draft = conversation.draft as NSString
+      // A name placed at the same moment is not in this text yet: `hand` settles it.
+      guard old.upperBound <= draft.length,
+        draft.replacingCharacters(in: old, with: words) == text.string
+      else { return }
+      conversation.edit(old, words)
     }
 
     private func hand(_ view: UITextView) {
@@ -144,6 +171,7 @@ struct Field: UIViewRepresentable {
     func textViewDidChange(_ view: UITextView) {
       view.invalidateIntrinsicContentSize()
       hand(view)
+      dress(view)
     }
     func textViewDidChangeSelection(_ view: UITextView) {
       // What follows a name is not part of it.
@@ -157,6 +185,11 @@ struct Field: UIViewRepresentable {
       Task { await conversation.mentions.stock() }
     }
   }
+}
+
+extension NSAttributedString.Key {
+  /// Marks a picked name.
+  fileprivate static let name = Self("name")
 }
 
 /// A new line first scrolls the text, then makes the field taller: the first line comes back.

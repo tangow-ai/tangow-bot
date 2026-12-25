@@ -30,6 +30,8 @@ private final class Microphone: @unchecked Sendable {
   private var engine: AVAudioEngine?
   private var recognizer: SFSpeechRecognizer?
   private var task: SFSpeechRecognitionTask?
+  /// When the recognizer last started.
+  private var began = DispatchTime(uptimeNanoseconds: 0)
   private var watches: [NSObjectProtocol] = []
   /// Read by the audio thread, which must not wait for `line`.
   private let request = OSAllocatedUnfairLock<SFSpeechAudioBufferRecognitionRequest?>(
@@ -110,7 +112,10 @@ private final class Microphone: @unchecked Sendable {
     let engine = AVAudioEngine()
     let input = engine.inputNode
     let format = input.outputFormat(forBus: 0)
-    guard format.sampleRate > 0, format.channelCount > 0 else { throw Lost() }
+    // A tap on an input that has no sound ends the app instead of throwing.
+    for format in [input.inputFormat(forBus: 0), format] {
+      guard format.sampleRate > 0, format.channelCount > 0 else { throw Lost() }
+    }
     var measured = Date.distantPast
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { [feed, request] buffer, _ in
       request.withLockUnchecked { $0 }?.append(buffer)
@@ -137,13 +142,20 @@ private final class Microphone: @unchecked Sendable {
     return min(max((decibels + 50) / 50, 0), 1)
   }
 
+  /// Once a second at most, for a recognizer that gives up at once. The sound made meanwhile waits
+  /// in the request.
   private func recognize() {
     let request = SFSpeechAudioBufferRecognitionRequest()
     request.shouldReportPartialResults = true
     request.requiresOnDeviceRecognition = true
     self.request.withLockUnchecked { $0 = request }
-    task = recognizer?.recognitionTask(with: request) { [weak self] result, error in
-      Self.line.async { self?.take(result, error, for: request) }
+    let start = max(.now(), began + 1)
+    began = start
+    Self.line.asyncAfter(deadline: start) { [self] in
+      guard self.request.withLockUnchecked({ $0 }) === request else { return }
+      task = recognizer?.recognitionTask(with: request) { [weak self] result, error in
+        Self.line.async { self?.take(result, error, for: request) }
+      }
     }
   }
 

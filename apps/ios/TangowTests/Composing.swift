@@ -65,10 +65,10 @@ import XCTest
     for _ in 0..<200 where !done() { await rest(10) }
     XCTAssertTrue(done(), what, line: line)
   }
-  func pick(_ name: String) async throws {
+  func pick(_ name: String, id: String? = nil) async throws {
     for _ in 0..<100 where talk.mentions.options.isEmpty { await rest(10) }
     await talk.mentions.choose(
-      try XCTUnwrap(talk.mentions.options.first { $0.name == name }))
+      try XCTUnwrap(talk.mentions.options.first { $0.name == name && (id == nil || $0.id == id) }))
     await rest()
   }
   /// The words drawn heavier than the others.
@@ -104,6 +104,90 @@ import XCTest
     XCTAssertEqual(field.text, "Hi @Alas and you")
     await until("A name that was changed is only words") { self.bold == [] }
     XCTAssertEqual(caret, 5)
+  }
+
+  /// The name that stays is the one that runs, whatever another one is called.
+  func testNamesakes() async throws {
+    server.answers["routines/list"] = { [server] in
+      let bot = server.bodies["routines/list"]!.last!["botId"] as! String
+      return Sample.json([
+        "json": [["id": "d-\(bot)", "botId": bot, "name": "Digest", "crons": ["0 9 * * 1"]]]
+      ])
+    }
+    for path in ["connections/list", "connections/catalog"] {
+      server.answers[path] = { #"{"json":[]}"# }
+    }
+    await talk.mentions.stock()
+    field.becomeFirstResponder()
+    for id in ["d-b0", "d-b1"] {
+      field.insertText("@dig")
+      try await pick("Digest", id: id)
+    }
+    XCTAssertEqual(field.text, "@Digest @Digest ")
+    field.selectedRange = NSRange(location: 0, length: 8)
+    field.deleteBackward()
+    await rest()
+    XCTAssertEqual(field.text, "@Digest ")
+    XCTAssertEqual(bold.joined(), "@Digest")
+    await talk.send()
+    XCTAssertEqual(
+      server.bodies["routines/testRun"]?.map { $0["routineId"] as? String }, ["d-b1"])
+  }
+
+  /// Whatever changes the words around it, a name stays the one that was picked.
+  func testFollow() async throws {
+    field.becomeFirstResponder()
+    field.insertText("ask @at")
+    try await pick("Atlas")
+    let start = try XCTUnwrap(
+      field.textRange(from: field.beginningOfDocument, to: field.position(from: field.beginningOfDocument, offset: 3)!))
+    field.replace(start, withText: "Please ask")
+    XCTAssertEqual(bold.joined(), "@Atlas", "Corrected")
+    field.selectedRange = NSRange(location: 0, length: 0)
+    UIPasteboard.general.string = "Hey"
+    field.paste(nil)
+    await until("pasted") { self.field.text.hasPrefix("Hey") }
+    XCTAssertEqual(bold.joined(), "@Atlas", "Pasted")
+    field.setMarkedText("に", selectedRange: NSRange(location: 1, length: 0))
+    field.setMarkedText("日本", selectedRange: NSRange(location: 2, length: 0))
+    field.unmarkText()
+    await rest()
+    talk.dictation.start()
+    await voice.listened(1)
+    await voice.say("today", final: true)
+    talk.dictation.insert()
+    await rest()
+    XCTAssertTrue(field.text.hasSuffix("日本Please ask @Atlas today"), field.text)
+    XCTAssertEqual(talk.draft, field.text)
+    XCTAssertEqual(bold.joined(), "@Atlas")
+    field.selectedRange = NSRange(location: 0, length: 3)
+    field.deleteBackward()
+    XCTAssertEqual(bold.joined(), "@Atlas")
+    await talk.send()
+    XCTAssertEqual(
+      server.bodies["threads/send"]?.last?["mentions"] as? [[String: String]],
+      [["kind": "bot", "id": "b0"]])
+    field.insertText("@at")
+    try await pick("Atlas")
+    field.deleteBackward()
+    XCTAssertEqual(bold.joined(), "@Atlas")
+    field.insertText("e")
+    XCTAssertEqual(bold, [], "Another word")
+  }
+
+  /// However fast the letter is typed back.
+  func testRetyped() async throws {
+    field.becomeFirstResponder()
+    field.insertText("@at")
+    try await pick("Atlas")
+    field.selectedRange = NSRange(location: 6, length: 0)
+    field.deleteBackward()
+    field.insertText("s")
+    XCTAssertEqual(field.text, "@Atlas ")
+    await rest()
+    XCTAssertEqual(bold, [])
+    await talk.send()
+    XCTAssertNil(server.bodies["threads/send"]?.last?["mentions"])
   }
 
   func testUndo() async throws {
@@ -148,23 +232,31 @@ import XCTest
     XCTAssertEqual(field.selectedRange, NSRange(location: 7, length: 4))
   }
 
+  /// Five lines of any script show whole, then it scrolls.
   func testHeight() async {
     let one = field.frame.height
     XCTAssertEqual(one, 44, accuracy: 1)
-    field.insertText("one\ntwo\nthree")
+    var last: CGFloat = 0
+    for line in ["one", "\n日本語", "\nภาษาไทยที่นี่", "\nहिन्दी", "\nاللغة"] {
+      field.insertText(line)
+      await rest()
+      XCTAssertGreaterThan(field.frame.height, last + 10, line)
+      XCTAssertEqual(field.contentSize.height, field.frame.height, accuracy: 1, line)
+      XCTAssertEqual(field.contentOffset.y, 0, line)
+      last = field.frame.height
+    }
+    field.insertText("\nsix")
     await rest()
-    XCTAssertGreaterThan(field.frame.height, one + 30)
-    XCTAssertEqual(field.contentOffset.y, 0)
-    field.insertText("\nfour\nfive\nsix\nseven")
-    await rest()
-    let five = field.frame.height
-    field.insertText("\neight")
-    await rest()
-    XCTAssertEqual(field.frame.height, five, "Five lines, then it scrolls")
+    XCTAssertEqual(field.frame.height, last, accuracy: 1)
+    XCTAssertGreaterThan(field.contentSize.height, last + 10)
     await talk.send()
     await rest()
     XCTAssertEqual(field.text, "")
     XCTAssertEqual(field.frame.height, one)
+  }
+
+  func testLabel() async {
+    XCTAssertEqual(field.accessibilityLabel, "Message Launch")
   }
 
   /// The rows and where their tops are.
@@ -213,6 +305,42 @@ import XCTest
     XCTAssertEqual(screen.picker.view.frame.height, 0)
     XCTAssertEqual(tops, before)
     XCTAssertEqual(composer, place)
+  }
+
+  /// The files stand over the words, inside the field, whatever else opens.
+  func testAttached() async throws {
+    screen.list.contentOffset.y = 1000
+    screen.judge()
+    talk.answer(try XCTUnwrap(talk.rows?.last?.target))
+    await openKeyboard()
+    field.insertText("@")
+    await until("options") { self.talk.mentions.options.count == 10 }
+    let place = composer
+    let foot = screen.jump.frame.maxY
+    talk.skips = ["old.exe (unsupported type)"]
+    await talk.attach(Selection(name: "b.txt", type: "text/plain", bytes: Data([2])))
+    await rest(200)
+    XCTAssertEqual(composer, place)
+    XCTAssertLessThan(screen.jump.frame.maxY, foot - 80)
+    let list = screen.picker.view.frame
+    XCTAssertGreaterThan(list.height, 100)
+    XCTAssertEqual(list.maxY, screen.jump.frame.maxY, accuracy: 0.5, "Over the files")
+    XCTAssertGreaterThanOrEqual(list.minY, screen.view.safeAreaInsets.top + 8)
+    XCTAssertTrue(field.isFirstResponder)
+
+    try await pick("Atlas")
+    let before = tops
+    let top = screen.jump.frame.maxY
+    talk.dictation.start()
+    await rest(200)
+    XCTAssertEqual(talk.pending.count, 1)
+    XCTAssertEqual(top - screen.jump.frame.maxY, 44, accuracy: 1)
+    talk.dictation.cancel()
+    await rest(200)
+    XCTAssertEqual(composer, place)
+    XCTAssertEqual(tops, before)
+    XCTAssertEqual(bold.joined(), "@Atlas")
+    XCTAssertEqual(talk.pending.count, 1)
   }
 
   func testDictation() async throws {

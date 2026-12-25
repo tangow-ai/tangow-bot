@@ -3,11 +3,8 @@ import type { appContract } from "@tangow/contracts";
 import type { ComposerMention, MentionPickerConnector, MentionPickerRoutine } from "@tangow/core";
 import {
   buildComposerMentionOptions,
-  composerSegments,
   insertMentionToken,
-  mentionChipKey,
   mentionQueryAt,
-  mentionsInDraft,
   writtenLanguage,
 } from "@tangow/core";
 import { requestedLocale, speechLocaleFor } from "expo-dictation";
@@ -83,47 +80,40 @@ export function stock(id: string, raws: string[]) {
   return "true";
 }
 
-/** What a draft names: the picked names it still holds, where they stand, and what to offer for the
- * one being typed at the `caret`, which is negative while text is selected. */
-export function mentions(id: string, group: boolean, draft: string, caret: number, raw: string) {
-  const picked = mentionsInDraft(draft, JSON.parse(raw) as ComposerMention[]);
-  const typed = caret < 0 ? null : mentionQueryAt(draft, caret, picked);
+/** What to offer for the name being typed at the `caret`, unless a picked one stands there. */
+export function mentions(id: string, group: boolean, draft: string, caret: number, past: number[]) {
+  const typed = mentionQueryAt(draft, caret);
+  if (!typed || past.includes(typed.start)) return "[]";
   const { bots, groups } = around(id, group);
-  return JSON.stringify({
-    picked,
-    names: composerSegments(draft, picked, null).flatMap((segment) =>
-      segment.kind === "mention" ? [{ start: segment.start, length: segment.text.length }] : [],
-    ),
-    options: typed
-      ? buildComposerMentionOptions({
-          query: typed.query,
-          includeEveryone: group,
-          currentGroupId: group ? id : null,
-          currentBotId: group ? null : id,
-          bots,
-          groups: groups.map(({ id, name, members }) => ({
-            id,
-            name,
-            botIds: members.map(({ botId }) => botId),
-          })),
-          routines: shelves.get(id)?.routines ?? [],
-          connectors: shelves.get(id)?.connectors ?? [],
-          limit: 10,
-        })
-      : [],
-  });
+  return JSON.stringify(
+    buildComposerMentionOptions({
+      query: typed.query,
+      includeEveryone: group,
+      currentGroupId: group ? id : null,
+      currentBotId: group ? null : id,
+      bots,
+      groups: groups.map(({ id, name, members }) => ({
+        id,
+        name,
+        botIds: members.map(({ botId }) => botId),
+      })),
+      routines: shelves.get(id)?.routines ?? [],
+      connectors: shelves.get(id)?.connectors ?? [],
+      limit: 10,
+    }),
+  );
 }
 
-/** Puts a chosen name in place of the one being typed, or nothing when none is any more. */
-export function mention(draft: string, caret: number, raw: string, chosen: string) {
-  const picked = JSON.parse(raw) as ComposerMention[];
-  const option = JSON.parse(chosen) as ComposerMention;
-  const typed = caret < 0 ? null : mentionQueryAt(draft, caret, picked);
+/** Where a chosen name goes and how it is written there, or nothing when none is typed any more. */
+export function mention(draft: string, caret: number, chosen: string) {
+  const typed = mentionQueryAt(draft, caret);
   if (!typed) return "null";
-  const known = picked.some((one) => mentionChipKey(one) === mentionChipKey(option));
+  const { name } = JSON.parse(chosen) as ComposerMention;
+  const next = insertMentionToken(draft, typed.start, caret, name);
   return JSON.stringify({
-    ...insertMentionToken(draft, typed.start, caret, option.name),
-    picked: known ? picked : [...picked, option],
+    start: typed.start,
+    end: draft.length - (next.draft.length - next.caret),
+    words: next.draft.slice(typed.start, next.caret),
   });
 }
 

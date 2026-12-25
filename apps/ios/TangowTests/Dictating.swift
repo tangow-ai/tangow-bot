@@ -102,6 +102,18 @@ import XCTest
     XCTAssertEqual(voice.closed, 1)
   }
 
+  /// The recognizer ends a segment after a pause, and may say so again when it closes.
+  func testSaidTwice() async {
+    await start()
+    await voice.say("yes")
+    await voice.say("yes", final: true)
+    await voice.say("yes", final: true)
+    XCTAssertEqual(dictation.settled, "yes")
+    await voice.say("yes")
+    await voice.say("yes", final: true)
+    XCTAssertEqual(dictation.settled, "yes yes", "The person said it again")
+  }
+
   func testCancel() async {
     talk.draft = "Note:  "
     await start()

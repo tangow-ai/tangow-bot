@@ -9,18 +9,21 @@ struct Mention: Codable, Hashable {
   var key: String { "\(kind.rawValue):\(id)" }
 }
 
-/// Where the picked names of a draft stand, counted in UTF-16 as the field does.
-struct Names: Equatable {
-  var draft = ""
-  var ranges: [NSRange] = []
+/// A name picked in the draft: where it stands, its `@` included, counted in UTF-16 as the field
+/// does.
+struct Pick: Equatable {
+  let mention: Mention
+  var range: NSRange
+  /// Names what sending it starts, so a routine that ran is not run again by the next try.
+  let run: UUID
 }
 
-/// The names picked in a draft, and the list offered for the one being typed. The engine holds the
-/// rules and answers a moment after each key, which never waits for it.
+/// The names picked in a draft, and the list offered for the one being typed. Picks follow each
+/// change of the draft at once. The engine holds the rules of the list and answers a moment after
+/// each key, which never waits for it.
 @MainActor @Observable final class Mentions {
   private(set) var options: [Mention] = []
-  private(set) var names = Names()
-  @ObservationIgnored private(set) var picked: [Mention] = []
+  private(set) var picks: [Pick] = []
   @ObservationIgnored private weak var talk: Conversation?
   @ObservationIgnored private var caret: Int?
   /// The draft or the caret changed since the engine was last asked.
@@ -30,12 +33,28 @@ struct Names: Equatable {
 
   init(_ talk: Conversation) { self.talk = talk }
 
-  /// Follows the draft and its caret, which is nil while text is selected.
+  /// Moves the picks after a change of the draft, which put `length` units in `range`. One it
+  /// touched is only words from now on, and so is one that no longer stands apart.
+  func follow(_ range: NSRange, by length: Int, in draft: String) {
+    guard !picks.isEmpty else { return }
+    let text = draft as NSString
+    picks = picks.compactMap { pick in
+      var pick = pick
+      if range.upperBound <= pick.range.location {
+        pick.range.location += length - range.length
+      } else if range.location < pick.range.upperBound {
+        return nil
+      }
+      let apart = !text.joins(pick.range.location - 1) && !text.joins(pick.range.upperBound)
+      return apart ? pick : nil
+    }
+  }
+
+  /// Offers names for the one typed at the caret, which is nil while text is selected.
   func read(at caret: Int?) {
-    guard let talk else { return }
     self.caret = caret
-    behind = !picked.isEmpty || talk.draft.contains("@")
-    guard behind else { return show([], Names()) }
+    behind = caret != nil && talk?.draft.contains("@") == true
+    guard behind else { return show([]) }
     guard !reading else { return }
     reading = true
     Task {
@@ -46,53 +65,46 @@ struct Names: Equatable {
 
   private func catchUp() async {
     behind = false
-    guard let talk else { return }
+    guard let talk, let caret else { return }
     let draft = talk.draft
     guard
       let found = try? await talk.session?.engine?.mentions(
-        talk.chat, draft, caret: caret, picked: picked),
-      !behind, draft == talk.draft
+        talk.chat, draft, caret: caret, past: picks.map(\.range.location)),
+      !behind, draft == talk.draft, caret == self.caret
     else { return }
-    picked = found.picked
-    show(
-      talk.dictation.on ? [] : found.options,
-      Names(draft: draft, ranges: found.names.map { NSRange(location: $0.start, length: $0.length) }))
+    show(talk.dictation.on ? [] : found)
   }
 
-  private func show(_ options: [Mention], _ names: Names) {
+  private func show(_ options: [Mention]) {
     if self.options != options { self.options = options }
-    if self.names != names { self.names = names }
   }
 
   /// Puts a name of the list in place of the one being typed.
   func choose(_ mention: Mention) async {
-    guard let talk else { return }
+    guard let talk, let caret else { return }
     let draft = talk.draft
-    let caret = caret
-    guard
-      let next = try? await talk.session?.engine?.mention(
-        draft, caret: caret, picked: picked, chosen: mention)
+    guard let next = try? await talk.session?.engine?.mention(draft, caret: caret, mention)
     else { return }
     // A key pressed meanwhile counts: the name goes where it is typed now.
     guard draft == talk.draft, caret == self.caret else { return await choose(mention) }
+    talk.place(next.words, over: NSRange(next.start..<next.end))
+    let run = picks.first { $0.mention.key == mention.key }?.run ?? UUID()
+    let range = NSRange(location: next.start, length: 1 + mention.name.utf16.count)
+    picks.append(Pick(mention: mention, range: range, run: run))
+    picks.sort { $0.range.location < $1.range.location }
     close()
-    picked = next.picked
-    talk.place(next.draft, caret: next.caret)
   }
 
-  func close() { show([], names) }
+  func close() { show([]) }
 
   /// The draft left, and its names with it.
   func clear() {
-    picked = []
+    picks = []
     read(at: nil)
   }
 
-  /// Puts back those of a draft that came back.
-  func restore(_ mentions: [Mention]) {
-    picked = mentions + picked.filter { one in !mentions.contains { $0.key == one.key } }
-    read(at: nil)
-  }
+  /// Puts back those of a draft that came back at the start.
+  func restore(_ earlier: [Pick]) { picks = earlier + picks }
 
   /// Reads what the conversation's space offers beside its bots and groups. A part that cannot be
   /// read is left out, as in Expo.
@@ -113,7 +125,39 @@ struct Names: Equatable {
       return answers
     }
     guard session.engine === engine, (try? await engine.stock(chat, answers)) != nil else { return }
-    if !options.isEmpty || talk.draft.contains("@") { read(at: caret) }
+    read(at: caret)
+  }
+}
+
+extension NSString {
+  /// Whether a name could go on with the character there, as the shared rules read it: a letter, a
+  /// digit, `_` or `-`.
+  fileprivate func joins(_ index: Int) -> Bool {
+    guard index >= 0, index < length, let one = Unicode.Scalar(character(at: index)) else {
+      return false
+    }
+    if one == "_" || one == "-" { return true }
+    switch one.properties.generalCategory {
+    case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+      .decimalNumber, .letterNumber, .otherNumber:
+      return true
+    default: return false
+    }
+  }
+
+  /// The one stretch in which `next` differs, and what it holds there.
+  func change(to next: NSString) -> (range: NSRange, words: String) {
+    let most = min(length, next.length)
+    var start = 0
+    while start < most, character(at: start) == next.character(at: start) { start += 1 }
+    var end = 0
+    while end < most - start,
+      character(at: length - 1 - end) == next.character(at: next.length - 1 - end)
+    { end += 1 }
+    return (
+      NSRange(start..<(length - end)),
+      next.substring(with: NSRange(start..<(next.length - end)))
+    )
   }
 }
 

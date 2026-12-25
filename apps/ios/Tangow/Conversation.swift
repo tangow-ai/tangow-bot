@@ -180,13 +180,23 @@ import SwiftUI
     let caret: Int
   }
   private(set) var landing: Landing?
-  func place(_ text: String, caret: Int) {
-    write(text, caret: caret)
+  func place(_ words: String, over range: NSRange) {
+    edit(range, words)
+    let caret = range.location + words.utf16.count
+    mentions.read(at: caret)
     landing = Landing(caret: caret)
+  }
+  /// Every change of the draft, in place: the names picked in it follow.
+  func edit(_ range: NSRange, _ words: String) {
+    draft = (draft as NSString).replacingCharacters(in: range, with: words)
+    mentions.follow(range, by: words.utf16.count, in: draft)
   }
   /// Takes in what the field holds. The caret is nil while text is selected.
   func write(_ text: String, caret: Int?) {
-    if draft != text { draft = text }
+    if draft != text {
+      let change = (draft as NSString).change(to: text as NSString)
+      edit(change.range, change.words)
+    }
     mentions.read(at: caret)
   }
   /// The message the next one answers.
@@ -335,8 +345,8 @@ import SwiftUI
     let typed = draft
     let message = words
     let answered = reply
-    let named = mentions.picked
-    let keys = named.map(\.key)
+    let named = mentions.picks
+    let keys = named.map(\.mention.key)
     var files = pending
     let ids = files.map(\.id)
     let tried = unsent.first {
@@ -355,7 +365,7 @@ import SwiftUI
     do {
       let chat = chat
       guard let engine = session.engine else { throw CancellationError() }
-      let plan = try await engine.plan(message, naming: named, nonce: nonce, attached: !files.isEmpty)
+      let plan = try await engine.plan(message, naming: named, attached: !files.isEmpty)
       if !files.isEmpty {
         let metadata: [[String: Any]] = files.map { file in
           ["artifactId": file.artifact?.id ?? file.id.uuidString, "name": file.name, "mimeType": file.type, "size": file.bytes.count]
@@ -402,9 +412,10 @@ import SwiftUI
       // leaves next: a quote only one of the two was written for goes.
       if words.isEmpty {
         draft = typed
+        mentions.clear()
         reply = answered
       } else {
-        draft = typed + "\n" + draft
+        edit(NSRange(location: 0, length: 0), typed + "\n")
         if reply?.id != answered?.id { reply = nil }
       }
       mentions.restore(named)

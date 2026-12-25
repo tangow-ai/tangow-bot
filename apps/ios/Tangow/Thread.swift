@@ -631,7 +631,7 @@ struct Composer: View {
   private var field: some View {
     ZStack(alignment: .topLeading) {
       Field(
-        conversation: conversation, draft: conversation.draft, names: conversation.mentions.names,
+        conversation: conversation, draft: conversation.draft, picks: conversation.mentions.picks,
         landing: conversation.landing, covered: dictation.on
       )
       .frame(maxHeight: dictation.on ? 0 : nil, alignment: .top)

@@ -46,15 +46,14 @@ struct Speech {
   /// The draft, and the space before the first word.
   var prefix: String {
     let draft = talk?.draft ?? ""
-    return settled.isEmpty && guess.isEmpty ? draft : Self.spaced(draft)
+    return settled.isEmpty && guess.isEmpty ? draft : draft + Self.gap(after: draft)
   }
-  private var spoken: String { Self.join(settled, guess) }
 
-  private static func spaced(_ text: String) -> String {
-    text.last.map { !$0.isWhitespace } == true ? text + " " : text
+  private static func gap(after text: String) -> String {
+    text.last.map { !$0.isWhitespace } == true ? " " : ""
   }
   private static func join(_ text: String, _ more: String) -> String {
-    more.isEmpty ? text : spaced(text) + more
+    more.isEmpty ? text : text + gap(after: text) + more
   }
 
   func check() async { available = await talk?.session?.speech.available() == true }
@@ -77,6 +76,7 @@ struct Speech {
       return
     }
     listening = true
+    var last: String?
     let locales = try? await engine?.spokenIn(
       talk.id, draft: talk.draft, supported: speech.locales())
     guard !Task.isCancelled else { return }
@@ -91,8 +91,11 @@ struct Speech {
           silence?.cancel()
           silence = stop(after: .seconds(60), speech)
           let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+          // The same end told twice. Said again, the words are first a guess.
+          if final, guess.isEmpty, words == last { continue }
           guess = final ? "" : words
           if final { settled = Self.join(settled, words) }
+          last = final ? words : nil
         }
       }
     } catch {}
@@ -110,17 +113,26 @@ struct Speech {
   /// It ended by itself: what was said stays, as in Expo.
   private func keep() {
     guard on, let talk else { return }
-    let draft = Self.join(talk.draft, spoken)
+    let (words, end) = added(to: talk.draft)
     finish()
-    talk.write(draft, caret: nil)
+    talk.edit(end, words)
+  }
+
+  /// What was said, as it goes on from the draft, and where.
+  private func added(to draft: String) -> (String, NSRange) {
+    let words = Self.join(settled, guess)
+    return (
+      words.isEmpty ? "" : Self.gap(after: draft) + words,
+      NSRange(location: draft.utf16.count, length: 0)
+    )
   }
 
   func insert() {
     guard on, let talk else { return }
-    let draft = Self.join(talk.draft, spoken)
+    let (words, end) = added(to: talk.draft)
     finish()
     inserted += 1
-    talk.place(draft, caret: draft.utf16.count)
+    talk.place(words, over: end)
   }
 
   func cancel() { if on { finish() } }
