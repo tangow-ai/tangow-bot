@@ -182,6 +182,25 @@ export function runSessionLogConformance<Tx>(makeLog: () => Promise<SessionLogHa
       });
     });
 
+    it("finds each tool result once when its call id repeats, and none written before its call", async () => {
+      const { sessionId, runId } = await created();
+      const ofRun = { sessionId, runId, botId: BOT };
+      const call: SessionEntryDraft = {
+        ...ofRun,
+        type: "tool.call",
+        payload: { callId: "repeated", name: "lookup", input: "{}" },
+      };
+      const result: SessionEntryDraft = {
+        ...ofRun,
+        type: "tool.result",
+        payload: { callId: "repeated", output: "receipt", isError: false, artifactIds: [] },
+      };
+      const entries = await appendAll([result, call, result, call, result]);
+      const found = await harness.log.searchRun(searchInput(sessionId, runId, "receipt"));
+      if (found.status !== "ok") throw new Error("Expected search page");
+      expect(found.hits.map((hit) => hit.entryId)).toEqual([entries[2]!.id, entries[4]!.id]);
+    });
+
     it("pages a stable snapshot, binds cursor scope and query, rejects cuts and too-small budgets", async () => {
       const { sessionId, runId } = await created();
       const written = await appendAll(
