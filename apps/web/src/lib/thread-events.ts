@@ -207,8 +207,10 @@ export function reconcileRefreshedThread(
   if (sameThread && prev) snapshot = withRefreshedEntries(prev, snapshot, preserveLoadedHistory);
   const computer = snap.computer ?? null;
 
+  // A read past the held cursor has seen everything held, so a run it shows resumed did resume.
   const localWaiting =
     sameThread &&
+    snap.cursor === prev?.cursor &&
     prev?.run?.status === "waiting_takeover" &&
     snapshot.run?.id === prev.run.id &&
     snapshot.run.status !== "waiting_takeover" &&

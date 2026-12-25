@@ -24,6 +24,7 @@ How to write an entry:
 - On the web and desktop, a bot's computer you left open in a hidden tab or window now goes to sleep when idle, once any control you took has ended; open it again to wake it.
 - On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
 - With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
+- On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
 
 #### Fixed
 

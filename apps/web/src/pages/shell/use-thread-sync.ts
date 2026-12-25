@@ -265,7 +265,7 @@ export function useThreadSync({
           active.id,
           rpc.threads.head({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) }),
         ),
-      refresh: () => refreshThread(active.id, threadSnapshotSignal(abort.signal)),
+      refresh: (signal) => refreshThread(active.id, signal),
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor) =>
         rpc.threads.subscribe({ botId: active.id, cursor }, { signal: abort.signal }),
@@ -281,7 +281,12 @@ export function useThreadSync({
       },
       applyEvent: (event) =>
         applyThreadEvent(event, commitSnapshot, commitComputer, snapshotRef, computerRef),
-      onEvent: (event, initial) => {
+      onReplay: () => {
+        markBotReadIfVisible(active.id);
+        void refreshBots().catch(() => undefined);
+        setActivityEpoch((epoch) => epoch + 1);
+      },
+      onEvent: (event, initial, replayed) => {
         const currentBot = botsRef.current.find((bot) => bot.id === active.id);
         notifyBrowserForEvent(
           event,
@@ -294,7 +299,17 @@ export function useThreadSync({
         );
         const appended = appendedEntries(event);
         const cut = appended.some((entry) => entry.type === "clear" || entry.type === "rewind");
-        if (appended.some((entry) => entry.type === "clear")) {
+        const cleared = appended.some((entry) => entry.type === "clear");
+        if (replayed) {
+          // The reconnect's read kept the older pages the person had loaded: read without them.
+          if (cleared && store.leaveJumpWindow()) {
+            historyEpoch.current += 1;
+            void refreshThread(active.id).catch(() => undefined);
+          }
+          if (event.type === "bot.archived") void refreshBots(true).catch(() => undefined);
+          return;
+        }
+        if (cleared) {
           store.leaveJumpWindow();
           historyEpoch.current += 1;
         }
@@ -382,12 +397,20 @@ export function useThreadSync({
         return opened;
       },
       loadHead: () => rpc.threads.head({ groupId }, { signal: threadSnapshotSignal(abort.signal) }),
-      refresh: () => refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
+      refresh: (signal) => refreshGroupThread(groupId, signal),
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor) => rpc.threads.subscribe({ groupId, cursor }, { signal: abort.signal }),
       applyEvent: (event) =>
         applyThreadEvent(event, commitSnapshot, commitComputer, snapshotRef, computerRef, true),
-      onEvent: (event, initial) => {
+      onReplay: () => {
+        readVisibleGroups.current.delete(groupId);
+        markVisibleGroupRead();
+        void refreshBots().catch(() => undefined);
+        if (computerBotId.current) {
+          void refreshComputerStatus(computerBotId.current).catch(() => undefined);
+        }
+      },
+      onEvent: (event, initial, replayed) => {
         const eventBot = botsRef.current.find((bot) => bot.id === event.botId);
         notifyBrowserForEvent(
           event,
@@ -398,6 +421,13 @@ export function useThreadSync({
           !activeGroupMuted.current,
           true,
         );
+        if (replayed) {
+          // A group's read carries no computer, so only these say what happened to the shown one.
+          if (event.botId === computerRef.current?.botId) {
+            commitComputer(reduceComputerStatus(computerRef.current, event));
+          }
+          return;
+        }
         if (botWordsOf(event).length > 0) {
           readVisibleGroups.current.delete(groupId);
           markVisibleGroupRead();
