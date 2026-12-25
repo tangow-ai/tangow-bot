@@ -21,6 +21,7 @@ How to write an entry:
 
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
+- Bots with many connector tools find and run one faster, because they no longer ask every connected MCP server for its tools again at each step.
 
 #### Fixed
 
