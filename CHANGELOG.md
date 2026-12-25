@@ -28,6 +28,7 @@ How to write an entry:
 
 #### Fixed
 
+- If a saved model is no longer listed by its provider, the run now stops instead of sending that provider’s API key to OpenRouter.
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
 - A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
