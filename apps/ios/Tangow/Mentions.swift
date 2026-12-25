@@ -133,9 +133,11 @@ extension NSString {
   /// Whether a name could go on with the character there, as the shared rules read it: a letter, a
   /// digit, `_` or `-`.
   fileprivate func joins(_ index: Int) -> Bool {
-    guard index >= 0, index < length, let one = Unicode.Scalar(character(at: index)) else {
-      return false
-    }
+    guard index >= 0, index < length else { return false }
+    // Some letters take two units, and `index` may be on either.
+    let first = UTF16.isTrailSurrogate(character(at: index)) ? max(0, index - 1) : index
+    let units = NSRange(first..<min(length, first + 2))
+    guard let one = substring(with: units).unicodeScalars.first else { return false }
     if one == "_" || one == "-" { return true }
     switch one.properties.generalCategory {
     case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,

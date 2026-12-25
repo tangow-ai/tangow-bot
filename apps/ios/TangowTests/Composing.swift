@@ -175,6 +175,21 @@ import XCTest
     XCTAssertEqual(bold, [], "Another word")
   }
 
+  /// Letters and signs that take two units are read whole, on either side.
+  func testJoined() async throws {
+    field.becomeFirstResponder()
+    for (place, sign, stays) in [(6, "🎉", true), (0, "🎉", true), (6, "𐐀", false), (0, "𐐀", false)] {
+      field.insertText("@at")
+      try await pick("Atlas")
+      field.selectedRange = NSRange(location: place, length: 0)
+      field.insertText(sign)
+      XCTAssertEqual(bold.joined(), stays ? "@Atlas" : "", "\(sign) at \(place)")
+      field.selectAll(nil)
+      field.deleteBackward()
+      await rest()
+    }
+  }
+
   /// However fast the letter is typed back.
   func testRetyped() async throws {
     field.becomeFirstResponder()
