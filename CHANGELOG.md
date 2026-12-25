@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Fixed
 
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - Long tasks on a self-hosted model with a small context window, such as the default 32,768 tokens, now fit inside it and stop to summarize the conversation far less often.
 
 ### 2026-12-24
