@@ -265,6 +265,20 @@ describe("identity trust through auth endpoints", () => {
     expect((await f.signin()).status).toBe(200);
   });
 
+  it("reads the signed-in user's email from the database on every request", async () => {
+    const f = fixture();
+    const signedUp = await f.signup();
+    // Every cookie sent back, so a session cache kept in one of them would answer here.
+    const cookie = signedUp.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    f.data.user![0]!.email = "renamed@example.test";
+    expect(await f.auth.api.getSession({ headers: new Headers({ cookie }) })).toMatchObject({
+      user: { email: "renamed@example.test" },
+    });
+  });
+
   it("does not leak request-local verification settings when signup policy changes", async () => {
     const f = fixture({ allowlist: "@example.test" });
     expect(await (await f.signup()).json()).toMatchObject({ token: null });
