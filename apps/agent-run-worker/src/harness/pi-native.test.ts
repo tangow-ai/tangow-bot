@@ -398,8 +398,8 @@ it("keeps a long run inside a small context window without summarizing before ev
       : { type: "recorded" }) as HarnessHost["decide"];
   host.callTool = async (_agent, _name, args) =>
     `result ${(args as { step: number }).step}: ${"row ".repeat(800)}`;
-  // About 2,000 tokens, as a real one: a longer summary leaves less room for the next steps.
-  const summary = "Progress so far. ".repeat(470);
+  // About 3,000 tokens: the longer the summary, the less room it leaves for the next steps.
+  const summary = "Progress so far. ".repeat(700);
   const steps: { tokens: number; hasLatestResult: boolean }[] = [];
   let summaries = 0;
   host.model = async (body, onPart) => {
@@ -455,7 +455,7 @@ it("keeps a long run inside a small context window without summarizing before ev
     run: {
       ...run,
       // With the tool schemas, a bot's fixed prompt takes about half of this window.
-      instructions: "Follow the rules. ".repeat(3_500),
+      instructions: "Follow the rules. ".repeat(3_800),
       model: { ...run.model, contextWindow },
       tools: [
         {
@@ -472,5 +472,5 @@ it("keeps a long run inside a small context window without summarizing before ev
   expect(steps.filter((step) => step.tokens > contextWindow)).toEqual([]);
   expect(steps.filter((step) => !step.hasLatestResult)).toEqual([]);
   expect(summaries).toBeGreaterThan(0);
-  expect(summaries).toBeLessThan(calls / 2);
+  expect(summaries).toBeLessThan(calls / 3);
 });
