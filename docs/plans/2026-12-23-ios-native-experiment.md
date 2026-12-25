@@ -312,3 +312,9 @@ Slices 8a and 8b start together. The two models keep alternating code and review
 **Agreed with the maintainer as missing at the verdict:** Library, the plus button and organizing, pages of a bot and of a group, pages behind Settings, notifications, live computer, widgets. They add screens, not evidence about fluidity.
 
 An independent `founding-engineer` review moved Library and Home's creation after the verdict, cut editing a sent message, text selection, swipe to reply and the `/` picker, and asked for the check after slice 8 and the media rule.
+
+## 15. Heavy conversation verdict
+
+[Simulator results and method](../performance.md#compare-the-native-and-expo-iphone-apps) show native launching about 1.3 seconds sooner and starting the first chat slide about 256 ms sooner. Both slides have a median longest still picture of 30 ms. The callback probe cannot measure visible motion or Expo’s JavaScript work.
+
+The Your turn regression offsets the opening advantage under section 5. Reopening and streaming are close, and older-message scrolling leans native. Keep Expo for now given the missing screens and upkeep. Investigate launch, the wait before a chat moves and the scroll-edge veil. Try both on a phone before deciding.
