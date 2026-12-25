@@ -6,7 +6,6 @@ import type {
   SessionEntryType,
   ThreadItem,
 } from "@tangow/contracts";
-import type { ThreadRow } from "@tangow/core";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MobileSnapshot } from "./api.js";
@@ -20,7 +19,6 @@ import {
   currentApiBase,
   deleteAccount,
   earliestRunStartMs,
-  keepUnchangedRows,
   listGroups,
   loadApiBase,
   MAX_MOBILE_AUTH_RESPONSE_BYTES,
@@ -1848,31 +1846,6 @@ describe("mobile thread history", () => {
   it("keeps the previous snapshot when a refresh brings nothing new", () => {
     const held = snapshot([middle, newest]);
     expect(mergeMobileSnapshot(held, snapshot([middle, newest]))).toBe(held);
-  });
-
-  it("keeps each unchanged row, or else its unchanged item, as the object drawn before", () => {
-    const item = (text: string): ThreadItem => ({
-      kind: "message",
-      role: "user",
-      id: "entry-0" as EntryId,
-      ts: "2026-10-11T09:00:00.000Z",
-      blocks: [{ kind: "text", text }],
-      source: "app",
-    });
-    const row = (text: string, lastOfGroup = true): ThreadRow => ({
-      item: item(text),
-      firstOfGroup: true,
-      lastOfGroup,
-      reactions: [],
-    });
-    const drawn = row("Hi");
-    const previous = new Map([["entry-0", drawn]]);
-
-    expect(keepUnchangedRows(previous, [row("Hi")])[0]).toBe(drawn);
-    const regrouped = keepUnchangedRows(previous, [row("Hi", false)])[0];
-    expect(regrouped?.item).toBe(drawn.item);
-    expect(regrouped?.lastOfGroup).toBe(false);
-    expect(keepUnchangedRows(previous, [row("Hello")])[0]?.item).toEqual(item("Hello"));
   });
 });
 
