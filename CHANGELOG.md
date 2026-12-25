@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Fixed
+
+- Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
+
 ### 2026-12-24
 
 #### Changed
