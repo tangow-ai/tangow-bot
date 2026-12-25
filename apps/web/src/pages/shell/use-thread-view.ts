@@ -150,16 +150,20 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
   }, [view, messageItems, activeSnapshot?.run, transcriptArtifactTarget]);
   const transcriptMembers = activeSnapshot?.members ?? activeGroup?.members;
   const authorBots = activeSnapshot?.authorBots;
+  // Only what a row draws of a bot: its status and latest message change while the thread is read.
+  const faces = useUnchanged(
+    bots.map(({ id, name, avatarCharacter }) => ({ id, name, avatarCharacter })),
+  );
   const resolveTranscriptBot = useCallback(
     (botId: string) => {
-      const bot = bots.find((candidate) => candidate.id === botId);
+      const bot = faces.find((candidate) => candidate.id === botId);
       if (bot) return bot;
       return (
         transcriptMembers?.find((member) => member.botId === botId) ??
         authorBots?.find((author) => author.botId === botId)
       );
     },
-    [bots, transcriptMembers, authorBots],
+    [faces, transcriptMembers, authorBots],
   );
   // A send without a mention goes to the bot, or to a group's lead.
   const sendsTo = inGroup
@@ -189,7 +193,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       : undefined;
   // The snapshot names everyone who ever wrote, the live group whoever joined since it was taken.
   const snapshotPeople = activeSnapshot?.people;
-  const groupPeople = activeGroup?.people;
+  const groupPeople = useUnchanged(activeGroup?.people);
   // A message naming no author is the creator's.
   const creatorId = activeGroup?.creatorId;
   const personOf = useCallback(

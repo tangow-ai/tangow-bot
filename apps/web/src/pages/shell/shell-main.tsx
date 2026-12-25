@@ -10,6 +10,7 @@ import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { dictation } from "../../lib/dictation";
 import { rpc } from "../../lib/rpc";
+import { useUnchanged } from "../../lib/use-unchanged";
 import { Composer } from "./composer";
 import { useComposerFileDrop } from "./composer-attachments";
 import { botPageFor, threadJumpLocation } from "./layout";
@@ -122,13 +123,14 @@ export function ShellMain({
   );
 
   // The bubbles draw in place what the composer can name.
+  const mentions = useUnchanged(mentionTargets);
   const entityMentions = useMemo<EntityMentions>(
     () => ({
-      mentions: mentionTargets,
+      mentions,
       skills: agentSkills,
       avatar: (character) => <BotAvatar character={character} size={16} />,
     }),
-    [mentionTargets, agentSkills],
+    [mentions, agentSkills],
   );
 
   const ownThreadOf = (bot: Bot | undefined) => ownThread(bot, roster.bootstrapMe, userId);

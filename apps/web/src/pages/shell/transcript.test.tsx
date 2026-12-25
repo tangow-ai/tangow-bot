@@ -521,6 +521,16 @@ describe("the transcript", () => {
       expect(document.body.textContent).toContain("Globex makes hammocks");
     });
 
+    it("draws the rows again for a bot's new name, not for its new status", async () => {
+      const show = thread(false);
+      const writing = writes(opened(fixture.slice(0, 8), false), "Globex");
+      const ada = { id: "bot_ada", name: "Ada", status: "idle" };
+      const rows = await show(writing, [ada]);
+
+      expect(await show(writing, [{ ...ada, status: "running" }])).toEqual([]);
+      expect(await show(writing, [{ ...ada, name: "Ada L." }])).toEqual(rows);
+    });
+
     it("still draws what changes in the rows above it", async () => {
       const show = thread(false);
       // The reply at str-08 quotes a message that only an older page brings.
