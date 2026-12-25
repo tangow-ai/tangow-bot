@@ -92,7 +92,14 @@ async function selectConnectedModel(
     ...input,
     routing:
       choice.mode === "auto"
-        ? { mode: "auto", classification: await classify(), thinkingLevel: choice.thinkingLevel }
+        ? {
+            mode: "auto",
+            // With no category assigned, every answer leads to the default model.
+            classification: input.categories?.length
+              ? await classify()
+              : { fallback: "category_unassigned" },
+            thinkingLevel: choice.thinkingLevel,
+          }
         : { mode: "fixed", model: choice.model, thinkingLevel: choice.thinkingLevel },
   });
   if (!routed) return { error: MISSING_MODEL_MESSAGE };

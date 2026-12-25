@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Fixed
 
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 
 ### 2026-12-24
