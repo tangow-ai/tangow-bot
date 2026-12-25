@@ -146,7 +146,7 @@ struct DictationPreview: View {
   let dictation: Dictation
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var height: CGFloat = 0
-  private static let line = UIFont.preferredFont(forTextStyle: .body).lineHeight
+  private static var line: CGFloat { UIFont.preferredFont(forTextStyle: .body).lineHeight }
 
   var body: some View {
     var text = AttributedString(dictation.prefix + dictation.settled)
@@ -188,7 +188,7 @@ struct MicrophoneButton: View {
   var body: some View {
     if conversation.dictation.available {
       Button("Dictate", systemImage: "mic") { conversation.dictation.start() }
-        .buttonStyle(ComposerPress(size: 20)).disabled(conversation.sending)
+        .buttonStyle(ComposerPress(size: 16)).disabled(conversation.sending)
     }
   }
 }

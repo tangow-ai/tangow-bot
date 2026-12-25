@@ -74,7 +74,12 @@ struct Field: UIViewRepresentable {
       if let landing {
         landed = landing.id
         view.selectedRange = NSRange(location: landing.caret, length: 0)
-        if !view.isFirstResponder { Task { view.becomeFirstResponder() } }
+        Task {
+          if !view.isFirstResponder { view.becomeFirstResponder() }
+          // The keyboard reads the words again: a capital may no longer come next.
+          view.inputDelegate?.textWillChange(view)
+          view.inputDelegate?.textDidChange(view)
+        }
       }
       dress(view, names, size)
     }

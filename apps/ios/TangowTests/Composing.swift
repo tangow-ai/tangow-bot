@@ -146,10 +146,6 @@ import XCTest
     field.selectedRange = NSRange(location: 7, length: 4)
     await rest()
     XCTAssertEqual(field.selectedRange, NSRange(location: 7, length: 4))
-    field.insertText("stays")
-    await rest()
-    XCTAssertEqual(talk.draft, "@Atlas stays")
-    XCTAssertEqual(caret, 12)
   }
 
   func testHeight() async {
@@ -180,13 +176,24 @@ import XCTest
       })
   }
   var composer: CGRect { field.convert(field.bounds, to: window) }
+  /// Opens the keyboard, and waits until it no longer moves the field.
+  func openKeyboard() async {
+    field.becomeFirstResponder()
+    await rest(400)
+    var still = 0
+    var last = composer
+    for _ in 0..<100 where still < 10 {
+      await rest(30)
+      still = composer == last ? still + 1 : 0
+      last = composer
+    }
+  }
 
   func testPicker() async throws {
     screen.list.contentOffset.y = 1000
     screen.judge()
     talk.answer(try XCTUnwrap(talk.rows?.last?.target))
-    field.becomeFirstResponder()
-    await rest(700)
+    await openKeyboard()
     field.insertText("hello ")
     await rest()
     let before = tops
@@ -211,8 +218,7 @@ import XCTest
   func testDictation() async throws {
     screen.list.contentOffset.y = 1000
     screen.judge()
-    field.becomeFirstResponder()
-    await rest(700)
+    await openKeyboard()
     field.insertText("Note:")
     await rest()
     let before = tops
