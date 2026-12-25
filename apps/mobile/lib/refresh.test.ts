@@ -1,3 +1,5 @@
+import type { ProductEvent } from "@tangow/contracts";
+import { applyEntryEvent } from "@tangow/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MobileSnapshot } from "./api";
 import { startThreadPoll, threadRefreshDelayMs } from "./refresh";
@@ -29,6 +31,24 @@ const written = (authorId: string) =>
     type: "user.message",
     payload: { blocks: [], source: "app", authorId },
   }) as unknown as MobileSnapshot["entries"][number];
+const cancelled = { status: "cancelled", usage: { inputTokens: 1, outputTokens: 1 } };
+const ending = (type: string, payload: object) => ({
+  id: `entry-${type}`,
+  seq: 2,
+  parentId: "entry-1",
+  ts: "2026-12-25T09:01:00.000Z",
+  type,
+  botId: "bot-1",
+  runId: "run-1",
+  payload,
+});
+/** What the stream brings when entries join the thread, through the reducer the chat uses. */
+const appended = (snap: MobileSnapshot, entries: object[]) =>
+  applyEntryEvent(snap, {
+    type: "session.entry.appended",
+    seq: 11,
+    payload: { entries },
+  } as unknown as ProductEvent);
 
 function poll(snap: MobileSnapshot | null, open: { runId: string }[] = []) {
   const state = { snap, open, showing: true, pageReadAt: Date.now() };
@@ -88,6 +108,57 @@ describe("thread poll", () => {
     const { readPage } = poll(snap, open);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(readPage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["stopped", [ending("run.finished", cancelled)]],
+    [
+      "stopped before it started",
+      [
+        ending("run.recap", {
+          version: 1,
+          sessionId: "session-1",
+          outcome: cancelled,
+          recap: { state: "missing", reason: "interrupted" },
+        }),
+      ],
+    ],
+    ["a routine and stopped", [ending("routine.finished", { ...cancelled, result: "" })]],
+    [
+      "stopped by a clear",
+      [
+        ending("run.finished", cancelled),
+        {
+          id: "entry-clear",
+          seq: 3,
+          parentId: null,
+          ts: "2026-12-25T09:01:00.000Z",
+          type: "clear",
+          payload: {},
+        },
+      ],
+    ],
+  ])("reads the page when a held run was %s on another device", async (_, entries) => {
+    for (const status of ["running", "waiting_input"]) {
+      const { state, readHead, readPage, stop } = poll(snapshot({ run: { ...run, status } }));
+      state.snap = appended(state.snap as MobileSnapshot, entries);
+      expect(state.snap.entries).toHaveLength(entries.length);
+      readHead.mockResolvedValue({ threadId: "thread-1", cursor: 11 });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(readPage).toHaveBeenCalledTimes(1);
+      stop();
+    }
+  });
+
+  it("stays quiet on a chat whose last run failed", async () => {
+    const failed = { ...run, status: "failed" };
+    const { state, readPage } = poll(snapshot({ run: failed }));
+    state.snap = appended(state.snap as MobileSnapshot, [
+      ending("run.finished", { ...cancelled, status: "failed", error: "No credit left" }),
+    ]);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(state.snap.entries).toHaveLength(1);
+    expect(readPage).not.toHaveBeenCalled();
   });
 
   it("reads the page at every check while the head cannot be read", async () => {

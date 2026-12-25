@@ -1,7 +1,9 @@
-import { isWorkingStatus } from "@tangow/core";
+import { ACTIVE_RUN_STATUSES, isWorkingStatus } from "@tangow/core";
 import type { MobileSnapshot } from "./api";
 
 const ACTIVE_REFRESH_STATUSES = new Set(["queued", "leased", "running"]);
+/** A cancelled run has no event of its own: only one of these entries says it ended. */
+const RUN_ENDINGS = new Set(["run.finished", "run.recap", "routine.finished"]);
 /** The longest a chat in front goes without its whole page: a renamed member, say, comes with no event. */
 const PAGE_READ_MS = 30_000;
 
@@ -22,11 +24,15 @@ function pageIsBehind({ snap, open }: HeldThread, head: ThreadHead): boolean {
   if (snap?.threadId !== head.threadId || (snap.cursor ?? -1) < head.cursor) return true;
   // The event of a run does not say whose it is or since when, nor that it now waits on its card.
   const runs = snap.activeRuns ?? (snap.run ? [snap.run] : []);
+  const ended = new Set(
+    snap.entries.flatMap((entry) => (RUN_ENDINGS.has(entry.type) ? [entry.runId] : [])),
+  );
   if (
     runs.some(
       (run) =>
         !run.createdAt ||
-        (isWorkingStatus(run.status) && open.some((card) => card.runId === run.id)),
+        (isWorkingStatus(run.status) && open.some((card) => card.runId === run.id)) ||
+        (ACTIVE_RUN_STATUSES.some((active) => active === run.status) && ended.has(run.id)),
     )
   ) {
     return true;
