@@ -398,6 +398,8 @@ it("keeps a long run inside a small context window without summarizing before ev
       : { type: "recorded" }) as HarnessHost["decide"];
   host.callTool = async (_agent, _name, args) =>
     `result ${(args as { step: number }).step}: ${"row ".repeat(800)}`;
+  // About 2,000 tokens, as a real one: a longer summary leaves less room for the next steps.
+  const summary = "Progress so far. ".repeat(470);
   const steps: { tokens: number; hasLatestResult: boolean }[] = [];
   let summaries = 0;
   host.model = async (body, onPart) => {
@@ -429,7 +431,7 @@ it("keeps a long run inside a small context window without summarizing before ev
                   arguments: { step: next + 1 },
                 },
               ]
-            : [{ type: "text", text: "Progress so far." }],
+            : [{ type: "text", text: summary }],
           api: "openai-completions",
           provider: "openai-compatible",
           model: "offline-fixture",

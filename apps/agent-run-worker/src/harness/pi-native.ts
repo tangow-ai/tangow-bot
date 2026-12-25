@@ -58,14 +58,20 @@ const PI_SETTINGS = {
   steeringMode: "all" as const,
 };
 
+/** What a bot's instructions and tool schemas take before any work, rounded up, in tokens. */
+const FIXED_PROMPT_TOKENS = 20_000;
+
 /**
  * Pi's own compaction numbers, scaled down for a window they were not made for: at 32k they
- * summarize before almost every step and still overflow. From 160k up they are Pi's defaults.
+ * summarize before almost every step and still overflow. What is kept word for word shares the
+ * room the fixed prompt leaves with the summary and the next steps, so it takes a small part of
+ * it. From 160k up both are Pi's defaults.
  */
 function compactionFor(contextWindow: number) {
+  const room = contextWindow - FIXED_PROMPT_TOKENS;
   return {
     reserveTokens: Math.min(16_384, Math.floor(contextWindow / 4)),
-    keepRecentTokens: Math.min(20_000, Math.floor(contextWindow / 8)),
+    keepRecentTokens: Math.min(20_000, Math.max(1_024, Math.floor(room / 7))),
   };
 }
 
