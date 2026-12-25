@@ -141,13 +141,22 @@ export function useComputerControl({
     return () => window.removeEventListener("keydown", onKey);
   }, [computerOpen]);
 
+  const holdsControl = userHoldsComputerControl(computer, bot?.id);
   useEffect(() => {
     if ((panel !== "computer" && !computerOpen) || !bot || computer?.state !== "running") return;
-    const ping = () => void rpc.computer.heartbeat({ botId: bot.id }).catch(() => undefined);
+    const ping = () => {
+      // Nobody watches a hidden page, so its computer may sleep, but never during a hand-over.
+      if (document.visibilityState === "hidden" && !holdsControl) return;
+      void rpc.computer.heartbeat({ botId: bot.id }).catch(() => undefined);
+    };
     ping();
     const timer = window.setInterval(ping, 60_000);
-    return () => window.clearInterval(timer);
-  }, [panel, computerOpen, bot?.id, computer?.state]);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [panel, computerOpen, bot?.id, computer?.state, holdsControl]);
 
   /**
    * Opens the full window to watch, at once: it shows Connecting… while the computer boots and a
