@@ -250,7 +250,8 @@ import type { PickedAttachment } from "../../../lib/pick-attachments";
 import { pickDocuments, pickFromLibrary, takePhoto } from "../../../lib/pick-attachments";
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
 import { reactionPopKey, useReactionPops } from "../../../lib/reaction-pop";
-import { threadRefreshDelayMs } from "../../../lib/refresh";
+import type { HeldThread, ThreadHead } from "../../../lib/refresh";
+import { startThreadPoll, threadRefreshDelayMs } from "../../../lib/refresh";
 import { isViewedRunLine, originSession } from "../../../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../../../lib/shared-bot";
 import { closeSheet, openSheet } from "../../../lib/sheet";
@@ -1132,6 +1133,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     });
   }
 
+  const pageReadAt = useRef(0);
   async function refresh() {
     if (!botId && !groupId) return;
     const targetBotId = botId;
@@ -1154,6 +1156,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       })
     )
       return next;
+    pageReadAt.current = Date.now();
     setSnap((prev) =>
       mergeMobileSnapshot(prev, next, expandedHistoryThread.current === next.threadId),
     );
@@ -1382,27 +1385,32 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     };
   }, [botId, groupId, markReadIfVisible, refreshMentionBots, refreshGroups]);
 
+  const held = useRef<HeldThread>({ snap, open: liveView.open });
+  held.current = { snap, open: liveView.open };
   useEffect(() => {
     if (!botId && !groupId) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async () => {
-      if (
+    const stopPoll = startThreadPoll({
+      delayMs: threadRefreshDelayMs(snap?.run?.status),
+      showing: () =>
         AppState.currentState === "active" &&
         navigation.isFocused() &&
         !jumpScrollTarget.current &&
-        !expandedHistoryThread.current
-      ) {
-        await refresh().catch(() => undefined);
-      }
-      if (!cancelled) {
-        timer = setTimeout(() => void tick(), threadRefreshDelayMs(snap?.run?.status));
-      }
+        !expandedHistoryThread.current,
+      held: () => held.current,
+      pageReadAt: () => pageReadAt.current,
+      readHead: () => rpc<ThreadHead>("threads/head", groupId ? { groupId } : { botId: botId! }),
+      readPage: refresh,
+    });
+    // Coming back to the chat reads its page at the next check.
+    const readAgain = () => {
+      pageReadAt.current = 0;
     };
-    timer = setTimeout(() => void tick(), threadRefreshDelayMs(snap?.run?.status));
+    const appState = AppState.addEventListener("change", readAgain);
+    const stopFocus = navigation.addListener("focus", readAgain);
     return () => {
-      cancelled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      stopPoll();
+      appState.remove();
+      stopFocus();
     };
   }, [botId, groupId, navigation, snap?.run?.status]);
 
