@@ -19,7 +19,7 @@ struct Field: UIViewRepresentable {
     view.backgroundColor = .clear
     view.tintColor = UIColor(Tokens.foreground)
     view.textContainer.lineFragmentPadding = 0
-    view.textContainerInset = UIEdgeInsets(top: 11, left: 16, bottom: 11, right: 8)
+    view.textContainerInset = UIEdgeInsets(top: 11, left: 0, bottom: 11, right: 8)
     view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     return view
   }

@@ -23,6 +23,7 @@ func origin(_ input: String) throws -> URL {
 
 class HTTP: NSObject, URLSessionTaskDelegate {
   private static let client = client(resourceTimeout: 8)
+  private static let uploads = client(resourceTimeout: 60)
 
   static func client(resourceTimeout: TimeInterval?) -> URLSession {
     let config = URLSessionConfiguration.ephemeral
@@ -43,7 +44,8 @@ class HTTP: NSObject, URLSessionTaskDelegate {
   }
 
   static func send(_ request: URLRequest) async throws -> Data {
-    let (data, response) = try await client.data(for: request)
+    let session = request.url?.path == "/rpc/artifacts/create" ? uploads : client
+    let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
     if request.url?.path == "/api/auth/sign-in/email", (400..<500).contains(http.statusCode),
       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -70,7 +72,8 @@ class HTTP: NSObject, URLSessionTaskDelegate {
 func post(_ base: URL, _ path: String, body: Data, token: String? = nil, space: String? = nil)
   -> URLRequest
 {
-  var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 8)
+  let timeout: TimeInterval = path == "rpc/artifacts/create" ? 60 : 8
+  var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
   request.httpMethod = "POST"
   request.httpBody = body
   request.setValue("application/json", forHTTPHeaderField: "Content-Type")

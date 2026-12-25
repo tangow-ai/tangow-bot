@@ -339,7 +339,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       arrivals = conversation.arrivals
       if !layout.pinned { mark(waiting: true) }
     }
-    guard let now = search ? conversation.lines : conversation.live else { return }
+    guard let now = search ? conversation.lines : conversation.timeline else { return }
     let last = now.last?.decision
     let reason = last?.question?.error ?? last?.error
     if reason != nil && refusal != reason && last?.prompt.kind == "question" {
@@ -368,7 +368,15 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       new = Set(ids).subtracting(before).subtracting([Self.typing])
       // A finished reply takes the place of the one its bot was writing, already on screen.
       for written in before.reversed() where lines[written] == nil {
-        guard let line = old[written], line.row.writing,
+        guard let line = old[written] else { continue }
+        if written.hasPrefix("outgoing-"),
+          let final = ids.last(where: { new.contains($0) && lines[$0]?.row.kind == .user })
+        {
+          new.remove(final)
+          layout.replace(written, with: final)
+          continue
+        }
+        guard line.row.writing,
           let final = ids.last(where: {
             new.contains($0) && lines[$0]?.row.speaker?.id == line.row.speaker?.id
           })
@@ -633,7 +641,7 @@ struct Composer: View {
         DictationPreview(dictation: dictation).padding(.horizontal, 16).padding(.vertical, 11)
       } else if conversation.draft.isEmpty {
         Text(conversation.prompt).foregroundStyle(Tokens.mutedForeground).lineLimit(1)
-          .padding(.leading, 16).padding(.vertical, 11)
+          .padding(.vertical, 11)
           .allowsHitTesting(false).accessibilityHidden(true)
       }
     }
@@ -674,12 +682,18 @@ struct Composer: View {
             insertion: reduced ? .opacity : .opacity.combined(with: .offset(y: 25)),
             removal: .identity))
       }
+      if !conversation.skips.isEmpty {
+        Text("Skipped " + conversation.skips.joined(separator: ", "))
+          .font(.footnote).foregroundStyle(Tokens.warning)
+      }
       VStack(spacing: 0) {
+        FilesRow(conversation: conversation).disabled(dictation.on)
         HStack(alignment: .bottom, spacing: 0) {
+          if !dictation.on { AttachButton(conversation: conversation) }
           field
           if !dictation.on {
             MicrophoneButton(conversation: conversation)
-            if !conversation.words.isEmpty {
+            if !conversation.words.isEmpty || !conversation.pending.isEmpty {
               Button {
                 Task { await conversation.send() }
               } label: {
@@ -697,6 +711,7 @@ struct Composer: View {
         .frame(minHeight: Tokens.composerTarget)
         if dictation.on { DictationBar(conversation: conversation) }
       }
+      .padding(2)
       .background(Self.fill, in: .rect(cornerRadius: Tokens.composer))
       .glassEffect(.regular, in: .rect(cornerRadius: Tokens.composer))
       .overlay {

@@ -351,7 +351,7 @@ extension HomeTests {
     session = Session(
       store: store, device: device,
       transport: { [server] request in
-        if request.url?.path.hasPrefix("/rpc/threads/") == true {
+        if request.url?.path.hasPrefix("/rpc/threads/") == true || request.url?.path == "/rpc/artifacts/create" {
           XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "t")
         }
         return try await server.reply(request)
@@ -369,11 +369,17 @@ extension HomeTests {
     XCTAssertNil(stop["botId"])
     let goal = try XCTUnwrap(talk.rows?.first?.target)
     talk.answer(goal)
+    server.answers["artifacts/create"] = { #"{"json":{"id":"agenda"}}"# }
+    await talk.attach(Selection(name: "plan.txt", type: "text/plain", bytes: Data("Plan".utf8)))
     talk.draft = "@Ivy hello"
     await talk.send()
+    let upload = try XCTUnwrap(server.bodies["artifacts/create"]?.last)
+    XCTAssertEqual(upload["groupId"] as? String, group.id)
+    XCTAssertNil(upload["botId"])
     let sent = try XCTUnwrap(server.bodies["threads/send"]?.last)
     XCTAssertEqual(
-      Set(sent.keys), ["groupId", "text", "clientNonce", "replyToMessageId", "replyQuote"])
+      Set(sent.keys), ["groupId", "text", "clientNonce", "replyToMessageId", "replyQuote", "artifactIds"])
+    XCTAssertEqual(sent["artifactIds"] as? [String], ["agenda"])
     XCTAssertEqual(sent["text"] as? String, "@Ivy hello", "The words say who answers")
     XCTAssertEqual(sent["replyToMessageId"] as? String, "e9")
     await talk.react("👍", to: goal)

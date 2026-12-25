@@ -25,6 +25,7 @@ import {
   drawsNothing,
   failureSinceLabel,
   groupLeadBotId,
+  inferAttachmentMimeType,
   isActive,
   isAsideOnlyMessage,
   isRunTerminalEvent,
@@ -61,6 +62,7 @@ import {
   linkPreviewImageFit,
   linkPreviewLabel,
 } from "../../mobile/lib/link-preview.js";
+import { filterPickedAttachments } from "../../mobile/lib/pick-attachments-filter.js";
 import { copyableMessageText } from "../../web/src/lib/message-text.js";
 import type { ThreadState } from "../../web/src/lib/thread-events.js";
 import {
@@ -189,20 +191,75 @@ function changeBoth(id: string, words = false, stale = false) {
 
 export const markRead = (id: string, group: boolean) =>
   wire("threads/markRead", target(id, group) satisfies Inputs["markRead"]);
-/** The calls a message leaves with: a run of each routine it names, then the message itself. */
-export function send(
+
+export function filterFile(
+  count: number,
+  proposed: string,
+  type: string,
+  size: number,
+  now: number,
+) {
+  const name = proposed || `photo-${now}.jpg`;
+  const result = filterPickedAttachments(count, [
+    { name, size, mimeType: inferAttachmentMimeType(name, type), contentBase64: "" },
+  ]);
+  return JSON.stringify({
+    name,
+    type: result.attachments[0]?.mimeType,
+    reason: result.skipped[0]?.reason ?? (size === 0 ? "empty file" : undefined),
+  });
+}
+export const upload = (id: string, group: boolean, name: string, mimeType: string) =>
+  wire("artifacts/create", { ...target(id, group), name, mimeType, contentBase64: "" });
+export const uploaded = (raw: string, name: string, mimeType: string) =>
+  JSON.stringify(kept({ artifactId: unwrap<{ id: string }>(raw).id, name, mimeType }));
+
+export function outgoing(
   id: string,
   group: boolean,
-  draft: string,
-  clientNonce: string,
-  replyToMessageId: string,
-  replyQuote: string,
-  picked: string,
+  text: string,
+  quote: string,
+  attachments: { artifactId: string; name: string; mimeType: string; size: number }[],
 ) {
+  const images = attachments.filter((a) => a.mimeType.startsWith("image/")).map(kept);
+  const files = attachments.filter((a) => !a.mimeType.startsWith("image/")).map(kept);
+  const parts: Partial<Part>[] = [];
+  if (text) parts.push({ text });
+  if (images.length) parts.push({ images });
+  if (files.length) {
+    if (!text || images.length) parts.push({ files });
+    else parts[0]!.files = files;
+  }
+  return JSON.stringify(
+    parts.map((part, index) => ({
+      kind: "user",
+      text: "",
+      ...part,
+      id: `outgoing-${id}-${index}`,
+      gap: index ? 8 : 14,
+      quote: index ? undefined : quote || undefined,
+      named: false,
+      faced: false,
+      reactions: [],
+      share: part.images
+        ? linkCardWidth({
+            windowWidth: 100,
+            gutter: 0,
+            avatarColumn: 0,
+            mono: !group,
+            byPerson: true,
+          }) / 100
+        : undefined,
+    })),
+  );
+}
+
+/** What a draft becomes when it leaves: a run of each routine it names, then its words without them. */
+export function plan(draft: string, picked: string, clientNonce: string, hasAttachments: boolean) {
   const { trimmed, routineIds, mentionPayload, shouldSend } = resolveComposerSendPlan({
     text: draft,
     mentions: mentionsInDraft(draft, JSON.parse(picked) as ComposerMention[]),
-    hasAttachments: false,
+    hasAttachments,
   });
   const runs = routineIds.map((routineId) =>
     wire("routines/testRun", {
@@ -210,16 +267,30 @@ export function send(
       clientNonce: `routine-mention:${clientNonce}:${routineId}`,
     } satisfies InferContractRouterInputs<typeof appContract>["routines"]["testRun"]),
   );
-  const message = wire("threads/send", {
+  return `{"text":${JSON.stringify(trimmed)},"mentions":${JSON.stringify(JSON.stringify(mentionPayload))},"sends":${shouldSend},"runs":[${runs}]}`;
+}
+
+export const send = (
+  id: string,
+  group: boolean,
+  text: string,
+  clientNonce: string,
+  replyToMessageId: string,
+  replyQuote: string,
+  picked: string,
+  artifactIds: string[],
+) => {
+  const mentions = JSON.parse(picked) as NonNullable<Inputs["send"]["mentions"]>;
+  return wire("threads/send", {
     ...target(id, group),
-    text: trimmed,
+    text,
     clientNonce,
-    ...(mentionPayload.length > 0 && { mentions: mentionPayload }),
+    ...(mentions.length > 0 && { mentions }),
+    ...(artifactIds.length > 0 && { artifactIds }),
     ...(replyToMessageId && { replyToMessageId }),
     ...(replyQuote && { replyQuote }),
   } satisfies Inputs["send"]);
-  return `[${shouldSend ? [...runs, message] : runs}]`;
-}
+};
 
 export const reaction = (
   id: string,

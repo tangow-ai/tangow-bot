@@ -70,6 +70,12 @@ struct Named: Decodable {
   let caret: Int
   let picked: [Mention]
 }
+/// What a draft becomes when it leaves: the routines it runs, then its words, if any are left.
+struct Plan: Decodable {
+  let text, mentions: String
+  let sends: Bool
+  let runs: [Read]
+}
 
 /// A request to send, as the engine words it.
 struct Read: Decodable {
@@ -159,15 +165,34 @@ actor Engine {
   func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
   func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }
-  /// The calls a message leaves with, in order: a run of each routine it names, then its words.
-  func send(
-    _ chat: Chat, _ text: String, nonce: String, to target: Target?, naming picked: [Mention]
-  ) throws -> [Read] {
+  func filterFile(_ count: Int, _ name: String, _ type: String, _ size: Int) throws -> FileRule {
+    try call("filterFile", [count, name, type, size, Int(Date.now.timeIntervalSince1970 * 1000)])
+  }
+  func upload(_ chat: Chat, _ name: String, _ type: String) throws -> Read {
+    try call("upload", [chat.id, chat.isGroup, name, type])
+  }
+  func uploaded(_ raw: String, _ name: String, _ type: String) throws -> Artifact {
+    try call("uploaded", [raw, name, type])
+  }
+  func outgoing(
+    _ nonce: String, _ group: Bool, _ text: String, _ quote: String, _ files: [[String: Any]]
+  ) throws -> [Row] {
+    var rows: [Row] = try call("outgoing", [nonce, group, text, quote, files])
+    layOut(&rows)
+    return rows
+  }
+  /// What a draft that names these becomes when it leaves.
+  func plan(_ text: String, naming picked: [Mention], nonce: String, attached: Bool) throws -> Plan {
+    try call("plan", [text, try worded(picked), nonce, attached])
+  }
+  func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String])
+    throws -> Read
+  {
     try call(
       "send",
       [
-        chat.id, chat.isGroup, text, nonce, target?.id ?? "", target?.quote ?? "",
-        try worded(picked),
+        chat.id, chat.isGroup, plan.text, nonce, target?.id ?? "", target?.quote ?? "",
+        plan.mentions, files,
       ])
   }
   func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {
