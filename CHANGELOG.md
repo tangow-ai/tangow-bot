@@ -41,6 +41,7 @@ How to write an entry:
 - Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
 - The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
 - Making a shared bot private while it is finishing a reply to someone no longer fails with an error.
+- On a self-hosted server, `pnpm compose:down` now stops Tangow without deleting its database.
 
 ### 2026-12-24
 
