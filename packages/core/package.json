@@ -39,6 +39,11 @@
       "development": "./src/computer-screen-url.ts",
       "default": "./src/computer-screen-url.ts"
     },
+    "./mcp-app": {
+      "types": "./src/mcp-app.ts",
+      "development": "./src/mcp-app.ts",
+      "default": "./src/mcp-app.ts"
+    },
     "./widget": "./src/widget/document.ts"
   },
   "scripts": {
