@@ -1,4 +1,16 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+import type { TestSpecification } from "vitest/node";
+import { BaseSequencer } from "vitest/node";
+
+/** Deals neighbours to different shards: the slow suites share a folder, and hashing piled them up. */
+class AlternatingSequencer extends BaseSequencer {
+  override async shard(files: TestSpecification[]) {
+    const { index, count } = this.ctx.config.shard!;
+    return files
+      .toSorted((a, b) => (a.moduleId < b.moduleId ? -1 : 1))
+      .filter((_, position) => position % count === index - 1);
+  }
+}
 
 export default defineConfig({
   test: {
@@ -17,6 +29,11 @@ export default defineConfig({
       "apps/api/src/**/*.test.ts",
       "apps/agent-run-worker/src/**/*.test.ts",
     ],
+    // Without a database every test in these files skips, after importing the whole API.
+    exclude: process.env.VERIFY_DATABASE
+      ? configDefaults.exclude
+      : [...configDefaults.exclude, "**/*.postgres.test.ts"],
+    sequence: { sequencer: AlternatingSequencer },
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },
