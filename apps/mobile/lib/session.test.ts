@@ -2,6 +2,7 @@ import { saveKey } from "@tangow/core";
 import * as SecureStore from "expo-secure-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { botSaves } from "./bot-page-state.js";
+import { getProfilePhoto, setProfilePhoto } from "./profile-photo.js";
 import {
   clearSessionToken,
   loadSessionToken,
@@ -41,6 +42,12 @@ describe("mobile session storage", () => {
     botSaves.setDraft(key, "Half-written", "");
     await clearSessionToken();
     expect(botSaves.draft(key)).toBeUndefined();
+  });
+
+  it("forgets the person's photo when the session is cleared", async () => {
+    setProfilePhoto("ada");
+    await clearSessionToken();
+    expect(getProfilePhoto()).toBeNull();
   });
 
   it("overwrites the token when SecureStore delete fails", async () => {

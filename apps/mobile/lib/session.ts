@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import { resetBotPage } from "./bot-page-state";
 import { stopLiveNotifications } from "./live-notifications";
+import { clearProfilePhoto } from "./profile-photo";
 
 const SESSION_KEY = "tangow.session_token";
 
@@ -22,6 +23,7 @@ export async function saveSessionToken(token: string) {
 /** Clears the session. Returns false only when SecureStore could neither delete nor overwrite. */
 export async function clearSessionToken(): Promise<boolean> {
   resetBotPage();
+  clearProfilePhoto();
   await stopLiveNotifications(true).catch(() => undefined);
   try {
     await SecureStore.deleteItemAsync(SESSION_KEY);
