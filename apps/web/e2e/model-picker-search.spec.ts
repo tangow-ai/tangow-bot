@@ -10,7 +10,7 @@ test("model dropdown search and provider group headers", async ({ page }, testIn
   await rpc(page, "models/connect", {
     provider: "openrouter",
     apiKey: "fake-openrouter-key",
-    modelId: "minimax/minimax-m3.1-flash:free",
+    modelId: "minimax/minimax-m3.1-flash",
     label: "OpenRouter",
   });
   await rpc(page, "models/setAuto", { enabled: true });

@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- Model pickers now offer the newest models from each provider and no longer list retired ones such as OpenAI o3, GPT-5 and Claude Sonnet 4.5, so a bot set to a retired model needs a new one.
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
 
@@ -26,6 +27,7 @@ How to write an entry:
 
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - Bots running on Claude Code can now see and click their computer's screen, so a form field the page tools cannot fill no longer stops them.
+- When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
 
 ### 2026-12-24
 
