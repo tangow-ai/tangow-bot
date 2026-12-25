@@ -20,10 +20,12 @@ How to write an entry:
 #### Changed
 
 - On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+- On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
 
 #### Fixed
 
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
+- When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 
 ### 2026-12-24
