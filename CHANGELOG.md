@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Changed
 
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
 - On the iPhone and Android, an open conversation now uses less mobile data: it checks for news without downloading its messages again each time.
 
 ### 2026-12-24
