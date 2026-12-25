@@ -117,8 +117,30 @@ actor Engine {
   func history(_ chat: Chat, before: String, around: String) throws -> Read {
     try call("history", [chat.id, chat.isGroup, before, around])
   }
-  func page(_ id: String, _ raw: String, around: String, before: String, pinned: Bool) throws -> Change {
+  func page(_ id: String, _ raw: String, around: String, before: String, pinned: Bool) throws
+    -> Change
+  {
     laidOut(try call("pageOf", [id, raw, around, before, pinned]))
+  }
+  func editError(_ key: String, fields: [String: String]) throws -> String {
+    try call("editError", [key, fields])
+  }
+  func question(_ chat: Chat, row: String, key: String, intent: String, value: String) throws
+    -> QuestionView
+  {
+    var view: QuestionView = try call("question", [chat.id, chat.isGroup, row, key, intent, value])
+    if let text = view.text { view.markdown = blocks(of: text, link: address) }
+    return view
+  }
+  func finishQuestion(_ chat: Chat, row: String, key: String, error: String) throws {
+    let _: Bool = try call("finishQuestion", [chat.id, chat.isGroup, row, key, error])
+  }
+  func closeCards(_ id: String) throws {
+    let _: Bool = try call("closeCards", [id])
+  }
+  func answer(_ chat: Chat, row: String, key: String, input: String, secret: String) throws -> Read
+  {
+    try call("answer", [chat.id, chat.isGroup, row, key, input, secret])
   }
   func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
   func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }

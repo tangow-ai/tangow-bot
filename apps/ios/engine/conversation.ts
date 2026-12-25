@@ -66,6 +66,8 @@ import {
   reconcileRefreshedThread,
   reduceThreadState,
 } from "../../web/src/lib/thread-events.js";
+import { present, submit } from "./cards.js";
+import { closeQuestions, questions } from "./questions.js";
 import { initials, roster } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -118,6 +120,8 @@ type Row = {
   /** Oldest first: the newest is on top of the pile. */
   images?: Artifact[];
   files?: Artifact[];
+  prompt?: ReturnType<typeof present>;
+  questionLine?: string;
   card?: Card;
   /** How much of the column its images or its card may take. */
   share?: number;
@@ -442,7 +446,14 @@ function change(
   const members = membersOf(state);
   const runs = activeThreadRuns(state);
   const view = viewOf(thread, state);
-  const rows = new Map(rowsOf(view, state, thread).map((row) => [row.id, JSON.stringify(row)]));
+  const projected = rowsOf(view, state, thread);
+  // Another page says nothing of the questions waiting on the live one.
+  if (state === thread.state)
+    closeQuestions(
+      id,
+      new Set(projected.flatMap((r) => (r.prompt?.kind === "question" ? [r.prompt.key] : []))),
+    );
+  const rows = new Map(projected.map((row) => [row.id, JSON.stringify(row)]));
   const order = JSON.stringify([...rows.keys()]);
   const changed = [...rows].filter(([id, row]) => drawn.rows.get(id) !== row);
   const sameOrder = order === drawn.order;
@@ -559,6 +570,31 @@ type Part = Pick<Row, "kind" | "text"> & Partial<Row>;
 
 function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
   const { item, routine } = row;
+  const block =
+    item.kind === "message" && item.role === "bot"
+      ? visible(item.blocks).find((b) => b.kind === "ask" || b.kind === "choice")
+      : item.kind === "effect"
+        ? item.card
+        : undefined;
+  if (block) {
+    const extra =
+      item.kind === "message" &&
+      visible(item.blocks).some((other) => other !== block && !drawnWhole.has(other.kind))
+        ? [notice]
+        : [];
+    const waiting = view.waiting;
+    const owned =
+      !state.groupId || (!!roster.viewer && owner(state, waiting?.runId) === roster.viewer);
+    const prompt = present(block, item.id, owned ? waiting : null, !!state.groupId);
+    if (!prompt) return [notice];
+    if ("line" in prompt)
+      return [
+        { ...line(prompt.line), questionLine: prompt.inactive ? "stop.circle" : "checkmark" },
+        ...extra,
+        ...(prompt.bubble ? [{ kind: "user" as const, text: prompt.bubble }] : []),
+      ];
+    return [{ kind: "bot", text: "", prompt }, ...extra];
+  }
   switch (item.kind) {
     case "message": {
       const blocks = visible(item.blocks);
@@ -588,10 +624,8 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       );
       return [...parts, ...skills];
     }
-    case "effect": {
-      const text = item.card && wordsOf(item.card);
-      return text ? [{ kind: "bot", text: markdown(text) }, notice] : [notice];
-    }
+    case "effect":
+      return [notice];
     case "routine": {
       if (routine?.kind === "message")
         return [{ kind: "bot", text: markdown(routine.text), title: item.name }];
@@ -680,7 +714,11 @@ function targetOf(row: ThreadRow, part: Part, live: ReadonlySet<string>): Target
   const front = part.images && row.imageStack?.front;
   const { item, messageId, routine } = front ? { ...front, routine: undefined } : row;
   const text = previewOf({ item, routine });
-  if (part.kind === "line" || text === undefined || (item.kind === "message" && isLive(item)))
+  if (
+    (part.kind === "line" && !part.questionLine) ||
+    text === undefined ||
+    (item.kind === "message" && isLive(item))
+  )
     return undefined;
   const id = messageId ?? item.id;
   // The bot reads a quote instead of the message, so it must be all the bot would have read.
@@ -705,12 +743,18 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
     const speaker = speakerOf(row.item, state);
     const copyText =
       row.item.kind === "message"
-        ? copyableMessageText(row.item) || undefined
+        ? copyableMessageText({
+            blocks: row.item.blocks.filter((block) => !isSecretAskBlock(block)),
+          }) || undefined
         : row.routine?.kind === "message"
           ? row.routine.text
           : undefined;
     const signed = (part?: Part) =>
-      speaker && !!part && part.kind !== "line" && part.kind !== "failure";
+      speaker &&
+      !!part &&
+      !(part.kind === "user" && parts[0]?.kind === "line") &&
+      part.kind !== "line" &&
+      part.kind !== "failure";
     const last = parts.findLastIndex(signed);
     const isAside = parts.length > 0 && parts.every((part) => part.kind === "line");
     const joined = (aside && isAside) || row.chained;
@@ -751,4 +795,53 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
 function markerText({ at, withTime }: NonNullable<ThreadRow["marker"]>) {
   const options = { locale: LOCALE, today: "Today", yesterday: "Yesterday", withTime };
   return threadTimeMarkerLabel(at, options);
+}
+
+function current(id: string, group: boolean, row: string, key: string) {
+  const thread = held.get(id);
+  const current = thread?.rows.get(row);
+  if (
+    !key ||
+    !current ||
+    JSON.parse(current).prompt?.key !== key ||
+    !!thread?.state.groupId !== group
+  )
+    throw Error();
+}
+export function question(
+  id: string,
+  group: boolean,
+  row: string,
+  key: string,
+  intent: string,
+  value: string,
+) {
+  current(id, group, row, key);
+  return questions(id, key).intent(intent, value);
+}
+export function finishQuestion(
+  id: string,
+  group: boolean,
+  row: string,
+  key: string,
+  error: string,
+) {
+  current(id, group, row, key);
+  questions(id, key).finish(error);
+  return "true";
+}
+export function closeCards(id: string) {
+  closeQuestions(id);
+  return "true";
+}
+export function answer(
+  id: string,
+  group: boolean,
+  row: string,
+  key: string,
+  input: string,
+  secret: string,
+) {
+  current(id, group, row, key);
+  return submit(id, group, key, input, secret);
 }

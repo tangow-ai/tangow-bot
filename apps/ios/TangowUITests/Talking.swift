@@ -58,6 +58,8 @@ final class Talking: XCTestCase {
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
     XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY)
+    // XCTest excludes the suggestion strip and reports the text inside its padded field.
+    XCTAssertEqual(keyboard.frame.minY - field.frame.maxY, 65, accuracy: 4)
     XCTAssertLessThan(keyboard.frame.minY, bar.minY)
     XCTAssertEqual(app.bar.frame, bar, "The keyboard slides over the bar")
     XCTAssertLessThanOrEqual(last.frame.maxY, field.frame.minY)

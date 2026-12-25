@@ -7,6 +7,53 @@ import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
 
+let chosen = false;
+let staleKey = false;
+const prompts: object[] = [];
+function promptEntry(type: string, payload: object) {
+  const seq = prompts.length + 1;
+  prompts.push({
+    id: `p${seq}`,
+    sessionId: "cards",
+    seq,
+    parentId: seq === 1 ? null : `p${seq - 1}`,
+    ts: new Date().toISOString(),
+    botId: "extra1",
+    runId: "plan",
+    type,
+    payload,
+  });
+}
+promptEntry("run.started", {
+  trigger: { kind: "direct" },
+  model: { provider: "p", id: "m" },
+  effort: null,
+});
+promptEntry("assistant.ask", {
+  block: {
+    kind: "ask",
+    text: "Which city?",
+    actions: [
+      { id: "paris", label: "Paris" },
+      { id: "rome", label: "Rome" },
+    ],
+  },
+});
+const travel: object[] = [];
+function travelEntry(type: string, payload: object) {
+  const seq = travel.length + 1;
+  travel.push({
+    id: `s${seq}`,
+    sessionId: "travel",
+    seq,
+    parentId: seq === 1 ? null : `s${seq - 1}`,
+    ts: new Date(start + seq * 1000).toISOString(),
+    botId: "extra2",
+    runId: "travel",
+    type,
+    payload,
+  });
+}
 let reads = 0;
 let multiple = false;
 const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
@@ -19,6 +66,34 @@ let refused = 0;
 let opened = false;
 let asked = 0;
 const start = Date.parse("2026-01-05T09:00:00.000Z");
+for (let i = 0; i < 32; i++)
+  travelEntry("assistant.text", {
+    blocks: [{ kind: "text", text: `Stop ${i + 1} on the route.` }],
+  });
+travelEntry("run.started", {
+  trigger: { kind: "direct" },
+  model: { provider: "p", id: "m" },
+  effort: null,
+});
+travelEntry("assistant.ask", {
+  block: {
+    kind: "ask",
+    text: "Plan the trip",
+    questions: [
+      {
+        id: "route",
+        header: "Route",
+        question: "Which **cities**?",
+        multiSelect: true,
+        options: [
+          { id: "paris", label: "Paris", recommended: true, description: "Two nights" },
+          { id: "rome", label: "Rome" },
+        ],
+      },
+      { id: "date", header: "Dates", question: "When?", required: false },
+    ],
+  },
+});
 const entries: object[] = [];
 function say(type: "user.message" | "assistant.text", text: string, runId?: string) {
   const seq = entries.length + 1;
@@ -191,7 +266,7 @@ function note(text: string, runId?: string, answer?: object) {
     ts: new Date(start + seq * 60_000).toISOString(),
     type: runId ? "assistant.text" : "user.message",
     payload: { blocks: [{ kind: "text", text }], ...(!runId && { source: "app", ...answer }) },
-    ...(runId && { runId, botId: "extra1" }),
+    ...(runId && { runId, botId: "extra3" }),
   };
   notes.push(entry);
   return entry;
@@ -211,7 +286,7 @@ function noted(call: string, sent: Sent, res: ServerResponse) {
   }
   if (call === "get")
     return reply({
-      threadId: "extra1",
+      threadId: "extra3",
       cursor: notes.length,
       entries: notes,
       olderCursor: null,
@@ -230,8 +305,8 @@ function noted(call: string, sent: Sent, res: ServerResponse) {
     const event = {
       id: `n${notes.length}`,
       spaceId: "home",
-      threadId: "extra1",
-      botId: "extra1",
+      threadId: "extra3",
+      botId: "extra3",
       seq: notes.length,
       type: "session.entry.appended",
       createdAt: new Date().toISOString(),
@@ -582,13 +657,265 @@ const server = createServer(async (req, res) => {
     if (artifactId === "shot1") await setTimeout(8000);
     return reply({ json: { id: artifactId, contentBase64: sent.toString("base64") } });
   }
+  if (req.url === "/rpc/onboarding/choose") {
+    const { json } = JSON.parse(body);
+    if (json.botId !== "extra4" || json.optionId !== "week") return res.writeHead(400).end();
+    chosen = true;
+    return reply({ json: { ok: true } });
+  }
   if (req.url?.startsWith("/rpc/threads/")) {
+    if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/react"))
+      return reply({ json: { ok: true } });
+    if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/get")) {
+      const entry = {
+        id: "focus",
+        sessionId: "focus",
+        seq: 1,
+        parentId: null,
+        ts: new Date().toISOString(),
+        type: "bot.text",
+        payload: {
+          blocks: [
+            chosen
+              ? { kind: "text", text: "Week selected" }
+              : {
+                  kind: "choice",
+                  question: "What first?",
+                  options: [
+                    { id: "mail", letter: "A", label: "Emails" },
+                    { id: "week", letter: "B", label: "Plan my week" },
+                  ],
+                },
+          ],
+        },
+      };
+      return reply({
+        json: {
+          threadId: "extra4",
+          entries: [entry],
+          cursor: chosen ? 2 : 1,
+          olderCursor: null,
+          run: null,
+          activeRuns: [],
+          progress: [],
+        },
+      });
+    }
     const { json } = JSON.parse(body);
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
-    if (json.botId === "extra1") return noted(req.url.slice(13), json, res);
+    if (json.botId === "extra3") return noted(req.url.slice(13), json, res);
     if (req.url.endsWith("/markRead")) {
       seen.add(json.botId);
       return reply({ json: { ok: true } });
+    }
+    if (json.botId === "extra2" && req.url.endsWith("/get")) {
+      const run = {
+        id: "travel",
+        botId: "extra2",
+        status: travel.length > 36 ? "queued" : "waiting_input",
+        error: null,
+      };
+      return reply({
+        json: {
+          threadId: "travel",
+          entries: travel,
+          cursor: travel.length,
+          progress: [],
+          olderCursor: null,
+          run,
+          activeRuns: [run],
+        },
+      });
+    }
+    if (json.botId === "extra2" && req.url.endsWith("/answer")) {
+      if (json.runId !== "travel" || json.messageId !== `s${travel.length}`)
+        return res.writeHead(409).end();
+      if (json.answer === "deny") {
+        await setTimeout(4000);
+        res.statusCode = 400;
+        return reply({ json: { message: "Discard refused" } });
+      }
+      if (travel.length === 34) {
+        const { answers } = JSON.parse(json.answer);
+        if (
+          answers.route.selected?.join() !== "rome" ||
+          answers.route.other !== "Lyon" ||
+          !answers.date.skipped
+        )
+          return res.writeHead(400).end();
+        travelEntry("card.answered", { target: "s34", answers });
+        const draft = {
+          app: { name: "Mail", logo: null, account: "travel@example.invalid" },
+          recipients: [{ role: "to", address: "team@example.invalid" }],
+          subject: "Trip",
+          fields: { to: null, subject: true },
+          body: "Here is the route.",
+        };
+        travelEntry("effect.requested", {
+          effectId: "send",
+          effectKind: "send_mail",
+          proposal: { body: draft.body },
+          card: {
+            kind: "ask",
+            approvalEffectId: "send",
+            text: "Send?",
+            draft,
+            actions: [
+              { id: "allow", label: "Send" },
+              { id: "deny", label: "Discard" },
+            ],
+          },
+        });
+      } else {
+        if (json.answer !== "allow" || json.edits?.text !== "Here is the route. Enjoy!")
+          return res.writeHead(400).end();
+        travelEntry("effect.resolved", {
+          effectId: "send",
+          decision: "approved",
+          answerId: "allow",
+        });
+        travelEntry("effect.applied", {
+          target: "s36",
+          sent: { at: new Date().toISOString(), edited: true },
+        });
+      }
+      return reply({ json: { ok: true } });
+    }
+    if (json.botId === "extra1" && req.url.endsWith("/answer")) {
+      if (req.headers["x-tangow-space-id"] !== "home") return res.writeHead(400).end();
+      if (prompts.length === 6 && json.messageId === "p6" && json.runId === "plan") {
+        if (json.answer !== "example") {
+          res.statusCode = 400;
+          return reply({ json: { message: "sample" } });
+        }
+        staleKey = true;
+        promptEntry("card.answered", { target: "p6" });
+        promptEntry("effect.requested", {
+          effectId: "digest",
+          effectKind: "create_routine",
+          proposal: { name: "Digest" },
+          card: {
+            kind: "ask",
+            text: "Create routine?",
+            approvalEffectId: "digest",
+            proposal: "routine",
+            routine: {
+              name: "Digest",
+              schedule: "Daily",
+              prompt: "Summarize upcoming trips.",
+              notify: true,
+            },
+            actions: [
+              { id: "allow", label: "Create routine" },
+              { id: "deny", label: "Not now", outcome: "cancelled" },
+            ],
+          },
+        });
+        return reply({ json: { ok: true } });
+      }
+      if (
+        prompts.length === 8 &&
+        json.messageId === "p8" &&
+        json.answer === "deny" &&
+        json.runId === "plan"
+      ) {
+        promptEntry("effect.resolved", {
+          effectId: "digest",
+          decision: "denied",
+          answerId: "deny",
+        });
+        promptEntry("effect.requested", {
+          effectId: "bot",
+          effectKind: "spawn_bot",
+          proposal: { name: "Scout" },
+          card: {
+            kind: "ask",
+            text: "Create bot “Scout”?",
+            detail: "Instructions: Research trips",
+            approvalEffectId: "bot",
+            spawnBot: {
+              name: "Scout",
+              title: "Research",
+              instructions: "Research trips",
+              prompt: "Find routes",
+              computerMode: "",
+            },
+            actions: [
+              { id: "allow", label: "Create bot", outcome: "created" },
+              { id: "deny", label: "Cancel", outcome: "cancelled" },
+            ],
+          },
+        });
+        return reply({ json: { ok: true } });
+      }
+      if (
+        prompts.length === 10 &&
+        json.messageId === "p10" &&
+        json.runId === "plan" &&
+        json.answer === "allow" &&
+        json.edits?.name === "Scout Pro"
+      ) {
+        promptEntry("effect.resolved", {
+          effectId: "bot",
+          decision: "approved",
+          answerId: "allow",
+        });
+        return reply({ json: { ok: true } });
+      }
+      const first = prompts.length === 2;
+      if (
+        json.runId !== "plan" ||
+        json.messageId !== (first ? "p2" : "p4") ||
+        json.answer !== (first ? "paris" : "always") ||
+        prompts.length > 4
+      )
+        return res.writeHead(409).end();
+      if (first) promptEntry("card.answered", { target: json.messageId, answer: json.answer });
+      else
+        promptEntry("effect.resolved", {
+          effectId: "publish",
+          decision: "approved",
+          answerId: json.answer,
+        });
+      if (!first)
+        promptEntry("assistant.ask", {
+          block: { kind: "ask", text: "Save the key?", input: "secret", purpose: "api_key" },
+        });
+      if (first)
+        promptEntry("effect.requested", {
+          effectId: "publish",
+          effectKind: "chat_post",
+          proposal: { channel: "travel", text: "Paris itinerary" },
+          card: {
+            kind: "ask",
+            text: "Publish the itinerary?",
+            detail: "Post the Paris itinerary to the travel channel.",
+            approvalEffectId: "publish",
+            actions: ["allow", "always", "deny"].map((id) => ({ id, label: id })),
+          },
+        });
+      return reply({ json: { ok: true } });
+    }
+    if (json.botId === "extra1" && req.url.endsWith("/get")) {
+      const stale = staleKey;
+      staleKey = false;
+      const run = {
+        id: "plan",
+        botId: "extra1",
+        status: prompts.length === 11 ? "queued" : "waiting_input",
+        error: null,
+      };
+      return reply({
+        json: {
+          threadId: "cards",
+          entries: stale ? prompts.slice(0, 6) : prompts,
+          progress: [],
+          cursor: stale ? 6 : prompts.length,
+          olderCursor: null,
+          run,
+          activeRuns: [run],
+        },
+      });
     }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();

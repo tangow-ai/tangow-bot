@@ -5,6 +5,7 @@ struct RowView: View {
   let row: Row
   /// The bot's name in a chat with one bot, for VoiceOver.
   let author: String
+  var decision: Decision?
   /// How many times each reaction appeared or grew while on screen, whoever sent it.
   @State private var pops: [String: Int] = [:]
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -24,6 +25,10 @@ struct RowView: View {
       content.frame(maxWidth: .infinity)
     }
     .padding(.top, row.marker == nil ? row.gap : 0)
+    .sensoryFeedback(.success, trigger: row.prompt) { old, next in
+      old?.key.isEmpty == false && next?.key.isEmpty == true && old?.kind == next?.kind
+        && next?.settled == true
+    }
     .onChange(of: row.reactions) { old, new in
       guard !reduced else { return }
       for reaction in new
@@ -35,7 +40,12 @@ struct RowView: View {
 
   @ViewBuilder private var content: some View {
     switch row.kind {
-    case .user, .person, .bot: message
+    case .user, .person, .bot:
+      if let decision {
+        reacted { signed { PromptView(card: decision).id(decision.prompt.kind == "draft" ? decision.row : decision.prompt.key) } }
+      } else {
+        message
+      }
     case .unsupported:
       reacted {
         signed {
@@ -52,7 +62,17 @@ struct RowView: View {
         }
       }
     case .line:
-      Text(row.text).font(.footnote).foregroundStyle(Tokens.mutedForeground).lineLimit(2)
+      HStack(spacing: 8) {
+        if let symbol = row.questionLine {
+          Image(systemName: symbol).font(.footnote).accessibilityHidden(true)
+        }
+        Text(row.text)
+        if row.questionLine != nil { Spacer() }
+      }.padding(.horizontal, row.questionLine != nil ? 16 : 0).font(
+        row.questionLine != nil ? .subheadline : .footnote
+      ).foregroundStyle(
+        Tokens.mutedForeground
+      ).lineLimit(row.questionLine != nil ? 1 : 2)
         .multilineTextAlignment(.center).padding(.vertical, 8)
     case .divider:
       HStack(spacing: 10) {

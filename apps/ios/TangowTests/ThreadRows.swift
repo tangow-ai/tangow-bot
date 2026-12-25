@@ -105,8 +105,10 @@ final class ThreadRows: XCTestCase {
     let notice = "Open Tangow to see this"
     XCTAssertEqual(
       rows.map(\.text),
-      ["Here it is", notice, "Mine", notice, notice, "Which city?", notice, "Send it?", notice])
-    XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 5)
+      ["Here it is", notice, "Mine", notice, notice, "Which city? · No longer active", ""])
+    XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 3)
+    let mixed = try await open([Sample.bot(1,[question,widget])])
+    XCTAssertEqual(mixed.rows.last?.kind,.unsupported)
   }
 
   func testImages() async throws {
@@ -385,6 +387,12 @@ final class ThreadRows: XCTestCase {
     let answered = try await open(
       entries + [Sample.entry(3, "card.answered", ["target": "e2"])], run: Sample.run("queued"))
     XCTAssertFalse(answered.answering)
+    let settled = try await open(
+      entries + [Sample.entry(3, "card.answered", ["target": "e2", "answer": "Paris"])],
+      run: Sample.run("queued"), cursor: 101)
+    XCTAssertEqual(settled.rows.last?.kind, .user)
+    XCTAssertEqual(settled.rows.last?.text, "Paris")
+    XCTAssertEqual((settled.rows + answered.rows).first(where: { $0.questionLine != nil })?.target?.text, "Which city?")
   }
 
   func testSecret() async throws {
@@ -401,9 +409,8 @@ final class ThreadRows: XCTestCase {
             "effectId": "f", "effectKind": "login", "proposal": [String: Any](), "card": secret,
           ], run: "w"),
       ], run: Sample.run("waiting_input"))
-    let notice = "Open Tangow to see this"
-    XCTAssertEqual(asked.rows.map(\.text), [notice, "Why?", notice])
-    XCTAssertEqual(asked.rows.map(\.kind), [.unsupported, .user, .unsupported])
+    XCTAssertEqual(asked.rows.map(\.text), ["", "Why?", ""])
+    XCTAssertEqual(asked.rows.map(\.kind), [.bot, .user, .bot])
     XCTAssertEqual(asked.rows[1].quote, "Message")
     let started = Sample.entry(
       1, "run.started",
@@ -414,8 +421,212 @@ final class ThreadRows: XCTestCase {
         [started, Sample.entry(2, "assistant.ask", ["block": block], run: "r")],
         run: Sample.run("waiting_input"))
       XCTAssertEqual(waiting.answering, answering)
+      XCTAssertEqual(waiting.rows.last?.copyText, answering ? "Which city?" : nil)
+      XCTAssertEqual(waiting.rows.last?.target?.text, answering ? "Which city?" : "Message")
       XCTAssertFalse(waiting.working)
     }
+  }
+
+  @MainActor func testStack() async throws {
+    let chat = Sample.chat("b", "Scout")
+    let ask: [String: Any] = [
+      "kind": "ask", "text": "Routes",
+      "questions": [
+        [
+          "id": "route", "question": "Where?", "multiSelect": true,
+          "options": [
+            ["id": "a", "label": "Paris", "recommended": true], ["id": "b", "label": "Rome"],
+          ],
+        ],
+        ["id": "date", "question": "When?", "required": false],
+      ],
+    ]
+    let page = try await open(
+      [Sample.entry(1, "assistant.ask", ["block": ask], run: "r")],
+      run: Sample.run("waiting_input"))
+    let card = try XCTUnwrap(page.rows.first?.prompt)
+    func act(_ name: String, _ value: String = "") async throws -> QuestionView {
+      try await engine.question(chat, row: "e1", key: card.key, intent: name, value: value)
+    }
+    let initial = try await act("view")
+    XCTAssertEqual(initial.options.first?.detail, "Recommended")
+    XCTAssertEqual(initial.header, "1 more")
+    _ = try await act("tap", "a")
+    _ = try await act("openOther")
+    _ = try await act("typeOther", " Lyon ")
+    let next = try await act("confirm")
+    XCTAssertEqual(next.header, "Last one")
+    _ = try await act("skip")
+    let again = try await act("reopen", "route")
+    XCTAssertEqual(again.field?.text, "Lyon")
+    _ = try await act("tap", "b")
+    let recap = try await act("confirm")
+    XCTAssertEqual(recap.primary, "Send")
+    let send = try await act("confirm")
+    XCTAssertTrue(send.busy)
+    let request = try await engine.answer(chat, row: "e1", key: card.key, input: "{}", secret: "")
+    let body =
+      try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: [String: String]]
+    let answer = try XCTUnwrap(body?["json"]?["answer"])
+    let values = try JSONSerialization.jsonObject(with: Data(answer.utf8)) as? NSDictionary
+    XCTAssertEqual(
+      values,
+      [
+        "answers": [
+          "route": ["selected": ["a", "b"], "other": "Lyon"], "date": ["skipped": true],
+        ]
+      ] as NSDictionary)
+  }
+
+  @MainActor func testDraft() async throws {
+    let draft: [String: Any] = [
+      "app": ["name": "Mail", "logo": NSNull()], "subject": "Trip", "body": "Hello",
+      "recipients": [["role": "to", "address": "team@example.invalid"]],
+      "fields": ["to": 1, "subject": true],
+    ]
+    let block: [String: Any] = [
+      "kind": "ask", "text": "Send?", "approvalEffectId": "mail", "draft": draft,
+      "actions": [["id": "allow", "label": "Send"], ["id": "deny", "label": "Discard"]],
+    ]
+    let request = Sample.entry(
+      1, "effect.requested",
+      [
+        "effectId": "mail", "effectKind": "send", "proposal": ["body": "Hello"], "card": block,
+      ], run: "r")
+    let page = try await open([request], run: Sample.run("waiting_input"))
+    let key = try XCTUnwrap(page.rows.first?.prompt?.key)
+    let chat = Sample.chat("b", "Scout")
+    func send(_ address: String) async throws -> Read {
+      let input = Sample.json([
+        "action": "allow", "fields": ["text": "Hi", "subject": "Trip", "to": address],
+      ])
+      return try await engine.answer(chat, row: "e1", key: key, input: input, secret: "")
+    }
+    do {
+      _ = try await send("team@example.invalid, broken")
+      XCTFail("An unfinished address cannot be dropped")
+    } catch {}
+    let mail = try await send("other@example.invalid")
+    let body =
+      try JSONSerialization.jsonObject(with: Data(mail.body.utf8)) as? [String: [String: Any]]
+    XCTAssertEqual(
+      body?["json"]?["edits"] as? NSDictionary,
+      ["text": "Hi", "recipients": [["role": "to", "address": "other@example.invalid"]]]
+        as NSDictionary)
+  }
+
+  func testDisconnectedDraft() async throws {
+    let draft: [String: Any] = [
+      "app": ["name": "Mail", "logo": NSNull()], "body": "Meet at noon",
+      "recipients": [["role": "to", "address": "team@example.invalid"]],
+      "failure": ["reason": "No session", "disconnected": true],
+    ]
+    let block: [String: Any] = [
+      "kind": "ask", "text": "Send?", "draft": draft, "approvalEffectId": "f",
+      "actions": [["id": "allow", "label": "Send"], ["id": "deny", "label": "Discard"]],
+    ]
+    let entry = Sample.entry(
+      1, "effect.requested",
+      [
+        "effectId": "f", "effectKind": "send_mail", "proposal": ["body": "Meet at noon"],
+        "card": block,
+      ], run: "r")
+    let page = try await open([entry], run: Sample.run("waiting_input"))
+    let prompt = try XCTUnwrap(page.rows.first?.prompt)
+    XCTAssertEqual(prompt.detail, "Mail is disconnected.")
+    XCTAssertEqual(prompt.actions.first?.label, "Try again")
+    XCTAssertFalse(prompt.key.isEmpty)
+  }
+
+  func testRestrictedEdit() async throws {
+    let bot: [String: Any] = [
+      "ownerUserId": "other", "name": "Scout", "title": "Research", "instructions": "Read",
+      "prompt": "Start", "computerMode": "",
+    ]
+    let block: [String: Any] = [
+      "kind": "ask", "text": "Create bot?", "approvalEffectId": "f", "spawnBot": bot,
+      "actions": [["id": "allow", "label": "Create bot"], ["id": "deny", "label": "Cancel"]],
+    ]
+    let entry = Sample.entry(
+      1, "effect.requested",
+      ["effectId": "f", "effectKind": "spawn_bot", "proposal": ["name": "Scout"], "card": block],
+      run: "r")
+    let page = try await open([entry], run: Sample.run("waiting_input"))
+    let prompt = try XCTUnwrap(page.rows.first?.prompt)
+    XCTAssertFalse(prompt.key.isEmpty)
+    XCTAssertTrue(prompt.fields.isEmpty)
+  }
+
+  @MainActor func testFocusChoice() async throws {
+    let choice: [String: Any] = [
+      "kind": "choice", "question": "What first?",
+      "options": [["id":"mail","letter":"A","label":"Emails"],["id": "week", "letter": "B", "label": "Plan my week"]],
+    ]
+    let page = try await open([Sample.entry(1, "bot.text", ["blocks": [choice]])])
+    let key = try XCTUnwrap(page.rows.first?.prompt?.key)
+    for (action, path) in [("week", "choose"), ("_dismissed", "dismissFocus")] {
+      let request = try await engine.answer(
+        Sample.chat("b", "Scout"), row: "e1", key: key,
+        input: Sample.json(["action": action]), secret: "")
+      XCTAssertEqual(request.path, "rpc/onboarding/" + path)
+      let body =
+        try JSONSerialization.jsonObject(with: Data(request.body.utf8))
+        as? [String: [String: String]]
+      XCTAssertEqual(
+        body?["json"], action == "week" ? ["botId": "b", "optionId": "week"] : ["botId": "b"])
+    }
+  }
+
+  @MainActor func testProtectedAnswer() async throws {
+    let secret = Sample.entry(
+      1, "assistant.ask",
+      ["block": ["kind": "ask", "text": "Enter the key", "input": "secret", "purpose": "api_key"]],
+      run: "r")
+    let page = try await open([secret], run: Sample.run("waiting_input"))
+    let prompt = try XCTUnwrap(page.rows.first?.prompt)
+    XCTAssertEqual(prompt.secret, "API key")
+    let request = try await engine.answer(
+      Sample.chat("b", "Scout"), row: "e1", key: prompt.key, input: "{}", secret: " demo ")
+    let body =
+      try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: [String: String]]
+    XCTAssertEqual(body?["json"]?["answer"], " demo ")
+    let saved = try await open(
+      [secret, Sample.entry(2, "card.answered", ["target": "e1"])], cursor: 101)
+    let row = try XCTUnwrap(saved.rows.first)
+    XCTAssertEqual(row.prompt?.status, "Saved")
+    XCTAssertEqual(row.prompt?.key, "")
+    XCTAssertNil(row.copyText)
+    XCTAssertFalse(String(describing: row).contains("demo"))
+  }
+
+  func testRoutineApproval() async throws {
+    let card: [String: Any] = [
+      "kind": "ask", "text": "Create routine?", "proposal": "routine", "approvalEffectId": "f",
+      "actions": [
+        ["id": "allow", "label": "Create routine", "outcome": "created"],
+        ["id": "deny", "label": "Not now", "outcome": "cancelled"],
+      ],
+      "routine": ["name": "Digest", "schedule": "Daily", "prompt": "Read", "notify": true],
+    ]
+    let request = Sample.entry(
+      1, "effect.requested",
+      [
+        "effectId": "f", "effectKind": "create_routine", "proposal": ["name": "Digest"],
+        "card": card,
+      ], run: "r")
+    let page = try await open([request], run: Sample.run("waiting_input"))
+    XCTAssertEqual(page.rows.first?.prompt?.detail, "Digest\nDaily\nRead\nNotifies you each run")
+    let done = try await open(
+      [
+        request,
+        Sample.entry(
+          2, "effect.resolved", ["effectId": "f", "decision": "approved", "answerId": "allow"],
+          run: "r"),
+        Sample.entry(
+          3, "effect.applied", ["target": "e1", "routineId": "digest", "change": "created"],
+          run: "r"),
+      ], cursor: 101)
+    XCTAssertEqual(done.rows.first?.prompt?.status, "Routine created · Digest")
   }
 
   func testLong() async throws {

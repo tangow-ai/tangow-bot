@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor @Observable final class Line: Identifiable {
   let id: String
   fileprivate(set) var row: Row
+  fileprivate(set) var decision: Decision?
   var copyText: String? { row.copyText }
   init(_ row: Row) {
     id = row.id
@@ -17,7 +18,7 @@ import SwiftUI
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }
-  @ObservationIgnored unowned let session: Session
+  @ObservationIgnored weak var session: Session?
 
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.
@@ -65,6 +66,7 @@ import SwiftUI
   }
 
   private func history(before: String = "", around: String = "", pinned: Bool) async {
+    guard let session else { return }
     let chat = chat
     let mine = request
     do {
@@ -89,8 +91,50 @@ import SwiftUI
     }
   }
 
+  /// A receipt stops further taps even if the following snapshot is lost. Only the server's
+  /// updated card can show a decision or release that lock.
+  @ObservationIgnored private var responding = Set<String>()
+  func answer(row: String, key: String, input: String, secret: String) async -> Bool {
+    guard let session else { return false }
+    let chat = chat
+    guard let decision = live?.first(where: { $0.id == row })?.decision,
+      decision.space == chat.spaceId
+    else { return false }
+    func current() -> Bool {
+      !gone && !key.isEmpty && self.chat.spaceId == chat.spaceId
+        && live?.contains { $0.id == row && $0.row.prompt?.key == key } == true
+    }
+    guard current(), responding.insert(key).inserted else { return false }
+    struct Receipt: Decodable { let ok: Bool }
+    do {
+      try await session.ask(
+        for: chat,
+        { engine in
+          let request = try await engine.answer(
+            chat, row: row, key: key, input: input, secret: secret)
+          guard current(), !Task.isCancelled else { throw CancellationError() }
+          return request
+        },
+        then: { _, raw in
+          struct Envelope: Decodable { let json: Receipt }
+          guard try JSONDecoder().decode(Envelope.self, from: Data(raw.utf8)).json.ok else {
+            throw CancellationError()
+          }
+        })
+      await load()
+      return true
+    } catch {
+      if case Failure.rejected(let reason) = error, decision.prompt.secret == nil {
+        decision.error = reason
+      }
+      await load()
+      responding.remove(key)
+      return false
+    }
+  }
+
   func stop() async {
-    guard stoppable, !sending, !gone else { return }
+    guard let session, stoppable, !sending, !gone else { return }
     sending = true
     defer { sending = false }
     refusal = nil
@@ -156,6 +200,15 @@ import SwiftUI
     set(\.chat, chat)
     unlisted = false
   }
+  func closeCards() async {
+    for line in live ?? [] {
+      if let decision = line.decision {
+        await decision.close()
+        decision.question = nil
+      }
+    }
+    try? await session?.engine?.closeCards(id)
+  }
   func leave() { gone = true }
 
   /// The list left this group out, as it also does while too few of its bots are active. It is gone
@@ -181,7 +234,7 @@ import SwiftUI
   /// Reads the latest page; true once the conversation holds it. An answer that is no longer
   /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
-    guard !gone else { return false }
+    guard let session, !gone else { return false }
     do {
       let chat = chat
       let change = try await session.ask(
@@ -207,10 +260,11 @@ import SwiftUI
   func follow(
     sleep: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) async {
+    guard let session else { return }
     let mine = UUID()
     watch = mine
     defer { if watch == mine { watch = nil } }
-    let here = { [unowned self] in watch == mine && !gone && !Task.isCancelled }
+    let here = { self.watch == mine && !self.gone && !Task.isCancelled }
     var delay = Duration.milliseconds(250)
     while true {
       if await load(while: here), here() {
@@ -242,7 +296,7 @@ import SwiftUI
   }
 
   func send() async {
-    guard canSend else { return }
+    guard let session, canSend else { return }
     latest()
     let typed = draft
     let message = words
@@ -297,6 +351,7 @@ import SwiftUI
   }
 
   private func deliver(_ emoji: String, to entry: String, after before: Task<Void, Never>?) async {
+    guard let session else { return }
     let chat = chat
     let nonce = UUID().uuidString
     do {
@@ -329,6 +384,7 @@ import SwiftUI
     marking = true
     Task {
       defer { marking = false }
+      guard let session else { return }
       var delay = Duration.milliseconds(250)
       while unseen, watch != nil, !gone {
         unseen = false
@@ -350,9 +406,19 @@ import SwiftUI
     stoppable = change.stoppable == true
     var held = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
     for row in change.rows {
-      if let line = held[row.id] { line.row = row } else { held[row.id] = Line(row) }
+      let line = held[row.id] ?? Line(row)
+      line.row = row
+      if line.decision?.prompt != row.prompt {
+        let next = row.prompt.map { Decision($0, row: row.id, in: self) }
+        if let prior = line.decision { next?.inherit(prior) }
+        line.decision = next
+      }
+      held[row.id] = line
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
+    if !responding.isEmpty {
+      responding.formIntersection((live ?? []).compactMap { $0.row.prompt?.key })
+    }
     if found != nil, let rows = change.found { find(rows) }
     set(\.working, change.working)
     set(\.typing, change.typing)
@@ -367,9 +433,18 @@ import SwiftUI
   /// Shows these rows as the found page. A reaction can part a pile of images, and back.
   private func find(_ rows: [Row]) {
     let held = Dictionary(uniqueKeysWithValues: (found ?? []).map { ($0.id, $0) })
-    let lines = rows.map { held[$0.id] ?? Line($0) }
-    for (line, row) in zip(lines, rows) where line.row != row { line.row = row }
-    if lines.map(\.id) != found?.map(\.id) { found = lines }
+    // A card that waits is the live page's own line, the only one its answer settles.
+    let shared = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
+    let lines = rows.map { row in
+      (row.prompt == nil ? nil : shared[row.id]) ?? held[row.id] ?? Line(row)
+    }
+    for (line, row) in zip(lines, rows) where shared[row.id] !== line {
+      if line.row != row { line.row = row }
+      if line.decision?.prompt != row.prompt {
+        line.decision = row.prompt.map { Decision($0, row: row.id, in: self) }
+      }
+    }
+    if found?.elementsEqual(lines, by: ===) != true { found = lines }
   }
 
   /// Leaves a value that did not change alone, so what reads it is not drawn again.

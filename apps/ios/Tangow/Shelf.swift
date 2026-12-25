@@ -7,7 +7,7 @@ import SwiftUI
   @ObservationIgnored private weak var stage: UIViewController?
   /// The file on its way to the reader.
   private(set) var opening: String?
-  var media: Media? { conversation.session.media }
+  var media: Media? { conversation.session?.media }
   var chat: Chat { conversation.chat }
 
   init(_ conversation: Conversation, on stage: UIViewController) {

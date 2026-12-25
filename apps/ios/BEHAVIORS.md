@@ -362,6 +362,48 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S8b.26 A long press on an image or a file offers Copy for the words sent with it. A tap still opens it (Viewing.testViewing).
 - S8b.27 Share gives out the image on screen under its own name, and only once it is known to be one (Viewing.testSharing). It saves to the photo library (manual check).
 
+## S9a Cards that wait for an answer
+
+- S9a.1 Submit one answer to the current run in its own space. A different space or a second tap cannot reuse it (Talk.testApproval).
+- S9a.2 Address a group's card by group and reject a late answer after someone else settled it (GroupRows.testGroupCard).
+- S9a.3 A refusal keeps typed text, displays the server's reason and allows retry (Talk.testQuestionRetry).
+- S9a.4 Keep the recommended label, multiple picks and Other while advancing, reopening and skipping (ThreadRows.testStack).
+- S9a.5 Collapse a question into a muted line and its own answer bubble only after settlement (ThreadRows.testAnswer, Viewing.testAnswers).
+- S9a.6 Pick or dismiss the new bot's focus through onboarding (ThreadRows.testFocusChoice).
+- S9a.7 Show the consequence and offer only the server's decisions, including the tool-wide permission when offered (Viewing.testAnswers, Talk.testApproval).
+- S9a.8 Preview a routine's schedule, instructions and notifications before reporting creation (ThreadRows.testRoutineApproval).
+- S9a.9 Send only the proposed bot fields the person edited (Talk.testCreateBot).
+- S9a.10 Preserve secret whitespace on the wire and expose no answer to the row or Copy (ThreadRows.testProtectedAnswer).
+- S9a.11 Clear a protected field on leaving and never restore it (Viewing.testAnswers).
+- S9a.12 Reject incomplete recipients and send changed draft fields only (ThreadRows.testDraft).
+- S9a.13 Keep an answer and edited draft when their rows leave the screen (Viewing.testStackAndDraft).
+- S9a.14 Undo a discard before Send, then read the sent state (Viewing.testStackAndDraft).
+- S9a.15 Finish a pending discard when the conversation closes (Talk.testDiscard).
+- S9a.16 Restore typed input on reopening and reject a stale editor on remote settlement (Talk.testRemoteAnswerWhileEditing).
+- S9a.17 Tall decisions start at their heading and their actions are reached by scrolling (Screen.testTallDecision).
+- S9a.18 Keep draft edits through refusal and retry (Talk.testRetryDraft).
+- S9a.19 Cancel pending work safely when its session ends (Talk.testLateRefreshAfterSessionEnds).
+- S9a.20 Share the edited text in the system sheet (manual check).
+- S9a.21 Scrolling away preserves Undo until timeout or conversation close (Screen.testUndoWhileCovered, Talk.testDiscard, Talk.testDiscardDeadline).
+- S9a.22 Invalid edits explain why they cannot be sent (Talk.testRetryDraft, Viewing.testStackAndDraft).
+- S9a.23 Keep the unsupported row beside a question (ThreadRows.testUnsupported).
+- S9a.24 A discarded message is declined once when Undo expires (Talk.testDiscardDeadline).
+- S9a.25 Always sends the persistent decision, a secret refusal hides the value, and Not now declines a visible routine (Viewing.testAnswers).
+- S9a.26 A refreshed draft keeps only changed values and rejects the stale editor (Talk.testRevisedDraft).
+- S9a.27 Leaving cancels a held option even if its timer fires late (Talk.testLeaveDuringHold).
+- S9a.28 A group cannot choose a new bot's focus (GroupRows.testGroupChoice).
+- S9a.29 A bot proposal names the editor allowed to change it (ThreadRows.testRestrictedEdit).
+- S9a.30 A long question scrolls to the reason for a refusal (Screen.testTallQuestionRefusal).
+- S9a.31 Covering and recycling a draft leave Undo intact (Screen.testUndoWhileCovered).
+- S9a.32 Returning from Home keeps a focused field above the keyboard (Viewing.testAnswers).
+- S9a.33 A disconnected draft identifies its app and offers retry after reconnection elsewhere (ThreadRows.testDisconnectedDraft).
+- S9a.34 Away from the end, the line being read follows the keyboard on opening and after Home. A reply banner alone leaves it still (Replying.testKeyboardReading, Screen.testBanner).
+- S9a.35 After Undo ends, a pending discard stays collapsed through the server response (Viewing.testStackAndDraft).
+- S9a.36 Choosing the second focus and reacting to its card use the displayed option and message (Viewing.testSecondChoice).
+- S9a.37 A protected field clears on acceptance even if the snapshot lags. Waiting and settled question menus offer Reply and Copy (Viewing.testAnswers).
+- S9a.38 A question opened from Search is the live one and settles there once answered. Reading another page while its answer travels keeps the refusal, the typed text and the retry (Talk.testAnswerFound, Talk.testRefusedWhileReading).
+- S9a.39 Dragging the keyboard down moves the composer to the tab bar without a jump (Screen.testKeyboardHandsOver).
+
 ## S9b Reply and react
 
 - S9b.1 Holding a message offers Expo's six reactions, then Reply, then Copy, in the system's menu (Replying.testReplying, manual visual check).
