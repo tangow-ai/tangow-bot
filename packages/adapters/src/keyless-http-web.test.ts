@@ -79,7 +79,7 @@ describe("keyless HTTP web provider", () => {
     expect(extracted.text).toContain("just text here");
   });
 
-  it("returns the challenge instructions as a tool error when DuckDuckGo blocks the search", async () => {
+  it("points the bot to the sources, not the user, when DuckDuckGo blocks the search", async () => {
     const html = `<form id="challenge-form" action="//duckduckgo.com/anomaly.js" method="POST"></form>
       <div class="anomaly-modal__title">Unfortunately, bots use DuckDuckGo too.</div>`;
     const provider = new KeylessHttpWebProvider({
@@ -88,7 +88,7 @@ describe("keyless HTTP web provider", () => {
       resolveHostname: publicResolver,
     });
     const result = await webSearchFromTool(provider, ctx, { query: "alpha" });
-    expect(result).toEqual({ error: expect.stringContaining("request_takeover") });
+    expect(result).toEqual({ error: expect.stringContaining("web_fetch or browser_navigate") });
   });
 
   it("parses HTML search results with a cap", () => {

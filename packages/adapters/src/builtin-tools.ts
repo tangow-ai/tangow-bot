@@ -19,6 +19,7 @@ export const DELEGATION_TOOL_NAMES = new Set([
   "helper_message",
   "helper_stop",
   "spawn_bot",
+  "create_channel",
   "archive_bot",
   "delete_bot",
   "handoff_to_bot",
@@ -463,11 +464,12 @@ that merely narrate internal operations.`,
   {
     name: "show_widget",
     description:
-      "Show a visual, interactive view in the thread. Read the widgets skill before building a view. Provide a title and exactly one of html (inline HTML) or path (one HTML file on your computer). The HTML is saved as an immutable artifact, up to 2 MiB in UTF-8 bytes. Local scripts and HTTPS media are allowed; other network access is blocked. Use fixed pixel heights, never vh, dvh, svh or lvh units.",
+      "Show a visual, interactive view in the thread. Read the widgets skill before building a view. Provide a title and exactly one of markdown (the widget format from the widgets skill), html (inline HTML) or path (one HTML file on your computer). The view is saved as an immutable artifact, up to 2 MiB in UTF-8 bytes. HTML may use local scripts and HTTPS media; other network access is blocked. In HTML, use fixed pixel heights, never vh, dvh, svh or lvh units.",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string", minLength: 1 },
+        markdown: { type: "string" },
         html: { type: "string" },
         path: { type: "string" },
       },
@@ -1022,6 +1024,38 @@ that merely narrate internal operations.`,
         },
       },
       required: ["name"],
+    },
+  },
+  {
+    name: "create_channel",
+    description:
+      "Propose a channel for a lasting project: a group chat with the bots you name, filed in one of the user's sections. Shows the user a card with every field; nothing is created until they accept.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Short channel name in the user's language." },
+        bot_ids: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Bot ids from your teammate list, all of one space; the first answers by default.",
+        },
+        section: {
+          type: "string",
+          description: "Optional: the exact name of one of the user's sections in that space.",
+        },
+        brief: {
+          type: "string",
+          description:
+            "The project's goal, constraints and dates, posted as the channel's first message.",
+        },
+        confirmed: {
+          type: "boolean",
+          description:
+            "Only when the user agreed by typing to your card: true creates that card's channel.",
+        },
+      },
+      required: ["name", "bot_ids", "brief"],
     },
   },
   {

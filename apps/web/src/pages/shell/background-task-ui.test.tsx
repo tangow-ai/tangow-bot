@@ -62,13 +62,10 @@ async function renderHeader(
     root.render(
       <MemoryRouter>
         <ThreadHeader
-          botsSidebarCollapsed={false}
-          setBotsSidebarCollapsedPref={() => undefined}
           inGroup={options.inGroup ?? false}
           active={active}
           activeGroup={undefined}
           activeSnapshot={{ threadId: "thread-1", backgroundTasks } as ThreadSnapshot}
-          botsLoaded
           panel={null}
           setPanel={() => undefined}
           onOpenBotPage={() => undefined}

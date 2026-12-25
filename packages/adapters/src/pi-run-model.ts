@@ -149,18 +149,12 @@ export function modelsForRequest(
 ): Models {
   const oauth = request.model.oauth;
   if (oauth) {
-    const persist = oauth.persist;
-    return registerOpenAiCompatibleCatalog(
-      registerLocalProvider(
-        builtinModels({
-          credentials: new PiRuntimeCredentialStore(
-            provider,
-            toOAuthCredential(oauth.credential),
-            persist ? (next) => persist(next) : undefined,
-          ),
-        }),
-      ),
+    const credentials = new PiRuntimeCredentialStore(
+      provider,
+      toOAuthCredential(oauth.credential),
+      oauth.update,
     );
+    return registerOpenAiCompatibleCatalog(registerLocalProvider(builtinModels({ credentials })));
   }
   if (
     provider === OPENAI_COMPATIBLE_PROVIDER_ID &&

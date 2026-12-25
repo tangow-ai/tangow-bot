@@ -93,13 +93,12 @@ msgstr "Bu e-posta bu sunucuya kaydolamaz."
 msgid "Email isn't set up on this server."
 msgstr "Bu sunucuda e-posta ayarlanmamış."
 
-#: src/pages/shell/sidebar-pinned.tsx:74
-msgid " (primary)"
-msgstr ""
-
 #: src/pages/shell/command-palette.tsx:322
-#: src/pages/shell/sidebar-pinned.tsx:78
-#: src/pages/shell/sidebar-roster.tsx:281
+#: src/pages/shell/sidebar-rail.tsx:47
+#: src/pages/shell/sidebar-rail.tsx:147
+#: src/pages/shell/sidebar-roster.tsx:418
+#: src/pages/shell/sidebar.tsx:107
+#: src/pages/shell/space-switcher.tsx:84
 msgid " (unread)"
 msgstr " (okunmadı)"
 
@@ -122,12 +121,12 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:166
+#: src/pages/ProvidersSettings.tsx:212
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# model} other {# model}}"
 
 #. placeholder {0}: routines.length
-#: src/pages/bot-page/routine-copy.ts:75
+#: src/pages/bot-page/routine-copy.ts:63
 msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# rutin} other {# rutin}}"
 
@@ -142,6 +141,11 @@ msgstr ""
 #: src/pages/usage-settings.tsx:59
 msgid "{0, plural, one {# run} other {# runs}} · {1} in · {2} out / run"
 msgstr ""
+
+#. placeholder {0}: object.versions.length
+#: src/pages/shell/library.tsx:90
+msgid "{0, plural, one {# version} other {# versions}}"
+msgstr "{0, plural, one {# sürüm} other {# sürüm}}"
 
 #. placeholder {0}: file.name
 #: src/pages/shell/use-composer-draft.ts:86
@@ -196,17 +200,17 @@ msgid "{0} in · {1} out"
 msgstr "{0} giriş · {1} çıkış"
 
 #. placeholder {0}: item.status.busyBotName
-#: src/pages/ComputerSettingsPanel.tsx:124
+#: src/pages/ComputerSettingsPanel.tsx:125
 msgid "{0} is using it"
 msgstr ""
 
 #. placeholder {0}: format(size / 1024)
-#: src/components/ArtifactFileCard.tsx:220
+#: src/components/ArtifactFileCard.tsx:310
 msgid "{0} KB"
 msgstr "{0} KB"
 
 #. placeholder {0}: format(size / (1024 * 1024))
-#: src/components/ArtifactFileCard.tsx:221
+#: src/components/ArtifactFileCard.tsx:311
 msgid "{0} MB"
 msgstr "{0} MB"
 
@@ -226,7 +230,7 @@ msgid "{0} will still respond to direct mentions."
 msgstr ""
 
 #. placeholder {0}: active.name
-#: src/pages/shell/thread-header.tsx:125
+#: src/pages/shell/thread-header.tsx:112
 msgid "{0}, {taskCount, plural, one {# task running} other {# tasks running}}"
 msgstr ""
 
@@ -239,6 +243,22 @@ msgstr "{0} adlı botun ekranı"
 msgid "{app} is disconnected."
 msgstr ""
 
+#: src/pages/bot-page/SettingDetails.tsx:97
+msgid "{bot} can't reply until {name} is connected."
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:99
+msgid "{bot} can't reply until its model's account is connected."
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:88
+msgid "{bot} can't reply until you reconnect {name}."
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:92
+msgid "{bot} can't reply until you reconnect its model's account."
+msgstr ""
+
 #: src/pages/CallView.tsx:365
 msgid "{botName} is speaking"
 msgstr ""
@@ -247,7 +267,7 @@ msgstr ""
 msgid "{botName}’s computer"
 msgstr "{botName} adlı botun bilgisayarı"
 
-#: src/pages/bot-page/routine-copy.ts:83
+#: src/pages/bot-page/routine-copy.ts:71
 msgid "{count} · next {next}"
 msgstr "{count} · sonraki {next}"
 
@@ -259,31 +279,19 @@ msgstr ""
 msgid "{days, plural, one {Expires in # day} other {Expires in # days}}"
 msgstr ""
 
-#: src/pages/ActivityList.tsx:140
-msgid "{days}d ago"
-msgstr "{days} g önce"
-
 #: src/pages/shell/routine-run-line.tsx:25
 msgid "{failures, plural, one {# failure since {since}} other {# failures since {since}}}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:387
-#: src/pages/shell/thread-row.tsx:369
+#: src/pages/shell/message-view.tsx:390
+#: src/pages/shell/thread-row.tsx:367
 msgid "{from} handed the thread to {to}"
 msgstr ""
-
-#: src/pages/ActivityList.tsx:138
-msgid "{hours}h ago"
-msgstr "{hours} sa önce"
 
 #: src/pages/Invite.tsx:99
 #: src/pages/Invite.tsx:129
 msgid "{inviterName} sent you a gift."
 msgstr "{inviterName} sana bir hediye gönderdi."
-
-#: src/pages/ActivityList.tsx:136
-msgid "{minutes}m ago"
-msgstr "{minutes} dk önce"
 
 #: src/pages/bot-page/BotActivity.tsx:352
 msgid "{name} created"
@@ -304,16 +312,24 @@ msgstr "{name} çalışmasını tamamladı"
 msgid "{name} stopped"
 msgstr "{name} durduruldu"
 
+#: src/pages/shell/space-switcher.tsx:61
+msgid "{name}, switch space"
+msgstr ""
+
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "{primaryBotName} shortcut"
+msgstr ""
+
 #: src/components/teach/TeachRecordingChrome.tsx:46
 #: src/components/teach/TeachRecordingChrome.tsx:64
 msgid "{remaining} left · bot is watching, not acting"
 msgstr "{remaining} kaldı · bot yalnızca izliyor"
 
-#: src/pages/bot-page/routine-copy.ts:70
+#: src/pages/bot-page/routine-copy.ts:58
 msgid "{schedules} · next {next}"
 msgstr "{schedules} · sonraki {next}"
 
-#: src/components/ArtifactFileCard.tsx:214
+#: src/components/ArtifactFileCard.tsx:304
 msgid "{size} B"
 msgstr "{size} B"
 
@@ -321,19 +337,16 @@ msgstr "{size} B"
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr ""
 
-#: src/pages/ActivityList.tsx:97
-msgid "{title}, {label}"
-msgstr "{title}, {label}"
-
 #: src/pages/plugins/connection-detail.tsx:138
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:55
+#: src/pages/bot-page/routine-copy.ts:43
 msgid "{what} · paused"
 msgstr "{what} · duraklatıldı"
 
-#: src/pages/shell/transcript.tsx:266
+#: src/pages/quick-bar/QuickBarPage.tsx:252
+#: src/pages/shell/transcript.tsx:271
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} çalışıyor"
 
@@ -380,11 +393,12 @@ msgstr ""
 msgid "Access token"
 msgstr "Erişim belirteci"
 
-#: src/pages/AccountSettingsOverlay.tsx:54
+#: src/pages/AccountSettingsOverlay.tsx:58
+#: src/pages/SettingsOverlay.tsx:104
 msgid "Account"
 msgstr "Hesap"
 
-#: src/pages/bot-page/SettingDetails.tsx:194
+#: src/pages/bot-page/SettingDetails.tsx:244
 #: src/pages/bot-page/SettingsTab.tsx:38
 msgid "Account default"
 msgstr "Hesap varsayılanı"
@@ -402,19 +416,14 @@ msgid "Action confirmations"
 msgstr "İşlem onayları"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: group.spaceName
-#. placeholder {0}: sectionMenu.section.name
+#. placeholder {0}: menuSection?.name ?? t`Direct messages`
+#. placeholder {0}: server.name
 #: src/pages/bot-page/BotPage.tsx:352
-#: src/pages/BotContextMenu.tsx:139
+#: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:449
-#: src/pages/shell/sidebar-roster.tsx:161
+#: src/pages/shell/shell-overlays.tsx:443
 msgid "Actions for {0}"
 msgstr "{0} için işlemler"
-
-#: src/pages/shell/shell-overlays.tsx:310
-msgid "Actions for space"
-msgstr ""
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:119
 #: src/pages/bot-page/RoutineCreateForm.tsx:121
@@ -424,11 +433,6 @@ msgstr ""
 msgid "Active"
 msgstr "Etkin"
 
-#: src/pages/model-settings/routing-settings.tsx:54
-#: src/pages/model-settings/routing-settings.tsx:57
-msgid "Active model"
-msgstr "Etkin model"
-
 #. placeholder {0}: routine.name
 #: src/pages/bot-page/RoutinesTab.tsx:130
 msgid "Active: {0}"
@@ -436,14 +440,16 @@ msgstr "Etkin: {0}"
 
 #: src/pages/bot-page/BotPage.tsx:103
 #: src/pages/bot-page/RoutineDetail.tsx:193
-#: src/pages/shell/sidebar-header.tsx:99
-#: src/pages/shell/sidebar-header.tsx:101
 msgid "Activity"
 msgstr "Etkinlik"
 
 #: src/pages/bot-page/BotPage.tsx:274
 msgid "Activity, last run failed"
 msgstr "Etkinlik, son çalışma başarısız oldu"
+
+#: src/pages/shell/image-viewer.tsx:72
+msgid "Actual size"
+msgstr "Gerçek boyut"
 
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/custom-apps/CustomApps.tsx:239
@@ -457,11 +463,11 @@ msgstr "Ekle"
 msgid "Add a model in Settings to use this."
 msgstr "Bunu kullanmak için Ayarlar'dan bir model ekleyin."
 
-#: src/pages/bot-page/routine-copy.ts:99
+#: src/pages/bot-page/routine-copy.ts:87
 msgid "Add a run time for this one-shot."
 msgstr "Bu tek seferlik çalışma için bir çalışma zamanı ekleyin."
 
-#: src/pages/bot-page/routine-copy.ts:97
+#: src/pages/bot-page/routine-copy.ts:85
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
@@ -469,7 +475,7 @@ msgstr ""
 msgid "Add another"
 msgstr ""
 
-#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:439
 msgid "Add API key"
 msgstr "API anahtarı ekle"
 
@@ -503,9 +509,9 @@ msgstr ""
 msgid "Adding…"
 msgstr "Ekleniyor…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:132
-#: src/pages/model-settings/model-detail.tsx:171
-#: src/pages/model-settings/routing-settings.tsx:118
+#: src/pages/DecisionModelSettingsPanel.tsx:134
+#: src/pages/model-settings/model-detail.tsx:168
+#: src/pages/model-settings/routing-settings.tsx:106
 #: src/pages/RoutineSchedule.tsx:45
 #: src/pages/SpaceGeneralSettings.tsx:54
 msgid "Advanced"
@@ -532,6 +538,13 @@ msgstr "Tümü"
 msgid "All integrations"
 msgstr "Tüm entegrasyonlar"
 
+#: src/pages/shell/library.tsx:290
+#: src/pages/shell/library.tsx:349
+#: src/pages/shell/space-switcher.tsx:46
+#: src/pages/shell/space-switcher.tsx:70
+msgid "All spaces"
+msgstr "Tüm alanlar"
+
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
 msgid "Allow {0} actions without asking"
@@ -551,7 +564,7 @@ msgstr "{0} için sormadan izin ver"
 msgid "Allow email actions without asking"
 msgstr "E-posta işlemlerine sormadan izin ver"
 
-#: src/lib/approval-labels.ts:27
+#: src/lib/approval-labels.ts:29
 msgid "Allow once"
 msgstr "Bir kez izin ver"
 
@@ -576,7 +589,7 @@ msgstr "Zaten hesabın var mı?"
 msgid "Always act"
 msgstr ""
 
-#: src/lib/approval-labels.ts:28
+#: src/lib/approval-labels.ts:30
 msgid "Always allow this tool"
 msgstr "Bu araca her zaman izin ver"
 
@@ -584,11 +597,15 @@ msgstr "Bu araca her zaman izin ver"
 msgid "Always allowed"
 msgstr "Her zaman izinli"
 
+#: src/pages/DesktopShortcutRow.tsx:62
+msgid "Another app uses {combo}"
+msgstr ""
+
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Answer"
 msgstr "Yanıtla"
 
-#: src/pages/shell/composer.tsx:364
+#: src/pages/shell/composer.tsx:369
 msgid "Answer {answerName}…"
 msgstr ""
 
@@ -597,7 +614,7 @@ msgid "Answer in text"
 msgstr ""
 
 #: src/components/AskCard.tsx:47
-#: src/components/AskCard.tsx:67
+#: src/components/AskCard.tsx:84
 msgid "Answered"
 msgstr "Yanıtlandı"
 
@@ -610,19 +627,22 @@ msgstr "Yanıtlandı: {0}"
 msgid "Answered: {answer}"
 msgstr "Yanıtlandı: {answer}"
 
+#: src/pages/model-settings/use-model-settings.ts:142
+msgid "Anthropic API key"
+msgstr "Anthropic API anahtarı"
+
 #: src/components/SoftwareUpdateSection.tsx:205
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kontrol edin."
 
-#: src/components/AskCard.tsx:123
+#: src/components/AskCard.tsx:207
 #: src/components/integrations/IntegrationSetup.tsx:124
-#: src/lib/localized-provider-hint.ts:9
-#: src/pages/model-settings/model-detail.tsx:284
-#: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/model-settings/model-detail.tsx:306
+#: src/pages/model-settings/model-detail.tsx:241
+#: src/pages/model-settings/model-detail.tsx:244
+#: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
-#: src/pages/Onboarding.tsx:324
-#: src/pages/ProvidersSettings.tsx:247
+#: src/pages/Onboarding.tsx:342
+#: src/pages/ProvidersSettings.tsx:296
 msgid "API key"
 msgstr "API anahtarı"
 
@@ -632,12 +652,16 @@ msgstr "API anahtarı"
 msgid "App URL"
 msgstr "Uygulama URL’si"
 
-#: src/pages/AccountSettingsOverlay.tsx:65
-#: src/pages/AccountSettingsOverlay.tsx:147
-#: src/pages/bot-page/BotHero.tsx:131
-#: src/pages/bot-page/BotHero.tsx:155
+#: src/pages/AccountSettingsOverlay.tsx:69
+#: src/pages/AccountSettingsOverlay.tsx:153
+#: src/pages/bot-page/CharacterPicker.tsx:44
+#: src/pages/bot-page/CharacterPicker.tsx:68
 msgid "Appearance"
 msgstr "Görünüm"
+
+#: src/pages/ComputerSettingsPanel.tsx:210
+msgid "Applies the next time the computer starts"
+msgstr ""
 
 #: src/components/teach/SkillDraftCard.tsx:126
 msgid "Approval boundaries"
@@ -663,17 +687,25 @@ msgid "Apps this bot can use"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:386
-#: src/pages/BotContextMenu.tsx:211
+#: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "Arşivle"
 
-#: src/pages/shell/sidebar-footer.tsx:59
+#: src/pages/GroupPanel.tsx:509
+msgid "Archive group"
+msgstr ""
+
+#: src/pages/shell/sidebar-footer.tsx:56
 msgid "Archived"
 msgstr "Arşivlendi"
 
 #: src/pages/shell/block-views.tsx:87
 msgid "Archived. Chat, memory, and files kept."
 msgstr "Arşivlendi. Sohbet, hafıza ve dosyalar korundu."
+
+#: src/pages/GroupPanel.tsx:509
+msgid "Archiving…"
+msgstr ""
 
 #: src/pages/custom-apps/AppEditor.tsx:110
 #: src/pages/custom-apps/AppEditor.tsx:111
@@ -745,6 +777,12 @@ msgstr "Dosya ekle"
 msgid "Attachment"
 msgstr "Ek"
 
+#: src/pages/Onboarding.tsx:473
+#: src/pages/ProvidersSettings.tsx:369
+#: src/pages/ProvidersSettings.tsx:370
+msgid "Authorization code"
+msgstr "Yetkilendirme kodu"
+
 #: src/pages/model-settings/subscription-sign-in.tsx:49
 msgid "Authorization code or callback URL"
 msgstr "Yetkilendirme kodu veya callback URL'si"
@@ -762,9 +800,9 @@ msgstr "Yetkilendir"
 msgid "Authorize this server so agents can use its tools. A popup opens."
 msgstr "Agent'ların araçlarını kullanabilmesi için bu sunucuyu yetkilendir. Bir açılır pencere açılır."
 
-#: src/pages/bot-page/model-options.ts:29
-#: src/pages/bot-page/SettingDetails.tsx:119
-#: src/pages/model-settings/routing-settings.tsx:74
+#: src/pages/bot-page/model-options.ts:34
+#: src/pages/bot-page/SettingDetails.tsx:133
+#: src/pages/model-settings/routing-settings.tsx:17
 msgid "Auto"
 msgstr "Otomatik"
 
@@ -801,7 +839,7 @@ msgstr ""
 msgid "Back to sign in"
 msgstr "Oturum açmaya geri dön"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:144
+#: src/pages/DecisionModelSettingsPanel.tsx:146
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:47
 msgid "Base URL"
 msgstr "Temel URL"
@@ -810,31 +848,44 @@ msgstr "Temel URL"
 msgid "Bcc"
 msgstr ""
 
+#: src/components/section-icon.tsx:48
+msgid "Beanies"
+msgstr ""
+
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:48
 msgid "Bearer token"
 msgstr "Bearer token"
+
+#: src/pages/model-settings/use-model-settings.ts:143
+msgid "Billed to your Anthropic account."
+msgstr "Ücret Anthropic hesabınıza yansıtılır."
+
+#: src/components/section-icon.tsx:54
+msgid "Book"
+msgstr ""
 
 #: src/pages/shell/computer-preview.tsx:90
 msgid "Booting live desktop…"
 msgstr "Canlı masaüstü başlatılıyor…"
 
 #. placeholder {0}: bot?.name
-#: src/pages/shell/side-panel.tsx:302
+#: src/pages/shell/side-panel.tsx:307
 msgid "Booting up {0}’s computer"
 msgstr "{0} adlı botun bilgisayarı başlatılıyor"
 
-#: src/pages/shell/message-view.tsx:375
-#: src/pages/shell/message-view.tsx:376
-#: src/pages/shell/thread-row.tsx:360
-#: src/pages/shell/thread-row.tsx:361
+#: src/pages/shell/message-view.tsx:378
+#: src/pages/shell/message-view.tsx:379
+#: src/pages/shell/thread-row.tsx:358
+#: src/pages/shell/thread-row.tsx:359
 msgid "bot"
 msgstr "bot"
 
 #: src/pages/IntegrationSetup.tsx:55
 #: src/pages/onboarding-picker.tsx:273
-#: src/pages/shell/message-view.tsx:266
-#: src/pages/shell/message-view.tsx:479
-#: src/pages/shell/thread-row.tsx:328
+#: src/pages/shell/library.tsx:201
+#: src/pages/shell/message-view.tsx:269
+#: src/pages/shell/message-view.tsx:482
+#: src/pages/shell/thread-row.tsx:326
 #: src/pages/shell/use-composer-draft.ts:53
 msgid "Bot"
 msgstr "Bot"
@@ -848,7 +899,7 @@ msgstr "Bot"
 msgid "Bot name"
 msgstr "Bot adı"
 
-#: src/pages/shell/side-panel.tsx:426
+#: src/pages/shell/side-panel.tsx:431
 msgid "Bot screen"
 msgstr "Bot ekranı"
 
@@ -857,9 +908,9 @@ msgid "Bot screen preview"
 msgstr "Bot ekranı önizlemesi"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:185
-#: src/pages/shell/thread-header.tsx:198
-#: src/pages/shell/thread-header.tsx:199
+#: src/pages/shell/shell-overlays.tsx:204
+#: src/pages/shell/thread-header.tsx:186
+#: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
 msgstr ""
 
@@ -867,7 +918,9 @@ msgstr ""
 msgid "Bot to link"
 msgstr "Bağlanacak bot"
 
+#: src/components/AskCard.tsx:179
 #: src/pages/shell/command-palette.tsx:241
+#: src/pages/shell/library.tsx:420
 #: src/pages/usage-settings.tsx:66
 msgid "Bots"
 msgstr ""
@@ -876,12 +929,12 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Botlar varsayılan olarak sormadan hareket eder. Yalnızca belirli bir işlem türünü önce incelemek istediğinde istisna ekle."
 
-#: src/pages/shell/transcript.tsx:267
+#: src/pages/shell/transcript.tsx:272
 msgid "Bots are working"
 msgstr "Botlar çalışıyor"
 
 #. placeholder {0}: item.bots.map((bot) => bot.name).join(", ")
-#: src/pages/ComputerSettingsPanel.tsx:116
+#: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
 msgstr ""
 
@@ -893,11 +946,19 @@ msgstr ""
 msgid "Breakdown"
 msgstr ""
 
-#: src/pages/ComputerSettingsPanel.tsx:80
+#: src/components/section-icon.tsx:44
+msgid "Briefcase"
+msgstr ""
+
+#: src/pages/ComputerSettingsPanel.tsx:186
+msgid "Browser proxy"
+msgstr ""
+
+#: src/pages/ComputerSettingsPanel.tsx:81
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:181
+#: src/App.tsx:196
 msgid "Can't reach the server."
 msgstr "Sunucuya ulaşılamıyor."
 
@@ -911,14 +972,16 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:227
 #: src/pages/KnowledgeSection.tsx:692
-#: src/pages/Onboarding.tsx:396
-#: src/pages/shell/dialogs.tsx:88
-#: src/pages/shell/dialogs.tsx:199
-#: src/pages/shell/dialogs.tsx:263
-#: src/pages/shell/dialogs.tsx:305
-#: src/pages/shell/dialogs.tsx:395
-#: src/pages/shell/dialogs.tsx:448
-#: src/pages/shell/dialogs.tsx:505
+#: src/pages/Onboarding.tsx:401
+#: src/pages/Onboarding.tsx:434
+#: src/pages/ProvidersSettings.tsx:378
+#: src/pages/shell/dialogs.tsx:90
+#: src/pages/shell/dialogs.tsx:201
+#: src/pages/shell/dialogs.tsx:265
+#: src/pages/shell/dialogs.tsx:397
+#: src/pages/shell/dialogs.tsx:487
+#: src/pages/shell/dialogs.tsx:540
+#: src/pages/shell/dialogs.tsx:597
 msgid "Cancel"
 msgstr "İptal"
 
@@ -930,21 +993,13 @@ msgstr ""
 msgid "Cancel edit"
 msgstr "Düzenlemeyi iptal et"
 
-#: src/pages/shell/bot-panel.tsx:95
-msgid "Cancel new bot"
-msgstr "Yeni botu iptal et"
-
-#: src/pages/GroupPanel.tsx:241
-msgid "Cancel new group"
-msgstr "Yeni grubu iptal et"
-
 #: src/pages/shell/composer-notices.tsx:118
 msgid "Cancel reply"
 msgstr "Yanıtı iptal et"
 
 #: src/components/AskCard.tsx:49
-#: src/pages/ActivityList.tsx:162
 #: src/pages/bot-page/BotActivity.tsx:376
+#: src/pages/run-status-label.ts:21
 msgid "Cancelled"
 msgstr "İptal edildi"
 
@@ -960,6 +1015,11 @@ msgstr "Kategori"
 msgid "Cc"
 msgstr ""
 
+#: src/pages/shell/dialogs.tsx:325
+#: src/pages/shell/shell-overlays.tsx:472
+msgid "Change icon"
+msgstr ""
+
 #: src/pages/AccountProfileSettings.tsx:223
 msgid "Change password"
 msgstr "Parolayı değiştir"
@@ -971,6 +1031,10 @@ msgstr ""
 #: src/pages/AccountProfileSettings.tsx:223
 msgid "Changing…"
 msgstr "Değiştiriliyor…"
+
+#: src/components/AskCard.tsx:91
+msgid "Channel created"
+msgstr ""
 
 #: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
@@ -1023,35 +1087,44 @@ msgstr "Checkout'ta yerel değişiklikler var. Güncellemeden önce temizleyin."
 msgid "Choose a bot…"
 msgstr "Bir bot seçin…"
 
-#: src/pages/ModelSettingsOverlay.tsx:35
-msgid "Choose which connected model Tangow uses."
-msgstr "Tangow'nun hangi bağlı modeli kullanacağını seç."
+#: src/pages/DecisionModelSettingsPanel.tsx:91
+msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
+msgstr "Claude Auto için modelleri seçin ve onaylar ile otomatik inceleme için eylemlerin sınıflandırılmasına yardımcı olun."
+
+#: src/pages/Onboarding.tsx:451
+#: src/pages/ProvidersSettings.tsx:95
+msgid "Claude subscription"
+msgstr "Claude aboneliği"
+
+#: src/components/section-icon.tsx:58
+msgid "Clay"
+msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:152
-#: src/pages/shell/dialogs.tsx:319
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clear"
 msgstr "Temizle"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:293
+#: src/pages/shell/dialogs.tsx:385
 msgid "Clear {0}’s conversation?"
 msgstr "{0} sohbeti temizlensin mi?"
 
 #: src/pages/bot-page/BotPage.tsx:381
-#: src/pages/BotContextMenu.tsx:205
-#: src/pages/BotContextMenu.tsx:236
+#: src/pages/BotContextMenu.tsx:224
+#: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
 msgstr "Sohbeti temizle"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:68
 msgid "Clear description?"
 msgstr "Açıklama temizlensin mi?"
 
-#: src/pages/bot-page/SettingDetails.tsx:62
+#: src/pages/bot-page/SettingDetails.tsx:68
 msgid "Clear instructions?"
 msgstr "Yönergeler temizlensin mi?"
 
-#: src/pages/shell/dialogs.tsx:319
+#: src/pages/shell/dialogs.tsx:411
 msgid "Clearing…"
 msgstr "Temizleniyor…"
 
@@ -1063,12 +1136,14 @@ msgstr "Temizleniyor…"
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
 #: src/pages/shell/session-view.tsx:108
-#: src/pages/shell/widget-block.tsx:177
+#: src/pages/shell/thread-header.tsx:204
+#: src/pages/shell/thread-header.tsx:205
+#: src/pages/shell/widget-block.tsx:166
 #: src/pages/WindowChrome.tsx:21
 msgid "Close"
 msgstr "Kapat"
 
-#: src/pages/shell/side-panel.tsx:403
+#: src/pages/shell/side-panel.tsx:408
 msgid "Close computer"
 msgstr "Bilgisayarı kapat"
 
@@ -1076,7 +1151,7 @@ msgstr "Bilgisayarı kapat"
 msgid "Close custom apps"
 msgstr "Özel uygulamaları kapat"
 
-#: src/pages/shell/image-viewer.tsx:171
+#: src/pages/shell/image-viewer.tsx:277
 msgid "Close image preview"
 msgstr "Görsel önizlemesini kapat"
 
@@ -1085,7 +1160,7 @@ msgid "Close integrations"
 msgstr "Entegrasyonları kapat"
 
 #: src/pages/MemorySettingsOverlay.tsx:168
-#: src/pages/SettingsOverlay.tsx:149
+#: src/pages/SettingsOverlay.tsx:158
 msgid "Close memory settings"
 msgstr "Hafıza ayarlarını kapat"
 
@@ -1093,17 +1168,16 @@ msgstr "Hafıza ayarlarını kapat"
 msgid "Close messaging settings"
 msgstr "Mesajlaşma ayarlarını kapat"
 
-#: src/pages/ModelSettingsOverlay.tsx:51
-#: src/pages/SettingsOverlay.tsx:147
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Close model settings"
 msgstr "Model ayarlarını kapat"
 
 #: src/pages/bot-page/BotPage.tsx:184
-#: src/pages/shell/side-panel.tsx:169
+#: src/pages/shell/side-panel.tsx:171
 msgid "Close panel"
 msgstr "Paneli kapat"
 
-#: src/components/ArtifactFileCard.tsx:172
+#: src/components/ArtifactFileCard.tsx:245
 msgid "Close preview"
 msgstr "Önizlemeyi kapat"
 
@@ -1111,11 +1185,11 @@ msgstr "Önizlemeyi kapat"
 msgid "Close skills"
 msgstr "Yetenekleri kapat"
 
-#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:161
 msgid "Close user settings"
 msgstr "Kullanıcı ayarlarını kapat"
 
-#: src/pages/SettingsOverlay.tsx:151
+#: src/pages/SettingsOverlay.tsx:160
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Ses ayarlarını kapat"
@@ -1124,16 +1198,16 @@ msgstr "Ses ayarlarını kapat"
 msgid "Cloud"
 msgstr "Bulut"
 
-#: src/components/AskCard.tsx:124
+#: src/components/AskCard.tsx:208
 msgid "Code"
 msgstr "Kod"
 
-#: src/pages/Onboarding.tsx:436
+#: src/pages/Onboarding.tsx:498
 msgid "Code or URL"
 msgstr "Kod veya URL"
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:139
+#: src/pages/shell/sidebar-roster.tsx:269
 msgid "Collapse {0}"
 msgstr "{0} ögesini daralt"
 
@@ -1151,16 +1225,16 @@ msgstr ""
 msgid "Complete"
 msgstr "Tamamlandı"
 
-#: src/pages/model-settings/routing-settings.tsx:20
+#: src/pages/model-settings/routing-settings.tsx:21
 #: src/pages/usage-settings.tsx:46
 msgid "Complex"
 msgstr "Karmaşık"
 
 #: src/pages/bot-page/SettingsTab.tsx:110
 #: src/pages/bot-page/SettingsTab.tsx:119
-#: src/pages/settings-sections.ts:47
+#: src/pages/settings-sections.ts:44
 #: src/pages/shell/block-views.tsx:136
-#: src/pages/shell/bot-panel.tsx:28
+#: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
 msgstr "Bilgisayar"
 
@@ -1168,7 +1242,7 @@ msgstr "Bilgisayar"
 msgid "Computer failed to boot"
 msgstr "Bilgisayar başlatılamadı"
 
-#: src/pages/shell/side-panel.tsx:453
+#: src/pages/shell/side-panel.tsx:458
 msgid "Computer is asleep"
 msgstr "Bilgisayar uykuda"
 
@@ -1184,7 +1258,7 @@ msgstr "Bilgisayar durduruldu"
 msgid "Computer recovered"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:40
+#: src/pages/bot-page/routine-copy.ts:28
 msgid "Computer unavailable"
 msgstr "Bilgisayar kullanılamıyor"
 
@@ -1205,15 +1279,16 @@ msgstr "Parolayı doğrulayın"
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:175
 #: src/components/integrations/IntegrationSetup.tsx:207
-#: src/pages/DecisionModelSettingsPanel.tsx:176
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:269
+#: src/pages/ProvidersSettings.tsx:318
 msgid "Connect"
 msgstr "Bağlan"
 
+#: src/pages/bot-page/SettingDetails.tsx:97
 #: src/pages/onboarding-integrations.tsx:138
 msgid "Connect {name}"
 msgstr "{name} bağla"
@@ -1222,7 +1297,11 @@ msgstr "{name} bağla"
 msgid "Connect a voice provider"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:336
+#: src/pages/bot-page/SettingDetails.tsx:100
+msgid "Connect account"
+msgstr ""
+
+#: src/pages/model-settings/model-detail.tsx:293
 msgid "Connect API key"
 msgstr "API anahtarıyla bağlan"
 
@@ -1230,34 +1309,26 @@ msgstr "API anahtarıyla bağlan"
 msgid "Connect MCP server “{name}”"
 msgstr "“{name}” MCP sunucusunu bağla"
 
-#: src/pages/model-settings/model-detail.tsx:260
-msgid "Connect this provider to use it as your personal model."
-msgstr "Kişisel modelin olarak kullanmak için bu sağlayıcıyı bağla."
-
 #: src/components/integrations/IntegrationSetup.tsx:118
-#: src/pages/DecisionModelSettingsPanel.tsx:98
+#: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
-#: src/pages/ProvidersSettings.tsx:173
-#: src/pages/ProvidersSettings.tsx:225
+#: src/pages/ProvidersSettings.tsx:186
+#: src/pages/ProvidersSettings.tsx:222
+#: src/pages/ProvidersSettings.tsx:272
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Bağlandı"
 
-#. placeholder {0}: credential.label
-#: src/pages/model-settings/model-detail.tsx:251
-msgid "Connected · {0}"
-msgstr "Bağlı · {0}"
-
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:90
+#: src/pages/ProvidersSettings.tsx:114
 msgid "Connected {0}."
 msgstr "{0} bağlandı."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:67
+#: src/pages/model-settings/use-model-settings.ts:80
 #: src/pages/model-settings/use-model-settings.ts:311
 msgid "Connected and using {0}."
 msgstr "Bağlandı, {0} kullanılıyor."
@@ -1268,12 +1339,12 @@ msgstr "Bağlandı. Araçları bir sonraki mesajından itibaren kullanılabilir.
 
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:241
-#: src/pages/DecisionModelSettingsPanel.tsx:176
+#: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/memory-providers/SerenitySettingsForm.tsx:107
 #: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
-#: src/pages/Onboarding.tsx:355
-#: src/pages/ProvidersSettings.tsx:265
+#: src/pages/Onboarding.tsx:375
+#: src/pages/ProvidersSettings.tsx:314
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1284,11 +1355,16 @@ msgstr "Bağlanıyor…"
 msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "{0} bağlantısı hâlâ beklemede. Bunu kapatıp daha sonra tekrar kontrol edebilirsin."
 
+#: src/pages/settings-sections.ts:38
+#: src/pages/VoiceSettingsOverlay.tsx:154
+msgid "Connections"
+msgstr "Bağlantılar"
+
 #: src/pages/KnowledgeSection.tsx:658
 msgid "Content lives on the shared volume."
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:202
+#: src/pages/model-settings/model-detail.tsx:199
 msgid "Context limit"
 msgstr "Bağlam sınırı"
 
@@ -1296,7 +1372,8 @@ msgstr "Bağlam sınırı"
 #: src/pages/Invite.tsx:83
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
-#: src/pages/Onboarding.tsx:389
+#: src/pages/Onboarding.tsx:396
+#: src/pages/Onboarding.tsx:427
 msgid "Continue"
 msgstr "Devam"
 
@@ -1304,7 +1381,7 @@ msgstr "Devam"
 msgid "Continue in Background"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:446
+#: src/pages/shell/thread-row.tsx:444
 msgid "Conversation cleared"
 msgstr ""
 
@@ -1339,16 +1416,24 @@ msgstr "Eklenemedi"
 msgid "Could not approve this server"
 msgstr "Bu sunucu onaylanamadı"
 
+#: src/pages/GroupPanel.tsx:366
+msgid "Could not archive group"
+msgstr ""
+
 #: src/pages/shell/message-cards.tsx:159
 msgid "Could not authorize this app"
 msgstr "Bu uygulama yetkilendirilemedi"
+
+#: src/pages/shell/dialogs.tsx:299
+msgid "Could not change icon"
+msgstr ""
 
 #: src/pages/AccountProfileSettings.tsx:163
 msgid "Could not change password"
 msgstr "Parola değiştirilemedi"
 
-#: src/pages/model-settings/routing-settings.tsx:30
-#: src/pages/model-settings/use-model-settings.ts:242
+#: src/pages/model-settings/routing-settings.tsx:31
+#: src/pages/model-settings/use-model-settings.ts:237
 msgid "Could not change the default model"
 msgstr "Varsayılan model değiştirilemedi"
 
@@ -1356,7 +1441,7 @@ msgstr "Varsayılan model değiştirilemedi"
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "Öğretme durumu denetlenemedi. Devam etmek için görünümü yenileyin."
 
-#: src/pages/shell/dialogs.tsx:314
+#: src/pages/shell/dialogs.tsx:406
 msgid "Could not clear conversation"
 msgstr "Sohbet temizlenemedi"
 
@@ -1386,15 +1471,15 @@ msgstr "Bağlanılamadı"
 msgid "Could not connect {0}"
 msgstr "{0} bağlanamadı"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:66
+#: src/pages/DecisionModelSettingsPanel.tsx:68
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:313
+#: src/pages/model-settings/use-model-settings.ts:314
 msgid "Could not connect this provider"
 msgstr "Bu sağlayıcı bağlanamadı"
 
-#: src/pages/ProvidersSettings.tsx:92
+#: src/pages/ProvidersSettings.tsx:116
 msgid "Could not connect this voice provider"
 msgstr "Bu ses sağlayıcısı bağlanamadı"
 
@@ -1408,31 +1493,31 @@ msgstr "Bilgisayar ekranına bağlanılamadı"
 msgid "Could not continue"
 msgstr "Devam edilemedi"
 
-#: src/pages/shell/bot-panel.tsx:83
+#: src/pages/shell/bot-panel.tsx:90
 msgid "Could not create bot"
 msgstr "Bot oluşturulamadı"
 
-#: src/pages/GroupPanel.tsx:226
+#: src/pages/GroupPanel.tsx:224
 msgid "Could not create group"
 msgstr "Grup oluşturulamadı"
 
-#: src/pages/shell/dialogs.tsx:173
+#: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
 msgstr "Bölüm oluşturulamadı"
 
-#: src/pages/shell/dialogs.tsx:52
+#: src/pages/shell/dialogs.tsx:54
 msgid "Could not create space"
 msgstr "Alan oluşturulamadı"
 
-#: src/pages/shell/dialogs.tsx:404
+#: src/pages/shell/dialogs.tsx:496
 msgid "Could not delete bot"
 msgstr "Bot silinemedi"
 
-#: src/pages/shell/dialogs.tsx:461
+#: src/pages/shell/dialogs.tsx:553
 msgid "Could not delete group"
 msgstr "Grup silinemedi"
 
-#: src/pages/shell/dialogs.tsx:464
+#: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
 msgstr "Rutin silinemedi"
 
@@ -1440,7 +1525,7 @@ msgstr "Rutin silinemedi"
 msgid "Could not delete skill"
 msgstr "Beceri silinemedi"
 
-#: src/pages/shell/dialogs.tsx:463
+#: src/pages/shell/dialogs.tsx:555
 msgid "Could not delete space"
 msgstr ""
 
@@ -1448,11 +1533,11 @@ msgstr ""
 msgid "Could not disconnect memory provider"
 msgstr "Hafıza sağlayıcısının bağlantısı kesilemedi"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:79
+#: src/pages/DecisionModelSettingsPanel.tsx:82
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:108
+#: src/pages/ProvidersSettings.tsx:132
 msgid "Could not disconnect this voice provider"
 msgstr ""
 
@@ -1461,11 +1546,12 @@ msgid "Could not dismiss"
 msgstr "Kapatılamadı"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:33
+#: src/components/ArtifactFileCard.tsx:42
+#: src/components/ArtifactFileCard.tsx:55
 msgid "Could not download {0}. Try again."
 msgstr "{0} indirilemedi. Tekrar dene."
 
-#: src/components/ArtifactFileCard.tsx:163
+#: src/components/ArtifactFileCard.tsx:237
 msgid "Could not download {name}. Try again."
 msgstr "{name} indirilemedi. Tekrar dene."
 
@@ -1473,8 +1559,8 @@ msgstr "{name} indirilemedi. Tekrar dene."
 msgid "Could not import skill"
 msgstr "Yetenek içe aktarılamadı"
 
-#: src/pages/GroupPanel.tsx:372
-#: src/pages/shell/dialogs.tsx:514
+#: src/pages/GroupPanel.tsx:369
+#: src/pages/shell/dialogs.tsx:606
 msgid "Could not leave group"
 msgstr "Gruptan ayrılınamadı"
 
@@ -1493,6 +1579,11 @@ msgstr "Yüklenemedi"
 msgid "Could not load · Retry"
 msgstr "Yüklenemedi · Tekrar dene"
 
+#. placeholder {0}: space.name
+#: src/pages/shell/library.tsx:395
+msgid "Could not load {0}."
+msgstr "{0} yüklenemedi."
+
 #: src/components/ApprovalRulesSettings.tsx:40
 msgid "Could not load approval rules"
 msgstr "Onay kuralları yüklenemedi"
@@ -1505,11 +1596,11 @@ msgstr "Otomatik inceleme yüklenemedi"
 msgid "Could not load bots. Reload to try again."
 msgstr ""
 
-#: src/pages/ComputerSettingsPanel.tsx:91
+#: src/pages/ComputerSettingsPanel.tsx:92
 msgid "Could not load computers"
 msgstr ""
 
-#: src/pages/DecisionModelSettingsPanel.tsx:37
+#: src/pages/DecisionModelSettingsPanel.tsx:38
 msgid "Could not load decision model settings"
 msgstr ""
 
@@ -1518,7 +1609,8 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "Entegrasyonlar yüklenemedi"
 
-#: src/pages/model-settings/use-model-settings.ts:121
+#: src/pages/model-settings/use-model-settings.ts:133
+#: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Model ayarları yüklenemedi"
 
@@ -1531,13 +1623,18 @@ msgstr "Beceri yüklenemedi"
 msgid "Could not load skills"
 msgstr "Yetenekler yüklenemedi"
 
+#: src/pages/shell/library.tsx:365
+msgid "Could not load the Library."
+msgstr "Kitaplık yüklenemedi."
+
 #: src/pages/PeerMessagesOverlay.tsx:170
 #: src/pages/shell/session-view.tsx:122
 msgid "Could not load this chat."
 msgstr "Bu sohbet yüklenemedi."
 
-#: src/components/ArtifactFileCard.tsx:136
-#: src/pages/shell/widget-block.tsx:144
+#: src/components/ArtifactFileCard.tsx:202
+#: src/pages/shell/widget-block.tsx:216
+#: src/pages/shell/widget-block.tsx:245
 msgid "Could not load this file."
 msgstr "Bu dosya yüklenemedi."
 
@@ -1545,14 +1642,14 @@ msgstr "Bu dosya yüklenemedi."
 msgid "Could not load update status"
 msgstr "Güncelleme durumu yüklenemedi"
 
-#: src/pages/ProvidersSettings.tsx:70
+#: src/pages/ProvidersSettings.tsx:90
 #: src/pages/VoiceSettingsOverlay.tsx:82
 #: src/pages/VoiceSettingsOverlay.tsx:170
 msgid "Could not load voice settings"
 msgstr "Ses ayarları yüklenemedi"
 
-#: src/pages/Onboarding.tsx:287
-#: src/pages/Onboarding.tsx:300
+#: src/pages/Onboarding.tsx:305
+#: src/pages/Onboarding.tsx:318
 msgid "Could not open your bot"
 msgstr "Botun açılamadı"
 
@@ -1565,8 +1662,8 @@ msgstr "Deneme sesi çalınamadı"
 msgid "Could not reach the server"
 msgstr "Sunucuya ulaşılamadı"
 
-#: src/pages/model-settings/use-model-settings.ts:225
-#: src/pages/Onboarding.tsx:207
+#: src/pages/model-settings/use-model-settings.ts:223
+#: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Bu model sunucusuna ulaşılamadı"
 
@@ -1578,7 +1675,7 @@ msgstr "Bu dosya okunamadı"
 msgid "Could not remove"
 msgstr "Kaldırılamadı"
 
-#: src/pages/GroupPanel.tsx:371
+#: src/pages/GroupPanel.tsx:368
 msgid "Could not remove group"
 msgstr "Grup kaldırılamadı"
 
@@ -1590,7 +1687,7 @@ msgstr "Kural kaldırılamadı"
 msgid "Could not rename connection"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:239
+#: src/pages/shell/dialogs.tsx:241
 msgid "Could not rename section"
 msgstr ""
 
@@ -1618,13 +1715,17 @@ msgstr "Kaydedilemedi"
 msgid "Could not save Auto Review"
 msgstr "Otomatik inceleme kaydedilemedi"
 
-#: src/pages/GroupPanel.tsx:369
+#: src/pages/GroupPanel.tsx:364
 msgid "Could not save group"
 msgstr "Grup kaydedilemedi"
 
-#: src/pages/Onboarding.tsx:239
+#: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
 msgstr "Model kaydedilemedi"
+
+#: src/pages/ComputerSettingsPanel.tsx:216
+msgid "Could not save proxy"
+msgstr ""
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:61
 msgid "Could not save routine"
@@ -1659,7 +1760,7 @@ msgstr "Gönderilemedi"
 msgid "Could not start teaching"
 msgstr "Öğretme başlatılamadı"
 
-#: src/components/AskCard.tsx:202
+#: src/components/AskCard.tsx:289
 #: src/components/DraftCard.tsx:160
 #: src/components/DraftCard.tsx:173
 msgid "Could not submit this answer"
@@ -1678,11 +1779,11 @@ msgid "Could not update agent access"
 msgstr "Agent erişimi güncellenemedi"
 
 #: src/components/ComputerMaintenanceActions.tsx:67
-#: src/pages/ComputerSettingsPanel.tsx:83
+#: src/pages/ComputerSettingsPanel.tsx:84
 msgid "Could not update computer"
 msgstr "Bilgisayar güncellenemedi"
 
-#: src/pages/ComputerSettingsPanel.tsx:93
+#: src/pages/ComputerSettingsPanel.tsx:94
 msgid "Could not update computers"
 msgstr ""
 
@@ -1702,7 +1803,7 @@ msgstr ""
 msgid "Couldn't copy the link"
 msgstr ""
 
-#: src/components/AskCard.tsx:61
+#: src/components/AskCard.tsx:78
 #: src/pages/bot-page/RoutineTriggers.tsx:342
 msgid "Couldn't create"
 msgstr "Oluşturulamadı"
@@ -1746,6 +1847,10 @@ msgstr ""
 msgid "Couldn't save"
 msgstr ""
 
+#: src/pages/DesktopShortcutRow.tsx:60
+msgid "Couldn't save the shortcut"
+msgstr ""
+
 #: src/pages/onboarding-picker.tsx:245
 msgid "Couldn't set up {name}."
 msgstr "{name} hazırlanamadı."
@@ -1755,14 +1860,14 @@ msgid "Couldn't update messaging settings"
 msgstr "Mesajlaşma ayarları güncellenemedi"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
-#: src/pages/shell/bot-panel.tsx:155
-#: src/pages/shell/dialogs.tsx:202
-#: src/pages/shell/sidebar-header.tsx:116
+#: src/pages/shell/bot-panel.tsx:160
+#: src/pages/shell/dialogs.tsx:204
+#: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "Oluştur"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:183
+#: src/pages/shell/dialogs.tsx:185
 msgid "Create a section and move {0} into it."
 msgstr "Bir bölüm oluştur ve {0} botunu içine taşı."
 
@@ -1775,16 +1880,24 @@ msgstr "Hesap oluştur"
 msgid "Create bot"
 msgstr "Bot oluştur"
 
-#: src/components/AskCard.tsx:428
+#: src/components/AskCard.tsx:520
 msgid "Create bot?"
 msgstr "Bot oluşturulsun mu?"
 
-#: src/pages/GroupPanel.tsx:292
+#: src/lib/approval-labels.ts:18
+msgid "Create channel"
+msgstr ""
+
+#: src/components/AskCard.tsx:515
+msgid "Create channel?"
+msgstr ""
+
+#: src/pages/GroupPanel.tsx:281
 msgid "Create group"
 msgstr "Grup oluştur"
 
 #: src/pages/shell/bot-picker.tsx:74
-#: src/pages/shell/shell-main.tsx:219
+#: src/pages/shell/sidebar.tsx:294
 msgid "Create new Bot"
 msgstr "Yeni bot oluştur"
 
@@ -1801,7 +1914,7 @@ msgid "Create routine"
 msgstr "Rutin oluştur"
 
 #: src/lib/approval-labels.ts:10
-#: src/pages/shell/dialogs.tsx:91
+#: src/pages/shell/dialogs.tsx:93
 msgid "Create space"
 msgstr "Alan oluştur"
 
@@ -1809,11 +1922,11 @@ msgstr "Alan oluştur"
 msgid "Created"
 msgstr "Oluşturuldu"
 
-#: src/components/AskCard.tsx:65
-#: src/pages/GroupPanel.tsx:292
-#: src/pages/shell/bot-panel.tsx:155
-#: src/pages/shell/dialogs.tsx:91
-#: src/pages/shell/dialogs.tsx:202
+#: src/components/AskCard.tsx:82
+#: src/pages/GroupPanel.tsx:281
+#: src/pages/shell/bot-panel.tsx:160
+#: src/pages/shell/dialogs.tsx:93
+#: src/pages/shell/dialogs.tsx:204
 msgid "Creating…"
 msgstr "Oluşturuluyor…"
 
@@ -1838,7 +1951,7 @@ msgstr "Mevcut parola"
 msgid "Custom apps"
 msgstr "Özel uygulamalar"
 
-#: src/pages/shell/dialogs.tsx:81
+#: src/pages/shell/dialogs.tsx:83
 msgid "Customer support"
 msgstr "Müşteri desteği"
 
@@ -1846,11 +1959,13 @@ msgstr "Müşteri desteği"
 #: src/pages/CustomizeOverlay.tsx:46
 #: src/pages/CustomizeOverlay.tsx:168
 #: src/pages/CustomizeOverlay.tsx:176
-#: src/pages/shell/sidebar-footer.tsx:185
+#: src/pages/shell/sidebar.tsx:204
+#: src/pages/shell/sidebar.tsx:213
+#: src/pages/shell/user-menu.tsx:57
 msgid "Customize"
 msgstr "Özelleştir"
 
-#: src/pages/AccountSettingsOverlay.tsx:142
+#: src/pages/AccountSettingsOverlay.tsx:148
 msgid "Dark"
 msgstr "Koyu"
 
@@ -1862,30 +1977,31 @@ msgstr "gün"
 msgid "days"
 msgstr "gün"
 
-#: src/pages/AccountSettingsOverlay.tsx:80
-#: src/pages/AccountSettingsOverlay.tsx:88
+#: src/pages/AccountSettingsOverlay.tsx:86
+#: src/pages/AccountSettingsOverlay.tsx:94
 msgid "Debug mode"
 msgstr "Hata ayıklama modu"
 
-#: src/pages/settings-sections.ts:46
-msgid "Decision Model"
-msgstr ""
+#: src/pages/ModelSettingsPanel.tsx:39
+msgid "Decision model"
+msgstr "Karar modeli"
 
 #: src/pages/MessagingSettingsOverlay.tsx:250
 #: src/pages/MessagingSettingsOverlay.tsx:323
 msgid "Decline"
 msgstr "Reddet"
 
-#: src/pages/bot-page/model-options.ts:28
-#: src/pages/bot-page/SettingDetails.tsx:118
-#: src/pages/model-settings/model-detail.tsx:188
-#: src/pages/model-settings/routing-settings.tsx:106
-#: src/pages/model-settings/routing-settings.tsx:133
+#: src/pages/bot-page/model-options.ts:33
+#: src/pages/bot-page/SettingDetails.tsx:132
+#: src/pages/bot-page/SettingDetails.tsx:200
+#: src/pages/model-settings/model-detail.tsx:185
+#: src/pages/model-settings/routing-settings.tsx:94
+#: src/pages/model-settings/routing-settings.tsx:121
 msgid "Default"
 msgstr "Varsayılan"
 
 #. placeholder {0}: thinkingLevelLabel(fallback)
-#: src/pages/bot-page/SettingDetails.tsx:150
+#: src/pages/bot-page/SettingDetails.tsx:200
 msgid "Default ({0})"
 msgstr ""
 
@@ -1894,35 +2010,35 @@ msgid "Default scope"
 msgstr "Varsayılan kapsam"
 
 #: src/pages/bot-page/BotPage.tsx:394
-#: src/pages/BotContextMenu.tsx:217
+#: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:687
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
-#: src/pages/shell/sidebar-footer.tsx:93
-#: src/pages/shell/sidebar-footer.tsx:126
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
+#: src/pages/shell/sidebar-footer.tsx:88
+#: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
 msgstr "Sil"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:90
-#: src/pages/shell/sidebar-footer.tsx:123
+#: src/pages/shell/sidebar-footer.tsx:87
+#: src/pages/shell/sidebar-footer.tsx:120
 msgid "Delete {0}"
 msgstr "{0} sil"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: item.name
-#: src/pages/shell/dialogs.tsx:346
-#: src/pages/shell/dialogs.tsx:439
+#: src/pages/shell/dialogs.tsx:438
+#: src/pages/shell/dialogs.tsx:531
 msgid "Delete {0}?"
 msgstr "{0} silinsin mi?"
 
-#: src/pages/GroupPanel.tsx:505
+#: src/pages/GroupPanel.tsx:518
 msgid "Delete group"
 msgstr "Grubu sil"
 
-#: src/pages/shell/dialogs.tsx:384
+#: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
 msgstr "Hafızayı da sil"
 
@@ -1930,7 +2046,7 @@ msgstr "Hafızayı da sil"
 msgid "Delete routine"
 msgstr "Rutini sil"
 
-#: src/pages/shell/shell-overlays.tsx:324
+#: src/pages/shell/space-switcher.tsx:102
 msgid "Delete space"
 msgstr ""
 
@@ -1943,9 +2059,9 @@ msgstr ""
 msgid "Deleted bot"
 msgstr ""
 
-#: src/pages/GroupPanel.tsx:505
-#: src/pages/shell/dialogs.tsx:409
-#: src/pages/shell/dialogs.tsx:470
+#: src/pages/GroupPanel.tsx:518
+#: src/pages/shell/dialogs.tsx:501
+#: src/pages/shell/dialogs.tsx:562
 msgid "Deleting…"
 msgstr "Siliniyor…"
 
@@ -1953,23 +2069,23 @@ msgstr "Siliniyor…"
 msgid "Denied"
 msgstr "Reddedildi"
 
-#: src/lib/approval-labels.ts:29
+#: src/lib/approval-labels.ts:31
 msgid "Deny"
 msgstr "Reddet"
 
-#: src/pages/model-settings/routing-settings.tsx:79
+#: src/pages/model-settings/routing-settings.tsx:59
 msgid "Deployment default"
 msgstr "Dağıtım varsayılanı"
 
-#: src/pages/shell/bot-panel.tsx:126
+#: src/pages/shell/bot-panel.tsx:131
 msgid "Describe what this bot does"
 msgstr "Bu botun ne yaptığını açıkla"
 
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/pages/bot-page/SettingDetails.tsx:59
 #: src/pages/bot-page/SettingsTab.tsx:28
-#: src/pages/GroupPanel.tsx:264
+#: src/pages/GroupPanel.tsx:251
 #: src/pages/GroupPanel.tsx:448
-#: src/pages/shell/bot-panel.tsx:131
+#: src/pages/shell/bot-panel.tsx:136
 msgid "Description"
 msgstr "Açıklama"
 
@@ -1985,7 +2101,7 @@ msgstr ""
 msgid "Dictate"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:490
+#: src/pages/shell/composer.tsx:502
 msgid "Dictating"
 msgstr ""
 
@@ -1993,6 +2109,12 @@ msgstr ""
 #: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
 msgstr "Doğrudan MCP"
+
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/shell-overlays.tsx:443
+#: src/pages/shell/use-sidebar-state.ts:136
+msgid "Direct messages"
+msgstr ""
 
 #: src/pages/KnowledgeSection.tsx:387
 #: src/pages/KnowledgeSection.tsx:448
@@ -2009,15 +2131,16 @@ msgid "Discarded"
 msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:327
-#: src/pages/DecisionModelSettingsPanel.tsx:111
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:282
+#: src/pages/ProvidersSettings.tsx:331
+#: src/pages/ProvidersSettings.tsx:390
 msgid "Disconnect"
 msgstr "Bağlantıyı kes"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:111
+#: src/pages/DecisionModelSettingsPanel.tsx:113
 #: src/pages/MemorySettingsOverlay.tsx:211
-#: src/pages/ProvidersSettings.tsx:280
+#: src/pages/ProvidersSettings.tsx:329
 msgid "Disconnecting…"
 msgstr "Bağlantı kesiliyor…"
 
@@ -2045,9 +2168,9 @@ msgid "Don’t have an account?"
 msgstr "Hesabın yok mu?"
 
 #: src/components/ComputerUpdateProgress.tsx:207
-#: src/pages/ActivityList.tsx:158
 #: src/pages/bot-page/BotActivity.tsx:374
 #: src/pages/bot-page/RoutineTriggers.tsx:313
+#: src/pages/run-status-label.ts:17
 msgid "Done"
 msgstr "Bitti"
 
@@ -2056,13 +2179,13 @@ msgid "Download"
 msgstr "İndir"
 
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:76
-#: src/components/ArtifactFileCard.tsx:77
+#: src/components/ArtifactFileCard.tsx:98
+#: src/components/ArtifactFileCard.tsx:99
 msgid "Download {0}"
 msgstr "{0} indir"
 
-#: src/components/ArtifactFileCard.tsx:154
-#: src/components/ArtifactFileCard.tsx:155
+#: src/components/ArtifactFileCard.tsx:227
+#: src/components/ArtifactFileCard.tsx:228
 msgid "Download {name}"
 msgstr "{name} indir"
 
@@ -2083,24 +2206,24 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Taslak beceri"
 
-#: src/pages/shell/shell-main.tsx:175
+#: src/pages/shell/shell-main.tsx:182
 msgid "Drop files to attach"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:372
-#: src/pages/BotContextMenu.tsx:192
+#: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "Çoğalt"
 
-#: src/pages/shell/message-view.tsx:237
+#: src/pages/shell/message-view.tsx:240
 msgid "Earlier message"
 msgstr "Önceki mesaj"
 
-#: src/pages/shell/thread-row.tsx:443
+#: src/pages/shell/thread-row.tsx:441
 msgid "Earlier messages summarized"
 msgstr ""
 
-#: src/components/AskCard.tsx:332
+#: src/components/AskCard.tsx:421
 #: src/pages/custom-apps/CustomApps.tsx:315
 msgid "Edit"
 msgstr "Düzenle"
@@ -2114,7 +2237,7 @@ msgstr "Düzenle ve yeniden gönder"
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:185
+#: src/pages/shell/shell-overlays.tsx:204
 msgid "Edit Profile"
 msgstr "Profili Düzenle"
 
@@ -2153,21 +2276,21 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:276
+#: src/pages/model-settings/use-model-settings.ts:271
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Bağlam sınırı için 1 ile {MAX_MODEL_CONTEXT_WINDOW} arasında bir tam sayı girin."
 
-#: src/pages/model-settings/use-model-settings.ts:269
+#: src/pages/model-settings/use-model-settings.ts:264
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Maksimum çıktı token sayısı için 1 ile {MAX_MODEL_MAX_TOKENS} arasında bir tam sayı girin."
 
-#: src/pages/model-settings/use-model-settings.ts:260
+#: src/pages/model-settings/use-model-settings.ts:255
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Görüntü sınırı için 1 ile 1000 arasında bir tam sayı girin."
 
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
-#: src/pages/Onboarding.tsx:447
+#: src/pages/Onboarding.tsx:509
 msgid "Enter this code at <0>{0}</0>"
 msgstr "Bu kodu <0>{0}</0> adresinde gir"
 
@@ -2206,7 +2329,7 @@ msgstr "Her ay"
 msgid "Every week"
 msgstr "Her hafta"
 
-#: src/pages/model-settings/routing-settings.tsx:19
+#: src/pages/model-settings/routing-settings.tsx:20
 #: src/pages/usage-settings.tsx:45
 msgid "Everyday"
 msgstr "Günlük"
@@ -2221,7 +2344,7 @@ msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
 #. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:138
+#: src/pages/shell/sidebar-roster.tsx:269
 msgid "Expand {0}"
 msgstr "{0} ögesini genişlet"
 
@@ -2238,28 +2361,30 @@ msgstr "Bu haftanın listesini CRM'den dışa aktar ve ortak klasöre bırak"
 msgid "External conversation"
 msgstr ""
 
-#: src/pages/bot-page/model-options.ts:14
-#: src/pages/model-settings/model-detail.tsx:184
+#: src/pages/bot-page/model-options.ts:19
+#: src/pages/model-settings/model-detail.tsx:181
 msgid "Extra high"
 msgstr "Çok yüksek"
 
-#: src/pages/ActivityList.tsx:160
 #: src/pages/bot-page/BotActivity.tsx:375
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:47
+#: src/pages/run-status-label.ts:19
 #: src/pages/shell/routine-run-line.tsx:48
 msgid "Failed"
 msgstr "Başarısız"
 
-#: src/pages/bot-page/routine-copy.ts:59
+#: src/pages/bot-page/routine-copy.ts:47
 msgid "Failed {when}"
 msgstr "{when} başarısız oldu"
 
+#: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
 msgid "Failed to send message"
 msgstr "Mesaj gönderilemedi"
 
 #: src/pages/bot-page/BotActivity.tsx:438
+#: src/pages/quick-bar/use-quick-bar-thread.ts:212
 #: src/pages/shell/use-thread-send.ts:299
 #: src/pages/shell/use-thread-send.ts:318
 msgid "Failed to stop"
@@ -2278,11 +2403,6 @@ msgstr "Hata yönetimi"
 msgid "Fallback"
 msgstr "Yedek"
 
-#: src/pages/model-settings/routing-settings.tsx:18
-#: src/pages/usage-settings.tsx:44
-msgid "Fast"
-msgstr "Hızlı"
-
 #: src/pages/PluginsOverlay.tsx:194
 msgid "Featured"
 msgstr "Öne çıkanlar"
@@ -2296,18 +2416,18 @@ msgstr "Dosyalar"
 msgid "Filter skills"
 msgstr "Yetenekleri filtrele"
 
-#: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:484
+#: src/pages/model-settings/model-detail.tsx:104
+#: src/pages/Onboarding.tsx:546
 msgid "Find models"
 msgstr "Model bul"
 
-#: src/pages/model-settings/model-detail.tsx:107
-#: src/pages/Onboarding.tsx:481
+#: src/pages/model-settings/model-detail.tsx:104
+#: src/pages/Onboarding.tsx:543
 msgid "Finding…"
 msgstr "Aranıyor…"
 
 #. placeholder {0}: new URL(oauth.verificationUri).hostname
-#: src/pages/Onboarding.tsx:421
+#: src/pages/Onboarding.tsx:483
 msgid "Finish signing in at <0>{0}</0>, then paste the code or the page’s address here."
 msgstr "<0>{0}</0> üzerinde oturum açmayı bitir, sonra kodu veya sayfanın adresini buraya yapıştır."
 
@@ -2325,6 +2445,10 @@ msgstr "Tamamlandı."
 msgid "Finishing MCP connection…"
 msgstr "MCP bağlantısı tamamlanıyor…"
 
+#: src/components/ArtifactFileCard.tsx:191
+msgid "First {shown} of {total} rows"
+msgstr ""
+
 #: src/pages/usage-settings.tsx:47
 msgid "Fixed"
 msgstr ""
@@ -2333,7 +2457,7 @@ msgstr ""
 msgid "Forgot password?"
 msgstr "Parolanızı mı unuttunuz?"
 
-#: src/pages/model-settings/model-picker.tsx:311
+#: src/pages/model-settings/model-picker.tsx:313
 msgid "Free"
 msgstr "Ücretsiz"
 
@@ -2345,11 +2469,11 @@ msgstr ""
 msgid "Fullscreen"
 msgstr "Tam ekran"
 
-#: src/pages/shell/thread-row.tsx:395
+#: src/pages/shell/thread-row.tsx:393
 msgid "FYI"
 msgstr ""
 
-#: src/pages/settings-sections.ts:42
+#: src/pages/settings-sections.ts:40
 msgid "General"
 msgstr "Genel"
 
@@ -2362,7 +2486,7 @@ msgstr "Kimlik bilgilerini al"
 msgid "Getting ready"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:34
+#: src/pages/bot-page/routine-copy.ts:22
 #: src/pages/bot-page/RoutineTriggers.tsx:136
 #: src/pages/bot-page/RoutineTriggers.tsx:218
 msgid "Git event"
@@ -2381,11 +2505,11 @@ msgid "Grab some clay."
 msgstr "Biraz kil al."
 
 #: src/pages/MessagingSettingsOverlay.tsx:215
-#: src/pages/shell/thread-header.tsx:140
+#: src/pages/shell/thread-header.tsx:127
 msgid "Group"
 msgstr "Grup"
 
-#: src/pages/GroupPanel.tsx:394
+#: src/pages/GroupPanel.tsx:391
 #: src/pages/GroupPanel.tsx:430
 msgid "Group settings"
 msgstr "Grup ayarları"
@@ -2394,7 +2518,7 @@ msgstr "Grup ayarları"
 msgid "Group updates"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
 msgid "Groups"
 msgstr ""
 
@@ -2428,9 +2552,9 @@ msgstr "Örnek dinle"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Merhaba, yanıtları sesli okuduğumda böyle duyulacağım."
 
-#: src/pages/shell/sidebar.tsx:84
-msgid "Hide bots"
-msgstr "Botları gizle"
+#: src/pages/shell/shell-overlays.tsx:495
+msgid "Hide direct messages"
+msgstr ""
 
 #: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Hide key"
@@ -2440,10 +2564,14 @@ msgstr ""
 msgid "Hide password"
 msgstr "Parolayı gizle"
 
-#: src/pages/bot-page/model-options.ts:17
-#: src/pages/model-settings/model-detail.tsx:183
+#: src/pages/bot-page/model-options.ts:22
+#: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
 msgstr "Yüksek"
+
+#: src/pages/shell/sidebar-rail.tsx:98
+msgid "Home"
+msgstr ""
 
 #: src/pages/RoutineSchedule.tsx:71
 msgid "hour"
@@ -2453,6 +2581,14 @@ msgstr "saat"
 #: src/pages/RoutineSchedule.tsx:57
 msgid "hours"
 msgstr "saat"
+
+#: src/components/section-icon.tsx:46
+msgid "House"
+msgstr ""
+
+#: src/pages/model-settings/routing-settings.tsx:77
+msgid "How Auto chooses"
+msgstr "Otomatik mod nasıl seçer"
 
 #: src/pages/bot-page/SettingsTab.tsx:26
 msgid "How it behaves"
@@ -2466,7 +2602,7 @@ msgstr "Nasıl çalışır"
 msgid "How often"
 msgstr "Ne sıklıkla"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
+#: src/pages/bot-page/SettingDetails.tsx:69
 msgid "How this bot should behave"
 msgstr "Bu bot nasıl davranmalı"
 
@@ -2474,9 +2610,13 @@ msgstr "Bu bot nasıl davranmalı"
 msgid "How to check"
 msgstr "Nasıl kontrol edilir"
 
-#: src/pages/shell/side-panel.tsx:502
+#: src/pages/shell/side-panel.tsx:507
 msgid "I’m done"
 msgstr "Bitirdim"
+
+#: src/pages/shell/dialogs.tsx:330
+msgid "Icon"
+msgstr ""
 
 #: src/pages/Auth.tsx:237
 msgid "If {sentTo} has an account, the link is in its inbox."
@@ -2490,15 +2630,16 @@ msgstr "Bunu duyduysan ses hazır."
 msgid "Ignore"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:489
+#: src/pages/shell/message-view.tsx:492
 msgid "Image {n} of {total}, from {sender}"
 msgstr ""
 
-#: src/pages/shell/message-view.tsx:489
+#: src/pages/shell/library.tsx:219
+#: src/pages/shell/message-view.tsx:492
 msgid "Image, from {sender}"
-msgstr ""
+msgstr "{sender} tarafından gönderilen görsel"
 
-#: src/pages/shell/shell-main.tsx:178
+#: src/pages/shell/shell-main.tsx:185
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2543,8 +2684,8 @@ msgstr "Instance API anahtarı"
 msgid "Instruction"
 msgstr "Talimat"
 
-#: src/components/AskCard.tsx:370
-#: src/pages/bot-page/SettingDetails.tsx:53
+#: src/components/AskCard.tsx:460
+#: src/pages/bot-page/SettingDetails.tsx:59
 #: src/pages/bot-page/SettingsTab.tsx:27
 msgid "Instructions"
 msgstr "Yönergeler"
@@ -2580,7 +2721,7 @@ msgstr ""
 msgid "Isolated"
 msgstr "Yalıtılmış"
 
-#: src/pages/shell/dialogs.tsx:349
+#: src/pages/shell/dialogs.tsx:441
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Sohbeti, dosyaları ve rutinleri kalıcı olarak silinecek. Oluşturduğu botlar listende kalır."
 
@@ -2592,15 +2733,11 @@ msgstr "Katıl"
 msgid "Jump to latest"
 msgstr "En son mesaja git"
 
-#: src/pages/shell/message-view.tsx:232
+#: src/pages/shell/message-view.tsx:235
 msgid "Jump to replied message"
 msgstr "Yanıtlanan mesaja git"
 
-#: src/pages/ActivityList.tsx:134
-msgid "just now"
-msgstr "az önce"
-
-#: src/pages/shell/dialogs.tsx:368
+#: src/pages/shell/dialogs.tsx:460
 msgid "Keep memories"
 msgstr "Hafızayı koru"
 
@@ -2612,9 +2749,9 @@ msgstr "anahtar"
 msgid "Knowledge"
 msgstr "Bilgi"
 
-#: src/pages/AccountSettingsOverlay.tsx:100
-#: src/pages/AccountSettingsOverlay.tsx:263
-#: src/pages/AccountSettingsOverlay.tsx:280
+#: src/pages/AccountSettingsOverlay.tsx:106
+#: src/pages/AccountSettingsOverlay.tsx:269
+#: src/pages/AccountSettingsOverlay.tsx:286
 msgid "Language"
 msgstr "Dil"
 
@@ -2635,38 +2772,43 @@ msgid "Lead bot"
 msgstr "Ana bot"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
-#: src/pages/shell/dialogs.tsx:519
-#: src/pages/shell/sidebar-footer.tsx:137
+#: src/pages/shell/dialogs.tsx:611
+#: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
 msgstr "Ayrıl"
 
 #. placeholder {0}: group.name
-#: src/pages/shell/sidebar-footer.tsx:134
+#: src/pages/shell/sidebar-footer.tsx:129
 msgid "Leave {0}"
 msgstr ""
 
 #. placeholder {0}: group.name
-#: src/pages/shell/dialogs.tsx:496
+#: src/pages/shell/dialogs.tsx:588
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/BotContextMenu.tsx:223
-#: src/pages/GroupPanel.tsx:420
+#: src/pages/BotContextMenu.tsx:242
+#: src/pages/GroupPanel.tsx:419
 msgid "Leave group"
 msgstr "Gruptan ayrıl"
 
-#: src/pages/GroupPanel.tsx:420
-#: src/pages/shell/dialogs.tsx:519
+#: src/pages/GroupPanel.tsx:419
+#: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "Ayrılınıyor…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:91
-msgid "Let bots complete multi-step web page tasks faster."
-msgstr ""
+#: src/pages/shell/library.tsx:338
+#: src/pages/shell/sidebar-rail.tsx:98
+msgid "Library"
+msgstr "Kitaplık"
 
-#: src/pages/AccountSettingsOverlay.tsx:141
+#: src/pages/AccountSettingsOverlay.tsx:147
 msgid "Light"
 msgstr "Açık"
+
+#: src/components/section-icon.tsx:56
+msgid "Light bulb"
+msgstr ""
 
 #: src/pages/MessagingSettingsOverlay.tsx:186
 msgid "Link a chat app"
@@ -2684,13 +2826,9 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:306
+#: src/pages/shell/transcript.tsx:311
 msgid "Load earlier messages"
 msgstr "Önceki mesajları yükle"
-
-#: src/pages/ActivityList.tsx:60
-msgid "Loading activity…"
-msgstr "Etkinlik yükleniyor…"
 
 #: src/pages/PluginsOverlay.tsx:155
 msgid "Loading integrations…"
@@ -2700,12 +2838,12 @@ msgstr "Entegrasyonlar yükleniyor…"
 msgid "Loading memory settings…"
 msgstr "Hafıza ayarları yükleniyor…"
 
-#: src/pages/model-settings/model-detail.tsx:369
-#: src/pages/ModelSettingsOverlay.tsx:33
+#: src/pages/model-settings/model-detail.tsx:325
+#: src/pages/ModelSettingsPanel.tsx:30
 msgid "Loading model catalog…"
 msgstr "Model kataloğu yükleniyor…"
 
-#: src/components/ArtifactFileCard.tsx:189
+#: src/components/ArtifactFileCard.tsx:272
 msgid "Loading preview…"
 msgstr "Önizleme yükleniyor…"
 
@@ -2721,11 +2859,11 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "Ses sağlayıcıları yükleniyor…"
 
-#: src/App.tsx:71
+#: src/App.tsx:79
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:129
-#: src/pages/shell/transcript.tsx:306
+#: src/pages/shell/transcript.tsx:311
 msgid "Loading…"
 msgstr "Yükleniyor…"
 
@@ -2733,7 +2871,7 @@ msgstr "Yükleniyor…"
 msgid "Local"
 msgstr "Yerel"
 
-#: src/pages/shell/sidebar-footer.tsx:237
+#: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "Çıkış yap"
 
@@ -2741,8 +2879,8 @@ msgstr "Çıkış yap"
 msgid "Lost the key?"
 msgstr "Anahtarı mı kaybettin?"
 
-#: src/pages/bot-page/model-options.ts:15
-#: src/pages/model-settings/model-detail.tsx:181
+#: src/pages/bot-page/model-options.ts:20
+#: src/pages/model-settings/model-detail.tsx:178
 msgid "Low"
 msgstr "Düşük"
 
@@ -2759,26 +2897,26 @@ msgstr "Mesajlaşma ayarlarını yönet"
 msgid "Manage the Space semantic memory provider."
 msgstr "Çalışma alanının semantik hafıza sağlayıcısını yönet."
 
-#: src/pages/BotContextMenu.tsx:174
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Read"
 msgstr "Okundu olarak işaretle"
 
-#: src/pages/BotContextMenu.tsx:174
-#: src/pages/BotContextMenu.tsx:231
+#: src/pages/BotContextMenu.tsx:193
+#: src/pages/BotContextMenu.tsx:250
 msgid "Mark as Unread"
 msgstr "Okunmadı olarak işaretle"
 
-#: src/pages/bot-page/model-options.ts:19
-#: src/pages/model-settings/model-detail.tsx:185
+#: src/pages/bot-page/model-options.ts:24
+#: src/pages/model-settings/model-detail.tsx:182
 msgid "Max"
 msgstr "Maksimum"
 
-#: src/pages/model-settings/model-detail.tsx:216
+#: src/pages/model-settings/model-detail.tsx:213
 msgid "Maximum images per request"
 msgstr "İstek başına maksimum görüntü sayısı"
 
-#: src/pages/model-settings/model-detail.tsx:195
+#: src/pages/model-settings/model-detail.tsx:192
 msgid "Maximum output tokens"
 msgstr "Maksimum çıktı token sayısı"
 
@@ -2786,8 +2924,8 @@ msgstr "Maksimum çıktı token sayısı"
 msgid "MCP endpoint"
 msgstr ""
 
-#: src/pages/bot-page/model-options.ts:16
-#: src/pages/model-settings/model-detail.tsx:182
+#: src/pages/bot-page/model-options.ts:21
+#: src/pages/model-settings/model-detail.tsx:179
 msgid "Medium"
 msgstr "Orta"
 
@@ -2803,13 +2941,13 @@ msgstr ""
 msgid "Members ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "Üyeler ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 
-#: src/pages/GroupPanel.tsx:277
+#: src/pages/GroupPanel.tsx:264
 msgid "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "Üyeler ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} seç)"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/MemorySettingsOverlay.tsx:159
-#: src/pages/settings-sections.ts:45
+#: src/pages/settings-sections.ts:43
 msgid "Memory"
 msgstr "Hafıza"
 
@@ -2827,9 +2965,9 @@ msgid "Mentions only"
 msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:386
-#: src/pages/shell/composer.tsx:367
+#: src/pages/shell/composer.tsx:372
 #: src/pages/shell/message-view.tsx:92
-#: src/pages/shell/message-view.tsx:303
+#: src/pages/shell/message-view.tsx:306
 msgid "Message"
 msgstr "Mesaj"
 
@@ -2838,7 +2976,7 @@ msgstr "Mesaj"
 msgid "Message"
 msgstr "Mesaj"
 
-#: src/pages/shell/composer.tsx:366
+#: src/pages/shell/composer.tsx:371
 msgid "Message {activeName}"
 msgstr "{activeName} sohbetine yaz"
 
@@ -2846,29 +2984,29 @@ msgstr "{activeName} sohbetine yaz"
 msgid "Message actions"
 msgstr ""
 
-#: src/pages/shell/composer.tsx:385
+#: src/pages/shell/composer.tsx:390
 msgid "Message composer"
 msgstr "Mesaj düzenleyici"
 
-#: src/pages/shell/thread-row.tsx:445
+#: src/pages/shell/thread-row.tsx:443
 msgid "Message edited"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:29
+#: src/pages/bot-page/routine-copy.ts:17
 msgid "Message event"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:397
-#: src/pages/shell/thread-row.tsx:436
+#: src/pages/shell/thread-row.tsx:395
+#: src/pages/shell/thread-row.tsx:434
 msgid "Message from {peer}"
 msgstr "{peer} botundan mesaj"
 
-#: src/pages/shell/composer.tsx:567
+#: src/pages/shell/composer.tsx:579
 msgid "Message…"
 msgstr "Mesaj…"
 
-#: src/pages/shell/thread-row.tsx:397
-#: src/pages/shell/thread-row.tsx:436
+#: src/pages/shell/thread-row.tsx:395
+#: src/pages/shell/thread-row.tsx:434
 msgid "Messaged {peer}"
 msgstr "{peer} botuna mesaj gönderildi"
 
@@ -2885,19 +3023,14 @@ msgstr "Mesajlaşma"
 msgid "Microphone failed"
 msgstr "Mikrofon hatası"
 
-#: src/pages/bot-page/model-options.ts:18
-#: src/pages/model-settings/model-detail.tsx:180
+#: src/pages/bot-page/model-options.ts:23
+#: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
 msgstr "Minimal"
 
 #: src/pages/WindowChrome.tsx:27
 msgid "Minimize"
 msgstr "Küçült"
-
-#: src/pages/shell/sidebar-header.tsx:65
-#: src/pages/shell/sidebar-header.tsx:66
-msgid "Minimize bots"
-msgstr "Botları küçült"
 
 #: src/pages/RoutineSchedule.tsx:69
 msgid "minute"
@@ -2907,28 +3040,27 @@ msgstr "dakika"
 msgid "minutes"
 msgstr "dakika"
 
-#: src/pages/bot-page/SettingDetails.tsx:106
+#: src/pages/bot-page/SettingDetails.tsx:146
 #: src/pages/bot-page/SettingsTab.tsx:30
-#: src/pages/DecisionModelSettingsPanel.tsx:156
-#: src/pages/model-settings/model-detail.tsx:112
-#: src/pages/model-settings/model-detail.tsx:222
-#: src/pages/model-settings/model-picker.tsx:198
-#: src/pages/Onboarding.tsx:492
-#: src/pages/Onboarding.tsx:510
-#: src/pages/Onboarding.tsx:539
+#: src/pages/DecisionModelSettingsPanel.tsx:158
+#: src/pages/model-settings/model-detail.tsx:109
+#: src/pages/model-settings/model-picker.tsx:195
+#: src/pages/Onboarding.tsx:554
+#: src/pages/Onboarding.tsx:572
+#: src/pages/Onboarding.tsx:601
 #: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "Model"
 
-#: src/pages/bot-page/routine-copy.ts:41
+#: src/pages/bot-page/routine-copy.ts:29
 msgid "Model error"
 msgstr "Model hatası"
 
-#: src/pages/model-settings/model-detail.tsx:146
+#: src/pages/model-settings/model-detail.tsx:143
 msgid "Model id"
 msgstr "Model kimliği"
 
-#: src/pages/model-settings/model-picker.tsx:235
+#: src/pages/model-settings/model-picker.tsx:232
 msgid "Model options"
 msgstr "Model seçenekleri"
 
@@ -2936,19 +3068,18 @@ msgstr "Model seçenekleri"
 msgid "Model spend uses your provider keys."
 msgstr "Model harcaması senin sağlayıcı anahtarlarını kullanır."
 
-#: src/pages/model-settings/use-model-settings.ts:240
+#: src/pages/model-settings/use-model-settings.ts:235
 msgid "Model updated."
 msgstr "Model güncellendi."
 
-#: src/pages/ModelSettingsOverlay.tsx:44
-#: src/pages/ProvidersSettings.tsx:140
-#: src/pages/ProvidersSettings.tsx:142
-#: src/pages/settings-sections.ts:43
+#: src/pages/ProvidersSettings.tsx:164
+#: src/pages/ProvidersSettings.tsx:166
+#: src/pages/settings-sections.ts:41
 #: src/pages/usage-settings.tsx:67
 msgid "Models"
 msgstr "Modeller"
 
-#: src/pages/model-settings/model-detail.tsx:125
+#: src/pages/model-settings/model-detail.tsx:122
 msgid "Models from server"
 msgstr "Sunucudan gelen modeller"
 
@@ -2968,12 +3099,12 @@ msgstr "Her ayın {day}. günü {time}"
 msgid "More computer actions"
 msgstr "Diğer bilgisayar eylemleri"
 
-#: src/pages/shell/dialogs.tsx:371
+#: src/pages/shell/dialogs.tsx:463
 msgid "Move them to your shared memory."
 msgstr "Bunları ortak hafızana taşı."
 
-#: src/pages/BotContextMenu.tsx:156
-#: src/pages/BotContextMenu.tsx:165
+#: src/pages/BotContextMenu.tsx:175
+#: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "Taşı"
 
@@ -2981,27 +3112,27 @@ msgstr "Taşı"
 msgid "Mute"
 msgstr ""
 
-#: src/components/AskCard.tsx:351
+#: src/components/AskCard.tsx:441
 #: src/components/teach/SkillDraftCard.tsx:79
 #: src/pages/Auth.tsx:319
-#: src/pages/bot-page/BotHero.tsx:46
+#: src/pages/bot-page/BotHero.tsx:38
 #: src/pages/bot-page/RoutineCreateForm.tsx:76
 #: src/pages/bot-page/RoutineDetail.tsx:112
-#: src/pages/GroupPanel.tsx:254
+#: src/pages/GroupPanel.tsx:241
 #: src/pages/GroupPanel.tsx:439
-#: src/pages/shell/bot-panel.tsx:109
-#: src/pages/shell/dialogs.tsx:72
-#: src/pages/shell/dialogs.tsx:187
-#: src/pages/shell/dialogs.tsx:250
+#: src/pages/shell/bot-panel.tsx:114
+#: src/pages/shell/dialogs.tsx:74
+#: src/pages/shell/dialogs.tsx:189
+#: src/pages/shell/dialogs.tsx:252
 #: src/pages/SpaceGeneralSettings.tsx:118
 msgid "Name"
 msgstr "Ad"
 
-#: src/pages/shell/bot-panel.tsx:115
+#: src/pages/shell/bot-panel.tsx:120
 msgid "Name this bot"
 msgstr "Bota bir ad ver"
 
-#: src/pages/GroupPanel.tsx:259
+#: src/pages/GroupPanel.tsx:246
 msgid "Name this group"
 msgstr "Gruba bir ad ver"
 
@@ -3009,23 +3140,27 @@ msgstr "Gruba bir ad ver"
 msgid "Name this routine"
 msgstr "Bu rutine bir ad verin"
 
-#: src/pages/ActivityList.tsx:156
+#: src/pages/shell/sidebar-rail.tsx:128
+msgid "Navigation"
+msgstr ""
+
+#: src/pages/run-status-label.ts:15
 msgid "Needs takeover"
 msgstr "Devralma bekliyor"
 
-#: src/pages/shell/side-panel.tsx:345
+#: src/pages/shell/side-panel.tsx:350
 msgid "Needs you"
 msgstr "Sizi bekliyor"
 
-#: src/components/AskCard.tsx:244
+#: src/components/AskCard.tsx:333
 msgid "Needs your call"
 msgstr ""
 
-#: src/pages/shell/bot-panel.tsx:93
+#: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
 msgstr "Yeni bot"
 
-#: src/pages/GroupPanel.tsx:236
+#: src/pages/GroupPanel.tsx:233
 msgid "New group"
 msgstr "Yeni grup"
 
@@ -3044,8 +3179,8 @@ msgstr "Yeni parola"
 msgid "New routine"
 msgstr "Yeni rutin"
 
-#: src/pages/BotContextMenu.tsx:108
-#: src/pages/shell/dialogs.tsx:180
+#: src/pages/BotContextMenu.tsx:121
+#: src/pages/shell/dialogs.tsx:182
 msgid "New section"
 msgstr "Yeni bölüm"
 
@@ -3053,7 +3188,8 @@ msgstr "Yeni bölüm"
 msgid "New skill"
 msgstr "Yeni beceri"
 
-#: src/pages/shell/dialogs.tsx:68
+#: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "Yeni alan"
 
@@ -3066,7 +3202,7 @@ msgstr ""
 msgid "Next bot"
 msgstr "Sonraki bot"
 
-#: src/pages/shell/image-viewer.tsx:206
+#: src/pages/shell/image-viewer.tsx:312
 msgid "Next image"
 msgstr ""
 
@@ -3090,9 +3226,13 @@ msgstr "Eşleşen bot yok"
 msgid "No chat apps linked yet."
 msgstr "Henüz bağlı sohbet uygulaması yok."
 
-#: src/pages/ComputerSettingsPanel.tsx:103
+#: src/pages/ComputerSettingsPanel.tsx:104
 msgid "No computers"
 msgstr ""
+
+#: src/pages/ProvidersSettings.tsx:229
+msgid "No connections found."
+msgstr "Bağlantı bulunamadı."
 
 #: src/components/ApprovalRulesSettings.tsx:119
 msgid "No exceptions. Actions run automatically."
@@ -3111,7 +3251,7 @@ msgid "No integrations installed yet."
 msgstr "Henüz kurulu entegrasyon yok."
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:267
+#: src/components/AskCard.tsx:356
 #: src/components/DraftCard.tsx:242
 msgid "No longer active"
 msgstr "Artık etkin değil"
@@ -3120,7 +3260,7 @@ msgstr "Artık etkin değil"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "Bu kurulumda yönetilen bir uygulama kataloğu yapılandırılmamış."
 
-#: src/pages/model-settings/model-picker.tsx:263
+#: src/pages/model-settings/model-picker.tsx:265
 msgid "No matching models"
 msgstr "Eşleşen model yok"
 
@@ -3128,17 +3268,13 @@ msgstr "Eşleşen model yok"
 msgid "No messages with {peerBotName} yet."
 msgstr "{peerBotName} ile henüz mesaj yok."
 
-#: src/pages/model-settings/model-detail.tsx:373
+#: src/pages/model-settings/model-detail.tsx:329
 msgid "No model catalog is available."
 msgstr "Kullanılabilir model kataloğu yok."
 
-#: src/pages/bot-page/routine-copy.ts:39
+#: src/pages/bot-page/routine-copy.ts:27
 msgid "No model connected"
 msgstr "Bağlı model yok"
-
-#: src/pages/ProvidersSettings.tsx:181
-msgid "No providers found."
-msgstr "Sağlayıcı bulunamadı."
 
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
@@ -3164,7 +3300,7 @@ msgstr ""
 msgid "No tools available."
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:49
+#: src/pages/bot-page/routine-copy.ts:37
 msgid "No trigger"
 msgstr "Tetikleyici yok"
 
@@ -3172,20 +3308,20 @@ msgstr "Tetikleyici yok"
 msgid "No usage in this period."
 msgstr ""
 
+#: src/pages/shell/shell-main.tsx:222
+msgid "Nobody works here. Yet."
+msgstr ""
+
 #: src/pages/ScratchpadSection.tsx:110
 msgid "None yet"
 msgstr "Henüz yok"
-
-#: src/pages/model-settings/model-detail.tsx:253
-msgid "Not connected"
-msgstr "Bağlı değil"
 
 #: src/pages/PluginsOverlay.tsx:228
 msgid "Not in the plugin catalog"
 msgstr "Eklenti kataloğunda değil"
 
-#: src/components/AskCard.tsx:63
-#: src/lib/approval-labels.ts:18
+#: src/components/AskCard.tsx:80
+#: src/lib/approval-labels.ts:20
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/shell/message-cards.tsx:302
 msgid "Not now"
@@ -3203,6 +3339,10 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Hâlâ çalışan bir şey yok"
 
+#: src/pages/shell/your-turn.tsx:208
+msgid "Nothing on your plate."
+msgstr "Masanda bir şey yok."
+
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
 #: src/pages/KnowledgeSection.tsx:42
@@ -3214,7 +3354,7 @@ msgstr "Henüz hatırlanan bir şey yok"
 msgid "Notifications"
 msgstr ""
 
-#: src/components/AskCard.tsx:101
+#: src/components/AskCard.tsx:149
 msgid "Notifies you each run"
 msgstr "Her çalıştığında sana bildirir"
 
@@ -3225,15 +3365,6 @@ msgstr "Her çalıştığında sana bildirir"
 msgid "Notify me"
 msgstr "Bana bildir"
 
-#: src/pages/ActivityList.tsx:72
-msgid "Now"
-msgstr "Şimdi"
-
-#. placeholder {0}: selected.label
-#: src/pages/model-settings/use-model-settings.ts:240
-msgid "Now using {0}."
-msgstr "Artık {0} kullanılıyor."
-
 #: src/pages/McpOAuthCallback.tsx:24
 msgid "OAuth authorization was cancelled."
 msgstr "OAuth yetkilendirmesi iptal edildi."
@@ -3242,7 +3373,7 @@ msgstr "OAuth yetkilendirmesi iptal edildi."
 msgid "OAuth connection failed"
 msgstr "OAuth bağlantısı başarısız"
 
-#: src/pages/bot-page/routine-copy.ts:89
+#: src/pages/bot-page/routine-copy.ts:77
 #: src/pages/bot-page/RoutineTriggers.tsx:104
 #: src/pages/bot-page/RoutineTriggers.tsx:214
 msgid "On a schedule"
@@ -3257,11 +3388,11 @@ msgstr "her ayın 1'inde saat {0}"
 msgid "One-time"
 msgstr "Tek seferlik"
 
-#: src/pages/shell/shell-overlays.tsx:375
+#: src/pages/shell/shell-overlays.tsx:354
 msgid "Only empty spaces can be deleted. Delete its bots and groups first."
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:499
+#: src/pages/shell/dialogs.tsx:591
 msgid "Only its creator can add you back."
 msgstr ""
 
@@ -3276,22 +3407,29 @@ msgstr "Ajana yalnızca ilk 50 yetenek gösterilir."
 msgid "Open"
 msgstr "Aç"
 
-#. placeholder {0}: group.title
-#: src/pages/shell/sidebar-roster.tsx:136
-msgid "Open {0}"
-msgstr "{0} aç"
+#: src/components/AskCard.tsx:127
+msgid "Open channel"
+msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
 msgstr "Sohbette aç"
 
-#: src/pages/shell/widget-block.tsx:163
+#: src/pages/shell/widget-block.tsx:264
 msgid "Open in full screen"
 msgstr "Tam ekranda aç"
 
 #: src/pages/shell/computer-preview.tsx:38
 msgid "Open in full window"
 msgstr "Tam pencerede aç"
+
+#: src/pages/quick-bar/QuickBarPage.tsx:268
+msgid "Open in Tangow"
+msgstr ""
+
+#: src/pages/shell/your-turn.tsx:275
+msgid "Open the conversation with {where}"
+msgstr ""
 
 #: src/pages/Auth.tsx:286
 msgid "Open the link sent to <0>{checkEmail}</0>."
@@ -3301,7 +3439,7 @@ msgstr "<0>{checkEmail}</0> adresine gönderilen bağlantıyı aç."
 msgid "Open work"
 msgstr "Açık işler"
 
-#: src/pages/model-settings/model-detail.tsx:85
+#: src/pages/model-settings/model-detail.tsx:82
 msgid "OpenAI-compatible server URL"
 msgstr "OpenAI uyumlu sunucu URL'si"
 
@@ -3309,15 +3447,15 @@ msgstr "OpenAI uyumlu sunucu URL'si"
 msgid "Opened its thread."
 msgstr "Sohbeti açıldı."
 
-#: src/App.tsx:223
+#: src/App.tsx:240
 msgid "Opening your Space…"
 msgstr "Çalışma alanın açılıyor…"
 
-#: src/pages/DecisionModelSettingsPanel.tsx:118
+#: src/pages/DecisionModelSettingsPanel.tsx:120
 msgid "OpenRouter API key"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:290
+#: src/pages/model-settings/model-detail.tsx:247
 msgid "Optional"
 msgstr "İsteğe bağlı"
 
@@ -3325,11 +3463,11 @@ msgstr "İsteğe bağlı"
 msgid "Optional controls most people never need"
 msgstr "Çoğu kişinin hiç ihtiyaç duymadığı isteğe bağlı ayarlar"
 
-#: src/pages/model-settings/model-detail.tsx:304
+#: src/pages/model-settings/model-detail.tsx:261
 msgid "Or connect an API key"
 msgstr "Veya bir API anahtarı bağla"
 
-#: src/pages/Onboarding.tsx:393
+#: src/pages/Onboarding.tsx:431
 msgid "Or paste an API key"
 msgstr "Veya bir API anahtarı yapıştır"
 
@@ -3337,12 +3475,16 @@ msgstr "Veya bir API anahtarı yapıştır"
 msgid "Organization API key"
 msgstr "Kuruluş API anahtarı"
 
+#: src/pages/shell/library.tsx:418
+msgid "Other"
+msgstr "Diğer"
+
 #: src/components/ask/QuestionCard.tsx:313
 msgid "Other answer"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:133
-#: src/pages/Onboarding.tsx:505
+#: src/pages/model-settings/model-detail.tsx:130
+#: src/pages/Onboarding.tsx:567
 msgid "Other model…"
 msgstr "Başka model…"
 
@@ -3364,7 +3506,7 @@ msgstr ""
 msgid "Park"
 msgstr "Beklet"
 
-#: src/components/AskCard.tsx:122
+#: src/components/AskCard.tsx:206
 #: src/pages/AccountProfileSettings.tsx:180
 #: src/pages/Auth.tsx:194
 #: src/pages/Auth.tsx:338
@@ -3385,7 +3527,7 @@ msgstr "Parola güncellendi"
 msgid "Passwords do not match"
 msgstr "Parolalar eşleşmiyor"
 
-#: src/pages/ProvidersSettings.tsx:255
+#: src/pages/ProvidersSettings.tsx:304
 msgid "Paste a replacement key"
 msgstr "Yeni bir anahtar yapıştır"
 
@@ -3393,11 +3535,11 @@ msgstr "Yeni bir anahtar yapıştır"
 msgid "Paste an app's MCP URL to give it to your agents."
 msgstr "Bir uygulamayı ajanlarınıza vermek için MCP URL’sini yapıştırın."
 
-#: src/pages/model-settings/model-detail.tsx:96
+#: src/pages/model-settings/model-detail.tsx:93
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Sunucundaki OpenAI uyumlu adresi yapıştır. Gerekirse Tangow /v1 ekler."
 
-#: src/pages/ProvidersSettings.tsx:255
+#: src/pages/ProvidersSettings.tsx:304
 msgid "Paste your API key"
 msgstr "API anahtarını yapıştır"
 
@@ -3413,11 +3555,7 @@ msgstr "Kişiler"
 msgid "Period"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:247
-msgid "Personal credential"
-msgstr "Kişisel kimlik bilgisi"
-
-#: src/pages/BotContextMenu.tsx:149
+#: src/pages/BotContextMenu.tsx:162
 msgid "Pin"
 msgstr "Sabitle"
 
@@ -3425,7 +3563,7 @@ msgstr "Sabitle"
 msgid "Playing…"
 msgstr "Çalınıyor…"
 
-#: src/pages/Onboarding.tsx:342
+#: src/pages/Onboarding.tsx:360
 msgid "Plug in a brain."
 msgstr "Bir beyin tak."
 
@@ -3433,8 +3571,12 @@ msgstr "Bir beyin tak."
 msgid "POST to"
 msgstr "Şuraya POST"
 
+#: src/pages/DesktopShortcutRow.tsx:91
+msgid "Press keys…"
+msgstr ""
+
 #. placeholder {0}: props.name
-#: src/components/ArtifactFileCard.tsx:67
+#: src/components/ArtifactFileCard.tsx:89
 msgid "Preview {0}"
 msgstr "{0} önizle"
 
@@ -3442,24 +3584,24 @@ msgstr "{0} önizle"
 msgid "Previous bot"
 msgstr "Önceki bot"
 
-#: src/pages/shell/image-viewer.tsx:195
+#: src/pages/shell/image-viewer.tsx:301
 msgid "Previous image"
 msgstr ""
 
 #: src/pages/bot-page/SettingsTab.tsx:123
-#: src/pages/shell/bot-panel.tsx:42
+#: src/pages/shell/bot-panel.tsx:44
 msgid "Private"
 msgstr "Özel"
 
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 msgid "Private Computer"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:137
+#: src/pages/shell/dialogs.tsx:139
 msgid "Private workspace with its own bots and groups."
 msgstr ""
 
-#: src/pages/settings-sections.ts:39
+#: src/pages/settings-sections.ts:37
 msgid "Profile"
 msgstr "Profil"
 
@@ -3468,22 +3610,22 @@ msgid "Profile photo"
 msgstr ""
 
 #: src/pages/MemorySettingsOverlay.tsx:219
-#: src/pages/Onboarding.tsx:407
+#: src/pages/Onboarding.tsx:445
 msgid "Provider"
 msgstr "Sağlayıcı"
 
-#: src/pages/settings-sections.ts:40
-#: src/pages/VoiceSettingsOverlay.tsx:154
-msgid "Providers"
-msgstr "Sağlayıcılar"
-
-#: src/pages/shell/thread-row.tsx:393
+#: src/pages/shell/thread-row.tsx:391
 msgid "Question"
 msgstr ""
 
-#: src/pages/ActivityList.tsx:148
+#: src/pages/run-status-label.ts:7
 msgid "Queued"
 msgstr "Kuyrukta"
+
+#: src/pages/model-settings/routing-settings.tsx:19
+#: src/pages/usage-settings.tsx:44
+msgid "Quick"
+msgstr "Hızlı"
 
 #: src/pages/shell/message-hover-actions.tsx:71
 msgid "React"
@@ -3494,8 +3636,8 @@ msgstr "Tepki ver"
 msgid "Reactions"
 msgstr "Tepkiler"
 
-#: src/pages/bot-page/SettingDetails.tsx:204
-#: src/pages/bot-page/SettingDetails.tsx:208
+#: src/pages/bot-page/SettingDetails.tsx:254
+#: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
 msgstr "Yanıtları sesli oku"
 
@@ -3503,8 +3645,8 @@ msgstr "Yanıtları sesli oku"
 msgid "read-only"
 msgstr "salt okunur"
 
-#: src/pages/model-settings/model-detail.tsx:187
-#: src/pages/model-settings/routing-settings.tsx:132
+#: src/pages/model-settings/model-detail.tsx:184
+#: src/pages/model-settings/routing-settings.tsx:120
 msgid "Reasoning effort"
 msgstr "Akıl yürütme düzeyi"
 
@@ -3516,10 +3658,6 @@ msgstr ""
 msgid "Recall only"
 msgstr ""
 
-#: src/pages/ActivityList.tsx:82
-msgid "Recent"
-msgstr "Son"
-
 #: src/components/ask/QuestionCard.tsx:164
 msgid "Recommended"
 msgstr ""
@@ -3529,6 +3667,8 @@ msgid "Recommended · {description}"
 msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:365
+#: src/pages/ProvidersSettings.tsx:190
+#: src/pages/ProvidersSettings.tsx:218
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
 
@@ -3536,11 +3676,19 @@ msgstr "Yeniden bağlan"
 msgid "Reconnect {app}"
 msgstr ""
 
+#: src/pages/bot-page/SettingDetails.tsx:89
+msgid "Reconnect {name}"
+msgstr ""
+
+#: src/pages/bot-page/SettingDetails.tsx:93
+msgid "Reconnect account"
+msgstr ""
+
 #: src/pages/custom-apps/CustomApps.tsx:357
 msgid "Reconnect needed"
 msgstr "Yeniden bağlantı gerekiyor"
 
-#: src/App.tsx:179
+#: src/App.tsx:194
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -3604,7 +3752,7 @@ msgstr "Görünümü yenile"
 msgid "Refreshing…"
 msgstr "Yenileniyor…"
 
-#: src/pages/shell/side-panel.tsx:492
+#: src/pages/shell/side-panel.tsx:497
 msgid "Release"
 msgstr "Bırak"
 
@@ -3671,9 +3819,9 @@ msgstr "Kaldırıldı ama liste yenilenemedi"
 msgid "Removing…"
 msgstr "Kaldırılıyor…"
 
-#: src/pages/BotContextMenu.tsx:113
-#: src/pages/shell/dialogs.tsx:246
-#: src/pages/shell/shell-overlays.tsx:464
+#: src/pages/BotContextMenu.tsx:126
+#: src/pages/shell/dialogs.tsx:248
+#: src/pages/shell/shell-overlays.tsx:460
 msgid "Rename section"
 msgstr ""
 
@@ -3682,12 +3830,12 @@ msgstr ""
 msgid "Reopen"
 msgstr "Yeniden aç"
 
-#: src/pages/model-settings/model-detail.tsx:302
-#: src/pages/model-settings/model-detail.tsx:334
+#: src/pages/model-settings/model-detail.tsx:259
+#: src/pages/model-settings/model-detail.tsx:291
 msgid "Replace API key"
 msgstr "API anahtarını değiştir"
 
-#: src/pages/ProvidersSettings.tsx:267
+#: src/pages/ProvidersSettings.tsx:316
 msgid "Replace key"
 msgstr "Anahtarı değiştir"
 
@@ -3700,8 +3848,8 @@ msgstr ""
 msgid "Reply"
 msgstr "Yanıtla"
 
-#: src/pages/bot-page/SettingDetails.tsx:214
-#: src/pages/bot-page/SettingDetails.tsx:218
+#: src/pages/bot-page/SettingDetails.tsx:264
+#: src/pages/bot-page/SettingDetails.tsx:268
 msgid "Reply in several short messages"
 msgstr "Birkaç kısa mesajla yanıtla"
 
@@ -3709,7 +3857,7 @@ msgstr "Birkaç kısa mesajla yanıtla"
 msgid "Replying to {replyName}"
 msgstr "{replyName} yanıtlanıyor"
 
-#: src/pages/shell/thread-row.tsx:391
+#: src/pages/shell/thread-row.tsx:389
 msgid "Request"
 msgstr ""
 
@@ -3748,10 +3896,17 @@ msgid "Restart to update"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:362
-#: src/pages/shell/sidebar-footer.tsx:84
-#: src/pages/shell/sidebar-footer.tsx:117
+#: src/pages/shell/sidebar-footer.tsx:82
+#: src/pages/shell/sidebar-footer.tsx:113
 msgid "Restore"
 msgstr "Geri yükle"
+
+#. placeholder {0}: bot.name
+#. placeholder {0}: group.name
+#: src/pages/shell/sidebar-footer.tsx:81
+#: src/pages/shell/sidebar-footer.tsx:112
+msgid "Restore {0}"
+msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:94
 msgid "Restore the last saved workspace. Unsaved work on the computer is lost."
@@ -3765,19 +3920,25 @@ msgstr "Kaydedilmemiş metni geri yükle"
 msgid "Restoring your workspace"
 msgstr ""
 
-#: src/pages/shell/thread-row.tsx:392
+#: src/pages/shell/thread-row.tsx:390
 msgid "Result"
+msgstr ""
+
+#: src/pages/BotContextMenu.tsx:168
+msgid "Resume notifications"
 msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
-#: src/pages/ComputerSettingsPanel.tsx:96
+#: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/shell/image-stack.tsx:156
-#: src/pages/shell/image-viewer.tsx:36
+#: src/pages/shell/image-viewer.tsx:142
+#: src/pages/shell/library.tsx:367
+#: src/pages/shell/library.tsx:401
 msgid "Retry"
 msgstr "Tekrar dene"
 
-#: src/App.tsx:193
+#: src/App.tsx:208
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:124
 msgid "Retry now"
@@ -3822,7 +3983,7 @@ msgstr ""
 msgid "Routine"
 msgstr "Rutin"
 
-#: src/components/AskCard.tsx:78
+#: src/components/AskCard.tsx:94
 #: src/pages/bot-page/BotActivity.tsx:343
 msgid "Routine created"
 msgstr "Rutin oluşturuldu"
@@ -3831,7 +3992,7 @@ msgstr "Rutin oluşturuldu"
 msgid "Routine created by {by}"
 msgstr "Rutini {by} oluşturdu"
 
-#: src/components/AskCard.tsx:78
+#: src/components/AskCard.tsx:93
 msgid "Routine updated"
 msgstr "Rutin güncellendi"
 
@@ -3852,13 +4013,13 @@ msgstr "Çalıştırma"
 msgid "Run at"
 msgstr "Çalışma zamanı"
 
-#: src/pages/bot-page/routine-copy.ts:101
+#: src/pages/bot-page/routine-copy.ts:89
 msgid "Run time must be in the future."
 msgstr "Çalışma zamanı gelecekte olmalı."
 
-#: src/pages/ActivityList.tsx:152
 #: src/pages/bot-page/BotActivity.tsx:377
-#: src/pages/shell/message-view.tsx:303
+#: src/pages/run-status-label.ts:11
+#: src/pages/shell/message-view.tsx:306
 msgid "Running"
 msgstr "Çalışıyor"
 
@@ -3870,15 +4031,19 @@ msgstr "Çalışıyor…"
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr ""
 
-#: src/components/AskCard.tsx:412
+#: src/components/section-icon.tsx:50
+msgid "Safe"
+msgstr ""
+
+#: src/components/AskCard.tsx:502
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/custom-apps/AppEditor.tsx:154
 #: src/pages/ExternalConversationSettings.tsx:255
-#: src/pages/GroupPanel.tsx:497
+#: src/pages/GroupPanel.tsx:499
 #: src/pages/KnowledgeSection.tsx:235
 #: src/pages/KnowledgeSection.tsx:706
-#: src/pages/model-settings/model-detail.tsx:332
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/model-settings/model-detail.tsx:289
+#: src/pages/shell/dialogs.tsx:268
 msgid "Save"
 msgstr "Kaydet"
 
@@ -3889,7 +4054,7 @@ msgstr "Kaydet"
 msgid "Saved"
 msgstr "Kaydedildi"
 
-#: src/pages/shell/thread-row.tsx:501
+#: src/pages/shell/thread-row.tsx:500
 msgid "Saved for the team"
 msgstr ""
 
@@ -3898,7 +4063,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Kaydedildi ama liste yenilenemedi"
 
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:79
+#: src/pages/model-settings/use-model-settings.ts:310
 msgid "Saved."
 msgstr "Kaydedildi."
 
@@ -3910,12 +4076,12 @@ msgstr ""
 msgid "Saving..."
 msgstr ""
 
-#: src/components/AskCard.tsx:412
+#: src/components/AskCard.tsx:502
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/bot-page/page-kit.tsx:51
-#: src/pages/GroupPanel.tsx:497
-#: src/pages/model-settings/model-detail.tsx:330
-#: src/pages/shell/dialogs.tsx:266
+#: src/pages/GroupPanel.tsx:499
+#: src/pages/model-settings/model-detail.tsx:287
+#: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "Kaydediliyor…"
 
@@ -3924,17 +4090,17 @@ msgstr "Kaydediliyor…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Evet ya da hayır de veya bir cümleyle yanıtla."
 
-#: src/pages/shell/thread-header.tsx:179
-#: src/pages/shell/thread-header.tsx:180
+#: src/pages/shell/thread-header.tsx:167
+#: src/pages/shell/thread-header.tsx:168
 msgid "Screen"
 msgstr "Ekran"
 
-#: src/pages/model-settings/model-picker.tsx:224
+#: src/pages/model-settings/model-picker.tsx:221
 #: src/pages/shell/bot-picker.tsx:55
 #: src/pages/shell/bot-picker.tsx:56
 #: src/pages/shell/command-palette.tsx:221
-#: src/pages/shell/sidebar-header.tsx:81
-#: src/pages/shell/sidebar-header.tsx:91
+#: src/pages/shell/sidebar-rail.tsx:265
+#: src/pages/shell/sidebar-rail.tsx:281
 msgid "Search"
 msgstr "Ara"
 
@@ -3948,14 +4114,14 @@ msgstr "Uygulama ara"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/model-settings/model-picker.tsx:219
+#: src/pages/ProvidersSettings.tsx:154
+#: src/pages/ProvidersSettings.tsx:160
+msgid "Search connections"
+msgstr "Bağlantılarda ara"
+
+#: src/pages/model-settings/model-picker.tsx:216
 msgid "Search models"
 msgstr "Modellerde ara"
-
-#: src/pages/ProvidersSettings.tsx:130
-#: src/pages/ProvidersSettings.tsx:136
-msgid "Search providers"
-msgstr "Sağlayıcı ara"
 
 #: src/pages/KnowledgeSection.tsx:433
 #: src/pages/KnowledgeSection.tsx:434
@@ -3966,14 +4132,14 @@ msgstr "Yeteneklerde ara"
 msgid "Searching…"
 msgstr "Aranıyor…"
 
-#: src/pages/shell/thread-header.tsx:141
-msgid "Select a bot"
-msgstr "Bir bot seç"
+#: src/components/AskCard.tsx:175
+msgid "Section"
+msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:209
 #: src/components/ask/QuestionCard.tsx:310
 #: src/components/DraftCard.tsx:329
-#: src/pages/shell/composer.tsx:460
+#: src/pages/shell/composer.tsx:472
 msgid "Send"
 msgstr "Gönder"
 
@@ -3993,7 +4159,7 @@ msgstr "Yeniden gönder"
 msgid "Send reset link"
 msgstr "Sıfırlama bağlantısı gönder"
 
-#: src/components/AskCard.tsx:311
+#: src/components/AskCard.tsx:400
 #: src/components/DraftCard.tsx:329
 msgid "Sending…"
 msgstr "Gönderiliyor…"
@@ -4004,7 +4170,7 @@ msgid "Sent"
 msgstr "Gönderildi"
 
 #: src/components/integrations/IntegrationSetup.tsx:91
-#: src/pages/AccountSettingsOverlay.tsx:110
+#: src/pages/AccountSettingsOverlay.tsx:116
 msgid "Server integrations"
 msgstr ""
 
@@ -4016,28 +4182,28 @@ msgstr "Sunucu adı"
 
 #: src/components/integrations/IntegrationSetup.tsx:166
 #: src/components/integrations/IntegrationSetup.tsx:183
-#: src/pages/model-settings/model-detail.tsx:80
+#: src/pages/model-settings/model-detail.tsx:77
 #: src/pages/onboarding-integrations.tsx:168
-#: src/pages/Onboarding.tsx:467
+#: src/pages/Onboarding.tsx:529
 msgid "Server URL"
 msgstr "Sunucu URL'si"
 
-#: src/pages/BotContextMenu.tsx:198
+#: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
 msgstr ""
 
-#: src/components/AutoReviewSettings.tsx:99
+#: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
 msgstr "Kur"
 
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:143
-#: src/pages/SettingsOverlay.tsx:218
-#: src/pages/SettingsOverlay.tsx:269
+#: src/pages/SettingsOverlay.tsx:152
+#: src/pages/SettingsOverlay.tsx:228
+#: src/pages/SettingsOverlay.tsx:279
 #: src/pages/shell/command-palette.tsx:281
-#: src/pages/shell/sidebar-footer.tsx:205
-#: src/pages/shell/sidebar-footer.tsx:212
+#: src/pages/shell/user-menu.tsx:63
+#: src/pages/shell/user-menu.tsx:70
 msgid "Settings"
 msgstr "Ayarlar"
 
@@ -4050,12 +4216,12 @@ msgid "Settings: Usage"
 msgstr "Ayarlar: Kullanım"
 
 #: src/components/integrations/IntegrationSetup.tsx:211
-#: src/pages/model-settings/model-detail.tsx:93
+#: src/pages/model-settings/model-detail.tsx:90
 msgid "Setup help"
 msgstr "Kurulum yardımı"
 
 #: src/pages/bot-page/BotPage.tsx:368
-#: src/pages/BotContextMenu.tsx:186
+#: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr ""
 
@@ -4069,7 +4235,7 @@ msgstr ""
 msgid "Shared"
 msgstr "Ortak"
 
-#: src/pages/shell/dialogs.tsx:135
+#: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
 
@@ -4077,15 +4243,17 @@ msgstr ""
 msgid "Shared documents"
 msgstr "Paylaşılan belgeler"
 
-#: src/pages/AccountSettingsOverlay.tsx:83
+#: src/pages/DesktopShortcutRow.tsx:43
+msgid "Shortcut"
+msgstr ""
+
+#: src/pages/AccountSettingsOverlay.tsx:89
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Ajan adımlarını ve bir botun etkinliğindeki her çalıştırmayı gösterir."
 
-#: src/pages/shell/sidebar.tsx:84
-#: src/pages/shell/thread-header.tsx:111
-#: src/pages/shell/thread-header.tsx:112
-msgid "Show bots"
-msgstr "Botları göster"
+#: src/pages/shell/shell-overlays.tsx:496
+msgid "Show direct messages"
+msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:306
 msgid "Show earlier"
@@ -4110,13 +4278,14 @@ msgstr "Daha fazla göster"
 msgid "Show password"
 msgstr "Parolayı göster"
 
-#: src/lib/localized-provider-hint.ts:7
 #: src/pages/Auth.tsx:165
 #: src/pages/Auth.tsx:310
 #: src/pages/Auth.tsx:391
 #: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
-#: src/pages/Onboarding.tsx:138
+#: src/pages/Onboarding.tsx:150
+#: src/pages/Onboarding.tsx:398
+#: src/pages/ProvidersSettings.tsx:390
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Oturum aç"
@@ -4125,6 +4294,10 @@ msgstr "Oturum aç"
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "Kaydol"
+
+#: src/pages/BotContextMenu.tsx:168
+msgid "Silence notifications"
+msgstr ""
 
 #: src/pages/bot-page/BotActivity.tsx:428
 msgid "Since {time}"
@@ -4159,13 +4332,9 @@ msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:198
 #: src/components/integrations/IntegrationSetup.tsx:244
-#: src/pages/shell/side-panel.tsx:499
+#: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "Atla"
-
-#: src/lib/localized-provider-hint.ts:8
-msgid "Skip or deploy key"
-msgstr "Atla veya dağıtım anahtarı kullan"
 
 #: src/components/ask/AskSettled.tsx:20
 #: src/components/ask/QuestionCard.tsx:221
@@ -4177,7 +4346,7 @@ msgstr ""
 msgid "Skipped {0}"
 msgstr "{0} atlandı"
 
-#: src/pages/bot-page/routine-copy.ts:27
+#: src/pages/bot-page/routine-copy.ts:15
 msgid "Slack message"
 msgstr "Slack mesajı"
 
@@ -4186,21 +4355,17 @@ msgstr "Slack mesajı"
 msgid "Software update"
 msgstr "Yazılım güncellemesi"
 
-#: src/pages/bot-page/model-options.ts:30
-#: src/pages/bot-page/SettingDetails.tsx:120
-msgid "Space default"
-msgstr "Alan varsayılanı"
-
-#: src/pages/shell/dialogs.tsx:131
+#: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/space-switcher.tsx:112
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:217
+#: src/pages/ProvidersSettings.tsx:264
 #: src/pages/VoiceSettingsOverlay.tsx:183
 msgid "Speak + transcribe"
 msgstr "Seslendir + yazıya dök"
 
-#: src/pages/ProvidersSettings.tsx:219
+#: src/pages/ProvidersSettings.tsx:266
 #: src/pages/VoiceSettingsOverlay.tsx:185
 msgid "Speak only"
 msgstr "Yalnızca seslendir"
@@ -4222,7 +4387,7 @@ msgstr "Kaydı başlat"
 msgid "Started"
 msgstr "Başlangıç"
 
-#: src/pages/ActivityList.tsx:150
+#: src/pages/run-status-label.ts:9
 msgid "Starting"
 msgstr "Başlıyor"
 
@@ -4231,7 +4396,7 @@ msgstr "Başlıyor"
 msgid "Starting…"
 msgstr "Başlatılıyor…"
 
-#: src/pages/shell/thread-row.tsx:394
+#: src/pages/shell/thread-row.tsx:392
 msgid "Status"
 msgstr ""
 
@@ -4244,9 +4409,9 @@ msgid "Steps"
 msgstr "Adımlar"
 
 #: src/pages/bot-page/BotActivity.tsx:448
-#: src/pages/shell/composer.tsx:373
-#: src/pages/shell/side-panel.tsx:361
+#: src/pages/shell/composer.tsx:378
 #: src/pages/shell/side-panel.tsx:366
+#: src/pages/shell/side-panel.tsx:371
 msgid "Stop"
 msgstr "Durdur"
 
@@ -4270,42 +4435,44 @@ msgstr "Durduruldu."
 msgid "Stored encrypted"
 msgstr "Şifreli saklanıyor"
 
-#: src/pages/model-settings/model-detail.tsx:258
-msgid "Stored securely. Never shown here."
-msgstr "Güvenle saklanır. Burada gösterilmez."
-
 #: src/components/DraftCard.tsx:378
 #: src/components/DraftCard.tsx:385
 msgid "Subject"
 msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:62
-#: src/pages/Onboarding.tsx:380
+#: src/pages/Onboarding.tsx:394
+#: src/pages/Onboarding.tsx:418
+#: src/pages/ProvidersSettings.tsx:375
 msgid "Submit"
 msgstr "Gönder"
 
-#: src/pages/model-settings/model-detail.tsx:209
+#: src/components/section-icon.tsx:52
+msgid "Suitcase"
+msgstr ""
+
+#: src/pages/model-settings/model-detail.tsx:206
 msgid "Supports images"
 msgstr "Görüntüleri destekler"
 
-#: src/pages/model-settings/model-detail.tsx:172
-#: src/pages/model-settings/routing-settings.tsx:119
+#: src/pages/model-settings/model-detail.tsx:169
+#: src/pages/model-settings/routing-settings.tsx:107
 msgid "Supports thinking"
 msgstr "Düşünmeyi destekler"
 
-#: src/pages/SettingsOverlay.tsx:514
+#: src/pages/SettingsOverlay.tsx:522
 msgid "Switch space"
 msgstr "Alan değiştir"
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Switching…"
 msgstr "Geçiliyor…"
 
-#: src/pages/AccountSettingsOverlay.tsx:140
+#: src/pages/AccountSettingsOverlay.tsx:146
 msgid "System"
 msgstr "Sistem"
 
-#: src/pages/shell/side-panel.tsx:477
+#: src/pages/shell/side-panel.tsx:482
 msgid "Take control"
 msgstr ""
 
@@ -4315,17 +4482,17 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Görev öğret"
 
-#: src/pages/shell/shell-main.tsx:288
+#: src/pages/shell/shell-main.tsx:293
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Öğretme sürüyor. Yeni mesaj göndermeden önce öğretmeyi durdur."
 
 #: src/pages/bot-page/SettingsTab.tsx:122
-#: src/pages/shell/bot-panel.tsx:42
+#: src/pages/shell/bot-panel.tsx:44
 msgid "Team"
 msgstr "Takım"
 
 #: src/components/ComputerUpdateProgress.tsx:62
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 #: src/pages/shell/computer-preview.tsx:98
 msgid "Team Computer"
 msgstr "Takım Bilgisayarı"
@@ -4338,7 +4505,7 @@ msgstr ""
 msgid "Team memory"
 msgstr ""
 
-#: src/pages/bot-page/routine-copy.ts:28
+#: src/pages/bot-page/routine-copy.ts:16
 msgid "Teams message"
 msgstr "Teams mesajı"
 
@@ -4366,7 +4533,7 @@ msgstr "API geri gelmedi. Bu sayfayı yenileyin."
 msgid "The selected memory provider is not available in this build."
 msgstr "Seçilen hafıza sağlayıcısı bu sürümde kullanılamıyor."
 
-#: src/pages/bot-page/SettingDetails.tsx:139
+#: src/pages/bot-page/SettingDetails.tsx:189
 msgid "Thinking"
 msgstr "Düşünüyor"
 
@@ -4382,8 +4549,8 @@ msgstr "Bu uygulama bir erişim belirteci istiyor."
 msgid "This call ran before step details were recorded."
 msgstr "Bu çağrı, adım ayrıntıları kaydedilmeden önce çalıştı."
 
-#: src/pages/shell/dialogs.tsx:387
-#: src/pages/shell/dialogs.tsx:442
+#: src/pages/shell/dialogs.tsx:479
+#: src/pages/shell/dialogs.tsx:534
 msgid "This cannot be undone."
 msgstr "Bu işlem geri alınamaz."
 
@@ -4391,9 +4558,9 @@ msgstr "Bu işlem geri alınamaz."
 msgid "This chat is view-only"
 msgstr "Bu sohbet yalnızca görüntülenebilir"
 
-#: src/components/ArtifactFileCard.tsx:129
-msgid "This file is not valid UTF-8 Markdown."
-msgstr "Bu dosya geçerli bir UTF-8 Markdown değil."
+#: src/components/ArtifactFileCard.tsx:195
+msgid "This file is not valid UTF-8 text."
+msgstr "Bu dosya geçerli bir UTF-8 metni değil."
 
 #: src/pages/Invite.tsx:148
 msgid "This invite is for {email}."
@@ -4404,7 +4571,7 @@ msgstr "Bu davet {email} için."
 msgid "This link has expired or was already used."
 msgstr "Bu bağlantının süresi doldu ya da zaten kullanıldı."
 
-#: src/pages/shell/dialogs.tsx:296
+#: src/pages/shell/dialogs.tsx:388
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "Bu, tüm mesajları kalıcı olarak siler ve devam eden işi durdurur. Sohbet kullanılabilir kalır."
 
@@ -4412,7 +4579,7 @@ msgstr "Bu, tüm mesajları kalıcı olarak siler ve devam eden işi durdurur. S
 msgid "This server cannot be assigned without a bot."
 msgstr "Bu sunucu bir bot olmadan atanamaz."
 
-#: src/pages/model-settings/model-detail.tsx:344
+#: src/pages/model-settings/model-detail.tsx:301
 msgid "This subscription sign-in is not available in Tangow yet. Use a deployment credential or choose another provider."
 msgstr "Bu abonelik girişi Tangow'da henüz kullanılamıyor. Bir dağıtım kimlik bilgisi kullan veya başka bir sağlayıcı seç."
 
@@ -4424,8 +4591,8 @@ msgstr ""
 msgid "Time of day"
 msgstr "Günün saati"
 
-#: src/pages/bot-page/BotHero.tsx:58
-#: src/pages/shell/bot-panel.tsx:120
+#: src/pages/bot-page/BotHero.tsx:50
+#: src/pages/shell/bot-panel.tsx:125
 msgid "Title"
 msgstr "Başlık"
 
@@ -4443,8 +4610,9 @@ msgstr "Kime:"
 
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
-#: src/pages/shell/image-viewer.tsx:164
-#: src/pages/shell/thread-row.tsx:124
+#: src/pages/shell/image-viewer.tsx:265
+#: src/pages/shell/library.tsx:148
+#: src/pages/shell/thread-row.tsx:121
 msgid "Today"
 msgstr "Bugün"
 
@@ -4470,7 +4638,9 @@ msgstr "Tetikleyici"
 
 #: src/components/DraftCard.tsx:329
 #: src/pages/onboarding-picker.tsx:253
-#: src/pages/Onboarding.tsx:581
+#: src/pages/Onboarding.tsx:370
+#: src/pages/Onboarding.tsx:643
+#: src/pages/ProvidersSettings.tsx:395
 msgid "Try again"
 msgstr "Tekrar dene"
 
@@ -4478,11 +4648,13 @@ msgstr "Tekrar dene"
 msgid "Type your answer"
 msgstr "Yanıtını yaz"
 
-#: src/pages/BotContextMenu.tsx:102
+#: src/pages/BotContextMenu.tsx:115
+#: src/pages/shell/use-sidebar-state.ts:138
 msgid "Unassigned"
 msgstr "Atanmamış"
 
 #: src/components/SoftwareUpdateSection.tsx:272
+#: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"
 msgstr "Kullanılamıyor"
 
@@ -4498,7 +4670,7 @@ msgstr ""
 msgid "Unlink"
 msgstr "Bağlantıyı kaldır"
 
-#: src/pages/BotContextMenu.tsx:149
+#: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
 msgstr "Sabitlemeyi kaldır"
 
@@ -4516,14 +4688,14 @@ msgstr "Güncel"
 msgid "Update"
 msgstr "Güncelle"
 
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Update all computers"
 msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:409
-#: src/pages/SettingsOverlay.tsx:409
+#: src/pages/SettingsOverlay.tsx:417
+#: src/pages/SettingsOverlay.tsx:417
 #: src/pages/shell/computer-preview.tsx:75
 msgid "Update available"
 msgstr "Güncelleme mevcut"
@@ -4551,16 +4723,16 @@ msgstr ""
 msgid "Updated"
 msgstr "Güncellendi"
 
-#: src/pages/settings-sections.ts:41
+#: src/pages/settings-sections.ts:39
 msgid "Updates"
 msgstr "Güncellemeler"
 
-#: src/pages/ComputerSettingsPanel.tsx:82
+#: src/pages/ComputerSettingsPanel.tsx:83
 msgid "Updates are unavailable on this device"
 msgstr ""
 
 #. placeholder {0}: result.queued.length
-#: src/pages/ComputerSettingsPanel.tsx:74
+#: src/pages/ComputerSettingsPanel.tsx:75
 msgid "Updates queued: {0}"
 msgstr ""
 
@@ -4575,18 +4747,18 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:127
 #: src/components/SoftwareUpdateSection.tsx:81
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Updating…"
 msgstr "Güncelleniyor…"
 
-#: src/pages/settings-sections.ts:48
-#: src/pages/shell/sidebar-footer.tsx:217
-#: src/pages/shell/sidebar-footer.tsx:224
+#: src/pages/settings-sections.ts:45
+#: src/pages/shell/user-menu.tsx:75
+#: src/pages/shell/user-menu.tsx:82
 msgid "Usage"
 msgstr "Kullanım"
 
-#: src/pages/model-settings/model-detail.tsx:158
-#: src/pages/Onboarding.tsx:527
+#: src/pages/model-settings/model-detail.tsx:155
+#: src/pages/Onboarding.tsx:589
 msgid "Use a found model"
 msgstr "Bulunan bir modeli kullan"
 
@@ -4603,23 +4775,43 @@ msgstr "Başka bir e-posta kullan"
 msgid "Use default guidance"
 msgstr ""
 
-#: src/pages/model-settings/model-detail.tsx:362
+#: src/pages/ComputerSettingsPanel.tsx:215
+msgid "Use socks5://, http:// or https:// with a host and port, without a username or password"
+msgstr ""
+
+#: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
 msgstr "Bu modeli kullan"
 
-#: src/pages/bot-page/SettingDetails.tsx:185
-#: src/pages/bot-page/SettingDetails.tsx:189
-#: src/pages/ProvidersSettings.tsx:187
-#: src/pages/ProvidersSettings.tsx:189
-#: src/pages/settings-sections.ts:44
-#: src/pages/shell/thread-header.tsx:166
-#: src/pages/shell/thread-header.tsx:167
+#. placeholder {0}: total - at
+#. placeholder {0}: total - index
+#: src/pages/shell/library.tsx:137
+#: src/pages/shell/library.tsx:144
+msgid "v{0}"
+msgstr "v{0}"
+
+#. placeholder {0}: total - at
+#: src/pages/shell/library.tsx:128
+msgid "Version {0} of {total}"
+msgstr "Sürüm {0}/{total}"
+
+#: src/pages/shell/library.tsx:193
+msgid "View in conversation"
+msgstr "Sohbette göster"
+
+#: src/pages/bot-page/SettingDetails.tsx:235
+#: src/pages/bot-page/SettingDetails.tsx:239
+#: src/pages/ProvidersSettings.tsx:235
+#: src/pages/ProvidersSettings.tsx:237
+#: src/pages/settings-sections.ts:42
+#: src/pages/shell/thread-header.tsx:154
+#: src/pages/shell/thread-header.tsx:155
 #: src/pages/VoiceSettingsOverlay.tsx:137
 #: src/pages/VoiceSettingsOverlay.tsx:212
 msgid "Voice"
 msgstr "Ses"
 
-#: src/pages/bot-page/SettingDetails.tsx:181
+#: src/pages/bot-page/SettingDetails.tsx:231
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Ses ve yanıtlar"
@@ -4629,7 +4821,7 @@ msgid "Waiting"
 msgstr "Bekliyor"
 
 #: src/components/ask/AskSettled.tsx:41
-#: src/components/AskCard.tsx:265
+#: src/components/AskCard.tsx:354
 #: src/components/DraftCard.tsx:242
 #: src/pages/shell/block-views.tsx:161
 msgid "Waiting for {waitingOn}"
@@ -4637,7 +4829,7 @@ msgstr ""
 
 #: src/pages/model-settings/subscription-sign-in.tsx:66
 #: src/pages/model-settings/subscription-sign-in.tsx:88
-#: src/pages/Onboarding.tsx:359
+#: src/pages/Onboarding.tsx:379
 msgid "Waiting for sign-in…"
 msgstr "Oturum açma bekleniyor…"
 
@@ -4645,7 +4837,7 @@ msgstr "Oturum açma bekleniyor…"
 msgid "Waiting for the API to come back…"
 msgstr "API'nin geri gelmesi bekleniyor…"
 
-#: src/pages/ActivityList.tsx:154
+#: src/pages/run-status-label.ts:13
 msgid "Waiting for you"
 msgstr ""
 
@@ -4667,11 +4859,11 @@ msgstr "Hafta içi"
 msgid "Weekly on {weekday} at {time}"
 msgstr "Her hafta {weekday} {time}"
 
-#: src/pages/shell/dialogs.tsx:357
+#: src/pages/shell/dialogs.tsx:449
 msgid "What about its memories?"
 msgstr "Hafızası ne olsun?"
 
-#: src/pages/bot-page/BotHero.tsx:65
+#: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
 msgstr "Ne yaptığı, tek satırda"
 
@@ -4684,12 +4876,12 @@ msgstr "Hangi sonucu göstereceksin?"
 msgid "What should this routine do each time it runs?"
 msgstr "Bu rutin her çalıştığında ne yapmalı?"
 
-#: src/pages/bot-page/SettingDetails.tsx:63
-#: src/pages/shell/bot-panel.tsx:137
+#: src/pages/bot-page/SettingDetails.tsx:69
+#: src/pages/shell/bot-panel.tsx:142
 msgid "What this bot is for"
 msgstr "Bu botun amacı"
 
-#: src/pages/GroupPanel.tsx:270
+#: src/pages/GroupPanel.tsx:257
 #: src/pages/GroupPanel.tsx:454
 msgid "What this group is for"
 msgstr "Bu grubun amacı"
@@ -4698,7 +4890,11 @@ msgstr "Bu grubun amacı"
 msgid "What to return"
 msgstr "Ne döndürülecek"
 
-#: src/pages/bot-page/routine-copy.ts:33
+#: src/pages/shell/library.tsx:377
+msgid "What your bots make shows up here."
+msgstr "Botlarınızın oluşturdukları burada görünür."
+
+#: src/pages/bot-page/routine-copy.ts:21
 #: src/pages/bot-page/RoutineTriggers.tsx:219
 msgid "When a webhook fires"
 msgstr "Bir webhook tetiklendiğinde"
@@ -4725,14 +4921,15 @@ msgstr "Her yıl {date} {time}"
 
 #: src/pages/bot-page/BotActivity.tsx:279
 #: src/pages/PeerMessagesOverlay.tsx:206
-#: src/pages/shell/image-viewer.tsx:165
-#: src/pages/shell/thread-row.tsx:125
+#: src/pages/shell/image-viewer.tsx:266
+#: src/pages/shell/library.tsx:149
+#: src/pages/shell/thread-row.tsx:122
 msgid "Yesterday"
 msgstr "Dün"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:156
-#: src/pages/shell/message-view.tsx:479
+#: src/pages/Shell.tsx:273
+#: src/pages/shell/message-view.tsx:482
 #: src/pages/shell/use-composer-draft.ts:52
 msgid "You"
 msgstr "Sen"
@@ -4745,8 +4942,8 @@ msgstr "Otomatik yönlendirilmezsen bu sekmeyi kapatabilirsin."
 msgid "You can close this window."
 msgstr "Bu pencereyi kapatabilirsin."
 
-#: src/pages/ComputerSettingsPanel.tsx:121
-#: src/pages/shell/side-panel.tsx:349
+#: src/pages/ComputerSettingsPanel.tsx:122
+#: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "Kontrol sende"
 
@@ -4756,4 +4953,18 @@ msgstr "Tehlikeli olarak işaretlenen eylemler için onayınız istenir."
 
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
+msgstr ""
+
+#: src/pages/model-settings/routing-settings.tsx:55
+#: src/pages/model-settings/routing-settings.tsx:57
+msgid "Your default"
+msgstr "Varsayılan modeliniz"
+
+#: src/pages/shell/sidebar-rail.tsx:98
+#: src/pages/shell/your-turn.tsx:191
+msgid "Your turn"
+msgstr ""
+
+#: src/pages/shell/sidebar-rail.tsx:110
+msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""

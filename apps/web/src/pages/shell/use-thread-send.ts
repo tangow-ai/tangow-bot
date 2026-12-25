@@ -50,6 +50,7 @@ export function useThreadSend({
   sync,
   thread,
   draft,
+  showLatest,
   flushPendingBrowserNotifications,
 }: {
   roster: Roster;
@@ -57,6 +58,8 @@ export function useThreadSend({
   sync: ThreadSync;
   thread: ThreadViewState;
   draft: ComposerDraft;
+  /** Leaves a jump's window for the thread's end, and drops a jump still loading. */
+  showLatest: () => void;
   flushPendingBrowserNotifications: () => void;
 }) {
   const { t } = useLingui();
@@ -142,6 +145,7 @@ export function useThreadSend({
         if (permissionRequest) void permissionRequest.then(flushPendingBrowserNotifications);
       }
       const trimmed = plan.trimmed;
+      const jump = store.jumpGeneration.current;
       setSending(true);
       setSendError(null);
       let replaced: ReturnType<typeof editedWaitingDraft>;
@@ -192,6 +196,8 @@ export function useThreadSend({
               ? { groupId: groupTarget, messageId: rewindMessageId }
               : { botId: botTarget!, messageId: rewindMessageId },
           );
+          // The removed rows stay on screen until the feed says so: leaving now must not keep them.
+          if (botTarget) store.recentThread.current?.forget(botTarget);
         }
         const clientNonce = newClientNonce();
         replaced = editedWaitingDraft(viewRef.current, (itemId) => draftEdits.get(itemId));
@@ -243,8 +249,11 @@ export function useThreadSend({
         if (botTarget && activeBotId.current === botTarget) setAttachmentNotice(null);
         // The message is in the log and on the feed: the next one can go while the thread refreshes.
         setSending(false);
-        // A send leaves a search jump's window for the latest page, where the message and its reply land.
-        store.leaveJumpWindow({ snapToEnd: true });
+        // A jump asked for after the send wins: a refresh would undo it, and the feed shows the message.
+        if (store.jumpGeneration.current !== jump) return;
+        // The message and its reply land at the thread's end.
+        showLatest();
+        if (!store.pinnedAroundRef.current) store.leaveJumpWindow({ snapToEnd: true });
         if (groupTarget) await refreshGroupThreadRef.current(groupTarget);
         else if (botTarget) await refreshThreadRef.current(botTarget);
       } catch (error) {
@@ -275,6 +284,7 @@ export function useThreadSend({
       pendingAttachments,
       rewindArtifacts,
       sending,
+      showLatest,
       t,
     ],
   );

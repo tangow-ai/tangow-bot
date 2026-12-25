@@ -1,6 +1,7 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
 import { recapView } from "@tangow/core";
 import { sizes } from "@tangow/ui-tokens";
+import type { Href } from "expo-router";
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { CapsuleButton } from "../components/AskActions";
@@ -10,6 +11,7 @@ import { mobileTokens } from "../lib/appearance";
 import { runOpening } from "../lib/bot-activity";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
+import { inSelectedTab, openChat as openChatInTab, selectedTabRoutes } from "../lib/tab-navigation";
 import { nativeTextStyle } from "../lib/typography";
 import { useRunRecap } from "../lib/use-run-recap";
 
@@ -51,17 +53,20 @@ export default function RunReport() {
   });
   const { body } = view;
   const openChat = () => {
-    const { via, to } = runOpening(navigation.getState()?.routes ?? [], {
+    const root = navigation.getState();
+    const { via, to } = runOpening(selectedTabRoutes(root), {
       botId,
       botName,
       groupId: groupId || null,
       groupName: groupName || null,
       sourceMessageId: view.jumpTo,
     });
-    // Closing the sheet and pushing the chat in one go can leave the chat half presented over
-    // it: the chat takes the sheet's place instead, as a new bot's chat takes the new-bot modal's.
-    if (via === "push") router.replace(to);
-    else router.dismissTo(to);
+    if (via === "push") openChatInTab(router, root, to);
+    else {
+      // Back down to the chat already open in this tab: close the screens over the tabs first.
+      router.dismissAll();
+      router.dismissTo(inSelectedTab(root, to) as Href);
+    }
   };
   return (
     <ScrollView

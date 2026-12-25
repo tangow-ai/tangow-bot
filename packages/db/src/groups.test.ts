@@ -101,6 +101,36 @@ describe("listSpaceGroupsForSpaces", () => {
     expect(query.select).not.toHaveProperty("archivedAt");
     expect(query.select).not.toHaveProperty("createdAt");
   });
+
+  it("leaves out a group deleted while its thread was read", async () => {
+    const bot = (id: string) => ({ bot: { id, name: id, color: "#111", runs: [] } });
+    const repos = createGroupRepos({
+      chatGroup: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "group-gone",
+            spaceId: "workspace-2",
+            name: "Gone",
+            userId: "user-1",
+            updatedAt: new Date("2026-08-20T00:00:00.000Z"),
+            thread: null,
+            people: [],
+            members: [bot("bot-1"), bot("bot-2")],
+          },
+        ]),
+      },
+      bot: { findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn().mockResolvedValue([]),
+    } as unknown as PrismaClient);
+    const actor = {
+      spaceId: "workspace-1",
+      userId: "user-1",
+      email: "user@example.test",
+      isDeploymentOwner: false,
+    };
+
+    await expect(repos.listSpaceGroupsForSpaces(actor, ["workspace-2"])).resolves.toEqual([]);
+  });
 });
 
 describe("archiveGroup", () => {
@@ -187,7 +217,7 @@ describe("archiveGroup", () => {
     expect(queryRaw).toHaveBeenCalled();
     expect(findManyRuns).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ threadId: "thread-1" }),
+        where: expect.objectContaining({ threadId: { in: ["thread-1"] } }),
       }),
     );
     expect(findFirst).toHaveBeenCalledWith(

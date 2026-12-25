@@ -23,6 +23,7 @@ vi.mock("react-native", () => {
     Text: "Text",
     View: "View",
     Linking: { openURL: () => Promise.resolve() },
+    Platform: { select: (choices: { ios?: unknown }) => choices.ios },
     StyleSheet: {
       create: <T,>(styles: T) => styles,
       flatten,
@@ -34,7 +35,14 @@ vi.mock("react-native", () => {
 vi.mock("@ronradtke/react-native-markdown-display", () => {
   const chain = { set: () => chain, add: () => chain, linkify: {} as unknown };
   chain.linkify = chain;
-  return { default: () => null, MarkdownStream: () => null, createMarkdownIt: () => chain };
+  return {
+    default: () => null,
+    MarkdownStream: () => null,
+    createMarkdownIt: () => chain,
+    renderRules: () => ({
+      paragraph: (node: ASTNode) => createElement("View", { key: node.key }),
+    }),
+  };
 });
 vi.mock("./table-grid.native", () => ({}));
 
@@ -164,6 +172,18 @@ describe("a mention in the bot's markdown", () => {
       style?: unknown;
     }>;
   }
+
+  it.each(["link", "paragraph"])("keeps its %s mounted when the message draws again", (type) => {
+    // The library names every node anew on each render.
+    const drawn = (key: string) =>
+      markdown.rules[type]?.(
+        { ...astNode(type, [], "", NOTION), key, index: 2 },
+        [],
+        [body],
+        markdown.style,
+      ) as ReactElement;
+    expect(drawn("rnmr_1").key).toBe(drawn("rnmr_2").key);
+  });
 
   it("takes the sentence's type, bold inside bold, never the code chip of a code label", () => {
     const view = drawLink(

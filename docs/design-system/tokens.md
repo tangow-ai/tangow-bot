@@ -30,6 +30,7 @@ way: `sheet`, then its `group`s.
 | `secondary` | `#E8E8EA` | `#56565A` | secondary capsule, Stop |
 | `secondaryForeground` | `#1D1D1F` | `#F5F5F7` | |
 | `chatBot` | `#FFFFFF` | `#2C2C2F` | the bot's paper: every bot bubble, and everything the bot produces |
+| `chatBotFill` | `#F5F5F7` | `#363639` | a fill on the bot's paper: a widget's card, code block, chart track or picture placeholder; `mutedForeground` on it stays ≥ 4.5:1 in both themes, which `well` and `linkMentionTile` do not |
 | `chatUser` | `#1D1D1F` | `#636366` | user bubble and avatar: ink in light, a clear step above the bot's paper in dark |
 | `chatUserForeground` | `#FFFFFF` | `#F5F5F7` | |
 | `mentionChip` | `#EDEDF0` | `#3A3A3D` | a mention token selected in the composer |
@@ -46,6 +47,7 @@ way: `sheet`, then its `group`s.
 | `surface` | `#FFFFFF` | `#3C3C3F` | the one elevation: the decision card |
 | `sheet` | `#F5F5F7` | `#232326` | the opaque plane of the side panel and the overlay windows |
 | `group` | `#FFFFFF` | `#333336` | a settings group or an activity day on a sheet |
+| `inboxCard` | `#FFFFFF` | `#262628` | a section's card of chats on the iPhone Home, a step above `background` (white at 7 % in dark, flattened) |
 | `well` | `#EEEEF1` | `#4E4E50` | reading matter and fields inside a decision card; a file's or the computer's icon tile |
 | `sidebar` | `#F5F5F7` | `#2C2C2E` | the opaque fallback of the sidebar's glass |
 | `sidebarForeground` | `#1D1D1F` | `#F5F5F7` | |
@@ -126,6 +128,11 @@ The tokens spend a short set of roles. A new text style picks one of them.
 | Title | 22 / 28, 700 | 22 / 28, 700 |
 | Hero | — | 24 / 30, 700 |
 
+`shelfTitle` spends the Title role on the web, for a Library shelf's heading.
+`previewTitle` (11 / 13, 700) and `previewText` (8 / 11) are not reading text: they
+draw a document's first lines on a Library card's sheet of paper, a picture of the
+page at about half scale.
+
 Don't: a half-point size or a fractional line height.
 
 Fonts: one family for the bot and the person, the system's own.
@@ -143,7 +150,8 @@ Layout, in px: `sidebar 280`, `thread 800`, `header 56`, `panel 384`,
 `pe-panel-wide` on the thread beside it), `max-w-block` (a framed block standing
 alone in the thread, §3.3); `composerField 220` —
 `max-h-composer-field`, the web/desktop composer field before it scrolls
-internally. Gaps use the native Tailwind scale, which accepts any
+internally; `quickBar 680` and `quickBarThread 404` — `w-quick-bar` and
+`max-h-quick-bar-thread`, the macOS quick bar and its messages before they scroll. Gaps use the native Tailwind scale, which accepts any
 multiple of 0.25 rem: `gap-3` is 12, `gap-5` is 20, `gap-7` is 28. Never
 `gap-[…]`. Spacing sits on a 4 px grid; a hairline sits on a whole pixel.
 
@@ -185,6 +193,7 @@ navigation panel 16 (24 − 8). Media inside a panel is 12. Settings groups are
 | `settled` | `0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05)` | `inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.05)` | an answered framed block: back on the bot's paper, the `bubble` edge |
 | `sheet` | `0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)` | `0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)` | the side panel, an overlay window |
 | `group` | `0 0 0 1px rgba(0, 0, 0, 0.05)` | `0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)` | a group's hairline |
+| `inboxCard` | `0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)` | `0 0 0 0.5px rgba(255, 255, 255, 0.07)` | an iPhone Home card's edge: a half-point hairline, and a breath of lift in light |
 
 Utilities `shadow-row`, `shadow-bubble`, `shadow-card`, `shadow-composer-rest`,
 `shadow-composer-focus`, `shadow-floating`, `shadow-settled`, `shadow-sheet`,
@@ -235,12 +244,16 @@ format's maximum height). Link mention: `linkMentionIcon 16` (the site icon in t
 text, web and iOS) and `linkMentionGap 5` (between that icon and the label). Entity
 mention: `mentionGlyph 16` (a bot, group, everyone or skill glyph in the text, web and iOS)
 and `mentionGap 4` (between that glyph and the name).
+Section icon: `sectionIcon 20` (a section's clay object before its name in the sidebar) and
+`sectionIconChoice 56` (the same in the grid where it is chosen).
 Onboarding: `field 56` and `fieldShort 52` (a floating-label field, and on a phone
 under 760 px tall), `primaryButton 52` (the full-width main button), `logo 30` with
 `logoTop 18` and `logoBottom 12` (its clear space at phone width: at least the
 wordmark's x-height, 0.46 × its height, the screen's rounded corners included),
 `onboardingBot 52`, `onboardingBotGap 8` and `onboardingBotStep 32` (an avatar of the first-bot
 picker's strip, the space between two, and a chevron at its ends).
+Library (web): `libraryCard 148` (a card's width), `libraryPreview 184` (its
+preview's height), `libraryShelfIcon 26` (the clay object before a shelf's name).
 
 The sizes a primitive needs as a class are mapped into Tailwind's spacing
 namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
@@ -248,7 +261,9 @@ namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
 `--spacing-mobile-stack`, `--spacing-call-button`, `--spacing-message`,
 `--spacing-composer-attachment-thumb`, `--spacing-composer-attachment-tile`,
 `--spacing-composer-remove`, `--spacing-link-card`, `--spacing-link-thumb`,
-`--spacing-link-icon-inset`, `--spacing-link-photo-max` — so `size-composer-icon`, `h-capsule` and
+`--spacing-link-icon-inset`, `--spacing-link-photo-max`, `--spacing-section-icon`,
+`--spacing-section-icon-choice`, `--spacing-library-card`,
+`--spacing-library-preview`, `--spacing-library-shelf-icon` — so `size-composer-icon`, `h-capsule` and
 `w-message` resolve to the token instead of an arbitrary value. `selectedRing`
 is mapped to `--ring-width-selected`, so `ring-selected` draws it. The rest are
 spent through a `size` prop.

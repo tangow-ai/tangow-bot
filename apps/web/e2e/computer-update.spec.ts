@@ -1,6 +1,12 @@
-import type { ComputerStatus, ComputerUpdate, ComputerUpdateAllResult } from "@tangow/contracts";
+import type {
+  ComputerListItem,
+  ComputerStatus,
+  ComputerUpdate,
+  ComputerUpdateAllResult,
+} from "@tangow/contracts";
 import {
   activeBotId,
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
@@ -76,6 +82,34 @@ test("global Computer settings updates idle computers without taking control and
   });
   await captureScreenshot(page, testInfo, "computer-settings-batch-result");
   await rpc(page, "computer/release", { botId: busyBotId });
+});
+
+test("the open computer preview shows an available update", async ({ page }, testInfo) => {
+  await signup(page, `computer-notice-${Date.now()}@tangow.test`, "password12", "Computer Notice");
+  await completeOnboarding(page);
+  const chiefId = activeBotId(page);
+  await rpc(page, "computer/boot", { botId: chiefId });
+  // The fake provider has no image registry. Supply a published release notice for this UI flow.
+  await page.route("**/rpc/computer/status", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.json.updateAvailable = true;
+    await route.fulfill({ response, json: body });
+  });
+  await createNamedBot(page, "Scout");
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /^Chief/ })
+    .click();
+  await expect(page.getByPlaceholder("Message Chief")).toBeVisible();
+
+  await page.getByTestId("open-computer-panel").click();
+  const panel = page.getByTestId("side-panel");
+  await expect(panel.getByText("Update available")).toBeVisible();
+  await captureScreenshot(page, testInfo, "computer-preview-update-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByText("Update available")).toBeVisible();
+  await captureScreenshot(page, testInfo, "computer-preview-update-phone");
 });
 
 test("computer maintenance shows durable background progress and failure recovery", async ({
@@ -204,4 +238,49 @@ test("computer maintenance shows durable background progress and failure recover
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("button", { name: /Recovering Team Computer/ })).toHaveCount(0);
+});
+
+test("Computer settings saves a browser proxy per computer and refuses an invalid one", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `computer-proxy-${Date.now()}@tangow.test`, "password12", "Computer Proxy");
+  await completeOnboarding(page);
+  const settings = await openUserSettings(page, "computer");
+  const row = settings.getByTestId("computer-settings-row").first();
+  const input = row.getByLabel("Browser proxy");
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/rpc/computer/setBrowserProxy") saves.push("save");
+  });
+
+  await input.fill("socks5://user:secret@proxy.example.com:1080");
+  await input.press("Enter");
+  await expect(row.getByRole("alert")).toHaveText(
+    "Use socks5://, http:// or https:// with a host and port, without a username or password",
+  );
+  await expect(input).toHaveValue("socks5://user:secret@proxy.example.com:1080");
+
+  await input.fill("SOCKS5://Proxy.Example.com:1080");
+  await input.press("Enter");
+  await expect(row.getByRole("status")).toHaveText("Applies the next time the computer starts");
+  await expect(input).toHaveValue("socks5://proxy.example.com:1080");
+  await captureBothThemes(page, testInfo, "computer-browser-proxy-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "computer-browser-proxy-phone");
+
+  // The same proxy in other letter case is unchanged: nothing is sent.
+  await input.fill("socks5://PROXY.example.com:1080");
+  await expect(row.getByRole("status")).toHaveCount(0);
+  await input.press("Enter");
+  await expect(input).toHaveValue("socks5://proxy.example.com:1080");
+  const listed = await rpc<ComputerListItem[]>(page, "computer/list", {});
+  expect(listed[0]?.browserProxy).toBe("socks5://proxy.example.com:1080");
+  // Asserted after a round trip, so a stray save from the invalid or unchanged value has landed.
+  expect(saves).toEqual(["save"]);
+
+  await input.fill("");
+  await input.press("Enter");
+  await expect(row.getByRole("status")).toBeVisible();
+  const cleared = await rpc<ComputerListItem[]>(page, "computer/list", {});
+  expect(cleared[0]?.browserProxy).toBeNull();
 });

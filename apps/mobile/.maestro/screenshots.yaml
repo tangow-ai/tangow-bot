@@ -56,14 +56,32 @@ tags:
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
-- tapOn: "Activity"
+# The fixture leaves a channel proposal, a question and a mail draft waiting, so Your turn lists
+# them; the question is answered where it is listed.
+- tapOn: "Your turn.*"
 - extendedWaitUntil:
-    visible: "Recent"
+    visible: ".*Create channel.*"
     timeout: 10000
-- takeScreenshot: "05-activity"
+- assertVisible: ".*Which mood should the references follow.*"
+- takeScreenshot: "04b-your-turn"
+- tapOn: "Calm and airy.*"
+- extendedWaitUntil:
+    notVisible: "Bold and graphic.*"
+    timeout: 10000
+- tapOn: "Home"
+
+# The person's own uploads stay out of the Library; the widget the Writer bot built is shelved.
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "launch-checklist.html.*"
+    timeout: 10000
+- takeScreenshot: "04c-library"
+- tapOn: "Home"
 
 - tapOn: "Search"
 - inputText: "fixture"
+# On iOS the keyboard covers the tab bar, which shows through it.
+- takeScreenshot: "05-search-keyboard"
 # iOS hides the keyboard with a tap that can land on a result; submitting closes it instead.
 - runFlow:
     when:
@@ -124,6 +142,12 @@ tags:
     visible: "Update all computers|No computers|(Private|Team) Computer"
     timeout: 10000
 - takeScreenshot: "10c-computer-settings"
+- tapOn: "Browser proxy(, .*)?"
+- extendedWaitUntil:
+    visible: "Applies the next time the computer starts"
+    timeout: 10000
+- takeScreenshot: "10c2-computer-browser-proxy"
+- tapOn: "Cancel"
 - runFlow:
     file: subflows/open-link.yaml
     env:
@@ -137,33 +161,85 @@ tags:
 - tapOn: "Change password(, .*)?"
 - assertVisible: "Current password"
 - takeScreenshot: "10b-change-password"
+# A deep link over the iOS password sheet would leave the model picker without a Back button.
+- runFlow: subflows/restart-app.yaml
 
 - runFlow:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///models"
 - extendedWaitUntil:
-    visible: "Active model"
+    visible: "Your default.*"
     timeout: 10000
-- tapOn: "Active model"
-- tapOn: "Auto"
-- assertVisible: "Fast"
+- assertNotVisible: ".*Sign in.*"
+- tapOn: "Your default.*"
+- extendedWaitUntil:
+    visible: "Scripted runtime.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- assertVisible: "Sonnet.*"
+- takeScreenshot: "11-model-picker"
+- scrollUntilVisible:
+    element: "ChatGPT/Codex"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: "11-model-picker-codex"
+- scrollUntilVisible:
+    element: "Auto(, .*)?"
+    direction: UP
+- tapOn: "Auto(, .*)?"
+- tapOn: "How Auto chooses(, .*)?"
+- assertVisible: "Quick"
 - assertVisible: "Everyday"
 - assertVisible: "Complex"
+- waitForAnimationToEnd
 - takeScreenshot: "11-auto-models"
-- tapOn: "Active model"
-- tapOn: "Scripted.*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Back"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "Your default, Scripted runtime.*"
+    timeout: 10000
+- assertNotVisible: "How Auto chooses(, .*)?"
+- extendedWaitUntil:
+    visible: "Not set up"
+    timeout: 10000
+- assertVisible: "Space owner only\\s+Set up on the web"
 - takeScreenshot: "11-models"
+- runScript: subflows/configure-decision-model.js
+- tapOn: "Your default.*"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "typesafe/jev-1[.]13"
+    timeout: 10000
+- assertVisible: "Space owner only"
+- assertNotVisible: "(?s).*Set up on the web.*"
+- takeScreenshot: "11-models-configured"
 
 - runFlow:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///account"
-- tapOn: "Providers(, .*)?"
+- tapOn: "Connections(, .*)?"
 - extendedWaitUntil:
     visible: "Models"
     timeout: 10000
-- takeScreenshot: "11c-providers"
+- assertVisible: "Claude subscription.*"
+- assertVisible: "Anthropic API key.*Connected.*"
+- takeScreenshot: "11c-connections"
+- tapOn: "Claude subscription.*"
+- assertVisible: ".*Claude Code.*Sign in.*"
+- takeScreenshot: "11e-claude-subscription"
+- tapOn: "Claude subscription.*"
 - scrollUntilVisible:
     element: "Show more"
     direction: DOWN
@@ -174,6 +250,11 @@ tags:
     # Each swipe takes about four seconds; the full list needs more than the default 20.
     timeout: 40000
 - takeScreenshot: "11b-all-providers"
+- tapOn: "Show less"
+- scrollUntilVisible:
+    element: "Replace API key"
+    direction: DOWN
+- takeScreenshot: "11d-provider-detail"
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -293,8 +374,41 @@ tags:
     timeout: 10000
 - assertVisible: "Voice and replies(, .*)?"
 - assertVisible: "Model(, .*)?"
-- assertVisible: "(.*, )?Space default.*"
+- assertVisible: "(.*, )?Default.*"
 - takeScreenshot: "17-bot-settings"
+- tapOn: "Model(, .*)?"
+- tapOn: "Model, Default.*"
+- extendedWaitUntil:
+    visible: "Scripted runtime.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-model-picker"
+- tapOn: "Scripted runtime.*"
+- extendedWaitUntil:
+    visible: "Model, Scripted runtime.*"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-model"
+- tapOn: "Model, Scripted runtime.*"
+- tapOn: "Opus"
+- extendedWaitUntil:
+    visible: "Thinking, Default \\(Medium\\)"
+    timeout: 10000
+- tapOn: "Thinking, Default \\(Medium\\)"
+- extendedWaitUntil:
+    visible: "Extra high"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "17-bot-thinking-claude-code"
+- tapOn: "Max"
+- extendedWaitUntil:
+    visible: "Thinking, Max"
+    timeout: 10000
+- tapOn: "Model, Opus.*"
+- tapOn: "Default.*"
+- assertVisible: "Model, Default.*"
+- waitForAnimationToEnd
+- back
 - tapOn: "Appearance"
 - extendedWaitUntil:
     visible: "Floppy"
@@ -369,6 +483,8 @@ tags:
 - scrollUntilVisible:
     element: "Delete group"
     direction: DOWN
+- assertVisible: "Archive group"
+- takeScreenshot: "20b-group-settings-actions"
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -406,6 +522,59 @@ tags:
     timeout: 10000
 - assertVisible: "Draft the reply to the refund request."
 - takeScreenshot: "21b-thread-run-error"
+
+# A channel the bot proposes waits on a tap; a created one opens its channel, the brief first.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- assertVisible: "Create channel"
+- takeScreenshot: "36-channel-card"
+- scrollUntilVisible:
+    element: ".*Channel created · Lisbon trip.*"
+    direction: UP
+    centerElement: true
+- takeScreenshot: "36b-channel-created"
+- tapOn:
+    text: "Open channel"
+    below: ".*Channel created · Lisbon trip.*"
+- extendedWaitUntil:
+    visible: "Plan four days in Lisbon in May for two.*"
+    timeout: 10000
+- assertVisible: "Researcher"
+- takeScreenshot: "36c-channel-opened"
+
+# A channel created in another space opens there, its brief signed by the primary bot.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- scrollUntilVisible:
+    element: ".*Channel created · Brand refresh.*"
+    direction: UP
+    centerElement: true
+- tapOn:
+    text: "Open channel"
+    below: ".*Channel created · Brand refresh.*"
+- extendedWaitUntil:
+    visible: "Refresh the studio.s brand for the spring launch.*"
+    timeout: 10000
+- assertVisible: "Researcher"
+- takeScreenshot: "36e-channel-other-space"
+# Back to the first space, where every later capture lives.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer&spaceId=${TANGOW_SCREENSHOT_SPACE_ID}"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
 
 - runFlow: subflows/restart-app.yaml
 
@@ -489,6 +658,19 @@ tags:
 - assertNotVisible: "Delete group"
 - takeScreenshot: "35-group-settings-member"
 
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
+- extendedWaitUntil:
+    visible: "Integrations(, .*)?"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Archived groups"
+    direction: DOWN
+- assertVisible: "Spring offsite"
+- takeScreenshot: "10f-archived-groups"
+
 - runFlow: subflows/restart-app.yaml
 
 # Verify saved appearance changes on already-mounted screens and modal routes.
@@ -553,6 +735,15 @@ tags:
     visible: "Launch checklist"
     timeout: 10000
 - takeScreenshot: "27-group-thread-dark"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_SHARE_BOT_ID}&name=Writer"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- takeScreenshot: "36d-channel-card-dark"
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -625,3 +816,18 @@ tags:
 - takeScreenshot: "30-computer-updated"
 - tapOn: "Done"
 - assertNotVisible: "Computer updated"
+
+# A group silenced for this person: the long-press sheet's item, then its dimmer name.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///"
+- scrollUntilVisible:
+    element: "Launch team.*"
+    timeout: 20000
+- longPressOn: "Launch team.*"
+- assertVisible: "(.*, )?Silence notifications"
+- takeScreenshot: "04b-group-organize"
+- tapOn: "(.*, )?Silence notifications"
+- assertNotVisible: "(.*, )?Silence notifications"
+- takeScreenshot: "04c-group-silenced"

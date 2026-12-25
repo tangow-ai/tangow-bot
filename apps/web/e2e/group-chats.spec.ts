@@ -8,6 +8,7 @@ import {
 } from "./helpers";
 import type { Page } from "./test";
 import { expect, test } from "./test";
+import { at, showThread } from "./thread-log";
 
 async function createBot(page: Page, name: string) {
   return createNamedBot(page, name);
@@ -50,60 +51,40 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await expect(page).toHaveURL(groupUrl);
   await expect(page.getByRole("combobox", { name: "Message Draft team" })).toBeVisible();
 
-  const groups = await rpc<
-    Array<{
-      id: string;
-      members: Array<{ botId: string; name: string; color: string; status?: string }>;
-    }>
-  >(page, "groups/list", {});
-  const groupSnapshot = await rpc<{
-    members?: Array<{ botId: string; name: string; color: string; status?: string }>;
-  }>(page, "threads/get", { groupId: draftGroupId });
-  await page.route("**/rpc/groups/list", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        json: groups.map((group) => ({
-          ...group,
-          members: group.members.map((member, index) => ({
-            ...member,
-            status: index === 0 ? "running" : "idle",
-          })),
-        })),
-      }),
-    });
+  // The shared author heading can be above the rows shown on the first frame.
+  const snapshot = await rpc<{ members: Array<{ botId: string }> }>(page, "threads/get", {
+    groupId: draftGroupId,
   });
-  await page.route("**/rpc/threads/get", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        json: {
-          ...groupSnapshot,
-          members: groupSnapshot.members?.map((member, index) => ({
-            ...member,
-            status: index === 0 ? "running" : "idle",
-          })),
-        },
-      }),
-    });
+  const restore = await showThread(
+    page,
+    Array.from({ length: 48 }, (_, index) => ({
+      id: `update-${index}`,
+      type: "bot.text" as const,
+      ts: at(1),
+      botId: index === 47 ? writerId : researcherId,
+      payload: { blocks: [{ kind: "text", text: `Progress update ${index}` }] },
+    })),
+    {
+      members: snapshot.members.map((member) => ({
+        ...member,
+        status: member.botId === researcherId ? "running" : "idle",
+      })),
+    },
+  );
+  const groupAvatar = page.getByTestId("bot-settings-trigger").getByRole("img", {
+    name: /Researcher.*Research Writer|Research Writer.*Researcher/,
   });
-  await page.reload();
-  // Anchor ^ so Now/Recent activity rows ("Bot · Draft team, …") do not match.
-  const groupAvatar = page
-    .locator("aside")
-    .first()
-    .getByRole("button", { name: /^Draft team/ })
-    .locator(".tangow-group-avatar");
-  await expect(groupAvatar).toBeVisible();
-  await expect(groupAvatar.locator(".tangow-clay-avatar")).toHaveCount(2);
-  const workingAvatar = groupAvatar.locator('.tangow-clay-avatar[data-working="true"]');
-  await expect(workingAvatar).toHaveCount(1);
-  // A member in the sidebar's stack is under 20 px: the simplified still, even while it works.
-  await expect(workingAvatar.locator("img")).toHaveAttribute("src", /-mini\.webp/);
-  await expect(groupAvatar.locator(".tangow-clay-face")).toHaveCount(0);
+  await expect(groupAvatar.locator('[data-working="true"]')).toHaveCount(1);
+  const history = page.getByTestId("transcript");
+  await expect(history.getByText("Progress update 47")).toBeInViewport();
+  await expect(history.getByText("Progress update 0", { exact: true })).toBeAttached();
+  await expect(history.locator('[data-slot="message-row-author"]')).toHaveText([
+    "Researcher",
+    "Research Writer",
+  ]);
+  await expect(history.getByText("Progress update 47")).toBeInViewport();
   await captureScreenshot(page, testInfo, "group-avatar-active");
-  await page.unroute("**/rpc/groups/list");
-  await page.unroute("**/rpc/threads/get");
+  await restore();
   await page.reload();
 
   await page.getByTestId("bot-settings-trigger").click();
@@ -266,4 +247,37 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await page.goto(`/app/g/${reviewGroup.id}`);
   await page.waitForURL(/\/app\/(?!g\/)[^/]+$/);
   await expect(page.getByRole("combobox", { name: /Message/ })).toBeVisible();
+});
+
+test("archive a group from its panel, then restore it from the archived list", async ({
+  page,
+}, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `group-archive-${stamp}@tangow.test`, "password12", "Archive E2E");
+  await completeOnboarding(page);
+  const plannerId = await createBot(page, "Planner");
+  const scoutId = await createBot(page, "Scout");
+  const group = await rpc<{ id: string }>(page, "groups/create", {
+    name: "Kitchen renovation",
+    botIds: [plannerId, scoutId],
+  });
+  await page.goto(`/app/g/${group.id}`);
+
+  await page.getByTestId("bot-settings-trigger").click();
+  const panel = page.getByTestId("side-panel");
+  await expect(panel.getByRole("button", { name: "Archive group", exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "group-panel-archive");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "group-panel-archive-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await panel.getByRole("button", { name: "Archive group", exact: true }).click();
+  const sidebar = page.locator("aside").first();
+  await expect(sidebar.getByRole("button", { name: /^Kitchen renovation/ })).toHaveCount(0);
+  await sidebar.getByRole("button", { name: /^Archived/ }).click();
+  await expect(sidebar.getByText("Kitchen renovation", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "group-archived-list");
+
+  await sidebar.getByRole("button", { name: "Restore Kitchen renovation" }).click();
+  await expect(sidebar.getByRole("button", { name: /^Kitchen renovation/ })).toBeVisible();
 });

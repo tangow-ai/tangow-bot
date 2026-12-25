@@ -5,7 +5,10 @@ import type {
   ComputerMode,
   EntryId,
   Group,
+  GroupAuthorBot,
   GroupPerson,
+  HarnessAuthAction,
+  HarnessAuthState,
   Me,
   ModelCatalogEntry,
   ModelCredential,
@@ -391,9 +394,12 @@ export type ApiRequestContext = {
   headers: Record<string, string>;
 };
 
-export async function captureApiRequestContext(): Promise<ApiRequestContext> {
+/** Pins a request to the current server and a space: the selected one unless another is named. */
+export async function captureApiRequestContext(
+  spaceId: string | null = selectedSpaceId(),
+): Promise<ApiRequestContext> {
   const apiBase = currentApiBase();
-  const headers = await authHeaders(selectedSpaceId());
+  const headers = await authHeaders(spaceId);
   if (apiBase !== currentApiBase()) {
     throw new Error(t("The server changed while starting the request"));
   }
@@ -770,6 +776,9 @@ export type MobileBot = Pick<
 
 export type MobileBotSection = BotSection;
 
+export const harnessAuth = (input: HarnessAuthAction) =>
+  rpc<HarnessAuthState>("models/harnessAuth", input);
+
 export type MobileMe = Pick<
   Me,
   | "userId"
@@ -799,6 +808,7 @@ export type MobileGroup = Pick<
   | "description"
   | "preview"
   | "pinned"
+  | "muted"
   | "sectionId"
   | "archivedAt"
   | "unread"
@@ -808,25 +818,31 @@ export type MobileGroup = Pick<
   | "canManage"
   | "leadBotId"
 > &
-  Partial<Pick<Group, "spaceId" | "creatorId">>;
+  Partial<Pick<Group, "spaceId" | "creatorId" | "threadId">>;
 
 /** A group as an older server sends it, from before groups held people. */
-type ServerGroup = Omit<MobileGroup, "people" | "canManage" | "leadBotId" | "members"> &
-  Partial<Pick<MobileGroup, "people" | "canManage" | "leadBotId">> & {
+type ServerGroup = Omit<MobileGroup, "people" | "canManage" | "leadBotId" | "members" | "muted"> &
+  Partial<Pick<MobileGroup, "people" | "canManage" | "leadBotId" | "muted">> & {
     members: (Omit<MobileGroup["members"][number], "canUse"> & { canUse?: boolean })[];
   };
 
-/** The Space's groups; one from an older server is the viewer's own, with only their bots. */
-export async function listGroups(): Promise<MobileGroup[]> {
-  return (await rpc<ServerGroup[]>("groups/list")).map((group) => ({
+/** A group as this app reads it; one from an older server is the viewer's own, with only their bots. */
+export function groupFromServer(group: ServerGroup): MobileGroup {
+  return {
     ...group,
     members: group.members.map((member) => ({ ...member, canUse: member.canUse ?? true })),
     people: group.people ?? [],
     canManage: group.canManage ?? true,
     leadBotId: group.leadBotId ?? null,
+    muted: group.muted ?? false,
     // A server from before it said who made a group lists them first.
     creatorId: group.creatorId ?? group.people?.[0]?.userId,
-  }));
+  };
+}
+
+/** The Space's groups. */
+export async function listGroups(): Promise<MobileGroup[]> {
+  return (await rpc<ServerGroup[]>("groups/list")).map(groupFromServer);
 }
 
 export type MobileSpace = Space;
@@ -877,6 +893,8 @@ export type MobileSnapshot = {
   members?: MobileGroup["members"];
   /** A group's people, and those who wrote in it before leaving, for each message's author. */
   people?: GroupPerson[];
+  /** Bots that wrote in a group and are not in it, such as the primary bot that briefed it. */
+  authorBots?: GroupAuthorBot[];
   computer?: {
     state: string;
     controlHolder: string;
@@ -965,7 +983,7 @@ export function keepUnchangedRows(
 }
 
 /** Deep equality for JSON-shaped values (what the API returns). */
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (a instanceof Map || b instanceof Map) {

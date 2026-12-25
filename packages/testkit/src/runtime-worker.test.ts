@@ -3,7 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { FrameSummary } from "@tangow/adapters/runtime-worker";
 import { bundleGuest } from "@tangow/agent-run-worker/bundle";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import type { ThreadEntries } from "@tangow/core";
+import { applyEntryEvent, projectThreadView, threadEntriesOf } from "@tangow/core";
+import { progressSinceLastEntry } from "@tangow/db";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
@@ -80,7 +83,173 @@ const note: ModelEmulatorStep = {
   response: { type: "tool", id: "note", name: "scratchpad_add", arguments: { title: "Plan" } },
 };
 
+const streamedMessage = (name: string, id: string, word: string): ModelEmulatorStep => ({
+  expect(request) {
+    expect(request.tools?.some((tool) => tool.function.name === `mcp__tangow__${name}`)).toBe(true);
+  },
+  response: {
+    type: "tool",
+    name,
+    id,
+    arguments: { message: `${word} reply.` },
+    argumentChunks: [`{"message":"${word}`, ' reply."}'],
+  },
+});
+
 describe("a run whose bot runs in a guest", () => {
+  it("shows a safe prefix before the model finishes, then replaces it once on reconnect", async () => {
+    const more = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const secret = "sample-credential";
+    const prefix = 'First line\n"Second" ';
+    const run = await fixture({
+      secrets: [secret],
+      steps: [
+        {
+          expect() {},
+          response: {
+            type: "tool",
+            id: "say",
+            name: "message_user",
+            text: "Private notes.",
+            arguments: { message: `${prefix}${secret} end.` },
+            argumentChunks: [
+              '{"message":"First line',
+              '\\n\\"Second\\" sample-',
+              'credential end."}',
+            ],
+            afterArgumentChunk: async (index) => {
+              if (index === 0) await more.promise;
+              if (index === 1) await release.promise;
+            },
+          },
+        },
+        finishing[1]!,
+      ],
+    });
+    const runId = await run.send("Write two lines.");
+    const running = run.continueRun(runId);
+    const visible = (held: ThreadEntries) =>
+      projectThreadView(held.entries, { progress: held.layer }).rows.flatMap(({ item }) =>
+        item.kind === "message" && item.role === "bot"
+          ? item.blocks.flatMap((block) =>
+              block.kind === "text" || block.kind === "progress" ? [block.text] : [],
+            )
+          : [],
+      );
+    let held: ThreadEntries;
+    try {
+      const snapshot = async () =>
+        threadEntriesOf({
+          entries: [],
+          olderCursor: null,
+          progress: await progressSinceLastEntry(run.prisma, run.thread.id, [runId]),
+        });
+      await vi.waitFor(async () => expect(visible(await snapshot())).toEqual(["First line"]), {
+        timeout: 5000,
+      });
+      more.resolve();
+      await vi.waitFor(async () => expect(visible(await snapshot())).toEqual([prefix.trim()]), {
+        timeout: 5000,
+      });
+      held = await snapshot();
+      expect((await run.runEntries(runId)).some((entry) => entry.type === "assistant.text")).toBe(
+        false,
+      );
+      expect(run.model.served).toHaveLength(0);
+    } finally {
+      more.resolve();
+      release.resolve();
+      await running;
+    }
+    run.model.assertComplete();
+    const final = `${prefix}[redacted] end.`;
+    for await (const event of run.events.follow(run.thread.id, 0)) {
+      held = applyEntryEvent(held, event);
+      expect(visible(held)).toHaveLength(1);
+      if (event.type === "run.completed" || event.type === "run.failed") break;
+    }
+    expect(visible(held)).toEqual([final]);
+    expect(held.layer.size).toBe(0);
+    expect(
+      (await run.runEntries(runId)).filter((entry) => entry.type === "assistant.text"),
+    ).toHaveLength(1);
+  });
+
+  it("keeps other tools' message fields and repeated replies out of the live feed", async () => {
+    const run = await fixture({
+      steps: [
+        streamedMessage("message_bot", "other", "Private"),
+        streamedMessage("message_user", "say", "Public"),
+        streamedMessage("message_user", "repeat", "PUBLIC"),
+        {
+          async expect() {
+            const progress = await run.prisma.event.findMany({
+              where: { type: "thread.progress" },
+              orderBy: { seq: "asc" },
+            });
+            expect(
+              progress.flatMap(({ payload }) => {
+                const { activity, text } = payload as { activity?: boolean; text: string };
+                return activity ? [] : [text];
+              }),
+            ).toEqual(["Public"]);
+          },
+          response: { type: "text", text: recap },
+        },
+      ],
+    });
+    const runId = await run.send("Write a reply once.");
+    await run.continueRun(runId);
+    run.model.assertComplete();
+    expect(
+      (await run.runEntries(runId)).filter((entry) => entry.type === "assistant.text"),
+    ).toHaveLength(1);
+  });
+
+  it("waits for approval before exposing a message", async () => {
+    const run = await fixture({
+      steps: [streamedMessage("message_user", "say", "Approval")],
+    });
+    await run.prisma.actionApprovalRule.create({
+      data: {
+        spaceId: run.spaceId,
+        createdByUserId: run.userId,
+        effect: "require_approval",
+        matchKind: "tool",
+        matchValue: "message_user",
+      },
+    });
+    // Pausing deletes progress rows. A connected client would already have seen any preview.
+    const writes = vi.spyOn(run.events, "append");
+    const runId = await run.send("Check with me first.");
+    await run.continueRun(runId);
+    run.model.assertComplete();
+    expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe(
+      "waiting_input",
+    );
+    expect(
+      writes.mock.calls.flatMap(([event]) =>
+        event.type === "thread.progress" && !event.payload.activity ? [event.payload.text] : [],
+      ),
+    ).toEqual([]);
+  });
+
+  it("withdraws an unfinished reply when the worker disconnects before the call", async () => {
+    const run = await fixture({
+      faults: { cutBeforeGuestFrame: once((frame) => frame.type === "tool.call") },
+      steps: [streamedMessage("message_user", "say", "Interrupted")],
+    });
+    const runId = await run.send("Write a reply.");
+    await expect(run.continueRun(runId)).rejects.toThrow("Run setup failed; retrying");
+    run.model.assertComplete();
+    const progress = await progressSinceLastEntry(run.prisma, run.thread.id, [runId]);
+    expect(progress.map((event) => event.payload.text)).toEqual(["Interrupted", ""]);
+    expect((await run.runEntries(runId)).some((entry) => entry.type === "assistant.text")).toBe(
+      false,
+    );
+  });
+
   it.each([
     ["in memory", async () => ({})],
     ["from its bundle", async () => ({ mode: "child" as const, guestEntry: await guestBundle() })],

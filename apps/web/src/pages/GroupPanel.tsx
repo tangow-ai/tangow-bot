@@ -15,7 +15,7 @@ import {
   Textarea,
   UserAvatar,
 } from "@tangow/ui-web";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { rpc } from "../lib/rpc";
@@ -190,13 +190,11 @@ export function CreateGroupForm({
   bots,
   spaceId,
   userId,
-  onCancel,
   onCreate,
 }: {
   bots: Bot[];
   spaceId: string | undefined;
   userId: string;
-  onCancel: () => void;
   onCreate: (input: GroupInput) => Promise<void>;
 }) {
   const { t } = useLingui();
@@ -231,20 +229,9 @@ export function CreateGroupForm({
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-[13.5px] text-muted-foreground">
-          <Trans>New group</Trans>
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t`Cancel new group`}
-          onClick={onCancel}
-          className="text-muted-foreground"
-        >
-          <X />
-        </Button>
-      </div>
+      <p className="mb-4 text-[13.5px] text-muted-foreground">
+        <Trans>New group</Trans>
+      </p>
       {error ? (
         <p role="alert" className="mb-3 text-[13px] text-destructive">
           {error}
@@ -284,13 +271,16 @@ export function CreateGroupForm({
         onChange={setSelected}
         maxHeight="max-h-[280px]"
       />
-      <Button
-        className="mt-5 w-full"
-        disabled={submitting || !validSelection(name, selected)}
-        onClick={() => void create()}
-      >
-        {submitting ? <Trans>Creating…</Trans> : <Trans>Create group</Trans>}
-      </Button>
+      <div className="mt-5 flex justify-end">
+        <Button
+          variant="capsule"
+          size="capsule"
+          disabled={submitting || !validSelection(name, selected)}
+          onClick={() => void create()}
+        >
+          {submitting ? <Trans>Creating…</Trans> : <Trans>Create group</Trans>}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -303,6 +293,7 @@ export function GroupSettings({
   bots,
   userId,
   onSave,
+  onArchive,
   onRemove,
   onLeave,
 }: {
@@ -310,6 +301,7 @@ export function GroupSettings({
   bots: Bot[];
   userId: string;
   onSave: (input: Partial<GroupInput> & { leadBotId?: string | null }) => Promise<void>;
+  onArchive: () => Promise<void>;
   onRemove: () => Promise<void>;
   onLeave: () => Promise<void>;
 }) {
@@ -333,7 +325,7 @@ export function GroupSettings({
   const [lead, setLead] = useState(group.leadBotId);
   // The lead leaves with its bot; the first bot answers then.
   const currentLead = lead && nextBotIds.includes(lead) ? lead : null;
-  const [pending, setPending] = useState<"save" | "remove" | "leave" | null>(null);
+  const [pending, setPending] = useState<"save" | "archive" | "remove" | "leave" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const spacePeople = useSpacePeople(group.canManage ? group.spaceId : undefined, userId);
   // Someone the Space no longer lists stays pickable, so the creator can still take them out.
@@ -355,7 +347,10 @@ export function GroupSettings({
     [bots, group.members],
   );
 
-  async function mutate(kind: "save" | "remove" | "leave", action: () => Promise<void>) {
+  async function mutate(
+    kind: "save" | "archive" | "remove" | "leave",
+    action: () => Promise<void>,
+  ) {
     if (pending) return;
     setPending(kind);
     setError(null);
@@ -367,9 +362,11 @@ export function GroupSettings({
           ? cause.message
           : kind === "save"
             ? t`Could not save group`
-            : kind === "remove"
-              ? t`Could not remove group`
-              : t`Could not leave group`,
+            : kind === "archive"
+              ? t`Could not archive group`
+              : kind === "remove"
+                ? t`Could not remove group`
+                : t`Could not leave group`,
       );
     } finally {
       setPending(null);
@@ -411,14 +408,17 @@ export function GroupSettings({
             />
           ))}
         </div>
-        <Button
-          variant="destructive"
-          className="mt-5 w-full"
-          disabled={pending !== null}
-          onClick={() => void mutate("leave", onLeave)}
-        >
-          {pending === "leave" ? <Trans>Leaving…</Trans> : <Trans>Leave group</Trans>}
-        </Button>
+        <div className="-me-3 mt-5 flex justify-end">
+          <Button
+            variant="tertiary"
+            size="capsule"
+            className="text-destructive hover:text-destructive"
+            disabled={pending !== null}
+            onClick={() => void mutate("leave", onLeave)}
+          >
+            {pending === "leave" ? <Trans>Leaving…</Trans> : <Trans>Leave group</Trans>}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -489,21 +489,35 @@ export function GroupSettings({
           </NativeSelect>
         </label>
       ) : null}
-      <Button
-        className="mt-5 w-full"
-        disabled={pending !== null || !validSelection(name, nextBotIds)}
-        onClick={() => void mutate("save", save)}
-      >
-        {pending === "save" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-      </Button>
-      <Button
-        variant="destructive"
-        className="mt-4 w-full"
-        disabled={pending !== null}
-        onClick={() => void mutate("remove", onRemove)}
-      >
-        {pending === "remove" ? <Trans>Deleting…</Trans> : <Trans>Delete group</Trans>}
-      </Button>
+      <div className="mt-5 flex justify-end">
+        <Button
+          variant="capsule"
+          size="capsule"
+          disabled={pending !== null || !validSelection(name, nextBotIds)}
+          onClick={() => void mutate("save", save)}
+        >
+          {pending === "save" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+        </Button>
+      </div>
+      <div className="-me-3 mt-8 flex justify-end gap-1">
+        <Button
+          variant="tertiary"
+          size="capsule"
+          disabled={pending !== null}
+          onClick={() => void mutate("archive", onArchive)}
+        >
+          {pending === "archive" ? <Trans>Archiving…</Trans> : <Trans>Archive group</Trans>}
+        </Button>
+        <Button
+          variant="tertiary"
+          size="capsule"
+          className="text-destructive hover:text-destructive"
+          disabled={pending !== null}
+          onClick={() => void mutate("remove", onRemove)}
+        >
+          {pending === "remove" ? <Trans>Deleting…</Trans> : <Trans>Delete group</Trans>}
+        </Button>
+      </div>
     </div>
   );
 }

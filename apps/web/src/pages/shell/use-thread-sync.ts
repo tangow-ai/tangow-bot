@@ -1,4 +1,5 @@
-import type { ComputerStatus, ProductEvent } from "@tangow/contracts";
+import { ORPCError } from "@orpc/client";
+import type { ComputerStatus, ProductEvent, ThreadSnapshot } from "@tangow/contracts";
 import {
   appendedEntries,
   blocksOfBotWords,
@@ -29,6 +30,12 @@ import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 
 const THREAD_SNAPSHOT_TIMEOUT_MS = 2_000;
+
+/**
+ * Answers that take the thread away from this person, unlike a timeout or a server that is down. The
+ * API never forbids a read, but a proxy in front of it can: its 403 reads as `FORBIDDEN`.
+ */
+const REFUSALS: ReadonlySet<string> = new Set(["NOT_FOUND", "UNAUTHORIZED", "FORBIDDEN"]);
 
 function threadSnapshotSignal(parent: AbortSignal): AbortSignal {
   return AbortSignal.any([parent, AbortSignal.timeout(THREAD_SNAPSHOT_TIMEOUT_MS)]);
@@ -82,6 +89,9 @@ export function useThreadSync({
   // effect below, which should only restart when the active bot changes).
   const searchParamsRef = useRef(searchParams);
   searchParamsRef.current = searchParams;
+  // Read per event, so silencing the open group takes effect without resubscribing.
+  const activeGroupMuted = useRef(false);
+  activeGroupMuted.current = activeGroup?.muted ?? false;
   const threadRefreshEpoch = useRef(0);
   const groupRefreshEpoch = useRef(0);
   const readVisibleGroups = useRef(new Set<string>());
@@ -99,6 +109,68 @@ export function useThreadSync({
     });
   }
 
+  /** Reads a bot's thread; a refusal also takes down what was kept of it. */
+  async function readOrForget<T>(id: string, read: Promise<T>): Promise<T> {
+    try {
+      return await read;
+    } catch (error) {
+      if (error instanceof ORPCError && REFUSALS.has(error.code)) {
+        store.recentThread.current?.forget(id);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A message link's own jump reads the thread it opens: this waits for that read instead of making
+   * another. Without one in time, the subscription recovers as from any failed read.
+   */
+  async function openedByJump(signal: AbortSignal): Promise<ThreadSnapshot | null> {
+    store.openingJump.current = null;
+    // The jump starts in the same commit as this, one effect later.
+    await Promise.resolve();
+    return Promise.race([
+      store.openingJump.current,
+      new Promise<null>((resolve) =>
+        signal.addEventListener("abort", () => resolve(null), { once: true }),
+      ),
+    ]);
+  }
+
+  /** What stands beside a bot's thread: its computer, routines, taught skills and screen. */
+  function showBeside(id: string, computer: ComputerStatus | null) {
+    const epoch = historyEpoch.current;
+    const request = threadRefreshEpoch.current;
+    commitComputer(computer);
+    cacheComputerFor(id, { computer });
+    void refreshRoutines(id).catch(() => undefined);
+    void Promise.all([
+      rpc.skills.list({ botId: id }).catch(() => null),
+      refreshComputerScreen(id).catch(() => null),
+    ]).then(([skills]) => {
+      if (
+        activeBotId.current !== id ||
+        epoch !== historyEpoch.current ||
+        request !== threadRefreshEpoch.current
+      ) {
+        return;
+      }
+      if (skills) {
+        store.setTaughtSkills(skills);
+        store.setTaughtSkillsBotId(id);
+      }
+    });
+  }
+
+  function clearBesideGroup() {
+    // The computer of the bot whose run waits for you here stays; any other is not this thread's.
+    if (!computerBotId.current || computerRef.current?.botId !== computerBotId.current) {
+      commitComputer(null);
+    }
+    store.setRoutines([]);
+    store.setRoutinesBotId(null);
+  }
+
   async function refreshGroupThread(id: string, signal?: AbortSignal) {
     const scrollElement = messageScroll.current;
     const stickToEnd = !scrollElement || transcriptIsNearEnd(scrollElement);
@@ -114,12 +186,7 @@ export function useThreadSync({
       expandedHistoryThread.current === snap.threadId,
     );
     commitSnapshot(reconciled.snapshot);
-    // The computer of the bot whose run waits for you here stays; any other is not this thread's.
-    if (!computerBotId.current || computerRef.current?.botId !== computerBotId.current) {
-      commitComputer(null);
-    }
-    store.setRoutines([]);
-    store.setRoutinesBotId(null);
+    clearBesideGroup();
     // Keep the search-jump viewport; expandedHistoryThread merge still accepts live messages.
     // A jump the person made, even while this read was in flight, ends following the end.
     if (
@@ -141,7 +208,10 @@ export function useThreadSync({
     const request = ++threadRefreshEpoch.current;
     // Apply threads.get as soon as it returns so stop/takeover status is not held behind
     // routines/skills/screen fetches (progress can advance the cursor meanwhile).
-    const snap = await rpc.threads.get({ botId: id }, signal ? { signal } : undefined);
+    const snap = await readOrForget(
+      id,
+      rpc.threads.get({ botId: id }, signal ? { signal } : undefined),
+    );
     markOnce("rk:renderer:thread-response");
     if (
       activeBotId.current !== id ||
@@ -157,8 +227,7 @@ export function useThreadSync({
       expandedHistoryThread.current === snap.threadId,
     );
     commitSnapshot(reconciled.snapshot);
-    commitComputer(reconciled.computer);
-    cacheComputerFor(id, { computer: reconciled.computer });
+    showBeside(id, reconciled.computer);
     // A jump the person made, even while this read was in flight, ends following the end.
     if (
       stickToEnd &&
@@ -168,32 +237,13 @@ export function useThreadSync({
     ) {
       snapTranscriptToEndAfterFrame();
     }
-    void refreshRoutines(id).catch(() => undefined);
-    void Promise.all([
-      rpc.skills.list({ botId: id }).catch(() => null),
-      refreshComputerScreen(id).catch(() => null),
-    ]).then(([skills]) => {
-      if (
-        activeBotId.current !== id ||
-        epoch !== historyEpoch.current ||
-        request !== threadRefreshEpoch.current
-      ) {
-        return;
-      }
-      if (skills) {
-        store.setTaughtSkills(skills);
-        store.setTaughtSkillsBotId(id);
-      }
-    });
     return snap;
   }
 
   useEffect(() => {
     if (!active) return;
     const pendingJump = searchParamsRef.current.get("m");
-    if (!pendingJump) {
-      store.pinnedAroundRef.current = null;
-    }
+    store.pinnedAroundRef.current = null;
     screen.showCachedComputer(active.id);
     expandedHistoryThread.current = null;
     historyEpoch.current += 1;
@@ -203,15 +253,18 @@ export function useThreadSync({
       loadInitial: async () => {
         const primed = store.bootstrappedThread.current;
         store.bootstrappedThread.current = null;
-        // Pending search jumps load the around-page separately; avoid replacing it with latest.
-        return primed?.botId === active.id
-          ? primed
-          : pendingJump
-            ? rpc.threads.get({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) })
-            : refreshThread(active.id, threadSnapshotSignal(abort.signal));
+        if (primed?.botId === active.id) return primed;
+        const signal = threadSnapshotSignal(abort.signal);
+        if (!pendingJump) return refreshThread(active.id, signal);
+        const opened = await openedByJump(signal);
+        if (opened && !abort.signal.aborted) showBeside(active.id, opened.computer ?? null);
+        return opened;
       },
       loadHead: () =>
-        rpc.threads.head({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) }),
+        readOrForget(
+          active.id,
+          rpc.threads.head({ botId: active.id }, { signal: threadSnapshotSignal(abort.signal) }),
+        ),
       refresh: () => refreshThread(active.id, threadSnapshotSignal(abort.signal)),
       currentSnapshot: () => snapshotRef.current,
       subscribe: (cursor) =>
@@ -277,6 +330,8 @@ export function useThreadSync({
     });
     return () => {
       abort.abort();
+      // Coming back before another thread is read must not find this state and take it for current.
+      if (snapshotRef.current?.botId === active.id) commitSnapshot(null);
     };
   }, [active?.id, markBotReadIfVisible, notifyBrowserForEvent]);
 
@@ -311,15 +366,21 @@ export function useThreadSync({
     window.addEventListener("focus", markVisibleGroupRead);
     document.addEventListener("visibilitychange", markVisibleGroupRead);
     const pendingJump = searchParamsRef.current.get("m");
-    if (!pendingJump) store.leaveJumpWindow();
+    store.leaveJumpWindow();
     historyEpoch.current += 1;
     const abort = new AbortController();
     void runThreadSubscription({
       signal: abort.signal,
-      loadInitial: () =>
-        pendingJump
-          ? rpc.threads.get({ groupId }, { signal: threadSnapshotSignal(abort.signal) })
-          : refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
+      loadInitial: async () => {
+        const primed = store.bootstrappedThread.current;
+        store.bootstrappedThread.current = null;
+        if (primed?.groupId === groupId) return primed;
+        const signal = threadSnapshotSignal(abort.signal);
+        if (!pendingJump) return refreshGroupThread(groupId, signal);
+        const opened = await openedByJump(signal);
+        if (opened && !abort.signal.aborted) clearBesideGroup();
+        return opened;
+      },
       loadHead: () => rpc.threads.head({ groupId }, { signal: threadSnapshotSignal(abort.signal) }),
       refresh: () => refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
       currentSnapshot: () => snapshotRef.current,
@@ -334,7 +395,7 @@ export function useThreadSync({
           initial.cursor,
           true,
           eventBot?.name ?? activeGroup.name,
-          true,
+          !activeGroupMuted.current,
           true,
         );
         if (botWordsOf(event).length > 0) {
@@ -356,6 +417,8 @@ export function useThreadSync({
       window.removeEventListener("focus", markVisibleGroupRead);
       document.removeEventListener("visibilitychange", markVisibleGroupRead);
       abort.abort();
+      // As for a bot's thread above.
+      if (snapshotRef.current?.groupId === groupId) commitSnapshot(null);
     };
   }, [activeGroup?.id, groupId, notifyBrowserForEvent]);
 

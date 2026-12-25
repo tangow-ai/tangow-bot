@@ -20,9 +20,11 @@ import {
   runJobKey,
 } from "@tangow/adapter-kit";
 import type {
+  ClaudeCodeLogins,
   ComposioProvider,
   ComputerExecutionLease,
   ConnectorRegistry,
+  DecisionProviderResolver,
   EncryptedSecretStore,
   IntegrationProviderSettings,
   MemoryProviderResolver,
@@ -33,6 +35,8 @@ import type {
 } from "@tangow/adapters";
 import {
   acquireComputerExecutionLease,
+  agentModelIssue,
+  agentModelSetup,
   applyTeachingDesktopInput,
   archiveBot,
   buildModelConnectPlaintext,
@@ -42,12 +46,15 @@ import {
   clearInactiveUserComputerControl,
   computerUpdateView,
   createVoiceProvider,
+  defaultHarness,
   deletePushToken,
   deploymentAutoReviewDefault,
   destroyBot,
   displayBotWorkspacePath,
   enqueueTakeoverContinuation,
   expireComputerControl,
+  harnessCatalog,
+  harnessRegistry,
   hasActiveComputerControl,
   isAutoReviewCheckerConfigured,
   isComputerScreenUnavailable,
@@ -56,9 +63,12 @@ import {
   listPiCatalog,
   listScratchpadItems,
   McpOAuthBroker,
+  managedHarness,
+  managedModel,
   mapScratchpadItem,
   modelCredentialDto,
   onOwnBot,
+  parseModelSecret,
   planLiveConnectionSync,
   probeOpenAiCompatibleModels,
   provisionComputer,
@@ -69,6 +79,7 @@ import {
   replaceComputer,
   resolveAutoReviewChecker,
   resolveBotWorkspacePath,
+  SIGN_IN_REQUIRED,
   sandboxSkillDir,
   sanitizeComposioError,
   sanitizeConnectorError,
@@ -99,8 +110,14 @@ import type {
   SpaceNavigation,
 } from "@tangow/contracts";
 import {
+  AgentHarnessSchema,
   appContract,
   botDisplayColor,
+  CLAUDE_CODE_PROVIDER,
+  CODEX_CONNECTION_PROVIDER,
+  CODEX_PROVIDER,
+  CODEX_SIGN_IN_REQUIRED,
+  claudeCodeChoices,
   IntegrationProviderIdSchema,
   isUiLocale,
   ModelCategorySchema,
@@ -115,6 +132,7 @@ import {
   groupLeadBotId,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
+  isPiProvider,
   isValidTimezone,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   nextCronDateAcrossStrict,
@@ -142,7 +160,6 @@ import {
   createThreadMessageInTransaction,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
-  findDefaultModelCredential,
   findDefaultVoiceCredential,
   findModelCategories,
   findModelCredential,
@@ -156,6 +173,7 @@ import {
   InvalidSpaceNameError,
   IsolationError,
   issueMessagingLinkCode,
+  listPendingForSpaces,
   listSpaceMembers,
   lockGroupForPerson,
   NotBotOwnerError,
@@ -184,8 +202,8 @@ import {
   selectSpaceModelPreference,
   selectSpaceVoicePreference,
   setBotSharing,
-  setModelAuto,
   setModelCategory,
+  setModelRouting,
   setPrimaryBot,
   sharedBotThread,
   syncWakeRoutines,
@@ -240,7 +258,7 @@ import {
 import type { RoutineLastRun } from "./runs.js";
 import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
-import { querySpaceSearch } from "./search.js";
+import { listLibraryArtifacts, querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import type { UpdaterProxyConfig } from "./server-update.js";
 import {
@@ -261,6 +279,7 @@ import {
 import type { ThreadTarget } from "./thread-target.js";
 import {
   enqueueLinkPreview,
+  groupSendBots,
   OUTLIVES_STOP,
   reactToThreadMessage,
   readSessionEntries,
@@ -271,7 +290,6 @@ import {
   threadHead,
   threadSnapshot,
 } from "./thread-target.js";
-import { userFileArtifact } from "./user-file-artifact.js";
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
@@ -487,6 +505,8 @@ export interface RouterDeps {
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
   oauthLogins: PiOAuthLogins;
+  harnessLogins: ClaudeCodeLogins;
+  decisionProviders: DecisionProviderResolver;
   integrationSettings?: IntegrationProviderSettings;
   composio?: ComposioProvider;
   mcpOAuth?: McpOAuthBroker;
@@ -602,6 +622,47 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
   };
   const mcpOAuth = deps.mcpOAuth ?? new McpOAuthBroker(deps.prisma, deps.secrets);
   const groupRepos = createGroupRepos(deps.prisma);
+  /** Cancels the jobs and stops the computers of the runs a group archive or delete just cancelled. */
+  const stopGroupWork = async (
+    actor: Actor,
+    stopped: Awaited<ReturnType<typeof groupRepos.archiveGroup>>,
+  ) => {
+    await Promise.all(
+      stopped.cancelledRunIds.map((runId) =>
+        deps.jobs.cancel(runJobKey(runId)).catch(() => undefined),
+      ),
+    );
+    await Promise.all(
+      stopped.computers.map(async (computer) => {
+        if (!computer.providerRef || !computer.executionBotId || !computer.executionRunId) {
+          return;
+        }
+        const adapterContext = {
+          operationId: "stop",
+          traceId: "stop",
+          spaceId: actor.spaceId,
+          userId: actor.userId,
+          botId: computer.executionBotId,
+          runId: computer.executionRunId,
+          screenLeaseId: screenLeaseIdForRun(
+            { runId: computer.executionRunId, fence: computer.executionFence },
+            computer.executionRunId,
+          ),
+          cancelRunWork: true,
+          signal: new AbortController().signal,
+        };
+        const ref = toComputerRef(computer);
+        await cancelComputerRunWork(
+          deps.sandbox,
+          ref,
+          computer.id,
+          computer.executionRunId,
+          adapterContext,
+        );
+        await releaseBotScreen(deps, ref, adapterContext);
+      }),
+    );
+  };
   const taughtSkills = createTaughtSkillsService({
     prisma: deps.prisma,
     events: deps.events,
@@ -749,6 +810,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           groups: [],
           externalConversations: [],
           botSections: [],
+          directMessages: { position: null, hidden: false },
+          pending: [],
         };
       }),
       rename: authed.spaces.rename.handler(async ({ context, input }) => {
@@ -979,16 +1042,19 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         groupRepos.listGroups(actor, { archived: true }),
       ]);
       const { bots, groups, botSections } = navigation.current;
-      const active = bots.find((bot) => bot.id === input.botId) ?? bots[0];
-      const [thread, routines] = active
-        ? await Promise.all([
-            resolveThreadTarget(deps.prisma, actor, { botId: active.id }).then((target) =>
-              threadSnapshot(deps, target),
-            ),
-            // A shared bot's routines are its owner's.
-            active.isOwner ? listRoutinesDto(deps, actor, active.id) : [],
-          ])
-        : [null, []];
+      // A channel of this space asked for by name: its thread, without routines.
+      const group = input.groupId ? groups.find((item) => item.id === input.groupId) : undefined;
+      const active = group ? undefined : (bots.find((bot) => bot.id === input.botId) ?? bots[0]);
+      const target = group ? { groupId: group.id } : active ? { botId: active.id } : null;
+      const [thread, routines] = await Promise.all([
+        target
+          ? resolveThreadTarget(deps.prisma, actor, target).then((resolved) =>
+              threadSnapshot(deps, resolved),
+            )
+          : null,
+        // A shared bot's routines are its owner's; a channel has none.
+        active?.isOwner ? listRoutinesDto(deps, actor, active.id) : [],
+      ]);
       return {
         me,
         bots,
@@ -1051,19 +1117,46 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     models: {
-      list: authed.models.list.handler(async () => [...listPiCatalog(), scriptedCatalogEntry]),
+      harnessAuth: authed.models.harnessAuth.handler(async ({ context, input }) =>
+        deps.harnessLogins.auth(context.actor.userId, input).catch(() => {
+          throw new ORPCError("BAD_REQUEST", { message: "Claude Code authentication failed." });
+        }),
+      ),
+      list: authed.models.list.handler(async () => [
+        ...listPiCatalog().filter((entry) => isPiProvider(entry.provider)),
+        scriptedCatalogEntry,
+      ]),
       routing: authed.models.routing.handler(async ({ context }) => {
-        const [member, assignments] = await Promise.all([
+        const [member, assignments, hasDecision, overrides] = await Promise.all([
           deps.prisma.spaceMember.findUniqueOrThrow({
             where: {
               spaceId_userId: { spaceId: context.actor.spaceId, userId: context.actor.userId },
             },
-            select: { modelAuto: true },
+            select: { agentHarness: true, modelAuto: true },
           }),
           findModelCategories(deps.prisma, context.actor),
+          hasDecisionModel(deps, context.actor),
+          deps.prisma.bot.findMany({
+            where: {
+              spaceId: context.actor.spaceId,
+              userId: context.actor.userId,
+              archivedAt: null,
+              modelProvider: { in: AgentHarnessSchema.options },
+              modelId: { not: null },
+            },
+            select: { modelProvider: true },
+            distinct: ["modelProvider"],
+          }),
         ]);
         return {
-          auto: member.modelAuto,
+          harness: AgentHarnessSchema.parse(member.agentHarness),
+          harnesses: harnessCatalog(
+            hasDecision,
+            new Set(overrides.flatMap((bot) => bot.modelProvider ?? [])),
+          ),
+          // Legacy clients use this flag exclusively for Pi category routing.
+          auto: member.agentHarness === defaultHarness && member.modelAuto,
+          claudeAutoAvailable: hasDecision,
           categories: assignments.map((assignment) => ({
             category: ModelCategorySchema.parse(assignment.category),
             provider: assignment.credential.provider,
@@ -1082,11 +1175,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           },
           orderBy: newestModelCredentialOrder,
         });
-        const compatibleRows = rows.filter((row) => row.provider === OPENAI_COMPATIBLE_PROVIDER_ID);
-        const secrets = compatibleRows.length
+        const anthropic = rows.find((row) => row.provider === "anthropic");
+        const inspect = rows.filter(
+          (row) => row.provider === OPENAI_COMPATIBLE_PROVIDER_ID || row === anthropic,
+        );
+        const secrets = inspect.length
           ? await deps.prisma.secret.findMany({
               where: {
-                id: { in: compatibleRows.map((row) => row.secretId) },
+                id: { in: inspect.map((row) => row.secretId) },
+                kind: "model",
                 userId: context.actor.userId,
                 spaceId: null,
               },
@@ -1094,7 +1191,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             })
           : [];
         const ciphertextById = new Map(secrets.map((secret) => [secret.id, secret.ciphertext]));
-        return rows.map((row) => {
+        return rows.flatMap((row) => {
           const preference = row.preferences[0];
           const selected = {
             ...row,
@@ -1102,15 +1199,22 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             defaultModel: preference?.modelId ?? null,
           };
           const ciphertext = ciphertextById.get(row.secretId);
-          if (!ciphertext) return modelCredentialDto(selected);
+          let plaintext: string | undefined;
           try {
-            return modelCredentialDto(selected, deps.secrets.load(ciphertext, row.secretId));
+            if (ciphertext) plaintext = deps.secrets.load(ciphertext, row.secretId);
           } catch {
-            return modelCredentialDto(selected);
+            // An unreadable server connection can still be repaired by replacing its key.
           }
+          if (
+            row.provider === "anthropic" &&
+            (row !== anthropic || !plaintext || parseModelSecret(plaintext).kind !== "api_key")
+          )
+            return [];
+          return modelCredentialDto(selected, plaintext);
         });
       }),
       connect: authed.models.connect.handler(async ({ context, input }) => {
+        if (input.provider !== "anthropic") assertPiProvider(input.provider);
         let plaintext: string;
         try {
           let previousPlaintext: string | undefined;
@@ -1148,6 +1252,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             message: error instanceof Error ? error.message : "Invalid model connection",
           });
         }
+        if (input.provider === "anthropic" && parseModelSecret(plaintext).kind !== "api_key")
+          throw new ORPCError("BAD_REQUEST", { message: SIGN_IN_REQUIRED });
+        // Codex runs only on a ChatGPT sign-in, so a pasted key would route the member to a harness it cannot start.
+        if (
+          input.provider === CODEX_CONNECTION_PROVIDER &&
+          parseModelSecret(plaintext).kind !== "oauth"
+        )
+          throw new ORPCError("BAD_REQUEST", { message: CODEX_SIGN_IN_REQUIRED });
         return persistModelCredential(deps, context.actor, {
           provider: input.provider,
           plaintext,
@@ -1170,6 +1282,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         },
       ),
       beginOAuth: authed.models.beginOAuth.handler(async ({ context, input }) => {
+        assertPiProvider(input.provider);
         return deps.oauthLogins.begin({
           userId: context.actor.userId,
           spaceId: context.actor.spaceId,
@@ -1198,7 +1311,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             return persistModelCredential(deps, context.actor, {
               provider: login.provider,
               plaintext: serializeModelSecret({ kind: "oauth", credential: login.credential }),
-              label: login.label ?? "ChatGPT Plus/Pro",
+              label: login.label,
               modelId: login.modelId,
               signal: login.signal,
             });
@@ -1217,6 +1330,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setCategory: authed.models.setCategory.handler(async ({ context, input }) => {
+        assertPiProvider(input.provider);
         const validationError = await validateConnectedModelChoice(
           deps.prisma,
           context.actor,
@@ -1244,10 +1358,22 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setAuto: authed.models.setAuto.handler(async ({ context, input }) => {
-        await setModelAuto(deps.prisma, context.actor, input.enabled);
+        await setModelRouting(
+          deps.prisma,
+          context.actor,
+          defaultHarness,
+          input.enabled ? "auto" : null,
+        );
         return { ok: true as const };
       }),
       setDefault: authed.models.setDefault.handler(async ({ context, input }) => {
+        const harness = managedHarness(input.provider);
+        if (harness) {
+          await validateManagedModel(deps, context.actor, harness, input.modelId);
+          await setModelRouting(deps.prisma, context.actor, harness, input.modelId);
+          return { ok: true as const };
+        }
+        assertPiProvider(input.provider);
         await withSerializableRetry(() =>
           deps.prisma.$transaction(
             async (tx) => {
@@ -1261,6 +1387,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 });
               }
               await selectSpaceModelPreference(tx, context.actor, credential.id, input.modelId);
+              await setModelRouting(tx, context.actor, defaultHarness, null);
             },
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           ),
@@ -1368,7 +1495,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           });
           if (!section) throw new IsolationError();
         }
-        if (input.modelProvider && input.modelId) {
+        const harness = managedHarness(input.modelProvider);
+        if (harness) {
+          await validateManagedModel(deps, context.actor, harness, input.modelId);
+        } else if (input.modelProvider && input.modelId) {
+          assertPiProvider(input.modelProvider);
           const credential = await findModelCredential(
             deps.prisma,
             context.actor,
@@ -1393,12 +1524,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const me = await meDto(deps, context.actor);
           const effectiveProvider = provider ?? me.defaultProvider;
           const effectiveModelId = modelId ?? me.defaultModel;
+          const harness = managedHarness(effectiveProvider);
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
               (item) => item.provider === effectiveProvider && item.id === effectiveModelId,
             );
             let allowed = entry?.thinkingLevels;
-            if (effectiveProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
+            if (harness) {
+              const { models } = harnessRegistry[harness].choices;
+              allowed = models.kind === "managed" ? (models.thinkingLevels ?? []) : [];
+            } else if (effectiveProvider === OPENAI_COMPATIBLE_PROVIDER_ID) {
               allowed = ["off"];
               const credential = await findModelCredential(
                 deps.prisma,
@@ -1652,41 +1787,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       archive: authed.groups.archive.handler(async ({ context, input }) => {
         const archived = await groupRepos.archiveGroup(context.actor, input.groupId);
-        await Promise.all(
-          archived.cancelledRunIds.map((runId) =>
-            deps.jobs.cancel(runJobKey(runId)).catch(() => undefined),
-          ),
-        );
-        await Promise.all(
-          archived.computers.map(async (computer) => {
-            if (!computer.providerRef || !computer.executionBotId || !computer.executionRunId) {
-              return;
-            }
-            const adapterContext = {
-              operationId: "stop",
-              traceId: "stop",
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
-              botId: computer.executionBotId,
-              runId: computer.executionRunId,
-              screenLeaseId: screenLeaseIdForRun(
-                { runId: computer.executionRunId, fence: computer.executionFence },
-                computer.executionRunId,
-              ),
-              cancelRunWork: true,
-              signal: new AbortController().signal,
-            };
-            const ref = toComputerRef(computer);
-            await cancelComputerRunWork(
-              deps.sandbox,
-              ref,
-              computer.id,
-              computer.executionRunId,
-              adapterContext,
-            );
-            await releaseBotScreen(deps, ref, adapterContext);
-          }),
-        );
+        await stopGroupWork(context.actor, archived);
         return { ok: true as const };
       }),
       restore: authed.groups.restore.handler(async ({ context, input }) => {
@@ -1709,6 +1810,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       remove: authed.groups.remove.handler(async ({ context, input }) => {
         const removed = await groupRepos.removeGroup(context.actor, input.groupId);
+        await stopGroupWork(context.actor, removed);
         const cleanup = await Promise.allSettled(
           removed.artifactStorageKeys.map((storageKey) =>
             deps.artifacts.remove(
@@ -1728,9 +1830,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       list: authed.botSections.list.handler(async ({ context }) =>
         repos.listBotSections(context.actor),
       ),
-      create: authed.botSections.create.handler(async ({ context, input }) =>
-        repos.createBotSection(context.actor, input),
-      ),
+      create: authed.botSections.create.handler(async ({ context, input }) => {
+        try {
+          return await repos.createBotSection(context.actor, input);
+        } catch (error) {
+          if (error instanceof BotSectionNameConflictError) {
+            throw new ORPCError("CONFLICT", { message: error.message });
+          }
+          throw error;
+        }
+      }),
       update: authed.botSections.update.handler(async ({ context, input }) => {
         try {
           return await repos.updateBotSection(context.actor, input);
@@ -1740,6 +1849,19 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           }
           throw error;
         }
+      }),
+      reorder: authed.botSections.reorder.handler(async ({ context, input }) =>
+        repos.reorderBotSections(context.actor, input.sectionIds, input.directMessagesAt),
+      ),
+      setDirectMessagesHidden: authed.botSections.setDirectMessagesHidden.handler(
+        async ({ context, input }) => {
+          await repos.setDirectMessagesHidden(context.actor, input.hidden);
+          return { ok: true as const };
+        },
+      ),
+      remove: authed.botSections.remove.handler(async ({ context, input }) => {
+        await repos.removeBotSection(context.actor, input.sectionId);
+        return { ok: true as const };
       }),
     },
     threads: {
@@ -1788,13 +1910,20 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
-        if ((await modelSetup(deps, context.actor)).needsModel) {
-          throw new ORPCError("BAD_REQUEST", { message: "Connect a model to start a run." });
-        }
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        if (target.kind === "bot") {
+        const bots =
+          target.kind === "bot"
+            ? [target.bot]
+            : await groupSendBots(deps.prisma, context.actor, target, input);
+        const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
+        const issue = await agentModelIssue(
+          { ...deps, secretStore: deps.secrets },
+          context.actor,
+          setups,
+        );
+        if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
+        if (target.kind === "bot")
           await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
-        }
         const sent = await sendThreadMessage(deps, context.actor, target, input).catch(
           (error: unknown) => {
             // A replaced draft's recipients the server refused: the reply goes back to the composer.
@@ -2097,7 +2226,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               userId: context.actor.userId,
             });
           }
-          result.push({ botId: bot.id, name: bot.name, bots: computer.bots, status });
+          result.push({
+            botId: bot.id,
+            name: bot.name,
+            bots: computer.bots,
+            status,
+            browserProxy: computer.browserProxy,
+          });
         }
         return result;
       }),
@@ -2166,6 +2301,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           await releaseComputerExecutionLease(deps.prisma, lease);
         }
         return computerStatus(deps, context.actor, input.botId);
+      }),
+      // The owner of an active bot sets it; it applies at the computer's next start.
+      setBrowserProxy: authed.computer.setBrowserProxy.handler(async ({ context, input }) => {
+        const bot = await repos.getBot(context.actor, input.botId);
+        if (!bot.computer) throw new IsolationError();
+        // Raw on purpose: a Prisma update bumps updatedAt, the fence of in-flight boot and suspend claims.
+        await deps.prisma
+          .$executeRaw`UPDATE "computers" SET "browserProxy" = ${input.browserProxy} WHERE "id" = ${bot.computer.id}`;
+        return { browserProxy: input.browserProxy };
       }),
       stop: authed.computer.stop.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
@@ -4749,29 +4893,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     artifacts: {
-      list: authed.artifacts.list.handler(async ({ context, input }) => {
-        await repos.getBot(context.actor, input.botId);
-        const rows = await deps.prisma.artifact.findMany({
-          where: {
-            botId: input.botId,
-            groupId: null,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
-            // Card images of link previews are not files the person owns.
-            ...userFileArtifact,
-          },
-        });
-        return rows.map((row) => ({
-          id: row.id,
-          botId: row.botId,
-          groupId: row.groupId,
-          runId: row.runId,
-          name: row.name,
-          mimeType: row.mimeType,
-          size: row.size,
-          createdAt: row.createdAt.toISOString(),
-        }));
-      }),
+      list: authed.artifacts.list.handler(({ context }) =>
+        listLibraryArtifacts(deps.prisma, context.actor),
+      ),
       create: authed.artifacts.create.handler(async ({ context, input }) => {
         // A bot shared with the actor is reached through their own thread with it; the artifact
         // is theirs, as every file of a thread is its person's.
@@ -5107,15 +5231,19 @@ async function spaceNavigationDto(
   repos: ReturnType<typeof createRepos>,
   groupRepos: ReturnType<typeof createGroupRepos>,
 ): Promise<SpaceNavigation> {
-  const memberships = await deps.prisma.spaceMember.findMany({
+  const rows = await deps.prisma.spaceMember.findMany({
     where: { userId: actor.userId },
     select: {
       spaceId: true,
       role: true,
+      directMessagesPosition: true,
+      directMessagesHidden: true,
       space: { select: { name: true, isDefault: true, deletingAt: true } },
     },
     orderBy: { createdAt: "asc" },
   });
+  // A space deleted between the read of the memberships and the read of their spaces is gone.
+  const memberships = rows.filter((row) => row.space);
   const spaceIds = memberships.map((membership) => membership.spaceId);
   const inactiveSpaceIds = spaceIds.filter((spaceId) => spaceId !== actor.spaceId);
   const [
@@ -5127,6 +5255,7 @@ async function spaceNavigationDto(
     externalConversations,
     contentBots,
     contentGroups,
+    pending,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -5147,6 +5276,7 @@ async function spaceNavigationDto(
       select: { spaceId: true },
       distinct: ["spaceId"],
     }),
+    listPendingForSpaces(deps.prisma, actor.userId, spaceIds),
   ]);
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -5208,6 +5338,7 @@ async function spaceNavigationDto(
           spaceId: group.spaceId,
           name: group.name,
           pinned: group.pinned,
+          muted: group.muted,
           sectionId: group.sectionId,
           members: group.members,
           people: group.people,
@@ -5219,6 +5350,11 @@ async function spaceNavigationDto(
           (conversation) => conversation.spaceId === membership.spaceId,
         ),
         botSections: sectionsFor(membership.spaceId),
+        directMessages: {
+          position: membership.directMessagesPosition,
+          hidden: membership.directMessagesHidden,
+        },
+        pending: pending.get(membership.spaceId) ?? [],
       };
     }),
   };
@@ -5274,11 +5410,17 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
     defaultProvider:
-      setup.credential?.provider ??
-      setup.settings?.defaultModelProvider ??
-      deps.env.defaultProvider,
+      setup.choice.harness !== defaultHarness
+        ? setup.choice.harness
+        : (setup.credential?.provider ??
+          setup.settings?.defaultModelProvider ??
+          deps.env.defaultProvider),
     defaultModel:
-      setup.credential?.defaultModel ?? setup.settings?.defaultModelId ?? deps.env.defaultModel,
+      setup.choice.harness !== defaultHarness
+        ? (setup.choice.model?.modelId ?? "auto")
+        : (setup.credential?.defaultModel ??
+          setup.settings?.defaultModelId ??
+          deps.env.defaultModel),
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
@@ -5315,17 +5457,41 @@ async function onboardingState(
   return { primaryBotId, primarySpaceId, needsOnboarding };
 }
 
-async function modelSetup(deps: RouterDeps, actor: Actor) {
-  const [credential, settings] = await Promise.all([
-    findDefaultModelCredential(deps.prisma, actor),
-    deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
-  ]);
-  const hasDeployment = Boolean(deps.env.deploymentModelKey);
-  return {
-    credential,
-    settings,
-    needsModel: deps.env.agentRuntime !== "scripted" && !credential && !hasDeployment,
-  };
+async function hasDecisionModel(deps: RouterDeps, actor: Actor) {
+  return Boolean(
+    await deps.decisionProviders.resolve(actor.spaceId, actor.userId).catch(() => null),
+  );
+}
+
+async function validateManagedModel(
+  deps: RouterDeps,
+  actor: Actor,
+  harness: NonNullable<ReturnType<typeof managedHarness>>,
+  modelId: string | null | undefined,
+) {
+  const selection = modelId && managedModel(harness, modelId);
+  if (!selection) throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+  if (selection.mode === "auto" && !(await hasDecisionModel(deps, actor)))
+    throw new ORPCError("BAD_REQUEST", { message: selection.requiresDecision });
+}
+
+function assertPiProvider(provider: string) {
+  if (!isPiProvider(provider))
+    throw new ORPCError("BAD_REQUEST", {
+      message: SIGN_IN_REQUIRED,
+    });
+}
+
+function modelSetup(deps: RouterDeps, actor: Actor, bot?: Parameters<typeof agentModelSetup>[3]) {
+  return agentModelSetup(
+    deps.prisma,
+    actor,
+    {
+      scripted: deps.env.agentRuntime === "scripted",
+      deploymentProvider: deps.env.deploymentModelKey ? deps.env.defaultProvider : undefined,
+    },
+    bot,
+  );
 }
 
 function listAccessibleComputers(prisma: PrismaClient, actor: Actor) {
@@ -5337,6 +5503,7 @@ function listAccessibleComputers(prisma: PrismaClient, actor: Actor) {
       kind: true,
       providerRef: true,
       releaseRef: true,
+      browserProxy: true,
       bots: {
         where: ownedActiveBot,
         select: { id: true, name: true },
@@ -5686,6 +5853,7 @@ async function persistModelCredential(
           : await tx.userModelCredential.update({
               where: { id: existing.id },
               data: {
+                authFailedAt: null,
                 label: input.label ?? input.provider,
                 secretId: secret.id,
                 ...(input.supportsImages !== undefined
@@ -5694,9 +5862,21 @@ async function persistModelCredential(
               },
             });
         throwIfAborted(input.signal);
-        const defaultModel = input.modelId ?? deps.env.defaultModel;
-        await selectSpaceModelPreference(tx, actor, credential.id, defaultModel);
-        throwIfAborted(input.signal);
+        const scope = { spaceId: actor.spaceId, userId: actor.userId };
+        const member = await tx.spaceMember.findUniqueOrThrow({
+          where: { spaceId_userId: scope },
+          select: {
+            agentHarness: true,
+            harnessModel: true,
+            modelAuto: true,
+            modelPreferences: { where: { isDefault: true }, select: { credentialId: true } },
+          },
+        });
+        const isDefault =
+          member.agentHarness === defaultHarness &&
+          member.harnessModel === null &&
+          !member.modelAuto &&
+          member.modelPreferences.length === 0;
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
             credentialKind: "model",
@@ -5705,7 +5885,37 @@ async function persistModelCredential(
           });
           throwIfAborted(input.signal);
         }
-        return { ...credential, isDefault: true, defaultModel };
+        if (input.provider === "anthropic") {
+          if (isDefault)
+            await setModelRouting(
+              tx,
+              scope,
+              CLAUDE_CODE_PROVIDER,
+              claudeCodeChoices.models.defaultModel,
+            );
+          return { ...credential, isDefault: false, defaultModel: null };
+        }
+        const key = { ...scope, credentialId: credential.id };
+        const own = await tx.spaceModelPreference.findUnique({
+          where: { spaceId_userId_credentialId: key },
+          select: { modelId: true, isDefault: true },
+        });
+        const chosen = input.modelId ?? own?.modelId ?? null;
+        // A ChatGPT model runs on Codex. Any other id, explicit or kept, stays on Pi.
+        const codex =
+          input.provider === CODEX_CONNECTION_PROVIDER
+            ? managedModel(CODEX_PROVIDER, chosen)?.model
+            : undefined;
+        const modelId = codex?.modelId ?? chosen ?? deps.env.defaultModel;
+        // Unlike Claude, the Pi preference below stays: direct-model features still run on Pi.
+        if (isDefault && codex) await setModelRouting(tx, scope, CODEX_PROVIDER, codex.modelId);
+        const preference = await tx.spaceModelPreference.upsert({
+          where: { spaceId_userId_credentialId: key },
+          create: { ...key, modelId, isDefault },
+          update: { modelId, isDefault: own?.isDefault || isDefault },
+        });
+        throwIfAborted(input.signal);
+        return { ...credential, isDefault: preference.isDefault, defaultModel: preference.modelId };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),

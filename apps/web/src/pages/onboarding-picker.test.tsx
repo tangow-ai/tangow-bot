@@ -13,14 +13,18 @@ vi.mock("@lingui/react/macro", () => ({
 
 const rpc = vi.hoisted(() => ({
   me: vi.fn(),
-  models: { list: vi.fn() },
+  models: { list: vi.fn(), harnessAuth: vi.fn(), setDefault: vi.fn() },
   integrationSetup: { get: vi.fn() },
   bots: { get: vi.fn(), update: vi.fn() },
   threads: { messages: vi.fn() },
   mcp: { assignments: { approve: vi.fn() } },
   onboarding: { start: vi.fn(), promptFocus: vi.fn() },
 }));
-vi.mock("../lib/rpc", () => ({ rpc, selectSpace: () => true }));
+vi.mock("../lib/rpc", () => ({
+  rpc,
+  harnessAuth: rpc.models.harnessAuth,
+  selectSpace: () => true,
+}));
 
 import { characterById, ONBOARDING_BOTS } from "@tangow/contracts";
 import { OnboardingPage } from "./Onboarding";
@@ -99,6 +103,29 @@ async function type(input: HTMLInputElement, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+it("keeps a successful Claude login when saving Sonnet fails and retries the save on Continue", async () => {
+  rpc.me.mockResolvedValue({
+    userId: "retry-user",
+    needsModel: true,
+    primaryBotId: "bot_1",
+    primarySpaceId: "space_1",
+    spaceId: "space_1",
+  });
+  rpc.models.harnessAuth
+    .mockResolvedValueOnce({ status: "disconnected" })
+    .mockResolvedValueOnce({ status: "connected" });
+  rpc.models.setDefault
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ ok: true });
+
+  await open();
+  await act(async () => button("Sign in")!.click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("Try again");
+  await act(async () => button("Continue")!.click());
+  await act(async () => vi.runOnlyPendingTimersAsync());
+  expect(container.querySelector('input[aria-label="Bot name"]')).not.toBeNull();
+});
 
 it("says it could not set the bot up, then dresses it with the same choice on Try again", async () => {
   const second = ONBOARDING_BOTS[1].id;

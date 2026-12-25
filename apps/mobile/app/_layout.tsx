@@ -5,6 +5,7 @@ import {
   ThemeProvider,
   useGlobalSearchParams,
   usePathname,
+  useRootNavigationState,
   useRouter,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -24,7 +25,10 @@ import {
   notificationDestination,
   resumeLiveNotifications,
 } from "../lib/live-notifications";
-import { native, useResolvedAppearance } from "../lib/native";
+import { useResolvedAppearance } from "../lib/native";
+import { stackScreenOptions } from "../lib/stack-screen-options";
+import type { NavState } from "../lib/tab-navigation";
+import { openChat } from "../lib/tab-navigation";
 
 configureForegroundNotifications();
 
@@ -78,6 +82,8 @@ export default function Layout() {
   // route is read through a ref so navigating does not rerun this for the same tap.
   const currentRoute = useRef({ pathname, params });
   currentRoute.current = { pathname, params };
+  const rootState = useRef<NavState | undefined>(undefined);
+  rootState.current = useRootNavigationState() as NavState | undefined;
   useEffect(() => {
     if (!ready || !notificationResponse) return;
     if (notificationResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -87,7 +93,7 @@ export default function Layout() {
     );
     const { pathname: onScreen, params: onScreenParams } = currentRoute.current;
     if (destination && !destinationIsOnScreen(destination, onScreen, onScreenParams)) {
-      router.push(destination);
+      openChat(router, rootState.current, destination);
     }
   }, [notificationResponse, ready, router]);
 
@@ -101,16 +107,8 @@ export default function Layout() {
         {ready ? (
           <ThemeProvider value={navigationTheme}>
             <StatusBar style={resolved === "light" ? "dark" : "light"} />
-            <Stack
-              screenOptions={{
-                headerStyle: { backgroundColor: navigationTheme.colors.background },
-                headerTintColor: navigationTheme.colors.text,
-                headerShadowVisible: false,
-                headerBackButtonDisplayMode: "minimal",
-                contentStyle: { backgroundColor: String(native.page) },
-              }}
-            >
-              <Stack.Screen name="index" options={{ headerShown: false, title: "Tangow" }} />
+            <Stack screenOptions={stackScreenOptions(navigationTheme)}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Tangow" }} />
               <Stack.Screen name="sign-in" options={{ headerShown: false }} />
               <Stack.Screen
                 name="onboarding"
@@ -171,7 +169,7 @@ export default function Layout() {
                   sheetGrabberVisible: true,
                 }}
               />
-              <Stack.Screen name="providers" options={{ title: t("Providers") }} />
+              <Stack.Screen name="providers" options={{ title: t("Connections") }} />
               <Stack.Screen name="models" options={{ title: t("Models") }} />
               <Stack.Screen name="usage" options={{ title: t("Usage") }} />
               <Stack.Screen name="computer-settings" options={{ title: t("Computer") }} />
@@ -179,6 +177,7 @@ export default function Layout() {
               <Stack.Screen name="integrations" options={{ title: t("Integrations") }} />
               <Stack.Screen name="custom-apps" options={{ title: t("Custom apps") }} />
               <Stack.Screen name="skills" options={{ title: t("Skills") }} />
+              <Stack.Screen name="sections" options={{ title: t("Organize") }} />
               <Stack.Screen
                 name="new"
                 options={{
@@ -205,7 +204,6 @@ export default function Layout() {
                   headerBackVisible: false,
                 }}
               />
-              <Stack.Screen name="group-thread" options={{ title: t("Group") }} />
               <Stack.Screen name="group-settings" options={{ title: t("Group settings") }} />
               <Stack.Screen
                 name="bot"
@@ -248,7 +246,6 @@ export default function Layout() {
               <Stack.Screen name="bot-skill" />
               <Stack.Screen name="bot-files" options={{ title: t("Files") }} />
               <Stack.Screen name="bot-file" options={{ title: t("Files") }} />
-              <Stack.Screen name="thread" options={{ title: t("Thread") }} />
               <Stack.Screen name="peer-messages" options={{ title: t("Bot chat") }} />
               <Stack.Screen name="computer" options={{ title: t("Computer") }} />
             </Stack>

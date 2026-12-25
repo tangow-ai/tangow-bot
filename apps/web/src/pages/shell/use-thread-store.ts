@@ -4,6 +4,7 @@ import { threadEntriesOf } from "@tangow/core";
 import { useRef, useState } from "react";
 import { markOnce } from "../../lib/performance";
 import type { ThreadState } from "../../lib/thread-events";
+import type { RecentThread } from "./recent-thread";
 
 // Caps computerCacheRef so a long session that opens many distinct bots
 // over time doesn't accumulate one entry per bot forever. Re-inserting on
@@ -41,6 +42,9 @@ export function useThreadStore() {
   const messageScroll = useRef<HTMLDivElement>(null);
   const followingEnd = useRef(true);
   const pinnedAroundRef = useRef<{ botId?: string; groupId?: string } | null>(null);
+  // The jump of the message link that is opening a thread; resolves to the thread it read.
+  const openingJump = useRef<Promise<ThreadSnapshot | null> | null>(null);
+  const recentThread = useRef<RecentThread>(null);
 
   function leaveJumpWindow({ snapToEnd = false } = {}) {
     const inWindow = expandedHistoryThread.current !== null || pinnedAroundRef.current !== null;
@@ -119,6 +123,8 @@ export function useThreadStore() {
     messageScroll,
     followingEnd,
     pinnedAroundRef,
+    openingJump,
+    recentThread,
     leaveJumpWindow,
   };
 }

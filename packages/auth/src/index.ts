@@ -8,7 +8,7 @@ import {
   signupPolicyFromEnv,
 } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { bootstrapUserSpace } from "@tangow/db";
+import { bootstrapUserSpace, hasLiveOwnerInvitation } from "@tangow/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -176,14 +176,18 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           ctx.path === "/sign-up/email" || ctx.path === "/sign-in/email"
             ? await resolveSignupPolicy(prisma, env)
             : undefined;
+        // The deployment owner's invite link admits its invited email past the allowlist. Without
+        // email delivery it also stands in for mailbox proof, since nothing else can provide it.
+        let invited = false;
         if (ctx.path === "/sign-up/email") {
           if (!policy?.enabled) {
             throw signupRefusal("REGISTRATION_CLOSED", "Registration is closed");
           }
-          if (!emailAllowed(String(ctx.body?.email ?? ""), policy.allowlist)) {
+          invited = policy.allowlist.length > 0 && (await signupHoldsInvite(prisma, ctx.body));
+          if (!invited && !emailAllowed(String(ctx.body?.email ?? ""), policy.allowlist)) {
             throw signupRefusal("EMAIL_NOT_ALLOWED", "Email is not allowed to register");
           }
-          if (policy.allowlist.length > 0 && !env.email) {
+          if (!invited && policy.allowlist.length > 0 && !env.email) {
             throw signupRefusal("EMAIL_DELIVERY_REQUIRED", "Registration requires email delivery");
           }
         }
@@ -195,7 +199,10 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
               ...(policy
                 ? {
                     options: {
-                      emailAndPassword: { requireEmailVerification: policy.allowlist.length > 0 },
+                      emailAndPassword: {
+                        requireEmailVerification:
+                          policy.allowlist.length > 0 && !(invited && !env.email),
+                      },
                     },
                   }
                 : {}),
@@ -234,7 +241,10 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             // deployment owner. Bootstrap only at the first admitted session.
             const membership = await prisma.spaceMember.findFirst({ where: { userId: user.id } });
             if (!membership) {
-              if (!policy.enabled || !emailAllowed(user.email, policy.allowlist)) {
+              const admitted =
+                emailAllowed(user.email, policy.allowlist) ||
+                (await hasLiveOwnerInvitation(prisma, { email: user.email }));
+              if (!policy.enabled || !admitted) {
                 throw new APIError("FORBIDDEN", { message: "Registration is closed" });
               }
               await bootstrapUserSpace(prisma, user, env);
@@ -244,11 +254,20 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       },
       user: {
         create: {
-          before: async (user) => {
+          before: async (user, ctx) => {
             if (isMessagingEmail(user.email)) {
               throw new APIError("BAD_REQUEST", { message: "Email is not available" });
             }
             assertProfileImage(user.image);
+            // The request hook cannot hand state down here, so check the link again. Without
+            // email delivery the inviter's link is the only proof this server can get.
+            if (
+              !env.email &&
+              ctx?.path === "/sign-up/email" &&
+              (await signupHoldsInvite(prisma, { ...ctx.body, email: user.email }))
+            ) {
+              return { data: { ...user, emailVerified: true } };
+            }
           },
         },
         update: {
@@ -262,6 +281,14 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       },
     },
   });
+}
+
+/** Whether a sign-up body carries the owner's live invite link issued to its own email. */
+async function signupHoldsInvite(prisma: PrismaClient, body: unknown): Promise<boolean> {
+  if (!body || typeof body !== "object") return false;
+  const { email, inviteToken } = body as { email?: unknown; inviteToken?: unknown };
+  if (typeof email !== "string" || typeof inviteToken !== "string" || !inviteToken) return false;
+  return hasLiveOwnerInvitation(prisma, { email, token: inviteToken });
 }
 
 export function verificationEmail(email: string, url: string): TransactionalEmail {

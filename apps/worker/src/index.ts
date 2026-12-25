@@ -176,6 +176,7 @@ async function main() {
     skillLock,
     runtime,
     workers: workers.runWorkers,
+    trace,
     sandbox,
     memory,
     memoryProviders,

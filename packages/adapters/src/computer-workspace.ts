@@ -83,19 +83,56 @@ export async function ensureComputerWorkspaceLayout(
   context: AdapterContext,
 ): Promise<void> {
   if (scope !== "team" || !botId) return;
+  await runOrThrow(
+    sandbox,
+    computer,
+    ["mkdir", "-p", "shared", teamBotWorkspaceDirectory(botId)],
+    "Could not prepare Team Computer folders",
+    context,
+  );
+}
+
+/** tangow-browser reads this file each time it launches Chrome. */
+const BROWSER_PROXY_FILE = "/tmp/tangow/browser-proxy";
+
+/** Writes the computer's browser proxy, or removes it, before the computer's screens launch Chrome. */
+export async function writeComputerBrowserProxy(
+  sandbox: SandboxProvider,
+  computer: ComputerRef,
+  browserProxy: string | null,
+  context: AdapterContext,
+): Promise<void> {
+  await runOrThrow(
+    sandbox,
+    computer,
+    browserProxy
+      ? [
+          "sh",
+          "-c",
+          `mkdir -p /tmp/tangow && printf %s "$1" >${BROWSER_PROXY_FILE}`,
+          "sh",
+          browserProxy,
+        ]
+      : ["rm", "-f", BROWSER_PROXY_FILE],
+    "Could not set the browser proxy",
+    context,
+  );
+}
+
+async function runOrThrow(
+  sandbox: SandboxProvider,
+  computer: ComputerRef,
+  argv: string[],
+  failure: string,
+  context: AdapterContext,
+): Promise<void> {
   let exitCode: number | undefined;
   let stderr = "";
-  for await (const event of sandbox.execute(
-    computer,
-    { argv: ["mkdir", "-p", "shared", teamBotWorkspaceDirectory(botId)] },
-    context,
-  )) {
+  for await (const event of sandbox.execute(computer, { argv }, context)) {
     if (event.type === "stderr") stderr += event.data;
     if (event.type === "exit") exitCode = event.code;
   }
-  if (exitCode !== 0) {
-    throw new Error(`Could not prepare Team Computer folders${stderr ? `: ${stderr.trim()}` : ""}`);
-  }
+  if (exitCode !== 0) throw new Error(`${failure}${stderr ? `: ${stderr.trim()}` : ""}`);
 }
 
 /**

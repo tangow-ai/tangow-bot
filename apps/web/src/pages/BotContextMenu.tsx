@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, BotSection } from "@tangow/contracts";
+import { BOTS_SECTION_ICON } from "@tangow/contracts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,32 +16,40 @@ import {
 import {
   Archive,
   Bell,
-  BellDot,
+  BellOff,
   Check,
   Copy,
   Eraser,
   Folder,
   FolderPlus,
   LogOut,
+  Mail,
+  MailOpen,
   Pencil,
   Pin,
   Star,
   Trash2,
   UserPlus,
 } from "lucide-react";
+import { SectionIcon } from "../components/section-icon";
 import { useMediaQuery } from "../lib/use-media-query";
 import { PHONE_MEDIA } from "./shell/layout";
 
 export type ContextMenuPosition = { x: number; y: number };
 
-type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & { pinned?: boolean };
+type ChatMenuTarget = Pick<Bot, "name" | "sectionId" | "unread"> & {
+  pinned?: boolean;
+  muted?: boolean;
+};
 
 export function BotContextMenu({
   bot,
+  direct = false,
   owned = true,
   position,
   onClose,
   onTogglePinned,
+  onToggleMuted,
   sections,
   onMoveToSection,
   onCreateSection,
@@ -57,12 +66,16 @@ export function BotContextMenu({
   onLeave,
 }: {
   bot: ChatMenuTarget;
+  /** A direct chat with a bot: outside a section it sits in Direct messages, not Unassigned. */
+  direct?: boolean;
   /** False on a bot shared with you: only your own thread with it is yours to act on. */
   owned?: boolean;
   position: ContextMenuPosition;
   onClose: () => void;
   /** Groups only: the primary bot is the one bot pinned, and always. */
   onTogglePinned?: () => void;
+  /** Groups only: silences their notifications for this person. */
+  onToggleMuted?: () => void;
   sections: BotSection[];
   onMoveToSection: (sectionId: string | null) => void;
   onCreateSection: () => void;
@@ -92,14 +105,14 @@ export function BotContextMenu({
     <>
       {sections.map((section) => (
         <DropdownMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
-          <Folder />
+          <SectionIcon id={section.icon} className="size-4" />
           <span dir="auto">{section.name}</span>
           {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
         </DropdownMenuItem>
       ))}
       <DropdownMenuItem onClick={() => onMoveToSection(null)}>
-        <Folder />
-        {t`Unassigned`}
+        {direct ? <SectionIcon id={BOTS_SECTION_ICON} className="size-4" /> : <Folder />}
+        {direct ? t`Direct messages` : t`Unassigned`}
         {bot.sectionId === null ? <Check className="ms-auto" /> : null}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -149,6 +162,12 @@ export function BotContextMenu({
                 {bot.pinned ? t`Unpin` : t`Pin`}
               </DropdownMenuItem>
             ) : null}
+            {onToggleMuted ? (
+              <DropdownMenuItem onClick={onToggleMuted}>
+                {bot.muted ? <Bell /> : <BellOff />}
+                {bot.muted ? t`Resume notifications` : t`Silence notifications`}
+              </DropdownMenuItem>
+            ) : null}
             {phone ? (
               <>
                 <DropdownMenuSeparator />
@@ -170,7 +189,7 @@ export function BotContextMenu({
               </DropdownMenuSub>
             )}
             <DropdownMenuItem onClick={onToggleUnread}>
-              {bot.unread ? <BellDot /> : <Bell />}
+              {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
             </DropdownMenuItem>
             {manages ? <DropdownMenuSeparator /> : null}
@@ -227,7 +246,7 @@ export function BotContextMenu({
         ) : (
           <>
             <DropdownMenuItem onClick={onToggleUnread}>
-              {bot.unread ? <BellDot /> : <Bell />}
+              {bot.unread ? <MailOpen /> : <Mail />}
               {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
             </DropdownMenuItem>
             {onClear ? (

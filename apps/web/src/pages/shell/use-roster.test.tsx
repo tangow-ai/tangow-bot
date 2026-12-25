@@ -9,6 +9,8 @@ const rpc = vi.hoisted(() => ({
   spaces: { list: vi.fn() },
   bots: { listArchived: vi.fn(async () => []), reorder: vi.fn() },
   groups: { listArchived: vi.fn(async () => []) },
+  botSections: { reorder: vi.fn() },
+  bootstrap: vi.fn(),
 }));
 const bot = (id: string) => ({ id, name: id, unread: true });
 const BOTS = [bot("A"), bot("B")];
@@ -90,4 +92,95 @@ it("reopens the last chat, not the first bot, when the list widens to desktop", 
     await latest.refreshBots();
   });
   expect(navigate).toHaveBeenLastCalledWith("/app/B", { replace: true });
+});
+
+it("shows the chosen space before its lists load, and lets the last switch win", async () => {
+  await show("A");
+  const replies: Array<(value: unknown) => void> = [];
+  rpc.bootstrap.mockImplementation(() => new Promise((resolve) => replies.push(resolve)));
+  const lists = (spaceId: string) => ({
+    me: { spaceId },
+    bots: [bot(`${spaceId}-bot`)],
+    botSections: [],
+    archivedBots: [],
+    archivedGroups: [],
+    groups: [],
+    spaces: [],
+  });
+
+  let first: Promise<string | null> | undefined;
+  let second: Promise<string | null> | undefined;
+  act(() => {
+    first = latest.switchSpace("work");
+  });
+  expect(latest.switchingSpaceId).toBe("work");
+  act(() => {
+    second = latest.switchSpace("home");
+  });
+  expect(latest.switchingSpaceId).toBe("home");
+
+  // The earlier switch's lists arrive last-but-one: dropped, and the column stays on the target.
+  await act(async () => replies[0]?.(lists("work")));
+  expect(await first).toBeNull();
+  expect(latest.switchingSpaceId).toBe("home");
+
+  await act(async () => replies[1]?.(lists("home")));
+  expect(await second).toBe("/app");
+  expect(latest.switchingSpaceId).toBeNull();
+  expect(latest.bootstrapMe?.spaceId).toBe("home");
+});
+
+it("saves quick section moves one after another, and a refresh meanwhile keeps the new order", async () => {
+  await show("A");
+  const section = (id: string) => ({ id, name: id, icon: null });
+  const serverOrder = { ids: ["a", "b", "c"] };
+  rpc.spaces.list.mockImplementation(async () => ({
+    current: { bots: BOTS, botSections: serverOrder.ids.map(section), groups: [] },
+    spaces: [
+      {
+        id: "s",
+        hasContent: true,
+        bots: BOTS,
+        groups: [],
+        botSections: serverOrder.ids.map(section),
+        directMessages: { position: null, hidden: false },
+      },
+    ],
+  }));
+  await act(async () => {
+    await latest.refreshBots();
+  });
+  const saves: Array<() => void> = [];
+  rpc.botSections.reorder.mockImplementation(
+    ({ sectionIds }: { sectionIds: string[] }) =>
+      new Promise<void>((resolve) =>
+        saves.push(() => {
+          serverOrder.ids = sectionIds;
+          resolve();
+        }),
+      ),
+  );
+  const order = () => latest.spaces.find((space) => space.id === "s")?.botSections.map((s) => s.id);
+
+  act(() => void latest.reorderSections("s", { sectionIds: ["b", "a", "c"], directMessagesAt: 3 }));
+  // A poll lands while the first save is on its way: the list keeps the move.
+  await act(async () => {
+    await latest.refreshBots();
+  });
+  expect(order()).toEqual(["b", "a", "c"]);
+
+  act(() => void latest.reorderSections("s", { sectionIds: ["b", "c", "a"], directMessagesAt: 3 }));
+  expect(rpc.botSections.reorder).toHaveBeenCalledTimes(1);
+
+  await act(async () => saves[0]?.());
+  expect(rpc.botSections.reorder).toHaveBeenCalledTimes(2);
+  expect(rpc.botSections.reorder).toHaveBeenLastCalledWith(
+    { sectionIds: ["b", "c", "a"], directMessagesAt: 3 },
+    { context: { spaceId: "s" } },
+  );
+  await act(async () => saves[1]?.());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(order()).toEqual(["b", "c", "a"]);
 });

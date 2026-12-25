@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { AvatarCharacterIdSchema } from "./avatar-characters.js";
-import { ProductEventSchema } from "./events.js";
+import { AskBlock, ProductEventSchema } from "./events.js";
 import {
   AVATAR_SHAPE_COUNT,
   Id,
@@ -147,6 +147,14 @@ export const GroupMemberSchema = z.object({
 });
 export type GroupMember = z.infer<typeof GroupMemberSchema>;
 
+/** A bot that wrote in a group without being in it, as its messages are signed. */
+export const GroupAuthorBotSchema = GroupMemberSchema.pick({
+  botId: true,
+  name: true,
+  avatarCharacter: true,
+});
+export type GroupAuthorBot = z.infer<typeof GroupAuthorBotSchema>;
+
 /** A person in a group, or one who wrote in its thread, as a group's people are shown. */
 export const GroupPersonSchema = z.object({
   userId: Id,
@@ -168,6 +176,8 @@ export const GroupSchema = z.object({
   name: z.string(),
   description: z.string(),
   pinned: z.boolean(),
+  /** The actor silenced its notifications for themselves; its unread badge still shows. */
+  muted: z.boolean(),
   sectionId: Id.nullable(),
   archivedAt: z.string().nullable(),
   members: z.array(GroupMemberSchema),
@@ -214,6 +224,7 @@ export const UpdateGroupInput = z.object({
   userIds: GroupUserIds.optional(),
   leadBotId: Id.nullable().optional(),
   pinned: z.boolean().optional(),
+  muted: z.boolean().optional(),
   sectionId: Id.nullable().optional(),
 });
 export type UpdateGroupInput = z.infer<typeof UpdateGroupInput>;
@@ -221,11 +232,19 @@ export type UpdateGroupInput = z.infer<typeof UpdateGroupInput>;
 export const BotSectionSchema = z.object({
   id: Id,
   name: z.string(),
+  /** Read as `z.string()` so an app older than the server still parses; see `sectionIconOrDefault`. */
+  icon: z.string(),
   position: z.number().int().nonnegative(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type BotSection = z.infer<typeof BotSectionSchema>;
+
+/** Where the person shows a space's "Direct messages" group: after `position` sections, last when null. */
+export const DirectMessagesPlacementSchema = z.object({
+  position: z.number().int().nonnegative().nullable(),
+  hidden: z.boolean(),
+});
 
 /**
  * A space is a real privacy boundary, not just sidebar organization.
@@ -254,6 +273,7 @@ export const SpaceGroupSchema = GroupSchema.pick({
   spaceId: true,
   name: true,
   pinned: true,
+  muted: true,
   sectionId: true,
   members: true,
   people: true,
@@ -329,6 +349,25 @@ export const ExternalConversationSchema = z.object({
 });
 export type ExternalConversation = z.infer<typeof ExternalConversationSchema>;
 
+/** A card a run of the person's is parked on: a question, an approval or a draft to send. */
+export const PendingItemSchema = z.object({
+  /** The bot that asked, which may be someone else's in a channel. */
+  botId: Id,
+  botName: z.string(),
+  avatarCharacter: z.string().nullable(),
+  /** The channel the card is in; null in a conversation with the bot. */
+  groupId: Id.nullable(),
+  groupName: z.string().nullable(),
+  /** The run the card holds up: `threads.answer` takes it with `entryId`. */
+  runId: Id,
+  /** The card's message: where the thread opens, and what `threads.answer` takes. */
+  entryId: Id,
+  /** The card itself, so it can be answered where it is listed. */
+  card: AskBlock,
+  createdAt: z.string(),
+});
+export type PendingItem = z.infer<typeof PendingItemSchema>;
+
 export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
@@ -343,6 +382,9 @@ export const SpaceSchema = z.object({
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
   botSections: z.array(BotSectionSchema),
+  directMessages: DirectMessagesPlacementSchema,
+  /** What waits on the person in this space, oldest first. */
+  pending: z.array(PendingItemSchema),
 });
 export type Space = z.infer<typeof SpaceSchema>;
 
@@ -392,6 +434,7 @@ export const CreateBotInput = z.object({
   instructions: z.string().max(BOT_INSTRUCTIONS_MAX_LENGTH).default(""),
   notifyOnFinish: z.boolean().default(true),
   color: z.string().optional(),
+  avatarCharacter: AvatarCharacterIdSchema.optional(),
   computerMode: ComputerModeSchema.default("team"),
   /** Idempotency key within a space (unique with spaceId). */
   spawnKey: z.string().trim().min(1).max(120).optional(),
@@ -850,6 +893,27 @@ export const ArtifactSchema = z.object({
   createdAt: z.string(),
 });
 
+/** One version of a Library entry: its artifact and the latest message that carries it. */
+export const LibraryVersionSchema = z.object({
+  id: Id,
+  messageId: Id,
+  size: z.number().int(),
+  createdAt: z.string(),
+});
+export type LibraryVersion = z.infer<typeof LibraryVersionSchema>;
+
+/**
+ * One deliverable a bot handed over, as the Library lists it: the newest of its versions, with
+ * every version newest first (the entry itself first).
+ */
+export const LibraryArtifactSchema = ArtifactSchema.omit({ runId: true }).extend({
+  botName: z.string().nullable(),
+  isWidget: z.boolean(),
+  messageId: Id,
+  versions: z.array(LibraryVersionSchema).min(1),
+});
+export type LibraryArtifact = z.infer<typeof LibraryArtifactSchema>;
+
 export const ArtifactWithContentSchema = ArtifactSchema.extend({
   contentBase64: z.string(),
 });
@@ -934,6 +998,8 @@ export const ComputerListItemSchema = z.object({
   botId: Id,
   name: z.string(),
   status: ComputerStatusSchema,
+  /** The proxy Chrome exits through on this computer; null leaves it direct. */
+  browserProxy: z.string().nullable(),
 });
 export type ComputerListItem = z.infer<typeof ComputerListItemSchema>;
 
@@ -1060,6 +1126,8 @@ export const ThreadSnapshotSchema = z.object({
   members: z.array(GroupMemberSchema).optional(),
   /** A group's people and anyone who wrote in it since leaving, for its messages' `authorId`. */
   people: z.array(GroupPersonSchema).optional(),
+  /** Bots that wrote in a group and are not in it, such as the primary bot that briefed it. */
+  authorBots: z.array(GroupAuthorBotSchema).optional(),
   run: RunSchema.nullable(),
   activeRuns: z.array(RunSchema).optional(),
   computer: ComputerStatusSchema.optional(),
@@ -1120,6 +1188,8 @@ export const ModelCredentialSchema = z.object({
   supportsImages: z.boolean().optional(),
   maxImagesPerPrompt: z.number().int().min(1).max(1000).optional(),
   thinkingLevels: z.array(ThinkingLevelSchema).optional(),
+  /** The account no longer signs in (refresh refused, key revoked) and needs reconnecting. */
+  needsReconnect: z.boolean().optional(),
 });
 export type ModelCredential = z.infer<typeof ModelCredentialSchema>;
 

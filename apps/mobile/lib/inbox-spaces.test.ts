@@ -3,10 +3,13 @@ import type { MobileBot } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
 import type { InboxSpace } from "./inbox-spaces";
 import {
+  applyCollapsedSections,
   canDeleteInboxSpace,
+  inboxBlocks,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
+  spaceHasUnread,
   spaceInboxItems,
   unreadConversationCount,
 } from "./inbox-spaces";
@@ -60,6 +63,7 @@ const group = {
   description: "",
   preview: "",
   pinned: false,
+  muted: false,
   sectionId: null,
   archivedAt: null,
   unread: false,
@@ -70,75 +74,205 @@ const group = {
   leadBotId: null,
 };
 
-describe("spaceInboxItems", () => {
-  it("keeps an empty space visible and selectable by its own id", () => {
-    const empty = space();
-    expect(spaceInboxItems([empty])).toEqual([
-      { type: "heading", key: empty.id, title: empty.name, space: empty },
+const researchSection = {
+  id: "section-1",
+  name: "Research",
+  icon: "briefcase",
+  position: 0,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+function rowIds(items: ReturnType<typeof spaceInboxItems>) {
+  return items.map((item) =>
+    item.type === "bot" ? item.bot.id : item.type === "group" ? item.group.id : item.title,
+  );
+}
+
+describe("applyCollapsedSections", () => {
+  const items = () =>
+    spaceInboxItems(
+      space({
+        botSections: [researchSection],
+        groups: [
+          { ...group, sectionId: "section-1", unread: true },
+          { ...group, id: "group-2" },
+        ],
+      }),
+    );
+
+  it("hides a collapsed section's rows and shows the unread they hide", () => {
+    const result = applyCollapsedSections(items(), new Set(["space-work:section:section-1"]));
+    expect(rowIds(result)).toEqual(["Research", "Unassigned", "group-2"]);
+    expect(result[0]).toMatchObject({ section: { collapsed: true, hiddenUnread: true } });
+    expect(result[1]).toMatchObject({ section: { collapsed: false, hiddenUnread: false } });
+  });
+
+  it("changes nothing when nothing is collapsed", () => {
+    expect(applyCollapsedSections(items(), new Set()).length).toBe(items().length);
+  });
+
+  it("still shows loose channels folded under a header that is gone", () => {
+    // Only loose channels: no header names them, whatever was folded before.
+    const loose = spaceInboxItems(space({ groups: [{ ...group, id: "group-2" }] }));
+    expect(rowIds(applyCollapsedSections(loose, new Set(["space-work:unassigned"])))).toEqual([
+      "group-2",
     ]);
   });
+});
 
-  it("keeps the only empty default space visible without offering deletion", () => {
-    const personal = space({ isDefault: true, canDelete: true });
-    const items = spaceInboxItems([personal]);
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ type: "heading", space: personal });
-    expect(canDeleteInboxSpace(personal)).toBe(false);
-  });
-
-  it("renders space actions once, separate from pinned and named sections", () => {
+describe("spaceInboxItems", () => {
+  it("lists chats by section, a bot moved to one included, then other bots under Direct messages", () => {
     const work = space({
-      bots: [{ ...bot, sectionId: "section-1" }],
-      groups: [{ ...group, pinned: true }],
-      botSections: [
-        {
-          id: "section-1",
-          name: "Research",
-          position: 0,
-          createdAt: "2026-01-01T00:00:00.000Z",
-          updatedAt: "2026-01-01T00:00:00.000Z",
-        },
+      botSections: [researchSection],
+      bots: [
+        { ...bot, sectionId: "section-1" },
+        { ...bot, id: "bot-2" },
+      ],
+      groups: [
+        { ...group, sectionId: "section-1" },
+        { ...group, id: "group-pinned", pinned: true },
+        { ...group, id: "group-loose" },
       ],
     });
-    const headings = spaceInboxItems([work]).filter((item) => item.type === "heading");
-    expect(headings.map((item) => item.title)).toEqual(["Work", "Pinned", "Research"]);
-    expect(headings.filter((item) => item.space)).toEqual([
-      { type: "heading", key: work.id, title: work.name, space: work },
+    const items = spaceInboxItems(work);
+    expect(rowIds(items)).toEqual([
+      "Pinned",
+      "group-pinned",
+      "Research",
+      "group-1",
+      "bot-1",
+      "Unassigned",
+      "group-loose",
+      "Direct messages",
+      "bot-2",
+    ]);
+    expect(items.flatMap((item) => (item.type === "heading" ? [item.section.zone] : []))).toEqual([
+      "pinned",
+      "named",
+      "unassigned",
+      "bots",
     ]);
   });
 
   it("never files a bot under Pinned, even when an older server still marks it pinned", () => {
     const olderServerBot = { ...bot, pinned: true } as MobileBot;
-    const headings = spaceInboxItems([space({ bots: [olderServerBot] })]).filter(
-      (item) => item.type === "heading",
-    );
-    expect(headings.map((item) => item.title)).toEqual(["Work"]);
-  });
-
-  it("keeps populated default-space chrome minimal and retains group rows", () => {
-    const items = spaceInboxItems([space({ isDefault: true, bots: [bot], groups: [group] })]);
-    expect(items.map((item) => item.type)).toEqual(["bot", "group"]);
-  });
-
-  it("keeps empty spaces beside a populated space", () => {
-    const personal = space({ id: "personal", isDefault: true, bots: [bot] });
-    expect(spaceInboxItems([personal, space()]).map((item) => item.type)).toEqual([
-      "heading",
-      "bot",
-      "heading",
-    ]);
-  });
-
-  it("puts the primary bot first, above every space", () => {
-    const chief = { ...bot, id: "chief", name: "Chief" };
-    const personal = space({ id: "personal", isDefault: true, bots: [bot, chief] });
-    const items = spaceInboxItems([space(), personal], "chief");
-    expect(items.map((item) => (item.type === "bot" ? item.bot.id : item.type))).toEqual([
-      "chief",
-      "heading",
-      "heading",
+    expect(rowIds(spaceInboxItems(space({ bots: [olderServerBot] })))).toEqual([
+      "Direct messages",
       "bot-1",
     ]);
+  });
+
+  it("shows loose channels without a heading while nothing else is grouped", () => {
+    expect(rowIds(spaceInboxItems(space({ groups: [group] })))).toEqual(["group-1"]);
+  });
+
+  it("shows nothing for an empty space", () => {
+    expect(spaceInboxItems(space())).toEqual([]);
+  });
+
+  it("leaves the primary bot out of the list", () => {
+    const chief = { ...bot, id: "chief", name: "Chief" };
+    expect(rowIds(spaceInboxItems(space({ bots: [bot, chief] }), "chief"))).toEqual([
+      "Direct messages",
+      "bot-1",
+    ]);
+  });
+
+  it("keeps an empty named section as a header of its own", () => {
+    const items = spaceInboxItems(space({ botSections: [researchSection], groups: [group] }));
+    expect(rowIds(items)).toEqual(["Research", "Unassigned", "group-1"]);
+    expect(items[0]).toMatchObject({
+      section: { zone: "named", id: "section-1", icon: "briefcase", spaceId: "space-work" },
+    });
+  });
+});
+
+describe("spaceInboxItems with Direct messages placed or hidden", () => {
+  const offers = (items: ReturnType<typeof spaceInboxItems>) =>
+    items.flatMap((item) =>
+      item.type === "heading" ? [[item.title, item.section.directMessages ?? null]] : [],
+    );
+  const filed = space({
+    botSections: [researchSection],
+    bots: [
+      { ...bot, sectionId: "section-1" },
+      { ...bot, id: "bot-2" },
+    ],
+  });
+
+  it("puts Direct messages at its place among the sections and offers to hide it", () => {
+    const items = spaceInboxItems({ ...filed, directMessages: { position: 0, hidden: false } });
+    expect(rowIds(items)).toEqual(["Direct messages", "bot-2", "Research", "bot-1"]);
+    expect(offers(items)).toEqual([
+      ["Direct messages", "hide"],
+      ["Research", null],
+    ]);
+  });
+
+  it("leaves hidden Direct messages out and offers to show it from a section", () => {
+    const items = spaceInboxItems({ ...filed, directMessages: { position: 0, hidden: true } });
+    expect(rowIds(items)).toEqual(["Research", "bot-1"]);
+    expect(offers(items)).toEqual([["Research", "show"]]);
+  });
+
+  it("keeps Direct messages, with nothing to offer, without a section or on an older server", () => {
+    const loose = space({ bots: [bot] });
+    expect(
+      offers(spaceInboxItems({ ...loose, directMessages: { position: null, hidden: true } })),
+    ).toEqual([["Direct messages", null]]);
+    expect(offers(spaceInboxItems(filed))).toEqual([
+      ["Research", null],
+      ["Direct messages", null],
+    ]);
+  });
+});
+
+describe("inboxBlocks", () => {
+  const ids = (blocks: ReturnType<typeof inboxBlocks>) =>
+    blocks.map((block) => [block.heading?.title ?? null, ...rowIds(block.rows)]);
+
+  it("puts each section's rows under its header, a folded or empty section keeping its header alone", () => {
+    const items = spaceInboxItems(
+      space({
+        botSections: [
+          researchSection,
+          { ...researchSection, id: "section-2", name: "Empty", position: 1 },
+        ],
+        bots: [bot],
+        groups: [
+          { ...group, sectionId: "section-1" },
+          { ...group, id: "group-loose" },
+        ],
+      }),
+    );
+    const folded = applyCollapsedSections(items, new Set(["space-work:section:section-1"]));
+    expect(ids(inboxBlocks(folded))).toEqual([
+      ["Research"],
+      ["Empty"],
+      ["Unassigned", "group-loose"],
+      ["Direct messages", "bot-1"],
+    ]);
+  });
+
+  it("gives rows without a header a card of their own", () => {
+    const loose = space({ groups: [group, { ...group, id: "group-2" }] });
+    expect(ids(inboxBlocks(spaceInboxItems(loose)))).toEqual([[null, "group-1", "group-2"]]);
+  });
+});
+
+describe("spaceHasUnread", () => {
+  it("counts an unread bot or group, but not the primary bot", () => {
+    expect(spaceHasUnread(space({ groups: [{ ...group, unread: true }] }))).toBe(true);
+    expect(spaceHasUnread(space({ bots: [{ ...bot, unread: true }] }), "bot-1")).toBe(false);
+    expect(spaceHasUnread(space({ bots: [{ ...bot, unread: true }] }), "chief")).toBe(true);
+    expect(spaceHasUnread(space({ bots: [bot], groups: [group] }))).toBe(false);
+  });
+});
+
+describe("canDeleteInboxSpace", () => {
+  it("keeps the default space", () => {
+    expect(canDeleteInboxSpace(space({ isDefault: true }))).toBe(false);
   });
 
   it.each([undefined, false])("hides deletion unless ownership is explicit (%s)", (canDelete) => {

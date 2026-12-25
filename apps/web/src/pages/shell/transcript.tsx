@@ -6,7 +6,7 @@ import { backgroundTasksByMessage, isToolActivityBlock, routineResultMessage } f
 import type { GroupAvatarMember } from "@tangow/ui-web";
 import { cn } from "@tangow/ui-web";
 import type { RefObject } from "react";
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { CardEdits } from "../../components/AskCard";
 import { ActiveBotGlyph } from "../../components/ai/CollaborationMarker";
 import type { ArtifactTarget } from "../../lib/artifact-open";
@@ -24,6 +24,8 @@ import { SessionView } from "./session-view";
 import type { RowContext } from "./thread-row";
 import { isBubbleRow, RowMarker, rowChrome, ThreadRowBody } from "./thread-row";
 import { useBubbleLongPress } from "./use-bubble-long-press";
+import type { PrepareJump } from "./use-mounted-rows";
+import { KeepPlace, useMountedRows } from "./use-mounted-rows";
 import { useTranscriptFollow } from "./use-transcript-follow";
 
 /** An approval card takes the actions of the bot message it was on main, keyed by its own entry. */
@@ -65,44 +67,7 @@ function rowTarget(row: ThreadView["rows"][number]): MessageItem | null {
   );
 }
 
-export const Transcript = memo(function Transcript({
-  scrollRef,
-  followingRef,
-  artifactTarget,
-  inGroup,
-  view,
-  olderCursor,
-  loadingOlder,
-  viewerUserId,
-  personOf,
-  waitingOn,
-  takeoverItemId,
-  onOpenComputer,
-  running,
-  workingBots,
-  workingStartedAt,
-  onLoadOlder,
-  onOpenBot,
-  onAnswer,
-  onReply,
-  onEdit,
-  rewindFromItemId,
-  onReact,
-  onJumpToMessage,
-  onOpenPeerMessages,
-  memberName,
-  peerBot,
-  onRefresh,
-  onBotChanged,
-  onAddRoutine,
-  onOpenSkill,
-  backgroundTasks,
-  onOpenBackgroundTask,
-  onOpenIntegrations,
-  voiceReady,
-  speakingMessageId,
-  onSpeak,
-}: {
+type TranscriptProps = {
   scrollRef: RefObject<HTMLDivElement | null>;
   /** Whether the view follows the end; Shell reads it before snapping after a refresh. */
   followingRef: RefObject<boolean>;
@@ -113,6 +78,8 @@ export const Transcript = memo(function Transcript({
   inGroup: boolean;
   view: ThreadView;
   olderCursor: string | null;
+  historyPage?: number;
+  prepareJumpRef?: RefObject<PrepareJump | null>;
   loadingOlder: boolean;
   viewerUserId?: string;
   personOf?: RowContext["personOf"];
@@ -132,7 +99,8 @@ export const Transcript = memo(function Transcript({
   onEdit?: (message: MessageItem) => void;
   rewindFromItemId: string | null;
   onReact: (message: MessageItem, reaction: MessageReaction) => Promise<void>;
-  onJumpToMessage: (messageId: string) => void;
+  onJumpToMessage: (messageId: string, mount: PrepareJump) => void;
+  onJumpToLatest?: () => void;
   onOpenPeerMessages: (peer: { peerBotId: string; peerBotName: string }) => void;
   memberName?: (botId: string | undefined) => string | undefined;
   peerBot: RowContext["peerBot"];
@@ -145,23 +113,233 @@ export const Transcript = memo(function Transcript({
   onOpenBackgroundTask?: () => void;
   /** Opens the integrations screen, where a disconnected app is reconnected. */
   onOpenIntegrations?: () => void;
+  /** Switches to a space, then opens a path in it. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
   voiceReady: boolean;
   speakingMessageId: string | null;
   onSpeak: (message: MessageItem) => void;
-}) {
+};
+
+/** Your own message sits at the end; a bot's, or someone else's in a group, at the start. */
+const isMine = (message: MessageItem, personOf: RowContext["personOf"]) =>
+  message.role === "user" && !personOf?.(message);
+
+type BubbleLongPress = ReturnType<typeof useBubbleLongPress>;
+
+/** One row, with its time marker. Memoized, so mounting earlier rows leaves the ones already there alone. */
+const TranscriptRow = memo(function TranscriptRow({
+  row,
+  previous,
+  context,
+  showSteps,
+  rewound,
+  arrives,
+  pressingMessageId,
+  onBubblePointerDown,
+  onBubblePointerMove,
+  onBubblePointerEnd,
+  onRowClickCapture,
+  onReply,
+  onEdit,
+  onReact,
+  voiceReady,
+  speakingMessageId,
+  onSpeak,
+}: {
+  row: ThreadView["rows"][number];
+  /** The row above in the thread, mounted or not: it decides the space between the two. */
+  previous: ThreadView["rows"][number] | undefined;
+  context: RowContext;
+  showSteps: boolean;
+  rewound: boolean;
+  arrives: boolean;
+} & Pick<
+  BubbleLongPress,
+  | "pressingMessageId"
+  | "onBubblePointerDown"
+  | "onBubblePointerMove"
+  | "onBubblePointerEnd"
+  | "onRowClickCapture"
+> &
+  Pick<
+    TranscriptProps,
+    "onReply" | "onEdit" | "onReact" | "voiceReady" | "speakingMessageId" | "onSpeak"
+  >) {
+  const { item } = row;
+  const chrome = rowChrome(item, showSteps);
+  const message = rowTarget(row);
+  const acts = message !== null && chrome === "row";
+  const mine = message !== null && isMine(message, context.personOf);
+  const prevChrome = previous ? rowChrome(previous.item, showSteps) : undefined;
+  // 14px between groups (the container's own `gap-3.5`) narrows to 3px
+  // between two bubbles of a group and 8px when a card is one of them,
+  // and to 0 between two consecutive asides or two chained routine
+  // failure lines (they stack like a log).
+  const spacingClass = row.chained
+    ? " -mt-3.5"
+    : !row.firstOfGroup
+      ? isBubbleRow(item) && previous && isBubbleRow(previous.item)
+        ? " -mt-2.75"
+        : " -mt-1.5"
+      : chrome === "aside" && prevChrome === "aside"
+        ? " -mt-3.5"
+        : "";
+  return (
+    <>
+      {row.marker ? <RowMarker marker={row.marker} /> : null}
+      <div
+        data-message-id={item.id}
+        data-rewound={rewound ? "true" : undefined}
+        data-long-pressing={acts && pressingMessageId === message.id ? "true" : undefined}
+        onPointerEnter={acts ? (event) => placeHoverPill(event.currentTarget) : undefined}
+        onPointerDown={acts && message ? (event) => onBubblePointerDown(event, message) : undefined}
+        onPointerMove={acts ? onBubblePointerMove : undefined}
+        onPointerUp={acts ? onBubblePointerEnd : undefined}
+        onPointerCancel={acts ? onBubblePointerEnd : undefined}
+        onClickCapture={acts ? (event) => onRowClickCapture(event, message.id) : undefined}
+        className={`${
+          acts ? "group group/message relative hover:z-20" : "relative py-0.5"
+        }${rewound ? " opacity-40" : ""}${arrives ? " animate-arrive" : ""}${spacingClass}`}
+      >
+        <div
+          className={acts ? `relative flex ${mine ? "justify-end" : "justify-start"}` : undefined}
+        >
+          <div
+            data-testid={acts ? "message-bubble-frame" : undefined}
+            className={
+              acts
+                ? // The pill floats in this frame: beside the bubble when there is
+                  // room (`placeHoverPill`), else at its top-end corner, so both
+                  // rows run the full column width. A user row right-aligns its
+                  // bubble with `items-end` and caps it at 78% (`UserBubble`); the old
+                  // `w-fit` collapsed to the left once the bubble reached that 78% cap,
+                  // because fit-content resolves a percentage-capped child to full width.
+                  `relative min-w-0 w-full ${mine ? "flex flex-col items-end" : ""}`
+                : undefined
+            }
+          >
+            {acts && !mine && !message.blocks.some((block) => block.kind === "widget") ? (
+              <MessageHoverActions
+                message={message}
+                previewMessageId={row.previewMessageId}
+                // No row carries a permanent clock: the time rides in the pill, next
+                // to the bubble or card. Cards have no clock of their own.
+                time={
+                  <time dateTime={message.ts} data-testid="message-hover-time">
+                    {messageTimeLabel(message.ts, i18n.locale)}
+                  </time>
+                }
+                onReply={onReply}
+                onReact={onReact}
+                voiceReady={voiceReady}
+                speaking={speakingMessageId === message.id}
+                onSpeak={() => onSpeak(message)}
+              />
+            ) : null}
+            <ThreadRowBody
+              row={row}
+              context={context}
+              chrome={chrome}
+              showAuthor={row.firstOfGroup}
+              showAvatar={row.lastOfGroup}
+              arrivesLive={arrives}
+            />
+          </div>
+        </div>
+        {acts && row.reactions.length > 0 ? (
+          <div
+            data-testid="message-reactions"
+            className={cn("mt-1 flex flex-wrap gap-1", mine && "justify-end")}
+          >
+            {row.reactions.map(([emoji, count]) => (
+              <span
+                key={emoji}
+                className="rounded-full border border-border bg-muted px-2 py-0.5 text-time"
+              >
+                {emoji}
+                {count > 1 ? ` ${count}` : ""}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {acts && mine ? (
+          <UserMessageActions
+            message={message}
+            previewMessageId={row.previewMessageId}
+            onEdit={onEdit}
+          />
+        ) : null}
+      </div>
+    </>
+  );
+});
+
+export const Transcript = memo(function Transcript({
+  scrollRef,
+  followingRef,
+  artifactTarget,
+  inGroup,
+  view,
+  olderCursor,
+  historyPage = 0,
+  prepareJumpRef,
+  loadingOlder,
+  viewerUserId,
+  personOf,
+  waitingOn,
+  takeoverItemId,
+  onOpenComputer,
+  running,
+  workingBots,
+  workingStartedAt,
+  onLoadOlder,
+  onOpenBot,
+  onAnswer,
+  onReply,
+  onEdit,
+  rewindFromItemId,
+  onReact,
+  onJumpToMessage,
+  onJumpToLatest,
+  onOpenPeerMessages,
+  memberName,
+  peerBot,
+  onRefresh,
+  onBotChanged,
+  onAddRoutine,
+  onOpenSkill,
+  backgroundTasks,
+  onOpenBackgroundTask,
+  onOpenIntegrations,
+  onOpenSpaceChat,
+  voiceReady,
+  speakingMessageId,
+  onSpeak,
+}: TranscriptProps) {
   const { t } = useLingui();
   const showSteps = useDebugMode();
   const [sessionTarget, setSessionTarget] = useState<SessionViewTarget | null>(null);
   const { rows, waiting, rowOf } = view;
-  const { atEnd, jumpToMessage, jumpToLatest, loadOlder, scrollerHandlers } = useTranscriptFollow({
+  const { start, placedAt, pendingJump, mount, mountAll } = useMountedRows({
     scrollRef,
     followingRef,
     rows,
-    running,
-    rowOf,
-    onLoadOlder,
-    onJumpToMessage,
   });
+  const { atEnd, prepareJump, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers } =
+    useTranscriptFollow({
+      scrollRef,
+      followingRef,
+      rows,
+      running,
+      start,
+      placedAt,
+      pendingJump,
+      mount,
+      onLoadOlder,
+      onJumpToMessage,
+      onJumpToLatest,
+    });
+  useImperativeHandle(prepareJumpRef, () => prepareJump, [prepareJump]);
   const {
     pressingMessageId,
     sheetMessage,
@@ -176,20 +354,28 @@ export const Transcript = memo(function Transcript({
     () => rows.flatMap((row) => (row.item.kind === "message" ? [row.item] : [])),
     [rows],
   );
-  const idsAtMount = useRef<ReadonlySet<string> | null>(null);
-  if (idsAtMount.current === null) {
-    idsAtMount.current = new Set(rows.map((row) => row.item.id));
+  // The rows a jump puts in place are not arrivals, nor are the ones it left when they come back,
+  // nor the end a link opened far from, which nobody has seen yet.
+  const baseline = useRef<{ page: number; ids: Set<string> } | null>(null);
+  const shownRows = useRef(rows);
+  const seen = (id: string) =>
+    baseline.current?.ids.has(id) || shownRows.current.some((row) => row.item.id === id);
+  const replaced = shownRows.current.length > 0 && !rows.some((row) => seen(row.item.id));
+  if (baseline.current?.page !== historyPage || replaced) {
+    const ids = new Set(baseline.current?.ids);
+    for (const row of [...shownRows.current, ...rows]) ids.add(row.item.id);
+    baseline.current = { page: historyPage, ids };
   }
+  shownRows.current = rows;
+  const knownIds = baseline.current.ids;
   const arrived = useMemo(
     () =>
       arrivedAfterMount(
-        idsAtMount.current ?? new Set(),
+        knownIds,
         rows.map((row) => row.item.id),
       ),
-    [rows],
+    [knownIds, rows],
   );
-  // Your own message sits at the end; a bot's, or someone else's in a group, at the start.
-  const isMine = (message: MessageItem) => message.role === "user" && !personOf?.(message);
   const rewindFromIndex =
     rewindFromItemId === null
       ? -1
@@ -228,6 +414,7 @@ export const Transcript = memo(function Transcript({
         ),
       onOpenBackgroundTask,
       onOpenIntegrations,
+      onOpenSpaceChat,
       messageOfEntry: (entryId) => {
         const itemId = rowOf.get(entryId);
         return itemId ? messageById.get(itemId) : undefined;
@@ -255,6 +442,7 @@ export const Transcript = memo(function Transcript({
     backgroundTasks,
     onOpenBackgroundTask,
     onOpenIntegrations,
+    onOpenSpaceChat,
     showSteps,
     messages,
     rows,
@@ -296,132 +484,48 @@ export const Transcript = memo(function Transcript({
         // names in dark, where the visible part ends well short of it.
         className="rk-scroll rk-thread-mask flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto -mx-3.5 px-6.5 pt-21"
       >
-        {olderCursor != null ? (
-          <button
-            type="button"
-            disabled={loadingOlder}
-            onClick={() => void loadOlder()}
-            className="self-center rounded-row px-3 py-1.5 text-meta text-muted-foreground hover:bg-muted hover:text-foreground/75 disabled:opacity-50"
-          >
-            {loadingOlder ? t`Loading…` : t`Load earlier messages`}
-          </button>
-        ) : null}
-        {rows.map((row, index) => {
-          const { item } = row;
-          const chrome = rowChrome(item, showSteps);
-          const message = rowTarget(row);
-          const acts = message !== null && chrome === "row";
-          const mine = message !== null && isMine(message);
-          const rewound = rewindFromIndex >= 0 && index >= rewindFromIndex;
-          const previous = rows[index - 1];
-          const prevChrome = previous ? rowChrome(previous.item, showSteps) : undefined;
-          const arrives = arrived.has(item.id);
-          // 14px between groups (the container's own `gap-3.5`) narrows to 3px
-          // between two bubbles of a group and 8px when a card is one of them,
-          // and to 0 between two consecutive asides or two chained routine
-          // failure lines (they stack like a log).
-          const spacingClass = row.chained
-            ? " -mt-3.5"
-            : !row.firstOfGroup
-              ? isBubbleRow(item) && previous && isBubbleRow(previous.item)
-                ? " -mt-2.75"
-                : " -mt-1.5"
-              : chrome === "aside" && prevChrome === "aside"
-                ? " -mt-3.5"
-                : "";
-          return (
-            <Fragment key={item.id}>
-              {row.marker ? <RowMarker marker={row.marker} /> : null}
-              <div
-                data-message-id={item.id}
-                data-rewound={rewound ? "true" : undefined}
-                data-long-pressing={acts && pressingMessageId === message.id ? "true" : undefined}
-                onPointerEnter={acts ? (event) => placeHoverPill(event.currentTarget) : undefined}
-                onPointerDown={
-                  acts && message ? (event) => onBubblePointerDown(event, message) : undefined
-                }
-                onPointerMove={acts ? onBubblePointerMove : undefined}
-                onPointerUp={acts ? onBubblePointerEnd : undefined}
-                onPointerCancel={acts ? onBubblePointerEnd : undefined}
-                onClickCapture={acts ? (event) => onRowClickCapture(event, message.id) : undefined}
-                className={`${
-                  acts ? "group group/message relative hover:z-20" : "relative py-0.5"
-                }${rewound ? " opacity-40" : ""}${arrives ? " animate-arrive" : ""}${spacingClass}`}
-              >
-                <div
-                  className={
-                    acts ? `relative flex ${mine ? "justify-end" : "justify-start"}` : undefined
-                  }
-                >
-                  <div
-                    data-testid={acts ? "message-bubble-frame" : undefined}
-                    className={
-                      acts
-                        ? // The pill floats in this frame: beside the bubble when there is
-                          // room (`placeHoverPill`), else at its top-end corner, so both
-                          // rows run the full column width. A user row right-aligns its
-                          // bubble with `items-end` and caps it at 78% (`UserBubble`); the old
-                          // `w-fit` collapsed to the left once the bubble reached that 78% cap,
-                          // because fit-content resolves a percentage-capped child to full width.
-                          `relative min-w-0 w-full ${mine ? "flex flex-col items-end" : ""}`
-                        : undefined
-                    }
-                  >
-                    {acts && !mine && !message.blocks.some((block) => block.kind === "widget") ? (
-                      <MessageHoverActions
-                        message={message}
-                        previewMessageId={row.previewMessageId}
-                        // No row carries a permanent clock: the time rides in the pill, next
-                        // to the bubble or card. Cards have no clock of their own.
-                        time={
-                          <time dateTime={message.ts} data-testid="message-hover-time">
-                            {messageTimeLabel(message.ts, i18n.locale)}
-                          </time>
-                        }
-                        onReply={onReply}
-                        onReact={onReact}
-                        voiceReady={voiceReady}
-                        speaking={speakingMessageId === message.id}
-                        onSpeak={() => onSpeak(message)}
-                      />
-                    ) : null}
-                    <ThreadRowBody
-                      row={row}
-                      context={context}
-                      chrome={chrome}
-                      showAuthor={row.firstOfGroup}
-                      showAvatar={row.lastOfGroup}
-                      arrivesLive={arrives}
-                    />
-                  </div>
-                </div>
-                {acts && row.reactions.length > 0 ? (
-                  <div
-                    data-testid="message-reactions"
-                    className={cn("mt-1 flex flex-wrap gap-1", mine && "justify-end")}
-                  >
-                    {row.reactions.map(([emoji, count]) => (
-                      <span
-                        key={emoji}
-                        className="rounded-full border border-border bg-muted px-2 py-0.5 text-time"
-                      >
-                        {emoji}
-                        {count > 1 ? ` ${count}` : ""}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-                {acts && mine ? (
-                  <UserMessageActions
-                    message={message}
-                    previewMessageId={row.previewMessageId}
-                    onEdit={onEdit}
-                  />
-                ) : null}
-              </div>
-            </Fragment>
-          );
-        })}
+        <KeepPlace
+          scrollRef={scrollRef}
+          top={`${start} ${rows[start]?.item.id} ${olderCursor != null}`}
+          onMoved={onMoved}
+        >
+          {olderCursor != null ? (
+            <button
+              type="button"
+              disabled={loadingOlder}
+              // Rows already here come before another page of them.
+              onClick={() => (start > 0 ? mountAll() : void loadOlder())}
+              className="self-center rounded-row px-3 py-1.5 text-meta text-muted-foreground hover:bg-muted hover:text-foreground/75 disabled:opacity-50"
+            >
+              {loadingOlder ? t`Loading…` : t`Load earlier messages`}
+            </button>
+          ) : null}
+          {rows.slice(start).map((row, offset) => {
+            const index = start + offset;
+            return (
+              <TranscriptRow
+                key={row.item.id}
+                row={row}
+                previous={rows[index - 1]}
+                context={context}
+                showSteps={showSteps}
+                rewound={rewindFromIndex >= 0 && index >= rewindFromIndex}
+                arrives={arrived.has(row.item.id)}
+                pressingMessageId={pressingMessageId}
+                onBubblePointerDown={onBubblePointerDown}
+                onBubblePointerMove={onBubblePointerMove}
+                onBubblePointerEnd={onBubblePointerEnd}
+                onRowClickCapture={onRowClickCapture}
+                onReply={onReply}
+                onEdit={onEdit}
+                onReact={onReact}
+                voiceReady={voiceReady}
+                speakingMessageId={speakingMessageId}
+                onSpeak={onSpeak}
+              />
+            );
+          })}
+        </KeepPlace>
         {running &&
         !messages.some(
           (message) =>
@@ -441,7 +545,7 @@ export const Transcript = memo(function Transcript({
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         onReply={onReply}
-        onEdit={sheetMessage && isMine(sheetMessage) ? onEdit : undefined}
+        onEdit={sheetMessage && isMine(sheetMessage, personOf) ? onEdit : undefined}
         onReact={onReact}
         voiceReady={voiceReady}
         speaking={sheetMessage !== null && speakingMessageId === sheetMessage.id}

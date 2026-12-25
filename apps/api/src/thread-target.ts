@@ -40,6 +40,7 @@ import {
   dismissProposalWithTextInTransaction,
   expireComputerExecutionLeases,
   groupMembershipFilter,
+  groupThreadAuthorBots,
   groupThreadPeople,
   IsolationError,
   listBackgroundTasks,
@@ -64,12 +65,7 @@ import {
   resolveSendAttachments,
 } from "./artifacts.js";
 import { readCappedRun } from "./bot-activity.js";
-import {
-  computerSeenBy,
-  currentComputerRelease,
-  resolveBusyBotName,
-  toComputerStatus,
-} from "./computer-status.js";
+import { computerSeenBy, resolveBusyBotName, toComputerStatus } from "./computer-status.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import { loadEntryPage, threadSessionId, withoutHiddenPeerRuns } from "./thread-message-pages.js";
 
@@ -85,6 +81,7 @@ export type ThreadTarget =
       groupId: string;
       threadId: string;
       groupName: string;
+      leadBotId?: string | null;
       members: GroupMember[];
       memberBotIds: string[];
     };
@@ -471,6 +468,7 @@ export async function resolveThreadTarget(
       groupId: group.id,
       threadId: group.thread.id,
       groupName: group.name,
+      leadBotId: group.leadBotId,
       members,
       memberBotIds: members.map((member) => member.botId),
     };
@@ -530,7 +528,6 @@ export async function threadSnapshot(
   deps: {
     prisma: PrismaClient;
     sessionLog: Pick<SessionLog<Prisma.TransactionClient>, "readPage" | "readAround">;
-    sandbox?: SandboxProvider;
   },
   target: ThreadTarget,
 ): Promise<ThreadSnapshot> {
@@ -637,10 +634,9 @@ export async function threadSnapshot(
         target.bot.screenGeneration,
         seen.computer,
         busyBotName ?? (seen.heldByOther ? target.bot.name : null),
+        // Messages never wait for the release provider: the owner's computer.status looks it up.
         // A computer's updates are its owner's to apply.
-        viewerId === target.bot.userId
-          ? await currentComputerRelease(deps.sandbox, target.bot)
-          : null,
+        viewerId === target.bot.userId ? undefined : null,
       ),
     };
   }
@@ -701,6 +697,10 @@ export async function threadSnapshot(
     groupName: target.groupName,
     members: target.members,
     people: await groupThreadPeople(deps.prisma, {
+      groupId: target.groupId,
+      sessionId: core.sessionId,
+    }),
+    authorBots: await groupThreadAuthorBots(deps.prisma, {
       groupId: target.groupId,
       sessionId: core.sessionId,
     }),
@@ -788,6 +788,57 @@ function mapRun(run: {
     completedAt: run.completedAt?.toISOString() ?? null,
     createdAt: run.createdAt.toISOString(),
   };
+}
+
+async function groupSendTargets(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  group: {
+    members: { botId: string; name: string }[];
+    leadBotId?: string | null;
+    usableBotIds: ReadonlySet<string>;
+  },
+  input: { text?: string; mentions?: MentionTargetInput[] },
+) {
+  const mentionTargets = splitMentionTargets(input.mentions);
+  const groupNames = await resolveMentionedGroupNames(tx, actor, mentionTargets.groupMentionIds);
+  // Each woken bot runs as the sender, so only a bot they can use wakes. A mentioned group's
+  // name is only a reference: it never wakes a bot whose name it starts with.
+  const targetBotIds = resolveGroupTargetBotIds({
+    text: groupNames.reduce((text, name) => stripMentionToken(text, name), input.text ?? ""),
+    members: group.members.map((member) => ({ id: member.botId, name: member.name })),
+    explicitMentions: mentionTargets.botMentionIds,
+    leadBotId: group.leadBotId,
+    usableBotIds: group.usableBotIds,
+  });
+  return { targetBotIds, mentionTargets, groupNames };
+}
+
+/** Check the sender's model access before taking group locks. Dispatch repeats recipient
+ * selection against current membership inside the transaction. */
+export async function groupSendBots(
+  prisma: PrismaClient,
+  actor: Actor,
+  target: Extract<ThreadTarget, { kind: "group" }>,
+  input: { text?: string; mentions?: MentionTargetInput[] },
+) {
+  const { targetBotIds } = await groupSendTargets(
+    prisma,
+    actor,
+    {
+      members: target.members,
+      leadBotId: target.leadBotId,
+      usableBotIds: new Set(
+        target.members.filter((member) => member.canUse).map((member) => member.botId),
+      ),
+    },
+    input,
+  );
+  if (!targetBotIds.length) return [];
+  return prisma.bot.findMany({
+    where: { spaceId: actor.spaceId, id: { in: targetBotIds } },
+    select: { userId: true, modelProvider: true, modelId: true, thinkingLevel: true },
+  });
 }
 
 export async function sendThreadMessage(
@@ -987,21 +1038,12 @@ export async function sendThreadMessage(
       const group = await lockAndLoadGroupMembers(tx, actor, target);
       const { members } = group;
       const memberBotIds = members.map((member) => member.botId);
-      const mentionTargets = splitMentionTargets(input.mentions);
-      const groupNames = await resolveMentionedGroupNames(
+      const { targetBotIds, mentionTargets, groupNames } = await groupSendTargets(
         tx,
         actor,
-        mentionTargets.groupMentionIds,
+        group,
+        input,
       );
-      // Each woken bot runs as the sender, so only a bot they can use wakes. A mentioned group's
-      // name is only a reference: it never wakes a bot whose name it starts with.
-      const targetBotIds = resolveGroupTargetBotIds({
-        text: groupNames.reduce((text, name) => stripMentionToken(text, name), input.text ?? ""),
-        members: members.map((member) => ({ id: member.botId, name: member.name })),
-        explicitMentions: mentionTargets.botMentionIds,
-        leadBotId: group.leadBotId,
-        usableBotIds: group.usableBotIds,
-      });
       const { blocks: attachmentBlocks, artifacts } = await resolveGroupSendAttachments(
         { prisma: tx },
         actor,
@@ -1251,12 +1293,12 @@ export async function stopThreadRuns(
   deps: {
     prisma: PrismaClient;
     sandbox: SandboxProvider;
-    events: ThreadEvents;
+    events: Pick<ThreadEvents, "append" | "notify">;
   },
   actor: Actor,
   target: ThreadTarget,
 ) {
-  const { runIds, computers, leases, heldRuns } = await deps.prisma.$transaction(async (tx) => {
+  const stopped = await deps.prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
     const active = await tx.run.findMany({
       where: {
@@ -1310,6 +1352,7 @@ export async function stopThreadRuns(
       : [];
     return {
       runIds: ids,
+      eventSeq: ids.length ? await threadEventSeq(tx, target.threadId) : null,
       computers,
       leases,
       heldRuns: active.flatMap((run) => {
@@ -1318,6 +1361,13 @@ export async function stopThreadRuns(
       }),
     };
   });
+  const { runIds, computers, leases, heldRuns, eventSeq } = stopped;
+  // Wake other devices for run.finished even when there is no screen teardown to report.
+  if (eventSeq !== null) {
+    await deps.events.notify(target.threadId, eventSeq).catch((error) => {
+      getLogger().error("thread stop realtime notification", error);
+    });
+  }
   // Keep the DB lease until after teardown so a replacement run cannot claim the
   // screen while we still need the cancelled run's screenLeaseId to release it.
   const computerById = new Map(computers.map((computer) => [computer.id, computer]));

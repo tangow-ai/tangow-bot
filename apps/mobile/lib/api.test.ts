@@ -15,6 +15,7 @@ import {
   applyMobileThreadEvent,
   authHeaders,
   blockText,
+  captureApiRequestContext,
   changePassword,
   currentApiBase,
   deleteAccount,
@@ -532,6 +533,14 @@ describe("mobile API authentication", () => {
       authorization: "Bearer session-token",
       "x-tangow-space-id": "space-support",
     });
+  });
+
+  it("captures another space's headers while one is selected", async () => {
+    vi.mocked(SecureStore.getItemAsync).mockResolvedValue("session-token");
+    await selectSpace("space-support");
+
+    const { headers } = await captureApiRequestContext("other-space");
+    expect(headers["x-tangow-space-id"]).toBe("other-space");
   });
 
   it("does not switch spaces when the selection cannot be persisted", async () => {
