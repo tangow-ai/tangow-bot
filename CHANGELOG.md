@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Fixed
 
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
 - On the iPhone and Android, an open conversation now catches up in one go when the connection comes back, instead of loading everything again for each reply it missed.
 - On the iPhone and Android, a conversation that could not load at first no longer downloads its whole history before it shows.
 
