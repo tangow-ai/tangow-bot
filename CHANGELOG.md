@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-25
 
+#### Changed
+
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+
 #### Fixed
 
 - Long tasks on a self-hosted model with a small context window, such as the default 32,768 tokens, now fit inside it and stop to summarize the conversation far less often.
