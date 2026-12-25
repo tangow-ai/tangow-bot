@@ -191,18 +191,18 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
 - Out · Space management — Aggregate, reorder, rename, delete, invite and recover spaces.
 - Out · Read-only list — Create bots, groups, spaces and sections or start onboarding from empty.
-- Out · Read-only list — Long press, pin, move, mute, organize and edit section visibility.
-- Out · Groups are read and answered only — Create, rename, silence, pin, leave or delete a group from its row or its page, and see or change its members.
+- Out · Organizing — Move chats and edit section visibility. S11 added group pinning and notification controls.
+- Out · Groups are read and answered only — Create, rename, leave or delete a group from its row or its page, and see or change its members.
 - Out · No push — Device registration, badges and notification routing.
 - Out · Initials only — The profile photo comes from a separate account call, which belongs with Settings.
 - Out · System presentation — Custom transitions.
 - Out · No account editing — Profile, deletion, preferences and provider settings.
-- Out · Other tabs outside v1 — Your turn, Library and Computer.
+- Out · Other tabs outside v1 — Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · English experiment — Translations and language picker.
 - Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
-- Out · Read and send only — Attach, dictate, mention, use skills, commands and Smart Reply, and preview links in the field.
-- Out · Read and send only — Answer approvals, choices, questions, secrets and app connections; those cards open in Tangow.
+- Out · Composer — Skills, slash commands, Smart Reply and previews while typing. S10 added attachments, dictation and mentions.
+- Out · App connection cards — Open Tangow to connect an app. S9 added answers to approvals, choices, questions, secrets and drafts.
 - Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
 - Out · Read and send only — A viewer’s “Show in conversation” and versions, Markdown and CSV readers, and images written inside Markdown text.
 - Out · Read and send only — Open the bot’s page, its menu, its computer or its background tasks from the header.

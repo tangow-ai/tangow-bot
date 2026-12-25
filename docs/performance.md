@@ -101,75 +101,215 @@ combined migration result; it cannot attribute the change to either layer in iso
 
 ## Compare the native and Expo iPhone apps
 
-**Recommendation — keep Expo.** Native gets to Home about 1.3 seconds sooner and uses less than half the memory here. But it stutters more on the way into a chat, on the first keyboard and in Search. It buys no clear improvement in the long scroll or while writing during a reply. Take two ideas back to Expo for separate trials — reserve image space before decoding and update only the growing row. Check the inverted list's scroll edges on a phone first. The maintainer decides after trying both.
+**Keep Expo for now.** Native wins the two waits people often face, launching and opening a heavy chat. It also uses less than half the memory here. That is the strongest reason to continue, especially if its slower tabs can be improved. But the gains mostly disappear on reopening and during a streaming reply. Maintaining a second client with missing screens and no CI build is a high price for those two wins.
 
-### Results on a simulator, not an iPhone
+Investigate Expo’s launch, delay before a chat moves and scroll-edge veil. These are leads, not proven fixes. Let the same gestures on a phone decide whether to reconsider.
 
-Each pair is **Expo / native**, median of 10 complete tours per app. † uses 30. The arrow separates keyboard will-show and did-show. Other times are when the body stops changing, including animation. They do not measure when a tap would first work. A smaller number is better.
+### What changes on screen
 
-| Gesture | Settled or keyboard (ms) | Longest gap (ms) | Hitch (ms/s) |
+**Simulator medians, not iPhone measurements.** Start means the first broad change in the page after a tap, ignoring a pressed row. Settled means the body stops changing, even if a small face is still missing. Neither tells us exactly when a tap would work.
+
+| Wait | Expo | Native |
+| --- | ---: | ---: |
+| Launch to settled Home | 2,348 ms | 1,055 ms |
+| First chat starts moving | 533 ms | 277 ms |
+| First chat settles | 915 ms | 727 ms |
+| Reopened chat starts moving | 245 ms | 202 ms |
+| Reopened chat settles | 635 ms | 663 ms |
+| Search starts changing | 131 ms | 249 ms |
+| Search keyboard finishes | 567 ms | 632 ms |
+| Your turn settles | 134 ms | 478 ms |
+| Earlier messages settle | 671 ms | 134 ms |
+
+Native starts sliding about a quarter second sooner. It shows “Loading…” and then the messages before the slide ends. Expo arrives with the messages. Both show the same last question, answer and photo. The longest still picture during the slide is 30 ms in both. Search changes sooner on Expo, then holds for about 99 ms. Your turn cuts directly to the cards on Expo and cross-fades on native.
+
+The [decision rule](plans/2026-12-23-ios-native-experiment.md#5-measurement) treats 100 ms on an opening as meaningful. A regression cancels an advantage. The launch and chat wins warrant a phone trial, but the Your turn regression prevents a clear overall win. A simulator cannot establish touch feel, 120 Hz behavior, battery, heat, device memory pressure or production network latency.
+
+<details>
+<summary>Motion on film and individual timings</summary>
+
+A still interval is the time between distinct pictures during the transition. Each pair is Expo / native in milliseconds. Counts cover all qualifying tours with usable clocks. A cut has no intervening still interval.
+
+| Transition | Tours | Start | Longest still |
 | --- | ---: | ---: | ---: |
-| launch | 2348.3 / 1054.9 | 406.6 / 228.1 | — |
-| home-scroll | — | 33.4 / 27.4 | 0.0 / 1.5 |
-| space-swipe | — | 32.1 / 33.5 | 0.0 / 6.1 † |
-| open | 914.6 / 727.1 | 133.5 / 182.2 † | 133.3 / 300.0 |
-| back | 722.0 / 691.9 | 66.4 / 57.7 | 108.3 / 116.7 |
-| reopen | 635.0 / 663.0 | 100.1 / 115.2 | 133.3 / 133.3 |
-| kb-first | 152.1 / 223.8 → 561.0 / 627.8 | 59.2 / 117.6 † | 56.0 / 84.4 |
-| kb-close | — | 33.3 / 33.3 | 27.1 / 27.0 |
-| kb-later | 129.7 / 137.8 → 520.2 / 531.3 | 35.5 / 41.4 | 18.7 / 18.7 † |
-| long | — | 35.5 / 33.3 | 26.2 / 24.6 |
-| earlier | 671.0 / 134.2 | 33.4 / 43.4 | 29.9 / 14.9 |
-| long-more | — | 34.5 / 33.4 | 19.6 / 14.7 † |
-| stream-follow | — | 21.6 / 32.5 | 0.0 / 4.2 † |
-| stream-type | — | 37.1 / 35.2 | 15.3 / 15.2 |
-| stream-scroll | — | 33.9 / 33.3 | 6.7 / 4.5 † |
-| turns-open | 134.1 / 477.6 | 33.4 / 66.2 | 33.3 / 100.0 |
-| turns-scroll | — | 33.8 / 20.6 | 8.9 / 1.5 † |
-| turns-answer | 2066.8 / 1694.5 | 29.5 / 35.2 | 2.2 / 17.6 |
-| search-open | 161.5 / 223.0 → 566.8 / 632.2 | 34.8 / 166.1 | 43.8 / 72.9 |
-| search-type | — | 35.5 / 50.8 | 7.8 / 29.1 |
+| First chat | 28 / 24 | 532.7 / 276.5 | 30 / 30 |
+| Reopen | 28 / 29 | 245.4 / 202.4 | 30 / 30 |
+| Search | 26 / 28 | 130.9 / 249.4 | 99.2 / 18.3 |
+| Your turn | 26 / 30 | 171.0 / 203.1 | cut / 18.3 |
 
-- **Launch** starts a fresh process with a signed-in account and warm disk caches. Faces can still be blank after the body settles. Home was checked separately. Neither first install nor time to an actionable Home was measured precisely. Native has fewer controls and tabs.
-- **Open** ends about 188 ms sooner on native, with the same last question, answer and photo. But native pauses during the slide and loses about ten more refreshes in its first second. Its longest gap grows by 48.7 ms, just short of 50. Back and reopen finish within 31 ms of each other. Back costs native about half a missed refresh more per second. Reopen hitch ties.
-- **Scrolling** uses equal flicks, not equal distance. In one pair the first eight reached messages 217–218 versus 197–199. Loading earlier kept 100–101 in view in both and settled about half a second sooner on native. After eight more flicks they reached 22–23 versus 1–4. The 4.9 ms/s difference misses the cutoff. Pictures sometimes appear after their space, and the two renderers wrap text and lay out tables differently. No sustained blank list or obvious composer lag in the inspected clips. A stream can progress by different amounts between gestures.
-- **Keyboard and Search** finish within 67 ms, but native's first keyboard gap grows by 58 ms and Search's by 131 ms. Search presents the field on first appearance. The trace cannot assign the stall to that code. Search typing hitches more on native. Typing during a stream is equally smooth by this measure. Following and scrolling a stream both fall below the threshold for a difference.
-- **Home** scrolls similarly. Switching spaces costs native about one extra missed refresh every three seconds. **Your turn** visibly cross-fades on native and settles 344 ms later, then scrolls with 7.4 ms/s less hitch. Answering settles 372 ms sooner but hitches more. Both advance to the next card. This includes different receipt animations, not just server latency.
-- **Footprint** at tour end was 316.6 / 140.7 MiB and sampled peak 382.9 / 176.7 MiB. Release simulator app bundles occupied 70.4 / 9.5 MiB on disk, including different features and dependencies. These are not download sizes.
+Use video presentation times aligned by the median difference from the app clock. A callback counter can freeze while the page keeps moving. For each of 30 tours per client, inspect 600 ms before to 1,600 ms after touch. Require a pre-touch frame and coverage through 1,300 ms. Reject backward timestamps, missing clock comparisons and final changes more than 80 ms apart on the film and counter clocks. This tolerance is a diagnostic choice, not a performance threshold. The two clocks can differ by tens of milliseconds. For example, Expo’s Your turn cut is at 171 ms on film versus 134 ms by the counter on the original ten. Use film for motion and the original counter estimates for settlement.
 
-The fixed cutoffs in either direction are 100 ms for opening, 50 ms for longest gap and 5 ms/s for hitch. A first changed pixel may be pressed feedback, so it gets no opening verdict. Neither answering nor loading older rows is an opening. Below threshold means no decisive difference here. A few milliseconds per second can be hard to feel. A third of a second waiting for a tab is easier to see. The simulator cannot settle touch feel, 120 Hz, heat, battery, device memory pressure, JavaScriptCore speed on a phone or production network latency.
+Compare the body at x=8–379, y=130–734 to the last pre-touch frame. Start when over 5% of pixels differ by more than 14 gray levels. Count another picture when over 0.1% change by more than eight levels between frames through settlement. This detects page changes, including content updates. It cannot reliably separate the first keyboard from composer motion.
 
-### Repeat the comparison
+Each value below is start/longest still in ms, in qualifying launch order after exclusions. Zero denotes a cut.
 
-The temporary harness exceeds 400 lines. It uses private XCTest event synthesis and an injected library, so it stays outside the product and CI. To rebuild it:
+```text
+open Expo  529.7/28.3 531.1/40 535.9/30 548.6/36.7 535/30 533.5/26.7 533.2/40 526/41.7 522.9/30 546/30 531/30 533.3/26.7 539.7/28.3 536.8/31.7 531.1/38.3 520.4/30 517.2/40 532.1/28.3 541.5/30 521.6/40 550.4/30 535.4/30 537.2/30 511.4/28.3 537.2/26.7 526/45 526.8/28.3 512.2/28.3
+open native  272.7/30 289.8/28.3 272.8/26.7 290.4/26.7 245.9/30 284.4/30 248.5/31.7 282.4/30 259.7/36.7 278.6/30 280.6/30 276.7/35 277.6/30 279.4/30 263/33.3 265.3/33.3 278/35 265.6/30 264.4/35 276.3/35 267.6/28.3 278.8/33.3 262.1/26.7 277.4/35
+reopen Expo  254.8/51.7 260.9/40 261.3/41.7 236.2/30 251.4/30 252.9/28.3 244.6/41.7 242.3/41.7 245.4/28.3 250/35 247.5/26.7 248.4/31.7 236.4/30 251.4/30 233.6/28.3 251.8/41.7 242.3/35 248.5/30 245.4/28.3 240.7/30 231.6/26.7 246.1/28.3 239.5/28.3 238.9/28.3 236.3/31.7 249.8/28.3 236.9/40 242.5/28.3
+reopen native  218.8/31.7 207.2/31.7 207.5/28.3 196.5/28.3 203.9/25 202.4/30 202.2/26.7 199/30 210.9/28.3 199.7/30 215.1/30 197.8/30 222.7/30 196.5/28.3 221.9/33.3 210/30 222.7/28.3 218.4/30 217.4/31.7 181.4/30 197.7/28.3 220.3/28.3 210/28.3 201.9/30 200.3/28.3 186.9/33.3 183.7/25 180.8/30 187.9/33.3
+search-open Expo  145.9/98.3 130.9/98.3 130.7/98.3 150.2/100 139.7/95 125.5/98.3 130.9/113.3 128.8/101.7 150.3/96.7 147.8/96.7 151.5/96.7 130.7/100 140.9/96.7 123.8/98.3 137.2/98.3 135.2/98.3 152.2/98.3 128.9/101.7 124.3/100 123.4/103.3 150.2/103.3 156/105 119.2/113.3 126.2/100 122.1/106.7 121.7/100
+search-open native  266.5/18.3 263/16.7 246.9/20 236.8/21.7 264.3/18.3 246.4/21.7 270.9/16.7 261.2/15 255.7/18.3 256.6/13.3 257.8/21.7 245.8/15 249.6/20 254/18.3 249.1/13.3 257/20 242.4/15 246.9/13.3 248.2/20 250.2/13.3 240.4/20 263.8/18.3 242.6/16.7 236.7/16.7 251.7/13.3 237.2/13.3 240.6/18.3 248.3/20
+turns-open Expo  177.2/0 170.2/0 165.7/0 174.9/0 169.1/0 176.5/0 166.4/0 169.8/0 176.4/0 172.8/0 163.4/0 171.9/0 170.4/0 170.9/0 169.3/0 177.2/0 172.2/0 165.6/0 163.4/0 193.2/0 176/0 180.6/0 177.2/0 168.8/0 171/0 162.8/0
+turns-open native  204.1/20 193.9/18.3 210/31.7 213.1/18.3 206.8/16.7 194.8/35 196.4/18.3 201.7/18.3 193.9/18.3 198.8/18.3 221/18.3 195.1/18.3 191.3/18.3 198.4/18.3 222.1/18.3 199.8/18.3 202.1/18.3 220.9/46.7 195/18.3 210.6/18.3 190.6/18.3 215.6/18.3 219.9/18.3 210.7/16.7 204.2/18.3 195.9/33.3 208.1/51.7 212.2/18.3 219.4/33.3 197.7/18.3
+```
 
-1. Use commit `3fb94c33b` for both arm64 Release builds. Use the iOS README for native. Prebuild Expo locally, disable updates in the generated Expo plist before compiling, and bundle JavaScript locally. Use one dedicated iPhone 17 simulator on iOS 26.5 at 60 Hz (402 × 874 points). This run used an M5 Pro, macOS 26.7.2 and Xcode 27.3. Keep the software keyboard enabled.
-2. Follow `seedFixture` and `seedWaitingCards` in the testkit mobile screenshot CLI with a local API, PostgreSQL, fake sandbox and scripted runtime. Sign in both apps once, dismiss prompts and snapshot the database. Restore it before every launch. Put Bench and 28 other bots in Personal, ten in each of three other spaces, two sections, one group with 60 entries and ten waiting cards. Seed Bench like `seedBenchmarkThread` in the desktop performance CLI. Alternate one user to two bot entries for 298 rows, then a recognizable question and answer. Use long paragraphs and lists, a five-row table and a code block every five entries at offsets 1 and 3, photos every 12 at offset 9 (one to four from 24 local 2016 × 1512 artifacts), preview cards every 14, emoji replies every 25 and answered cards every 30. End with a photo above the question.
-3. Inject the same Objective-C dylib via the launch environment. Record process birth from sysctl on the monotonic clock. At launch completion install a main-thread CADisplayLink in common modes. Log callback time, display timestamp and tick, touch timestamps via sendEvent, keyboard notifications and physical footprint every 250 ms. Flush off the main thread. Prove detection by dispatching a 300 ms main-thread sleep on touch down in separate runs (observed 302–392 ms).
-4. Terminate before launch. Alternate Expo, native, native, Expo, one at a time. Disable XCTest quiescence waits. Locate elements and check results outside the windows. Use one XCSynthesizedEventRecord per touch with a 60 Hz linear path. Hold taps 60 ms. Flick at x=200 between y=640 and 300 over 100 ms every 600 ms. Start each window on first touch. Include the following pauses.
-5. Scroll Home three flicks forward and four back (+2 s). Swipe twice each way between x=345 and 60 at y=420 over 150 ms every 1.2 s (+1.5 s). Check the original row position. Tap Bench (+3 s), swipe from x=2 to 340 at y=450 over 220 ms (+1.5 s), reopen (+3 s). Check last answer, Home, last answer. Twice tap the composer then drag down from y=330 to 860 over 300 ms (+1.5 s each). Check keyboard, raised field, last row and dismissal.
-6. Flick eight times toward older rows (+600 ms), continue in unmeasured batches of 12 until the earlier button is visible, tap it (+2.5 s), repeat eight flicks (+600 ms). Log visible message numbers. Return Home and reopen. Append 16 characters of scripted Markdown every 50 ms for 34 s via thread progress events, then persist the answer. After 1.5 s observe four seconds, focus, attempt eight letters and eight deletes at 250 ms intervals (+1 s), dismiss, flick five toward older and six back (+1.5 s). Check the streamed text. Return Home, open Your turn (+2 s), scroll as on Home, answer the first choice (+3.5 s), verify the question changes. Open Search (+2 s), type the first eight letters of benchmark (+2 s), check keyboard and results.
-7. For consecutive callbacks from 20 ms before touch through window end, take the largest wall-clock interval. Sum max(0, round(60 × display timestamp delta) − 1), multiply by 1000/60 and divide by window seconds. Use only the first second for hitch on open, back, reopen and Your turn opening. Launch gap covers the first four seconds from process birth, starting at the first available callback. End memory is the median over the final 1.5 s.
-8. Record H.264 with simctl. Draw 18 black or white cells 12 × 8 points at x=93, y=0 for four launch bits and 14 tick bits. Decode sequentially, matching ticks to callback times. Use video elapsed time within repeated ticks and the median clock offset during launch zoom. In 402 × 874 grayscale frames compare x=8–379 and y=130–734 to the final frame (Home/back through 779, cards 125–779). Settled is the frame after the last with over 0.3% of pixels differing by more than 14 gray levels. Use 4.5 s for launch. Inspect pictures and faces separately. Ignore scroll offsets from nested views and keyboard notifications during Search typing.
+</details>
 
-### Checks and controls
+<details>
+<summary>Main-thread measurements, memory and trade-offs</summary>
 
-All 94 full tours started below 4 on the host's one-minute load average. Reject the entire tour if it ends at 4 or above (28), or any check fails (six more). Load between readings is unknown. Of 50 Expo and 44 native launches, 30 each qualified. Replacement runs continued on Expo alone once native had enough. Use the first ten qualifying tours in order, extending metrics within 25 ms, 12 ms or 2 ms/s of the respective cutoffs in the original or filtered ten to 30. The original alternating ten also showed faster native launch and settlement but more opening hitch (133 / 300 ms/s). Space switching moved from just below the cutoff to just above it.
+A main-thread gap is the longest interval between display-link callbacks. Missed callback time estimates how many refresh intervals those callbacks skipped, in milliseconds per second. Neither measures pictures shown. The system can keep animating while the main thread is busy, and Expo’s JavaScript thread is invisible to both columns.
+
+The cutoffs are 50 ms for gaps and 5 ms/s for missed callbacks in either direction. Each pair is Expo / native for ten qualifying runs, or 30 where marked †. The arrow separates keyboard will-show and did-show. The launch gap starts only at the first callback, about 580 / 700 ms after process birth. Launch uses a fresh process with warm caches. Native draws fewer controls.
+
+| Gesture | Settled or keyboard (ms) | Longest main-thread gap (ms) | Missed main-thread callbacks (ms/s) |
+| --- | ---: | ---: | ---: |
+| Launch | 2348.3 / 1054.9 | 406.6 / 228.1 | — |
+| Scroll Home | — | 33.4 / 27.4 | 0.0 / 1.5 |
+| Switch spaces | — | 32.1 / 33.5 | 0.0 / 6.1 † |
+| Open chat | 914.6 / 727.1 | 133.5 / 182.2 † | 133.3 / 300.0 |
+| Swipe back | 722.0 / 691.9 | 66.4 / 57.7 | 108.3 / 116.7 |
+| Reopen chat | 635.0 / 663.0 | 100.1 / 115.2 | 133.3 / 133.3 |
+| First keyboard | 152.1 / 223.8 → 561.0 / 627.8 | 59.2 / 117.6 † | 56.0 / 84.4 |
+| Dismiss keyboard | — | 33.3 / 33.3 | 27.1 / 27.0 |
+| Later keyboard | 129.7 / 137.8 → 520.2 / 531.3 | 35.5 / 41.4 | 18.7 / 18.7 † |
+| Scroll chat | — | 35.5 / 33.3 | 26.2 / 24.6 |
+| Load earlier messages | 671.0 / 134.2 | 33.4 / 43.4 | 29.9 / 14.9 |
+| Scroll older messages | — | 34.5 / 33.4 | 19.6 / 14.7 † |
+| Follow reply | — | 21.6 / 32.5 | 0.0 / 4.2 † |
+| Type during reply | — | 37.1 / 35.2 | 15.3 / 15.2 |
+| Scroll during reply | — | 33.9 / 33.3 | 6.7 / 4.5 † |
+| Open Your turn | 134.1 / 477.6 | 33.4 / 66.2 | 33.3 / 100.0 |
+| Scroll Your turn | — | 33.8 / 20.6 | 8.9 / 1.5 † |
+| Answer card | 2066.8 / 1694.5 | 29.5 / 35.2 | 2.2 / 17.6 |
+| Open Search | 161.5 / 223.0 → 566.8 / 632.2 | 34.8 / 166.1 | 43.8 / 72.9 |
+| Type in Search | — | 35.5 / 50.8 | 7.8 / 29.1 |
+
+- Opening costs native more main-thread time even while the slide keeps moving. Back and reopen settle within 31 ms of Expo.
+- The second long scroll is borderline, leaning native. The difference in missed callback time is 4.9 ms/s over 30 versus 6.5 over the first ten and all 94 attempts. Loading earlier saves native 15 ms/s and about half a second to settle. Both keep messages 100–101 in view.
+- Equal flicks cover different distances. One pair reached rows 217–218 versus 197–199, then 22–23 versus 1–4 after loading more. Photos sometimes arrive late. No sustained blank list or obvious composer lag appeared in the clips examined.
+- Streaming differences stay below threshold. Switching spaces crosses it against native only in the extended sample. Your turn scrolls with 7.4 ms/s fewer missed callbacks on native. Answering advances both to the next card, with different receipt animations. Native settles 372 ms sooner despite more missed callbacks.
+- End footprint was 316.6 / 140.7 MiB, peak 382.9 / 176.7 MiB. Simulator bundles occupied 70.4 / 9.5 MiB on disk. Neither client’s download size was measured.
+
+**Possible causes in native code, read in code, not profiled**
+
+- Opening builds the list and two hosting controllers in `Thread.swift`. The smaller gap on reopening suggests some first-use work may be deferrable.
+- When rows arrive, `Conversation.apply` updates lines and the thread applies a snapshot. Its settling loop allows eight layout passes. Profiling could show whether fewer passes would help.
+- `Bar.press` changes the selection without requesting animation. The cross-fade likely comes from the system `TabView` in `App.swift`. Changing that transition could remove much of the wait.
+- `Search.swift` presents the search field on first appearance, overlapping page and keyboard setup. An ordinary field may reduce the cost, though the baseline also found overhead in system search.
+
+</details>
+
+<details>
+<summary>Controls, failures and sample selection</summary>
+
+**Longest main-thread gaps in ms, Expo / native**
+
+| Gesture | Recorded | Unrecorded |
+| --- | ---: | ---: |
+| First chat | 133.5 / 182.2 | 116.7 / 149.1 |
+| Reopen | 100.1 / 115.2 | 100.2 / 99.4 |
+| First keyboard | 59.2 / 117.6 | 52.4 / 85.8 |
+| Later keyboard | 35.5 / 41.4 | 35.1 / 33.8 |
+| Search | 34.8 / 166.1 | 82.8 / 151.2 |
+| Search typing | 35.5 / 50.8 | 34.8 / 48.7 |
+
+Without recording, the first keyboard difference drops from 58 to 33 ms. It does not consistently cross the cutoff. Search still does at 68 ms. Keyboard completion differs by under 100 ms in the recorded tours. The shorter control opens Search from Home instead of Your turn, so recording alone cannot explain the change. Alternate clients without video. Open a chat, return, reopen, try both keyboard openings and visit Search. All checks passed. One of 21 tours ended above the load limit, leaving ten per app.
+
+```text
+open | 115.9 116.6 118.3 116.4 116.7 131.8 116.7 116.1 133.4 116.9 | 149.1 149.0 149.2 149.2 149.2 165.6 149.0 149.1 149.1 149.1
+reopen | 105.1 100.1 98.7 100.2 100.2 100.1 100.2 100.2 100.2 100.2 | 99.2 99.2 99.3 115.9 99.1 115.9 99.4 99.2 115.8 99.4
+kb-first | 63.3 52.7 54.6 55.2 53.4 50.6 52.0 50.6 52.0 51.6 | 85.3 81.7 87.4 88.0 97.8 80.0 86.3 81.9 87.8 79.9
+kb-later | 35.8 34.5 34.9 35.3 34.1 32.7 34.4 35.5 35.3 36.1 | 35.9 33.9 33.7 33.5 33.8 33.5 33.5 33.7 33.9 33.8
+search-open | 99.9 82.6 98.3 67.2 86.0 66.2 67.0 83.1 69.0 82.9 | 182.8 150.7 149.7 166.2 149.9 149.6 150.1 153.4 166.3 151.7
+search-type | 33.7 36.8 35.4 34.1 34.6 35.4 34.0 33.5 35.0 35.1 | 63.0 46.4 48.7 50.0 47.6 54.1 50.1 48.5 48.6 47.9
+```
+
+All 94 full tours started below 4 on the host's one-minute load average. Reject the entire tour if it ends at 4 or above (28), or any check fails (six more). Load between readings is unknown. Of 50 Expo and 44 native launches, 30 each qualified. Replacement runs continued on Expo alone once native had enough. Use the first ten qualifying tours in order, extending metrics within 25 ms, 12 ms or 2 ms/s of the respective cutoffs in the original or filtered ten to 30. The original alternating ten also showed faster native launch and settlement but more missed callback time on opening (133 / 300 ms/s). Space switching moved from just below the cutoff to just above it.
 
 Five initial back checks failed, four returns after streaming failed and one return after scrolling failed with a subsequent missing stream. Both original failures show an interactive transition reversing despite the same touch endpoints and duration as successful swipes. The following tap hit an already open chat, so checking for its last row alone gave a false success. The logs do not explain why the system cancelled. Rejecting the whole tour also avoids counting those taps as fast reopens.
 
-Two shorter runs per app without recording still showed more opening hitch on native (150 / 258 ms/s). The gap difference shrank to 16 ms. Without video there is no settlement time. Expo's inverted list looked washed out. Hiding both system scroll-edge effects on Expo scroll views at window attachment, before the first chat frame, removed the veil. Two such openings settled at 937 and 947 ms with 133 and 150 ms/s of hitch. The direction survives, but this changes other scroll views too. Neither the responsible edge nor the effect on a shipping build is known. These small diagnostics do not enter the medians.
+Two shorter runs per app without recording still showed more missed callback time on opening on native (150 / 258 ms/s). The gap difference in those two runs was 16 ms. Without video there is no settlement time. Expo's inverted list turned pale and sometimes dark grey. Hiding both system scroll-edge effects on Expo scroll views at window attachment, before the first chat frame, removed the veil. Two such openings settled at 937 and 947 ms with 133 and 150 ms/s of missed callbacks. The direction survives, but this changes other scroll views too. Neither the responsible edge nor the effect on a shipping build is known. These small diagnostics do not enter the medians.
 
 The full-tour driver looked up lowercase keys on a shifted keyboard. Only deletes registered during stream typing. Replace that window with a separate run straight from Home to Bench and the same stream. Tap the eight key centers for “benchmar” every 250 ms, wait one second, then verify eight touches, “Benchmar” in the field and the streamed text. Of 27 runs, 20 met the load rule. The subsequent full-tour scroll starts with an empty composer in both apps. Search recorded its own letter taps.
 
+</details>
+
+<details>
+<summary>How to repeat the comparison</summary>
+
+The temporary harness exceeds 400 lines. It uses private XCTest event synthesis and an injected library, so it stays outside the product and CI.
+
+- Use commit `3fb94c33b` for both arm64 Release builds.
+  - Use the iOS README for native.
+  - Prebuild Expo locally, disable updates in the generated Expo plist before compiling, and bundle JavaScript locally.
+  - Use one dedicated iPhone 17 simulator on iOS 26.5 at 60 Hz (402 × 874 points).
+  - This run used an M5 Pro, macOS 26.7.2 and Xcode 27.3.
+  - Keep the software keyboard enabled.
+- Follow `seedFixture` and `seedWaitingCards` in the testkit mobile screenshot CLI with a local API, PostgreSQL, fake sandbox and scripted runtime.
+  - Sign in both apps once, dismiss prompts and snapshot the database.
+  - Restore it before every launch.
+  - Put Bench and 28 other bots in Personal, ten in each of three other spaces, two sections, one group with 60 entries and ten waiting cards.
+  - Seed Bench like `seedBenchmarkThread` in the desktop performance CLI.
+  - Alternate one user to two bot entries for 298 rows, then a recognizable question and answer.
+  - Use long paragraphs and lists, a five-row table and a code block every five entries at offsets 1 and 3, photos every 12 at offset 9 (one to four from 24 local 2016 × 1512 artifacts), preview cards every 14, emoji replies every 25 and answered cards every 30.
+  - End with a photo above the question.
+- Inject the same Objective-C dylib via the launch environment.
+  - Record process birth from sysctl on the monotonic clock.
+  - At launch completion install a main-thread CADisplayLink in common modes.
+  - Log callback time, display timestamp and tick, touch timestamps via sendEvent, keyboard notifications and physical footprint every 250 ms.
+  - Flush off the main thread.
+  - Prove detection by dispatching a 300 ms main-thread sleep on touch down in separate runs (observed 302–392 ms).
+- Terminate before launch.
+  - Alternate Expo, native, native, Expo, one at a time.
+  - Disable XCTest quiescence waits.
+  - Locate elements and check results outside the windows.
+  - Use one XCSynthesizedEventRecord per touch with a 60 Hz linear path.
+  - Hold taps 60 ms.
+  - Flick at x=200 between y=640 and 300 over 100 ms every 600 ms.
+  - Start each window on first touch.
+  - Include the following pauses.
+- Scroll Home three flicks forward and four back (+2 s).
+  - Swipe twice each way between x=345 and 60 at y=420 over 150 ms every 1.2 s (+1.5 s).
+  - Check the original row position.
+  - Tap Bench (+3 s), swipe from x=2 to 340 at y=450 over 220 ms (+1.5 s), reopen (+3 s).
+  - Check last answer, Home, last answer.
+  - Twice tap the composer then drag down from y=330 to 860 over 300 ms (+1.5 s each).
+  - Check keyboard, raised field, last row and dismissal.
+- Flick eight times toward older rows (+600 ms), continue in unmeasured batches of 12 until the earlier button is visible, tap it (+2.5 s), repeat eight flicks (+600 ms).
+  - Log visible message numbers.
+  - Return Home and reopen.
+  - Append 16 characters of scripted Markdown every 50 ms for 34 s via thread progress events, then persist the answer.
+  - After 1.5 s observe four seconds, focus, attempt eight letters and eight deletes at 250 ms intervals (+1 s), dismiss, flick five toward older and six back (+1.5 s).
+  - Check the streamed text.
+  - Return Home, open Your turn (+2 s), scroll as on Home, answer the first choice (+3.5 s), verify the question changes.
+  - Open Search (+2 s), type the first eight letters of benchmark (+2 s), check keyboard and results.
+- For consecutive callbacks from 20 ms before touch through window end, take the largest wall-clock interval.
+  - Sum max(0, round(60 × display timestamp delta) − 1), multiply by 1000/60 and divide by window seconds.
+  - Use only the first second for missed callback time on open, back, reopen and Your turn opening.
+  - Launch gap covers the first four seconds from process birth, starting at the first available callback.
+  - End memory is the median over the final 1.5 s.
+- Record H.264 with simctl.
+  - Draw 18 black or white cells 12 × 8 points at x=93, y=0 for four launch bits and 14 tick bits.
+  - Decode sequentially, matching ticks to callback times.
+  - Use video elapsed time within repeated ticks and the median clock offset during launch zoom.
+  - In 402 × 874 grayscale frames compare x=8–379 and y=130–734 to the final frame (Home/back through 779, cards 125–779).
+  - Settled is the frame after the last with over 0.3% of pixels differing by more than 14 gray levels.
+  - Use 4.5 s for launch.
+  - Inspect pictures and faces separately.
+  - Ignore scroll offsets from nested views and keyboard notifications during Search typing.
+
+</details>
+
 ### What another client costs
 
-About 7,715 Swift app lines and 2,073 TypeScript engine lines, plus 200 for bundling, 1,073 for fixtures and 8,073 for tests. The engine shares conversation folding and space ordering, but imports helpers from both mobile and web. Swift duplicates transport, reconnection, session handling, Markdown layout, preview and date rules. Contract changes need another adapter check and screen changes another implementation and device pass. CI does not build this client.
+About 7,534 Swift app lines and 2,073 TypeScript engine lines, plus 200 for bundling, 1,073 for fixtures and 8,073 for tests. The engine shares conversation folding and space ordering, but imports helpers from both mobile and web. Swift duplicates transport, reconnection, session handling, Markdown layout, preview and date rules. Contract changes need another adapter check and screen changes another implementation and device pass. CI does not build this client.
 
 The experiment still lacks Library, creation and organizing behind plus, bot and group pages, deeper Settings, notifications, live computer, widgets, app connection cards, registration and recovery, space management and aggregate view, translations, offline history, editing and selecting sent text, swipe to reply, slash commands and previews while composing. Pin, mute, attachments, reactions, dictation and Your turn are already present.
 
 <details>
-<summary>Individual measurements in milliseconds, ms/s for hitch and MiB for memory</summary>
+<summary>Individual measurements in milliseconds, ms/s for missed callbacks (`hitch`) and MiB for memory</summary>
 
 Each line gives the window, metric, Expo values and native values. Each client is in launch order except the separate typing runs, sorted by run label. Keyboard close takes the first ten dismissals (two per tour). Values rounded to tenths before taking medians.
 

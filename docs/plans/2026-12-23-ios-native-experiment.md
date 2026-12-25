@@ -315,4 +315,6 @@ An independent `founding-engineer` review moved Library and Home's creation afte
 
 ## 15. Heavy conversation verdict
 
-[Simulator results and method](../performance.md#compare-the-native-and-expo-iphone-apps) favor keeping Expo. Native launches faster and uses less memory, but opening a heavy chat loses more refreshes, Search stalls longer and scrolling during a reply is close. Keep the report and try the image sizing and row update ideas in isolation. Decide whether to stop the port after the same gestures on a phone.
+[Simulator results and method](../performance.md#compare-the-native-and-expo-iphone-apps) show native launching about 1.3 seconds sooner and starting the first chat slide about 256 ms sooner. Both slides have a median longest still picture of 30 ms. The callback probe cannot measure visible motion or Expo’s JavaScript work.
+
+The Your turn regression offsets the opening advantage under section 5. Reopening and streaming are close, and older-message scrolling leans native. Keep Expo for now given the missing screens and upkeep. Investigate launch, the wait before a chat moves and the scroll-edge veil. Try both on a phone before deciding.

@@ -4,7 +4,7 @@ An experiment, built from source and not released: Expo remains the shipping cli
 
 ## Try it
 
-It needs Xcode with an iOS 26 simulator or later, and a Tangow server you already have an account on. From the repository root:
+It needs Xcode with an iOS 26 simulator or later, and a Tangow server you already have an account on. Boot one iOS 26 or later simulator before installing. If several are running, replace both occurrences of `booted` with the intended simulator ID. From the repository root:
 
 ```sh
 pnpm install
