@@ -89,9 +89,8 @@ type RunStarter = "user" | "source_message" | "nobody";
 
 /**
  * Who started a run, by what woke it. A reaction and a taught skill are the user's own taps. A
- * follow_up answers a message: the user's own, or a bot's handoff in a group, so the stored source
- * message decides. A messaging contact is not the user. Nothing writes `resume`; an approval
- * resumes the same run under its own trigger.
+ * follow_up takes its authority from the messages it answers. A messaging contact is not the
+ * user. An approval resumes the same run under its own trigger.
  */
 const RUN_STARTERS: Record<RunTrigger, RunStarter> = {
   user: "user",
@@ -116,9 +115,13 @@ export function runStartedByUser(run: { trigger: string; sourceRole?: string | n
   return starter === "user" || (starter === "source_message" && run.sourceRole === "user");
 }
 
+/** Routes replies, including those to outside senders. Never use this for authorization. */
 export function runAnswersPeople(run: { trigger: string; sourceType?: string | null }): boolean {
-  const sourceRole = run.sourceType === "user.message" ? "user" : undefined;
-  return runStartedByUser({ trigger: run.trigger, sourceRole }) || run.sourceType === "handoff";
+  return (
+    runStartedByUser(run) ||
+    (run.trigger === "follow_up" && run.sourceType === "user.message") ||
+    run.sourceType === "handoff"
+  );
 }
 
 export const PROPOSE_IN_DIRECT_ERROR =

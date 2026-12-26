@@ -210,6 +210,7 @@ import {
   createBotMessageInTransaction,
   createSpaceForMember,
   findModelCredential,
+  followUpSourceRole,
   groupMembershipFilter,
   helperOrigin,
   InvalidSpaceNameError,
@@ -1779,19 +1780,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const plansWorker = worker && Boolean(transport.workers);
         const nativeLoop = declaration?.capabilities.includes("native-loop");
         const helpers = declaration?.capabilities.includes("subagents") ?? true;
-        // A follow_up's source message tells whether the user or another bot started it.
         const sourceMessage =
           (run.trigger === "messaging" || run.trigger === "follow_up") && run.sourceMessageId
             ? await deps.prisma.sessionEntry.findUnique({
                 where: { id: run.sourceMessageId },
-                select: { type: true, payload: true },
+                select: { type: true, payload: true, seq: true },
               })
             : null;
-        const sourceRole = sourceMessage
-          ? sourceMessage.type === "user.message"
-            ? "user"
-            : "bot"
-          : undefined;
+        const sourceRole = await followUpSourceRole(deps.prisma, run, sourceMessage);
         const sourceBlocks = blocksOf(sourceMessage);
         const channelId = messagingChannelId(sourceBlocks);
         const messagingChannelRun = isMessagingChannelRun(run.trigger, sourceBlocks);
@@ -1819,7 +1815,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         );
         // A run that answers its person alone: their own message, reaction, skill or routine, or a
         // wake. Only such a run reads what the wakes found.
-        const ownerRunLoad = readsWakes(deps.prisma, run);
+        const ownerRunLoad =
+          run.trigger === "follow_up"
+            ? Promise.resolve(sourceRole === "user")
+            : readsWakes(deps.prisma, run);
         // The primary bot reaches its person's apps in every space in its own thread, on a run that
         // answers them alone. The thread is the person's and other Tangow bots' only (decision 10).
         const allSpacesLoad = Promise.all([primaryBotLoad, threadLoad, ownerRunLoad]).then(
@@ -2075,8 +2074,28 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const forceNotify = routine?.notify === true;
         // A routine's runs may save skills only while its prompt is the user's (skillWriteRefusal).
         const trustedRoutine = run.trigger === "routine" && routine?.untrustedPrompt === false;
-        // Set once the run reads a message someone other than the user sent into it.
-        let steeredByOthers = false;
+        // History can include steering before the runtime first asks for it. Keep previously
+        // claimed messages on resume, and distinguish them from posts still waiting on a card.
+        const outsideIds = historyEntries.flatMap((entry) =>
+          entry.type === "user.message" && entry.payload.source === "channel" ? [entry.id] : [],
+        );
+        const batchEnd = run.trigger === "follow_up" ? sourceMessage?.seq : undefined;
+        const outsideSteering = await deps.prisma.steeringMessage.findMany({
+          where: {
+            runId,
+            untrusted: true,
+            OR: [
+              { claimedAt: { not: null } },
+              { messageId: { in: outsideIds } },
+              ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+            ],
+          },
+          select: { claimedAt: true, message: { select: { seq: true } } },
+        });
+        let steeredByOthers = outsideSteering.length > 0;
+        const steeredBeforePause = outsideSteering.some(
+          ({ claimedAt, message }) => claimedAt || message.seq < (run.historyThroughSeq ?? 0),
+        );
         const discoveredPromise = deps.connector
           ? deps.connector.discoverTools(context)
           : Promise.resolve([]);
@@ -3963,7 +3982,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // card. A resumed approval, or an effect that already exists for this key, returns its
           // stored outcome instead: it must never trip over a name it took itself.
           if (name === "spawn_bot" && !approvedReplayConsumed) {
-            const refusal = await spawnBotPreflight(deps, run, effectKey, args);
+            const refusal = await spawnBotPreflight(deps, run, effectKey, args, sourceRole);
             if (refusal) return refusal;
           }
           // A card is keyed on the call as the bot wrote it, so a resumed call finds the card the
@@ -4969,7 +4988,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const timezone = args.timezone ? String(args.timezone) : undefined;
             const notify = typeof args.notify === "boolean" ? args.notify : undefined;
             const currentHop = await resolveRunHop(deps.prisma, run);
-            const startedByUser = userInitiated && !steeredByOthers;
+            // The approved proposal replays exactly what the person saw before the pause.
+            const startedByUser =
+              userInitiated &&
+              (approvedReplayConsumed && nextApprovedTool === "routine_proposal"
+                ? !steeredBeforePause
+                : !steeredByOthers);
             if (typeof args.routineId === "string") {
               const updated = await updateScheduleFromTool(deps, {
                 spaceId: run.spaceId,
@@ -8427,10 +8451,10 @@ async function spawnBotPreflight(
     spaceId: string;
     userId: string;
     trigger: string;
-    sourceMessageId?: string | null;
   },
   effectKey: string,
   args: Record<string, unknown>,
+  sourceRole: "user" | undefined,
 ): Promise<unknown | undefined> {
   const existing = await deps.prisma.externalEffect.findUnique({
     where: { idempotencyKey: effectKey },
@@ -8458,7 +8482,7 @@ async function spawnBotPreflight(
   });
   if (cancelledHere) return { ...SPAWN_BOT_CANCELLED_RESULT };
 
-  if (!(await personWokeRun(deps.prisma, run))) {
+  if (!isUserOpenedTrigger(run.trigger) && sourceRole !== "user") {
     const cancelledRecently = await deps.prisma.externalEffect.findFirst({
       where: {
         kind: "spawn_bot",
@@ -8471,23 +8495,6 @@ async function spawnBotPreflight(
     if (cancelledRecently) return { ...SPAWN_BOT_CANCELLED_RESULT };
   }
   return undefined;
-}
-
-/**
- * A follow-up typed by the person (in a voice call, or queued while the bot worked) counts like
- * a message opened in the app. A group handoff is also a follow_up run, but its source is a bot.
- */
-async function personWokeRun(
-  prisma: PrismaClient,
-  run: { trigger: string; sourceMessageId?: string | null },
-): Promise<boolean> {
-  if (isUserOpenedTrigger(run.trigger)) return true;
-  if (run.trigger !== "follow_up" || !run.sourceMessageId) return false;
-  const source = await prisma.sessionEntry.findUnique({
-    where: { id: run.sourceMessageId },
-    select: { type: true },
-  });
-  return source?.type === "user.message";
 }
 
 /**
