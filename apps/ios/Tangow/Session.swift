@@ -3,6 +3,43 @@ import SwiftUI
 
 @MainActor @Observable final class Session {
   let search = Search()
+  var computers = Computers()
+  var account = AccountState()
+  var skillDrafts = [[String]:SkillDraft]()
+  var spaceEdits = [String: SpaceEdit]()
+  private(set) var removingSpace = false
+
+  func removeSpace(_ id: String) async throws {
+    guard !removingSpace, selected == id, page?.canDelete == true else { return }
+    removingSpace = true
+    defer { removingSpace = false }
+    struct Removed: Decodable { let ok: Bool; let activeSpaceId: String }
+    let result: Removed = try await Services(self).read("spaces/remove", ["id": id])
+    guard result.ok else { throw Failure.server }
+    select(result.activeSpaceId)
+    pages.removeAll { $0.id == id }
+    spaceEdits[id] = nil
+    skillDrafts = skillDrafts.filter { $0.key.first != id }
+    for talk in conversations.values where talk.chat.spaceId == id { talk.leave() }
+    await refresh(again: true)
+  }
+
+  func auth(_ owner: AccountState, _ action: String, _ body: [String: Any]? = nil) async throws -> Data {
+    guard owner === account, let credential, let engine else { throw CancellationError() }
+    var request = post(credential.origin, "api/auth/" + action, body: Data(), token: credential.token)
+    if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+    else { request.httpMethod = "GET"; request.httpBody = nil }
+    let data = try await expiring(engine) { try await transport(request) }
+    guard owner === account, engine === self.engine else { throw CancellationError() }
+    if action == "change-password" {
+      guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let token = result["token"] as? String, !token.isEmpty else { throw Failure.server }
+      let next = Credential(origin: credential.origin, token: token)
+      do { try store.replace(next) } catch { await logout(revoke: false); throw error }
+      self.credential = next
+    }
+    return data
+  }
   @ObservationIgnored var botDrafts = [String: BotDrafts]()
   var appearance = Vault.preference("tangow.uiAppearance").value ?? "system" {
     didSet { Vault.preference("tangow.uiAppearance").set(appearance) }
@@ -92,6 +129,7 @@ import SwiftUI
     guard selected != id, pages.contains(where: { $0.id == id }) else { return }
     if selected != nil { search.switchSpace(in: self) }
     revision += 1
+    computers = Computers()
     selected = id
     if let choiceKey { device.set(id, forKey: choiceKey) }
   }
@@ -267,8 +305,9 @@ import SwiftUI
 
   /// Signs the person out once the server refuses them, unless someone else signed in since.
   private func expiring<T>(_ engine: Engine, _ work: () async throws -> T) async throws -> T {
+    let original = credential
     do { return try await work() } catch Failure.unauthorized {
-      if self.engine === engine { await logout(revoke: false) }
+      if self.engine === engine, original == credential, !account.changing { await logout(revoke: false) }
       throw Failure.unauthorized
     }
   }
@@ -327,6 +366,7 @@ import SwiftUI
     guard let arranged = try? await engine.refold(folded),
       self.engine === engine, folds == folded
     else { return }
+    guard arranged.map(\.id) == pages.map(\.id) else { return }
     if pages != arranged { pages = arranged }
   }
 
@@ -360,6 +400,7 @@ import SwiftUI
       let me = try await read("me")
       try Task.checkCancellation()
       let list = try await read("spaces/list")
+      guard generation == revision else { throw CancellationError() }
       // Read only now: a fold made while the list was loading counts.
       var inbox = try await engine.inbox(list, me: me, folded: folds)
       guard self.engine === engine else { return }
@@ -374,7 +415,12 @@ import SwiftUI
         }
       }
       let preferred = selected ?? choiceKey.flatMap { device.string(forKey: $0) }
-      if pages != inbox.pages { pages = inbox.pages }
+      if pages != inbox.pages {
+        let surviving = Set(inbox.pages.map(\.id))
+        skillDrafts = skillDrafts.filter { surviving.contains($0.key.first ?? "") }
+        spaceEdits = spaceEdits.filter { surviving.contains($0.key) }
+        pages = inbox.pages
+      }
       select(pages.first { $0.id == preferred }?.id ?? inbox.current)
       showTurns(inbox.turns)
       primary = inbox.primary
@@ -404,7 +450,7 @@ import SwiftUI
         return
       }
     } catch Failure.unauthorized {
-      if self.engine === engine { await logout(revoke: false) }
+      if self.engine === engine, self.credential == credential, !account.changing { await logout(revoke: false) }
     } catch {
       if self.engine === engine { self.error = t("Could not load bots") }
     }
@@ -437,6 +483,11 @@ import SwiftUI
     for page in pages { try? lastBotStore(page.id)?.clear() }
     engine = nil
     lastContext = nil
+    account.photo = nil
+    computers = Computers()
+    account = AccountState()
+    spaceEdits.removeAll()
+    skillDrafts.removeAll()
     botDrafts.removeAll()
     for talk in conversations.values { talk.leave() }
     conversations = [:]

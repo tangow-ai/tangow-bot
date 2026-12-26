@@ -15,15 +15,23 @@ struct Settings: View {
           let layout =
             size.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-          layout {
-            Text(profile.initials).font(.headline).padding().background(
-              Tokens.background, in: Circle()
-            ).accessibilityHidden(true)
-            VStack(alignment: .leading) {
-              Text(profile.displayName).font(.headline)
-              if let email = profile.email {
-                Text(email).lineLimit(size.isAccessibilitySize ? nil : 1).truncationMode(.middle)
-                  .accessibilityLabel(email).foregroundStyle(.secondary)
+          NavigationLink {
+            ProfilePage(session: session, profile: profile, account: session.account)
+          } label: {
+            layout {
+              if let photo = session.account.photo {
+                Image(uiImage: photo).resizable().frame(width: 50, height: 50).clipShape(Circle())
+              } else {
+                Text(profile.initials).font(.headline).padding().background(
+                  Tokens.background, in: Circle()
+                ).accessibilityHidden(true)
+              }
+              VStack(alignment: .leading) {
+                Text(profile.displayName).font(.headline)
+                if let email = profile.email {
+                  Text(email).lineLimit(size.isAccessibilitySize ? nil : 1).truncationMode(.middle)
+                    .accessibilityLabel(email).foregroundStyle(.secondary)
+                }
               }
             }
           }
@@ -55,13 +63,26 @@ struct Settings: View {
           }
         }
       }
-      Section(session.space ?? "") {
+      Section {
+        if let page = session.pages.first(where: { $0.id == session.selected }) {
+          SpaceSettings(session: session, page: page)
+        }
         NavigationLink(t("Models")) { Models(session: session) }
         NavigationLink(t("Voice")) { VoiceSettings(session: session) }
+        NavigationLink {
+          ComputerSettings(api: Services(session), model: session.computers)
+        } label: {
+          LabeledContent(t("Computer")) {
+            if session.computers.rows?.contains(where: \.available) == true {
+              Text(t("Update available"))
+            }
+          }
+        }
         NavigationLink(t("Integrations")) {
           Integrations(session: session, owner: model.profile?.isDeploymentOwner == true)
         }
         NavigationLink(t("Custom apps")) { CustomApps(session: session) }
+        NavigationLink(t("Skills")) { Skills(api: Services(session)) }
         NavigationLink(t("Usage")) { Usage(api: Services(session)) }
       }
       if let review = model.review {
@@ -93,6 +114,7 @@ struct Settings: View {
     .navigationTitle(t("Settings"))
     .navigationBarTitleDisplayMode(.inline)
     .task { await model.load() }
+    .task { await session.computers.load(Services(session)) }
     .alert(item: $model.issue) { issue in Alert(title: Text(issue.id), message: Text(issue.message))
     }
     .alert(

@@ -290,7 +290,7 @@ private struct WorkspaceFile: View {
   }
 }
 
-private struct FileText: UIViewRepresentable {
+struct FileText: UIViewRepresentable {
   let text: String
   func makeUIView(context: Context) -> UITextView {
     let view = UITextView()

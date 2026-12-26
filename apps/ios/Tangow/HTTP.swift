@@ -1,7 +1,7 @@
 import Foundation
 
 enum Failure: Error {
-  case unauthorized, storage, invalid, server
+  case unauthorized, wrongPassword, storage, invalid, server
   case rejected(String)
 }
 
@@ -64,6 +64,15 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     let session = request.url?.path == "/rpc/artifacts/create" ? uploads : client
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
+    if let path = request.url?.path,
+      ["/api/auth/change-password", "/api/auth/delete-user", "/api/auth/update-user"].contains(path),
+      !(200..<300).contains(http.statusCode)
+    {
+      // Never forward server text from a request carrying a password or a photo.
+      if let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        body["code"] as? String == "INVALID_PASSWORD" { throw Failure.wrongPassword }
+      throw http.statusCode == 401 ? Failure.unauthorized : Failure.server
+    }
     if request.url?.path == "/api/auth/sign-in/email", (400..<500).contains(http.statusCode),
       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
       let message = (json["code"] as? String).flatMap(Language.shared.authError)

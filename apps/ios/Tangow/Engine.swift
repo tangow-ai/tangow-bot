@@ -46,7 +46,7 @@ struct Chat: Decodable, Hashable, Identifiable {
 
 struct SpacePage: Decodable, Equatable, Identifiable {
   let id, name: String
-  let unread: Bool
+  let unread, canRename, canDelete: Bool
   let sections: [ChatSection]
 }
 
@@ -315,6 +315,11 @@ extension Engine {
     try call("botReply", [path, raw, context])
   }
 
+  func skills(_ raw: String, _ query: String, _ filter: String) throws -> SkillList {
+    try call("skills", [raw, query, filter])
+  }
+  func skillBots(_ raw: String) throws -> [SkillList.Bot] { try call("skillBots", [raw]) }
+  func skillError(_ text: String) throws -> String? { try call("skillError", [text]) }
   func connectorRequest(
     _ path: String, _ values: [String: String], _ ids: [String], _ secret: String
   ) throws -> Read {

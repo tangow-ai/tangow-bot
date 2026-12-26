@@ -189,14 +189,12 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Chats only — Omit owned routines, and bots and groups absent from the roster. No routine navigation in v1.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
-- Out · Space management — Aggregate, reorder, rename, delete, invite and recover spaces.
+- Out · Space management — Aggregate, reorder, invite and recover spaces.
 - Out · Read-only list — Create bots, groups, spaces and sections or start onboarding from empty.
 - Out · Organizing — Move chats and edit section visibility. S11 added group pinning and notification controls.
 - Out · Groups are read and answered only — Create, rename, leave or delete a group from its row or its page, and see or change its members.
 - Out · No push — Device registration, badges and notification routing.
-- Out · Initials only — The profile photo comes from a separate account call, which belongs with Settings.
 - Out · System presentation — Custom transitions.
-- Out · No account editing — Profile, deletion, and other account preferences.
 - Out · Other tabs outside v1 — Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
@@ -584,3 +582,36 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · testNewSuccessKeepsGroupOpen — Keep expanded runs open across refreshes.
 - S15a · testDeleteMemoryChoicesAndPrimaryGuard — Send the chosen memory flag and block primary deletion.
 - S15a · Manual — Render reports with chat Markdown and open their source outside the report sheet.
+
+## S14c Account and spaces
+
+- Show read-only name and email and share the session photo between Home, Settings and the account.
+- Refresh the photo on opening the account and every five minutes on Home. Fall back to initials.
+- Choose a library image, crop square, resize to 128 pixels and reject unreadable or oversized results. Use JPEG because ImageIO cannot write WebP.
+- Change or remove the photo across spaces. Forget it on sign-out.
+- Change a password with current password, eight or more new characters and matching confirmation. Cancel or close on success and revoke other sessions.
+- Require the current password and explicit confirmation to delete the account. Clear the session on success, allow retry on refusal.
+- Switch spaces from Settings. Offer Rename only with permission, trim names and skip blank or unchanged values.
+- Offer Delete on Home only for an authorized empty non-default space with a fallback. Confirm the named space, adopt the returned selection and refresh.
+- testAccount covers replacement credentials, photo size, refusal and sign-out. testDeleteSpace covers selection when refresh fails. Management.testManage opens the profile, password and rename controls.
+- Out · Debug mode follows agent steps in 18b. Server selection belongs to 19a.
+
+## S14c Computers
+
+- Show available updates in Settings, retry a failed list and show empty, team and private computers with bots, status and control.
+- Set or clear the browser proxy for the next start, rejecting credentials and invalid addresses.
+- Queue all eligible updates and report skipped computers and reasons.
+- Recover, update or confirm resetting to the saved workspace. Block maintenance during boot, control, use or an operation.
+- Track accepted jobs across navigation, backgrounding and transient failures. Open their stages, continue in the background or dismiss results.
+- Recover a failure or confirm that workers have stopped before releasing an interrupted computer.
+- testRecovery covers a missed check and terminal failure. Management.testManage exercises reset cancellation and continuing recovery in the background.
+- Out · Watching and controlling a live desktop belongs to 19b.
+
+## S14c Skills
+
+- Load, retry, search by name and description, filter by reach or active bot, warn beyond 50 skills.
+- Read a fresh skill, distinguish shared content and read-only files, and start new skills from Expo’s template.
+- Validate Markdown, save edited or new content, retain failed drafts and confirm deletion.
+- Import a file, change reach and seed specific agents from current visibility before toggling individual bots.
+- testMaintenanceAndAccess covers proxy validation and specific agent selection. testSkillFailure covers a 2 MB skill and a refused edit. Management.testManage opens the editor.
+- Out · Files over the contract’s 100,000 character write limit open read-only to avoid data loss.

@@ -8,6 +8,7 @@ import {
 } from "@tangow/core";
 import { deriveMcpApp } from "@tangow/core/mcp-app";
 import { appConnectPresentation } from "expo-app-connect";
+import { computerReply, maintenance } from "./maintenance.js";
 import { modelRequest } from "./models.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -90,6 +91,7 @@ function remote(s: Server) {
   };
 }
 export function connectorReply(path: string, raw: string) {
+  if (path.startsWith("computer/")) return computerReply(path, raw);
   switch (path) {
     case "connections/tools":
       return JSON.stringify(
@@ -132,9 +134,15 @@ export function connectorRequest(
   secret: string,
 ) {
   const { id = "", botId = "", connectorId = "", provider = "", name = "", endpoint = "" } = values;
+  if (path.startsWith("computer/") || path.startsWith("agentSkills/"))
+    return maintenance(path, values, ids);
   const connectionId = id,
     serverId = id;
   switch (path) {
+    case "spaces/rename":
+      return wire(path, { spaceId: id, name } satisfies In["spaces"]["rename"]);
+    case "spaces/remove":
+      return wire(path, { spaceId: id } satisfies In["spaces"]["remove"]);
     case "connections/begin":
       return wire(path, {
         connectorId,

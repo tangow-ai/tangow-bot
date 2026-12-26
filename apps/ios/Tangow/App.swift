@@ -73,7 +73,19 @@ struct Tabs: View {
         room = $0
       }
     }
+    .safeAreaInset(edge: .top, spacing: 0) {
+      if session.selected != nil {
+        ComputerProgress(api: Services(session), model: session.computers).id(session.selected)
+      }
+    }
     .overlay { if !settings { bar } }
+    .task(id: phase) {
+      guard phase == .active else { return }
+      while !Task.isCancelled {
+        await session.account.load(session)
+        do { try await Task.sleep(for: .seconds(300)) } catch { return }
+      }
+    }
     .task(id: phase) { await session.poll(active: phase == .active) }
     .onChange(of: session.primary?.id) {
       if place == .primary && session.primary == nil { place = .home }
