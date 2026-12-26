@@ -9,9 +9,11 @@ struct BotPage: View {
   @State private var pending: Chat?
   @State private var jump = ""
   @State private var report: BotActivity.Item?
-  @State private var descriptionOpen = false
+  @State private var editor: BotSettings.Editor?
+  @State private var appearance = false
   @State private var document: MemoryDoc?
   @State private var revision = 0
+  @State private var sharing = false
   @State private var deleting = false
   @FocusState private var field: String?
   @Environment(\.dismiss) private var dismiss
@@ -28,8 +30,12 @@ struct BotPage: View {
     List {
       if let bot = page.profile {
         VStack(spacing: 4) {
-          Portrait(
-            character: bot.avatar, status: bot.status, working: bot.working, size: 88, live: true)
+          Button {
+            appearance = true
+          } label: {
+            Portrait(
+              character: bot.avatar, status: bot.status, working: bot.working, size: 88, live: true)
+          }.buttonStyle(.plain).disabled(page.locked).accessibilityLabel(t("Appearance"))
           edit("name", t("Name")).font(.title2.bold())
           edit("title", t("What it does, in one line")).foregroundStyle(.secondary)
           if size.isAccessibilitySize {
@@ -45,22 +51,7 @@ struct BotPage: View {
         case .activity: BotHistory(page: page, report: $report)
         case .knowledge: Knowledge(page: page, document: $document).id(revision)
         case .settings:
-          Section(t("Description")) {
-            Button {
-              descriptionOpen = true
-            } label: {
-              HStack {
-                Text(
-                  page.value("description").isEmpty ? t("Description") : page.value("description")
-                ).lineLimit(4)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-              }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            if page.errors.contains("description") {
-              Button(t("Try again.")) { Task { await page.save("description") } }
-            }
-          }
+          BotSettings(page: page, editor: $editor)
         }
       } else if page.failed {
         Button(t("Try again.")) { Task { await page.read() } }
@@ -79,7 +70,9 @@ struct BotPage: View {
       if page.gone || !page.current {
         document = nil
         report = nil
-        descriptionOpen = false
+        editor = nil
+        sharing = false
+        appearance = false
         dismiss()
       }
     }
@@ -109,7 +102,20 @@ struct BotPage: View {
         do { try await Task.sleep(for: .seconds(5)) } catch { return }
       }
     }
-    .sheet(isPresented: $descriptionOpen) { BotEditor(page: page, doc: nil) }
+    .task { await page.readViewer() }
+    .sheet(
+      item: Binding(get: { page.selectedSkill }, set: { page.selectedSkill = $0 }),
+      onDismiss: { revision += 1 }
+    ) { BotSkillEditor(page: page, id: $0.id) }
+    .sheet(item: $editor) { FreshText(page: page, field: $0.rawValue) }
+    .sheet(isPresented: $appearance) {
+      NavigationStack {
+        BotAppearance(page: page).navigationTitle(t("Appearance")).navigationBarTitleDisplayMode(
+          .inline
+        )
+        .toolbar { Button(t("Done")) { appearance = false } }
+      }.presentationDetents([.medium, .large])
+    }
     .navigationDestination(item: $destination) { chat in
       ThreadView(conversation: page.session.conversation(with: chat), entry: jump)
     }
@@ -133,13 +139,20 @@ struct BotPage: View {
       }
     }
     .sheet(item: $document, onDismiss: { revision += 1 }) { FreshMemory(page: page, id: $0.id) }
+    .sheet(isPresented: $sharing) { BotShare(page: page) }
     .toolbar {
-      if !page.locked, page.session.primary?.id != page.id {
+      if !page.locked {
         Menu(t("Actions for {name}", ["name": page.value("name")]), systemImage: "ellipsis") {
-          Button(t("Archive"), systemImage: "archivebox") {
-            Task { await page.remove(memories: nil) }
+          Button(t("Share")) { sharing = true }
+          if page.session.primary?.id != page.id {
+            if page.personal && page.profile?.topLevel == true {
+              Button(t("Set as primary bot")) { Task { await page.makePrimary() } }
+            }
+            Button(t("Archive"), systemImage: "archivebox") {
+              Task { await page.remove(memories: nil) }
+            }
+            Button(t("Delete…"), systemImage: "trash", role: .destructive) { deleting = true }
           }
-          Button(t("Delete…"), systemImage: "trash", role: .destructive) { deleting = true }
         }.disabled(page.busy)
       }
     }

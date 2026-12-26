@@ -307,6 +307,10 @@ extension Engine {
     try call("models", [raw])
   }
 
+  func skillIssue(_ text:String) throws -> String? {
+    try call("skillIssue",[text])
+  }
+
   func botRequest(_ path: String, _ id: String, _ args: [String: String]) throws -> Read {
     try call("botRequest", [path, id, args])
   }

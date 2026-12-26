@@ -11,6 +11,7 @@ struct Knowledge: View {
         Memories(page: page, team: true, document: $document, teamDocs: team)
       }
       Section(t("Files")) { Folder(page: page, path: "") }
+      BotSkills(page: page)
       Scratchpad(page: page)
     }
   }
@@ -115,19 +116,68 @@ struct FreshMemory: View {
   }
 }
 
+struct FreshText: View {
+  let page: BotModel
+  let field: String
+  @State private var fresh: BotProfile?
+  @State private var attempt = 0
+  @State private var failed = false
+  var body: some View {
+    Group {
+      if let fresh {
+        BotEditor(
+          page: page, doc: nil, field: field,
+          baseline: field == "description" ? fresh.description : fresh.settings[field])
+      } else if failed {
+        Button(t("Retry")) { attempt += 1 }
+      } else {
+        ProgressView()
+      }
+    }.task(id: attempt) {
+      failed = false
+      do {
+        let latest: BotProfile = try await page.rpc("bots/get")
+        if latest.readOnly {
+          page.profile = latest
+        } else if field == "description" {
+          page.profile?.description = latest.description
+        } else {
+          page.profile?.settings[field] = latest.settings[field]
+        }
+        fresh = latest
+      } catch { failed = true }
+    }
+  }
+}
+
 struct BotEditor: View {
   let page: BotModel
   let doc: MemoryDoc?
   @State private var clear = false
-  private var original: String { doc?.content ?? page.profile?.description ?? "" }
+  var field = "description"
+  var baseline: String? = nil
+  @State private var refreshed: String?
+  private var original: String { doc?.content ?? refreshed ?? baseline ?? "" }
+  private var instructions: Bool { field == "instructions" }
+  private var conflict: Bool {
+    doc == nil && draft == nil && page.edits[field] != nil
+      && page.drafts.originals[field] != original
+  }
+  private var title: String { doc?.path ?? (instructions ? t("Instructions") : t("Description")) }
+  @FocusState private var focused: Bool
   @State private var draft: String?
   @State private var busy = false
   @State private var warning: String?
   @State private var discard = false
-  @State private var failed = false
   @Environment(\.dismiss) private var dismiss
-  private var value: String { doc == nil ? page.value("description") : draft ?? original }
-  private var dirty: Bool { value != original }
+  private var value: String {
+    draft ?? (doc == nil && !conflict ? page.edits[field] : nil) ?? original
+  }
+  private var dirty: Bool {
+    doc == nil
+      ? value.trimmingCharacters(in: .whitespacesAndNewlines)
+        != original.trimmingCharacters(in: .whitespacesAndNewlines) : value != original
+  }
 
   var body: some View {
     NavigationStack {
@@ -137,20 +187,63 @@ struct BotEditor: View {
           text: Binding(
             get: { value },
             set: {
-              if doc != nil { draft = $0 } else { page.edit("description", $0) }
+              if doc != nil {
+                draft = $0
+              } else {
+                page.drafts.originals[field] = original
+                page.edit(field, $0)
+                draft = page.edits[field]
+              }
             })
         )
-      }.disabled(page.locked || busy).padding().navigationTitle(doc?.path ?? t("Description"))
+        .overlay(alignment: .topLeading) {
+          if doc == nil && value.isEmpty {
+            Text(instructions ? t("How this bot should behave") : t("What this bot is for"))
+              .foregroundStyle(.secondary).padding(6).allowsHitTesting(false)
+          }
+        }
+        .focused($focused).accessibilityLabel(title)
+        .onAppear { focused = doc == nil && value.isEmpty }
+        if doc == nil {
+          HStack {
+            if conflict {
+              Button(t("Restore unsaved text")) {
+                draft = page.edits[field]
+                page.drafts.originals[field] = original
+              }
+            } else if let reason = page.drafts.failures[field] {
+              SettingsError(message: reason)
+              Button(t("Retry")) { save() }
+            }
+            Spacer()
+            Text(
+              value.utf16.count.formatted(.number.locale(Language.shared.locale)) + " / "
+                + (page.profile?.limits[field] ?? 0).formatted(
+                  .number.locale(Language.shared.locale))
+            ).font(.caption)
+          }
+        }
+      }.disabled(page.locked || busy).padding().navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
             Button(page.locked ? t("Close") : t("Cancel")) {
-              if dirty && !page.locked { discard = true } else { dismiss() }
+              if dirty && !page.locked {
+                discard = true
+              } else {
+                discardDraft()
+                dismiss()
+              }
             }.disabled(busy)
           }
           if !page.locked {
             ToolbarItem(placement: .confirmationAction) {
-              Button(t("Save")) {
+              Button(doc == nil ? t("Done") : t("Save")) {
+                if !dirty {
+                  discardDraft()
+                  dismiss()
+                  return
+                }
                 if doc == nil
                   && value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
                 {
@@ -158,26 +251,33 @@ struct BotEditor: View {
                 } else {
                   save()
                 }
-              }.disabled(!dirty || busy)
+              }.disabled((doc != nil && !dirty) || busy)
             }
           }
         }
-        .alert(t("Clear description?"), isPresented: $clear) {
+        .alert(
+          instructions ? t("Clear instructions?") : t("Clear description?"), isPresented: $clear
+        ) {
           Button(t("Cancel"), role: .cancel) {}
           Button(t("Clear"), role: .destructive) { save() }
         }
         .alert(t("Discard changes?"), isPresented: $discard) {
           Button(t("Keep editing"), role: .cancel) {}
           Button(t("Discard"), role: .destructive) {
-            if doc == nil {
-              page.edits["description"] = nil
-              page.errors.remove("description")
-            }
+            discardDraft()
             dismiss()
           }
         }
-        .alert(t("Could not save"), isPresented: $failed) {}
+
     }.interactiveDismissDisabled(busy || dirty)
+  }
+
+  private func discardDraft() {
+    guard doc == nil else { return }
+    page.edits[field] = nil
+    page.errors.remove(field)
+    page.drafts.originals[field] = nil
+    page.drafts.failures[field] = nil
   }
 
   private func save() {
@@ -193,10 +293,20 @@ struct BotEditor: View {
             "memory/update",
             ["documentId": doc.id, "content": draft, "revision": String(doc.revision)])
         } else {
-          page.edit("description", draft)
-          await page.save("description")
-          guard !page.errors.contains("description") else {
-            failed = true
+          await page.read()
+          guard !page.failed, !page.locked else {
+            warning = t("Could not save")
+            return
+          }
+          if page.stored(field) != original && page.stored(field) != draft {
+            refreshed = page.stored(field)
+            self.draft = nil
+            return
+          }
+          page.drafts.originals[field] = page.stored(field)
+          page.edit(field, draft)
+          await page.save(field)
+          guard !page.errors.contains(field) else {
             return
           }
         }
@@ -280,14 +390,25 @@ private struct WorkspaceFile: View {
   }
   let page: BotModel
   let path: String
-  @State private var text: String?
+  @State private var chunks: [String]?
   @State private var failed = false
   @State private var attempt = 0
 
   var body: some View {
     Group {
-      if let text {
-        FileText(text: text).padding(.horizontal)
+      if let chunks {
+        if chunks.count == 1 {
+          FileText(text: chunks[0]).padding(.horizontal)
+        } else {
+          ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+              ForEach(chunks.indices, id: \.self) { index in
+                Text(verbatim: chunks[index]).font(.system(.body, design: .monospaced))
+                  .textSelection(.enabled)
+              }
+            }.padding(.horizontal)
+          }
+        }
       } else if failed {
         Button(t("Try again.")) { attempt += 1 }
       } else {
@@ -297,12 +418,13 @@ private struct WorkspaceFile: View {
       guard page.current else { return }
       failed = false
       do {
-        text = try await page.session.ask(
+        chunks = try await page.session.ask(
           for: page.chat,
           { try await $0.botRequest("computer/readFile", page.id, ["path": path]) },
-          then: { _, raw in try JSONDecoder().decode(Reply.self, from: Data(raw.utf8)).json.content
+          then: { _, raw in
+            try fileChunks(JSONDecoder().decode(Reply.self, from: Data(raw.utf8)).json.content)
           })
-      } catch Failure.rejected(let reason) { text = reason } catch { failed = true }
+      } catch Failure.rejected(let reason) { chunks = [reason] } catch { failed = true }
     }
   }
 }
@@ -320,4 +442,23 @@ private struct FileText: UIViewRepresentable {
     return view
   }
   func updateUIView(_ view: UITextView, context: Context) {}
+}
+
+// A single accessibility value for a multi-megabyte file stalls the text view.
+nonisolated func fileChunks(_ source: String) -> [String] {
+  var rest = source[...]
+  var result = [String]()
+  while rest.utf8.count > 16384 {
+    let edge = rest.utf8.index(rest.startIndex, offsetBy: 16384)
+    var end = edge
+    while end > rest.startIndex && String.Index(end, within: rest) == nil {
+      end = rest.utf8.index(before: end)
+    }
+    if end == rest.startIndex { end = rest.index(after: rest.startIndex) }
+    if let newline = rest[..<end].lastIndex(of: "\n") { end = rest.index(after: newline) }
+    result.append(String(rest[..<end]))
+    rest = rest[end...]
+  }
+  result.append(String(rest))
+  return result
 }
