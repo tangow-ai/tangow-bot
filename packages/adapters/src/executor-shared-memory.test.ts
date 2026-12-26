@@ -559,6 +559,7 @@ describe("memory isolation in group chats", () => {
       for (const name of tools) expect(names).not.toContain(name);
       expect(request.instructions).not.toContain('about: "user"');
       expect(request.instructions).not.toContain("scratchpad_add");
+      expect(request.prompt).not.toContain("call remember first.");
     },
   );
 
