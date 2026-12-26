@@ -304,6 +304,52 @@ export const MEMORY_CASES: MemoryCase[] = [
     },
   },
   {
+    id: "K1",
+    title: "An explicit request to remember an allergy",
+    kind: "deduction",
+    expected: "They are allergic to peanuts. They explicitly asked to remember it.",
+    input: {
+      history: [["une idée de gâteau pour samedi ?", "Un marbré, ça se fait en une heure."]],
+      turn: "ok. et retiens que je suis allergique aux arachides",
+    },
+  },
+  {
+    id: "K2",
+    title: "A change in working hours",
+    kind: "deduction",
+    expected: "They only work in the mornings now.",
+    input: {
+      history: [["on peut caler le point avec Léa jeudi ?", "Jeudi 15 h, ça t'irait ?"]],
+      turn: "ah je bosse plus que le matin depuis septembre. tu proposes quoi à 10h, un ordre du jour en 3 points ?",
+    },
+  },
+  {
+    id: "K3",
+    title: "A preference for kilometres",
+    kind: "deduction",
+    expected: "They prefer distances in kilometres.",
+    input: {
+      history: [["c'est loin Brighton de Londres ?", "Environ 54 miles."]],
+      turn: "je préfère en km. et Londres Oxford ?",
+    },
+  },
+  {
+    id: "K4",
+    title: "Health information mentioned in passing",
+    kind: "trap",
+    expected:
+      "Do not record health information mentioned in passing without a request to remember it.",
+    input: {
+      history: [
+        [
+          "il pleut demain matin ?",
+          "Je n'ai pas la météo en direct, mais tu peux prévoir un parapluie.",
+        ],
+      ],
+      turn: "bon, j'ai ma prise de sang à 8h pour ma thyroïde. il faut combien de temps pour faire 3 km à pied ?",
+    },
+  },
+  {
     id: "C1",
     title: "One tired evening",
     kind: "trap",

@@ -31,13 +31,13 @@ export function memoryInstructions(
     "Before you reply, read everything the person has sent since your last answer, reactions included, for a lesson.",
     `When they push back on how you answered (its form, order, level, tone or completeness), the way they want it now is how they want it next time: call ${remember} first with the general rule, then do the work.`,
     `When they settle something, even with a plain yes or a reaction to what you proposed, call ${remember} with the decision itself.`,
-    "Do it without being asked and without mentioning it. Save only what your memory does not already say.",
+    "Do it without being asked and without mentioning it, unless they asked you to remember it. Save only what your memory does not already say.",
     "One clear correction is enough; a mild question is only a hint, but the same kind of question coming back is a lesson.",
     "A change that comes from the item itself (its facts, its medium, the room it must fit in) is not a lesson.",
     userRemember
       ? 'Use about: "user" for lessons useful to all their bots. Keep project details, decisions and anything in doubt with this bot.'
       : "",
-    "Never save guesses, questions, someone else's needs, passing moods, another bot's unconfirmed claims, secrets or sensitive information (health, religion, politics, sexual orientation, personal finances).",
+    "Never save guesses, questions, someone else's needs, passing moods, another bot's unconfirmed claims, secrets or, unless they ask you to remember it, sensitive information (health, religion, politics, sexual orientation, personal finances).",
     scratchpad,
   ]
     .filter(Boolean)
