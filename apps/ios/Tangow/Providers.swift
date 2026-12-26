@@ -198,13 +198,13 @@ struct ProviderForm: View {
     }
     TextField(t("Model id"), text: field("modelId"))
     DisclosureGroup(t("Advanced")) {
-      Toggle(t("Supports thinking"), isOn: flag("reasoning")).tint(Tokens.primary)
+      Toggle(t("Supports thinking"), isOn: flag("reasoning"))
       if flag("reasoning").wrappedValue {
         Effort(levels: store.data?.levels ?? [], value: field("thinking"))
       }
       number(t("Context limit"), "contextWindow")
       number(t("Maximum output tokens"), "maxTokens")
-      Toggle(t("Supports images"), isOn: flag("images")).tint(Tokens.primary)
+      Toggle(t("Supports images"), isOn: flag("images"))
       if flag("images").wrappedValue { number(t("Maximum images per request"), "limit") }
     }.tint(Tokens.mutedForeground)
     if current?.connected == true && !clean("modelId").isEmpty

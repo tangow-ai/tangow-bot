@@ -177,7 +177,7 @@ struct CustomApps: View {
                       ["id": server.id, "botId": bot.id, "on": String(value), "links": current])
                     try await load()
                   }
-                })).tint(Tokens.success)
+                }))
           }
         }.disabled(pending != nil)
       }

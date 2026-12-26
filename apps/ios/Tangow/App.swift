@@ -36,8 +36,16 @@ import SwiftUI
       }
       .environment(\.locale, Language.shared.locale)
       .environment(\.layoutDirection, .leftToRight)
+      .toggleStyle(Switch())
       .preferredColorScheme(session.scheme)
     }
+  }
+}
+
+/// One color for every switch. In dark mode the app's own tint is white, like the thumb.
+private struct Switch: ToggleStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Toggle(configuration).toggleStyle(.switch).tint(Tokens.success)
   }
 }
 
