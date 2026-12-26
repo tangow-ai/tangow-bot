@@ -21,6 +21,7 @@ test("a member's run saves for a shared bot's team, and its owner reads and dele
   const guestEmail = `team-memory-guest-${stamp}@tangow.test`;
   const inviteUrl = await inviteToSpace(page, spaceId, guestEmail);
   const botId = await createNamedBot(page, "Release notes");
+  await rpc(page, "bots/share", { botId, visibility: "space", userIds: [] });
   await page
     .getByPlaceholder("Message Release notes")
     .fill("Remember to start drafts with a one-line summary.");
@@ -28,7 +29,6 @@ test("a member's run saves for a shared bot's team, and its owner reads and dele
   await expect(
     page.getByTestId("message-bot-bubble").getByText("noted — i will keep that in memory."),
   ).toBeVisible();
-  await rpc(page, "bots/share", { botId, visibility: "space", userIds: [] });
 
   const guestContext = await browser.newContext({ baseURL });
   const guest = await guestContext.newPage();
