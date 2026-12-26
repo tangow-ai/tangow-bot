@@ -9,7 +9,7 @@ struct BotProfile: Decodable {
   let spaceId: String
   let characters: [CharacterOption]
   var settings: [String: String]
-  let working, readOnly: Bool
+  let working, readOnly, configured, archived: Bool
   let limits: [String: Int]
 }
 
@@ -21,6 +21,7 @@ struct BotActivity: Decodable {
   struct Item: Decodable, Identifiable {
     let id, title: String
     let time, state, detail, reason, source, group: String?
+    let routineId: String?
     let stop, helper: Bool?
     let runs: [Item]?
   }
@@ -30,6 +31,7 @@ struct BotActivity: Decodable {
 }
 
 @MainActor @Observable final class BotDrafts {
+  let routines = RoutineStore()
   var edits = [String: String]()
   var errors = Set<String>()
   var saving = Set<String>()
@@ -51,6 +53,7 @@ struct BotActivity: Decodable {
       && session.revision == generation
   }
   var viewerLoaded = false
+  var viewerPrimary: String?
   var personal = false
   var profile: BotProfile?
   var locked: Bool { profile?.readOnly != false || !current || gone }
@@ -70,6 +73,7 @@ struct BotActivity: Decodable {
     get { drafts.saving }
     set { drafts.saving = newValue }
   }
+  var routineFilter = ""
   var activity: BotActivity?
   var loading = false
   var paging = false
@@ -125,7 +129,7 @@ struct BotActivity: Decodable {
       if current {
         session.botDrafts[id] = nil
         gone = true
-        if let chat { session.conversation(with: chat).leave() }
+        if let chat, !chat.isGroup, chat.id == id { session.conversation(with: chat).leave() }
       }
     } catch { failed = true }
   }
@@ -149,23 +153,7 @@ struct BotActivity: Decodable {
       field == "description" || field == "instructions"
       ? text : String(text.prefix { !$0.isNewline })
     let limit = profile?.limits[field] ?? Int.max
-    var value = input
-    if input.utf16.count > limit {
-      let old = self.value(field)
-      let head = old.commonPrefix(with: input)
-      let tail = String(
-        zip(old.dropFirst(head.count).reversed(), input.dropFirst(head.count).reversed()).prefix {
-          $0 == $1
-        }.map { $0.0 }.reversed())
-      var remaining = limit - head.utf16.count - tail.utf16.count
-      value =
-        head
-        + String(
-          input.dropFirst(head.count).dropLast(tail.count).prefix {
-            remaining -= $0.utf16.count
-            return remaining >= 0
-          }) + tail
-    }
+    let value = limited(input, old: self.value(field), limit: limit)
     if (field == "description" || field == "instructions") && drafts.originals[field] == nil {
       drafts.originals[field] = stored(field)
     }
@@ -220,11 +208,13 @@ struct BotActivity: Decodable {
       if queued { Task { await loadActivity(earlier: true) } }
     }
     do {
-      let args = earlier ? ["cursor": activity?.cursor ?? ""] : [:]
+      var args = earlier ? ["cursor": activity?.cursor ?? ""] : [:]
+      if !routineFilter.isEmpty { args["routineId"] = routineFilter }
       activity = try await rpc(
         "bots/activity", args,
         context: [
-          "previous": activity?.previous ?? "", "zone": TimeZone.current.identifier,
+          "routineId": routineFilter, "previous": activity?.previous ?? "",
+          "zone": TimeZone.current.identifier,
           "earlier": earlier ? "1" : "",
         ])
       if earlier || !failedEarlier {
@@ -264,8 +254,28 @@ struct BotActivity: Decodable {
       guard current else { return }
       session.botDrafts[id] = nil
       gone = true
-      if let chat { session.conversation(with: chat).leave() }
+      if let chat, !chat.isGroup, chat.id == id { session.conversation(with: chat).leave() }
       await session.refresh(again: true)
     } catch { issue = memories == nil ? t("Could not archive bot") : t("Could not delete bot") }
   }
+}
+
+func limited(_ input: String, old: String, limit: Int) -> String {
+  var value = input
+  if input.utf16.count > limit {
+    let head = old.commonPrefix(with: input)
+    let tail = String(
+      zip(old.dropFirst(head.count).reversed(), input.dropFirst(head.count).reversed()).prefix {
+        $0 == $1
+      }.map { $0.0 }.reversed())
+    var remaining = limit - head.utf16.count - tail.utf16.count
+    value =
+      head
+      + String(
+        input.dropFirst(head.count).dropLast(tail.count).prefix {
+          remaining -= $0.utf16.count
+          return remaining >= 0
+        }) + tail
+  }
+  return value
 }

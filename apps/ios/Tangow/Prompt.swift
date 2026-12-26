@@ -61,7 +61,12 @@ struct PromptView: View {
           if let name = p.created, p.status.hasSuffix(name) {
             let prefix = Text(String(p.status.dropLast(name.count))).foregroundColor(
               Tokens.mutedForeground)
-            Text("\(prefix)\(Text(name).fontWeight(.semibold))")
+            let line = Text("\(prefix)\(Text(name).fontWeight(.semibold))")
+            if let id = p.routineId, let thread = card.conversation, thread.chat.shared != true,
+              let bot = thread.chat.isGroup ? p.routineBot : thread.chat.id {
+              Button { thread.routineLink = .init(bot: bot, id: id) } label: { line }
+                .buttonStyle(.plain).accessibilityAddTraits(.isLink)
+            } else { line }
           } else {
             Text(p.status).foregroundStyle(Tokens.mutedForeground)
           }

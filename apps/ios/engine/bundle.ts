@@ -53,6 +53,7 @@ await build({
   // Expo's locale rules share a file with its recognizer, which stays out.
   alias: {
     "expo-bot-activity": "../mobile/lib/bot-activity.ts",
+    "expo-routine-copy": "../mobile/lib/routine-copy.ts",
     "expo-app-connect": "../mobile/lib/app-connect.ts",
     "expo-decision": "../mobile/lib/decision-model.ts",
     "expo-thinking": "../mobile/lib/thinking-level.ts",

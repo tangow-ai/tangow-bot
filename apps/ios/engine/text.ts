@@ -7,3 +7,7 @@ export function dateLocale() {
   const code = language();
   return code === "en" ? "en-US" : code;
 }
+export const dateLocaleForUi = dateLocale;
+export function getActiveUiLocale() {
+  return language();
+}

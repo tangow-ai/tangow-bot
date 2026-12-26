@@ -2,12 +2,13 @@ import SwiftUI
 
 extension BotModel {
   func readViewer() async {
-    struct Viewer: Decodable { let primarySpaceId, spaceId: String? }
+    struct Viewer: Decodable { let primarySpaceId, spaceId, primaryBotId: String? }
     guard let viewer: Viewer = try? await rpc("me") else {
       personal = false
       return
     }
     viewerLoaded = true
+    viewerPrimary = viewer.primaryBotId
     personal = viewer.spaceId != nil && viewer.spaceId == viewer.primarySpaceId
   }
 

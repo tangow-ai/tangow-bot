@@ -20,6 +20,12 @@ import XCTest
   func testFrench() {
     continueAfterFailure = false
     app.launch()
+    if app.buttons["Réglages"].waitForExistence(timeout: 1) {
+      app.buttons["Réglages"].tap()
+      choose("Langue", "English")
+      XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 4))
+      signOut(app)
+    }
     signIn(app, password: "turns")
     let tabs = app.bar.buttons
     XCTAssertTrue(tabs["Your turn, things are waiting"].waitForExistence(timeout: 12))
@@ -54,7 +60,7 @@ import XCTest
       app.navigationBars.buttons.firstMatch.tap()
       tabs["Rechercher"].tap()
       XCTAssertTrue(
-        app.staticTexts["Rechercher dans les discussions et les fichiers"].waitForExistence(
+        app.staticTexts["Rechercher conversations, fichiers et routines"].waitForExistence(
           timeout: 4))
       shot(mode + "-search")
     }

@@ -4,7 +4,7 @@ struct Match: Decodable, Identifiable, Hashable {
   let id: String
   let kind, title, snippet: String
   let chat: Chat
-  var messageId: String?
+  var messageId, routineId: String?
   var kindLabel: String {
     switch kind {
     case "conversation": t("conversation")
@@ -89,7 +89,11 @@ struct SearchTab: View {
       SearchResults(session: session, top: top)
         .navigationTitle(t("Search"))
         .navigationDestination(for: Match.self) { hit in
-          ThreadView(conversation: session.conversation(with: hit.chat), entry: hit.messageId)
+          if let id = hit.routineId {
+            RoutineScreen(BotModel(session, id: hit.chat.id, chat: hit.chat), id)
+          } else {
+            ThreadView(conversation: session.conversation(with: hit.chat), entry: hit.messageId)
+          }
         }
         .searchable(
           text: Binding(
@@ -130,7 +134,7 @@ private struct SearchResults: View {
             } else {
               Text(
                 search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  ? t("Search conversations and files") : t("No results")
+                  ? t("Search conversations, files, and routines") : t("No results")
               )
               .fixedSize(horizontal: false, vertical: true)
             }

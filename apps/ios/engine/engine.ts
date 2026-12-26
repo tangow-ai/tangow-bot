@@ -228,9 +228,21 @@ export function results(raw: string) {
       const id = JSON.stringify([kind, botId ?? groupId, messageId, artifactId, routineId, url]);
       const bot = roster.bots.get(botId ?? "");
       const group = roster.groups.get(groupId ?? "");
-      if (kind === "routine" && bot?.isOwner !== false) return [];
+
       const chat = group ? groupRow(group) : bot && botRow(bot);
-      return chat ? [{ id, kind, title, snippet, chat, messageId }] : [];
+      return chat
+        ? [
+            {
+              id,
+              kind,
+              title,
+              snippet,
+              chat,
+              messageId,
+              routineId: kind === "routine" && bot?.isOwner !== false ? routineId : undefined,
+            },
+          ]
+        : [];
     }),
   );
 }

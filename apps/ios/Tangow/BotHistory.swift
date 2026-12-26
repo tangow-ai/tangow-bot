@@ -59,7 +59,13 @@ struct BotHistory: View {
   }
 
   @ViewBuilder private func line(_ row: BotActivity.Item) -> some View {
-    if row.state != nil && row.state != "running" && row.stop != true {
+    if let id = row.routineId, page.profile?.archived == false {
+      NavigationLink {
+        RoutineScreen(page, id)
+      } label: {
+        content(row)
+      }
+    } else if row.state != nil && row.state != "running" && row.stop != true {
       Button {
         report = row
       } label: {
@@ -94,9 +100,11 @@ struct BotHistory: View {
         .foregroundStyle(
           row.state == "failed" ? Color.red : row.state == "done" ? .green : .secondary)
       VStack(alignment: .leading) {
-        Text(row.title)
+        Text(page.routineFilter.isEmpty ? row.title : meta(row))
         if let reason = row.reason { Text(reason).font(.footnote).foregroundStyle(.secondary) }
-        Text(meta(row)).font(.subheadline).foregroundStyle(.secondary)
+        if page.routineFilter.isEmpty {
+          Text(meta(row)).font(.subheadline).foregroundStyle(.secondary)
+        }
       }.frame(maxWidth: .infinity, alignment: .leading)
     }.frame(minHeight: 44).contentShape(Rectangle())
   }

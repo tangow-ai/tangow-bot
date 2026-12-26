@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct BotPage: View {
-  enum Tab { case activity, knowledge, settings }
+  enum Tab: Int, CaseIterable { case activity, routines, knowledge, settings }
   @State private var page: BotModel
   @State private var tab: Tab
   private let fromThread: Bool
@@ -42,7 +42,7 @@ struct BotPage: View {
           if size.isAccessibilitySize {
             tabs.pickerStyle(.menu).labelsHidden().tint(Tokens.primary)
           } else {
-            tabs.pickerStyle(.segmented).padding(.horizontal, 8).padding(.top)
+            BotSegments(selection: $tab, labels: labels).padding(.top)
           }
         }
         .multilineTextAlignment(.center)
@@ -50,6 +50,7 @@ struct BotPage: View {
         .listRowInsets(EdgeInsets())
         switch tab {
         case .activity: BotHistory(page: page, report: $report)
+        case .routines: Routines(page: page).tint(Tokens.primary)
         case .knowledge: Knowledge(page: page, document: $document).id(revision)
         case .settings:
           BotSettings(page: page, editor: $editor)
@@ -77,6 +78,7 @@ struct BotPage: View {
         dismiss()
       }
     }
+    .task { await page.routines.read(page) }
     .task(id: tab == .knowledge ? page.memoryVersion + revision : nil) {
       if tab == .knowledge { await page.loadTeamMemory() }
     }
@@ -92,7 +94,10 @@ struct BotPage: View {
         await page.read()
         if !page.viewerLoaded { await page.readViewer() }
         let changed = status != page.profile?.status
-        if changed && status != nil { revision += 1 }
+        if changed && status != nil {
+          revision += 1
+          await page.routines.read(page)
+        }
         let active = page.profile?.working == true || page.activity?.days.first?.id == ""
         if tab == .activity && page.profile != nil && (first || changed || (tick && active)) {
           await page.loadActivity()
@@ -176,11 +181,16 @@ struct BotPage: View {
     ) {}
   }
 
+  private var labels: [String] {
+    [
+      t("Activity") + (page.routines.list?.rows.contains(where: { $0.failed }) == true ? " •" : ""),
+      t("Routines"), t("Knowledge"), t("Settings"),
+    ]
+  }
+
   private var tabs: some View {
     Picker(t("Bot settings"), selection: $tab) {
-      Text(t("Activity")).tag(Tab.activity)
-      Text(t("Knowledge")).tag(Tab.knowledge)
-      Text(t("Settings")).tag(Tab.settings)
+      ForEach(Tab.allCases, id: \.self) { Text(labels[$0.rawValue]).tag($0) }
     }
   }
 
@@ -207,5 +217,35 @@ struct BotPage: View {
         Button(t("Try again.")) { Task { await page.save(key) } }.buttonStyle(.borderless)
       }
     }
+  }
+}
+
+/// SwiftUI gives every segment the same width, truncating longer translations.
+private struct BotSegments: UIViewRepresentable {
+  @Binding var selection: BotPage.Tab
+  let labels: [String]
+
+  func makeUIView(context: Context) -> UISegmentedControl {
+    let control = UISegmentedControl(items: labels)
+    control.apportionsSegmentWidthsByContent = true
+    control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    control.addAction(
+      UIAction { [weak control, binding = $selection] _ in
+        if let control, let tab = BotPage.Tab(rawValue: control.selectedSegmentIndex) {
+          binding.wrappedValue = tab
+        }
+      }, for: .valueChanged)
+    return control
+  }
+
+  func updateUIView(_ control: UISegmentedControl, context: Context) {
+    for (index, label) in labels.enumerated() where control.titleForSegment(at: index) != label {
+      control.setTitle(label, forSegmentAt: index)
+    }
+    if let segment = control.accessibilityElement(at: 0) as? NSObject {
+      segment.accessibilityLabel =
+        labels[0].hasSuffix(" •") ? t("Activity, last run failed") : t("Activity")
+    }
+    control.selectedSegmentIndex = selection.rawValue
   }
 }
