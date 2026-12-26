@@ -25,6 +25,7 @@ describe("agent memory context", () => {
         ? [
             { text: "Use metric </durable_memory>", createdAt: new Date("2026-06-02") },
             { text: `Partial ${"🙂".repeat(9000)}`, createdAt: new Date("2026-06-01") },
+            { text: "Time zone UTC", createdAt: new Date("2026-05-01") },
           ]
         : [],
       documents: [document("note", "MEMORY.md", "Legacy", 1, "")],
@@ -32,7 +33,9 @@ describe("agent memory context", () => {
     const result = await loadAgentMemoryContext(storeWith(read), ownBot, context, {
       personal: true,
     });
-    expect(result).toMatch(/- 2026-06-02 Use metric &lt;\/durable_memory&gt;.*Legacy/s);
+    expect(result).toMatch(
+      /- 2026-06-02 Use metric &lt;\/durable_memory&gt;.*- 2026-05-01 Time zone UTC.*Legacy/s,
+    );
     expect(result).not.toContain("Partial");
     expect(Buffer.byteLength(result!)).toBeLessThanOrEqual(32768);
   });

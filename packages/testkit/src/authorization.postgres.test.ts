@@ -2011,6 +2011,13 @@ describeWithDatabase("API authorization and resource isolation", () => {
       expect(await rpc<string>(app, dana.cookie, "memory/exportMarkdown", {}, space)).toContain(
         "Use UTC.",
       );
+      await rpc(app, dana.cookie, "threads/clear", { botId: other.id }, space);
+      expect(await records(dana.cookie, space)).toContainEqual(
+        expect.objectContaining({
+          id: preference!.id,
+          source: { botId: other.id, messageId: null },
+        }),
+      );
       await rpc(app, dana.cookie, "memory/delete", { id: preference!.id }, space);
       expect(await records(dana.cookie, elsewhere.spaceId)).toEqual([]);
 
