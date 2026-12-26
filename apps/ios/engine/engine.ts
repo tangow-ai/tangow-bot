@@ -18,6 +18,7 @@ import { initials, roster, waitingRows } from "./roster.js";
 import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
+export * from "./bot.js";
 export * from "./connectors.js";
 export * from "./conversation.js";
 export * from "./face.js";
@@ -190,6 +191,7 @@ function chatRow({ spaceId, id, name, preview, unread, updatedAt }: Bot | Group,
 }
 
 const botRow = (bot: Bot) => ({
+  shared: bot.isOwner === false,
   ...chatRow(bot, bot.title),
   canMute: typeof bot.notifyOnFinish === "boolean" && bot.isOwner !== false,
   muted: bot.isOwner !== false && bot.notifyOnFinish === false,

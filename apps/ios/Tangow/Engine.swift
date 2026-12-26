@@ -28,6 +28,7 @@ struct Chat: Decodable, Hashable, Identifiable {
   let status: String
   let working: Bool
   var pinned: Bool? = nil
+  var shared: Bool? = nil
   var canMute: Bool? = nil
   var spaceId: String? = nil
   /// The bots of a group; none for a chat with one bot.
@@ -267,6 +268,8 @@ actor Engine {
     }
   }
 
+  func reportBlocks(_ text: String) -> [Block] { blocks(of: text, link: address) }
+
   /// The address a link may open, or nil for one that stays text.
   private func address(_ link: String) -> URL? {
     let safe: String? = try? call("address", [link])
@@ -303,6 +306,15 @@ extension Engine {
   func models(_ raw: [String: String]) throws -> ModelSettings {
     try call("models", [raw])
   }
+
+  func botRequest(_ path: String, _ id: String, _ args: [String: String]) throws -> Read {
+    try call("botRequest", [path, id, args])
+  }
+
+  func botReply<T: Decodable>(_ path: String, _ raw: String, _ context: [String:String]) throws -> T {
+    try call("botReply", [path, raw, context])
+  }
+
   func connectorRequest(
     _ path: String, _ values: [String: String], _ ids: [String], _ secret: String
   ) throws -> Read {
