@@ -4852,11 +4852,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "remember" || name === "forget") {
             const id = name === "forget" ? args.id : args.replaces;
-            const canWritePersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
+            const canEditPersonal =
+              (name === "forget" || userRemember) && !steeredByOthers && callLog?.runId === runId;
             const access = {
               botId: bot.id,
-              team: teamRemember,
-              personal: canWritePersonal
+              team:
+                teamRemember || (bot.userId === context.userId && originTrigger !== "bot_message"),
+              personal: canEditPersonal
                 ? bot.userId === context.userId
                   ? ("user" as const)
                   : ("space" as const)

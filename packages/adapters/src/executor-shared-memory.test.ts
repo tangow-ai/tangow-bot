@@ -274,7 +274,7 @@ describe("remember on a shared bot", () => {
   });
 
   it.each([
-    { runUserId: "owner", model: { provider: "local" }, personal: false },
+    { runUserId: "owner", model: { provider: "local" }, personal: false, forgetPersonal: "user" },
     { runUserId: "owner", untrustedSteering: true, personal: false },
     { runUserId: "member", personal: "space" },
     { runUserId: "owner", personal: "user" },
@@ -298,12 +298,32 @@ describe("remember on a shared bot", () => {
         expect(f.results[1]).toMatchObject({ error: expect.any(String) });
       } else {
         expect(f.forget).toHaveBeenCalledWith(
-          expect.objectContaining({ id: "previous", personal: options.personal }),
+          expect.objectContaining({
+            id: "previous",
+            personal: options.forgetPersonal ?? options.personal,
+          }),
           expect.anything(),
         );
       }
     },
   );
+
+  it("allows the owner to edit existing team memories after making a bot private", async () => {
+    const f = fixture({
+      visibility: "private",
+      runUserId: "owner",
+      args: { replaces: "previous", id: "previous" },
+      tools: ["remember", "forget"],
+    });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool.inputSchema.properties).not.toHaveProperty("team");
+    expect(f.save.mock.calls[0]![0].replaces).toMatchObject({ team: true, keepLevel: true });
+    expect(f.forget).toHaveBeenCalledWith(
+      expect.objectContaining({ team: true }),
+      expect.anything(),
+    );
+  });
 
   it("allows a member to save for the team", async () => {
     const f = fixture({ visibility: "space", runUserId: "dana", args: { team: true } });

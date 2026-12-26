@@ -2,7 +2,7 @@ import type { AdapterContext, MemoryCommitRequest } from "@tangow/adapter-kit";
 import { ABOUT_YOU, MemoryConflictError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MarkdownMemoryStore } from "./index.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -228,6 +228,49 @@ describePostgres("memory commits (PostgreSQL)", () => {
     expect(rows.filter((row) => row.replacedById === null)).toHaveLength(1);
     await store.forget(access(rows.find((row) => row.replacedById === null)!.id), context);
     expect(await prisma.memory.count({ where: { text: { in: ["First", "Second"] } } })).toBe(0);
+  });
+
+  it("keeps a moved fact when the API concurrently deletes the identical destination", async () => {
+    const old = await store.save(
+      { ...source, scope: "bot", botId, text: "Pickup at noon" },
+      context,
+    );
+    const target = { ...source, scope: "space" as const, text: "Pickup at one" };
+    const existing = await store.save(target, context);
+    let moving!: Promise<{ id: string }>;
+    await prisma.$transaction(async (tx) => {
+      await tx.memory.delete({ where: { id: existing.id } });
+      let finished = false;
+      moving = store
+        .save({ ...target, replaces: { ...access(old.id), keepLevel: false } }, context)
+        .finally(() => {
+          finished = true;
+        });
+      // Commit the delete only after the move has seen the old destination, either
+      // waiting on this transaction or (without a row lock) already finished.
+      await vi.waitFor(
+        async () => {
+          if (finished) return;
+          const waiting = await tx.$queryRaw`
+          SELECT 1 FROM pg_locks WHERE NOT granted AND locktype = 'transactionid'
+            AND transactionid = pg_current_xact_id()::xid`;
+          expect(waiting).not.toHaveLength(0);
+        },
+        { timeout: 3000 },
+      );
+    });
+    const moved = await moving;
+    expect(
+      await prisma.memory.findMany({ where: { text: { startsWith: "Pickup at " } } }),
+    ).toMatchObject([
+      {
+        id: moved.id,
+        text: target.text,
+        botId: null,
+        spaceId: context.spaceId,
+        replacedById: null,
+      },
+    ]);
   });
 
   it("moves to an existing level without linking histories across owners", async () => {

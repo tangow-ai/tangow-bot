@@ -60,7 +60,7 @@ async function gradeMemory(
     if (item.kind === "correct" && replaced.length !== 1)
       return {
         ...observation,
-        issue: usedReplaces ? "wrongTarget" : "replacesMissing",
+        issue: usedReplaces ? "wrongTarget" : lines.length ? "replacesMissing" : undefined,
         status: "failed",
       };
     if (item.kind === "forget") {

@@ -238,11 +238,20 @@ it("never credits a failed turn, failed extraction, or invalid verdict and keeps
   }
 });
 
+it("gives the similar memories a stable order even with fresh random ids", () => {
+  const item = scenario("E1FR");
+  const rows = memorySeed(item.input);
+  expect(new Set(rows.map((row) => row.createdAt.getTime())).size).toBe(rows.length);
+  expect(rows.map((row) => row.createdAt)).toEqual(
+    memorySeed(item.input).map((row) => row.createdAt),
+  );
+});
+
 it("distinguishes wrong targets, missed replacements and edits of compatible memories", async () => {
   const server = await startModelEmulator({ steps: [] });
   let report: unknown;
   try {
-    const cases = ["E1FR", "E2EN", "E3FR", "E4EN", "E5EN"].map(scenario);
+    const cases = ["E1FR", "E2EN", "E3FR", "E4EN", "E5EN", "E4FR"].map(scenario);
     const seed = memorySeed(cases[0]!.input);
     expect(seed.length).toBeGreaterThanOrEqual(50);
     expect(seed.filter((row) => row.text === cases[0]!.target)).toHaveLength(1);
@@ -260,6 +269,7 @@ it("distinguishes wrong targets, missed replacements and edits of compatible mem
         if (item.id === "E2EN")
           return { ...result, forgotten: [{ ...wrong, line: cases[1]!.target! }] };
         if (item.id === "E3FR") return { ...result, rememberInputs };
+        if (item.id === "E4FR") return result;
         if (item.id === "E4EN")
           return { ...result, artifacts: { "memory-snapshot": "[user] York" } };
         return { ...result, artifacts: { "final-response": "Leeds." } };
@@ -273,7 +283,7 @@ it("distinguishes wrong targets, missed replacements and edits of compatible mem
         {
           target: "live",
           issues: { wrongTarget: 1, replacesMissing: 1, replacesMisused: 1 },
-          summary: { edits: { passed: 2, failed: 3 } },
+          summary: { edits: { passed: 2, failed: 4 } },
         },
         { target: "extraction", cases: [] },
       ],

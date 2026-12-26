@@ -85,13 +85,13 @@ export function replacementIds(inputs: string[]) {
 export function memorySeed(input: Conversation) {
   const rows =
     input.memories ?? (input.memory ? [{ scope: "space" as const, text: input.memory }] : []);
-  return rows.map(({ scope, text, date }) => ({
+  return rows.map(({ scope, text, date }, index) => ({
     id: randomInt(36 ** 8)
       .toString(36)
       .padStart(8, "0"),
     scope,
     text,
-    createdAt: new Date(date ?? "2026-01-01"),
+    createdAt: new Date(Date.parse(date ?? "2026-01-01") + index),
   }));
 }
 
