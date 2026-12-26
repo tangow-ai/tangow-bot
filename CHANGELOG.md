@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-27
+
+#### Added
+
+- **Swipe between spaces on web and desktop.** With two fingers on the trackpad, or a finger on a touch screen, swipe the Home list sideways: the next space's chats follow your fingers and open when you let go. Past the last space comes All spaces, as on iPhone.
+
 ### 2026-12-26
 
 #### Added
