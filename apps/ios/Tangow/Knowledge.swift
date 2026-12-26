@@ -195,7 +195,9 @@ private struct Folder: View {
         ForEach(entries.prefix(limit && !expanded ? 5 : entries.count)) { entry in
           NavigationLink {
             if entry.directory {
-              AnyView(List { Folder(page: page, path: entry.path) }.navigationTitle(entry.name))
+              AnyView(
+                List { Folder(page: page, path: entry.path) }.aboveBar().navigationTitle(entry.name)
+              )
             } else {
               WorkspaceFile(page: page, path: entry.path).navigationTitle(entry.name)
             }
@@ -250,7 +252,7 @@ private struct WorkspaceFile: View {
       } else {
         ProgressView(t("Loading…"))
       }
-    }.task(id: attempt) {
+    }.aboveBar().task(id: attempt) {
       guard page.current else { return }
       failed = false
       do {

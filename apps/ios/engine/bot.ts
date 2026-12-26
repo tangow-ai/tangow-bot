@@ -9,12 +9,12 @@ import type { ActivityRead } from "@tangow/core";
 import {
   dayMarkers,
   foldActivity,
-  isActive,
   isWorkingStatus,
   recapView,
   reduceActivity,
   runTitle,
 } from "@tangow/core";
+import { canStopTask, failureReason, isBackgroundTask, stateWord } from "expo-bot-activity";
 import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -57,25 +57,10 @@ function run(row: RunActivityRow) {
     title: runTitle(row, { routine: t("Routine"), message: t("Message") }),
     time: row.createdAt,
     state: word,
-    detail: {
-      done: t("Done"),
-      failed: t("Failed"),
-      cancelled: t("Cancelled"),
-      running: t("Running"),
-      waiting: t("Waiting"),
-    }[word],
-    stop: row.trigger === "helper" && isActive(row.status),
-    reason:
-      word === "failed"
-        ? row.failureKind === "missing_model"
-          ? t("No model connected")
-          : row.failureKind === "computer"
-            ? t("Computer unavailable")
-            : row.failureKind === "provider"
-              ? t("Model error")
-              : null
-        : null,
-    helper: row.trigger === "helper",
+    detail: stateWord(word),
+    stop: canStopTask(row),
+    reason: word === "failed" ? failureReason(row.failureKind) : null,
+    helper: isBackgroundTask(row),
     source: row.sourceMessageId,
     group: row.groupId,
   };
@@ -118,19 +103,19 @@ export function botReply(path: string, raw: string, context: Record<string, stri
             return run(item.row);
           case "folded":
             return {
-              id: "fold-" + item.runs[0]?.runId,
+              id: `fold-${item.runs[0]?.runId}`,
               title: item.name ?? t("Routine"),
               runs: item.runs.map(run),
             };
           case "bot_created":
             return {
-              id: "bot-" + item.botId,
+              id: `bot-${item.botId}`,
               time: item.createdAt,
               title: t("{name} created", { name: item.botName }),
             };
           default:
             return {
-              id: "routine-" + item.routineId,
+              id: `routine-${item.routineId}`,
               time: item.createdAt,
               title: item.routineName,
               detail: item.byBotName

@@ -48,6 +48,7 @@ struct BotActivity: Decodable {
   var activityFailed = false
   var stopping = Set<String>()
   var busy = false
+  var scratchDraft = ""
 
   init(_ session: Session, id: String, chat: Chat? = nil) {
     self.session = session
@@ -78,6 +79,7 @@ struct BotActivity: Decodable {
       profile = fresh
       failed = false
       if fresh.readOnly {
+        scratchDraft = ""
         edits.removeAll()
         errors.removeAll()
       }

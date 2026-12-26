@@ -7,12 +7,13 @@ struct Scratchpad: View {
   }
   let page: BotModel
   @State private var items: [Item]?
-  @State private var draft = ""
+
   @State private var busy = false
   @State private var failed = false
   @State private var attempt = 0
 
   var body: some View {
+    @Bindable var page = page
     Section(t("Open work")) {
       if let items {
         if items.isEmpty { Text(t("None yet")).foregroundStyle(.secondary) }
@@ -40,10 +41,10 @@ struct Scratchpad: View {
           }
         }
         if !page.locked {
-          TextField(t("Add item"), text: $draft).submitLabel(.done).onSubmit {
-            let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+          TextField(t("Add item"), text: $page.scratchDraft).submitLabel(.done).onSubmit {
+            let title = page.scratchDraft.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !busy, !title.isEmpty else { return }
-            draft = ""
+            page.scratchDraft = ""
             busy = true
             Task {
               defer { busy = false }
@@ -51,7 +52,7 @@ struct Scratchpad: View {
                 let item: Item = try await page.rpc("scratchpad/create", ["title": title])
                 self.items?.insert(item, at: 0)
               } catch {
-                if draft.isEmpty { draft = title }
+                if page.scratchDraft.isEmpty { page.scratchDraft = title }
                 page.issue = t("Could not save")
               }
             }

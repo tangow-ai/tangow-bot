@@ -65,15 +65,24 @@ struct BotPage: View {
     .navigationBarTitleDisplayMode(.inline)
     .onChange(of: field) { old, _ in if let old { Task { await page.save(old) } } }
     .onDisappear { if let field { Task { await page.save(field) } } }
-    .onChange(of: page.gone || !page.current) { if page.gone || !page.current { dismiss() } }
-    .task(id: tab) { if tab == .activity { await page.loadActivity() } }
+    .onChange(of: page.gone || !page.current) {
+      if page.gone || !page.current {
+        document = nil
+        report = nil
+        descriptionOpen = false
+        dismiss()
+      }
+    }
+    .task(id: tab) {
+      if tab == .activity && page.profile != nil { await page.loadActivity() }
+    }
     .task(id: phase) {
       guard phase == .active else { return }
       while !Task.isCancelled {
         let working = page.profile?.working
         await page.read()
         if working == true && page.profile?.working == false { revision += 1 }
-        if tab == .activity && working != nil { await page.loadActivity() }
+        if tab == .activity && page.profile != nil { await page.loadActivity() }
         do { try await Task.sleep(for: .seconds(5)) } catch { return }
       }
     }
