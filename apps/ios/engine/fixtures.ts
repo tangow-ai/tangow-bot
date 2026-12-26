@@ -641,6 +641,7 @@ const server = createServer(async (req, res) => {
       json: {
         members: [
           { userId: "me", name: "Owner" },
+          { userId: "reader", name: "Guest Reader" },
           {
             userId: "other",
             name: "Editor",

@@ -30,7 +30,7 @@ struct MemoryRecord: Decodable, Identifiable {
     notesFailed = false
     let result: [MemoryDoc]? = try? await page.rpc("memory/list")
     if page.current && generation == start && !Task.isCancelled {
-      notes = result
+      if let result { notes = result }
       notesFailed = result == nil
     }
     _ = await (rows, sharing)
@@ -52,11 +52,11 @@ struct MemoryRecord: Decodable, Identifiable {
     failed = false
     let result: [MemoryRecord]? = try? await page.rpc("memory/listRecords")
     guard page.current, start == recordRead, !Task.isCancelled else { return }
-    records = result
+    if let result { records = result }
     failed = result == nil
     if let pending, let result {
       error = result.contains { $0.id == pending } ? refusal : nil
-      self.pending = nil
+      if error == nil { self.pending = nil }
     }
   }
 
@@ -70,11 +70,13 @@ struct MemoryRecord: Decodable, Identifiable {
     deleting = true
     defer { deleting = false }
     error = nil
+    pending = nil
     do {
       let _: Reply = try await page.rpc("memory/delete", ["id": id])
       recordRead += 1
       records?.removeAll { $0.id == id }
     } catch {
+
       guard page.current else { return }
       pending = id
       refusal = settingsFailure(error, t("Could not delete memory"))
@@ -87,11 +89,25 @@ struct MemoryRecord: Decodable, Identifiable {
 struct PersonalMemory: View {
   @State private var page: BotModel
   @State private var document: MemoryDoc?
-  init(session: Session) { _page = State(initialValue: BotModel(session, id: "")) }
+  @Environment(\.dismiss) private var dismiss
+  let open: (MemoryRecord.Source) -> Void
+  init(session: Session, open: @escaping (MemoryRecord.Source) -> Void) {
+    _page = State(initialValue: BotModel(session, id: ""))
+    self.open = open
+  }
   var body: some View {
     List {
       if page.current { MemoryGroups(page: page, document: $document) }
-    }.memoryDestination(page).aboveBar().navigationTitle(t("Memory"))
+    }.aboveBar().navigationTitle(t("Memory"))
+      .onChange(of: page.current) {
+        if !page.current {
+          document = nil
+          dismiss()
+        }
+      }
+      .onChange(of: page.memories.source) {
+        if page.current, let source = page.memories.source { open(source) }
+      }
       .task(id: page.memoryVersion) { await page.memories.load(page) }
       .sheet(item: $document, onDismiss: { page.memoryVersion += 1 }) {
         FreshMemory(page: page, id: $0.id)
@@ -211,13 +227,19 @@ extension View {
   func memoryDestination(_ page: BotModel) -> some View {
     @Bindable var list = page.memories
     return navigationDestination(item: $list.source) { source in
-      if page.current, let chat = page.session.roster[source.botId], !chat.isGroup,
-        chat.spaceId == page.session.selected
-      {
-        ThreadView(conversation: page.session.conversation(with: chat), entry: source.messageId)
-      } else {
-        Text(t("Could not load this chat"))
-      }
+      MemoryChat(session: page.session, source: source)
+    }
+  }
+}
+
+struct MemoryChat: View {
+  let session: Session
+  let source: MemoryRecord.Source
+  var body: some View {
+    if let chat = session.roster[source.botId], !chat.isGroup, chat.spaceId == session.selected {
+      ThreadView(conversation: session.conversation(with: chat), entry: source.messageId)
+    } else {
+      Text(t("Could not load this chat"))
     }
   }
 }

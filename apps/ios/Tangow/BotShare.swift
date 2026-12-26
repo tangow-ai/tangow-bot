@@ -24,11 +24,27 @@ extension BotModel {
 }
 
 struct BotShare: View {
-  struct Person: Decodable {
+  struct Person {
     let userId, name: String
-    let image: String?
+    let photo: UIImage?
+    var initials: String {
+      let letters = name.split(whereSeparator: \.isWhitespace).prefix(2).compactMap(\.first)
+      return letters.isEmpty ? "?" : String(letters).uppercased()
+    }
   }
-  struct Members: Decodable { let members: [Person] }
+
+  nonisolated static func members(_ raw: String, excluding viewer: String) throws -> [Person] {
+    struct Member: Decodable {
+      let userId, name: String
+      let image: String?
+    }
+    struct Members: Decodable { let members: [Member] }
+    struct Reply: Decodable { let json: Members }
+    return try JSONDecoder().decode(Reply.self, from: Data(raw.utf8)).json.members.compactMap {
+      guard $0.userId != viewer else { return nil }
+      return Person(userId: $0.userId, name: $0.name, photo: $0.image.flatMap(AccountState.decode))
+    }
+  }
   struct Viewer: Decodable { let userId: String }
   struct Named: Decodable, Identifiable {
     let id, name: String
@@ -59,15 +75,11 @@ struct BotShare: View {
               ForEach(people, id: \.userId) { person in
                 HStack {
                   Group {
-                    if let photo = person.image.flatMap(AccountState.decode) {
+                    if let photo = person.photo {
                       Image(uiImage: photo).resizable().scaledToFill()
                     } else {
-                      Text(
-                        person.name.split(separator: " ").prefix(2).compactMap(\.first).map(
-                          String.init
-                        ).joined().uppercased()
-                      )
-                      .font(.caption).background(Tokens.background, in: Circle())
+                      Text(person.initials).font(.caption).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(width: 28, height: 28).background(Tokens.background, in: Circle())
                     }
                   }.frame(width: 28, height: 28).clipShape(Circle()).accessibilityHidden(true)
                   toggle(
@@ -140,8 +152,14 @@ struct BotShare: View {
         return
       }
       let viewer: Viewer = try await page.rpc("me")
-      let members: Members = try await page.rpc("spaces/members", ["spaceId": bot.spaceId])
-      people = members.members.filter { $0.userId != viewer.userId }
+      let members = try await page.session.ask(
+        for: page.chat,
+        { try await $0.botRequest("spaces/members", page.id, ["spaceId": bot.spaceId]) },
+        then: { _, raw in
+          try await Task.detached { try Self.members(raw, excluding: viewer.userId) }.value
+        })
+      guard page.current else { return }
+      people = members
       let state: BotSharing = try await page.rpc("bots/sharing")
       sharing = state
       let spaces: Spaces? = try? await page.rpc("spaces/list")

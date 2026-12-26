@@ -126,7 +126,11 @@ import XCTest
         XCTAssertTrue(note.waitForNonExistence(timeout: 5))
         button("Open in chat Keep").tap()
         XCTAssertTrue(app.staticTexts["You, Line 190"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.bar.buttons["Home"].isHittable)
         back()
+        app.buttons["Settings"].tap()
+        if !memories.isHittable { app.swipeUp() }
+        memories.tap()
       }
       button(french ? "Supprimer Keep" : "Delete Keep").tap()
       XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))

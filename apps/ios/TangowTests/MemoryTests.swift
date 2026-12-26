@@ -102,12 +102,52 @@ import XCTest
       if duringDelete {
         XCTAssertTrue(page.locked)
         await page.memories.forget("record", on: page)
+        XCTAssertEqual(page.memories.records?.first?.id, "record")
       } else {
         XCTAssertNil(page.memories.records)
+        XCTAssertFalse(page.memories.failed)
       }
       XCTAssertEqual(session.selected, "other")
       XCTAssertEqual(reads, 1)
       XCTAssertNil(page.memories.error)
     }
+  }
+
+  func testRefreshAndRefusedDelete() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var offline = false
+    var gone = false
+    let session = Session(
+      store: store,
+      transport: { request in
+        if offline { throw Failure.server }
+        switch request.url?.path {
+        case "/rpc/memory/list":
+          return Data(
+            #"{"json":[{"id":"doc","path":"Draft","scope":"user","revision":2,"content":"Notes","updatedAt":"2026-01-01T00:00:00Z"}]}"#
+              .utf8)
+        case "/rpc/memory/delete": throw Failure.rejected("Refused")
+        default:
+          if gone { return Data(#"{"json":[]}"#.utf8) }
+          return Data(
+            #"{"json":[{"id":"a","text":"Note","scope":"user","createdAt":"2026-01-01T00:00:00Z","canDelete":true}]}"#
+              .utf8)
+        }
+      })
+    let page = BotModel(session, id: "")
+    let list = page.memories
+    await list.load(page)
+    await list.forget("a", on: page)
+    XCTAssertEqual(list.error, "Refused")
+    offline = true
+    await list.load(page)
+    XCTAssertEqual(list.records?.first?.id, "a")
+    XCTAssertEqual(list.notes?.first?.id, "doc")
+    offline = false
+    gone = true
+    await list.load(page)
+    XCTAssertNil(list.error)
   }
 }
