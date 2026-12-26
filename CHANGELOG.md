@@ -31,6 +31,7 @@ How to write an entry:
 
 #### Fixed
 
+- A bot you hand a task to in a channel, or one that finishes work it started in the background for you, now posts its answer in the conversation instead of staying silent.
 - If a saved model is no longer listed by its provider, the run now stops instead of sending that provider’s API key to OpenRouter.
 - When you ask a bot a follow-up in a group chat, it uses the shared conversation and the details of its earlier work for you.
 - In a group chat, everyone can follow the conversation and see approval cards, while detailed steps and approval arguments stay with the person who asked the bot.

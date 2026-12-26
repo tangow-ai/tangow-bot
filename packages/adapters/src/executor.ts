@@ -166,6 +166,7 @@ import {
   routineCardSizeError,
   routineConfirmationBlock,
   routineStateBlock,
+  runAnswersPeople,
   runStartedByUser,
   sandboxCommandTimeoutMs,
   secretRedactor,
@@ -212,6 +213,7 @@ import {
   effectiveMemoryScope,
   findModelCredential,
   groupMembershipFilter,
+  helperWakeAnswersPeople,
   historyGeneration,
   InvalidSpaceNameError,
   IsolationError,
@@ -2023,7 +2025,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const userInitiated = runStartedByUser({ trigger: run.trigger, sourceRole });
         // A helper's final text is its report to its parent.
         const messageUserExposed =
-          !routineRun && !backgroundHelper && (bot.parentBotId == null || userInitiated);
+          !routineRun &&
+          !backgroundHelper &&
+          (bot.parentBotId == null ||
+            runAnswersPeople({ trigger: run.trigger, sourceType: sourceMessage?.type }) ||
+            (run.trigger === "follow_up" &&
+              !run.sourceMessageId &&
+              (await helperWakeAnswersPeople(deps.prisma, runId))));
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
         // A follow_up with no message_user ends in the session it ran in, which opening its log
         // moves out of the thread: read where it is now.
