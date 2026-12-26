@@ -1,6 +1,7 @@
 import type { ChannelPlace, PersonSpace } from "@tangow/core";
 import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
 import type { Prisma, PrismaClient } from "./client.js";
+import { followUpSourceRole } from "./messages.js";
 
 export { PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
 export const PRIMARY_BOT_NAME = "Chief";
@@ -123,19 +124,10 @@ export async function isPrimaryBot(db: Db, botId: string): Promise<boolean> {
  */
 export async function readsWakes(
   db: Db,
-  run: { trigger: string; sourceMessageId: string | null; routineId: string | null },
+  run: { id: string; trigger: string; sourceMessageId: string | null; routineId: string | null },
 ): Promise<boolean> {
   if (run.trigger === "user" || run.trigger === "reaction" || run.trigger === "skill") return true;
-  if (run.trigger === "follow_up" && run.sourceMessageId) {
-    const source = await db.sessionEntry.findUnique({
-      where: { id: run.sourceMessageId },
-      select: { type: true, payload: true },
-    });
-    return (
-      source?.type === "user.message" &&
-      (source.payload as { source?: unknown } | null)?.source === "app"
-    );
-  }
+  if (run.trigger === "follow_up") return (await followUpSourceRole(db, run)) === "user";
   if (run.trigger === "routine" && run.routineId) {
     const routine = await db.routine.findUnique({
       where: { id: run.routineId },

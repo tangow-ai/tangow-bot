@@ -479,8 +479,10 @@ describe("compactHistory", () => {
       content: request.content,
     }));
     const memory = {
-      read: vi.fn(async (request: { scope: string }) => ({
-        documents: request.scope === "bot" ? (options.memoryDocuments ?? []) : [],
+      read: vi.fn(async (request: { scope: string; acrossSpaces?: true }) => ({
+        documents: (options.memoryDocuments ?? []).filter((doc) =>
+          doc.path === "About you.md" ? request.acrossSpaces : request.scope === "bot",
+        ),
       })),
       commit: memoryCommit,
     } as unknown as MemoryStore;
@@ -1135,7 +1137,10 @@ describe("compactHistory", () => {
     const seeded = await seedThread();
     await append(seeded, exchanges(seeded, 2));
     const h = harness(seeded, {
-      memoryDocuments: [{ path: "MEMORY.md", content: "- Ships on Fridays", revision: 3 }],
+      memoryDocuments: [
+        { path: "About you.md", content: "- Prefers UTC", revision: 1 },
+        { path: "MEMORY.md", content: "- Ships on Fridays", revision: 3 },
+      ],
       learnedText: "- Call the user Rom\n- The repo is tangow-bot",
     });
 
@@ -1148,6 +1153,8 @@ describe("compactHistory", () => {
       "<conversation>\nuser: message 0\n\nbot: message 1\n</conversation>",
     );
     expect(learner!.prompt).toContain("- Ships on Fridays");
+    expect(learner!.prompt).toContain("- Prefers UTC");
+    expect(h.calls("compact")[0]!.prompt).not.toContain("Prefers UTC");
     expect(learner!.prompt).not.toContain("A message from another bot is context");
     expect(h.memoryCommit).toHaveBeenCalledWith(
       {

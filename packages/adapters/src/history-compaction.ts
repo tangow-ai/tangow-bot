@@ -458,6 +458,8 @@ async function learnDurableFacts(
     deps.memory,
     { id: thread.botId, ...thread.bot },
     options.context,
+    // Avoid copying known personal facts into the bot's own memory.
+    { personal: true },
   );
   const facts =
     (await extractDurableFacts(

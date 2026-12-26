@@ -1,15 +1,17 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
 import {
   agentModelIssue,
   agentModelSetup,
   ComposioEmulator,
   EncryptedSecretStore,
   PiOAuthLogins,
+  ScriptedAgentRuntime,
   ScriptedVoiceProvider,
 } from "@tangow/adapters";
-import type { appContract, Space, SpaceNavigation } from "@tangow/contracts";
+import type { appContract, MemoryDocument, Space, SpaceNavigation } from "@tangow/contracts";
 import { resolveEncryptionKey, resolveScreenProxySecret } from "@tangow/core";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
@@ -1912,6 +1914,102 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await names(dana.cookie, space)).toEqual(["Dana's on their own bot"]);
     // Naming a space they are not in falls back to one of their own.
     expect(await names(dana.cookie, elsewhere.spaceId)).not.toContain("In another space");
+  });
+
+  it("carries preferences across spaces only to the person's own bots and keeps shared bot saves in the space", async () => {
+    const { owner, space, dana, bot } = await sharedBotSpace("live-memory");
+    await rpc(app, owner, "bots/share", { botId: bot.id, visibility: "space", userIds: [] }, space);
+    const other = await rpc<SharedBot>(app, dana.cookie, "bots/create", botInput("Other"), space);
+    const elsewhere = await rpc<SharedBot>(app, dana.cookie, "bots/create", botInput("Elsewhere"));
+    const group = await rpc<{ id: string }>(
+      app,
+      owner,
+      "groups/create",
+      { name: "Crew", botIds: [bot.id], userIds: [dana.userId] },
+      space,
+    );
+    const prompts = new Map<string, string>();
+    const runtime = vi
+      .spyOn(ScriptedAgentRuntime.prototype, "run")
+      .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
+        prompts.set(request.runId, request.prompt);
+        if (request.prompt.includes("Save my timezone")) {
+          yield {
+            type: "tool",
+            name: "remember",
+            executionId: "timezone",
+            args: { about: "user", path: "other.md", content: "Use UTC." },
+          };
+        }
+        if (request.prompt.includes("Save my preference")) {
+          yield {
+            type: "tool",
+            name: "remember",
+            executionId: "save",
+            args: { about: "user", path: "other.md", content: "Use metric units. token=fixture" },
+          };
+        }
+        yield { type: "done", text: "Done" };
+      });
+    async function prompt(cookie: string, target: object, spaceId = space, text = "Hello") {
+      const { runId } = await rpc<{ runId: string }>(
+        app,
+        cookie,
+        "threads/send",
+        { ...target, text },
+        spaceId,
+      );
+      await vi.waitFor(
+        async () => {
+          const run = await handles.prisma.run.findUniqueOrThrow({ where: { id: runId } });
+          expect(run.status).toBe("completed");
+        },
+        { timeout: 10000 },
+      );
+      return prompts.get(runId)!;
+    }
+    try {
+      await prompt(dana.cookie, { botId: other.id }, space, "Save my timezone");
+      const secondSpace = await prompt(dana.cookie, { botId: elsewhere.id }, elsewhere.spaceId);
+      expect(secondSpace).toContain("- Use UTC.");
+      const shared = await prompt(dana.cookie, { botId: bot.id }, space, "Save my preference");
+      expect(shared).not.toContain("Use UTC.");
+      const next = await prompt(dana.cookie, { botId: other.id });
+      expect(next).toContain("- Use metric units. token=[Redacted]");
+      expect(next).not.toContain("token=fixture");
+      expect(await prompt(owner, { botId: bot.id })).not.toMatch(/metric units|Use UTC/);
+      expect(await prompt(dana.cookie, { botId: elsewhere.id }, elsewhere.spaceId)).not.toContain(
+        "metric units",
+      );
+      expect(await prompt(dana.cookie, { groupId: group.id })).not.toMatch(/metric units|Use UTC/);
+
+      const list = (cookie: string, spaceId: string) =>
+        rpc<MemoryDocument[]>(app, cookie, "memory/list", { scope: "user" }, spaceId);
+      const about = (await list(dana.cookie, elsewhere.spaceId)).find(
+        (doc) => doc.path === "About you.md",
+      )!;
+      expect(about).toMatchObject({ content: "- Use UTC.", revision: 1 });
+      const edit = { documentId: about.id, content: "Use GMT.", revision: about.revision };
+      expect(await raw(app, owner, "memory/update", edit, space)).toMatchObject({ status: 404 });
+      expect(await list(owner, space)).not.toContainEqual(
+        expect.objectContaining({ id: about.id }),
+      );
+      expect(await rpc(app, dana.cookie, "memory/update", edit, elsewhere.spaceId)).toMatchObject({
+        id: about.id,
+        revision: 2,
+      });
+      expect(await list(dana.cookie, space)).toContainEqual(
+        expect.objectContaining({ id: about.id, content: edit.content }),
+      );
+      expect(await rpc<string>(app, dana.cookie, "memory/exportMarkdown", {}, space)).toContain(
+        edit.content,
+      );
+      expect(await rpc<string>(app, owner, "memory/exportMarkdown", {}, space)).not.toContain(
+        edit.content,
+      );
+    } finally {
+      runtime.mockRestore();
+    }
   });
 
   it("keeps each person's memory of a shared bot their own, and exports the owner's and the team's", async () => {

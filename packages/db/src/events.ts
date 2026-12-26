@@ -28,7 +28,6 @@ import {
   messagingChannelId,
   normalizeSpawnBotArgs,
   readDraft,
-  runStartedByUser,
   spawnBotApprovalBlock,
   spawnBotToolArgs,
   validateSpawnBotArgs,
@@ -588,12 +587,14 @@ export async function sendUserMessage(
       // transaction. Created in separate transactions, the run could land inside the clear's
       // window and later repopulate the cleared conversation, and a clear could strand the
       // message without its event.
+      const source =
+        input.trigger === "messaging" || input.trigger === "webhook" ? "channel" : "app";
       const message = await createThreadMessageInTransaction(tx, {
         threadId: input.threadId,
         role: "user",
         blocks: input.blocks,
         clientNonce: input.clientNonce,
-        source: input.trigger === "messaging" || input.trigger === "webhook" ? "channel" : "app",
+        source,
         feedBotId: input.botId,
       });
       const createRun = input.createRun !== false;
@@ -645,7 +646,7 @@ export async function sendUserMessage(
             botId: input.botId,
             userId: input.userId,
             runId: busy.id,
-            untrusted: !runStartedByUser({ trigger: input.trigger, sourceRole: "user" }),
+            untrusted: source !== "app",
           },
         });
       }
