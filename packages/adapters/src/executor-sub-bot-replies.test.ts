@@ -178,6 +178,15 @@ describe("a sub-bot's follow-up in a thread", () => {
     expect(await toolsOf(await helperWake(ordered.id))).not.toContain("message_user");
   });
 
+  it("keeps memory writes blocked when the ninth helper wake cannot trace its origin", async () => {
+    const { subRun, helperWake } = await thread();
+    let run = await subRun({ trigger: "bot_message" });
+    for (let wake = 0; wake < 9; wake++) run = await helperWake(run.id);
+    const tools = await toolsOf(run);
+    expect(tools).not.toContain("message_user");
+    expect(tools).not.toContain("remember");
+  });
+
   it.each([
     ["bot_message", false, false],
     ["bot_message", true, true],

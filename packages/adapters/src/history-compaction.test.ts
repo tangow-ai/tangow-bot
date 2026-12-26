@@ -1253,6 +1253,14 @@ describe("compactHistory", () => {
     const seeded = await seedThread();
     await append(seeded, [
       {
+        type: "user.message",
+        payload: {
+          source: "app",
+          clientNonce: "spawn:quotes",
+          blocks: [{ kind: "text", text: "Compare the offers." }],
+        },
+      },
+      {
         type: "bot.message.received",
         payload: {
           from: { kind: "bot", botId: "peer", name: "Quotes" },
@@ -1283,6 +1291,7 @@ describe("compactHistory", () => {
     await h.compact();
     const [learner] = h.calls("learn");
     expect(conversationOf(learner!).split("\n\n")).toEqual([
+      "bot: Compare the offers.",
       expect.stringMatching(/^bot: .*Quotes.*Drop offer B\./s),
       expect.stringMatching(/^bot: .*Dropped offer B/s),
       "user: Yes, do that.",

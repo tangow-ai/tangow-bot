@@ -2038,7 +2038,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? runId
             : null;
         const origin = originId ? await helperOrigin(deps.prisma, originId) : undefined;
-        const originTrigger = origin?.trigger ?? run.trigger;
+        const originTrigger = origin?.trigger ?? (originId ? "bot_message" : run.trigger);
         // A helper's final text is its report to its parent.
         const messageUserExposed =
           !routineRun &&
