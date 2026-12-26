@@ -5,6 +5,8 @@ struct BotSharing: Decodable {
   let keys, userIds: [String]
 }
 
+private struct UnknownSharing: Error {}
+
 extension BotModel {
   func changeSharing(_ shown: BotSharing, _ fields: [String: String]) async throws -> BotSharing {
     guard !locked else { throw CancellationError() }
@@ -12,7 +14,12 @@ extension BotModel {
     guard current.snapshot == shown.snapshot, !locked else { return current }
     var args = fields
     args["sharing"] = current.snapshot
-    return try await rpc("bots/share", args)
+    do { return try await rpc("bots/share", args) } catch let refusal as Failure {
+      if case .rejected = refusal { throw refusal }
+    } catch {}
+    guard let latest: BotSharing = try? await rpc("bots/sharing") else { throw UnknownSharing() }
+    guard latest.snapshot != shown.snapshot else { throw Failure.rejected(t("Could not save")) }
+    return latest
   }
 }
 
@@ -26,6 +33,7 @@ struct BotShare: View {
   }
   struct Spaces: Decodable { let spaces: [Named] }
   let page: BotModel
+  @Environment(\.dynamicTypeSize) private var size
   @State private var sharing: BotSharing?
   @State private var people: [Person] = []
   @State private var apps: [Named] = []
@@ -37,7 +45,9 @@ struct BotShare: View {
   var body: some View {
     NavigationStack {
       Form {
-        if let sharing {
+        if busy {
+          ProgressView(t("Saving…"))
+        } else if let sharing {
           Section {
             toggle(t("Everyone in {space}", ["space": space]), sharing.visibility == "space", [:])
           }
@@ -69,11 +79,12 @@ struct BotShare: View {
         }
         if let error {
           SettingsError(message: error)
-          Button(t("Retry")) { attempt += 1 }
+          Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
         }
       }.disabled(busy || page.locked).navigationTitle(
         t("Share {name}", ["name": page.value("name")])
       )
+      .navigationBarTitleDisplayMode(size.isAccessibilitySize ? .inline : .automatic)
       .toolbar { Button(t("Done")) { dismiss() } }
       .task(id: attempt) { await load() }
     }
@@ -95,7 +106,10 @@ struct BotShare: View {
               fields["enabled"] = String(enabled)
               self.sharing = try await page.changeSharing(sharing, fields)
               page.memoryVersion += 1
-            } catch { self.error = settingsFailure(error, t("Could not save")) }
+            } catch {
+              if error is UnknownSharing { self.sharing = nil }
+              self.error = settingsFailure(error, t("Could not save"))
+            }
           }
         }))
   }

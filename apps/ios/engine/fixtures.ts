@@ -545,6 +545,7 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/agentSkills/get")
     return reply({
       json: {
+        id: "summary",
         name: "Summarize",
         content:
           "---\nname: summarize\ndescription: Write a short summary\n---\nUse short sentences.",

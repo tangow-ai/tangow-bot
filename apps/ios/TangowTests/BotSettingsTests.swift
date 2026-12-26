@@ -100,6 +100,8 @@ import XCTest
         "enabled": "true",
       ])
     XCTAssertEqual(next.visibility, "private")
+    let person = try await page.changeSharing(shown, ["person": "other", "enabled": "true"])
+    XCTAssertEqual(person.visibility, "private")
   }
 
   func testModelResetsEffortAndFailedChoiceSurvivesBack() async throws {

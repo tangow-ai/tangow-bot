@@ -53,7 +53,7 @@ struct BotSkills: View {
       }
       if let error {
         SettingsError(message: error)
-        Button(t("Retry")) { attempt += 1 }
+        Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
       }
     } header: {
       if sharing == nil || skills?.isEmpty == false {
@@ -93,7 +93,10 @@ struct BotSkills: View {
 
 struct BotSkillEditor: View {
   struct Document: Decodable {
-    let name, content: String
+    let id, name, content: String
+    func save(_ text: String, page: BotModel) async throws -> Document {
+      try await page.rpc("agentSkills/update", ["skillId": id, "content": text])
+    }
     let readOnly: Bool
   }
   let page: BotModel
@@ -114,14 +117,18 @@ struct BotSkillEditor: View {
         if let error { SettingsError(message: error) }
         if let skill {
           if let invalid { SettingsError(message: invalid) }
-          TextEditor(text: $draft).disabled(skill.readOnly || page.locked || busy)
-            .task(id: draft) {
-              let text = draft
-              let issue = try? await page.session.engine?.skillIssue(text)
-              if text == draft { invalid = issue }
-            }
+          if skill.readOnly || page.locked {
+            FileText(text: skill.content)
+          } else {
+            TextEditor(text: $draft).disabled(busy)
+              .task(id: draft) {
+                let text = draft
+                let issue = try? await page.session.engine?.skillIssue(text)
+                if text == draft { invalid = issue }
+              }
+          }
         } else if error != nil {
-          Button(t("Retry")) { attempt += 1 }
+          Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
         } else {
           ProgressView()
         }
@@ -133,18 +140,20 @@ struct BotSkillEditor: View {
             }
           }
           if skill?.readOnly == false && !page.locked {
-            ToolbarItem(placement: .confirmationAction) {
-              if dirty {
+            if dirty {
+              ToolbarItem(placement: .confirmationAction) {
                 Button(t("Save")) { write(false) }.disabled(
                   invalid != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-              } else {
+              }
+            } else {
+              ToolbarItem(placement: .topBarTrailing) {
                 Menu(t("More"), systemImage: "ellipsis") {
                   Button(t("Delete"), role: .destructive) { deleting = true }
                 }
               }
             }
           }
-        }.disabled(busy)
+        }.disabled(busy).tint(Tokens.primary)
         .alert(t("Discard changes?"), isPresented: $discard) {
           Button(t("Keep editing"), role: .cancel) {}
           Button(t("Discard"), role: .destructive) { dismiss() }
@@ -163,17 +172,16 @@ struct BotSkillEditor: View {
       }
   }
   func write(_ remove: Bool) {
-    guard !busy, !page.locked, skill?.readOnly == false else { return }
+    guard !busy, !page.locked, let current = skill, !current.readOnly else { return }
     busy = true
     Task {
       defer { busy = false }
       do {
         if remove {
-          let _: [String: Bool] = try await page.rpc("agentSkills/remove", ["skillId": id])
+          let _: [String: Bool] = try await page.rpc("agentSkills/remove", ["skillId": current.id])
           dismiss()
         } else {
-          let saved: Document = try await page.rpc(
-            "agentSkills/update", ["skillId": id, "content": draft])
+          let saved = try await current.save(draft, page: page)
           skill = saved
           draft = saved.content
           error = nil

@@ -36,6 +36,7 @@ struct BotPage: View {
             Portrait(
               character: bot.avatar, status: bot.status, working: bot.working, size: 88, live: true)
           }.buttonStyle(.plain).disabled(page.locked).accessibilityLabel(t("Appearance"))
+          ChoiceStatus(page: page, field: "avatarCharacter").buttonStyle(.borderless)
           edit("name", t("Name")).font(.title2.bold())
           edit("title", t("What it does, in one line")).foregroundStyle(.secondary)
           if size.isAccessibilitySize {
@@ -89,6 +90,7 @@ struct BotPage: View {
       while !Task.isCancelled {
         let status = page.profile?.status
         await page.read()
+        if !page.viewerLoaded { await page.readViewer() }
         let changed = status != page.profile?.status
         if changed && status != nil { revision += 1 }
         let active = page.profile?.working == true || page.activity?.days.first?.id == ""
@@ -102,7 +104,7 @@ struct BotPage: View {
         do { try await Task.sleep(for: .seconds(5)) } catch { return }
       }
     }
-    .task { await page.readViewer() }
+
     .sheet(
       item: Binding(get: { page.selectedSkill }, set: { page.selectedSkill = $0 }),
       onDismiss: { revision += 1 }
@@ -114,7 +116,7 @@ struct BotPage: View {
           .inline
         )
         .toolbar { Button(t("Done")) { appearance = false } }
-      }.presentationDetents([.medium, .large])
+      }.presentationDetents([.large])
     }
     .navigationDestination(item: $destination) { chat in
       ThreadView(conversation: page.session.conversation(with: chat), entry: jump)
@@ -139,7 +141,7 @@ struct BotPage: View {
       }
     }
     .sheet(item: $document, onDismiss: { revision += 1 }) { FreshMemory(page: page, id: $0.id) }
-    .sheet(isPresented: $sharing) { BotShare(page: page) }
+    .sheet(isPresented: $sharing, onDismiss: { revision += 1 }) { BotShare(page: page) }
     .toolbar {
       if !page.locked {
         Menu(t("Actions for {name}", ["name": page.value("name")]), systemImage: "ellipsis") {

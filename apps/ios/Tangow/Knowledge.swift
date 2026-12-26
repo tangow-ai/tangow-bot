@@ -129,7 +129,7 @@ struct FreshText: View {
           page: page, doc: nil, field: field,
           baseline: field == "description" ? fresh.description : fresh.settings[field])
       } else if failed {
-        Button(t("Retry")) { attempt += 1 }
+        Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
       } else {
         ProgressView()
       }
@@ -183,35 +183,42 @@ struct BotEditor: View {
     NavigationStack {
       VStack {
         if let warning { SettingsError(message: warning) }
-        TextEditor(
-          text: Binding(
-            get: { value },
-            set: {
-              if doc != nil {
-                draft = $0
-              } else {
-                page.drafts.originals[field] = original
-                page.edit(field, $0)
-                draft = page.edits[field]
-              }
-            })
-        )
-        .overlay(alignment: .topLeading) {
-          if doc == nil && value.isEmpty {
-            Text(instructions ? t("How this bot should behave") : t("What this bot is for"))
-              .foregroundStyle(.secondary).padding(6).allowsHitTesting(false)
-          }
+        if conflict {
+          Text(page.edits[field] ?? "").lineLimit(2).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          Button(t("Restore unsaved text")) {
+            draft = page.edits[field]
+            page.drafts.originals[field] = original
+          }.buttonStyle(.bordered).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .focused($focused).accessibilityLabel(title)
-        .onAppear { focused = doc == nil && value.isEmpty }
+        if page.locked {
+          FileText(text: value).accessibilityLabel(title)
+        } else {
+          TextEditor(
+            text: Binding(
+              get: { value },
+              set: {
+                if doc != nil {
+                  draft = $0
+                } else {
+                  page.drafts.originals[field] = original
+                  page.edit(field, $0)
+                  draft = page.edits[field]
+                }
+              })
+          )
+          .overlay(alignment: .topLeading) {
+            if doc == nil && value.isEmpty {
+              Text(instructions ? t("How this bot should behave") : t("What this bot is for"))
+                .foregroundStyle(.secondary).padding(6).allowsHitTesting(false)
+            }
+          }
+          .focused($focused).accessibilityLabel(title)
+          .onAppear { focused = doc == nil && value.isEmpty }
+        }
         if doc == nil {
           HStack {
-            if conflict {
-              Button(t("Restore unsaved text")) {
-                draft = page.edits[field]
-                page.drafts.originals[field] = original
-              }
-            } else if let reason = page.drafts.failures[field] {
+            if !conflict, let reason = page.drafts.failures[field] {
               SettingsError(message: reason)
               Button(t("Retry")) { save() }
             }
@@ -223,12 +230,12 @@ struct BotEditor: View {
             ).font(.caption)
           }
         }
-      }.disabled(page.locked || busy).padding().navigationTitle(title)
+      }.disabled(busy).tint(Tokens.primary).padding().navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
             Button(page.locked ? t("Close") : t("Cancel")) {
-              if dirty && !page.locked {
+              if (dirty || conflict) && !page.locked {
                 discard = true
               } else {
                 discardDraft()
@@ -239,6 +246,10 @@ struct BotEditor: View {
           if !page.locked {
             ToolbarItem(placement: .confirmationAction) {
               Button(doc == nil ? t("Done") : t("Save")) {
+                if conflict {
+                  discard = true
+                  return
+                }
                 if !dirty {
                   discardDraft()
                   dismiss()
@@ -269,7 +280,7 @@ struct BotEditor: View {
           }
         }
 
-    }.interactiveDismissDisabled(busy || dirty)
+    }.interactiveDismissDisabled(busy || dirty || conflict)
   }
 
   private func discardDraft() {
@@ -429,7 +440,7 @@ private struct WorkspaceFile: View {
   }
 }
 
-private struct FileText: UIViewRepresentable {
+struct FileText: UIViewRepresentable {
   let text: String
   func makeUIView(context: Context) -> UITextView {
     let view = UITextView()

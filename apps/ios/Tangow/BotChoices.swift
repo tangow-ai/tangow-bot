@@ -7,6 +7,7 @@ extension BotModel {
       personal = false
       return
     }
+    viewerLoaded = true
     personal = viewer.spaceId != nil && viewer.spaceId == viewer.primarySpaceId
   }
 
@@ -66,22 +67,30 @@ struct ChoiceStatus: View {
     if page.saving.contains(field) { ProgressView(t("Saving…")) }
     if let error = page.drafts.failures[field] {
       SettingsError(message: error)
-      Button(t("Retry")) { Task { await page.retry(field) } }.disabled(page.locked)
+      Button(t("Retry")) { Task { await page.retry(field) } }.disabled(page.locked).tint(
+        Tokens.primary)
     }
   }
 }
 
 struct BotToggle: View {
   let page: BotModel
+  @Environment(\.dynamicTypeSize) private var size
   let title, field: String
   var body: some View {
-    Toggle(
-      title,
-      isOn: Binding(
-        get: { page.selection(field) == "true" },
-        set: { value in Task { await page.choose(field, String(value)) } })
-    )
-    .disabled(page.locked || page.saving.contains(field))
+    let binding = Binding(
+      get: { page.selection(field) == "true" },
+      set: { value in Task { await page.choose(field, String(value)) } })
+    Group {
+      if size.isAccessibilitySize {
+        VStack(alignment: .leading) {
+          Text(title)
+          Toggle(title, isOn: binding).labelsHidden()
+        }
+      } else {
+        Toggle(title, isOn: binding)
+      }
+    }.disabled(page.locked || page.saving.contains(field))
     ChoiceStatus(page: page, field: field)
   }
 }
@@ -106,6 +115,7 @@ struct BotAppearance: View {
         }
       }.disabled(page.locked || page.saving.contains("avatarCharacter"))
       ChoiceStatus(page: page, field: "avatarCharacter")
-    }.padding().accessibilityLabel(t("Appearance"))
+    }.contentMargins(.vertical, 16, for: .scrollContent).padding(.horizontal).accessibilityLabel(
+      t("Appearance"))
   }
 }

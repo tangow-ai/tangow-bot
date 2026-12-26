@@ -24,6 +24,9 @@ struct BotSettings: View {
         LabeledContent(t("Model"), value: modelLabel(page, models))
       }
       NavigationLink(t("Voice and replies")) { BotVoice(page: page) }
+      ForEach(["voiceId", "autoSpeak", "chattyReplies"], id: \.self) { field in
+        ChoiceStatus(page: page, field: field)
+      }
     }
     .task(id: page.stored("model")) {
       models.botModel = page.stored("model")
@@ -97,7 +100,8 @@ private struct ComputerChoice: View {
 @MainActor private func modelLabel(_ page: BotModel, _ store: ModelStore) -> String {
   let key = page.selection("model")
   return store.data?.botOptions.first { $0.value == key }?.label
-    ?? (key.isEmpty ? t("Default") : String(key.split(separator: ":").last ?? ""))
+    ?? (key.isEmpty
+      ? t("Default") : key.range(of: "::").map { String(key[$0.upperBound...]) } ?? key)
 }
 
 private struct BotModels: View {
@@ -107,7 +111,7 @@ private struct BotModels: View {
     Form {
       if let error = store.error {
         SettingsError(message: error)
-        Button(t("Retry")) { Task { await store.refresh() } }
+        Button(t("Retry")) { Task { await store.refresh() } }.tint(Tokens.primary)
       }
       NavigationLink {
         ModelPicker(
@@ -123,7 +127,7 @@ private struct BotModels: View {
       .disabled(
         page.locked || page.saving.contains("model") || page.saving.contains("thinkingLevel"))
       ChoiceStatus(page: page, field: "model")
-      if let data = store.data {
+      if let data = store.data, store.loadedModel == page.selection("model") {
         if let missing = data.missing { connection(missing, data) }
         if !data.botLevels.isEmpty {
           Effort(
@@ -159,12 +163,14 @@ private struct BotModels: View {
       Text(
         reconnect
           ? t("{bot} can't reply until you reconnect its model's account.", values)
-          : t("{bot} can't reply until its model's account is connected.", values))
+          : t("{bot} can't reply until its model's account is connected.", values)
+      ).foregroundStyle(Tokens.destructive)
     } else {
       Text(
         reconnect
           ? t("{bot} can't reply until you reconnect {account}.", values)
-          : t("{bot} can't reply until {account} is connected.", values))
+          : t("{bot} can't reply until {account} is connected.", values)
+      ).foregroundStyle(Tokens.destructive)
     }
     NavigationLink(action) {
       if let provider = data.providers.first(where: { $0.id == account.provider }) {
@@ -196,7 +202,7 @@ private struct BotVoice: View {
           }
         }
       } else if failed {
-        Button(t("Retry")) { attempt += 1 }
+        Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
       } else {
         ProgressView()
       }

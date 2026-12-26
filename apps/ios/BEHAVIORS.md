@@ -606,3 +606,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15b · Manual — Do not restore an audience changed elsewhere when changing an app.
 - S15b · testWorkspaceAccessibilityChunks — Split large files into selectable accessibility elements without losing text.
 - Out · Opening the space skill library awaits the account and space slice.
+- S15b · testChangingModelReplacesSlowRead — Only offer thinking levels for the saved model.
+- S15b · testLostShareResponse — Recheck an uncertain share before showing switches.
+- S15b · testVoiceFailureAfterBackAndNameInsertion — Preserve the end of full fields and retry refusals after Back.

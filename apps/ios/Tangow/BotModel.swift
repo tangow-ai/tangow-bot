@@ -50,6 +50,7 @@ struct BotActivity: Decodable {
     session.engine === engine && engine != nil && session.selected == space
       && session.revision == generation
   }
+  var viewerLoaded = false
   var personal = false
   var profile: BotProfile?
   var locked: Bool { profile?.readOnly != false || !current || gone }
@@ -150,12 +151,20 @@ struct BotActivity: Decodable {
     let limit = profile?.limits[field] ?? Int.max
     var value = input
     if input.utf16.count > limit {
-      var remaining = limit
-      value = String(
-        input.prefix {
-          remaining -= $0.utf16.count
-          return remaining >= 0
-        })
+      let old = self.value(field)
+      let head = old.commonPrefix(with: input)
+      let tail = String(
+        zip(old.dropFirst(head.count).reversed(), input.dropFirst(head.count).reversed()).prefix {
+          $0 == $1
+        }.map { $0.0 }.reversed())
+      var remaining = limit - head.utf16.count - tail.utf16.count
+      value =
+        head
+        + String(
+          input.dropFirst(head.count).dropLast(tail.count).prefix {
+            remaining -= $0.utf16.count
+            return remaining >= 0
+          }) + tail
     }
     if (field == "description" || field == "instructions") && drafts.originals[field] == nil {
       drafts.originals[field] = stored(field)
