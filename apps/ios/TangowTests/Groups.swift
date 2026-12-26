@@ -55,11 +55,11 @@ final class GroupRows: XCTestCase {
       rows.map(\.text),
       [
         "Mine", "First", "Second", "Unsigned", "One", "Two", "Three", "Guest",
-        "Atlas messaged Ivy · Go", "All good", "", "Open Tangow to see this",
+        "Atlas messaged Ivy · Go", "All good", "", "",
       ])
     XCTAssertEqual(
       rows.map(\.kind),
-      [.user, .person, .person, .person, .bot, .bot, .bot, .bot, .line, .bot, .person, .unsupported])
+      [.user, .person, .person, .person, .bot, .bot, .bot, .bot, .line, .bot, .person, .person])
     let (noor, atlas, ivy) = ("Noor Haddad", "Atlas", "Ivy")
     XCTAssertEqual(
       rows.map(\.speaker?.name),
@@ -93,7 +93,7 @@ final class GroupRows: XCTestCase {
             ])
         ], cursor: 200)
     ).rows
-    XCTAssertEqual(split.map(\.kind), [.bot, .bot, .unsupported, .line])
+    XCTAssertEqual(split.map(\.kind), [.bot, .bot, .bot, .line])
     XCTAssertEqual(split.map(\.named), [true, false, false, false])
     XCTAssertEqual(split.map(\.faced), [false, false, true, false])
   }

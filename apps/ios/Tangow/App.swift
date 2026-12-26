@@ -74,6 +74,10 @@ struct Tabs: View {
         TurnFeed(session: session, taps: taps[.turns, default: 0])
           .toolbarVisibility(.hidden, for: .tabBar)
       }
+      Tab(value: Place.library) {
+        LibraryTab(session: session, taps: taps[.library, default: 0])
+          .toolbarVisibility(.hidden, for: .tabBar)
+      }
       Tab(value: Place.search) {
         SearchTab(session: session, taps: taps[.search, default: 0])
           .toolbarVisibility(.hidden, for: .tabBar)

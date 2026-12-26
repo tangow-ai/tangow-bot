@@ -15,12 +15,39 @@ import SwiftUI
     self.stage = stage
   }
 
+  func expand(_ file: Artifact) {
+    guard let media else { return }
+    let viewer = UIHostingController(
+      rootView: NavigationStack {
+        Widget(file: file, chat: chat, media: media, mode: .full)
+          .navigationTitle(file.name).navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button(t("Close"), systemImage: "xmark") { [weak stage] in
+                stage?.dismiss(animated: true)
+              }
+            }
+          }
+      }.tint(Tokens.primary))
+    viewer.modalPresentationStyle = .fullScreen
+    present(viewer)
+  }
+
   func open(_ file: Artifact) async {
     guard opening == nil, let media else { return }
     opening = file.id
     defer { opening = nil }
     do {
-      present(Reader(try await media.file(file, in: chat)))
+      if file.kind == "markdown" || file.kind == "csv" {
+        let reader = UIHostingController(
+          rootView: LibraryViewer(
+            pile: nil, chat: chat, media: media, attachment: file
+          ) { [weak stage] _ in stage?.dismiss(animated: true) })
+        reader.modalPresentationStyle = .fullScreen
+        present(reader)
+      } else {
+        present(Reader(try await media.file(file, in: chat)))
+      }
     } catch {
       let alert = UIAlertController(
         title: t("Could not open file"), message: t("Try again."), preferredStyle: .alert)
@@ -75,7 +102,7 @@ extension EnvironmentValues {
 }
 
 /// The system's reader, on one file.
-private final class Reader: QLPreviewController, QLPreviewControllerDataSource {
+final class Reader: QLPreviewController, QLPreviewControllerDataSource {
   private let file: URL
   init(_ file: URL) {
     self.file = file
@@ -183,15 +210,16 @@ private struct Viewer: View {
   }
 }
 
-private struct Page: View {
+struct Page: View {
   let image: Artifact
   let label: String
   let current: Bool
   @Binding var settled: Bool?
+  var source: (Chat, Media)? = nil
   @State private var attempt = 0
 
   var body: some View {
-    ZoomPicture(artifact: image, attempt: attempt, settled: $settled)
+    ZoomPicture(artifact: image, attempt: attempt, settled: $settled, source: source)
       .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage)
       .accessibilityHidden(!current || settled == false)
       .overlay {
@@ -220,15 +248,16 @@ private struct ZoomPicture: UIViewRepresentable {
   let artifact: Artifact
   let attempt: Int
   @Binding var settled: Bool?
+  var source: (Chat, Media)? = nil
   @Environment(\.shelf) private var shelf
 
   func makeUIView(context: Context) -> ZoomView { ZoomView() }
   func updateUIView(_ view: ZoomView, context: Context) {
-    guard let shelf else { return }
-    let media = shelf.media
+    guard let chat = source?.0 ?? shelf?.chat else { return }
+    let media = source?.1 ?? shelf?.media
     view.ask = { [weak view] pixels in
       view?.picture.show(
-        .init(artifact: artifact, chat: shelf.chat, fit: .whole, attempt: attempt, pixels: pixels),
+        .init(artifact: artifact, chat: chat, fit: .whole, attempt: attempt, pixels: pixels),
         from: media
       ) {
         settled = $0

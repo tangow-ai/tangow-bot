@@ -7,7 +7,9 @@ import {
   canDeleteInboxSpace,
   deviceContextUpdate,
   inboxBlocks,
+  isPreviewablePdf,
   isWorkingStatus,
+  libraryPreviewFamily,
   spaceHasUnread,
   spaceInboxItems,
   yourTurnItems,
@@ -17,8 +19,9 @@ import { acknowledgeMoves, preview } from "./filing.js";
 
 export * from "./filing.js";
 
+import { libraryView } from "expo-library";
 import { present } from "./cards.js";
-import { botSpeaker } from "./conversation.js";
+import { botSpeaker, kept } from "./conversation.js";
 import type { Bot, Group } from "./roster.js";
 import { initials, roster, waitingRows } from "./roster.js";
 import { t } from "./text.js";
@@ -33,11 +36,19 @@ export * from "./models.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>;
 type Outputs = InferContractRouterOutputs<typeof appContract>;
-type Reads = { me: Inputs["me"]; "spaces/list": Inputs["spaces"]["list"] };
+type Reads = {
+  "artifacts/list": Inputs["artifacts"]["list"];
+  me: Inputs["me"];
+  "spaces/list": Inputs["spaces"]["list"];
+};
 
 export function request<K extends keyof Reads>(name: K, input: Reads[K]) {
   return wire(name, input);
 }
+
+let shelves: (filter: string, results: Record<string, string>) => string;
+export const library = (filter: string, results: Record<string, string>) =>
+  shelves(filter, results);
 
 /** Reads the inbox, with the sections this device `folded`. */
 export function inbox(raw: string, profile: string, folded: string[], version = 0) {
@@ -54,6 +65,47 @@ export function inbox(raw: string, profile: string, folded: string[], version = 
     };
   });
   acknowledgeMoves(version);
+  shelves = (filter, results) => {
+    const loads: Parameters<typeof libraryView>[2] = Object.create(null);
+    for (const [spaceId, raw] of Object.entries(results)) {
+      try {
+        const list = unwrap<Outputs["artifacts"]["list"]>(raw);
+        loads[spaceId] = { status: "ok", entries: list.map((entry) => ({ ...entry, spaceId })) };
+      } catch {
+        loads[spaceId] = { status: "error" };
+      }
+    }
+    const view = libraryView(filter, all, loads, { other: t("Other"), bots: t("Bots") });
+    return JSON.stringify({
+      ...view,
+      items: view.items?.map((item) =>
+        item.entries
+          ? {
+              ...item,
+              entries: item.entries.map((entry) => ({
+                id: entry.id,
+                space: entry.spaceId,
+                target: entry.groupId ?? entry.botId,
+                group: !!entry.groupId,
+                author: entry.botName,
+                family: libraryPreviewFamily(entry),
+                pdf: isPreviewablePdf(entry),
+                versions: entry.versions.map((v) => ({
+                  message: v.messageId,
+                  file: kept({
+                    ...entry,
+                    artifactId: v.id,
+                    size: v.size,
+                    ts: v.createdAt,
+                    withTime: true,
+                  }),
+                })),
+              })),
+            }
+          : item,
+      ),
+    });
+  };
   const bots: Bot[] = all.flatMap((s) => s.bots);
   const groups: Group[] = all.flatMap((s) => s.groups);
   const primary = bots.find((bot) => bot.id === me.primaryBotId);

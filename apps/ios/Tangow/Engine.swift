@@ -156,6 +156,10 @@ actor Engine {
     ]
   }
 
+  func library(_ filter: String, _ results: [String: String]) throws -> LibraryPage {
+    try call("library", [filter, results])
+  }
+
   func search(_ q: String) throws -> Read { try call("search", [q]) }
   func results(_ raw: String) throws -> [Match] { try call("results", [raw]) }
 
@@ -299,7 +303,7 @@ actor Engine {
       let row = rows[index]
       switch row.kind {
       case .bot:
-        rows[index].blocks = blocks(of: row.text, link: address)
+        rows[index].blocks = blocks(of: row.text, images: row.routineResult != true, link: address)
       case .user, .person:
         guard !row.text.isEmpty else { continue }
         rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]

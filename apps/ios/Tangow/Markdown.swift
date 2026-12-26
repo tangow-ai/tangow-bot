@@ -14,13 +14,14 @@ enum Block: Equatable, Sendable {
   }
   case text(Line)
   case code(String)
+  case image(URL, String)
   /// The header first.
   case table([[AttributedString]])
   case rule
 }
 
 /// Splits Markdown into blocks. `link` turns an address into one that may open, or nil.
-func blocks(of markdown: String, link: (String) -> URL?) -> [Block] {
+func blocks(of markdown: String, images: Bool = false, link: (String) -> URL?) -> [Block] {
   let options = AttributedString.MarkdownParsingOptions(
     interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
   guard let source = try? AttributedString(markdown: markdown, options: options) else {
@@ -41,8 +42,16 @@ func blocks(of markdown: String, link: (String) -> URL?) -> [Block] {
   for (intent, range) in source.runs[\.presentationIntent] {
     let parts = intent?.components ?? []
     var piece = AttributedString()
+    var pictures: [Block] = []
     for run in source[range].runs {
-      if run.imageURL != nil { continue }
+      if let image = run.imageURL {
+        if images, let url = image.scheme == nil ? URL(string: "https://" + image.absoluteString) : image,
+          ["https", "http"].contains(url.scheme?.lowercased() ?? ""), url.host != nil,
+          url.user == nil, url.password == nil {
+          pictures.append(.image(url, String(source[run.range].characters)))
+        }
+        continue
+      }
       var words = AttributedString(source[run.range])
       words.presentationIntent = nil
       if let address = run.link?.absoluteString {
@@ -111,7 +120,22 @@ func blocks(of markdown: String, link: (String) -> URL?) -> [Block] {
     } else if !piece.characters.isEmpty {
       blocks.append(.text(line))
     }
+    blocks.append(contentsOf: pictures)
   }
   close()
   return blocks
+}
+
+/// Remote Markdown images get neither the session’s headers nor its file cache.
+struct MarkdownPicture: View {
+  let url: URL
+  let alt: String
+  @State private var image: UIImage?
+  var body: some View {
+    Group {
+      if let image { Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(alt) }
+      else { Text(alt) }
+    }
+    .task { image = try? await Media.remote(url) }
+  }
 }

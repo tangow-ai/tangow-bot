@@ -69,6 +69,13 @@ final class ThreadRows: XCTestCase {
           seq + 1, "routine.finished", ["usage": usage, "result": ""].merging(end) { $1 }, run: run),
       ]
     }
+    let hostile = try await open(
+      routine(
+        1, "unsafe", ["status": "completed", "result": "![private](https://example.invalid/data)"]))
+    XCTAssertFalse(
+      try XCTUnwrap(hostile.rows.first).blocks.contains {
+        if case .image = $0 { true } else { false }
+      })
     let rows = try await open(
       routine(1, "a", ["status": "completed", "result": "Three things today."])
         + routine(3, "b", ["status": "failed", "error": "x"])
@@ -105,10 +112,11 @@ final class ThreadRows: XCTestCase {
     let notice = "Open Tangow to see this"
     XCTAssertEqual(
       rows.map(\.text),
-      ["Here it is", notice, "Mine", notice, notice, "Which city? · No longer active", ""])
-    XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 3)
-    let mixed = try await open([Sample.bot(1,[question,widget])])
-    XCTAssertEqual(mixed.rows.last?.kind,.unsupported)
+      ["Here it is", "", "", "Mine", "", notice, "Which city? · No longer active", ""])
+    XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 1)
+    XCTAssertEqual(rows.compactMap(\.widget).map(\.name), ["Sales", "Sales", "Sales"])
+    let mixed = try await open([Sample.bot(1, [question, widget])])
+    XCTAssertEqual(mixed.rows.last?.widget?.id, "a")
   }
 
   func testImages() async throws {
@@ -293,7 +301,7 @@ final class ThreadRows: XCTestCase {
       progress: [Sample.event(100, "thread.progress", ["text": "Half a rep"])]
     ).rows
     XCTAssertEqual(
-      rows.map(\.kind), [.user, .bot, .user, .user, .unsupported, .line, .line, .bot, .bot])
+      rows.map(\.kind), [.user, .bot, .user, .user, .bot, .line, .line, .bot, .bot])
     XCTAssertEqual(
       rows.map(\.target?.id), ["e1", "e3", "e4", "e5", "e6", nil, nil, "e9", nil])
     XCTAssertEqual(
