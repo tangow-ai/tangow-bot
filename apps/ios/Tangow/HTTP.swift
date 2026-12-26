@@ -49,7 +49,8 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
     if request.url?.path == "/api/auth/sign-in/email", (400..<500).contains(http.statusCode),
       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let message = json["message"] as? String, !message.isEmpty
+      let message = (json["code"] as? String).flatMap(Language.shared.authError)
+        ?? json["message"] as? String, !message.isEmpty
     {
       throw Failure.rejected(message)
     }

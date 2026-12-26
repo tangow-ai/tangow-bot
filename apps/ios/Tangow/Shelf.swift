@@ -23,8 +23,8 @@ import SwiftUI
       present(Reader(try await media.file(file, in: chat)))
     } catch {
       let alert = UIAlertController(
-        title: "Could not open file", message: "Try again.", preferredStyle: .alert)
-      alert.addAction(UIAlertAction(title: "OK", style: .default))
+        title: t("Could not open file"), message: t("Try again."), preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: t("OK"), style: .default))
       present(alert)
     }
   }
@@ -130,10 +130,10 @@ private struct Viewer: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Close", systemImage: "xmark", action: close)
+          Button(t("Close"), systemImage: "xmark", action: close)
         }
         ToolbarItem(placement: .primaryAction) {
-          let label = Label("Share", systemImage: "square.and.arrow.up")
+          let label = Label(t("Share"), systemImage: "square.and.arrow.up")
           if settled[current.id] == true, let media = shelf?.media {
             ShareLink(item: media.place(current)) { label }
           } else {
@@ -209,7 +209,7 @@ private struct Page: View {
                 .foregroundStyle(Tokens.mediaBackdropMuted)
             }
           }
-          .accessibilityLabel(label).accessibilityHint("Retry").accessibilityHidden(!current)
+          .accessibilityLabel(label).accessibilityHint(t("Retry")).accessibilityHidden(!current)
         }
       }
   }

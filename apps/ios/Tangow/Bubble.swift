@@ -12,7 +12,7 @@ struct RowView: View {
   private var mine: Bool { row.kind == .user }
   /// Whose words these are, and the routine they report on.
   private var who: String {
-    guard let speaker = row.speaker else { return mine ? "You" : author }
+    guard let speaker = row.speaker else { return mine ? t("You") : author }
     return [speaker.name, row.title].compactMap { $0 }.joined(separator: " · ")
   }
 
@@ -84,7 +84,7 @@ struct RowView: View {
     case .failure:
       HStack(spacing: 10) {
         Image(systemName: "xmark.circle.fill").foregroundStyle(Tokens.destructive)
-          .accessibilityLabel("Failed")
+          .accessibilityLabel(t("Failed"))
         Text(row.text).font(.subheadline.weight(.medium))
         Spacer(minLength: 0)
         if let count = row.count {
@@ -209,7 +209,7 @@ private struct ReactionPill: View {
   @ScaledMetric(relativeTo: .footnote) private var line = 18
 
   var body: some View {
-    Text(reaction.count > 1 ? "\(reaction.emoji) \(reaction.count)" : reaction.emoji)
+    Text(reaction.count > 1 ? "\(reaction.emoji) \(reaction.count.formatted(.number.locale(Language.shared.locale)))" : reaction.emoji)
       .font(.footnote).foregroundStyle(Tokens.foreground).lineLimit(1)
       .frame(minHeight: line).padding(.horizontal, 8).padding(.vertical, 2)
       .background(Tokens.muted, in: .capsule)

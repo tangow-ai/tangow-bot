@@ -63,7 +63,7 @@ struct Speech {
     on = true
     started += 1
     talk.mentions.close()
-    AccessibilityNotification.Announcement("Dictating").post()
+    AccessibilityNotification.Announcement(t("Dictating")).post()
     work = Task { await listen(session.speech, session.engine, for: talk) }
   }
 
@@ -186,11 +186,11 @@ struct DictationBar: View {
   var body: some View {
     let dictation = conversation.dictation
     HStack(spacing: 0) {
-      Button("Cancel dictation", systemImage: "xmark") { dictation.cancel() }
+      Button(t("Cancel dictation"), systemImage: "xmark") { dictation.cancel() }
         .buttonStyle(ComposerPress(size: 16))
       Waveform(dictation: dictation).frame(maxWidth: .infinity)
       if conversation.stoppable { StopButton(conversation: conversation) }
-      Button("Insert dictation", systemImage: "checkmark") { dictation.insert() }
+      Button(t("Insert dictation"), systemImage: "checkmark") { dictation.insert() }
         .buttonStyle(ComposerPress(size: 16, filled: true))
     }
   }
@@ -200,7 +200,7 @@ struct MicrophoneButton: View {
   let conversation: Conversation
   var body: some View {
     if conversation.dictation.available {
-      Button("Dictate", systemImage: "mic") { conversation.dictation.start() }
+      Button(t("Dictate"), systemImage: "mic") { conversation.dictation.start() }
         .buttonStyle(ComposerPress(size: 16)).disabled(conversation.sending)
     }
   }
@@ -217,9 +217,9 @@ struct Dictates: ViewModifier {
       .task { await dictation.check() }
       .sensoryFeedback(.impact(weight: .light), trigger: dictation.started)
       .sensoryFeedback(.success, trigger: dictation.inserted)
-      .alert("Microphone access is off", isPresented: $dictation.refused) {
-        Button("Cancel", role: .cancel) {}
-        Button("Open Settings") { open(URL(string: UIApplication.openSettingsURLString)!) }
+      .alert(t("Microphone access is off"), isPresented: $dictation.refused) {
+        Button(t("Cancel"), role: .cancel) {}
+        Button(t("Open Settings")) { open(URL(string: UIApplication.openSettingsURLString)!) }
       }
   }
 }

@@ -62,6 +62,49 @@ import XCTest
     XCTAssertNil(session.initials)
   }
 
+  func testDeviceContext() async {
+    let sent = expectation(description: "Home shared its language and time zone")
+    server.answers["preferences/update"] = {
+      sent.fulfill()
+      throw Failure.server
+    }
+    await session.refresh()
+    await fulfillment(of: [sent], timeout: 3)
+    await session.refresh()
+    XCTAssertNil(session.error)
+    let writes = server.bodies["preferences/update"]
+    XCTAssertEqual(writes?.count, 1)
+    XCTAssertEqual(writes?.first?["locale"] as? String, Language.shared.code)
+    XCTAssertEqual(writes?.first?["timezone"] as? String, TimeZone.current.identifier)
+  }
+
+  func testSwitchWhileOffline() async {
+    let choice = Vault.preference("tangow.uiLocale")
+    let saved = choice.value
+    let previous = Language.shared.code
+    defer {
+      Language.shared.activate(previous)
+      if let saved { choice.set(saved) } else { try? choice.clear() }
+    }
+    server.answers["me"] = {
+      Sample.json(["json": ["spaceId": "s", "locale": "en", "timezone": TimeZone.current.identifier]])
+    }
+    let retry = expectation(description: "Home retries the failed change with device context")
+    server.answers["preferences/update"] = { [server] in
+      if server.bodies["preferences/update"]?.last?["timezone"] != nil { retry.fulfill() }
+      throw Failure.server
+    }
+    await session.refresh()
+    XCTAssertEqual(session.sections?.last?.title, "Direct messages")
+    await session.choose("fr")
+    XCTAssertEqual(session.sections?.last?.title, "Messages directs")
+    XCTAssertEqual(session.sections?.last?.rows.first?.preview, "Aucun message pour l'instant")
+    await session.refresh()
+    await fulfillment(of: [retry], timeout: 3)
+    await session.refresh()
+    XCTAssertEqual(server.bodies["preferences/update"]?.compactMap { $0["locale"] as? String }, ["fr", "fr"])
+  }
+
   func testSections() async {
     await session.refresh()
     XCTAssertEqual(session.sections?.map(\.title), ["Work", "Newer", "Direct messages"])
@@ -144,7 +187,8 @@ import XCTest
 extension HomeTests {
   private func spaces(_ name: String = "Team", viewer: String = "viewer") {
     server.answers["me"] = {
-      Sample.json(["json": ["userId": viewer, "spaceId": "s", "primaryBotId": "p"]])
+      Sample.json(["json": ["userId": viewer, "spaceId": "s", "primaryBotId": "p",
+        "timezone": TimeZone.current.identifier, "locale": Language.shared.code]])
     }
     server.answers["spaces/list"] = {
       #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[]},{"id":"t","name":"\#(name)","bots":[{"id":"p","name":"Main","preview":""},{"id":"a","name":"Notes","preview":"","unread":true,"sectionId":"w"}],"groups":[],"botSections":[{"id":"w","name":"Work"}]}]}}"#

@@ -18,6 +18,6 @@ struct AccountButton: View {
       .renderingMode(.template).id(initials)
     }
     .tint(Tokens.secondaryForeground)
-    .accessibilityLabel("Settings")
+    .accessibilityLabel(t("Settings"))
   }
 }

@@ -80,7 +80,7 @@ struct Home: View {
       }
       .onAmbient(header: true)
       .overlay {
-        if session.error == nil && session.pages.isEmpty { ProgressView("Loading…") }
+        if session.error == nil && session.pages.isEmpty { ProgressView(t("Loading…")) }
       }
       // Room of its own, so the last chats can be scrolled clear of it.
       .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -90,7 +90,7 @@ struct Home: View {
           } label: {
             VStack {
               Text(error).foregroundStyle(Tokens.destructive)
-              Text("Try again.")
+              Text(t("Try again."))
             }
           }.buttonStyle(.glass).padding(.bottom)
         }
@@ -167,11 +167,11 @@ private struct SpaceMenu: View {
     let index = min(max(0, Int(progress.value.rounded())), pages.count - 1)
     if pages.indices.contains(index) {
       Menu {
-        Picker("Space", selection: Binding(get: { session.selected ?? "" }, set: choose)) {
+        Picker(t("Space"), selection: Binding(get: { session.selected ?? "" }, set: choose)) {
           ForEach(pages) { page in
             let news = page.id != session.selected && page.unread
             Text((news ? "● " : "") + page.name)
-              .accessibilityLabel(news ? page.name + ", unread" : page.name)
+              .accessibilityLabel(news ? t("{name}, unread", ["name": page.name]) : page.name)
               .tag(page.id)
           }
         }.pickerStyle(.inline)
@@ -186,7 +186,7 @@ private struct SpaceMenu: View {
           }.accessibilityHidden(true)
         }.frame(width: width).foregroundStyle(Tokens.foreground)
       }.sensoryFeedback(trigger: index) { progress.swiped ? .selection : nil }
-        .accessibilityValue("Space \(index+1) of \(pages.count)")
+        .accessibilityValue(t("Space {index} of {count}", ["index": index+1, "count": pages.count]))
     }
   }
 }
@@ -219,7 +219,7 @@ private struct SpaceList: View {
     }
     .overlay {
       if page.sections.isEmpty && session.error == nil {
-        ContentUnavailableView("No conversations yet", systemImage: "bubble.left.and.bubble.right")
+        ContentUnavailableView(t("No conversations yet"), systemImage: "bubble.left.and.bubble.right")
       }
     }
   }
@@ -257,13 +257,13 @@ private struct SectionBlock: View {
           .buttonStyle(Dimming(opacity: 0.55))
           .contextMenu {
             if chat.isGroup, let pinned = chat.pinned {
-              Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
+              Button(pinned ? t("Unpin") : t("Pin"), systemImage: pinned ? "pin.slash" : "pin") {
                 Task { await session.organize(chat, pin: true) }
               }
             }
             if chat.canMute == true {
               Button(
-                chat.muted ? "Resume notifications" : "Silence notifications",
+                chat.muted ? t("Resume notifications") : t("Silence notifications"),
                 systemImage: chat.muted ? "bell" : "bell.slash"
               ) {
                 Task { await session.organize(chat, pin: false) }
@@ -316,26 +316,31 @@ extension ChatSection {
   var object: UIImage? { icon.flatMap { UIImage(named: $0 + ".webp") } }
 }
 
-func threadTime(_ raw: String, now: Date, calendar: Calendar) -> String? {
+@MainActor private var timeFormats: [String: DateFormatter] = [:]
+
+@MainActor func threadTime(_ raw: String, now: Date, calendar: Calendar) -> String? {
   guard
     let date = try? Date(raw, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
   else { return nil }
   let today = calendar.startOfDay(for: now)
   let day = calendar.startOfDay(for: date)
   let difference = calendar.dateComponents([.day], from: day, to: today).day ?? 0
-  if difference <= 0 {
-    return String(
-      format: "%d:%02d", calendar.component(.hour, from: date),
-      calendar.component(.minute, from: date))
-  }
-  if difference == 1 { return "Yesterday" }
-  let formatter = DateFormatter()
-  formatter.locale = Locale(identifier: "en_US_POSIX")
-  formatter.calendar = calendar
-  formatter.timeZone = calendar.timeZone
+  if difference == 1 { return t("Yesterday") }
   let yearAgo = calendar.date(byAdding: .year, value: -1, to: today) ?? today
-  formatter.dateFormat = difference < 7 ? "EEE" : day < yearAgo ? "MMM d, yyyy" : "MMM d"
-  return formatter.string(from: date)
+  let template = difference <= 0 ? "jm" : difference < 7 ? "EEE" : day < yearAgo ? "yMMMd" : "MMMd"
+  let locale = Language.shared.locale
+  let key = locale.identifier + template
+  let formatter = timeFormats[key] ?? DateFormatter()
+  if timeFormats[key] == nil || formatter.calendar.identifier != calendar.identifier
+    || formatter.timeZone != calendar.timeZone {
+    formatter.locale = locale
+    formatter.calendar = calendar
+    formatter.timeZone = calendar.timeZone
+    formatter.setLocalizedDateFormatFromTemplate(template)
+    timeFormats[key] = formatter
+  }
+  let text = formatter.string(from: date)
+  return text.prefix(1).uppercased(with: locale) + text.dropFirst()
 }
 
 /// What stands for a chat in a list: a bot's portrait, or a group's `#`.

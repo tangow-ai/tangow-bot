@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Tangow 使用相机拍照并将照片添加到消息中。";
+"NSPhotoLibraryAddUsageDescription" = "Tangow 将对话中的图片保存到照片图库。";
+"NSMicrophoneUsageDescription" = "Tangow 使用麦克风听写消息。";
+"NSSpeechRecognitionUsageDescription" = "Tangow 在此设备上将语音转换为文字。";

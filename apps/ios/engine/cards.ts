@@ -1,5 +1,11 @@
 import type { MessageBlock } from "@tangow/contracts";
-import { ASK_DRAFT_TEXT_MAX_LENGTH, CHOICE_DISMISSED_ANSWER_ID } from "@tangow/contracts";
+import {
+  ASK_DRAFT_SUBJECT_MAX_LENGTH,
+  ASK_DRAFT_TEXT_MAX_LENGTH,
+  BOT_NAME_MAX_LENGTH,
+  CHOICE_DISMISSED_ANSWER_ID,
+  SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
+} from "@tangow/contracts";
 import type { AskCardBlock, ThreadView } from "@tangow/core";
 import {
   askFormOf,
@@ -30,36 +36,37 @@ import { askActionLabel } from "../../mobile/lib/ask-action-label.js";
 import { answerLines } from "../../mobile/lib/ask-card.js";
 import { questions } from "./questions.js";
 import { roster } from "./roster.js";
+import { t } from "./text.js";
 import { wire } from "./wire.js";
 
 type Choice = Extract<MessageBlock, { kind: "choice" }>;
 type Target = ReturnType<typeof waitingAnswerTarget>;
 type Field = { id: string; label: string; value: string; editable: boolean };
 function result(b: AskCardBlock) {
-  if (b.status !== "answered") return "No longer active";
+  if (b.status !== "answered") return t("No longer active");
   if (b.routine) {
     if (b.created)
-      return `${b.confirms === "updated" ? "Routine updated" : "Routine created"} · ${b.created.label}`;
+      return `${b.confirms === "updated" ? t("Routine updated") : t("Routine created")} · ${b.created.label}`;
     switch (routineCardSettlement(b)) {
       case "failed":
-        return "Couldn't create";
+        return t("Couldn't create");
       case "not_now":
-        return "Not now";
+        return t("Not now");
       case "creating":
-        return "Creating…";
+        return t("Creating…");
       default:
-        return "Answered";
+        return t("Answered");
     }
   }
   const outcome = b.actions?.find((a) => a.id === b.answer)?.outcome;
-  if (outcome) return outcome === "created" ? "Created" : "Cancelled";
+  if (outcome) return outcome === "created" ? t("Created") : t("Cancelled");
   return b.answer === "allow"
-    ? "Allowed once"
+    ? t("Allowed once")
     : b.answer === "always"
-      ? "Always allowed"
+      ? t("Always allowed")
       : b.answer === "deny"
-        ? "Denied"
-        : "Answered";
+        ? t("Denied")
+        : t("Answered");
 }
 
 /** The key captures both the target and everything being approved. An edit can keep the
@@ -85,9 +92,11 @@ export function present(
   };
   if (b.kind === "choice") {
     const status = b.answerId
-      ? `Answered: ${b.options.find((o) => o.id === b.answerId)?.label ?? b.answerId}`
+      ? t("Answered: {answer}", {
+          answer: b.options.find((o) => o.id === b.answerId)?.label ?? b.answerId ?? "",
+        })
       : group
-        ? "No longer active"
+        ? t("No longer active")
         : "";
     return {
       ...base,
@@ -98,7 +107,9 @@ export function present(
       settled: !!b.answerId,
       checked: !!b.answerId,
       key: status ? "" : JSON.stringify({ id, b }),
-      actions: status ? [] : [...b.options, { id: CHOICE_DISMISSED_ANSWER_ID, label: "Dismiss" }],
+      actions: status
+        ? []
+        : [...b.options, { id: CHOICE_DISMISSED_ANSWER_ID, label: t("Dismiss") }],
     };
   }
   const key = target && b.status !== "answered" ? JSON.stringify({ target, b }) : "";
@@ -116,9 +127,18 @@ export function present(
       ...card,
       detail: b.credential?.origin ?? "",
       kind: "secret",
-      secret: b.purpose === "password" ? "Password" : b.purpose === "api_key" ? "API key" : "Code",
+      secret:
+        b.purpose === "password"
+          ? t("Password")
+          : b.purpose === "api_key"
+            ? t("API key")
+            : t("Code"),
       checked: b.status === "answered",
-      status: key ? "" : b.status === "answered" ? "Saved" : "Waiting for this bot’s response.",
+      status: key
+        ? ""
+        : b.status === "answered"
+          ? t("Saved")
+          : t("Waiting for this bot’s response."),
     };
   const form = askFormOf(b);
   if (form) {
@@ -127,8 +147,9 @@ export function present(
       return {
         ...base,
         inactive: settled.kind === "inactive",
-        line: settled.kind === "inactive" ? `${settled.line} · No longer active` : settled.line,
-        bubble: answerLines(settled, (s) => s).join("\n"),
+        line:
+          settled.kind === "inactive" ? `${settled.line} · ${t("No longer active")}` : settled.line,
+        bubble: answerLines(settled, t).join("\n"),
       };
     }
     return { ...card, kind: "question" };
@@ -144,37 +165,37 @@ export function present(
     const active = state.kind === "open" && !state.readOnly && !state.sending && key;
     const status =
       state.kind === "sent"
-        ? `Sent to ${draftSentTo(d)}`
+        ? t("Sent to {name}", { name: draftSentTo(d) })
         : state.kind === "discarded"
-          ? "Discarded"
+          ? t("Discarded")
           : state.kind === "replaced"
-            ? "Replaced"
+            ? t("Replaced")
             : state.kind === "open" && state.sending
-              ? "Sending…"
+              ? t("Sending…")
               : active
                 ? ""
-                : "No longer active";
+                : t("No longer active");
     const primary = draftPrimaryAction(d.failure, true);
     for (const role of RECIPIENT_ROLES) {
       const value = draftAddresses(d, role);
       if (value || d.fields?.[role] !== undefined)
         field(
           role,
-          { to: "To", cc: "Cc", bcc: "Bcc" }[role],
+          { to: t("To"), cc: t("Cc"), bcc: t("Bcc") }[role],
           value,
           d.fields?.[role] !== undefined,
         );
     }
     if (d.subject || d.fields?.subject)
-      field("subject", "Subject", d.subject ?? "", !!d.fields?.subject);
-    field("text", "Message", d.body, true);
+      field("subject", t("Subject"), d.subject ?? "", !!d.fields?.subject);
+    field("text", t("Message"), d.body, true);
     return {
       ...card,
       key: active || "",
       title: [d.app.name, d.app.account].filter(Boolean).join(" · "),
       owner: d.owner?.name,
       detail: d.failure?.disconnected
-        ? `${d.app.name} is disconnected.`
+        ? t("{app} is disconnected.", { app: d.app.name })
         : (d.failure?.reason ?? ""),
       status,
       kind: "draft",
@@ -186,21 +207,21 @@ export function present(
       account: d.app.account,
       app: d.app.name,
       actions: [
-        { id: "allow", label: primary === "try_again" ? "Try again" : "Send" },
-        { id: "deny", label: "Discard" },
+        { id: "allow", label: primary === "try_again" ? t("Try again") : t("Send") },
+        { id: "deny", label: t("Discard") },
       ],
     };
   }
   const r = b.routine;
   if (r && !key) card.detail = "";
   if (r && key)
-    card.detail = [r.name, r.schedule, r.prompt, r.notify ? "Notifies you each run" : ""]
+    card.detail = [r.name, r.schedule, r.prompt, r.notify ? t("Notifies you each run") : ""]
       .filter(Boolean)
       .join("\n");
   const bot = b.spawnBot;
   if (key && bot && canEditSpawnBotCard(bot, roster.viewer)) {
-    field("name", "Name", bot.name, true);
-    field("instructions", "Instructions", bot.instructions, true);
+    field("name", t("Name"), bot.name, true);
+    field("instructions", t("Instructions"), bot.instructions, true);
     card.readonly = spawnBotReadOnlyDetail(bot) ?? "";
   }
   return {
@@ -212,7 +233,7 @@ export function present(
     created: b.created?.label,
     routine: key ? r : undefined,
     status: key ? "" : result(b),
-    actions: (b.actions ?? []).map((a) => ({ id: a.id, label: askActionLabel(a, (s) => s) })),
+    actions: (b.actions ?? []).map((a) => ({ id: a.id, label: askActionLabel(a, t) })),
   };
 }
 
@@ -259,7 +280,24 @@ function edited(b: AskCardBlock, fields: Input["fields"]) {
     const next = { name: fields.name, instructions: fields.instructions! };
     if (!canEditSpawnBotCard(b.spawnBot, roster.viewer)) throw Error();
     const reason = validateSpawnBotArgs({ ...next }, []);
-    if (reason) return { reason };
+    if (reason) {
+      if (!next.name.trim()) return { reason: t("Enter a bot name.") };
+      if (next.name.trim().length > BOT_NAME_MAX_LENGTH)
+        return {
+          reason: t("Use at most {count} characters for the name.", { count: BOT_NAME_MAX_LENGTH }),
+        };
+      if (next.instructions.trim().length > SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH)
+        return {
+          reason: t("Use at most {count} characters for instructions.", {
+            count: SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
+          }),
+        };
+      return {
+        reason: reason.startsWith("instructions")
+          ? t("Remove invisible or control characters from the instructions.")
+          : t("Use one line of visible text without brackets or web addresses for the name."),
+      };
+    }
     edits = spawnBotEdits(b.spawnBot, next);
   }
   const d = b.draft;
@@ -269,7 +307,7 @@ function edited(b: AskCardBlock, fields: Input["fields"]) {
       const room = d.fields?.[role];
       if (room === undefined || fields[role] === draftAddresses(d, role)) continue;
       const line = takeAddresses([], fields[role]!, room, true);
-      if (line.typed.trim()) return { reason: "Not an email address" };
+      if (line.typed.trim()) return { reason: t("Not an email address") };
       recipients = withRole(recipients, role, line.addresses);
     }
     const changes = draftChanges(d, {
@@ -277,12 +315,25 @@ function edited(b: AskCardBlock, fields: Input["fields"]) {
       subject: d.fields?.subject ? fields.subject : undefined,
       recipients,
     });
-    if (!fields.text?.trim()) return { reason: "Enter a message." };
+    if (!fields.text?.trim()) return { reason: t("Enter a message.") };
     if (fields.text.length > ASK_DRAFT_TEXT_MAX_LENGTH)
-      return { reason: `This message is longer than ${ASK_DRAFT_TEXT_MAX_LENGTH} characters.` };
-    if (!recipients.some((r) => r.role === "to")) return { reason: "Add a To address." };
+      return {
+        reason: t("This message is longer than {count} characters.", {
+          count: ASK_DRAFT_TEXT_MAX_LENGTH,
+        }),
+      };
+    if (!recipients.some((r) => r.role === "to")) return { reason: t("Add a To address.") };
     const reason = draftFieldsError(d.fields, changes);
-    if (reason) return { reason };
+    if (reason) {
+      if (/^This subject/.test(reason))
+        return {
+          reason: t("This subject is longer than {count} characters.", {
+            count: ASK_DRAFT_SUBJECT_MAX_LENGTH,
+          }),
+        };
+      if (/^A subject/.test(reason)) return { reason: t("A subject fits on one line.") };
+      return { reason: t("Check the recipient addresses.") };
+    }
     if (Object.keys(changes).length) edits = changes;
   }
   return { edits };

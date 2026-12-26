@@ -5,6 +5,16 @@ struct Match: Decodable, Identifiable, Hashable {
   let kind, title, snippet: String
   let chat: Chat
   var messageId: String?
+  var kindLabel: String {
+    switch kind {
+    case "conversation": t("conversation")
+    case "message": t("message")
+    case "file": t("file")
+    case "link": t("link")
+    case "routine": t("routine")
+    default: kind
+    }
+  }
 }
 
 @MainActor @Observable final class Search {
@@ -77,7 +87,7 @@ struct SearchTab: View {
         })
     ) {
       SearchResults(session: session, top: top)
-        .navigationTitle("Search")
+        .navigationTitle(t("Search"))
         .navigationDestination(for: Match.self) { hit in
           ThreadView(conversation: session.conversation(with: hit.chat), entry: hit.messageId)
         }
@@ -112,15 +122,15 @@ private struct SearchResults: View {
         if search.rows.isEmpty {
           VStack {
             if search.failed {
-              Text("Could not search")
-              Button("Try again.") { search.edit(search.query, in: session) }
+              Text(t("Could not search"))
+              Button(t("Try again.")) { search.edit(search.query, in: session) }
                 .buttonStyle(.glass).controlSize(.large)
             } else if search.loading {
-              Text("Searching…")
+              Text(t("Searching…"))
             } else {
               Text(
                 search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  ? "Search conversations and files" : "No results"
+                  ? t("Search conversations and files") : t("No results")
               )
               .fixedSize(horizontal: false, vertical: true)
             }
@@ -132,7 +142,7 @@ private struct SearchResults: View {
             HStack(alignment: .top) {
               Mark(chat: hit.chat)
               VStack(alignment: .leading) {
-                let kind = Text(hit.kind).font(.caption).foregroundStyle(.secondary)
+                let kind = Text(hit.kindLabel).font(.caption).foregroundStyle(.secondary)
                 HStack {
                   Text(hit.title).font(.headline).lineLimit(size.isAccessibilitySize ? nil : 1)
                   if !size.isAccessibilitySize {
@@ -146,7 +156,7 @@ private struct SearchResults: View {
               }
             }.accessibilityElement(children: .ignore)
               .accessibilityLabel(
-                [hit.title, hit.kind, hit.chat.name, hit.snippet].joined(separator: ", "))
+                [hit.title, hit.kindLabel, hit.chat.name, hit.snippet].joined(separator: ", "))
           }
           .listRowBackground(Tokens.inboxCard)
         }

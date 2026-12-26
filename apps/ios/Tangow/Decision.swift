@@ -37,7 +37,9 @@ struct QuestionView: Decodable {
   struct Timer: Decodable { let id, delay: Int }
   let lines: [Line]
   let heading, progress: String?
-  let header, fieldAction: String
+  enum FieldAction: String, Decodable { case send, next }
+  let header: String
+  let fieldAction: FieldAction
   let id, text, primary, error: String?
   let options: [Prompt.Option]
   let selected: [String]
@@ -132,7 +134,7 @@ struct QuestionView: Decodable {
       error = nil
       let ok = await conversation.answer(row: row, key: prompt.key, input: "{}", secret: "")
       try await engine.finishQuestion(
-        chat, row: row, key: prompt.key, error: ok ? "" : error ?? "Could not send answer")
+        chat, row: row, key: prompt.key, error: ok ? "" : error ?? t("Could not send answer"))
       if !ok {
         question = try await engine.question(
           chat, row: row, key: prompt.key, intent: "view", value: "")
@@ -140,7 +142,7 @@ struct QuestionView: Decodable {
       }
     } catch {
       busy = false
-      self.error = "Could not send answer"
+      self.error = t("Could not send answer")
     }
   }
 
@@ -161,7 +163,7 @@ struct QuestionView: Decodable {
     if !ok {
       pending = nil
       busy = false
-      error = error ?? "Could not send answer"
+      error = error ?? t("Could not send answer")
     }
     return ok
   }
