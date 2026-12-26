@@ -34,7 +34,8 @@ struct RoutineChange: Decodable {
 @MainActor @Observable final class RoutineStore {
   var list: RoutineList?
   var failed = false
-  var version = 0
+  private var latest: Task<Bool, Never>?
+  private var version = 0
   var running = Set<String>()
   var deleting = Set<String>()
   var attempts = [String: String]()
@@ -49,16 +50,21 @@ struct RoutineChange: Decodable {
   @discardableResult func read(_ page: BotModel) async -> Bool {
     version += 1
     let ticket = version
-    do {
-      let next: RoutineList = try await page.rpc("routines/list")
-      guard ticket == version else { return false }
-      list = next
-      failed = false
-      return true
-    } catch {
-      if page.current && ticket == version && !Task.isCancelled { failed = true }
-      return false
+    let request = Task<Bool, Never> { [self] in
+      do {
+        let next: RoutineList = try await page.rpc("routines/list")
+        guard ticket == version else { return await latest?.value ?? !failed }
+        list = next
+        failed = false
+        return true
+      } catch {
+        guard ticket == version else { return await latest?.value ?? !failed }
+        if page.current { failed = true }
+        return false
+      }
     }
+    latest = request
+    return await request.value
   }
 
   func save(_ page: BotModel, id: String, field: String, value: String) async {
@@ -74,13 +80,13 @@ struct RoutineChange: Decodable {
       let _: RoutineRow = try await page.rpc(
         "routines/update", ["routineId": id, "patch": String(decoding: patch, as: UTF8.self)])
       guard page.current else { return }
-      attempts[key] = nil
       originals[key] = nil
     } catch {
       guard page.current else { return }
       issues[key] = settingsFailure(error, t("Could not save"))
     }
     await read(page)
+    if issues[key] == nil { attempts[key] = nil }
   }
 }
 
@@ -125,7 +131,9 @@ extension BotModel {
   var source = ""
   var fields = [String: String]()
   var providers = [String]()
+  var retryChoices = false
   var error: String?
+  var runError: String?
   var missing = false
   var uncertain = false
   var removed = false
@@ -174,11 +182,15 @@ extension BotModel {
     struct Status: Decodable { let providers: [String] }
     await page.readViewer()
     let status: Status? = try? await page.rpc("messaging/status")
-    providers = status?.providers ?? []
+    retryChoices = !page.viewerLoaded || status == nil
+    if let status { providers = status.providers }
   }
 
   func value(_ field: String) -> String {
     let key = id + ":" + field
+    if store.issues[key] != nil && field != "name" && field != "prompt" {
+      return fields[field] ?? ""
+    }
     if store.conflicts.contains(key) { return fields[field] ?? "" }
     return store.attempts[key] ?? fields[field] ?? ""
   }
@@ -269,15 +281,37 @@ extension BotModel {
     }
   }
 
+  /// A false result means the editor's indices no longer belong to this version.
+  func saveTriggers(_ frozen: RoutineForm, _ patch: String, _ needsKey: Bool) async throws -> Bool {
+    guard !locked, await store.read(page), let row = store.row(id) else { throw Failure.server }
+    let current: RoutineForm = try await page.routineValue("form", row.source)
+    guard current.triggerVersion == frozen.triggerVersion else { return false }
+    if needsKey && page.profile?.configured == false { _ = try await page.webhook() }
+    do {
+      let _: RoutineRow = try await page.rpc("routines/update", ["routineId": id, "patch": patch])
+    } catch Failure.rejected(let reason) { throw Failure.rejected(reason) } catch {
+      guard await store.read(page), let refreshed = store.row(id) else { throw error }
+      let applied: Bool = try await page.routineValue("applied", refreshed.source, ["patch": patch])
+      if !applied {
+        let next: RoutineForm = try await page.routineValue("form", refreshed.source)
+        if next.triggerVersion != frozen.triggerVersion { return false }
+        throw error
+      }
+    }
+    await load()
+    return true
+  }
+
   func test() async {
     struct Started: Decodable { let runId: String }
     guard !locked, store.running.insert(id).inserted else { return }
+    runError = nil
     defer { store.running.remove(id) }
     do {
       let _: Started = try await page.rpc(
         "routines/testRun", ["routineId": id, "clientNonce": UUID().uuidString])
       await page.loadActivity()
-    } catch { self.error = settingsFailure(error, t("Could not run routine")) }
+    } catch { runError = settingsFailure(error, t("Could not run routine")) }
   }
 
   func delete() async {

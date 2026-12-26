@@ -9,7 +9,8 @@ struct Routines: View {
   var body: some View {
     if store.failed {
       Button(t("Try again.")) { Task { await store.read(page) } }
-    } else if let list = store.list {
+    }
+    if let list = store.list {
       if list.rows.isEmpty {
         NavigationLink(t("New routine")) { RoutineScreen(page, "") }.disabled(page.locked)
       } else {
@@ -34,11 +35,16 @@ struct Routines: View {
                     Text(row.cadence).font(.footnote).foregroundStyle(.secondary)
                   }
                 }
-              }.buttonStyle(.plain)
+              }.buttonStyle(.plain).accessibilityLabel(
+                [
+                  row.name,
+                  !row.active ? t("Paused") : row.failed ? t("Last run failed") : t("Active"),
+                  row.cadence,
+                ].joined(separator: ", "))
               Toggle(
                 t("Active: {name}", ["name": row.name]),
                 isOn: Binding(
-                  get: { row.active },
+                  get: { store.saving.contains(key) ? store.attempts[key] == "true" : row.active },
                   set: { value in
                     Task {
                       await store.save(page, id: row.id, field: "active", value: String(value))
@@ -62,13 +68,14 @@ struct Routines: View {
                 RoutineScreen(page, "")
               } label: {
                 Label(t("New routine"), systemImage: "plus").labelStyle(.iconOnly).frame(
-                  minWidth: 44, minHeight: 44)
+                  minWidth: 44, minHeight: 44
+                ).foregroundStyle(Tokens.primary)
               }
             }
           }
         }
       }
-    } else {
+    } else if !store.failed {
       ProgressView(t("Loading…"))
     }
   }
@@ -117,6 +124,7 @@ struct RoutineScreen: View {
               let running = model.store.running.contains(model.id)
               Button(running ? t("Running…") : t("Test run")) { Task { await model.test() } }
                 .disabled(running || model.locked)
+              if let reason = model.runError { Text(reason).foregroundStyle(.red) }
             }
           }
           BotHistory(page: page, report: $report)
@@ -132,7 +140,7 @@ struct RoutineScreen: View {
         Text(error).foregroundStyle(.red)
         if model.form == nil { Button(t("Retry")) { Task { await model.load() } } }
       }
-    }.aboveBar().scrollDismissesKeyboard(.immediately)
+    }.tint(Tokens.primary).aboveBar().scrollDismissesKeyboard(.immediately)
       .navigationTitle(fresh ? t("New routine") : "").navigationBarTitleDisplayMode(.inline)
       .toolbar {
         if fresh {
@@ -145,13 +153,14 @@ struct RoutineScreen: View {
       .onChange(of: focus) { old, _ in if let old { Task { await model.commit(old) } } }
       .onDisappear { if let focus { Task { await model.commit(focus) } } }
       .onChange(of: model.removed || !page.current || page.gone) { dismiss() }
-      .task { await model.choices() }
+      .task(id: phase) { if phase == .active { await model.choices() } }
       .task(id: phase) {
         guard phase == .active else { return }
-        await model.load()
+        if selection == nil { await model.load() }
         while !Task.isCancelled && !model.missing {
           if !fresh { await page.loadActivity() }
           do { try await Task.sleep(for: .seconds(10)) } catch { return }
+          if model.retryChoices { await model.choices() }
           if selection == nil && !fresh && focus == nil && model.store.saving.isEmpty {
             await page.read()
             await model.load()
@@ -165,9 +174,7 @@ struct RoutineScreen: View {
         Text(t("This cannot be undone."))
       }
       .sheet(item: $selection) { item in
-        if let form = model.form {
-          TriggerSheet(model: model, form: form, source: model.source, item: item)
-        }
+        TriggerSheet(model: model, item: item)
       }
       .sheet(item: $report) { item in
         RunReport(page: page, item: item) { chat, entry in

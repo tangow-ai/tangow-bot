@@ -100,9 +100,11 @@ struct BotHistory: View {
         .foregroundStyle(
           row.state == "failed" ? Color.red : row.state == "done" ? .green : .secondary)
       VStack(alignment: .leading) {
-        Text(row.title)
+        Text(page.routineFilter.isEmpty ? row.title : meta(row))
         if let reason = row.reason { Text(reason).font(.footnote).foregroundStyle(.secondary) }
-        Text(meta(row)).font(.subheadline).foregroundStyle(.secondary)
+        if page.routineFilter.isEmpty {
+          Text(meta(row)).font(.subheadline).foregroundStyle(.secondary)
+        }
       }.frame(maxWidth: .infinity, alignment: .leading)
     }.frame(minHeight: 44).contentShape(Rectangle())
   }

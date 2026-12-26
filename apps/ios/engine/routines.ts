@@ -88,6 +88,13 @@ export function routineReply(path: string, raw: string, args: Args) {
   if (path === "routines/create" || path === "routines/update") return row(unwrap<Routine>(raw));
   if (path === "routines/remove" || path === "routines/testRun") return unwrap(raw);
   const existing: Routine | null = raw ? JSON.parse(raw) : null;
+  if (path === "routines/applied" && existing) {
+    return Object.entries(JSON.parse(args.patch!)).every(([key, value]) =>
+      key === "runAt"
+        ? existing.nextRunAt != null && Date.parse(existing.nextRunAt) === Date.parse(String(value))
+        : JSON.stringify(existing[key as keyof Routine]) === JSON.stringify(value),
+    );
+  }
   const draft: RoutineDraft = args.draft
     ? JSON.parse(args.draft)
     : existing

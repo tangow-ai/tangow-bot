@@ -146,3 +146,181 @@ import XCTest
     XCTAssertEqual(submissions, 1)
   }
 }
+
+extension RoutineTests {
+  private func fixture(_ send: @escaping (URLRequest) async throws -> String) throws -> BotModel {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    let session = Session(
+      store: store,
+      transport: { request in
+        let json = try await send(request)
+        return Data("{\"json\":\(json)}".utf8)
+      })
+    return BotModel(session, id: "b")
+  }
+
+  func testMissingBotKeepsGroup() async throws {
+    let page = try fixture { _ in throw Failure.rejected("Gone") }
+    var group = Sample.chat("g", "Group")
+    group.members = []
+    let talk = page.session.conversation(with: group)
+    let model = RoutineModel(BotModel(page.session, id: "b", chat: group), id: "r")
+    await model.load()
+    XCTAssertTrue(model.page.gone)
+    XCTAssertFalse(talk.gone)
+  }
+
+  func testRejectedApprovalRevertsAndRunErrorSurvivesRefresh() async throws {
+    let row = routine.replacingOccurrences(of: "Approval\":true", with: "Approval\":false")
+    let page = try fixture { request in
+      switch request.url?.lastPathComponent {
+      case "get": return #"{"name":"Writer","isOwner":true}"#
+      case "list": return "[\(row)]"
+      default: throw Failure.rejected("Refused")
+      }
+    }
+    let model = RoutineModel(page, id: "r")
+    await model.load()
+    model.change("requireToolApproval", "true")
+    await model.commit("requireToolApproval")
+    XCTAssertEqual(model.value("requireToolApproval"), "false")
+    await model.test()
+    await model.load()
+    XCTAssertEqual(model.runError, "Refused")
+  }
+
+  func testOlderReadUsesNewerAnswer() async throws {
+    let started = expectation(description: "First read started")
+    let release = AsyncStream<Void>.makeStream()
+    var count = 0
+    let row = routine
+    let page = try fixture { request in
+      if request.url?.lastPathComponent == "get" { return #"{"name":"Writer","isOwner":true}"# }
+      count += 1
+      if count == 1 {
+        started.fulfill()
+        for await _ in release.stream { break }
+        return "[]"
+      }
+      return "[\(row)]"
+    }
+    let model = RoutineModel(page, id: "r")
+    let first = Task { await model.load() }
+    await fulfillment(of: [started], timeout: 5)
+    await page.routines.read(page)
+    release.continuation.yield()
+    await first.value
+    XCTAssertEqual(model.value("name"), "Brief")
+    XCTAssertNil(model.error)
+  }
+}
+extension RoutineTests {
+  func testRemovalTimeoutDoesNotRemoveNextSchedule() async throws {
+    let before = routine.replacingOccurrences(
+      of: "\"@once\"", with: "\"0 9 * * *\",\"0 10 * * *\",\"0 11 * * *\"")
+    var stored = before
+    var writes = 0
+    let page = try fixture { request in
+      switch request.url?.lastPathComponent {
+      case "get": return #"{"name":"Writer","isOwner":true}"#
+      case "list": return "[\(stored)]"
+      case "update":
+        writes += 1
+        stored = before.replacingOccurrences(of: "\"0 9 * * *\",", with: "")
+        throw URLError(.timedOut)
+      default: throw Failure.server
+      }
+    }
+    let model = RoutineModel(page, id: "r")
+    await model.load()
+    let form = try XCTUnwrap(model.form)
+    let edit = try XCTUnwrap(form.triggers.first?.edit)
+    let change: RoutineChange = try await page.routineValue(
+      "change", before, ["draft": form.draft, "edit": edit, "remove": "true"])
+    let patch = try XCTUnwrap(change.patch)
+    let saved = try await model.saveTriggers(form, patch, false)
+    XCTAssertTrue(saved)
+    XCTAssertEqual(model.form?.triggers.count, 2)
+    let again = try await model.saveTriggers(form, patch, false)
+    XCTAssertFalse(again)
+    XCTAssertEqual(writes, 1)
+  }
+
+  func testInboundLifecycle() async throws {
+    var reads = 0
+    var rotations = 0
+    let started = expectation(description: "Rotation sent")
+    let release = AsyncStream<Void>.makeStream()
+    let page = try fixture { request in
+      switch request.url?.lastPathComponent {
+      case "get": return #"{"name":"Writer","isOwner":true}"#
+      case "me": return "{}"
+      case "rotateWebhookSecret":
+        rotations += 1
+        if rotations == 1 {
+          started.fulfill()
+          for await _ in release.stream { break }
+        }
+        throw URLError(.timedOut)
+      case "webhookSecret":
+        reads += 1
+        return Sample.json(["secret": UUID().uuidString])
+      default: throw Failure.server
+      }
+    }
+    await page.read()
+    await page.readViewer()
+    let state = InboundState(page)
+    await state.open()
+    XCTAssertTrue(state.value != nil)
+    state.close()
+    XCTAssertTrue(state.value == nil)
+    await state.open()
+    await state.confirmRotation()?.value
+    XCTAssertEqual(rotations, 0)
+    state.confirm = true
+    let pending = try XCTUnwrap(state.confirmRotation())
+    await fulfillment(of: [started], timeout: 5)
+    state.close()
+    await state.open()
+    await state.confirmRotation()?.value
+    release.continuation.yield()
+    await pending.value
+    XCTAssertEqual(rotations, 1)
+    XCTAssertEqual(reads, 3)
+    XCTAssertTrue(state.value != nil)
+    state.confirm = true
+    await state.confirmRotation()?.value
+    XCTAssertEqual(reads, 4)
+    XCTAssertTrue(state.value != nil)
+    await page.session.logout(revoke: false)
+    XCTAssertTrue(state.value == nil)
+  }
+}
+
+extension RoutineTests {
+  func testChangingSpaceHidesInboundDetails() async throws {
+    let root = try fixture { request in
+      switch request.url?.path {
+      case "/rpc/me": return #"{"spaceId":"s"}"#
+      case "/rpc/spaces/list":
+        return
+          #"{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"other","name":"Two","botSections":[],"groups":[],"bots":[]}]}"#
+      case "/rpc/bots/webhookSecret": return Sample.json(["secret": UUID().uuidString])
+      default: return #"{"name":"Writer","isOwner":true}"#
+      }
+    }
+    await root.session.refresh()
+    let page = BotModel(root.session, id: "b")
+    await page.read()
+    await page.readViewer()
+    let state = InboundState(page)
+    await state.open()
+    XCTAssertTrue(state.value != nil)
+    root.session.select("other")
+    XCTAssertEqual(root.session.selected, "other")
+    XCTAssertTrue(state.value == nil)
+  }
+}

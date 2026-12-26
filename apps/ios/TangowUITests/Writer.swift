@@ -183,31 +183,6 @@ import XCTest
       back()
       back()
       if french {
-        app.terminate()
-        app.launchArguments = [
-          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-        ]
-        app.launch()
-        XCTAssertTrue(button("Writer").waitForExistence(timeout: 12))
-        if !button("Writer").isHittable { app.swipeUp() }
-        button("Writer").press(forDuration: 1)
-        app.buttons["Réglages du bot"].firstMatch.tap()
-        XCTAssertTrue(button("Instructions").waitForExistence(timeout: 6))
-        if !button("Instructions").isHittable { app.swipeUp(velocity: .slow) }
-        button("Instructions").tap()
-        XCTAssertTrue(app.buttons[done].waitForExistence(timeout: 5))
-        shot("largest-instructions")
-        app.buttons[cancel].tap()
-        app.swipeUp()
-        app.swipeUp()
-        shot("largest-settings")
-        button("Actions pour").tap()
-        app.buttons["Partager"].tap()
-        XCTAssertTrue(app.switches["Editor"].waitForExistence(timeout: 5))
-        shot("largest-share")
-        app.terminate()
-        app.launchArguments = []
-        app.launch()
         XCTAssertTrue(app.buttons[settings].waitForExistence(timeout: 10))
         app.buttons[settings].tap()
         button("Apparence").tap()

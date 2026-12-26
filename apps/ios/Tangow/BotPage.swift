@@ -50,7 +50,7 @@ struct BotPage: View {
         .listRowInsets(EdgeInsets())
         switch tab {
         case .activity: BotHistory(page: page, report: $report)
-        case .routines: Routines(page: page)
+        case .routines: Routines(page: page).tint(Tokens.primary)
         case .knowledge: Knowledge(page: page, document: $document).id(revision)
         case .settings:
           BotSettings(page: page, editor: $editor)
@@ -241,6 +241,10 @@ private struct BotSegments: UIViewRepresentable {
   func updateUIView(_ control: UISegmentedControl, context: Context) {
     for (index, label) in labels.enumerated() where control.titleForSegment(at: index) != label {
       control.setTitle(label, forSegmentAt: index)
+    }
+    if let segment = control.accessibilityElement(at: 0) as? NSObject {
+      segment.accessibilityLabel =
+        labels[0].hasSuffix(" •") ? t("Activity, last run failed") : t("Activity")
     }
     control.selectedSegmentIndex = selection.rawValue
   }

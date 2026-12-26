@@ -656,5 +656,9 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15c · Writer — Choose a frequency, clock, interval or cron, arm a pending one-shot and refuse the last removal.
 - S15c · Writer — Test once, inspect recent runs and confirm deletion. Show a missing routine after removal elsewhere.
 - S15c · testDestinations — Open owned routines from search and creation events from Activity.
-- S15c · Inbound — Offer available message providers, Git and webhook only off the primary bot. Confirm inbound removal.
-- S15c · Inbound — Read on opening, mask, reveal, copy and confirm rotation for a saved routine. Forget on background or dismissal.
+- S15c · Manual check — Offer available message providers, Git and webhook only off the primary bot. Confirm inbound removal.
+- S15c · testInboundLifecycle, testChangingSpaceHidesInboundDetails and manual UI check — Read on opening, mask, reveal, copy and confirm rotation for a saved routine. Forget on background or dismissal.
+- S15c · testRemovalTimeoutDoesNotRemoveNextSchedule — Reconcile an uncertain edit before retrying against the same schedule indices.
+- S15c · testMissingBotKeepsGroup — Keep the group open if its routine’s bot disappeared.
+- S15c · testOlderReadUsesNewerAnswer — Show the current list after overlapping reads.
+- S15c · testRejectedApprovalRevertsAndRunErrorSurvivesRefresh — Revert refused approval changes and keep test failures beside Test run.

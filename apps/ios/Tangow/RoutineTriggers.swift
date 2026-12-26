@@ -20,6 +20,8 @@ struct RoutineTriggers: View {
   let form: RoutineForm
   struct Selection: Identifiable {
     let id = UUID()
+    let form: RoutineForm
+    let source: String
     let title: String
     let args: [String: String]
   }
@@ -28,7 +30,8 @@ struct RoutineTriggers: View {
     Section(t("When to run")) {
       ForEach(form.triggers) { trigger in
         Button {
-          selection = Selection(title: trigger.title, args: ["edit": trigger.edit])
+          selection = Selection(
+            form: form, source: model.source, title: trigger.title, args: ["edit": trigger.edit])
         } label: {
           VStack(alignment: .leading) {
             Text(trigger.title)
@@ -43,7 +46,9 @@ struct RoutineTriggers: View {
         Menu(t("On a schedule")) {
           ForEach(form.frequencies) { option in
             Button(option.label) {
-              selection = Selection(title: t("On a schedule"), args: ["freq": option.id])
+              selection = Selection(
+                form: form, source: model.source, title: t("On a schedule"),
+                args: ["freq": option.id])
             }
           }
         }
@@ -66,6 +71,7 @@ struct RoutineTriggers: View {
   {
     Button(label) {
       selection = Selection(
+        form: form, source: model.source,
         title: kind == "webhook" ? t("When a webhook fires") : label,
         args: ["kind": kind, "provider": provider])
     }.disabled(disabled)
@@ -74,11 +80,12 @@ struct RoutineTriggers: View {
 
 struct TriggerSheet: View {
   let model: RoutineModel
-  let form: RoutineForm
-  let source: String
+  var form: RoutineForm { item.form }
+  var source: String { item.source }
   let item: RoutineTriggers.Selection
   @State private var editor: TriggerEditor?
   @State private var args = [String: String]()
+  @State private var conflict = false
   @State private var failure: String?
   @State private var busy = false
   @State private var confirm = false
@@ -103,8 +110,10 @@ struct TriggerSheet: View {
                 ForEach(editor.units) { Text($0.label).tag($0.id) }
               }
             } else if editor.mode == "advanced" {
-              TextField(t("Cron expression"), text: binding("cron", preset.cron))
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
+              TextField("*/3 * * * *", text: binding("cron", preset.cron)).accessibilityLabel(
+                t("Cron expression")
+              )
+              .textInputAutocapitalization(.never).autocorrectionDisabled()
             } else if editor.mode != "hour" {
               let calendar = Calendar.current
               DatePicker(
@@ -147,6 +156,7 @@ struct TriggerSheet: View {
             }
           }
         }
+
         if let failure { Text(failure).foregroundStyle(.red) }
       }.disabled(busy || model.locked)
         .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
@@ -158,7 +168,14 @@ struct TriggerSheet: View {
             Button(t("Done")) { save(false) }.disabled(busy || editor == nil || model.locked)
           }
         }
-    }.interactiveDismissDisabled(busy)
+    }.tint(Tokens.primary).interactiveDismissDisabled(busy)
+      .alert(t("Discard changes?"), isPresented: $conflict) {
+        Button(t("Discard"), role: .destructive) {
+          Task { await model.load(); dismiss() }
+        }
+        Button(t("Cancel"), role: .cancel) {}
+      } message: { Text(t("Could not save")) }
+      .task { await model.choices() }
       .task(id: args) {
         do {
           let next: TriggerEditor = try await page.routineValue("editor", source, parameters)
@@ -191,26 +208,15 @@ struct TriggerSheet: View {
         }
         if let form = result.form { model.form = form }
         if let patch = result.patch, patch != "{}" {
-          guard await model.store.read(page), let row = model.store.row(model.id) else {
-            failure = t("Try again.")
-            return
-          }
-          let current: RoutineForm = try await page.routineValue("form", row.source)
-          guard current.triggerVersion == form.triggerVersion else {
+          guard try await model.saveTriggers(form, patch, result.needsKey == true) else {
+            conflict = true
             failure = t("Could not save")
             return
           }
-          if result.needsKey == true && page.profile?.configured == false {
-            _ = try await page.webhook()
-          }
-          let _: RoutineRow = try await page.rpc(
-            "routines/update", ["routineId": model.id, "patch": patch])
-          await model.load()
         }
         dismiss()
       } catch {
         failure = settingsFailure(error, t("Could not save"))
-        if !model.id.isEmpty { await model.load() }
       }
     }
   }

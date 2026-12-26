@@ -724,7 +724,13 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       {
         kind: "bot",
         text: "",
-        prompt: { ...prompt, routineBot: "botId" in item ? item.botId : undefined },
+        prompt: {
+          ...prompt,
+          routineBot:
+            "botId" in item && item.botId && roster.bots.get(item.botId)?.isOwner !== false
+              ? item.botId
+              : undefined,
+        },
       },
       ...extra,
     ];

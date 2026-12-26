@@ -129,7 +129,7 @@ struct BotActivity: Decodable {
       if current {
         session.botDrafts[id] = nil
         gone = true
-        if let chat { session.conversation(with: chat).leave() }
+        if let chat, !chat.isGroup, chat.id == id { session.conversation(with: chat).leave() }
       }
     } catch { failed = true }
   }
@@ -254,7 +254,7 @@ struct BotActivity: Decodable {
       guard current else { return }
       session.botDrafts[id] = nil
       gone = true
-      if let chat { session.conversation(with: chat).leave() }
+      if let chat, !chat.isGroup, chat.id == id { session.conversation(with: chat).leave() }
       await session.refresh(again: true)
     } catch { issue = memories == nil ? t("Could not archive bot") : t("Could not delete bot") }
   }
