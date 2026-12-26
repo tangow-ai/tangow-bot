@@ -1,4 +1,5 @@
 import type { AdapterContext, MemoryCommitRequest } from "@tangow/adapter-kit";
+import { MemoryConflictError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -243,25 +244,51 @@ describePostgres("memory commits (PostgreSQL)", () => {
     },
   );
 
-  it("bounds conflict retries, preserves only committed saves, and allows a later retry", async () => {
-    const path = "exhausted.md";
-    await store.commit(request(path, "initial"), context);
-    let attempts = 0;
-    const conflictingStore = new MarkdownMemoryStore(
+  function storeWithConcurrentWrite(afterRead: () => Promise<void>) {
+    return new MarkdownMemoryStore(
       prisma.$extends({
         query: {
           memoryDocument: {
             async findFirst({ args, query }) {
               const result = await query(args);
-              attempts += 1;
-              // Invalidate every attempted snapshot with a separate committed save.
-              await store.commit(request(path, `winner-${attempts}`), context);
+              await afterRead();
               return result;
             },
           },
         },
       }) as PrismaClient,
     );
+  }
+
+  it("refuses an edit when a concurrent append forces a retry past its loaded revision", async () => {
+    const path = "stale.md";
+    const initial = await store.commit(request(path, "initial"), context);
+    let attempts = 0;
+    const editor = storeWithConcurrentWrite(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        await store.commit({ ...request(path, "fact"), mode: "append" }, context);
+      }
+    });
+
+    await expect(
+      editor.commit({ ...request(path, "draft"), expectedRevision: initial.revision }, context),
+    ).rejects.toThrow(MemoryConflictError);
+    expect(attempts).toBe(2);
+    const current = await document(path);
+    expect(current).toMatchObject({ revision: 2, content: "initial\nfact" });
+    expect(current.revisions).toHaveLength(2);
+  });
+
+  it("bounds conflict retries, preserves only committed saves, and allows a later retry", async () => {
+    const path = "exhausted.md";
+    await store.commit(request(path, "initial"), context);
+    let attempts = 0;
+    const conflictingStore = storeWithConcurrentWrite(async () => {
+      // Invalidate every attempted snapshot with a separate committed save.
+      attempts += 1;
+      await store.commit(request(path, `winner-${attempts}`), context);
+    });
 
     await expect(conflictingStore.commit(request(path, "rejected"), context)).rejects.toMatchObject(
       {

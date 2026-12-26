@@ -79,12 +79,16 @@ export default function BotMemoryScreen() {
     setBusy(true);
     setFailed(null);
     try {
-      await rpc<MemoryDocument>("memory/update", { documentId: doc.id, content: draft });
+      await rpc<MemoryDocument>("memory/update", {
+        documentId: doc.id,
+        content: draft,
+        revision: doc.revision,
+      });
       // Only this sheet may close: a back after it is gone would pop the bot page.
       if (mounted.current) router.back();
     } catch (error) {
       if (!mounted.current) return;
-      setFailed(serverMessage(error) || t("Could not save"));
+      setFailed(t(serverMessage(error) || "Could not save"));
       setBusy(false);
     }
   };

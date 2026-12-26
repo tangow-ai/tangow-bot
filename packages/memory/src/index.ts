@@ -10,6 +10,7 @@ import type {
   MemoryStore,
   PortableFile,
 } from "@tangow/adapter-kit";
+import { MemoryConflictError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { Prisma, withTransactionRetry } from "@tangow/db";
 
@@ -86,6 +87,12 @@ export class MarkdownMemoryStore implements MemoryStore {
               path: request.path,
             },
           });
+          if (
+            request.expectedRevision !== undefined &&
+            request.expectedRevision !== existing?.revision
+          ) {
+            throw new MemoryConflictError();
+          }
           const content =
             request.mode === "append"
               ? appendToDocument(existing?.content ?? "", request.content)

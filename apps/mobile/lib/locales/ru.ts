@@ -762,6 +762,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Clear description?": "Очистить описание?",
   "Clear instructions?": "Очистить инструкции?",
   "Could not load · Retry": "Не удалось загрузить · Повторить",
+  "Memory changed elsewhere. Your edits weren’t saved.":
+    "Память изменена в другом месте. Ваши правки не сохранены.",
   "Could not save": "Не удалось сохранить",
   "Could not save · Retry": "Не удалось сохранить · Повторить",
   "Default ({level})": "По умолчанию ({level})",
