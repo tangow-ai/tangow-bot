@@ -1,0 +1,223 @@
+import SwiftUI
+
+struct MemoryRecord: Decodable, Identifiable {
+  struct Source: Decodable, Hashable {
+    let botId: String
+    let messageId: String?
+  }
+  let id, text, scope, createdAt: String
+  let source: Source?
+  let canDelete: Bool
+}
+
+@MainActor @Observable final class MemoryList {
+  private(set) var records: [MemoryRecord]?
+  private(set) var notes: [MemoryDoc]?
+  private(set) var emptyTeam = false
+  private(set) var deleting = false
+  private(set) var error: String?
+  private(set) var failed = false
+  private(set) var notesFailed = false
+  var source: MemoryRecord.Source?
+  private var generation = 0
+  private var recordRead = 0
+
+  func load(_ page: BotModel) async {
+    generation += 1
+    let start = generation
+    async let rows: Void = readRecords(page)
+    async let sharing: Void = readSharing(page, start)
+    notesFailed = false
+    let result: [MemoryDoc]? = try? await page.rpc("memory/list")
+    if page.current && generation == start && !Task.isCancelled {
+      notes = result
+      notesFailed = result == nil
+    }
+    _ = await (rows, sharing)
+  }
+
+  private func readSharing(_ page: BotModel, _ start: Int) async {
+    struct Sharing: Decodable { let showEmptyTeam: Bool }
+    guard !page.id.isEmpty else { return }
+    let result: Sharing? = try? await page.rpc("bots/sharing")
+    if page.current && generation == start && !Task.isCancelled {
+      emptyTeam = result?.showEmptyTeam == true
+    }
+  }
+
+  func readRecords(_ page: BotModel) async {
+    guard !Task.isCancelled, page.current else { return }
+    recordRead += 1
+    let start = recordRead
+    failed = false
+    let result: [MemoryRecord]? = try? await page.rpc("memory/listRecords")
+    guard page.current, start == recordRead, !Task.isCancelled else { return }
+    records = result
+    failed = result == nil
+    if let pending, let result {
+      error = result.contains { $0.id == pending } ? refusal : nil
+      self.pending = nil
+    }
+  }
+
+  private var pending: String?
+  private var refusal = ""
+
+  func forget(_ id: String, on page: BotModel) async {
+    struct Reply: Decodable { let ok: Bool }
+    guard page.current, !deleting, records?.contains(where: { $0.id == id && $0.canDelete }) == true
+    else { return }
+    deleting = true
+    defer { deleting = false }
+    error = nil
+    do {
+      let _: Reply = try await page.rpc("memory/delete", ["id": id])
+      recordRead += 1
+      records?.removeAll { $0.id == id }
+    } catch {
+      guard page.current else { return }
+      pending = id
+      refusal = settingsFailure(error, t("Could not delete memory"))
+      records = nil
+      await readRecords(page)
+    }
+  }
+}
+
+struct PersonalMemory: View {
+  @State private var page: BotModel
+  @State private var document: MemoryDoc?
+  init(session: Session) { _page = State(initialValue: BotModel(session, id: "")) }
+  var body: some View {
+    List {
+      if page.current { MemoryGroups(page: page, document: $document) }
+    }.memoryDestination(page).aboveBar().navigationTitle(t("Memory"))
+      .task(id: page.memoryVersion) { await page.memories.load(page) }
+      .sheet(item: $document, onDismiss: { page.memoryVersion += 1 }) {
+        FreshMemory(page: page, id: $0.id)
+      }
+  }
+}
+
+struct MemoryGroups: View {
+  let page: BotModel
+  @Binding var document: MemoryDoc?
+  private var list: MemoryList { page.memories }
+
+  var body: some View {
+    if list.failed || list.notesFailed {
+      Button(t("Retry")) {
+        Task {
+          if list.notesFailed { await list.load(page) } else { await list.readRecords(page) }
+        }
+      }
+    } else if list.records == nil || list.notes == nil {
+      ProgressView(t("Loading…"))
+    }
+    if let error = list.error { SettingsError(message: error) }
+    if page.id.isEmpty {
+      section("user", t("About you"))
+      if let name = page.session.space {
+        section("space", t("About {spaceName}", ["spaceName": name]))
+      }
+      section("", t("Memory"), notes: list.notes ?? [], empty: list.records?.isEmpty == true)
+    } else {
+      section("bot", t("Memory"), notes: notes("bot"), empty: true)
+      section("team", t("Team memory"), notes: notes("team"), empty: list.emptyTeam)
+    }
+  }
+
+  private func notes(_ scope: String) -> [MemoryDoc] {
+    list.notes?.filter { $0.scope == scope } ?? []
+  }
+
+  @ViewBuilder private func section(
+    _ scope: String, _ title: String, notes: [MemoryDoc] = [], empty: Bool = false
+  ) -> some View {
+    let rows = list.records?.filter { $0.scope == scope } ?? []
+    if !rows.isEmpty || !notes.isEmpty || (empty && list.records != nil && list.notes != nil) {
+      Section(title) {
+        if rows.isEmpty && notes.isEmpty {
+          Text(t("Nothing remembered yet")).foregroundStyle(.secondary)
+        }
+        ForEach(rows) { row in MemoryRow(page: page, row: row) }
+        ForEach(notes) { doc in
+          Button {
+            document = doc
+          } label: {
+            HStack {
+              VStack(alignment: .leading) {
+                Text(doc.path)
+                memoryDate(doc.updatedAt)
+              }
+              Spacer()
+              Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+            }.frame(minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+        }
+      }
+    }
+  }
+}
+
+@ViewBuilder private func memoryDate(_ raw: String) -> some View {
+  if let date = botDate(raw) ?? (try? Date(raw, strategy: .iso8601)) {
+    Text(date.formatted(.dateTime.day().month().year().locale(Language.shared.locale)))
+      .font(.footnote).foregroundStyle(.secondary)
+  }
+}
+
+private struct MemoryRow: View {
+  let page: BotModel
+  let row: MemoryRecord
+  @State private var confirm = false
+
+  var body: some View {
+    VStack(alignment: .leading) {
+      Text(verbatim: row.text).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+        .textSelection(.enabled)
+      memoryDate(row.createdAt)
+      HStack {
+        if let source = row.source {
+          Button {
+            page.memories.source = source
+          } label: {
+            Text(t("Open in chat")).frame(minHeight: 44)
+          }
+          .accessibilityLabel(t("Open in chat") + " " + row.text)
+        }
+        if row.canDelete {
+          Spacer()
+          Button(role: .destructive) {
+            confirm = true
+          } label: {
+            Text(t("Delete")).frame(minHeight: 44)
+          }
+          .disabled(page.memories.deleting)
+          .accessibilityLabel(t("Delete {name}", ["name": row.text]))
+          .alert(t("Delete this memory?"), isPresented: $confirm) {
+            Button(t("Cancel"), role: .cancel) {}
+            Button(t("Delete"), role: .destructive) {
+              Task { await page.memories.forget(row.id, on: page) }
+            }
+          }
+        }
+      }.buttonStyle(.borderless).tint(Tokens.primary).controlSize(.large)
+    }
+  }
+}
+
+extension View {
+  func memoryDestination(_ page: BotModel) -> some View {
+    @Bindable var list = page.memories
+    return navigationDestination(item: $list.source) { source in
+      if page.current, let chat = page.session.roster[source.botId], !chat.isGroup,
+        chat.spaceId == page.session.selected
+      {
+        ThreadView(conversation: page.session.conversation(with: chat), entry: source.messageId)
+      } else {
+        Text(t("Could not load this chat"))
+      }
+    }
+  }
+}

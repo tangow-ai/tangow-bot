@@ -6,10 +6,7 @@ struct Knowledge: View {
 
   var body: some View {
     Group {
-      Memories(page: page, team: false, document: $document)
-      if let team = page.teamMemory {
-        Memories(page: page, team: true, document: $document, teamDocs: team)
-      }
+      MemoryGroups(page: page, document: $document)
       Section(t("Files")) { Folder(page: page, path: "") }
       BotSkills(page: page)
       Scratchpad(page: page)
@@ -18,71 +15,8 @@ struct Knowledge: View {
 }
 
 struct MemoryDoc: Decodable, Identifiable {
-  let id, path, content, updatedAt: String
+  let id, scope, path, content, updatedAt: String
   let revision: Int
-}
-
-private struct Memories: View {
-
-  let page: BotModel
-  let team: Bool
-  @Binding var document: MemoryDoc?
-  @State private var docs: [MemoryDoc]?
-  var teamDocs: [MemoryDoc]? = nil
-  @State private var failed = false
-
-  var body: some View {
-    Section {
-      if let docs = teamDocs ?? docs {
-        if docs.isEmpty { Text(t("Nothing remembered yet")).foregroundStyle(.secondary) }
-        ForEach(docs) { doc in
-          Button {
-            document = doc
-          } label: {
-            HStack {
-              VStack(alignment: .leading) {
-                Text(doc.path)
-                if let date = botDate(doc.updatedAt) {
-                  Text(date, format: .dateTime.day().month()).font(.footnote).foregroundStyle(
-                    .secondary)
-                }
-              }
-              Spacer()
-              Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-            }.frame(minHeight: 44).contentShape(Rectangle())
-          }.buttonStyle(.plain)
-        }
-      } else if failed {
-        Button(t("Try again.")) { page.memoryVersion += 1 }
-      } else if !team {
-        ProgressView(t("Loading…"))
-      }
-    } header: {
-      Text(team ? t("Team memory") : t("Memory"))
-    }
-    .task(id: page.memoryVersion) {
-      guard !team else { return }
-      failed = false
-      do { docs = try await page.rpc("memory/list", ["scope": "bot"]) } catch { failed = true }
-    }
-  }
-}
-
-extension BotModel {
-  func loadTeamMemory() async {
-    struct Sharing: Decodable { let visibility: String }
-    do {
-      let list: [MemoryDoc] = try await rpc("memory/list", ["scope": "team"])
-      if list.isEmpty {
-        let sharing: Sharing = try await rpc("bots/sharing")
-        if sharing.visibility == "private" {
-          teamMemory = nil
-          return
-        }
-      }
-      teamMemory = list
-    } catch { teamMemory = nil }
-  }
 }
 
 struct FreshMemory: View {
@@ -157,6 +91,7 @@ struct BotEditor: View {
   var field = "description"
   var baseline: String? = nil
   @State private var refreshed: String?
+  private var locked: Bool { page.id.isEmpty ? !page.current : page.locked }
   private var original: String { doc?.content ?? refreshed ?? baseline ?? "" }
   private var instructions: Bool { field == "instructions" }
   private var conflict: Bool {
@@ -191,7 +126,7 @@ struct BotEditor: View {
             page.drafts.originals[field] = original
           }.buttonStyle(.bordered).frame(maxWidth: .infinity, alignment: .leading)
         }
-        if page.locked {
+        if locked {
           FileText(text: value).accessibilityLabel(title)
         } else {
           TextEditor(
@@ -234,8 +169,8 @@ struct BotEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button(page.locked ? t("Close") : t("Cancel")) {
-              if (dirty || conflict) && !page.locked {
+            Button(locked ? t("Close") : t("Cancel")) {
+              if (dirty || conflict) && !locked {
                 discard = true
               } else {
                 discardDraft()
@@ -243,7 +178,7 @@ struct BotEditor: View {
               }
             }.disabled(busy)
           }
-          if !page.locked {
+          if !locked {
             ToolbarItem(placement: .confirmationAction) {
               Button(doc == nil ? t("Done") : t("Save")) {
                 if conflict {
@@ -292,7 +227,7 @@ struct BotEditor: View {
   }
 
   private func save() {
-    guard !busy, !page.locked else { return }
+    guard !busy, !locked else { return }
     warning = nil
     let draft = value
     busy = true
@@ -305,7 +240,7 @@ struct BotEditor: View {
             ["documentId": doc.id, "content": draft, "revision": String(doc.revision)])
         } else {
           await page.read()
-          guard !page.failed, !page.locked else {
+          guard !page.failed, !locked else {
             warning = t("Could not save")
             return
           }

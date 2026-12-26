@@ -78,7 +78,7 @@ struct BotPage: View {
       }
     }
     .task(id: tab == .knowledge ? page.memoryVersion + revision : nil) {
-      if tab == .knowledge { await page.loadTeamMemory() }
+      if tab == .knowledge { await page.memories.load(page) }
     }
     .task(id: tab) {
       if tab == .activity && page.profile != nil { await page.loadActivity() }
@@ -118,6 +118,7 @@ struct BotPage: View {
         .toolbar { Button(t("Done")) { appearance = false } }
       }.presentationDetents([.large])
     }
+    .memoryDestination(page)
     .navigationDestination(item: $destination) { chat in
       ThreadView(conversation: page.session.conversation(with: chat), entry: jump)
     }

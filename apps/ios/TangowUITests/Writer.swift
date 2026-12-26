@@ -106,6 +106,39 @@ import XCTest
         button("Language").tap()
         app.buttons["Français"].firstMatch.tap()
       }
+      let memories = button(french ? "Mémoire" : "Memory")
+      if !memories.isHittable { app.swipeUp() }
+      memories.tap()
+      let preferences = button("Preferences")
+      XCTAssertTrue(preferences.waitForExistence(timeout: 5))
+      capture("memories")
+      preferences.tap()
+      let note = app.textViews.firstMatch
+      XCTAssertTrue(note.waitForExistence(timeout: 5))
+      capture("preferences")
+      if french {
+        XCTAssertTrue((note.value as? String)?.contains("plain language") == true)
+        app.buttons[cancel].tap()
+      } else {
+        note.tap()
+        note.typeText("Prefer plain language. ")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        button("Open in chat Keep").tap()
+        XCTAssertTrue(app.staticTexts["You, Line 190"].waitForExistence(timeout: 6))
+        back()
+      }
+      button(french ? "Supprimer Keep" : "Delete Keep").tap()
+      XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))
+      capture("forget")
+      if french {
+        app.alerts.buttons["Supprimer"].tap()
+        XCTAssertTrue(app.staticTexts["Keep summaries short and use examples."].waitForNonExistence(timeout: 5))
+      } else {
+        app.alerts.buttons[cancel].tap()
+        XCTAssertTrue(button("Delete Keep").exists)
+      }
+      back()
       back()
       XCTAssertTrue(button("Writer").waitForExistence(timeout: 10))
       button("Writer").tap()
@@ -156,9 +189,16 @@ import XCTest
       capture("share")
       app.buttons[done].tap()
       app.buttons[french ? "Connaissances" : "Knowledge"].tap()
+      XCTAssertTrue(app.staticTexts["Start each draft with an outline."].waitForExistence(timeout: 5))
+      capture("knowledge")
+      app.swipeUp()
       XCTAssertTrue(button("Summarize").waitForExistence(timeout: 4))
-      if !button("Summarize").isHittable { app.swipeUp() }
       capture("skills")
+      button(french ? "Ajouter une compétence" : "Add skill").tap()
+      XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+      XCTAssertTrue(button("Summarize").waitForExistence(timeout: 4))
+      capture("library")
+      back()
       button("Summarize").tap()
       XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 4))
       capture("skill")

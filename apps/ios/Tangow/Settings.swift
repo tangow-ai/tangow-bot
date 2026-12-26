@@ -82,6 +82,7 @@ struct Settings: View {
           Integrations(session: session, owner: model.profile?.isDeploymentOwner == true)
         }
         NavigationLink(t("Custom apps")) { CustomApps(session: session) }
+        NavigationLink(t("Memory")) { PersonalMemory(session: session) }
         NavigationLink(t("Skills")) { Skills(api: Services(session)) }
         NavigationLink(t("Usage")) { Usage(api: Services(session)) }
       }

@@ -24,7 +24,10 @@ extension BotModel {
 }
 
 struct BotShare: View {
-  struct Person: Decodable { let userId, name: String }
+  struct Person: Decodable {
+    let userId, name: String
+    let image: String?
+  }
   struct Members: Decodable { let members: [Person] }
   struct Viewer: Decodable { let userId: String }
   struct Named: Decodable, Identifiable {
@@ -54,8 +57,22 @@ struct BotShare: View {
           if sharing.visibility != "space" {
             Section {
               ForEach(people, id: \.userId) { person in
-                toggle(
-                  person.name, sharing.userIds.contains(person.userId), ["person": person.userId])
+                HStack {
+                  Group {
+                    if let photo = person.image.flatMap(AccountState.decode) {
+                      Image(uiImage: photo).resizable().scaledToFill()
+                    } else {
+                      Text(
+                        person.name.split(separator: " ").prefix(2).compactMap(\.first).map(
+                          String.init
+                        ).joined().uppercased()
+                      )
+                      .font(.caption).background(Tokens.background, in: Circle())
+                    }
+                  }.frame(width: 28, height: 28).clipShape(Circle()).accessibilityHidden(true)
+                  toggle(
+                    person.name, sharing.userIds.contains(person.userId), ["person": person.userId])
+                }
               }
             }
           }
