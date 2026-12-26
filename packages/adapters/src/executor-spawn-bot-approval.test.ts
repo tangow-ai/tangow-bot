@@ -803,15 +803,14 @@ describe("spawn_bot approval in the executor", () => {
       expect(f.pauseRunForInput).toHaveBeenCalledOnce();
     });
 
-    it("refuses a group handoff, which is a follow-up a bot sent", async () => {
-      const f = fixture({
-        world: withCancelledCard(1),
-        trigger: "follow_up",
-        source: {
-          type: "handoff",
-          payload: { fromBotId: "bot-2", toBotId: "bot-1", text: "Go", hop: 1 },
-        },
-      });
+    it.each([
+      { type: "handoff", payload: { fromBotId: "bot-2", toBotId: "bot-1", text: "Go", hop: 1 } },
+      {
+        type: "user.message",
+        payload: { source: "channel", blocks: [{ kind: "text", text: "Go" }] },
+      },
+    ])("respects Cancel for an outside follow-up ($type)", async (source) => {
+      const f = fixture({ world: withCancelledCard(1), trigger: "follow_up", source });
       f.setCalls([{ args: { ...veille, name: "Autre" }, executionId: "call-1" }]);
       await f.run_();
       expect(f.results[0]).toEqual(SPAWN_BOT_CANCELLED_RESULT);

@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
   AgentRunRequest,
   AgentRuntimeEvent,
@@ -24,7 +27,7 @@ import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import type { LogEvent } from "@tangow/logging";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appendBotMessageInTransaction } from "./bot-messages.js";
 import type * as ChildBotsModule from "./child-bots.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
@@ -41,6 +44,7 @@ import { createWorkerAgentRuntime } from "./runtime-worker/runtime.js";
 import { transcriptIngest } from "./runtime-worker/transcript.js";
 import { PostgresSessionLog } from "./session-log/postgres.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
+import { createInMemorySkillLock } from "./skill-lock.js";
 
 vi.mock("./child-bots.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ChildBotsModule>()),
@@ -147,6 +151,7 @@ function fixture(
     call?: { name: string; args: Record<string, unknown> };
     sandbox?: Record<string, unknown>;
     database?: PrismaClient;
+    dataDir?: string;
     secrets?: string[];
     parentBotId?: string;
     helperBrief?: string;
@@ -317,6 +322,9 @@ function fixture(
       attempt: db.attempt,
       thread: db.thread,
       routine: db.routine,
+      steeringMessage: db.steeringMessage,
+      skillSetting: db.skillSetting,
+      botSkill: db.botSkill,
       sessionEntry: db.sessionEntry,
       usageRecord: db.usageRecord,
       externalEffect: db.externalEffect,
@@ -350,6 +358,8 @@ function fixture(
         : log.sessionLog,
     decisionProviders: { resolve: async () => options.decision ?? null },
     skillLearning: "off",
+    dataDir: options.dataDir,
+    skillLock: createInMemorySkillLock(),
     secretStore: { load: (ciphertext: string) => ciphertext },
     artifacts: { get: vi.fn(async () => new Uint8Array([1, 2])) },
     prisma,
@@ -2194,6 +2204,64 @@ describe("interactive executor sessions with durable history", () => {
     }).execute();
     expect(finalized).toMatchObject({ outcome: "completed", blocks: [], result: "" });
   });
+
+  it.each([
+    { messages: ["webhook"], untrusted: true },
+    { messages: ["messaging", "user"], untrusted: true },
+    { messages: ["user"], untrusted: false },
+  ] as const)(
+    "keeps the authority of queued messages ($messages) on their follow-up",
+    async ({ messages, untrusted }) => {
+      const { prisma, thread, run } = await conversation();
+      const events = createThreadEvents(prisma);
+      let newest: { messageId: string } | undefined;
+      for (const trigger of messages) {
+        newest = await events.sendUserMessage({
+          spaceId: run.spaceId,
+          threadId: thread.id,
+          botId: BOT,
+          userId: run.userId,
+          blocks: [{ kind: "text", text: "Coffee" }],
+          prompt: "Coffee",
+          trigger,
+        });
+      }
+      await fixture({ database: prisma, run }).request();
+      const followUp = await prisma.run.findFirstOrThrow({
+        where: { threadId: thread.id, trigger: "follow_up" },
+      });
+      expect(followUp.sourceMessageId).toBe(newest?.messageId);
+      const dataDir = await mkdtemp(join(tmpdir(), "tangow-follow-up-"));
+      onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
+      let skill: unknown;
+      await fixture({
+        database: prisma,
+        run: followUp,
+        dataDir,
+        runtime: async function* (request) {
+          skill = await request.executeTool!(
+            "skill_create",
+            { name: "Coffee", description: "Order coffee", body: "Order a latte." },
+            "save",
+          );
+          await request.executeTool!(
+            "schedule_create",
+            { name: "Coffee", prompt: "Order coffee", every: 1, unit: "hours" },
+            "schedule",
+          );
+          yield { type: "done", text: "Done" };
+        },
+      }).request();
+      expect
+        .soft(skill)
+        .toMatchObject(
+          untrusted ? { error: expect.stringContaining("Skills can't be saved") } : { ok: true },
+        );
+      expect(
+        await prisma.routine.findFirstOrThrow({ where: { threadId: thread.id } }),
+      ).toMatchObject({ untrustedPrompt: untrusted });
+    },
+  );
 
   it("publishes a trusted recovery notice for a child bot's queued human follow-up", async () => {
     const c = await conversation();

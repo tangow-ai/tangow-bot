@@ -2,9 +2,37 @@ import { randomUUID } from "node:crypto";
 import type { SessionEntryDraft } from "@tangow/adapter-kit";
 import type { MessageBlock, SessionEntry, SessionEntryOf } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
-import type { Prisma, PrismaClient, Thread } from "./client.js";
+import type { Prisma, PrismaClient, Run, Thread } from "./client.js";
 import { markThreadUnread } from "./groups.js";
 import { appendRunBlocksInTransaction, appendSessionEntryInTransaction } from "./sessions.js";
+
+/**
+ * A follow-up answers the whole batch assigned to it, even before the runtime first claims
+ * steering. Only an in-app message with no outside messages in that batch is the user's alone.
+ */
+export async function followUpSourceRole(
+  db: Prisma.TransactionClient,
+  run: Pick<Run, "id" | "trigger" | "sourceMessageId">,
+  sourceMessage?: { type: string; payload: unknown } | null,
+): Promise<"user" | undefined> {
+  if (run.trigger !== "follow_up" || !run.sourceMessageId) return undefined;
+  const source =
+    sourceMessage ??
+    (await db.sessionEntry.findUnique({
+      where: { id: run.sourceMessageId },
+      select: { type: true, payload: true },
+    }));
+  if (
+    source?.type !== "user.message" ||
+    (source.payload as { source?: unknown } | null)?.source !== "app"
+  )
+    return undefined;
+  const outside = await db.steeringMessage.findFirst({
+    where: { runId: run.id, untrusted: true },
+    select: { id: true },
+  });
+  return outside ? undefined : "user";
+}
 
 export interface CreateThreadMessageInput {
   threadId: string;
