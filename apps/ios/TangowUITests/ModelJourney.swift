@@ -82,6 +82,32 @@ import XCTest
       back()
       app.swipeDown()
       if french {
+        app.terminate()
+        app.launchArguments = [
+          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        tap("Réglages")
+        XCTAssertTrue(app.navigationBars["Réglages"].waitForExistence(timeout: 5))
+        for _ in 0..<4 where !button("Connexions").isHittable { app.swipeUp(velocity: .slow) }
+        tap("Connexions")
+        XCTAssertTrue(button("Abonnement Claude").waitForExistence(timeout: 8))
+        for _ in 0..<3 where !button("Example AI").isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(button("Example AI").waitForExistence(timeout: 8))
+        shot("largest-connections")
+        tap("Example AI")
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 5))
+        shot("largest-provider")
+        back()
+        back()
+        for _ in 0..<4 where !button("Voix").isHittable { app.swipeUp(velocity: .slow) }
+        tap("Voix")
+        XCTAssertTrue(button("River").waitForExistence(timeout: 6))
+        shot("largest-voice")
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        tap("Réglages")
         choose("Apparence", "Système")
         choose("Langue", "English")
         signOut(app)

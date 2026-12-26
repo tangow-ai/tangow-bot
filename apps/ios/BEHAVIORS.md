@@ -196,7 +196,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · No push — Device registration, badges and notification routing.
 - Out · Initials only — The profile photo comes from a separate account call, which belongs with Settings.
 - Out · System presentation — Custom transitions.
-- Out · No account editing — Profile, deletion, other account preferences and provider settings.
+- Out · No account editing — Profile, deletion, and other account preferences.
 - Out · Other tabs outside v1 — Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
@@ -544,3 +544,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Group by bots, models or categories, mark deleted bots and unrecorded categories.
 - Tap any row to focus on it with the same period and the other dimensions (ModelTests.testUsageFocus).
 - Expo displays token counts only, without currency or charts.
+- ProviderTests.testSignIn and testExpiryAndCancel cover transient checks, submitted codes, cancellation and terminal reasons.
+- ProviderTests.testBackDuringSave covers clearing a changed server’s key and completing a save after leaving.
+- ProviderTests.testVoiceFailure and testSampleTransport cover switching after an unavailable voice list and previewing in the selected space.
+- Keep the selected breakdown on Back. Show portraits for available bots. Decorative dots on non-bot rows are omitted in the native list.
+- Opening Connections on a particular provider follows with bot settings. Provider names supplied by the server retain their original language.

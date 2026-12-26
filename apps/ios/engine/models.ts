@@ -15,6 +15,7 @@ import type { UsageDimension } from "@tangow/core";
 import {
   anthropicKeyConnection,
   featuredModelProviders,
+  isPiProvider,
   modelProviderGroups,
   parseModelOptionKey,
   pivotUsage,
@@ -98,6 +99,14 @@ export function models(raw: Fields) {
       },
     };
   });
+  const byId = new Map(providers.map((p) => [p.id, p]));
+  const ordered = [
+    ...providers.filter((p) => p.id === anthropic.id || p.connected),
+    ...Array.from(featured, (id) => byId.get(id)!).filter(
+      (p) => !p.connected && p.id !== anthropic.id,
+    ),
+    ...providers.filter((p) => !p.featured),
+  ];
   const categories = (
     [
       ["fast", t("Quick")],
@@ -118,8 +127,9 @@ export function models(raw: Fields) {
     };
   });
   return JSON.stringify({
-    providers,
+    providers: ordered,
     signedIn,
+    allowsDefault: !me.defaultProvider || isPiProvider(me.defaultProvider, routing),
     expired: auth?.status === "disconnected" && auth.expired === true,
     decision,
     setup: !!raw["decision/providerConfig"] && !!unwrap(raw["decision/providerConfig"]),
@@ -304,6 +314,7 @@ export function usage(raw: string, dimension: UsageDimension | "", key: string) 
               : id === "models"
                 ? r.model
                 : categories[r.category],
+          avatar: id === "bots" && !r.bot?.deleted ? r.bot?.avatarCharacter : undefined,
           deleted: id === "bots" && !!r.bot?.deleted,
           inputTokens: r.inputTokens,
           outputTokens: r.outputTokens,

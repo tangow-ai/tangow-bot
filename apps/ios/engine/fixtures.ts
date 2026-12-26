@@ -592,7 +592,7 @@ const server = createServer(async (req, res) => {
         JSON.parse(body).json.period === "7d"
           ? []
           : ["Writer", "Researcher"].map((name, i) => ({
-              bot: { id: name, name, deleted: false },
+              bot: { id: name, name, deleted: false, avatarCharacter: i ? "atlas" : "ivy" },
               provider: "demo",
               model: i ? "Summit" : "Swift",
               category: i ? "complex" : "fast",

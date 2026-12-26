@@ -22,7 +22,7 @@ struct ModelSettings: Decodable {
     let levels: [ModelChoice]
   }
   let providers: [Provider]
-  let signedIn, expired, setup: Bool
+  let signedIn, expired, setup, allowsDefault: Bool
   let decision: String?
   let label, value: String
   let options, categoryOptions, levels: [ModelChoice]
@@ -36,19 +36,39 @@ struct ModelSettings: Decodable {
   var busy = false
   init(_ session: Session) { api = Services(session) }
 
+  private var extra: Task<Void, Never>?
   func load() async throws {
+    extra?.cancel()
     try api.check()
     guard let engine = api.session.engine else { throw CancellationError() }
     var raw = [String: String]()
     for path in ["me", "models/list", "models/credentials", "models/routing"] {
       raw[path] = try await api.raw(path)
     }
-    for path in ["models/harnessAuth", "spaces/list", "decision/providerConfig"] {
-      raw[path] = try? await api.raw(path)
+    if let cache = api.session.harnessStatus, Date().timeIntervalSince(cache.time) < 30 {
+      raw["models/harnessAuth"] = cache.raw
     }
     let next = try await engine.models(raw)
     try api.check()
     data = next
+    extra = Task {
+      do {
+        if raw["models/harnessAuth"] == nil, let status = try? await api.raw("models/harnessAuth") {
+          try api.check()
+          api.session.harnessStatus = (Date(), status)
+          raw["models/harnessAuth"] = status
+          let updated = try await engine.models(raw)
+          try api.check()
+          data = updated
+        }
+        for path in ["spaces/list", "decision/providerConfig"] {
+          raw[path] = try await api.raw(path)
+        }
+        let updated = try await engine.models(raw)
+        try api.check()
+        data = updated
+      } catch { return }
+    }
   }
 
   func refresh(_ path: String? = nil, _ fields: [String: String] = [:]) async {
@@ -61,7 +81,10 @@ struct ModelSettings: Decodable {
       try await load()
     } catch is CancellationError {} catch {
       self.error =
-        path == nil ? t("Could not load model settings") : t("Could not change the default model")
+        settingsFailure(
+          error,
+          path == nil ? t("Could not load model settings") : t("Could not change the default model")
+        )
     }
   }
 }
@@ -74,30 +97,36 @@ struct ModelPicker: View {
   @State private var search = ""
   @Environment(\.dismiss) private var dismiss
   var body: some View {
-    List(
-      options.filter {
-        search.isEmpty || $0.label.localizedCaseInsensitiveContains(search)
-          || $0.group?.localizedCaseInsensitiveContains(search) == true
+    let filtered = options.filter {
+      search.isEmpty || $0.label.localizedCaseInsensitiveContains(search)
+        || $0.group?.localizedCaseInsensitiveContains(search) == true
+    }
+    let groups = Dictionary(grouping: filtered) { $0.group ?? "" }
+    List {
+      ForEach(
+        filtered.compactMap { item in
+          groups[item.group ?? ""]?.first?.id == item.id ? item.group ?? "" : nil
+        }, id: \.self
+      ) { name in
+        Section(name) {
+          ForEach(groups[name] ?? []) { item in
+            Button {
+              dismiss()
+              if selection != item.value { choose(item.value) }
+            } label: {
+              HStack {
+                Text(item.label).foregroundStyle(.primary)
+                Spacer()
+                if selection == item.value {
+                  Image(systemName: "checkmark").foregroundStyle(Tokens.primary)
+                }
+              }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityAddTraits(selection == item.value ? .isSelected : [])
+          }
+        }
       }
-    ) { item in
-      Button {
-        dismiss()
-        if selection != item.value { choose(item.value) }
-      } label: {
-        HStack {
-          VStack(alignment: .leading) {
-            Text(item.label).foregroundStyle(.primary)
-            if let group = item.group, !group.isEmpty {
-              Text(group).font(.caption).foregroundStyle(.secondary)
-            }
-          }
-          Spacer()
-          if selection == item.value {
-            Image(systemName: "checkmark").foregroundStyle(Tokens.primary)
-          }
-        }.frame(minHeight: 44).contentShape(Rectangle())
-      }.buttonStyle(.plain).accessibilityAddTraits(selection == item.value ? .isSelected : [])
-    }.navigationTitle(title).searchable(text: $search)
+    }.navigationTitle(title).searchable(
+      text: $search, placement: .navigationBarDrawer(displayMode: .always))
   }
 }
 

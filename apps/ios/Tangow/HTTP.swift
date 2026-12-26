@@ -60,6 +60,7 @@ class HTTP: NSObject, URLSessionTaskDelegate {
   }
 
   static func send(_ request: URLRequest) async throws -> Data {
+    if request.url?.path == "/api/voice/speak" {return try await sample(request)}
     let session = request.url?.path == "/rpc/artifacts/create" ? uploads : client
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }

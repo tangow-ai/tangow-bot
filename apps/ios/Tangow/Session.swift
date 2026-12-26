@@ -7,6 +7,7 @@ import SwiftUI
     didSet { Vault.preference("tangow.uiAppearance").set(appearance) }
   }
   var scheme: ColorScheme? { appearance == "dark" ? .dark : appearance == "light" ? .light : nil }
+  var harnessStatus: (time: Date, raw: String)?
   private var lastContext: String?
   private(set) var changingLanguage = false
 
@@ -185,7 +186,7 @@ import SwiftUI
     let body = try JSONEncoder().encode(["text": text])
     let request = post(
       credential.origin, "api/voice/speak", body: body, token: credential.token, space: selected)
-    return try await expiring(engine) { try await HTTP.sample(request) }
+    return try await expiring(engine) { try await transport(request) }
   }
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
@@ -426,6 +427,7 @@ import SwiftUI
   }
 
   func logout(revoke: Bool = true) async {
+    harnessStatus = nil
     guard !busy else { return }
     busy = true
     defer { busy = false }

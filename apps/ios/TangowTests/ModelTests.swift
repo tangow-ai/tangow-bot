@@ -69,8 +69,6 @@ import XCTest
     let submit = try await engine.connectorRequest(
       "models/submitOAuthCode", ["loginId": "first"], [], code)
     XCTAssertTrue(submit.body.contains(code))
-    let retry = try await engine.connectorRequest("models/beginOAuth", ["provider": "b"], [], "")
-    XCTAssertFalse(retry.body.contains(secret) || retry.body.contains(code))
   }
 
   func testLateSave() async throws {

@@ -22,6 +22,7 @@ struct UsageReport: Decodable, Identifiable {
   struct Row: Decodable {
     let key, label: String
     let deleted: Bool
+    let avatar: String?
     let inputTokens, outputTokens: Double
     let average: Amount?
   }
@@ -49,6 +50,7 @@ struct Usage: View {
   @State var period = "30d"
   @State private var dimension = 0
   @State private var reports: [UsageReport]?
+  @State private var loadedPeriod: String?
   @State private var failed = false
   @Environment(\.dynamicTypeSize) private var size
   var body: some View {
@@ -76,7 +78,13 @@ struct Usage: View {
               Usage(api: api, focus: report.id, key: row.key, title: row.label, period: period)
             } label: {
               VStack(alignment: .leading) {
-                Text(row.label).font(.headline)
+                HStack {
+                  if let avatar = row.avatar {
+                    Portrait(character: avatar, status: "", working: false, size: 28)
+                      .accessibilityHidden(true)
+                  }
+                  Text(row.label).font(.headline)
+                }
                 if row.deleted { Text(t("Deleted")) }
                 amounts(row.inputTokens, row.outputTokens)
                 if let average = row.average {
@@ -88,11 +96,11 @@ struct Usage: View {
         }
       } else if failed {
         Button(t("Try again")) { Task { await load() } }
-      } else {
-        ProgressView()
       }
       Text(t("Model spend uses your provider keys.")).font(.footnote).foregroundStyle(.secondary)
-    }.navigationTitle(title).task(id: period) { await load() }
+    }.navigationTitle(title).overlay { if reports == nil && !failed { ProgressView() } }.task(
+      id: period
+    ) { if loadedPeriod != period { await load() } }
   }
   func amounts(_ input: Double, _ output: Double) -> some View {
     let layout =
@@ -104,6 +112,7 @@ struct Usage: View {
     }
   }
   func load() async {
+    loadedPeriod = nil
     reports = nil
     failed = false
     do {
@@ -111,6 +120,7 @@ struct Usage: View {
       let next = try await api.session.engine?.usage(raw, focus, key)
       try api.check()
       reports = next
+      loadedPeriod = period
     } catch { if !Task.isCancelled { failed = true } }
   }
 }

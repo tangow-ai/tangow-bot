@@ -15,7 +15,14 @@ struct Providers: View {
         NavigationLink {
           ProviderForm(store: store, provider: provider).id(provider.id)
         } label: {
-          row(provider.name, provider.connected, provider.reconnect)
+          VStack(alignment: .leading) {
+            row(provider.name, provider.connected, provider.reconnect)
+            let count = provider.entries.count
+            Text(
+              count == 1
+                ? t("{count} model", ["count": count]) : t("{count} models", ["count": count])
+            ).font(.caption).foregroundStyle(.secondary)
+          }
         }
       }
       if data.providers.contains(where: { !$0.featured }) {
@@ -32,25 +39,28 @@ struct Providers: View {
   }
 }
 
-private struct Login: Decodable {
-  let loginId, verificationUri, userCode, status: String?
-}
 private struct Probe: Decodable { let models: [String] }
 
 private struct ProviderForm: View {
   let store: ModelStore
   let provider: Provider?
   @State private var fields: [String: String]
-  @State private var secret = ""
+  var secret: String {
+    get { attempt.secret }
+    nonmutating set { attempt.secret = newValue }
+  }
   @State private var code = ""
   @State private var found: [String] = []
-  @State private var login: Login?
+  @State private var attempt: ProviderAttempt
+  var login: Login? { attempt.login }
   @State private var job: Task<Void, Never>?
-  @State private var poll: Task<Void, Never>?
+
   @State private var error: String?
   @State private var notice: String?
+  @Environment(\.dynamicTypeSize) private var size
   @Environment(\.openURL) private var openURL
   init(store: ModelStore, provider: Provider?) {
+    _attempt = State(initialValue: ProviderAttempt(store.api, harness: provider == nil))
     self.store = store
     self.provider = provider
     _fields = State(initialValue: provider?.fields ?? [:])
@@ -60,10 +70,10 @@ private struct ProviderForm: View {
   var selected: ModelChoice? {
     provider?.entries.first { $0.value == fields["modelId"] } ?? provider?.entries.first
   }
-  var busy: Bool { job != nil }
+  var busy: Bool { job != nil || attempt.job != nil || attempt.saving != nil }
   var body: some View {
     Form {
-      if let error { SettingsError(message: error) }
+      if let error = error ?? attempt.error { SettingsError(message: error) }
       if let notice { Text(notice) }
       if busy { ProgressView() }
       Section {
@@ -88,7 +98,11 @@ private struct ProviderForm: View {
             Button(selected?.oauthLabel ?? t("Sign in")) { begin() }
           }
           if selected?.key == true {
-            if provider.custom { DisclosureGroup(t("API key")) { key } } else { key }
+            if provider.custom {
+              DisclosureGroup(t("API key")) { key }.tint(Tokens.mutedForeground)
+            } else {
+              key
+            }
             Button(
               provider.custom
                 ? t("Save")
@@ -109,6 +123,7 @@ private struct ProviderForm: View {
           Button(t("Sign out"), role: .destructive) {
             run {
               _ = try await api.raw("models/harnessAuth", ["action": "logout"])
+              api.session.harnessStatus = nil
               try await saved()
             }
           }
@@ -116,18 +131,24 @@ private struct ProviderForm: View {
           Button(t("Sign in")) { begin() }
         }
       }.disabled(busy && login?.userCode == nil)
-      if login != nil || busy && (provider == nil || selected?.subscription == true) {
+      if login != nil || attempt.job != nil {
         Button(t("Cancel"), role: .cancel) {
-          cancel()
+          attempt.cancel()
+          code = ""
           run { try await store.load() }
         }
       }
-    }.navigationTitle(provider?.name ?? t("Claude subscription"))
-      .textInputAutocapitalization(.never).autocorrectionDisabled()
-      .onDisappear { if login != nil || busy { cancel() } }
+    }.onChange(of: login?.loginId) { code = "" }.navigationTitle(
+      provider?.name ?? t("Claude subscription")
+    )
+    .textInputAutocapitalization(.never).autocorrectionDisabled()
+    .onDisappear { attempt.cancel() }.tint(Tokens.primary)
   }
   var key: some View {
-    SecureField(t("API key"), text: $secret).onChange(of: secret) { found = [] }
+    SecureField(
+      t("API key"), text: $attempt.secret,
+      prompt: Text(provider?.custom == true ? t("Optional") : t("API key"))
+    ).onChange(of: secret) { found = [] }
   }
   func clean(_ name: String) -> String {
     fields[name, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -143,15 +164,16 @@ private struct ProviderForm: View {
       of: fields["baseUrl"]
     ) {
       found = []
-      secret = ""
+      attempt.changeAddress()
+      attempt.error = nil
       error = nil
       notice = nil
     }
     DisclosureGroup(t("Setup help")) {
       Text(t("Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."))
-    }
+    }.tint(Tokens.mutedForeground)
     Button(t("Find models")) {
-      run {
+      run(t("Could not reach this model server"), secret: secret) {
         let raw = try await api.raw("models/probeOpenAiCompatible", fields, secret: secret)
         guard let engine = api.session.engine else { throw CancellationError() }
         let result: Probe = try await engine.connectorReply("models/probeOpenAiCompatible", raw)
@@ -176,15 +198,15 @@ private struct ProviderForm: View {
     }
     TextField(t("Model id"), text: field("modelId"))
     DisclosureGroup(t("Advanced")) {
-      Toggle(t("Supports thinking"), isOn: flag("reasoning"))
+      Toggle(t("Supports thinking"), isOn: flag("reasoning")).tint(Tokens.primary)
       if flag("reasoning").wrappedValue {
         Effort(levels: store.data?.levels ?? [], value: field("thinking"))
       }
       number(t("Context limit"), "contextWindow")
       number(t("Maximum output tokens"), "maxTokens")
-      Toggle(t("Supports images"), isOn: flag("images"))
+      Toggle(t("Supports images"), isOn: flag("images")).tint(Tokens.primary)
       if flag("images").wrappedValue { number(t("Maximum images per request"), "limit") }
-    }
+    }.tint(Tokens.mutedForeground)
     if current?.connected == true && !clean("modelId").isEmpty
       && clean("modelId") != current?.fields["modelId"]
     {
@@ -192,100 +214,67 @@ private struct ProviderForm: View {
     }
   }
   func number(_ label: String, _ name: String) -> some View {
-    LabeledContent(label) {
+    let layout =
+      size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+    return layout {
+      Text(label)
+      if !size.isAccessibilitySize { Spacer() }
       TextField(label, text: field(name)).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+        .frame(width: size.isAccessibilitySize ? nil : 85)
     }
   }
-  func run(_ action: @escaping @MainActor () async throws -> Void) {
+  func run(
+    _ fallback: String = t("Could not connect"), secret: String = "",
+    _ action: @escaping @MainActor () async throws -> Void
+  ) {
     guard !busy else { return }
     error = nil
+    attempt.error = nil
     notice = nil
     job = Task {
       defer { if !Task.isCancelled { job = nil } }
       do { try await action() } catch is CancellationError {} catch {
-        if !Task.isCancelled { self.error = t("Could not connect") }
+        if !Task.isCancelled { self.error = settingsFailure(error, fallback, secret: secret) }
       }
     }
   }
   func send(_ path: String) {
-    let value = secret
-    secret = ""
-    run {
-      if provider?.custom == true, path == "models/connect",
-        let message = try await api.session.engine?.modelError(fields)
-      {
-        try api.check()
-        error = message
-        return
+    if path == "models/setDefault" {
+      run(t("Could not change the default model")) {
+        _ = try await api.raw(path, fields)
+        try await saved()
       }
-      _ = try await api.raw(path, fields, secret: value)
-      try await saved()
+      return
     }
+    error = nil
+    notice = nil
+    attempt.save(fields, custom: provider?.custom == true) { active in await confirm(active) }
+  }
+  func confirm(_ active: Bool) async {
+    let uses = active && store.data?.allowsDefault == true
+    await store.refresh()
+    notice =
+      uses
+      ? t("Connected and using {label}.", ["label": selected?.label ?? t("this model")])
+      : t("Saved.")
   }
   func saved() async throws {
-    login = nil
     code = ""
     try await store.load()
     notice = t("Saved.")
   }
-  func cancel() {
-    job?.cancel()
-    job = nil
-    poll?.cancel()
-    poll = nil
-    code = ""
-    if let id = login?.loginId {
-      let harness = provider == nil
-      Task {
-        _ = try? await api.raw(
-          harness ? "models/harnessAuth" : "models/cancelOAuth",
-          ["action": "cancel", "loginId": id])
-      }
-    }
-    login = nil
-  }
   func begin() {
     secret = ""
-    run {
-      let start: Login =
-        try await
-        (provider == nil
-        ? api.read("models/harnessAuth", ["action": "begin"])
-        : api.read("models/beginOAuth", fields))
-      guard let id = start.loginId else {
-        try await saved()
-        return
-      }
-      login = start
-      guard let url = try? serviceURL(start.verificationUri ?? "") else {
-        cancel()
-        error = t("Could not start sign-in")
-        return
-      }
-      openURL(url)
-      if start.userCode != nil {
-        try await finish(id)
-      } else if provider == nil {
-        poll = Task {
-          do {
-            while !Task.isCancelled {
-              try await Task.sleep(for: .seconds(3))
-              let result: Login = try await api.read(
-                "models/harnessAuth", ["action": "status", "loginId": id])
-              if result.status == "connected" {
-                try await saved()
-                return
-              }
-              if result.status != "pending" { throw Failure.invalid }
-            }
-          } catch { if !Task.isCancelled { self.error = t("Could not finish sign-in") } }
-        }
-      }
+    error = nil
+    notice = nil
+    attempt.begin(fields, open: { openURL($0) }) {
+      await confirm(attempt.usesModel)
     }
   }
   @ViewBuilder func pending(_ attempt: Login) -> some View {
     if let url = try? serviceURL(attempt.verificationUri ?? "") {
-      Button(t("Finish signing in in your browser:")) { openURL(url) }
+      Button(url.host() ?? t("Sign in")) { openURL(url) }
     }
     if let userCode = attempt.userCode {
       Text(t("Enter this code in your browser:"))
@@ -295,36 +284,15 @@ private struct ProviderForm: View {
           options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
       }.accessibilityHint(t("Copy"))
       Text(t("Waiting for sign-in…"))
-    } else if let id = attempt.loginId {
+    } else if attempt.loginId != nil {
       if provider != nil { Text(t("The final page may not load. Paste its URL or code here.")) }
       SecureField(t("Authorization code"), text: $code)
       if busy { Text(t("Waiting for sign-in…")) }
       Button(t("Submit")) {
         let pasted = code
         code = ""
-        run {
-          if provider == nil {
-            _ = try await api.raw(
-              "models/harnessAuth", ["action": "submit", "loginId": id], secret: pasted)
-          } else {
-            _ = try await api.raw("models/submitOAuthCode", ["loginId": id], secret: pasted)
-            try await finish(id)
-          }
-        }
+        self.attempt.submit(pasted)
       }.disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
-  }
-  func finish(_ id: String) async throws {
-    for _ in 0..<180 {
-      let result: Login = try await api.read("models/completeOAuth", ["loginId": id])
-      if result.status == "ready" {
-        _ = try await api.raw("models/finishOAuth", ["loginId": id])
-        try await saved()
-        return
-      }
-      guard result.status == "pending" else { break }
-      try await Task.sleep(for: .seconds(5))
-    }
-    throw Failure.invalid
   }
 }
