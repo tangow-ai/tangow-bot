@@ -13,6 +13,7 @@ import type {
 } from "@tangow/adapter-kit";
 import {
   computerControlExpireJobKey,
+  MemoryConflictError,
   messagingDeliverJob,
   routineJobKey,
   routineWakeupJob,
@@ -556,7 +557,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND) {
           throw new ORPCError("NOT_FOUND", { message: RESOURCE_NOT_FOUND, cause: error });
         }
-        if (error instanceof PrimaryBotError) {
+        if (error instanceof PrimaryBotError || error instanceof MemoryConflictError) {
           throw new ORPCError("CONFLICT", { message: error.message, cause: error });
         }
         throw error;
@@ -2916,6 +2917,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             botId: doc.botId ?? undefined,
             path: doc.path,
             content: input.content,
+            expectedRevision: input.revision,
           },
           {
             operationId: "mem",

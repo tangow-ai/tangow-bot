@@ -2878,6 +2878,10 @@ msgstr "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgid "Memory"
 msgstr "Memory"
 
+#: src/pages/KnowledgeSection.tsx:215
+msgid "Memory changed elsewhere. Your edits weren’t saved."
+msgstr "Memory changed elsewhere. Your edits weren’t saved."
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "Mentions"

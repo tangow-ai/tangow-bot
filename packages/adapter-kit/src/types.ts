@@ -319,8 +319,16 @@ export interface MemoryCommitRequest {
    * document inside the same transaction, so concurrent writers cannot lose a fact.
    */
   mode?: "replace" | "append";
+  /** Refuse the edit if the document has changed since the caller read it. */
+  expectedRevision?: number;
   sourceRunId?: string;
   sourceThreadId?: string;
+}
+
+export class MemoryConflictError extends Error {
+  constructor() {
+    super("Memory changed elsewhere. Your edits weren’t saved.");
+  }
 }
 
 export interface MemoryRevision {

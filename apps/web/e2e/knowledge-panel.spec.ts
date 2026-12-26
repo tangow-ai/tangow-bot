@@ -72,8 +72,31 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(sharedDocuments).toContainEqual(
     expect.objectContaining({ content: `# Memory\n\n${marker}\n`, revision: 2 }),
   );
-  // Export must fetch fresh content and exclude the bot's private document.
+  // Another editor saves while this draft is open.
   const sharedDocument = sharedDocuments.find((doc) => doc.path === "MEMORY.md")!;
+  const newer = "Use bullet points.";
+  await rpc(page, "memory/update", { documentId: sharedDocument.id, content: newer });
+  const draft = "Keep summaries short.";
+  await docEditor.fill(draft);
+  await spaceDocs.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(spaceDocs.getByRole("alert")).toHaveText(
+    "Memory changed elsewhere. Your edits weren’t saved.",
+  );
+  await expect(docEditor).toBeEditable();
+  await expect(docEditor).toHaveValue(draft);
+  await captureScreenshot(page, testInfo, "84a-memory-conflict");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "84b-memory-conflict-narrow");
+  await page.setViewportSize(desktop);
+  await spaceDocs.getByRole("button", { name: "Cancel", exact: true }).click();
+  await memoryRow.click();
+  await expect(docEditor).toHaveValue(newer);
+  await docEditor.fill(`${newer} ${draft}`);
+  await spaceDocs.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(spaceDocs.getByText("rev 4")).toBeVisible();
+
+  // Export must fetch fresh content and exclude the bot's private document.
   const latestMarker = `Latest shared memory ${stamp}`;
   await rpc(page, "memory/update", { documentId: sharedDocument.id, content: latestMarker });
   const downloadPromise = page.waitForEvent("download");
@@ -82,8 +105,9 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(download.suggestedFilename()).toBe("space-memory.md");
   const exported = await readFile((await download.path())!, "utf8");
   expect(exported).toContain(latestMarker);
-  expect(exported).not.toContain(marker);
+  expect(exported).not.toContain(draft);
   expect(exported).not.toContain("# Chief");
+
   await page.getByLabel("Close memory settings").click();
   await expect(page.getByLabel("Close memory settings")).toHaveCount(0);
 
