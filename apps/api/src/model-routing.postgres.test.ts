@@ -155,6 +155,19 @@ describePostgres("model category settings (PostgreSQL)", () => {
     expect((await update({ memoryModel: null })).body.json.memoryModel).toBeNull();
   });
 
+  it("requires a working connection for memory while keeping Auto assignments editable", async () => {
+    const model = { provider: "scripted", modelId: "scripted" };
+    const where = { id: credentialId };
+    await prisma.userModelCredential.update({ where, data: { authFailedAt: new Date() } });
+    try {
+      expect((await rpc("preferences/update", { memoryModel: model })).status).toBe(400);
+      expect((await rpc("setCategory", { category: "fast", ...model })).status).toBe(200);
+    } finally {
+      await prisma.userModelCredential.update({ where, data: { authFailedAt: null } });
+      await rpc("clearCategory", { category: "fast" });
+    }
+  });
+
   it("accepts only a custom model saved on the caller's connection in this space", async () => {
     const memoryModel = { provider: "openai-compatible", modelId: "private-model" };
     const custom = await prisma.userModelCredential.create({

@@ -30,7 +30,7 @@ export default function MemoryScreen() {
     setSaving(true);
     setError(null);
     try {
-      if (key !== choices.value)
+      if (key !== choices?.value)
         await rpc("preferences/update", { memoryModel: parseModelOptionKey(key) });
       if (navigation.isFocused()) router.back();
     } catch {
@@ -45,7 +45,7 @@ export default function MemoryScreen() {
         {view === "model" ? (
           <>
             <Stack.Screen options={{ title: t("Search model") }} />
-            {me ? (
+            {choices ? (
               <ChoiceSections
                 options={choices.options.map(({ value, group, label }) => ({
                   id: value,
@@ -60,15 +60,16 @@ export default function MemoryScreen() {
           </>
         ) : (
           <>
-            <Group>
-              <Row
-                label={t("Search model")}
-                value={me ? choices.label : null}
-                chevron
-                disabled={!me}
-                onPress={() => router.push({ pathname: "/memory", params: { view: "model" } })}
-              />
-            </Group>
+            {choices ? (
+              <Group>
+                <Row
+                  label={t("Search model")}
+                  value={choices.label}
+                  chevron
+                  onPress={() => router.push({ pathname: "/memory", params: { view: "model" } })}
+                />
+              </Group>
+            ) : null}
             <MemoryGroups />
           </>
         )}

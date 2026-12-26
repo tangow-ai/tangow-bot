@@ -7,6 +7,7 @@ import { localMemoryOnly } from "./memory-tools.js";
 import { connectedModelIssue } from "./model-selection.js";
 import { parseModelSecret } from "./pi-oauth.js";
 
+/** Undefined keeps the default. Null signals an unavailable saved model. */
 export async function recallModel(
   { prisma }: ModelAccess,
   actor: { userId: string; spaceId: string },
@@ -30,7 +31,7 @@ export async function recallModel(
     modelId,
     thinkingLevel: null,
   });
-  if (!choice.model) return;
+  if (!choice.model) return null;
   // Resolve exactly this pair. Ordinary bot overrides can silently inherit a space default.
   const { transport, loadModel } = bindRun({
     ...choice,
@@ -44,12 +45,12 @@ export async function recallModel(
     secrets,
     classify: async () => ({ fallback: "no_decision_provider" }),
   });
-  if ("error" in selected) return;
+  if ("error" in selected) return null;
   if (
     choice.harness === "pi-native" &&
-    connectedModelIssue(selected.credential, modelProvider, modelId)
+    connectedModelIssue(selected.credential, modelProvider, modelId, "memory")
   )
-    return;
+    return null;
   return {
     runtime: transport.runtime,
     cli: transport.kind === "controller",

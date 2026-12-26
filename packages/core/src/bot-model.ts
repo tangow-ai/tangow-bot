@@ -131,15 +131,24 @@ export function modelChoiceGroups(
   const choices = connectedChoices(catalog, signedIn, labels.auto, piOptions(catalog));
   choices.unshift({ value: "", group: "", label: defaultModelLabel(catalog, labels) });
   if (saved && !choices.some((choice) => choice.value === saved)) {
-    const pair = parseModelOptionKey(saved);
-    const id =
-      (pair && catalogLabel(catalog.catalog, pair.provider, pair.modelId, catalog.routing)) ??
-      pair?.modelId ??
-      saved;
-    const label = signedIn === undefined ? id : `${id} · ${labels.unavailable}`;
+    const label = unavailableModelLabel(catalog, saved, signedIn, labels.unavailable);
     choices.splice(1, 0, { value: saved, group: "", label });
   }
   return choices;
+}
+
+function unavailableModelLabel(
+  catalog: ModelCatalog,
+  saved: string,
+  signedIn: boolean | undefined,
+  unavailable: string,
+) {
+  const pair = parseModelOptionKey(saved);
+  const label =
+    (pair && catalogLabel(catalog.catalog, pair.provider, pair.modelId, catalog.routing)) ??
+    pair?.modelId ??
+    saved;
+  return signedIn === undefined ? label : `${label} · ${unavailable}`;
 }
 
 /** The space itself cannot inherit. Its Auto routes only among connected Pi models. */
@@ -173,6 +182,8 @@ export function memoryModelChoices(
   signedIn: boolean | undefined,
   labels: { own: string; unavailable: string },
 ) {
+  const saved = catalog.me?.memoryModel;
+  if (saved === undefined) return null;
   const credentials = catalog.credentials
     .filter((credential) => !credential.needsReconnect)
     .map((credential) =>
@@ -182,15 +193,12 @@ export function memoryModelChoices(
     );
   const available = { ...catalog, credentials };
   const options = connectedChoices(available, signedIn, null, piOptions(available));
+  if (!saved && !options.length) return null;
   options.unshift({ value: "", group: "", label: labels.own });
-  const saved = catalog.me?.memoryModel;
   const value = saved ? modelOptionKey(saved.provider, saved.modelId) : "";
   const selected = options.find((option) => option.value === value);
   const label =
-    selected?.label ??
-    (signedIn === undefined && saved?.provider === CLAUDE_CODE_PROVIDER
-      ? saved.modelId
-      : `${labels.unavailable} · ${saved?.modelId}`);
+    selected?.label ?? unavailableModelLabel(catalog, value, signedIn, labels.unavailable);
   return { value, label, options };
 }
 

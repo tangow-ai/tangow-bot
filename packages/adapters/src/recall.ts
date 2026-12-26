@@ -41,7 +41,7 @@ type Recall = Pick<AgentRunRequest, "botId" | "threadId" | "model"> & {
   cli: boolean;
   secrets: string[];
   allowed(): boolean;
-  usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>): Promise<void>;
+  usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>, category?: "fixed"): Promise<void>;
 };
 
 export async function recall(
@@ -55,11 +55,13 @@ export async function recall(
   if (typeof question !== "string" || !question.trim() || question.length > 2000)
     return { error: "Ask a question of up to 2000 characters." };
 
+  context.signal.throwIfAborted();
   const { botId, threadId, secrets } = input;
   const startedAt = Date.now();
   const signal = AbortSignal.any([context.signal, AbortSignal.timeout(45_000)]);
   const read = new Map<string, MemorySource>();
-  const hits = new Map<string, string>();
+  let used = input.model;
+  let fallback = false;
   let calls = 0;
   let incomplete = false;
   function partial() {
@@ -76,23 +78,37 @@ export async function recall(
       { id: botId, userId: input.ownerId },
       input.primary,
     );
-    const selected = await recallModel(deps, context, input.model, input.bindRun, secrets).catch(
-      () => undefined,
-    );
-    if (selected) {
-      try {
-        return await ask(scope, selected);
-      } catch (error) {
-        // A server can retire a model before its catalog changes. Never replay a search.
-        if (signal.aborted || calls) throw error;
-      }
+    signal.throwIfAborted();
+    // Reserve the rest of the 45 seconds for the bot if the chosen model stalls.
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
+    async function preferred() {
+      const selected = await recallModel(deps, context, input.model, input.bindRun, secrets);
+      deadline.throwIfAborted();
+      if (!selected) return selected;
+      used = selected.model;
+      const result = await ask(scope, selected, deadline, "fixed");
+      // An answer without a lookup has no evidence, even if it is well formed.
+      return calls || !input.allowed() ? result : null;
     }
-    return ask(scope, input);
+    const result = await withAbort(preferred(), deadline).catch(() => null);
+    signal.throwIfAborted();
+    if (result) return result;
+    fallback = result === null;
+    if (fallback) {
+      used = input.model;
+      read.clear();
+      calls = 0;
+      incomplete = false;
+    }
+    return ask(scope, input, signal);
   }
   async function ask(
     scope: Awaited<ReturnType<typeof recallScope>>,
     { model, runtime, cli }: Pick<Recall, "model" | "runtime" | "cli">,
+    signal: AbortSignal,
+    category?: "fixed",
   ) {
+    const hits = new Map<string, string>();
     const clean = secretRedactor(secrets);
     const cleanExcerpt = secretRedactor(secrets, "excerpt");
     async function executeTool(name: string, args: Record<string, unknown>) {
@@ -100,6 +116,7 @@ export async function recall(
       if (!input.allowed()) return unavailable;
       if (++calls >= TURNS) return { error: "Search limit reached. Finish now." };
       const result = await searchMemory(deps.prisma, scope, name, args, hits);
+      signal.throwIfAborted();
       if (!input.allowed()) return unavailable;
       const lines = "lines" in result;
       for (const source of (lines ? result.lines : result.sources) ?? []) {
@@ -143,9 +160,10 @@ export async function recall(
       };
       let done: Extract<AgentRuntimeEvent, { type: "done" }> | undefined;
       for await (const event of runtime.run(request, { ...context, signal })) {
-        if (event.type === "usage") await input.usage(event);
+        if (event.type === "usage") await input.usage(event, category);
         if (event.type === "done") done = event;
       }
+      signal.throwIfAborted();
       if (!cli && done?.answer && done.answer.name !== "finish" && turn < TURNS) {
         const { name, value } = done.answer;
         history.push({ name, args: value, result: await executeTool(name, value) });
@@ -185,6 +203,9 @@ export async function recall(
     getLogger().info("agent.recall.completed", {
       runId: context.runId,
       durationMs: Date.now() - startedAt,
+      provider: used.provider,
+      model: used.id,
+      fallback,
       toolCalls: calls,
       partial: incomplete,
     });

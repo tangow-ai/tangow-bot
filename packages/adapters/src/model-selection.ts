@@ -30,17 +30,20 @@ export async function validateConnectedModelChoice(
   actor: Pick<Actor, "userId" | "spaceId">,
   provider: string,
   modelId: string,
+  purpose: "memory" | "category" = "category",
 ) {
   const credential = await findModelCredential(prisma, actor, provider, modelId);
-  return connectedModelIssue(credential, provider, modelId);
+  return connectedModelIssue(credential, provider, modelId, purpose);
 }
 
 export function connectedModelIssue(
   credential: ModelCredential,
   provider: string,
   modelId: string,
+  purpose: "memory" | "category",
 ) {
-  if (!credential || credential.authFailedAt) return MODEL_PROVIDER_NOT_CONNECTED_MESSAGE;
+  if (!credential || (purpose === "memory" && credential.authFailedAt))
+    return MODEL_PROVIDER_NOT_CONNECTED_MESSAGE;
   // A custom server only advertises the model saved with this connection.
   const available =
     provider === OPENAI_COMPATIBLE_PROVIDER_ID

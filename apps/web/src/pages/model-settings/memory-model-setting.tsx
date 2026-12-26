@@ -17,8 +17,10 @@ export function MemoryModelSetting() {
     unavailable: t`Unavailable`,
   });
 
+  if (!choices) return null;
+
   async function choose(key: string) {
-    if (key === choices.value) return;
+    if (key === choices?.value) return;
     setSaving(true);
     setError(null);
     try {
@@ -32,12 +34,12 @@ export function MemoryModelSetting() {
   }
 
   return (
-    <fieldset disabled={saving || !me} className="mb-5 min-w-0">
+    <fieldset disabled={saving} className="mb-5 min-w-0">
       <div className="text-meta text-muted-foreground">{t`Search model`}</div>
       <ModelPicker
         ariaLabel={t`Search model`}
         value={choices.value}
-        selectedLabel={me ? choices.label : ""}
+        selectedLabel={choices.label}
         options={choices.options.map(({ value, group, label }) => ({
           id: value,
           provider: group,

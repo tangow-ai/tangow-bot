@@ -730,16 +730,21 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const { provider, modelId } = memoryModel;
           const harness = managedHarness(provider);
           if (harness) {
-            const choice = managedModel(harness, modelId);
-            const { models } = harnessRegistry[harness];
-            if (choice?.mode !== "fixed" || models.kind !== "managed")
+            if (modelId === "auto")
               throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
-            const access = await models.access(
+            await validateManagedModel(deps, context.actor, harness, modelId);
+            const setup = await modelSetup(deps, context.actor, {
+              userId: context.actor.userId,
+              modelProvider: provider,
+              modelId,
+              thinkingLevel: null,
+            });
+            const issue = await agentModelIssue(
               { ...deps, secretStore: deps.secrets },
               context.actor,
-              choice,
+              [setup],
             );
-            if (access.error) throw new ORPCError("BAD_REQUEST", { message: access.error });
+            if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
           } else {
             assertPiProvider(provider);
             const error = await validateConnectedModelChoice(
@@ -747,6 +752,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               context.actor,
               provider,
               modelId,
+              "memory",
             );
             if (error) throw new ORPCError("BAD_REQUEST", { message: error });
           }
