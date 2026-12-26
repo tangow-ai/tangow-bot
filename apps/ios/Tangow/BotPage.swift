@@ -83,6 +83,9 @@ struct BotPage: View {
         dismiss()
       }
     }
+    .task(id: tab == .knowledge ? page.memoryVersion + revision : nil) {
+      if tab == .knowledge { await page.loadTeamMemory() }
+    }
     .task(id: tab) {
       if tab == .activity && page.profile != nil { await page.loadActivity() }
     }

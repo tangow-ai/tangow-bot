@@ -67,6 +67,8 @@ struct BotActivity: Decodable {
   var expanded = Set<String>()
   var stopping = Set<String>()
   var busy = false
+  var teamMemory: [MemoryDoc]?
+  var memoryVersion = 0
   var scratchDraft = ""
 
   init(_ session: Session, id: String, chat: Chat? = nil) {

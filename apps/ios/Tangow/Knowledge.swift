@@ -7,7 +7,9 @@ struct Knowledge: View {
   var body: some View {
     Group {
       Memories(page: page, team: false, document: $document)
-      Memories(page: page, team: true, document: $document)
+      if let team = page.teamMemory {
+        Memories(page: page, team: true, document: $document, teamDocs: team)
+      }
       Section(t("Files")) { Folder(page: page, path: "") }
       Scratchpad(page: page)
     }
@@ -16,22 +18,22 @@ struct Knowledge: View {
 
 struct MemoryDoc: Decodable, Identifiable {
   let id, path, content, updatedAt: String
+  let revision: Int
 }
 
 private struct Memories: View {
-  struct Sharing: Decodable { let visibility: String }
+
   let page: BotModel
   let team: Bool
   @Binding var document: MemoryDoc?
   @State private var docs: [MemoryDoc]?
-  @State private var show = false
+  var teamDocs: [MemoryDoc]? = nil
   @State private var failed = false
-  @State private var attempt = 0
 
   var body: some View {
     Section {
-      if let docs {
-        if docs.isEmpty && show { Text(t("Nothing remembered yet")).foregroundStyle(.secondary) }
+      if let docs = teamDocs ?? docs {
+        if docs.isEmpty { Text(t("Nothing remembered yet")).foregroundStyle(.secondary) }
         ForEach(docs) { doc in
           Button {
             document = doc
@@ -50,28 +52,35 @@ private struct Memories: View {
           }.buttonStyle(.plain)
         }
       } else if failed {
-        Button(t("Try again.")) { attempt += 1 }
-      } else {
+        Button(t("Try again.")) { page.memoryVersion += 1 }
+      } else if !team {
         ProgressView(t("Loading…"))
       }
     } header: {
-      if !team || show { Text(team ? t("Team memory") : t("Memory")) }
+      Text(team ? t("Team memory") : t("Memory"))
     }
-    .task(id: attempt) {
+    .task(id: page.memoryVersion) {
+      guard !team else { return }
       failed = false
-      do {
-        let list: [MemoryDoc] = try await page.rpc("memory/list", ["scope": team ? "team" : "bot"])
-        show = !team || !list.isEmpty
-        if !show {
-          let sharing: Sharing = try await page.rpc("bots/sharing")
-          show = sharing.visibility != "private"
-        }
-        docs = list
-      } catch {
-        failed = !team
-        if team { docs = [] }
-      }
+      do { docs = try await page.rpc("memory/list", ["scope": "bot"]) } catch { failed = true }
     }
+  }
+}
+
+extension BotModel {
+  func loadTeamMemory() async {
+    struct Sharing: Decodable { let visibility: String }
+    do {
+      let list: [MemoryDoc] = try await rpc("memory/list", ["scope": "team"])
+      if list.isEmpty {
+        let sharing: Sharing = try await rpc("bots/sharing")
+        if sharing.visibility == "private" {
+          teamMemory = nil
+          return
+        }
+      }
+      teamMemory = list
+    } catch { teamMemory = nil }
   }
 }
 
@@ -113,6 +122,7 @@ struct BotEditor: View {
   private var original: String { doc?.content ?? page.profile?.description ?? "" }
   @State private var draft: String?
   @State private var busy = false
+  @State private var warning: String?
   @State private var discard = false
   @State private var failed = false
   @Environment(\.dismiss) private var dismiss
@@ -121,55 +131,58 @@ struct BotEditor: View {
 
   var body: some View {
     NavigationStack {
-      TextEditor(
-        text: Binding(
-          get: { value },
-          set: {
-            if doc != nil { draft = $0 } else { page.edit("description", $0) }
-          })
-      )
-      .disabled(page.locked || busy).padding().navigationTitle(doc?.path ?? t("Description"))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(page.locked ? t("Close") : t("Cancel")) {
-            if dirty && !page.locked { discard = true } else { dismiss() }
-          }.disabled(busy)
-        }
-        if !page.locked {
-          ToolbarItem(placement: .confirmationAction) {
-            Button(t("Save")) {
-              if doc == nil
-                && value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
-              {
-                clear = true
-              } else {
-                save()
-              }
-            }.disabled(!dirty || busy)
+      VStack {
+        if let warning { SettingsError(message: warning) }
+        TextEditor(
+          text: Binding(
+            get: { value },
+            set: {
+              if doc != nil { draft = $0 } else { page.edit("description", $0) }
+            })
+        )
+      }.disabled(page.locked || busy).padding().navigationTitle(doc?.path ?? t("Description"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(page.locked ? t("Close") : t("Cancel")) {
+              if dirty && !page.locked { discard = true } else { dismiss() }
+            }.disabled(busy)
+          }
+          if !page.locked {
+            ToolbarItem(placement: .confirmationAction) {
+              Button(t("Save")) {
+                if doc == nil
+                  && value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
+                {
+                  clear = true
+                } else {
+                  save()
+                }
+              }.disabled(!dirty || busy)
+            }
           }
         }
-      }
-      .alert(t("Clear description?"), isPresented: $clear) {
-        Button(t("Cancel"), role: .cancel) {}
-        Button(t("Clear"), role: .destructive) { save() }
-      }
-      .alert(t("Discard changes?"), isPresented: $discard) {
-        Button(t("Keep editing"), role: .cancel) {}
-        Button(t("Discard"), role: .destructive) {
-          if doc == nil {
-            page.edits["description"] = nil
-            page.errors.remove("description")
-          }
-          dismiss()
+        .alert(t("Clear description?"), isPresented: $clear) {
+          Button(t("Cancel"), role: .cancel) {}
+          Button(t("Clear"), role: .destructive) { save() }
         }
-      }
-      .alert(t("Could not save"), isPresented: $failed) {}
+        .alert(t("Discard changes?"), isPresented: $discard) {
+          Button(t("Keep editing"), role: .cancel) {}
+          Button(t("Discard"), role: .destructive) {
+            if doc == nil {
+              page.edits["description"] = nil
+              page.errors.remove("description")
+            }
+            dismiss()
+          }
+        }
+        .alert(t("Could not save"), isPresented: $failed) {}
     }.interactiveDismissDisabled(busy || dirty)
   }
 
   private func save() {
     guard !busy, !page.locked else { return }
+    warning = nil
     let draft = value
     busy = true
     Task {
@@ -177,7 +190,8 @@ struct BotEditor: View {
       do {
         if let doc {
           let _: MemoryDoc = try await page.rpc(
-            "memory/update", ["documentId": doc.id, "content": draft])
+            "memory/update",
+            ["documentId": doc.id, "content": draft, "revision": String(doc.revision)])
         } else {
           page.edit("description", draft)
           await page.save("description")
@@ -187,7 +201,10 @@ struct BotEditor: View {
           }
         }
         dismiss()
-      } catch { failed = true }
+      } catch {
+        warning = Language.shared.template(settingsFailure(error, t("Could not save")))
+        page.memoryVersion += 1
+      }
     }
   }
 }

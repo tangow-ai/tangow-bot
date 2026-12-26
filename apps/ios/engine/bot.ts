@@ -20,11 +20,15 @@ import { unwrap, wire } from "./wire.js";
 
 export function botRequest(path: string, botId: string, args: Record<string, string>) {
   switch (path) {
+    case "memory/update": {
+      const revision = Number(args.revision);
+      if (!Number.isSafeInteger(revision) || revision < 1) throw Error();
+      return wire(path, { documentId: args.documentId, content: args.content, revision });
+    }
     case "bots/activity":
       return wire(path, { botId, cursor: args.cursor ? JSON.parse(args.cursor) : undefined });
     case "scratchpad/remove":
     case "scratchpad/update":
-    case "memory/update":
     case "runs/stop":
     case "runs/recap":
       return wire(path, args);

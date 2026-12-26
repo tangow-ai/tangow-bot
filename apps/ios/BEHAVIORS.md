@@ -584,3 +584,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · testNewSuccessKeepsGroupOpen — Keep expanded runs open across refreshes.
 - S15a · testDeleteMemoryChoicesAndPrimaryGuard — Send the chosen memory flag and block primary deletion.
 - S15a · Manual — Render reports with chat Markdown and open their source outside the report sheet.
+
+## S15b Bot settings
+
+- S15b · testBotPage — Keep a refused memory draft and its warning editable, refresh the list and refuse the stale revision again.
+- S15b · testBotPage — Discard, reopen the latest text and save against its revision.
