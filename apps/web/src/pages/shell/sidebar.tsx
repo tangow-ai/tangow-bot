@@ -16,6 +16,7 @@ import { SidebarRail } from "./sidebar-rail";
 import type { SidebarRosterProps } from "./sidebar-roster";
 import { SidebarRoster } from "./sidebar-roster";
 import { columnGroups, spaceHasUnread } from "./space-column";
+import { SpacePager } from "./space-pager";
 import { ALL_SPACES, SpaceSwitcher } from "./space-switcher";
 import type { UserMenuProps } from "./user-menu";
 import { UserMenu } from "./user-menu";
@@ -69,10 +70,11 @@ export function BotsSidebar(props: BotsSidebarProps) {
   const multiSpace = spaces.length > 1;
   // "All spaces" lists every space in turn, each under its name, folded with a click on it.
   const everySpace = allSpaces && multiSpace;
-  const shownGroups = everySpace
-    ? sidebarGroups
-    : columnGroups(sidebarGroups, multiSpace ? activeSpaceId : undefined);
-  const columnEmpty = rosterLoaded && shownGroups.every((group) => group.bots.length === 0);
+  const restId = everySpace ? ALL_SPACES : activeSpaceId;
+  // A sideways swipe walks the spaces, then All spaces, as on the iPhone. The header follows it
+  // at once; the space itself switches when the swipe rests.
+  const [swipeId, setSwipeId] = useState<string | null>(null);
+  const pages = multiSpace ? [...spaces.map((space) => space.id), ALL_SPACES] : [restId];
   const foldKey = (spaceId: string) => `space:${spaceId}`;
   // The space whose chats run under the top of the list, named over its faded edge.
   const [stuckSpaceId, setStuckSpaceId] = useState<string | null>(null);
@@ -81,10 +83,10 @@ export function BotsSidebar(props: BotsSidebarProps) {
   // leaves a stale name over the list.
   const syncStuckSpace = () => {
     const list = listRef.current;
-    setStuckSpaceId(everySpace && list ? stuckSpaceIn(list) : null);
+    setStuckSpaceId(list ? stuckSpaceIn(list) : null);
   };
   useLayoutEffect(syncStuckSpace);
-  const stuckSpace = everySpace ? spaces.find((space) => space.id === stuckSpaceId) : undefined;
+  const stuckSpace = spaces.find((space) => space.id === stuckSpaceId);
   const spaceTitle = (space: Space, folded: boolean, overlay: boolean) => {
     const unread = folded && spaceHasUnread(sidebarGroups, space.id);
     return (
@@ -118,6 +120,10 @@ export function BotsSidebar(props: BotsSidebarProps) {
       </button>
     );
   };
+  const selectSpaceView = (id: string) => {
+    setAllSpacesPref(id === ALL_SPACES);
+    if (id !== ALL_SPACES) onSelectSpace(id);
+  };
   const switcher = multiSpace ? (
     <SpaceSwitcher
       spaces={spaces.map((space) => ({
@@ -126,11 +132,8 @@ export function BotsSidebar(props: BotsSidebarProps) {
         canDelete: space.canDelete === true,
         unread: spaceHasUnread(sidebarGroups, space.id),
       }))}
-      activeId={everySpace ? ALL_SPACES : activeSpaceId}
-      onSelect={(id) => {
-        setAllSpacesPref(id === ALL_SPACES);
-        if (id !== ALL_SPACES) onSelectSpace(id);
-      }}
+      activeId={swipeId ?? restId}
+      onSelect={selectSpaceView}
       onNew={() => setNewSpaceOpen(true)}
       onDelete={(id) => setDeleteSpaceTarget(spaces.find((space) => space.id === id) ?? null)}
     />
@@ -239,64 +242,90 @@ export function BotsSidebar(props: BotsSidebarProps) {
           />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it.
               The list's titles sit 16 from the screen's edge, as content does on every page. */}
-          {stuckSpace ? (
-            <div className="relative z-10 h-0">
-              {spaceTitle(stuckSpace, collapsedSidebarSections.has(foldKey(stuckSpace.id)), true)}
-            </div>
-          ) : null}
-          <div
-            ref={listRef}
-            onScroll={syncStuckSpace}
-            data-stuck={stuckSpace ? "" : undefined}
-            className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:px-3"
+          <SpacePager
+            pages={pages}
+            activeId={restId}
+            swipeId={swipeId}
+            onSwipe={setSwipeId}
+            onSettle={(id) => {
+              setSwipeId(null);
+              if (id !== restId) selectSpaceView(id);
+            }}
           >
-            {everySpace ? (
-              spaces.map((space, index) => {
-                const folded = collapsedSidebarSections.has(foldKey(space.id));
-                const previous = spaces[index - 1];
-                return (
+            {(pageId) => {
+              const everyPage = pageId === ALL_SPACES;
+              const pageGroups =
+                everyPage || !multiSpace ? sidebarGroups : columnGroups(sidebarGroups, pageId);
+              const pageEmpty = rosterLoaded && pageGroups.every((group) => !group.bots.length);
+              return (
+                <>
+                  {everyPage && stuckSpace ? (
+                    <div className="relative z-10 h-0">
+                      {spaceTitle(
+                        stuckSpace,
+                        collapsedSidebarSections.has(foldKey(stuckSpace.id)),
+                        true,
+                      )}
+                    </div>
+                  ) : null}
                   <div
-                    key={space.id}
-                    data-space-block={space.id}
-                    // A folded space sits one row under the last; an open one leaves more room than a section does.
-                    className={
-                      !previous
-                        ? ""
-                        : collapsedSidebarSections.has(foldKey(previous.id))
-                          ? "mt-2"
-                          : "mt-11"
-                    }
+                    ref={everyPage ? listRef : undefined}
+                    onScroll={everyPage ? syncStuckSpace : undefined}
+                    data-stuck={everyPage && stuckSpace ? "" : undefined}
+                    className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:px-3"
                   >
-                    {spaceTitle(space, folded, false)}
-                    {folded ? null : (
-                      <div className="mt-1">
-                        <SidebarRoster
-                          {...props}
-                          sidebarGroups={columnGroups(sidebarGroups, space.id)}
-                        />
-                      </div>
+                    {everyPage ? (
+                      spaces.map((space, index) => {
+                        const folded = collapsedSidebarSections.has(foldKey(space.id));
+                        const previous = spaces[index - 1];
+                        return (
+                          <div
+                            key={space.id}
+                            data-space-block={space.id}
+                            // A folded space sits one row under the last; an open one leaves more room than a section does.
+                            className={
+                              !previous
+                                ? ""
+                                : collapsedSidebarSections.has(foldKey(previous.id))
+                                  ? "mt-2"
+                                  : "mt-11"
+                            }
+                          >
+                            {spaceTitle(space, folded, false)}
+                            {folded ? null : (
+                              <div className="mt-1">
+                                <SidebarRoster
+                                  {...props}
+                                  sidebarGroups={columnGroups(sidebarGroups, space.id)}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <SidebarRoster {...props} sidebarGroups={pageGroups} />
                     )}
+                    {pageEmpty ? (
+                      <button
+                        type="button"
+                        data-testid="column-create-bot"
+                        onClick={() => setPanel("create")}
+                        className="flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start text-row-name text-foreground hover:bg-sidebar-accent"
+                      >
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground">
+                          <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+                        </span>
+                        <Trans>Create new Bot</Trans>
+                      </button>
+                    ) : null}
+                    {/* Archived chats are loaded for the active space only. */}
+                    {pageId === restId ? <SidebarArchived {...props} /> : null}
                   </div>
-                );
-              })
-            ) : (
-              <SidebarRoster {...props} sidebarGroups={shownGroups} />
-            )}
-            {columnEmpty ? (
-              <button
-                type="button"
-                data-testid="column-create-bot"
-                onClick={() => setPanel("create")}
-                className="flex w-full items-center gap-2.75 rounded-row px-2.5 py-2.25 text-start text-row-name text-foreground hover:bg-sidebar-accent"
-              >
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground">
-                  <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
-                </span>
-                <Trans>Create new Bot</Trans>
-              </button>
-            ) : null}
-            <SidebarArchived {...props} />
-          </div>
+                </>
+              );
+            }}
+          </SpacePager>
         </section>
       </div>
     </aside>
