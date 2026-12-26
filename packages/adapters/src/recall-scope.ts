@@ -44,10 +44,15 @@ export async function recallScope(
       select: { ciphertext: true },
     });
     if (!row) return true;
-    const secret = parseModelSecret(secretStore.load(row.ciphertext, credential.secretId));
-    const restricted =
-      secret.kind !== "openai_compatible" ||
-      localMemoryOnly({ provider, id: "", baseUrl: secret.baseUrl });
+    let restricted: boolean;
+    try {
+      const secret = parseModelSecret(secretStore.load(row.ciphertext, credential.secretId));
+      restricted =
+        secret.kind !== "openai_compatible" ||
+        localMemoryOnly({ provider, id: "", baseUrl: secret.baseUrl });
+    } catch {
+      restricted = true;
+    }
     endpoints.set(credential.secretId, restricted);
     return restricted;
   }
@@ -70,7 +75,13 @@ export async function recallScope(
     },
   });
   for (const other of others) {
-    const choice = agentModelChoice(userId, other.space.memberships[0], other);
+    let choice: ReturnType<typeof agentModelChoice>;
+    try {
+      choice = agentModelChoice(userId, other.space.memberships[0], other);
+    } catch {
+      // A stale model selection must not prevent searching unrelated threads.
+      continue;
+    }
     if (choice.harness === "pi-native") {
       const account = { userId, spaceId: other.spaceId };
       const { overrideCredential, defaultCredential, settings } = await modelConnections(

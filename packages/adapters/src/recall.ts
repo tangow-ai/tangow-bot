@@ -60,6 +60,7 @@ export async function recall(
   const read = new Map<string, MemorySource>();
   const hits = new Map<string, string>();
   const clean = secretRedactor(secrets);
+  const cleanExcerpt = secretRedactor(secrets, "excerpt");
   let calls = 0;
   let incomplete = false;
   function partial() {
@@ -82,14 +83,13 @@ export async function recall(
       if (++calls >= TURNS) return { error: "Search limit reached. Finish now." };
       const result = await searchMemory(deps.prisma, scope, name, args, hits);
       if (!input.allowed()) return unavailable;
-      if ("lines" in result) for (const line of result.lines) hits.set(line.id, line.excerpt);
-      if ("sources" in result && result.sources)
-        for (const source of result.sources)
-          read.set(source.id, {
-            ...source,
-            author: clean(source.author),
-            excerpt: clean(source.excerpt),
-          });
+      const lines = "lines" in result;
+      for (const source of (lines ? result.lines : result.sources) ?? []) {
+        if (lines) hits.set(source.id, source.excerpt);
+        source.author = clean(source.author);
+        source.excerpt = cleanExcerpt(source.excerpt);
+        if (!lines) read.set(source.id, source);
+      }
       return result;
     }
 
@@ -133,8 +133,19 @@ export async function recall(
         history.push({ name, args: value, result: await executeTool(name, value) });
         continue;
       }
-      const result = finish.safeParse(cli ? JSON.parse(done?.text ?? "") : done?.answer?.value);
-      if (!result.success) return partial();
+      const text = done?.text ?? "";
+      const result = finish.safeParse(
+        cli
+          ? JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1))
+          : done?.answer?.name === "finish"
+            ? done.answer.value
+            : undefined,
+      );
+      if (!result.success) {
+        if (cli || turn === TURNS) return partial();
+        history.push({ error: "Choose exactly one action" });
+        continue;
+      }
       const sources: MemorySource[] = [];
       for (const id of new Set(result.data.sources)) {
         const source = read.get(id);

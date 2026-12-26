@@ -1,5 +1,5 @@
 import type { AgentRuntime } from "@tangow/adapter-kit";
-import type { PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
@@ -37,8 +37,15 @@ beforeAll(async () => {
       data: { id, userId: id, organizationId, role: "member", createdAt },
     });
   }
-  for (const spaceId of ["home", "work", "left", "auto"]) {
-    await prisma.space.create({ data: { id: spaceId, name: spaceId, organizationId } });
+  for (const spaceId of ["home", "work", "left", "auto", "deleting"]) {
+    await prisma.space.create({
+      data: {
+        id: spaceId,
+        name: spaceId,
+        organizationId,
+        deletingAt: spaceId === "deleting" ? createdAt : null,
+      },
+    });
     if (spaceId !== "left")
       await prisma.spaceMember.create({
         data: {
@@ -74,13 +81,29 @@ beforeAll(async () => {
       modelId: "custom",
     },
   });
-  for (const [id, spaceId, userId] of [
+  await prisma.secret.create({
+    data: { id: "broken", ciphertext: "invalid", kind: "model", userId: "person" },
+  });
+  const broken = await prisma.userModelCredential.create({
+    data: { userId: "person", provider: "openai-compatible", label: "Broken", secretId: "broken" },
+  });
+  await prisma.spaceModelPreference.createMany({
+    data: [
+      { spaceId: "home", userId: "person", credentialId: credential.id, modelId: "fixed" },
+      { spaceId: "home", userId: "person", credentialId: broken.id, modelId: "broken" },
+    ],
+  });
+  for (const [id, spaceId, userId, modelProvider] of [
     ["main", "home", "person"],
     ["second", "work", "person"],
     ["removed", "left", "person"],
     ["shared", "home", "other"],
     ["archived", "home", "person"],
-    ["local", "home", "person"],
+    ["local", "home", "person", "local"],
+    ["fixed", "home", "person", "openai-compatible"],
+    ["broken", "home", "person", "openai-compatible"],
+    ["retired", "home", "person", "codex"],
+    ["deleting", "deleting", "person"],
     ["automatic", "auto", "person"],
   ] as const) {
     await prisma.bot.create({
@@ -92,7 +115,8 @@ beforeAll(async () => {
         color: "blue",
         visibility: id === "shared" ? "space" : "private",
         archivedAt: id === "archived" ? createdAt : null,
-        ...(id === "local" ? { modelProvider: "local", modelId: "small" } : {}),
+        modelProvider,
+        modelId: modelProvider && id,
       },
     });
     await prisma.thread.create({ data: { id, userId, spaceId, botId: id } });
@@ -141,6 +165,12 @@ beforeAll(async () => {
         { ...message(7, "reply", "sample"), type: "bot.text", botId: id },
         message(8, "channel", "sample", "channel"),
         message(9, "later", "sample changed"),
+        // A whole page of hidden hits precedes the visible ones.
+        ...Array.from({ length: 100 }, (_, i) => ({
+          ...message(i + 10, `peer-${i}`, "sample"),
+          type: "assistant.text",
+          runId: run.id,
+        })),
       ],
     });
   }
@@ -164,6 +194,7 @@ beforeAll(async () => {
   const note = { content: text, path: "note.md", spaceId, userId, scope: "bot" };
   await prisma.memoryDocument.createMany({
     data: [
+      { ...note, id: "about", scope: "user", spaceId: null, path: "About you.md" },
       { ...note, id: "note", botId },
       { ...note, id: "outside", scope: "user", spaceId: "work" },
       { ...note, id: "team-note", botId: "shared", scope: "team", userId: "other" },
@@ -185,7 +216,18 @@ async function grepIds(access: Awaited<ReturnType<typeof scope>>, args = {}) {
 }
 
 it("widens only conversation access for a primary bot, honoring membership, local routes and history cuts", async () => {
-  const own = ["channel", "current", "global", "kept", "later", "note", "reply", "space", "team"];
+  const own = [
+    "about",
+    "channel",
+    "current",
+    "global",
+    "kept",
+    "later",
+    "note",
+    "reply",
+    "space",
+    "team",
+  ];
   expect(await grepIds(await scope())).toEqual(own);
   const primary = await scope(true);
   expect(await grepIds(primary)).toEqual([...own, "second"].sort());
@@ -195,6 +237,10 @@ it("widens only conversation access for a primary bot, honoring membership, loca
     "member",
     "removed",
     "archived",
+    "fixed",
+    "deleting",
+    "broken",
+    "retired",
     "automatic",
     "local",
     "group",
@@ -259,13 +305,14 @@ function run(
   script: AgentRuntime["run"],
   allowed = () => true,
   secrets: string[] = [],
+  signal = context.signal,
 ) {
   const runtime = new ScriptedAgentRuntime();
   runtime.run = script;
   const billed = vi.fn(async () => {});
   const result = recall(
     deps(),
-    context,
+    { ...context, signal },
     {
       runtime,
       cli,
@@ -296,7 +343,7 @@ it("runs the CLI with only the search tools and copies the cited excerpt from th
     yield usage;
     yield {
       type: "done",
-      text: JSON.stringify({ answer: "Changed", sources: ["unknown", "later"] }),
+      text: '```json\n{"answer":"Changed","sources":["unknown","later"]}\n```',
     };
   });
   expect(await result).toEqual({
@@ -410,12 +457,13 @@ it("withholds the result and refuses new reads if outside steering arrives durin
   expect(later).toEqual({ error: expect.stringContaining("unavailable") });
 });
 
-it("masks known secrets in the model answer and the server's copy of the excerpt", async () => {
+it("masks known secrets in the prompt, answer and server's copy of the excerpt", async () => {
+  const prompts: string[] = [];
   const { result } = run(
     false,
     async function* (request) {
       const { history } = JSON.parse(request.prompt);
-      if (history.length) expect(history[0].result.sources[0].excerpt).not.toContain("changed");
+      prompts.push(request.prompt);
       yield {
         type: "done",
         answer: history.length
@@ -429,5 +477,94 @@ it("masks known secrets in the model answer and the server's copy of the excerpt
   expect(await result).toMatchObject({
     answer: "It [redacted]",
     sources: [{ id: "later", excerpt: "sample [redacted]" }],
+  });
+  expect(prompts.join(" ")).not.toContain("changed");
+});
+
+it("continues after missing or malformed actions until one valid finish", async () => {
+  const { result, billed } = run(false, async function* (request) {
+    const { history } = JSON.parse(request.prompt);
+    if (history.length) expect(history.at(-1)).toEqual({ error: "Choose exactly one action" });
+    yield usage;
+    if (!history.length) yield { type: "done", text: "Looking" };
+    else
+      yield {
+        type: "done",
+        answer: {
+          name: "finish",
+          value: { answer: history.length === 1 ? "x".repeat(2001) : "Unknown", sources: [] },
+        },
+      };
+  });
+  expect(await result).toEqual({ answer: "Unknown", sources: [] });
+  expect(billed).toHaveBeenCalledTimes(3);
+});
+
+it("propagates parent cancellation instead of returning partial evidence", async () => {
+  const parent = new AbortController();
+  const { result } = run(
+    false,
+    async function* () {
+      parent.abort(new Error("Parent cancelled"));
+      yield { type: "done", text: "Too late" };
+    },
+    undefined,
+    [],
+    parent.signal,
+  );
+  await expect(result).rejects.toThrow("Parent cancelled");
+});
+
+it("limits PostgreSQL execution to two seconds inside the grep transaction only", async () => {
+  const transaction = prisma.$transaction.bind(prisma);
+  let timeout: unknown;
+  const spy = vi
+    .spyOn(prisma, "$transaction")
+    .mockImplementation(async (work: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+      transaction(async (tx) => {
+        const result = await work(tx);
+        timeout = await tx.$queryRaw`SHOW statement_timeout`;
+        return result;
+      }),
+    );
+  try {
+    await grepIds(await scope());
+    expect(timeout).toEqual([{ statement_timeout: "2s" }]);
+    expect(await prisma.$queryRaw`SHOW statement_timeout`).toEqual([{ statement_timeout: "0" }]);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("masks both cut ends of excerpts before returning them to either model", async () => {
+  const secret = "unlisted-phrase";
+  // Center the marker so the 4,000-character read cuts through both copies.
+  const content = `${"x".repeat(1000)}${secret}${" ".repeat(1654)}marker${" ".repeat(2326)}${secret}`;
+  await prisma.memoryDocument.create({
+    data: {
+      id: "edges",
+      userId: "person",
+      spaceId: "home",
+      scope: "user",
+      path: "edges.md",
+      content,
+    },
+  });
+  const { result } = run(
+    true,
+    async function* (request) {
+      await request.executeTool!("memory_grep", { in: "notes", pattern: "marker" }, "1");
+      const read = await request.executeTool!("memory_read", { id: "edges" }, "2");
+      expect(JSON.stringify(read)).not.toMatch(/phrase|unlisted/);
+      yield { type: "done", text: '{"answer":"OK","sources":["edges"]}' };
+    },
+    undefined,
+    [secret],
+  );
+  expect(await result).toMatchObject({
+    answer: "OK",
+    sources: [
+      { id: "edges", excerpt: expect.stringMatching(/^\[redacted\] +marker +\[redacted\]$/) },
+    ],
   });
 });

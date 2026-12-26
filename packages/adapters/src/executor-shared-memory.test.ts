@@ -4,9 +4,10 @@ import type {
   MemoryReadRequest,
   SaveMemoryRequest,
 } from "@tangow/adapter-kit";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
+import * as memorySearch from "./memory-search.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
 
 vi.mock("./computer-lifecycle.js", async (importOriginal) => ({
@@ -27,6 +28,8 @@ function fixture(options: {
   trigger?: string;
   model?: { provider: string; baseUrl?: string };
   tools?: string[];
+  primary?: boolean;
+  helper?: boolean;
 }) {
   const run = {
     id: "run-1",
@@ -70,7 +73,9 @@ function fixture(options: {
     },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
+    usageRecord: { create: vi.fn() },
     run: {
+      createManyAndReturn: async () => [{ id: "helper-run" }],
       findMany: vi.fn(async () => []),
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),
@@ -92,7 +97,18 @@ function fixture(options: {
         computerId: "computer-1",
         computer: { id: "computer-1", scope: "dedicated" },
       })),
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(async ({ select }: { select?: { modelProvider?: boolean } }) =>
+        select?.modelProvider
+          ? [
+              {
+                id: "other",
+                spaceId: run.spaceId,
+                userId: "owner",
+                space: { memberships: [{ modelAuto: false }] },
+              },
+            ]
+          : [],
+      ),
     },
     attempt: {
       count: vi.fn(async () => 0),
@@ -103,10 +119,13 @@ function fixture(options: {
     thread: {
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.threadId,
+        botId: run.userId === "owner" ? run.botId : null,
         groupId: people ? "group-1" : null,
       })),
     },
+    botSection: { findMany: async () => [] },
     chatGroup: {
+      findMany: async () => [],
       findUnique: async () => ({
         name: "Group",
         userId: "owner",
@@ -116,10 +135,20 @@ function fixture(options: {
     },
     chatGroupPerson: { findMany: async () => people },
     routine: { findFirst: async () => null },
-    task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })) },
+    task: {
+      create: async () => ({ id: "helper-task" }),
+      findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })),
+    },
     connection: { findMany: vi.fn(async () => []) },
-    user: { findUnique: async () => null, findMany: async () => [] },
-    spaceMember: { findUnique: async () => ({ modelAuto: false }) },
+    user: {
+      findUnique: async () => (options.primary ? { primaryBotId: run.botId } : null),
+      findMany: async () => [],
+    },
+    spaceMember: {
+      findMany: async () => [],
+      findFirst: async () => null,
+      findUnique: async () => ({ modelAuto: false }),
+    },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: {
       findFirst: async () =>
@@ -175,10 +204,37 @@ function fixture(options: {
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
   const results: unknown[] = [];
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
+    if (request.answer) {
+      const { history } = JSON.parse(request.prompt);
+      yield {
+        type: "usage" as const,
+        model: "small",
+        provider: "test",
+        inputTokens: 9,
+        outputTokens: 3,
+      };
+      yield {
+        type: "done" as const,
+        answer: history.length
+          ? { name: "finish", value: { answer: "Found", sources: ["source"] } }
+          : { name: "memory_read", value: { id: "source" } },
+      };
+      return;
+    }
+    const agent = options.helper
+      ? await request.startSubagent!({
+          callId: "helper",
+          name: "test",
+          task: "Find",
+          args: {},
+          model: { provider: "test", id: "small" },
+          modelDecision: { mode: "fixed", provider: "test", modelId: "small" },
+        })
+      : request;
     if (options.untrustedSteering) await request.claimSteering!([]);
     for (const name of options.tools ?? ["remember"]) {
       results.push(
-        await request.executeTool!(name, { content: "Ship on Thursdays", ...options.args }, name),
+        await agent.executeTool!(name, { content: "Ship on Thursdays", ...options.args }, name),
       );
     }
     yield { type: "done" as const, text: "Noted." };
@@ -214,6 +270,7 @@ function fixture(options: {
   return {
     execute,
     results,
+    usage: prisma.usageRecord.create,
     read,
     save,
     scratchpad: prisma.scratchpadItem.findMany,
@@ -468,4 +525,44 @@ describe("memory isolation in group chats", () => {
       hidden.map(() => ({ error: expect.stringContaining("unavailable") })),
     );
   });
+});
+
+it.each([
+  { primary: true, runUserId: "owner", bots: ["bot-1", "other"] },
+  { primary: false, runUserId: "owner", bots: ["bot-1"] },
+  { primary: false, runUserId: "member", bots: ["bot-1"] },
+])(
+  "scopes recall and bills both calls for $runUserId, primary=$primary",
+  async ({ primary, runUserId, bots }) => {
+    const search = vi.spyOn(memorySearch, "searchMemory").mockResolvedValue({
+      sources: [{ id: "source", author: "person", at: "2025-01-01", excerpt: "Evidence" }],
+    });
+    onTestFinished(() => {
+      search.mockRestore();
+    });
+    const f = fixture({
+      primary,
+      runUserId,
+      visibility: "space",
+      tools: ["recall"],
+      args: { question: "What changed?" },
+    });
+    await f.execute();
+    expect(f.results).toMatchObject([{ answer: "Found", sources: [{ id: "source" }] }]);
+    expect(search.mock.calls[0]?.[1]).toMatchObject({ userId: runUserId, botIds: bots });
+    expect(f.usage.mock.calls.map(([row]) => row.data.userId)).toEqual([runUserId, runUserId]);
+  },
+);
+
+it("refuses direct recall from a synchronous helper in the person's own run", async () => {
+  const f = fixture({
+    helper: true,
+    runUserId: "owner",
+    visibility: "private",
+    tools: ["recall"],
+    args: { question: "What changed?" },
+  });
+  await f.execute();
+  expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+  expect(f.usage).not.toHaveBeenCalled();
 });

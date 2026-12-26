@@ -118,8 +118,10 @@ function records(scope: MemorySearchScope, filter: Filter) {
               WHERE block->>'kind' = 'text'
             ), chr(10)) AS body
           ${botMessages(userId, scope.sharedBotIds)}
-            AND t."spaceId" = b."spaceId" AND t."groupId" IS NULL AND t."externalConversationId" IS NULL
+            AND t."spaceId" = b."spaceId"
             AND b.id = ANY(${scope.botIds}::text[])
+            ${filter.after ? Prisma.sql`AND e."createdAt" > ${new Date(filter.after)}` : Prisma.empty}
+            ${filter.before ? Prisma.sql`AND e."createdAt" < ${new Date(filter.before)}` : Prisma.empty}
             ${filter.id ? Prisma.sql`AND e.id = ${filter.id}` : Prisma.empty}
             ${filter.bot ? Prisma.sql`AND lower(b.name) = lower(${filter.bot})` : Prisma.empty}
             ${near ? Prisma.sql`AND e."sessionId" = ${near.sessionId} AND e.seq ${near.earlier ? Prisma.sql`<` : Prisma.sql`>`} ${near.seq}` : Prisma.empty}
@@ -150,7 +152,9 @@ async function visible(
       ? Prisma.sql`substring(body FROM greatest(1, strpos(body, ${filter.match}) - 1500) FOR 4000)`
       : Prisma.sql`left(body, 4000)`;
   const rows: Row[] = [];
-  for (let offset = 0; rows.length < count; offset += count) {
+  // Many consecutive matches can belong to hidden peer runs.
+  const pageSize = Math.max(count, 100);
+  for (let offset = 0; rows.length < count; offset += pageSize) {
     const page = await tx.$queryRaw<Row[]>`
       SELECT id, at, author, "runId", "sessionId", seq, ${excerpt} AS excerpt
       FROM (
@@ -164,14 +168,14 @@ async function visible(
           ${filter.before ? Prisma.sql`AND at < ${new Date(filter.before)}` : Prisma.empty}
         ORDER BY ${near ? (near.earlier ? Prisma.sql`seq DESC` : Prisma.sql`seq ASC`) : Prisma.sql`at DESC, id`}
           ${pattern ? Prisma.sql`, n` : Prisma.empty}
-        LIMIT ${count} OFFSET ${offset}
+        LIMIT ${pageSize} OFFSET ${offset}
       ) page`;
     const hidden = await hiddenPeerRunIds(
       tx,
       page.flatMap((row) => row.runId ?? []),
     );
     rows.push(...page.filter((row) => !row.runId || !hidden.has(row.runId)));
-    if (page.length < count) break;
+    if (page.length < pageSize) break;
   }
   return rows.slice(0, count);
 }
@@ -222,7 +226,10 @@ export async function searchMemory(
       error as { meta?: { driverAdapterError?: { cause?: { originalCode?: string } } } }
     ).meta?.driverAdapterError?.cause?.originalCode;
     if (code === "2201B") return { error: "Invalid regex. Check the pattern syntax." };
-    if (code === "57014") return { error: "Search timed out. Try a simpler pattern." };
+    if (code === "57014")
+      return {
+        error: "Search timed out. Narrow the dates with after or before, or simplify the pattern.",
+      };
     return { error: "Memory search failed." };
   }
 }
