@@ -4,6 +4,7 @@ import type {
   MemoryReadRequest,
   SaveMemoryRequest,
 } from "@tangow/adapter-kit";
+import { MemoryEditError } from "@tangow/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
@@ -164,9 +165,15 @@ function fixture(options: {
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
   };
-  const save = vi.fn(async (_request: SaveMemoryRequest, _context: AdapterContext) => ({
-    id: "memory",
-  }));
+  const save = vi.fn(
+    async (
+      _request: SaveMemoryRequest,
+      _context: AdapterContext,
+    ): Promise<{ id: string; scope: SaveMemoryRequest["scope"]; replaced?: string }> => ({
+      id: "memory",
+      scope: _request.scope,
+    }),
+  );
   const read = vi.fn(async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
     documents: [
       { path: "MEMORY.md", revision: 1, content: `${acrossSpaces ? "person" : scope}-canary` },
@@ -246,6 +253,58 @@ describe("remember on a shared bot", () => {
     expect(f.save).not.toHaveBeenCalled();
   });
 
+  it("returns the correction and the current version on a stale id", async () => {
+    const f = fixture({
+      visibility: "space",
+      runUserId: "owner",
+      args: { replaces: "previous" },
+      tools: ["remember", "remember"],
+    });
+    f.save.mockResolvedValueOnce({ id: "current1", scope: "bot", replaced: "Ship on Mondays" });
+    f.save.mockRejectedValueOnce(
+      new MemoryEditError({ id: "current1", text: "Ship on Thursdays" }),
+    );
+    await f.execute();
+    expect(f.results).toEqual([
+      { id: "current1", replaced: "Ship on Mondays" },
+      { error: "Memory already replaced.", current: { id: "current1", text: "Ship on Thursdays" } },
+    ]);
+  });
+
+  it.each([
+    { runUserId: "owner", model: { provider: "local" }, personal: false },
+    { runUserId: "owner", untrustedSteering: true, personal: false },
+    { runUserId: "member", personal: "space" },
+    { runUserId: "owner", personal: "user" },
+  ])(
+    "restricts id-based edits without a declared level for $runUserId ($personal)",
+    async (options) => {
+      const f = fixture({
+        visibility: "space",
+        ...options,
+        args: { replaces: "previous" },
+      });
+      await f.execute();
+      expect(f.save.mock.calls[0]![0].replaces).toMatchObject({
+        id: "previous",
+        personal: options.personal,
+        keepLevel: true,
+      });
+    },
+  );
+
+  it("allows the owner to edit existing team memories after making a bot private", async () => {
+    const f = fixture({
+      visibility: "private",
+      runUserId: "owner",
+      args: { replaces: "previous" },
+    });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool.inputSchema.properties).not.toHaveProperty("team");
+    expect(f.save.mock.calls[0]![0].replaces).toMatchObject({ team: true, keepLevel: true });
+  });
+
   it("allows a member to save for the team", async () => {
     const f = fixture({ visibility: "space", runUserId: "dana", args: { team: true } });
 
@@ -253,7 +312,7 @@ describe("remember on a shared bot", () => {
       saved: { scope: "team", as: "dana" },
       offersTeam: true,
     });
-    expect(f.results).toEqual([{ ok: true, scope: "team" }]);
+    expect(f.results).toEqual([{ id: "memory" }]);
   });
 
   it("saves a member's own fact in their own memory of the bot", async () => {
@@ -337,7 +396,7 @@ describe("remember across bots", () => {
     const f = fixture({ ...shared, args: { ...shared.args, content } });
     await f.execute();
     expect(f.save.mock.calls[0]![0].text).toBe(masked ?? content);
-    expect(f.results).toEqual([{ ok: true, scope: "space", ...(masked && { masked: true }) }]);
+    expect(f.results).toEqual([{ id: "memory", ...(masked && { masked: true }) }]);
   });
 
   it.each(["user", "space"])("refuses to combine %s and team memory", async (about) => {
@@ -374,11 +433,11 @@ describe("remember across bots", () => {
       expect(request.prompt).toContain("person-canary");
       const tool = request.tools.find((tool) => tool.name === "remember")!;
       if (scope === "space") {
-        expect(tool.inputSchema.properties).toHaveProperty("about.enum", ["user", "space"]);
+        expect(tool.inputSchema.properties).toHaveProperty("about.enum", ["user", "space", "bot"]);
       } else {
         expect(tool.inputSchema.properties).not.toHaveProperty("about");
       }
-      expect(f.results).toEqual([{ ok: true, scope }]);
+      expect(f.results).toEqual([{ id: "memory" }]);
       expect(tool.inputSchema.properties).not.toHaveProperty("path");
       expect(f.save.mock.calls[0]![0].scope).toBe(scope);
     },

@@ -213,7 +213,10 @@ export interface MemoryStore {
   describe(): AdapterDescriptor<MemoryCapabilities>;
   read(request: MemoryReadRequest, context: AdapterContext): Promise<MemorySnapshot>;
   search(request: MemorySearchRequest, context: AdapterContext): Promise<MemorySearchResult[]>;
-  save(request: SaveMemoryRequest, context: AdapterContext): Promise<{ id: string }>;
+  save(
+    request: SaveMemoryRequest,
+    context: AdapterContext,
+  ): Promise<{ id: string; scope: SaveMemoryRequest["scope"]; replaced?: string }>;
   commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision>;
   exportMarkdown(
     request: MemoryExportRequest,

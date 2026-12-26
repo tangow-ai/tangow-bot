@@ -32,6 +32,7 @@ import {
   AgentRuntimeUnavailableError,
   historyCompactJob,
   linkPreviewJob,
+  MemoryEditError,
   RunResumeError,
   routineJobKey,
   routineWakeupJob,
@@ -3836,8 +3837,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
           }
           const personal = name === "remember" && (args.about === "user" || args.about === "space");
+          if (name === "remember" && args.about !== undefined && args.team === true)
+            return { error: "Choose either personal or team memory." };
           if (personal) {
-            if (args.team === true) return { error: "Choose either personal or team memory." };
             // A synchronous helper has its own run and model, even inside a person's turn.
             if (callLog?.runId !== runId || !userInitiated || steeredByOthers) {
               return { error: "Personal memory requires a direct conversation with the user." };
@@ -4847,31 +4849,63 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }, finish);
           }
           if (name === "remember") {
-            const fact = typeof args.content === "string" ? args.content.trim() : "";
-            if (!fact) return finish({ error: "remember needs a fact to store." });
-            const team = teamRemember && args.team === true;
-            const destination =
-              personal && userRemember
-                ? args.about === "user" && bot.userId === context.userId
-                  ? "user"
-                  : "space"
-                : team
-                  ? "team"
-                  : "bot";
-            const masked = args.content !== originalArgs.content;
-            await deps.memory.save(
-              {
-                ...(destination === "bot" || destination === "team"
-                  ? { scope: destination, botId: bot.id }
-                  : { scope: destination }),
-                text: fact,
-                sourceMessageId: memorySource,
-                sourceThreadId: memorySource ? thread.id : null,
-              },
-              context,
-            );
-            if (team) teamFacts.push(fact);
-            return finish({ ok: true, scope: destination, ...(masked && { masked: true }) });
+            const id = args.replaces;
+            const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
+            const access = {
+              botId: bot.id,
+              team:
+                teamRemember || (bot.userId === context.userId && originTrigger !== "bot_message"),
+              personal: canEditPersonal
+                ? bot.userId === context.userId
+                  ? ("user" as const)
+                  : ("space" as const)
+                : (false as const),
+            };
+            try {
+              const fact = typeof args.content === "string" ? args.content.trim() : "";
+              if (!fact) return finish({ error: "remember needs a fact to store." });
+              if (id !== undefined && (typeof id !== "string" || !id)) throw new MemoryEditError();
+              const destination =
+                personal && access.personal
+                  ? args.about === "user"
+                    ? access.personal
+                    : "space"
+                  : teamRemember && args.team === true
+                    ? "team"
+                    : "bot";
+              const saved = await deps.memory.save(
+                {
+                  ...(destination === "bot" || destination === "team"
+                    ? { scope: destination, botId: bot.id }
+                    : { scope: destination }),
+                  ...(id
+                    ? {
+                        replaces: {
+                          ...access,
+                          id,
+                          keepLevel: args.about === undefined && args.team !== true,
+                        },
+                      }
+                    : {}),
+                  text: fact,
+                  sourceMessageId: memorySource,
+                  sourceThreadId: memorySource ? thread.id : null,
+                },
+                context,
+              );
+              if (saved.scope === "team") teamFacts.push(fact);
+              return finish({
+                id: saved.id,
+                ...(saved.replaced !== undefined && { replaced: saved.replaced }),
+                ...(args.content !== originalArgs.content && { masked: true }),
+              });
+            } catch (error) {
+              if (!(error instanceof MemoryEditError)) throw error;
+              return finish({
+                error: error.message,
+                ...(error.current && { current: error.current }),
+              });
+            }
           }
           if (name === "web_search") {
             return finish(await webSearchFromTool(web, context, args));
