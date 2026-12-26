@@ -67,6 +67,7 @@ export {
   modelConnections,
   resolveRunModel,
 } from "./harness-registry.js";
+export { extractDurableFacts, formatCompactionTranscript } from "./history-compaction.js";
 export * from "./home.js";
 export * from "./home-volume-migration.js";
 export * from "./integration-provider-settings.js";
@@ -78,6 +79,7 @@ export * from "./mcp-connector.js";
 export * from "./mcp-oauth.js";
 export * from "./mcp-server-tool.js";
 export * from "./mcp-transport.js";
+export { formatAgentMemoryContext } from "./memory-context.js";
 export * from "./memory-provider-factory.js";
 export * from "./messaging-context.js";
 export * from "./messaging-delivery.js";

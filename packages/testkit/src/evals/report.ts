@@ -1,4 +1,16 @@
+import { execFileSync } from "node:child_process";
 import type { Criterion } from "./cases.js";
+
+export function gitSha(): string | null {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
 
 export type FailureCategory = "agent" | "product" | "provider" | "harness" | "incomplete";
 export type TrialResult = {
@@ -12,6 +24,7 @@ export type TrialResult = {
   cleanupFailed: boolean;
   latencyMs: number;
   toolCalls: number;
+  rememberInputs?: string[];
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: null;
@@ -48,7 +61,7 @@ export function redact(text: string, secrets: readonly string[] = []): string {
   return safe
     .replace(/(?:https?|postgres(?:ql)?):\/\/[^\s<>"']+/gi, "[url]")
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email]")
-    .replace(/(?:\/Users\/|\/home\/)[^\s"']+/g, "[local-path]")
+    .replace(/\/(?:Users|home|var\/folders|private|tmp)\/[^\s"']+/g, "[local-path]")
     .replace(/\b(?:sk-|ghp_|github_pat_)[A-Za-z0-9_-]+/g, "[redacted]")
     .replace(
       /((?:api[_-]?key|access[_-]?token|password|secret|authorization)["']?\s*[=:]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:bearer|basic|token)\s+)?[^\s"',;&]+)/gi,
