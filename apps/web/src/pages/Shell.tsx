@@ -68,7 +68,7 @@ export function ShellPage() {
   // Every way into the app ends the steps before it, so a later /onboarding starts on a still.
   useEffect(forgetPlate, []);
   useEffect(() => preloadClayBodies(bots.map((bot) => bot.avatarCharacter)), [bots]);
-  const overlays = useShellOverlays(session.data?.user, bootstrapMe?.spaceId);
+  const overlays = useShellOverlays(session.data?.user);
   const sidebar = useSidebarState({ userId, roster, navigate });
   const panels = usePanels(roster);
   const { panel, setPanel, pageBot, pickedBotId } = panels;
@@ -492,7 +492,6 @@ export function ShellPage() {
         refreshBots={refreshBots}
         activeRoutines={!inGroup && store.routinesBotId === active?.id ? store.routines : null}
         messagingProviders={overlays.messagingProviders}
-        memoryProviderConfig={overlays.memoryProviderConfig}
         bots={bots}
         groups={roster.groups}
         setGroups={roster.setGroups}

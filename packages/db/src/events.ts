@@ -57,7 +57,6 @@ import {
   assertRunCanWriteHistory,
   blocksOf,
   ENTRY_ON_CHAIN,
-  historyGeneration,
   latestRunAsk,
   RunHistoryWriteError,
   threadEntryByNonce,
@@ -108,8 +107,6 @@ export interface ClearThreadInput {
 
 export interface ClearThreadResult {
   cancelledRunIds: string[];
-  /** The history generation the clear ended, whose compacted summaries the caller purges. */
-  historyGeneration: number;
 }
 
 export interface RewindThreadInput extends ClearThreadInput {
@@ -119,11 +116,6 @@ export interface RewindThreadInput extends ClearThreadInput {
 
 export interface RewindThreadResult {
   cancelledRunIds: string[];
-  /**
-   * The history generation the rewind ended, whose compacted summaries the caller purges; absent
-   * when it cut no summarized turn.
-   */
-  historyGeneration?: number;
 }
 
 export interface FinalizeComputerControlReleaseInput {
@@ -507,7 +499,6 @@ export async function clearThread(
       fromEventSeq: 0,
       fromCreatedAt: new Date(0),
     });
-    const generation = await historyGeneration(tx, truncated.sessionId);
     await appendSessionEntryInTransaction(tx, {
       type: "clear",
       sessionId: truncated.sessionId as SessionId,
@@ -516,7 +507,6 @@ export async function clearThread(
     });
     return {
       cancelledRunIds: truncated.cancelledRunIds,
-      historyGeneration: generation,
       eventSeq: await threadEventSeq(tx, input.threadId),
     };
   });
@@ -554,16 +544,13 @@ export async function rewindThread(
       fromEventSeq: created?.seq ?? null,
       fromCreatedAt: target.createdAt,
     });
-    const generation = await historyGeneration(tx, truncated.sessionId);
     await appendRewindInTransaction(tx, {
       sessionId: truncated.sessionId as SessionId,
       messageId: input.messageId,
       feedBotId: input.botId,
     });
-    const ended = (await historyGeneration(tx, truncated.sessionId)) !== generation;
     return {
       cancelledRunIds: truncated.cancelledRunIds,
-      ...(ended ? { historyGeneration: generation } : {}),
       eventSeq: await threadEventSeq(tx, input.threadId),
     };
   });

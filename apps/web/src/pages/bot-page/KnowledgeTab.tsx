@@ -1,7 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { MemoryDocument } from "@tangow/contracts";
 import { showsTeamMemory } from "@tangow/core";
-import { NativeSelect, NativeSelectOption, SaveMeta, SettingRow } from "@tangow/ui-web";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { rpc } from "../../lib/rpc";
@@ -14,19 +13,14 @@ import {
 import { ScratchpadSection } from "../ScratchpadSection";
 import type { BotDetail } from "../shell/layout";
 import type { BotPageContext } from "./page-kit";
-import { SettingsGroup, useBotField, useSaveLabels } from "./page-kit";
-
-type MemoryScopeChoice = "" | "isolated" | "shared";
 
 /** What the bot knows: its memory, the files on its computer, its skills, and open work. */
 export function KnowledgeTab({
   page,
-  memoryProviderConfigured,
   epoch,
   onOpen,
 }: {
   page: BotPageContext;
-  memoryProviderConfigured: boolean;
   /** Bumped when a wide editor closes, so the lists read again in place. */
   epoch: number;
   /** Memory documents and the skill editor open in the wide detail. */
@@ -60,11 +54,6 @@ export function KnowledgeTab({
             onOpen={(doc) => onOpen({ kind: "memory", documentId: doc.id })}
           />
         </KnowledgeGroup>
-      ) : null}
-      {memoryProviderConfigured ? (
-        <SettingsGroup>
-          <MemoryScopeRow page={page} />
-        </SettingsGroup>
       ) : null}
       <KnowledgeGroup label={t`Files`}>
         <AgentFiles key={bot.id} botId={bot.id} />
@@ -112,34 +101,6 @@ function KnowledgeGroup({
       <h2 className="mx-3.5 text-label text-muted-foreground">{label}</h2>
       <div className="rounded-card bg-group p-1.5 shadow-group">{children}</div>
     </section>
-  );
-}
-
-function MemoryScopeRow({ page }: { page: BotPageContext }) {
-  const { t } = useLingui();
-  const labels = useSaveLabels();
-  const scope = useBotField<MemoryScopeChoice>(
-    page,
-    "memoryScope",
-    page.bot.memoryScope ?? "",
-    (value) => ({ memoryScope: value || null }),
-  );
-  return (
-    <SettingRow
-      label={t`Memory scope`}
-      meta={<SaveMeta state={scope.state} labels={labels} onRetry={scope.retry} />}
-    >
-      <NativeSelect
-        aria-label={t`Memory scope`}
-        size="sm"
-        value={scope.value}
-        onChange={(event) => void scope.save(event.target.value as MemoryScopeChoice)}
-      >
-        <NativeSelectOption value="">{t`Inherit default`}</NativeSelectOption>
-        <NativeSelectOption value="isolated">{t`Isolated`}</NativeSelectOption>
-        <NativeSelectOption value="shared">{t`Shared`}</NativeSelectOption>
-      </NativeSelect>
-    </SettingRow>
   );
 }
 

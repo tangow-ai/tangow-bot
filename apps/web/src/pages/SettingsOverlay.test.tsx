@@ -28,7 +28,6 @@ vi.mock("./VoiceSettingsOverlay", () => ({
 }));
 vi.mock("./ComputerSettingsPanel", () => ({ ComputerSettingsPanel: () => null }));
 vi.mock("./DecisionModelSettingsPanel", () => ({ DecisionModelSettingsPanel: () => null }));
-vi.mock("./MemorySettingsOverlay", () => ({}));
 vi.mock("./model-settings/use-model-settings", () => ({
   useModelSettings: () => ({ me: { userId: "user" } }),
 }));
@@ -60,8 +59,6 @@ async function open(initialSection?: SettingsSection, canRename = false) {
         initials="A"
         image={null}
         initialSection={initialSection}
-        memoryConfig={null}
-        onMemoryConfigChange={() => {}}
         spaces={[{ id: "current", name: "Home", canRename }]}
         currentSpaceId="current"
         onSwitchSpace={() => {}}

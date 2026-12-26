@@ -25,7 +25,6 @@ const baseBot = {
   sectionId: null,
   archivedAt: null,
   parentBotId: null,
-  memoryScope: null as string | null,
   createdAt: new Date("2026-08-19T00:00:00.000Z"),
   updatedAt: new Date("2026-08-19T00:00:00.000Z"),
   thread: { id: "thread-1", unread: false, sessionId: "session-1" },
@@ -33,32 +32,7 @@ const baseBot = {
   computer: null,
 };
 
-function reposFor(memoryScope: string | null) {
-  const prisma = {
-    bot: {
-      // The second read is bots shared with the actor: none here.
-      findMany: vi
-        .fn()
-        .mockResolvedValueOnce([{ ...baseBot, memoryScope }])
-        .mockResolvedValueOnce([]),
-    },
-    $queryRaw: vi.fn(async () => []),
-  };
-  return createRepos(prisma as unknown as PrismaClient);
-}
-
 describe("createRepos.listBots", () => {
-  it("passes memoryScope through as null when unset", async () => {
-    await expect(reposFor(null).listBots(actor)).resolves.toEqual([
-      expect.objectContaining({ memoryScope: null }),
-    ]);
-  });
-
-  it("passes memoryScope through when set to shared", async () => {
-    await expect(reposFor("shared").listBots(actor)).resolves.toEqual([
-      expect.objectContaining({ memoryScope: "shared" }),
-    ]);
-  });
   it("leaves out a bot deleted while its thread was read", async () => {
     const prisma = {
       bot: {
@@ -70,7 +44,7 @@ describe("createRepos.listBots", () => {
       $queryRaw: vi.fn(async () => []),
     };
     const bots = await createRepos(prisma as unknown as PrismaClient).listBots(actor);
-    expect(bots.map((bot) => bot.id)).toEqual(["bot-1"]);
+    expect(bots).toEqual([expect.objectContaining({ id: "bot-1", memoryScope: null })]);
   });
 });
 
