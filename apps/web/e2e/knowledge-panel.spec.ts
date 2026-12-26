@@ -20,6 +20,12 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
 
+  await page.getByPlaceholder(/Message/).fill("Remember about me that I prefer short replies.");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId("message-bot-bubble").getByText("noted.", { exact: true }),
+  ).toBeVisible();
+
   // Ask the agent for a working file up front so the Files tab has something
   // real to show by the time memory and skills are done.
   const chiefId = activeBotId(page);
@@ -29,7 +35,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
     .fill(`write a file in your home called notes/result.csv that says ${fileMarker}`);
   await page.keyboard.press("Enter");
 
-  // Space-wide documents live in Settings → Memory. Open that before bot
+  // Personal documents live in Settings → Memory. Open that before bot
   // settings so the Knowledge Memory tab cannot steal this click.
   await openUserSettings(page, "memory");
   await expect(page.getByLabel("Close memory settings")).toBeVisible();
@@ -37,8 +43,15 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await expect(spaceDocs.getByText("Shared documents")).toBeVisible();
   const memoryRow = spaceDocs.getByRole("button", { name: /MEMORY\.md/ });
   await expect(memoryRow).toBeVisible();
-  await memoryRow.click();
   const docEditor = spaceDocs.locator("textarea");
+  await spaceDocs.getByRole("button", { name: /About you\.md/ }).click();
+  await expect(docEditor).toHaveValue("- I prefer short replies.");
+  await captureScreenshot(page, testInfo, "82-about-you");
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "82-about-you-phone");
+  await page.setViewportSize(viewport);
+  await memoryRow.click();
   const marker = `Edited in e2e ${stamp}`;
   await docEditor.fill(`# Memory\n\n${marker}\n`);
   await captureScreenshot(page, testInfo, "83-space-memory-editor");
@@ -105,6 +118,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(download.suggestedFilename()).toBe("space-memory.md");
   const exported = await readFile((await download.path())!, "utf8");
   expect(exported).toContain(latestMarker);
+  expect(exported).toContain("I prefer short replies.");
   expect(exported).not.toContain(draft);
   expect(exported).not.toContain("# Chief");
 
