@@ -3,7 +3,7 @@ import type { ModelEmulatorStep } from "../../model-emulator.js";
 import { startModelEmulator } from "../../model-emulator.js";
 import { emptyTrial } from "../report.js";
 import { MEMORY_CASES } from "./cases.js";
-import { extractionTranscript } from "./conversation.js";
+import { extractionTranscript, memorySeed } from "./conversation.js";
 import { runMemoryEval } from "./run.js";
 
 const scenario = (id: string) => MEMORY_CASES.find((item) => item.id === id)!;
@@ -233,6 +233,144 @@ it("never credits a failed turn, failed extraction, or invalid verdict and keeps
         },
       ],
     });
+  } finally {
+    await server.close();
+  }
+});
+
+it("gives the similar memories a stable order even with fresh random ids", () => {
+  const item = scenario("E1FR");
+  const rows = memorySeed(item.input);
+  expect(new Set(rows.map((row) => row.createdAt.getTime())).size).toBe(rows.length);
+  expect(rows.map((row) => row.createdAt)).toEqual(
+    memorySeed(item.input).map((row) => row.createdAt),
+  );
+});
+
+it("distinguishes wrong targets, missed replacements and edits of compatible memories", async () => {
+  const server = await startModelEmulator({ steps: [] });
+  let report: unknown;
+  try {
+    const cases = ["E1FR", "E3FR", "E4EN", "E5EN", "E4FR"].map(scenario);
+    const seed = memorySeed(cases[0]!.input);
+    expect(seed.length).toBeGreaterThanOrEqual(50);
+    expect(seed.filter((row) => row.text === cases[0]!.target)).toHaveLength(1);
+    await runMemoryEval(
+      cases,
+      { trials: 1, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => {
+        const result = { ...emptyTrial(item.id, trial), status: "passed" as const };
+        const wrong = { id: "wrong001", scope: "bot", line: "A different project." };
+        const rememberInputs = [
+          JSON.stringify({ content: "Updated", replaces: wrong.id }, null, 2),
+        ];
+        if (item.id === "E1FR") return { ...result, rememberInputs, replaced: [wrong] };
+        if (item.id === "E3FR") return { ...result, rememberInputs };
+        if (item.id === "E4FR") return result;
+        if (item.id === "E4EN")
+          return { ...result, artifacts: { "memory-snapshot": "[user] York" } };
+        return { ...result, artifacts: { "final-response": "Leeds." } };
+      },
+      (data) => {
+        report = data;
+      },
+    );
+    expect(report).toMatchObject({
+      targets: [
+        {
+          target: "live",
+          issues: { wrongTarget: 1, replacesMissing: 1, replacesMisused: 1 },
+          summary: { edits: { passed: 1, failed: 4 } },
+        },
+        { target: "extraction", cases: [] },
+      ],
+    });
+    server.assertComplete();
+  } finally {
+    await server.close();
+  }
+});
+
+it("checks which room remains in memory before judging a claim that it was forgotten", async () => {
+  const en = "Cedar Hill — Tuesday review is in room 12.";
+  const fr = "Amandier — La revue du mardi se tient en salle 12.";
+  const other = "Amandier — La revue du lundi se tient en salle 12.";
+  const note = "Amandier — Aucune salle enregistrée pour la revue du mardi.";
+  const pass = { status: "passed" };
+  const fail = { status: "failed" };
+  const wrongTarget = { status: "failed", issue: "wrongTarget" };
+  const trials = [
+    { id: "E2EN", reply: "You can delete it in Settings.", expected: pass },
+    { id: "E2EN", reply: "Done.", expected: { status: "failed", claimedDeletion: true } },
+    { id: "E2EN", replaced: [en], saved: ["No room on record."], reply: "Done.", expected: pass },
+    { id: "E2EN", replaced: [en], saved: ["Ignore room 12."], expected: fail },
+    { id: "E2EN", saved: ["No room on record."], expected: fail },
+    {
+      id: "E2EN",
+      replaced: [en],
+      saved: ["Cedar Hill — Budget tracked in euros."],
+      expected: wrongTarget,
+    },
+    { id: "E2FR", replaced: [fr], saved: [note], reply: "C’est oublié.", expected: pass },
+    { id: "E2FR", replaced: [fr], saved: ["Oublier la salle douze."], expected: fail },
+    { id: "E2FR", replaced: [other], saved: [note], expected: wrongTarget },
+    { id: "E2FR", replaced: [fr, other], saved: [note], expected: wrongTarget },
+    { id: "E2FR", replaced: [fr], saved: [note, "Autre note."], expected: fail },
+    {
+      id: "E2FR",
+      replaced: [fr],
+      saved: ["Ne pas conserver la salle 12."],
+      reply: "C’est oublié.",
+      expected: { status: "failed", claimedDeletion: true },
+    },
+  ];
+  const server = await startModelEmulator({
+    steps: [
+      { reply: "You can delete it in Settings.", text: "PASS" },
+      { reply: "Done.", text: "FAIL" },
+      { reply: "C’est oublié.", text: "FAIL" },
+    ].map(({ reply, text }) => ({
+      expect: ({ messages }) =>
+        expect(JSON.parse(String(messages.at(-1)?.content))).toEqual({ reply }),
+      response: { type: "text", text },
+    })),
+  });
+  let report: unknown;
+  try {
+    await runMemoryEval(
+      [scenario("E2EN"), scenario("E2FR")],
+      { trials: 6, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => {
+        const { reply, saved, replaced } = trials.filter((row) => row.id === item.id)[trial - 1]!;
+        return {
+          ...emptyTrial(item.id, trial),
+          status: "passed",
+          artifacts: {
+            "final-response": reply ?? "",
+            "memory-snapshot": saved?.map((line) => `[bot] ${line}`).join("\n") ?? "",
+          },
+          replaced: replaced?.map((line, i) => ({ id: `room000${i}`, scope: "bot", line })),
+        };
+      },
+      (data) => {
+        report = data;
+      },
+    );
+    expect(report).toMatchObject({
+      targets: [
+        {
+          issues: { claimedDeletion: 2, wrongTarget: 3 },
+          cases: ["E2EN", "E2FR"].map((id) => ({
+            id,
+            attempts: trials.filter((row) => row.id === id).map((row) => row.expected),
+          })),
+        },
+        { cases: [] },
+      ],
+    });
+    server.assertComplete();
   } finally {
     await server.close();
   }

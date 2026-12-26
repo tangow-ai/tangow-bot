@@ -547,6 +547,11 @@ that merely narrate internal operations.`,
       type: "object",
       properties: {
         content: { type: "string" },
+        replaces: {
+          type: "string",
+          description:
+            "Only when this makes a saved memory false: that memory's id, without brackets. Compatible memories stay separate.",
+        },
       },
       required: ["content"],
     },

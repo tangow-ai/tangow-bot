@@ -63,9 +63,9 @@ export function rememberForRun(
   if (options.userRemember) {
     properties.about = {
       type: "string",
-      enum: ["user", "space"],
+      enum: ["user", "space", "bot"],
       description:
-        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot.' +
+        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot, or to keep the level of the memory you replace.' +
         (options.teamRemember ? " Cannot be combined with team." : ""),
     };
   }
